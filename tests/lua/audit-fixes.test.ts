@@ -132,7 +132,7 @@ describe("paced addon messages (ns.comm)", () => {
     expect(s.run(`return tostring(NS.comm.pending("QThrottle"))`)).toBe("1");
     // The refusal starts the shared back-off (2-3 s, then a gentle restart): later calls resume the queue.
     s.run(`GetTime = function() return 30 end; NS.comm.send("QThrottle", "second", "GUILD")`);
-    s.run(`GetTime = function() return 32 end; NS.comm.send("QThrottle", "third", "GUILD")`);
+    s.run(`GetTime = function() return 34 end; NS.comm.send("QThrottle", "third", "GUILD")`);
     expect(s.run("return SENT[1].text .. ',' .. SENT[2].text .. ',' .. SENT[3].text")).toBe("first,second,third");
   });
 

@@ -1012,13 +1012,19 @@ local buckets = {}
 -- prefixes at a login together sent far more than the server lets one player send: it refused the excess
 -- and printed "The number of messages that can be sent is limited" into the chat (owner report, 13 November
 -- 2026). The budget lives in a global so Guilded and Guilded Dungeons, which each load this file, share it.
--- The rate adapts (AIMD): it starts at RATE_MAX (4 messages a second) and each real refusal cuts it by 40%
--- (4 becomes 2.4, floor RATE_MIN 1.5); after 30 quiet seconds it recovers 0.5 messages a second per quiet minute
--- (so one spurious refusal costs about three minutes of reduced speed). The real server limit is
--- unknown, so the start value is a guess that is allowed to learn. The game prints one refusal line per
--- refused send: only the FIRST of a burst counts as a strike (none while a back-off is running), and both
--- addons see the same line, so the shared back-off window also de-duplicates them.
-local GLOBAL_BURST, RATE_MAX, RATE_MIN = 8, 4, 1.5
+-- The rate adapts (AIMD): it starts at RATE_MAX (2 messages a second) and each real refusal cuts it by 40%
+-- (2 becomes 1.2, floor RATE_MIN 0.8); after 30 quiet seconds it recovers 0.5 messages a second per quiet minute.
+-- (November 2026) The rate used to be 4 a second, and the game still printed its line ten times in one burst
+-- (owner report, 28 November 2026). The server's limit is not published and other addons share it; 2 full
+-- messages a second stays under the 800 bytes a second the community's ChatThrottleLib allows itself (the burst
+-- of 8 is already inside its 4000 bytes). For CALM_SECONDS after a login or reload, when every addon sends at
+-- once, it is CALM_BURST and CALM_RATE.
+-- The game prints one refusal line per refused send: only the FIRST of a burst counts as a strike (none while a
+-- back-off is running), both addons see the same line, and the chat filter below shows one line per window.
+local GLOBAL_BURST, RATE_MAX, RATE_MIN = 8, 2, 0.8
+local CALM_SECONDS, CALM_BURST, CALM_RATE = 30, 3, 1
+local RECENT_SECONDS, RECENT_MAX = 10, 100  -- what was sent just before a refusal, for /guilded diag
+local OWN_LINE_SECONDS = 5         -- a throttle line this soon after one of our sends may be hidden as a repeat
 local RESUME_TOKENS = 2            -- after a back-off sending resumes gently, not with a full burst
 local HIGH_RESERVE = 2             -- tokens only high-value traffic may use
 local LOW_VALUE_RESERVE = 3        -- low-value traffic may only use tokens above this many
@@ -1043,7 +1049,12 @@ local function nowSeconds()
   return time()
 end
 
-local function rawSend(prefix, text, channel, target, chat)
+local function remember(list, entry)
+  list[#list + 1] = entry
+  while list[1] and (entry.at - list[1].at > RECENT_SECONDS or #list > RECENT_MAX) do table.remove(list, 1) end
+end
+
+local function rawCall(prefix, text, channel, target, chat)
   if chat then
     local ok, result = pcall(function()
       if C_ChatInfo and C_ChatInfo.SendChatMessage then return C_ChatInfo.SendChatMessage(text, channel, nil, target) end
@@ -1065,6 +1076,54 @@ local function rawSend(prefix, text, channel, target, chat)
   end
   if result == false then return "refused" end
   return "sent"
+end
+
+local function rawSend(prefix, text, channel, target, chat)
+  local g, t = globalBudget(), nowSeconds()
+  g.lastSend = t
+  g.recent = g.recent or {}
+  remember(g.recent, { at = t, who = chat and "chat" or prefix })
+  g.sending = true -- the hook below counts only what other addons send
+  local status, code = rawCall(prefix, text, channel, target, chat)
+  g.sending = false
+  return status, code
+end
+
+-- Counts other addons' addon messages (they share the server's limit) so a refusal can say who was busy. A
+-- post-hook only: it reads nothing, changes nothing and cannot taint the call.
+do
+  local g = globalBudget()
+  if not g.hooked and type(hooksecurefunc) == "function" and type(C_ChatInfo) == "table" and C_ChatInfo.SendAddonMessage then
+    g.hooked = pcall(hooksecurefunc, C_ChatInfo, "SendAddonMessage", function()
+      local shared = globalBudget()
+      if shared.sending then return end
+      shared.others = shared.others or {}
+      remember(shared.others, { at = nowSeconds() })
+    end)
+  end
+end
+
+-- "last 10 s: Guilded 9 (GuildedSync 5, GuildedDgn 4); other addons 31"
+local function recentTraffic(g, t)
+  local counts, names, ours, others = {}, {}, 0, 0
+  for _, entry in ipairs(g.recent or {}) do
+    if t - entry.at <= RECENT_SECONDS then
+      if not counts[entry.who] then names[#names + 1] = entry.who end
+      counts[entry.who] = (counts[entry.who] or 0) + 1
+      ours = ours + 1
+    end
+  end
+  for _, entry in ipairs(g.others or {}) do
+    if t - entry.at <= RECENT_SECONDS then others = others + 1 end
+  end
+  table.sort(names, function(a, b)
+    if counts[a] ~= counts[b] then return counts[a] > counts[b] end
+    return a < b
+  end)
+  local parts = {}
+  for i = 1, math.min(#names, 4) do parts[i] = names[i] .. " " .. counts[names[i]] end
+  return string.format("last %d s: Guilded %d%s; other addons %s", RECENT_SECONDS, ours,
+    parts[1] and " (" .. table.concat(parts, ", ") .. ")" or "", g.hooked and tostring(others) or "not counted")
 end
 
 local function bucket(prefix)
@@ -1113,7 +1172,7 @@ function comm.noteThrottle()
       while other.queue[1] do removeItem(other, 1); other.results.dropped = other.results.dropped + 1 end
     end
   end
-  if g.strikes == 1 then diag("SEND", string.format("the game throttled sending; everything waits %.0f seconds", seconds)) end
+  if g.strikes == 1 then diag("SEND", string.format("the game throttled sending; everything waits %.0f seconds (%s)", seconds, recentTraffic(g, t))) end
   return seconds
 end
 
@@ -1128,11 +1187,60 @@ function comm.onSystemMessage(text)
   comm.noteThrottle()
   return true
 end
+
+-- A login or reload: every addon sends at once, so start small and slow.
+function comm.loginCalm()
+  local g, t = globalBudget(), nowSeconds()
+  g.calmUntil = t + CALM_SECONDS
+  g.tokens = math.min(g.tokens or CALM_BURST, CALM_BURST)
+  g.at = math.max(g.at or t, t)
+end
+
 do
   local ok, frame = pcall(CreateFrame, "Frame")
   if ok and type(frame) == "table" and frame.RegisterEvent and frame.SetScript then
     pcall(frame.RegisterEvent, frame, "CHAT_MSG_SYSTEM")
-    frame:SetScript("OnEvent", function(_, _, text) pcall(comm.onSystemMessage, text) end)
+    pcall(frame.RegisterEvent, frame, "PLAYER_ENTERING_WORLD")
+    frame:SetScript("OnEvent", function(_, event, first, second)
+      if event == "PLAYER_ENTERING_WORLD" then
+        if first == true or second == true then pcall(comm.loginCalm) end
+        return
+      end
+      pcall(comm.onSystemMessage, first)
+    end)
+  end
+end
+
+-- True when this chat window should NOT show a throttle line: one is shown per back-off window, and only
+-- repeats that follow our own sends are hidden (with Guilded quiet, the player's refused message is always
+-- told). Each chat window asks separately, so the line that is shown is shown in all of them.
+function comm.hideThrottleLine(window, text, lineId)
+  local known = _G.ERR_CHAT_THROTTLED
+  if type(text) ~= "string" or isSecret(text) or type(known) ~= "string" or known == "" or text ~= known then return false end
+  local g, t = globalBudget(), nowSeconds()
+  if t - (g.lastSend or -1000) > OWN_LINE_SECONDS then return false end
+  if type(lineId) ~= "number" or isSecret(lineId) then lineId = 0 end
+  local line = g.line
+  if not line or t >= math.max(line.expires, g.backoffUntil or 0) then
+    g.line = { id = lineId, expires = t + BACKOFF_FIRST, windows = { [window or "?"] = true } }
+    return false
+  end
+  if lineId > 0 and line.id > 0 then return lineId ~= line.id end
+  if not line.windows[window or "?"] then
+    line.windows[window or "?"] = true
+    return false
+  end
+  return true
+end
+do
+  local add = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
+  local g = globalBudget()
+  -- Once for both addons: two filters would each count the other's window as a repeat.
+  if type(add) == "function" and not g.lineFilter then
+    g.lineFilter = pcall(add, "CHAT_MSG_SYSTEM", function(window, _, text, ...)
+      local ok, hide = pcall(comm.hideThrottleLine, window, text, (select(10, ...)))
+      return ok and hide == true
+    end)
   end
 end
 
@@ -1149,13 +1257,17 @@ local function globalWait(item, prefix)
   local dt = math.max(0, t - g.at)
   g.rate = g.rate or RATE_MAX
   if t - (g.lastStrike or -1000) > 30 and g.rate < RATE_MAX then g.rate = math.min(RATE_MAX, g.rate + 0.5 * dt / 60) end
-  g.tokens = math.min(GLOBAL_BURST, g.tokens + dt * g.rate)
+  local calm = t < (g.calmUntil or 0)
+  local rate = calm and math.min(g.rate, CALM_RATE) or g.rate
+  g.tokens = math.min(calm and CALM_BURST or GLOBAL_BURST, g.tokens + dt * rate)
   g.at = t
   local need = 1 + HIGH_RESERVE
   if item.interactive or HIGH_VALUE[prefix] then need = 1
   elseif LOW_VALUE[prefix] then need = 1 + LOW_VALUE_RESERVE end
   if g.tokens >= need then return 0 end
-  return (need - g.tokens) / g.rate
+  -- Positions need more than a calm budget holds: they wait for its end (and are replaced meanwhile).
+  if calm and need > CALM_BURST then return g.calmUntil - t end
+  return (need - g.tokens) / rate
 end
 
 local pump

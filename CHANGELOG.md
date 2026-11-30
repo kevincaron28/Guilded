@@ -2,7 +2,7 @@
 
 ## 9.5.9 — 30 November 2026
 
-Prepared 30 November 2026. In-game checks: docs/V9_5_9_RELEASE_ACCEPTANCE.md.
+Published 30 November 2026 (GitHub v9.5.9, website download and installer, bot). In-game checks: docs/V9_5_9_RELEASE_ACCEPTANCE.md.
 
 Addon (#1321), Guilded and Guilded Dungeons:
 - Guilded sends its addon messages more slowly: 2 a second instead of 4.

@@ -1,14 +1,14 @@
 # 9.5.9 release acceptance
 
-Status: prepared 30 November 2026.
+Status: published 30 November 2026.
 
 | Provider | State |
 | --- | --- |
-| GitHub | pending |
-| Installer | pending |
-| CurseForge | pending |
+| GitHub | v9.5.9 published (tag 4181acbd). |
+| Installer | server and R2 mirror, sha256 3dd08c38…. |
+| CurseForge | not uploaded yet (the website still points at the 9.5.8 files). |
 | Microsoft Store | not submitted: companion version only. |
-| Bot | pending (no migration). |
+| Bot | live 9.5.9 (4181acbd), no migration. |
 
 ## Checks owed
 

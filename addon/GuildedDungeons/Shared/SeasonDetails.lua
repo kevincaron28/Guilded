@@ -202,6 +202,8 @@ local function parse(payload)
       local reasons = { ["Level range not configured"]=true, ["Different difficulty"]=true, ["Party levels unknown"]=true,
         ["Overlevel carry"]=true, ["Below level range"]=true, ["Target not calibrated"]=true, ["Dungeon route unknown"]=true }
       if result.version == 5 or result.version == 6 then reasons["Required encounter evidence missing"] = true; reasons["Participation-only route"] = true end
+      -- Scoring model 2 (Season 2) leaves parties under its minimum unranked.
+      if result.version == 6 then reasons["Party too small"] = true end
       local penalty = fields[11] and number(fields[11], 0, 99)
       if fields[11] and (not penalty or (penalty > 0 and reason ~= "")) then return end
       if result.version >= 3 then

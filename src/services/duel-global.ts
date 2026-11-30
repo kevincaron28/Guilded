@@ -8,7 +8,7 @@ import { placement, RATING, rateSeason, ratingStandings, seasonOf, type RatedDue
 
 // The global duel ladder (rating-v1, from 13 November 2026 UTC): the same rating as the guild ladders, over every counted duel that
 // a Guilded addon reported, whichever guild the players are in. One canonical row per duel (PublicDuel); every reporter adds a
-// PublicDuelReport. Ratings are never stored: they are recomputed per month from the counted rows, in date order.
+// PublicDuelReport. Ratings are never stored: they are recomputed per official season (season-calendar.ts) from the counted rows, in date order.
 //
 // Trust (owner decision, 13 November 2026): one witness counts in full. Reports are verified by the server (duel-integrity.ts) and a
 // record that does not pass is held out of the ladders for the owner to review; a duel both players reported is marked "confirmed by both".

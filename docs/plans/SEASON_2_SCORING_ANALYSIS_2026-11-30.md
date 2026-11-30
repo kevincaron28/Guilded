@@ -129,3 +129,20 @@ Owner preferences are kept: every change ships on by default and the one-report 
 7. Duel ranking threshold: 1 duel (today) or 5 duels / 3 opponents.
 8. Community board: keep the monthly season or follow the 9 December calendar.
 9. Raids: no raid score in Season 2 (recommended), or attendance points / a raid progress score.
+
+## 7. Owner decisions (30 November 2026) and what was built
+
+| # | Decision | Built |
+| --- | --- | --- |
+| 1 | Evidence: current-v1 (Season 1's rule) | `season2-review` / `season2-activate` default to current-v1, and the proposal carries `leniency: 1` on current-v1 (50% presence) |
+| 2 | Level window 2 under / 3 over | Scoring model 2 is on by default with `maxOver: 3` (`SCORING_V2`); 4+ over stays "Overlevel carry" |
+| 3 | Party minimum 3 | Kept (`minParty: 3`); the addon's season detail panel now accepts the "Party too small" reason |
+| 4 | Boss lists for the 12 endgame routes | `dungeon-bosses.ts`, `unverified` lists with Classic names; doubtful bosses optional; unknown kill names count toward required bosses |
+| 5 | Season 3 in late January | Planned for **27 January 2027, 15:00 Pacific (23:00 UTC)**; the owner reminder now covers Season 3 (one season can wait to start, so it is scheduled after 9 December) |
+| 6 | 45-59 best 3 of 4 | `SEASON2_BEST_COUNT` |
+| 7 | Duels: keep 1 duel | No change; the stale duel docs are corrected |
+| 8 | Community board: monthly | No change |
+| 9 | Raids: no raid score | `RAIDS_OPEN_AT` moved to 23:00 UTC. `RAID_CATALOG` stays an empty placeholder until real ids are seen. The raid board is **not** windowed by season: raid progress is per raid tier, and Season 3 would reset it in the middle of the first tier, so that change was left out |
+
+Not settled: the endgame boss names and the 45-60 final-boss names are Classic names never seen on a Forever client; check them with
+`season-rules-change.ts --kill-shares` after the first week of Season 2 and replace them with recorded ids (a mid-season list change rescores runs).

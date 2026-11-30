@@ -572,6 +572,24 @@ export const howToScore = (fr: boolean) => fr
 export const provisionalNote = (fr: boolean) => fr
   ? "⚠️ **Cibles provisoires** : des recommandations en attendant de vrais chronos. Cibles communes à toutes les guildes et figées pour la saison; les ajustements attendent une future saison."
   : "⚠️ **Provisional targets**: recommendations until real timed runs exist. Targets are shared by all guilds and frozen for the season; adjustments wait for a future season.";
+/**
+ * The level rule the season actually applies, in one or two plain sentences: the flat over-level percentage, or (scoring model 2) the
+ * target priced per level with its window and party minimum. Shared by the Discord board and the scoring guide.
+ */
+export function levelRuleText(rules: BracketedRules, fr: boolean): string {
+  const { overLevels, belowLevels } = leniencyOf(rules);
+  const s = rules.scoring;
+  if (s?.version === 2) {
+    const pct = Math.round(s.timePerLevel * 100);
+    return fr
+      ? `Niveaux : par niveau du plus haut joueur au-dessus du parcours, la cible raccourcit de ${pct} % (jusqu’à ${overLevels} niveaux; au-delà, c’est un transport : 0). Par niveau sous le parcours, elle s’allonge de ${pct} % (jusqu’à ${belowLevels} niveaux; plus bas : 0). Groupe de moins de ${s.minParty} joueurs : non classé.`
+      : `Levels: each level the highest player is above the route shortens the target by ${pct}% (up to ${overLevels} levels; beyond that it is a carry: 0). Each level below the route lengthens it by ${pct}% (up to ${belowLevels} levels; further below: 0). Parties of fewer than ${s.minParty} players are not ranked.`;
+  }
+  const below = belowLevels ? (fr ? ` Jusqu’à ${belowLevels} niveaux sous le parcours sont admis.` : ` Up to ${belowLevels} levels below the route are allowed.`) : (fr ? " Sous le parcours : 0." : " Below the route: 0.");
+  return (fr
+    ? `Un groupe plus haut que le parcours gagne moins (−${rules.overlevelPenalty.percentPerLevel} % par niveau en trop du plus haut joueur, jusqu’à ${overLevels}); au-delà, c’est un transport : 0.`
+    : `A group above the route earns less (−${rules.overlevelPenalty.percentPerLevel}% per level over of the highest player, up to ${overLevels}); beyond that it is a carry: 0.`) + below;
+}
 /** The footer states the presence rule the season actually applies (80% strict, 50% with leniency). */
 const footerText = (fr: boolean, rules: BracketedRules) => { const pct = Math.round(leniencyOf(rules).presence * 100);
   return fr ? `Boss final détecté + présence ≥ ${pct} %. Points de communauté séparés.` : `Detected final boss + ≥${pct}% presence. Community points are separate.`; };
@@ -582,8 +600,7 @@ function bracketRatingEmbed(rows: RatingRow[], seasonName: string, lang: Lang, r
   const chosen = rules.brackets.find(b => b.key === key);
   const lines = [howToScore(fr),
     fr ? "**Score de vitesse par tranche de niveaux · meilleure tentative par parcours**" : "**Dungeon-time rating by level bracket · best result per route**",
-    fr ? `Un groupe plus haut que la tranche gagne moins (−${rules.overlevelPenalty.percentPerLevel} % par niveau en trop, jusqu’à ${rules.overlevelPenalty.maxLevels}); au-delà, c’est un transport : 0.`
-      : `A group above the bracket earns less (−${rules.overlevelPenalty.percentPerLevel}% per level over, up to ${rules.overlevelPenalty.maxLevels}); beyond that it is a carry: 0.`];
+    levelRuleText(rules, fr)];
   if (rules.provisionalTargets) lines.unshift(provisionalNote(fr));
   const embed = new EmbedBuilder().setColor(0x8b5cf6).setFooter({ text: footerText(fr, rules) });
   if (chosen) {

@@ -106,3 +106,9 @@ players more than 10 levels apart move nothing, calendar-month seasons in UTC, e
 13 November 2026 00:00 UTC (owner, 13 November): the first season runs to 31 December 2026, then calendar months. Duels before the start were test data: they
 are flagged `archived` (not deleted) and appear nowhere; undo with `UPDATE "DuelResult" SET "archived" = false WHERE "endedAt" < '2026-11-13T00:00:00Z'`. `GuildSettings.duelRatingStartsAt` lets one server move its own start date
 (for tests); null means the default. The addon follows [DUEL_RATING_ADDON_SPEC.md](DUEL_RATING_ADDON_SPEC.md).
+
+**Update (30 November 2026): seasons follow the official calendar, not calendar months.** Since #1019/#1021 the duel ladders use the
+official season calendar (`seasonOf` in `duel-rating.ts`, `season-calendar.ts`): the first ladder season runs from 13 November 2026 00:00 UTC
+to the Season 2 start (9 December 2026, 23:00 UTC), then one ladder season per official season (Season 3 is planned for 27 January 2027),
+everyone back to 1000 each time. The "calendar-month seasons" and "runs to 31 December 2026" above describe the 13 November decision and no
+longer apply. Ranking from the first counted duel stays (owner, 30 November 2026: no threshold change).

@@ -143,7 +143,8 @@ export type TargetRecalibration = z.infer<typeof recalibrationSchema>;
  * each level above the route's band shortens the target by that fraction of its time (such groups finish faster), each level
  * below lengthens it. `minParty` leaves a run with fewer observed players unranked.
  */
-const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number().min(0).max(0.15), minParty: z.number().int().min(1).max(5) });
+// `maxOver` (optional, Season 2 owner decision 30 Nov 2026): how many levels above the band still score; more is "Overlevel carry". Without it, 6.
+const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number().min(0).max(0.15), minParty: z.number().int().min(1).max(5), maxOver: z.number().int().min(0).max(6).optional() });
 // `since` (optional) is the date the rule took effect when it was switched on in a running season; it only labels the rules.
 const bossScoringSchema = z.object({ version: z.literal(1), since: z.string().datetime().optional() });
 export function createBracketedDungeonRules(input: unknown) {
@@ -213,10 +214,11 @@ export type BracketedRules = ReturnType<typeof createBracketedDungeonRules>;
  * a season's stored rules carry it (see addedRules); targets, brackets, best-N and the over-level percentage never change.
  * Kept anti-cheat: the detected final boss, the season window, no SIM runs and the evidence policy. Never applies to current-v2.
  */
-export function leniencyOf(rules: { leniency?: number; evidencePolicy?: string; scoring?: { version: 2 }; overlevelPenalty: { maxLevels: number } }) {
+export function leniencyOf(rules: { leniency?: number; evidencePolicy?: string; scoring?: { version: 2; maxOver?: number | undefined }; overlevelPenalty: { maxLevels: number } }) {
   const on = rules.leniency === 1 && rules.evidencePolicy !== "current-v2";
   // Scoring model 2 prices level differences into the target, so it can accept a wider band (6 over, 2 under) fairly.
-  if (rules.scoring?.version === 2) return { on, presence: on ? 0.5 : 0.8, overLevels: Math.max(rules.overlevelPenalty.maxLevels, 6), belowLevels: 2 };
+  // A rule set may keep the over-level limit lower (`maxOver`, Season 2: 3), so carries stay unranked until the level price is measured.
+  if (rules.scoring?.version === 2) return { on, presence: on ? 0.5 : 0.8, overLevels: rules.scoring.maxOver ?? Math.max(rules.overlevelPenalty.maxLevels, 6), belowLevels: 2 };
   return { on, presence: on ? 0.5 : 0.8, overLevels: on ? Math.max(rules.overlevelPenalty.maxLevels, 6) : rules.overlevelPenalty.maxLevels, belowLevels: on ? 3 : 0 };
 }
 

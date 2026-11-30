@@ -6,8 +6,8 @@ Status: published 30 November 2026.
 | --- | --- |
 | GitHub | v9.5.9 published (tag 4181acbd). |
 | Installer | server and R2 mirror, sha256 3dd08c38…. |
-| CurseForge | not uploaded yet (the website still points at the 9.5.8 files). |
-| Microsoft Store | not submitted: companion version only. |
+| CurseForge | uploaded 30 November 2026 (Guilded file 9933989, Guilded Dungeons file 9933991), in review; the website points at the 9.5.8 files until approval. |
+| Microsoft Store | 9.5.9.0 submitted 30 November 2026 (Submission 27), in certification, publishes on pass. Submission 26 (9.5.8.0) is live. |
 | Bot | live 9.5.9 (4181acbd), no migration. |
 
 ## Checks owed

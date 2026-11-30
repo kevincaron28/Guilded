@@ -5,6 +5,7 @@ import { hasPermission } from "../permissions.js";
 import { createBankService } from "../services/bank.js";
 import { bankItems, dmRequester, guildLang, itemMarkdown, lowStock, lowStockLines, postRequestCard, refreshRequestCard, resolveBankItem,
   searchReplyText, statusIcon, statusWord, BANK_REQUEST_PREFIX } from "../services/guild-bank-member.js";
+import { bankDonorChoices, hideBankDonor, listHiddenBankDonors, showBankDonor } from "../services/bank-donor-privacy.js";
 import { requireGuildContext } from "./context.js";
 
 const bankService = createBankService(prisma);
@@ -48,7 +49,12 @@ export const bankCommand = new SlashCommandBuilder()
     .addChannelOption((o) => o.setName("request_channel").setDescription("Request card channel (default: log)").addChannelTypes(ChannelType.GuildText))
     .addBooleanOption((o) => o.setName("stock_alerts").setDescription("Alert below an item's minimum"))
     .addBooleanOption((o) => o.setName("donation_cards").setDescription("Thank donors with a card in WoW chat"))
-    .addChannelOption((o) => o.setName("wow_chat").setDescription("WoW chat for donor and promotion cards").addChannelTypes(ChannelType.GuildText)));
+    .addChannelOption((o) => o.setName("wow_chat").setDescription("WoW chat for donor and promotion cards").addChannelTypes(ChannelType.GuildText)))
+  .addSubcommand((sub) => sub.setName("hide-donor").setDescription("Make a donor anonymous (officers).")
+    .addStringOption((o) => o.setName("character").setDescription("Bank log name").setMaxLength(60).setAutocomplete(true).setRequired(true)))
+  .addSubcommand((sub) => sub.setName("show-donor").setDescription("Name a hidden donor again (officers).")
+    .addStringOption((o) => o.setName("character").setDescription("Hidden name").setMaxLength(60).setAutocomplete(true).setRequired(true)))
+  .addSubcommand((sub) => sub.setName("hidden-donors").setDescription("Donors officers hid (officers)."));
 
 const isOfficer = (interaction: ChatInputCommandInteraction | ButtonInteraction) => !!interaction.member && hasPermission(interaction.member as GuildMember, "officer");
 
@@ -65,6 +71,11 @@ export async function bankItemChoices(guildId: string, query: string, officer: b
   const q = query.trim().toLowerCase();
   return items.filter((item) => !q || item.name.toLowerCase().includes(q)).slice(0, 25)
     .map((item) => ({ name: `${item.name} ×${item.count}`.slice(0, 100), value: item.name.slice(0, 100) }));
+}
+
+/** Autocomplete for the donor options: officers only (the names come from the bank log). */
+export async function bankDonorOptionChoices(guildId: string, query: string, subcommand: string | null, officer: boolean) {
+  return officer ? bankDonorChoices(prisma, guildId, query, subcommand === "show-donor") : [];
 }
 
 export async function executeBank(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -142,6 +153,33 @@ export async function executeBank(interaction: ChatInputCommandInteraction): Pro
 
   if (!isOfficer(interaction)) {
     await reply(t("Only officers can view and handle bank requests.", "Seuls les officiers voient et traitent les demandes à la banque."));
+    return;
+  }
+  if (subcommand === "hide-donor") {
+    const name = await hideBankDonor(prisma, context.guildId, interaction.options.getString("character", true));
+    const known = await prisma.guildBankTransaction.findFirst({ where: { guildId: context.guildId, type: { equals: "deposit", mode: "insensitive" }, actor: { equals: name, mode: "insensitive" } }, select: { id: true } });
+    await reply(t(`**${name}**'s bank donations are now anonymous here: no thank-you card, no donor mention (Discord and the phone app). The officers' bank ledger keeps every line; cards already posted stay.`,
+      `Les dons de **${name}** sont maintenant anonymes ici : ni carte de remerciement, ni mention parmi les donateurs (Discord et application). Le registre des officiers garde chaque ligne; les cartes déjà publiées restent.`)
+      + (known ? "" : t("\n⚠️ No deposit under that exact name yet: check that it is spelled as in the bank log.", "\n⚠️ Aucun dépôt sous ce nom exact pour l'instant : vérifie qu'il est écrit comme dans le registre de la banque.")));
+    return;
+  }
+  if (subcommand === "show-donor") {
+    const name = interaction.options.getString("character", true).trim();
+    // Closing the waiting bank lines first can take longer than Discord's three seconds.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const shown = await showBankDonor(prisma, context.guildId, name);
+    await interaction.editReply({ allowedMentions: { parse: [] }, content: shown
+      ? t(`**${name}**'s next donations are shown again. Ones made while hidden get no card. Their own \`/character privacy\` choice, if any, still applies.`,
+        `Les prochains dons de **${name}** sont de nouveau affichés. Ceux faits pendant qu'ils étaient masqués ne seront pas annoncés. Un choix personnel fait avec \`/character privacy\` reste en vigueur.`)
+      : t(`**${name}** is not on the hidden list (\`/officer bank hidden-donors\`).`, `**${name}** n'est pas dans la liste masquée (\`/officer bank hidden-donors\`).`) });
+    return;
+  }
+  if (subcommand === "hidden-donors") {
+    const names = await listHiddenBankDonors(prisma, context.guildId);
+    await reply([names.length
+      ? `${t("Donors hidden by officers", "Donateurs masqués par les officiers")} (${names.length}): ${names.map((name) => `**${name}**`).join(", ")}`
+      : t("Officers have hidden no donor.", "Les officiers n'ont masqué aucun donateur."),
+    t("Members who hid their own donations (/character privacy) are not listed.", "Les membres qui ont masqué eux-mêmes leurs dons (/character privacy) ne sont pas listés.")].join("\n"));
     return;
   }
   if (subcommand === "settings") {

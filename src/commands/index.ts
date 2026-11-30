@@ -124,7 +124,7 @@ const COMMUNITY_ORGANIZER = ["start-season", "season-settings", "end-season", "q
 const LOTTERY_ORGANIZER = ["create", "confirm", "payments", "close", "cancel"];
 const GAMING_ORGANIZER = ["create", "edit", "attendance", "close", "cancel"];
 const CHALLENGE_ORGANIZER = ["create", "review", "claims", "close", "cancel"];
-const BANK_OFFICER = ["list", "handle", "stock", "settings"];
+const BANK_OFFICER = ["list", "handle", "stock", "settings", "hide-donor", "show-donor", "hidden-donors"];
 const PARTICIPATION_OFFICER = ["settings", "channels", "claims", "review", "reverse"];
 
 const character = new MergedCommand("character", "Link your characters; profile, professions, wishlist and readiness.", [
@@ -178,10 +178,11 @@ const officer = new MergedCommand("officer", "Officers: characters, roster, bank
   ] },
   { command: characterCommand, handler: executeCharacter, as: "character", only: CHARACTER_OFFICER },
   { group: "bank", description: "Guild bank requests, stock minimums and switches", picks: picks(bankCommand, executeBank, {
-    list: ["list", "Open requests"], handle: ["handle", "Approve, fulfil or deny a request"], stock: ["stock", "Low items; set a minimum per item"], settings: ["settings", "Bank switches"]
+    list: ["list", "Open requests"], handle: ["handle", "Handle a request"], stock: ["stock", "Stock minimums"], settings: ["settings", "Bank switches"],
+    "hide-donor": ["hide-donor", "Hide a donor"], "show-donor": ["show-donor", "Show a donor"], "hidden-donors": ["hidden-donors", "Hidden donors"]
   }) },
-  { group: "reports", description: "Inactive members, guild health, game reminders, recap posts", picks: [
-    { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Members not seen in game for a while (report only)" },
+  { group: "reports", description: "Inactive, guild health, reminders, recaps", picks: [
+    { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Not seen in game lately (report only)" },
     { command: guildHealthCommand, handler: executeGuildHealth, as: "guild", description: "Class mix, retention and what needs attention" },
     ...picks(gameRemindersCommand, executeGameReminders, { list: "games", remind: ["remind", "Remind one member to pick a game"], auto: ["auto-remind", "Automatic game reminders on or off"] }),
     { command: statsPostsCommand, handler: executeStats, as: "posts" }

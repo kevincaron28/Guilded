@@ -181,6 +181,12 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
       // Guild bank donor cards (21 Nov 2026): an officer who switched them off after a card was queued stops it here too.
       const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { guildBankDonationCards: true } });
       if (settings?.guildBankDonationCards === false) return;
+      // A donor who hid their donations after the card was queued is left out of it (bank-donor-privacy.ts).
+      const { visibleDonationPayload } = await import("./bank-donations.js");
+      const visible = await visibleDonationPayload(prisma, job.guildId, payload);
+      if (!visible) return;
+      // A rebuilt card replaces every field of the old one (a combined card left with one donor gains that donor's mention).
+      Object.assign(payload, visible);
     }
     const route = payload["route"];
     if (route === "dungeon") {

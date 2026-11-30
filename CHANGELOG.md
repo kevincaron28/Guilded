@@ -1,5 +1,18 @@
 # Changelog
 
+## 9.5.9 — 30 November 2026
+
+Prepared 30 November 2026. In-game checks: docs/V9_5_9_RELEASE_ACCEPTANCE.md.
+
+Addon (#1321), Guilded and Guilded Dungeons:
+- Guilded sends its addon messages more slowly: 2 a second instead of 4.
+- For 30 seconds after a login or /reload, when every addon sends at once, it sends 1 a second. Map positions wait for the end of that time.
+- The game's "The number of messages that can be sent is limited" line shows once per back-off instead of once per refused message, when the refusal follows a Guilded message.
+- /guilded diag records, with a refusal, what Guilded and other addons sent in the 10 seconds before it.
+
+Companion and bot:
+- Version 9.5.9 (no functional change).
+
 ## 9.5.8 — 26 November 2026
 
 Published 26 November 2026 (GitHub v9.5.8, website download and installer, bot). In-game checks: docs/V9_5_8_RELEASE_ACCEPTANCE.md.

@@ -1,11 +1,13 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { loadHiddenDonors, type DonorPrivacyDb } from "./bank-donor-privacy.js";
 
 // Phone app 0.6.0: the guild activity feed. One list, newest first, from what the bot already stores:
 // the in-game guild log the addon reads (joins, departures, rank changes: GuildEventEntry), guild bank gifts
 // (deposits: GuildBankTransaction, the same lines the donor cards thank) and raid boss kills (RaidKill).
 // Members of that guild only (credential -> Discord user -> active member of the server); never public.
+// Hidden donors' gifts are left out (bank-donor-privacy.ts).
 
-type Db = Pick<PrismaClient, "member" | "guildEventEntry" | "guildBankTransaction" | "raidKill">;
+type Db = Pick<PrismaClient, "member" | "guildEventEntry" | "guildBankTransaction" | "raidKill"> & DonorPrivacyDb;
 
 export type FeedKind = "join" | "leave" | "removed" | "promote" | "demote" | "donation" | "raidKill";
 export interface FeedItem {
@@ -37,14 +39,15 @@ export async function guildFeedFor(database: Db, discordUserId: string, guildDis
   const [log, bank, kills] = await Promise.all([
     database.guildEventEntry.findMany({ where: { guildId: member.guildId, at: { gte: since, lte: now }, kind: { in: Object.keys(LOG_KINDS) } }, orderBy: { at: "desc" }, take: FEED_MAX,
       select: { kind: true, actor: true, target: true, rank: true, at: true } }),
-    database.guildBankTransaction.findMany({ where: { guildId: member.guildId, at: { gte: since, lte: now }, type: { equals: "deposit", mode: "insensitive" }, kind: { in: ["item", "money"] } }, orderBy: { at: "desc" }, take: FEED_MAX,
+    database.guildBankTransaction.findMany({ where: { guildId: member.guildId, at: { gte: since, lte: now }, type: { equals: "deposit", mode: "insensitive" }, kind: { in: ["item", "money"] } }, orderBy: { at: "desc" }, take: FEED_MAX * 5,
       select: { kind: true, actor: true, itemName: true, count: true, amount: true, at: true } }),
     database.raidKill.findMany({ where: { guildId: member.guildId, killedAt: { gte: since, lte: now } }, orderBy: { killedAt: "desc" }, take: 40,
       select: { bossName: true, instanceName: true, killedAt: true } })
   ]);
+  const hidden = await loadHiddenDonors(database, member.guildId, bank.map((row) => row.actor));
   const items: FeedItem[] = [
     ...log.map((row): FeedItem => ({ kind: LOG_KINDS[row.kind]!, at: row.at.toISOString(), actor: row.actor, ...(row.target ? { target: row.target } : {}), ...(row.rank ? { rank: row.rank } : {}) })),
-    ...bank.flatMap((row): FeedItem[] => row.kind === "money"
+    ...bank.filter((row) => !hidden(row.actor)).flatMap((row): FeedItem[] => row.kind === "money"
       ? (row.amount && row.amount > 0n ? [{ kind: "donation", at: row.at.toISOString(), actor: row.actor, copper: Number(row.amount) }] : [])
       : (row.itemName ? [{ kind: "donation", at: row.at.toISOString(), actor: row.actor, item: row.itemName, count: row.count ?? 1 }] : [])),
     ...kills.map((row): FeedItem => ({ kind: "raidKill", at: row.killedAt.toISOString(), actor: row.bossName, boss: row.bossName, instance: row.instanceName }))

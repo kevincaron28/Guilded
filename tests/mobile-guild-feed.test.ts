@@ -5,6 +5,7 @@ const now = new Date("2026-11-24T20:00:00Z");
 function db(member: unknown = { guildId: "g1" }) {
   return {
     member: { findFirst: vi.fn().mockResolvedValue(member) },
+    bankDonorHidden: { findMany: vi.fn().mockResolvedValue([]) }, bankDonationHidden: { findMany: vi.fn().mockResolvedValue([]) },
     guildEventEntry: { findMany: vi.fn().mockResolvedValue([
       { kind: "join", actor: "Aelira", target: null, rank: null, at: new Date("2026-11-24T10:00:00Z") },
       { kind: "promote", actor: "Mira", target: "Borin", rank: "Officer", at: new Date("2026-11-23T10:00:00Z") },

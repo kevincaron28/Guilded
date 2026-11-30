@@ -128,7 +128,8 @@ function memoryDb(settings: Record<string, unknown> = { language: "fr", guildBan
     guildBankGold: { findMany: async () => [], create: async () => null },
     guildSettings: { findUnique: async () => ({ wowChatChannelId: null, ...settings }) },
     communitySeason: { findFirst: async () => null }, communityHonors: { findUnique: async () => null },
-    character: { findMany: async () => [{ name: "Kev", displayName: "Kev Caron", member: { discordUserId: "123456789012345678" } }] },
+    bankDonorHidden: { findMany: async () => [] }, bankDonationHidden: { findMany: async () => [] },
+    character:{ findMany: async () => [{ name: "Kev", displayName: "Kev Caron", member: { discordUserId: "123456789012345678" } }] },
     discordJob: {
       count: async ({ where }: { where: { key?: { startsWith: string }; createdAt?: { gte: Date } } }) => [...jobs.entries()].filter(([k, j]) => (!where.key || k.startsWith(where.key.startsWith))
         && j.createdAt.getTime() >= (where.createdAt?.gte ?? new Date(NOW.getTime() - 3_600_000)).getTime()).length,

@@ -16,8 +16,8 @@ import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 // One report is enough (no two-witness rule); more reporters only raise the "confirmed by N" count. Only guilds that publish their
 // dungeon runs (/mod leaderboard) appear on the public board.
 
-/** The first raids open on this day (UTC). Before it the board shows its "raids open" empty state. */
-export const RAIDS_OPEN_AT = new Date(Date.UTC(2026, 11, 9, 0, 0, 0));
+/** The first raids open at this instant: 9 December 2026 15:00 Pacific = 23:00 UTC, the Season 2 start. Before it the board shows its "raids open" empty state. */
+export const RAIDS_OPEN_AT = new Date(Date.UTC(2026, 11, 9, 23, 0, 0));
 
 /**
  * Raid and boss names the bot knows by id, filled in when the game's ids are confirmed (the owner's saved kills show them).

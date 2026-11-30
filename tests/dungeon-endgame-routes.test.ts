@@ -32,9 +32,9 @@ describe("Season 2 endgame routes (zero observations)", () => {
     expect(s2.catalog.filter(d => d.bracket === "60").every(d => d.provisional)).toBe(true);
     expect(s2.recalibrations).toBeUndefined();
   });
-  it("keeps the 15-44 targets and adds the 45-59 and 60 brackets (best-N capped by the routes that exist)", () => {
+  it("keeps the 15-44 targets and adds the 45-59 and 60 brackets (best-N capped by the routes that exist; 45-59 best 3 of 4, owner 30 Nov 2026)", () => {
     const { rules: s2 } = proposal();
-    expect(s2.brackets.map(b => [b.key, b.bestCount])).toEqual([["15-29", 5], ["30-44", 5], ["45-59", 4], ["60", 8]]);
+    expect(s2.brackets.map(b => [b.key, b.bestCount])).toEqual([["15-29", 5], ["30-44", 5], ["45-59", 3], ["60", 8]]);
     for (const [key, sec] of Object.entries(rules.targets)) expect(s2.targets[key]).toBe(sec);
   });
   it("lists the dungeons whose map id nobody has seen as waiting, never invented as routes", () => {

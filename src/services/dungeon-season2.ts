@@ -11,6 +11,14 @@ import { SEASON2_ENDGAME_ROUTES, SEASON2_WAITING, season2EndgameBrackets, season
 /** Forever's first raids open on 9 December 2026; 15:00 Pacific is the same 23:00 UTC as Season 1. */
 export const SEASON2_DATE = { date: "2026-12-09", hour: 15, timeZone: "America/Los_Angeles" } as const;
 export const SEASON2_NAME = "Season 2";
+/**
+ * Season 3 is planned for 27 January 2027, 15:00 Pacific (23:00 UTC, a Wednesday like the other starts): owner decision of 30 November 2026,
+ * a short Season 2 so the guessed level 45-60 targets are replaced by measured ones. Only one season can wait to start, so it is scheduled
+ * after Season 2 has started (the owner reminder in season2-reminder.ts asks for it a week ahead); nothing schedules it by itself.
+ */
+export const SEASON3_DATE = { date: "2027-01-27", hour: 15, timeZone: "America/Los_Angeles" } as const;
+/** The planned official season starts, in order (number, date). The owner reminder and the activation default read this list. */
+export const PLANNED_SEASONS = [{ number: 2, ...SEASON2_DATE }, { number: 3, ...SEASON3_DATE }] as const;
 
 export const TARGET_POLICY = {
   /** Independent crew/day samples needed before a new target is blended in at all. */
@@ -58,15 +66,21 @@ export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; co
  * Throws when the result is not a valid rule set.
  */
 export type Season2Policy = "current-v1" | "current-v2";
-/** Scoring model 2 defaults (docs/plans/DUNGEON_SCORING_V2.md): 5% of the time per level of difference, parties of 3 or more. */
-export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.05, minParty: 3 };
+/**
+ * Scoring model 2 defaults (docs/plans/DUNGEON_SCORING_V2.md): 5% of the time per level of difference, parties of 3 or more.
+ * Owner decision, 30 November 2026: up to 2 levels under and only 3 over (`maxOver`), so carries stay unranked until the level price is measured.
+ */
+export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.05, minParty: 3, maxOver: 3 };
+/** Best-N per bracket that Season 2 sets whatever the base rules say (owner decision, 30 November 2026: 45-59 counts the best 3 of its 4 routes). */
+export const SEASON2_BEST_COUNT: Readonly<Record<string, number>> = { "45-59": 3 };
 export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring: BracketedRules["bossScoring"] | null = BOSS_SCORING_V1): Season2Proposal {
   const byKey = new Map(observations.map(o => [o.key, o]));
   // Every Season 2 endgame route (levels 45-60, plus Drowned City) the base rules lack joins with zero observations: a current-v2
   // season cannot gain routes later. Their brackets join too, with best-N capped by the routes that exist.
   const known = new Set(base.routes.map(r => r.dungeonKey));
   const extra = season2EndgameRoutes().filter(r => !known.has(r.dungeonKey));
-  const brackets = [...base.brackets, ...season2EndgameBrackets(extra).filter(b => !base.brackets.some(x => x.key === b.key))];
+  const brackets = [...base.brackets, ...season2EndgameBrackets(extra).filter(b => !base.brackets.some(x => x.key === b.key))]
+    .map(b => SEASON2_BEST_COUNT[b.key] ? { ...b, bestCount: Math.min(b.bestCount, SEASON2_BEST_COUNT[b.key]!) } : b);
   const rows: Season2Row[] = [...base.routes, ...extra].filter(r => r.targetSec !== null).map(route => {
     const isNew = !known.has(route.dungeonKey);
     const previousSec = base.targets[route.dungeonKey] ?? route.targetSec!;
@@ -85,6 +99,9 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     // The route's own starting target is the Season 2 one; Season 1's recalibrations never carry over.
     routes: [...base.routes, ...extra].map(r => r.targetSec === null ? r : { ...r, targetSec: target.get(r.dungeonKey)! }),
     brackets, overlevelPenalty: base.overlevelPenalty, evidencePolicy: policy, ...(scoring ? { scoring } : {}), ...(bossScoring ? { bossScoring } : {}),
+    // Season 1's leniency (50% presence, the wider level window) comes along on current-v1 (owner decision, 30 November 2026): "current-v1"
+    // means Season 1's window. It never applies to current-v2 (leniencyOf).
+    ...(policy === "current-v1" ? { leniency: 1 as const } : {}),
     provisional: { plan: "season-2-from-season-1", waiting },
     ...(changed.length ? { recalibrations: changed.map(r => ({ dungeonKey: r.key, targetSec: r.targetSec, from: startsAt.toISOString(), runs: Math.max(1, r.samples) })) } : {})
   });

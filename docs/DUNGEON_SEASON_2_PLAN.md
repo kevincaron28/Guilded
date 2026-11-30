@@ -1,6 +1,21 @@
 # Dungeon Season 2: audit, observations and the 9 December plan
 
 Status (6 November 2026): audit done, observation and the Season 2 proposal tools built and **inactive**.
+
+> **Owner decisions, 30 November 2026** ([SEASON_2_SCORING_ANALYSIS_2026-11-30.md](plans/SEASON_2_SCORING_ANALYSIS_2026-11-30.md), section 6).
+> They replace the defaults described further down where they differ:
+> - Evidence: **current-v1** (Season 1's rule), with Season 1's leniency carried over (50% presence). `season2-review` / `season2-activate` now
+>   default to it; `evidence: current-v2` is still available.
+> - Levels: **scoring model 2 on by default**: up to 2 levels under the route (longer target, +5% per level) and 3 over (shorter target, −5% per
+>   level); 4 or more over is a carry (unranked). Parties of fewer than 3 are unranked. `scoring_v2:false` turns it off.
+> - Boss lists for the 12 level 45-60 routes (`dungeon-bosses.ts`, marked `unverified`: Classic names, no Forever ids yet; doubtful bosses optional;
+>   an unrecognised kill name counts toward the required bosses so a French client or a renamed boss never looks like a skip).
+> - **45-59 counts the best 3 of its 4 routes**; 60 stays best 8 of 9.
+> - Season 3 is **planned for 27 January 2027, 15:00 Pacific (23:00 UTC)** (`SEASON3_DATE`). Only one season can wait to start, so the owner
+>   schedules it after 9 December: the owner reminder asks from 20 January (`/guilded-season season2-review`, then
+>   `/guilded-season season2-activate date:2027-01-27`, which computes Season 3's targets from Season 2's runs).
+> - Duels: unchanged (ranked from 1 duel). Community board: stays monthly. Raids: no raid score in Season 2; the raid board opens at
+>   23:00 UTC on 9 December.
 Season 1 keeps its frozen rules (current-v1). Nothing is scheduled until the owner runs
 `/guilded-season season2-activate`. No version change. Owner request: ROADMAP batch 3 #1.
 
@@ -85,7 +100,7 @@ The exact hour of the raid opening is the owner's to confirm; pass `date` or res
      Lower/Upper Blackrock Spire 229:lower/229:upper (70/75, told apart by Overlord Wyrmthalak / General Drakkisath), Dire Maul 429:east/west/north
      (25/35/30, by Alzzin / Tortheldrin / Gordok), Scholomance 289 (60), Stratholme 329:main/service (50/45, by Balnazzar / Baron Rivendare).
      They have zero observations, so they show as "provisional, no data" and the usual formula moves them once runs exist. Level 45-59 starts with
-     best 3 (only three known routes), level 60 best 8. Still missing because no map id is known: Krol'dok Stronghold, Alcaz Prison,
+     best 3 of its 4 routes (Alcaz Prison joined on 19 November; owner decision 30 November 2026: best 3), level 60 best 8 of 9. Still missing because no map id is known: Krol'dok Stronghold, Alcaz Prison,
      Blackmaw Hold, Shaper's Terrace (listed under "Waiting for a map id"); add them here once a run reports their map.
    - Add any other route to that JSON using the map ids from "Cleared but not rated",
      then upload it with `/guilded-season rules` **after** step 3 has scheduled the season (it replaces the stored

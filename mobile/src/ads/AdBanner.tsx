@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import Constants from "expo-constants";
+import * as Updates from "expo-updates";
+import { countSession } from "../review";
+import { colors } from "../ui";
+import { prepareAds, type AdsReady } from "./consent";
+import { adsNativePresent, loadAds } from "./native";
+import { BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
+
+// The one banner (policy.ts), between the screen and the tab bar. Before consent it takes no space; while an ad loads it
+// keeps BANNER_RESERVE so the screen does not jump; with no ad (no fill, offline, error) it takes no space at all.
+
+let remote: Promise<boolean> | null = null;
+/** The website's switch, read once per launch. A missing or slow file leaves the build's switch in charge. */
+function remoteSwitch(origin: string): Promise<boolean> {
+  if (!remote) {
+    remote = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch(`${origin}/releases.json`, { signal: controller.signal });
+        return response.ok ? adsRemoteOn(await response.json()) : true;
+      } catch { return true; } finally { clearTimeout(timer); }
+    })();
+  }
+  return remote;
+}
+
+export function AdBanner({ tab, guildOpen, intro, origin }: { tab: AdTab; guildOpen: boolean; intro: boolean; origin: string }) {
+  const nativeReady = adsNativePresent();
+  const configOn = adsConfigOn(Constants.expoConfig?.extra);
+  const [sessions, setSessions] = useState(0);
+  const [remoteOn, setRemoteOn] = useState(false);
+  const [ready, setReady] = useState<AdsReady | null>(null);
+  const [height, setHeight] = useState(BANNER_RESERVE);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!nativeReady || !configOn) return;
+    let active = true;
+    void countSession().then((count) => { if (active) setSessions(count); });
+    void remoteSwitch(origin).then((on) => { if (active) setRemoteOn(on); });
+    return () => { active = false; };
+  }, [nativeReady, configOn, origin]);
+
+  const allowed = bannerAllowed({ tab, guildOpen, intro, sessions, nativeReady, configOn, remoteOn });
+  // Consent is asked the first time a screen may hold the banner, never earlier.
+  useEffect(() => {
+    if (!allowed || ready) return;
+    let active = true;
+    void prepareAds().then((result) => { if (active) setReady(result); });
+    return () => { active = false; };
+  }, [allowed, ready]);
+  // After a failed load, the next tab change tries once more (the banner stays mounted while it works).
+  useEffect(() => { setFailed(false); }, [tab]);
+
+  const ads = allowed && ready ? loadAds() : null;
+  if (!ads || !ready || failed) return null;
+  const { BannerAd, BannerAdSize } = ads;
+  return <View style={[styles.slot, { height }]} accessibilityLabel="Advertisement">
+    <BannerAd
+      unitId={bannerUnitFor({ channel: Updates.channel, dev: __DEV__ })}
+      size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+      requestOptions={{ requestNonPersonalizedAdsOnly: !ready.personalized }}
+      onAdLoaded={(size) => { if (size?.height) setHeight(size.height); }}
+      onSizeChange={(size) => { if (size?.height) setHeight(size.height); }}
+      onAdFailedToLoad={() => { setFailed(true); setHeight(BANNER_RESERVE); }}
+    />
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  slot: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, borderTopWidth: 1, borderColor: colors.line, overflow: "hidden" }
+});

@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **0.7.0**
+Android and iOS share this Expo SDK 58 project. Mobile version **0.8.0**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -22,6 +22,21 @@ bot, addon and Windows companion version). Store identifiers are
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
+
+**0.8.0** (1 December 2026, owner decision: banner ads only; a new native module, so a store build):
+
+- **One AdMob banner** (`react-native-google-mobile-ads`, anchored adaptive) between the screen and the tab bar on Stats, News
+  and the Guild tab once a guild is open, from the second launch. None on the walkthrough, sign-in or pairing, Me (settings,
+  privacy policy, Delete my data, Report a problem) or Alerts. Rules in `src/ads/policy.ts`.
+- **Consent first**: Google UMP runs before the first ad request (`src/ads/consent.ts`); ads are non-personalized unless the
+  member says yes in that form; max content rating T; Me → Settings → **Ad privacy choices** where Google asks for it.
+- **Test ads outside the store**: the real unit only when the binary's update channel is `production` and not `__DEV__`;
+  development and preview builds use Google's sample unit.
+- **OTA safety**: the library is required lazily by `src/ads/native.android.ts` only when its native modules exist, so an
+  `eas update` reaching 0.7.0 or older never touches it. Two switches: `app.json` `extra.ads.android` and the website's
+  `site/releases.json` `mobile.ads.android` (`"off"` stops the banner on every phone at the next launch).
+- `app-ads.txt` on guildedwow.com (the Play listing's website), served by the site build and the Worker.
+- Store texts: `store/play-data-safety.md` "0.8.0: Google Mobile Ads", `store/play-listing.md`, `docs/PRIVACY.md`.
 
 **0.7.0** (27 November 2026, from the Testers Community report before the production application; a new runtime version and a new
 native module, so it ships as a store build, version code 16 from EAS):

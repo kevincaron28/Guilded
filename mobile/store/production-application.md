@@ -76,8 +76,8 @@ and readiness have a version **A** (0.7.0 is available on the closed track) and 
 **How your app provides value to users**
 
 > It keeps members organized away from the game: raid sign-up and reminders, alerts when a guildmate needs help or a
-> raid spot opens, crafting requests, guild activity and map, their characters and badges, and public leaderboards. No
-> ads, nothing to buy.
+> raid spot opens, crafting requests, guild activity and map, their characters and badges, and public leaderboards. Free,
+> with one small ad banner from version 0.8.0 (none on sign-in, settings or privacy screens), and nothing to buy.
 
 **Expected installs in the first year:** choose the **lowest range** Play offers. The app is for guilds that use one
 Discord bot, and the closed test saw 10 installs. (The Testers Community template suggests 10,000 to 100,000; nothing

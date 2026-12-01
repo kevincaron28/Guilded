@@ -10,6 +10,9 @@
       "releaseUrl": "https://github.com/kevincaron28/Guilded/releases/tag/mobile-v0.2.0-preview",
       "size": 77082979,
       "sha256": "2c4122fb50bd55acf3662f269c7e974fb758e0f283f231ee9a9f2acdb1643be3"
+    },
+    "ads": {
+      "android": "on"
     }
   },
   "guilded": {

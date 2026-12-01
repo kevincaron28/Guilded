@@ -112,6 +112,7 @@ const copy = {
   helpFaq: { en: "Help & FAQ", fr: "Aide et FAQ" },
   rateApp: { en: "Rate this app", fr: "Noter l'appli" },
   shareApp: { en: "Share this app", fr: "Partager l'appli" },
+  adPrivacy: { en: "Ad privacy choices", fr: "Choix de confidentialité des pubs" },
   reportProblem: { en: "Report a problem", fr: "Signaler un problème" },
   pressBackAgain: { en: "Press Back again to exit", fr: "Appuie encore sur Retour pour quitter" },
   language: { en: "Language", fr: "Langue" },

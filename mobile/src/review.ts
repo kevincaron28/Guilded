@@ -15,16 +15,20 @@ export const REVIEW_MIN_AFTER_LAUNCH_MS = 60_000;
 
 let launchedAt = 0;
 let sessions = 0;
+let counting: Promise<number> | null = null;
 
-/** Counts this launch (once per app start). */
-export async function countSession(now = Date.now()): Promise<number> {
-  if (launchedAt) return sessions;
+/** Counts this launch (once per app start); later calls get the same count (the ad banner reads it too). */
+export function countSession(now = Date.now()): Promise<number> {
+  if (counting) return counting;
   launchedAt = now;
-  try {
-    sessions = (Number(await AsyncStorage.getItem(SESSIONS)) || 0) + 1;
-    await AsyncStorage.setItem(SESSIONS, String(sessions));
-  } catch { sessions = 0; }
-  return sessions;
+  counting = (async () => {
+    try {
+      sessions = (Number(await AsyncStorage.getItem(SESSIONS)) || 0) + 1;
+      await AsyncStorage.setItem(SESSIONS, String(sessions));
+    } catch { sessions = 0; }
+    return sessions;
+  })();
+  return counting;
 }
 
 /** The rule, kept pure for tests: once, from the third session, never in the first minute of a launch. */

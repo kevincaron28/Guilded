@@ -3,6 +3,10 @@
 Where to enter them: Play Console → **Policy → App content → Data safety**. These answers come from what the app's code
 actually sends, checked again on 26 November 2026 against `mobile/src` (version 0.6.0, without Guilded Clash), and were
 **saved in Play Console that day, not yet sent for review**. French copy: [play-data-safety.fr.md](play-data-safety.fr.md).
+
+**0.8.0 (1 December 2026) adds one AdMob banner** (`react-native-google-mobile-ads`, the Google Mobile Ads SDK). The form
+changes it needs are in "0.8.0: Google Mobile Ads" below. **Do not send them before the 0.8.0 bundle goes to a track**: the
+owner first switches the Play account to "trader", and Play's **Contains ads** answer changes in the same submission.
 Play counts data as **collected** when the app sends it off the device. What the app only receives and displays
 (guildmates' names, rosters, positions, the activity feed) is not collected by the app, although the Guilded service holds
 it. The privacy notice ([docs/PRIVACY.md](../../docs/PRIVACY.md)) covers the service as a whole.
@@ -40,10 +44,11 @@ snapshots; Android's own "clear storage" erases all of it.
 
 Not used: device location (the app has no location permission; positions on the guild map come from the Windows
 companion on the member's PC, not the phone), contacts, photos, files, microphone, camera, calendar, analytics SDKs,
-automatic crash reporting and advertising. No analytics or ads SDK is in `mobile/package.json`. The app's own permissions
+automatic crash reporting and analytics. Until 0.7.0 there was no ads SDK; 0.8.0 adds the Google Mobile Ads SDK (see below). The app's own permissions
 are `INTERNET` and `POST_NOTIFICATIONS`; its libraries add more (reminders after a restart, vibration, push messaging,
 launcher badges). The list with the reason for each is in [play-closed-test.md](play-closed-test.md), "Permissions in the
-bundle". None of them gives access to location, contacts, photos, the microphone or an advertising ID. `app.json` blocks
+bundle". None of them gives access to location, contacts, photos or the microphone. From 0.8.0 the ads SDK adds
+`com.google.android.gms.permission.AD_ID` (the advertising ID). `app.json` blocks
 audio, storage, media and overlay permissions.
 
 ## Form answers
@@ -75,8 +80,51 @@ performance data.
 **Shared: No** for every type. Guilded's hosting and push providers (Cloudflare, Oracle Cloud, Expo push and Firebase
 Cloud Messaging) process data on Guilded's behalf. Play does not count service providers as sharing.
 
+## 0.8.0: Google Mobile Ads
+
+The banner's SDK sends data to Google by itself. Google's disclosure for the SDK
+(https://developers.google.com/admob/android/privacy/play-data-disclosure, read 1 December 2026) says that it automatically
+"collects and shares" the following, for advertising, analytics and fraud prevention, encrypted in transit:
+- the device's IP address, which may be used to estimate general location;
+- product interactions (app launch, taps, video views);
+- diagnostic information (crash logs, launch time, hang rate, energy use);
+- device identifiers (the Android advertising ID and the app set ID).
+
+The category names below map that list onto Play's form. That mapping is ours: check each one against the form while
+entering it.
+
+| Category → type | Collected | Shared | Ephemeral | Required or optional | Purposes |
+| --- | --- | --- | --- | --- | --- |
+| Location → **Approximate location** (from the IP address) | Yes | **Yes** | No | Required | Advertising or marketing, Analytics, Fraud prevention, security and compliance |
+| App activity → **App interactions** | Yes | **Yes** | No | Required | Advertising or marketing, Analytics, Fraud prevention, security and compliance |
+| App info and performance → **Crash logs** (already ticked) | Yes | **Yes** (change from No) | No | Required (the SDK's are automatic) | add Advertising or marketing, Fraud prevention, security and compliance |
+| App info and performance → **Diagnostics** | Yes | **Yes** | No | Required | Analytics, Fraud prevention, security and compliance |
+| Device or other IDs → **Device or other IDs** (already ticked) | Yes | **Yes** (change from No) | No | Required | add Advertising or marketing, Analytics, Fraud prevention, security and compliance |
+
+What the app does:
+- **Where ads show:** only on Stats, News and the Guild tab with a guild open, from the second launch. Never on sign-in,
+  pairing, Me (settings, privacy policy, Delete my data, Report a problem) or Alerts.
+- **Consent:** Google's consent form (UMP) runs before the first ad request wherever the law requires it. Ads are
+  **non-personalized** unless the member says yes there.
+- **Content rating:** capped at **T** (teen).
+- **Privacy choices:** Me → Settings → **Ad privacy choices** shows where Google asks for it.
+- **Deletion:** Delete my data does not delete what Google holds. Members control the advertising ID in Android settings.
+
+Other Play Console answers that change with 0.8.0 (send them with the 0.8.0 release, not before):
+
+- **App content → Ads**: "Yes, my app contains ads".
+- **App content → Advertising ID**: "Yes". Purposes: **Advertising or marketing**, **Analytics**, **Fraud prevention, security
+  and compliance**. Play rejects a bundle that targets API 33 or higher and has the `AD_ID` permission unless this is
+  declared.
+- **Store listing**: Play shows "Contains ads" by itself once the Ads answer is Yes. The listing text changes in
+  [play-listing.md](play-listing.md).
+- **Target audience**: unchanged (13-15, 16-17, 18 and over; does not appeal to children). Ads are limited to T-rated
+  content.
+
 ## Update this form when
 
 - a screen starts sending something new to the server;
-- automatic crash reporting or analytics is added (the error report is manual and already declared as Crash logs);
+- automatic crash reporting or analytics is added (the error report is manual and already declared as Crash logs; the ads
+  SDK's own diagnostics are declared in "0.8.0: Google Mobile Ads");
+- another ad format, ad network or mediation is added (only the AdMob banner is declared);
 - the app ever reads the device location (it must not for the guild map: positions come from the game).

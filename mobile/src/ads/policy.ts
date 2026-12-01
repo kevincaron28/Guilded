@@ -1,0 +1,70 @@
+// Ads in the phone app (0.8.0, owner decision 1 December 2026: one AdMob banner, nothing else). The rules, kept pure
+// for tests; AdBanner.tsx and consent.ts do the native work.
+//
+// - One anchored adaptive banner at the bottom of the browsing tabs: Stats, News, and Guild once a guild (or the sample
+//   guild) is open. Never on the first launch, the walkthrough, sign-in or pairing, Me (settings, privacy policy, delete
+//   my data, report a problem) or Alerts.
+// - Google's UMP consent runs before the first ad request. Ads are non-personalized unless the member gave consent.
+// - OTA safety: binaries before 0.8.0 have no ads native module. The banner needs the module, the build's switch
+//   (app.json extra.ads.android) and the website's switch (releases.json mobile.ads.android, "off" stops it), so an
+//   update published with `eas update` can never call into a module that is not there.
+
+export type AdTab = "guild" | "stats" | "me" | "alerts" | "news";
+
+/** AdMob ids. Public, not secrets. */
+export const ADMOB_APP_ID = "ca-app-pub-6948243189424271~3260674766";
+export const ADMOB_BANNER_UNIT = "ca-app-pub-6948243189424271/4932849083";
+/** Google's sample adaptive banner unit for Android: always serves test ads. */
+export const TEST_BANNER_UNIT = "ca-app-pub-3940256099942544/9214589741";
+
+/** The first launch never shows an ad (the walkthrough and first look around stay clean). */
+export const ADS_FROM_SESSION = 2;
+/** Space kept for the banner while it loads, so the screen does not jump; the real height replaces it. */
+export const BANNER_RESERVE = 56;
+
+/** The real unit only in store builds (the binary's production channel), never in development or preview builds. */
+export function bannerUnitFor(state: { channel: string | null | undefined; dev: boolean }): string {
+  return !state.dev && state.channel === "production" ? ADMOB_BANNER_UNIT : TEST_BANNER_UNIT;
+}
+
+export interface BannerState {
+  tab: AdTab;
+  /** The Guild tab shows a guild (signed in, not the "sign in again" screen) or the sample guild. */
+  guildOpen: boolean;
+  /** The first-run walkthrough is on screen. */
+  intro: boolean;
+  /** Launches counted on this phone, this one included (review.ts). */
+  sessions: number;
+  /** The ads native module is in this binary. */
+  nativeReady: boolean;
+  /** app.json extra.ads.android. */
+  configOn: boolean;
+  /** The website's switch: false only when releases.json says "off". */
+  remoteOn: boolean;
+}
+
+/** Whether this screen may hold the banner at all. */
+export function bannerAllowed(state: BannerState): boolean {
+  if (!state.nativeReady || !state.configOn || !state.remoteOn) return false;
+  if (state.intro || state.sessions < ADS_FROM_SESSION) return false;
+  if (state.tab === "stats" || state.tab === "news") return true;
+  return state.tab === "guild" && state.guildOpen;
+}
+
+/** The build's switch, from expoConfig.extra. Anything but `true` is off. */
+export const adsConfigOn = (extra: unknown): boolean =>
+  typeof extra === "object" && extra !== null && (extra as { ads?: { android?: unknown } }).ads?.android === true;
+
+/** The website's switch (releases.json). Only an explicit "off" (or false) stops the banner; a missing file does not. */
+export function adsRemoteOn(body: unknown): boolean {
+  const value = (body as { mobile?: { ads?: { android?: unknown } } } | null)?.mobile?.ads?.android;
+  return !(value === false || (typeof value === "string" && value.trim().toLowerCase() === "off"));
+}
+
+/**
+ * Personalized ads only after the member said yes in Google's consent form: consent obtained and the
+ * "personalised ads" purpose chosen. Everyone else (no form needed, form not answered, refused) gets non-personalized ads.
+ */
+export function personalizedAllowed(state: { status: string | null | undefined; selectPersonalisedAds: boolean | null | undefined }): boolean {
+  return state.status === "OBTAINED" && state.selectPersonalisedAds === true;
+}

@@ -397,8 +397,8 @@ async function route(request, env, ctx) {
     const privateResponse = await ownerResources(request, env);
     if (privateResponse) return privateResponse;
     const url = new URL(request.url);
-    // ads.txt answers on every host and is inert on its own (docs/plans/ADS_CONSENT.md); the consent script only while ads are on.
-    if (url.pathname === "/ads.txt" && ["GET", "HEAD"].includes(request.method)) return adsTxtResponse(request);
+    // ads.txt and app-ads.txt (AdMob, the phone app) answer on every host and is inert on its own (docs/plans/ADS_CONSENT.md); the consent script only while ads are on.
+    if ((url.pathname === "/ads.txt" || url.pathname === "/app-ads.txt") && ["GET", "HEAD"].includes(request.method)) return adsTxtResponse(request);
     if (url.pathname === "/consent.js" && adsOn(env) && ["GET", "HEAD"].includes(request.method)) return consentScriptResponse(request);
     const moved = canonicalRedirect(request, env, url);
     if (moved) return moved;

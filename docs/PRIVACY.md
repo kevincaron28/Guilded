@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 26 November / novembre 2026.
+Last updated / Dernière mise à jour : 1 December / décembre 2026.
 
 ## English
 
@@ -192,7 +192,8 @@ Delete my data. Addon-observed local presence was never uploaded to that feature
 Some public pages of guildedwow.com (the home page, the public leaderboards, player and guild pages, the command
 reference and some guides) and
 the creator page kcaron.top may show advertising from Google AdSense. Ads never appear on download, companion,
-install, sign-in or account pages, in the addon, the companion or the phone app.
+install, sign-in or account pages, in the addon or the companion. The Android phone app shows one banner from
+version 0.8.0 (see "Phone app" below).
 
 - **Your choice comes first.** Before you choose, nothing from Google loads. A banner asks you to **Accept** or
   **Decline**, with equal weight.
@@ -208,6 +209,23 @@ install, sign-in or account pages, in the addon, the companion or the phone app.
 - **Quebec Law 25 and PIPEDA:** personalised advertising is opt-in. The person responsible for the protection of
   personal information on guildedwow.com and kcaron.top is **Kevin Caron**; reach them through the private
   request route described under Contact below.
+
+**Phone app (Android, from version 0.8.0).** One Google AdMob banner appears at the bottom of the Stats and News tabs
+and of the Guild tab once a guild is open, from the second time you open the app. There is none on the walkthrough,
+sign-in or pairing, the Me tab (settings, this policy, Delete my data, Report a problem) or the Alerts tab.
+
+- **Consent first.** Where the law asks for it (for example in the European Economic Area and the United Kingdom),
+  Google's consent form appears before any ad is requested, and **Me > Settings > Ad privacy choices** lets you change
+  your answer later.
+- **Non-personalised unless you say yes.** The app asks for personalised ads only when you have agreed to them in that
+  form; otherwise every ad request is non-personalised. Ads are limited to content rated for teens (T) or lower.
+- **What Google receives.** The Google Mobile Ads SDK sends Google your IP address (which can show your general area),
+  how you interact with ads, technical diagnostics and the device's advertising ID and app set ID, to show and measure
+  ads and prevent fraud. Google acts as its own controller for this; see
+  [how Google uses information from apps that use its services](https://policies.google.com/technologies/partner-sites).
+  You can reset or delete the advertising ID in Android's settings.
+- **What Guilded does not do.** Guilded sends Google nothing about your account, guild or characters, and **Delete my
+  data** does not delete what Google holds.
 
 ### Retention
 
@@ -452,7 +470,8 @@ par l'addon n'est pas téléversée vers cette fonction.
 Certaines pages publiques de guildedwow.com (l'accueil, les classements publics, les pages de joueurs et de guildes,
 la référence des commandes et certains guides) et la page de créateur kcaron.top peuvent afficher de la publicité Google AdSense. Aucune publicité
 n'apparaît sur les pages de téléchargement, du compagnon, d'installation, de connexion ou de compte, ni dans
-l'addon, le compagnon ou l'application mobile.
+l'addon ou le compagnon. L'application Android affiche une bannière à partir de la version 0.8.0 (voir « Application
+mobile » plus bas).
 
 - **Votre choix passe d'abord.** Avant votre choix, rien de Google ne se charge. Une bannière vous demande
   d'**Accepter** ou de **Refuser**, avec la même importance.
@@ -470,6 +489,25 @@ l'addon, le compagnon ou l'application mobile.
 - **Loi 25 du Québec et LPRPDE :** la publicité personnalisée repose sur votre consentement. La personne responsable
   de la protection des renseignements personnels sur guildedwow.com et kcaron.top est **Kevin Caron**; joignez-la par
   la voie de demande privée décrite sous Contact ci-dessous.
+
+**Application mobile (Android, à partir de la version 0.8.0).** Une bannière Google AdMob paraît au bas des onglets
+Stats et Nouvelles, et de l'onglet Guilde quand une guilde est ouverte, à partir de la deuxième ouverture de l'appli.
+Aucune sur la visite guidée, la connexion ou le jumelage, l'onglet Moi (réglages, cette politique, Supprimer mes
+données, Signaler un problème) ni l'onglet Alertes.
+
+- **Le consentement d'abord.** Là où la loi l'exige (par exemple dans l'Espace économique européen et au Royaume-Uni),
+  le formulaire de consentement de Google paraît avant toute demande de publicité, et **Moi > Réglages > Choix de
+  confidentialité des pubs** permet de changer votre réponse plus tard.
+- **Non personnalisée sauf si vous acceptez.** L'appli ne demande des publicités personnalisées que si vous les avez
+  acceptées dans ce formulaire; sinon chaque demande est non personnalisée. Le contenu est limité à la cote adolescents
+  (T) ou moins.
+- **Ce que Google reçoit.** Le SDK Google Mobile Ads envoie à Google votre adresse IP (qui peut révéler votre région),
+  vos interactions avec les publicités, des diagnostics techniques ainsi que l'identifiant publicitaire et l'app set ID
+  de l'appareil, pour afficher et mesurer les publicités et prévenir la fraude. Google agit à titre de responsable
+  distinct; voyez [comment Google utilise les données des applis qui utilisent ses services](https://policies.google.com/technologies/partner-sites?hl=fr).
+  Vous pouvez réinitialiser ou supprimer l'identifiant publicitaire dans les réglages d'Android.
+- **Ce que Guilded ne fait pas.** Guilded n'envoie à Google rien sur votre compte, votre guilde ou vos personnages, et
+  **Supprimer mes données** n'efface pas ce que Google détient.
 
 ### Durées de conservation
 

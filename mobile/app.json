@@ -1,10 +1,17 @@
 {
   "expo": {
     "owner": "kevincaron28",
-    "extra": { "eas": { "projectId": "ddda073f-f6bb-4e04-8a78-7ac343e03864" } },
+    "extra": {
+      "eas": {
+        "projectId": "ddda073f-f6bb-4e04-8a78-7ac343e03864"
+      },
+      "ads": {
+        "android": true
+      }
+    },
     "name": "Guilded",
     "slug": "guilded-mobile",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
@@ -88,6 +95,14 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#0b0c0b"
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-6948243189424271~3260674766",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511",
+          "delayAppMeasurementInit": true
         }
       ]
     ],

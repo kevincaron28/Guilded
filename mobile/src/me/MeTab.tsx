@@ -1,5 +1,5 @@
 import { errorText } from "../errors";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, Pressable, Text, View } from "react-native";
 import { classLabel, specClassLabel, t } from "../i18n";
 import type { GuildState } from "../useGuild";
@@ -15,6 +15,7 @@ import { PromotionCard } from "./PromotionCard";
 import { Wishlist } from "./Wishlist";
 import { DEFAULT_WEB_ORIGIN, DELETE_INFO_URL } from "../links";
 import { openRating, shareApp } from "../review";
+import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "../ads/consent";
 import { FeedbackScreen, HelpScreen, PrivacyScreen } from "./InfoScreens";
 import * as clashEntry from "../clash/entry";
 
@@ -84,6 +85,9 @@ type Info = "privacy" | "help" | "feedback";
 
 function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) => void }) {
   const lang = guild.lang;
+  // 0.8.0: Google asks for a way back to the ad consent choices where its consent form applies (EEA, UK and similar).
+  const [adChoices, setAdChoices] = useState(false);
+  useEffect(() => { let active = true; void adPrivacyOptionsRequired().then((required) => { if (active) setAdChoices(required); }); return () => { active = false; }; }, []);
   // 0.7.0 (Testers Community feedback): Help & FAQ, the privacy policy inside the app, Report a problem, Rate and Share.
   const row = (label: string, onPress: () => void, external = false) => <Pressable key={label} onPress={onPress} accessibilityRole={external ? "link" : "button"} accessibilityLabel={label} style={[common.textButton, linkRow, settingRow]}>
     <Text style={common.textButtonLabel}>{label}</Text>{external ? <Glyph name="external" /> : <Glyph name="next" />}
@@ -97,6 +101,7 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
     {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
     {row(t(lang, "rateApp"), () => void openRating(), true)}
     {row(t(lang, "shareApp"), () => void shareApp(lang))}
+    {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}
     <DeleteMyData guild={guild} />
   </>;
 }

@@ -10,6 +10,7 @@ import { backTarget, mobileRoute, notificationRoute, routeTarget, type GuildPart
 import { doubleBackToExit, setBackFallback, useBack } from "./src/useBack";
 import { countSession } from "./src/review";
 import { ErrorBoundary } from "./src/ErrorBoundary";
+import { AdBanner } from "./src/ads/AdBanner";
 import { setReportScreen } from "./src/crashReport";
 import { Intro } from "./src/Intro";
 import { markIntroSeen, readIntroSeen } from "./src/introSeen";
@@ -143,7 +144,8 @@ function GuildedApp() {
           : tab === "alerts" ? <AlertsTab guild={guild} onSignIn={() => setChosen("guild")} />
           : <NewsScreen origin={WEB_ORIGIN} lang={lang} />}
       </View>
-      <View style={[styles.nav, { paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
+      {guild.ready ? <AdBanner tab={tab} guildOpen={Boolean(guild.preview || (guild.session && !guild.session.personal))} intro={false} origin={WEB_ORIGIN} /> : null}
+      <View style={[styles.nav,{ paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
         {TABS.map((item) => {
           const on = tab === item.tab;
           return <Pressable key={item.tab} onPress={() => setChosen(item.tab)} accessibilityRole="tab" accessibilityLabel={t(lang, item.label)} accessibilityState={{ selected: on }} style={styles.navItem}>

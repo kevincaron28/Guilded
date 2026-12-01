@@ -12,6 +12,7 @@ import { writeMobileAssociations } from "./mobile-associations.mjs";
 import { deepenShallowClone } from "./git-history.mjs";
 import { buildDungeonThumbs } from "./dungeon-thumbs.mjs";
 import { CONSENT_SCRIPT } from "../worker/consent-script.mjs";
+import { ADS_TXT } from "../worker/ads.mjs";
 
 const guides = ["PRIVACY", "HOSTED_PILOT", "SUPPORT_GUILDED", "OWNER_WALKTHROUGH", "QUICK_START", "MEMBER_INSTALL", "DUNGEONS_GUIDE", "EPGP_GUIDE", "GUILD_OWNER_SETUP", "DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START"];
 // The public address written into canonical links, the sitemap and robots.txt (docs/plans/GUILDEDWOW_DOMAIN.md).
@@ -207,6 +208,9 @@ writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<ur
 // The ad consent banner as a plain file (25 Nov 2026): served by Cloudflare's static assets, it no longer runs the Worker on
 // every ad page view. Pages name it only while GUILDED_ADS is on (worker/ads.mjs withAds); the Worker keeps its own copy.
 writeFileSync(`${out}/consent.js`, CONSENT_SCRIPT);
+// app-ads.txt (1 Dec 2026): AdMob checks it on the developer website named on the Play listing (guildedwow.com) for the phone
+// app's banner. Same publisher line as ads.txt; the Worker answers it too.
+writeFileSync(`${out}/app-ads.txt`, ADS_TXT);
 // Crawl-delay (25 Nov 2026): every crawled leaderboard page is a Worker request (free plan: 100,000 a day) and crawlers made
 // a third of them. Bing, Yandex and most AI crawlers honour it; Google ignores it.
 writeFileSync(`${out}/robots.txt`, `User-agent: *\nCrawl-delay: 10\nAllow: /\nDisallow: /me\nDisallow: /me/\nDisallow: /auth/\nDisallow: /api/\nDisallow: /health\nDisallow: /owner\nDisallow: /owner/\nSitemap: ${origin}/sitemap.xml\nSitemap: ${origin}/recruitment/guilds/sitemap.xml\nSitemap: ${origin}/leaderboards/sitemap.xml\n`);

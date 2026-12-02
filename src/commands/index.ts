@@ -43,6 +43,7 @@ import { helpCommand } from "./help.js";
 import { dungeonCommand, dungeonOfficerCommand, executeDungeon, executeDungeonOfficer } from "./dungeon.js";
 import { dungeonAdminCommand, executeDungeonAdmin } from "./dungeon-admin.js";
 import { executeRaidKillsAdmin, raidKillsAdminCommand } from "./raid-kills-admin.js";
+import { boardsAdminCommand, executeBoardsAdmin } from "./public-boards-admin.js";
 import { dungeonScheduleCommand, executeDungeonSchedule } from "./dungeon-schedule.js";
 import { bugCommand, executeBug } from "./bugreport.js";
 import { faqCommand, executeFaq } from "./faq.js";
@@ -107,7 +108,9 @@ const setup = new MergedCommand("setup", `${BRAND.name} setup: guilds, imports, 
     { command: importHeldCommand, handler: executeImportHeld, as: "held" }
   ] },
   { group: "participation", description: "Discord participation: settings, coverage, nominations.", picks: picks(participationCommand, executeParticipation, same(["settings", "channels", "claims", "review", "reverse"])) },
-  { group: "tags", description: "Saved text snippets: create, replace or delete.", picks: picks(tagCommand, executeTag, same(["set", "delete"])) }
+  { group: "tags", description: "Saved text snippets: create, replace or delete.", picks: picks(tagCommand, executeTag, same(["set", "delete"])) },
+  // Public board corrections (board proof relax, 2 December 2026): /lead, /mod and /officer are at Discord's size limit.
+  { group: "boards", description: "Public boards: hide names, void runs.", picks: picks(boardsAdminCommand, executeBoardsAdmin, same(["list", "hide", "show", "void-run", "restore-run"])) }
 ]);
 
 const CRAFT_OFFICER: Record<string, string> = { "offer-setting": "offers", "posts-setting": "posts", "orders-setting": "orders", permissions: "permissions", "notify-setting": "notify" };

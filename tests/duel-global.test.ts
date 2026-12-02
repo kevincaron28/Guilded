@@ -395,11 +395,13 @@ describe("global duels: seasons from 13 November", () => {
   });
 });
 
-describe("global duels: a carried report is held until the other participant's own report agrees", () => {
+// Board proof relax (2 December 2026): a signed-in member's carry counts at once (tests/board-proof-relax.test.ts); these cover the held path a
+// bare device's carry (and a member over the daily allowance) still takes.
+describe("global duels: a device's carried report is held until the other participant's own report agrees", () => {
   const carried = (carrier: string, author: string) => ({ reporterKey: `install:carried|${carrier}|${author}`, carried: true });
   it("stores a carried duel held, uncounted and flagged, outside every ladder and every allowance", async () => {
     const { tx, duels } = fakeTx();
-    const out = await recordGlobalDuels(tx, carried("member:1", "aldric-kronos"), [rec()], NOW);
+    const out = await recordGlobalDuels(tx, carried("device:1", "aldric-kronos"), [rec()], NOW);
     expect(out).toMatchObject({ recorded: 1, held: 1, counted: 0 });
     expect(duels[0]).toMatchObject({ held: true, counted: false, holdFlags: ["c"] });
   });
@@ -422,12 +424,12 @@ describe("global duels: a carried report is held until the other participant's o
     await recordGlobalDuels(first.tx, carried("device:2", "brenna-kronos"), [rec({ side: "loser" })], NOW);
     expect(first.duels[0]).toMatchObject({ held: true, counted: false });
     const second = fakeTx();
-    await recordGlobalDuels(second.tx, carried("member:1", "aldric-kronos"), [rec()], NOW);
-    await recordGlobalDuels(second.tx, carried("member:1", "brenna-kronos"), [rec({ side: "loser" })], NOW);
+    await recordGlobalDuels(second.tx, carried("device:1", "aldric-kronos"), [rec()], NOW);
+    await recordGlobalDuels(second.tx, carried("device:1", "brenna-kronos"), [rec({ side: "loser" })], NOW);
     expect(second.duels[0]).toMatchObject({ held: true, counted: false });
     const third = fakeTx();
-    await recordGlobalDuels(third.tx, carried("member:1", "aldric-kronos"), [rec()], NOW);
-    await recordGlobalDuels(third.tx, carried("device:9", "brenna-kronos"), [rec({ side: "loser" })], NOW);
+    await recordGlobalDuels(third.tx, carried("device:9", "aldric-kronos"), [rec()], NOW);
+    await recordGlobalDuels(third.tx, carried("member:1", "brenna-kronos"), [rec({ side: "loser" })], NOW);
     expect(third.duels[0]!.held).toBe(true);
   });
   it("stops releasing for a member over the daily number of confirmations", async () => {
@@ -445,7 +447,7 @@ describe("global duels: a carried report is held until the other participant's o
   });
   it("does not release a duel that something else holds", async () => {
     const { tx, duels } = fakeTx();
-    await recordGlobalDuels(tx, carried("member:1", "aldric-kronos"), [rec()], NOW);
+    await recordGlobalDuels(tx, carried("device:1", "aldric-kronos"), [rec()], NOW);
     duels[0]!.holdFlags.push("x");
     await recordGlobalDuels(tx, { reporterKey: "member:m2" }, [rec({ side: "loser" })], NOW);
     expect(duels[0]).toMatchObject({ held: true, holdFlags: ["x"] });
@@ -461,10 +463,10 @@ describe("global duels: what a carried report cannot do", () => {
     await recordGlobalDuels(tx, carried("device:2", "brenna-kronos"), [rec({ side: "loser" })], NOW);
     expect(duels[0]).toMatchObject({ held: true, counted: false });
   });
-  it("is not released when one member carried both sides and a second member repeated one of them", async () => {
+  it("is not released when one device carried both sides and a member repeated one of them", async () => {
     const { tx, duels } = fakeTx();
-    await recordGlobalDuels(tx, carried("member:1", "aldric-kronos"), [rec()], NOW);
-    await recordGlobalDuels(tx, carried("member:1", "brenna-kronos"), [rec({ side: "loser" })], NOW);
+    await recordGlobalDuels(tx, carried("device:1", "aldric-kronos"), [rec()], NOW);
+    await recordGlobalDuels(tx, carried("device:1", "brenna-kronos"), [rec({ side: "loser" })], NOW);
     await recordGlobalDuels(tx, carried("member:2", "aldric-kronos"), [rec()], NOW);
     expect(duels[0]!.held).toBe(true);
   });

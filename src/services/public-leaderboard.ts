@@ -43,7 +43,7 @@ import { ADDON_SHOWS_RATING, DUEL_RULES, duelRuleLines, ratingRuleLines } from "
 import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName, seasonOf, showChange } from "./duel-rating.js";
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
-import { buildGlobalBoard, characterKey as duelKey, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
+import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
 import { emptyPvp, guildPvpPanel, loadPvpData, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
@@ -495,7 +495,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const [rows, excluded, open, hiddenMembers, optedOut] = await Promise.all([
         database.publicDuel.findMany({ where: { gameEdition: edition, counted: true, held: false }, orderBy: { endedAt: "desc" }, take: 50_000,
           select: { winnerKey: true, loserKey: true, winnerName: true, loserName: true, winnerRealm: true, loserRealm: true, winnerClass: true, loserClass: true, winnerLevel: true, loserLevel: true, winnerGuild: true, loserGuild: true,
-            winnerMemberId: true, loserMemberId: true, endedAt: true, reason: true, zone: true, durationSec: true, reports: { select: { reporterCharacterKey: true, deviceId: true, guildId: true } } } }),
+            winnerMemberId: true, loserMemberId: true, endedAt: true, reason: true, zone: true, durationSec: true, reports: { select: { reporterCharacterKey: true, reporterKey: true, deviceId: true, guildId: true } } } }),
         database.publicDuelExclusion.findMany({ select: { deviceId: true }, take: 5_000 }),
         database.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true }, take: 5_000 }),
         database.member.findMany({ where: { OR: [{ raceHidden: true }, { isTest: true }] }, select: { id: true }, take: 20_000 }),
@@ -506,7 +506,8 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       return rows.reverse().flatMap((row): GlobalDuel[] => {
         if ((row.winnerMemberId && hidden.has(row.winnerMemberId)) || (row.loserMemberId && hidden.has(row.loserMemberId))) return [];
         // A report counts when its device is not excluded and, for a guild server, that server shows public pages (a standalone addon has no server).
-        const valid = row.reports.filter((report) => !(report.deviceId && out.has(report.deviceId)) && (!report.guildId || allowed.has(report.guildId)));
+        // An exclusion names a device id, or a reporter ("member:<id>"), which also covers the duels that member's companion carried.
+        const valid = row.reports.filter((report) => !(report.deviceId && out.has(report.deviceId)) && !duelReporterExcluded(out, report.reporterKey) && (!report.guildId || allowed.has(report.guildId)));
         if (!valid.length) return [];
         const reporters = [...new Set(valid.map((report) => report.reporterCharacterKey))];
         const confirmed = reporters.includes(row.winnerKey) && reporters.includes(row.loserKey);
@@ -554,8 +555,17 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const seen = observedGuilds.get(guildId);
       const hiding = await hiddenNow();
       if (seen) return [...seen.characters].filter(([name, realm]) => !isHiddenPlayer(hiding, name, realm)).map(([name, realm]) => characterKey(name, realm, currentEdition()));
-      const rows = await database.character.findMany({ where: { member: { guildId, status: "ACTIVE", ...(hiding.users.size ? { discordUserId: { notIn: [...hiding.users] } } : {}) } }, select: { name: true, realm: true, gameEdition: true }, take: 5_000 });
-      return rows.map((row) => characterKey(row.name, row.realm, row.gameEdition ?? "forever"));
+      const [rows, reported] = await Promise.all([
+        database.character.findMany({ where: { member: { guildId, status: "ACTIVE", ...(hiding.users.size ? { discordUserId: { notIn: [...hiding.users] } } : {}) } }, select: { name: true, realm: true, gameEdition: true }, take: 5_000 }),
+        // Board proof relax (2 December 2026): the guild's in-game roster as its members' addons read it (GuildRosterEntry) counts too, so a
+        // guildmate who never linked a character (no companion, addon only, or no addon at all) still scores for the guild. Reported, not confirmed:
+        // the roster comes from a signed-in member's upload of this very server, never from a bare device.
+        typeof database.guildRosterEntry?.findMany === "function"
+          ? database.guildRosterEntry.findMany({ where: { guildId, gameEdition: currentEdition(), inGuild: true }, select: { name: true }, take: 5_000 }).catch(() => [] as { name: string }[])
+          : Promise.resolve([] as { name: string }[])
+      ]);
+      return [...new Set([...rows.map((row) => characterKey(row.name, row.realm, row.gameEdition ?? "forever")),
+        ...reported.filter((row) => !isHiddenPlayer(hiding, row.name, "")).map((row) => characterKey(row.name, "", currentEdition()))])];
     },
     async guildRuns(guildId, query) {
       const seen = observedGuilds.get(guildId);

@@ -131,6 +131,15 @@ export interface DuelSource {
 }
 /** The carrier behind a carried report's reporterKey ("install:carried|<carrier>|<author>"), or null for any other reporter. */
 export const carrierOfReporter = (reporterKey: string): string | null => reporterKey.startsWith("install:carried|") ? (reporterKey.split("|")[1] ?? "") : null;
+/**
+ * Whether the owner excluded this reporter (PublicDuelExclusion): its key ("member:<id>") or, for a carried report, its carrier ("member:<id>" or
+ * "device:<id>"). A device's own reports are matched by PublicDuelExclusion.deviceId as before.
+ */
+export function duelReporterExcluded(excluded: ReadonlySet<string>, reporterKey: string | null | undefined): boolean {
+  if (!reporterKey || !excluded.size) return false;
+  const carrier = carrierOfReporter(reporterKey);
+  return excluded.has(reporterKey) || (!!carrier && (excluded.has(carrier) || (carrier.startsWith("device:") && excluded.has(carrier.slice(7)))));
+}
 export interface GlobalImportResult { recorded: number; counted: number; capped: number; confirmed: number; rejected: number; replays: number; excluded: boolean; held: number }
 
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);
@@ -141,6 +150,10 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
   const result: GlobalImportResult = { recorded: 0, counted: 0, capped: 0, confirmed: 0, rejected: 0, replays: 0, excluded: false, held: 0 };
   if (!rows.length) return result;
   if (source.deviceId && await tx.publicDuelExclusion.findUnique({ where: { deviceId: source.deviceId }, select: { deviceId: true } })) return { ...result, rejected: rows.length, excluded: true };
+  // An excluded member, or an excluded carrier of a carried record (the owner's /guilded-boards exclude).
+  const carrierKey = carrierOfReporter(source.reporterKey);
+  const exclusionKeys = [...new Set([source.reporterKey, ...(carrierKey ? [carrierKey, carrierKey.startsWith("device:") ? carrierKey.slice(7) : ""] : [])].filter(Boolean))];
+  if (typeof tx.publicDuelExclusion.findFirst === "function" && await tx.publicDuelExclusion.findFirst({ where: { deviceId: { in: exclusionKeys } }, select: { deviceId: true } })) return { ...result, rejected: rows.length, excluded: true };
   const parsed = rows.slice(0, GLOBAL_LIMITS.maxRows).flatMap(row => { const p = externalDuelSchema.safeParse(row); return p.success ? [p.data] : []; });
   result.rejected += rows.length - parsed.length;
   parsed.sort((a, b) => a.at - b.at);
@@ -237,18 +250,25 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
       tx.publicDuel.count({ where: { gameEdition: edition, pairKey: pair, dayKey: day, counted: true } }),
       tx.publicDuelReport.count({ where: { reporterKey: source.reporterKey, dayKey: day, duel: { counted: true, gameEdition: edition } } })
     ]);
-    // A carried duel is stored uncounted (it takes no daily allowance) until it is released.
-    const counted = !source.carried && pairCount < DUEL_RULES.pairDailyCap && reporterCount < DUEL_RULES.reporterDailyCap;
+    // Board proof relax (2 December 2026, docs/plans/BOARD_PROOF_RELAX_2026-12-02.md): a duel carried by a SIGNED-IN member's companion counts at
+    // once, like the author's own report, within the carrier's daily allowance (carriedConfirmationsPerDay). A bare device's carry stays held
+    // until the other side's own report (one person can register many devices: audit 2 December, finding #3).
+    const carrier = source.carried ? carrierOfReporter(source.reporterKey) : null;
+    const memberCarried = !!carrier && carrier.startsWith("member:") && await tx.publicDuelReport.count({ where: { reporterKey: { startsWith: `install:carried|${carrier}|` },
+      reportedAt: { gte: new Date(now.getTime() - 86_400_000) }, duel: { held: false } } }) < integrityConfig().carriedConfirmationsPerDay;
+    const carriedHold = !!source.carried && !memberCarried;
+    // A held carried duel is stored uncounted (it takes no daily allowance) until it is released.
+    const counted = !carriedHold && pairCount < DUEL_RULES.pairDailyCap && reporterCount < DUEL_RULES.reporterDailyCap;
     await tx.publicDuel.create({ data: {
       gameEdition: edition, winnerKey, loserKey, winnerName: wf.name, winnerRealm: w.realm, loserName: lf.name, loserRealm: l.realm,
       winnerClass: cleanText(d.winnerClass, 30) || null, loserClass: cleanText(d.loserClass, 30) || null, winnerLevel: d.winnerLevel ?? null, loserLevel: d.loserLevel ?? null,
       winnerGuild, loserGuild, winnerMemberId: source.winnerMemberId ?? null, loserMemberId: source.loserMemberId ?? null,
       zone: cleanText(d.zone) || null, endedAt, durationSec: d.durationSec || null, reason: d.reason, counted, pairKey: pair, dayKey: day,
-      held: held || contradicted || !!source.carried, holdFlags: [...flags, ...(contradicted ? ["x"] : []), ...(source.carried ? ["c"] : [])],
+      held: held || contradicted || carriedHold, holdFlags: [...flags, ...(contradicted ? ["x"] : []), ...(carriedHold ? ["c"] : [])],
       reports: { create: [{ reporterKey: source.reporterKey, reporterCharacterKey, deviceId: source.deviceId ?? null, guildId: source.guildId ?? null, dayKey: day, seq: d.seq ?? null, nonce: d.nonce ?? null, chain: d.chain ?? null, ...(d.evidence ? { evidence: d.evidence } : {}) }] }
     } });
     result.recorded++;
-    if (held || contradicted || source.carried) result.held++;
+    if (held || contradicted || carriedHold) result.held++;
     if (counted) result.counted++; else result.capped++;
   }
   return result;

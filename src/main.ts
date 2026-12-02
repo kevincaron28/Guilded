@@ -143,6 +143,7 @@ import { remindSeason2 } from "./services/season2-reminder.js";
 import { finalizeClosingSeasons } from "./services/dungeon-admin.js";
 import { executeOwnerProbes, OWNER_PROBES_COMMAND, ownerProbesCommand } from "./commands/owner-probes.js";
 import { executeOwnerRaidKills, OWNER_RAID_KILLS_COMMAND, ownerRaidKillsCommand } from "./commands/raid-kills-admin.js";
+import { executeOwnerBoards, OWNER_BOARDS_COMMAND, ownerBoardsCommand } from "./commands/public-boards-admin.js";
 import { executeOwnerPreviews, handleItemPreviewButton, OWNER_PREVIEWS_COMMAND, ownerPreviewsCommand } from "./commands/owner-previews.js";
 import { ITEM_PREVIEW_PREFIX } from "./services/item-preview-step0.js";
 import { handlePreviewMessage } from "./services/item-preview.js";
@@ -1244,6 +1245,10 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     await executeOwnerPreviews(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
   }
+  if (interaction.commandName === OWNER_BOARDS_COMMAND) {
+    await executeOwnerBoards(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
+    return;
+  }
   if (interaction.commandName === OWNER_RAID_KILLS_COMMAND) {
     await executeOwnerRaidKills(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
@@ -1278,7 +1283,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
 // The bot owner's /guilded-season exists only in the home server (DISCORD_GUILD_ID).
 async function registerCommands(guildId: string, body: unknown[] = commands.map((command) => command.toJSON())): Promise<void> {
   const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
-  const full = [...body, ...(guildId === config.DISCORD_GUILD_ID ? [ownerSeasonCommand.toJSON(), ownerPreviewsCommand.toJSON(), ownerProbesCommand.toJSON(), ownerRaidKillsCommand.toJSON()] : []), ...(guildId === config.OWNER_CONSOLE_GUILD_ID ? [ownerConsoleCommand.toJSON()] : [])];
+  const full = [...body, ...(guildId === config.DISCORD_GUILD_ID ? [ownerSeasonCommand.toJSON(), ownerPreviewsCommand.toJSON(), ownerProbesCommand.toJSON(), ownerRaidKillsCommand.toJSON(), ownerBoardsCommand.toJSON()] : []), ...(guildId === config.OWNER_CONSOLE_GUILD_ID ? [ownerConsoleCommand.toJSON()] : [])];
   await rest.put(Routes.applicationGuildCommands(config.DISCORD_CLIENT_ID, guildId), { body: full });
 }
 

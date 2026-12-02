@@ -744,4 +744,15 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Void a raid kill": "Annuler une victoire en raid",
   "Code from the list": "Code tiré de la liste",
   "Restore a voided kill": "Rétablir une victoire annulée",
+  // /setup boards (board proof relax, 2 December 2026)
+  "Public boards: hide names, void runs.": "Classements publics : masquer des noms, annuler des donjons.",
+  "Hide a roster name": "Masquer un nom de l'effectif",
+  "Show a name again": "Réafficher un nom",
+  "Take a run off": "Retirer un donjon",
+  "Bring a run back": "Rétablir un donjon",
+  "Run address": "Adresse du donjon",
+  "Why": "Pourquoi",
+  "Names this server hid": "Noms masqués par ce serveur",
+  "Show a hidden name again": "Réafficher un nom masqué",
+  "Bring a voided run back": "Rétablir un donjon annulé",
 };

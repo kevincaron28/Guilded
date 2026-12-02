@@ -2523,6 +2523,23 @@ model PublicProfileHidden {
   hiddenAt      DateTime @default(now())
 }
 
+/// A character an officer (their own server's roster) or the bot owner took off every public page (/setup boards, /guilded-boards):
+/// it reads like a hidden profile (anonymous placeholder in runs and duels, gone from rosters and boards). `nameKey` is the lower-case
+/// name, `realmKey` the realm's letters and digits ('' = any realm). `guildId` is the officer's server, null for the owner.
+model PublicBoardHide {
+  id       String   @id @default(cuid())
+  nameKey  String
+  realmKey String   @default("")
+  name     String
+  guildId  String?
+  reason   String   @default("")
+  hiddenBy String
+  hiddenAt DateTime @default(now())
+
+  @@unique([nameKey, realmKey])
+  @@index([guildId])
+}
+
 /// A Discord user who keeps their guild bank donations off Discord and the phone app (/character privacy). One row per user, so it
 /// covers every linked character, also ones linked later (bank-donor-privacy.ts). The bank transactions themselves are unchanged.
 model BankDonationHidden {
@@ -2898,7 +2915,8 @@ model PublicRun {
   season        String
   // Rated route: the map id, or "189:<wing>" for Scarlet Monastery (public-score.ts).
   routeKey      String?
-  // ACCEPTED (shown) or DISPUTED (uploads disagree: hidden until the owner looks).
+  // ACCEPTED (shown), DISPUTED (uploads disagree: hidden until the owner looks) or VOIDED (an officer or the owner took it off the
+  // public boards with /setup boards or /guilded-boards; a later upload never brings it back).
   status        String   @default("ACCEPTED")
   // Different uploaders (players or guilds) whose upload agreed with this run.
   confirmations Int      @default(1)
@@ -4327,6 +4345,7 @@ model PublicDuelReport {
 
 // A device whose duel reports no longer count (owner decision per device; ratings are recomputed without them).
 model PublicDuelExclusion {
+  // A companion device id, or a reporter key ("member:<id>"; "device:<id>" for a carrier) the owner excluded with /guilded-boards.
   deviceId  String   @id
   note      String   @default("")
   createdAt DateTime @default(now())

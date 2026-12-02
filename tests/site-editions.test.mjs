@@ -99,7 +99,7 @@ describe('website refresh', () => {
     expect(home).toContain('<meta name="twitter:card" content="summary_large_image">');
     expect([...home.matchAll(/<img src="([^"]+)"/g)].map(match => match[1]).filter(src => src.endsWith('.png'))).toEqual([]);
     expect(page('docs/QUICK_START.html')).toContain('images/social/guilded-card.png');
-    expect(page('editions/forever/index.html')).toContain('href="../../favicon.png"');
+    expect(page('editions/forever/index.html')).toContain('href="/favicon.png"');
   });
 
   it('adds the Cloudflare beacon and its policy only when a beacon token is configured', () => {

@@ -57,7 +57,6 @@
     "run_worker_first": [
       "/",
       "/robots.txt",
-      "/ads.txt",
       "/start",
       "/start/",
       "/guides",
@@ -103,7 +102,11 @@
       "/creator/*",
       "/index",
       "/index.html",
-      "/creator"
+      "/creator",
+      "!/docs/images/*",
+      "!/creator/assets/*",
+      "!/creator/*.css",
+      "!/creator/*.js"
     ],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"

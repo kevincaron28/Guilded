@@ -21,6 +21,7 @@ local function db() return ns.getDb and ns.getDb() end
 local DAY = 86400
 local MAX_ROWS = 12
 local ALT_ROWS = 6
+local NEW_ROWS = 4
 module.MAX_TRIES = 3 -- unverified attempts per member and session before the panel stops offering one-click retries
 local lastScan, lastUpdate = -1000, -1000
 local tried = {} -- character key -> attempts this session; cleared when the roster verified the promotion
@@ -108,7 +109,8 @@ local function requirementLine(rule)
 end
 module.requirementLine = function() return requirementLine(module.rule()) end
 
--- Remember when each member's current rank was first seen on this roster. A changed rank starts over.
+-- Remember when each member's current rank was first seen on this roster. A changed rank starts over, except a move out of
+-- an alt rank into a real rank (2 Dec 2026): a new member who landed in the Alt rank keeps the date they joined.
 function module.observe()
   local tools = ns.rosterTools
   if not tools or not tools.authorized() then return end
@@ -118,7 +120,10 @@ function module.observe()
   local at = nowSeconds()
   for key, row in pairs(snapshot.rows) do
     local seen = d.rankSince[key]
-    if not seen or seen.rank ~= row.rankName then d.rankSince[key] = { rank = row.rankName, since = at } end
+    if not seen or seen.rank ~= row.rankName then
+      local keep = seen and type(seen.since) == "number" and tools.isAltRank(seen.rank) and not tools.isAltRank(row.rankName)
+      d.rankSince[key] = { rank = row.rankName, since = keep and seen.since or at }
+    end
   end
   for key in pairs(d.rankSince) do if not snapshot.rows[key] then d.rankSince[key] = nil end end
 end
@@ -236,6 +241,55 @@ local function altKeys(snapshot)
   for _, s in ipairs(module.swaps()) do keys[s.to.key] = true; keys[s.from.key] = true end
   return keys
 end
+
+-- ----- new members in the Alt rank (owner, 2 Dec 2026) ----------------------------------------------------------
+-- WoW puts every invite in the lowest rank; in a guild whose lowest rank is Alt, new members land there and the rule (which
+-- starts at the rule's rank, "Initiate") never saw them. The bot lists them in `newMembers`: a character at an alt rank that
+-- is a member's main or only character in the guild, or an unclaimed roster character. Real alts (a main in the guild) are
+-- never in it. The panel offers to move each one up to the rule's starting rank (on WoW Forever: copy /gpromote, once per
+-- rank). Only rows still at an alt rank (isAltRank), below the officer ranks and the acting officer, not on the bot's alt
+-- list and without a note that says alt. Their days count from joining (module.observe and the bot keep the date).
+local function fromRankIndex(snapshot)
+  local want = tostring(module.rule().fromRank or ""):lower()
+  for i = 0, (snapshot.ranks or 1) - 1 do
+    local n = snapshot.rankNames and snapshot.rankNames[i + 1]
+    if type(n) == "string" and n:lower() == want then return i end
+  end
+end
+function module.newMembers()
+  local f, tools = feed(), ns.rosterTools
+  local out = {}
+  if not f or type(f.newMembers) ~= "table" or not tools or not tools.authorized() or not tools.isAltRank then return out end
+  local snapshot = tools.snapshot(); if not snapshot then return out end
+  local officer, target, alts, at = officerMax(), fromRankIndex(snapshot), altMap(), nowSeconds()
+  for _, e in ipairs(f.newMembers) do
+    local row = type(e) == "table" and type(e.name) == "string" and snapshot.rows[bare(e.name) or e.name]
+    if row and row.key ~= snapshot.actor.key and tools.isAltRank(row.rankName) and row.rank > snapshot.actor.rank and row.rank > officer
+      and not officerNamed(row.rankName) and alts[row.key] == nil and not noteSaysAlt(row.public) and not noteSaysAlt(row.officer) then
+      local dest = target
+      if dest == nil or dest >= row.rank then dest = tools.promoteTarget(snapshot, row) end
+      if dest > snapshot.actor.rank and dest > officer and not tools.isAltRank(snapshot.rankNames and snapshot.rankNames[dest + 1]) then
+        local m = marks()[row.key]
+        local copied = m ~= nil and m.from == row.rank and m.to == dest and at - (m.at or 0) <= COPY_DAYS * DAY
+        if not (copied and m.done) then
+          local days = tonumber(e.days)
+          out[#out + 1] = { key = row.key, name = row.name, display = row.display, rank = row.rankName, rankIndex = row.rank, target = dest,
+            steps = math.max(1, row.rank - dest), days = days and math.max(0, math.floor(days)) or nil, readyAfter = e.ready == true, copied = copied, newMember = true }
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b) if (a.days or -1) ~= (b.days or -1) then return (a.days or -1) > (b.days or -1) end return a.display < b.display end)
+  return out
+end
+local function newMemberText(item)
+  local text = item.days and string.format(L("%s - %d days in the guild"), item.display, item.days) or string.format(L("%s - no Discord link"), item.display)
+  if item.readyAfter then text = text .. " - " .. L("ready for the next rank after the move") end
+  if item.steps and item.steps > 1 then text = text .. " - " .. string.format(L("%d steps"), item.steps) end
+  if item.copied then text = text .. " - " .. L("copied, waiting") end
+  return text
+end
+module.newMemberText = newMemberText
 
 local ALT_MANUAL_LINE = "Copy the command, paste it in chat and press Enter, once per rank. The list updates when the roster changes."
 -- One rank change, one click: the same reviewed path a promotion uses (fresh roster, permission check, audit, verification,
@@ -617,6 +671,11 @@ function module.text()
   for _, row in ipairs(module.waiting()) do
     lines[#lines + 1] = waitingText(row)
   end
+  local news = module.newMembers()
+  if #news > 0 then
+    lines[#lines + 1] = string.format(L("New members in the Alt rank -> move to %s"), tostring(module.rule().fromRank))
+    for _, item in ipairs(news) do lines[#lines + 1] = newMemberText(item) .. "  " .. module.promoteLine(item) end
+  end
   return table.concat(lines, "\n")
 end
 
@@ -631,6 +690,7 @@ function module.updateAlert()
   local count = 0
   if tools and ns.isOfficer and ns.isOfficer() and tools.authorized() and module.alertEnabled() and feed() and outOfCombat() then
     count = module.actionable()
+    for _, item in ipairs(module.newMembers()) do if not item.copied then count = count + 1 end end
   end
   if count == 0 or dismissedAt == count then
     if alert then alert:Hide() end
@@ -659,7 +719,7 @@ end
 
 -- ----- the panel ---------------------------------------------------------------
 
-local window, rows, altRows = nil, {}, {}
+local window, rows, altRows, newRows = nil, {}, {}, {}
 local PANEL_W, LABEL_W, BUTTON_X = 540, 340, 370
 -- One line per row, cut with "..." when it is too long; the full text shows in a tooltip on hover.
 local function oneLine(label)
@@ -744,7 +804,28 @@ function module.refresh()
   for i = 1, MAX_ROWS do if rows[i].label:IsShown() then visible = i end end
   local moreY = -126 - visible * 26
   window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, moreY)
-  local altTop = moreY - 22
+  -- New members in the Alt rank (2 Dec 2026): their own section, between the promotion rows and the alts.
+  local news = ready and module.newMembers() or {}
+  local newShown = math.min(#news, NEW_ROWS)
+  local newTop = moreY - 22
+  window.newHead:ClearAllPoints(); window.newHead:SetPoint("TOPLEFT", 18, newTop)
+  window.newHead:SetText(#news > 0 and string.format(L("New members in the Alt rank -> move to %s"), tostring(module.rule().fromRank)) or "")
+  for i = 1, NEW_ROWS do
+    local row, item, y = newRows[i], news[i], newTop - 18 - (i - 1) * 26
+    row.label:ClearAllPoints(); row.label:SetPoint("TOPLEFT", 18, y - 2)
+    row.button:ClearAllPoints(); row.button:SetPoint("TOPLEFT", BUTTON_X, y)
+    if item then
+      row.label:SetText(newMemberText(item))
+      row.button:SetText(manual and L("Copy command") or L("Move up"))
+      row.item = item; row.label:Show(); row.button:Show()
+    else row.item = nil; row.label:Hide(); row.button:Hide() end
+  end
+  local afterNew = moreY
+  if newShown > 0 then afterNew = newTop - 20 - newShown * 26 end
+  window.newMore:ClearAllPoints(); window.newMore:SetPoint("TOPLEFT", 18, afterNew)
+  window.newMore:SetText(#news > NEW_ROWS and string.format(L("+%d more new members"), #news - NEW_ROWS) or "")
+  if #news > NEW_ROWS then afterNew = afterNew - 16 end
+  local altTop = afterNew - 22
   local altShown = math.min(#entries, ALT_ROWS)
   window.altHead:ClearAllPoints(); window.altHead:SetPoint("TOPLEFT", 18, altTop)
   for i = 1, ALT_ROWS do
@@ -768,7 +849,7 @@ function module.open()
   tools.requestRoster()
   if window then window:Show(); if window.Raise then window:Raise() end; module.refresh(); if ns.util and ns.util.placeBeside then ns.util.placeBeside(window) end; return end
   local f = CreateFrame("Frame", "GuildedPromotionPanel", UIParent, "BasicFrameTemplateWithInset")
-  window = f; f:SetSize(PANEL_W, 250 + MAX_ROWS * 26 + ALT_ROWS * 26); f:SetPoint("CENTER");
+  window = f; f:SetSize(PANEL_W, 290 + MAX_ROWS * 26 + NEW_ROWS * 26 + ALT_ROWS * 26); f:SetPoint("CENTER");
   -- Above the Roster admin window (DIALOG), which opens this panel: at the default strata it opened behind it.
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
  f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
@@ -824,8 +905,35 @@ function module.open()
     row.done:Hide()
     rows[i] = row
   end
+  -- New members in the Alt rank (2 Dec 2026): one button per row, the same copy (Forever) or reviewed rank change as a promotion.
+  local newTop = -150 - MAX_ROWS * 26
+  f.newHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.newHead:SetPoint("TOPLEFT", 18, newTop); f.newHead:SetWidth(PANEL_W - 40); f.newHead:SetJustifyH("LEFT")
+  for i = 1, NEW_ROWS do
+    local y = newTop - 18 - (i - 1) * 26
+    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetPoint("TOPLEFT", 18, y - 2); label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label)
+    local button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    button:SetPoint("TOPLEFT", BUTTON_X, y); button:SetSize(90, 22); button:SetText(L("Copy command"))
+    local row = { label = label, button = button }
+    button:SetScript("OnClick", function()
+      local item = row.item; if not item then return end
+      if f.manual then
+        local _, message = module.copyPromote(item)
+        f.status:SetText(message or "")
+        module.refresh()
+        return
+      end
+      local ok, message = module.changeRank(item.name, item.target)
+      f.status:SetText(message or "")
+      if ok then button:Hide() else module.refresh() end
+    end)
+    newRows[i] = row
+  end
+  f.newMore = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  f.newMore:SetPoint("TOPLEFT", 18, newTop - 20 - NEW_ROWS * 26); f.newMore:SetWidth(PANEL_W - 40); f.newMore:SetJustifyH("LEFT")
   -- Alts and main changes (20 Nov 2026).
-  local altTop = -150 - MAX_ROWS * 26
+  local altTop = -150 - MAX_ROWS * 26 - 40 - NEW_ROWS * 26
   f.altHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.altHead:SetPoint("TOPLEFT", 18, altTop); f.altHead:SetWidth(PANEL_W - 40); f.altHead:SetJustifyH("LEFT")
   for i = 1, ALT_ROWS do

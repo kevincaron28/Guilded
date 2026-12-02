@@ -11,6 +11,10 @@ import { enqueueDiscordJob } from "./discord-jobs.js";
 import { promotionCard } from "./card-promotion.js";
 import { textlessEmbed } from "./card-only.js";
 import { guildChannelLikes, guildPostable, wowChatChannel, type ChannelLike, type Postable, type WowChatDb } from "./wow-chat.js";
+import { isAltRank, keepsDate } from "./alt-rank.js";
+
+// The alt-rank rule lives in alt-rank.ts (no Discord or config imports, so guild-data.ts can use it); re-exported for existing callers.
+export { ALT_RANK_NAMES, isAltRank, keepsDate } from "./alt-rank.js";
 
 // 8.5 track C5: the promotion panel. Officers set a rule (default: in Discord, a linked character at rank "Initiate"
 // for 7+ days, optional minimum level). The bot computes "Ready to promote" and "Not in Discord yet". Read-only:
@@ -53,21 +57,15 @@ export interface PromotionPlan {
   swaps: PromotionSwap[];
   /** Members whose main is not in the guild (left, or no rank seen): nothing is suggested for their other characters. */
   mainAway: { displayName: string; main: string }[];
+  /** New members who landed in the Alt rank (owner, 2 Dec 2026): WoW puts every invite in the lowest rank, which is Alt in
+   *  Québec Gold. The officer moves them to the starting rank; their days count from when they joined (newMemberInAltRank). */
+  newMembers: PromotionNewMember[];
 }
+export interface PromotionNewMember { /** null for an unclaimed roster character. */ displayName: string | null; character: string; /** The in-game roster name (addonName). */ addon?: string | undefined; level: number | null;
+  /** Days in the guild (since the Alt rank was first seen, or the join in the game's log); null when unknown (unclaimed). */ days: number | null;
+  /** Every condition of the rule except the rank holds: once moved, the member is ready for the next rank at once. */ readyAfterMove: boolean }
 export interface PromotionAlt { displayName: string; character: string; /** The in-game roster name (addonName). */ addon?: string | undefined; main: string; rankName: string }
 export interface PromotionSwap { discordUserId: string; displayName: string; newMain: string; newAddon?: string | undefined; newRankName: string; oldMain: string; oldAddon?: string | undefined; /** The rank the old main holds now, which the new main should get. */ oldRankName: string }
-
-/**
- * Owner rule (16 Nov 2026): the Alt rank is never promoted. Rank names that mean "alt character", English and French,
- * compared without case or accents: Alt, Alts, Alt (...), Reroll, Rerolls, Re-roll, Twink. The addon keeps a copy
- * of this list (RosterTools.lua, isAltRank); tests/promotion.test.ts and tests/lua/promotion-rework.test.ts pin both.
- */
-export const ALT_RANK_NAMES = ["alt", "alts", "reroll", "rerolls", "re-roll", "re-rolls", "twink", "twinks"] as const;
-export function isAltRank(rankName: string | null | undefined): boolean {
-  if (!rankName) return false;
-  const plain = rankName.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
-  return ALT_RANK_NAMES.some((name) => plain === name || (plain.startsWith(name) && !/^[a-z]/.test(plain.slice(name.length))));
-}
 
 const same = (a: string | null, b: string) => a !== null && a.trim().toLowerCase() === b.trim().toLowerCase();
 const DAY = 86_400_000;
@@ -88,6 +86,26 @@ const OFFICER_NAME = /guild\s*master|\bgm\b|co-?gm|officer|officier|\bchief\b|\b
 export function isOfficerLevel(rankName: string | null | undefined, rankIndex: number | null | undefined): boolean {
   return rankIndex == null || rankIndex <= OFFICER_MAX_RANK_INDEX || OFFICER_NAME.test(rankName ?? "");
 }
+/** Officer level by what is known (a missing rank index does not count): for rows the bot may suggest moving UP out of an alt rank. */
+function knownOfficerLevel(rankName: string | null | undefined, rankIndex: number | null | undefined): boolean {
+  return (rankIndex != null && rankIndex <= OFFICER_MAX_RANK_INDEX) || OFFICER_NAME.test(rankName ?? "");
+}
+
+/**
+ * New member in the Alt rank (owner, 2 Dec 2026). WoW puts every invite in the lowest rank; in a guild whose lowest rank is
+ * an Alt rank, new members land there and the rule (which starts at "Initiate") never saw them. A member's character at an
+ * alt rank is a new member when every in-guild character of that member is at an alt rank and the character is the member's
+ * main, or their only character in the guild. A member with any character at a real rank is an established member: their
+ * alt-rank characters are real alts (or a main change, planAlts) and stay as they are. Officer-level characters never count.
+ * The addon follows the bot's `newMembers` list (Promotion.lua).
+ */
+export function newMemberInAltRank<C extends { rankName: string | null; rankIndex?: number | null; rankAt: Date | null; isMain: boolean }>(characters: readonly C[], now: number): C | undefined {
+  const here = characters.filter((c) => c.rankName !== null && c.rankAt !== null && now - c.rankAt.getTime() <= RANK_MAX_AGE_MS);
+  if (!here.length || here.some((c) => !isAltRank(c.rankName))) return undefined;
+  const pick = here.find((c) => c.isMain) ?? (here.length === 1 ? here[0] : undefined);
+  return pick && !knownOfficerLevel(pick.rankName, pick.rankIndex) ? pick : undefined;
+}
+
 export function planAlts(people: readonly PromotionPerson[], now: number): Pick<PromotionPlan, "alts" | "swaps" | "mainAway"> {
   const out: Pick<PromotionPlan, "alts" | "swaps" | "mainAway"> = { alts: [], swaps: [], mainAway: [] };
   const inGuild = (c: PromotionCharacter) => c.rankName !== null && c.rankAt !== null && now - c.rankAt.getTime() <= RANK_MAX_AGE_MS;
@@ -113,12 +131,24 @@ export function planAlts(people: readonly PromotionPerson[], now: number): Pick<
 export function planPromotions(input: { people: readonly PromotionPerson[]; unclaimed: readonly { name: string; addon?: string | undefined; displayName?: string | null; level: number | null; rankName: string | null; rankAt: Date | null }[]; rule: PromotionRule; now?: Date }): PromotionPlan {
   const now = (input.now ?? new Date()).getTime();
   const fresh = (at: Date | null) => at !== null && now - at.getTime() <= RANK_MAX_AGE_MS;
-  const plan: PromotionPlan = { ready: [], left: [], unclaimed: [], waiting: [], ...planAlts(input.people, now) };
+  const plan: PromotionPlan = { ready: [], left: [], unclaimed: [], waiting: [], newMembers: [], ...planAlts(input.people, now) };
   const swapped = new Set(plan.swaps.map((w) => w.discordUserId));
   // Never promote out of an alt rank, whatever the rule says.
   if (isAltRank(input.rule.fromRank)) return plan;
+  const key = (n: string | undefined) => cleanCharacterName(n ?? "").trim().toLowerCase();
+  const linkedNames = new Set(input.people.flatMap((p) => p.characters.flatMap((c) => [key(c.name), key(c.addon)])).filter(Boolean));
   for (const person of input.people) {
     if (swapped.has(person.discordUserId)) continue; // the swap suggestion replaces any promotion for this member
+    const joined = newMemberInAltRank(person.characters, now);
+    if (joined) {
+      // Their days count from joining: observeRanks and dateRanksFromLog keep the Alt rank's date when they move up (keepsDate).
+      const days = Math.max(0, Math.floor((now - (joined.since?.getTime() ?? now)) / DAY));
+      const have = Math.max(0, Math.floor(person.voiceMinutes ?? 0));
+      const readyAfterMove = person.inDiscord && days >= input.rule.minDays && (input.rule.minLevel === null || (joined.level !== null && joined.level >= input.rule.minLevel))
+        && (input.rule.minVoiceMinutes <= 0 || have >= input.rule.minVoiceMinutes);
+      plan.newMembers.push({ displayName: person.displayName, character: characterName(joined), addon: joined.addon, level: joined.level, days, readyAfterMove });
+      continue;
+    }
     // A member with a main: only the main is promoted; their other characters are alts even at the starting rank.
     const hasMain = person.characters.some((c) => c.isMain);
     const atRank = person.characters.filter((c) => same(c.rankName, input.rule.fromRank) && fresh(c.rankAt) && !isAltRank(c.rankName) && (!hasMain || c.isMain));
@@ -133,11 +163,19 @@ export function planPromotions(input: { people: readonly PromotionPerson[]; uncl
     if (days >= input.rule.minDays && levelOk && voiceOk) plan.ready.push({ discordUserId: person.discordUserId, displayName: person.displayName, character: characterName(best), addon: best.addon, days, level: best.level });
     else plan.waiting.push({ displayName: person.displayName, character: characterName(best), addon: best.addon, daysLeft: Math.max(0, input.rule.minDays - days), ...(voiceOk ? {} : { reason: `voice:${have}:${input.rule.minVoiceMinutes}` }) });
   }
-  for (const row of input.unclaimed) if (same(row.rankName, input.rule.fromRank) && fresh(row.rankAt) && !isAltRank(row.rankName)) plan.unclaimed.push({ name: characterName(row as { name: string; displayName?: string | null }), addon: row.addon, level: row.level });
+  for (const row of input.unclaimed) {
+    if (!fresh(row.rankAt)) continue;
+    const name = characterName(row as { name: string; displayName?: string | null });
+    if (same(row.rankName, input.rule.fromRank) && !isAltRank(row.rankName)) plan.unclaimed.push({ name, addon: row.addon, level: row.level });
+    // An unclaimed roster character in an alt rank that is no linked member's character: a new member nobody has linked yet.
+    else if (isAltRank(row.rankName) && !knownOfficerLevel(row.rankName, null) && !linkedNames.has(key(name)) && !linkedNames.has(key(row.addon)))
+      plan.newMembers.push({ displayName: null, character: name, addon: row.addon, level: row.level, days: null, readyAfterMove: false });
+  }
   plan.ready.sort((a, b) => b.days - a.days || a.displayName.localeCompare(b.displayName));
   plan.left.sort((a, b) => a.displayName.localeCompare(b.displayName));
   plan.unclaimed.sort((a, b) => a.name.localeCompare(b.name));
   plan.waiting.sort((a, b) => a.daysLeft - b.daysLeft || a.displayName.localeCompare(b.displayName));
+  plan.newMembers.sort((a, b) => (b.days ?? -1) - (a.days ?? -1) || a.character.localeCompare(b.character));
   return plan;
 }
 
@@ -147,16 +185,20 @@ export function ruleFrom(settings: { promotionEnabled?: boolean | null; promotio
   return { enabled: settings?.promotionEnabled !== false, fromRank: settings?.promotionFromRank?.trim() || DEFAULT_PROMOTION_RULE.fromRank, minDays: settings?.promotionMinDays ?? DEFAULT_PROMOTION_RULE.minDays, minLevel: settings?.promotionMinLevel ?? null, requireLink: settings?.promotionRequireLink !== false, minVoiceMinutes: Math.max(0, settings?.promotionMinVoiceMinutes ?? DEFAULT_PROMOTION_RULE.minVoiceMinutes) };
 }
 
-/** Records when each linked character's current rank was first seen. A changed rank starts over; a new row starts at the link date. */
+/**
+ * Records when each linked character's current rank was first seen. A changed rank starts over; a new row starts at the link date.
+ * Exception (owner, 2 Dec 2026): a character leaving an alt rank for a real rank keeps its date, so a new member who landed in the
+ * Alt rank counts their days from joining, not from the officer's move (keepsDate).
+ */
 export async function observeRanks(db: Pick<PrismaClient, "character" | "characterRankSeen">, guildId: string, now = new Date()): Promise<void> {
   const characters = await db.character.findMany({
     where: { member: { guildId, status: "ACTIVE", isTest: false }, guildRankName: { not: null } },
-    select: { id: true, guildRankName: true, createdAt: true, rankSeen: { select: { rankName: true } } }
+    select: { id: true, guildRankName: true, createdAt: true, rankSeen: { select: { rankName: true, since: true } } }
   });
   for (const c of characters) {
     const rankName = c.guildRankName!;
     if (c.rankSeen?.rankName === rankName) continue;
-    const since = c.rankSeen ? now : c.createdAt;
+    const since = c.rankSeen ? (keepsDate(c.rankSeen.rankName, rankName) && c.rankSeen.since ? c.rankSeen.since : now) : c.createdAt;
     await db.characterRankSeen.upsert({ where: { characterId: c.id }, create: { characterId: c.id, rankName, since }, update: { rankName, since } });
   }
 }
@@ -196,6 +238,11 @@ export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, la
   const rule1 = t(`Rule: rank **${rule.fromRank}** for ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}, in Discord with a linked character${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice over the last 7 days` : ""}.`, `Règle : rang **${rule.fromRank}** depuis ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}, dans Discord avec un personnage lié${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal sur les 7 derniers jours` : ""}.`);
   return [rule1, "",
     `**${t("Ready to promote", "Prêts à être promus")}** (${plan.ready.length})`, list(plan.ready.map((r) => `• ${r.displayName} — ${cleanCharacterName(r.character)}${r.level ? ` ${r.level}` : ""} · ${r.days} ${t("days", "jours")}`)), "",
+    ...(plan.newMembers.length ? [`**${t(`New members in the Alt rank → move to ${rule.fromRank}`, `Nouveaux membres au rang Alt → passer à ${rule.fromRank}`)}** (${plan.newMembers.length})`,
+      list(plan.newMembers.map((n) => `• ${n.displayName ? `${n.displayName} — ` : ""}${cleanCharacterName(n.character)}${n.level ? ` ${n.level}` : ""}`
+        + (n.days !== null ? ` · ${t(`${n.days} days in the guild`, `${n.days} jours dans la guilde`)}` : ` · ${t("no Discord link", "aucun lien Discord")}`)
+        + (n.readyAfterMove ? ` · ${t("ready for the next rank after the move", "prêt pour le rang suivant après le passage")}` : "")
+        + ` · \`/gpromote ${n.addon ?? cleanCharacterName(n.character)}\``)), ""] : []),
     `**${t("Not in Discord yet", "Pas encore dans Discord")}** (${plan.left.length + plan.unclaimed.length})`,
     list([...plan.left.map((r) => `• ${cleanCharacterName(r.character)} (${t("left the server", "a quitté le serveur")}: ${r.displayName})`), ...plan.unclaimed.map((r) => `• ${r.name}${r.level ? ` ${r.level}` : ""} (${t("no Discord link", "aucun lien Discord")})`)]), "",
     ...(plan.swaps.length ? [`**${t("Main changed: swap ranks", "Principal changé : échanger les rangs")}** (${plan.swaps.length})`, list(plan.swaps.map((w) => t(`• ${cleanCharacterName(w.newMain)} is now ${w.displayName}'s main: give ${cleanCharacterName(w.newMain)} rank ${w.oldRankName} and move ${cleanCharacterName(w.oldMain)} to the Alt rank`, `• ${cleanCharacterName(w.newMain)} est maintenant le principal de ${w.displayName} : donne à ${cleanCharacterName(w.newMain)} le rang ${w.oldRankName} et passe ${cleanCharacterName(w.oldMain)} au rang Alt`))), ""] : []),
@@ -205,8 +252,8 @@ export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, la
   ].join("\n").slice(0, 3900);
 }
 
-// The weekly post: one message in the officer channel (or the log channel) when someone is ready. On by default,
-// at most once every 7 days, never when nobody is ready.
+// The weekly post: one message in the officer channel (or the log channel) when someone is ready or a new member waits in the Alt rank. On by default,
+// at most once every 7 days, never when the list is empty.
 export async function postWeeklyPromotions(db: Db & Pick<PrismaClient, "guildSettings">, discordGuild: DiscordGuild, now = new Date()): Promise<boolean> {
   const guild = await db.guild.findUnique({ where: guildWhere(discordGuild.id), select: { id: true, gameEdition: true, settings: true } });
   const settings = guild?.settings;
@@ -215,7 +262,7 @@ export async function postWeeklyPromotions(db: Db & Pick<PrismaClient, "guildSet
   const channelId = settings.promotionChannelId ?? settings.logChannelId;
   if (!channelId) return false;
   const { plan, rule } = await loadPromotionPlan(db, discordGuild, guild.id, guild.gameEdition ?? "forever", now);
-  if (!plan.ready.length) return false;
+  if (!plan.ready.length && !plan.newMembers.length) return false;
   const channel = await discordGuild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased() || !("send" in channel)) return false;
   const lang = settings.language === "fr" ? "fr" : "en";

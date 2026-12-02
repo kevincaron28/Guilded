@@ -398,7 +398,7 @@ describe("Ready to promote layout (20 Nov 2026)", () => {
       local out = {}
       for _, f in ipairs(FRAMES) do if rawget(f, "wrap") == false then out[#out + 1] = tostring(rawget(f, "width")) end end
       return "[" .. table.concat(out, ",") .. "]"`));
-    expect(labels.length).toBe(18); // 12 promotion rows + 6 alt rows
+    expect(labels.length).toBe(22); // 12 promotion rows + 4 new-member rows (2 Dec 2026) + 6 alt rows
     // Labels start at x = 18 and the buttons at 370: label width + 18 must leave a gap.
     for (const w of labels) expect(Number(w) + 18).toBeLessThanOrEqual(370);
     // Two ready members and one waiting: far shorter than the old fixed 12-row height (250 + 18 * 26 = 718).

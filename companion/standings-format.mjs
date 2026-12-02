@@ -223,6 +223,8 @@ export function promotionToLua(promotion) {
   const okName = (value, max = 80) => typeof value === "string" && value.length > 0 && value.length <= max && !/[\t\r\n]/.test(value);
   const alts = Array.isArray(promotion.alts) ? promotion.alts.filter(row => row && okName(row.name) && okName(row.main)).slice(0, 200) : [];
   const swaps = Array.isArray(promotion.swaps) ? promotion.swaps.filter(row => row && okName(row.to) && okName(row.from) && row.to !== row.from).slice(0, 50) : [];
+  // (2 Dec 2026) New members who landed in the Alt rank: the officer moves them up to fromRank. Older addons ignore the table.
+  const newMembers = Array.isArray(promotion.newMembers) ? promotion.newMembers.filter(row => row && okName(row.name)).slice(0, 100) : [];
   const iso = typeof promotion.updatedAt === "string" && !Number.isNaN(Date.parse(promotion.updatedAt)) ? luaString(promotion.updatedAt) : "nil";
   const days = Number.isInteger(promotion.minDays) && promotion.minDays >= 0 && promotion.minDays <= 3650 ? promotion.minDays : "nil";
   const level = Number.isInteger(promotion.minLevel) && promotion.minLevel >= 0 && promotion.minLevel <= 100 ? promotion.minLevel : 0;
@@ -243,6 +245,9 @@ export function promotionToLua(promotion) {
     "  },",
     "  swaps = {",
     ...swaps.map(row => `    { to = ${luaString(row.to)}, from = ${luaString(row.from)} },`),
+    "  },",
+    "  newMembers = {",
+    ...newMembers.map(row => `    { name = ${luaString(row.name)}${Number.isInteger(row.days) && row.days >= 0 && row.days <= 3650 ? `, days = ${row.days}` : ""}${row.ready === true ? ", ready = true" : ""} },`),
     "  }",
     "}"
   ];

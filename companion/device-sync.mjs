@@ -26,6 +26,8 @@ export function splitGuildKey(value) {
 
 const MAX_CHARACTERS = 12;
 const MAX_RUNS = 50;
+// The global duel ladder keeps 30 days of duels; the newest 200 of this PC are plenty per upload.
+const MAX_EXTERNAL_DUELS = 200;
 const label = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
 
 /** What an unsigned upload sends: the guild and this PC's characters, nothing else from the saved data. */
@@ -71,7 +73,10 @@ export function deviceUploadBody(full, options = {}) {
   const probes = full?.probes && typeof full.probes === "object" && Object.keys(full.probes).length ? full.probes : null;
   // (Raid progress) Boss kills the addon recorded, already whitelisted by the export; an older bot ignores the field.
   const raidKills = Array.isArray(full?.raidKills) ? full.raidKills.slice(0, 60) : [];
-  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
+  // (Guilded Duels) This PC's own duels with players outside the guild, already whitelisted by the export, newest first: the bot
+  // keeps those of the device's characters for the global duel ladder (since #1149); an older bot ignores the field.
+  const externalDuels = Array.isArray(full?.externalDuels) ? [...full.externalDuels].sort((a, b) => (b?.at ?? 0) - (a?.at ?? 0)).slice(0, MAX_EXTERNAL_DUELS) : [];
+  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
 }
 
 const base = (config) => config.uploadUrl;

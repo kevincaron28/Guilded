@@ -79,12 +79,14 @@ jobs:
         run: npm audit --audit-level=high
       - run: npm run addon:zip
       - run: npm run dungeons:zip
+      - run: npm run duels:zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guilded-addon
           path: |
             dist/Guilded-v*.zip
             dist/GuildedDungeons-v*.zip
+            dist/GuildedDuels-v*.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guilded-preview-addons
@@ -116,6 +118,7 @@ jobs:
         run: npm run companion:selftest
       - run: npm run addon:zip
       - run: npm run dungeons:zip
+      - run: npm run duels:zip
       - name: Verify matching release artifacts and checksums
         run: node scripts/verify-release-artifacts.mjs
       - name: Build and inspect unsigned MSIX preview
@@ -136,6 +139,7 @@ jobs:
             dist/companion/*.exe
             dist/Guilded-v*.zip
             dist/GuildedDungeons-v*.zip
+            dist/GuildedDuels-v*.zip
             dist/Guilded-v*-Release-Notes.md
             dist/Guilded-v*-SHA256SUMS.txt
             dist/Guilded-v*-Artifact-Verification.json

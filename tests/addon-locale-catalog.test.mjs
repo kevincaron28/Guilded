@@ -25,4 +25,6 @@ it('catalogues authored literal labels used by the addon language helpers', () =
     }
   }
   for (const file of files) visit(lua.parse(readFileSync(`addon/Guilded/${file}`, 'utf8'), { luaVersion: '5.1' }), file);
+  // The standalone duel addon's own lines (Guilded Duels, docs/plans/GUILDED_DUELS_ADDON.md) use the same tables.
+  visit(lua.parse(readFileSync('addon/GuildedDuels/Main.lua', 'utf8'), { luaVersion: '5.1' }), 'GuildedDuels/Main.lua');
 });

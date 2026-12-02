@@ -15,7 +15,8 @@ describe("current version in docs and packages", () => {
     ["ROADMAP.md", /## Current stage[^\n]*[\r\n]+Guilded \*\*(\d+\.\d+\.\d+)/],
     ["CHANGELOG.md", /^## (\d+\.\d+\.\d+)/m],
     ["addon/Guilded/Guilded.toc", /^## Version: (\S+)/m],
-    ["addon/GuildedDungeons/GuildedDungeons.toc", /^## Version: (\S+)/m]
+    ["addon/GuildedDungeons/GuildedDungeons.toc", /^## Version: (\S+)/m],
+    ["addon/GuildedDuels/GuildedDuels.toc", /^## Version: (\S+)/m]
   ])("%s says %s", (file, pattern) => {
     expect(first(file, pattern), `${file}: update its current-version line to ${version}`).toBe(version);
   });

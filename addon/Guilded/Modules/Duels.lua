@@ -1607,6 +1607,11 @@ ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["duels"] = function(args)
   args = type(args) == "table" and args or {}
   local first = string.lower(args[1] or "")
+  -- (Guilded Duels) /guilded duels show (and /gduels with Guilded) opens the Duels page of the Guilded window.
+  if (first == "show" or first == "window") and ns.openToolsPage then
+    if not pcall(ns.openToolsPage, "Duels") and ns.message then ns.message(L("The duels window could not open. Your duels are still recorded.")) end
+    return
+  end
   if first == "line" then
     local arg = string.lower(args[2] or "")
     if arg == "on" or arg == "off" then
@@ -1653,6 +1658,19 @@ ns.commandHelp = ns.commandHelp or {}
 table.insert(ns.commandHelp, "/guilded duels [me | YYYY-MM] - guild duel ladder by rating (wins, losses, streak)")
 table.insert(ns.commandHelp, "/guilded duels card on | off | test - the card shown after each of your duels")
 table.insert(ns.commandHelp, "/guilded duels line on | off - the one-line result in chat after each of your duels")
+-- (Guilded Duels) /gduels answers with Guilded alone too (without it WoW says the command does not exist, in the client's
+-- language): the window's Duels page, or the duel command. The standalone Guilded Duels addon loads after this one and takes
+-- /gduels over (it hands it back to /guilded duels while Guilded is loaded).
+if not ns.standalone and SLASH_GUILDEDDUELS1 == nil then
+  SLASH_GUILDEDDUELS1 = "/gduels"
+  SLASH_GUILDEDDUELS2 = "/gduel"
+  SlashCmdList["GUILDEDDUELS"] = function(text)
+    local args = {}
+    for word in string.gmatch(text or "", "%S+") do args[#args + 1] = word end
+    if #args == 0 then args = { "show" } end
+    ns.commandHandlers["duels"](args)
+  end
+end
 
 -- ----- the Duels page --------------------------------------------------
 

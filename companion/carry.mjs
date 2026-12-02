@@ -60,7 +60,7 @@ const carryPaths = (config) => {
   const standings = resolveStandingsPath(config);
   if (!standings) return [];
   const guilded = dirname(standings);
-  return [join(guilded, "Carry.lua"), join(dirname(guilded), "GuildedDungeons", "Carry.lua")].filter((path) => existsSync(dirname(path)));
+  return [join(guilded, "Carry.lua"), join(dirname(guilded), "GuildedDungeons", "Carry.lua"), join(dirname(guilded), "GuildedDuels", "Carry.lua")].filter((path) => existsSync(dirname(path)));
 };
 
 async function writeAtomic(path, text) {

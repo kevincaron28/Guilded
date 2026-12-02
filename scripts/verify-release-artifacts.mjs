@@ -16,6 +16,7 @@ for (const path of ["package-lock.json", "companion-app/package.json", "companio
 }
 const zipPath = `dist/Guilded-v${version}.zip`;
 const dungeonsZipPath = `dist/GuildedDungeons-v${version}.zip`;
+const duelsZipPath = `dist/GuildedDuels-v${version}.zip`;
 const installerPath = `dist/companion/Guilded Companion Setup ${version}.exe`;
 const notesPath = `dist/Guilded-v${version}-Release-Notes.md`;
 const files = unzipSync(readFileSync(zipPath));
@@ -53,6 +54,20 @@ assert.ok(dungeonsFiles["GuildedDungeons/README.md"] && dungeonsFiles["GuildedDu
 assert.equal(Buffer.from(dungeonsFiles["GuildedDungeons/Accepted.lua"]).toString("utf8").replaceAll("\r\n", "\n"),
   "-- Replaced by your paired companion. Keeps Guilded's list when both addons are installed.\nGuildedDungeonAccepted = GuildedDungeonAccepted or {}\n",
   "Standalone package contains personal accepted/public scores");
+// Guilded Duels (docs/plans/GUILDED_DUELS_ADDON.md) ships with the same release and the same checks.
+const duelsFiles = unzipSync(readFileSync(duelsZipPath));
+const duelsToc = Buffer.from(duelsFiles["GuildedDuels/GuildedDuels.toc"]).toString("utf8");
+assert.match(duelsToc, new RegExp(`^## Version: ${version.replaceAll(".", "\\.")}$`, "m"));
+assert.doesNotMatch(duelsToc, /^## (?:RequiredDeps|Dependencies):/mi);
+for (const path of Object.keys(duelsFiles)) {
+  assert.ok(/^GuildedDuels\/[A-Za-z0-9_./-]+$/.test(path) && !path.includes(".."), `Unsafe duel archive path: ${path}`);
+  assert.ok(!/(?:^|\/)(?:\.env[^/]*|config\.json|SavedVariables)$/i.test(path), `Private duel file: ${path}`);
+  assert.deepEqual(Buffer.from(duelsFiles[path]), readFileSync(join("addon", path)), `Stale duel artifact: ${path}`);
+}
+for (const path of duelsToc.split(/\r?\n/).map(line => line.trim()).filter(line => line.endsWith(".lua") && !line.startsWith("#"))) {
+  assert.ok(duelsFiles[`GuildedDuels/${path.replaceAll("\\", "/")}`], `Missing duel TOC file: ${path}`);
+}
+assert.ok(duelsFiles["GuildedDuels/README.md"] && duelsFiles["GuildedDuels/LICENSE.txt"], "Missing duel addon instructions/license");
 const require = createRequire(new URL("../companion-app/package.json", import.meta.url));
 const { extractFile } = require("@electron/asar");
 const asar = "dist/companion/win-unpacked/resources/app.asar";
@@ -70,7 +85,7 @@ for (const resource of companionPackage.build.extraResources.filter(resource => 
 const installer = readFileSync(installerPath);
 assert.equal(installer.subarray(0, 2).toString(), "MZ", "Installer is not a Windows executable");
 writeFileSync(notesPath, release.notesText);
-const artifacts = [zipPath, dungeonsZipPath, installerPath, notesPath].map(path => ({
+const artifacts = [zipPath, dungeonsZipPath, duelsZipPath, installerPath, notesPath].map(path => ({
   // GitHub normalizes spaces in uploaded asset names to periods.
   name: basename(path).replaceAll(" ", "."), localPath: path, bytes: readFileSync(path).length,
   sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
@@ -83,7 +98,7 @@ const { sourceCommit, sourceDirty, changedPaths, untrackedPaths } = releaseSourc
 if (process.env.CI) assert.equal(sourceDirty, false, `CI packaging changed source: ${[...changedPaths, ...untrackedPaths].join(", ")}`);
 writeFileSync(`dist/Guilded-v${version}-Artifact-Verification.json`, JSON.stringify({
   version, channel: release.channel, acceptance: release.acceptance, sourceCommit, sourceDirty, changedPaths, untrackedPaths, verifiedAt: new Date().toISOString(),
-  archiveFiles: Object.keys(files).length, dungeonsArchiveFiles: Object.keys(dungeonsFiles).length, artifacts,
+  archiveFiles: Object.keys(files).length, dungeonsArchiveFiles: Object.keys(dungeonsFiles).length, duelsArchiveFiles: Object.keys(duelsFiles).length, artifacts,
   limitations: ["Unverified real-client follow-up is tracked separately", "Windows installer is unsigned", "Installer execution is not verified by this check"],
 }, null, 2) + "\n");
-console.log(`Verified ${version} ${release.channel} addons (${Object.keys(files).length} + ${Object.keys(dungeonsFiles).length} files), packaged companion source and installer; regenerated notes and SHA-256 sums. Source dirty: ${sourceDirty}.`);
+console.log(`Verified ${version} ${release.channel} addons (${Object.keys(files).length} + ${Object.keys(dungeonsFiles).length} + ${Object.keys(duelsFiles).length} files), packaged companion source and installer; regenerated notes and SHA-256 sums. Source dirty: ${sourceDirty}.`);

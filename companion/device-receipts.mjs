@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { resolveStandingsPath } from "./standings.mjs";
 import { writeDataAddon } from "./data-addon.mjs";
 import { linkedMapLua } from "./standings-format.mjs";
-import { featuresLua } from "./group-relay.mjs";
+import { featuresLua, withoutFeatureStamp } from "./group-relay.mjs";
 import { mergeRunCards, parseRunCards, runCardsToAddLua, runCardsToLua } from "./run-cards.mjs";
 import { patchReceiptBlocks, readRecord, recordReceipts } from "./parked-runs.mjs";
 import { acceptedWithKnown } from "./known-runs.mjs";
@@ -101,6 +101,28 @@ export function standaloneReceiptsToLua({ refs = [], notes = {}, pending = {}, c
   ].join("\n");
 }
 
+/**
+ * Guilded Duels' Companion.lua (docs/plans/GUILDED_DUELS_ADDON.md): only the companion's alive marker, so the addon knows this PC's
+ * companion sends its duels (and carries records for players near it) when no Guilded folder carries Standings.lua. The heartbeat
+ * rewrites the marker like the other generated files (engine.mjs markerFiles).
+ */
+export const duelsMarkerPath = (addonsFolder) => join(addonsFolder, "GuildedDuels", "Companion.lua");
+export function duelsMarkerLua(updatedAt = "") {
+  return ["-- Written by the Guilded companion: it runs on this PC. Overwritten automatically; edits here are lost.", featuresLua(updatedAt), ""].join("\n");
+}
+/** Writes Companion.lua when the GuildedDuels folder exists (unless only the marker's time would change). Returns { path, text, unchanged } or null. */
+export async function writeDuelsMarker(addonsFolder, signal, now = new Date()) {
+  const path = duelsMarkerPath(addonsFolder);
+  if (!existsSync(dirname(path))) return null;
+  const text = duelsMarkerLua(now.toISOString());
+  let current = null;
+  try { current = await readFile(path, "utf8"); } catch { /* first write */ }
+  if (current !== null && withoutFeatureStamp(current) === withoutFeatureStamp(text)) return { path, text: current, unchanged: true };
+  signal?.throwIfAborted();
+  await writeAtomic(path, text);
+  return { path, text, unchanged: false };
+}
+
 async function writeAtomic(path, text) {
   const temporary = `${path}.${process.pid}.tmp`;
   try { await writeFile(temporary, text, "utf8"); await rename(temporary, path); }
@@ -153,6 +175,8 @@ export async function writeDeviceReceipts(config, answer, signal, now = new Date
       if (config.dataAddon !== false) { try { const data = await writeDataAddon(standings, text, stamp, signal); if (data) written.push(data); } catch { signal?.throwIfAborted(); } }
     } catch { signal?.throwIfAborted(); }
   }
+  // Guilded Duels: the alive marker beside the receipts (written only when its folder exists).
+  try { const marker = await writeDuelsMarker(dirname(guilded), signal, now); if (marker && !marker.unchanged) written.push(marker.path); } catch { signal?.throwIfAborted(); }
   const accepted = join(dirname(guilded), "GuildedDungeons", "Accepted.lua");
   if (existsSync(dirname(accepted))) {
     try {

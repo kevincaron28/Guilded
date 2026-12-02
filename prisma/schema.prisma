@@ -1190,6 +1190,11 @@ model GuildSettings {
   statsEnabled             Boolean   @default(true)
   statsFeedKeyHash         String?
   statsFeedKeyAt           DateTime?
+  // The common Discord role of everyone in any raid core (roster, bench and trial): "Raider" /
+  // "Raideur". raiderRoleManaged: the bot made it, so it also takes it off members in no core; an
+  // existing role of that name the bot adopted is only ever given, never taken off.
+  raiderRoleId             String?
+  raiderRoleManaged        Boolean   @default(false)
 }
 
 // Personal, self-reported log observations; never completion evidence or loot points.
@@ -2128,8 +2133,12 @@ model RaidCore {
   attendanceChannelId String?
   // Officers-only: this core's own applications. Empty = the guild's common applications channel.
   applicationChannelId String?
-  // Extra Discord role (this core's officers) allowed to read the application channel.
+  // This core's officers ("<Core> Officer", made with the core since 2 December 2026, or a role an
+  // officer picked): they review this core's applications, manage its roster, raids, loot and
+  // EP/GP, and read its private officer channel. Guild-wide Officer and Guild Master keep full access.
   officerRoleId   String?
+  // Private channel of this core's officers (#<core>-officers), next to its other channels.
+  officerChannelId String?
   // Short free-text summary of the core's loot rules, shown on its roster post.
   lootRulesNote   String?
   // Set by an officer's Archive button; an archived core takes no applications and spawns no weekly raids.

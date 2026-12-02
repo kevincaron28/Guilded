@@ -415,6 +415,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Add it as a backup character (e.g. a healer alt) instead": "L'ajouter comme personnage de rechange (p. ex. un alt soigneur)",
   "The backup's role (default DPS)": "Le rôle du personnage de rechange (DPS par défaut)",
   "Remove that backup character": "Retirer ce personnage de rechange",
+  "Take the role off instead": "Retirer le rôle plutôt",
   "Remove a player from a core (Raid Leaders).": "Retirer un joueur d'un noyau (chefs de raid).",
   "A core's point rules. Every core follows the guild's rules unless you change a value here.": "Règles de points d'un noyau. Il suit celles de la guilde sauf valeur changée ici.",
   "EP for attending": "EP pour la présence",

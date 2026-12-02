@@ -18,7 +18,7 @@ const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "sa
 const DAYS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export async function editCoreComposition(i: ButtonInteraction, guildId: string, coreId: string): Promise<string | null> {
-  if (!await checkCoreAccess(i)) return null;
+  if (!await checkCoreAccess(i, coreId)) return null;
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const core = await prisma.raidCore.findFirstOrThrow({ where: { id: coreId, guildId } });
   const lang = await guildLang(prisma, guildId);
@@ -31,7 +31,7 @@ export async function editCoreComposition(i: ButtonInteraction, guildId: string,
   const message = await i.fetchReply();
   const choice = await message.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && c.customId === pickerId }).catch(() => null);
   if (!choice?.isStringSelectMenu()) { await i.editReply({ content: tx(lang, "Size unchanged (expired)."), components: [] }); return null; }
-  if (!await checkCoreAccess(choice)) return null;
+  if (!await checkCoreAccess(choice, coreId)) return null;
   const selected = choice.values[0]!;
   const preset = selected.startsWith("preset:") ? presetComposition(selected.slice(7)) : null;
   const size = preset ? String(preset.raidSize) : selected;
@@ -46,7 +46,7 @@ export async function editCoreComposition(i: ButtonInteraction, guildId: string,
   ));
   const submitted = await choice.awaitModalSubmit({ time: 300_000, filter: m => m.user.id === i.user.id && m.customId === id }).catch(() => null);
   if (!submitted) { await i.editReply({ components: [] }); return null; }
-  if (!await checkCoreAccess(submitted)) return null;
+  if (!await checkCoreAccess(submitted, coreId)) return null;
   try {
     await submitted.deferReply({ flags: MessageFlags.Ephemeral });
     await i.editReply({ components: [] });
@@ -63,7 +63,7 @@ export async function editCoreComposition(i: ButtonInteraction, guildId: string,
 }
 
 export async function editCoreSchedule(i: ButtonInteraction, guildId: string, coreId: string): Promise<string | null> {
-  if (!await checkCoreAccess(i)) return null;
+  if (!await checkCoreAccess(i, coreId)) return null;
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const core = await prisma.raidCore.findFirstOrThrow({ where: { id: coreId, guildId } });
   const settings = await prisma.guildSettings.findUnique({ where: { guildId }, select: { timezone: true, language: true } });
@@ -79,7 +79,7 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
   const message = await i.fetchReply();
   const choice = await message.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && c.customId === pickerId }).catch(() => null);
   if (!choice?.isStringSelectMenu()) { await i.editReply({ content: tx(lang, "Schedule unchanged (expired)."), components: [] }); return null; }
-  if (!await checkCoreAccess(choice)) return null;
+  if (!await checkCoreAccess(choice, coreId)) return null;
   if (choice.values.includes("stop")) {
     await choice.deferUpdate();
     if (choice.values.length !== 1) { await i.editReply({ content: tx(lang, "Choose Stop on its own, or only days. Schedule unchanged."), components: [] }); return null; }
@@ -99,7 +99,7 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
   ));
   const submitted = await choice.awaitModalSubmit({ time: 300_000, filter: m => m.user.id === i.user.id && m.customId === id }).catch(() => null);
   if (!submitted) { await i.editReply({ components: [] }); return null; }
-  if (!await checkCoreAccess(submitted)) return null;
+  if (!await checkCoreAccess(submitted, coreId)) return null;
   try {
     await submitted.deferReply({ flags: MessageFlags.Ephemeral });
     await i.editReply({ components: [] });
@@ -115,7 +115,7 @@ export async function editCoreSchedule(i: ButtonInteraction, guildId: string, co
     const preview = await submitted.fetchReply();
     const confirm = await preview.awaitMessageComponent({ time: 300_000, filter: c => c.user.id === i.user.id && c.customId === confirmId }).catch(() => null);
     if (!confirm) { await submitted.editReply({ content: tx(lang, "Schedule unchanged (confirmation expired)."), components: [] }); return null; }
-    if (!await checkCoreAccess(confirm)) return null;
+    if (!await checkCoreAccess(confirm, coreId)) return null;
     await confirm.deferUpdate();
     await saveCoreWeeklySchedule(prisma, guildId, coreId, input, i.user.id, { start, days });
     const created = await fillCoreWeeklyRaids(prisma, guildId, coreId);

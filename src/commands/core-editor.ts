@@ -75,7 +75,7 @@ async function screen(guildId: string, coreId: string, mode: EditMode, note: str
 }
 
 export async function runCoreEditor(interaction: ChatInputCommandInteraction, guildId: string, coreValue: string): Promise<void> {
-  if (!await checkCoreAccess(interaction)) return;
+  if (!await checkCoreAccess(interaction, async () => (await coreService.byIdOrName(guildId, coreValue)).id)) return;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const core = await coreService.byIdOrName(guildId, coreValue);
   let mode: EditMode = { role: "DPS", bench: false };
@@ -90,7 +90,7 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
 
   collector.on("collect", bindGuildScope(async (i: MessageComponentInteraction) => {
     try {
-      if (!await checkCoreAccess(i)) return;
+      if (!await checkCoreAccess(i, core.id)) return;
       if (i.customId === "coreedit:lootmode" && i.isButton()) {
         const current = await prisma.raidCore.findUniqueOrThrow({ where: { id: core.id } });
         const settings = await guildService.getSettings(guildId);
@@ -107,7 +107,7 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
           return;
         }
         const lootMode = asLootMode(choice.values[0]);
-        if (!await checkCoreAccess(choice)) return;
+        if (!await checkCoreAccess(choice, core.id)) return;
         await choice.deferUpdate();
         await prisma.raidCore.update({ where: { id: core.id }, data: { lootMode, ...(settings?.coreLootOnly ? { separatePool: true } : {}) } });
         await i.editReply({ content: `✅ ${current.name} : ${CORE_LOOT_LABEL[lootMode]}.`, components: [] });
@@ -136,7 +136,7 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
           const settings = await guildService.getSettings(guildId);
           let authorized = true;
           const character = settings?.characterSignups ? await pickSignupCharacter(i, guildId, member.id, async choice => {
-            authorized = await checkCoreAccess(choice); return authorized;
+            authorized = await checkCoreAccess(choice, core.id); return authorized;
           }) : null;
           if (!authorized) return;
           if (settings?.characterSignups && !character) continue;
@@ -188,7 +188,7 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
         const submitted = await i.awaitModalSubmit({ time: 10 * 60_000, filter: (m) => m.user.id === i.user.id && m.customId === modalId }).catch(() => null);
         if (!submitted) return;
         try {
-          if (!await checkCoreAccess(submitted)) return;
+          if (!await checkCoreAccess(submitted, core.id)) return;
           await submitted.deferUpdate();
           const parsed = parseItemValues(submitted.fields.getTextInputValue("prices"));
           if (parsed.values.length === 0) throw new Error(parsed.problems[0] ?? "No prices found. Use one line per item: Sulfuras = 250");
@@ -214,11 +214,11 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
         const submitted = await i.awaitModalSubmit({ time: 5 * 60_000, filter: (m) => m.user.id === i.user.id && m.customId === modalId }).catch(() => null);
         if (!submitted) return;
         try {
-          if (!await checkCoreAccess(submitted)) return;
+          if (!await checkCoreAccess(submitted, core.id)) return;
           await submitted.deferUpdate();
           const renamed = await coreService.rename(guildId, core.id, submitted.fields.getTextInputValue("name"), submitted.fields.getTextInputValue("description"));
           const name = renamed.name;
-          if (interaction.guild) await renameCoreDiscord(interaction.guild, renamed, await coreChannelLanguage(prisma, guildId));
+          if (interaction.guild) await renameCoreDiscord(interaction.guild, renamed, await coreChannelLanguage(prisma, guildId), current.name);
           await refresh(`Renamed to ${name}.`);
         } catch (error) {
           const response = { content: error instanceof Error ? error.message : "Could not rename.", flags: MessageFlags.Ephemeral as const };
@@ -299,7 +299,7 @@ async function runCharacterPicker(button: MessageComponentInteraction, guildId: 
     if (busy) { await i.reply({ content: "Wait for the current change. / Attends la fin du changement.", flags: MessageFlags.Ephemeral }); return; }
     busy = true;
     try {
-      if (!await checkCoreAccess(i)) return;
+      if (!await checkCoreAccess(i, coreId)) return;
       await i.deferUpdate();
       let note = "";
       let changed = false;

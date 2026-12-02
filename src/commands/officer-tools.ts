@@ -4,7 +4,7 @@ import {
 } from "discord.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
-import { hasPermission } from "../permissions.js";
+import { hasPermission, isCoreOfficer } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { createRaidService } from "../services/raid.js";
 import { RAID_PRESETS } from "../services/raid-presets.js";
@@ -70,6 +70,20 @@ export function officerAccess(interaction: ButtonInteraction | ModalSubmitIntera
 
 const DENIED = { en: "Only Officers and Guild Masters can use these tools.", fr: "Seuls les officiers et le maître de guilde peuvent utiliser ces outils." };
 
+// A raid's buttons also answer the officers of the raid's own core (2 December 2026). Checked only for
+// a member who holds some role beyond @everyone, so a plain member's click still costs no database read.
+async function raidCoreOfficerAccess(interaction: ButtonInteraction | ModalSubmitInteraction, deps: OfficerDeps, kind: string, raidId: string): Promise<boolean> {
+  const member = interaction.member;
+  if (kind !== "raid" || !member || !interaction.guild) return false;
+  const everyone = interaction.guild.id;
+  const holdsRoles = Array.isArray(member.roles) ? member.roles.some(id => id !== everyone)
+    : (member as GuildMember).roles.cache.some(role => role.id !== everyone);
+  if (!holdsRoles) return false;
+  const guildId = await deps.guildIdFor(interaction);
+  const raid = await deps.db.raid.findFirst({ where: { id: raidId, guildId }, select: { core: { select: { officerRoleId: true } } } });
+  return isCoreOfficer(member as never, raid?.core ?? null);
+}
+
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(customId).setLabel(label.slice(0, 80)).setStyle(style);
 const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
 const field = (id: string, label: string, value: string, required: boolean, style = TextInputStyle.Short, max = 100) =>
@@ -114,7 +128,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
   const id = parseOfficerId(interaction.customId);
   if (!id) return;
   // Permission first, before any database access: a member's click costs nothing and reveals nothing.
-  if (!officerAccess(interaction)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
+  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
   const guildId = await deps.guildIdFor(interaction);
   const lang = await deps.languageFor(guildId);
   const missing = pick(lang, "That raid or core is not on this server any more.", "Ce raid ou ce core n'est plus sur ce serveur.");
@@ -272,7 +286,7 @@ export function resolveRole(value: string, roles: { cache: { values(): Iterable<
 export async function handleOfficerModal(interaction: ModalSubmitInteraction, deps: OfficerDeps = defaultOfficerDeps): Promise<void> {
   const id = parseOfficerModalId(interaction.customId);
   if (!id) return;
-  if (!officerAccess(interaction)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
+  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
   const guildId = await deps.guildIdFor(interaction);
   const lang = await deps.languageFor(guildId);
   const missing = pick(lang, "That raid or core is not on this server any more.", "Ce raid ou ce core n'est plus sur ce serveur.");
@@ -324,7 +338,7 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
     });
     if (name !== core.name && interaction.guild) {
       const { renameCoreDiscord, coreChannelLanguage } = await import("../services/core-channels.js");
-      await renameCoreDiscord(interaction.guild, { ...core, name }, await coreChannelLanguage(deps.db, guildId));
+      await renameCoreDiscord(interaction.guild, { ...core, name, officerRoleId: role.id }, await coreChannelLanguage(deps.db, guildId), core.name);
     }
     await deps.refreshCore(interaction, guildId, core.id);
     await interaction.editReply({ content: `✅ ${pick(lang, "Updated", "Mis à jour")}: **${name}**` });

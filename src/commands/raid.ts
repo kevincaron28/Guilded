@@ -23,7 +23,7 @@ import { siteUrl } from "../site-url.js";
 import { createRaidService, DpsKindFullError, SignupsClosedError } from "../services/raid.js";
 import { coreSpotLabel, createRaidCoreService } from "../services/raid-core.js";
 import { buildSignupEmbed, openKindSpots, openSpots } from "../services/signup-embed.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission, hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
@@ -121,11 +121,23 @@ export const raidCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("raid").setDescription("Raid").setAutocomplete(true).setRequired(true))
     .addChannelOption((o) => o.setName("channel").setDescription("Voice channel (default: the one you are in)").addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)));
 
-function requireRaidLeader(interaction: ChatInputCommandInteraction): void {
-  if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "raidLeader")) {
-    throw new Error("Only Raid Leaders, Officers, Guild Masters, or Administrators can manage raids.");
+// Raid Leaders and above manage every raid; a core's officers manage that core's raids (and create
+// raids for it with core:). A raid with no core stays with Raid Leaders.
+async function requireRaidManager(interaction: ChatInputCommandInteraction, guildId: string, subcommand: string): Promise<void> {
+  const member = interaction.member as Parameters<typeof hasPermission>[0] | null;
+  if (member && hasPermission(member, "raidLeader")) return;
+  if (member) {
+    const coreValue = subcommand === "create" ? interaction.options.getString("core") : null;
+    const raidId = subcommand === "create" ? null : interaction.options.getString("raid");
+    const core = coreValue
+      ? await prisma.raidCore.findFirst({ where: { guildId, OR: [{ id: coreValue }, { name: { equals: coreValue, mode: "insensitive" } }] }, select: { officerRoleId: true } })
+      : raidId ? (await prisma.raid.findFirst({ where: { id: raidId, guildId }, select: { core: { select: { officerRoleId: true } } } }))?.core ?? null : null;
+    if (hasCorePermission(member, core, "roster")) return;
   }
+  throw new Error("Only Raid Leaders, Officers, Guild Masters, Administrators, or that raid's core officers can manage raids.");
 }
+const isRaidManager = async (interaction: ChatInputCommandInteraction, guildId: string, subcommand: string) =>
+  requireRaidManager(interaction, guildId, subcommand).then(() => true, () => false);
 
 // "friday 8pm" etc. in the guild's timezone (see services/raid-time.ts).
 async function readRaidTime(guildId: string, value: string): Promise<Date> {
@@ -309,7 +321,7 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   const lang = asLang((await guildService.getSettings(context.guildId))?.language);
   const say = (en: string, fr: string) => lang === "fr" ? fr : en;
   const management = ["create", "edit", "cancel", "start", "end", "attendance", "attendance-voice", "boss", "note", "award-ep", "fill"].includes(subcommand);
-  if (management) requireRaidLeader(interaction);
+  if (management) await requireRaidManager(interaction, context.guildId, subcommand);
   // These post or edit the signup message (and a core's mirror) before answering, which can take
   // longer than Discord's 3 seconds.
   if (["create", "edit", "cancel", "start", "end", "attendance-voice"].includes(subcommand)) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -408,7 +420,7 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   if (subcommand === "report") {
     const report = await buildRaidReport(prisma, context.guildId, raidId);
     const raid = await prisma.raid.findFirst({ where: { id: raidId, guildId: context.guildId }, select: { coreId: true, status: true } });
-    const leader = !!interaction.member && hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "raidLeader");
+    const leader = await isRaidManager(interaction, context.guildId, subcommand);
     // Posting for everyone: a raid leader, once the raid has ended. Anyone else sees a private copy.
     const publish = leader && raid?.status === "COMPLETED";
     if (publish && raid.coreId) {
@@ -440,7 +452,7 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     const raid = await raidService.getStatus(raidId, context.guildId);
     const bosses = raid.bosses.length ? raid.bosses.map((boss) => `${boss.status === "KILLED" ? "✅" : "⬜"} ${boss.name}`).join("\n") : say("No bosses recorded.", "Aucun boss inscrit.");
     // Notes are officer-written; only raid leaders see them.
-    const canSeeNotes = !!interaction.member && hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "raidLeader");
+    const canSeeNotes = await isRaidManager(interaction, context.guildId, subcommand);
     const notes = canSeeNotes && raid.notes.length
       ? `\n\n**Notes**\n${raid.notes.map((note) => `• ${note.bossName ? `[${note.bossName}] ` : ""}${note.body}`).join("\n")}`
       : "";

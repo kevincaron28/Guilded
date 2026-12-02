@@ -91,15 +91,15 @@ function fakeDatabase(core: Record<string, unknown>) {
 const baseCore = { id: "k1", name: "Tuesday MC", roleId: null, categoryId: null, rosterChannelId: null, lootChannelId: null, raidLogChannelId: null, rosterMessageId: "m-old", signupChannelId: null, chatChannelId: null, voiceChannelId: null, attendanceChannelId: null };
 
 describe("core channels made with the core", () => {
-  it("creates the role, category and seven channels, and removes the roster left in the shared channel", async () => {
+  it("creates the role, the officer role, category and eight channels, and removes the roster left in the shared channel", async () => {
     const { guild, channels, roles } = fakeGuild();
     const database = fakeDatabase(baseCore);
     const removed: (string | null)[] = [];
     const result = await setupCoreDiscord(guild as never, database as never, "k1", async (messageId) => { removed.push(messageId); });
     expect(result.error).toBeUndefined();
-    expect(result.created).toEqual(["⚔️ Tuesday MC", "#tuesday-mc-roster", "#tuesday-mc-signups", "#tuesday-mc-butin", "#tuesday-mc-rapports", "#tuesday-mc-chat", "🔊 Tuesday MC", "#tuesday-mc-presences"]);
-    expect([...roles.values()].map((role) => role.name)).toEqual(["Tuesday MC"]);
-    expect(channels.size).toBe(8);
+    expect(result.created).toEqual(["⚔️ Tuesday MC", "#tuesday-mc-roster", "#tuesday-mc-signups", "#tuesday-mc-butin", "#tuesday-mc-rapports", "#tuesday-mc-chat", "🔊 Tuesday MC", "#tuesday-mc-presences", "#tuesday-mc-officiers"]);
+    expect([...roles.values()].map((role) => role.name)).toEqual(["Tuesday MC", "Officier Tuesday MC"]);
+    expect(channels.size).toBe(9);
     expect(database.row).toMatchObject({ categoryId: expect.any(String), chatChannelId: expect.any(String), attendanceChannelId: expect.any(String), rosterMessageId: null });
     expect(removed).toEqual(["m-old"]);
   });
@@ -114,7 +114,7 @@ describe("core channels made with the core", () => {
 });
 
 describe("core Discord deletion", () => {
-  it("deletes all seven linked channels, additional category children, the category and role, leaving other cores alone", async () => {
+  it("deletes all eight linked channels, additional category children, the category, its role and officer role, leaving other cores alone", async () => {
     const { guild, channels, roles, makeChannel } = fakeGuild();
     const database = fakeDatabase(baseCore);
     await setupCoreDiscord(guild as never, database as never, "k1", async () => undefined);
@@ -123,7 +123,7 @@ describe("core Discord deletion", () => {
     channels.get(database.row["lootChannelId"] as string)!.parentId = null;
     const other = makeChannel("other-core-chat", ChannelType.GuildText);
     roles.set("other-role", { id: "other-role", name: "Other Core", mentionable: true });
-    expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 10, failed: [] });
+    expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 12, failed: [] });
     expect(channels.has(extra.id)).toBe(false);
     expect([...channels.keys()]).toEqual([other.id]);
     expect([...roles.keys()]).toEqual(["other-role"]);
@@ -136,11 +136,11 @@ describe("core Discord deletion", () => {
     const chat = channels.get(database.row["chatChannelId"] as string)!;
     const remove = chat.delete;
     chat.delete = vi.fn().mockRejectedValue(new Error("Missing Permissions"));
-    expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 6, failed: [`channel ${chat.id}`] });
+    expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 7, failed: [`channel ${chat.id}`] });
     expect(channels.has(database.row["categoryId"] as string)).toBe(true);
     expect(roles.has(database.row["roleId"] as string)).toBe(true);
     chat.delete = remove;
-    expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 3, failed: [] });
+    expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 4, failed: [] });
     expect(channels.size).toBe(0);
     expect(roles.size).toBe(0);
   });
@@ -151,7 +151,7 @@ describe("core Discord deletion", () => {
     await setupCoreDiscord(guild as never, database as never, "k1", async () => undefined);
     guild.channels.fetch = vi.fn().mockRejectedValue(new Error("Network unavailable"));
     expect(await deleteCoreDiscord(guild as never, database.row as never)).toEqual({ removed: 0, failed: [`channels in category ${database.row["categoryId"]}`] });
-    expect(channels.size).toBe(8);
+    expect(channels.size).toBe(9);
   });
 
   it("reports role permission failures and tolerates already deleted channels/roles", async () => {

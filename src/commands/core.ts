@@ -2,13 +2,14 @@ import { displayCharacterName } from "../services/character-display.js";
 import { SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember, MessageFlags } from "discord.js";
 import type { RaidRole } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission, hasPermission } from "../permissions.js";
 import { runCoreWizard } from "./core-wizard.js";
 import { runCoreEditor } from "./core-editor.js";
 import { describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
 import { executeCoreItems } from "./core-items.js";
 import { coreSpotLabel, createRaidCoreService, ensureCoreDiscord, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
+import { setCoreOfficer } from "../services/core-officers.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
 import { parseWeeklySchedule } from "../services/core-weekly-time.js";
@@ -87,14 +88,29 @@ export const coreCommand = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName("rename").setDescription("Rename a core (Raid Leaders). Its raids, prices and roster follow.")
     .addStringOption(coreOption)
     .addStringOption((o) => o.setName("name").setDescription("New name").setMinLength(2).setMaxLength(50).setRequired(true)))
+  .addSubcommand((sub) => sub.setName("officer").setDescription("Give or take a core's officer role (Officers). They manage that core only.")
+    .setDescriptionLocalizations({ fr: "Donner ou retirer le rôle officier d'un core (officiers). Il gère ce core seulement." })
+    .addStringOption(coreOption)
+    .addUserOption((o) => o.setName("player").setDescription("Discord member").setRequired(true))
+    .addBooleanOption((o) => o.setName("remove").setDescription("Take the role off instead")))
   .addSubcommand((sub) => sub.setName("delete").setDescription("Delete a core, its channels and role (Raid Leaders). Raid records and signups are kept.")
     .setDescriptionLocalizations({ fr: "Supprimer un core, ses salons et son rôle (RL). Les raids et inscriptions sont conservés." })
     .addStringOption(coreOption));
 
-function requireRaidLeader(interaction: ChatInputCommandInteraction): void {
-  if (!interaction.member || !hasPermission(interaction.member as GuildMember, "raidLeader")) {
-    throw new Error("Only Raid Leaders, Officers, Guild Masters, or Administrators can manage raid cores.");
+const DENIED = "Only Raid Leaders, Officers, Guild Masters, Administrators, or that core's officers can manage raid cores.";
+
+// Raid Leaders and above change every core. A core's own officers change that core (the subcommands
+// that name one core); making, deleting and the guild-wide prices stay with Raid Leaders.
+const GUILD_WIDE = new Set(["setup", "create", "delete"]);
+async function requireCoreManager(interaction: ChatInputCommandInteraction, guildId: string, subcommand: string): Promise<void> {
+  const member = interaction.member as GuildMember | null;
+  if (member && hasPermission(member, "raidLeader")) return;
+  const value = interaction.options.getString("core");
+  if (member && value && !GUILD_WIDE.has(subcommand)) {
+    const core = await prisma.raidCore.findFirst({ where: { guildId, OR: [{ id: value }, { name: { equals: value, mode: "insensitive" } }] }, select: { officerRoleId: true } });
+    if (hasCorePermission(member, core, subcommand === "rules" || subcommand === "items" ? "loot" : "roster", "raidLeader")) return;
   }
+  throw new Error(DENIED);
 }
 
 export async function executeCore(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -103,10 +119,24 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   const guildId = context.guildId;
   const subcommand = interaction.options.getSubcommand();
   // Only leadership changes a core; members join through the Apply button on its roster.
-  if (["setup", "edit", "create", "add", "remove", "character", "post", "delete", "rules", "rename"].includes(subcommand)) requireRaidLeader(interaction);
+  if (["setup", "edit", "create", "add", "remove", "character", "post", "delete", "rules", "rename"].includes(subcommand)) await requireCoreManager(interaction, guildId, subcommand);
+  if (subcommand === "officer") {
+    // Who manages a core is the guild's decision: Officers and Guild Masters only.
+    if (!interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
+      throw new Error("Only Officers, Guild Masters, or Administrators can give a core's officer role.");
+    }
+    if (!interaction.guild) throw new Error("Server only.");
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const core = await coreService.byIdOrName(guildId, interaction.options.getString("core", true));
+    const target = interaction.options.getUser("player", true);
+    const remove = interaction.options.getBoolean("remove") ?? false;
+    const lang = (await guildService.getSettings(guildId))?.language === "fr" ? "fr" : "en";
+    await interaction.editReply({ content: await setCoreOfficer(interaction.guild, prisma, core, target.id, !remove, interaction.user.id, lang) });
+    return;
+  }
   if (subcommand === "items") {
-    // Anyone can look at the prices; changing them is for Raid Leaders.
-    if (interaction.options.getString("action", true) !== "list") requireRaidLeader(interaction);
+    // Anyone can look at the prices; changing them is for Raid Leaders (one core's prices: also its officers).
+    if (interaction.options.getString("action", true) !== "list") await requireCoreManager(interaction, guildId, subcommand);
     await executeCoreItems(interaction, guildId);
     return;
   }
@@ -162,7 +192,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const before = await coreService.byIdOrName(guildId, interaction.options.getString("core", true));
     const renamed = await coreService.rename(guildId, before.id, interaction.options.getString("name", true));
-    if (interaction.guild) await renameCoreDiscord(interaction.guild, renamed, await coreChannelLanguage(prisma, guildId));
+    if (interaction.guild) await renameCoreDiscord(interaction.guild, renamed, await coreChannelLanguage(prisma, guildId), before.name);
     await syncCoreRoster(interaction.guild, prisma, guildId, renamed.id);
     await interaction.editReply({ content: `Renamed **${before.name}** to **${renamed.name}**. In game the new name arrives with the next companion upload.` });
     return;
@@ -319,7 +349,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   const pooled = toDelete.separatePool ? await prisma.epgpTransaction.count({ where: { guildId, coreId: toDelete.id } }) : 0;
   if (pooled > 0) throw new Error(`${toDelete.name} has ${pooled} entries in its own point pool. Deleting it would orphan them, so it can't be deleted while it keeps its own points.`);
   const hasDiscord = [toDelete.roleId, toDelete.categoryId, toDelete.rosterChannelId, toDelete.signupChannelId,
-    toDelete.lootChannelId, toDelete.raidLogChannelId, toDelete.chatChannelId, toDelete.voiceChannelId].some(Boolean);
+    toDelete.lootChannelId, toDelete.raidLogChannelId, toDelete.chatChannelId, toDelete.voiceChannelId, toDelete.officerChannelId, toDelete.officerRoleId].some(Boolean);
   if (hasDiscord && !interaction.guild) throw new Error("I could not access this Discord server. The core was kept; retry /core delete in the server.");
   const cleanup = hasDiscord && interaction.guild ? await deleteCoreDiscord(interaction.guild, toDelete) : { removed: 0, failed: [] };
   if (cleanup.failed.length > 0) {

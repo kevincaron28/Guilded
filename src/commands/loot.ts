@@ -7,7 +7,7 @@ import { describeReserves } from "../services/reserves.js";
 import { placeReserve, removeReserve, type ReserveOutcome } from "../services/reserve-requests.js";
 import { characterName } from "../services/character-display.js";
 import { prisma } from "../database.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission } from "../permissions.js";
 import { coreForRaid, effectiveRules, LOOT_MODE_LABEL } from "../services/core-rules.js";
 import { createItemValueService } from "../services/item-values.js";
 import { describePriority, priorityFor } from "../services/loot-priority.js";
@@ -54,8 +54,9 @@ export const lootCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("item").setDescription("Item link, Wowhead link, number or name").setRequired(true).setAutocomplete(true).setMaxLength(300))
     .addStringOption((o) => o.setName("character").setDescription("Your character (default: your main)").setAutocomplete(true)));
 
-function officer(interaction: ChatInputCommandInteraction): boolean {
-  return !!interaction.member && hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer");
+// Officers and above run every auction; a core's officers run the auctions of that core's raids.
+function officer(interaction: ChatInputCommandInteraction, core: { officerRoleId: string | null } | null): boolean {
+  return !!interaction.member && hasCorePermission(interaction.member as Parameters<typeof hasCorePermission>[0], core, "loot");
 }
 
 /** One of the member's own characters: the picked one, else the main. */
@@ -99,15 +100,12 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
     await interaction.reply({ content: reserveAnswer(lang, outcome, characterName(character)), flags: MessageFlags.Ephemeral });
     return;
   }
-  if ((subcommand === "auction" || subcommand === "close" || subcommand === "award" || subcommand === "priority") && !officer(interaction)) {
-    await interaction.reply({ content: tx(lang, "Only officers, Guild Masters, or administrators can manage auctions."), flags: MessageFlags.Ephemeral });
-    return;
-  }
+  const managing = subcommand === "auction" || subcommand === "close" || subcommand === "award" || subcommand === "priority";
   // Loot council can be set for the whole guild (/config loot-mode) or for one
   // core (/core rules); a raid made for a core follows that core's mode.
   const guildSettings = await guildService.getSettings(context.guildId);
   let raidForMode = subcommand === "auction" || subcommand === "award" || subcommand === "priority" ? interaction.options.getString("raid") : null;
-  if (subcommand === "bid") {
+  if (subcommand === "bid" || subcommand === "close") {
     const auction = await prisma.auction.findFirst({ where: { id: interaction.options.getString("auction", true), guildId: context.guildId }, select: { raidId: true } });
     raidForMode = auction?.raidId ?? null;
   }
@@ -121,6 +119,11 @@ export async function executeLoot(interaction: ChatInputCommandInteraction): Pro
   }
   if (raidForMode && !await prisma.raid.findFirst({ where: { id: raidForMode, guildId: context.guildId }, select: { id: true } })) throw new Error(tx(lang, "That raid does not belong to this guild."));
   const raidCore = await coreForRaid(prisma, context.guildId, raidForMode);
+  // Checked once the raid (and so its core) is known: a core's officers manage that core's loot only.
+  if (managing && !officer(interaction, raidCore)) {
+    await interaction.reply({ content: tx(lang, "Only officers, Guild Masters, or administrators can manage auctions."), flags: MessageFlags.Ephemeral });
+    return;
+  }
   const rules = effectiveRules(guildSettings, raidCore);
   if (guildSettings?.coreLootOnly && ["auction", "award", "priority", "bid"].includes(subcommand) && !raidCore?.separatePool) {
     throw new Error(tx(lang, "Loot is kept per core. Choose raid: with a core raid."));

@@ -10,6 +10,16 @@ export interface IntegrityConfig {
   /** How long a challenge issued to a device stays usable for the records made under it. */
   challengeWindowHours: number;
   requireChallenge: boolean; requireChain: boolean; requireEvidence: boolean;
+  /**
+   * (2 December 2026, audit finding #3) A device's own duel report without the challenge and the chain is held (flag "p"), whatever the
+   * generic switches above say. Signed-in members' reports are not device reports and are not affected.
+   */
+  requireDeviceProof: boolean;
+  /**
+   * (2 December 2026) A duel carried by a PC with no signed-in member counts at once when the record carries a challenge the bot issued and a
+   * valid chain link (carriedProof), within the carrier's daily allowance. Without that proof it stays held as before.
+   */
+  countProvenDeviceCarries: boolean;
   /** A record with at least this many flags is held. */
   holdAt: number;
   /** A device with at least this many held records holds everything it sends next. */
@@ -19,7 +29,7 @@ export interface IntegrityConfig {
 }
 
 export const DEFAULT_INTEGRITY: IntegrityConfig = {
-  challengeWindowHours: 72, requireChallenge: false, requireChain: false, requireEvidence: false, holdAt: 2, deviceHoldAfter: 3, evidenceSlackSec: 5,
+  challengeWindowHours: 72, requireChallenge: false, requireChain: false, requireEvidence: false, requireDeviceProof: true, countProvenDeviceCarries: true, holdAt: 2, deviceHoldAfter: 3, evidenceSlackSec: 5,
   anomaly: { pairMin: 12, pairShare: 0.92, rapidSeconds: 15, rapidMin: 4, fewOpponentsMin: 12, fewOpponentsMax: 2, streak: 20 }
 };
 
@@ -84,6 +94,17 @@ export function checkRecord(input: RecordCheck): string[] {
     if (bad) flags.push("e");
   } else if (cfg.requireEvidence) flags.push("e");
   return flags;
+}
+
+/**
+ * Whether a record carries the proof a device record needs: a challenge the bot issued (`challengeIssuedAt`, null = unknown nonce) shortly
+ * before the duel ended, and a chain link that hashes right. The names are the ones the addon signed (before any full-name resolution).
+ */
+export function hasDuelProof(record: ChainFields & { nonce?: string | undefined; prev?: string | undefined; chain?: string | undefined }, challengeIssuedAt: Date | null, cfg: IntegrityConfig): boolean {
+  if (!record.nonce || !record.prev || !record.chain || !challengeIssuedAt) return false;
+  const endMs = record.at * 1000, issued = challengeIssuedAt.getTime();
+  if (endMs < issued - 60_000 || endMs > issued + cfg.challengeWindowHours * 3_600_000) return false;
+  return chainHash(record.prev, record.nonce, record) === record.chain;
 }
 
 type Tx = Prisma.TransactionClient;

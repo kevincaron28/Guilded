@@ -10,8 +10,9 @@ import { cleanCarriedRuns, placeCarriedRun, type RunPlacement } from "./carried-
 //
 // Trust: the origin of a record is only the carrier's word. So a carried record never reaches a public board on that word alone: an outside
 // duel is stored held, uncounted and flagged "c" (see recordGlobalDuels' `carried`), and counts only once the other participant's own
-// (non-carried) report of the same duel arrives, or both sides were carried by two different signed-in members. A carried record never
-// writes into a guild.
+// (non-carried) report of the same duel arrives, or both sides were carried by two different signed-in members. Since 2 December 2026 a duel
+// carried by a signed-in member, or by any PC when the record has the challenge and chain proof, counts at once (duel-global.ts). A carried
+// record never writes into a guild.
 
 /** What the bot advertises so a companion only sends records to a bot that handles them. */
 export const CARRY_FEATURE = "carry-records";
@@ -41,8 +42,11 @@ export interface CarryResult {
   applied: number;
 }
 
-/** Only what an outside duel needs. Guild text, zone and the anti-forgery fields of a device upload are not taken from a carried record. */
-const DUEL_KEEP = ["winner", "loser", "winnerRealm", "loserRealm", "winnerClass", "loserClass", "winnerLevel", "loserLevel", "at", "durationSec", "reason", "side"] as const;
+/**
+ * Only what an outside duel needs. Guild text and zone are not taken from a carried record. The challenge and chain fields (2 December 2026:
+ * the author's addon got the challenge from a carrier's addon) are kept: with them a carry by a PC with no signed-in member counts at once.
+ */
+const DUEL_KEEP = ["winner", "loser", "winnerRealm", "loserRealm", "winnerClass", "loserClass", "winnerLevel", "loserLevel", "at", "durationSec", "reason", "side", "seq", "nonce", "prev", "chain"] as const;
 
 /**
  * The carrier's OWN characters, lower case: the uploader's linked characters in the database, plus the exported character and the alts that logged in

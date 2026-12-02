@@ -48,14 +48,15 @@ describe("carried records", () => {
     expect(stored[0]).toMatchObject({ authorKey: "aldric stone-kronos", status: "applied" });
   });
 
-  it("takes only the duel fields: no guild text, zone or device-upload proofs from a carried record", async () => {
+  it("takes only the duel fields and the challenge proof (2 December 2026): no guild text, zone or evidence from a carried record", async () => {
     const { db } = fakeDb();
     await run(db, [record("x2-aaaa", { winnerGuild: "Evil Guild", zone: "Elwynn", nonce: "abcdef0123456789", chain: "0123456789abcdef", seq: 4, evidence: { endAt: 1 } })]);
     const sent = (mocks.recordGlobalDuels.mock.calls[0]![2] as Record<string, unknown>[])[0]!;
-    expect(Object.keys(sent).sort()).toEqual(["at", "durationSec", "loser", "loserRealm", "reason", "side", "winner", "winnerRealm"].filter((k) => k in sent).sort());
+    expect(Object.keys(sent).sort()).toEqual(["at", "chain", "durationSec", "loser", "loserRealm", "nonce", "reason", "seq", "side", "winner", "winnerRealm"].filter((k) => k in sent).sort());
     expect(sent).not.toHaveProperty("winnerGuild");
     expect(sent).not.toHaveProperty("zone");
-    expect(sent).not.toHaveProperty("chain");
+    expect(sent).not.toHaveProperty("evidence");
+    expect(sent).toMatchObject({ nonce: "abcdef0123456789", chain: "0123456789abcdef", seq: 4 });
   });
 
   it("refuses a forged author, counts it, and still answers so it is not sent again", async () => {

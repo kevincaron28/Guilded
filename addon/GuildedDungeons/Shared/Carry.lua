@@ -181,7 +181,10 @@ end
 
 -- What a stranger needs to count an outside duel and nothing more: the two names, classes and levels, when, how it ended and which side
 -- reported it. The opponent's guild text and the zone stay on this PC.
-local DUEL_FIELDS = { "winner", "loser", "winnerRealm", "loserRealm", "winnerClass", "loserClass", "winnerLevel", "loserLevel", "at", "durationSec", "reason", "side" }
+-- (2 December 2026) The challenge, the running number and the chain link go too: with them the bot counts a duel carried by a PC with no
+-- signed-in member at once. An older bot ignores them.
+local DUEL_FIELDS = { "winner", "loser", "winnerRealm", "loserRealm", "winnerClass", "loserClass", "winnerLevel", "loserLevel", "at", "durationSec", "reason", "side",
+  "seq", "nonce", "prev", "chain" }
 
 -- A finished dungeon run of this player's own that no companion and no guild bot holds (a party with no companion at all): what a stranger
 -- needs to hold it, flat (the whisper format has no nesting): the run's id, place, times, how it ended, up to five players
@@ -637,6 +640,51 @@ end
 
 local NEAR = { GUILD = true, PARTY = true, RAID = true, INSTANCE_CHAT = true }
 
+-- ---- the duel challenge (2 December 2026) -----------------------------------------------------------------------------------------------
+-- The bot counts a duel a PC reports, or carries, only when the record has a challenge the bot handed to a companion shortly before the
+-- duel. A player with no companion asks a carrier it heard for one ("CQ|1", by whisper, at most once an hour and only when its own is over
+-- 12 hours old); a carrier whose own unsigned companion wrote one answers "CN|<challenge>|<when>" (at most once per asker every 10 minutes).
+-- Older addons ignore both. Duels.lua puts the challenge on the records it makes next.
+local CHALLENGE_STALE, CHALLENGE_ASK_GAP, CHALLENGE_MAX_AGE, CHALLENGE_ANSWER_GAP, CHALLENGE_REPLY_WAIT = 43200, 3600, 172800, 600, 120
+function carry.companionChallenge()
+  local c = type(GuildedCompanion) == "table" and GuildedCompanion or nil
+  if not c or c.mode ~= "device" then return nil end
+  local nonce, at = c.duelChallenge, tonumber(c.duelChallengeAt)
+  if type(nonce) ~= "string" or #nonce < 8 or #nonce > 64 or not nonce:match("^%x+$") or not at or now() - at > CHALLENGE_MAX_AGE then return nil end
+  return nonce:lower(), math.floor(at)
+end
+-- This PC's own companion (signed in or not) is the way its duels reach the bot: no need to ask anyone.
+function carry.wantsChallenge()
+  if not (ns.duels and ns.duels.challengeAge and ns.duels.setChallenge) or carry.companionChallenge() or carry.companionHere() then return false end
+  local age = ns.duels.challengeAge()
+  return not age or age > CHALLENGE_STALE
+end
+function carry.askChallenge(who)
+  if not who or not carry.wantsChallenge() or not quiet() then return false end
+  if carry.challengeAskedAt and now() - carry.challengeAskedAt < CHALLENGE_ASK_GAP then return false end
+  carry.challengeAskedAt, carry.challengeAskedOf = now(), who
+  return send("CQ|1", "WHISPER", who, true) and true or false
+end
+local function answerChallenge(who)
+  local nonce, at = carry.companionChallenge()
+  if not nonce or not carry.markerFresh() or not quiet() then return end
+  local answered = carry.challengeAnswered or {}
+  carry.challengeAnswered = answered
+  if answered[who] and now() - answered[who] < CHALLENGE_ANSWER_GAP then return end
+  local n = 0
+  for name, t in pairs(answered) do if now() - t >= CHALLENGE_ANSWER_GAP then answered[name] = nil else n = n + 1 end end
+  if n >= ASKER_MAX then return end
+  answered[who] = now()
+  send(string.format("CN|%s|%d", nonce, at), "WHISPER", who, true)
+end
+local function onChallenge(who, nonce, at)
+  if not carry.challengeAskedOf or not sameName(carry.challengeAskedOf, who) or now() - (carry.challengeAskedAt or 0) > CHALLENGE_REPLY_WAIT then return end
+  at = tonumber(at)
+  if not at or now() - at > CHALLENGE_MAX_AGE or at > now() + 300 then return end
+  carry.challengeAskedOf = nil
+  if ns.duels and ns.duels.setChallenge then ns.duels.setChallenge(nonce, at) end
+end
+
 local function onAddonMessage(prefix, text, channel, sender)
   if prefix ~= PREFIX or secret(text) or secret(sender) or secret(channel) then return end
   if type(text) ~= "string" or type(sender) ~= "string" or #text > 255 or sameName(sender, me()) then return end
@@ -659,7 +707,7 @@ local function onAddonMessage(prefix, text, channel, sender)
         if last and now() - last < HI_GAP then return end
         carry.hiAt[who] = now()
         local entry = noteCarrier(who, false)
-        if entry then carry.askTries = 0; carry.offerTo(entry) end
+        if entry then carry.askTries = 0; carry.offerTo(entry); carry.askChallenge(who) end
       end
     -- A carrier says it is here (guild, group or the shared channel): at most one announcement per sender every few minutes is looked at.
     elseif string.match(text, "^HI|%d+$") then
@@ -670,7 +718,7 @@ local function onAddonMessage(prefix, text, channel, sender)
       if n >= HI_MAX then for name, at in pairs(carry.hiAt) do if now() - at > HI_GAP then carry.hiAt[name] = nil end end end
       carry.hiAt[who] = now()
       local entry = noteCarrier(who, NEAR[channel] == true)
-      if entry then carry.offerTo(entry) end
+      if entry then carry.offerTo(entry); carry.askChallenge(who) end
     end
   elseif tag == "Q|" then
     if channel == "CHANNEL" and string.match(text, "^Q|%d+$") then carry.answerAsk(who) end
@@ -680,7 +728,10 @@ local function onAddonMessage(prefix, text, channel, sender)
     local id = string.match(text, "^K|([^|]+)$")
     if id then onReceiptFrom(who, id); return end
     local busyId = string.match(text, "^B|([^|]+)$")
-    if busyId then onBusyFrom(who, busyId) end
+    if busyId then onBusyFrom(who, busyId); return end
+    if text == "CQ|1" then answerChallenge(who); return end
+    local nonce, at = string.match(text, "^CN|(%x+)|(%d+)$")
+    if nonce then onChallenge(who, nonce, at) end
   end
 end
 

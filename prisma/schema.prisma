@@ -4391,6 +4391,7 @@ model DuelChallenge {
 
   @@index([deviceId, nonce])
   @@index([deviceId, issuedAt])
+  @@index([nonce])
 }
 
 /// (9.3.5) What a companion says about itself on an upload (x-companion-health): records it parked, a damaged parked-uploads record.
@@ -4526,4 +4527,43 @@ model ArmoryRosterEntry {
   guild               Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, wowId])
+}
+
+/// (2 December 2026) A WoW Forever guild that is not on Guilded, seen in Guilded's own data (public runs, duels, companions), and its Blizzard
+/// Armory roster (services/armory-outside.ts). Public data, first names only. Nobody is contacted and no account is made. The owner can hide a
+/// guild (/guilded-boards hide-guild); a guild that joins Guilded is dropped here and read by the normal Armory sync.
+model ArmoryOutsideGuild {
+  slug        String                @id
+  name        String
+  faction     String?
+  memberCount Int?
+  // pending | synced | not-found | wrong-guild | empty
+  status      String                @default("pending")
+  misses      Int                   @default(0)
+  seenCount   Int                   @default(0)
+  firstSeenAt DateTime              @default(now())
+  lastSeenAt  DateTime              @default(now())
+  fetchedAt   DateTime?
+  nextFetchAt DateTime              @default(now())
+  hiddenAt    DateTime?
+  hiddenBy    String?
+  members     ArmoryOutsideMember[]
+
+  @@index([nextFetchAt])
+}
+
+model ArmoryOutsideMember {
+  id        String             @id @default(cuid())
+  guildSlug String
+  wowId     BigInt
+  name      String
+  level     Int?
+  classId   Int?
+  raceId    Int?
+  rank      Int?
+  seenAt    DateTime
+  guild     ArmoryOutsideGuild @relation(fields: [guildSlug], references: [slug], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([guildSlug, wowId])
+  @@index([wowId])
 }

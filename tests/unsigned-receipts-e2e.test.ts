@@ -241,6 +241,20 @@ describe("per-character identity (9.1.4)", () => {
     expect(session.run("return tostring(NS.companionLink.announceLinked())")).toBe("true");
   });
 
+  it("(2 December 2026) writes the bot's duel challenge for the addon and keeps it when an answer has none", async () => {
+    const { file, guilded } = layout();
+    const { answer } = await sync(file, fakeDatabase());
+    await writeDeviceReceipts({ watchFile: file }, { ...answer.runReceipts, reported: answer.reported, duelChallenge: "ab12cd34ef56ab12cd34ef56" }, undefined, now);
+    const stamp = Math.floor(now.getTime() / 1000);
+    expect(readFileSync(join(guilded, "Standings.lua"), "utf8")).toContain(`duelChallenge = "ab12cd34ef56ab12cd34ef56", duelChallengeAt = ${stamp} }`);
+    await writeDeviceReceipts({ watchFile: file }, { ...answer.runReceipts, reported: answer.reported, duelChallenge: "not-a-challenge" }, undefined, new Date(now.getTime() + 60_000));
+    const text = readFileSync(join(guilded, "Standings.lua"), "utf8");
+    expect(parseDeviceReceipts(text).duelChallenge).toEqual({ nonce: "ab12cd34ef56ab12cd34ef56", at: stamp });
+    const session = addonSession();
+    session.run(`GuildedCompanion = { mode = "device", duelChallenge = "ab12cd34ef56ab12cd34ef56", duelChallengeAt = ${stamp} }`);
+    expect(session.run("return tostring(GuildedCompanion.duelChallenge)")).toBe("ab12cd34ef56ab12cd34ef56");
+  });
+
   it("rewrites the map's stamp when it is a day old, even with nothing else changed", async () => {
     const { file, guilded } = layout();
     const { answer } = await sync(file, fakeDatabase());

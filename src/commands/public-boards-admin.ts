@@ -7,6 +7,7 @@ import { duelReportersOf, listBoardHides, setBoardHide, setDuelReporterExcluded,
 import { guildService, requireGuildContext } from "./context.js";
 import { botOwnerId } from "./owner-season.js";
 import { guildWhere } from "../services/guild-scope.js";
+import { setOutsideGuildHidden } from "../services/armory-outside.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
 // Public board corrections (docs/plans/BOARD_PROOF_RELAX_2026-12-02.md). The public boards take single-reporter and addon-only data, so
@@ -122,7 +123,12 @@ export const ownerBoardsCommand = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName("exclude").setDescription("Exclude (or restore) a duel reporter from the public ladder")
     .addStringOption((o) => o.setName("who").setDescription("PC code, or member:<id> from reporters").setRequired(true).setMaxLength(60))
     .addBooleanOption((o) => o.setName("restore").setDescription("True lifts the exclusion"))
-    .addStringOption((o) => o.setName("note").setDescription("Why").setMaxLength(200)));
+    .addStringOption((o) => o.setName("note").setDescription("Why").setMaxLength(200)))
+  .addSubcommand((sub) => sub.setName("hide-guild").setDescription("Hide a guild that is not on Guilded (its Blizzard roster) from every public page")
+    .addStringOption((o) => o.setName("guild").setDescription("In-game guild name").setRequired(true).setMaxLength(40))
+    .addStringOption((o) => o.setName("reason").setDescription("Why (in the history)").setMaxLength(200)))
+  .addSubcommand((sub) => sub.setName("show-guild").setDescription("Show a hidden guild that is not on Guilded again")
+    .addStringOption((o) => o.setName("guild").setDescription("In-game guild name").setRequired(true).setMaxLength(40)));
 
 /** The owner's corrections are recorded in the home server's history (AuditLog needs a server), and always in the bot's log. */
 async function ownerAudit(interaction: ChatInputCommandInteraction, entry: { entityId: string; metadata: Prisma.InputJsonObject }): Promise<void> {
@@ -149,6 +155,15 @@ export async function executeOwnerBoards(interaction: ChatInputCommandInteractio
     const result = await setBoardHide(prisma, { name: interaction.options.getString("name", true), realm: interaction.options.getString("realm"), guildId: null, actorId: interaction.user.id, reason, show });
     if (result.ok && result.changed) await ownerAudit(interaction, { entityId: result.name, metadata: { action: show ? "board-show" : "board-hide", name: result.name, reason } });
     await answer(hideReply(result, show, "en"));
+    return;
+  }
+  if (subcommand === "hide-guild" || subcommand === "show-guild") {
+    const hide = subcommand === "hide-guild";
+    const result = await setOutsideGuildHidden(prisma, { name: interaction.options.getString("guild", true), hide, actorId: interaction.user.id });
+    if (result?.changed) await ownerAudit(interaction, { entityId: result.name, metadata: { action: hide ? "armory-guild-hide" : "armory-guild-show", reason: interaction.options.getString("reason") ?? null } });
+    await answer(!result ? "No guild outside Guilded has that name (the list holds only guilds Guilded met in runs and duels)."
+      : !result.changed ? `${result.name} was already ${hide ? "hidden" : "shown"}.`
+      : hide ? `Hidden: ${result.name}. Its Blizzard roster left the public pages and is no longer read.` : `Shown again: ${result.name}. Its roster returns after the next Armory read (within 6 hours).`);
     return;
   }
   if (subcommand === "reporters") {

@@ -175,6 +175,24 @@ describe("a long apply never holds the response, and retries do not pile up", ()
     // The lane is free again.
     expect(startApplyLane("lane-a", "later", async (job) => job, () => undefined)).not.toBeNull();
   });
+
+  it("later parts of a split upload (keep) wait in order and all run: none is superseded (client audit 2 Dec, finding 1)", async () => {
+    const ran: string[] = [];
+    const next: string[] = [];
+    const superseded: string[] = [];
+    let release!: () => void;
+    const run = async (job: string) => { ran.push(job); if (job === "roster") await new Promise<void>((resolve) => { release = resolve; }); return job; };
+    const first = startApplyLane("lane-split", "roster", run, (outcome) => next.push(outcome), (job) => superseded.push(job));
+    expect(startApplyLane("lane-split", "runs 1/3", run, (outcome) => next.push(outcome), (job) => superseded.push(job), { keep: true })).toBeNull();
+    expect(startApplyLane("lane-split", "runs 2/3", run, (outcome) => next.push(outcome), (job) => superseded.push(job), { keep: true })).toBeNull();
+    expect(startApplyLane("lane-split", "runs 3/3", run, (outcome) => next.push(outcome), (job) => superseded.push(job), { keep: true })).toBeNull();
+    release();
+    await first;
+    await tick(30);
+    expect(ran).toEqual(["roster", "runs 1/3", "runs 2/3", "runs 3/3"]);
+    expect(next).toEqual(["runs 1/3", "runs 2/3", "runs 3/3"]);
+    expect(superseded).toEqual([]);
+  });
 });
 
 describe("an unchanged saved file dedupes", () => {

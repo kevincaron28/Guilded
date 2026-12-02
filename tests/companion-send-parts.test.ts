@@ -65,20 +65,22 @@ describe("sendParts through the engine", () => {
   it("a 413 on one extra part is logged with its counts and does not stop the others", async () => {
     const { bodies, logs } = await run(1000, (i) => i === 1 ? Response.json({ error: "too large" }, { status: 413 }) : ok());
     expect(bodies).toHaveLength(4);
-    expect(logs.some((l) => l.level === "warn" && /\(400 dungeonRuns\) was not accepted \(413\)/.test(l.message))).toBe(true);
+    expect(logs.some((l) => l.level === "warn" && /\(400 dungeonRuns\) was not accepted \(413: too large\)/.test(l.message))).toBe(true);
   });
 
   it("a 503 on an extra part schedules a retry", async () => {
-    const { delays, bodies } = await run(1000, (i) => i === 2 ? Response.json({ error: "busy" }, { status: 503 }) : ok());
+    const { delays, bodies, state } = await run(1000, (i) => i === 2 ? Response.json({ error: "busy" }, { status: 503 }) : ok());
     expect(bodies).toHaveLength(4);
     expect(delays).toContain(60_000);
+    expect(state.syncPhase).toBe("retry");
   });
 
-  it("receipts and state come from the first part only", async () => {
-    const { state, logs } = await run(1000, (i) => i === 0 ? ok() : Response.json({ importId: "later", applyError: "later part failed" }, { status: 200 }));
+  // Client audit 2 Dec 2026, finding 1: a later part's failure used to stay out of the status ("synced").
+  it("the message comes from the first part; a later part that could not be applied is added and needs attention", async () => {
+    const { state } = await run(1000, (i) => i === 0 ? ok() : Response.json({ importId: "later", applyError: "later part failed" }, { status: 200 }));
     expect(state.uploads).toBe(1);
-    expect(state.lastUpload?.message).toContain("Uploaded and applied automatically");
-    expect(state.lastUpload?.message).not.toContain("later part failed");
-    expect(logs.some((l) => l.message.includes("later part failed"))).toBe(false);
+    expect(state.lastUpload?.message).toMatch(/^Uploaded and applied automatically/);
+    expect(state.lastUpload?.message).toContain("1000 dungeonRuns not accepted by the bot (later part failed)");
+    expect(state.syncPhase).toBe("needs-attention");
   });
 });

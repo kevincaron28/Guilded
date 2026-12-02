@@ -738,4 +738,10 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Officers: close a poll and post the result.": "Officiers : fermer un sondage et publier le résultat.",
   "Pick the open poll to close": "Choisis le sondage ouvert à fermer",
   "The news": "Les nouvelles",
+  // Raid kill corrections (audit 2 December 2026, #1).
+  "Fix raid kills": "Corriger les victoires en raid",
+  "Latest kills and codes": "Dernières victoires et leurs codes",
+  "Void a raid kill": "Annuler une victoire en raid",
+  "Code from the list": "Code tiré de la liste",
+  "Restore a voided kill": "Rétablir une victoire annulée",
 };

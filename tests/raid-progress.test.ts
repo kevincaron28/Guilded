@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- minimal in-memory database fakes */
 import { describe, expect, it, vi } from "vitest";
-import { applyRaidKills, buildRaidBoard, checkRaidKill, parseRaidKills, raidBoardBody, raidBoardJson, RAIDS_OPEN_AT, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
+import { applyRaidKills, bossAllowed, buildRaidBoard, checkRaidKill, DEVICE_KILLS_PER_GUILD_PER_DAY, killCode, knownNamesIn, parseRaidKills, plainText, publicBoardKills, RAID_CATALOG, raidBoardBody, raidBoardJson, RAIDS_OPEN_AT,
+  setRaidKillVoid, unknownRaidBosses, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
 import { exportRaidKills } from "../companion/lua-export-content.mjs";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
@@ -14,7 +15,7 @@ describe("raid kill checks", () => {
     expect(checkRaidKill(kill({ guildCount: 3 }), NOW, "member")).toEqual({ ok: false, reason: "not-guild-raid" });
     expect(checkRaidKill(kill({ guildCount: 11 }), NOW, "member")).toEqual({ ok: false, reason: "not-guild-raid" });
     expect(checkRaidKill(kill({ at: at("2026-12-11T10:00:00Z") }), NOW, "member")).toEqual({ ok: false, reason: "future" });
-    expect(checkRaidKill(kill({ at: at("2026-09-01T10:00:00Z") }), NOW, "member")).toEqual({ ok: false, reason: "old" });
+    expect(checkRaidKill(kill({ at: at("2027-01-01T10:00:00Z") }), new Date("2027-03-01T00:00:00Z"), "member")).toEqual({ ok: false, reason: "old" });
   });
   it("lets an unsigned device speak only for a kill its own character was in", () => {
     expect(checkRaidKill(kill(), NOW, "device", new Set(["alice"])).ok).toBe(true);
@@ -52,17 +53,26 @@ describe("raid board", () => {
   });
 });
 
-describe("applying kills", () => {
-  function fakeDb() {
-    const rows: any[] = [];
-    const db = { raidKill: {
-      count: async () => rows.length,
+function fakeDb(roster: string[] = ["alice", "bea", "cara"], linked: string[] = []) {
+  const rows: any[] = [];
+  const db = {
+    guildRosterEntry: { findMany: async () => roster.map((nameKey) => ({ nameKey })) },
+    character: { findMany: async () => linked.map((name) => ({ name })) },
+    raidKill: {
+      count: async ({ where }: any) => rows.filter((r) => !where.trust || r.trust === where.trust).length,
       findFirst: async ({ where }: any) => rows.find((r) => r.guildId === where.guildId && r.encounterId === where.encounterId && r.killedAt >= where.killedAt.gte && r.killedAt <= where.killedAt.lte) ?? null,
-      update: async ({ where, data }: any) => { const r = rows.find((x) => x.id === where.id)!; r.reporters += data.reporters.increment; },
-      create: async ({ data }: any) => { rows.push({ id: `id${rows.length}`, reporters: 1, ...data }); }
-    } };
-    return { db: db as any, rows };
-  }
+      findMany: async ({ where }: any) => rows.filter((r) => (!where.guildId || r.guildId === where.guildId) && (!where.id?.endsWith || r.id.endsWith(where.id.endsWith))).slice(0, 2),
+      update: async ({ where, data }: any) => {
+        const r = rows.find((x) => x.id === where.id)!;
+        for (const [field, value] of Object.entries(data)) r[field] = (value as any)?.increment !== undefined ? r[field] + (value as any).increment : value;
+      },
+      create: async ({ data }: any) => { rows.push({ id: `kill000${rows.length}abcdef`, reporters: 1, valid: true, ...data }); }
+    }
+  };
+  return { db: db as any, rows };
+}
+
+describe("applying kills", () => {
   it("stores a kill once, counts another member's report as a witness, and is idempotent", async () => {
     const { db, rows } = fakeDb();
     expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill()], now: NOW })).toMatchObject({ stored: 1 });
@@ -75,6 +85,133 @@ describe("applying kills", () => {
     const { db, rows } = fakeDb();
     expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ guildCount: 3 })], now: NOW })).toMatchObject({ stored: 0, refused: 1 });
     expect(rows).toHaveLength(0);
+  });
+});
+
+// Audit 2 December 2026, finding #1: forged raid kills (a device key alone could invent kills for any guild, with its own text).
+describe("forged raid kills", () => {
+  it("refuses kills before the raids open, whatever the clock says", () => {
+    expect(checkRaidKill(kill({ at: at("2026-12-09T22:59:59Z") }), NOW, "member")).toEqual({ ok: false, reason: "before-open" });
+    expect(checkRaidKill(kill({ at: at("2026-12-09T23:00:00Z") }), NOW, "member").ok).toBe(true);
+  });
+  it("refuses a boss a known raid does not list", () => {
+    expect(bossAllowed(9001, 1, {})).toBe(true);
+    const catalog = { 9001: { name: { en: "Test Raid", fr: "Raid test" }, bosses: { 1: { en: "Boss One", fr: "Boss un" } } } };
+    expect(bossAllowed(9001, 1, catalog)).toBe(true);
+    expect(bossAllowed(9001, 2, catalog)).toBe(false);
+    RAID_CATALOG[9001] = catalog[9001];
+    try {
+      expect(checkRaidKill(kill({ encounterId: 2 }), NOW, "member")).toEqual({ ok: false, reason: "unknown-boss" });
+      expect(checkRaidKill(kill(), NOW, "member").ok).toBe(true);
+    } finally { delete RAID_CATALOG[9001]; }
+  });
+  it("refuses a kill that names none of the guild's own characters, even from a paired member", async () => {
+    const { db, rows } = fakeDb();
+    const result = await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ guildNames: ["Mallory", "Trudy"] })], now: NOW });
+    expect(result).toMatchObject({ stored: 0, refused: 1, reasons: { "no-known-member": 1 } });
+    expect(rows).toHaveLength(0);
+  });
+  it("matches linked characters and a first name against the roster's full name", async () => {
+    const { db } = fakeDb(["alice stormwind"], ["Bea"]);
+    expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ guildNames: ["Alice"] })], now: NOW })).toMatchObject({ stored: 1 });
+    expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ ref: "RK-2", encounterId: 2, guildNames: ["Bea"] })], now: NOW })).toMatchObject({ stored: 1 });
+    expect(knownNamesIn({ guildNames: ["Alice", "Bea Brightwater", "Zed"] }, new Set(["alice stormwind", "bea"]))).toEqual(["alice", "bea brightwater"]);
+    // A first name shared by two full names on the roster matches neither.
+    expect(knownNamesIn({ guildNames: ["Alice"] }, new Set(["alice stormwind", "alice dawn"]))).toEqual([]);
+  });
+  it("refuses an unsigned device that names its own invented character, or too few of the guild's", async () => {
+    const { db, rows } = fakeDb();
+    // The attacker's own character is in the kill but not in the guild.
+    expect(await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["mallory"]), kills: [kill({ guildNames: ["Mallory", "Alice", "Bea", "Cara"] })], now: NOW }))
+      .toMatchObject({ stored: 0, reasons: { "no-known-member": 1 } });
+    // A real member's name as the device's own, but only two of the guild's characters.
+    expect(await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["alice"]), kills: [kill({ guildNames: ["Alice", "Bea", "Mallory"] })], now: NOW }))
+      .toMatchObject({ stored: 0, reasons: { "no-known-member": 1 } });
+    // Its own character absent from the kill.
+    expect(await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["dora"]), kills: [kill({ guildNames: ["Alice", "Bea", "Cara"] })], now: NOW }))
+      .toMatchObject({ stored: 0, reasons: { "reporter-not-in-kill": 1 } });
+    expect(rows).toHaveLength(0);
+  });
+  it("stores a believable device kill as a device kill, never raising the confirmed count, and a member's report makes it a member kill", async () => {
+    const { db, rows } = fakeDb();
+    const names = ["Alice", "Bea", "Cara"];
+    expect(await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["alice"]), kills: [kill({ guildNames: names })], now: NOW })).toMatchObject({ stored: 1 });
+    expect(rows[0]).toMatchObject({ trust: "device", reporters: 1 });
+    expect(await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["bea"]), kills: [kill({ guildNames: names, at: at("2026-12-10T10:00:30Z") })], now: NOW })).toMatchObject({ confirmed: 0 });
+    expect(rows[0]!.reporters).toBe(1);
+    expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ guildNames: names })], now: NOW })).toMatchObject({ confirmed: 1 });
+    expect(rows[0]).toMatchObject({ trust: "member", reporters: 2 });
+  });
+  it("gives device kills their own daily room, so forged ones cannot block real ones", async () => {
+    const { db, rows } = fakeDb();
+    const flood = Array.from({ length: DEVICE_KILLS_PER_GUILD_PER_DAY + 5 }, (_, i) => kill({ ref: `RK-${i}`, encounterId: 100 + i, guildNames: ["Alice", "Bea", "Cara"] }));
+    const device = await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["alice"]), kills: flood, now: NOW });
+    expect(device).toMatchObject({ stored: DEVICE_KILLS_PER_GUILD_PER_DAY, reasons: { room: 5 } });
+    expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ encounterId: 1 })], now: NOW })).toMatchObject({ stored: 1 });
+    expect(rows.filter((r) => r.trust === "member")).toHaveLength(1);
+  });
+  it("cleans every text an upload sends", () => {
+    expect(plainText("<script>alert(1)</script>", 60)).toBe("script alert(1) /script");
+    expect(plainText("@everyone [win](https://evil.example/x) discord.gg/abc", 60)).toBe("everyone win (");
+    expect(plainText("Ony\u0000xia\u202E\u200B **bold** `code` |cffff0000red|r", 60)).toBe("Ony xia bold code cffff0000red r");
+    const [row] = parseRaidKills([{ ...kill(), boss: "<img src=x onerror=alert(1)>", difficulty: "@here", guildNames: ["<b>Alice</b>", "@@@"] }]);
+    expect(row!.boss).not.toMatch(/[<>]/u);
+    expect(row!.difficulty).toBe("here");
+    expect(row!.guildNames).toEqual(["b Alice /b"]);
+  });
+});
+
+describe("the public raid board", () => {
+  const raw = (over: Partial<BoardKill> = {}): BoardKill => ({ guildId: "a", instanceId: 9001, instanceName: "Forged <Raid>", encounterId: 1, bossName: "Buy gold at evil.example",
+    difficultyId: 9, difficultyName: "visit evil", killedAt: new Date("2026-12-10T10:00:00Z"), reporters: 1, ...over });
+  it("shows only known bosses, under the known names, never the uploaded text", () => {
+    const approved = [{ instanceId: 9001, encounterId: 1, instanceName: "Hyjal Summit", bossName: "First Boss" }];
+    const shown = publicBoardKills([raw(), raw({ encounterId: 2 }), raw({ instanceId: 9002 })], approved, {});
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toMatchObject({ instanceName: "Hyjal Summit", bossName: "First Boss", difficultyName: "40 players" });
+    expect(publicBoardKills([raw({ difficultyId: 77 })], approved, {})[0]!.difficultyName).toBeNull();
+    expect(publicBoardKills([raw()], [], {})).toHaveLength(0);
+    const catalog = { 9001: { name: { en: "Barrow Deeps", fr: "Profondeurs" }, bosses: { 1: { en: "Catalog Boss", fr: "Boss" } } } };
+    expect(publicBoardKills([raw()], [], catalog)[0]).toMatchObject({ instanceName: "Barrow Deeps", bossName: "Catalog Boss" });
+  });
+  it("lists the bosses members killed that nobody approved yet", async () => {
+    const rows = [{ instanceId: 9001, encounterId: 1, instanceName: "R", bossName: "B1", guildId: "a" }, { instanceId: 9001, encounterId: 1, instanceName: "R", bossName: "B1", guildId: "b" },
+      { instanceId: 9001, encounterId: 2, instanceName: "R", bossName: "B2", guildId: "a" }];
+    const db = { raidKill: { findMany: vi.fn(async () => rows) }, raidBossKnown: { findMany: vi.fn(async () => [{ instanceId: 9001, encounterId: 2 }]) } };
+    expect(await unknownRaidBosses(db as any)).toEqual([{ instanceId: 9001, encounterId: 1, instanceName: "R", bossName: "B1", guilds: 2 }]);
+    expect((db.raidKill.findMany.mock.calls[0] as any[])[0].where).toMatchObject({ valid: true, trust: "member" });
+  });
+});
+
+describe("voiding a raid kill", () => {
+  async function seeded() {
+    const { db, rows } = fakeDb();
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill()], now: NOW });
+    rows.push({ ...rows[0], id: "otherguildkill9", guildId: "other" });
+    return { db, rows };
+  }
+  it("voids and restores by code, records who and why, and an officer reaches only their own guild", async () => {
+    const { db, rows } = await seeded();
+    const code = killCode(rows[0]!.id);
+    expect(await setRaidKillVoid(db, { code: "dkill9", guildId: "g", actorId: "officer" })).toEqual({ ok: false, reason: "none" });
+    const done = await setRaidKillVoid(db, { code, guildId: "g", actorId: "officer", reason: "fake <b>kill</b>", now: NOW });
+    expect(done.ok).toBe(true);
+    expect(rows[0]).toMatchObject({ valid: false, voidedBy: "officer", voidReason: "fake b kill /b", voidedAt: NOW });
+    expect(await setRaidKillVoid(db, { code, guildId: "g", actorId: "officer" })).toEqual({ ok: false, reason: "unchanged" });
+    // A resent upload of a voided kill changes nothing.
+    expect(await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill()], now: NOW })).toMatchObject({ stored: 0, confirmed: 0 });
+    expect(rows[0]!.valid).toBe(false);
+    expect(await setRaidKillVoid(db, { code, guildId: "g", actorId: "officer", restore: true })).toMatchObject({ ok: true });
+    expect(rows[0]).toMatchObject({ valid: true, voidedBy: null, voidReason: null });
+  });
+  it("lets the owner void any guild's kill, and refuses codes that are too short or ambiguous", async () => {
+    const { db, rows } = await seeded();
+    expect(await setRaidKillVoid(db, { code: "dkill9", guildId: null, actorId: "owner", reason: "forged" })).toMatchObject({ ok: true, kill: { guildId: "other" } });
+    expect(rows[1]!.valid).toBe(false);
+    expect(await setRaidKillVoid(db, { code: "abc", guildId: null, actorId: "owner" })).toEqual({ ok: false, reason: "none" });
+    expect(await setRaidKillVoid(db, { code: "ill9xx", guildId: null, actorId: "owner" })).toEqual({ ok: false, reason: "none" });
+    rows.push({ ...rows[0], id: "zzzz00abcdef" });
+    expect(await setRaidKillVoid(db, { code: "abcdef", guildId: null, actorId: "owner" })).toEqual({ ok: false, reason: "ambiguous" });
   });
 });
 

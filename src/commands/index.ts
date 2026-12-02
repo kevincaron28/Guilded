@@ -42,6 +42,7 @@ import { executeGuildPage, guildPageCommand } from "./guild-page.js";
 import { helpCommand } from "./help.js";
 import { dungeonCommand, dungeonOfficerCommand, executeDungeon, executeDungeonOfficer } from "./dungeon.js";
 import { dungeonAdminCommand, executeDungeonAdmin } from "./dungeon-admin.js";
+import { executeRaidKillsAdmin, raidKillsAdminCommand } from "./raid-kills-admin.js";
 import { dungeonScheduleCommand, executeDungeonSchedule } from "./dungeon-schedule.js";
 import { bugCommand, executeBug } from "./bugreport.js";
 import { faqCommand, executeFaq } from "./faq.js";
@@ -168,7 +169,9 @@ const lead = new MergedCommand("lead", "Raid Leaders: raids, EPGP, loot, logs an
   { command: wclCommand, handler: executeWcl, flat: { report: "wcl-report" } },
   { command: readinessCommand, handler: executeReadiness, flat: { member: "readiness-member", raid: "readiness-raid" } },
   { command: epgpCommand, handler: executeEpgp, as: "epgp", only: EPGP_OFFICER },
-  { command: lootCommand, handler: executeLoot, as: "loot", only: LOOT_OFFICER }
+  { command: lootCommand, handler: executeLoot, as: "loot", only: LOOT_OFFICER },
+  // Raid kill corrections (audit #1). Under /lead because /officer is at Discord's size limit; the handler checks Officer.
+  { group: "raid-kills", description: "Fix raid kills", picks: picks(raidKillsAdminCommand, executeRaidKillsAdmin, same(["list", "void", "restore"])) }
 ]).setDescriptionLocalizations({ fr: "Chefs de raid : raids, EPGP, butin, journaux et préparation." });
 
 const officer = new MergedCommand("officer", "Officers: characters, roster, bank, dungeon, reports and exports.", [

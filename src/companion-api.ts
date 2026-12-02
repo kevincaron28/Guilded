@@ -1053,7 +1053,11 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           const answered = await handleDeviceUpload(devices, device, deviceBody, { allows: (id) => hostedPilot.allows(id),
             applyRaidKills: async (kills, source) => {
               const target = await prisma.guild.findFirst({ where: { discordId: source.discordId, scopeKey: "default" }, select: { id: true } });
-              if (target) await applyRaidKills(prisma, { guildId: target.id, trust: "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
+              if (!target) return;
+              // A device a member of this guild signed in (Discord) speaks as that member. Any other device stays a device: its kills
+              // need three of the guild's own characters, its own among them, and never reach the public board (raid-progress.ts).
+              const claimed = source.claimedMemberId ? await prisma.member.findFirst({ where: { id: source.claimedMemberId, guildId: target.id }, select: { id: true } }) : null;
+              await applyRaidKills(prisma, { guildId: target.id, trust: claimed ? "member" : "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
             },
             applyExternalDuels: async (duels, source) => {
               await prisma.$transaction((tx) => recordGlobalDuels(tx, { reporterKey: `install:device:${source.deviceId}`, deviceId: source.deviceId }, duels));

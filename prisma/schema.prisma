@@ -4432,12 +4432,29 @@ model RaidKill {
   reporters      Int      @default(1)
   // false when an officer or a check refused it (kept for the audit).
   valid          Boolean  @default(true)
+  // (December 2026, audit #1) Who voided it (an officer's or the bot owner's Discord id), when and why; cleared by a restore.
+  voidedAt       DateTime?
+  voidedBy       String?
+  voidReason     String?
   createdAt      DateTime @default(now())
   guild          Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, instanceId, encounterId, difficultyId, killedAt])
   @@index([guildId, killedAt])
   @@index([instanceId, encounterId, difficultyId, killedAt])
+}
+
+// (December 2026, audit #1) Raid bosses the bot owner confirmed with /guilded-raidkills approve, beside RAID_CATALOG in raid-progress.ts.
+// The public raid board shows only kills of a known boss, under these names (never the names an upload sent).
+model RaidBossKnown {
+  instanceId   Int
+  encounterId  Int
+  instanceName String
+  bossName     String
+  approvedBy   String
+  createdAt    DateTime @default(now())
+
+  @@id([instanceId, encounterId])
 }
 
 // 9.4.x: one row per bot message of a profession forum thread (one message per recipe category part), so the board edits them in place.

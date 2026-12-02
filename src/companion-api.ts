@@ -21,6 +21,7 @@ import { createLinkedRolesWeb } from "./services/linked-roles-web.js";
 import { retiredAvailabilityRoute, retiredPicturesRoute, retiredToolsRoute } from "./services/retired-pages.js";
 import { autoLinkUnclaimed } from "./services/character-autolink.js";
 import { linkUploaderCharacters, repairMissingLinks } from "./services/upload-linking.js";
+import { laterSplitPart, uploadPart } from "./services/upload-part.js";
 import { guildDataDigest, isRepeatGuildData, isRepeatUpload, rememberAppliedUpload, rememberGuildData, runUploadLanes, uploadRepeatKey, type UploadStep } from "./services/upload-repeat.js";
 import { linkedCharacterCount, scheduleLinkedCharacters } from "./services/companion-link-dm.js";
 import { hasPermission } from "./permissions.js";
@@ -763,28 +764,33 @@ export const LANES_WAIT_MS = Math.max(0, Math.floor(Number(process.env["UPLOAD_L
 export function applyWaitMs(graceMs = APPLY_GRACE_MS): number { return Math.max(0, graceMs); }
 /** Applies for one guild never overlap, whoever uploaded (the lanes below only order one uploader's own uploads). */
 export function runGuildApply<T>(guildId: string, work: () => Promise<T>): Promise<T> { return serializeByKey(`apply:${guildId}`, work); }
-const applyLanes = new Map<string, { pending: unknown }>();
+const applyLanes = new Map<string, { pending: unknown; kept: unknown[] }>();
 
 /**
  * One apply at a time per lane (guild + uploader). While one runs, a newer job only replaces the one waiting (latest wins) and
  * null comes back: the caller answers "received" at once. When the running apply ends, the waiting job runs once, and its
  * outcome goes to `onNext`. `run` must not throw (it returns its outcome).
+ * A job with `keep` (a later part of a split companion upload, which holds rows no other request carries) never replaces and is never
+ * replaced: it waits in order and runs too (client audit 2 Dec 2026, finding 1).
  */
-export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promise<O>, onNext: (outcome: O, job: J) => void, onSuperseded?: (job: J) => void): Promise<O> | null {
+export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promise<O>, onNext: (outcome: O, job: J) => void, onSuperseded?: (job: J) => void, options: { keep?: boolean } = {}): Promise<O> | null {
   const running = applyLanes.get(key);
   if (running) {
+    if (options.keep) { running.kept.push(job); return null; }
     const replaced = running.pending as J | null;
     running.pending = job;
     if (replaced) onSuperseded?.(replaced);
     return null;
   }
-  const lane: { pending: unknown } = { pending: null };
+  const lane: { pending: unknown; kept: unknown[] } = { pending: null, kept: [] };
   applyLanes.set(key, lane);
   const first = run(job);
   void first.then(async () => {
     try {
-      for (let next = lane.pending as J | null; next; next = lane.pending as J | null) {
-        lane.pending = null;
+      for (;;) {
+        const next = (lane.kept.length ? lane.kept.shift() : lane.pending) as J | null;
+        if (!next) break;
+        if (next === lane.pending) lane.pending = null;
         onNext(await run(next), next);
       }
     } finally { applyLanes.delete(key); }
@@ -1695,7 +1701,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Officers stay exempt (their server may not list every guild an alt is in). The companion shows the warning.
       const guildCheck = await timed("guild-check", () => guildCheckRead).catch(() => undefined);
       if (guildCheck?.known === false && !access.officer) {
-        json(response, 200, { skipped: "wrong-server", ...carriedExtra, serverWowGuild: guildCheck, status: "SKIPPED", pairedCharacterStatus: "wrong-server", checksum: preview.checksum, scope: "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+        json(response, 200, { skipped: "wrong-server", ...carriedExtra, ...uploadPart(preview.snapshot, false, "This server does not know the saved file's guild."), serverWowGuild: guildCheck, status: "SKIPPED", pairedCharacterStatus: "wrong-server", checksum: preview.checksum, scope: "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
         return;
       }
       const uploadStartedAt = new Date();
@@ -1968,9 +1974,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Runs the apply (or queues it behind the one running) and waits for it only until the deadline.
       const applyWithDeadline = async (job: ApplyJob): Promise<{ state: "done"; outcome: ApplyOutcome } | { state: "applying" }> => {
         // A waiting import that a newer one replaces will never be applied: it stops listing as waiting (/setup import, handover, status).
+        // A later part of a split upload (x-companion-part 2/4...) carries rows no other request has: it waits in the lane, never replaced.
         const first = startApplyLane(laneKey, job, runApply, settleLate, (replaced) => inBackground("Superseded import", async () => {
           await prisma.addonImport.updateMany({ where: { id: replaced.importId, guildId: guild.id, status: "PREVIEWED" }, data: { status: "SUPERSEDED" } });
-        }));
+        }), { keep: laterSplitPart(headerOf(request, "x-companion-part")) });
         if (!first) return { state: "applying" };
         const outcome = await raceDeadline(first, applyWaitMs());
         if (!outcome) { void first.then((late) => settleLate(late, job)); return { state: "applying" }; }
@@ -1980,7 +1987,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       };
       // "Received, being applied": the upload is stored; the companion shows it as sent and does not send the same file again.
       const applyingAnswer = (status: number, importId: string) => json(response, status, {
-        applying: true, ...carriedExtra, importId, checksum: preview.checksum, source: preview.snapshot.source, transactionCount: preview.transactionCount, pairedCharacterStatus,
+        applying: true, ...carriedExtra, ...uploadPart(preview.snapshot, true), importId, checksum: preview.checksum, source: preview.snapshot.source, transactionCount: preview.transactionCount, pairedCharacterStatus,
         ...(guildCheck ? { serverWowGuild: guildCheck } : {}), status: "PREVIEWED", scope: access.officer ? "officer" : "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL
       });
       if (preview.duplicate) {
@@ -2001,20 +2008,20 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (!answer.outcome.ok) {
             const applyError = failApply(answer.outcome, job);
             if (applyError) {
-              json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "PREVIEWED", applyError, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+              json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, false, applyError), checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "PREVIEWED", applyError, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
               return;
             }
           } else {
             json(response, 200, {
-              autoApplied: answer.outcome.result, ...carriedExtra, importId: existing.id, checksum: preview.checksum, pairedCharacterStatus,
+              autoApplied: answer.outcome.result, ...carriedExtra, ...uploadPart(preview.snapshot, true), importId: existing.id, checksum: preview.checksum, pairedCharacterStatus,
               status: "APPLIED", scope: access.officer ? "officer" : "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL
             });
             return;
           }
-          json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "APPLIED", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+          json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, true), checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "APPLIED", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
           return;
         }
-        json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing?.id, status: existing?.status, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+        json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, existing?.status === "APPLIED" || existing?.status === "PREVIEWED", existing ? `This export was already received (${existing.status}).` : "This export was already received."), checksum: preview.checksum, pairedCharacterStatus, importId: existing?.id, status: existing?.status, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
         return;
       }
       mark("duplicate-check");
@@ -2045,6 +2052,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // 9.0.9: does this server know the uploading character's WoW guild? The companion warns about a wrong connection.
       json(response, 201, {
         ...carriedExtra,
+        ...uploadPart(preview.snapshot, !applyError, applyError),
         ...(guildCheck ? { serverWowGuild: guildCheck } : {}),
         autoApplied,
         applyError,

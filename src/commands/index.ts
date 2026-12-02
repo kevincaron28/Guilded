@@ -169,7 +169,9 @@ const lead = new MergedCommand("lead", "Raid Leaders: raids, EPGP, loot, logs an
   { command: wclCommand, handler: executeWcl, flat: { report: "wcl-report" } },
   { command: readinessCommand, handler: executeReadiness, flat: { member: "readiness-member", raid: "readiness-raid" } },
   { command: epgpCommand, handler: executeEpgp, as: "epgp", only: EPGP_OFFICER },
-  { command: lootCommand, handler: executeLoot, as: "loot", only: LOOT_OFFICER }
+  { command: lootCommand, handler: executeLoot, as: "loot", only: LOOT_OFFICER },
+  // Raid kill corrections (audit #1). Under /lead because /officer is at Discord's size limit; the handler checks Officer.
+  { group: "raid-kills", description: "Fix raid kills", picks: picks(raidKillsAdminCommand, executeRaidKillsAdmin, same(["list", "void", "restore"])) }
 ]).setDescriptionLocalizations({ fr: "Chefs de raid : raids, EPGP, butin, journaux et préparation." });
 
 const officer = new MergedCommand("officer", "Officers: characters, roster, bank, dungeon, reports and exports.", [
@@ -177,7 +179,6 @@ const officer = new MergedCommand("officer", "Officers: characters, roster, bank
     ...picks(dungeonAdminCommand, executeDungeonAdmin, same(["invalidate", "award", "audit", "config", "flagged", "sync", "bracket-preview", "recalibrate"])),
     ...picks(dungeonOfficerCommand, executeDungeonOfficer, same(["goal", "announce"]))
   ] },
-  { group: "raid-kills", description: "Raid boss kills: list, void, restore", picks: picks(raidKillsAdminCommand, executeRaidKillsAdmin, same(["list", "void", "restore"])) },
   { command: characterCommand, handler: executeCharacter, as: "character", only: CHARACTER_OFFICER },
   { group: "bank", description: "Guild bank requests, stock minimums and switches", picks: picks(bankCommand, executeBank, {
     list: ["list", "Open requests"], handle: ["handle", "Handle a request"], stock: ["stock", "Stock minimums"], settings: ["settings", "Bank switches"],

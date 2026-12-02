@@ -8,7 +8,7 @@ import { guildService, requireGuildContext } from "./context.js";
 import { botOwnerId } from "./owner-season.js";
 
 // Raid kill corrections (audit 2 December 2026, finding #1). Officers void or restore their own guild's kills with
-// /officer raid-kills; the bot owner does it for any guild with /guilded-raidkills (home server only, like /guilded-probes) and
+// /lead raid-kills; the bot owner does it for any guild with /guilded-raidkills (home server only, like /guilded-probes) and
 // confirms the raid bosses whose kills may reach the public raid board. A voided kill stays stored for the audit and leaves every board.
 
 type Lang = "en" | "fr";
@@ -17,13 +17,13 @@ const audit = createAuditService(prisma);
 
 export const raidKillsAdminCommand = new SlashCommandBuilder()
   .setName("raid-kills")
-  .setDescription("Raid boss kills: list, void, restore")
-  .addSubcommand((sub) => sub.setName("list").setDescription("Latest raid kills and their codes"))
-  .addSubcommand((sub) => sub.setName("void").setDescription("Void a raid kill (it leaves every board)")
-    .addStringOption((o) => o.setName("code").setDescription("Kill code from the list").setRequired(true).setMinLength(6).setMaxLength(30))
-    .addStringOption((o) => o.setName("reason").setDescription("Why (kept for the audit)").setRequired(true).setMaxLength(200)))
-  .addSubcommand((sub) => sub.setName("restore").setDescription("Restore a voided raid kill")
-    .addStringOption((o) => o.setName("code").setDescription("Kill code from the list").setRequired(true).setMinLength(6).setMaxLength(30)));
+  .setDescription("Fix raid kills")
+  .addSubcommand((sub) => sub.setName("list").setDescription("Latest kills and codes"))
+  .addSubcommand((sub) => sub.setName("void").setDescription("Void a raid kill")
+    .addStringOption((o) => o.setName("code").setDescription("Code from the list").setRequired(true).setMinLength(6).setMaxLength(30))
+    .addStringOption((o) => o.setName("reason").setDescription("Why (in the history)").setRequired(true).setMaxLength(200)))
+  .addSubcommand((sub) => sub.setName("restore").setDescription("Restore a voided kill")
+    .addStringOption((o) => o.setName("code").setDescription("Code from the list").setRequired(true).setMinLength(6).setMaxLength(30)));
 
 function voidReply(result: VoidResult, restore: boolean, lang: Lang): string {
   if (!result.ok) {
@@ -37,14 +37,14 @@ function voidReply(result: VoidResult, restore: boolean, lang: Lang): string {
       `Annulée : ${what}. Elle a quitté les classements de raid; un nouvel envoi n'y change rien. Rétablis-la avec le même code.`);
 }
 
-/** /officer raid-kills: the officers of this server, for this server's kills only. */
+/** /lead raid-kills: the officers of this server, for this server's kills only. */
 export async function executeRaidKillsAdmin(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);
   if (!context) return;
   const lang: Lang = (await guildService.getSettings(context.guildId))?.language === "fr" ? "fr" : "en";
   const answer = (content: string) => interaction.reply({ content: content.slice(0, 1990), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   if (!interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
-    await answer(pick(lang, "Only officers can use /officer raid-kills.", "Seuls les officiers peuvent utiliser /officer raid-kills."));
+    await answer(pick(lang, "Only officers can use /lead raid-kills.", "Seuls les officiers peuvent utiliser /lead raid-kills."));
     return;
   }
   const subcommand = interaction.options.getSubcommand();
@@ -83,10 +83,10 @@ export const ownerRaidKillsCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("boss-name").setDescription("Boss name shown publicly").setMaxLength(60))
     .addBooleanOption((o) => o.setName("remove").setDescription("True forgets this boss")))
   .addSubcommand((sub) => sub.setName("void").setDescription("Void any guild's raid kill")
-    .addStringOption((o) => o.setName("code").setDescription("Kill code from the list").setRequired(true).setMinLength(6).setMaxLength(30))
-    .addStringOption((o) => o.setName("reason").setDescription("Why (kept for the audit)").setRequired(true).setMaxLength(200)))
-  .addSubcommand((sub) => sub.setName("restore").setDescription("Restore a voided raid kill")
-    .addStringOption((o) => o.setName("code").setDescription("Kill code from the list").setRequired(true).setMinLength(6).setMaxLength(30)));
+    .addStringOption((o) => o.setName("code").setDescription("Code from the list").setRequired(true).setMinLength(6).setMaxLength(30))
+    .addStringOption((o) => o.setName("reason").setDescription("Why (in the history)").setRequired(true).setMaxLength(200)))
+  .addSubcommand((sub) => sub.setName("restore").setDescription("Restore a voided kill")
+    .addStringOption((o) => o.setName("code").setDescription("Code from the list").setRequired(true).setMinLength(6).setMaxLength(30)));
 
 export async function executeOwnerRaidKills(interaction: ChatInputCommandInteraction): Promise<void> {
   const answer = (content: string) => interaction.reply({ content: content.slice(0, 1990), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });

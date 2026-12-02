@@ -23,7 +23,7 @@ import { characterKey, foreverNameMatches } from "../../companion/character-iden
 // - kills before RAIDS_OPEN_AT, and bosses missing from a raid RAID_CATALOG knows, are refused;
 // - only valid member kills of a known boss (RAID_CATALOG, or one the owner approved: RaidBossKnown) reach the public board, under
 //   the known names and never the text an upload sent; device kills stay inside the guild (weekly records, guild feed);
-// - every name an upload sends is cleaned (plainText); officers (/officer raid-kills) and the bot owner (/guilded-raidkills) void a kill.
+// - every name an upload sends is cleaned (plainText); officers (/lead raid-kills) and the bot owner (/guilded-raidkills) void a kill.
 
 /** The first raids open at this instant: 9 December 2026 15:00 Pacific = 23:00 UTC, the Season 2 start. Before it the board shows its "raids open" empty state. */
 export const RAIDS_OPEN_AT = new Date(Date.UTC(2026, 11, 9, 23, 0, 0));

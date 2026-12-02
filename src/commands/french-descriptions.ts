@@ -739,10 +739,9 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Pick the open poll to close": "Choisis le sondage ouvert à fermer",
   "The news": "Les nouvelles",
   // Raid kill corrections (audit 2 December 2026, #1).
-  "Raid boss kills: list, void, restore": "Victoires sur les boss de raid : liste, annuler, rétablir",
-  "Latest raid kills and their codes": "Dernières victoires en raid et leurs codes",
-  "Void a raid kill (it leaves every board)": "Annuler une victoire en raid (elle quitte tous les classements)",
-  "Kill code from the list": "Code de la victoire, dans la liste",
-  "Why (kept for the audit)": "Pourquoi (gardé pour l'audit)",
-  "Restore a voided raid kill": "Rétablir une victoire en raid annulée",
+  "Fix raid kills": "Corriger les victoires en raid",
+  "Latest kills and codes": "Dernières victoires et leurs codes",
+  "Void a raid kill": "Annuler une victoire en raid",
+  "Code from the list": "Code tiré de la liste",
+  "Restore a voided kill": "Rétablir une victoire annulée",
 };

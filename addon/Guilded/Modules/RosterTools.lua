@@ -23,7 +23,7 @@ local function outOfCombat()
 end
 -- Owner rule (16 Nov 2026): the Alt rank is never promoted, into or out of. Rank names that mean "alt character" in
 -- English and French, without case: Alt, Alts, Alt (...), Reroll, Re-roll, R\195\169roll, Twink. Kept in step with
--- ALT_RANK_NAMES in src/services/promotion.ts (tests/lua/promotion-rework.test.ts checks both).
+-- ALT_RANK_NAMES in src/services/alt-rank.ts (tests/lua/promotion-rework.test.ts checks both).
 local ALT_PREFIXES = { "alt", "reroll", "re-roll", "r\195\169roll", "r\195\169-roll", "twink" }
 function tools.isAltRank(rankName)
   if type(rankName) ~= "string" or secret(rankName) then return false end

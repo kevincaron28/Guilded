@@ -42,6 +42,7 @@ import { executeGuildPage, guildPageCommand } from "./guild-page.js";
 import { helpCommand } from "./help.js";
 import { dungeonCommand, dungeonOfficerCommand, executeDungeon, executeDungeonOfficer } from "./dungeon.js";
 import { dungeonAdminCommand, executeDungeonAdmin } from "./dungeon-admin.js";
+import { executeRaidKillsAdmin, raidKillsAdminCommand } from "./raid-kills-admin.js";
 import { dungeonScheduleCommand, executeDungeonSchedule } from "./dungeon-schedule.js";
 import { bugCommand, executeBug } from "./bugreport.js";
 import { faqCommand, executeFaq } from "./faq.js";
@@ -176,6 +177,7 @@ const officer = new MergedCommand("officer", "Officers: characters, roster, bank
     ...picks(dungeonAdminCommand, executeDungeonAdmin, same(["invalidate", "award", "audit", "config", "flagged", "sync", "bracket-preview", "recalibrate"])),
     ...picks(dungeonOfficerCommand, executeDungeonOfficer, same(["goal", "announce"]))
   ] },
+  { group: "raid-kills", description: "Raid boss kills: list, void, restore", picks: picks(raidKillsAdminCommand, executeRaidKillsAdmin, same(["list", "void", "restore"])) },
   { command: characterCommand, handler: executeCharacter, as: "character", only: CHARACTER_OFFICER },
   { group: "bank", description: "Guild bank requests, stock minimums and switches", picks: picks(bankCommand, executeBank, {
     list: ["list", "Open requests"], handle: ["handle", "Handle a request"], stock: ["stock", "Stock minimums"], settings: ["settings", "Bank switches"],

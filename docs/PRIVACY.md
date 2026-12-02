@@ -116,6 +116,11 @@ before then are kept privately, unused: Battle.net account ID/BattleTag, charact
 names, region, edition, account main choice and verification time. They never published alts or
 changed guild permissions. **Delete my data** removes them; retained backups follow their normal rules.
 
+Guilds that do not use Guilded: since 2 December 2026 the public Race to 60 board and the guild directory also show the public
+Blizzard Armory roster (first names, levels, classes) of WoW Forever guilds that Guilded players met in dungeons and duels, marked
+"Armory". Nobody in those guilds is contacted and no account is made for them. Profile hides apply to these rows as well, and the Guilded
+owner removes a guild that asks.
+
 Character pictures: since 20 November 2026 members no longer upload pictures. Cards show the public WoW
 Armory picture of your character (looked up by its character id or name) or, without one, your Discord
 avatar. Pictures that members uploaded earlier are no longer shown or changed; they stay stored until they
@@ -384,6 +389,11 @@ l'identifiant Battle.net et le BattleTag, les noms et identifiants des personnag
 région, l'édition, le choix du principal du compte et la date de vérification. Elles n'ont jamais
 publié les alts ni modifié les permissions de guilde. **Supprimer mes données** les efface; les
 sauvegardes conservées suivent leurs règles habituelles.
+
+Guildes qui n'utilisent pas Guilded : depuis le 2 décembre 2026, la course au niveau 60 publique et l'annuaire des guildes montrent
+aussi la liste publique de l'Armurerie de Blizzard (prénoms, niveaux, classes) des guildes de WoW Forever que des joueurs de Guilded ont
+croisées en donjon et en duel, marquée « Armurerie ». Personne dans ces guildes n'est contacté et aucun compte n'est créé pour eux. Les
+profils masqués s'appliquent aussi à ces lignes, et le propriétaire de Guilded retire une guilde qui le demande.
 
 Les images de personnage sont facultatives. Une image choisie pour un personnage dans Ma page
 est réduite par votre navigateur; Guilded ne garde qu'une copie réencodée de 512 px et une

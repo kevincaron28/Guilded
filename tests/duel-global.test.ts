@@ -23,7 +23,7 @@ function fakeTx() {
   const within = (d: Duel, where: any) => d.endedAt >= where.endedAt.gte && d.endedAt <= where.endedAt.lte;
   const tx = {
     publicDuelExclusion: { findUnique: async ({ where }: any) => excluded.has(where.deviceId) ? { deviceId: where.deviceId } : null },
-    duelChallenge: { findFirst: async ({ where }: any) => challenges.find((c) => c.deviceId === where.deviceId && c.nonce === where.nonce) ?? null },
+    duelChallenge: { findFirst: async ({ where }: any) => challenges.find((c) => (where.deviceId === undefined || c.deviceId === where.deviceId) && c.nonce === where.nonce) ?? null },
     publicDuelReport: {
       findFirst: async ({ where }: any) => {
         if (where.seq !== undefined) return reports().find((r) => r.deviceId === where.deviceId && r.seq === where.seq) ?? null;
@@ -33,7 +33,7 @@ function fakeTx() {
       count: async ({ where }: any) => typeof where.reporterKey === "object"
         ? reports().filter((r) => r.reporterKey.startsWith(where.reporterKey.startsWith) && (r.reportedAt as Date) >= where.reportedAt.gte && r.duel.held === where.duel.held).length
         : where.duel?.held !== undefined
-        ? reports().filter((r) => r.deviceId === where.deviceId && r.duel.held === where.duel.held).length
+        ? reports().filter((r) => r.deviceId === where.deviceId && r.duel.held === where.duel.held && !(where.duel.NOT?.holdFlags?.has && r.duel.holdFlags.includes(where.duel.NOT.holdFlags.has))).length
         : reports().filter((r) => r.reporterKey === where.reporterKey && r.dayKey === where.dayKey && r.duel.counted === where.duel.counted).length,
       createMany: async ({ data }: any) => {
         let count = 0;
@@ -324,7 +324,7 @@ describe("global duels: server-side checks", () => {
   });
   it("one flag alone is recorded for the reviewer but does not hold", async () => {
     const { tx, duels } = fakeTx();
-    const r = await recordGlobalDuels(tx, src, [rec({ evidence: { startAt: at("2026-12-09T10:00:10Z"), endAt: at("2026-12-09T10:00:00Z") } })], NOW);
+    const r = await recordGlobalDuels(tx, src, [rec({ evidence: { startAt: at("2026-12-09T10:00:10Z"), endAt: at("2026-12-09T10:00:00Z") } })], NOW, "forever", { ...DEFAULT_INTEGRITY, requireDeviceProof: false });
     expect(r.held).toBe(0);
     expect(duels[0]).toMatchObject({ held: false, holdFlags: ["e"] });
   });
@@ -487,5 +487,84 @@ describe("global duels: what a carried report cannot do", () => {
     await recordGlobalDuels(other.tx, { reporterKey: "member:ma" }, [rec({ winner: "Brenna", loser: "Aldric", side: "winner" })], NOW);
     await recordGlobalDuels(other.tx, carried("member:1", "aldric-kronos"), [rec()], NOW);
     expect(other.duels[0]).toMatchObject({ held: false, holdFlags: [] });
+  });
+});
+
+describe("global duels: the challenge and chain proof for devices (audit 2 December 2026, finding #3)", () => {
+  const NONCE = "ab12cd34ef56ab12cd34ef56";
+  const proven = (prev: string, over: Partial<ExternalDuelInput> = {}) => {
+    const r = rec(over);
+    return { ...r, nonce: NONCE, prev, chain: chainHash(prev, NONCE, { winner: r.winner, winnerRealm: r.winnerRealm, loser: r.loser, loserRealm: r.loserRealm, at: r.at, reason: r.reason, seq: r.seq }) };
+  };
+  const carried = (carrier: string, author: string) => ({ reporterKey: `install:carried|${carrier}|${author}`, carried: true });
+  it("holds a device's own report without the challenge and the chain (an older addon), but not a member's", async () => {
+    const { tx, duels } = fakeTx();
+    const out = await recordGlobalDuels(tx, src, [rec()], NOW);
+    expect(out).toMatchObject({ recorded: 1, held: 1 });
+    expect(duels[0]).toMatchObject({ held: true, holdFlags: ["p"] });
+    const member = fakeTx();
+    await recordGlobalDuels(member.tx, { reporterKey: "member:m1" }, [rec()], NOW);
+    expect(member.duels[0]).toMatchObject({ held: false, holdFlags: [] });
+  });
+  it("counts a device's own report made under an issued challenge with a good link", async () => {
+    const { tx, duels, challenges } = fakeTx();
+    challenges.push({ deviceId: "dev-a", nonce: NONCE, issuedAt: new Date("2026-12-09T00:00:00Z") });
+    await recordGlobalDuels(tx, src, [proven(CHAIN_START)], NOW);
+    expect(duels[0]).toMatchObject({ held: false, holdFlags: [] });
+  });
+  it("can be switched off by configuration", async () => {
+    const { tx, duels } = fakeTx();
+    await recordGlobalDuels(tx, src, [rec()], NOW, "forever", loadIntegrityConfig({ DUEL_INTEGRITY_CONFIG: JSON.stringify({ requireDeviceProof: false }) }));
+    expect(duels[0]).toMatchObject({ held: false });
+  });
+  it("does not put the whole device on hold for old records without the proof", async () => {
+    const { tx, duels, challenges } = fakeTx();
+    for (let i = 0; i < 4; i++) await recordGlobalDuels(tx, src, [rec({ at: at(`2026-12-09T1${i}:00:00Z`) })], NOW);
+    challenges.push({ deviceId: "dev-a", nonce: NONCE, issuedAt: new Date("2026-12-09T00:00:00Z") });
+    await recordGlobalDuels(tx, src, [proven(CHAIN_START, { at: at("2026-12-09T15:00:00Z") })], NOW);
+    expect(duels[4]).toMatchObject({ held: false, holdFlags: [] });
+  });
+  it("releases a duel held only for the missing proof when the other player's own report agrees", async () => {
+    const { tx, duels } = fakeTx();
+    await recordGlobalDuels(tx, src, [rec()], NOW);
+    await recordGlobalDuels(tx, { reporterKey: "member:m2" }, [rec({ side: "loser" })], NOW);
+    expect(duels[0]).toMatchObject({ held: false, holdFlags: [], counted: true });
+  });
+  it("counts at once a duel a PC with no signed-in member carried when the record has the proof", async () => {
+    const { tx, duels, challenges } = fakeTx();
+    challenges.push({ deviceId: "dev-z", nonce: NONCE, issuedAt: new Date("2026-12-09T00:00:00Z") });
+    const out = await recordGlobalDuels(tx, carried("device:dev-c", "aldric-kronos"), [proven(CHAIN_START)], NOW);
+    expect(out).toMatchObject({ recorded: 1, held: 0, counted: 1 });
+    expect(duels[0]).toMatchObject({ held: false, counted: true, holdFlags: [] });
+  });
+  it("keeps it held without the proof, with an unknown or stale challenge, or with a link that does not hash", async () => {
+    const cases: [string, (c: { deviceId: string; nonce: string; issuedAt: Date }[]) => void, ExternalDuelInput][] = [
+      ["none", () => undefined, rec()],
+      ["unknown", () => undefined, proven(CHAIN_START)],
+      ["stale", (c) => { c.push({ deviceId: "dev-z", nonce: NONCE, issuedAt: new Date("2026-12-01T00:00:00Z") }); }, proven(CHAIN_START)],
+      ["edited", (c) => { c.push({ deviceId: "dev-z", nonce: NONCE, issuedAt: new Date("2026-12-09T00:00:00Z") }); }, { ...proven(CHAIN_START), reason: "retreat" }]
+    ];
+    for (const [label, setup, row] of cases) {
+      const { tx, duels, challenges } = fakeTx();
+      setup(challenges);
+      await recordGlobalDuels(tx, carried("device:dev-c", "aldric-kronos"), [row], NOW);
+      expect(duels[0], label).toMatchObject({ held: true, counted: false, holdFlags: ["c"] });
+    }
+  });
+  it("stays within the carrier's daily allowance and honours the owner's exclusion of the PC", async () => {
+    vi.stubEnv("RUN_INTEGRITY_CONFIG", JSON.stringify({ carriedConfirmationsPerDay: 1 }));
+    try {
+      const { tx, duels, challenges } = fakeTx();
+      challenges.push({ deviceId: "dev-z", nonce: NONCE, issuedAt: new Date("2026-12-09T00:00:00Z") });
+      await recordGlobalDuels(tx, carried("device:dev-c", "aldric-kronos"), [proven(CHAIN_START)], NOW);
+      await recordGlobalDuels(tx, carried("device:dev-c", "aldric-kronos"), [proven(CHAIN_START, { at: at("2026-12-09T14:00:00Z") })], NOW);
+      expect(duels.map((d) => d.held)).toEqual([false, true]);
+    } finally { vi.unstubAllEnvs(); }
+    const { tx, excluded, challenges } = fakeTx();
+    challenges.push({ deviceId: "dev-z", nonce: NONCE, issuedAt: new Date("2026-12-09T00:00:00Z") });
+    excluded.add("device:dev-c");
+    (tx as any).publicDuelExclusion.findFirst = async ({ where }: any) => where.deviceId.in.some((k: string) => excluded.has(k)) ? { deviceId: "x" } : null;
+    const out = await recordGlobalDuels(tx, carried("device:dev-c", "aldric-kronos"), [proven(CHAIN_START)], NOW);
+    expect(out.excluded).toBe(true);
   });
 });

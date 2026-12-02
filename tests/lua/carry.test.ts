@@ -73,7 +73,39 @@ describe.each<Kind>(["guilded", "standalone"])("records carried by a nearby comp
     expect(frames.every((text) => text.startsWith("R|externalDuel|") && text.length < 230)).toBe(true);
     for (const text of frames) hear(carrier, "Aye", text, "WHISPER");
     expect(records(carrier)).toBe("1");
-    expect(carrier.run("local r; for _, v in pairs(NS.getDb().carry.records) do r = v end; return r.author .. '|' .. r.data.winner .. '|' .. r.data.loser .. '|' .. tostring(r.data.winnerLevel) .. '|' .. tostring(r.data.chain)")).toBe("Aye|Aye|Zed|30|nil");
+    expect(carrier.run("local r; for _, v in pairs(NS.getDb().carry.records) do r = v end; return r.author .. '|' .. r.data.winner .. '|' .. r.data.loser .. '|' .. tostring(r.data.winnerLevel) .. '|' .. tostring(r.data.chain)")).toBe("Aye|Aye|Zed|30|0123456789abcdef");
+  });
+
+  it("(2 December 2026) a player with no companion asks a carrier for the duel challenge, once an hour at most, and keeps the answer", () => {
+    if (!own) return;
+    const carrier = client(kind, "Bee", { companion: true });
+    carrier.run(`GuildedCompanion = { mode = "device", duelChallenge = "aabbccddeeff0011", duelChallengeAt = CLOCK - 60 }`);
+    const player = client("guilded", "Aye");
+    player.run(`GOT = nil; NS.duels = { challengeAge = function() return nil end, setChallenge = function(n, at) GOT = n .. "|" .. at; return true end }`);
+    hear(player, "Bee", "HI|1", "GUILD");
+    expect(queued(player, "WHISPER", "Bee")).toEqual(["CQ|1"]);
+    hear(carrier, "Aye", "CQ|1", "WHISPER");
+    const answer = queued(carrier, "WHISPER", "Aye");
+    expect(answer).toEqual([`CN|aabbccddeeff0011|${CLOCK - 60}`]);
+    // An answer from someone it did not ask is ignored; the one it asked is kept.
+    hear(player, "Cee", answer[0]!, "WHISPER");
+    expect(player.run("return tostring(GOT)")).toBe("nil");
+    hear(player, "Bee", answer[0]!, "WHISPER");
+    expect(player.run("return tostring(GOT)")).toBe(`aabbccddeeff0011|${CLOCK - 60}`);
+    // Within the hour nobody is asked again; a carrier answers the same asker at most every ten minutes.
+    CLOCK_STEP(player, 400);
+    hear(player, "Dee", "HI|1", "GUILD");
+    expect(queued(player, "WHISPER", "Dee")).toEqual([]);
+    hear(carrier, "Aye", "CQ|1", "WHISPER");
+    expect(queued(carrier, "WHISPER", "Aye")).toEqual([]);
+    // A PC whose own companion wrote a challenge never asks; a carrier without one never answers.
+    const other = client("guilded", "Eve");
+    other.run(`NS.duels = { challengeAge = function() return nil end, setChallenge = function() return true end }; GuildedCompanion = { mode = "device", duelChallenge = "aabbccddeeff0011", duelChallengeAt = CLOCK }`);
+    hear(other, "Bee", "HI|1", "GUILD");
+    expect(queued(other, "WHISPER", "Bee")).toEqual([]);
+    const plain = client(kind, "Fay", { companion: true });
+    hear(plain, "Aye", "CQ|1", "WHISPER");
+    expect(queued(plain, "WHISPER", "Aye")).toEqual([]);
   });
 
   it("only a carrier keeps what is whispered to it", () => {

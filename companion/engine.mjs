@@ -703,8 +703,9 @@ export function createEngine(initialConfig, hooks = {}) {
       const summary = deviceSummary(body);
       state.device = summary;
       // (9.1.3) The bot's receipts for the runs this upload carried go to the addon, which marks them synced at the next load.
-      if ((summary?.status === "synced" || body.runReceipts) && (body.runReceipts || body.reported)) {
-        try { await fileLock(() => writeDeviceReceipts(current, { ...(body.runReceipts ?? {}), reported: body.reported }, controller.signal)); heartbeat.wrote(); }
+      // (2 December 2026) The duel challenge goes to the addon too, so the duels it records next carry the proof the bot asks for.
+      if ((summary?.status === "synced" || body.runReceipts || body.duelChallenge) && (body.runReceipts || body.reported || body.duelChallenge)) {
+        try { await fileLock(() => writeDeviceReceipts(current, { ...(body.runReceipts ?? {}), reported: body.reported, duelChallenge: body.duelChallenge }, controller.signal)); heartbeat.wrote(); }
         catch (error) { if (epoch !== generation) return; log("warn", `Could not save the run receipts for the addon: ${describeError(error)}`); }
       }
       // Guilded Dungeons alone with no guild saved yet: the bot cannot match a server, so say what to do instead of a vague wait.

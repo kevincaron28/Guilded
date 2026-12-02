@@ -123,6 +123,14 @@ migration).
    table keyed by guild slug, and the owner's yes for showing guilds that did not opt in. Not built.
 3. **Device-carried duels.** These stay held (audit #3). Counting them needs the challenge and chain to be required for devices first
    (`DUEL_INTEGRITY_CONFIG`).
+
+   **Built after #1337 (owner's choice, 2 December 2026):** decisions 2 and 3 above.
+   - 2: `src/services/armory-outside.ts`, tables `ArmoryOutsideGuild` and `ArmoryOutsideMember` (docs/ARMORY_SYNC.md, "Guilds not on Guilded").
+   - 3: a device's own duel report without the challenge and chain is held ("p", `requireDeviceProof`, on by default in `DUEL_INTEGRITY_CONFIG`),
+     and released by the other player's own clean report; a duel carried by a PC with no signed-in member counts at once when the record has
+     the challenge and a chain link that hashes right (`hasDuelProof`, `countProvenDeviceCarries`), within the carrier's daily allowance.
+     The companion writes the challenge for the addon, and the addon hands it to players near it who have no companion
+     (docs/DUEL_RATING_ADDON_SPEC.md). Older companions and addons send no proof: their device duels and carries stay held.
 4. **Worker redeploy.** The bot serves `/leaderboards/levels` itself. The Worker change only adds the trailing-slash redirect for
    `/forever/leaderboards/levels`. Without it, the address without a slash goes to the bot, which redirects.
 

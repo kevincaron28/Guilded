@@ -1,0 +1,2 @@
+# Installed as /etc/cron.d/guilded-uptime (docs/UPTIME_MONITOR.md). Output goes to the journal: journalctl -t guilded-uptime
+*/10 * * * * guilded-uptime /usr/local/bin/guilded-uptime.sh >/dev/null 2>&1

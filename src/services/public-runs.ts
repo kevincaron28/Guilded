@@ -466,7 +466,8 @@ export function prismaPublicRunStore(database: PrismaClient, clock:()=>Date=()=>
         const promoted = merged ?? summary;
         const promote = !!merged || stored.status === "ACCEPTED" && evidenceUpgrade(stored, summary);
         await tx.publicRun.update({ where: { id: runId }, data: {
-          ...(!agree ? { status: "DISPUTED" } : confirm ? { confirmations: { increment: 1 } } : {}),
+          // A voided run (an officer's or the owner's decision) stays voided whatever later uploads say.
+          ...(!agree ? (stored.status === "VOIDED" ? {} : { status: "DISPUTED" }) : confirm ? { confirmations: { increment: 1 } } : {}),
           ...(promote ? { evidenceVersion: promoted.evidenceVersion, ...(promoted.integrity ? { integrity: promoted.integrity, evidenceReceivedAt: promoted.evidenceReceivedAt } : {}), completedBy: promoted.completedBy, encounters: promoted.encounters as Prisma.InputJsonValue,
             ...(promoted.challenge ? { challenge: promoted.challenge } : {}),
             ...(merged ? {startedAt:merged.startedAt,endedAt:merged.endedAt,durationSec:merged.durationSec} : {}),
@@ -499,6 +500,8 @@ export function prismaPublicRunStore(database: PrismaClient, clock:()=>Date=()=>
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`public-run:${runId}`}, 0))`;
         const uploads = await tx.publicRunUpload.findMany({ where: { runId }, select: { uploaderKey: true } });
         if (!uploads.length || !uploads.every((upload) => upload.uploaderKey.startsWith("relay:"))) return false;
+        // A voided relay run is never replaced by a fresh copy: that would bring it back on the boards.
+        if ((await tx.publicRun.findUnique({ where: { id: runId }, select: { status: true } }))?.status === "VOIDED") return false;
         await tx.publicRun.delete({ where: { id: runId } });
         return true;
       }, PUBLIC_RUN_TX);

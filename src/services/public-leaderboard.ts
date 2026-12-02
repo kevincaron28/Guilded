@@ -8,7 +8,7 @@ import { normalizeLeaderRuns } from "./public-run-merge.js";
 import { challengeClock, readChallenge } from "./challenge-evidence.js";
 import { DEFAULT_DUNGEON_BRACKETS, routeTargetAt } from "./dungeon-november-rules.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
-import { CLASSES } from "../wow-data.js";
+import { FOREVER_CLASSES } from "../wow-data.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { issuePersonalCode, type PersonalStore } from "./personal-pairing.js";
 import { GAIN_STEP, MIN_ROLE_RUNS, planImprovements, roleScores, roleSummary, type ImprovementPlan, type RoutePlan } from "./public-guidance.js";
@@ -24,7 +24,7 @@ import { guildBanner } from "./guild-banner.js";
 import { classBorder, dungeonHeader, dungeonThumb } from "./dungeon-thumb.js";
 import { HUB_CSS, HUB_EMBLEMS, emptyBox, emptyPage, hubTabs, notFoundBody, movement, podium, searchForm, sectionArt, strip, trendBars, type PodiumEntry } from "./leaderboard-hub.js";
 import { climbers, dungeonMilestones, newcomers, rankMovement, recordsBroken } from "./leaderboard-highlights.js";
-import { escapeHtml, link, options } from "./web-layout.js";
+import { escapeHtml, link, options, utcDateTime } from "./web-layout.js";
 import { SITEMAP_PAGE_SIZE, parseSitemapPath, sitemapFiles, sitemapIndex, sitemapUrlset, type SitemapEntry, type SitemapKind } from "./leaderboard-sitemap.js";
 import { siteUrl } from "../site-url.js";
 import { breadcrumbLd, ldGraph, publicUrl, seoTitle } from "./leaderboard-seo.js";
@@ -43,13 +43,11 @@ import { ADDON_SHOWS_RATING, DUEL_RULES, duelRuleLines, ratingRuleLines } from "
 import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName, seasonOf, showChange } from "./duel-rating.js";
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
-import { buildGlobalBoard, characterKey as duelKey, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
+import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
 import { emptyPvp, guildPvpPanel, loadPvpData, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
 
-// WoW Forever's classes (no Death Knight, Monk, Demon Hunter or Evoker).
-const FOREVER_CLASSES = CLASSES.filter(name => !["Death Knight", "Monk", "Demon Hunter", "Evoker"].includes(name));
 
 // Public dungeon leaderboards (7.0, roadmap request 6; 7.1 season pages). Layout inspired by
 // Raider.IO, built from our own data and words: /leaderboards/ (this week's top runs and top
@@ -497,7 +495,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const [rows, excluded, open, hiddenMembers, optedOut] = await Promise.all([
         database.publicDuel.findMany({ where: { gameEdition: edition, counted: true, held: false }, orderBy: { endedAt: "desc" }, take: 50_000,
           select: { winnerKey: true, loserKey: true, winnerName: true, loserName: true, winnerRealm: true, loserRealm: true, winnerClass: true, loserClass: true, winnerLevel: true, loserLevel: true, winnerGuild: true, loserGuild: true,
-            winnerMemberId: true, loserMemberId: true, endedAt: true, reason: true, zone: true, durationSec: true, reports: { select: { reporterCharacterKey: true, deviceId: true, guildId: true } } } }),
+            winnerMemberId: true, loserMemberId: true, endedAt: true, reason: true, zone: true, durationSec: true, reports: { select: { reporterCharacterKey: true, reporterKey: true, deviceId: true, guildId: true } } } }),
         database.publicDuelExclusion.findMany({ select: { deviceId: true }, take: 5_000 }),
         database.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true }, take: 5_000 }),
         database.member.findMany({ where: { OR: [{ raceHidden: true }, { isTest: true }] }, select: { id: true }, take: 20_000 }),
@@ -508,7 +506,8 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       return rows.reverse().flatMap((row): GlobalDuel[] => {
         if ((row.winnerMemberId && hidden.has(row.winnerMemberId)) || (row.loserMemberId && hidden.has(row.loserMemberId))) return [];
         // A report counts when its device is not excluded and, for a guild server, that server shows public pages (a standalone addon has no server).
-        const valid = row.reports.filter((report) => !(report.deviceId && out.has(report.deviceId)) && (!report.guildId || allowed.has(report.guildId)));
+        // An exclusion names a device id, or a reporter ("member:<id>"), which also covers the duels that member's companion carried.
+        const valid = row.reports.filter((report) => !(report.deviceId && out.has(report.deviceId)) && !duelReporterExcluded(out, report.reporterKey) && (!report.guildId || allowed.has(report.guildId)));
         if (!valid.length) return [];
         const reporters = [...new Set(valid.map((report) => report.reporterCharacterKey))];
         const confirmed = reporters.includes(row.winnerKey) && reporters.includes(row.loserKey);
@@ -556,8 +555,17 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const seen = observedGuilds.get(guildId);
       const hiding = await hiddenNow();
       if (seen) return [...seen.characters].filter(([name, realm]) => !isHiddenPlayer(hiding, name, realm)).map(([name, realm]) => characterKey(name, realm, currentEdition()));
-      const rows = await database.character.findMany({ where: { member: { guildId, status: "ACTIVE", ...(hiding.users.size ? { discordUserId: { notIn: [...hiding.users] } } : {}) } }, select: { name: true, realm: true, gameEdition: true }, take: 5_000 });
-      return rows.map((row) => characterKey(row.name, row.realm, row.gameEdition ?? "forever"));
+      const [rows, reported] = await Promise.all([
+        database.character.findMany({ where: { member: { guildId, status: "ACTIVE", ...(hiding.users.size ? { discordUserId: { notIn: [...hiding.users] } } : {}) } }, select: { name: true, realm: true, gameEdition: true }, take: 5_000 }),
+        // Board proof relax (2 December 2026): the guild's in-game roster as its members' addons read it (GuildRosterEntry) counts too, so a
+        // guildmate who never linked a character (no companion, addon only, or no addon at all) still scores for the guild. Reported, not confirmed:
+        // the roster comes from a signed-in member's upload of this very server, never from a bare device.
+        typeof database.guildRosterEntry?.findMany === "function"
+          ? database.guildRosterEntry.findMany({ where: { guildId, gameEdition: currentEdition(), inGuild: true }, select: { name: true }, take: 5_000 }).catch(() => [] as { name: string }[])
+          : Promise.resolve([] as { name: string }[])
+      ]);
+      return [...new Set([...rows.map((row) => characterKey(row.name, row.realm, row.gameEdition ?? "forever")),
+        ...reported.filter((row) => !isHiddenPlayer(hiding, row.name, "")).map((row) => characterKey(row.name, "", currentEdition()))])];
     },
     async guildRuns(guildId, query) {
       const seen = observedGuilds.get(guildId);
@@ -653,7 +661,7 @@ table.dense td,table.dense th{padding:5px 8px;font-size:14px;white-space:nowrap}
 thead th{position:sticky;top:0;background:var(--bg);z-index:1}
 .bracket-switch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.bracket-switch a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--text)}.bracket-switch a.on{background:var(--gold);color:#111;border-color:var(--gold)}
 .class-name{font-weight:600}
-@media(max-width:480px){.table-wrap{overflow-x:visible}table.rank-cards,table.rank-cards tbody,table.rank-cards tr,table.rank-cards td{display:block;width:auto;white-space:normal}table.rank-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}table.rank-cards tr{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 8px}table.rank-cards td{border:0;padding:2px 0}table.rank-cards td.num{text-align:left}}</style>`;
+@media(max-width:480px){.table-wrap:has(>table.rank-cards){overflow-x:visible}table.rank-cards,table.rank-cards tbody,table.rank-cards tr,table.rank-cards td{display:block;width:auto;white-space:normal}table.rank-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}table.rank-cards tr{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 8px}table.rank-cards td{border:0;padding:2px 0}table.rank-cards td.num{text-align:left}}</style>`;
 
 export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalStore | null; now?: () => Date; cacheMs?: number;
   /** The owner's season calendar (official-seasons.ts); the seeded Season 1 when left out. */
@@ -874,9 +882,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         : t(`${n} ranked runs have no recorded role: they count in the overall score only.`, `${n} essais classés n'ont pas de rôle enregistré : ils comptent seulement dans le score global.`)}</p>` : "");
   }
 
-  const utcBoundary = (value: Date) => value.toISOString().slice(0, 19).replace("T", " ") + " UTC";
-  const periodRange = (ctx: WebContext, period: PublicPeriod) => `${period.from ? utcBoundary(period.from) : ctx.t("earliest records", "premiers essais")} → ${period.to ? utcBoundary(period.to) : ctx.t("ongoing", "en cours")}`;
-  const periodDates = (ctx: WebContext, period: PublicPeriod) => `<p class="muted">${ctx.t("Selected period", "Période sélectionnée")}${ctx.t(":", " :")} ${escapeHtml(periodName(ctx, period))} · ${period.from ? utcBoundary(period.from) : ctx.t("earliest records", "premiers essais")} → ${period.to ? utcBoundary(period.to) + " (" + ctx.t("exclusive", "exclu") + ")" : ctx.t("ongoing", "en cours")}</p>`;
+  const periodRange = (ctx: WebContext, period: PublicPeriod) => `${period.from ? utcDateTime(period.from, ctx.lang) : ctx.t("earliest records", "premiers essais")} → ${period.to ? utcDateTime(period.to, ctx.lang) : ctx.t("ongoing", "en cours")}`;
+  const periodDates = (ctx: WebContext, period: PublicPeriod) => `<p class="muted">${ctx.t("Selected period", "Période sélectionnée")}${ctx.t(":", " :")} ${escapeHtml(periodName(ctx, period))} · ${period.from ? utcDateTime(period.from, ctx.lang) : ctx.t("earliest records", "premiers essais")} → ${period.to ? utcDateTime(period.to, ctx.lang) + " (" + ctx.t("exclusive", "exclu") + ")" : ctx.t("ongoing", "en cours")}</p>`;
   const intro = (ctx: WebContext, period: PublicPeriod) => currentEdition() !== "forever"
     ? `${sectionArt("dungeons")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${ctx.t("Dungeon leaderboards", "Classements des donjons")}</h1><p>${ctx.t("Runs from this WoW edition only. Dungeon ratings require reviewed season routes and targets; Mythic+ has a separate keystone leaderboard.", "Essais de cette version de WoW seulement. Les cotes nécessitent des parcours et cibles de saison vérifiés ; Mythic+ possède son propre classement de clés.")}</p>`
     : `${sectionArt("dungeons")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${ctx.t("Dungeon leaderboards", "Classements des donjons")}</h1>`

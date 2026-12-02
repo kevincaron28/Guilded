@@ -4,7 +4,7 @@ import { createAuditService } from "../services/audit.js";
 import { createEpgpService } from "../services/epgp.js";
 import { createMeritService, meritScore } from "../services/merit.js";
 import { notifications, notify } from "../services/notify.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission, hasPermission } from "../permissions.js";
 import { effectiveRules } from "../services/core-rules.js";
 import { createRaidCoreService } from "../services/raid-core.js";
 import { guildService, requireGuildContext } from "./context.js";
@@ -134,8 +134,10 @@ export async function executeEpgp(interaction: ChatInputCommandInteraction): Pro
     ).setFooter({ text: tx(lang, merit ? "Ranked by merit = PR x attendance over the last 30 days. Ledger is unaffected." : "Att = attendance over the last 30 days (Present = 1, Late = 0.5).") + (baseGp > 0 ? ` ${tx(lang, "PR = EP / (GP + {base} base GP).", { base: baseGp })}` : "") + (pool.minEp > 0 ? ` ${tx(lang, "Under {min} EP: listed last.", { min: pool.minEp })}` : "") })] });
     return;
   }
-  if (!officer(interaction)) {
-    await interaction.reply({ content: "Only EPGP officers, Officers, Guild Masters, or administrators can change EPGP.", flags: MessageFlags.Ephemeral });
+  // A core that keeps its own points: that core's officers change them too (the guild pool stays with EPGP officers).
+  const poolCore = pool.id && subcommand !== "reverse" ? await prisma.raidCore.findUnique({ where: { id: pool.id }, select: { officerRoleId: true } }) : null;
+  if (!officer(interaction) && !(interaction.member && hasCorePermission(interaction.member as Parameters<typeof hasPermission>[0], poolCore, "loot", "dkpOfficer"))) {
+    await interaction.reply({ content: "Only EPGP officers, Officers, Guild Masters, administrators, or the core's officers can change EPGP.", flags: MessageFlags.Ephemeral });
     return;
   }
   if (subcommand === "decay") {

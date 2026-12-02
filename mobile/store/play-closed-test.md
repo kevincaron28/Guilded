@@ -73,6 +73,32 @@ members exchange is game data (characters, ranks, wishlist item names, in-game l
 Content rating: submitted on 15 November 2026 with the answers in [play-content-rating.md](play-content-rating.md).
 Result: Everyone / PEGI 3 / Google Play 3+, with no interactive element.
 
+## Release notes (0.8.0)
+
+Release name: `0.8.0`. Send only together with the Ads and Advertising ID answers (play-data-safety.md, "0.8.0: Google Mobile Ads").
+
+```
+<en-CA>
+Guilded now shows one small ad banner at the bottom of the Stats, News and Guild tabs. There are no ads on sign-in, settings, the privacy policy or Delete my data, and none the first time you open the app. Where the law asks for it, you choose whether ads may be personalized, and you can change it in Me > Settings.
+</en-CA>
+<fr-CA>
+Guilded affiche maintenant une petite bannière publicitaire au bas des onglets Stats, Nouvelles et Guilde. Aucune publicité à la connexion, dans les réglages, la politique de confidentialité ou Supprimer mes données, ni la première fois que tu ouvres l'appli. Là où la loi l'exige, tu choisis si les pubs peuvent être personnalisées, et tu peux changer d'idée dans Moi > Réglages.
+</fr-CA>
+```
+
+## Release notes (0.7.0)
+
+Release name: `0.7.0 (closed test)`. From the Testers Community report.
+
+```
+<en-CA>
+Thanks for your feedback! The keyboard no longer hides the sign-in fields. New in Settings: Help & FAQ, the privacy policy inside the app, Report a problem, Rate this app and Share this app. A new four-step walkthrough shows the tabs and how to sign in, and Back on the main screen now asks before closing the app.
+</en-CA>
+<fr-CA>
+Merci pour vos commentaires! Le clavier ne cache plus les champs de connexion. Nouveau dans les Réglages : Aide et FAQ, la politique de confidentialité dans l'appli, Signaler un problème, Noter l'appli et Partager l'appli. Une nouvelle visite en quatre étapes montre les onglets et la connexion, et Retour sur l'écran principal demande avant de fermer l'appli.
+</fr-CA>
+```
+
 ## Release notes (0.6.0)
 
 Release name: `0.6.0 (closed test)`.

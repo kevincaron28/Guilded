@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **0.6.0**
+Android and iOS share this Expo SDK 58 project. Mobile version **0.8.0**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -20,11 +20,42 @@ bot, addon and Windows companion version). Store identifiers are
 - **Stats**: this week's summary (`GET /leaderboards/summary.json`) and the
   public leaderboards (Dungeons, Duels, Raids). Public; the app opens here when signed out.
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
-- **Alerts**: raid reminders on this phone, plus help-call, dungeon and raid
-  vacancy alerts listed under "Coming later" until the server sends them.
+- **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
-**0.6.0** (planned, 24 November 2026, owner's list; one store build when the four pull requests are in; the bot parts deploy with the bot):
+**0.8.0** (1 December 2026, owner decision: banner ads only; a new native module, so a store build):
+
+- **One AdMob banner** (`react-native-google-mobile-ads`, anchored adaptive) between the screen and the tab bar on Stats, News
+  and the Guild tab once a guild is open, from the second launch. None on the walkthrough, sign-in or pairing, Me (settings,
+  privacy policy, Delete my data, Report a problem) or Alerts. Rules in `src/ads/policy.ts`.
+- **Consent first**: Google UMP runs before the first ad request (`src/ads/consent.ts`); ads are non-personalized unless the
+  member says yes in that form; max content rating T; Me → Settings → **Ad privacy choices** where Google asks for it.
+- **Test ads outside the store**: the real unit only when the binary's update channel is `production` and not `__DEV__`;
+  development and preview builds use Google's sample unit.
+- **OTA safety**: the library is required lazily by `src/ads/native.android.ts` only when its native modules exist, so an
+  `eas update` reaching 0.7.0 or older never touches it. Two switches: `app.json` `extra.ads.android` and the website's
+  `site/releases.json` `mobile.ads.android` (`"off"` stops the banner on every phone at the next launch).
+- `app-ads.txt` on guildedwow.com (the Play listing's website), served by the site build and the Worker.
+- Store texts: `store/play-data-safety.md` "0.8.0: Google Mobile Ads", `store/play-listing.md`, `docs/PRIVACY.md`.
+
+**0.7.0** (27 November 2026, from the Testers Community report before the production application; a new runtime version and a new
+native module, so it ships as a store build, version code 16 from EAS):
+
+- **Sign-in keyboard**: the pairing code, server ID and server address fields scroll above the keyboard (`src/useKeyboardScroll.ts`:
+  since Android 15 apps draw edge to edge and the window no longer shrinks for the keyboard), with Next/Done keys and **Hide keyboard**.
+- **Privacy policy inside the app** (Me > Settings), with a contents list that jumps to each section. The text is generated from
+  `docs/PRIVACY.md` by `node mobile/scripts/gen-privacy.mjs` (`src/privacyText.ts`); `tests/mobile-privacy-text.test.ts` fails when they drift.
+- **Help & FAQ** (Me > Settings): sign-in and pairing, sync, alerts, raids and crafting, common problems, in English and Québec French (`src/helpText.ts`).
+- **Report a problem** (Me > Settings): a problem or an idea, filed through the existing `POST /api/v1/mobile/report` (like `/report bug`, a
+  reference back; version, platform and screen only), plus the Guilded support community link. There is no support e-mail address.
+- **Rate this app** opens the Play listing (Google asks apps not to start the in-app review sheet from a button). The **in-app review sheet**
+  (`expo-store-review`, Google Play In-App Review API) is asked for once, ever, after a raid sign-up or a guild refresh, from the third
+  session and never in the first minute of a launch (`src/review.ts`). **Share this app** opens the system share sheet with the Play link.
+- **First-run walkthrough** in four swipeable steps: the app, the five tabs, how to sign in, reminders and the sample guild.
+- **Android Back on the home screen** asks for a second press ("Press Back again to exit") instead of closing the app
+  (`src/useBack.ts`: one Back stack for every layer, with that as the last step).
+
+**0.6.0** (24 November 2026, owner's list; the bot parts deploy with the bot):
 
 - **Push for help calls and raid spots.** A guildmate's call for help in game reaches every other member's phone that has push on
   (title "Call for help", "<name> needs help in <zone>"; a tap opens the guild map). A member moved off a raid's waiting list gets
@@ -149,13 +180,14 @@ Shared pieces live in `src/ui/`; the signed-in state is `src/useGuild.ts`.
 - **Wishlist** uses `GET` and `POST /api/v1/manage` (`wishlist.set` and
   `wishlist.remove`) for your own characters.
 - **Raids** uses `GET /api/v1/standings` (upcoming raids, the next raid's
-  roster, EP/GP) and the core boards on `/api/v1/manage`. Signing up stays in
-  Discord. Item prices and roster edits stay on the Windows companion.
-- **Alerts** are on-device reminders, off until you turn them on. The phone
-  schedules a local notification 60 minutes before each upcoming raid it
-  already downloaded. There is no push server and no Discord DM. A raid that
-  starts inside the hour is shown and not scheduled. Open the app now and then
-  so the list stays current.
+  roster, EP/GP) and the core boards on `/api/v1/manage`. Members answer a raid
+  made by the bot from the phone (see 0.5.1). Item prices and roster edits stay
+  on the Windows companion.
+- **Alerts** are off until you turn them on. The phone schedules local reminders
+  24 hours, 2 hours and 60 minutes before each upcoming raid it already
+  downloaded (none for a raid answered "Can't come"); once push is on, the bot
+  sends them instead, with the help-call and raid-spot alerts (0.6.0). A raid
+  that starts too soon for a reminder is shown and not scheduled.
 - **Map** (Track M) uses `GET` and `POST /api/v1/companion/guild-map`: where
   guildmates were last seen outdoors (dots on a plain grid with zone names, no
   game map art), a 28-day heat map of where the guild plays, and calls for help
@@ -163,8 +195,7 @@ Shared pieces live in `src/ui/`; the signed-in state is `src/useGuild.ts`.
   same guild only, never public. Positions arrive with companion uploads, so
   they are last seen, not live. **Share my position** is on by default; turning
   it off deletes the member's stored positions. Officers: `/officer roster map`.
-  Defender push alerts wait for PR #345 (hook: `onHelpCallStored` in
-  `src/services/guild-map.ts`).
+  Calls for help also reach the other members' phones by push (0.6.0).
 - **Look at a sample guild** fills those screens with fictional names. It does
   not sign in and does not call the bot.
 
@@ -334,9 +365,9 @@ upload.
   after the deploy; phone builds do not need that header.
 - **Discord OAuth.** No new redirect URI. Sign-in still finishes on
   `https://guilded.kcaron.top/auth/callback`, which is the website's existing
-  Discord redirect. The phone never becomes an OAuth client. Remote push is
-  off in `app.json` (`enableRemoteNotifications: false`), so an Apple push key
-  is not required for the 60-minute reminders.
+  Discord redirect. The phone never becomes an OAuth client. Remote push is on
+  in `app.json` (`enableRemoteNotifications: true`): an iOS build needs the APNs
+  key in EAS, and Android needs the FCM V1 credentials described above.
 - **Store accounts and signing**, as above. The app id is `top.kcaron.guilded`
   on both stores. Create the store listings in that name before the first
   upload.

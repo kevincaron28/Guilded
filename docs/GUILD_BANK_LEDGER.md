@@ -95,6 +95,15 @@ by default; officers turn each off with `/officer bank settings`.
   for everything they gave ("for all your donations"; a linked member's characters share it), at most one card every
   20 minutes and inside the shared 3-per-hour budget, new donors first. It only covers what officers' uploads stored
   (the game's bank log keeps a limited history). Switching donor cards off drops the backlog.
+- **Anonymous donors (30 Nov 2026, owner request).** Lives on the bot, because whoever reads the bank uploads the log.
+  A member hides their own donations with `/character privacy` ("hide my bank donations" / "show my bank donations";
+  per Discord user, every linked character, also ones linked later, in every server). Officers hide any bank log name in
+  their server with `/officer bank hide-donor character:`, undo it with `show-donor` and list them with `hidden-donors`
+  (the only way to cover unlinked or detached characters). A hidden donor's deposits get no donor card and no place on a
+  combined or backfill card (lines are stamped seen; a card still queued is checked again at delivery), are not named in
+  the weekly officer post (top depositors, card and per-member lines; their withdrawals still show) and are left out of
+  the phone app's guild feed. Showing a donor again never announces what they gave while hidden. Stored transactions and
+  the officers' web ledger (`/me/guild-bank`) are unchanged; cards already posted stay (`src/services/bank-donor-privacy.ts`).
 - **WoW chat channel.** Donor cards and promotion congratulations share one destination (`src/services/wow-chat.ts`):
   `/officer bank settings wow_chat:#channel`, else a text channel named chat-wow / wow-chat / guild-chat / chat-guilde /
   guilde-chat (emoji, separators and accents ignored, a WoW category preferred: Québec Gold's `chat-wow`), else

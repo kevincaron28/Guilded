@@ -11,6 +11,7 @@ import { CraftScreen } from "./CraftScreen";
 import { FeedScreen } from "./FeedScreen";
 import { MapScreen } from "./MapScreen";
 import { SignIn } from "./SignIn";
+import { SignInAgain } from "./SignInAgain";
 
 type Section = "roster" | "activity" | "crafting" | "map" | "raids";
 
@@ -31,6 +32,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     return <Screen>
       <Text style={common.title}>{t(lang, "personalTitle")}</Text>
       <Text style={common.intro}>{t(lang, "personalBody")}</Text>
+      <SignInAgain guild={guild} />
     </Screen>;
   }
 
@@ -51,7 +53,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
         <Characters lang={lang} hub={hub} />
         <Text style={common.label}>{t(lang, "reserves").toUpperCase()}</Text>
-        <Reserves lang={lang} hub={hub} />
+        <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} />
       </>}
     </> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}

@@ -18,6 +18,9 @@ describe("ads.txt", () => {
       expect(response.status, host).toBe(200);
       expect(response.headers.get("content-type")).toContain("text/plain");
       expect(await response.text()).toBe(ADS_TXT);
+      const app = await worker.fetch(get(host, "/app-ads.txt"), { ...envWith(), GUILDED_CANONICAL_HOST: "guildedwow.com" });
+      expect(app.status, host).toBe(200);
+      expect(await app.text()).toBe(ADS_TXT);
     }
   });
 });

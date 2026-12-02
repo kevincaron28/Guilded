@@ -16,7 +16,7 @@ seulement, sauf la vérification des mises à jour.
 | --- | --- |
 | Un identifiant de connexion (lié au compte Discord du membre), gardé dans le stockage sécurisé d'Android | Sert à reconnaître le compte du membre : c'est un **identifiant d'utilisateur**. |
 | L'identifiant du serveur Discord et la langue | Servent à lire les données de la guilde; ce ne sont pas des données personnelles. |
-| Les changements de la liste de souhaits (nom d'objet, priorité, personnage) et la note d'une demande d'artisanat | Contenu écrit par le membre et gardé avec la guilde : **autre contenu généré par l'utilisateur**. |
+| Les changements de la liste de souhaits (nom d'objet, priorité, personnage), la note d'une demande d'artisanat et le texte de Signaler un problème (0.7.0, envoyé seulement quand la personne appuie sur Envoyer) | Contenu écrit par le membre et gardé avec la guilde : **autre contenu généré par l'utilisateur**. |
 | Les réponses aux raids, les demandes d'artisanat (objet, quantité, personnage), « Principal » et « Délier » pour ses propres personnages, l'interrupteur de partage de la carte | Actions du membre : **autres actions**. La position vient du jeu sur le PC, jamais du téléphone : **aucune localisation**. |
 | Le texte de la recherche d'artisanat | **Historique de recherche dans l'appli**. Le serveur s'en sert pour répondre et ne le garde pas : traitement éphémère. |
 | Le rapport d'erreur, seulement quand une personne touche « Envoyer le rapport d'erreur » | Texte de l'erreur, courte pile sans liens ni chemins, version, plateforme et écran; aucun nom, jeton ou donnée de guilde : **journaux de plantage**. |
@@ -24,8 +24,10 @@ seulement, sauf la vérification des mises à jour.
 | À chaque lancement, vers le service de mise à jour d'Expo : version, canal, plateforme et un identifiant d'installation aléatoire créé sur le téléphone | Sert à recevoir une mise à jour de l'appli : **identifiant d'appareil ou autre**. |
 
 Non utilisés : localisation de l'appareil, contacts, photos, fichiers, micro, caméra, calendrier, SDK de mesure
-d'audience, rapports de plantage automatiques, publicité. Aucun SDK de mesure ou de publicité n'est dans
-`mobile/package.json`.
+d'audience, rapports de plantage automatiques. Jusqu'à 0.7.0, l'appli n'avait aucun SDK de publicité. La version 0.8.0
+(1er décembre 2026) ajoute le SDK Google Mobile Ads pour une bannière AdMob, avec la permission `AD_ID` (identifiant
+publicitaire) : voir « 0.8.0 : Google Mobile Ads » plus bas. Ne pas envoyer ces changements avant que la version 0.8.0
+soit sur une piste.
 
 ## Réponses du formulaire
 
@@ -59,6 +61,43 @@ effacent les vues de guilde.
 **Partagé : Non** pour chaque type. Les fournisseurs d'hébergement et de notification de Guilded (Cloudflare, Oracle
 Cloud, Expo, Firebase Cloud Messaging) traitent les données pour le compte de Guilded; Play ne compte pas les
 fournisseurs de services comme un partage.
+
+## 0.8.0 : Google Mobile Ads
+
+Le SDK de la bannière envoie lui-même des données à Google. Selon la fiche de Google pour ce SDK
+(https://developers.google.com/admob/android/privacy/play-data-disclosure, lue le 1er décembre 2026), il « collecte et
+partage » automatiquement ce qui suit, pour la publicité, la mesure d'audience et la prévention de la fraude, chiffré en
+transit :
+- l'adresse IP, qui peut servir à estimer la position générale;
+- les interactions (lancement, touchers, vidéos vues);
+- des diagnostics (plantages, temps de lancement, blocages, énergie);
+- les identifiants de l'appareil (identifiant publicitaire Android, app set ID).
+
+Les catégories ci-dessous rangent cette liste dans le formulaire de Play. Ce classement est le nôtre : vérifier chaque
+ligne dans le formulaire en la saisissant.
+
+| Catégorie → type | Collecté | Partagé | Éphémère | Obligatoire ou facultatif | Finalités |
+| --- | --- | --- | --- | --- | --- |
+| Location → **Approximate location** (d'après l'adresse IP) | Oui | **Oui** | Non | Obligatoire | Advertising or marketing, Analytics, Fraud prevention, security and compliance |
+| App activity → **App interactions** | Oui | **Oui** | Non | Obligatoire | Advertising or marketing, Analytics, Fraud prevention, security and compliance |
+| App info and performance → **Crash logs** (déjà coché) | Oui | **Oui** (au lieu de Non) | Non | Obligatoire (ceux du SDK sont automatiques) | ajouter Advertising or marketing, Fraud prevention, security and compliance |
+| App info and performance → **Diagnostics** | Oui | **Oui** | Non | Obligatoire | Analytics, Fraud prevention, security and compliance |
+| Device or other IDs → **Device or other IDs** (déjà coché) | Oui | **Oui** (au lieu de Non) | Non | Obligatoire | ajouter Advertising or marketing, Analytics, Fraud prevention, security and compliance |
+
+Ce que fait l'appli :
+- **Où paraît la bannière :** seulement dans Stats, Nouvelles et l'onglet Guilde quand une guilde est ouverte, à partir
+  du deuxième lancement. Jamais à la connexion, au jumelage, dans Moi (réglages, politique de confidentialité, Supprimer
+  mes données, Signaler un problème) ni dans Alertes.
+- **Consentement :** le formulaire de consentement de Google (UMP) passe avant la première demande de pub, là où la loi
+  l'exige. Les pubs sont **non personnalisées** sauf si le membre accepte.
+- **Contenu :** limité à la cote **T** (adolescents).
+- **Choix de confidentialité :** Moi → Réglages → **Choix de confidentialité des pubs** paraît là où Google l'exige.
+
+Autres réponses de Play Console à changer avec 0.8.0, pas avant :
+- **App content → Ads** : « Yes, my app contains ads ».
+- **App content → Advertising ID** : « Yes ». Finalités : Advertising or marketing, Analytics, Fraud prevention, security
+  and compliance.
+- **Public cible :** inchangé.
 
 ## Mettre ce formulaire à jour quand
 

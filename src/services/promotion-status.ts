@@ -2,7 +2,7 @@ import { EmbedBuilder } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterName, cleanCharacterName } from "./character-display.js";
 import { RANK_MAX_AGE_MS } from "./rank-roles.js";
-import { PROMOTION_VOICE_DAYS, formatVoiceDuration, isAltRank, ruleFrom, type PromotionRule } from "./promotion.js";
+import { PROMOTION_VOICE_DAYS, formatVoiceDuration, isAltRank, newMemberInAltRank, ruleFrom, type PromotionRule } from "./promotion.js";
 
 // A member's own progress toward the promotion rule (services/promotion.ts), shown privately by `/promotion status` and by
 // the "Where am I?" button under the officers' announcement (`/officer promotion post`). Read-only.
@@ -25,6 +25,9 @@ export interface PromotionProgress {
   voiceMinutes: number;
   /** Every condition holds: the member is on the list at the next officer pass. */
   ready: boolean;
+  /** (2 Dec 2026) A new member who landed in the Alt rank: an officer moves them to the starting rank; `days` counts from joining.
+   *  `ready` stays false until the move, but every other condition can already hold. */
+  newMember?: boolean;
 }
 
 /** Pure: one member's progress from their linked characters (alts included) and their voice minutes over the last 7 days. */
@@ -35,6 +38,13 @@ export function evaluateProgress(input: { rule: PromotionRule; characters: reado
   if (!rule.enabled) return { ...base, state: "off" };
   const same = (a: string | null) => a !== null && a.trim().toLowerCase() === rule.fromRank.trim().toLowerCase();
   const fresh = (at: Date | null) => at !== null && now.getTime() - at.getTime() <= RANK_MAX_AGE_MS;
+  const voiceOk = rule.minVoiceMinutes <= 0 || input.voiceMinutes >= rule.minVoiceMinutes;
+  const linkOk = !rule.requireLink || linked;
+  const joined = newMemberInAltRank(characters.map((c) => ({ ...c, rankName: c.guildRankName, rankAt: c.guildRankAt })), now.getTime());
+  if (joined) {
+    const days = Math.max(0, Math.floor((now.getTime() - (joined.since?.getTime() ?? now.getTime())) / DAY));
+    return { ...base, state: "progress", newMember: true, character: cleanCharacterName(characterName(joined)), days, level: joined.level, ready: false };
+  }
   const hasMain = characters.some((c) => c.isMain);
   const pool = characters.filter((c) => !hasMain || c.isMain);
   const atRank = pool.filter((c) => same(c.guildRankName) && fresh(c.guildRankAt) && !isAltRank(c.guildRankName));
@@ -42,9 +52,7 @@ export function evaluateProgress(input: { rule: PromotionRule; characters: reado
   if (!atRank.length && above) return { ...base, state: "above", rank: above.guildRankName!, character: cleanCharacterName(characterName(above)) };
   const best = [...atRank].sort((a, b) => (a.since?.getTime() ?? now.getTime()) - (b.since?.getTime() ?? now.getTime()) || Number(b.isMain) - Number(a.isMain))[0] ?? pool[0] ?? characters[0];
   const days = atRank.length && best ? Math.max(0, Math.floor((now.getTime() - (best.since?.getTime() ?? now.getTime())) / DAY)) : null;
-  const voiceOk = rule.minVoiceMinutes <= 0 || input.voiceMinutes >= rule.minVoiceMinutes;
   const levelOk = rule.minLevel === null || (best?.level != null && best.level >= rule.minLevel);
-  const linkOk = !rule.requireLink || linked;
   return { ...base, state: "progress", ...(best ? { character: cleanCharacterName(characterName(best)) } : {}), days, level: best?.level ?? null, ready: linkOk && days !== null && days >= rule.minDays && levelOk && voiceOk };
 }
 
@@ -66,10 +74,19 @@ export function formatProgress(p: PromotionProgress, lang: Lang, inviteChannelId
     lines.push(p.linked ? `✅ ${t("Character linked", "Personnage lié")}: **${who}**`
       : `❌ ${t("No character linked.", "Aucun personnage lié.")} ${linkHow(lang, inviteChannelId)}`);
   }
-  if (p.days === null) lines.push(`❌ ${t(`Days as ${rule.fromRank}: not in the guild roster yet (the bot sees you after an officer's roster upload).`, `Jours comme ${rule.fromRank} : pas encore dans le roster de la guilde (le bot te voit après le téléversement d'un officier).`)}`);
+  if (p.newMember) {
+    lines.push(`⏳ ${t(`You're in the Alt rank, where the game puts every new member. An officer moves you to ${rule.fromRank}; your days count from when you joined.`, `Tu es au rang Alt, là où le jeu place chaque nouveau membre. Un officier te fait passer au rang ${rule.fromRank} ; tes jours comptent depuis ton arrivée.`)}`);
+    lines.push(`${(p.days ?? 0) >= rule.minDays ? "✅" : "❌"} ${t("Days in the guild", "Jours dans la guilde")}: ${p.days ?? 0} / ${rule.minDays}`);
+  } else if (p.days === null) lines.push(`❌ ${t(`Days as ${rule.fromRank}: not in the guild roster yet (the bot sees you after an officer's roster upload).`, `Jours comme ${rule.fromRank} : pas encore dans le roster de la guilde (le bot te voit après le téléversement d'un officier).`)}`);
   else lines.push(`${p.days >= rule.minDays ? "✅" : "❌"} ${t(`Days as ${rule.fromRank}`, `Jours comme ${rule.fromRank}`)}: ${p.days} / ${rule.minDays}`);
   if (rule.minLevel) lines.push(`${p.level !== null && p.level >= rule.minLevel ? "✅" : "❌"} ${t("Level", "Niveau")}: ${p.level ?? "?"} / ${rule.minLevel}`);
   if (rule.minVoiceMinutes > 0) lines.push(`${p.voiceMinutes >= rule.minVoiceMinutes ? "✅" : "❌"} ${t(`Voice, last ${PROMOTION_VOICE_DAYS} days`, `Vocal, ${PROMOTION_VOICE_DAYS} derniers jours`)}: ${formatVoiceDuration(p.voiceMinutes)} / ${formatVoiceDuration(rule.minVoiceMinutes)} ${t("(solo time counts)", "(seul, ça compte)")}`);
+  if (p.newMember) {
+    const rest = (p.days ?? 0) >= rule.minDays && (rule.minLevel === null || (p.level !== null && p.level >= rule.minLevel)) && (rule.minVoiceMinutes <= 0 || p.voiceMinutes >= rule.minVoiceMinutes) && (!rule.requireLink || p.linked);
+    lines.push("", rest ? t(`🎉 Once you're ${rule.fromRank}, you're on the list for the next rank right away.`, `🎉 Une fois ${rule.fromRank}, tu es tout de suite sur la liste pour le rang suivant.`)
+      : t("Not yet: finish the ❌ items above.", "Pas encore : termine les points ❌ ci-dessus."));
+    return lines.join("\n");
+  }
   lines.push("", p.ready ? t("🎉 You're on the list to be promoted at the next officer pass.", "🎉 Tu es sur la liste pour être promu à la prochaine passe des officiers.") : t("Not yet: finish the ❌ items above.", "Pas encore : termine les points ❌ ci-dessus."));
   return lines.join("\n");
 }

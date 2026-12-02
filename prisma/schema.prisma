@@ -210,6 +210,7 @@ model Guild {
   coreItemValues      CoreItemValue[]
   professionCooldowns ProfessionCooldown[]
   itemReserves        ItemReserve[]
+  reserveRequests    ReserveRequest[]
   raidCores           RaidCore[]
   raidSeasons         RaidSeason[]
   dungeonGroups       DungeonGroup[]
@@ -526,6 +527,7 @@ model Member {
   bids                AuctionBid[]
   lootAwards          LootAward[]
   applications        Application[]
+  reserveRequests     ReserveRequest[]
   craftRequests       CraftRequest[]               @relation("CraftRequester")
   craftsClaimed       CraftRequest[]               @relation("CraftCrafter")
   craftsRelayed       CraftRequest[]               @relation("CraftRelayer")
@@ -703,6 +705,8 @@ model Auction {
   // Optional context so loot history can show where an item came from.
   raidId       String?
   bossName     String?
+  // Where the auction was started: the closing message goes there.
+  channelId    String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   guild        Guild         @relation(fields: [guildId], references: [id], onDelete: Cascade)
@@ -954,6 +958,8 @@ model GuildSettings {
   notifyChannelId          String?
   // Ping signed-up members this many minutes before a raid (0 = off).
   raidReminderMinutes      Int       @default(60)
+  // The day before a raid, one message for those who have not answered or answered Maybe.
+  raidNudge                Boolean   @default(true)
   // Extra EP proposed when every planned boss of a raid dies.
   epCompletionBonus        Int       @default(0)
   // Weekly guild report posted to the notify channel.
@@ -1184,6 +1190,11 @@ model GuildSettings {
   statsEnabled             Boolean   @default(true)
   statsFeedKeyHash         String?
   statsFeedKeyAt           DateTime?
+  // The common Discord role of everyone in any raid core (roster, bench and trial): "Raider" /
+  // "Raideur". raiderRoleManaged: the bot made it, so it also takes it off members in no core; an
+  // existing role of that name the bot adopted is only ever given, never taken off.
+  raiderRoleId             String?
+  raiderRoleManaged        Boolean   @default(false)
 }
 
 // Personal, self-reported log observations; never completion evidence or loot points.
@@ -1311,6 +1322,8 @@ model Raid {
   mirrorSignupMessageId String?
   // Optional: no new signups or role changes after this; Can't come and Late still work.
   signupsCloseAt  DateTime?
+  // When the day-before message went out (once per scheduled time).
+  nudgeSentAt     DateTime?
   // Raids created for a raid core give that core's members signup priority.
   coreId          String?
   core            RaidCore?        @relation(fields: [coreId], references: [id], onDelete: SetNull)
@@ -1993,6 +2006,24 @@ model ItemReserve {
   @@index([guildId, itemId])
 }
 
+// A reserve asked for from Discord or the phone, waiting for the loot keeper's addon (services/reserve-requests.ts).
+model ReserveRequest {
+  id        String   @id @default(cuid())
+  guildId   String
+  memberId  String
+  character String
+  realm     String
+  itemId    Int?
+  itemName  String
+  remove    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, createdAt])
+  @@index([memberId])
+}
+
 // One recipe a character knows, from the addon's profession scan (/guilded recipes).
 // itemKey is an item id, or minus a spell id for enchants.
 model RecipeKnown {
@@ -2102,8 +2133,12 @@ model RaidCore {
   attendanceChannelId String?
   // Officers-only: this core's own applications. Empty = the guild's common applications channel.
   applicationChannelId String?
-  // Extra Discord role (this core's officers) allowed to read the application channel.
+  // This core's officers ("<Core> Officer", made with the core since 2 December 2026, or a role an
+  // officer picked): they review this core's applications, manage its roster, raids, loot and
+  // EP/GP, and read its private officer channel. Guild-wide Officer and Guild Master keep full access.
   officerRoleId   String?
+  // Private channel of this core's officers (#<core>-officers), next to its other channels.
+  officerChannelId String?
   // Short free-text summary of the core's loot rules, shown on its roster post.
   lootRulesNote   String?
   // Set by an officer's Archive button; an archived core takes no applications and spawns no weekly raids.
@@ -2497,6 +2532,41 @@ model PublicProfileHidden {
   hiddenAt      DateTime @default(now())
 }
 
+/// A character an officer (their own server's roster) or the bot owner took off every public page (/setup boards, /guilded-boards):
+/// it reads like a hidden profile (anonymous placeholder in runs and duels, gone from rosters and boards). `nameKey` is the lower-case
+/// name, `realmKey` the realm's letters and digits ('' = any realm). `guildId` is the officer's server, null for the owner.
+model PublicBoardHide {
+  id       String   @id @default(cuid())
+  nameKey  String
+  realmKey String   @default("")
+  name     String
+  guildId  String?
+  reason   String   @default("")
+  hiddenBy String
+  hiddenAt DateTime @default(now())
+
+  @@unique([nameKey, realmKey])
+  @@index([guildId])
+}
+
+/// A Discord user who keeps their guild bank donations off Discord and the phone app (/character privacy). One row per user, so it
+/// covers every linked character, also ones linked later (bank-donor-privacy.ts). The bank transactions themselves are unchanged.
+model BankDonationHidden {
+  discordUserId String   @id
+  hiddenAt      DateTime @default(now())
+}
+
+/// A guild bank log name an officer hid in one server (/officer bank hide-donor), for donors who are not linked to Discord.
+/// `nameKey` is the bank log's actor name trimmed, NFC and lower case.
+model BankDonorHidden {
+  guildId  String
+  nameKey  String
+  name     String
+  hiddenAt DateTime @default(now())
+
+  @@id([guildId, nameKey])
+}
+
 /// An in-game guild name no /setup registered that unsigned companions of this server's roster reported
 /// (a guild renamed in game). Recorded for officers; the roster match itself routes those companions.
 model GuildNameAlias {
@@ -2854,7 +2924,8 @@ model PublicRun {
   season        String
   // Rated route: the map id, or "189:<wing>" for Scarlet Monastery (public-score.ts).
   routeKey      String?
-  // ACCEPTED (shown) or DISPUTED (uploads disagree: hidden until the owner looks).
+  // ACCEPTED (shown), DISPUTED (uploads disagree: hidden until the owner looks) or VOIDED (an officer or the owner took it off the
+  // public boards with /setup boards or /guilded-boards; a later upload never brings it back).
   status        String   @default("ACCEPTED")
   // Different uploaders (players or guilds) whose upload agreed with this run.
   confirmations Int      @default(1)
@@ -4283,6 +4354,7 @@ model PublicDuelReport {
 
 // A device whose duel reports no longer count (owner decision per device; ratings are recomputed without them).
 model PublicDuelExclusion {
+  // A companion device id, or a reporter key ("member:<id>"; "device:<id>" for a carrier) the owner excluded with /guilded-boards.
   deviceId  String   @id
   note      String   @default("")
   createdAt DateTime @default(now())
@@ -4319,6 +4391,7 @@ model DuelChallenge {
 
   @@index([deviceId, nonce])
   @@index([deviceId, issuedAt])
+  @@index([nonce])
 }
 
 /// (9.3.5) What a companion says about itself on an upload (x-companion-health): records it parked, a damaged parked-uploads record.
@@ -4388,12 +4461,29 @@ model RaidKill {
   reporters      Int      @default(1)
   // false when an officer or a check refused it (kept for the audit).
   valid          Boolean  @default(true)
+  // (December 2026, audit #1) Who voided it (an officer's or the bot owner's Discord id), when and why; cleared by a restore.
+  voidedAt       DateTime?
+  voidedBy       String?
+  voidReason     String?
   createdAt      DateTime @default(now())
   guild          Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, instanceId, encounterId, difficultyId, killedAt])
   @@index([guildId, killedAt])
   @@index([instanceId, encounterId, difficultyId, killedAt])
+}
+
+// (December 2026, audit #1) Raid bosses the bot owner confirmed with /guilded-raidkills approve, beside RAID_CATALOG in raid-progress.ts.
+// The public raid board shows only kills of a known boss, under these names (never the names an upload sent).
+model RaidBossKnown {
+  instanceId   Int
+  encounterId  Int
+  instanceName String
+  bossName     String
+  approvedBy   String
+  createdAt    DateTime @default(now())
+
+  @@id([instanceId, encounterId])
 }
 
 // 9.4.x: one row per bot message of a profession forum thread (one message per recipe category part), so the board edits them in place.
@@ -4437,4 +4527,43 @@ model ArmoryRosterEntry {
   guild               Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, wowId])
+}
+
+/// (2 December 2026) A WoW Forever guild that is not on Guilded, seen in Guilded's own data (public runs, duels, companions), and its Blizzard
+/// Armory roster (services/armory-outside.ts). Public data, first names only. Nobody is contacted and no account is made. The owner can hide a
+/// guild (/guilded-boards hide-guild); a guild that joins Guilded is dropped here and read by the normal Armory sync.
+model ArmoryOutsideGuild {
+  slug        String                @id
+  name        String
+  faction     String?
+  memberCount Int?
+  // pending | synced | not-found | wrong-guild | empty
+  status      String                @default("pending")
+  misses      Int                   @default(0)
+  seenCount   Int                   @default(0)
+  firstSeenAt DateTime              @default(now())
+  lastSeenAt  DateTime              @default(now())
+  fetchedAt   DateTime?
+  nextFetchAt DateTime              @default(now())
+  hiddenAt    DateTime?
+  hiddenBy    String?
+  members     ArmoryOutsideMember[]
+
+  @@index([nextFetchAt])
+}
+
+model ArmoryOutsideMember {
+  id        String             @id @default(cuid())
+  guildSlug String
+  wowId     BigInt
+  name      String
+  level     Int?
+  classId   Int?
+  raceId    Int?
+  rank      Int?
+  seenAt    DateTime
+  guild     ArmoryOutsideGuild @relation(fields: [guildSlug], references: [slug], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([guildSlug, wowId])
+  @@index([wowId])
 }

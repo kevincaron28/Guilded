@@ -146,6 +146,7 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     const account = await tx.webAccount.deleteMany({ where: { discordUserId } });
     await tx.communityBadgeSharing.deleteMany({ where: { userId: discordUserId } });
     await tx.publicProfileHidden.deleteMany({ where: { discordUserId } }); // the choice goes with the data (nothing of this person is left to hide)
+    await tx.bankDonationHidden.deleteMany({ where: { discordUserId } }); // same: the officers' per-server hidden names stay
     const own = { memberId: { in: memberIds } };
     await tx.battlegroundReport.deleteMany({ where: own });
     await tx.battlegroundConsent.deleteMany({ where: own });
@@ -164,6 +165,7 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.poeMapVisit.deleteMany({ where: own });
     await tx.guildMapSighting.deleteMany({ where: own });
     await tx.guildHelpCall.deleteMany({ where: own });
+    await tx.reserveRequest.deleteMany({ where: own });
     await tx.characterPairing.deleteMany({ where: own });
     await tx.characterVerifyCode.deleteMany({ where: own });
     await tx.characterVerifyClaim.deleteMany({ where: own });

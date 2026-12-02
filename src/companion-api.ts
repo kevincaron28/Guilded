@@ -7,8 +7,10 @@ import { revokeCompanionCredential } from "./services/companion-revoke.js";
 import { credentialBySecret, renewCompanionCredential } from "./services/companion-renew.js";
 import { allowMobileReport, mobileReportText } from "./services/mobile-app-report.js";
 import { createErrorReportService } from "./services/error-report.js";
+import { createDatabaseCheck } from "./services/database-health.js";
+import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
 import { guildFeedFor } from "./services/mobile-guild-feed.js";
-import { craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
+import { cancelCraftRequestFor, craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
 import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, retireMobileDevice } from "./services/mobile-alerts.js";
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
@@ -21,6 +23,7 @@ import { createLinkedRolesWeb } from "./services/linked-roles-web.js";
 import { retiredAvailabilityRoute, retiredPicturesRoute, retiredToolsRoute } from "./services/retired-pages.js";
 import { autoLinkUnclaimed } from "./services/character-autolink.js";
 import { linkUploaderCharacters, repairMissingLinks } from "./services/upload-linking.js";
+import { laterSplitPart, uploadPart } from "./services/upload-part.js";
 import { guildDataDigest, isRepeatGuildData, isRepeatUpload, rememberAppliedUpload, rememberGuildData, runUploadLanes, uploadRepeatKey, type UploadStep } from "./services/upload-repeat.js";
 import { linkedCharacterCount, scheduleLinkedCharacters } from "./services/companion-link-dm.js";
 import { hasPermission } from "./permissions.js";
@@ -29,10 +32,12 @@ import { companionMe } from "./services/companion-me.js";
 import { albumFor } from "./services/companion-album.js";
 import { makeMainFor, mePromotionFor, meCharactersFor, unlinkFor } from "./services/me-api.js";
 import { mySignupsFor, signUpFor } from "./services/mobile-raid-signup.js";
+import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
 import { applyPvpEvents, parsePvpEvents } from "./services/world-pvp-events.js";
 import { applyRaidKills, createRaidProgressWeb, parseRaidKills } from "./services/raid-progress.js";
+import { createLevelBoardWeb } from "./services/public-levels.js";
 import { scheduleBgLadderRefresh } from "./services/pvp-board-refresh.js";
 import { applyGuildMapUpload, guildMapFor, parseGuildMapUpload, setMapSharing } from "./services/guild-map.js";
 import { liveNewsFeed } from "./services/news-feed.js";
@@ -73,6 +78,7 @@ import { RETRY_OUTCOME, saveRunReceipts } from "./services/dungeon-import.js";
 import { retryWriteConflict, serializeByKey } from "./services/transaction-retry.js";
 import { alertLowStock, bankForAddon, parseAddonBankRequests, postRequestCard } from "./services/guild-bank-member.js";
 import { createBankService } from "./services/bank.js";
+import { reserveRequestsForAddon } from "./services/reserve-requests.js";
 import { applyOrderActions, applyOrderRequests, craftOrdersForAddon, parseAddonOrderActions, parseAddonOrderRequests, unpostedGameRequests } from "./services/craft-orders.js";
 import { applyBoardVotes, applyRelayedBoardVotes, boardEnabled, createBoardService, parseAddonBoardPosts, parseAddonBoardVotes } from "./services/guild-board.js";
 import { asLang } from "./i18n.js";
@@ -413,7 +419,7 @@ export function createSiteApp(client?: Client) {
   const devices = createDevicePages(prismaDeviceStore(prisma));
   const privacyWeb = createPrivacyWeb(prisma);
   const memberData = createMemberData(memberDataStore(prisma, guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member")));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route];
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
     meSection({ id: "characters", group: "overview", render: charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)) }),
@@ -614,7 +620,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     const lootRead = lootRulesForAddon(prisma, guild.id, async (coreId, coreBaseGp) =>
       (await createEpgpService(prisma).getGuildStandings(guild.id, coreBaseGp, coreId)).map((row) => ({ character: addonName(row.character, row.realm), ...(row.displayName ? { displayName: row.displayName } : {}), main: row.main, ep: row.ep, gp: row.gp })));
     lootRead.catch(() => undefined);
-    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders] = await Promise.all([
+    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests] = await Promise.all([
       lootRead,
       // Kept per guild (dungeon-board-cache.ts): scoring every run took 5-15 s and was repeated after every change of the guild.
       dungeonBoardCache.get(prisma, guild.id, () => markGuildChanged(guild.id)),
@@ -622,11 +628,13 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       itemInsights(prisma, guild.id).catch(() => []),
       upcomingRaidsForAddon(prisma, guild.id),
       // Crafting orders in game (craft-orders.ts): Discord craft requests for the addon's Orders page; the same for everyone.
-      craftOrdersForAddon(prisma, guild.id)
+      craftOrdersForAddon(prisma, guild.id),
+      // Reserves asked for in Discord or on the phone, for the loot keeper's addon (Modules/Reserve.lua).
+      reserveRequestsForAddon(prisma, guild.id)
     ]);
-    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders };
+    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -650,7 +658,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   // Shared: the same for every member, so it sets the stamp. Discord events are filtered
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
-    shared: { accounts, baseGp, craftOrders, dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
+    shared: { accounts, baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
     personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
@@ -759,28 +767,33 @@ export const LANES_WAIT_MS = Math.max(0, Math.floor(Number(process.env["UPLOAD_L
 export function applyWaitMs(graceMs = APPLY_GRACE_MS): number { return Math.max(0, graceMs); }
 /** Applies for one guild never overlap, whoever uploaded (the lanes below only order one uploader's own uploads). */
 export function runGuildApply<T>(guildId: string, work: () => Promise<T>): Promise<T> { return serializeByKey(`apply:${guildId}`, work); }
-const applyLanes = new Map<string, { pending: unknown }>();
+const applyLanes = new Map<string, { pending: unknown; kept: unknown[] }>();
 
 /**
  * One apply at a time per lane (guild + uploader). While one runs, a newer job only replaces the one waiting (latest wins) and
  * null comes back: the caller answers "received" at once. When the running apply ends, the waiting job runs once, and its
  * outcome goes to `onNext`. `run` must not throw (it returns its outcome).
+ * A job with `keep` (a later part of a split companion upload, which holds rows no other request carries) never replaces and is never
+ * replaced: it waits in order and runs too (client audit 2 Dec 2026, finding 1).
  */
-export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promise<O>, onNext: (outcome: O, job: J) => void, onSuperseded?: (job: J) => void): Promise<O> | null {
+export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promise<O>, onNext: (outcome: O, job: J) => void, onSuperseded?: (job: J) => void, options: { keep?: boolean } = {}): Promise<O> | null {
   const running = applyLanes.get(key);
   if (running) {
+    if (options.keep) { running.kept.push(job); return null; }
     const replaced = running.pending as J | null;
     running.pending = job;
     if (replaced) onSuperseded?.(replaced);
     return null;
   }
-  const lane: { pending: unknown } = { pending: null };
+  const lane: { pending: unknown; kept: unknown[] } = { pending: null, kept: [] };
   applyLanes.set(key, lane);
   const first = run(job);
   void first.then(async () => {
     try {
-      for (let next = lane.pending as J | null; next; next = lane.pending as J | null) {
-        lane.pending = null;
+      for (;;) {
+        const next = (lane.kept.length ? lane.kept.shift() : lane.pending) as J | null;
+        if (!next) break;
+        if (next === lane.pending) lane.pending = null;
         onNext(await run(next), next);
       }
     } finally { applyLanes.delete(key); }
@@ -886,6 +899,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const autoApplyImport = (input: Omit<AutoApplyInput, "client">) => autoApplyImportWith({ ...input, client });
   const retryApplyLater = (input: Omit<Parameters<typeof retryApplyLaterWith>[0], "client">) => retryApplyLaterWith({ ...input, client });
   const site = createSiteApp(client);
+  const databaseAnswers = createDatabaseCheck(() => prisma.$queryRaw`SELECT 1`);
+  const apiErrors = createErrorReportService(prisma);
+  const reportApiFailure = createApiFailureReporter((error, route) => apiErrors.report(client ?? null, error, { source: "Companion API", operation: route }));
   // One compact line an hour: which companion versions called (in memory, nothing stored).
   setInterval(() => { const line = clientVersionSummary(true); if (line) console.log(`Companion versions in the last hour: ${line}`); }, 3_600_000).unref();
   const server = createServer(async (request, response) => {
@@ -896,7 +912,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Compatibility (docs/COMPAT_POLICY.md): count which companion versions are calling; old companions send none.
       const clientVersion = noteClientVersion(request.headers["x-companion-version"]);
       if (request.method === "GET" && request.url === "/health") {
-        json(response, client?.isReady() ? 200 : 503, { ok: client?.isReady() ?? false, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state() });
+        // `ok` means Discord is connected and the database answers; `database` (additive) says whether the second one does.
+        const database = await databaseAnswers();
+        const ok = (client?.isReady() ?? false) && database;
+        json(response, ok ? 200 : 503, { ok, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state(), database: database ? "ok" : "unavailable" });
         return;
       }
       const url = new URL(request.url ?? "/", "http://localhost");
@@ -950,12 +969,15 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Phone app 0.5.1: the member's own answer on each upcoming raid, and sign up / maybe / can't come (services/mobile-raid-signup.ts).
       const isMeSignups = request.method === "GET" && url.pathname === "/api/v1/me/raid-signups";
       const isMeSignup = request.method === "POST" && url.pathname === "/api/v1/me/raid-signup";
+      // Phone app: ask for or take back a soft reserve (services/mobile-reserve.ts).
+      const isMeReserve = request.method === "POST" && url.pathname === "/api/v1/me/reserve";
       // Phone app 0.6.0: the guild activity feed of the member's own guild (services/mobile-guild-feed.ts).
       const isMeGuildFeed = request.method === "GET" && url.pathname === "/api/v1/me/guild-feed";
       // Phone app 0.6.0: crafting from the phone (services/mobile-crafting.ts).
       const isMeCrafting = request.method === "GET" && url.pathname === "/api/v1/me/crafting";
       const isMeCraftRequest = request.method === "POST" && url.pathname === "/api/v1/me/craft-request";
-      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeGuildFeed || isMeCrafting || isMeCraftRequest;
+      const isMeCraftCancel = request.method === "POST" && url.pathname === "/api/v1/me/craft-request/cancel";
+      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1046,7 +1068,11 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           const answered = await handleDeviceUpload(devices, device, deviceBody, { allows: (id) => hostedPilot.allows(id),
             applyRaidKills: async (kills, source) => {
               const target = await prisma.guild.findFirst({ where: { discordId: source.discordId, scopeKey: "default" }, select: { id: true } });
-              if (target) await applyRaidKills(prisma, { guildId: target.id, trust: "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
+              if (!target) return;
+              // A device a member of this guild signed in (Discord) speaks as that member. Any other device stays a device: its kills
+              // need three of the guild's own characters, its own among them, and never reach the public board (raid-progress.ts).
+              const claimed = source.claimedMemberId ? await prisma.member.findFirst({ where: { id: source.claimedMemberId, guildId: target.id }, select: { id: true } }) : null;
+              await applyRaidKills(prisma, { guildId: target.id, trust: claimed ? "member" : "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
             },
             applyExternalDuels: async (duels, source) => {
               await prisma.$transaction((tx) => recordGlobalDuels(tx, { reporterKey: `install:device:${source.deviceId}`, deviceId: source.deviceId }, duels));
@@ -1288,6 +1314,26 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (isMePromotion) { privateJson(response, await mePromotionFor(prisma, discordUserId, (id) => hostedPilot.allows(id))); return; }
         if (isMeSignups) { privateJson(response, await mySignupsFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
         if (isMeCrafting) { privateJson(response, await craftingFor(prisma, discordUserId, url.searchParams.get("guild"), url.searchParams.get("q"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeCraftCancel) {
+          if (!allowCompanionRevocation(`craft-cancel:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
+          const body = await readBody(request).catch(() => null) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") { json(response, 400, { error: "A JSON body is required." }); return; }
+          const outcome = await cancelCraftRequestFor(prisma, discordUserId, body, (id) => hostedPilot.allows(id));
+          if (outcome.status !== "ok") {
+            if (outcome.status === "refused") json(response, 409, { error: outcome.message });
+            else if (outcome.status === "gone") json(response, 404, { error: "That craft request is not in your guild." });
+            else json(response, 400, { error: "That craft request is not valid." });
+            return;
+          }
+          markGuildChanged(outcome.guildId);
+          privateJson(response, { ok: true, id: outcome.id });
+          // The Discord post and the crafter hear about it, like a cancel from the addon. Never fails the answer.
+          if (client) {
+            void withGuildScope(prisma, outcome.guildId, () => announceOrderChanges(client, outcome.guildDiscordId, [{ requestId: outcome.id, action: "cancel", memberId: outcome.memberId, character: "" }]))
+              .catch((error: unknown) => console.warn("Phone app: craft cancel update failed:", error instanceof Error ? error.message : String(error)));
+          }
+          return;
+        }
         if (isMeCraftRequest) {
           if (!allowCompanionRevocation(`craft-request:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
           const body = await readBody(request).catch(() => null) as Record<string, unknown> | null;
@@ -1335,6 +1381,17 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (outcome.status === "invalid") { json(response, 400, { error: "That sign-up answer is not valid." }); return; }
           if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
           if (outcome.status === "closed") { json(response, 409, { error: "Signups are closed for this raid.", closed: true, closesAt: outcome.closesAt }); return; }
+          json(response, 409, { error: outcome.message });
+          return;
+        }
+        if (isMeReserve) {
+          if (!allowCompanionRevocation(`reserve:${discordUserId}`)) { json(response, 429, { error: "Too many changes. Wait a minute and try again." }); return; }
+          const wanted = await readBody(request).catch(() => null) as Record<string, unknown> | null;
+          if (!wanted || typeof wanted !== "object") { json(response, 400, { error: "A JSON body is required." }); return; }
+          const outcome = await reserveFor(prisma, discordUserId, wanted, (id) => hostedPilot.allows(id));
+          if (outcome.status === "ok") { privateJson(response, { ok: true, outcome: outcome.outcome }); return; }
+          if (outcome.status === "invalid") { json(response, 400, { error: "That reserve request is not valid." }); return; }
+          if (outcome.status === "gone") { json(response, 404, { error: "That character is not one of yours." }); return; }
           json(response, 409, { error: outcome.message });
           return;
         }
@@ -1657,7 +1714,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Officers stay exempt (their server may not list every guild an alt is in). The companion shows the warning.
       const guildCheck = await timed("guild-check", () => guildCheckRead).catch(() => undefined);
       if (guildCheck?.known === false && !access.officer) {
-        json(response, 200, { skipped: "wrong-server", ...carriedExtra, serverWowGuild: guildCheck, status: "SKIPPED", pairedCharacterStatus: "wrong-server", checksum: preview.checksum, scope: "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+        json(response, 200, { skipped: "wrong-server", ...carriedExtra, ...uploadPart(preview.snapshot, false, "This server does not know the saved file's guild."), serverWowGuild: guildCheck, status: "SKIPPED", pairedCharacterStatus: "wrong-server", checksum: preview.checksum, scope: "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
         return;
       }
       const uploadStartedAt = new Date();
@@ -1930,9 +1987,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Runs the apply (or queues it behind the one running) and waits for it only until the deadline.
       const applyWithDeadline = async (job: ApplyJob): Promise<{ state: "done"; outcome: ApplyOutcome } | { state: "applying" }> => {
         // A waiting import that a newer one replaces will never be applied: it stops listing as waiting (/setup import, handover, status).
+        // A later part of a split upload (x-companion-part 2/4...) carries rows no other request has: it waits in the lane, never replaced.
         const first = startApplyLane(laneKey, job, runApply, settleLate, (replaced) => inBackground("Superseded import", async () => {
           await prisma.addonImport.updateMany({ where: { id: replaced.importId, guildId: guild.id, status: "PREVIEWED" }, data: { status: "SUPERSEDED" } });
-        }));
+        }), { keep: laterSplitPart(headerOf(request, "x-companion-part")) });
         if (!first) return { state: "applying" };
         const outcome = await raceDeadline(first, applyWaitMs());
         if (!outcome) { void first.then((late) => settleLate(late, job)); return { state: "applying" }; }
@@ -1942,7 +2000,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       };
       // "Received, being applied": the upload is stored; the companion shows it as sent and does not send the same file again.
       const applyingAnswer = (status: number, importId: string) => json(response, status, {
-        applying: true, ...carriedExtra, importId, checksum: preview.checksum, source: preview.snapshot.source, transactionCount: preview.transactionCount, pairedCharacterStatus,
+        applying: true, ...carriedExtra, ...uploadPart(preview.snapshot, true), importId, checksum: preview.checksum, source: preview.snapshot.source, transactionCount: preview.transactionCount, pairedCharacterStatus,
         ...(guildCheck ? { serverWowGuild: guildCheck } : {}), status: "PREVIEWED", scope: access.officer ? "officer" : "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL
       });
       if (preview.duplicate) {
@@ -1963,20 +2021,20 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (!answer.outcome.ok) {
             const applyError = failApply(answer.outcome, job);
             if (applyError) {
-              json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "PREVIEWED", applyError, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+              json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, false, applyError), checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "PREVIEWED", applyError, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
               return;
             }
           } else {
             json(response, 200, {
-              autoApplied: answer.outcome.result, ...carriedExtra, importId: existing.id, checksum: preview.checksum, pairedCharacterStatus,
+              autoApplied: answer.outcome.result, ...carriedExtra, ...uploadPart(preview.snapshot, true), importId: existing.id, checksum: preview.checksum, pairedCharacterStatus,
               status: "APPLIED", scope: access.officer ? "officer" : "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL
             });
             return;
           }
-          json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "APPLIED", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+          json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, true), checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "APPLIED", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
           return;
         }
-        json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing?.id, status: existing?.status, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+        json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, existing?.status === "APPLIED" || existing?.status === "PREVIEWED", existing ? `This export was already received (${existing.status}).` : "This export was already received."), checksum: preview.checksum, pairedCharacterStatus, importId: existing?.id, status: existing?.status, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
         return;
       }
       mark("duplicate-check");
@@ -2007,6 +2065,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // 9.0.9: does this server know the uploading character's WoW guild? The companion warns about a wrong connection.
       json(response, 201, {
         ...carriedExtra,
+        ...uploadPart(preview.snapshot, !applyError, applyError),
         ...(guildCheck ? { serverWowGuild: guildCheck } : {}),
         autoApplied,
         applyError,
@@ -2023,6 +2082,13 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       });
       });
     } catch (error) {
+      // Every 5xx answered below reaches the error log (rate limited). 4xx answers and a body that never fully arrived do not.
+      const route = apiRoute(request.method, request.url);
+      const mobileDevice = request.url?.split("?")[0] === "/api/v1/mobile/device";
+      const callerError = error instanceof MobileCredentialUnknown || error instanceof ZodError
+        || (!mobileDevice && (error instanceof SyntaxError || error instanceof GameEditionError || error instanceof BodyTooLargeError
+          || (error instanceof PoeMappingError && error.status < 500)));
+      if (!callerError && !(!request.complete && request.socket.destroyed)) reportApiFailure(error, route);
       if (error instanceof CompanionUnavailable) { json(response, 503, { error: error.message }); return; }
       if (error instanceof MobileCredentialUnknown) { json(response, 401, { error: error.message }); return; }
       if (request.url?.split("?")[0] === "/api/v1/mobile/device") {
@@ -2036,7 +2102,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         json(response, 413, { error: "This upload is larger than the bot accepts. Update the companion: newer versions compress uploads and send only entries the bot does not have yet." });
         return;
       }
-      console.error("Companion API request failed", error);
+      console.error(`Companion API request failed: ${route}`, error);
       json(response, error instanceof ZodError || error instanceof SyntaxError ? 400 : 503, { error: "Request could not be processed. Check the export or ask an officer to inspect the server log." });
     }
   });

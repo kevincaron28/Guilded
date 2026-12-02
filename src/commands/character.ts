@@ -10,7 +10,7 @@ import { askUnlink } from "../services/companion-link-dm.js";
 import { postToLogChannel } from "../services/housekeeping.js";
 import { hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
-import { CLASSES } from "../wow-data.js";
+import { FOREVER_CLASSES } from "../wow-data.js";
 import { characterLinkHelp } from "../services/character-link-prompt.js";
 import { unlinkCharacter } from "../services/character-verify.js";
 import { asLang, t, type Lang } from "../i18n.js";
@@ -20,6 +20,7 @@ import { executeDeleteMyData } from "./delete-my-data.js";
 import { addRaceSubcommand, executeRace } from "./race.js";
 import { characterPanel } from "../services/character-panel.js";
 import { isProfileHidden, privacyReply, setProfileHidden } from "../services/profile-privacy.js";
+import { bankPrivacyReply, isBankDonationHidden, setBankDonationHidden } from "../services/bank-donor-privacy.js";
 import { isHoldingMember, officerMoveCharacter, WITH_DETACHED, DETACHED } from "../services/character-move.js";
 
 // One line for the claim and unlink replies so members find the panel (both languages: the replies themselves are English).
@@ -33,7 +34,7 @@ export const characterCommand = new SlashCommandBuilder()
     .setDescription("Link a character to your profile.")
     .addStringOption((option) => option.setName("name").setDescription("Character name").setRequired(true))
     .addStringOption((option) => option.setName("class").setDescription("Class (pick from the list)").setRequired(true)
-      .addChoices(...CLASSES.map((name) => ({ name, value: name }))))
+      .addChoices(...FOREVER_CLASSES.map((name) => ({ name, value: name }))))
     .addBooleanOption((option) => option.setName("main").setDescription("Set as your main character").setRequired(true))
     .addStringOption((option) => option.setName("realm").setDescription("Realm (default: the one your guild already uses)"))
     .addStringOption((option) => option.setName("spec").setDescription("Specialization (pick or type)").setAutocomplete(true))
@@ -69,9 +70,10 @@ export const characterCommand = new SlashCommandBuilder()
     .addBooleanOption((option) => option.setName("on").setDescription("On").setRequired(true)))
   .addSubcommand((subcommand) => subcommand
     .setName("privacy")
-    .setDescription("Hide or show you on the public website pages.")
+    .setDescription("Hide or show your public pages or bank donations.")
     .addStringOption((option) => option.setName("action").setDescription("Action").setRequired(true)
-      .addChoices({ name: "hide", value: "hide" }, { name: "show", value: "show" }, { name: "status", value: "status" }, { name: "delete all my data", value: "delete" })))
+      .addChoices({ name: "hide", value: "hide" }, { name: "show", value: "show" }, { name: "status", value: "status" },
+        { name: "hide my bank donations", value: "bank-hide" }, { name: "show my bank donations", value: "bank-show" }, { name: "delete all my data", value: "delete" })))
   .addSubcommand((subcommand) => subcommand
     .setName("list")
     .setDescription("Your characters: link, set main, unlink."))
@@ -141,6 +143,34 @@ async function linkPastedLine(interaction: ChatInputCommandInteraction, memberId
   });
 }
 
+/** /character privacy: the public pages (hide, show) and the guild bank donations (bank-hide, bank-show); status reports both. */
+async function executePrivacy(interaction: ChatInputCommandInteraction, asked: string): Promise<void> {
+  if (!["hide", "show", "status", "bank-hide", "bank-show"].includes(asked)) {
+    await interaction.reply({ content: "Choose one of the listed actions.", flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const lang = interaction.locale.startsWith("fr") ? "fr" : "en", userId = interaction.user.id;
+  // Showing donations again first closes the waiting bank lines, which can take longer than Discord's three seconds.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const reply = async (content: string) => { await interaction.editReply({ content }); };
+  const linked = () => prisma.character.count({ where: { member: { discordUserId: userId } } });
+  if (asked === "bank-hide" || asked === "bank-show") {
+    const hide = asked === "bank-hide";
+    await setBankDonationHidden(prisma, userId, hide);
+    await reply(bankPrivacyReply(lang, hide ? "hide" : "show", hide, await linked()));
+    return;
+  }
+  if (asked === "status") {
+    const pages = privacyReply(lang, "status", await isProfileHidden(prisma, userId));
+    const bank = bankPrivacyReply(lang, "status", await isBankDonationHidden(prisma, userId), await linked());
+    await reply(`${pages}\n\n${bank}`);
+    return;
+  }
+  const action = asked === "hide" ? "hide" : "show";
+  await setProfileHidden(prisma, userId, action === "hide");
+  await reply(privacyReply(lang, action, action === "hide"));
+}
+
 // The realm most of the guild's characters use, so nobody types it.
 async function defaultRealm(guildId: string): Promise<string> {
   const rows = await prisma.character.groupBy({ by: ["realm"], where: { member: { guildId } }, _count: { realm: true }, orderBy: { _count: { realm: "desc" } }, take: 1 });
@@ -158,10 +188,7 @@ export async function executeCharacter(interaction: ChatInputCommandInteraction)
     const asked = interaction.options.getString("action", true);
     // Was /delete-my-data (commands restructure, November 2026): main.ts routes it with error reporting.
     if (asked === "delete") { await executeDeleteMyData(interaction); return; }
-    if (asked !== "hide" && asked !== "show" && asked !== "status") { await interaction.reply({ content: "Choose hide, show or status.", flags: MessageFlags.Ephemeral }); return; }
-    const action = asked;
-    if (action !== "status") await setProfileHidden(prisma, interaction.user.id, action === "hide");
-    await interaction.reply({ content: privacyReply(interaction.locale.startsWith("fr") ? "fr" : "en", action, action === "status" ? await isProfileHidden(prisma, interaction.user.id) : action === "hide"), flags: MessageFlags.Ephemeral });
+    await executePrivacy(interaction, asked);
     return;
   }
   const context = await requireGuildContext(interaction);

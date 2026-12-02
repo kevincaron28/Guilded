@@ -127,11 +127,14 @@ const apiMethods = new Map([
   ["/api/v1/me/promotion", ["GET"]],
   ["/api/v1/me/raid-signups", ["GET"]],
   ["/api/v1/me/raid-signup", ["POST"]],
+  // Phone app: ask for or take back a soft reserve on the loot keeper's open list.
+  ["/api/v1/me/reserve", ["POST"]],
   // Phone app 0.6.0: the guild activity feed (joins, departures, ranks, bank gifts, raid kills) of the member's own guild.
   ["/api/v1/me/guild-feed", ["GET"]],
   // Phone app 0.6.0: who in my guild can craft an item, my open requests, and a new craft request.
   ["/api/v1/me/crafting", ["GET"]],
   ["/api/v1/me/craft-request", ["POST"]],
+  ["/api/v1/me/craft-request/cancel", ["POST"]],
   // Guilded Collection (phone card game): read, open the daily pack, craft.
   ["/api/v1/companion/cards", ["GET"]],
   ["/api/v1/companion/cards/open", ["POST"]],
@@ -394,8 +397,8 @@ async function route(request, env, ctx) {
     const privateResponse = await ownerResources(request, env);
     if (privateResponse) return privateResponse;
     const url = new URL(request.url);
-    // ads.txt answers on every host and is inert on its own (docs/plans/ADS_CONSENT.md); the consent script only while ads are on.
-    if (url.pathname === "/ads.txt" && ["GET", "HEAD"].includes(request.method)) return adsTxtResponse(request);
+    // ads.txt and app-ads.txt (AdMob, the phone app) answer on every host and is inert on its own (docs/plans/ADS_CONSENT.md); the consent script only while ads are on.
+    if ((url.pathname === "/ads.txt" || url.pathname === "/app-ads.txt") && ["GET", "HEAD"].includes(request.method)) return adsTxtResponse(request);
     if (url.pathname === "/consent.js" && adsOn(env) && ["GET", "HEAD"].includes(request.method)) return consentScriptResponse(request);
     const moved = canonicalRedirect(request, env, url);
     if (moved) return moved;
@@ -478,7 +481,7 @@ async function route(request, env, ctx) {
     }
     const pagePath = section ? section.rest : url.pathname;
     // Pages that exist only with a trailing slash (the bot would redirect the other form, through ?edition=).
-    const DATA_DIRECTORY = /^\/(?:leaderboards(?:\/(?:dungeons|guilds|characters|duels|pvp|raids|scoring|guilds\/realms))?|recruitment(?:\/guilds)?|players)$/;
+    const DATA_DIRECTORY = /^\/(?:leaderboards(?:\/(?:dungeons|guilds|characters|duels|pvp|raids|levels|scoring|guilds\/realms))?|recruitment(?:\/guilds)?|players)$/;
     const dataPage = /^\/(?:leaderboards|recruitment|players)(?:\/|$)/.test(pagePath);
     // A page view that still names its edition in the address (?edition=retail: older links and
     // the filter forms) moves into that edition's section; one without a section goes to the

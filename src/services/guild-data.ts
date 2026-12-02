@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import type { AddonSnapshot } from "../integrations/addon.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
 import { gameEditionOf } from "./game-edition.js";
+import { keepsDate } from "./alt-rank.js";
 import { findCharacter } from "./character-match.js";
 import { clearGuildMembershipCache } from "./guild-participants.js";
 import { characterIdFromGuid } from "./guild-armory-id.js";
@@ -315,9 +316,11 @@ export async function dateRanksFromLog(tx: Pick<Tx, "guildEventEntry" | "charact
     if (!match) continue;
     const seen = character.rankSeen;
     if (seen && seen.rankName === character.guildRankName && seen.since <= match.at) continue;
+    // A new member moved up out of the Alt rank keeps the Alt rank's date: their days count from joining (keepsDate, 2 Dec 2026).
+    const since = seen && keepsDate(seen.rankName, character.guildRankName) && seen.since < match.at ? seen.since : match.at;
     await tx.characterRankSeen.upsert({ where: { characterId: character.id },
-      create: { characterId: character.id, rankName: character.guildRankName!, since: match.at },
-      update: { rankName: character.guildRankName!, since: match.at } });
+      create: { characterId: character.id, rankName: character.guildRankName!, since },
+      update: { rankName: character.guildRankName!, since } });
     dated++;
   }
   return dated;

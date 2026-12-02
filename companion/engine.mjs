@@ -17,7 +17,7 @@ import { acknowledgements, pruneAcknowledged, runResendDue, isFullRun } from "./
 import { createPoeEngine, validatePoeConfig } from "./poe-engine.mjs";
 import { personalSavedFiles, resolveAcceptedPath, uploadPersonalRuns } from "./personal-runs.mjs";
 import { GAME_EDITIONS } from "./game-edition.mjs";
-import { splitExport, describeCounts } from "./upload-split.mjs";
+import { splitExport, describeCounts, partOutcome, acceptedParts, refusedSummary } from "./upload-split.mjs";
 import { normalizeSavedPath } from "./saved-folder.mjs";
 import { errorDetail, isTimeout, rememberError } from "./error-detail.mjs";
 import { deviceHeaders, deviceMessage, deviceSummary, deviceUploadBody, hasDeviceKey, uploadAsDevice } from "./device-sync.mjs";
@@ -40,7 +40,7 @@ export function validateConfig(config) {
   if (!config.uploadUrl) problems.push("The bot address is not set.");
   const linked = typeof config.companionCredential === "string" && config.companionCredential.length >= 32;
   if (isDeviceMode(config)) { /* zero-setup: the bot finds the server from the in-game guild */ }
-  else if (!linked) problems.push("Connect your account first: choose Sign in with Discord (or enter a pairing code) in Connection & setup.");
+  else if (!linked) problems.push("Connect your account first: choose Sign in with Discord.");
   // Personal mode (leaderboards only, from Sign in with Discord or a /me/ code) has no guild: only public dungeon runs.
   else if (!config.guildDiscordId && !config.personal) problems.push("The Discord server ID is not set.");
   if (config.uploadUrl) { try { checkUrl(config.uploadUrl); } catch (error) { problems.push(error.message); } }
@@ -49,7 +49,7 @@ export function validateConfig(config) {
 
 // Checks the bot address and token without changing anything.
 export async function testConnection(config) {
-  if (typeof config.companionCredential !== "string" || config.companionCredential.length < 32) return { ok: false, message: "Connect your account first: choose Sign in with Discord (or enter a pairing code) in Connection & setup." };
+  if (typeof config.companionCredential !== "string" || config.companionCredential.length < 32) return { ok: false, message: "Connect your account first: choose Sign in with Discord." };
   if (!config.uploadUrl) return { ok: false, message: "The bot address is not set." };
   if (!config.personal && !config.guildDiscordId) return { ok: false, message: "The Discord server ID is not set." };
   try {
@@ -93,9 +93,9 @@ function pairingResult(config, body) {
     return { ok: false, message: "The bot response did not include a valid companion credential." };
   }
   if (body.personal === true) {
-    return { ok: true, personal: true, companionCredential: body.companionCredential, guildDiscordId: "", message: "Leaderboards account connected. Your finished dungeon runs go to the public leaderboards (guilded.kcaron.top/leaderboards/). In step 2, choose GuildedDungeons.lua or Guilded.lua (with both addons, both are read), then Save and start." };
+    return { ok: true, personal: true, ...(body.personalChosen === true ? { personalChosen: true } : {}), companionCredential: body.companionCredential, guildDiscordId: "", message: "Leaderboards account connected. Your finished dungeon runs go to the public leaderboards (guilded.kcaron.top/leaderboards/)." };
   }
-  return { ok: true, personal: false, message: config.wowEnabled === false ? "Discord account paired. Your PoE2 observations will belong to this account; choose your PoE2 settings and Save and start." : "Discord account paired. The companion links your own character on its next upload; the guild import still follows its usual apply setting.", companionCredential: body.companionCredential, guildDiscordId: typeof body.guildDiscordId === "string" ? body.guildDiscordId : config.guildDiscordId,
+  return { ok: true, personal: false, message: config.wowEnabled === false ? "Discord account paired. Your PoE2 observations will belong to this account." : "Discord account paired. The companion links your own character on its next upload; the guild import still follows its usual apply setting.", companionCredential: body.companionCredential, guildDiscordId: typeof body.guildDiscordId === "string" ? body.guildDiscordId : config.guildDiscordId,
     ...(typeof body.wowGuildId === "string" && body.wowGuildId ? { wowGuildId: body.wowGuildId } : {}),
     ...(typeof body.wowGuildName === "string" && body.wowGuildName ? { wowGuildName: body.wowGuildName } : {}),
     ...(GAME_EDITIONS.includes(body.gameEdition) ? { gameEdition: body.gameEdition } : {}) };
@@ -433,7 +433,7 @@ export function createEngine(initialConfig, hooks = {}) {
     return [`parked=${parked}`, state.parkedRecord ? "damaged=1" : ""].join(";").replace(/;$/, "");
   }
 
-  async function send(current, exported, epoch) {
+  async function send(current, exported, epoch, extraHeaders = {}) {
     const gzip = features.has("gzip-upload") && !gzipOff;
     setAddonVersion(exported?.addonVersion);
     const payload = jsonBody({ guildDiscordId: current.guildDiscordId, export: exported }, { gzip });
@@ -445,35 +445,45 @@ export function createEngine(initialConfig, hooks = {}) {
     state.lastUploadBytes = payload.bytes;
     const result = await requestJson(current.uploadUrl, {
       method: "POST",
-      headers: { ...credentialHeaders(current), ...payload.headers, ...(healthHeader() ? { "x-companion-health": healthHeader() } : {}) },
+      headers: { ...credentialHeaders(current), ...payload.headers, ...(healthHeader() ? { "x-companion-health": healthHeader() } : {}), ...extraHeaders },
       body: payload.body
     }, controller.signal, UPLOAD_TIMEOUT_MS);
     // A compressed upload the bot (or something on the way) could not read: send it plain from now on.
     if (gzip && epoch === generation && (result.response.status === 400 || result.response.status === 415)) {
       gzipOff = true;
       log("warn", "The bot could not read a compressed upload; sending uncompressed from now on.");
-      return send(current, exported, epoch);
+      return send(current, exported, epoch, extraHeaders);
     }
     return result;
   }
 
   // (Data-loss audit, 3) An export over the bot's row or size limits goes as several requests; the first (roster and ledger) answers as the upload,
   // and a part that fails (size included) is logged with its counts and never stops the others.
+  // (Client audit 2 Dec 2026, finding 1) Every part's outcome comes back in `parts` (partOutcome): the caller marks only the rows of accepted
+  // parts as sent, and a refused part shows on the status instead of "synced". Each request says which part it is (x-companion-part: 2/4).
   async function sendParts(current, exported, epoch) {
-    const parts = splitExport(exported);
-    if (parts.length === 1) return send(current, exported, epoch);
+    const split = splitExport(exported);
+    if (split.length === 1) {
+      const result = await send(current, exported, epoch);
+      return { ...result, parts: [{ label: "upload", export: exported, counts: null, sent: true, ...partOutcome(result) }] };
+    }
     let first = null, firstError = null, retry = null;
-    for (const [index, item] of parts.entries()) {
-      if (epoch !== generation) break;
+    const parts = [];
+    for (const [index, item] of split.entries()) {
+      const entry = { label: item.label, export: item.export, counts: item.counts, sent: false, accepted: false, known: false, status: 0, reason: "not sent", retryable: true };
+      parts.push(entry);
+      if (epoch !== generation) continue;
       const counts = describeCounts(item.counts);
       try {
-        const result = await send(current, item.export, epoch);
+        const result = await send(current, item.export, epoch, { "x-companion-part": `${index + 1}/${split.length}` });
+        Object.assign(entry, { sent: true }, partOutcome(result));
         if (index === 0) first = result;
-        else if (!result.response.ok && result.response.status !== 409) {
-          log("warn", `Part "${item.label}" (${counts}) was not accepted (${result.response.status}); it is sent again at the next upload.`);
-          if (result.response.status === 429 || result.response.status >= 500) retry ??= new Error(`Upload failed (${result.response.status})`);
+        else if (!entry.accepted) {
+          log("warn", `Part "${item.label}" (${counts}) was not accepted (${entry.status}${entry.reason ? `: ${entry.reason}` : ""}); it is sent again at the next upload.`);
+          if (entry.retryable) retry ??= new Error(`Upload failed (${entry.status})`);
         }
       } catch (error) {
+        Object.assign(entry, { reason: describeError(error), retryable: error.retryable !== false });
         if (index === 0) { firstError = error; continue; }
         log("warn", `Part "${item.label}" (${counts}) could not be sent: ${describeError(error)}`);
         if (error.retryable !== false) retry ??= error;
@@ -481,7 +491,7 @@ export function createEngine(initialConfig, hooks = {}) {
     }
     if (firstError) throw firstError;
     if (retry && state.running && epoch === generation) scheduleUpload(60_000);
-    return first;
+    return { ...first, parts };
   }
 
   // Support summary: what failed, where and how long it took (no message text, no IDs).
@@ -693,8 +703,9 @@ export function createEngine(initialConfig, hooks = {}) {
       const summary = deviceSummary(body);
       state.device = summary;
       // (9.1.3) The bot's receipts for the runs this upload carried go to the addon, which marks them synced at the next load.
-      if ((summary?.status === "synced" || body.runReceipts) && (body.runReceipts || body.reported)) {
-        try { await fileLock(() => writeDeviceReceipts(current, { ...(body.runReceipts ?? {}), reported: body.reported }, controller.signal)); heartbeat.wrote(); }
+      // (2 December 2026) The duel challenge goes to the addon too, so the duels it records next carry the proof the bot asks for.
+      if ((summary?.status === "synced" || body.runReceipts || body.duelChallenge) && (body.runReceipts || body.reported || body.duelChallenge)) {
+        try { await fileLock(() => writeDeviceReceipts(current, { ...(body.runReceipts ?? {}), reported: body.reported, duelChallenge: body.duelChallenge }, controller.signal)); heartbeat.wrote(); }
         catch (error) { if (epoch !== generation) return; log("warn", `Could not save the run receipts for the addon: ${describeError(error)}`); }
       }
       // Guilded Dungeons alone with no guild saved yet: the bot cannot match a server, so say what to do instead of a vague wait.
@@ -796,7 +807,7 @@ export function createEngine(initialConfig, hooks = {}) {
     const resendRuns = runResendDue(runsFullAt);
     const { exported, omitted } = pruneAcknowledged(full, { ...(ack ?? {}), carry }, features, Date.now(), { resendRuns, fullSent: fullRunsSent });
     const uploadedAt = new Date().toISOString();
-    const { response, body } = await withUploadGate(current.watchFile, () => sendParts(current, exported, epoch));
+    const { response, body, parts } = await withUploadGate(current.watchFile, () => sendParts(current, exported, epoch));
     if (epoch !== generation) return;
     // Receipts for carried records first: a wrong-server answer or a duplicate upload has still dealt with them.
     if (response.ok || response.status === 409) await writeCarryReceipts(current, body, controller.signal).catch(() => undefined);
@@ -805,7 +816,7 @@ export function createEngine(initialConfig, hooks = {}) {
     // The bot says whether this server knows the character's in-game guild; a wrong connection is warned about, never silent.
     if (body.serverWowGuild) {
       state.guildWarning = body.serverWowGuild.known === false
-        ? `This character's guild${full.wowGuild ? ` (${full.wowGuild})` : ""} isn't set up in ${current.profileName || current.wowGuildName || body.serverWowGuild.name || "this server"}. If this is the wrong server, remove it in the companion's Advanced settings.`
+        ? `This character's guild${full.wowGuild ? ` (${full.wowGuild})` : ""} isn't set up in ${current.profileName || current.wowGuildName || body.serverWowGuild.name || "this server"}. If this is the wrong server, choose Switch account in Advanced and pick your guild's server.`
         : null;
       if (state.guildWarning) log("warn", state.guildWarning);
       // The server knows this guild: remember it, so its runs can still go here when Guilded parks the guild later.
@@ -821,18 +832,24 @@ export function createEngine(initialConfig, hooks = {}) {
       state.pendingUpload = false;
       return;
     }
+    // (Client audit 2 Dec 2026, finding 1) Only the rows of parts the bot accepted count as sent (acceptedParts: per part with a bot that
+    // answers `part`, all-or-nothing with an older one). A later part it refused keeps its rows for the next upload and shows on the status.
+    const sentParts = acceptedParts(parts);
+    const refused = parts.slice(1).filter((item) => !item.accepted);
+    const runsOf = (items) => items.flatMap((item) => item.export.dungeonRuns ?? []);
     if (response.ok || response.status === 409 && body.importId) {
       Object.assign(state.syncEvidence, { uploadedAt, uploadedRevision: revision });
-      // A failed apply is not accepted, even when the same bytes were stored earlier.
-      if (body.importId && !body.applyError) Object.assign(state.syncEvidence, { acceptedAt: new Date().toISOString(), acceptedRevision: revision });
+      // A failed apply is not accepted, even when the same bytes were stored earlier; nor is an upload with a refused part.
+      if (body.importId && !body.applyError && !refused.length) Object.assign(state.syncEvidence, { acceptedAt: new Date().toISOString(), acceptedRevision: revision });
     }
     state.botVersion = body.botVersion ?? state.botVersion;
     state.addonVersion = exported.addonVersion ?? state.addonVersion;
     const left = omitted.ledger + omitted.loot + (omitted.raids ?? 0) + (omitted.runs ?? 0);
     const leftNote = left > 0 ? ` ${left} entries the bot already has were not sent again.` : "";
-    if (response.ok && resendRuns) runsFullAt = Date.now();
+    // The weekly full resend is done only when every part that carried runs was accepted.
+    if (resendRuns && parts.every((item) => !item.export.dungeonRuns?.length || sentParts.includes(item))) runsFullAt = Date.now();
     // Runs sent in full and accepted: only now may the bot's receipt prune them (delta.mjs, isFullRun).
-    if (response.ok) for (const run of exported.dungeonRuns ?? []) if (run?.id && isFullRun(run)) fullRunsSent.add(run.id);
+    for (const run of runsOf(sentParts)) if (run?.id && isFullRun(run)) fullRunsSent.add(run.id);
     if (response.ok) {
       // 9.2.1: a big guild upload is still being applied when the bot answers; it finishes on its own, nothing to resend.
       const message = body.applyError
@@ -844,7 +861,7 @@ export function createEngine(initialConfig, hooks = {}) {
         : body.professionRelay
           ? `Professions and recipes synced. Guild ledger imports still await officer review.${pairingNote(body.pairedCharacterStatus)}`
           : `Uploaded ${body.transactionCount} ledger entries. Apply on Discord with: /setup import apply id:${body.importId}.${pairingNote(body.pairedCharacterStatus)}`;
-      pendingRunCheck = { ids: (exported.dungeonRuns ?? []).map(run => ({ id: run.id, viaGroup: run.viaGroup === true })), source, tries: 0, last: null };
+      pendingRunCheck = { ids: runsOf(parts.filter((item) => item.accepted)).map(run => ({ id: run.id, viaGroup: run.viaGroup === true })), source, tries: 0, last: null };
       const sentLine = runReportMessage({ ...signedRunCounts(pendingRunCheck.ids, {}), unconfirmed: 0 });
       state.lastUpload = { at: new Date().toISOString(), message };
       state.syncPhase = body.applyError ? "apply-error" : body.applying ? "synced" : body.autoApplied?.held || !body.autoApplied && !body.professionRelay ? "officer-review" : "synced";
@@ -869,6 +886,14 @@ export function createEngine(initialConfig, hooks = {}) {
       error.retryable = response.status === 429 || response.status >= 500;
         error.retryAfterMs = retryAfterOf(response);
       throw error;
+    }
+    // A refused part is never "synced": the status says what the bot did not take and why.
+    if (refused.length) {
+      const note = `${refusedSummary(refused) || "Part of the upload"} not accepted by the bot (${refused[0].reason}); sent again at the next upload.`;
+      state.lastUpload = { at: new Date().toISOString(), message: `${state.lastUpload?.message ?? ""} ${note}`.trim() };
+      if (state.syncPhase !== "apply-error") state.syncPhase = refused.every((item) => item.retryable) && state.running ? "retry" : "needs-attention";
+      if (state.syncPhase === "retry") state.retryAt = new Date(Date.now() + 60_000).toISOString();
+      log("warn", note);
     }
       state.uploadError = null;
       failures = 0;

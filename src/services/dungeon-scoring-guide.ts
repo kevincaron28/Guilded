@@ -2,9 +2,9 @@ import { EmbedBuilder } from "discord.js";
 import type { Lang } from "../i18n.js";
 import { bossRuleText } from "./dungeon-boss-scoring.js";
 import type { DungeonConfig } from "./dungeon-rules.js";
-import { hasDungeonRating, provisionalNote, seasonDungeonCatalog } from "./dungeon-rating.js";
+import { hasDungeonRating, levelRuleText, provisionalNote, seasonDungeonCatalog } from "./dungeon-rating.js";
 import { BETA_DUNGEONS } from "./dungeon-beta-preset.js";
-import { validBracketedRules, validNovemberRules, type BracketedRules } from "./dungeon-november-rules.js";
+import { leniencyOf, validBracketedRules, validNovemberRules, type BracketedRules } from "./dungeon-november-rules.js";
 
 // Values come from guild configuration; this explains current imports, not archived rules.
 export function dungeonScoringGuide(config: DungeonConfig, lang: Lang, rules?: unknown): EmbedBuilder {
@@ -77,8 +77,8 @@ function bracketGuide(rules: BracketedRules, fr: boolean): EmbedBuilder {
         ? "Arrondi(200 × cible ÷ durée), limité à 50–400 avant pénalité, puis nouvel arrondi après pénalité. Avec une pénalité de 30 %, 50 devient 35. Un parcours classé reste dans la tranche du parcours, même avec un dépassement de niveau autorisé. Seuls tes meilleurs parcours distincts de cette tranche comptent. En montant de niveau, tes anciens scores restent dans leur tranche. Répéter n’accumule pas de cote; chaque alt a sa propre cote."
         : "Round(200 × target ÷ duration), clamped to 50–400 before penalty, then rounded again after penalty. With a 30% penalty, 50 becomes 35. A ranked run stays in its route's bracket, including allowed overlevel players. Only your best distinct routes in that bracket count. Scores stay in their bracket as you level up. Repeats do not accumulate rating; each alt has its own rating." },
       { name: fr ? "Admissibilité et preuves" : "Eligibility and evidence", value: fr
-        ? `Tous les participants observés, invités et remplaçants inclus, comptent. Au-dessus de la plage du parcours : −${rules.overlevelPenalty.percentPerLevel} % par niveau du plus haut participant, jusqu’à ${rules.overlevelPenalty.maxLevels} niveaux; au-delà, c’est un transport et le run vaut 0. Sous la plage : 0. Personnage lié, présence ≥ 80 %, difficulté configurée, import valide, boss final détecté et tous les boss requis par le parcours figé.`
-        : `ALL observed participants count, including guests and replacements. Above the route's band: −${rules.overlevelPenalty.percentPerLevel}% per level of the highest participant, up to ${rules.overlevelPenalty.maxLevels} levels; beyond that it is a carry and the run scores 0. Below the band: 0. Linked character, ≥80% presence, configured difficulty, valid import, detected final boss and every encounter required by the frozen route.` },
+        ? `Tous les participants observés, invités et remplaçants inclus, comptent. ${levelRuleText(rules, true)} Personnage lié, présence ≥ ${Math.round(leniencyOf(rules).presence * 100)} %, difficulté configurée, import valide, boss final détecté et tous les boss requis par le parcours figé.`
+        : `ALL observed participants count, including guests and replacements. ${levelRuleText(rules, false)} Linked character, ≥${Math.round(leniencyOf(rules).presence * 100)}% presence, configured difficulty, valid import, detected final boss and every encounter required by the frozen route.` },
       rules.provisional
         ? { name: fr ? "Points de communauté et historique" : "Community points and history", value: fr
           ? "Les points de communauté suivent les mêmes règles hebdomadaires que la saison niveau 60. Cibles, tranches et preuves sont communes et figées pour la saison; les ajustements attendent une future saison. Les archives gardent chaque tranche séparément."

@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 12 November / novembre 2026.
+Last updated / Dernière mise à jour : 1 December / décembre 2026.
 
 ## English
 
@@ -29,25 +29,48 @@ its own operator; contact that operator about its hosting and retention choices.
 
 ### Information used and why
 
-On Android, public rankings are available without signing in. Connecting a guild
-stores a device credential in Android-backed secure storage. The phone uses it
-to request your guild data and send wishlist changes to the server you selected.
-Discord handles browser sign-in. The fictional sample guild needs no guild account.
+On Android, public rankings and news are available without signing in. Connecting
+a guild stores a device credential in Android-backed secure storage. The phone
+uses it to read your data and your guild's data from the server you selected, and
+the app renews it from time to time. Discord handles browser sign-in. The fictional
+sample guild needs no guild account.
+
+Signed in, the app sends only what you ask it to do:
+
+- your wishlist changes (item, priority and character);
+- your raid answers (I'm in, Maybe or Can't come) and role;
+- making one of your characters your main, or unlinking it;
+- the text of a crafting search, used to answer it and not stored;
+- craft requests: the item, quantity, an optional character and an optional note of
+  up to 300 characters, which your guild can see;
+- your map-sharing switch (turning it off deletes your stored positions);
+- signing out, and **Delete my data**.
+
+If the app breaks and you press **Send error report**, it sends the error text, a
+short technical trace with links and file paths removed, the app version, platform
+and screen name, without your name, sign-in or guild data. Nothing is sent
+automatically.
 
 Local reminders use the raid schedule already downloaded by your phone. If you
-enable remote raid alerts, your guild server associates an Expo push token and
-language preference with your device connection. It processes upcoming raid
-details and delivery status so it can send reminders and schedule changes.
-Expo and Firebase Cloud Messaging process the token and notification payload
-for Android delivery. Notification text can appear on your lock screen.
-Turn off remote alerts in the app while connected to stop server delivery.
+enable push alerts, your guild server associates an Expo push token, your alert
+choices (raids, calls for help, open raid spots) and your language with your device
+connection, and keeps raid details and delivery status so it can send reminders,
+schedule changes and cancellations. A call-for-help alert shows the caller's
+character name and zone. Expo and Firebase Cloud Messaging process the token and
+notification text for Android delivery, and that text can appear on your lock screen.
+Turn off push alerts in the app while connected to stop server delivery.
 If you lose access to the phone, revoke the connection through your Guilded
 account. Android notification settings also let you silence the app.
 
-Builds configured for Expo Updates contact Expo to check for a compatible app
-update. These requests include technical information such as the app platform,
-update channel and runtime version. Request account or associated data deletion
-using the contact instructions below.
+The app keeps the last public boards and news and your guild views on the phone so
+they show offline. Signing out or **Delete my data** erases the saved guild views;
+clearing the app's storage in Android erases everything it saved.
+
+At each launch, builds configured for Expo Updates contact Expo to check for a
+compatible app update. The request includes the app version, platform, update
+channel and a random installation identifier that is not tied to your account.
+In the app, **Me > Settings > Delete my data** deletes your account data; you can
+also ask using the contact instructions below.
 
 Optional weekly recap delivery stores your chosen schedule, timezone, quiet hours,
 on/off preference and latest delivery receipt. It sends a private Discord message
@@ -93,6 +116,11 @@ before then are kept privately, unused: Battle.net account ID/BattleTag, charact
 names, region, edition, account main choice and verification time. They never published alts or
 changed guild permissions. **Delete my data** removes them; retained backups follow their normal rules.
 
+Guilds that do not use Guilded: since 2 December 2026 the public Race to 60 board and the guild directory also show the public
+Blizzard Armory roster (first names, levels, classes) of WoW Forever guilds that Guilded players met in dungeons and duels, marked
+"Armory". Nobody in those guilds is contacted and no account is made for them. Profile hides apply to these rows as well, and the Guilded
+owner removes a guild that asks.
+
 Character pictures: since 20 November 2026 members no longer upload pictures. Cards show the public WoW
 Armory picture of your character (looked up by its character id or name) or, without one, your Discord
 avatar. Pictures that members uploaded earlier are no longer shown or changed; they stay stored until they
@@ -126,8 +154,9 @@ standalone editions can store configuration as JSON; protect access to your
 Windows account and do not share configuration files or pairing codes.
 
 The configured Guilded server receives synchronized records. Project hosting uses
-Oracle infrastructure, Aiven PostgreSQL and Cloudflare delivery; providers process
-the information needed to deliver their services. Independently hosted guilds
+Oracle servers, including a PostgreSQL database the project runs itself (moved from
+Aiven on 20 November 2026) with nightly backups, and Cloudflare delivery; providers
+process the information needed to deliver their services. Independently hosted guilds
 choose their own infrastructure. Discord handles sign-in and guild messages;
 Microsoft handles Store installation and updates. External services have their
 own privacy notices. Data may be processed outside your country.
@@ -168,7 +197,8 @@ Delete my data. Addon-observed local presence was never uploaded to that feature
 Some public pages of guildedwow.com (the home page, the public leaderboards, player and guild pages, the command
 reference and some guides) and
 the creator page kcaron.top may show advertising from Google AdSense. Ads never appear on download, companion,
-install, sign-in or account pages, in the addon, the companion or the phone app.
+install, sign-in or account pages, in the addon or the companion. The Android phone app shows one banner from
+version 0.8.0 (see "Phone app" below).
 
 - **Your choice comes first.** Before you choose, nothing from Google loads. A banner asks you to **Accept** or
   **Decline**, with equal weight.
@@ -184,6 +214,23 @@ install, sign-in or account pages, in the addon, the companion or the phone app.
 - **Quebec Law 25 and PIPEDA:** personalised advertising is opt-in. The person responsible for the protection of
   personal information on guildedwow.com and kcaron.top is **Kevin Caron**; reach them through the private
   request route described under Contact below.
+
+**Phone app (Android, from version 0.8.0).** One Google AdMob banner appears at the bottom of the Stats and News tabs
+and of the Guild tab once a guild is open, from the second time you open the app. There is none on the walkthrough,
+sign-in or pairing, the Me tab (settings, this policy, Delete my data, Report a problem) or the Alerts tab.
+
+- **Consent first.** Where the law asks for it (for example in the European Economic Area and the United Kingdom),
+  Google's consent form appears before any ad is requested, and **Me > Settings > Ad privacy choices** lets you change
+  your answer later.
+- **Non-personalised unless you say yes.** The app asks for personalised ads only when you have agreed to them in that
+  form; otherwise every ad request is non-personalised. Ads are limited to content rated for teens (T) or lower.
+- **What Google receives.** The Google Mobile Ads SDK sends Google your IP address (which can show your general area),
+  how you interact with ads, technical diagnostics and the device's advertising ID and app set ID, to show and measure
+  ads and prevent fraud. Google acts as its own controller for this; see
+  [how Google uses information from apps that use its services](https://policies.google.com/technologies/partner-sites).
+  You can reset or delete the advertising ID in Android's settings.
+- **What Guilded does not do.** Guilded sends Google nothing about your account, guild or characters, and **Delete my
+  data** does not delete what Google holds.
 
 ### Retention
 
@@ -255,28 +302,52 @@ serveur a son propre exploitant, à contacter pour son hébergement et sa conser
 
 ### Données utilisées et finalités
 
-Sur Android, les classements publics sont accessibles sans connexion. Lorsque
-vous connectez une guilde, le téléphone conserve un identifiant de connexion
-dans le stockage sécurisé d’Android. Il l’utilise pour consulter les données de
-guilde et envoyer vos modifications de liste de souhaits au serveur choisi.
-Discord gère la connexion dans le navigateur. La guilde fictive est accessible
-sans compte de guilde.
+Sur Android, les classements publics et les nouvelles sont accessibles sans
+connexion. Lorsque vous connectez une guilde, le téléphone conserve un identifiant
+de connexion dans le stockage sécurisé d’Android. Il l’utilise pour consulter vos
+données et celles de votre guilde sur le serveur choisi, et l’appli le renouvelle de
+temps à autre. Discord gère la connexion dans le navigateur. La guilde fictive est
+accessible sans compte de guilde.
+
+Une fois connectée, l’appli n’envoie que ce que vous lui demandez de faire :
+
+- vos modifications de liste de souhaits (objet, priorité et personnage) ;
+- vos réponses aux raids (présent, peut-être ou absent) et votre rôle ;
+- le choix d’un de vos personnages comme principal, ou sa dissociation ;
+- le texte d’une recherche d’artisanat, qui sert à y répondre et n’est pas conservé ;
+- les demandes d’artisanat : l’objet, la quantité, un personnage facultatif et une
+  note facultative d’au plus 300 caractères, que votre guilde peut voir ;
+- l’interrupteur de partage sur la carte (le couper efface vos positions gardées) ;
+- la déconnexion et **Supprimer mes données**.
+
+Si l’appli plante et que vous appuyez sur **Envoyer le rapport d’erreur**, elle
+envoie le texte de l’erreur, une courte trace technique sans liens ni chemins de
+fichiers, la version de l’appli, la plateforme et le nom de l’écran, sans votre nom,
+votre connexion ni les données de guilde. Rien n’est envoyé automatiquement.
 
 Les rappels locaux utilisent le calendrier déjà téléchargé sur le téléphone.
-Si vous activez les alertes à distance, le serveur associe un jeton Expo et une
-préférence de langue à votre connexion. Il traite les renseignements sur les
-raids à venir et le suivi des envois pour vous informer des rappels et des
-changements. Expo et Firebase Cloud Messaging traitent le jeton et le contenu
-pour livrer les alertes Android. Le texte peut apparaître sur l’écran verrouillé.
-Désactivez les alertes à distance dans l’appli lorsque vous avez une connexion.
-Si vous perdez le téléphone, révoquez la connexion depuis votre compte Guilded.
-Les réglages Android permettent aussi de mettre les notifications en sourdine.
+Si vous activez les alertes poussées, le serveur associe à votre connexion un jeton
+Expo, vos choix d’alertes (raids, appels à l’aide, places de raid libérées) et votre
+langue, et garde les renseignements sur les raids et le suivi des envois pour vous
+envoyer les rappels, les changements et les annulations. Une alerte d’appel à l’aide
+montre le nom du personnage qui appelle et sa zone. Expo et Firebase Cloud Messaging
+traitent le jeton et le texte pour livrer les alertes Android, et ce texte peut
+apparaître sur l’écran verrouillé. Désactivez les alertes poussées dans l’appli
+lorsque vous avez une connexion. Si vous perdez le téléphone, révoquez la connexion
+depuis votre compte Guilded. Les réglages Android permettent aussi de mettre les
+notifications en sourdine.
 
-Les versions configurées pour Expo Updates contactent Expo pour vérifier la
-disponibilité d’une mise à jour compatible. La requête inclut des données
-techniques comme la plateforme, le canal et la version d’exécution. Pour
-demander la suppression du compte ou de ses données, utilisez les coordonnées
-ci-dessous.
+L’appli garde sur le téléphone les derniers classements publics, les nouvelles et vos
+vues de guilde pour les afficher hors ligne. La déconnexion ou **Supprimer mes
+données** efface les vues de guilde enregistrées ; effacer le stockage de l’appli dans
+Android efface tout ce qu’elle a enregistré.
+
+À chaque lancement, les versions configurées pour Expo Updates contactent Expo pour
+vérifier la disponibilité d’une mise à jour compatible. La requête inclut la version
+de l’appli, la plateforme, le canal et un identifiant d’installation aléatoire qui
+n’est pas lié à votre compte. Dans l’appli, **Moi > Réglages > Supprimer mes
+données** efface les données de votre compte ; vous pouvez aussi le demander avec les
+coordonnées ci-dessous.
 
 Le compagnon utilise les fichiers de jeu sélectionnés pour la synchronisation.
 Les données WoW peuvent comprendre les noms et royaumes des personnages, la guilde
@@ -319,6 +390,11 @@ région, l'édition, le choix du principal du compte et la date de vérification
 publié les alts ni modifié les permissions de guilde. **Supprimer mes données** les efface; les
 sauvegardes conservées suivent leurs règles habituelles.
 
+Guildes qui n'utilisent pas Guilded : depuis le 2 décembre 2026, la course au niveau 60 publique et l'annuaire des guildes montrent
+aussi la liste publique de l'Armurerie de Blizzard (prénoms, niveaux, classes) des guildes de WoW Forever que des joueurs de Guilded ont
+croisées en donjon et en duel, marquée « Armurerie ». Personne dans ces guildes n'est contacté et aucun compte n'est créé pour eux. Les
+profils masqués s'appliquent aussi à ces lignes, et le propriétaire de Guilded retire une guilde qui le demande.
+
 Les images de personnage sont facultatives. Une image choisie pour un personnage dans Ma page
 est réduite par votre navigateur; Guilded ne garde qu'une copie réencodée de 512 px et une
 vignette, sans les métadonnées du fichier (appareil, lieu). Elle apparaît sur les cartes et
@@ -359,7 +435,9 @@ Les éditions autonomes existantes peuvent conserver la configuration en JSON;
 protégez votre compte Windows et ne partagez pas ces fichiers ni vos codes.
 
 Le serveur Guilded configuré reçoit les données synchronisées. Le service du
-projet utilise Oracle, Aiven PostgreSQL et Cloudflare; ces fournisseurs traitent
+projet utilise des serveurs Oracle, dont une base de données PostgreSQL que le projet
+exploite lui-même (déplacée d’Aiven le 20 novembre 2026) avec des sauvegardes
+quotidiennes, et Cloudflare; ces fournisseurs traitent
 les données nécessaires à leurs services. Les guildes autonomes choisissent leurs
 fournisseurs. Discord gère la connexion et les messages; Microsoft gère le Store
 et ses mises à jour. Leurs politiques s'appliquent également. Le traitement peut
@@ -402,7 +480,8 @@ par l'addon n'est pas téléversée vers cette fonction.
 Certaines pages publiques de guildedwow.com (l'accueil, les classements publics, les pages de joueurs et de guildes,
 la référence des commandes et certains guides) et la page de créateur kcaron.top peuvent afficher de la publicité Google AdSense. Aucune publicité
 n'apparaît sur les pages de téléchargement, du compagnon, d'installation, de connexion ou de compte, ni dans
-l'addon, le compagnon ou l'application mobile.
+l'addon ou le compagnon. L'application Android affiche une bannière à partir de la version 0.8.0 (voir « Application
+mobile » plus bas).
 
 - **Votre choix passe d'abord.** Avant votre choix, rien de Google ne se charge. Une bannière vous demande
   d'**Accepter** ou de **Refuser**, avec la même importance.
@@ -420,6 +499,25 @@ l'addon, le compagnon ou l'application mobile.
 - **Loi 25 du Québec et LPRPDE :** la publicité personnalisée repose sur votre consentement. La personne responsable
   de la protection des renseignements personnels sur guildedwow.com et kcaron.top est **Kevin Caron**; joignez-la par
   la voie de demande privée décrite sous Contact ci-dessous.
+
+**Application mobile (Android, à partir de la version 0.8.0).** Une bannière Google AdMob paraît au bas des onglets
+Stats et Nouvelles, et de l'onglet Guilde quand une guilde est ouverte, à partir de la deuxième ouverture de l'appli.
+Aucune sur la visite guidée, la connexion ou le jumelage, l'onglet Moi (réglages, cette politique, Supprimer mes
+données, Signaler un problème) ni l'onglet Alertes.
+
+- **Le consentement d'abord.** Là où la loi l'exige (par exemple dans l'Espace économique européen et au Royaume-Uni),
+  le formulaire de consentement de Google paraît avant toute demande de publicité, et **Moi > Réglages > Choix de
+  confidentialité des pubs** permet de changer votre réponse plus tard.
+- **Non personnalisée sauf si vous acceptez.** L'appli ne demande des publicités personnalisées que si vous les avez
+  acceptées dans ce formulaire; sinon chaque demande est non personnalisée. Le contenu est limité à la cote adolescents
+  (T) ou moins.
+- **Ce que Google reçoit.** Le SDK Google Mobile Ads envoie à Google votre adresse IP (qui peut révéler votre région),
+  vos interactions avec les publicités, des diagnostics techniques ainsi que l'identifiant publicitaire et l'app set ID
+  de l'appareil, pour afficher et mesurer les publicités et prévenir la fraude. Google agit à titre de responsable
+  distinct; voyez [comment Google utilise les données des applis qui utilisent ses services](https://policies.google.com/technologies/partner-sites?hl=fr).
+  Vous pouvez réinitialiser ou supprimer l'identifiant publicitaire dans les réglages d'Android.
+- **Ce que Guilded ne fait pas.** Guilded n'envoie à Google rien sur votre compte, votre guilde ou vos personnages, et
+  **Supprimer mes données** n'efface pas ce que Google détient.
 
 ### Durées de conservation
 

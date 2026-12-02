@@ -278,7 +278,7 @@ export async function handleDeviceUpload(store: DeviceStore, device: DeviceRow, 
   /** (9.3.2) Applies the records this upload carries; answers their receipts (keys the lane has dealt with). */
   applyCarried?: (records: unknown[], carrier: { deviceId: string; names: string[] }) => Promise<string[]>;
   /** Raid progress: stores the boss kills of a synced upload for the server the device is on (the server's Discord id). */
-  applyRaidKills?: (kills: unknown[], source: { deviceId: string; discordId: string; names: string[] }) => Promise<void>;
+  applyRaidKills?: (kills: unknown[], source: { deviceId: string; discordId: string; names: string[]; /** The member who signed this device in (claimDevice), if any. */ claimedMemberId?: string | null }) => Promise<void>;
   /** (9.4.2) Duels against outsiders, for the global ladder (already filtered to the device's own characters). */
   applyExternalDuels?: (duels: unknown[], source: { deviceId: string; discordId: string | null; names: string[] }) => Promise<void> } = {}): Promise<DeviceUploadAnswer & { carriedReceipts?: string[] }> {
   const { applyCarried, applyRaidKills, applyExternalDuels, ...rest } = options;
@@ -286,7 +286,7 @@ export async function handleDeviceUpload(store: DeviceStore, device: DeviceRow, 
   if (answer.status === "claimed") return answer;
   const parsed = deviceUploadSchema.safeParse(body);
   if (parsed.success && applyRaidKills && answer.status === "synced" && parsed.data.raidKills.length && parsed.data.runsOnly !== true) {
-    await applyRaidKills(parsed.data.raidKills, { deviceId: device.id, discordId: answer.server.discordId, names: parsed.data.characters.map((character) => key(character.name)) }).catch((error: unknown) => console.warn("Raid kills upload failed", error));
+    await applyRaidKills(parsed.data.raidKills, { deviceId: device.id, discordId: answer.server.discordId, names: parsed.data.characters.map((character) => key(character.name)), claimedMemberId: device.claimedMemberId }).catch((error: unknown) => console.warn("Raid kills upload failed", error));
   }
   if (parsed.success && applyExternalDuels && parsed.data.externalDuels.length && parsed.data.runsOnly !== true) {
     const names = parsed.data.characters.map((character) => key(character.name));

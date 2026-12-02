@@ -8,14 +8,18 @@ Master role, or Administrator), or the specific Discord role named.
 ## In game: `/guilded`
 
 **Easiest way: click the gold coin on the minimap** (or type `/guilded menu`).
-The window has a **sidebar** on the left with the pages grouped under headings:
+The window has a **sidebar** on the left:
 
-- **Overview:** **Home** (what is going on right now, your standing from Discord, your gear check, and whether your data has reached Discord, with big buttons for the common things), **Me**, **Standings**
-- **Raid night** (officers): **Raid**, **EPGP**, **Loot**
-- **Fun and runs:** **Dungeons**, **Games**
-- **System:** **Tools** (switch optional parts on or off, diagnostics)
+- **Home:** what is going on, your standing from Discord, your gear check and attunements (**My character**), and whether your data has reached Discord
+- **Guild:** guild overview, standings, duels
+- **Layer:** ask guildmates for a layer invite
+- **Dungeons:** your runs and the guild's dungeon boards
+- **Crafting:** find a crafter, request an item, your professions
+- **Raids:** open raids, raid sign-up, soft reserves, the ready check (leaders), and for officers the raid, loot and council pages
+- **Officer** (officers): gear, calendar, EP and GP, local guild, roster, tools
+- **Settings:** switch optional parts on or off, announcements, diagnostics
 
-Hover a page name for what it is for. The **Player** box (target someone, or **Me** / **Group...**) only appears on pages that act on a player. **Send to Discord** at the bottom of the sidebar saves your data (a UI reload) so the companion can upload it, and the label above it says whether anything is waiting. Buttons that affect everyone (whole-group EP, end raid) need a second click to confirm. Right-click the coin to check your gear. Everything also works as a typed command. Names are case-insensitive (`bob` = `Bob`).
+Hover a page name for what it is for. The **Player** box (target someone, or **Me** / **Group...**) only appears on pages that act on a player. **Send to Discord** at the bottom of the sidebar saves your data (a UI reload) so the companion can upload it, and the label above it says whether anything is waiting. Buttons that affect everyone (whole-group EP, end raid) need a second click to confirm. Right-click the coin for a quick menu. Everything also works as a typed command. Names are case-insensitive (`bob` = `Bob`).
 
 ### Everyone
 
@@ -189,6 +193,13 @@ reservers roll for it. Items are kept by item id, so **shift-click the item**.
 3. Officer, when the raid starts: `/guilded reserve lock`.
 4. When an item drops: `/guilded reserve who [link]`, then `/guilded reserve roll [link]` (a high roll between only the reservers), then `/guilded reserve award <player> [link] [GP]` (records the loot and uses up that reserve).
 
+Outside the game: while the list is open, members can ask in Discord (`/loot reserve`, `/loot unreserve`) or in the
+phone app. The request reaches the keeper's addon through the companion file and is applied at the keeper's next login,
+`/reload` or unlock, then shows on the list after the keeper's next upload. A request needs an item link, Wowhead link
+or item number (or a name Guilded already knows) to be added automatically; otherwise the keeper is told in chat and
+adds it by hand. Requests that are never applied are dropped after 7 days, and when the list is locked or cleared.
+The loot keeper must be an officer running the companion.
+
 The list also reaches Discord: the companion sends it with the rest of the export and
 `/loot reserves [item]` shows it there (see below). It is shared with the guild automatically, shows on item tooltips ("Reserved by ...")
 and puts reservers first in the loot council list. It survives `/reload`.
@@ -270,33 +281,6 @@ window's **Officer tools** page. Nothing here is sent to Discord.
 | `/guilded officer rank <index> on\|off` | Make a guild rank count as officer (0 = GM, 1 = next rank...) |
 | `/guilded officer add\|remove <name>` | Make one person an addon officer |
 
-### Raid tools (Raid tools tab, raid leaders and assistants)
-
-| Command | What it does |
-| --- | --- |
-| `/guilded rt mark <1-8\|clear>` | Raid target icon on your target (8 = skull, 7 = cross ...) |
-| `/guilded rt tanks` / `rt clear` | Kill-order icons on the group's tanks (roles from the raid frame, or main tanks) / every icon off the group |
-| `/guilded rt plan save <boss> = line; line; ...` | Save a boss plan (officers and raid leaders; up to 8 lines) |
-| `/guilded rt plan share <boss>` | Open the plan on every raider's screen (raiders with Guilded). Before the pull: nothing is sent in combat |
-| `/guilded rt plan post <boss>` | The plan in raid chat, one line each, for players without the addon |
-| `/guilded rt plan show\|delete <boss>` / `rt plan list` / `rt check` | See, delete or list plans; what this client allows |
-
-World markers (the coloured floor markers) are the numbered buttons on the Raid tools page: the game only places them from a click on a secure button.
-
-### Roll games (fun only: no gold, nothing owed)
-
-Anyone in a party or raid can run one; your client is the referee. Players type `1` in party/raid chat to join and use the game's own `/roll`; they don't need the addon.
-
-| Command | What it does |
-| --- | --- |
-| `/guilded games highroll [max]` | Everyone rolls, the highest wins (a tie rolls off) |
-| `/guilded games deathroll [max]` | Everyone rolls, the lowest is out, again until one is left |
-| `/guilded games duel <player> [max]` | Two players, classic deathroll: each rolls the last number, whoever rolls 1 loses |
-| `/guilded games roll` / `remind` / `add <p>` / `remove <p>` / `cancel` / `status` | Call the roll, nudge, add or remove a player, stop, see what is running |
-| `/guilded games explain highroll\|deathroll\|duel` | Post the game's rules in party/raid chat (or /say when not grouped) so new players can join in; the Games page has a button for each |
-
-The gold casino (wagers, house games, the debt ledger) was removed on purpose: gambling gold inside a guild is too risky.
-
 ## Discord bot
 
 Tips: wherever a command asks for a raid, auction, request, or entry, **start
@@ -310,18 +294,18 @@ Small commands sit under a parent, so typing `/` shows a short list. Members see
 
 | Command | What is under it |
 | --- | --- |
-| `/setup` | `start` (the guided setup), `config` (every setting; `config channel` picks where each kind of post goes), `testraid`, `selfroles` |
+| `/setup` | `start` (the guided setup), `testraid`, `selfroles`, `system` (sync status, delivery retries, permissions), `reset`, `uninstall`, and the groups `guild`, `import`, `participation`, `tags` |
+| `/config` | every setting; `config channel which:...` picks where each kind of post goes, `config craft` has the craft board switches |
 | `/character` | `link`, `add`, `list`, `unlink`, ..., plus `who`, `profession`, `attunement`, `wishlist`, `readiness` |
 | `/raid` | signups, progress, reports, plus `wcl check` / `wcl list` (Warcraft Logs) |
 | `/epgp` | your EPGP: `balance`, `history`, `leaderboard` |
 | `/dungeon` | the challenge: leaderboard, records, groups, alerts |
-| `/lead` | Raid Leaders: `create`, `edit`, `cancel`, `start`, `end`, `attendance`, `boss`, `note`, `award-ep`, `fill`, `season`, `history`, `wcl-report`, `readiness-member`, `readiness-raid` |
-| `/officer` | Officers: `epgp` (award-ep, award-gp, decay, reverse), `loot` (auction, award, close, priority), `dungeon` (the challenge's officer tools), `character` (unclaimed, link, autolink), `export` (CSV files) |
+| `/lead` | Raid Leaders: `create`, `edit`, `cancel`, `start`, `end`, `attendance`, `boss`, `note`, `award-ep`, `fill`, `season`, `history`, `epgp` (award-ep, award-gp, decay, reverse), `loot` (auction, award, close, priority), `wcl-report`, `readiness-member`, `readiness-raid` |
+| `/officer` | Officers: `dungeon` (the challenge's officer tools), `character` (unclaimed, link, move, autolink), `bank`, `reports` (inactive, guild, games, posts), `export` (CSV files), `stats`, `roster`, `promotion` |
 | `/organize` | Community organizers: seasons, quizzes, honors, and creating and running lotteries, gaming nights and challenges |
-| `/mod` | moderation, plus `application` (handle guild applications), `page` (the guild web page), `recruit` (the website's recruitment listing) and `leaderboard` (share runs on the public leaderboards) |
+| `/mod` | moderation, plus `application` (handle guild applications), `dni` (do-not-invite list), `faq` (answers), `invites`, `rankroles`, `page` (the guild web page), `recruit` (the website's recruitment listing) and `leaderboard` (share runs on the public leaderboards) |
 | `/setup import` | `upload` (preview an addon file), `apply` (apply it), `held` (entries waiting, and why) |
-| `/report` | `stats`, `inactive`, `guild` (health), `ping` (is the bot online), `bug` |
-| `/setup` | `start`, `testraid`, `selfroles`, `system` (sync status, delivery retries, permissions; was `/system`), `reset`, `uninstall` (was `/uninstall`) |
+| `/report` | `stats`, `ping` (is the bot online), `bug` |
 | `/character profile` | your profile (was `/profile`) |
 | `/help` `/loot` `/craft` `/bank` `/apply` `/core` `/tag` | unchanged (`/loot` keeps `bid`, `history`, `reserves`) |
 
@@ -366,6 +350,7 @@ also works. `/help` reminds leaders of this. `/core`, `/team`, `/report`, `/part
 | `/epgp balance` / `history` / `leaderboard` | Your EP, GP, PR, and the leaderboard |
 | `/loot bid <auction> <amount>` | Bid GP on an auction. Whoever was leading gets a DM that they were outbid |
 | `/loot reserves [item]` | Who soft-reserved what, from the list kept in the game addon (`/guilded reserve`). It updates when the companion uploads. Type part of an item name, or a character name, to narrow it |
+| `/loot reserve <item>` / `unreserve <item>` `[character]` | Ask for a soft reserve on the open list, or take one back. Give an item link, Wowhead link, number or name; it is applied at the loot keeper's next /reload |
 | `/loot history` | Awarded loot: item, boss/raid, winner, GP, GP before → after, who awarded it, date |
 | `/character readiness me` | Your latest gear check from the addon |
 | `/character attunement set` / `list` | Your characters' attunements |
@@ -474,8 +459,10 @@ Approve, and a raid can never be paid twice.
 | `/organize dungeon-seasons preview` | The current and next dungeon season (read only). Seasons are set by the bot owner for every guild |
 | `/guilded-season status` / `next <date> [hour] [time_zone] [name]` / `cancel` | **Bot owner only**, in the bot's home server: the season calendar every guild and the public leaderboards follow. `next` ends the current season at that start (default 15:00 America/Los_Angeles) |
 | `/officer dungeon recalibrate <route>` | Read-only timed-run evidence for future shared rules. Current targets cannot be edited |
+| `/lead raid-kills list` / `void <code> <reason>` / `restore <code>` | Officers only. This server's latest raid boss kills with their codes, and whether each is public. A voided kill leaves every raid board and stays stored for the audit; a resent upload of it changes nothing |
+| `/guilded-raidkills list` / `unknown` / `approve <instance> <boss> [raid-name] [boss-name] [remove]` / `void <code> <reason>` / `restore <code>` | **Bot owner only**, in the bot's home server: raid kills of every guild. The public raid board shows only member kills of a boss in the bot's catalog or approved here, under these names; `unknown` lists bosses members killed that are not approved yet |
 | `/mod application list` / `view` / `approve` / `reject` / `trial [days] [sponsor]` | Handle applications. A trial lasts 14 days unless you give `days`; the sponsor is you unless you pick someone. When it ends, the officer log says so once (approve or reject; nothing changes by itself). The website's Raid teams page shows each trial's end and sponsor |
-| `/mod dni add <name> <reason> [realm] [user]` / `remove <entry>` / `list` | Officers' private do-not-invite list. When a listed character applies, or a listed Discord account joins the server, the officer log gets a warning; nothing is blocked |
+| `/mod dni add <name> [kind] [reason] [expiry] [user]` / `list` / `clear <entry>` / `alias <entry> <name>` / `appeal-status` | Officers' private do-not-invite list. When a listed character applies, or a listed Discord account joins the server, the officer log gets a warning; nothing is blocked |
 | `/mod warn` / `timeout` / `kick` / `ban` / `history` | Moderation (logged) |
 | `/mod faq channel [#channel]` | The answer channel: members ask there and the bot replies (needs `MESSAGE_CONTENT_INTENT=true` on the server, after turning on Message Content Intent in the Discord Developer Portal). Empty = off |
 | `/mod faq add` / `edit <entry>` / `remove <entry>` / `list` | Officer-written answers: trigger words (one per line) and the answer. A message containing every word of a trigger gets that answer; the most specific trigger wins |
@@ -488,24 +475,23 @@ Approve, and a raid can never be paid twice.
 | `/setup selfroles <title> <role1> [role2..5]` | Post a role button panel |
 | `/config view` | Show settings |
 | `/config set <setting> <value>` | Attendance / late / boss-kill EP, auction defaults, decay %, **base GP**, raid reminder minutes, full-clear bonus |
-| `/config channel` | Where raid started/ended, boss kills, loot awards, EPGP changes, and raid reports are announced |
+| `/config channel which:Announcements` | Where raid started/ended, boss kills, loot awards, EPGP changes, and raid reports are announced |
 | `/config weekly-report <true\|false>` | Post `/report stats` for the week in the notify channel every 7 days |
 | `/officer bank list [status]` / `/officer bank handle <id> <Approve\|Fulfilled\|Deny> [reply]` | Guild bank queue (new requests also appear in the log channel) |
 | `/config welcome [channel] [message] [send_to] [role_prompt] [preview]` | Welcome message: in a channel, by DM, or both. The game roles, the rules channel, "rules required first" and the one-time reminder are set in `/setup start` step 5. `preview:true` sends it to you |
 | `/config farewell` | Leave message |
 | `/config timezone <zone>` | Timezone for typed raid times (also in `/setup start`) |
 | `/config roles` | Auto-assigned applicant/member roles |
-| `/config channel` | Where raid signup embeds and raid reminders go |
-| `/config channel` | Where join/leave/moderation logs go |
+| `/config channel which:Raid signups and reminders` | Where raid signup embeds and raid reminders go |
+| `/config channel which:Officer log` | Where join/leave/moderation logs go |
 | `/config wcl-guild [guild] [off]` | Set the guild's Warcraft Logs page link; from then on the bot finds new public reports by itself every 10 minutes (last 3 days), posts each in the raid logs channel, matches it to the raid by time and sends the officer check to the officer log |
-| `/config channel` | Where raid summaries (raid reports, Warcraft Logs) go; default: the notify channel |
-| `/config channel` | Where loot awards and EP/GP changes go; default: the notify channel |
-| `/config channel` | Channel showing each raid core's roster as one live message |
-| `/config channel` | Private channel (officers and raid leaders only) where the raid readiness board is posted. `/setup start` step 4 can create it with the right permissions |
-| `/config channel` | Where craft requests are posted so crafters see them; default: the officer log |
-| `/config channel` | Private channel (officers only) where new `/apply` applications are announced; default: the officer log. `/setup start` step 3 can create it with the right permissions |
-| `/config channel` | Channel with one auto-updated dungeon leaderboard message (refreshed after every dungeon import) |
-| `/config channel` | Channel for dungeon signups; setting it posts the pinned group-creation guide automatically. `/setup start status:true` checks the channel and guide; `/dungeon guide` repairs a missing guide |
+| `/config channel which:Raid readiness (private)` | Private channel (officers and raid leaders only) where the raid readiness board is posted. `/setup start` step 4 can create it with the right permissions |
+| `/config channel which:Craft board` | Where craft requests are posted so crafters see them; default: the officer log |
+| `/config channel which:Applications (private)` | Private channel (officers only) where new `/apply` applications are announced; default: the officer log. `/setup start` step 3 can create it with the right permissions |
+| `/config channel which:Dungeon leaderboard` | Channel with one auto-updated dungeon leaderboard message (refreshed after every dungeon import) |
+| `/config channel which:Dungeon signups` | Channel for dungeon signups; setting it posts the pinned group-creation guide automatically. `/setup start status:true` checks the channel and guide; `/dungeon guide` repairs a missing guide |
+| `/config channel which:Dungeon runs and records` | Where dungeon runs and new records are posted |
+| `/config channel which:Bot guide` | The channel with the pinned bot guide |
 | `/config merit <true\|false>` | Rank the leaderboard by PR x attendance |
 | `/config character-signups <true\|false>` | Raid signups, applications and core spots need one of the member's linked characters (a picker appears when they have several). Says how many active members have no linked character yet |
 | `/config starboard [channel] [stars] [disable]` | Messages with that many ⭐ (default 3) are reposted in the channel, with the count kept up to date. Only messages every starboard reader could already see; never bots or the starboard itself. Without the Message Content intent, reposts show the author and a link, not the text |
@@ -542,10 +528,11 @@ A **raid core** is a named roster (e.g. "Tuesday MC core"); a guild can have sev
 | `/core setup` | **Start here.** A guided message: name the core in a form (with an optional raid-nights schedule), pick its tanks, healers and DPS from member menus (main roster or bench/reserve), then choose its rules (same as the guild by default; own point pool, loot council or EP values are buttons). Saved as you go (Raid Leaders) |
 | `/core rename <core> <name>` | Rename a core (Raid Leaders). Raids, prices, the roster message and the addon follow |
 | `/core edit <core>` | **Easiest way to change a core.** One message: pick how to add (Tank / Healer / DPS, main roster or **bench**), pick the players (players already in the core are moved to that role or spot), pick players to remove, rename. The roster message updates at once (Raid Leaders) |
-| `/core create <name> [description] [schedule]` | Create a core with a command instead (Raid Leaders). Its role, category and channels (`#<core>-roster`, `-signups`, `-chat`, voice) are made with it |
+| `/core create <name> [description] [schedule]` | Create a core with a command instead (Raid Leaders). Its role, officer role, category and channels (`#<core>-roster`, `-signups`, `-chat`, `-officers`, voice) are made with it. Everyone in any core (roster, bench, trial) also gets the common **Raider** / **Raideur** role |
 | `/core add <core> <player> [role] [bench]` / `/core remove <core> <player>` | Manage its players (Raid Leaders); role Tank / Healer / DPS; `bench:true` makes them a replacement (shown with a chair, no signup priority) |
 | `/core rules <core> [attendance] [late] [boss] [clear] [base_gp] [decay] [loot_mode] [pool] [offspec_percent] [min_ep] [schedule] [reset]` | The core's point rules, plus its raid-nights schedule. **Every core follows the guild's settings** (`/config`, `/setup start`) **unless you change a value here**; with no options it shows the effective rules and which differ. `pool:separate` gives the core its own EP/GP pool (from now on), `loot_mode` can make one core loot council, `schedule` sets or clears the raid-nights text shown on the roster message, `offspec_percent` is the share of the price an off-spec win costs (default 50), `min_ep` the EP a player needs before priority loot counts them ahead of those below it (0 = off), `reset` goes back to the guild defaults (schedule and description are untouched by reset) |
 | `/core show <core>` / `/core list` | See a roster / all cores (everyone) |
+| `/core officer <core> <player> [remove]` | Give (or take back) the core's officer role, "<Core> Officer" / "Officier <Core>" (Officers and Guild Masters). Holders manage **that core only**: its applications (card buttons and `/mod application`), roster, raids and raid nights, loot, EP/GP of its own pool, its rules and prices, and they read its officers-only channels (`#<core>-officers`, presences, applications). Guild-wide Officer and Guild Master keep full access |
 | `/core post [core]` | Refresh the roster message(s) in the roster channel |
 | `/core delete <core> [channels]` | Delete a core; raids made for it keep their signups. Its text channels move read-only to **Archived cores** (history kept), its voice channel and category go, its role is renamed "(archived)". `channels:true` deletes them instead |
 | `/lead create ... core:<name>` | Create a raid whose signups give that core priority |

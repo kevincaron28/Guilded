@@ -85,7 +85,7 @@ export function season2Embed(review: Season2Review): EmbedBuilder {
  * Schedules Season 2 and stores the computed rules on it. Recomputes from the runs known now. With
  * `keepRules`, rules the owner already uploaded for the pending season are left alone.
  */
-export async function activateSeason2(database: PrismaClient, input: { startsAt: Date; name: string; actorId: string; keepRules: boolean; policy?: Season2Policy; scoring?: BracketedRules["scoring"]; bossScoring?: BracketedRules["bossScoring"] | null }, now: Date): Promise<{ name: string; routes: number | null; replaced: boolean }> {
+export async function activateSeason2(database: PrismaClient, input: { startsAt: Date; /** Null: "Season N" from the calendar. */ name: string | null; actorId: string; keepRules: boolean; policy?: Season2Policy; scoring?: BracketedRules["scoring"]; bossScoring?: BracketedRules["bossScoring"] | null }, now: Date): Promise<{ name: string; routes: number | null; replaced: boolean }> {
   const review = await reviewSeason2(database, input.startsAt, now, input.policy, input.scoring, input.bossScoring);
   if (!review) throw new SeasonCalendarError("Season 1 has not started: nothing to compute from.");
   const windows = await loadOfficialWindows(database);

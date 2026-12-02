@@ -3,12 +3,12 @@ import { z } from "zod";
 import type { Prisma } from "../generated/prisma/client.js";
 import { DUEL_ARCHIVE_BEFORE, DUEL_RULES } from "./duel-rules.js";
 import { integrityConfig } from "./run-integrity-config.js";
-import { checkRecord, loadIntegrityConfig, type AnomalyLimits, type DuelEvidence, type IntegrityConfig } from "./duel-integrity.js";
+import { checkRecord, hasDuelProof, loadIntegrityConfig, type AnomalyLimits, type DuelEvidence, type IntegrityConfig } from "./duel-integrity.js";
 import { placement, RATING, rateSeason, ratingStandings, seasonOf, type RatedDuel } from "./duel-rating.js";
 
 // The global duel ladder (rating-v1, from 13 November 2026 UTC): the same rating as the guild ladders, over every counted duel that
 // a Guilded addon reported, whichever guild the players are in. One canonical row per duel (PublicDuel); every reporter adds a
-// PublicDuelReport. Ratings are never stored: they are recomputed per month from the counted rows, in date order.
+// PublicDuelReport. Ratings are never stored: they are recomputed per official season (season-calendar.ts) from the counted rows, in date order.
 //
 // Trust (owner decision, 13 November 2026): one witness counts in full. Reports are verified by the server (duel-integrity.ts) and a
 // record that does not pass is held out of the ladders for the owner to review; a duel both players reported is marked "confirmed by both".
@@ -123,7 +123,9 @@ export interface DuelSource {
   guildRealm?: string | null;
   /**
    * A record a companion carried for the player who made it (9.3.2, services/carried-records.ts): it is stored held, uncounted and flagged "c",
-   * and only counts once the other participant's own report of the same duel arrives (or two signed-in members carried both sides).
+   * and only counts once the other participant's own report of the same duel arrives (or two signed-in members carried both sides). Since
+   * 2 December 2026 it counts at once when a signed-in member carried it, or when a PC with no signed-in member carried it and the record has the
+   * challenge and chain proof (hasDuelProof), within the carrier's daily allowance.
    */
   carried?: boolean;
   /** Mirrored guild duels know the members behind each side. */
@@ -131,6 +133,15 @@ export interface DuelSource {
 }
 /** The carrier behind a carried report's reporterKey ("install:carried|<carrier>|<author>"), or null for any other reporter. */
 export const carrierOfReporter = (reporterKey: string): string | null => reporterKey.startsWith("install:carried|") ? (reporterKey.split("|")[1] ?? "") : null;
+/**
+ * Whether the owner excluded this reporter (PublicDuelExclusion): its key ("member:<id>") or, for a carried report, its carrier ("member:<id>" or
+ * "device:<id>"). A device's own reports are matched by PublicDuelExclusion.deviceId as before.
+ */
+export function duelReporterExcluded(excluded: ReadonlySet<string>, reporterKey: string | null | undefined): boolean {
+  if (!reporterKey || !excluded.size) return false;
+  const carrier = carrierOfReporter(reporterKey);
+  return excluded.has(reporterKey) || (!!carrier && (excluded.has(carrier) || (carrier.startsWith("device:") && excluded.has(carrier.slice(7)))));
+}
 export interface GlobalImportResult { recorded: number; counted: number; capped: number; confirmed: number; rejected: number; replays: number; excluded: boolean; held: number }
 
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);
@@ -141,6 +152,10 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
   const result: GlobalImportResult = { recorded: 0, counted: 0, capped: 0, confirmed: 0, rejected: 0, replays: 0, excluded: false, held: 0 };
   if (!rows.length) return result;
   if (source.deviceId && await tx.publicDuelExclusion.findUnique({ where: { deviceId: source.deviceId }, select: { deviceId: true } })) return { ...result, rejected: rows.length, excluded: true };
+  // An excluded member, or an excluded carrier of a carried record (the owner's /guilded-boards exclude).
+  const carrierKey = carrierOfReporter(source.reporterKey);
+  const exclusionKeys = [...new Set([source.reporterKey, ...(carrierKey ? [carrierKey, carrierKey.startsWith("device:") ? carrierKey.slice(7) : ""] : [])].filter(Boolean))];
+  if (typeof tx.publicDuelExclusion.findFirst === "function" && await tx.publicDuelExclusion.findFirst({ where: { deviceId: { in: exclusionKeys } }, select: { deviceId: true } })) return { ...result, rejected: rows.length, excluded: true };
   const parsed = rows.slice(0, GLOBAL_LIMITS.maxRows).flatMap(row => { const p = externalDuelSchema.safeParse(row); return p.success ? [p.data] : []; });
   result.rejected += rows.length - parsed.length;
   parsed.sort((a, b) => a.at - b.at);
@@ -170,12 +185,17 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
     const reporterCharacterKey = d.side === "winner" ? winnerKey : loserKey;
     const day = dayOf(endedAt);
     // Server-side verification. What it finds is stored for the reviewer and decides whether the record is held; it is never reported back.
-    const flags = source.deviceId ? checkRecord({ record: { winner: w.name, winnerRealm: w.realm, loser: l.name, loserRealm: l.realm, at: d.at, reason: d.reason, seq: d.seq, nonce: d.nonce, prev: d.prev, chain: d.chain, durationSec: d.durationSec, evidence: d.evidence as DuelEvidence | undefined },
+    const flags: string[] = source.deviceId ? checkRecord({ record: { winner: w.name, winnerRealm: w.realm, loser: l.name, loserRealm: l.realm, at: d.at, reason: d.reason, seq: d.seq, nonce: d.nonce, prev: d.prev, chain: d.chain, durationSec: d.durationSec, evidence: d.evidence as DuelEvidence | undefined },
       lastChain: (await tx.publicDuelReport.findFirst({ where: { deviceId: source.deviceId, chain: { not: null } }, orderBy: { reportedAt: "desc" }, select: { chain: true } }))?.chain ?? null,
       challengeIssuedAt: d.nonce ? (await tx.duelChallenge.findFirst({ where: { deviceId: source.deviceId, nonce: d.nonce }, select: { issuedAt: true } }))?.issuedAt ?? null : null, cfg, now }) : [];
-    const deviceHeld = source.deviceId ? await tx.publicDuelReport.count({ where: { deviceId: source.deviceId, duel: { held: true } } }) >= cfg.deviceHoldAfter : false;
+    // (audit 2 December 2026, finding #3) A device's own report needs the challenge and the chain: without them it is held ("p") until the
+    // other player's own report arrives or the owner reviews it. An older addon or companion sends neither, so its duels wait the same way.
+    const proofMissing = !!source.deviceId && cfg.requireDeviceProof && !(d.nonce && d.chain);
+    if (proofMissing) flags.push("p");
+    // Duels held only for a missing proof do not put the whole device on hold: an addon that updates later is not punished for its old records.
+    const deviceHeld = source.deviceId ? await tx.publicDuelReport.count({ where: { deviceId: source.deviceId, duel: { held: true, NOT: { holdFlags: { has: "p" } } } } }) >= cfg.deviceHoldAfter : false;
     if (deviceHeld) flags.push("d");
-    const held = flags.length >= cfg.holdAt || deviceHeld;
+    const held = flags.length >= cfg.holdAt || deviceHeld || proofMissing;
     const near = await tx.publicDuel.findFirst({ where: { gameEdition: edition, winnerKey, loserKey,
       endedAt: { gte: new Date(endedAt.getTime() - DUEL_RULES.dedupeSeconds * 1000), lte: new Date(endedAt.getTime() + DUEL_RULES.dedupeSeconds * 1000) } },
       select: { id: true, winnerClass: true, loserClass: true, winnerLevel: true, loserLevel: true, winnerGuild: true, loserGuild: true, held: true, holdFlags: true, pairKey: true, dayKey: true, reports: { select: { reporterCharacterKey: true, reporterKey: true } } } });
@@ -184,7 +204,10 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
     if (near) {
       // A carried report only attaches to a duel that is waiting on it (held with the carried flag): never to one already counted, or held
       // for another reason. It fills in nothing and adds no confirmation.
-      const waiting = near.held && near.holdFlags.includes("c");
+      // "c" is also the code of a broken chain link on a device's own report: waiting means a carried report is already on the duel.
+      const waiting = near.held && near.holdFlags.includes("c") && near.reports.some(r => carrierOfReporter(r.reporterKey) !== null);
+      // Whether this side had already reported the duel (read before this report is added).
+      const sideReported = near.reports.some(r => r.reporterCharacterKey === reporterCharacterKey);
       if (source.carried && !waiting) continue;
       const made = await tx.publicDuelReport.createMany({ skipDuplicates: true, data: [{ duelId: near.id, reporterKey: source.reporterKey, reporterCharacterKey, deviceId: source.deviceId ?? null, guildId: source.guildId ?? null, dayKey: day, seq: d.seq ?? null, nonce: d.nonce ?? null, chain: d.chain ?? null, ...(d.evidence ? { evidence: d.evidence } : {}) }] });
       if (made.count) {
@@ -197,6 +220,10 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
           ...(!near.winnerGuild && winnerGuild ? { winnerGuild } : {}), ...(!near.loserGuild && loserGuild ? { loserGuild } : {}) } });
         const bothSides = keys.has(winnerKey) && keys.has(loserKey);
         if (bothSides) result.confirmed++;
+        // A duel held only because a device sent it without the proof is released by the other player's own report that passes every check.
+        const onlyProof = near.held && near.holdFlags.length > 0 && near.holdFlags.every(f => f === "p");
+        // (It was stored counted against the daily caps like any held own report, so only the hold is lifted.)
+        if (bothSides && onlyProof && !source.carried && !held && !sideReported) await tx.publicDuel.update({ where: { id: near.id }, data: { holdFlags: [], held: false } });
         // A carried duel is released only (a) by a non-carried report of the side opposite to every carried one, or (b) when each side was
         // carried by signed-in members (never bare devices: one person can register many) and the two sides share no carrier, each member
         // under a daily limit of confirmations.
@@ -237,18 +264,29 @@ export async function recordGlobalDuels(tx: Pick<Tx, "publicDuel" | "publicDuelR
       tx.publicDuel.count({ where: { gameEdition: edition, pairKey: pair, dayKey: day, counted: true } }),
       tx.publicDuelReport.count({ where: { reporterKey: source.reporterKey, dayKey: day, duel: { counted: true, gameEdition: edition } } })
     ]);
-    // A carried duel is stored uncounted (it takes no daily allowance) until it is released.
-    const counted = !source.carried && pairCount < DUEL_RULES.pairDailyCap && reporterCount < DUEL_RULES.reporterDailyCap;
+    // Board proof relax (2 December 2026, docs/plans/BOARD_PROOF_RELAX_2026-12-02.md): a duel carried by a SIGNED-IN member's companion counts at
+    // once, like the author's own report, within the carrier's daily allowance (carriedConfirmationsPerDay). A bare device's carry stays held
+    // until the other side's own report (one person can register many devices: audit 2 December, finding #3).
+    // (2 December 2026) A carry by a PC with no signed-in member counts the same way when the record has the challenge and chain proof: the
+    // challenge any companion was given (the carrier's addon hands it to players near it), issued shortly before the duel, and a link that hashes right.
+    const carrier = source.carried ? carrierOfReporter(source.reporterKey) : null;
+    const provenDevice = !!carrier && carrier.startsWith("device:") && cfg.countProvenDeviceCarries && !!d.nonce && hasDuelProof({ winner: w.name, winnerRealm: w.realm, loser: l.name, loserRealm: l.realm, at: d.at, reason: d.reason, seq: d.seq, nonce: d.nonce, prev: d.prev, chain: d.chain },
+      (await tx.duelChallenge.findFirst({ where: { nonce: d.nonce }, orderBy: { issuedAt: "desc" }, select: { issuedAt: true } }))?.issuedAt ?? null, cfg);
+    const memberCarried = !!carrier && (carrier.startsWith("member:") || provenDevice) && await tx.publicDuelReport.count({ where: { reporterKey: { startsWith: `install:carried|${carrier}|` },
+      reportedAt: { gte: new Date(now.getTime() - 86_400_000) }, duel: { held: false } } }) < integrityConfig().carriedConfirmationsPerDay;
+    const carriedHold = !!source.carried && !memberCarried;
+    // A held carried duel is stored uncounted (it takes no daily allowance) until it is released.
+    const counted = !carriedHold && pairCount < DUEL_RULES.pairDailyCap && reporterCount < DUEL_RULES.reporterDailyCap;
     await tx.publicDuel.create({ data: {
       gameEdition: edition, winnerKey, loserKey, winnerName: wf.name, winnerRealm: w.realm, loserName: lf.name, loserRealm: l.realm,
       winnerClass: cleanText(d.winnerClass, 30) || null, loserClass: cleanText(d.loserClass, 30) || null, winnerLevel: d.winnerLevel ?? null, loserLevel: d.loserLevel ?? null,
       winnerGuild, loserGuild, winnerMemberId: source.winnerMemberId ?? null, loserMemberId: source.loserMemberId ?? null,
       zone: cleanText(d.zone) || null, endedAt, durationSec: d.durationSec || null, reason: d.reason, counted, pairKey: pair, dayKey: day,
-      held: held || contradicted || !!source.carried, holdFlags: [...flags, ...(contradicted ? ["x"] : []), ...(source.carried ? ["c"] : [])],
+      held: held || contradicted || carriedHold, holdFlags: [...flags, ...(contradicted ? ["x"] : []), ...(carriedHold ? ["c"] : [])],
       reports: { create: [{ reporterKey: source.reporterKey, reporterCharacterKey, deviceId: source.deviceId ?? null, guildId: source.guildId ?? null, dayKey: day, seq: d.seq ?? null, nonce: d.nonce ?? null, chain: d.chain ?? null, ...(d.evidence ? { evidence: d.evidence } : {}) }] }
     } });
     result.recorded++;
-    if (held || contradicted || source.carried) result.held++;
+    if (held || contradicted || carriedHold) result.held++;
     if (counted) result.counted++; else result.capped++;
   }
   return result;

@@ -25,7 +25,7 @@ import type { GuildSettings } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { config } from "../config.js";
 import { classLeaderRoleName, hasPermission, isPermissionRole, permissionRoleNames, roleNamesFor, type Permission } from "../permissions.js";
-import { CLASSES } from "../wow-data.js";
+import { FOREVER_CLASSES } from "../wow-data.js";
 import { commandVisibility } from "../services/command-visibility.js";
 import { inviteChannelCandidates, pickInviteChannel } from "../services/invite-extras.js";
 import { formatChecks, publicSharingNotice, setupChecks, setupComplete, type ChannelFact, type SetupFacts } from "../services/setup-status.js";
@@ -298,8 +298,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     // One Class Leader role per class, picked from a menu (only the classes your guild plays).
     components.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
       .setCustomId("setup:class-leaders").setPlaceholder(T("Create a Class Leader role per class..."))
-      .setMinValues(1).setMaxValues(CLASSES.length)
-      .addOptions(CLASSES.map((className) => ({
+      .setMinValues(1).setMaxValues(FOREVER_CLASSES.length)
+      .addOptions(FOREVER_CLASSES.map((className) => ({
         label: classLeaderRoleName(className, lang),
         value: className,
         ...(guild.roles.cache.some((role) => role.name === classLeaderRoleName(className, "en") || role.name === classLeaderRoleName(className, "fr")) ? { description: T("Already exists") } : {})
@@ -386,9 +386,9 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       T("🔒 **Rules required first:** {state}", { state: onOff(rulesGateActive(settings)) }),
       T("⏰ **One reminder after a day:** {state}", { state: onOff(settings.onboardingNudge) }),
       "",
-      T("The welcome message and a pinned **Start here** panel in the welcome channel carry the same buttons: rules, game menu, WoW character pairing and a personal checklist. Every answer is private. Game roles (up to 25, create them first in Server Settings → Roles) let people see only the games they picked."),
+      T("The welcome message and a pinned **Start here** panel in the welcome channel carry the same buttons: rules, game menu, linking your WoW character and a personal checklist. Every answer is private. Game roles (up to 25, create them first in Server Settings → Roles) let people see only the games they picked."),
       "",
-      T("**Rules required first:** nobody picks a game or pairs before accepting the rules, and the applicant role (step 6) is given on acceptance instead of on join."),
+      T("**Rules required first:** nobody picks a game or links a character before accepting the rules, and the applicant role (step 6) is given on acceptance instead of on join."),
       "",
       T("Press **Send me a preview** to see exactly what new people get.")
     ].join("\n"));
@@ -445,6 +445,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       T("• Weekly decay: **{percent}%**", { percent: Math.round(settings.epgpDecayPercent * 100) }),
       T("**Recommended:** 10 attendance / 5 late / 5 per boss / 10 full clear / base GP 100 / 10% decay. Fine-tune later with `/config set`."),
       "",
+      T("📋 **Day-before raid message** (no answer or Maybe): **{nudge}**", { nudge: onOff(settings.raidNudge !== false) }),
       T("⏰ **Raid reminders:** {reminders}   📊 **Weekly report:** {weekly}   🤖 **Auto-apply uploads:** {auto}", {
         reminders: settings.raidReminderMinutes > 0 ? T("on ({minutes} min before start)", { minutes: settings.raidReminderMinutes }) : T("off"),
         weekly: onOff(settings.weeklyReportEnabled), auto: onOff(settings.autoApplyImports)
@@ -456,6 +457,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         button("epgp-recommended", T("Use recommended values"), ButtonStyle.Success),
         button("reminders", settings.raidReminderMinutes > 0 ? T("Turn reminders off") : T("Turn reminders on (60 min)")),
+        button("raid-nudge", settings.raidNudge !== false ? T("Day-before message: on") : T("Day-before message: off"), settings.raidNudge !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
         button("weekly", settings.weeklyReportEnabled ? T("Turn weekly report off") : T("Turn weekly report on")),
         button("auto-import", settings.autoApplyImports ? T("Auto-apply uploads: on") : T("Auto-apply uploads: off"), settings.autoApplyImports ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
@@ -587,7 +589,7 @@ async function createOptionalRoles(guild: DiscordGuild, lang: Lang): Promise<str
 async function createClassLeaderRoles(guild: DiscordGuild, lang: Lang, classes: string[]): Promise<string> {
   await guild.roles.fetch();
   const created: string[] = [];
-  for (const className of classes.filter((name) => (CLASSES as readonly string[]).includes(name))) {
+  for (const className of classes.filter((name) => (FOREVER_CLASSES as readonly string[]).includes(name))) {
     const scope = currentGuildScope();
     if (scope?.permissionRoles) {
       const key = `classLeader:${className}`;
@@ -1183,7 +1185,7 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
             await guildService.updateSettings(guildId, { rulesGate: !current.rulesGate });
             note = current.rulesGate
               ? T("Rules are no longer required first. The applicant role is given on join again.")
-              : T("Rules are required first: nobody picks a game or pairs before accepting them, and the applicant role is given on acceptance.");
+              : T("Rules are required first: nobody picks a game or links a character before accepting them, and the applicant role is given on acceptance.");
           }
         } else if (action === "welcome-nudge") {
           const current = await guildService.getSettings(guildId);
@@ -1199,6 +1201,13 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const on = (settings?.raidReminderMinutes ?? 0) > 0;
           await guildService.updateSettings(guildId, { raidReminderMinutes: on ? 0 : 60 });
           note = on ? T("Raid reminders off.") : T("Raid reminders on: signed-up players get pinged 60 minutes before start.");
+        } else if (action === "raid-nudge") {
+          const settings = await guildService.getSettings(guildId);
+          const on = settings?.raidNudge !== false;
+          await guildService.updateSettings(guildId, { raidNudge: !on });
+          note = on
+            ? T("Day-before raid message off.")
+            : T("Day-before raid message on: those who have not answered or answered Maybe get one mention about a day before.");
         } else if (action === "auto-import") {
           const current = await guildService.getSettings(guildId);
           await guildService.updateSettings(guildId, { autoApplyImports: !current?.autoApplyImports });

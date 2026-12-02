@@ -16,9 +16,16 @@ export interface RouteBoss {
   name: string;
   final?: boolean;
   optional?: boolean;
+  /** Other names the game may send for this boss (the French client's), matched like `name`. */
+  aliases?: readonly string[];
 }
 
-export interface RouteBosses { key: string; instanceId: number; name: string; bosses: readonly RouteBoss[] }
+/**
+ * `unverified`: a list written from the game's Classic version, never recorded on a Forever client yet (no ids). The boss rule then also counts
+ * a successful kill whose name matches no boss of the list (a French client, a renamed boss) toward the required bosses, so an unknown name
+ * never makes a full clear look like a skip. Replace it with recorded ids once `season-rules-change.ts --kill-shares` has real runs.
+ */
+export interface RouteBosses { key: string; instanceId: number; name: string; bosses: readonly RouteBoss[]; unverified?: true }
 
 export const ROUTE_BOSSES: readonly RouteBosses[] = [
   { key: "389", instanceId: 389, name: "Ragefire Chasm", bosses: [
@@ -171,6 +178,157 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [3415], name: "The Questioner" },
     { ids: [3418], name: "Katerina the Cleaner" },
     { ids: [3409], name: "Blazeroar", final: true }
+  ] },
+  // Season 2 endgame routes (owner decision, 30 November 2026: boss lists before 9 December). Written from the Classic dungeons; no Forever run
+  // has recorded them yet, so they carry no ids and are `unverified` (see RouteBosses). Required: the bosses every normal full clear of the
+  // route fights. Optional: rares, summons, side wings and anything whose place on the route is doubtful (it never caps a clear).
+  // Final bosses and their French names follow addon/Guilded/Compat.lua and ENDGAME_WINGS (dungeon-rating.ts).
+  { key: "209", instanceId: 209, name: "Zul'Farrak", unverified: true, bosses: [
+    { ids: [], name: "Antu'sul" },
+    { ids: [], name: "Theka the Martyr" },
+    { ids: [], name: "Witch Doctor Zum'rah" },
+    { ids: [], name: "Hydromancer Velratha" },
+    { ids: [], name: "Nekrum Gutchewer" },
+    { ids: [], name: "Chief Ukorz Sandscalp", final: true, aliases: ["Chef Ukorz Scalpessable"] },
+    { ids: [], name: "Shadowpriest Sezz'ziz", optional: true },
+    { ids: [], name: "Gahz'rilla", optional: true },
+    { ids: [], name: "Zerillis", optional: true },
+    { ids: [], name: "Sandarr Dunereaver", optional: true },
+    { ids: [], name: "Dustwraith", optional: true },
+    { ids: [], name: "Ruuzlu", optional: true }
+  ] },
+  // Maraudon: the 50 minute target is the inner run to the Princess; the purple and orange wings are optional.
+  { key: "349", instanceId: 349, name: "Maraudon", unverified: true, bosses: [
+    { ids: [], name: "Tinkerer Gizlock" },
+    { ids: [], name: "Landslide" },
+    { ids: [], name: "Rotgrip" },
+    { ids: [], name: "Princess Theradras", final: true, aliases: ["Princesse Theradras"] },
+    { ids: [], name: "Noxxion", optional: true },
+    { ids: [], name: "Razorlash", optional: true },
+    { ids: [], name: "Lord Vyletongue", optional: true },
+    { ids: [], name: "Celebras the Cursed", optional: true },
+    { ids: [], name: "Meshlok the Harvester", optional: true }
+  ] },
+  { key: "109", instanceId: 109, name: "Temple of Atal'Hakkar (Sunken Temple)", unverified: true, bosses: [
+    { ids: [], name: "Jammal'an the Prophet" },
+    { ids: [], name: "Morphaz" },
+    { ids: [], name: "Hazzas" },
+    { ids: [], name: "Shade of Eranikus", final: true, aliases: ["Ombre d'Eranikus"] },
+    { ids: [], name: "Ogom the Wretched", optional: true },
+    { ids: [], name: "Dreamscythe", optional: true },
+    { ids: [], name: "Weaver", optional: true },
+    { ids: [], name: "Atal'alarion", optional: true },
+    { ids: [], name: "Avatar of Hakkar", optional: true },
+    { ids: [], name: "Spawn of Hakkar", optional: true }
+  ] },
+  // Blackrock Depths: the route is the full run to the Emperor (70 minutes); the bosses that open his way are required, side bosses optional.
+  { key: "230", instanceId: 230, name: "Blackrock Depths", unverified: true, bosses: [
+    { ids: [], name: "General Angerforge" },
+    { ids: [], name: "Golem Lord Argelmach" },
+    { ids: [], name: "Ambassador Flamelash" },
+    { ids: [], name: "Magmus" },
+    { ids: [], name: "Emperor Dagran Thaurissan", final: true, aliases: ["Empereur Dagran Thaurissan"] },
+    { ids: [], name: "The Seven", optional: true },
+    { ids: [], name: "High Interrogator Gerstahn", optional: true },
+    { ids: [], name: "Lord Roccor", optional: true },
+    { ids: [], name: "Houndmaster Grebmar", optional: true },
+    { ids: [], name: "Ring of Law", optional: true },
+    { ids: [], name: "Pyromancer Loregrain", optional: true },
+    { ids: [], name: "Lord Incendius", optional: true },
+    { ids: [], name: "Warder Stilgiss", optional: true },
+    { ids: [], name: "Fineous Darkvire", optional: true },
+    { ids: [], name: "Bael'Gar", optional: true },
+    { ids: [], name: "Hurley Blackbreath", optional: true },
+    { ids: [], name: "Phalanx", optional: true },
+    { ids: [], name: "Ribbly Screwspigot", optional: true },
+    { ids: [], name: "Plugger Spazzring", optional: true },
+    { ids: [], name: "Princess Moira Bronzebeard", optional: true }
+  ] },
+  { key: "229:lower", instanceId: 229, name: "Lower Blackrock Spire", unverified: true, bosses: [
+    { ids: [], name: "Highlord Omokk" },
+    { ids: [], name: "Shadow Hunter Vosh'gajin" },
+    { ids: [], name: "War Master Voone" },
+    { ids: [], name: "Mother Smolderweb" },
+    { ids: [], name: "Halycon" },
+    { ids: [], name: "Overlord Wyrmthalak", final: true, aliases: ["Seigneur Wyrmthalak"] },
+    { ids: [], name: "Urok Doomhowl", optional: true },
+    { ids: [], name: "Quartermaster Zigris", optional: true },
+    { ids: [], name: "Gizrul the Slavener", optional: true }
+  ] },
+  { key: "229:upper", instanceId: 229, name: "Upper Blackrock Spire", unverified: true, bosses: [
+    { ids: [], name: "Pyroguard Emberseer" },
+    { ids: [], name: "Solakar Flamewreath" },
+    { ids: [], name: "Warchief Rend Blackhand" },
+    { ids: [], name: "The Beast" },
+    { ids: [], name: "General Drakkisath", final: true, aliases: ["Général Drakkisath"] },
+    { ids: [], name: "Jed Runewatcher", optional: true },
+    { ids: [], name: "Goraluk Anvilcrack", optional: true },
+    { ids: [], name: "Lord Valthalak", optional: true }
+  ] },
+  { key: "429:east", instanceId: 429, name: "Dire Maul: East", unverified: true, bosses: [
+    { ids: [], name: "Zevrim Thornhoof" },
+    { ids: [], name: "Hydrospawn" },
+    { ids: [], name: "Lethtendris" },
+    { ids: [], name: "Alzzin the Wildshaper", final: true, aliases: ["Alzzin le Modeleur"] },
+    { ids: [], name: "Pusillin", optional: true },
+    { ids: [], name: "Isalien", optional: true }
+  ] },
+  { key: "429:west", instanceId: 429, name: "Dire Maul: West", unverified: true, bosses: [
+    { ids: [], name: "Tendris Warpwood" },
+    { ids: [], name: "Illyanna Ravenoak" },
+    { ids: [], name: "Magister Kalendris" },
+    { ids: [], name: "Immol'thar" },
+    { ids: [], name: "Prince Tortheldrin", final: true },
+    { ids: [], name: "Tsu'zee", optional: true },
+    { ids: [], name: "Lord Hel'nurath", optional: true }
+  ] },
+  // Dire Maul North: tribute runs leave the guards alive on purpose, so the guards are optional; the captain and the king are not.
+  { key: "429:north", instanceId: 429, name: "Dire Maul: North", unverified: true, bosses: [
+    { ids: [], name: "Captain Kromcrush" },
+    { ids: [], name: "King Gordok", final: true, aliases: ["Roi Gordok"] },
+    { ids: [], name: "Guard Mol'dar", optional: true },
+    { ids: [], name: "Stomper Kreeg", optional: true },
+    { ids: [], name: "Guard Fengus", optional: true },
+    { ids: [], name: "Guard Slip'kik", optional: true },
+    { ids: [], name: "Cho'Rush the Observer", optional: true }
+  ] },
+  // Scholomance: Gandling appears once the six room bosses are dead, so they are required; the rest is optional.
+  { key: "289", instanceId: 289, name: "Scholomance", unverified: true, bosses: [
+    { ids: [], name: "Instructor Malicia" },
+    { ids: [], name: "Doctor Theolen Krastinov" },
+    { ids: [], name: "Lorekeeper Polkelt" },
+    { ids: [], name: "The Ravenian" },
+    { ids: [], name: "Lord Alexei Barov" },
+    { ids: [], name: "Lady Illucia Barov" },
+    { ids: [], name: "Darkmaster Gandling", final: true, aliases: ["Sombre Maître Gandling"] },
+    { ids: [], name: "Kirtonos the Herald", optional: true },
+    { ids: [], name: "Jandice Barov", optional: true },
+    { ids: [], name: "Rattlegore", optional: true },
+    { ids: [], name: "Marduk Blackpool", optional: true },
+    { ids: [], name: "Vectus", optional: true },
+    { ids: [], name: "Ras Frostwhisper", optional: true },
+    { ids: [], name: "Death Knight Darkreaver", optional: true }
+  ] },
+  { key: "329:main", instanceId: 329, name: "Stratholme: Main Gate", unverified: true, bosses: [
+    { ids: [], name: "Timmy the Cruel" },
+    { ids: [], name: "Cannon Master Willey" },
+    { ids: [], name: "Archivist Galford" },
+    { ids: [], name: "Balnazzar", final: true },
+    { ids: [], name: "The Unforgiven", optional: true },
+    { ids: [], name: "Malor the Zealous", optional: true },
+    { ids: [], name: "Hearthsinger Forresten", optional: true },
+    { ids: [], name: "Skul", optional: true },
+    { ids: [], name: "Postmaster Malown", optional: true },
+    { ids: [], name: "Fras Siabi", optional: true }
+  ] },
+  { key: "329:service", instanceId: 329, name: "Stratholme: Service Gate", unverified: true, bosses: [
+    { ids: [], name: "Baroness Anastari" },
+    { ids: [], name: "Nerub'enkan" },
+    { ids: [], name: "Maleki the Pallid" },
+    { ids: [], name: "Ramstein the Gorger" },
+    { ids: [], name: "Baron Rivendare", final: true },
+    { ids: [], name: "Magistrate Barthilas", optional: true },
+    { ids: [], name: "Stonespine", optional: true }
   ] }
 ];
 
@@ -186,8 +344,11 @@ export const routeBosses = (instanceId: number): RouteBosses | null => {
 export const bossKillNormalName = (name: unknown): string => typeof name === "string" ? name.toLowerCase().replace(/[^a-z0-9]/g, "") : "";
 
 /** Whether a recorded encounter (by id, or by name when the id is unknown to us) is this boss. */
-export const isBoss = (boss: RouteBoss, event: { id?: unknown; name?: unknown }): boolean =>
-  (typeof event.id === "number" && boss.ids.includes(event.id)) || (!!bossKillNormalName(event.name) && bossKillNormalName(event.name) === bossKillNormalName(boss.name));
+export const isBoss = (boss: RouteBoss, event: { id?: unknown; name?: unknown }): boolean => {
+  if (typeof event.id === "number" && boss.ids.includes(event.id)) return true;
+  const name = bossKillNormalName(event.name);
+  return !!name && [boss.name, ...(boss.aliases ?? [])].some((known) => bossKillNormalName(known) === name);
+};
 
 /** The boss that ends this dungeon, or null when the bot has no (single) boss list for it. */
 export const finalBossOf = (instanceId: number): RouteBoss | null => routeBosses(instanceId)?.bosses.find((boss) => boss.final) ?? null;

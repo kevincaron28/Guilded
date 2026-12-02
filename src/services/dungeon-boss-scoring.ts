@@ -31,8 +31,13 @@ export function bossTally(instanceId: number, encounters: unknown): BossTally | 
   if (!route) return null;
   const required = route.bosses.filter((boss) => !boss.optional);
   if (required.length < 2) return null;
-  const killed = required.filter((boss) => boss.final || kills.some((e) => isBoss(boss, e))).length;
-  return { killed, total: required.length };
+  const matched = required.filter((boss) => boss.final || kills.some((e) => isBoss(boss, e))).length;
+  if (!route.unverified) return { killed: matched, total: required.length };
+  // An unverified list (Season 2 endgame, no Forever ids yet): a kill that matches no boss of the list is a boss we cannot name (a French
+  // client, a renamed boss), and counts toward the required ones. Each distinct unknown kill counts once; never above the total.
+  const unknown = new Set(kills.filter((e) => !route.bosses.some((boss) => isBoss(boss, e)))
+    .map((e) => typeof e.id === "number" ? `#${e.id}` : `n:${String(e.name ?? "").toLowerCase()}`)).size;
+  return { killed: Math.min(required.length, matched + unknown), total: required.length };
 }
 
 /** The lowest score of a counted run (the shared floor of the rating). */

@@ -125,7 +125,7 @@ export function createStandingsFeed(options: StandingsFeedOptions = {}) {
     const last = unstableLoggedAt.get(guildId);
     if (last !== undefined && now() - last < 3_600_000) return;
     unstableLoggedAt.set(guildId, now());
-    // console.info: routine fallbacks, readable in the journal (warn/error text is hashed by diagnostic-privacy).
+    // console.info: routine fallbacks, not warnings.
     console.info(`Standings for guild ${guildId} kept changing during refresh; served the latest read under the previous stamp.`);
   }
   const slowLoggedAt = new Map<string, number>();

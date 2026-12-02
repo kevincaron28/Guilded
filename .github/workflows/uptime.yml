@@ -1,5 +1,6 @@
 name: Guilded uptime
-# Every 10 minutes, checks that the bot, the website and a guild page answer. A failed run is
+# The second check (docs/UPTIME_MONITOR.md has the main one). Asks for every 10 minutes, though GitHub
+# runs it only a few times a day: checks that the bot, the website and a guild page answer. A failed run is
 # emailed by GitHub to the owner; if the repository secret UPTIME_DISCORD_WEBHOOK is set, a short
 # alert is also posted there (a webhook in a channel the owner watches, outside the bot itself,
 # since a down bot cannot report its own outage). Read-only: it never touches the bot or data.

@@ -42,6 +42,8 @@ import { executeGuildPage, guildPageCommand } from "./guild-page.js";
 import { helpCommand } from "./help.js";
 import { dungeonCommand, dungeonOfficerCommand, executeDungeon, executeDungeonOfficer } from "./dungeon.js";
 import { dungeonAdminCommand, executeDungeonAdmin } from "./dungeon-admin.js";
+import { executeRaidKillsAdmin, raidKillsAdminCommand } from "./raid-kills-admin.js";
+import { boardsAdminCommand, executeBoardsAdmin } from "./public-boards-admin.js";
 import { dungeonScheduleCommand, executeDungeonSchedule } from "./dungeon-schedule.js";
 import { bugCommand, executeBug } from "./bugreport.js";
 import { faqCommand, executeFaq } from "./faq.js";
@@ -106,7 +108,9 @@ const setup = new MergedCommand("setup", `${BRAND.name} setup: guilds, imports, 
     { command: importHeldCommand, handler: executeImportHeld, as: "held" }
   ] },
   { group: "participation", description: "Discord participation: settings, coverage, nominations.", picks: picks(participationCommand, executeParticipation, same(["settings", "channels", "claims", "review", "reverse"])) },
-  { group: "tags", description: "Saved text snippets: create, replace or delete.", picks: picks(tagCommand, executeTag, same(["set", "delete"])) }
+  { group: "tags", description: "Saved text snippets: create, replace or delete.", picks: picks(tagCommand, executeTag, same(["set", "delete"])) },
+  // Public board corrections (board proof relax, 2 December 2026): /lead, /mod and /officer are at Discord's size limit.
+  { group: "boards", description: "Public boards: hide names, void runs.", picks: picks(boardsAdminCommand, executeBoardsAdmin, same(["list", "hide", "show", "void-run", "restore-run"])) }
 ]);
 
 const CRAFT_OFFICER: Record<string, string> = { "offer-setting": "offers", "posts-setting": "posts", "orders-setting": "orders", permissions: "permissions", "notify-setting": "notify" };
@@ -124,7 +128,7 @@ const COMMUNITY_ORGANIZER = ["start-season", "season-settings", "end-season", "q
 const LOTTERY_ORGANIZER = ["create", "confirm", "payments", "close", "cancel"];
 const GAMING_ORGANIZER = ["create", "edit", "attendance", "close", "cancel"];
 const CHALLENGE_ORGANIZER = ["create", "review", "claims", "close", "cancel"];
-const BANK_OFFICER = ["list", "handle", "stock", "settings"];
+const BANK_OFFICER = ["list", "handle", "stock", "settings", "hide-donor", "show-donor", "hidden-donors"];
 const PARTICIPATION_OFFICER = ["settings", "channels", "claims", "review", "reverse"];
 
 const character = new MergedCommand("character", "Link your characters; profile, professions, wishlist and readiness.", [
@@ -168,7 +172,9 @@ const lead = new MergedCommand("lead", "Raid Leaders: raids, EPGP, loot, logs an
   { command: wclCommand, handler: executeWcl, flat: { report: "wcl-report" } },
   { command: readinessCommand, handler: executeReadiness, flat: { member: "readiness-member", raid: "readiness-raid" } },
   { command: epgpCommand, handler: executeEpgp, as: "epgp", only: EPGP_OFFICER },
-  { command: lootCommand, handler: executeLoot, as: "loot", only: LOOT_OFFICER }
+  { command: lootCommand, handler: executeLoot, as: "loot", only: LOOT_OFFICER },
+  // Raid kill corrections (audit #1). Under /lead because /officer is at Discord's size limit; the handler checks Officer.
+  { group: "raid-kills", description: "Fix raid kills", picks: picks(raidKillsAdminCommand, executeRaidKillsAdmin, same(["list", "void", "restore"])) }
 ]).setDescriptionLocalizations({ fr: "Chefs de raid : raids, EPGP, butin, journaux et préparation." });
 
 const officer = new MergedCommand("officer", "Officers: characters, roster, bank, dungeon, reports and exports.", [
@@ -178,10 +184,11 @@ const officer = new MergedCommand("officer", "Officers: characters, roster, bank
   ] },
   { command: characterCommand, handler: executeCharacter, as: "character", only: CHARACTER_OFFICER },
   { group: "bank", description: "Guild bank requests, stock minimums and switches", picks: picks(bankCommand, executeBank, {
-    list: ["list", "Open requests"], handle: ["handle", "Approve, fulfil or deny a request"], stock: ["stock", "Low items; set a minimum per item"], settings: ["settings", "Bank switches"]
+    list: ["list", "Open requests"], handle: ["handle", "Handle a request"], stock: ["stock", "Stock minimums"], settings: ["settings", "Bank switches"],
+    "hide-donor": ["hide-donor", "Hide a donor"], "show-donor": ["show-donor", "Show a donor"], "hidden-donors": ["hidden-donors", "Hidden donors"]
   }) },
-  { group: "reports", description: "Inactive members, guild health, game reminders, recap posts", picks: [
-    { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Members not seen in game for a while (report only)" },
+  { group: "reports", description: "Inactive, guild health, reminders, recaps", picks: [
+    { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Not seen in game lately (report only)" },
     { command: guildHealthCommand, handler: executeGuildHealth, as: "guild", description: "Class mix, retention and what needs attention" },
     ...picks(gameRemindersCommand, executeGameReminders, { list: "games", remind: ["remind", "Remind one member to pick a game"], auto: ["auto-remind", "Automatic game reminders on or off"] }),
     { command: statsPostsCommand, handler: executeStats, as: "posts" }

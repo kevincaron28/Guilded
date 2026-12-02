@@ -2,38 +2,41 @@
   "verifiedAt": "2026-11-17",
   "mobile": {
     "android": {
-      "stage": "testing",
+      "stage": "production",
       "storeUrl": "https://play.google.com/store/apps/details?id=top.kcaron.guilded",
       "testingUrl": "https://play.google.com/apps/testing/top.kcaron.guilded"
+    },
+    "ads": {
+      "android": "on"
     }
   },
   "guilded": {
     "github": {
-      "version": "9.5.7",
+      "version": "9.5.9",
       "stage": "release",
-      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.7"
+      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.9"
     },
     "curseforge": {
-      "version": "9.5.6",
+      "version": "9.5.9",
       "stage": "release",
       "url": "https://www.curseforge.com/wow/addons/guilded",
       "editions": {
         "forever": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/9783644",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/9783645"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/9933989",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/9933991"
         }
       }
     },
     "companionDirect": {
-      "version": "9.5.7",
+      "version": "9.5.9",
       "url": "https://github.com/kevincaron28/Guilded/releases/latest/download/Guilded.Companion.Setup.exe",
       "siteUrl": "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.exe",
-      "size": 122739514,
-      "sha256": "ef55576a9a24684a02e6a258be3c06c93c24d14f27cf7e8c06a2bae5a547ec8e"
+      "size": 122905274,
+      "sha256": "3dd08c38f95f0ff82083f1d38646e6701424e4e993ade5b6094acec78ac30195"
     },
     "addonZips": {
-      "Guilded-v9.5.7-forever.zip": "2c5cb577db9181f50c7fea1e437320f306e6ce2d81c50ad00782fe31be3ce904",
-      "GuildedDungeons-v9.5.7-forever.zip": "0033dba6acf3ad1126df5ece2b527f50eb4aaa00bf116042dab1482cdf57ce8f"
+      "Guilded-v9.5.9-forever.zip": "9ca2963f47d9b1e108fd09f953e535eb9a60afea5e5caa05221a39e5d6b1a7a2",
+      "GuildedDungeons-v9.5.9-forever.zip": "bab458cc4b6947207646ad14419e780697e21c58c058373dfa7f9226336933e1"
     },
     "microsoftStore": {
       "version": "9.4.1",

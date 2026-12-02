@@ -30,7 +30,8 @@ import { communityChoices } from "../services/community-choices.js";
 import { worldBuffDropChoices } from "./world-buffs.js";
 import { dniChoices } from "./do-not-invite.js";
 import { raidPresetChoices } from "../services/raid-presets.js";
-import { bankItemChoices } from "./bank.js";
+import { reserveItemSuggestions } from "../services/reserve-requests.js";
+import { bankDonorOptionChoices, bankItemChoices } from "./bank.js";
 
 // Routes every autocomplete request (see setAutocomplete(true) on ID
 // options) to the right list. Must answer within 3 seconds, so any error
@@ -85,7 +86,10 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
     } else if (focused.name === "character" && command === "apply") {
       const characters = await prisma.character.findMany({ where: { memberId: member.id, name: { contains: query, mode: "insensitive" } }, orderBy: { name: "asc" }, take: 25 });
       choices = characters.map(character => ({ name: `${characterName(character)} — ${character.realm}`.slice(0, 100), value: settings?.characterSignups ? character.id : addonName(character.name, character.realm) }));
-    } else if (focused.name === "character" && ["profession", "attunement", "wishlist"].includes(command)) {
+    } else if (command === "loot" && focused.name === "item" && (subcommand === "reserve" || subcommand === "unreserve")) {
+      choices = (await reserveItemSuggestions(prisma, guild.id, query, member.id, subcommand === "unreserve"))
+        .map((name) => ({ name: name.slice(0, 100), value: name.slice(0, 100) }));
+    } else if (focused.name === "character" && ["profession", "attunement", "wishlist", "loot"].includes(command)) {
       choices = await ownCharacterChoices(prisma, member.id, query);
     } else if (command === "core" && focused.name === "character") {
       // The characters of the player picked in the same command (or your own).
@@ -100,6 +104,14 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       choices = await itemSuggestions(prisma, guild.id, query);
     } else if (command === "tag" && focused.name === "name") {
       choices = await tagSuggestions(prisma, guild.id, query);
+    } else if (command === "raid" && subcommand === "boss" && focused.name === "name") {
+      // The picked raid's bosses, the ones still to kill first. A new name can be typed.
+      const raidId = interaction.options.getString("raid");
+      const bosses = raidId
+        ? await prisma.raidBoss.findMany({ where: { raidId, raid: { guildId: guild.id }, name: { contains: query.trim(), mode: "insensitive" } }, orderBy: { sortOrder: "asc" }, take: 40 })
+        : [];
+      choices = [...bosses].sort((a, b) => Number(a.status === "KILLED") - Number(b.status === "KILLED")).slice(0, 25)
+        .map((boss) => ({ name: `${boss.status === "KILLED" ? "✔ " : ""}${boss.name}`.slice(0, 100), value: boss.name.slice(0, 100) }));
     } else if (command === "raid" && focused.name === "title") {
       choices = await raidTitleSuggestions(prisma, guild.id, query);
     } else if (command === "raid" && focused.name === "preset") {
@@ -146,6 +158,8 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       choices = await auctionChoices(prisma, guild.id, query);
     } else if (command === "bank" && focused.name === "item") {
       choices = await bankItemChoices(guild.id, query, !!interaction.member && hasPermission(interaction.member as GuildMember, "officer"));
+    } else if (command === "bank" && focused.name === "character") {
+      choices = await bankDonorOptionChoices(guild.id, query, subcommand, !!interaction.member && hasPermission(interaction.member as GuildMember, "officer"));
     } else if (command === "bank" && focused.name === "id") {
       // Officers handling requests see everyone's; members see their own.
       const officer = subcommand === "handle" && !!interaction.member && hasPermission(interaction.member as GuildMember, "officer");

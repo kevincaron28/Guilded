@@ -454,12 +454,32 @@ local function levelOf(value)
   value = tonumber(value)
   return value and value >= 1 and value <= 60 and math.floor(value) or nil
 end
--- The newest challenge handed to this install (whatever delivers it calls this): every record made afterwards carries it.
-function duels.setChallenge(nonce)
+-- The newest challenge handed to this install: every record made afterwards carries it. It comes from this PC's own companion
+-- (GuildedCompanion.duelChallenge, read at login) or, for a player with no companion, from a nearby carrier's addon (Carry.lua, by whisper).
+-- `at` is when the challenge was handed out (server seconds); one older than the challenge held is ignored.
+function duels.setChallenge(nonce, at)
   local d = store()
   if not d then return false end
-  if type(nonce) == "string" and #nonce >= 8 and #nonce <= 64 and nonce:match("^%x+$") then d.challenge = nonce:lower(); return true end
+  at = tonumber(at) and math.floor(tonumber(at)) or epoch()
+  if type(nonce) == "string" and #nonce >= 8 and #nonce <= 64 and nonce:match("^%x+$") then
+    if d.challenge == nonce:lower() then return false end
+    if tonumber(d.challengeAt) and at < d.challengeAt then return false end
+    d.challenge, d.challengeAt = nonce:lower(), at
+    return true
+  end
   return false
+end
+-- Seconds since the held challenge was handed out (nil = none, or one whose time is unknown).
+function duels.challengeAge()
+  local d = store()
+  if not d or type(d.challenge) ~= "string" or not tonumber(d.challengeAt) then return nil end
+  return math.max(0, epoch() - d.challengeAt)
+end
+-- (2 December 2026) An unsigned companion writes the bot's latest challenge next to its receipts; the bot holds a device's duel without it.
+function duels.challengeFromCompanion()
+  local c = type(GuildedCompanion) == "table" and GuildedCompanion or nil
+  if not c or c.mode ~= "device" then return false end
+  return duels.setChallenge(c.duelChallenge, c.duelChallengeAt)
 end
 
 -- One of MY duels with a player outside the guild, kept for the upload (`externalDuels`). `ext` carries what only this client saw:
@@ -1822,6 +1842,7 @@ frame:SetScript("OnEvent", function(_, event, a, b, c, d)
     if not active() then return end
     if event == "PLAYER_LOGIN" then
       ns.comm.register(PREFIX)
+      duels.challengeFromCompanion()
       -- A duel still waiting from before a /reload: tried again once the roster is there (or dropped, with a diagnostic).
       if duels.pendingCount() > 0 then schedulePending() end
     elseif event == "GUILD_ROSTER_UPDATE" then duels.rosterLoaded()

@@ -1,6 +1,7 @@
 import { siteUrl } from "../site-url.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { GAME_EDITIONS } from "../../companion/game-edition.mjs";
+import { outsideGuildId, visibleOutsideGuilds, type OutsideGuildView } from "./armory-outside.js";
 import { currentEdition } from "./edition-context.js";
 import { factionLabel, FACTIONS, languageLabel } from "./recruitment.js";
 import { factionTag, guildFactions } from "./guild-faction.js";
@@ -11,6 +12,8 @@ import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 // entry). A guild is listed when it published its guild page, has an open recruitment listing or
 // publishes its dungeon runs. It lives under /recruitment/ because the Cloudflare Worker already
 // forwards that path to the bot. Names and settings only; nothing about members.
+// (2 December 2026) Below them, the WoW Forever guilds that are not on Guilded but that Guilded met in runs and duels, from Blizzard's
+// Armory (armory-outside.ts): name, faction and member count, linking to their rows on the Race to 60 board.
 
 export interface DirectoryGuild {
   id: string; name: string; gameEdition: string; language: string | null;
@@ -25,7 +28,11 @@ export interface DirectoryGuild {
   faction?: string | null;
   listings: { id: string; faction: string | null; realm: string | null; language: string | null }[];
 }
-export interface GuildDirectoryStore { guilds(edition: string): Promise<DirectoryGuild[]> }
+export interface GuildDirectoryStore {
+  guilds(edition: string): Promise<DirectoryGuild[]>;
+  /** WoW Forever guilds that are not on Guilded, read from Blizzard (none for another edition). */
+  outside?(edition: string): Promise<OutsideGuildView[]>;
+}
 
 // Upper bounds: guilds read per edition, and shown per page (a search narrows the rest).
 const MAX_GUILDS = 500;
@@ -53,6 +60,9 @@ export function prismaGuildDirectoryStore(database: PrismaClient, allows: (disco
         slug: row.page?.published ? row.page.slug : null, indexable: row.page?.published === true && row.page.indexable !== false, dungeons: row.settings?.publicDungeonRuns === true,
         cores: row.raidCores.map((core) => core.name), faction: factions.get(row.id) ?? row.recruitmentListings.find((listing) => listing.faction)?.faction ?? null, listings: row.recruitmentListings
       }));
+    },
+    async outside(edition) {
+      return edition === "forever" ? visibleOutsideGuilds(database) : [];
     }
   };
 }
@@ -116,6 +126,22 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
       + (links.length ? `<p>${links.join(" &nbsp;")}</p>` : "") + "</article>";
   }
 
+  function outsideSection(ctx: WebContext, guilds: OutsideGuildView[], filters: DirectoryFilters): string {
+    const { t, lang } = ctx;
+    // Blizzard's roster has no language or recruitment: those filters leave this list empty.
+    if (filters.recruiting || filters.language) return "";
+    const found = guilds.filter((guild) => (!filters.q || fold(guild.name).includes(fold(filters.q))) && (!filters.faction || guild.faction === filters.faction));
+    if (!found.length) return "";
+    const tag = `<span class="tag" title="${escapeHtml(t("From Blizzard's Armory: this guild does not use Guilded", "D'après l'Armurerie de Blizzard : cette guilde n'utilise pas Guilded"))}">${t("Armory", "Armurerie")}</span>`;
+    return `<h2>${t("Other WoW Forever guilds", "Autres guildes de WoW Forever")} <span class="tag">(${found.length})</span></h2>`
+      + `<p class="muted">${t("Guilds Guilded players met in dungeons and duels that do not use Guilded. Their roster comes from Blizzard's Armory: first names and levels only.", "Des guildes que les joueurs de Guilded ont croisées en donjon et en duel, et qui n'utilisent pas Guilded. Leur liste vient de l'Armurerie de Blizzard : prénoms et niveaux seulement.")}</p>`
+      + `<div class="table-wrap"><table><thead><tr><th>${t("Guild", "Guilde")}</th><th>${t("Faction", "Faction")}</th><th>${t("Members", "Membres")}</th></tr></thead><tbody>`
+      + found.slice(0, SHOWN * 2).map((guild) => `<tr><td><a href="${link("/leaderboards/levels/", lang, { guild: outsideGuildId(guild.slug) })}">${escapeHtml(guild.name)}</a> ${tag}</td>`
+        + `<td>${guild.faction ? factionTag(guild.faction, lang) : ""}</td><td class="num">${guild.memberCount ?? ""}</td></tr>`).join("")
+      + `</tbody></table></div>`
+      + (found.length > SHOWN * 2 ? `<p class="muted">${t(`Showing ${SHOWN * 2} of ${found.length}. Search by name to find the others.`, `${SHOWN * 2} sur ${found.length} affichées. Cherche par nom pour trouver les autres.`)}</p>` : "");
+  }
+
   const route: WebRoute = async (ctx: WebContext, kit: WebKit) => {
     const path = ctx.request.path;
     if (path === "/recruitment/guilds") return kit.redirect(`${path}/${ctx.request.query.size ? `?${ctx.request.query.toString()}` : ""}`);
@@ -132,7 +158,7 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
     if (path !== "/recruitment/guilds/" || ctx.request.method === "POST") return null;
     const { t, lang } = ctx;
     const filters = readDirectoryFilters(ctx.request.query);
-    const all = await store.guilds(currentEdition());
+    const [all, outside] = await Promise.all([store.guilds(currentEdition()), store.outside ? store.outside(currentEdition()).catch(() => []) : Promise.resolve([])]);
     const found = all.filter((guild) => directoryMatches(guild, filters));
     const body = `<p class="eyebrow">Guilded</p><h1>${t("Find a guild", "Trouver une guilde")}</h1>`
       + `<p class="muted">${t("Guilds using Guilded: their page with raid cores, times and loot rules, their recruitment and their dungeon scores.", "Les guildes qui utilisent Guilded : leur page avec les cores de raid, les horaires et les règles de butin, leur recrutement et leurs scores de donjon.")}</p>`
@@ -141,7 +167,8 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
       + (found.length
         ? `<div class="cards">${found.slice(0, SHOWN).map((guild) => guildCard(ctx, guild)).join("")}</div>`
           + (found.length > SHOWN ? `<p class="muted">${t(`Showing ${SHOWN} of ${found.length}. Search by name to find the others.`, `${SHOWN} sur ${found.length} affichées. Cherche par nom pour trouver les autres.`)}</p>` : "")
-        : `<p class="muted">${t("No guild matches these filters yet. Officers: create your guild page with /mod page create, then /mod page publish in Discord, or list it with /mod recruit set.", "Aucune guilde ne correspond encore à ces filtres. Officiers : crée la page de ta guilde avec /mod page create, puis /mod page publish dans Discord, ou annonce-la avec /recruit set.")}</p>`)
+        : `<p class="muted">${t("No guild matches these filters yet. Officers: create your guild page with /mod page create, then /mod page publish in Discord, or list it with /mod recruit set.", "Aucune guilde ne correspond encore à ces filtres. Officiers : crée la page de ta guilde avec /mod page create, puis /mod page publish dans Discord, ou annonce-la avec /mod recruit set.")}</p>`)
+      + outsideSection(ctx, outside, filters)
       + `<p><a href="${link("/recruitment/", lang)}">${t("Recruitment: open listings and players looking for a guild →", "Recrutement : annonces et joueurs qui cherchent une guilde →")}</a><br>`
       + `<a href="${link("/leaderboards/guilds/", lang)}">${t("Guild rankings by dungeon score →", "Classement des guildes par score de donjon →")}</a></p>`;
     return kit.page(200, t("Find a guild", "Trouver une guilde"), body, { description: t("Find a WoW guild using Guilded: raid cores, times, loot rules, recruitment and dungeon scores.", "Trouve une guilde WoW qui utilise Guilded : cores de raid, horaires, règles de butin, recrutement et scores de donjon.") });

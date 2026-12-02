@@ -16,6 +16,7 @@ import { guildChannelLikes, guildPostable, wowChatChannel, type WowChatDb } from
 import { combinedDonationCard, combinedDonationText, donationCard, donationText, type DonorTotal } from "./card-donation.js";
 import { textlessEmbed } from "./card-only.js";
 import { withGuildScope } from "./guild-scope.js";
+import { donorKey, loadHiddenDonors, NO_HIDDEN_DONORS, type DonorPrivacyDb, type HiddenDonors } from "./bank-donor-privacy.js";
 
 /**
  * Guild bank donor cards (owner request, 21 Nov 2026): a thank-you card in the WoW chat channel (wow-chat.ts, shared with the promotion
@@ -33,6 +34,8 @@ import { withGuildScope } from "./guild-scope.js";
  *  - Gold-only deposits under DONATION_MIN_COPPER are passed over (items always count).
  *  - At most DONATION_CARDS_PER_HOUR cards per server; when more donors are ready, the last card thanks the rest together, and with no
  *    card left this hour the donors wait for the next sweep (and fold into one combined card then).
+ *  - Hidden donors (bank-donor-privacy.ts: their own choice or an officer's) get no card and no place on a combined one: their lines are
+ *    stamped seen at once, and a card still waiting for delivery is checked again.
  */
 export const DONATION_MIN_COPPER = 10 * 10_000;
 export const DONATION_MAX_AGE_MS = 24 * 3_600_000;
@@ -50,7 +53,7 @@ export interface DonationPlan {
 }
 
 const isDeposit = (row: Pick<DonationRow, "type">) => row.type.toLowerCase() === "deposit";
-const key = (name: string) => name.trim().normalize("NFC").toLowerCase();
+const key = donorKey;
 const sameLine = (a: DonationRow, b: DonationRow) => a.kind === b.kind && key(a.actor) === key(b.actor) && a.itemId === b.itemId && a.count === b.count
   && a.amount === b.amount && Math.abs(a.at.getTime() - b.at.getTime()) <= DONATION_SAME_LINE_MS;
 
@@ -69,10 +72,10 @@ export function donorGroup(rows: DonationRow[]): DonorGroup {
 }
 
 /** Pure: what to announce from a server's unseen lines. `seenBefore` are already stamped lines near them (duplicate check). */
-export function planDonations(pending: readonly DonationRow[], seenBefore: readonly DonationRow[], options: { now: Date; enabled: boolean; cardsLeft: number }): DonationPlan {
-  const seen: string[] = [], waiting = new Map<string, DonationRow[]>();
+export function planDonations(pending: readonly DonationRow[], seenBefore: readonly DonationRow[], options: { now: Date; enabled: boolean; cardsLeft: number; hidden?: HiddenDonors }): DonationPlan {
+  const seen: string[] = [], waiting = new Map<string, DonationRow[]>(), hidden = options.hidden ?? NO_HIDDEN_DONORS;
   for (const row of pending) {
-    if (!isDeposit(row) || (row.kind !== "item" && row.kind !== "money")) { seen.push(row.id); continue; }
+    if (!isDeposit(row) || (row.kind !== "item" && row.kind !== "money") || hidden(row.actor)) { seen.push(row.id); continue; }
     if (row.createdAt.getTime() - row.at.getTime() > DONATION_MAX_AGE_MS) { seen.push(row.id); continue; }
     if (seenBefore.some((old) => old.id !== row.id && sameLine(old, row))) { seen.push(row.id); continue; }
     const list = waiting.get(key(row.actor)) ?? [];
@@ -95,7 +98,32 @@ export function planDonations(pending: readonly DonationRow[], seenBefore: reado
   return { seen: [...seen, ...ready.flatMap((g) => g.rows.map((r) => r.id))], single, combined };
 }
 
-type DonationDb = WowChatDb & Pick<PrismaClient, "guildSettings" | "guildBankTransaction" | "guildBankContents" | "discordJob" | "character"> & Parameters<typeof loadFullNameBook>[0];
+type DonationDb = WowChatDb & Pick<PrismaClient, "guildSettings" | "guildBankTransaction" | "guildBankContents" | "discordJob" | "character"> & Parameters<typeof loadFullNameBook>[0] & DonorPrivacyDb;
+
+/** One thanked donor as stored on the card's job, so delivery can leave out someone who hid in the meantime. */
+export interface QueuedDonor { actors: string[]; total: DonorTotal; userId: string | null }
+
+/** The job payload of a donor card: one donor's own card, or the combined card for two and more. */
+function donationPayload(lang: Lang, channelId: string, donors: readonly QueuedDonor[], past = false) {
+  const one = donors.length === 1 ? donors[0]! : null;
+  // The mention shows the member without pinging anyone (mentionUsers is empty).
+  const text = one ? donationText(one.userId ? `<@${one.userId}>` : `**${one.total.name}**`, lang, past) : combinedDonationText(donors.map((d) => `**${d.total.name}**`), lang);
+  const card = one ? donationCard(lang, one.total, past) : combinedDonationCard(lang, donors.map((d) => d.total));
+  return JSON.parse(JSON.stringify({ channelId, message: { content: text }, card, cardOnly: { content: text, embeds: [textlessEmbed(0xd4af37)] },
+    donors, lang, past, ...(one?.userId ? { donorUserId: one.userId } : {}) })) as Record<string, string | number | boolean | object>;
+}
+
+/**
+ * At delivery: a queued card checked against the donors hidden since it was queued. Unchanged, rebuilt without them, or null when nobody
+ * is left to thank.
+ */
+export async function visibleDonationPayload(db: DonorPrivacyDb, guildId: string, payload: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+  const donors = Array.isArray(payload["donors"]) ? payload["donors"] as QueuedDonor[] : [];
+  const hidden = await loadHiddenDonors(db, guildId, donors.flatMap((donor) => donor.actors));
+  const kept = donors.filter((donor) => !donor.actors.some(hidden));
+  if (kept.length === donors.length) return payload;
+  return kept.length ? donationPayload(payload["lang"] === "fr" ? "fr" : "en", String(payload["channelId"]), kept, payload["past"] === true) : null;
+}
 
 /** Announces one server's ready donors. Returns the number of cards queued. */
 export async function announceBankDonations(db: DonationDb, discordGuild: Parameters<typeof guildChannelLikes>[0], guildId: string, now = new Date()): Promise<number> {
@@ -109,29 +137,22 @@ export async function announceBankDonations(db: DonationDb, discordGuild: Parame
   const seenBefore: DonationRow[] = await db.guildBankTransaction.findMany({ where: { guildId, type: { in: ["deposit", "Deposit", "DEPOSIT"] }, donationSeenAt: { not: null }, at: { gte: from } }, take: 2_000,
     select: { id: true, kind: true, type: true, actor: true, itemId: true, itemName: true, count: true, amount: true, at: true, createdAt: true } });
   const recent = enabled && channelId ? await db.discordJob.count({ where: { guildId, key: { startsWith: DONATION_JOB_PREFIX }, createdAt: { gte: new Date(now.getTime() - 3_600_000) } } }) : 0;
-  const plan = planDonations(pending, seenBefore, { now, enabled: enabled && !!channelId, cardsLeft: DONATION_CARDS_PER_HOUR - recent });
+  const hidden = await loadHiddenDonors(db, guildId, pending.map((r) => r.actor));
+  const plan = planDonations(pending, seenBefore, { now, enabled: enabled && !!channelId, cardsLeft: DONATION_CARDS_PER_HOUR - recent, hidden });
   if (!plan.seen.length) return 0;
   // Claim first: a line is stamped before its card is queued, so a crash or a second sweep never announces it twice.
   const claimed = await db.guildBankTransaction.updateMany({ where: { id: { in: plan.seen }, donationSeenAt: null }, data: { donationSeenAt: now } });
   if (claimed.count !== plan.seen.length || !channelId || (!plan.single.length && !plan.combined.length)) return 0;
   const lang: Lang = settings?.language === "fr" ? "fr" : "en";
   const donors = await donorTotals(db, guildId, [...plan.single, ...plan.combined]);
+  const queuedDonor = (group: DonorGroup): QueuedDonor => ({ actors: [group.actor], ...donors.get(group)! });
   let queued = 0;
   for (const group of plan.single) {
-    const donor = donors.get(group)!;
-    const who = donor.userId ? `<@${donor.userId}>` : `**${donor.total.name}**`;
-    const text = donationText(who, lang);
-    // The mention shows the member without pinging anyone (mentionUsers is empty).
-    await enqueueDiscordJob(db, guildId, `${DONATION_JOB_PREFIX}${group.rows[0]!.id}`, "MESSAGE", { channelId, message: { content: text },
-      card: JSON.parse(JSON.stringify(donationCard(lang, donor.total))), ...(donor.userId ? { donorUserId: donor.userId } : {}),
-      cardOnly: { content: text, embeds: [textlessEmbed(0xd4af37)] } });
+    await enqueueDiscordJob(db, guildId, `${DONATION_JOB_PREFIX}${group.rows[0]!.id}`, "MESSAGE", donationPayload(lang, channelId, [queuedDonor(group)]));
     queued++;
   }
   if (plan.combined.length) {
-    const totals = plan.combined.map((g) => donors.get(g)!.total);
-    const text = combinedDonationText(totals.map((d) => `**${d.name}**`), lang);
-    await enqueueDiscordJob(db, guildId, `${DONATION_JOB_PREFIX}group:${plan.combined[0]!.rows[0]!.id}`, "MESSAGE", { channelId, message: { content: text },
-      card: JSON.parse(JSON.stringify(combinedDonationCard(lang, totals))), cardOnly: { content: text, embeds: [textlessEmbed(0xd4af37)] } });
+    await enqueueDiscordJob(db, guildId, `${DONATION_JOB_PREFIX}group:${plan.combined[0]!.rows[0]!.id}`, "MESSAGE", donationPayload(lang, channelId, plan.combined.map(queuedDonor)));
     queued++;
   }
   return queued;
@@ -159,8 +180,14 @@ export async function backfillBankDonations(db: DonationDb, discordGuild: Parame
   const hour = await db.discordJob.count({ where: { guildId, key: { startsWith: DONATION_JOB_PREFIX }, createdAt: { gte: new Date(now.getTime() - 3_600_000) } } });
   const gap = await db.discordJob.count({ where: { guildId, key: { startsWith: BACKFILL_JOB_PREFIX }, createdAt: { gte: new Date(now.getTime() - BACKFILL_GAP_MS) } } });
   if (hour >= DONATION_CARDS_PER_HOUR || gap > 0) return 0;
-  const rows: DonationRow[] = await db.guildBankTransaction.findMany({ where: { guildId, donationBackfill: true }, orderBy: { at: "asc" }, take: 20_000,
+  const stored: DonationRow[] = await db.guildBankTransaction.findMany({ where: { guildId, donationBackfill: true }, orderBy: { at: "asc" }, take: 20_000,
     select: { id: true, kind: true, type: true, actor: true, itemId: true, itemName: true, count: true, amount: true, at: true, createdAt: true } });
+  if (!stored.length) return 0;
+  // Hidden donors leave the backlog for good, so showing them again never thanks them for it.
+  const hidden = await loadHiddenDonors(db, guildId, stored.map((r) => r.actor));
+  const dropped = stored.filter((r) => hidden(r.actor)).map((r) => r.id);
+  if (dropped.length) await db.guildBankTransaction.updateMany({ where: { id: { in: dropped } }, data: { donationBackfill: false } });
+  const rows = stored.filter((r) => !hidden(r.actor));
   if (!rows.length) return 0;
   const byActor = new Map<string, DonationRow[]>();
   for (const r of rows) byActor.set(key(r.actor), [...(byActor.get(key(r.actor)) ?? []), r]);
@@ -181,11 +208,8 @@ export async function backfillBankDonations(db: DonationDb, discordGuild: Parame
       if (same) same.count += item.count; else all.push({ ...item });
       return all;
     }, []) };
-  const who = userId ? `<@${userId}>` : `**${total.name}**`;
-  const text = donationText(who, lang, true);
-  await enqueueDiscordJob(db, guildId, `${BACKFILL_JOB_PREFIX}${group.rows[0]!.id}`, "MESSAGE", { channelId, message: { content: text },
-    card: JSON.parse(JSON.stringify(donationCard(lang, total, true))), ...(userId ? { donorUserId: userId } : {}),
-    cardOnly: { content: text, embeds: [textlessEmbed(0xd4af37)] } });
+  await enqueueDiscordJob(db, guildId, `${BACKFILL_JOB_PREFIX}${group.rows[0]!.id}`, "MESSAGE",
+    donationPayload(lang, channelId, [{ actors: mine.map((g) => g.actor), total, userId }], true));
   return 1;
 }
 

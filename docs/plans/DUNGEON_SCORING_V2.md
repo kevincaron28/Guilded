@@ -47,6 +47,8 @@ It also reports the pooled **level effect** and the **party-size effect**, and l
 | Outliers | The report's suggested targets ignore runs flagged by `findOutliers`; the Season 2 proposal already uses the crew/day median, which is robust. Feeding `findOutliers` into `observeSeason` is a small follow-up, not done here | Records stay honest without deleting evidence |
 | Evidence | Season 2 default stays `current-v2` (observed start, native checkpoint, presence) | Unchanged from the Season 2 plan |
 
+Owner decision, 30 November 2026: Season 2 uses model 2 by default with the over-level window kept at 3 (`maxOver: 3`, so 2 under / 3 over).
+
 The numbers 0.05 and 3 are defaults in `SCORING_V2` (`dungeon-season2.ts`). After the report:
 - if `Level effect` shows a fitted slope from at least 30 runs, replace 0.05 with it (clamped 0.02-0.10);
 - if the 4-player median ratio is within 5% of the 5-player one, consider `minParty: 4` only for routes where it is rare.

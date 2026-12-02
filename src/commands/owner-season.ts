@@ -4,7 +4,7 @@ import { withEdition } from "../services/edition-context.js";
 import { validTimeZone, zonedInstant } from "../services/dungeon-season-schedule.js";
 import { activateSeason2, observationsEmbed, loadSeasonObservations, reviewSeason2, season2Embed } from "../services/dungeon-season2-admin.js";
 import { BOSS_SCORING_V1 } from "../services/dungeon-boss-scoring.js";
-import { SCORING_V2, SEASON2_DATE, SEASON2_NAME } from "../services/dungeon-season2.js";
+import { SCORING_V2, SEASON2_DATE } from "../services/dungeon-season2.js";
 import {
   cancelNextSeason, configureNextSeasonRules, loadOfficialWindows, officialWindowAt, scheduleNextSeason, scheduledNext, SeasonCalendarError, type OfficialWindow
 } from "../services/official-seasons.js";
@@ -28,13 +28,13 @@ export const ownerSeasonCommand = new SlashCommandBuilder()
     .addAttachmentOption(o => o.setName("file").setDescription("JSON with gameEdition, routes and brackets").setRequired(true)))
   .addSubcommand(sub => sub.setName("observations").setDescription("Real completion times per dungeon this season (observation only)"))
   .addSubcommand(sub => sub.setName("season2-review").setDescription("Preview Season 2's targets computed from observed times (nothing is scheduled)")
-    .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v2)").addChoices({ name: "current-v2", value: "current-v2" }, { name: "current-v1", value: "current-v1" }))
-    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets and a party minimum")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skipped bosses cost points (default on; false turns it off)")))
+    .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v1, Season 1's rule)").addChoices({ name: "current-v1", value: "current-v1" }, { name: "current-v2", value: "current-v2" }))
+    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skipped bosses cost points (default on; false turns it off)")))
   .addSubcommand(sub => sub.setName("season2-activate").setDescription("Schedule Season 2 (default 9 December) and store the computed targets")
     .addStringOption(o => o.setName("date").setDescription(`Start date (default ${SEASON2_DATE.date})`))
-    .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v2)").addChoices({ name: "current-v2", value: "current-v2" }, { name: "current-v1", value: "current-v1" }))
+    .addStringOption(o => o.setName("evidence").setDescription("Evidence policy (default current-v1, Season 1's rule)").addChoices({ name: "current-v1", value: "current-v1" }, { name: "current-v2", value: "current-v2" }))
     .addBooleanOption(o => o.setName("keep_rules").setDescription("Keep rules already uploaded for the next season"))
-    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets and a party minimum")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skipped bosses cost points")))
+    .addBooleanOption(o => o.setName("scoring_v2").setDescription("Level-fair targets, 2 under / 3 over, parties of 3+ (default on; false turns it off)")).addBooleanOption(o => o.setName("boss_scoring").setDescription("Skipped bosses cost points")))
   .addSubcommand((sub) => sub.setName("cancel").setDescription("Cancel the next season (the current one keeps running)"));
 
 let ownerId: string | null = null;
@@ -79,9 +79,10 @@ function season2Start(interaction: ChatInputCommandInteraction): Date {
   if (!y || !m || !d) throw new SeasonCalendarError("Give the date as YYYY-MM-DD.");
   return zonedInstant(y, m - 1, d, SEASON2_DATE.hour, SEASON2_DATE.timeZone);
 }
-const season2Scoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("scoring_v2") ? SCORING_V2 : undefined;
+// Owner decisions, 30 November 2026: Season 2 uses Season 1's evidence rule (current-v1) and scoring model 2; both stay switchable.
+const season2Scoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("scoring_v2") === false ? undefined : SCORING_V2;
 const season2BossScoring = (interaction: ChatInputCommandInteraction) => interaction.options.getBoolean("boss_scoring") === false ? null : BOSS_SCORING_V1;
-const season2Policy = (interaction: ChatInputCommandInteraction) => interaction.options.getString("evidence") === "current-v1" ? "current-v1" as const : "current-v2" as const;
+const season2Policy = (interaction: ChatInputCommandInteraction) => interaction.options.getString("evidence") === "current-v2" ? "current-v2" as const : "current-v1" as const;
 async function executeInEdition(interaction: ChatInputCommandInteraction): Promise<void> {
   const sub = interaction.options.getSubcommand();
   if (sub === "rules" || sub === "observations" || sub === "season2-review" || sub === "season2-activate") await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -124,7 +125,7 @@ async function executeInEdition(interaction: ChatInputCommandInteraction): Promi
       embeds = [season2Embed(review)];
       files = [new AttachmentBuilder(Buffer.from(JSON.stringify(review.proposal.rules, null, 2)), { name: "season2-rules.json" })];
     } else if (sub === "season2-activate") {
-      const result = await activateSeason2(prisma, { startsAt: season2Start(interaction), name: SEASON2_NAME, actorId: interaction.user.id,
+      const result = await activateSeason2(prisma, { startsAt: season2Start(interaction), name: null, actorId: interaction.user.id,
         keepRules: interaction.options.getBoolean("keep_rules") ?? false, policy: season2Policy(interaction), scoring: season2Scoring(interaction), bossScoring: season2BossScoring(interaction) }, now);
       note = result.routes === null ? `Scheduled **${result.name}**; the rules already uploaded for it were kept.`
         : `Scheduled **${result.name}** with ${result.routes} targets computed from this season's observed times${result.replaced ? " (replacing the rules stored before)" : ""}. Run \`/guilded-season status\` to confirm.`;

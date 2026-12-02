@@ -9,7 +9,7 @@ describe("mobile release links", () => {
     const config = JSON.parse(readFileSync("mobile/app.json", "utf8")).expo;
     const pkg = JSON.parse(readFileSync("mobile/package.json", "utf8"));
     const eas = JSON.parse(readFileSync("mobile/eas.json", "utf8"));
-    expect(config.version).toBe("0.6.0");
+    expect(config.version).toBe("0.8.0");
     expect(pkg.version).toBe(config.version);
     expect(config.android.versionCode).toBe(3);
     expect(config.ios.buildNumber).toBe("3");
@@ -26,6 +26,26 @@ describe("mobile release links", () => {
     expect(workflow).toMatch(/npx eas-cli@\d+\.\d+\.\d+ update/);
     expect(workflow).not.toMatch(/^\s+push:/m);
     expect(eas.build["production-no-push"]).toEqual({ extends: "production", env: { GUILDED_MOBILE_NO_PUSH: "1" } });
+  });
+  it("builds store bundles on GitHub only by hand, with EAS signing, and never uploads them", () => {
+    const workflow = readFileSync(".github/workflows/mobile-store-build.yml", "utf8");
+    expect(workflow).toMatch(/^on:\n {2}workflow_dispatch:/m);
+    expect(workflow).not.toMatch(/^\s+(push|pull_request|schedule):/m);
+    expect(workflow).toMatch(/eas-cli@\d+\.\d+\.\d+/);
+    expect(workflow).toContain('build --platform android --profile "$PROFILE" --local --non-interactive');
+    // Expo-managed credentials: no keystore, no Play key and no submit step in the job.
+    expect(workflow).not.toMatch(/eas[- ]submit|\bsubmit\b --|keystore|credentialsSource|PLAY_SERVICE_ACCOUNT/i);
+    expect(workflow).toContain("Signing key differs");
+    // A pasted token can end in CR/LF (Node then refuses the Authorization header): both workflows export a clean copy.
+    for (const text of [workflow, readFileSync(".github/workflows/mobile-update.yml", "utf8")]) {
+      expect(text).toContain("RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}");
+      expect(text).not.toMatch(/^\s+EXPO_TOKEN: \$\{\{/m);
+      expect(text).toContain("tr -d '\\r\\n\\t '");
+      expect(text).toContain('echo "::add-mask::$token"');
+      expect(text).toContain('echo "EXPO_TOKEN=$token" >> "$GITHUB_ENV"');
+    }
+    expect(workflow).toContain("actions/upload-artifact@");
+    for (const line of workflow.split("\n").filter(row => /uses: /.test(row))) expect(line, line).toMatch(/@[0-9a-f]{40} # v/);
   });
   it("keeps Guilded Clash out of the app unless the build flag asks for it", () => {
     // The game is on hold (owner, 14 November 2026): hidden, not deleted. Only me/MeTab.tsx may reach it, through
@@ -48,8 +68,10 @@ describe("mobile release links", () => {
   it("opens no account page of the website except the sign-in approval page", () => {
     // The website retired its account pages (/me/...). The app keeps only /me/companion, the page a member approves
     // a sign-in on, and deletes data through the API. Guilded Clash is out of the build, so its files are not read.
+    // privacyText.ts is the published policy as text (0.7.0, generated from docs/PRIVACY.md): it names website paths in
+    // its sentences, and its only tappable links are https links to Google and the support Discord.
     const sources = readdirSync("mobile/src", { recursive: true, encoding: "utf8" }).map(file => file.replace(/\\/g, "/"))
-      .filter(file => /\.tsx?$/.test(file) && !file.startsWith("clash/") && !file.endsWith(".test.ts"));
+      .filter(file => /\.tsx?$/.test(file) && !file.startsWith("clash/") && !file.endsWith(".test.ts") && file !== "privacyText.ts");
     for (const file of [...sources.map(file => `mobile/src/${file}`), "mobile/App.tsx"]) {
       const text = readFileSync(file, "utf8").replaceAll("/me/companion", "");
       // A web path, not a folder of the app: "/me" that does not follow a letter or a dot (as in "./src/me/MeTab").

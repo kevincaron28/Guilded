@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { newLuaSession, type LuaSession } from "./harness.js";
 
-// 9.1.7: every prefix and channel shares one send budget (burst 8, 4 a second, learning downwards);
+// 9.1.7: every prefix and channel shares one send budget (burst 8, 2 a second, learning downwards);
 // the game's throttle line backs everything off once per burst; chat lines spend the same budget but are
 // never queued. A fake clock and timer list drive the real Util.lua.
 let session: LuaSession | undefined;
@@ -54,11 +54,11 @@ describe("one global send budget (ns.comm)", () => {
     const s = boot();
     storm(s);
     s.run("advance(30)");
-    // Burst of 8 at once, then 4 a second.
+    // Burst of 8 at once, then 2 a second.
     expect(Number(s.run("return sentIn(0, 0.95)"))).toBeLessThanOrEqual(9);
-    for (const t of [2, 5, 10, 20, 30]) expect(Number(s.run(`return sentIn(0, ${t} + 0.05)`))).toBeLessThanOrEqual(9 + 4 * t);
+    for (const t of [2, 5, 10, 20, 30]) expect(Number(s.run(`return sentIn(0, ${t} + 0.05)`))).toBeLessThanOrEqual(9 + 2 * t);
     // Still moving: the budget does not starve the queues.
-    expect(Number(s.run("return #SENT"))).toBeGreaterThan(80);
+    expect(Number(s.run("return #SENT"))).toBeGreaterThan(55);
   });
 
   it("the queues drain to empty, in order, with no window above the budget", () => {
@@ -150,10 +150,10 @@ describe("back-off", () => {
     s.run(`advance(${wait} + 0.15)`);
     const start = Number(s.run("return #SENT"));
     s.run("advance(1)");
-    // 2 resume tokens plus about 2.4 a second for one second: well under a full burst of 8.
-    expect(Number(s.run("return #SENT")) - start).toBeLessThanOrEqual(5);
+    // 2 resume tokens plus about 1.2 a second for one second: well under a full burst of 8.
+    expect(Number(s.run("return #SENT")) - start).toBeLessThanOrEqual(4);
     // The rate fell and climbs back slowly.
-    expect(Number(s.run("return NS.comm.budget().rate"))).toBeLessThan(4);
+    expect(Number(s.run("return NS.comm.budget().rate"))).toBeLessThan(2);
   });
 
   it("a persistent throttle keeps escalating to the 60 s cap: the quiet window counts from the end of the back-off", () => {

@@ -72,6 +72,8 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
       ...(frozen.keystoneRating ? { keystoneRating: frozen.keystoneRating } : {}),
       ...(frozen.evidencePolicy ? { evidencePolicy: frozen.evidencePolicy } : {}),
       ...(frozen.bossScoring ? { bossScoring: frozen.bossScoring } : {}),
+      // A season frozen with scoring model 2 (Season 2) keeps it when it gains a route.
+      ...(frozen.scoring ? { scoring: frozen.scoring } : {}),
       ...(lenient || frozen.leniency === 1 ? { leniency: 1 } : {}),
       ...(!frozen.provisional && current.provisional && routes.length ? { provisional: current.provisional } : {}),
       ...(frozen.provisional ? { provisional: { plan: frozen.provisional.plan, waiting: current.provisional?.waiting ?? frozen.provisional.waiting } } : {}),

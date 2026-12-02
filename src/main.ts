@@ -20,10 +20,13 @@ import { commandSetFor } from "./commands/lite.js";
 import { gateOutcome, serverWideCommand, skipsGuildScope } from "./services/interaction-gate.js";
 import { ensureCoreDiscord } from "./services/raid-core.js";
 import { fillGuildWeeklyRaids } from "./services/core-weekly-raids.js";
+import { runRaidNudges } from "./services/raid-nudge.js";
+import { createRaidService } from "./services/raid.js";
+import { runAuctionAutoClose } from "./services/auction-close.js";
 import { runTeamSchedules } from "./services/activity-core.js";
 import { autocompleteTeam, executeTeam, handleTeamButton } from "./commands/team.js";
 import { TEAM_BUTTON_PREFIX } from "./services/activity-core-discord.js";
-import { guildService, interactionLang } from "./commands/context.js";
+import { buttonErrorText, guildService, interactionLang } from "./commands/context.js";
 import { adoptCommunityHonors } from "./services/community-honors.js";
 import { rememberRookieJoin } from "./services/monthly-rookie.js";
 import { COMMUNITY_PREFIX, executeCommunity, handleCommunityButton, handleCommunityModal, runCommunityActivities } from "./commands/community.js";
@@ -139,6 +142,8 @@ import { postToLogChannel } from "./services/housekeeping.js";
 import { remindSeason2 } from "./services/season2-reminder.js";
 import { finalizeClosingSeasons } from "./services/dungeon-admin.js";
 import { executeOwnerProbes, OWNER_PROBES_COMMAND, ownerProbesCommand } from "./commands/owner-probes.js";
+import { executeOwnerRaidKills, OWNER_RAID_KILLS_COMMAND, ownerRaidKillsCommand } from "./commands/raid-kills-admin.js";
+import { executeOwnerBoards, OWNER_BOARDS_COMMAND, ownerBoardsCommand } from "./commands/public-boards-admin.js";
 import { executeOwnerPreviews, handleItemPreviewButton, OWNER_PREVIEWS_COMMAND, ownerPreviewsCommand } from "./commands/owner-previews.js";
 import { ITEM_PREVIEW_PREFIX } from "./services/item-preview-step0.js";
 import { handlePreviewMessage } from "./services/item-preview.js";
@@ -158,6 +163,7 @@ import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
 import { armoryClientFromEnv } from "./services/blizzard-armory.js";
 import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.js";
+import { syncOutsideArmory } from "./services/armory-outside.js";
 import { standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
@@ -526,7 +532,9 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void statSnapshots(), 6 * 60 * 60 * 1000);
   // Blizzard Armory roster per server (services/armory-sync.ts, docs/ARMORY_SYNC.md): every 6 h (first run 9-14 min in), one guild at a time; no-op without Battle.net credentials.
   const armoryClient = armoryClientFromEnv({ BATTLENET_CLIENT_ID: config.BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET: config.BATTLENET_CLIENT_SECRET });
-  const armory = () => syncAllArmoryGuilds(prisma, armoryClient, { log: (message) => console.warn(message) }).catch(reportJobError("Armory roster sync"));
+  // Then the guilds that are not on Guilded but that Guilded met in runs and duels (services/armory-outside.ts): a few dozen per run, each at most daily.
+  const armory = () => syncAllArmoryGuilds(prisma, armoryClient, { log: (message) => console.warn(message) }).catch(reportJobError("Armory roster sync"))
+    .then(() => syncOutsideArmory(prisma, armoryClient, { log: (message) => console.warn(message) })).catch(reportJobError("Armory roster sync (guilds not on Guilded)"));
   if (armoryClient) {
     setTimeout(() => void armory(), 9 * 60 * 1000 + Math.floor(Math.random() * 5 * 60 * 1000));
     setInterval(() => void armory(), ARMORY_INTERVAL_MS + Math.floor(Math.random() * 10 * 60 * 1000));
@@ -607,6 +615,27 @@ client.once(Events.ClientReady, (readyClient) => {
   void recurring();
   setInterval(() => void recurring(), 5 * 60_000);
   const raidReminderRun = noOverlap(() => runRaidReminders(readyClient, prisma));
+  const raidNudgeRun = noOverlap(() => runRaidNudges(readyClient, prisma));
+  const auctionCloseRun = noOverlap(() => runAuctionAutoClose(readyClient, prisma));
+  // A weekly raid nobody ended still gets its next week posted.
+  const weeklyRollRun = noOverlap(async () => {
+    for (const rolled of await createRaidService(prisma).rollStaleWeekly(new Date(), pilotGuildScope)) {
+      const record = await prisma.guild.findUnique({ where: { id: rolled.guildId }, select: { discordId: true } });
+      const discordGuild = record ? readyClient.guilds.cache.get(record.discordId) : undefined;
+      if (!discordGuild || !hostedPilot.allows(discordGuild.id)) continue;
+      await withGuildScope(prisma, rolled.guildId, () => syncSignupEmbed(discordGuild, rolled.guildId, rolled.id));
+    }
+  });
+  setInterval(() => {
+    void raidNudgeRun().catch(reportJobError("Day-before raid message"));
+  }, 5 * 60 * 1000);
+  setInterval(() => {
+    void weeklyRollRun().catch(reportJobError("Weekly raid roll-over"));
+  }, 15 * 60 * 1000);
+  // Loot auctions close by themselves when their time is up.
+  setInterval(() => {
+    void auctionCloseRun().catch(reportJobError("Auction auto-close"));
+  }, 15_000);
   const cooldownPingRun = noOverlap(() => runCooldownPings(readyClient, prisma));
   const wclDiscoveryRun = noOverlap(() => runWclDiscovery(readyClient, prisma));
   const dungeonGroupCleanupRun = noOverlap(() => cleanupDungeonGroups(readyClient));
@@ -816,7 +845,7 @@ client.on(Events.InteractionCreate, async interaction => {
     const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
-    const ownerCommands = ["guilded-season", OWNER_PREVIEWS_COMMAND, OWNER_PROBES_COMMAND, OWNER_CONSOLE_COMMAND];
+    const ownerCommands = ["guilded-season", OWNER_PREVIEWS_COMMAND, OWNER_PROBES_COMMAND, OWNER_RAID_KILLS_COMMAND, OWNER_CONSOLE_COMMAND];
     const globalCommand = ("commandName" in interaction && ownerCommands.includes(interaction.commandName))
       || ((interaction.isChatInputCommand() || interaction.isAutocomplete()) && serverWideCommand(commands, interaction)) || skipsGuildScope(interaction);
     const scope = interaction.guildId && hostedPilot.allows(interaction.guildId) && !globalCommand && !globalButton
@@ -1012,7 +1041,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
   if (interaction.isModalSubmit() && interaction.customId.startsWith(FAQ_MODAL_PREFIX)) {
     await handleFaqModal(interaction).catch((error: unknown) => {
       if (!(error instanceof Error && error.message.length < 200)) reportInteractionError("Answer form", interaction, error);
-      if (!interaction.replied) void interaction.reply({ content: error instanceof Error ? error.message : "Could not save the answer.", flags: MessageFlags.Ephemeral }).catch(() => undefined);
+      if (!interaction.replied) void buttonErrorText(interaction, error, "Could not save the answer.").then((content) => interaction.reply({ content, flags: MessageFlags.Ephemeral })).catch(() => undefined);
     });
     return;
   }
@@ -1023,11 +1052,10 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
   if (interaction.isModalSubmit() && interaction.customId.startsWith(`${DUNGEON_GUIDE_PREFIX}create`)) {
     await handleDungeonGuideModal(interaction).catch((error: unknown) => {
       reportInteractionError("Dungeon group form", interaction, error);
-      if (interaction.deferred) {
-        void interaction.editReply({ content: error instanceof Error ? error.message : "Could not post the dungeon group." }).catch(() => undefined);
-      } else if (!interaction.replied) {
-        void interaction.reply({ content: error instanceof Error ? error.message : "Could not post the dungeon group.", flags: MessageFlags.Ephemeral }).catch(() => undefined);
-      }
+      void buttonErrorText(interaction, error, "Could not post the dungeon group.").then(async (content) => {
+        if (interaction.deferred) await interaction.editReply({ content });
+        else if (!interaction.replied) await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+      }).catch(() => undefined);
     });
     return;
   }
@@ -1137,7 +1165,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       else await handleOfficerModal(interaction);
     } catch (error) {
       reportInteractionError("Officer tools", interaction, error);
-      const content = error instanceof Error && error.message.length < 200 ? error.message : "Could not apply that change.";
+      const content = await buttonErrorText(interaction, error, "Could not apply that change.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
@@ -1148,7 +1176,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       await handleRaidSignupButton(interaction);
     } catch (error) {
       reportInteractionError("Raid signup button", interaction, error);
-      const content = error instanceof Error ? error.message : tx(await interactionLang(interaction), "Could not update your signup.");
+      const content = await buttonErrorText(interaction, error, "Could not update your signup.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
@@ -1159,7 +1187,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       await handleRaidSpecSelect(interaction);
     } catch (error) {
       reportInteractionError("Raid spec choice", interaction, error);
-      const content = error instanceof Error ? error.message : tx(await interactionLang(interaction), "Could not change your spec.");
+      const content = await buttonErrorText(interaction, error, "Could not change your spec.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
@@ -1170,7 +1198,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       await handleEpAwardButton(interaction);
     } catch (error) {
       reportInteractionError("EP award button", interaction, error);
-      const content = error instanceof Error ? error.message : "Could not record the EP award.";
+      const content = await buttonErrorText(interaction, error, "Could not record the EP award.");
       if (!interaction.replied) await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
     return;
@@ -1220,6 +1248,14 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     await executeOwnerPreviews(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
   }
+  if (interaction.commandName === OWNER_BOARDS_COMMAND) {
+    await executeOwnerBoards(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
+    return;
+  }
+  if (interaction.commandName === OWNER_RAID_KILLS_COMMAND) {
+    await executeOwnerRaidKills(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
+    return;
+  }
   if (interaction.commandName === OWNER_PROBES_COMMAND) {
     await executeOwnerProbes(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
@@ -1250,7 +1286,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
 // The bot owner's /guilded-season exists only in the home server (DISCORD_GUILD_ID).
 async function registerCommands(guildId: string, body: unknown[] = commands.map((command) => command.toJSON())): Promise<void> {
   const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
-  const full = [...body, ...(guildId === config.DISCORD_GUILD_ID ? [ownerSeasonCommand.toJSON(), ownerPreviewsCommand.toJSON(), ownerProbesCommand.toJSON()] : []), ...(guildId === config.OWNER_CONSOLE_GUILD_ID ? [ownerConsoleCommand.toJSON()] : [])];
+  const full = [...body, ...(guildId === config.DISCORD_GUILD_ID ? [ownerSeasonCommand.toJSON(), ownerPreviewsCommand.toJSON(), ownerProbesCommand.toJSON(), ownerRaidKillsCommand.toJSON(), ownerBoardsCommand.toJSON()] : []), ...(guildId === config.OWNER_CONSOLE_GUILD_ID ? [ownerConsoleCommand.toJSON()] : [])];
   await rest.put(Routes.applicationGuildCommands(config.DISCORD_CLIENT_ID, guildId), { body: full });
 }
 

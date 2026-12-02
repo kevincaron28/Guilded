@@ -643,6 +643,20 @@ describe("duels outside the guild, recorded for the upload", () => {
     expect(field(lua, 2, "r.chain")).toBe(chain(first, "0123456789abcdef", 2, "Zed Outsider", "Kev Caron", at2, realm));
   });
 
+  it("(2 December 2026) takes the challenge an unsigned companion wrote, and never goes back to an older one", () => {
+    const lua = outsider();
+    lua.run(BIT);
+    expect(lua.run("return tostring(NS.duels.challengeAge())")).toBe("nil");
+    lua.run(`GuildedCompanion = { mode = "device", duelChallenge = "aabbccddeeff0011", duelChallengeAt = CLOCK - 600 }`);
+    expect(lua.run("return tostring(NS.duels.challengeFromCompanion())")).toBe("true");
+    expect(lua.run("return DB.duels.challenge .. '|' .. NS.duels.challengeAge()")).toBe("aabbccddeeff0011|600");
+    expect(lua.run(`return tostring(NS.duels.setChallenge("1122334455667788", CLOCK - 3600))`)).toBe("false");
+    say("Kev Caron has defeated Zed Outsider in a duel");
+    expect(field(lua, 1, "r.nonce")).toBe("aabbccddeeff0011");
+    lua.run(`GuildedCompanion = { mode = "signed", duelChallenge = "9999999999999999", duelChallengeAt = CLOCK }`);
+    expect(lua.run("return tostring(NS.duels.challengeFromCompanion())")).toBe("false");
+  });
+
   it("without a bit library the record is still kept, only without a chain", () => {
     const lua = outsider();
     lua.run(`NS.duels.setChallenge("0123456789abcdef")`);

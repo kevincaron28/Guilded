@@ -102,9 +102,22 @@ export function approvedDiagnosticFields(value: unknown): Record<string,string|n
   return result;
 }
 
+/** A text passed to console.error/warn: readable, on one line, with secrets and anything token-shaped removed. */
+export function redactLogText(input: string, secrets?: readonly string[]): string {
+  // Prisma errors echo the whole query, with member data, after "invocation": keep none of it.
+  const query=input.replace(/(Invalid [^\r\n]{0,80}invocation)[\s\S]*/i,"$1 [payload removed]");
+  return redactDiagnosticText(query,65536,secrets)
+    .replace(/Expo(?:nent)?PushToken\[[^\]\r\n]*\]?/g,OMITTED)
+    .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g,"[email removed]")
+    // Credentials, keys and hashes: 32 or more characters mixing letters and digits. Discord ids (digits only) stay.
+    .replace(/(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}/g,OMITTED)
+    .replace(/\s*[\r\n]+\s*/g," ")
+    .slice(0,500);
+}
+
 export function installDiagnosticConsole(target:Pick<Console,"error"|"warn">=console): ()=>void {
   const original={error:target.error,warn:target.warn};
   for(const method of ["error","warn"] as const) target[method]=(...args:unknown[])=>original[method].call(target,...args.map(arg=>
-    arg instanceof Error ? automaticDiagnostic(arg) : typeof arg==="string" ? `[diagnostic:${createHash("sha256").update(arg).digest("hex").slice(0,12)}]` : "[value omitted]"));
+    arg instanceof Error ? automaticDiagnostic(arg) : typeof arg==="string" ? redactLogText(arg) : typeof arg==="number" || typeof arg==="boolean" ? arg : "[value omitted]"));
   return ()=>{target.error=original.error;target.warn=original.warn;};
 }

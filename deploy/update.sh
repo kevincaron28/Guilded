@@ -198,7 +198,7 @@ systemctl restart guilded
 PORT="$(grep -E '^COMPANION_API_PORT=' "$APP/.env.local" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '"' || true)"
 PORT="${PORT:-8787}"
 health_commands() {
-  curl -fsS "http://127.0.0.1:$PORT/health" 2>/dev/null \
+  curl -sS --max-time 10 "http://127.0.0.1:$PORT/health" 2>/dev/null \
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commands??"unknown"))}catch{process.stdout.write("unknown")}})' \
     || echo unknown
 }
@@ -221,12 +221,13 @@ for i in $(seq 1 40); do
       failed)
         say "Discord refused the new slash commands"
         echo "The bot is running, but members still see the previous commands."
-        journalctl -u guilded -n 300 --no-pager | grep -A4 'Command registration failed' | tail -20 || true
+        # Everything since this deploy stopped the old bot; a busy log pushes the line out of any fixed line count.
+        journalctl -u guilded --since "@$STOPPED_AT" --no-pager | grep -A8 'Command registration failed' | tail -40 || true
         echo "Fix the command definition (the error above names it), then deploy again."
         exit 2 ;;
       pending)
         say "Command registration did not finish within 90 seconds"
-        echo "Check: sudo journalctl -u guilded -n 200 | grep 'Command registration'"
+        echo "Check: sudo journalctl -u guilded --since '10 minutes ago' | grep 'Command registration'"
         exit 2 ;;
       *) echo "This bot version does not report command registration on /health." ;;
     esac
@@ -236,7 +237,9 @@ for i in $(seq 1 40); do
   sleep 1
 done
 
-say "The bot did not answer within 40 seconds"
+say "The bot did not answer healthy within 40 seconds"
+curl -sS --max-time 10 "http://127.0.0.1:$PORT/health" || true
+echo
 journalctl -u guilded -n 30 --no-pager || true
 echo
 echo "The last lines above usually say why (a missing setting in .env.local, a database error)."

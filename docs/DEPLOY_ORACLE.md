@@ -196,9 +196,12 @@ to that server were frozen for 7 and 8 November. The owner decides when the free
 - At least 3 GB must be free next to the application before preparing. Old saved applications
   are pruned first.
 
-**The uptime monitor.** `.github/workflows/uptime.yml` runs every 10 minutes against
-`https://guilded.kcaron.top/health` and several public pages, with retries. A failed run is
-emailed to the repository owner by GitHub. No secrets are needed for the email.
+**The uptime monitor.** The main check is a cron script on the database server that reads
+`https://guildedwow.com/health` every 10 minutes and posts to a Discord webhook on failure and recovery
+(install: [UPTIME_MONITOR.md](UPTIME_MONITOR.md)). `.github/workflows/uptime.yml` is the second check, against
+`https://guilded.kcaron.top/health` and several public pages; GitHub really runs it only a few times a day. A failed
+run is emailed to the repository owner by GitHub. No secrets are needed for the email.
+`/health` answers `"ok":true` only when Discord is connected and the database answers.
 
 **If the monitor emails you:**
 

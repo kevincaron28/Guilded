@@ -7,6 +7,8 @@ import { revokeCompanionCredential } from "./services/companion-revoke.js";
 import { credentialBySecret, renewCompanionCredential } from "./services/companion-renew.js";
 import { allowMobileReport, mobileReportText } from "./services/mobile-app-report.js";
 import { createErrorReportService } from "./services/error-report.js";
+import { createDatabaseCheck } from "./services/database-health.js";
+import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
 import { guildFeedFor } from "./services/mobile-guild-feed.js";
 import { cancelCraftRequestFor, craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
 import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, retireMobileDevice } from "./services/mobile-alerts.js";
@@ -890,6 +892,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const autoApplyImport = (input: Omit<AutoApplyInput, "client">) => autoApplyImportWith({ ...input, client });
   const retryApplyLater = (input: Omit<Parameters<typeof retryApplyLaterWith>[0], "client">) => retryApplyLaterWith({ ...input, client });
   const site = createSiteApp(client);
+  const databaseAnswers = createDatabaseCheck(() => prisma.$queryRaw`SELECT 1`);
+  const apiErrors = createErrorReportService(prisma);
+  const reportApiFailure = createApiFailureReporter((error, route) => apiErrors.report(client ?? null, error, { source: "Companion API", operation: route }));
   // One compact line an hour: which companion versions called (in memory, nothing stored).
   setInterval(() => { const line = clientVersionSummary(true); if (line) console.log(`Companion versions in the last hour: ${line}`); }, 3_600_000).unref();
   const server = createServer(async (request, response) => {
@@ -900,7 +905,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Compatibility (docs/COMPAT_POLICY.md): count which companion versions are calling; old companions send none.
       const clientVersion = noteClientVersion(request.headers["x-companion-version"]);
       if (request.method === "GET" && request.url === "/health") {
-        json(response, client?.isReady() ? 200 : 503, { ok: client?.isReady() ?? false, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state() });
+        // `ok` means Discord is connected and the database answers; `database` (additive) says whether the second one does.
+        const database = await databaseAnswers();
+        const ok = (client?.isReady() ?? false) && database;
+        json(response, ok ? 200 : 503, { ok, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state(), database: database ? "ok" : "unavailable" });
         return;
       }
       const url = new URL(request.url ?? "/", "http://localhost");
@@ -2061,6 +2069,13 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       });
       });
     } catch (error) {
+      // Every 5xx answered below reaches the error log (rate limited). 4xx answers and a body that never fully arrived do not.
+      const route = apiRoute(request.method, request.url);
+      const mobileDevice = request.url?.split("?")[0] === "/api/v1/mobile/device";
+      const callerError = error instanceof MobileCredentialUnknown || error instanceof ZodError
+        || (!mobileDevice && (error instanceof SyntaxError || error instanceof GameEditionError || error instanceof BodyTooLargeError
+          || (error instanceof PoeMappingError && error.status < 500)));
+      if (!callerError && !(!request.complete && request.socket.destroyed)) reportApiFailure(error, route);
       if (error instanceof CompanionUnavailable) { json(response, 503, { error: error.message }); return; }
       if (error instanceof MobileCredentialUnknown) { json(response, 401, { error: error.message }); return; }
       if (request.url?.split("?")[0] === "/api/v1/mobile/device") {
@@ -2074,7 +2089,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         json(response, 413, { error: "This upload is larger than the bot accepts. Update the companion: newer versions compress uploads and send only entries the bot does not have yet." });
         return;
       }
-      console.error("Companion API request failed", error);
+      console.error(`Companion API request failed: ${route}`, error);
       json(response, error instanceof ZodError || error instanceof SyntaxError ? 400 : 503, { error: "Request could not be processed. Check the export or ask an officer to inspect the server log." });
     }
   });

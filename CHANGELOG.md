@@ -2,7 +2,7 @@
 
 ## 9.5.10 — 2 December 2026
 
-Prepared 2 December 2026. In-game checks: docs/V9_5_10_RELEASE_ACCEPTANCE.md.
+Published 3 December 2026 (GitHub v9.5.10, website download and installer, bot). In-game checks: docs/V9_5_10_RELEASE_ACCEPTANCE.md.
 
 Companion (#1334, #1340):
 - When the bot refuses one part of a large upload split into several, the companion no longer shows "synced". It says what was not accepted and why, and sends it again at the next upload.

@@ -55,7 +55,7 @@ describe("reach-60 card data", () => {
   it("shows the time to 60 and the rank in the embed, and the card as its image", () => {
     const entry = { order: 3, name: "Aria Stone", className: "Mage", race: "Human", reachedAt: new Date("2026-11-10T03:00:00Z"), firstSeenAt: LAUNCH_AT, professions: null, memberDiscordId: "42", sinceLaunchKnown: true };
     const json = hallEmbed(entry, "en", "g1", "aria stone", "hall-60.png").toJSON();
-    expect(json.title).toBe("🏆 #3 to reach 60");
+    expect(json.title).toContain("🏆 #3 to reach 60");
     expect(json.description).toContain("5d 4h after launch (4 Nov 2026)");
     expect(json.image?.url).toBe("attachment://hall-60.png");
     expect(hallEmbed({ ...entry, sinceLaunchKnown: false }, "en").toJSON().description).not.toContain("after launch");
@@ -77,7 +77,7 @@ describe("reaching 60 triggers exactly one celebration", () => {
     expect(channel.send).toHaveBeenCalledTimes(1);
     const payload = (channel.send.mock.calls[0] as unknown[])[0] as { files: unknown[]; embeds: { toJSON(): { title?: string } }[] };
     expect(payload.files).toHaveLength(1);
-    expect(payload.embeds[0]!.toJSON().title).toBe("🏆 #2 to reach 60");
+    expect(payload.embeds[0]!.toJSON().title).toContain("🏆 #2 to reach 60");
     expect(rows.find(r => r.nameKey === "aria stone")).toMatchObject({ sinceLaunchKnown: true, posted: true, messageId: "posted-1" });
   });
   it("does not claim a time to 60 for a character first seen at 60", async () => {
@@ -174,7 +174,7 @@ describe("officer Hall of Fame edits", () => {
     const payload = (edit.mock.calls[0] as unknown[])[0] as { files: unknown[]; attachments: unknown[]; embeds: { toJSON(): { title?: string; description?: string } }[] };
     expect(payload.attachments).toEqual([]);
     expect(payload.files).toHaveLength(1);
-    expect(payload.embeds[0]!.toJSON().title).toMatch(/^🏆 .*[nN]° 1 à atteindre le niveau 60/); // Québec voice variants
+    expect(payload.embeds[0]!.toJSON().title).toMatch(/^🏆 .*[nN]° 1 .*niveau 60/); // Québec voice variants
     expect(payload.embeds[0]!.toJSON().description).toContain("Aria Stone");
   });
   it("re-sends the post when the old message is gone, refuses a clashing name and a bad class, and ignores an empty edit", async () => {

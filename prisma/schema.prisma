@@ -4596,3 +4596,10 @@ model ArmoryOutsideMember {
   @@unique([guildSlug, wowId])
   @@index([wowId])
 }
+
+// Which congratulation lines a server saw last, per kind and language (services/line-picker.ts). Key hashes and indexes only.
+model BotLineMemory {
+  slot      String   @id
+  picks     Json
+  updatedAt DateTime @updatedAt
+}

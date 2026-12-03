@@ -11,7 +11,7 @@ import { cardDate } from "./card-format.js";
 import { placement, ratingApplies, rateSeason, ratingSeasonName, ratingStandings, seasonOf, showChange, showRating, type RatedDuel } from "./duel-rating.js";
 import { ratingFooter } from "./duel-rules.js";
 import { ratingStartOf } from "./duels.js";
-import { quebecLine } from "./fr-quebec-voice.js";
+import { cheerLine } from "./cheer-lines.js";
 
 // One Discord card per counted duel (9.3, owner decision 13 November 2026). Drawn on delivery from the stored definition, so it
 // is queued like every other card post: a MESSAGE job on the "duelCard" route (switch and channel re-checked at delivery), delayed
@@ -74,7 +74,7 @@ export function withExtras(duels: readonly DuelCardInput[], history: readonly (H
  */
 /** The stable key of one duel's voice lines (the same duel always reads the same). */
 const duelKey = (duel: DuelCardInput) => `${duel.winnerCharacter}:${duel.loserCharacter}:${duel.endedAt instanceof Date ? duel.endedAt.getTime() : String(duel.endedAt)}`;
-const koText = (duel: DuelCardInput, fr: boolean) => duel.reason === "retreat" ? (fr ? quebecLine("duelFled", duelKey(duel)) : "Opponent fled") : (fr ? quebecLine("duelKo", duelKey(duel)) : "Won by knockout");
+const koText = (duel: DuelCardInput, fr: boolean) => cheerLine(fr ? "fr" : "en", duel.reason === "retreat" ? "duelFled" : "duelKo", duelKey(duel));
 
 function extras(duel: DuelCardInput, fr: boolean): Pick<DuelVisual, "time" | "pills"> & { winner: NonNullable<DuelSide["stats"]>; loser: NonNullable<DuelSide["stats"]> } {
   const s = duel.stats ?? {}, t = (en: string, french: string) => fr ? french : en;
@@ -84,7 +84,7 @@ function extras(duel: DuelCardInput, fr: boolean): Pick<DuelVisual, "time" | "pi
     ...(heal !== undefined ? [{ label: t("Healing", "Soins"), value: compactNumber(heal) }] : []),
     ...(left !== undefined ? [{ label: t("Health", "Vie"), value: `${left}%` }] : [])];
   const pills: NonNullable<DuelVisual["pills"]> = [];
-  if (isUpset(duel)) pills.push({ text: fr ? quebecLine("duelUpset", duelKey(duel)) : "Upset!", kind: "upset" });
+  if (isUpset(duel)) pills.push({ text: cheerLine(fr ? "fr" : "en", "duelUpset", duelKey(duel)), kind: "upset" });
   const h = duel.headToHead;
   if (h && h.wins + h.losses >= 2) pills.push({ text: `${t("Head to head", "Face à face")} ${h.wins}-${h.losses}` });
   if (duel.rank) pills.push({ text: `${t("Rank", "Rang")} #${duel.rank}` });
@@ -166,7 +166,7 @@ export function duelSummaryCard(duels: readonly DuelCardInput[], lang: Lang, cla
   const fr = lang === "fr", t = (en: string, french: string) => fr ? french : en;
   const shown = duels.slice(0, SUMMARY_ROWS);
   return {
-    eyebrow: `Guilded · ${t("PvP", "JcJ")}`, title: fr ? quebecLine("duelSummaryTitle", duels.map(duel => duelKey(duel)).join("|")) : "More duels",
+    eyebrow: `Guilded · ${t("PvP", "JcJ")}`, title: cheerLine(lang, "duelSummaryTitle", duels.map(duel => duelKey(duel)).join("|")),
     subtitle: t(plural(lang, duels.length + omitted, ["more duel counted", "more duels counted"], ["", ""]), plural(lang, duels.length + omitted, ["", ""], ["autre duel compté", "autres duels comptés"])),
     backdrop: { kind: "board", key: "duel" },
     stats: [{ label: t("Duels", "Duels"), value: String(duels.length + omitted), accent: "gold" }, ...(duels.some(duel => duel.rating) ? [] : [{ label: t("Points", "Points"), value: String(omittedPoints + duels.reduce((sum, duel) => sum + duel.points, 0)) }])],
@@ -183,8 +183,8 @@ export function duelFallbackEmbed(duel: DuelCardInput, lang: Lang, names: FullNa
   const fr = lang === "fr", t = (en: string, french: string) => fr ? french : en;
   const winner = displayCharacterName(duel.winnerCharacter, names), loser = displayCharacterName(duel.loserCharacter, names);
   const verb = duel.reason === "retreat" ? t("won (opponent fled) against", "gagne (adversaire en fuite) contre") : t("beat", "bat");
-  // French servers: a big upset or a big rating swing gets a short joke on a second line (the facts stay first).
-  const quip = !fr ? "" : isUpset(duel) ? quebecLine("duelUpsetLine", duelKey(duel)) : duel.rating?.rated && Math.abs(duel.rating.winnerDelta) >= 20 ? quebecLine("duelSwing", duelKey(duel)) : "";
+  // A big upset or a big rating swing gets a short joke on a second line (the facts stay first).
+  const quip = isUpset(duel) ? cheerLine(lang, "duelUpsetLine", duelKey(duel)) : duel.rating?.rated && Math.abs(duel.rating.winnerDelta) >= 20 ? cheerLine(lang, "duelSwing", duelKey(duel)) : "";
   return new EmbedBuilder().setColor(DUEL_COLOR).setDescription(`⚔️ **${winner}** ${verb} ${loser} — ${duel.rating ? `${duel.rating.rated ? showChange(duel.rating.winnerDelta) : "0"} ${t("rating", "cote")}` : `+${duel.points} pts`}${duel.winnerStreak > 1 ? ` · ${streakText(duel.winnerStreak, lang)}` : ""}${quip ? `\n${quip}` : ""}`.slice(0, 400));
 }
 

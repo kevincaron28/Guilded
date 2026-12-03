@@ -113,6 +113,7 @@ import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
 import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
 import { announceVersionUpdates } from "./services/version-announce.js";
+import { startLineMemory } from "./services/line-memory.js";
 import { announceAvailableUpdate } from "./services/update-check.js";
 import { executeUninstall } from "./commands/uninstall.js";
 import { executeHelp } from "./commands/help.js";
@@ -505,6 +506,7 @@ client.once(Events.ClientReady, (readyClient) => {
   // per-ClientReady check is enough (safe on reconnect too: it marks each
   // guild before posting, so it won't repeat once it's caught up).
   announceVersionUpdates(readyClient).catch(reportJobError("Version announcement"));
+  startLineMemory(prisma).catch(reportJobError("Line memory"));
   // Sync health: a once-a-day developer summary in the error-log channel (hourly tick, one post a day).
   setInterval(() => void sendSyncHealthAlert(readyClient, prisma).catch(reportJobError("Sync health alert")), 60 * 60 * 1000);
   // One DM to members whose website companion stopped on 9.3.7 (owner decision, 17 Nov 2026); COMPANION_937_NOTICE=dry logs only, =off disables.

@@ -276,10 +276,6 @@ const STRINGS = {
     en: "**{name}** seems to be on the other faction: this guild is **{faction}**, and a guild can only invite characters of its own faction. Please ask again with a **{faction}** character.",
     fr: "**{name}** semble être de l'autre faction : cette guilde est **{faction}**, et une guilde ne peut inviter que des personnages de sa propre faction. Redemande avec un personnage **{faction}**."
   },
-  "invite.done.note": {
-    en: "✅ **{name}** joined the guild. Welcome!",
-    fr: "✅ **{name}** a rejoint la guilde. Bienvenue!"
-  },
   "invite.notify.role": {
     en: "{role} — **{name}** is asking for a guild invite. Nobody who can invite is known to be online in game right now.",
     fr: "{role} — **{name}** demande une invitation de guilde. Personne pouvant inviter n'est connu en ligne dans le jeu pour le moment."
@@ -618,8 +614,6 @@ const STRINGS = {
   "dungeon.post.records": { en: "Records", fr: "Records" },
   "dungeon.post.achievements": { en: "🎖️ Achievements", fr: "🎖️ Hauts faits" },
   "dungeon.player.achievements": { en: "Achievements", fr: "Hauts faits" },
-  "dungeon.post.guildRecord": { en: "🏆 New guild record in **{dungeon}**: {before} → **{now}**", fr: "🏆 Nouveau record de guilde dans **{dungeon}** : {before} → **{now}**" },
-  "dungeon.post.personal": { en: "⭐ Personal best in {dungeon}: {names}", fr: "⭐ Record personnel dans {dungeon} : {names}" },
   "dungeon.post.footer": { en: "/dungeon leaderboard · /dungeon records", fr: "/dungeon leaderboard · /dungeon records" }
 } satisfies Record<string, Record<Lang, string>>;
 

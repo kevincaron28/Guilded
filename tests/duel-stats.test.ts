@@ -1,3 +1,4 @@
+import { allVariants } from "../src/services/fr-quebec-voice.js";
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { duelResultSchema, importDuelResults, mergeStats } from "../src/services/duels.js";
@@ -88,7 +89,7 @@ describe("duel statistics: the card", () => {
     expect(en.pills!.map(p => p.text)).toEqual(["Head to head 3-1", "Rank #4"]);
     const fr = duelResultCard(d({ stats: all, winnerLevel: 31, loserLevel: 40 }), "fr", classes, emptyNameBook).duel!;
     expect(fr.pills![0]).toMatchObject({ kind: "upset" });
-    expect(fr.pills![0]!.text).toMatch(/surprise|Pas vu venir|théâtre/);
+    expect(allVariants().filter(line => line.event === "duelUpset").map(line => line.swear)).toContain(fr.pills![0]!.text);
     expect(fr.winner.stats![0]).toMatchObject({ label: "Infligés" });
     expect(JSON.stringify(fr) + JSON.stringify(en)).not.toMatch(/≈|estim/i);
   });

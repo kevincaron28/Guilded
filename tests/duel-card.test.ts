@@ -3,7 +3,7 @@ import { WINDOW_CARDS, duelResultCard, duelSummaryCard, queueDuelCards, standing
 import { cardAltText } from "../src/services/card-alt.js";
 import { emptyNameBook } from "../src/services/character-display.js";
 import { scoreCardPng } from "../src/services/score-card.js";
-import { quebecLine } from "../src/services/fr-quebec-voice.js";
+import { allVariants, quebecLine } from "../src/services/fr-quebec-voice.js";
 import sharp from "sharp";
 
 const duel = (n: number, extra = {}) => ({ reportKey: `k${n}`, winnerId: "w", loserId: "l", winnerCharacter: "Aldric", loserCharacter: "Brenna", winnerLevel: 58, loserLevel: 60, reason: "knockout", endedAt: new Date(Date.UTC(2026, 10, 13, 12, n)), ...extra });
@@ -41,7 +41,7 @@ describe("duel cards", () => {
     const card = duelResultCard(d!, "fr", classes, emptyNameBook);
     expect(card.title).toBe("Résultat du duel");
     expect(card.subtitle).toBe(quebecLine("duelFled", `${d!.winnerCharacter}:${d!.loserCharacter}:${d!.endedAt.getTime()}`));
-    expect(card.subtitle).toMatch(/fui|escampette|patate|décampé|bord/);
+    expect(allVariants().filter(line => line.event === "duelFled").map(line => line.swear)).toContain(card.subtitle);
     expect(card.footer).toContain("guildedwow.com");
     expect(card.backdrop).toEqual({ kind: "board", key: "duel" });
     expect(cardAltText(card)).toContain("Résultat du duel");

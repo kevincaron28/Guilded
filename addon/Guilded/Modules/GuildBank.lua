@@ -144,11 +144,15 @@ function bank.readLogs()
 end
 
 -- One gold reading per bank visit (at most one every 10 minutes), for the gold history chart.
-function bank.noteGold(copper)
+-- `trusted`: the reading came from GUILDBANK_UPDATE_MONEY (the server's own answer), so a 0 there is a real empty bank.
+function bank.noteGold(copper, trusted)
   local log = logState()
   copper = tonumber(copper)
   if not log or not copper or copper < 0 then return end
   local now, last = clock(), log.gold[#log.gold]
+  -- A 0 read when the bank opens is the server not having answered yet (E2E check 3 Dec 2026: 17 of 24 readings were 0 on a bank
+  -- holding 111g): it never replaces a known amount. A bank really emptied is recorded by GUILDBANK_UPDATE_MONEY (trusted).
+  if copper == 0 and not trusted and last and (tonumber(last.money) or 0) > 0 then return end
   if last and now - (last.at or 0) < 600 then last.money, last.at = math.floor(copper), now return end
   table.insert(log.gold, { at = now, money = math.floor(copper) })
   while #log.gold > MAX_GOLD_POINTS do table.remove(log.gold, 1) end
@@ -176,6 +180,10 @@ function bank.scan()
   local snapshot = { at = ns.now and ns.now() or "", epoch = clock(), by =ns.playerName and ns.playerName() or "", tabs = {}, items = 0 }
   if GetGuildBankMoney then snapshot.money = tonumber((GetGuildBankMoney())) end
   if snapshot.money then bank.noteGold(snapshot.money) end
+  -- The same not-answered-yet 0: keep the amount the last reading saw (bank.noteGold kept it).
+  local goldLog = logState()
+  local lastGold = goldLog and goldLog.gold[#goldLog.gold]
+  if snapshot.money == 0 and lastGold and (tonumber(lastGold.money) or 0) > 0 then snapshot.money = lastGold.money end
   local slots = tonumber(MAX_GUILDBANK_SLOTS_PER_TAB) or SLOTS_PER_TAB
   for tab = 1, math.min(tabs, 8) do
     local name, _, viewable = nil, nil, true
@@ -402,6 +410,7 @@ optional("GUILDBANKFRAME_OPENED")
 optional("GUILDBANKBAGSLOTS_CHANGED")
 optional("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 optional("GUILDBANKLOG_UPDATE")
+optional("GUILDBANK_UPDATE_MONEY")
 frame:SetScript("OnEvent", function(_, event, kind)
   local ok, err = pcall(function()
     if ns.moduleActive and not ns.moduleActive("guildbank") then return end
@@ -410,7 +419,16 @@ frame:SetScript("OnEvent", function(_, event, kind)
       local banker = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
       if banker and kind == banker then bank.onOpened() end
     elseif event == "GUILDBANKBAGSLOTS_CHANGED" then scheduleScan()
-    elseif event == "GUILDBANKLOG_UPDATE" then bank.readLogs() end
+    elseif event == "GUILDBANKLOG_UPDATE" then bank.readLogs()
+    elseif event == "GUILDBANK_UPDATE_MONEY" and GetGuildBankMoney then
+      -- The server's answer: the real amount, also a real 0; the saved contents follow it.
+      local copper = tonumber((GetGuildBankMoney()))
+      if copper then
+        bank.noteGold(copper, true)
+        local db = state()
+        if db and type(db.guildBank) == "table" then db.guildBank.money = copper end
+      end
+    end
   end)
   if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "guildbank: " .. tostring(err)) end
 end)

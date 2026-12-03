@@ -72,6 +72,15 @@ describe("guild bank ledger capture", () => {
     expect(value(`#DB.guildBankLog.gold`)).toBe("2");
   });
 
+  it("a 0 read before the server answers never replaces a known amount; the money event records a real 0 (E2E check 3 Dec 2026)", () => {
+    const lua = setup();
+    lua.run(`NS.guildBank.scan()`);
+    lua.run(`GOLD = 0; CLOCK = CLOCK + 3600; NS.guildBank.scan()`);
+    expect(value(`#DB.guildBankLog.gold .. ":" .. DB.guildBankLog.gold[1].money .. ":" .. DB.guildBank.money`)).toBe("1:5000000:5000000");
+    lua.run(`GOLD = 0; CLOCK = CLOCK + 60; NS.guildBank.noteGold(0, true)`);
+    expect(value(`DB.guildBankLog.gold[#DB.guildBankLog.gold].money`)).toBe("0");
+  });
+
   it("a client without the log API records nothing and does not fail", () => {
     const lua = setup();
     lua.run(`GetNumGuildBankTransactions = nil; GetNumGuildBankMoneyTransactions = nil; QueryGuildBankLog = nil`);

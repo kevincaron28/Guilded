@@ -59,3 +59,17 @@ describe("companion authorization", () => {
     expect(result.epgpTransactions).toEqual([]);
   });
 });
+
+describe("milestones under the first name (E2E check 3 Dec 2026)", () => {
+  it("keeps a member's own milestones saved as \"Lebowski\" and drops a first name this PC does not play", () => {
+    const snapshot = parseAddonSnapshot({ source: "Guilded", exportedAt: new Date(), gameEdition: "forever",
+      character: { name: "Lebowski Holyroller", realm: "" },
+      milestones: [
+        { character: "Lebowski", realm: "", kind: "level", ref: "level:40", value: 40, at: 1_795_000_000 },
+        { character: "Walter", realm: "", kind: "level", ref: "level:40", value: 40, at: 1_795_000_000 }
+      ]
+    });
+    const result = personalSnapshot(snapshot, [{ name: "Lebowski Holyroller", realm: "", wowId: 0x6a7bd5n }, { name: "Walter Sobchak", realm: "" }]);
+    expect(result.milestones.map((m) => (m as { character: string }).character)).toEqual(["Lebowski"]);
+  });
+});

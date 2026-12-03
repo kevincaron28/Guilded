@@ -1,6 +1,6 @@
 # Guilded 9.5.10 release notes
 
-Prepared 2 December 2026. Protocol 2, WoW Forever only. Companion and addon changes; the bot changes since 9.5.9 are already live. This release adds no database migration of its own.
+Published 3 December 2026. Protocol 2, WoW Forever only. Companion and addon changes; the bot changes since 9.5.9 are already live. This release adds no database migration of its own.
 
 Real-client checks: docs/V9_5_10_RELEASE_ACCEPTANCE.md.
 

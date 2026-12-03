@@ -39,6 +39,18 @@ describe("the signed-in companion's per-character map", () => {
     expect(readFileSync(pc.standings, "utf8")).toContain('GuildedLinkedMeta = { updatedAt = "2026-11-10T00:00:00Z", }');
   });
 
+  it("writes a character the bot holds only as reported as reported, not linked (unconfirmedAccounts)", async () => {
+    const pc = game();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true, status: 200, headers: new Headers(),
+      json: async () => ({ protocolVersion: 2, updatedAt: "2026-11-10T00:00:00Z", baseGp: 0, standings: [], gameEdition: "forever",
+        accounts: { Meo: "m1", "Alt Two": "m1" }, unconfirmedAccounts: ["Alt Two"] })
+    }));
+    const result = await writeStandings({ watchFile: pc.file, uploadUrl: "https://bot.example", guildDiscordId: "1", companionCredential: "c".repeat(43), discordAccount: { displayName: "Kev" } });
+    expect(result.text).toContain('["meo"] = { discord = "Kev", confirmed = true },');
+    expect(result.text).toContain('["alt two"] = { confirmed = false },');
+  });
+
   it("writes an empty map when the sign-in has no name, and drops reported entries' names", () => {
     expect(linkedMapLua([], "2026-11-10T00:00:00Z").replace(/ at = \d+/, " at = 0")).toBe('GuildedLinked = {\n}\nGuildedLinkedMeta = { updatedAt = "2026-11-10T00:00:00Z", }\nGuildedCompanionFeatures = { ["group-relay"] = true, ["carry-records"] = true, hb = 1, at = 0 }\n');
     expect(linkedMapLua([{ name: "Ann", discord: "Secret", confirmed: false }], "t")).toContain('["ann"] = { confirmed = false },');

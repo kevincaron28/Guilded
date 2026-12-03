@@ -655,12 +655,12 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   const guildSnapshot = await standingsFeed.shared(guild.id, "snapshot", () => prisma.$transaction((transaction) => guildConsistentReads(transaction as unknown as PrismaClient, guild.id),
     { isolationLevel: "RepeatableRead", timeout: STANDINGS_READ_BUDGET_MS.query, maxWait: STANDINGS_READ_BUDGET_MS.poolWait }));
   const acceptedLedgerRefs = await ledgerRefsFor(prisma, guild.id, access.memberId);
-  const { accounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes } = guildSnapshot;
+  const { accounts, unconfirmedAccounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes } = guildSnapshot;
   const runCards = guildSnapshot.runCards ?? {};
   // Shared: the same for every member, so it sets the stamp. Discord events are filtered
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
-    shared: { accounts, baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
+    shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
     personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
@@ -723,10 +723,14 @@ export async function guildConsistentReads(database: PrismaClient, guildId: stri
   const acceptedRunRefs = [...new Set([...receipts.map((row) => row.runRef), ...storedRefs])].filter((ref) => !waitingRefs.has(ref)).slice(0, 1200);
   const runNotes = Object.fromEntries(receipts.flatMap((row) => row.reason ? [[row.runRef, row.reason] as const] : []).slice(0, 300));
   const pendingRunNotes: Record<string, string> = Object.fromEntries(waiting.flatMap((row) => row.reason && !acceptedRunRefs.includes(row.runRef) ? [[row.runRef, row.reason.slice(0, 80)] as const] : []));
-  const accounts = Object.fromEntries((await database.character.findMany({ where: { member: { guildId } }, select: { name: true, realm: true, memberId: true } })).map((c) => [addonName(c.name, c.realm), c.memberId]));
+  const characters = await database.character.findMany({ where: { member: { guildId } }, select: { name: true, realm: true, memberId: true, confirmedAt: true } });
+  const accounts = Object.fromEntries(characters.map((c) => [addonName(c.name, c.realm), c.memberId]));
+  // (E2E check 3 Dec 2026) The characters of `accounts` the bot holds only as reported (no sign-in or officer confirmed them): the
+  // companion writes them as "Reported, not confirmed" instead of "Linked to Discord". Additive: older companions ignore it.
+  const unconfirmedAccounts = characters.filter((c) => !c.confirmedAt).map((c) => addonName(c.name, c.realm));
   const acceptedLootRefs = await lootRefsFor(database, guildId);
   const standings = (await createEpgpService(database).getGuildStandings(guildId, baseGp)).map(row => ({ ...row, character: addonName(row.character, row.realm) }));
-  return { accounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes, ...(Object.keys(runCards).length ? { runCards } : {}) };
+  return { accounts, unconfirmedAccounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes, ...(Object.keys(runCards).length ? { runCards } : {}) };
 }
 
 // The guild board part of an upload: in-game votes (own and relayed) and officers' in-game news.

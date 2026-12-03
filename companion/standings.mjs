@@ -137,7 +137,10 @@ export async function writeStandings(config, signal, options = {}) {
   const tally = new Map();
   for (const { member } of mine) tally.set(member, (tally.get(member) ?? 0) + 1);
   const self = [...tally.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const linked = account ? mine.filter(({ member }) => member === self).map(({ name }) => ({ name, discord: account, confirmed: true })) : [];
+  // A character the bot holds only as reported (no sign-in or officer confirmed it: `unconfirmedAccounts`, E2E check 3 Dec 2026) is
+  // written as reported, so the addon says "Reported, not confirmed" instead of "Linked to Discord". An older bot sends no list: confirmed.
+  const unconfirmed = new Set((Array.isArray(body.unconfirmedAccounts) ? body.unconfirmedAccounts : []).filter((name) => typeof name === "string").map(linkedMapKey));
+  const linked = account ? mine.filter(({ member }) => member === self).map(({ name }) => ({ name, discord: account, confirmed: !unconfirmed.has(linkedMapKey(name)) })) : [];
   // Runs of a parked guild the bot acknowledged stay in the accepted list (the answer above only knows this server's guild).
   // 9.4.7 ("shrink the board"): only this PC's own characters get their complete dungeon profile (runs, bosses, scenarios, per-role
   // runs); a guildmate's is written as much as the addon reads of it (standings-format.mjs). An officer's file keeps every

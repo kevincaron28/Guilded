@@ -1,2 +1,46 @@
-<h1>Dungeons and scores</h1>
-<p>Clear a dungeon with your group. Guilded records the run in game. It reaches the public <a href="/leaderboards/">leaderboards</a> when your companion, or the companion of anyone in your group, sends it.</p>
+<p class="eyebrow">PLAYERS · ABOUT 5 MINUTES</p>
+
+# WoW Forever dungeon runs and scores
+
+Guilded records your dungeon runs in WoW Forever: time, bosses, deaths and who was in the group. Each run
+earns a dungeon score and can put you, your group and your guild on the public
+[leaderboards](/leaderboards/). Nothing to type: play the dungeon.
+
+<figure><a href="/images/discord/dungeon-run-en.webp"><img src="/images/discord/dungeon-run-en.webp" alt="A Guilded dungeon run card: time, score, final boss, deaths and the five players (example, sample data)" width="1200" height="630" loading="lazy"></a><figcaption>A finished run as the bot posts it in a guild’s Discord (example, sample data).</figcaption></figure>
+
+## Record a run
+
+1. **Install an addon.** [Guilded](/download/) records runs along with the guild tools. Only want dungeons?
+   **Guilded Dungeons** is the light version; if both are installed, only one records.
+2. **Enter a dungeon with your group.** Recording starts by itself and the run ends on the final boss.
+3. **See your result in game** in the Dungeons window (`/gdg`), with your time, score and the season best.
+
+## Get it on the leaderboards
+
+An addon cannot reach the internet, so a run travels through a **companion**, the free Windows app:
+
+- With the [companion](/guide/companion/) on your PC, your runs are sent as soon as WoW saves them
+  (at logout or `/reload`).
+- Without one, your addon hands the run to anyone in your group or guild who runs the companion. One
+  companion in the party is enough.
+- The run then appears on the [dungeon leaderboard](/leaderboards/dungeons/) and on each player’s page.
+  Guilds with the bot also get the run card in Discord.
+
+## How scores work
+
+Every dungeon route has a target time. Matching it gives 200 points; faster scores more (up to 400), slower
+scores less (never under 50). A run that skips bosses scores less than a full clear. Only your best run on each
+route counts, and your season score adds up your best routes in your level bracket (8 at level 60), so try them
+all. The full rules are on the [scoring page](/leaderboards/scoring/).
+
+Seasons follow the game: **Season 2 starts with the first raids on 9 December 2026.** Earlier seasons stay
+readable in the [archive](/leaderboards/).
+
+## If a run is missing
+
+- **Not in game:** check that the addon is enabled and that you killed the final boss.
+- **In game, not online:** `/reload`, then check the companion’s **Last sync** line. Without a companion,
+  someone in your group or guild needs one.
+- **Online, no score:** the run may be over the season’s rules (level range, route). The run page says why.
+
+More help: [Troubleshooting](/guide/troubleshooting/) · [Install the addon](/guide/install/)

@@ -1,13 +1,13 @@
 # 9.5.10 release acceptance
 
-Status: published 3 December 2026 (Microsoft Store not yet submitted).
+Status: published 3 December 2026 (Microsoft Store 9.5.10.0 in certification).
 
 | Provider | State |
 | --- | --- |
 | GitHub | v9.5.10 published (tag 931fd33c). |
 | Installer | server and R2 mirror, sha256 65afdc3b…. |
 | CurseForge | uploaded 3 December 2026 (Guilded file 10003867, Guilded Dungeons file 10003872), in review; the website points at the 9.5.9 files until approval. |
-| Microsoft Store | 9.5.10.0 package built and verified, not yet submitted (Claude in Chrome was not connected). |
+| Microsoft Store | 9.5.10.0 submitted 3 December 2026 (Submission 28, in certification, publishes on pass). |
 | Bot | live 9.5.10 (f55f8722), no migration. |
 
 ## Checks owed

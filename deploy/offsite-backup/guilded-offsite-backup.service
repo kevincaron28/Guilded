@@ -9,6 +9,8 @@ User=guilded
 EnvironmentFile=/opt/guilded/.env.local
 EnvironmentFile=/etc/guilded-backup.env
 WorkingDirectory=/opt/guilded
+# /var/lib/guilded-backup/last-success: the time of the last finished backup, published as backupAt by the bot's /health.
+StateDirectory=guilded-backup
 ExecStart=/usr/bin/node scripts/offsite-backup.mjs backup
 # Yield to the bot on the small server; a dump is a streamed, low-memory job.
 Nice=19

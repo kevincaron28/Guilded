@@ -39,10 +39,10 @@
       "GuildedDungeons-v9.5.10-forever.zip": "0fff859a210c8c178c451f576656b049ceade7547eb3056f49708b17550622e5"
     },
     "microsoftStore": {
-      "version": "9.4.1",
-      "packageVersion": "9.4.1.0",
+      "version": "9.5.8",
+      "packageVersion": "9.5.8.0",
       "url": "https://apps.microsoft.com/detail/9N680XX3QFL9",
-      "verifiedAt": "2026-11-18"
+      "verifiedAt": "2026-11-30"
     }
   }
 }

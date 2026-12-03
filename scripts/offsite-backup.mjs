@@ -81,6 +81,17 @@ async function report(text) {
   } catch (error) { console.error(`Discord report failed: ${error.message}`); }
 }
 
+/** Where the last-success times go: systemd's StateDirectory= (/var/lib/guilded-backup), read by the bot's /health. */
+export const HEARTBEAT_FILES = { backup: "last-success", restoreTest: "last-restore-test" };
+export const heartbeatDirectory = () => optional("STATE_DIRECTORY") ?? optional("BACKUP_STATE_DIR");
+
+/** Records one success as an ISO time. A missing directory or a write error never fails the backup itself. */
+export function writeHeartbeat(name, now = new Date(), directory = heartbeatDirectory()) {
+  if (!directory) return false;
+  try { mkdirSync(directory, { recursive: true }); writeFileSync(join(directory, HEARTBEAT_FILES[name]), `${now.toISOString()}\n`); return true; }
+  catch (error) { console.error(`Could not record the ${name} time: ${error.message}`); return false; }
+}
+
 const workdir = () => mkdtempSync(join(optional("BACKUP_WORKDIR") ?? tmpdir(), "guilded-backup-"));
 const pem = (path) => readFileSync(path, "utf8");
 
@@ -105,6 +116,7 @@ export async function backup(now = new Date()) {
     if (!(await r2.exists(monthlyKey(month)))) { await r2.copy(key, monthlyKey(month)); await r2.copy(manifestKeyFor(key), manifestKeyFor(monthlyKey(month))); }
     const doomed = retentionDeletes(await r2.list(""));
     for (const old of doomed) await r2.delete(old);
+    writeHeartbeat("backup", new Date());
     console.log(JSON.stringify({ stored: key, encryptedBytes: manifest.encryptedBytes, recipients: sealed.keyIds.length, pruned: doomed.length }));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
@@ -139,6 +151,8 @@ export async function restoreTest() {
       const restored = countTables(scratch);
       const problems = compareCounts(manifest, restored);
       if (problems.length) throw new Error(`row counts differ: ${problems.join("; ")}`);
+      // Only a real restore counts: a checksum-only run (no restore-test key) leaves the time unchanged.
+      writeHeartbeat("restoreTest", new Date());
       await report(`🟢 Backup restore test passed: ${latest} (${(manifest.encryptedBytes / 1048576).toFixed(1)} MB encrypted) restored into a scratch database and ${COUNTED_TABLES.length} tables match their row counts (${COUNTED_TABLES.map((t) => `${t} ${restored[t]}`).join(", ")}).`);
       return { restored: true, restoredCounts: restored };
     } finally {

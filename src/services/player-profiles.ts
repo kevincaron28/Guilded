@@ -25,6 +25,11 @@ export interface ProfileStore {
 // Server-side limits for /players/: one fixed page size and short filter texts.
 export const PAGE_SIZE = 24;
 const TEXT_MAX = 40;
+/** The /players/ page's meta description (it was the bare word "Players"): under 160 characters for search results. */
+export const PLAYERS_DESCRIPTION = {
+  en: "Find WoW Forever players on Guilded: public character profiles with class, role, realm, guild, dungeon runs and season scores.",
+  fr: "Trouvez des joueurs WoW Forever sur Guilded : profils publics avec classe, rôle, royaume, guilde, donjons et scores de saison."
+} as const;
 
 export function readPlayerFilters(query: URLSearchParams, edition: string): PlayerFilters {
   const text = (name: string) => (query.get(name) ?? "").trim().slice(0, TEXT_MAX);
@@ -174,7 +179,8 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
         + form
         + (shown.length ? `<div class="cards">${shown.map(card).join("")}</div>` : `<p class="muted">${t("No player matches these filters.", "Aucun joueur ne correspond à ces filtres.")}</p>`)
         + `<p>${after ? `<a href="${link("/players/", lang, keep)}">${t("First page", "Première page")}</a> ` : ""}`
-        + (rows.length > PAGE_SIZE ? `<a href="${link("/players/", lang, { ...keep, after: encodeCursor(shown[shown.length - 1]!) })}">${t("Next", "Suivant")}</a>` : "") + "</p>");
+        + (rows.length > PAGE_SIZE ? `<a href="${link("/players/", lang, { ...keep, after: encodeCursor(shown[shown.length - 1]!) })}">${t("Next", "Suivant")}</a>` : "") + "</p>",
+        { description: PLAYERS_DESCRIPTION[lang] });
     }
     const match = /^\/players\/([a-z0-9]{20,40})\/?$/.exec(target);
     if (!match) return null;

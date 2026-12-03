@@ -166,7 +166,7 @@ export function levelView(board: LevelBoard, filters: LevelFilters) {
 const levelParams = (filters: LevelFilters, page = 1): Record<string, string | null> => ({
   class: filters.className, guild: filters.guild, q: filters.q?.trim() || null, source: filters.armory ? "armory" : null, page: page > 1 ? String(page) : null });
 
-const LEVELS_CSS = `<style>.levels-legend{font-size:14px}.levels-legend .tag{margin:0 2px}.levels-search{display:flex;gap:8px;margin:12px 0;max-width:420px}.levels-search input{flex:1;min-width:0}.levels-pages{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}</style>`;
+const LEVELS_CSS = `<style>.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tabs a{border:1px solid var(--line);border-radius:6px;padding:4px 12px;text-decoration:none}.tabs a.on{background:var(--gold);color:#111;border-color:var(--gold)}.levels-legend{font-size:14px}.levels-legend .tag{margin:0 2px}.levels-search{display:flex;gap:8px;margin:12px 0;max-width:420px}.levels-search input{flex:1;min-width:0}.levels-pages{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}</style>`;
 
 export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "lang">, filters: LevelFilters): string {
   const { t, lang } = ctx;
@@ -177,7 +177,7 @@ export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "l
     + `<p class="muted">${view.armory
       ? t("Players seen through Guilded come first, then Blizzard's guild rosters: members nobody has linked yet, and guilds that do not use Guilded.", "Les joueurs vus par Guilded sont en premier, puis les listes de guilde de Blizzard : les membres que personne n'a encore liés et les guildes qui n'utilisent pas Guilded.")
       : t("Characters of the guilds that share their pages, by level, as linked by their owners or seen in game by the guild's own addons.", "Les personnages des guildes qui partagent leurs pages, par niveau, liés par leur propriétaire ou vus dans le jeu par les addons de la guilde.")}</p>`
-    + `<div class="kpis"><span><b>${number(view.rows.length)}</b> ${t("characters", "personnages")}</span><span><b>${number(view.at60)}</b> ${t("at level 60", "au niveau 60")}</span><span><b>${number(view.guilds)}</b> ${t("guilds", "guildes")}</span></div>`;
+    + `<div class="kpis"><span><b>${number(view.rows.length)}</b> ${t("characters", "personnages")}</span><span><b>${number(view.at60)}</b> ${t("at level 60", "au niveau 60")}</span><span><b>${number(view.guilds)}</b> ${view.guilds === 1 ? t("guild", "guilde") : t("guilds", "guildes")}</span></div>`;
   if (!board.rows.length) {
     return body + `<div class="notice">${t("No level is known yet. A guild appears here once one of its members runs the Guilded addon, or once Blizzard's roster of the guild is read.", "Aucun niveau n'est encore connu. Une guilde apparaît ici dès qu'un de ses membres utilise l'addon Guilded, ou dès que la liste de guilde de Blizzard est lue.")}</div>`;
   }

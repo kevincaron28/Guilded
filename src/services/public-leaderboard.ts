@@ -654,7 +654,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
   };
 }
 
-const PAGE_CSS = `<style>${EMBLEM_CSS}.advanced-filters>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}.advanced-filters[open]>summary{margin-bottom:8px}details.rules{margin:0 0 20px}details.rules>summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--gold)}details.rules p{margin-top:4px}.empty-cta{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px}.empty-cta p{margin:0 0 6px}.c-warrior{color:#c69b6d}.c-paladin{color:#f48cba}.c-hunter{color:#aad372}.c-rogue{color:#fff468}.c-priest{color:#fff}.c-shaman{color:#2a8cff}
+const PAGE_CSS = `<style>${EMBLEM_CSS}.advanced-filters>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}.advanced-filters[open]>summary{margin-bottom:8px}details.rules{margin:0 0 20px}details.rules>summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--gold)}details.rules p{margin-top:4px}.empty-cta{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px}.empty-cta p{margin:0 0 6px}.join-cta{margin-top:40px}.c-warrior{color:#c69b6d}.c-paladin{color:#f48cba}.c-hunter{color:#aad372}.c-rogue{color:#fff468}.c-priest{color:#fff}.c-shaman{color:#2a8cff}
 .c-mage{color:#3fc7eb}.c-warlock{color:#8788ee}.c-druid{color:#ff7c0a}.c-deathknight{color:#c41e3a}.c-monk{color:#00ff98}.c-demonhunter{color:#a330c9}.c-evoker{color:#33937f}
 a.char{text-decoration:none;font-weight:600}.score{font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted)}
 .badge.ok{border-color:#4f7a4a;color:#9fd49a}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tabs a{border:1px solid var(--line);border-radius:6px;padding:4px 12px;text-decoration:none}.tabs a.on{background:var(--gold);color:#111;border-color:var(--gold)}
@@ -751,8 +751,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
 
   const time = (seconds: number) => formatDuration(seconds);
   const date = (value: Date) => value.toISOString().slice(0, 10);
+  // "WoW Forever" (or "Forever") stands in for a realm the game left blank: it is the only game, so it says nothing next to a name.
+  const shownRealm = (realm: string | null | undefined): boolean => Boolean(realm) && !/^(wow )?forever$/i.test(realm!.trim());
   const who = (ctx: WebContext, player: LeaderPlayer) => player.hidden ? `<span class="char c-${classSlug(player.className)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`
-    + (player.realm ? ` <span class="tag">${escapeHtml(player.realm)}</span>` : "");
+    + (shownRealm(player.realm) ? ` <span class="tag">${escapeHtml(player.realm!)}</span>` : "");
   const party = (ctx: WebContext, run: LeaderRun) => run.players.map((player) => player.hidden ? `<span class="c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${escapeHtml(player.displayName || player.character)}</a>`).join(", ");
   const bracketName = (ctx: WebContext, key: string) => key === "60" ? ctx.t("Level 60", "Niveau 60") : `${ctx.t("Levels", "Niveaux")} ${key.replace("-", "–")}`;
   const periodName = (ctx: WebContext, period: PublicPeriod) => ctx.t(period.label, period.labelFr);
@@ -807,7 +809,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       .sort((a, b) => b.s.points - a.s.points || a.run.durationSec - b.run.durationSec).slice(0, limit);
     if (!rated.length) return `<div class="empty-cta"><p><strong>${t("No rated standard dungeon run this week yet. Be the first on the board.", "Aucun essai de donjon standard classé cette semaine. Soyez le premier au classement.")}</strong></p>`
       + `<p class="muted">${t("Install Guilded Dungeons and clear a dungeon with your group. Your run reaches this board when your companion, or the companion of anyone in your group, sends it.", "Installez Guilded Dungeons et terminez un donjon en groupe. Votre essai arrive ici quand votre compagnon, ou celui d'un membre de votre groupe, l'envoie.")} `
-      + `<a href="${link("/editions/", ctx.lang)}">${t("Download", "Télécharger")}</a> · <a href="/docs/DUNGEONS_GUIDE.html${ctx.lang === "fr" ? "#fr" : ""}">${t("How it works", "Comment ça marche")}</a></p></div>`;
+      + `<a href="${link("/download/", ctx.lang)}">${t("Download", "Télécharger")}</a> · <a href="${link("/guide/dungeons/", ctx.lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
     return table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Time", "Temps"), t("Score", "Score"), t("Party", "Groupe"), ""],
       rated.map(({ run, s }) => `<tr><td>${escapeHtml(localDungeonName(run, ctx.lang))}</td><td>${escapeHtml(bracketName(ctx, s.bracket))}</td><td class="num">${time(run.durationSec)}</td>`
         + `<td class="num score">${s.points}${s.penaltyPercent ? ` <span class="tag">−${s.penaltyPercent}%</span>` : ""}</td><td>${party(ctx, run)}</td><td></td></tr>`), [2, 3]);
@@ -1419,7 +1421,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       return kit.page(200, name, `<h1>${escapeHtml(name)}</h1><p>${t("Which character?", "Quel personnage ?")}</p><ul>${items}</ul>`, { noindex: true });
     }
     const duelSide: DuelSide | null = [...sidesFound.values()][0] ?? null;
-    const title = `${me?.displayName || me?.character || duelSide?.name || name}${realm ? `-${realm}` : duelSide?.realm ? `-${duelSide.realm}` : ""}`;
+    const shown = shownRealm(realm) ? realm : shownRealm(duelSide?.realm) ? duelSide!.realm : null;
+    // The address keeps the realm, as before; only the heading drops the placeholder one.
+    const addressName = `${me?.displayName || me?.character || duelSide?.name || name}${realm ? `-${realm}` : duelSide?.realm ? `-${duelSide.realm}` : ""}`;
+    const title = `${me?.displayName || me?.character || duelSide?.name || name}${shown ? `-${shown}` : ""}`;
     const seasons = await seasonsNow();
     const inPeriod = (p: PublicPeriod) => runs.filter((run) => (!p.from || run.endedAt >= p.from) && (!p.to || run.endedAt < p.to));
     const mine = (rows: ScoreRow[]) => rows.filter((row) => isMe(row.player));
@@ -1533,7 +1538,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + `<h2>${t("Score history", "Historique du score")}</h2>` + (history.length
           ? table([t("Season", "Saison"), t("Levels", "Niveaux"), t("Score", "Score"), ""], history.flatMap((h) => h.rows.map((row) => `<tr><td>${escapeHtml(periodName(ctx, h.p))}</td><td>${escapeHtml(bracketName(ctx, row.bracket))}</td><td class="num score">${row.points}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * row.points / top)}%"></div></td></tr>`)), [2])
           : `<p class="muted">${t("No rated season yet.", "Aucune saison classée.")}</p>`)
-        : emptyPage(t("No public run yet", "Aucun essai public"), [t("No public run for this character yet.", "Aucun essai public pour ce personnage.")], "notfound") + duelPanel + pvpPanel);
+        : emptyPage(t("No public run yet", "Aucun essai public"), [t("No public run for this character yet.", "Aucun essai public pour ce personnage.")], "notfound") + duelPanel + pvpPanel)
+      + `<div class="empty-cta join-cta"><p><strong>${t("Want your own page like this one?", "Vous voulez votre propre page comme celle-ci ?")}</strong></p>`
+      + `<p class="muted">${t("Install the free Guilded addon and clear a dungeon with your group: your runs, scores and duels appear here.", "Installez l'addon gratuit Guilded et terminez un donjon en groupe : vos essais, vos scores et vos duels apparaissent ici.")} `
+      + `<a href="${link("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a> · <a href="${link("/guide/dungeons/", lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
     // The link preview leads with this season's score per bracket, so a pasted link shows it.
     const scoreLine = current.map((row) => `${row.points} (${bracketName(ctx, row.bracket)})`).join(", ");
     const shownName = me?.displayName || me?.character || duelSide?.name || name;
@@ -1543,7 +1551,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       ? t(`${shownName}${classWords ? `, ${classWords}` : ""}: dungeon score ${scoreLine}${topRun ? `, best clear ${localDungeonName(topRun, lang)} in ${time(topRun.durationSec)}` : ""}. WoW Forever leaderboards on Guilded.`,
         `${shownName}${classWords ? `, ${classWords}` : ""} : score de donjon ${scoreLine}${topRun ? `, meilleur essai ${localDungeonName(topRun, lang)} en ${time(topRun.durationSec)}` : ""}. Classements WoW Forever sur Guilded.`)
       : t(`${shownName}${classWords ? `, ${classWords}` : ""}: dungeon score and times on Guilded's public WoW Forever leaderboards.`, `${shownName}${classWords ? `, ${classWords}` : ""} : score et temps de donjon sur les classements publics WoW Forever de Guilded.`);
-    const characterUrl = publicUrl(`/leaderboards/character/${encodeURIComponent(me ? [me.character, me.realm].join("-") : title)}`, currentEdition());
+    const characterUrl = publicUrl(`/leaderboards/character/${encodeURIComponent(me ? [me.character, me.realm].join("-") : addressName)}`, currentEdition());
     const documentTitle = seoTitle(shownName, classWords ? t(`${classWords}, WoW Forever dungeon score`, `${classWords}, score de donjon WoW Forever`) : t("WoW Forever dungeon score", "score de donjon WoW Forever"));
     const jsonLd = runs.length ? ldGraph({ "@type": "ProfilePage", url: characterUrl, name: documentTitle, ...(runs[0] ? { dateModified: runs[0].endedAt.toISOString() } : {}),
       mainEntity: { "@type": "Person", name: shownName, description, url: characterUrl, ...(classWords ? { jobTitle: classWords } : {}) } },

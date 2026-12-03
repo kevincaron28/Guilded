@@ -25,7 +25,7 @@ export function editionCards({ hubs = false } = {}) {
   return `<div class="edition-grid${hubs ? ' edition-chooser' : ''}">${WOW_EDITIONS.map(edition => {
     const featured = hubs && edition.id === 'forever';
     const action = hubs ? text('Leaderboard, guilds & download', 'Classement, guildes et téléchargement') : text('Addons & setup', 'Addons et installation');
-    return `<a class="edition-card edition-${edition.id}${featured ? ' featured' : ''}" href="${hubs ? hubHref(edition) : pageHref(edition)}">${featured ? `<span class="edition-badge">${text('Live since 4 November', 'En ligne depuis le 4 novembre')}</span>` : ''}<span class="edition-family">${pair(edition.family)}</span><h3>${pair(edition.label)}</h3><p>${pair(edition.summary)}</p><span class="edition-card-action">${action} <span aria-hidden="true">→</span></span></a>`;
+    return `<a class="edition-card edition-${edition.id}${featured ? ' featured' : ''}" href="${hubs ? hubHref(edition) : pageHref(edition)}">${featured ? `<span class="edition-badge">${text('Live now', 'En ligne')}</span>` : ''}<span class="edition-family">${pair(edition.family)}</span><h3>${pair(edition.label)}</h3><p>${pair(edition.summary)}</p><span class="edition-card-action">${action} <span aria-hidden="true">→</span></span></a>`;
   }).join('')}</div>`;
 }
 

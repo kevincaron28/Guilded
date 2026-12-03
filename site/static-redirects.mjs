@@ -10,8 +10,6 @@ export const GUIDE_REDIRECTS = {
   "/editions/": "/download/",
   "/start": "/guide/start/",
   "/start/": "/guide/start/",
-  "/features": "/",
-  "/features/": "/",
   "/officers": "/guide/officers/",
   "/officers/": "/guide/officers/",
   "/guides/install": "/guide/install/",

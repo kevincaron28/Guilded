@@ -104,9 +104,9 @@ describe("dungeonPosts", () => {
     const run = result({ runRef: "SIM-1790000000-abcde", guildRecord: true, previousGuildBest: 1500, personalRecords: [{ character: "Kev", previous: 1500, now: 1300 }, { character: "Bob", previous: 1, now: 0 }], unlinked: ["Bob"] });
     const embed = dungeonPosts(summary(run), "fr")[0]!.embed.toJSON();
     expect(embed.title).toBe("✅ [TEST] Deadmines (Normal)");
-    expect(embed.description).toContain("record de guilde dans **[TEST] Deadmines (Normal)**");
+    expect(embed.description).toMatch(/record[^\n]*\*\*\[TEST\] Deadmines \(Normal\)\*\*|\*\*\[TEST\] Deadmines \(Normal\)\*\*[^\n]*record/i);
     expect(embed.description).toMatch(/25:00 → \*\*21:40\*\*/);
-    expect(embed.description).toMatch(/record personnel (?:pour|dans)[^\n]*Kev/i);
+    expect(embed.description).toMatch(/⭐[^\n]*Kev/);
     expect(embed.description).not.toContain("Kev, Bob");
   });
 });

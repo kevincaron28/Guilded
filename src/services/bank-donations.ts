@@ -107,7 +107,7 @@ export interface QueuedDonor { actors: string[]; total: DonorTotal; userId: stri
 function donationPayload(lang: Lang, channelId: string, donors: readonly QueuedDonor[], past = false) {
   const one = donors.length === 1 ? donors[0]! : null;
   // The mention shows the member without pinging anyone (mentionUsers is empty).
-  const text = one ? donationText(one.userId ? `<@${one.userId}>` : `**${one.total.name}**`, lang, past) : combinedDonationText(donors.map((d) => `**${d.total.name}**`), lang);
+  const text = one ? donationText(one.userId ? `<@${one.userId}>` : `**${one.total.name}**`, lang, past, JSON.stringify(one.total)) : combinedDonationText(donors.map((d) => `**${d.total.name}**`), lang);
   const card = one ? donationCard(lang, one.total, past) : combinedDonationCard(lang, donors.map((d) => d.total));
   return JSON.parse(JSON.stringify({ channelId, message: { content: text }, card, cardOnly: { content: text, embeds: [textlessEmbed(0xd4af37)] },
     donors, lang, past, ...(one?.userId ? { donorUserId: one.userId } : {}) })) as Record<string, string | number | boolean | object>;

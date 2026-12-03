@@ -68,7 +68,7 @@ describe("promotion congratulations", () => {
     expect(await postPromotionCongrats(back.db, guild, "g1", [promo], new Date("2026-12-20T10:00:00Z"))).toBe(1);
   });
   it("words it in English too", () => {
-    expect(promotionCongratsText("<@1>", "Member", "en")).toBe("🎉 Congratulations to <@1> on their promotion to **Member**!");
+    expect(promotionCongratsText("<@1>", "Member", "en")).toMatch(/^🎉 .*<@1>.*\*\*Member\*\*/);
     expect(promotionCongratsText("<@1>", "Co-GM", "fr")).toMatch(/<@1>.*\*\*Co-GM\*\*/);
   });
   it("maps rank names to tiers, unknown ones to neutral", () => {

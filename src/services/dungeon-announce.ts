@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from "discord.js";
-import { quebecLine } from "./fr-quebec-voice.js";
+import { cheerLine } from "./cheer-lines.js";
 import { t, type Lang } from "../i18n.js";
 import { achievementName } from "./dungeon-achievements.js";
 import { highlightHeadline, highlightText } from "./dungeon-records.js";
@@ -11,11 +11,10 @@ import type { ScoreCard } from "./score-card.js";
 import { recordItems } from "./record-card.js";
 
 /** Button on a run post: shows the boss chronology to whoever asks, privately. */
-/** A record line: French rotates in the gang voice (stable per dungeon and time), English keeps its fixed text. */
+/** A record line, rotating and stable per dungeon and time. */
 function recordLine(lang: Lang, kind: "guildRecord" | "personalBest", run: Parameters<typeof runLabel>[0], vars: Record<string, string>): string {
   const dungeon = runLabel(run, lang);
-  if (lang === "fr") return quebecLine(kind, `${dungeon}:${vars["now"] ?? vars["names"] ?? ""}`, { dungeon, ...vars });
-  return t(lang, kind === "guildRecord" ? "dungeon.post.guildRecord" : "dungeon.post.personal", { dungeon, ...vars });
+  return cheerLine(lang, kind, `${dungeon}:${vars["now"] ?? vars["names"] ?? ""}`, { dungeon, ...vars });
 }
 
 export const DUNGEON_TIMELINE_PREFIX = "dgtl:";

@@ -232,7 +232,7 @@ describe("Hall of Fame", () => {
 
   it("posts one permanent message with the order number, class, race, date, days in guild, professions and member", () => {
     const json = hallEmbed({ order: 7, name: "Aria Stone", className: "Mage", race: "Human", reachedAt: new Date("2026-11-11T00:00:00Z"), firstSeenAt: new Date("2026-11-04T00:00:00Z"), professions: "Mining 300", memberDiscordId: "42" }, "en", "g1", "aria stone").toJSON();
-    expect(json.title).toBe("🏆 #7 to reach 60");
+    expect(json.title).toContain("🏆 #7 to reach 60");
     expect(json.description).toContain("Mage Human");
     expect(json.description).toContain("7 days after first being seen");
     expect(json.description).toContain("Mining 300");

@@ -322,7 +322,8 @@ describe("hall of fame extras", () => {
     await advanceCommunityHonors(database, "guild", now, async () => new Map([[mvp, "Bubble bubble"]]));
     const payload = (jobs[0]!["create"] as { payload: { mentionUsers: string[]; message: { content: string } } }).payload;
     expect(payload.mentionUsers).toEqual([mvp]);
-    expect(payload.message.content).toBe(`⭐ Congratulations **Bubble bubble** (<@${mvp}>)!`);
+    expect(payload.message.content).toMatch(/^⭐ /);
+    expect(payload.message.content).toContain(`**Bubble bubble** (<@${mvp}>)`);
 
     const quiet: Row = { ...honors, week: "2026-09-21", pingMvp: false };
     const off = fakeDatabase(quiet, { points: [{ userId: mvp, kind: "AWARD", amount: 40 }], ended: { id: "sept" } });

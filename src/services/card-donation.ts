@@ -1,3 +1,4 @@
+import { cheerLine } from "./cheer-lines.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -134,10 +135,9 @@ export function combinedDonationCard(lang: Lang, donors: readonly DonorTotal[]):
   return { title: kicker, subtitle: `${name} · ${thanks}`, stats: [], footer: FOOTER[lang], donation: { kicker, name, thanks, lines, combined: true } };
 }
 
-/** The post's text line, server language. `who` is a mention or a bold name. */
-export function donationText(who: string, lang: Lang, past = false): string {
-  if (past) return t(lang, `🎁 Thank you ${who} for everything you have given the guild bank!`, `🎁 Merci ${who} pour tout ce que tu as donné à la banque de guilde !`);
-  return t(lang, `🎁 Thank you ${who} for your donation to the guild bank!`, `🎁 Merci ${who} pour ton don à la banque de guilde !`);
+/** The post's text line, server language. `who` is a mention or a bold name; `key` names the donation (it keeps its line). */
+export function donationText(who: string, lang: Lang, past = false, key = who): string {
+  return cheerLine(lang, past ? "donationPast" : "donation", key, { who });
 }
 
 // ---------------------------------------------------------------------------------------------

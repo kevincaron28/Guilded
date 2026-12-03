@@ -2,7 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type Button
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
-import { quebecLine } from "./fr-quebec-voice.js";
+import { cheerLine } from "./cheer-lines.js";
 import { notifyInviters } from "./invite-notify.js";
 import { DONE_BUTTON, requestInviteRow, submitInviteRequest, withWhoTip } from "./invite-request.js";
 import { extractInviteName, isFiller } from "./invite-name.js";
@@ -16,9 +16,9 @@ import { foldKey, knownRealms, stripRealm, markInvitedByMessage, markInvitedByNa
 // intent (MESSAGE_CONTENT_INTENT=true): without it the channel is simply not watched.
 
 const DOUBLE_BREAK = String.fromCharCode(10, 10);
-/** The note that replaces the "please invite" message once the member is in the guild (French rotates in the gang voice). */
+/** The note that replaces the "please invite" message once the member is in the guild. */
 function inviteDoneNote(lang: Lang, row: { id: string; displayName: string }): string {
-  return lang === "fr" ? quebecLine("joined", row.id, { name: row.displayName }) : t(lang, "invite.done.note", { name: row.displayName });
+  return cheerLine(lang, "joined", row.id, { name: row.displayName });
 }
 
 export { SEEN };

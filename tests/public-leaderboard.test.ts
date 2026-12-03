@@ -284,7 +284,7 @@ describe("leaderboard and personal pages", () => {
       expect(after).toContain("at least 3 players");
       expect(after).toContain("5% shorter");
       expect(after).not.toContain("Season 2 starts");
-      expect(after).not.toContain('id="season-2"');
+      expect(after).not.toContain('id="season2"');
       expect(after).not.toContain("of the score per level");
     });
   });

@@ -23,7 +23,7 @@ export function season2Banner(lang: Lang, upcoming: UpcomingSeason2 | null, link
   const t = (en: string, fr: string) => (lang === "fr" ? fr : en);
   const day = season2Day(upcoming.start, lang);
   const more = [
-    ...(links.scoring ? [`<a href="${link("/leaderboards/scoring/", lang)}#season-2">${t("What changes in the scores", "Ce qui change dans les scores")}</a>`] : []),
+    ...(links.scoring ? [`<a href="${link("/leaderboards/scoring/", lang)}#season2">${t("What changes in the scores", "Ce qui change dans les scores")}</a>`] : []),
     `<a href="${link("/leaderboards/raids/", lang)}">${t("The first raids", "Les premiers raids")}</a>`
   ].join(" · ");
   return `<div class="notice season-2"><strong>${escapeHtml(t(`Season 2 starts ${day}`, `La saison 2 commence le ${day}`))}</strong><br>${escapeHtml(utcDateTime(upcoming.start, lang))}${t(", the day the first raids open.", ", le jour de l'ouverture des premiers raids.")} ${more}</div>`;

@@ -2105,7 +2105,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   function season2Section(ctx: WebContext, upcoming: NonNullable<ReturnType<typeof upcomingSeason2>>): string {
     const { t, lang } = ctx;
     const day = season2Day(upcoming.start, lang);
-    const title = `<h2 id="season-2">${escapeHtml(t(`Season 2, from ${day}`, `La saison 2, dès le ${day}`))}</h2>`;
+    const title = `<h2 id="season2">${escapeHtml(t(`Season 2, from ${day}`, `La saison 2, dès le ${day}`))}</h2>`;
     const rules = upcoming.window?.rules?.rules;
     if (!rules) return title + `<p>${t("Season 2's rules and target times appear here once the season is scheduled.", "Les règles et les temps cibles de la saison 2 apparaîtront ici dès que la saison sera programmée.")}</p>`;
     const list = scoringRuleItems(ctx, rules);

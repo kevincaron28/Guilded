@@ -7,6 +7,7 @@ import { useBack } from "../useBack";
 import { LastUpdated, RetryCard, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
 import { Characters, Raids, Reserves } from "./GuildParts";
+import { ReminderOffer } from "./ReminderOffer";
 import { CraftScreen } from "./CraftScreen";
 import { FeedScreen } from "./FeedScreen";
 import { MapScreen } from "./MapScreen";
@@ -60,7 +61,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
-      : <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid } : {})} />) : null}
+      : <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview}
+        offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid } : {})} />) : null}
     {(manage?.raidLeader || hub?.raidLeader) ? <Text style={common.note}>{t(lang, "leaderNote")}</Text> : null}
   </Screen>;
 }

@@ -2,7 +2,7 @@ import { RaidAnswer } from "./RaidAnswer";
 import { ReserveForm } from "./ReserveForm";
 import type { Session } from "../storage";
 import { signable, type Choice, type MySignup, type RaidRoleName } from "../signups";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { discordEventLink, withMine, type CoreBoard, type HubView, type ManageView, type StandingsView } from "../api";
 import { classLabel, formatPr, formatWhen, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
@@ -69,10 +69,12 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   </>;
 }
 
-export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, preview = false }: {
+export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, offerRaidId, offer, preview = false }: {
   lang: Lang; hub: HubView | null; manage: ManageView | null; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
+  /** The reminder offer, shown under the raid just answered "I'm in". */
+  offerRaidId?: string | null; offer?: ReactNode;
 }) {
   // Only bot-made raids have a sign-up list; the sample guild answers on the phone itself.
   const answerable = (id: string) => Boolean(onAnswer) && (preview || signable(id));
@@ -96,6 +98,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
         {onAnswer && answerable(next.id) ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} /> : null}
+        {offerRaidId === next.id ? offer : null}
       </>}
     </View>
     <Text style={common.label}>{t(lang, "upcoming")}</Text>
@@ -106,6 +109,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
           <Text style={common.body}>{raid.title}</Text>
           <Text style={common.muted}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
           {onAnswer && answerable(raid.id) && raid.id !== next?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
+          {offerRaidId === raid.id && raid.id !== next?.id ? offer : null}
         </View>
         {link ? <Pressable onPress={() => void Linking.openURL(link).catch(() => {})} accessibilityRole="link" style={common.textButton}><Text style={common.textButtonLabel}>{t(lang, "openDiscord")}</Text></Pressable> : null}
       </View>;

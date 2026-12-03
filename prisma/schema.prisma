@@ -487,6 +487,9 @@ model Member {
   // Track M: the member turned off sharing their map position with the guild on the phone map
   // (their stored positions were deleted then; uploads keep none while this is true).
   mapShareOff Boolean @default(false)
+  // The class picked on a raid sign-up by a member with no saved character (never a Character row: it has no name or
+  // realm). Used only for their sign-ups while they have none.
+  signupClass String?
   mapSightings GuildMapSighting[]
   helpCalls GuildHelpCall[]
   achievements MemberAchievement[]
@@ -3808,6 +3811,30 @@ model GuildBankGold {
   money   BigInt
 
   @@unique([guildId, at])
+}
+
+// 3 December 2026 audit: bank data uploaded by someone who is not an officer waits here until an officer approves or
+// refuses it (services/guild-bank-hold.ts). One row per reporter, replaced by their newer uploads.
+model GuildBankHold {
+  id             String    @id @default(cuid())
+  guildId        String
+  // Member id, or the upload's account when no member is linked.
+  reporterKey    String
+  reportedById   String?
+  pending        Boolean   @default(true)
+  // Only what is not stored yet, in the addon's own shape (guild-bank.ts BankUpload).
+  payload        Json
+  digest         String
+  // Goes up when what is waiting changes, so a button never approves lines the officer did not see.
+  revision       Int       @default(1)
+  receivedAt     DateTime
+  // Entries older than the last refusal are not asked about again.
+  rejectedBefore DateTime?
+  decidedBy      String?
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([guildId, reporterKey])
+  @@index([guildId, pending])
 }
 
 // The game's guild bank logs. The game gives ages in hours, so the same line read by two members

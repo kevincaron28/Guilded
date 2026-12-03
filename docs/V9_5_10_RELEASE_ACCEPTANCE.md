@@ -1,14 +1,14 @@
 # 9.5.10 release acceptance
 
-Status: prepared 2 December 2026.
+Status: published 3 December 2026 (Microsoft Store not yet submitted).
 
 | Provider | State |
 | --- | --- |
-| GitHub | pending |
-| Installer | pending |
-| CurseForge | pending |
-| Microsoft Store | pending: 9.5.10.0 (companion changed). |
-| Bot | pending (the bot changes since 9.5.9 are already live). |
+| GitHub | v9.5.10 published (tag 931fd33c). |
+| Installer | server and R2 mirror, sha256 65afdc3b…. |
+| CurseForge | uploaded 3 December 2026 (Guilded file 10003867, Guilded Dungeons file 10003872), in review; the website points at the 9.5.9 files until approval. |
+| Microsoft Store | 9.5.10.0 package built and verified, not yet submitted (Claude in Chrome was not connected). |
+| Bot | live 9.5.10 (f55f8722), no migration. |
 
 ## Checks owed
 

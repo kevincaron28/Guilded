@@ -1,9 +1,9 @@
 <section class="community-hero companion-hero" aria-labelledby="companion-title">
 <p class="eyebrow">COMPANION · WINDOWS</p>
 <h1 id="companion-title">Get the Guilded <em>companion.</em></h1>
-<p>A small free Windows app that sends your addon's saved data to Discord and the website, and brings standings back to the game.</p>
-<div class="actions"><a class="button" href="{{COMPANION_DIRECT_URL}}">Download for Windows <span aria-hidden="true">↓</span></a><a class="button secondary" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store <span aria-hidden="true">↗</span></a></div>
-<p class="micro">Free · Windows 10 and 11 · about 120 MB · updates itself</p>
+<p>A small free Windows app that sends your addon's saved data to Discord and the website, and, once you sign in with Discord, brings standings back to the game.</p>
+<div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommended) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Download for Windows <span aria-hidden="true">↓</span></a></div>
+<p class="micro">Free · Windows 10 and 11 · Store first: it is listed there as <strong>Guild Sync Companion</strong> · direct download about 120 MB · updates itself</p>
 </section>
 
 <h2 id="android">Android app</h2>
@@ -24,11 +24,11 @@ The companion works on **Windows only**. There is no Mac or Linux version and no
 
 ## Sync with Discord in 3 steps
 
-1. **Download.** [Download for Windows]({{COMPANION_DIRECT_URL}}), or search **Guild Sync Companion** in the Microsoft Store (the Store lists the companion under that name). The link always gives the newest version.
-2. **Run it.** Open the file you downloaded. Windows may say it "protected your PC": choose **More info → Run anyway** (the installer is free and not code-signed). There is nothing to choose: it installs and opens the companion by itself.
+1. **Get it, Store first.** [Install it from the Microsoft Store](https://apps.microsoft.com/detail/9N680XX3QFL9), where it is listed as **Guild Sync Companion**: it is Store-signed, so Windows shows no warning. No Store on this PC? [Download for Windows]({{COMPANION_DIRECT_URL}}) instead; that link always gives the newest version.
+2. **Run it.** Open the app (or the file you downloaded). For the direct download only, Windows may say it "protected your PC": choose **More info → Run anyway** (the installer is free and not code-signed). There is nothing to choose: it installs and opens the companion by itself.
 3. **Keep it open.** It starts with Windows and lives in the tray. The companion finds World of Warcraft on any drive, installs or updates the Guilded addon, and picks your guild's Discord server from your in-game guild. After your next `/reload` in WoW (or when you log out) it syncs by itself.
 
-**Signing in with Discord is optional.** Until you sign in, your characters are shown as reported by your PC; press **Sign in with Discord** in the companion to confirm them and unlock Discord messages.
+**Signing in with Discord is optional.** Until you sign in, your characters are shown as reported by your PC; press **Sign in with Discord** in the companion to confirm them and unlock Discord messages. **Standings inside the game also need the sign-in:** without it your data is sent, but nothing comes back to the game from Discord.
 
 That's all. The companion **updates itself**: new versions download in the background and install when you quit or restart it, or at once with **Update** in its window.
 

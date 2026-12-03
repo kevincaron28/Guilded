@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld("companion", {
   recoverSync: () => ipcRenderer.invoke("recover-sync"),
   openUpdate: () => ipcRenderer.invoke("open-update"),
   installUpdate: () => ipcRenderer.invoke("install-update"),
+  checkUpdates: () => ipcRenderer.invoke("check-updates"),
+  onCheckUpdatesRequested: (callback) => ipcRenderer.on("check-updates-requested", () => callback()),
   openStoreListing: () => ipcRenderer.invoke("open-store-listing"),
   setAutoUpdate: (on) => ipcRenderer.invoke("set-auto-update", on),
   onUpdateProgress: (callback) => ipcRenderer.on("update-progress", (_event, percent) => callback(percent)),

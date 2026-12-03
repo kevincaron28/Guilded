@@ -1,8 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Bot only (audit of 3 December 2026, before the 9 December raid launch). Needs migration 20270328090000_signup_class_bank_hold.
+- A member with no saved character can sign up for a raid and pick their class under the signup reply, so the post and the melee/ranged seats see a real composition.
+- Two auction bids arriving together can no longer both pass the minimum: the auction is locked while a bid or the closing is applied.
+- Hourly jobs run 3 minutes after the bot starts, then every hour, instead of waiting a full hour after each restart.
+- A member's guild roster upload can no longer mark a large part of the guild as left (more than 5 characters or a fifth of the roster in a day); officers are told.
+- Guild bank data uploaded by someone who is not an officer now waits for an officer to approve or refuse it (log channel and `/officer bank list`).
+
 ## 9.5.10 — 2 December 2026
 
-Prepared 2 December 2026. In-game checks: docs/V9_5_10_RELEASE_ACCEPTANCE.md.
+Published 3 December 2026 (GitHub v9.5.10, website download and installer, bot). In-game checks: docs/V9_5_10_RELEASE_ACCEPTANCE.md.
 
 Companion (#1334, #1340):
 - When the bot refuses one part of a large upload split into several, the companion no longer shows "synced". It says what was not accepted and why, and sends it again at the next upload.

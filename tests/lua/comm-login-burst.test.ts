@@ -98,7 +98,7 @@ describe("a login burst against a server that limits sending", () => {
     const s = boot(100, 100);
     s.run(`fire_event("PLAYER_ENTERING_WORLD", false, false)`);
     burst(s, 20);
-    expect(s.run("return #SENT")).toBe("8"); // the normal budget: eight at once, the last two only for urgent messages
+    expect(s.run("return #SENT")).toBe("6"); // the normal budget: eight at once, the last two only for urgent messages and receipts
     s.run("advance(10)");
     expect(Number(s.run("return #SENT"))).toBeGreaterThan(18);
     s.run(`fire_event("PLAYER_ENTERING_WORLD", false, true)`); // a reload

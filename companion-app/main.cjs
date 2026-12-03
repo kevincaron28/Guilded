@@ -285,11 +285,13 @@ async function fetchLatest() {
     : `check: running ${app.getVersion()}, no release could be read${reasons.length ? ": " + reasons.join("; ") : ""}`);
   return found;
 }
+// Returns whether the release feed could be read (the manual check says so instead of trusting an older answer).
 async function checkForUpdate() {
   const disk = checkDisk();
-  if (STORE_PACKAGE) { updateLine("check: skipped (Microsoft Store build, the Store updates it)"); return; }
+  if (STORE_PACKAGE) { updateLine("check: skipped (Microsoft Store build, the Store updates it)"); return false; }
+  let found = false;
   try {
-    await fetchLatest();
+    found = !!await fetchLatest();
   } catch (error) {
     updateLine(`check: failed: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -297,7 +299,29 @@ async function checkForUpdate() {
   updateLine(`check: decision ${updates.describeDecision(autoUpdateDecision())}, auto update ${config.autoUpdate === false ? "off" : "on"}, disk ${disk.ok ? "ok" : `low (${disk.freeMb} MB free of ${disk.neededMb} MB needed)`}`);
   await stageUpdate();
   await installWhenIdle();
+  return found;
 }
+
+// "Check for updates now" (Advanced and the tray, 9.5.11): a raid-night fix can be pulled instead of waited for. It looks
+// at once (and downloads in the background when automatic updates are on); installing stays the member's own click.
+let checkingNow = false;
+registerIpc("check-updates", async () => {
+  if (STORE_PACKAGE) {
+    await shell.openExternal(updates.STORE_LISTING);
+    return { ok: true, message: T("Microsoft Store opened at Guilded Companion. Choose Update there (or Get updates in the Library).") };
+  }
+  if (checkingNow || installing) return { ok: false, message: T("The update is already downloading.") };
+  checkingNow = true;
+  try {
+    const found = await checkForUpdate();
+    const pending = config.pendingUpdate;
+    const answer = updates.versionStatus({ current: app.getVersion(), latest: found ? latestRelease : null, pending, pendingReady: !!pending, autoUpdate: config.autoUpdate !== false, checkFailed: !found });
+    if (answer.status === "update-ready") return { ok: true, install: true, message: T("Version {0} is ready. Press Update now to install it.", answer.latest) };
+    if (answer.status === "update-available") return { ok: true, install: true, message: T("Version {0} is out. Press Update now to download and install it.", answer.latest) };
+    if (answer.status === "up-to-date") return { ok: true, message: T("Your companion is up to date.") };
+    return { ok: false, message: T("Could not verify available updates. Try again when the release service is reachable.") };
+  } finally { checkingNow = false; }
+});
 
 // Store installs: the Guilded Companion listing itself, where the Store shows Update.
 registerIpc("open-store-listing", () => shell.openExternal(updates.STORE_LISTING));
@@ -739,6 +763,8 @@ function buildTrayMenu() {
     { type: "separator" },
     { label: T("Open Guilded Companion"), click: showWindow },
     { label: T("Sync now"), click: () => { engine.uploadNow(); void engine.refreshStandings(); } },
+    // The answer is shown in the window, under Advanced.
+    { label: T("Check for updates now"), click: () => { showWindow(); win?.webContents.send("check-updates-requested"); } },
     {
       label: T("Start with Windows"), type: "checkbox", checked: autostartOn(),
       click: (item) => { void setAutostart(item.checked); }

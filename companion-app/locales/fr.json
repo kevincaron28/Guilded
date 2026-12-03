@@ -1261,5 +1261,11 @@
   "Ask an officer of your guild, or press Copy support report below and send it with /report bug in Discord.": "Demandez à un officier de votre guilde, ou appuyez sur Copier le rapport d’assistance ci-dessous et envoyez-le avec /report bug dans Discord.",
   "Exit World of Warcraft completely, then start it again.": "Fermez complètement World of Warcraft, puis relancez-le.",
   "Press Open Microsoft Store above.": "Appuyez sur Ouvrir Microsoft Store ci-dessus.",
-  "Update it from the main window.": "Mettez-le à jour depuis la fenêtre principale."
+  "Update it from the main window.": "Mettez-le à jour depuis la fenêtre principale.",
+  "Check for updates now": "Vérifier les mises à jour",
+  "Checking, and downloading a new version if there is one…": "Vérification, et téléchargement d’une nouvelle version s’il y en a une…",
+  "Version {0} is ready. Press Update now to install it.": "La version {0} est prête. Appuyez sur Mettre à jour maintenant pour l’installer.",
+  "Version {0} is out. Press Update now to download and install it.": "La version {0} est sortie. Appuyez sur Mettre à jour maintenant pour la télécharger et l’installer.",
+  "Syncing to {0}. In-game standings need the Discord sign-in.": "Synchronisation avec {0}. Les classements en jeu exigent la connexion Discord.",
+  "In-game standings need the Discord sign-in.": "Les classements en jeu exigent la connexion Discord."
 }

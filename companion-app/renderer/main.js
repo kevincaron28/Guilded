@@ -76,6 +76,8 @@ function renderAdvanced() {
   $('storeUpdate').hidden = !storePackage;
   $('btnStore').hidden = !storePackage;
   $('autoUpdateRow').hidden = storePackage;
+  // The Store build already has its own button for this.
+  $('btnCheckUpdates').hidden = storePackage;
   renderAccounts();
   const problems = snapshot.problems || [];
   $('noProblems').hidden = problems.length > 0;
@@ -154,6 +156,28 @@ async function runRepair(summary, list) {
   for (const button of buttons) button.disabled = false;
   await reload();
 }
+
+// "Check for updates now", from Advanced or the tray: the answer stays under the button.
+async function checkUpdates() {
+  const button = $('btnCheckUpdates'), result = $('updateResult');
+  if (button.disabled) return;
+  button.disabled = true;
+  $('btnUpdateNow').hidden = true;
+  result.textContent = T('Checking, and downloading a new version if there is one…');
+  try {
+    const answer = await api.checkUpdates();
+    result.textContent = M(answer.message);
+    $('btnUpdateNow').hidden = !answer.install;
+  } catch (error) { result.textContent = M(error?.message) || T('This action could not be completed.'); }
+  button.disabled = false;
+}
+$('btnCheckUpdates').onclick = () => checkUpdates();
+$('btnUpdateNow').onclick = async () => {
+  $('btnUpdateNow').disabled = true;
+  try { const answer = await api.installUpdate(); $('updateResult').textContent = M(answer?.message); } catch (error) { $('updateResult').textContent = M(error?.message) || T('This action could not be completed.'); }
+  $('btnUpdateNow').disabled = false;
+};
+api.onCheckUpdatesRequested?.(() => { showAdvanced(true, 'updateResult'); void checkUpdates(); });
 
 // ---- actions: each one is an existing IPC call ----
 async function run(action, value) {

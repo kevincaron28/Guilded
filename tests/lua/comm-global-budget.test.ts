@@ -75,11 +75,11 @@ describe("one global send budget (ns.comm)", () => {
     storm(s, 60);
     s.run("advance(5)"); // deep in the storm
     const before = Number(s.run("return #SENT"));
-    s.run(`NS.comm.send("GuildedSOS", "C|help", "GUILD", nil, nil, "interactive"); NS.comm.send("GuildedDgn", "SUM|run", "GUILD", nil, nil, "hold-in-instance")`);
+    s.run(`NS.comm.send("GuildedSOS", "C|help", "GUILD", nil, nil, "interactive"); NS.comm.send("GuildedDgn", "ACK|run", "GUILD", nil, nil, "hold-in-instance")`);
     s.run("advance(1.2)");
     const texts = s.run(`local o = {}; for i = ${before + 1}, #SENT do o[#o + 1] = SENT[i].text end; return table.concat(o, ",")`);
     expect(texts).toContain("C|help");
-    expect(texts).toContain("SUM|run");
+    expect(texts).toContain("ACK|run");
   });
 
   it("a chunked transfer under pressure arrives whole and in order, even with repeated chunk text", () => {
@@ -193,6 +193,53 @@ describe("back-off", () => {
     expect(texts).toContain("RUN|receipt");
     expect(texts).toContain("C|help");
     expect(texts).not.toContain("P|1");
+  });
+});
+
+describe("urgent messages and the reserve", () => {
+  const urgent = `NS.comm.send("GuildedSOS", "S|help", "GUILD", nil, nil, "interactive", function() LOST = (LOST or 0) + 1 end, function() OK = (OK or 0) + 1 end)`;
+
+  it("retries through an addon lockdown and reports sent once the game takes it", () => {
+    const s = boot();
+    s.run(`LOCKED = true; local real = C_ChatInfo.SendAddonMessage
+      C_ChatInfo.SendAddonMessage = function(...) if LOCKED then return 11 end return real(...) end; ${urgent}`);
+    s.run("advance(12)");
+    expect(s.run("return tostring(OK) .. tostring(LOST) .. #SENT")).toBe("nilnil0");
+    s.run("LOCKED = false; advance(6)");
+    expect(s.run("return tostring(OK) .. tostring(LOST) .. #SENT")).toBe("1nil1");
+  });
+
+  it("gives up after a short while and says so; a refusal says so at once", () => {
+    const s = boot();
+    s.run(`C_ChatInfo.SendAddonMessage = function() return 11 end; ${urgent}`);
+    s.run("advance(60)");
+    expect(s.run("return tostring(OK) .. tostring(LOST) .. NS.comm.pending('GuildedSOS')")).toBe("nil10");
+    const s2 = boot();
+    s2.run(`C_ChatInfo.SendAddonMessage = function() return 10 end; ${urgent}`);
+    expect(s2.run("return tostring(OK) .. tostring(LOST) .. NS.comm.status('GuildedSOS').refused")).toBe("nil11");
+  });
+
+  it("only dungeon receipts, not run summaries, may spend the reserved tokens", () => {
+    const s = boot();
+    s.run(`for i = 1, 6 do NS.comm.send("GuildedSync", "bulk" .. i, "GUILD") end`); // two tokens left
+    s.run(`SENT = {}; NS.comm.send("GuildedDgn", "SUM|run|1|9|x", "GUILD")`);
+    expect(s.run("return #SENT")).toBe("0");
+    s.run(`NS.comm.send("GuildedLedger", "ACK|not-a-dungeon", "GUILD")`);
+    expect(s.run("return #SENT")).toBe("0");
+    s.run("advance(5)");
+    const s2 = boot();
+    s2.run(`for i = 1, 6 do NS.comm.send("GuildedSync", "bulk" .. i, "GUILD") end; SENT = {}; NS.comm.send("GuildedDgn", "ACKS|a,b", "GUILD")`);
+    expect(s2.run("return #SENT")).toBe("1");
+  });
+
+  it("says once that a trial or veteran account cannot sync", () => {
+    const s = boot();
+    s.run(`STORE = {}; NS.util.trialNotice(STORE)`);
+    expect(s.run("return #NOTES")).toBe("0");
+    s.run(`function IsVeteranTrialAccount() return true end; NS.util.trialNotice(STORE); NS.util.trialNotice(STORE)`);
+    expect(s.run("return #NOTES .. tostring(STORE.trialNoticeShown)")).toBe("1true");
+    s.run(`function IsVeteranTrialAccount() return false end; NS.util.trialNotice(STORE)`);
+    expect(s.run("return tostring(STORE.trialNoticeShown)")).toBe("nil");
   });
 });
 

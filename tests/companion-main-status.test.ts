@@ -59,7 +59,7 @@ describe("mainStatus: four lines and one needs-you line", () => {
   it("words who the PC syncs as: Discord name, zero-setup device, setting up, signed out", () => {
     const account = (config: object, extra: object = {}) => byId(mainStatus({ savedFile: okAddon, ...extra, config: { watchFile: FILE, ...config } }), "account");
     expect(account({ companionCredential: "c" }).text).toEqual(["Signed in with Discord"]);
-    expect(account({ device: true, deviceSecret: "s" }, { state: { device: { status: "synced", server: "Québec Gold" } } })).toMatchObject({ tone: "ok", text: ["This PC, not signed in"], detail: ["Syncing to {0}.", "Québec Gold"], button: { action: "sign-in" } });
+    expect(account({ device: true, deviceSecret: "s" }, { state: { device: { status: "synced", server: "Québec Gold" } } })).toMatchObject({ tone: "ok", text: ["This PC, not signed in"], detail: ["Syncing to {0}. In-game standings need the Discord sign-in.", "Québec Gold"], button: { action: "sign-in" } });
     expect(account({})).toMatchObject({ tone: "busy", text: ["Setting this PC up…"] });
     expect(account({}, { state: { zeroSetupFailures: 2 } })).toMatchObject({ tone: "warn", button: { action: "sign-in" } });
     expect(account({ companionCredential: "c" }, { problems: [{ id: "sign-in-expired" }] })).toMatchObject({ tone: "bad", text: ["Signed out"] });

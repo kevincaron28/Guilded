@@ -90,6 +90,8 @@ A failed nightly backup or restore test posts a 🔴 line in the error-log chann
 
 ## Restoring after a disaster (new database VM or tenancy)
 
+A timed drill with a real dump, and the owner's open steps: [RESTORE_DRILL.md](RESTORE_DRILL.md).
+
 1. On your PC, download the newest object from the R2 dashboard (`daily/guilded-YYYY-MM-DD.dump.enc`).
 2. Decrypt with the recovery key:
 

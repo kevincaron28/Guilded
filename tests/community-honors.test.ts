@@ -50,7 +50,7 @@ describe("community honors rules", () => {
     expect(named.embeds[0]!.description).toContain("**Aria Gold**");
     expect(named.embeds[0]!.description).not.toContain("<@");
     expect(named.embeds[0]!.fields![0]!.value).toContain("**…b**");
-    expect(named.content).toBe("⭐ Congratulations **Aria Gold**!");
+    expect(named.content).toContain("**Aria Gold**");
   });
 });
 

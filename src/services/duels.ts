@@ -173,11 +173,16 @@ export async function importMilestones(tx: Pick<Tx, "memberMilestone"> & Partial
   if (!rows.length) return result;
   if (!memberId) return { ...result, rejected: rows.length };
   const own = new Set(ownCharacters.map(character => character.name.toLowerCase()));
+  // WoW Forever: the addon keeps milestones under UnitName("player"), the first name alone ("Lebowski"), while the member's rows hold the
+  // full name and the game id, so the loose rule of foreverNameMatches (rows without an id only) never matched (E2E check 3 Dec 2026). The
+  // rows are stored for this member only, so a bare first name of one of their own characters is enough.
+  const firstNames = new Set(ownCharacters.map(character => character.name.trim().replace(/ +/g, " ").split(" ")[0]!.toLowerCase()));
+  const bare = (name: string) => { const first = name.split("-")[0]!.trim().toLowerCase(); return !!first && !first.includes(" ") && firstNames.has(first); };
   const data: Prisma.MemberMilestoneCreateManyInput[] = [];
   const catalogue = new Map<number, Prisma.GameAchievementCreateManyInput>();
   for (const raw of rows.slice(0, MAX_MILESTONE_ROWS)) {
     const parsed = milestoneSchema.safeParse(raw);
-    if (!parsed.success || !(own.has(parsed.data.character.split("-")[0]!.trim().toLowerCase()) || foreverNameMatches(ownCharacters, parsed.data.character).length === 1) || parsed.data.at * 1000 > now.getTime() + 300_000) { result.rejected++; continue; }
+    if (!parsed.success || !(own.has(parsed.data.character.split("-")[0]!.trim().toLowerCase()) || foreverNameMatches(ownCharacters, parsed.data.character).length === 1 || bare(parsed.data.character)) || parsed.data.at * 1000 > now.getTime() + 300_000) { result.rejected++; continue; }
     const m = parsed.data;
     if (m.kind === "ach") {
       // An in-game achievement needs its numeric id and the name the client showed; anything else would show as a blank badge.

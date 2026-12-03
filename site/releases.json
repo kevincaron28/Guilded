@@ -12,9 +12,9 @@
   },
   "guilded": {
     "github": {
-      "version": "9.5.9",
+      "version": "9.5.10",
       "stage": "release",
-      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.9"
+      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.10"
     },
     "curseforge": {
       "version": "9.5.9",
@@ -28,15 +28,15 @@
       }
     },
     "companionDirect": {
-      "version": "9.5.9",
+      "version": "9.5.10",
       "url": "https://github.com/kevincaron28/Guilded/releases/latest/download/Guilded.Companion.Setup.exe",
       "siteUrl": "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.exe",
-      "size": 122905274,
-      "sha256": "3dd08c38f95f0ff82083f1d38646e6701424e4e993ade5b6094acec78ac30195"
+      "size": 122906513,
+      "sha256": "65afdc3b1970342a913dd57c53fbccc875da6ae2b5a610ed86747ab169f0fa1e"
     },
     "addonZips": {
-      "Guilded-v9.5.9-forever.zip": "9ca2963f47d9b1e108fd09f953e535eb9a60afea5e5caa05221a39e5d6b1a7a2",
-      "GuildedDungeons-v9.5.9-forever.zip": "bab458cc4b6947207646ad14419e780697e21c58c058373dfa7f9226336933e1"
+      "Guilded-v9.5.10-forever.zip": "544cc53eb8a1c1e499a8c824439ac719b8c1e1566c2d6ed53512858794ffa317",
+      "GuildedDungeons-v9.5.10-forever.zip": "0fff859a210c8c178c451f576656b049ceade7547eb3056f49708b17550622e5"
     },
     "microsoftStore": {
       "version": "9.4.1",

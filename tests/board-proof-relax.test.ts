@@ -216,9 +216,9 @@ describe("relaxed: the public level board (race to 60)", () => {
       linked: [{ guildId: "g1", name: "Kev Caron", realm: "", level: 60, className: "Warrior", trust: "confirmed" }],
       roster: [{ guildId: "g1", name: "Addon Only", level: 55, className: "PRIEST", wowId: null }],
       armory: [{ guildId: "g1", name: "Blizzonly", level: 20, classId: 8, wowId: 13n }] });
-    const board = { rows, at60: 1, guilds: 1, builtAt: NOW };
+    const board = { rows, builtAt: NOW };
     const t = (en: string, fr: string) => (fr ? en : en);
-    const html = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null });
+    const html = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null, armory: true });
     expect(html).toContain("Kev Caron</td>");
     expect(html).toContain("Addon Only <span class=\"tag\"");
     expect(html).toContain(">reported</span>");
@@ -226,7 +226,34 @@ describe("relaxed: the public level board (race to 60)", () => {
     expect(html).toContain("/leaderboards/guild/quebec-gold");
     const fr = levelBoardBody(board, { t: (_en: string, frText: string) => frText, lang: "fr" }, { className: null, guild: null });
     expect(fr).toContain(">signalé</span>");
-    expect((levelBoardJson(board)["characters"] as { source: string }[]).map((row) => row.source)).toEqual(["confirmed", "reported", "armory"]);
+    expect((levelBoardJson(board, { className: null, guild: null, armory: true })["characters"] as { source: string }[]).map((row) => row.source)).toEqual(["confirmed", "reported", "armory"]);
+    expect((levelBoardJson(board)["characters"] as { source: string }[]).map((row) => row.source)).toEqual(["confirmed", "reported"]);
+  });
+  it("puts Guilded players first, filters before paging, counts everyone and searches by name", () => {
+    const guild = guilds[0]!;
+    const many = [
+      ...Array.from({ length: 6_000 }, (_, i) => ({ name: `Blizz${i}`, realm: "", level: 60, className: "Mage", guild, source: "armory" as const })),
+      ...Array.from({ length: 150 }, (_, i) => ({ name: `Player ${String(i).padStart(3, "0")}`, realm: "", level: i < 40 ? 60 : 30, className: "Warrior", guild, source: "reported" as const }))
+    ];
+    const board = { rows: many, builtAt: NOW };
+    const t = (en: string) => en;
+    const first = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null });
+    expect(first).toContain("<b>150</b> characters");
+    expect(first).toContain("<b>40</b> at level 60");
+    expect(first).toContain("Page 1 of 2");
+    expect(first).not.toContain("Blizz0");
+    const second = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null, page: 2 });
+    expect(second).toContain("<tr><td>101</td>");
+    expect(second.match(/<tr><td>/g)).toHaveLength(50);
+    const all = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null, armory: true });
+    expect(all).toContain("<b>6,150</b> characters");
+    expect(all.indexOf("Player 000")).toBeGreaterThan(-1);
+    expect(all).not.toContain("Blizz0<");
+    expect(all).toContain("source=armory&page=2");
+    // A name far past any earlier cap is still found.
+    const found = levelBoardBody(board, { t, lang: "en" }, { className: null, guild: null, armory: true, q: "blizz5999" });
+    expect(found).toContain("Blizz5999");
+    expect(found).toContain("<b>1</b> characters");
   });
   it("has its own tab on every leaderboard page", () => {
     expect(hubTabs((en) => en, "en", "levels")).toMatch(/href="[^"]*\/leaderboards\/levels\/[^"]*" class="on" aria-current="page">Race to 60</);

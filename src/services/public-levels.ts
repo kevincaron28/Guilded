@@ -19,16 +19,17 @@ import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 // Only guilds that share their pages (public sharing, not a test server, approved), plus (2 December 2026, owner decision) the guilds that are
 // not on Guilded but that Guilded has met in runs and duels, from Blizzard's roster only (armory-outside.ts; the owner can hide one).
 // Hidden profiles, names an officer or the owner hid (PublicBoardHide), test and race-hidden members never show.
+// By default the page lists Guilded's own rows only. Blizzard's rows are behind ?source=armory (or an outside guild), not indexed and
+// without ads until Blizzard's terms are read (owner, 3 December 2026).
 
 export type LevelSource = "confirmed" | "reported" | "armory";
 /** `outside`: a guild that is not on Guilded (its rows are Blizzard's roster only); its id is "armory:<slug>". */
 export interface LevelGuild { id: string; name: string; slug: string | null; outside?: boolean }
 export interface LevelRow { name: string; realm: string; level: number; className: string | null; guild: LevelGuild; source: LevelSource }
-export interface LevelBoard { rows: LevelRow[]; at60: number; guilds: number; builtAt: Date }
+export interface LevelBoard { rows: LevelRow[]; builtAt: Date }
 
 type Db = Pick<PrismaClient, "guildSettings" | "character" | "guildRosterEntry" | "deviceCharacter" | "armoryRosterEntry" | "publicProfileHidden" | "webCharacter" | "publicBoardHide"> & Partial<Pick<PrismaClient, "armoryOutsideGuild" | "armoryOutsideMember">>;
 
-const MAX_ROWS = 5_000;
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const firstWord = (name: string) => fold(name).split(/\s+/)[0] ?? "";
 const titleClass = (value: string | null | undefined) => {
@@ -80,7 +81,8 @@ export function mergeLevelRows(input: {
     shownIds.add(String(row.wowId));
     add({ guildId: row.guildId, name: row.name, realm: "", level: row.level ?? 0, className: armoryClassName(row.classId), source: "armory" });
   }
-  return [...byName.values()].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)).slice(0, MAX_ROWS);
+  // No cap here: the page filters first, then pages through what is left (levelView).
+  return [...byName.values()].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
 }
 
 export async function loadLevelBoard(db: Db, allows: (discordId: string) => boolean, now = new Date()): Promise<LevelBoard> {
@@ -92,7 +94,7 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
   // Guilds that are not on Guilded: Blizzard's roster only (WoW Forever is the only edition they exist for).
   const outsideGuilds = edition === "forever" && db.armoryOutsideGuild ? await visibleOutsideGuilds({ armoryOutsideGuild: db.armoryOutsideGuild }) : [];
   for (const guild of outsideGuilds) guilds.push({ id: outsideGuildId(guild.slug), name: guild.name, slug: null, outside: true });
-  if (!guilds.length) return { rows: [], at60: 0, guilds: 0, builtAt: now };
+  if (!guilds.length) return { rows: [], builtAt: now };
   const [linked, roster, device, armory, outside, hidden] = await Promise.all([
     db.character.findMany({ where: { gameEdition: edition, level: { not: null }, member: { guildId: { in: ids }, status: { in: ["ACTIVE", "TRIAL"] }, isTest: false, raceHidden: false } },
       select: { name: true, realm: true, level: true, className: true, confirmedAt: true, linkEvidence: true, member: { select: { guildId: true } } }, take: 20_000 }),
@@ -113,7 +115,7 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
     outside: outside.map((row) => ({ guildId: outsideGuildId(row.guildSlug), name: row.name, level: row.level, classId: row.classId, wowId: row.wowId })),
     hidden
   });
-  return { rows, at60: rows.filter((row) => row.level === 60).length, guilds: new Set(rows.map((row) => row.guild.id)).size, builtAt: now };
+  return { rows, builtAt: now };
 }
 
 export function levelSourceTag(source: LevelSource, lang: "en" | "fr"): string {
@@ -130,33 +132,88 @@ export function outsideTag(lang: "en" | "fr"): string {
   return ` <span class="tag" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
 }
 
-const LEVELS_CSS = `<style>.levels-legend{font-size:14px}.levels-legend .tag{margin:0 2px}</style>`;
+export interface LevelFilters {
+  className: string | null; guild: string | null;
+  /** Part of a character name. */
+  q?: string | null;
+  /** Show Blizzard's Armory rows too (always on for a guild that is not on Guilded: it has no other rows). */
+  armory?: boolean;
+  page?: number;
+}
+export const LEVEL_PAGE_SIZE = 100;
+const JSON_ROWS = 2_000;
 
-export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "lang">, filters: { className: string | null; guild: string | null }): string {
+/** The board narrowed by the filters (before any cap): players seen through Guilded first, Blizzard's Armory rows after them. */
+export function levelView(board: LevelBoard, filters: LevelFilters) {
+  const armory = !!filters.armory || !!filters.guild?.startsWith("armory:");
+  const q = fold(filters.q ?? "");
+  const inGuild = board.rows.filter((row) => !filters.guild || row.guild.slug === filters.guild || row.guild.id === filters.guild);
+  const matching = inGuild.filter((row) => (!filters.className || row.className?.toLowerCase() === filters.className.toLowerCase()) && (!q || fold(row.name).includes(q)));
+  const own = matching.filter((row) => row.source !== "armory");
+  const blizzard = matching.filter((row) => row.source === "armory");
+  const rows = armory ? [...own, ...blizzard] : own;
+  return {
+    armory, rows,
+    /** Rows these filters would add with the Armory shown. */
+    hidden: armory ? 0 : blizzard.length,
+    at60: rows.filter((row) => row.level === 60).length,
+    guilds: new Set(rows.map((row) => row.guild.id)).size,
+    classes: [...new Set(inGuild.filter((row) => armory || row.source !== "armory").flatMap((row) => row.className ? [row.className] : []))].sort()
+  };
+}
+
+/** The query parameters that keep this view (the Armory one is also what tells the website to show no ads on it). */
+const levelParams = (filters: LevelFilters, page = 1): Record<string, string | null> => ({
+  class: filters.className, guild: filters.guild, q: filters.q?.trim() || null, source: filters.armory ? "armory" : null, page: page > 1 ? String(page) : null });
+
+const LEVELS_CSS = `<style>.levels-legend{font-size:14px}.levels-legend .tag{margin:0 2px}.levels-search{display:flex;gap:8px;margin:12px 0;max-width:420px}.levels-search input{flex:1;min-width:0}.levels-pages{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin:14px 0}</style>`;
+
+export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "lang">, filters: LevelFilters): string {
   const { t, lang } = ctx;
-  const rows = board.rows.filter((row) => (!filters.className || row.className?.toLowerCase() === filters.className.toLowerCase()) && (!filters.guild || row.guild.slug === filters.guild || row.guild.id === filters.guild));
-  const classes = [...new Set(board.rows.flatMap((row) => row.className ? [row.className] : []))].sort();
+  const view = levelView(board, filters);
+  const to = (change: Partial<LevelFilters>, page = 1) => link("/leaderboards/levels/", lang, levelParams({ ...filters, ...change }, page));
+  const number = (value: number) => value.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
   let body = HUB_CSS + LEVELS_CSS + hubTabs(t, lang, "levels") + `<p class="eyebrow">Guilded</p><h1>${t("Race to 60", "Course au niveau 60")}</h1>`
-    + `<p class="muted">${t("Every character of the guilds that share their pages, by level. Seen in game by the guild's own addons and, for members nobody linked yet, by Blizzard's guild roster. Guilds that do not use Guilded yet are shown from Blizzard's roster only.", "Tous les personnages des guildes qui partagent leurs pages, par niveau. Vus dans le jeu par les addons de la guilde et, pour les membres que personne n'a encore liés, par la liste de guilde de Blizzard. Les guildes qui n'utilisent pas encore Guilded sont montrées d'après la liste de Blizzard seulement.")}</p>`
-    + `<div class="kpis"><span><b>${board.rows.length}</b> ${t("characters", "personnages")}</span><span><b>${board.at60}</b> ${t("at level 60", "au niveau 60")}</span><span><b>${board.guilds}</b> ${t("guilds", "guildes")}</span></div>`;
+    + `<p class="muted">${view.armory
+      ? t("Players seen through Guilded come first, then Blizzard's guild rosters: members nobody has linked yet, and guilds that do not use Guilded.", "Les joueurs vus par Guilded sont en premier, puis les listes de guilde de Blizzard : les membres que personne n'a encore liés et les guildes qui n'utilisent pas Guilded.")
+      : t("Characters of the guilds that share their pages, by level, as linked by their owners or seen in game by the guild's own addons.", "Les personnages des guildes qui partagent leurs pages, par niveau, liés par leur propriétaire ou vus dans le jeu par les addons de la guilde.")}</p>`
+    + `<div class="kpis"><span><b>${number(view.rows.length)}</b> ${t("characters", "personnages")}</span><span><b>${number(view.at60)}</b> ${t("at level 60", "au niveau 60")}</span><span><b>${number(view.guilds)}</b> ${t("guilds", "guildes")}</span></div>`;
   if (!board.rows.length) {
     return body + `<div class="notice">${t("No level is known yet. A guild appears here once one of its members runs the Guilded addon, or once Blizzard's roster of the guild is read.", "Aucun niveau n'est encore connu. Une guilde apparaît ici dès qu'un de ses membres utilise l'addon Guilded, ou dès que la liste de guilde de Blizzard est lue.")}</div>`;
   }
-  if (classes.length > 1) {
-    body += `<nav class="tabs views" aria-label="${t("Class", "Classe")}"><a class="${filters.className ? "" : "on"}" href="${link("/leaderboards/levels/", lang, { guild: filters.guild })}">${t("All classes", "Toutes les classes")}</a>`
-      + classes.map((cls) => `<a class="${filters.className?.toLowerCase() === cls.toLowerCase() ? "on" : ""}" href="${link("/leaderboards/levels/", lang, { class: cls, guild: filters.guild })}">${escapeHtml(cls)}</a>`).join("") + `</nav>`;
+  body += `<nav class="tabs views" aria-label="${t("Source", "Source")}"><a class="${view.armory ? "" : "on"}" href="${to({ armory: false, guild: filters.guild?.startsWith("armory:") ? null : filters.guild })}">${t("Guilded players", "Joueurs Guilded")}</a>`
+    + `<a class="${view.armory ? "on" : ""}" href="${to({ armory: true })}" rel="nofollow">${t("With Blizzard's Armory", "Avec l'Armurerie de Blizzard")}</a></nav>`;
+  if (view.classes.length > 1) {
+    body += `<nav class="tabs views" aria-label="${t("Class", "Classe")}"><a class="${filters.className ? "" : "on"}" href="${to({ className: null })}">${t("All classes", "Toutes les classes")}</a>`
+      + view.classes.map((cls) => `<a class="${filters.className?.toLowerCase() === cls.toLowerCase() ? "on" : ""}" href="${to({ className: cls })}">${escapeHtml(cls)}</a>`).join("") + `</nav>`;
   }
+  // A plain GET form (no script): the other filters travel as hidden fields.
+  const kept = { ...levelParams({ ...filters, q: null }), lang: lang === "fr" ? "fr" : null };
+  const label = t("Find a character", "Trouver un personnage");
+  body += `<form class="levels-search" method="get" action="${escapeHtml(link("/leaderboards/levels/", lang).split("?")[0]!)}" role="search">`
+    + Object.entries(kept).flatMap(([name, value]) => (value ? [`<input type="hidden" name="${name}" value="${escapeHtml(value)}">`] : [])).join("")
+    + `<input name="q" type="search" maxlength="40" value="${escapeHtml(filters.q ?? "")}" aria-label="${label}" placeholder="${label}" autocomplete="off"><button class="button" type="submit">${t("Search", "Chercher")}</button></form>`;
+  const more = view.hidden ? `<p class="muted">${t(`${number(view.hidden)} more from Blizzard's Armory.`, `${number(view.hidden)} de plus dans l'Armurerie de Blizzard.`)} <a href="${to({ armory: true })}" rel="nofollow">${t("Show them", "Les afficher")}</a></p>` : "";
+  if (!view.rows.length) return body + `<div class="notice">${t("No character matches.", "Aucun personnage ne correspond.")}</div>` + more;
+  const pages = Math.ceil(view.rows.length / LEVEL_PAGE_SIZE);
+  const page = Math.min(Math.max(1, Math.trunc(filters.page ?? 1) || 1), pages);
+  const first = (page - 1) * LEVEL_PAGE_SIZE;
   // A guild that is not on Guilded has no page of its own: its name narrows this board to it.
   const guildHref = (guild: LevelRow["guild"]) => guild.outside ? link("/leaderboards/levels/", lang, { guild: guild.id }) : link(`/leaderboards/guild/${encodeURIComponent(guild.slug ?? guild.id)}`, lang);
   body += `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th>${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Guild", "Guilde")}</th></tr></thead><tbody>`
-    + rows.slice(0, 500).map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(row.name)}${levelSourceTag(row.source, lang)}</td><td class="num">${row.level}</td><td>${escapeHtml(row.className ?? "")}</td><td><a href="${guildHref(row.guild)}">${escapeHtml(row.guild.name)}</a>${row.guild.outside ? outsideTag(lang) : ""}</td></tr>`).join("")
+    + view.rows.slice(first, first + LEVEL_PAGE_SIZE).map((row, index) => `<tr><td>${first + index + 1}</td><td>${escapeHtml(row.name)}${levelSourceTag(row.source, lang)}</td><td class="num">${row.level}</td><td>${escapeHtml(row.className ?? "")}</td><td><a href="${guildHref(row.guild)}">${escapeHtml(row.guild.name)}</a>${row.guild.outside ? outsideTag(lang) : ""}</td></tr>`).join("")
     + `</tbody></table></div>`;
-  return body + `<p class="muted levels-legend">${t("No tag: a linked character whose owner is confirmed.", "Sans étiquette : un personnage lié dont le propriétaire est confirmé.")} ${levelSourceTag("reported", lang)} ${t("seen by a member's addon, not confirmed yet.", "vu par l'addon d'un membre, pas encore confirmé.")} ${levelSourceTag("armory", lang)} ${t("from Blizzard's guild roster (first name only).", "de la liste de guilde de Blizzard (prénom seulement).")} <a href="${link("/leaderboards/levels.json", lang)}">JSON</a></p>`;
+  if (pages > 1) {
+    body += `<nav class="levels-pages" aria-label="${t("Pages", "Pages")}">${page > 1 ? `<a rel="prev" href="${to({}, page - 1)}">${t("← Previous", "← Précédent")}</a>` : ""}`
+      + `<span>${t(`Page ${page} of ${pages}`, `Page ${page} sur ${pages}`)}</span>${page < pages ? `<a rel="next" href="${to({}, page + 1)}">${t("Next →", "Suivant →")}</a>` : ""}</nav>`;
+  }
+  return body + more + `<p class="muted levels-legend">${t("No tag: a linked character whose owner is confirmed.", "Sans étiquette : un personnage lié dont le propriétaire est confirmé.")} ${levelSourceTag("reported", lang)} ${t("seen by a member's addon, not confirmed yet.", "vu par l'addon d'un membre, pas encore confirmé.")}${view.armory ? ` ${levelSourceTag("armory", lang)} ${t("from Blizzard's guild roster (first name only).", "de la liste de guilde de Blizzard (prénom seulement).")}` : ""} <a href="${link("/leaderboards/levels.json", lang, { source: view.armory ? "armory" : null })}">JSON</a></p>`;
 }
 
-export function levelBoardJson(board: LevelBoard): Record<string, unknown> {
-  return { builtAt: board.builtAt.toISOString(), at60: board.at60, guilds: board.guilds,
-    characters: board.rows.slice(0, 2_000).map((row) => ({ name: row.name, realm: row.realm || null, level: row.level, class: row.className, guild: row.guild.name, guildSlug: row.guild.slug, source: row.source, ...(row.guild.outside ? { guildOnGuilded: false } : {}) })) };
+export function levelBoardJson(board: LevelBoard, filters: LevelFilters = { className: null, guild: null }): Record<string, unknown> {
+  const view = levelView(board, filters);
+  return { builtAt: board.builtAt.toISOString(), total: view.rows.length, at60: view.at60, guilds: view.guilds, armory: view.armory,
+    characters: view.rows.slice(0, JSON_ROWS).map((row) => ({ name: row.name, realm: row.realm || null, level: row.level, class: row.className, guild: row.guild.name, guildSlug: row.guild.slug, source: row.source, ...(row.guild.outside ? { guildOnGuilded: false } : {}) })) };
 }
 
 /** /leaderboards/levels/ and /leaderboards/levels.json (also inside the Forever section: the website strips the prefix). */
@@ -179,13 +236,17 @@ export function createLevelBoardWeb(db: Db, allows: (discordId: string) => boole
     if (!["GET", "HEAD"].includes(ctx.request.method)) return null;
     if (path === "/leaderboards/levels") return kit.redirect(`/leaderboards/levels/${ctx.request.query.size ? `?${ctx.request.query.toString()}` : ""}`);
     const data = await board(ctx.now);
+    const param = (name: string, max: number) => ctx.request.query.get(name)?.slice(0, max).trim() || null;
+    const filters: LevelFilters = { className: param("class", 30), guild: param("guild", 60), q: param("q", 40), armory: param("source", 10) === "armory", page: Number(param("page", 6)) || 1 };
     if (isJson) {
-      const text = JSON.stringify(levelBoardJson(data));
+      const text = JSON.stringify(levelBoardJson(data, filters));
       return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : text };
     }
-    const filters = { className: ctx.request.query.get("class")?.slice(0, 30) || null, guild: ctx.request.query.get("guild")?.slice(0, 60) || null };
     return kit.page(200, ctx.t("Race to 60", "Course au niveau 60"), levelBoardBody(data, ctx, filters), {
-      description: ctx.t("WoW Forever race to 60: every character of the guilds on Guilded, by level.", "Course au niveau 60 de WoW Forever : tous les personnages des guildes de Guilded, par niveau.") });
+      description: ctx.t("WoW Forever race to 60: characters of the guilds on Guilded, by level.", "Course au niveau 60 de WoW Forever : les personnages des guildes de Guilded, par niveau."),
+      languageParams: levelParams(filters, filters.page),
+      // Armory views and search results stay out of search engines (the website shows no ads on the Armory ones: worker/ads.mjs).
+      noindex: levelView(data, filters).armory || !!filters.q });
   };
   return { route };
 }

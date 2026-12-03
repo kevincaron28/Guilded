@@ -23,6 +23,8 @@ export function adPage(url) {
   const section = splitEditionPath(path);
   const page = section?.rest ? section.rest : path;
   if (FILE.test(page)) return false;
+  // No ads on a view fed by Blizzard's Armory (the level board's ?source=armory or ?guild=armory:...) until its terms are read.
+  if (page.startsWith("/leaderboards/levels") && (url.searchParams.get("source")?.startsWith("armory") || url.searchParams.get("guild")?.startsWith("armory:"))) return false;
   return GUIDES.test(page) || DATA_PAGE.test(page) || GUILD_PAGE.test(page);
 }
 

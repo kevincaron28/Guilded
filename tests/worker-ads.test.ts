@@ -46,6 +46,10 @@ describe("page allow-list", () => {
     for (const path of ["/", "/fr/", "/guide/dungeons/", "/guide/epgp/", "/fr/guide/dungeons/", "/leaderboards/", "/leaderboards/?lang=fr", "/forever/leaderboards/", "/leaderboards/character/Kevin-Forever", "/players/x", "/g/quebec-gold/", "/guide/troubleshooting/", "/reference/", "/fr/reference/", "/forever/reference/"]) expect(adPage(url("guildedwow.com", path)), path).toBe(true);
     for (const path of ["/", "/creator/"]) expect(adPage(url("kcaron.top", path)), path).toBe(true);
   });
+  it("shows no ads on a level board view fed by Blizzard's Armory", () => {
+    expect(adPage(url("guildedwow.com", "/leaderboards/levels/?class=Mage&page=2"))).toBe(true);
+    for (const path of ["/leaderboards/levels/?source=armory", "/fr/leaderboards/levels/?source=armory&page=3", "/forever/leaderboards/levels/?guild=armory%3Ales-loups"]) expect(adPage(url("guildedwow.com", path)), path).toBe(false);
+  });
   it("refuses downloads, install, companion, sign-in, accounts, officers and program fetches", () => {
     for (const path of ["/download/", "/companion/", "/start/", "/guide/install/", "/guide/companion/", "/guide/start/", "/guide/officers/", "/guide/self-host/", "/me/", "/me/settings", "/auth/login", "/owner/", "/officers/", "/recruitment/", "/docs/PRIVACY", "/forever/", "/api/v1/hub", "/downloads/Guilded.Companion.Setup.exe", "/releases.json", "/leaderboards/summary.json", "/leaderboards/run/r1/card.png", "/health", "/g/quebec-gold/extra", "/community/", "/reference/commands.json", "/mobile/", "/delete-my-data/", "/quebec-gold/"]) expect(adPage(url("guildedwow.com", path)), path).toBe(false);
     expect(adPage(url("kcaron.top", "/support"))).toBe(false);

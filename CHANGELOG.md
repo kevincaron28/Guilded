@@ -1,13 +1,38 @@
 # Changelog
 
-## Unreleased
+## 9.5.11 — 3 December 2026
 
-Bot only (audit of 3 December 2026, before the 9 December raid launch). Needs migration 20270328090000_signup_class_bank_hold.
-- A member with no saved character can sign up for a raid and pick their class under the signup reply, so the post and the melee/ranged seats see a real composition.
-- Two auction bids arriving together can no longer both pass the minimum: the auction is locked while a bid or the closing is applied.
-- Hourly jobs run 3 minutes after the bot starts, then every hour, instead of waiting a full hour after each restart.
-- A member's guild roster upload can no longer mark a large part of the guild as left (more than 5 characters or a fifth of the roster in a day); officers are told.
-- Guild bank data uploaded by someone who is not an officer now waits for an officer to approve or refuse it (log channel and `/officer bank list`).
+Addon and companion fixes before the 9 December raid launch, then a freeze until the launch. In-game checks: docs/V9_5_11_RELEASE_ACCEPTANCE.md.
+
+Addon (#1347, #1351):
+- A call for help or another urgent message waits up to 30 seconds when the game holds addon messages back, and says "not sent" if the game refuses it, instead of looking sent.
+- Of the dungeon messages, only run receipts may use the send budget kept for urgent messages.
+- Backups leave out the dungeon board and are never made too large to restore.
+- One notice on a trial or veteran account, which the game limits.
+- The guild bank gold amount no longer drops to 0 when the bank is opened: a 0 read before the server answers is ignored, and the server's own answer records the real amount, also a truly empty bank.
+
+Companion (#1347, #1351, #1352, #1360):
+- "Check for updates now" in the Advanced view and the tray menu.
+- The account line says in-game standings need the Discord sign-in.
+- Guild bank tab 1 is sent again; the other tabs are no longer shown one number lower.
+- A PC with no Discord sign-in sends its own characters' duels against players outside the guild (at most 200), so they reach the duel boards.
+- A character the bot holds only as reported shows "Reported, not confirmed" in game instead of "Linked to Discord".
+- The companion and download pages put the Microsoft Store first.
+
+Bot and website (already live, deployed 3 December 2026). Migrations 20270328090000_signup_class_bank_hold, 20270329090000_bot_line_memory and 20270330090000_dungeon_unranked_posts:
+- World PvP boards show players who only have deaths, and Riverglades is named (#1348).
+- Milestones saved by the addon under a character's first name are accepted (#1350).
+- A raid launch page and checklist, Season 2 on the public pages, and Race to 60 lists Guilded players first (#1353).
+- A member with no saved character can sign up for a raid and pick their class under the signup reply, so the post and the melee/ranged seats see a real composition (#1355).
+- Two auction bids arriving together can no longer both pass the minimum: the auction is locked while a bid or the closing is applied (#1355).
+- Hourly jobs run 3 minutes after the bot starts, then every hour, instead of waiting a full hour after each restart (#1355).
+- A member's guild roster upload can no longer mark a large part of the guild as left (more than 5 characters or a fifth of the roster in a day); officers are told (#1355).
+- Guild bank data uploaded by someone who is not an officer waits for an officer to approve or refuse it (log channel and `/officer bank list`) (#1355).
+- No dungeon card is posted for an unranked run that set nothing new (#1356).
+- The bot's congratulation lines vary and recent ones are not repeated (#1357).
+- The standings feed marks characters that are only reported, for the companion fix above (#1360).
+- Uptime is watched from outside Oracle, the first database restore drill is recorded (#1349), and /health shows when the last off-site backup and restore test passed (#1362).
+- Website: Worker logs, a page visit counter, Duels, PvP and Race to 60 boards in the sitemap, and fixed /forever/ links (#1362).
 
 ## 9.5.10 — 2 December 2026
 

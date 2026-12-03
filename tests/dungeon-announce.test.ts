@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dungeonPosts, postingGuildName, DUNGEON_TIMELINE_PREFIX } from "../src/services/dungeon-announce.js";
+import { dungeonPosts, hasCompletedRun, postingGuildName, withoutQuietRuns, DUNGEON_TIMELINE_PREFIX } from "../src/services/dungeon-announce.js";
 import { deathPointsOf, dungeonRunCard, dungeonTheme, finalBoss } from "../src/services/dungeon-card.js";
 import type { DungeonImportResult } from "../src/services/dungeon-import.js";
 import { scoreCardPng } from "../src/services/score-card.js";
@@ -160,4 +160,34 @@ describe("death positions on the card", () => {
     const png = await scoreCardPng(dungeonRunCard({ ...base, deathPoints: Array.from({ length: 12 }, (_, i) => ({ x: (i % 6) / 6 + 0.05, y: 0.2 + (i % 3) * 0.25, map: 9 })) }, "en"));
     expect(png?.subarray(0, 4).toString("hex")).toBe("89504e47");
   }, 60_000);
+});
+
+describe("unranked runs that set nothing are not posted", () => {
+  const player = (character: string, unrankedReason?: string) => ({ character, deaths: 0, presentSec: 1000, points: 0, ...(unrankedReason ? { unrankedReason } : {}) });
+  const farm = (overrides: Partial<DungeonImportResult> = {}) => result({ runRef: "FARM", inGuildPlayers: ["Kev"], unlinked: ["Bob"],
+    playerDetails: [player("Kev", "Below level range"), player("Bob", "Overlevel carry")], ...overrides });
+  const refs = (...runs: DungeonImportResult[]) => withoutQuietRuns(summary(...runs)).results.map((run) => run.runRef);
+
+  it("drops a run where every guildmate is unranked, whatever the reason", () => {
+    expect(refs(farm())).toEqual([]);
+    expect(refs(farm({ playerDetails: [player("Kev", "Dungeon route unknown")] }))).toEqual([]);
+    expect(refs(farm({ points: 40 }))).toEqual([]); // participation points alone do not make it news
+  });
+  it("keeps a run where one guildmate is ranked, or where the season does not rate", () => {
+    expect(refs(farm({ inGuildPlayers: ["Kev", "Bob"], unlinked: [], playerDetails: [player("Kev", "Below level range"), player("Bob")] }))).toEqual(["FARM"]);
+    expect(refs(farm({ playerDetails: [player("Kev")] }))).toEqual(["FARM"]);
+    expect(refs(result({ runRef: "OLD" }))).toEqual(["OLD"]);
+  });
+  it("keeps records, challenges, personal bests and achievements", () => {
+    expect(refs(farm({ guildRecord: true }))).toEqual(["FARM"]);
+    expect(refs(farm({ highlights: [{ kind: "first", key: "first:36:1", instanceId: 36, difficultyId: 1, dungeonName: "Deadmines", players: ["Kev"] }] }))).toEqual(["FARM"]);
+    expect(refs(farm({ personalRecords: [{ character: "Kev", previous: 1500, now: 1300 }] }))).toEqual(["FARM"]);
+    expect(refs(farm({ achievements: [{ character: "Kev", key: "first-clear" as never }] }))).toEqual(["FARM"]);
+    // An outsider's milestone is not the guild's news.
+    expect(refs(farm({ achievements: [{ character: "Bob", key: "first-clear" as never }] }))).toEqual([]);
+  });
+  it("still counts a quiet run as a completed run, so the board refreshes", () => {
+    expect(hasCompletedRun(summary(farm()))).toBe(true);
+    expect(hasCompletedRun(summary(result({ state: "ABANDONED" })))).toBe(false);
+  });
 });

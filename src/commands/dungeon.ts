@@ -126,9 +126,10 @@ export const dungeonOfficerCommand = new SlashCommandBuilder()
     .addStringOption(o => o.setName("season").setDescription("Season (with goal)").setAutocomplete(true))
     .addStringOption(o => o.setName("goal-kind").setDescription("What counts").addChoices({ name: "Different dungeons", value: "dungeons" }, { name: "Runs", value: "runs" }))
     .addBooleanOption(o => o.setName("pause").setDescription("Pause or resume")))
-  .addSubcommand(sub => sub.setName("announce").setDescription("Run post callouts; runs with other guilds")
+  .addSubcommand(sub => sub.setName("announce").setDescription("Run post options")
     .addBooleanOption(o => o.setName("announce").setDescription("Record callouts (default on)"))
-    .addBooleanOption(o => o.setName("other-guilds").setDescription("Runs done with other guilds (default on)")));
+    .addBooleanOption(o => o.setName("other-guilds").setDescription("Runs done with other guilds (default on)"))
+    .addBooleanOption(o => o.setName("unranked").setDescription("Post unranked runs")));
 
 export async function executeDungeonOfficer(interaction: ChatInputCommandInteraction): Promise<void> {
   await executeDungeon(legacyView(interaction, "dungeon", interaction.options.getSubcommand() === "goal" ? "together" : "records"));
@@ -227,10 +228,11 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
   } else if (subcommand === "records") {
     const announce = interaction.options.getBoolean("announce");
     const otherGuilds = interaction.options.getBoolean("other-guilds");
-    if (announce !== null || otherGuilds !== null) {
+    const unranked = interaction.options.getBoolean("unranked");
+    if (announce !== null || otherGuilds !== null || unranked !== null) {
       if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer")) throw new Error(lang === "fr" ? "Réservé aux officiers." : "Officers only.");
-      await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { ...(announce !== null ? { dungeonHighlightsEnabled: announce } : {}), ...(otherGuilds !== null ? { crossGuildRuns: otherGuilds } : {}) } });
-      await createAuditService(prisma).record({ guildId: context.guildId, actorId: interaction.user.id, action: "DUNGEON_ADMIN", metadata: { action: "records", ...(announce !== null ? { announce } : {}), ...(otherGuilds !== null ? { otherGuilds } : {}) } }).catch(() => undefined);
+      await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { ...(announce !== null ? { dungeonHighlightsEnabled: announce } : {}), ...(otherGuilds !== null ? { crossGuildRuns: otherGuilds } : {}), ...(unranked !== null ? { dungeonUnrankedPosts: unranked } : {}) } });
+      await createAuditService(prisma).record({ guildId: context.guildId, actorId: interaction.user.id, action: "DUNGEON_ADMIN", metadata: { action: "records", ...(announce !== null ? { announce } : {}), ...(otherGuilds !== null ? { otherGuilds } : {}), ...(unranked !== null ? { unranked } : {}) } }).catch(() => undefined);
       const lines: string[] = [];
       if (announce !== null) lines.push(announce
         ? lang === "fr" ? "🏆 Les records et défis sont annoncés sur les parcours." : "🏆 Records and challenges are called out on run posts."
@@ -238,6 +240,9 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
       if (otherGuilds !== null) lines.push(otherGuilds
         ? lang === "fr" ? "🤝 Les parcours de tes membres faits avec d'autres guildes sont reçus et ajoutés à ton classement." : "🤝 Runs your members did in a party with other guilds are received and added to your board."
         : lang === "fr" ? "Tu ne reçois plus les parcours faits avec d'autres guildes (ceux déjà reçus restent). Ce réglage ne change pas ce que les autres guildes reçoivent de toi." : "You no longer receive runs done in a party with other guilds (the ones already received stay). This setting does not change what other guilds receive from you.");
+      if (unranked !== null) lines.push(unranked
+        ? lang === "fr" ? "Les parcours non classés sont aussi publiés." : "Unranked runs are posted too."
+        : lang === "fr" ? "🔕 Les parcours non classés sans record ne sont plus publiés. Ils restent enregistrés (site web, bilans et reçu en jeu)." : "🔕 Unranked runs that set no record are not posted. They are still recorded (website, recaps and the in-game receipt).");
       await interaction.reply({ content: lines.join("\n"), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       return;
     }

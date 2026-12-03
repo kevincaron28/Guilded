@@ -43,6 +43,32 @@ function announced(summary: DungeonImportSummary): DungeonImportResult[] {
 }
 
 /**
+ * A run nobody in the guild is ranked for and that set nothing: usually farming or boosting (below the minimum level, unknown
+ * route...). Every guildmate must carry an unranked reason; a record, challenge, personal best or achievement keeps the post.
+ */
+function quiet(run: DungeonImportResult): boolean {
+  const members = guildPlayers(run);
+  const unranked = new Set((run.playerDetails ?? []).filter((player) => player.unrankedReason).map((player) => player.character));
+  return members.size > 0 && [...members].every((member) => unranked.has(member))
+    && !run.guildRecord && !run.highlights?.length
+    && !run.personalRecords.some((record) => members.has(record.character))
+    && !run.achievements.some((achievement) => members.has(achievement.character));
+}
+
+/**
+ * The runs that may be posted when unranked runs are not (the default). Only the posts are affected: every run stays stored, on
+ * the website, in the daily recap and in the sender's in-game receipt.
+ */
+export function withoutQuietRuns(summary: DungeonImportSummary): DungeonImportSummary {
+  return { ...summary, results: summary.results.filter((run) => !quiet(run)) };
+}
+
+/** True when the import holds a completed guild run, posted or not: the dungeon board then needs its refresh. */
+export function hasCompletedRun(summary: DungeonImportSummary): boolean {
+  return announced(summary).length > 0;
+}
+
+/**
  * One post per completed run (9.1): a rendered card and a short embed. The embed names the guildmates (tagged without a
  * ping), shows the points line only above zero, one "Non classé ×N" summary and any records or achievements; the boss
  * chronology sits behind a button instead of stacking under every run. Empty when nothing was completed in the guild.

@@ -7,6 +7,10 @@ import { exchangePersonalCode, isPersonalCode, issuePersonalCode, personalAccess
 import { createWebApp, type WebRequest, type WebResponse } from "../src/services/web-app.js";
 import { guildBannerTheme } from "../src/services/guild-banner.js";
 import { memoryWebStore } from "./helpers/memory-web-store.js";
+import type { OfficialWindow } from "../src/services/official-seasons.js";
+import { snapshotRules } from "../src/services/public-score.js";
+import { season2Proposal, SCORING_V2 } from "../src/services/dungeon-season2.js";
+import { BOSS_SCORING_V1 } from "../src/services/dungeon-boss-scoring.js";
 
 const SITE = "https://guildedwow.com";
 const NOW = new Date("2026-11-10T20:00:00Z");
@@ -122,7 +126,7 @@ describe("guild leaderboard table", () => {
 });
 
 describe("leaderboard and personal pages", () => {
-  function setup(extra: LeaderRun[] = [], withPrivate = false) {
+  function setup(extra: LeaderRun[] = [], withPrivate = false, calendar?: OfficialWindow[], at = NOW) {
     const runs = [leaderRun("a", 1500), leaderRun("b", 1300, [player("Kev", "Warrior", "TANK"), player("<b>Bad</b>", "Mage", "DPS")], { confirmations: 2 })];
     const beta = leaderRun("old", 1000, [player("Kev", "Warrior", "TANK")], { endedAt: new Date("2026-10-30T00:00:00Z") });
     const all = [...runs, beta, ...extra];
@@ -136,7 +140,7 @@ describe("leaderboard and personal pages", () => {
       async guildStats(ids) { return ids.map((guildId) => ({ guildId, faction: "ALLIANCE", realm: "Doomhowl", members: 12, linked: 9, levelled: 8, at60: 3, levelSum: 400, duels: 7 })); }
     };
     const personal = memoryPersonalStore();
-    const pages = createLeaderboardPages({ store, personal: personal.store, now: () => NOW });
+    const pages = createLeaderboardPages({ store, personal: personal.store, now: () => at, ...(calendar ? { calendar: async () => calendar } : {}) });
     const memory = memoryWebStore();
     const app = createWebApp({
       store: memory.store, auth: { clientId: "1", clientSecret: "x", siteUrl: SITE, sessionSecret: "s".repeat(40) }, allows: () => true, postApplication: async () => null,
@@ -256,6 +260,32 @@ describe("leaderboard and personal pages", () => {
       const fr = await request("GET", "/leaderboards/scoring/?lang=fr");
       expect(fr.body).toContain("Comment les scores de donjon sont calculés");
       expect(fr.body).toContain("200 × temps cible");
+    });
+    const season2Start = new Date("2026-12-09T23:00:00Z");
+    const stored = () => season2Proposal({ ...publicRules(), evidencePolicy: "current-v1" }, [], season2Start, "current-v1", SCORING_V2, BOSS_SCORING_V1).rules;
+    const scheduled = (): OfficialWindow[] => [
+      { number: 1, name: "Season 1", start: new Date("2026-11-04T23:00:00Z"), end: season2Start },
+      { number: 2, name: "Season 2", start: season2Start, end: null, rules: snapshotRules(stored(), NOW) }
+    ];
+    it("announces Season 2 before it is scheduled without stating its rules", async () => {
+      const { request } = setup();
+      for (const path of ["/leaderboards/", "/leaderboards/dungeons/", "/leaderboards/scoring/"]) expect((await request("GET", path)).body).toContain("Season 2 starts 9 December");
+      expect((await request("GET", "/leaderboards/?lang=fr")).body).toContain("La saison 2 commence le 9 décembre");
+      const page = (await request("GET", "/leaderboards/scoring/")).body;
+      expect(page).toContain("appear here once the season is scheduled");
+      expect(page).not.toContain("at least 3 players");
+    });
+    it("shows the scheduled Season 2's scoring model 2 rules and targets, then uses them once it starts", async () => {
+      const before = (await setup([], false, scheduled()).request("GET", "/leaderboards/scoring/")).body;
+      for (const text of ["Season 2, from 9 December", "at least 3 players", "5% shorter", "3 levels above a route and 2 levels below", "Season 2 target times", "Blackrock Depths", "per level, up to"]) expect(before).toContain(text);
+      const fr = (await setup([], false, scheduled()).request("GET", "/leaderboards/scoring/?lang=fr")).body;
+      expect(fr).toContain("au moins 3 joueurs");
+      const after = (await setup([], false, scheduled(), new Date("2026-12-10T12:00:00Z")).request("GET", "/leaderboards/scoring/")).body;
+      expect(after).toContain("at least 3 players");
+      expect(after).toContain("5% shorter");
+      expect(after).not.toContain("Season 2 starts");
+      expect(after).not.toContain('id="season2"');
+      expect(after).not.toContain("of the score per level");
     });
   });
 

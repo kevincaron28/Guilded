@@ -26,6 +26,19 @@ for (const header of document.querySelectorAll('.site-header')) {
   document.defaultView.matchMedia('(min-width: 981px)').addEventListener('change', close);
 }
 
+// Copy that changes by itself at a set instant (Season 2 and the first raids, 9 December 2026): data-switch-at with
+// data-after-en / data-after-fr. The data-en / data-fr pair is replaced too, so the language switch keeps the new copy.
+for (const node of document.querySelectorAll('[data-switch-at]')) {
+  const apply = () => {
+    node.dataset.en = node.dataset.afterEn;
+    node.dataset.fr = node.dataset.afterFr;
+    node.textContent = document.documentElement.lang === 'fr' ? node.dataset.fr : node.dataset.en;
+  };
+  const wait = Date.parse(node.dataset.switchAt) - Date.now();
+  if (wait <= 0) apply();
+  else if (wait < 2 ** 31) document.defaultView.setTimeout(apply, wait);
+}
+
 // Standard tab keyboard behavior: arrows, Home and End move and select.
 for (const tour of document.querySelectorAll('[data-tabs]')) {
   const tabs = [...tour.querySelectorAll('[role="tab"]')];

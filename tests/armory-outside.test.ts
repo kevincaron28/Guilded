@@ -147,13 +147,18 @@ describe("guilds not on Guilded: on the public pages", () => {
       outside: [{ guildId: outsideGuildId("les-loups"), name: "Kev", level: 58, classId: 1, wowId: 11n }, { guildId: outsideGuildId("les-loups"), name: "Grim", level: 50, classId: 4, wowId: 21n },
         { guildId: outsideGuildId("iron-pact"), name: "Grim", level: 40, classId: 8, wowId: 31n }, { guildId: outsideGuildId("unknown"), name: "Lost", level: 40, classId: 8, wowId: 41n }] });
     expect(rows.map((row) => [row.name, row.guild.name, row.source])).toEqual([["Kev Caron", "Quebec Gold", "reported"], ["Grim", "Les Loups", "armory"], ["Grim", "Iron Pact", "armory"]]);
-    const board = { rows, at60: 1, guilds: 3, builtAt: NOW };
-    const html = levelBoardBody(board, { t: (en: string) => en, lang: "en" }, { className: null, guild: null });
+    const board = { rows, builtAt: NOW };
+    const html = levelBoardBody(board, { t: (en: string) => en, lang: "en" }, { className: null, guild: null, armory: true });
     expect(html).toContain(">not on Guilded</span>");
     expect(html).toContain("/leaderboards/levels/?guild=armory%3Ales-loups");
     const only = levelBoardBody(board, { t: (en: string) => en, lang: "en" }, { className: null, guild: outsideGuildId("iron-pact") });
     expect(only.match(/<tr><td>/g)).toHaveLength(1);
-    expect((levelBoardJson(board)["characters"] as Record<string, unknown>[])[1]).toMatchObject({ guild: "Les Loups", source: "armory", guildOnGuilded: false });
+    // The default view keeps Blizzard's rows out and says how many there are.
+    const own = levelBoardBody(board, { t: (en: string) => en, lang: "en" }, { className: null, guild: null });
+    expect(own.match(/<tr><td>/g)).toHaveLength(1);
+    expect(own).toContain("2 more from Blizzard");
+    expect((levelBoardJson(board)["characters"] as unknown[])).toHaveLength(1);
+    expect((levelBoardJson(board, { className: null, guild: null, armory: true })["characters"] as Record<string, unknown>[])[1]).toMatchObject({ guild: "Les Loups", source: "armory", guildOnGuilded: false });
   });
   it("hides hidden profiles and board-hidden first names on outside rows too", () => {
     const hidden = { ...NOBODY_HIDDEN, users: new Set(["u1"]), keys: new Set(["grim stone|"]), names: new Set(["grim stone"]), blankRealm: new Set<string>(), firsts: new Set(["grim|"]) };

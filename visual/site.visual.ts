@@ -54,6 +54,8 @@ async function settle(page: Page) {
 for (const { name, path } of PAGES) {
   test(`screenshot: ${name}`, async ({ page }) => {
     await isolate(page);
+    // The home page changes its copy at the Season 2 start (data-switch-at): a fixed clock keeps one baseline.
+    await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
     await page.goto(path, { waitUntil: "load" });
     await settle(page);
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });

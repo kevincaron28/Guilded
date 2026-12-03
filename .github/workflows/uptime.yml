@@ -1,61 +1,43 @@
 name: Guilded uptime
-# The second check (docs/UPTIME_MONITOR.md has the main one). Asks for every 10 minutes, though GitHub
-# runs it only a few times a day: checks that the bot, the website and a guild page answer. A failed run is
-# emailed by GitHub to the owner; if the repository secret UPTIME_DISCORD_WEBHOOK is set, a short
-# alert is also posted there (a webhook in a channel the owner watches, outside the bot itself,
-# since a down bot cannot report its own outage). Read-only: it never touches the bot or data.
+# The monitor outside Oracle (docs/UPTIME_MONITOR.md): the bot, the website, and Goblin Ledger's published status.
+# GitHub starts scheduled runs far less often than asked (1 to 5 times a day here), so each run keeps checking every
+# 10 minutes for up to 5.5 hours. It stops at the first confirmed failure: GitHub emails the owner, and if the
+# repository secret UPTIME_DISCORD_WEBHOOK is set a short alert is posted there (a webhook in a channel the owner
+# watches, outside the bot itself, since a down bot cannot report its own outage). Read-only, public addresses only.
+# A run started by hand checks once unless "minutes" is given.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: Keep watching for this many minutes
+        default: '0'
 permissions:
   contents: read
-concurrency:
-  group: uptime
-  cancel-in-progress: false
 jobs:
   health:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 350
+    strategy:
+      # Separate jobs: a Goblin Ledger problem must not stop the watch on Guilded.
+      fail-fast: false
+      matrix:
+        target: [guilded, goblin]
+    concurrency:
+      group: uptime-${{ matrix.target }}
+      cancel-in-progress: false
     steps:
-      - name: Check the bot, website, guild page and public data pages
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Check
         id: check
-        shell: bash
-        run: |
-          failed=""
-          check() {
-            local name="$1" url="$2" expect="$3"
-            # Three tries over about a minute, so a restart or a network blip is not an outage.
-            for attempt in 1 2 3; do
-              body=$(curl -sL --max-time 20 "$url" || true)
-              if [[ "$body" == *"$expect"* ]]; then echo "ok: $name"; return 0; fi
-              sleep 20
-            done
-            echo "DOWN: $name ($url)"
-            failed="$failed $name"
-          }
-          # Since origin protection (28 October 2026) the bot's own address answers only the website's
-          # Worker, so a direct check always fails; the Worker path below is the bot's health check.
-          check "bot via website" "https://guilded.kcaron.top/health" '"ok":true'
-          check "website" "https://guilded.kcaron.top/" "Guilded"
-          check "creator page" "https://kcaron.top/" "K Caron Projects"
-          check "guild page" "https://guilded.kcaron.top/g/quebec-gold/" "Quebec Gold"
-          check "leaderboards" "https://guilded.kcaron.top/leaderboards/?lang=en" "WoW Forever leaderboards"
-          check "guild directory" "https://guilded.kcaron.top/recruitment/guilds/?lang=en" "Find a guild"
-          # The retries above hide a page that fails every other visit (Cloudflare error 1016 on
-          # 29 October 2026 failed 9 of 20). Ten quick visits: more than one failure is an outage.
-          reliable() {
-            local name="$1" url="$2" bad=0
-            for attempt in $(seq 1 10); do
-              code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
-              [[ "$code" == 200 ]] || bad=$((bad + 1))
-            done
-            if (( bad > 1 )); then echo "UNRELIABLE: $name ($bad of 10 visits failed)"; failed="$failed $name-reliability"
-            else echo "ok: $name reliability ($bad of 10 visits failed)"; fi
-          }
-          reliable "leaderboards" "https://guilded.kcaron.top/leaderboards/?lang=en"
-          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
-          [[ -z "$failed" ]]
+        env:
+          TARGET: ${{ matrix.target }}
+          MINUTES: ${{ github.event_name == 'schedule' && '330' || inputs.minutes }}
+        run: node scripts/external-uptime.mjs "$TARGET" --watch-minutes "$MINUTES"
       - name: Alert on Discord
         if: failure()
         shell: bash
@@ -64,5 +46,5 @@ jobs:
           FAILED: ${{ steps.check.outputs.failed }}
         run: |
           if [[ -z "$WEBHOOK" ]]; then echo "No UPTIME_DISCORD_WEBHOOK secret: GitHub's failure email is the alert."; exit 0; fi
-          text="⚠️ Guilded uptime check failed: ${FAILED:-unknown}. https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          curl -s --max-time 20 -H "content-type: application/json" -d "$(jq -n --arg c "$text" '{content: $c, allowed_mentions: {parse: []}}')" "$WEBHOOK" > /dev/null
+          text="⚠️ Uptime check failed: ${FAILED:-the check itself}. <https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}>"
+          curl -fsS --max-time 20 -o /dev/null -H "content-type: application/json" -d "$(jq -n --arg c "$text" '{content: $c, allowed_mentions: {parse: []}}')" "$WEBHOOK" || echo "::warning::Discord alert not sent."

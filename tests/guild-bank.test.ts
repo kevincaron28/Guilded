@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyGuildBank, goldText, summarizeLedger, weeklyBankText } from "../src/services/guild-bank.js";
 import { guildBankBody } from "../src/services/guild-bank-page.js";
-import { exportGuildBank } from "../companion/lua-export-content.mjs";
+import { exportGuildBank, readDatabase } from "../companion/lua-export-content.mjs";
 
 // 9.0 guild bank ledger: any member's upload, deduplicated across uploaders, read-only.
 const NOW = new Date("2026-12-20T12:00:00Z");
@@ -121,5 +121,14 @@ describe("reading it back", () => {
     expect(out.guildBank.itemLog).toEqual([{ type: "deposit", name: "Dude Lebowski", itemId: 13444, itemName: "Major Mana Potion", count: 5, tab: 1, at: T }]);
     expect(out.guildBank.moneyLog).toEqual([{ type: "repair", name: "Walter Sobchak", amount: 1200, at: T }]);
     expect(exportGuildBank({})).toEqual({});
+  });
+});
+
+describe("bank tabs as the addon saves them (E2E check 3 Dec 2026)", () => {
+  it("keeps tab 1 and every tab's own number when the saved tabs are a Lua list", () => {
+    const db = readDatabase(`GuildedDB = { ["guildBank"] = { ["at"] = "2026-12-03T01:44:11Z", ["money"] = 5, ["tabs"] = { { ["name"] = "A", ["items"] = { [2589] = { ["count"] = 3, ["name"] = "Linen Cloth" } } }, { ["name"] = "B", ["items"] = {} } } } }`);
+    const tabs = (exportGuildBank(db) as Row).guildBank.contents.tabs;
+    expect(tabs.map((t: { tab: number; name: string }) => `${t.tab}:${t.name}`)).toEqual(["1:A", "2:B"]);
+    expect(tabs[0].items).toEqual([{ id: 2589, name: "Linen Cloth", count: 3 }]);
   });
 });

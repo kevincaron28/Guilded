@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+// The uptime check that runs outside Oracle, on GitHub Actions (.github/workflows/uptime.yml, docs/UPTIME_MONITOR.md).
+// Public addresses only: no secret is read here and nothing is written anywhere but the workflow log and its output.
+//
+//   node scripts/external-uptime.mjs guilded|goblin [--watch-minutes N]
+//
+// It checks every 10 minutes for N minutes (0, the default: once) and stops at the first confirmed failure, so GitHub's
+// failure email and the Discord alert go out at once.
+
+import { appendFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+export const ROUND_MINUTES = 10;
+/** Goblin prices: Blizzard refreshes Forever's auction houses every few hours and some nights not at all. */
+export const MAX_PRICE_AGE_HOURS = 12;
+/** The same rule as Trading-Wow's collector/extras-status.ts. */
+export const MAX_FAILED_RUNS = 2;
+export const MAX_EXTRAS_BEHIND_HOURS = 2;
+/** The off-site backup runs once a night, so 30 hours means a night was missed. */
+export const MAX_BACKUP_AGE_HOURS = 30;
+
+const SITE = "https://guilded.kcaron.top";
+const GOBLIN = "https://raw.githubusercontent.com/kevincaron28/Trading-Wow/data/status.json";
+
+const contains = (text) => (body) => (body.includes(text) ? null : `"${text}" not in the page`);
+
+function parse(body) {
+  try { return JSON.parse(body); } catch { return null; }
+}
+
+/** What is wrong with the bot's /health answer, or null. `backupAt` is only judged once the bot publishes it. */
+export function healthProblem(body, now = Date.now()) {
+  const health = parse(body);
+  if (health?.ok !== true) return health?.database === "unavailable" ? "database unavailable" : "not ok";
+  if (health.backupAt === undefined) return null;
+  const age = (now - Date.parse(health.backupAt)) / 3_600_000;
+  if (!Number.isFinite(age)) return "the backup time cannot be read";
+  return age > MAX_BACKUP_AGE_HOURS ? `the last off-site backup is ${Math.round(age)} hours old` : null;
+}
+
+/** What is wrong with Goblin Ledger's status.json, or null. */
+export function goblinProblem(body, now = Date.now()) {
+  const status = parse(body);
+  if (!Number.isFinite(status?.prices)) return "status.json cannot be read";
+  const problems = [];
+  const age = (now / 1000 - status.prices) / 3600;
+  if (age > MAX_PRICE_AGE_HOURS) problems.push(`prices are ${Math.round(age)} hours old`);
+  for (const name of ["indexes", "recaps"]) {
+    const step = status[name];
+    if (!step) problems.push(`${name} missing`);
+    else if (step.failedRuns >= MAX_FAILED_RUNS) problems.push(`${name} failed ${step.failedRuns} runs in a row`);
+    else if (status.prices - step.ok > MAX_EXTRAS_BEHIND_HOURS * 3600) problems.push(`${name} are behind the prices`);
+  }
+  return problems.length ? problems.join(", ") : null;
+}
+
+export const TARGETS = {
+  guilded: [
+    { name: "bot", url: "https://guildedwow.com/health", problem: healthProblem },
+    // Since origin protection (28 October 2026) the bot's own address answers only the website's Worker.
+    { name: "bot via website", url: `${SITE}/health`, problem: healthProblem },
+    { name: "website", url: `${SITE}/`, problem: contains("Guilded") },
+    { name: "creator page", url: "https://kcaron.top/", problem: contains("K Caron Projects") },
+    { name: "guild page", url: `${SITE}/g/quebec-gold/`, problem: contains("Quebec Gold") },
+    { name: "leaderboards", url: `${SITE}/leaderboards/?lang=en`, problem: contains("WoW Forever leaderboards"), repeat: true },
+    { name: "guild directory", url: `${SITE}/recruitment/guilds/?lang=en`, problem: contains("Find a guild") }
+  ],
+  goblin: [{ name: "Goblin Ledger", url: GOBLIN, bust: true, problem: goblinProblem }]
+};
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function visit(check, { fetch, now }) {
+  try {
+    const url = check.bust ? `${check.url}?t=${Math.floor(now() / 1000)}` : check.url;
+    const response = await fetch(url, { headers: { "User-Agent": "guilded-uptime" }, signal: AbortSignal.timeout(20_000) });
+    const body = await response.text();
+    // An unhealthy bot answers 503 with a body that says why.
+    const problem = check.problem(body, now());
+    return response.ok ? problem : `HTTP ${response.status}${problem === "database unavailable" ? `, ${problem}` : ""}`;
+  } catch {
+    return "no answer";
+  }
+}
+
+/** Three tries about 20 seconds apart, so a restart or a network blip is not an outage. */
+export async function runCheck(check, io) {
+  let problem = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    problem = await visit(check, io);
+    if (!problem) return null;
+    if (attempt < 3) await io.sleep(20_000);
+  }
+  return problem;
+}
+
+/** Ten quick visits find a page that fails every other time (Cloudflare error 1016, 29 October 2026). */
+export async function unreliable(check, io) {
+  let bad = 0;
+  for (let i = 0; i < 10; i++) if (await visit(check, io)) bad++;
+  return bad > 1 ? `${bad} of 10 visits failed` : null;
+}
+
+export async function watch(checks, { watchMinutes = 0, fetch = globalThis.fetch, sleep = pause, now = Date.now, log = console.log } = {}) {
+  const io = { fetch, sleep, now };
+  const end = now() + watchMinutes * 60_000;
+  for (let round = 1; ; round++) {
+    const failed = [];
+    for (const check of checks) {
+      const problem = (await runCheck(check, io)) ?? (round === 1 && check.repeat ? await unreliable(check, io) : null);
+      if (problem) failed.push(`${check.name}: ${problem}`);
+    }
+    log(`${new Date(now()).toISOString()} ${failed.length ? `DOWN: ${failed.join("; ")}` : `ok: ${checks.map((c) => c.name).join(", ")}`}`);
+    if (failed.length || now() + ROUND_MINUTES * 60_000 > end) return failed;
+    await sleep(ROUND_MINUTES * 60_000);
+  }
+}
+
+async function main() {
+  const [target, flag, value] = process.argv.slice(2);
+  const checks = TARGETS[target];
+  const watchMinutes = flag === "--watch-minutes" ? Number(value) : 0;
+  if (!checks || !Number.isFinite(watchMinutes)) throw new Error("Usage: external-uptime.mjs guilded|goblin [--watch-minutes N]");
+  const failed = await watch(checks, { watchMinutes });
+  if (!failed.length) return;
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `failed=${failed.join("; ")}\n`);
+  process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

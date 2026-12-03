@@ -39,6 +39,17 @@ describe("what an unsigned upload sends", () => {
     });
   });
 
+  it("sends this PC's own duels against outsiders, never a stranger's, and none on a runs-only upload (E2E check 3 Dec 2026)", () => {
+    const mine = { winner: "Lebowski Holyroller", loser: "Blunt Cruising", winnerRealm: "", loserRealm: "", at: 1_795_000_000, reason: "knockout", side: "winner" };
+    const theirs = { winner: "Walter Sobchak", loser: "Blunt Cruising", winnerRealm: "", loserRealm: "", at: 1_795_000_100, reason: "knockout", side: "winner" };
+    const lost = { winner: "Blunt Cruising", loser: "Lebowski Holyroller", winnerRealm: "", loserRealm: "", at: 1_795_000_200, reason: "retreat", side: "loser" };
+    const full = { wowGuild: "Quebec Gold-", character: { name: "Lebowski Holyroller", realm: "" }, externalDuels: [mine, theirs, lost] };
+    const ext = (body: unknown) => (body as { externalDuels?: unknown[] }).externalDuels;
+    expect(ext(deviceUploadBody(full))).toEqual([mine, lost]);
+    expect(ext(deviceUploadBody({ ...full, externalDuels: [theirs] }))).toBeUndefined();
+    expect(ext(deviceUploadBody(full, { runsOnly: true }))).toBeUndefined();
+  });
+
   it("caps the characters it sends", () => {
     const alts = Array.from({ length: 30 }, (_, i) => ({ name: `Alt Number${i}`, class: "MAGE", level: 10 }));
     expect(deviceUploadBody({ alts }).characters).toHaveLength(12);

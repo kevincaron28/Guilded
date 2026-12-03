@@ -249,3 +249,18 @@ describe("duel score by level difference", () => {
     expect(rows[0]).toMatchObject({ winnerLevel: 32, loserLevel: 38 });
   });
 });
+
+describe("milestones saved under the first name (E2E check 3 Dec 2026)", () => {
+  it("stores a Forever milestone the addon saved as \"Lebowski\" for the member who owns \"Lebowski Holyroller\" with a game id, and only theirs", async () => {
+    const memberRows: { name: string; memberId: string; wowId: bigint }[] = [{ name: "Lebowski Holyroller", memberId: "m1", wowId: 0x6a7bd5n }];
+    const stored: unknown[] = [];
+    const tx = { memberMilestone: { createMany: async ({ data }: { data: unknown[] }) => { stored.push(...data); return { count: data.length }; } } };
+    const now = new Date("2026-12-03T12:00:00Z"), at = Math.floor(now.getTime() / 1000) - 3600;
+    const rows = [
+      { character: "Lebowski", realm: "", kind: "level", ref: "level:40", value: 40, at },
+      { character: "Walter", realm: "", kind: "level", ref: "level:40", value: 40, at }
+    ];
+    expect(await importMilestones(tx as never, "g", "forever", "m1", memberRows, rows, now)).toEqual({ recorded: 1, rejected: 1 });
+    expect(stored).toMatchObject([{ memberId: "m1", ref: "level:40" }]);
+  });
+});

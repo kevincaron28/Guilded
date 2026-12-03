@@ -4,6 +4,7 @@ import { localizedAsset } from "./localized-assets.mjs";
 import { editionSection, splitEditionPath } from "../site/nav.mjs";
 import { POE_ENABLED } from "../companion/active-games.mjs";
 import { adsOn, adsTxtResponse, consentScriptResponse, withAds } from "./ads.mjs";
+import { countVisit } from "./visits.mjs";
 
 // WoW Forever's section (/forever/, /forever/leaderboards/...: site/nav.mjs). The cookie remembered a
 // visitor's edition when there were several; only Forever is recognized now.
@@ -388,7 +389,10 @@ export default {
       remembered.headers.append("set-cookie", editionCookie(section.slug));
       response = remembered;
     }
-    return withSecurityHeaders(request, withMobileDevCors(request, await withAds(request, env, response, url)));
+    response = withSecurityHeaders(request, withMobileDevCors(request, await withAds(request, env, response, url)));
+    // Page views and downloads, when the optional SITE_VISITS Analytics Engine binding exists (worker/visits.mjs).
+    countVisit(env, request, response, url);
+    return response;
   }
 };
 

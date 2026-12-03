@@ -24,6 +24,10 @@
     }
   ],
   "previews": {},
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
   "keep_vars": true,
   "vars": {
     "GUILDED_DOWNLOAD_MIRROR_URL": "https://dl.kcaron.top",

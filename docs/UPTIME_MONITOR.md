@@ -25,18 +25,22 @@ uptime > Run workflow**.
 
 GitHub switches schedules off after 60 days without activity in a public repository, and emails first.
 
-### Backup freshness (not published yet)
+### Backup freshness
 
-Nothing public says when the last off-site backup succeeded: the dumps and their manifests are in a private bucket and
-on the server. Smallest way to publish it, with no new secret, route or account:
+The bot's `/health` publishes when the off-site backup last succeeded, with no new secret, route or account:
 
-1. `deploy/offsite-backup/guilded-offsite-backup.service` gets `StateDirectory=guilded-backup`, and
-   `scripts/offsite-backup.mjs backup` writes the time to `/var/lib/guilded-backup/last-success` after the upload.
-2. The bot's `/health` adds `"backupAt"` (an ISO time) read from that file, and omits it when there is none. The
-   website Worker already forwards `/health`.
+- `scripts/offsite-backup.mjs backup` writes the time to `/var/lib/guilded-backup/last-success` after the upload, and
+  `restore-test` writes `/var/lib/guilded-backup/last-restore-test` after a restore that passed (a checksum-only run,
+  without the restore-test key, leaves it unchanged). Both service units have `StateDirectory=guilded-backup`, so systemd
+  creates the folder and passes it as `STATE_DIRECTORY`.
+- `/health` adds `"backupAt"` and `"restoreTestAt"` (ISO times) read from those files (`src/services/backup-heartbeat.ts`),
+  and leaves each out while its file is missing or unreadable. The website Worker already forwards `/health`.
+- The workflow fails when `backupAt` is over 30 hours old (`MAX_BACKUP_AGE_HOURS` in `scripts/external-uptime.mjs`) and
+  ignores it while it is absent. `restoreTestAt` is published for people; nothing alarms on it yet.
 
-The workflow already reads `backupAt` and fails when it is over 30 hours old; until the field exists it ignores it.
-It needs a bot deploy and a one-time re-install of the service unit.
+To turn it on: deploy the bot, then re-install the two service units once (copy `deploy/offsite-backup/*.service` to
+`/etc/systemd/system/` and `sudo systemctl daemon-reload`). `backupAt` appears after the next nightly backup. Before
+that, the check stays silent, as it was. A different folder: set `BACKUP_STATE_DIR` for both the bot and the backup.
 
 ## What it does
 

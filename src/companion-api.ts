@@ -142,6 +142,7 @@ import type { Guild as PrismaGuild } from "./generated/prisma/client.js";
 import { createStandingsAuthCache } from "./services/standings-auth-cache.js";
 import { commandRegistration } from "./services/command-registration.js";
 import { deriveSealKey } from "./services/run-challenge.js";
+import { readBackupHeartbeat } from "./services/backup-heartbeat.js";
 const BOT_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
 
 const importService = createAddonImportService(prisma);
@@ -931,9 +932,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const clientVersion = noteClientVersion(request.headers["x-companion-version"]);
       if (request.method === "GET" && request.url === "/health") {
         // `ok` means Discord is connected and the database answers; `database` (additive) says whether the second one does.
+        // `backupAt` / `restoreTestAt` (additive, only when known): the off-site backup's last successes, for the uptime monitor.
         const database = await databaseAnswers();
         const ok = (client?.isReady() ?? false) && database;
-        json(response, ok ? 200 : 503, { ok, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state(), database: database ? "ok" : "unavailable" });
+        json(response, ok ? 200 : 503, { ok, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state(), database: database ? "ok" : "unavailable", ...readBackupHeartbeat() });
         return;
       }
       const url = new URL(request.url ?? "/", "http://localhost");

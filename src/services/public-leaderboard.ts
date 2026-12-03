@@ -14,6 +14,7 @@ import { issuePersonalCode, type PersonalStore } from "./personal-pairing.js";
 import { GAIN_STEP, MIN_ROLE_RUNS, planImprovements, roleScores, roleSummary, type ImprovementPlan, type RoutePlan } from "./public-guidance.js";
 import { classLabel as classLabelRaw, className as classFromText, factionLabel, FACTIONS, roleLabel, ROLES } from "./recruitment.js";
 import type { OfficialWindow } from "./official-seasons.js";
+import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossRuleText, bossTally } from "./dungeon-boss-scoring.js";
 import { localDungeonName } from "./dungeon-names.js";
@@ -730,7 +731,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); coldLoads.clear(); inflight?.clear(); };
   registerLeaderboardCache(clear);
   // This request's seasons: the calendar, read at most once a minute.
-  const seasonsNow = async () => publicSeasons(now(), await cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL)));
+  const calendarNow = () => cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL));
+  const seasonsNow = async () => publicSeasons(now(), await calendarNow());
+  // Season 2 while it has not started (null after): the banner of the hub, the dungeon board and the scoring page.
+  const season2Now = async () => (currentEdition() === "forever" ? upcomingSeason2(now(), await calendarNow()) : null);
   const pageFilters = async (ctx: WebContext) => {
     const periods = await seasonsNow();
     const filters = readLeaderFilters(ctx.request.query, now(), periods);
@@ -1290,7 +1294,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const body = PAGE_CSS + HUB_CSS
       + `<header class="hub-banner"><p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${t("WoW Forever leaderboards", "Classements WoW Forever")}</h1>`
       + `<p class="season-line"><b>${escapeHtml(periodName(ctx, period))}</b> · ${periodRange(ctx, period)}</p>`
-      + `<p>${t("Dungeon runs, duels, players and guilds: who is fastest, who is climbing, and what changed this week.", "Donjons, duels, joueurs et guildes : qui est le plus rapide, qui monte, et ce qui a changé cette semaine.")}</p>${searchForm(t, lang, q, edition)}</header>`
+      + `<p>${t("Dungeon runs, duels, players and guilds: who is fastest, who is climbing, and what changed this week.", "Donjons, duels, joueurs et guildes : qui est le plus rapide, qui monte, et ce qui a changé cette semaine.")}</p>${searchForm(t, lang, q, edition)}</header>` + season2Banner(lang, await season2Now())
       + hubTabs(t, lang, "overview") + results + kpis + picker
       + `<div class="hub-grid">`
       + card(t("Top players", "Meilleurs joueurs") + (bracketName_ ? ` · ${bracketName_}` : ""), HUB_EMBLEMS.players, charEntries.length ? podium(charEntries) : empty(t("No ranked player yet", "Aucun joueur classé")), link("/leaderboards/characters/", lang), t("Full player ranking", "Classement des joueurs"))
@@ -1375,7 +1379,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + guildsBlock;
     }
     const scoreExample = `<p class="muted">${t("Standard dungeon score example: two counted routes worth 150 and 200 points give 350. Unranked reports add no points; provisional targets may still change before rules are frozen.", "Exemple de score des donjons standards : deux parcours comptabilisés à 150 et 200 points donnent 350. Les rapports non classés n'ajoutent aucun point ; les cibles provisoires peuvent évoluer avant le gel des règles.")}</p>`;
-    return kit.page(200, t("Dungeon leaderboards", "Classements des donjons"), PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + intro(ctx, period) + body + periodDates(ctx, period) + `<p><a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p>` + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link("/leaderboards/dungeons/", lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link("/leaderboards/dungeons/", lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>` + filterForm(ctx, filters, filterDungeons, periods) + scoreExample,
+    return kit.page(200, t("Dungeon leaderboards", "Classements des donjons"), PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + intro(ctx, period) + season2Banner(lang, await season2Now()) + body + periodDates(ctx, period) + `<p><a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p>` + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link("/leaderboards/dungeons/", lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link("/leaderboards/dungeons/", lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>` + filterForm(ctx, filters, filterDungeons, periods) + scoreExample,
       { shareImage: "/images/social/og-dungeons.jpg", description: t("WoW Forever dungeon scores and leaderboards by season, week, level bracket, dungeon, class, role and realm.", "Scores et classements des donjons WoW Forever par saison, semaine, niveaux, donjon, classe, rôle et royaume.") });
   }
 
@@ -2066,34 +2070,81 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     return slice.length ? send(200, sitemapUrlset(slice, absolute)) : send(404, "");
   }
 
+  // The two rule lists of the scoring page, written from one rule set: the running season's, or the scheduled next one's.
+  // Scoring model 2 (`rules.scoring`, Season 2) prices levels into the target and asks for a minimum party.
+  function scoringRuleItems(ctx: WebContext, rules: ReturnType<typeof periodRules>): { run: string[]; ranked: string[] } {
+    const { t, lang } = ctx;
+    const len = leniencyOf(rules);
+    const model = rules.scoring;
+    const presence = Math.round(len.presence * 100);
+    const step = model ? Math.round(model.timePerLevel * 1000) / 10 : 0;
+    const percent = lang === "fr" ? `${String(step).replace(".", ",")} %` : `${step}%`;
+    return {
+      run: [
+        ...(model ? [
+          t(`The target follows your levels. Each level the highest player is above the route's levels makes the target ${percent} shorter; each level the lowest player is below makes it ${percent} longer. It never goes below half of the route's target.`,
+            `La cible suit vos niveaux. Chaque niveau du joueur le plus haut au-dessus des niveaux du parcours raccourcit la cible de ${percent} ; chaque niveau du joueur le plus bas en dessous l'allonge de ${percent}. Elle ne descend jamais sous la moitié de la cible du parcours.`),
+          t(`A run is ranked up to ${len.overLevels} levels above a route and ${len.belowLevels} levels below it. Outside that, it is not ranked.`,
+            `Un essai est classé jusqu'à ${len.overLevels} niveaux au-dessus d'un parcours et ${len.belowLevels} niveaux en dessous. Au-delà, il n'est pas classé.`)
+        ] : [t(`Playing above the levels of a route costs ${rules.overlevelPenalty.percentPerLevel}% of the score per level, up to ${len.overLevels} levels above. Further above, the run is not ranked.`,
+          `Jouer au-dessus des niveaux d'un parcours retire ${rules.overlevelPenalty.percentPerLevel} % du score par niveau, jusqu'à ${len.overLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)]),
+        ...(rules.bossScoring ? [bossRuleText(lang, rules.bossScoring)] : [])
+      ],
+      ranked: [
+        t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas."),
+        t("The dungeon route and difficulty must be recognised, and the party's levels must fit the route.", "Le parcours et la difficulté doivent être reconnus, et les niveaux du groupe doivent convenir au parcours."),
+        ...(model ? [t(`The party needs at least ${model.minParty} players.`, `Le groupe doit compter au moins ${model.minParty} joueurs.`)] : []),
+        t(`A player earns the run only if they were inside for at least ${presence}% of it.`, `Un joueur obtient l'essai seulement s'il y est resté au moins ${presence} % du temps.`)
+      ]
+    };
+  }
+  const items = (list: string[]) => list.map((text) => `<li>${escapeHtml(text)}</li>`).join("");
+  const bestLines = (ctx: WebContext, rules: ReturnType<typeof periodRules>) => rules.brackets.map((b) => `<li><strong>${escapeHtml(bracketName(ctx, b.key as string))}</strong>: ${ctx.t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}</li>`).join("");
+
+  // The scheduled Season 2, from the rules stored with it. Nothing is stated about rules the bot has not stored.
+  function season2Section(ctx: WebContext, upcoming: NonNullable<ReturnType<typeof upcomingSeason2>>): string {
+    const { t, lang } = ctx;
+    const day = season2Day(upcoming.start, lang);
+    const title = `<h2 id="season-2">${escapeHtml(t(`Season 2, from ${day}`, `La saison 2, dès le ${day}`))}</h2>`;
+    const rules = upcoming.window?.rules?.rules;
+    if (!rules) return title + `<p>${t("Season 2's rules and target times appear here once the season is scheduled.", "Les règles et les temps cibles de la saison 2 apparaîtront ici dès que la saison sera programmée.")}</p>`;
+    const list = scoringRuleItems(ctx, rules);
+    const targets = rules.brackets.map((b) => {
+      const rows = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && r.competitionBand.min >= b.min && r.competitionBand.max <= b.max)
+        .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
+        .map((r) => `<tr><td>${escapeHtml(localDungeonName({ instanceId: r.instanceId, dungeonName: r.name }, lang))}${r.dungeonKey.includes(":") ? ` <span class="tag">${escapeHtml(r.dungeonKey.split(":")[1]!)}</span>` : ""}</td><td>${r.competitionBand!.min === r.competitionBand!.max ? r.competitionBand!.min : `${r.competitionBand!.min}-${r.competitionBand!.max}`}</td><td class="num">${time(r.targetSec!)}</td></tr>`);
+      return rows.length ? `<h3>${escapeHtml(bracketName(ctx, b.key as string))}</h3>${table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible")], rows, [2])}` : "";
+    }).join("");
+    return title + `<p>${t("These are the rules stored for Season 2. Season 1 keeps its own until it ends.", "Voici les règles enregistrées pour la saison 2. La saison 1 garde les siennes jusqu'à sa fin.")}</p>`
+      + `<ul>${items([...list.run, ...list.ranked.slice(2)])}${bestLines(ctx, rules)}</ul>`
+      + (targets ? `<details class="rules"><summary>${t("Season 2 target times", "Les temps cibles de la saison 2")}</summary>${targets}</details>` : "");
+  }
+
   // "How scores work": written from the running season's own rules (the same numbers rateRun and characterScores use).
   async function scoringPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
     const { t, lang } = ctx;
     const season = (await seasonsNow())[0]!;
     const rules = periodRules(season);
-    const len = leniencyOf(rules);
-    const penalty = rules.overlevelPenalty;
-    const presence = Math.round(len.presence * 100);
-    const bracketLines = rules.brackets.map((b) => `<li><strong>${escapeHtml(bracketName(ctx, b.key as string))}</strong>: ${t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}</li>`).join("");
+    const list = scoringRuleItems(ctx, rules);
+    const upcoming = await season2Now();
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
       + `<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, season))}</p><h1>${t("How dungeon scores work", "Comment les scores de donjon sont calculés")}</h1>`
+      + season2Banner(lang, upcoming)
       + `<p>${t("A score compares your clear time with a target time for each dungeon. Faster than the target is worth more; slower is worth less. Your season score adds up your best dungeons.", "Un score compare votre temps de complétion à un temps cible pour chaque donjon. Plus rapide que la cible vaut plus de points ; plus lent, moins. Votre score de saison additionne vos meilleurs donjons.")}</p>`
       + `<h2>${t("1. The score of one run", "1. Le score d'un essai")}</h2><ul>`
       + `<li>${t("Score = 200 × target time ÷ your time, rounded. Matching the target gives 200. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ votre temps, arrondi. Atteindre la cible donne 200. Il ne descend jamais sous 50 ni ne dépasse 400.")}</li>`
       + `<li>${t("Each dungeon route has its own target. Targets are provisional until enough launch data exists, and each season freezes the targets it started with.", "Chaque parcours de donjon a sa propre cible. Les cibles sont provisoires tant que les données du lancement manquent, et chaque saison fige les cibles de son départ.")}</li>`
-      + `<li>${t(`Playing above the levels of a route costs ${penalty.percentPerLevel}% of the score per level, up to ${penalty.maxLevels} levels above. Further above, the run is not ranked.`, `Jouer au-dessus des niveaux d'un parcours retire ${penalty.percentPerLevel} % du score par niveau, jusqu'à ${penalty.maxLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)}</li>`
-      + (rules.bossScoring ? `<li>${escapeHtml(bossRuleText(lang, rules.bossScoring))}</li>` : "") + `</ul>`
+      + items(list.run) + `</ul>`
       + `<h2>${t("2. Which runs are ranked", "2. Quels essais sont classés")}</h2><ul>`
-      + `<li>${t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas.")}</li>`
-      + `<li>${t("The dungeon route and difficulty must be recognised, and the party's levels must fit the route.", "Le parcours et la difficulté doivent être reconnus, et les niveaux du groupe doivent convenir au parcours.")}</li>`
-      + `<li>${t(`A player earns the run only if they were inside for at least ${presence}% of it.`, `Un joueur obtient l'essai seulement s'il y est resté au moins ${presence} % du temps.`)}</li>`
+      + items(list.ranked)
       + `<li>${t("A run that is not ranked still shows on the page as activity, with its time. Hover the dash in the score column to see why.", "Un essai non classé apparaît quand même sur la page comme activité, avec son temps. Survolez le tiret de la colonne du score pour voir pourquoi.")}</li></ul>`
       + `<h2>${t("3. Your season score", "3. Votre score de saison")}</h2><ul>`
-      + `<li>${t("For each dungeon route, only your best run counts. Your score in a level bracket is the sum of your best routes there:", "Pour chaque parcours, seul votre meilleur essai compte. Votre score dans une tranche de niveaux est la somme de vos meilleurs parcours :")}<ul>${bracketLines}</ul></li>`
+      + `<li>${t("For each dungeon route, only your best run counts. Your score in a level bracket is the sum of your best routes there:", "Pour chaque parcours, seul votre meilleur essai compte. Votre score dans une tranche de niveaux est la somme de vos meilleurs parcours :")}<ul>${bestLines(ctx, rules)}</ul></li>`
       + `<li>${t("Example: two counted routes worth 150 and 200 points give 350.", "Exemple : deux parcours comptabilisés à 150 et 200 points donnent 350.")}</li>`
       + `<li>${t("Tank, healer and DPS scores are computed from the runs played in that role only and are never added together.", "Les scores de tank, de soigneur et de DPS viennent uniquement des essais joués dans ce rôle et ne s'additionnent jamais.")}</li></ul>`
       + `<h2>${t("4. Guild score", "4. Score de guilde")}</h2><p>${t(`A guild's score in a bracket is the sum of its ${GUILD_COUNT} best members' scores, so one strong player cannot carry a guild alone. Only members of the guild count.`, `Le score d'une guilde dans une tranche est la somme des scores de ses ${GUILD_COUNT} meilleurs membres : un seul joueur fort ne peut pas porter une guilde. Seuls les membres de la guilde comptent.`)}</p>`
       + `<h2>${t("5. Records and first clears", "5. Records et premières réussites")}</h2><p>${t("Each dungeon page shows the fastest ranked clear and the first ranked clear of the season, and a time record only counts for runs that score.", "Chaque page de donjon montre l'essai classé le plus rapide et la première réussite classée de la saison ; un record de temps ne compte que pour les essais qui obtiennent un score.")}</p>`
+      + (upcoming ? season2Section(ctx, upcoming) : "")
       + `<p class="muted">${t("Community reports from the Guilded addon. Provisional targets. Not verified by Blizzard.", "Rapports communautaires de l'addon Guilded. Cibles provisoires. Non vérifié par Blizzard.")}</p>`
       + `<p><a href="${link("/leaderboards/dungeons/", lang)}">${t("Dungeon leaderboards →", "Classements des donjons →")}</a></p>`;
     return kit.page(200, t("How dungeon scores work", "Comment les scores de donjon sont calculés"), body, {

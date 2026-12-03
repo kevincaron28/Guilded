@@ -201,3 +201,93 @@ resent by every upload (#1350, #1351).
 - Guild bank logs: open the bank, wait for the log tabs to load, `/reload`, check `guildBankLog.money` grows.
 - Ledger: one officer EP award, then the companion upload, then the standings line in game.
 - Raid kills: 9 Dec night, approve each boss.
+
+## Second pass, afternoon of 3 December (after #1348, #1350, #1351, #1352 were merged and deployed)
+
+A second worker repeated the check against the live site after the coordinator merged and deployed the first four fixes (bot 9.5.10,
+`/health` "database ok"). Same evidence rules: live pages, the code, workerd (Miniflare) and vitest; no database, no server, no game.
+
+| Module | Now | Evidence (3 Dec, about 16:00-16:45 UTC) |
+|---|---|---|
+| World PvP kills and deaths | **OK on the website** | PvP, this week: 6 players, "Kills this week 6, Deaths 13". Lebowski Holyroller 0 kills / 4 deaths (the saved file's week 2969), Arthas Desmeumeu 0 / 5, Tuningphil Evilmaster 0 / 1: the deaths-only players #1348 brought back. Zone table: "Riverglades 1 4". Discord ladder and recaps use the same fix (`world-pvp.ts`, merged); not seen in Discord from here. |
+| Duels | **OK** | Duel ladder "Counted duels 7" (was 6): Highpriest Cheech 1-0 and Blunt Cruising 0-1 of 13 Nov are now listed, so `backfill-guild-duel-mirror.ts --apply` ran. |
+| Achievements and milestones | Not seen yet | The owner's player page failed 4 of 6 loads (below); the fix needs the next companion upload anyway. |
+| Linked characters | **Broken in game, fixed in #1360** | The bot sent every character it held for the member and the companion wrote each one as confirmed (`standings.mjs:140`), so a character held only as reported showed "Linked to Discord as ...". The addon already has "Reported, not confirmed" (`CompanionLink.lua:119`); nothing ever sent it. |
+| Public pages under load | **Breaks pages** (new) | See "Pages that fail after 17 seconds". |
+| Unsigned companions | **By design, the largest gap left** | See "What an unsigned PC never sends". |
+
+### Pages that fail after 17 seconds
+
+Timed with curl (one request at a time, a fresh address each time so no stored copy was used):
+
+| Page | Loads | Slowest good answer | Failures |
+|---|---|---|---|
+| /forever/leaderboards/ (overview) | 4 | 4.5 s | 0 |
+| /forever/leaderboards/duels/ | 4 | 6.8 s | 0 |
+| /forever/leaderboards/dungeons/ | 7 | 13.5 s | 1 |
+| /forever/leaderboards/pvp/ | 13 | 16.3 s | 4 |
+| /forever/players/<owner's profile> | 6 | 11.4 s | 4 |
+| /health | 3 | 0.8 s | 0 |
+
+Every failure took 17.1 s, which is the Worker's origin budget (`ORIGIN_BUDGET_MS`, `worker/index.mjs:57`), and answered
+`500` with the 17-byte body `error code: 1101` (Cloudflare: the Worker threw). Ten minutes later the same PvP page answered in
+0.3 to 2 s five times in a row: the bot is slow in bursts, not always.
+
+Two separate problems:
+
+1. **The live Worker throws instead of answering.** The repo's Worker run in workerd (Miniflare, the compatibility date of
+   `wrangler.jsonc`) with a bot that answers after 25 s returns the branded 503 "Back in a moment" page for a browser (17.06 s)
+   and the JSON 502 for anything else (17.77 s), as `worker-page-resilience.test.ts` expects. Live, both kinds of request get 1101.
+   So the deployed Worker differs from main, or Cloudflare's runtime behaves differently from workerd there. It needs
+   `wrangler tail` during a slow minute, which this check may not run (owner rule). A visitor then sees a bare error, not the
+   stored copy or the branded page.
+2. **The bot renders some pages slowly.** The player profile's run query
+   (`player-profiles.ts:108`) matches up to 25 characters with case-insensitive `equals` on `PublicRunPlayer.character`, which
+   Prisma sends as `ILIKE`: the `(character, realm)` index cannot serve it, so each load scans the table. The PvP and dungeon
+   pages are slow in the same bursts; their queries look bounded (`leaderboard-pvp.ts:59-67`). No change made without a
+   measurement: the EXPLAIN below shows which query to fix.
+
+### What an unsigned PC never sends
+
+A companion that is not signed in with Discord (a "device") sends dungeon runs, levels, professions, raid kills and outside duels
+only (`deviceUploadSchema`, `companion-device.ts:131`). Its world PvP, guild duels, milestones, battlegrounds, guild bank and
+recipes are dropped on purpose: the bot has no member to file them under, and taking them would let any install write any
+guildmate's numbers. On the PvP board only 6 Quebec Gold players appear against a roster of 391; most of the difference is
+members who do not play PvP, but every member whose PC is unsigned is missing whatever they do. The count is the first SQL below.
+Changing this is an owner decision (attribute a device's PvP to a roster character it reported, as for dungeon runs, with the same
+trust rules), not a fix.
+
+### SQL for the coordinator (second pass, read-only)
+
+```sql
+-- How many companions are unsigned and active: their world PvP, milestones and guild duels never reach a board.
+SELECT count(*) FILTER (WHERE "claimedMemberId" IS NULL AND "revokedAt" IS NULL AND "lastSeenAt" > now() - interval '7 days') AS unsigned_active_7d,
+       count(*) FILTER (WHERE "claimedMemberId" IS NOT NULL AND "revokedAt" IS NULL AND "lastSeenAt" > now() - interval '7 days') AS signed_active_7d
+  FROM "CompanionDevice";
+
+-- Characters the addon will now show as "Reported, not confirmed" instead of "Linked to Discord" (#1360).
+SELECT g.name AS server, count(*) FILTER (WHERE c."confirmedAt" IS NULL) AS reported_only, count(*) AS total
+  FROM "Character" c JOIN "Member" m ON m.id = c."memberId" JOIN "Guild" g ON g.id = m."guildId"
+ WHERE c."detachedAt" IS NULL GROUP BY g.name ORDER BY total DESC LIMIT 10;
+
+-- Milestones after #1350 (expect the owner's 35 once his companion has uploaded since the deploy).
+SELECT kind, count(*), max("reachedAt") FROM "MemberMilestone" WHERE "memberId" = :mid GROUP BY kind;
+
+-- The player profile's run query, as Prisma sends it (one character shown; the page sends up to 25 of these ORs).
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT r.id FROM "PublicRun" r
+ WHERE r.status = 'ACCEPTED' AND EXISTS (SELECT 1 FROM "PublicRunPlayer" p WHERE p."runId" = r.id
+   AND p.character ILIKE 'Lebowski Holyroller' AND p.realm ILIKE '')
+ ORDER BY r."endedAt" DESC, r.id LIMIT 50;
+SELECT count(*) FROM "PublicRunPlayer";
+
+-- What the slow bursts are (needs pg_stat_statements; skip if it is not installed).
+SELECT round(mean_exec_time) AS ms, calls, left(query, 160) FROM pg_stat_statements ORDER BY mean_exec_time DESC LIMIT 15;
+```
+
+### Still owed after the second pass
+
+- The 1101 answers: `wrangler tail` on the website Worker while a page is slow (owner or a session allowed to run wrangler).
+- The slow bursts: the EXPLAIN and `pg_stat_statements` above, then an index or a query change.
+- Battlegrounds, bank logs, one EP award, raid kills on 9 Dec: unchanged from the first pass.
+- Unsigned PCs: the owner decides whether a device's world PvP and milestones should count.

@@ -92,7 +92,7 @@ Le reste est là au besoin.
 | `/dungeon` `leaderboard` `season` `records` `player` `history` | Cote de saison, meilleurs temps, parcours d’un joueur | Tout le monde |
 | `/dungeon` `archive` `hall-of-fame` `rules` `catalog` `together` | Saisons passées, règles de pointage, liste des donjons, objectif d’équipe de la semaine | Tout le monde |
 | `/dungeon` `group` `guide` `alerts` `watch` | Former un groupe avec un canal vocal ; être prévenu des groupes qui vous conviennent | Tout le monde |
-| `/officer dungeon` `invalidate` `award` `audit` `config` `flagged` `sync` `goal` `announce` | Corriger une partie, ajuster les points de guilde, lire l’historique ; examiner les parties douteuses et les synchronisations bloquées ; l’objectif commun de la semaine et les annonces de records ; la publication des parties non classées (`announce unranked`, désactivée par défaut) | Officiers |
+| `/officer dungeon` `invalidate` `award` `audit` `config` `flagged` `sync` `goal` `announce` | Corriger une partie, ajuster les points de guilde, lire l’historique ; examiner les parties douteuses et les synchronisations bloquées ; l’objectif commun de la semaine et les annonces de records | Officiers |
 | `/organize dungeon-seasons preview` | Voir les saisons de donjon en cours et à venir | Organisateurs |
 
 ### Officiers et configuration

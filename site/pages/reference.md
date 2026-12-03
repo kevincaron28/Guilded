@@ -91,7 +91,7 @@ Everything else is there when you need it.
 | `/dungeon` `leaderboard` `season` `records` `player` `history` | Season rating, fastest clears, a player's runs (`player` offers your guild's characters as you type; your own stats are private) | Everyone |
 | `/dungeon` `archive` `hall-of-fame` `rules` `catalog` `together` | Past seasons, scoring rules, dungeon list, this week's team goal | Everyone |
 | `/dungeon` `group` `guide` `alerts` `watch` | Form a group with a voice channel; get pinged for groups that fit you | Everyone |
-| `/officer dungeon` `invalidate` `award` `audit` `config` `flagged` `sync` `goal` `announce` | Correct a run, adjust guild points, read the point history; review unlikely runs and stuck syncs; the weekly together goal and record callouts; whether unranked runs are posted (`announce unranked`, off by default) | Officers |
+| `/officer dungeon` `invalidate` `award` `audit` `config` `flagged` `sync` `goal` `announce` | Correct a run, adjust guild points, read the point history; review unlikely runs and stuck syncs; the weekly together goal and record callouts | Officers |
 | `/organize dungeon-seasons preview` | See the current and next dungeon seasons | Organizers |
 
 ### Officers and setup

@@ -6,9 +6,9 @@ import { countSession } from "../review";
 import { colors } from "../ui";
 import { prepareAds, type AdsReady } from "./consent";
 import { adsNativePresent, loadAds } from "./native";
-import { BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
+import { BANNER_GAP, BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
 
-// The one banner (policy.ts), between the screen and the tab bar. Before consent it takes no space; while an ad loads it
+// The one banner (policy.ts), between the screen and the tab bar, BANNER_GAP above the tabs. Before consent it takes no space; while an ad loads it
 // keeps BANNER_RESERVE so the screen does not jump; with no ad (no fill, offline, error) it takes no space at all.
 
 let remote: Promise<boolean> | null = null;
@@ -71,5 +71,5 @@ export function AdBanner({ tab, guildOpen, intro, origin }: { tab: AdTab; guildO
 }
 
 const styles = StyleSheet.create({
-  slot: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, borderTopWidth: 1, borderColor: colors.line, overflow: "hidden" }
+  slot: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, borderTopWidth: 1, borderColor: colors.line, overflow: "hidden", marginBottom: BANNER_GAP }
 });

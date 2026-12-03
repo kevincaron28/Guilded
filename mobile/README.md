@@ -23,6 +23,17 @@ bot, addon and Windows companion version). Store identifiers are
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
+**0.8.0, first over-the-air update** (3 December 2026 audit; JavaScript only, same version and runtime; **not published until
+the owner runs it**, see "First over-the-air update"):
+
+- **Sign-in keeps waiting** through lost network, timeouts and server errors (`src/signInPoll.ts`): only expiry or a definite
+  refusal ends it. It asks again as soon as the app comes back from the browser.
+- **The phone's language** is the starting language (`src/phoneLang.ts`: French for any French locale, else English) until the
+  member picks EN or FR.
+- **16 dp between the ad banner and the tab bar** (`BANNER_GAP` in `src/ads/policy.ts`).
+- **Reminders offered after the first "I'm in"** (`src/guild/ReminderOffer.tsx`), once, when neither reminders nor push is on.
+  Android asks for the notification permission only after the member says yes.
+
 **0.8.0** (1 December 2026, owner decision: banner ads only; a new native module, so a store build):
 
 - **One AdMob banner** (`react-native-google-mobile-ads`, anchored adaptive) between the screen and the tab bar on Stats, News
@@ -297,12 +308,95 @@ project UUID, OTA stays disabled. Use the same verified EAS project/environment
 when building and publishing, and verify on a signed preview build first.
 
 ```sh
-npx eas-cli update --channel preview --environment preview
-npx eas-cli update --channel production --environment production
+npx eas-cli update --channel preview --environment preview --platform android
+npx eas-cli update --channel production --environment production --platform android
 ```
 
 Updates must respect store rules; OTA is not a replacement for native review.
-No update was published during preparation.
+
+### First over-the-air update (rehearsal plan; the owner runs it)
+
+**Checked on 3 December 2026** (read-only):
+
+- Runtime version is the app version (`appVersion` policy): **0.8.0**. Keep `version` at 0.8.0, or the update reaches nobody.
+- The Play build is EAS build `5f997011` (version code 18), made from commit **`ef74060f`**, channel `production`.
+- The `production` and `preview` channels exist. **No update has ever been published** on `production`.
+- There is **no 0.8.0 preview build**, so the rehearsal needs one.
+- The EAS `production` environment holds only `GOOGLE_SERVICES_JSON`; nothing turns Clash on (`metro.config.js` leaves it out).
+- Since `ef74060f`, main moved four **native** packages by a patch (expo 58.1.1, expo-modules-core 58.2.1, expo-file-system
+  58.0.16, expo-notifications 58.1.11). An update from main as it is would run their new JavaScript on the old native code.
+  **So publish with the store build's `package.json` and lock file**, as below. This stays true until a new store build.
+- The app checks for an update at launch, waits up to 8 seconds, and restarts itself when one arrived. A slower download
+  applies at a later launch.
+
+All commands are PowerShell. Do not commit anything in the `guilded-ota` folder.
+
+**1. One-time folder, and the rehearsal build** (the app as members have it today, as an installable APK):
+
+```powershell
+cd "$HOMEDesktopQuebec Gold Bot"
+git fetch origin
+git worktree add ..guilded-ota ef74060f
+cd ..guilded-otamobile
+npm.cmd ci
+npx.cmd eas-cli@27.10.0 build --platform android --profile preview
+```
+
+On the test phone, uninstall the Play app (the signatures differ), install the APK, and set the phone to French. It opens
+in **English**: that is the old code. Close it.
+
+**2. Put the new code in the folder, with the store build's packages:**
+
+```powershell
+cd "$HOMEDesktopguilded-ota"
+git fetch origin
+git switch --detach --force origin/main
+git checkout ef74060f -- mobile/package.json mobile/package-lock.json
+cd mobile
+npm.cmd ci
+npm.cmd run typecheck
+```
+
+**3. Publish to preview only:**
+
+```powershell
+npx.cmd eas-cli@27.10.0 update --channel preview --environment preview --platform android --message "0.8.0 first-run fixes (rehearsal)"
+```
+
+**4. Check on the phone.** Open the app, wait for it to restart (or close it fully and open it again).
+
+- [ ] It is in French without touching EN/FR (this also proves the update arrived).
+- [ ] Sign in with Discord: while in the browser, turn on airplane mode for 20 seconds, turn it off, approve. Back in the app
+      the same code is still there ("On réessaie") or you are signed in.
+- [ ] Stats, from the second launch: a test banner, with clear space above the tabs.
+- [ ] Guild > Raids, "J'y vais" on a real raid: the reminder offer shows; "Activer les rappels" asks Android for permission;
+      Alerts then lists the reminders.
+- [ ] Me and News open, and there is no Clash card.
+
+**5. Rehearse the way back** (still preview): publish the old code as a new update, and check that the app returns to English
+after a restart or two. Then repeat steps 2 and 3 to bring the new code back.
+
+```powershell
+cd "$HOMEDesktopguilded-ota"
+git switch --detach --force ef74060f
+cd mobile
+npm.cmd ci
+npx.cmd eas-cli@27.10.0 update --channel preview --environment preview --platform android --message "back to 0.8.0 as built"
+```
+
+**6. Publish to everyone**, from the folder as step 2 left it:
+
+```powershell
+npx.cmd eas-cli@27.10.0 update --channel production --environment production --platform android --message "0.8.0 first-run fixes"
+```
+
+Reinstall the app from Play on the test phone, open it twice and repeat the checks of step 4 (the banner is a real ad there:
+do not tap it).
+
+**If production goes wrong:** run the commands of step 5 with `--channel production --environment production`. Do not rely on
+`eas update:roll-back-to-embedded`: the app's own launch check (`src/updates.ts`) does not act on that answer yet.
+
+When you are done: `git worktree remove --force ..guilded-ota` from the main folder.
 
 ## App links and website association
 

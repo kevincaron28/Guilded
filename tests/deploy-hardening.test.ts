@@ -66,11 +66,12 @@ describe("docs/DEPLOY_ORACLE.md runbook (static)", () => {
 describe("uptime monitor (static)", () => {
   const workflow = ".github/workflows/uptime.yml";
 
-  it("runs every 10 minutes against the public health endpoint, read-only", () => {
+  it("asks to run every 15 minutes and checks the public addresses, read-only", () => {
     expect(existsSync(resolve(workflow))).toBe(true);
     const text = read(workflow);
-    expect(text).toContain("cron: '*/10 * * * *'");
-    expect(text).toContain("https://guilded.kcaron.top/health");
+    expect(text).toContain("cron: '7,22,37,52 * * * *'");
+    expect(text).toContain("scripts/external-uptime.mjs");
+    expect(read("scripts/external-uptime.mjs")).toContain("https://guildedwow.com/health");
     expect(text).toMatch(/permissions:\n\s+contents: read/);
   });
 });

@@ -516,8 +516,10 @@ export function exportGuildBank(database) {
   const snap = database?.guildBank;
   if (snap && typeof snap === "object" && snap.tabs && typeof snap.tabs === "object") {
     const at = typeof snap.at === "string" ? Date.parse(snap.at) : NaN;
+    // The addon saves tabs[1..n], a Lua list: readDatabase gives a JS array, whose keys start at 0 (E2E check 3 Dec 2026: tab 1 was
+    // dropped and every other tab was shown one lower). A keyed table (tabs[2] without tabs[1]) stays an object and keeps its keys.
     const tabs = Object.entries(snap.tabs).flatMap(([tab, info]) => {
-      const index = Math.trunc(Number(tab));
+      const index = Array.isArray(snap.tabs) ? Number(tab) + 1 : Math.trunc(Number(tab));
       if (!Number.isInteger(index) || index < 1 || index > 8 || !info || typeof info !== "object") return [];
       const items = Object.entries(info.items ?? {}).flatMap(([id, item]) => {
         const itemId = Math.trunc(Number(id)), count = Math.trunc(Number(item?.count));

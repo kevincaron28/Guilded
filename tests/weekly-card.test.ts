@@ -62,6 +62,10 @@ describe("weekly report text that stays", () => {
     const withPvp = { ...report, worldPvp: { kills: 40, defends: 6, helped: 9 } } as unknown as WeeklyReport;
     expect(JSON.stringify(weeklyReportCard(withPvp, "fr"))).toContain("40 victoires · 6 défenses · 9 appels répondus");
     expect(JSON.stringify(weeklyReportEmbeds(withPvp, "en"))).toContain("40 kills · 6 defends · 9 calls answered");
+    // E2E check 3 Dec 2026: the guild's deaths are part of the line once there are some.
+    const withDeaths = { ...report, worldPvp: { kills: 40, defends: 6, helped: 9, deaths: 12 } } as unknown as WeeklyReport;
+    expect(JSON.stringify(weeklyReportEmbeds(withDeaths, "en"))).toContain("40 kills · 12 deaths · 6 defends · 9 calls answered");
+    expect(JSON.stringify(weeklyReportCard(withDeaths, "fr"))).toContain("40 victoires · 12 morts · 6 défenses");
     expect(JSON.stringify(weeklyReportEmbeds(report, "en"))).not.toContain("World PvP");
   });
 

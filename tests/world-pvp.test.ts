@@ -3,7 +3,7 @@ import { exportWorldPvp } from "../companion/lua-export-content.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
 import {
   REPEAT_VICTIM_LIMIT, WEEKLY_DEATH_CAP, WEEKLY_KILL_CAP, applyWorldPvpUpload, cappedCounts, cappedDeaths, killDeathRatio, parseWorldPvpUpload, parseWorldPvpUploads, weekKeyOf, weekRange,
-  worldPvpCard, worldPvpEmbed, worldPvpStandings
+  worldPvpCard, worldPvpEmbed, worldPvpStandings, worldPvpWeekLine
 } from "../src/services/world-pvp.js";
 
 // World PvP board (docs/WORLD_PVP.md stages 2 and 3).
@@ -178,13 +178,14 @@ describe("board", () => {
     expect(worldPvpCard(data, "fr", new Map(), NOW).ladder?.columns.map(c => c.label)).toEqual(["Vict.", "Déf.", "Aide", "Morts", "V/M"]);
     expect(worldPvpCard(data, "fr", new Map(), NOW).title).toBe("JcJ en monde ouvert");
   });
-  it("breaks a tie on kills, defends and calls answered with fewer deaths, then the name; deaths alone never rank", () => {
+  it("breaks a tie on kills, defends and calls answered with fewer deaths, then the name; a player with deaths alone is listed last", () => {
     const tied = worldPvpStandings([
       { memberId: "a", kills: 5, defends: 1, helped: 1, deaths: 9 }, { memberId: "b", kills: 5, defends: 1, helped: 1, deaths: 2 },
       { memberId: "c", kills: 5, defends: 1, helped: 1, deaths: 2 }, { memberId: "d", kills: 4, defends: 9, helped: 9, deaths: 0 },
       { memberId: "e", kills: 0, defends: 0, helped: 0, deaths: 40 }
     ], new Map([["a", "Aa"], ["b", "Cc"], ["c", "Bb"], ["d", "Dd"], ["e", "Ee"]]));
-    expect(tied.map(s => s.name)).toEqual(["Bb", "Cc", "Aa", "Dd"]);
+    // E2E check 3 Dec 2026: a week with deaths and no kill used to hide the player and their deaths; they are shown, below every kill.
+    expect(tied.map(s => s.name)).toEqual(["Bb", "Cc", "Aa", "Dd", "Ee"]);
     // More deaths never lifts anyone above fewer kills.
     expect(worldPvpStandings([{ memberId: "a", kills: 6, defends: 0, helped: 0, deaths: 500 }, { memberId: "b", kills: 5, defends: 0, helped: 0, deaths: 0 }], new Map([["a", "A"], ["b", "B"]])).map(s => s.name)).toEqual(["A", "B"]);
   });
@@ -202,5 +203,17 @@ describe("board", () => {
     expect(worldPvpEmbed({ weekKey: KEY, standings: [] }, "fr").toJSON().description).toContain("Aucune activité");
     expect(text.footer?.text).toBe("Reported by members' addons · no points");
     expect(text.description).toBe("Open-world kills, defends and calls answered this week. Resets Tuesday.");
+  });
+});
+
+describe("deaths without kills (E2E check 3 Dec 2026)", () => {
+  it("keeps a deaths-only player on the Discord board and in the recap line", async () => {
+    const standings = worldPvpStandings([{ memberId: "a", kills: 0, defends: 0, helped: 0, deaths: 4 }], new Map([["a", "Lebowski"]]));
+    expect(standings).toMatchObject([{ name: "Lebowski", kills: 0, deaths: 4 }]);
+    const db = {
+      worldPvpWeek: { findMany: async () => [{ memberId: "a", kills: 0, defends: 0, helped: 0, deaths: 4 }] },
+      member: { findMany: async () => [{ id: "a", displayName: "Lebowski", characters: [] }] }
+    };
+    expect(await worldPvpWeekLine(db as never, "g1", "forever", NOW)).toEqual({ kills: 0, defends: 0, helped: 0, deaths: 4 });
   });
 });

@@ -26,6 +26,7 @@ export function splitGuildKey(value) {
 
 const MAX_CHARACTERS = 12;
 const MAX_RUNS = 50;
+const MAX_EXTERNAL_DUELS = 200;
 const label = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
 
 /** What an unsigned upload sends: the guild and this PC's characters, nothing else from the saved data. */
@@ -71,7 +72,13 @@ export function deviceUploadBody(full, options = {}) {
   const probes = full?.probes && typeof full.probes === "object" && Object.keys(full.probes).length ? full.probes : null;
   // (Raid progress) Boss kills the addon recorded, already whitelisted by the export; an older bot ignores the field.
   const raidKills = Array.isArray(full?.raidKills) ? full.raidKills.slice(0, 60) : [];
-  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
+  // (E2E check 3 Dec 2026) Duels against players outside the guild that one of this PC's characters fought, for the global ladder. The bot has
+  // accepted them from a device since 9.4.2 (deviceUploadSchema.externalDuels, checked like a signed upload's) and hands out the #1340 proof
+  // challenge, but this body never carried them, and the addon does not hand its own duels to a carrier while a companion runs.
+  const ownSide = (row) => { const name = row?.side === "winner" ? row.winner : row?.side === "loser" ? row.loser : null;
+    return typeof name === "string" && characters.some(own => foreverSameName(own.name, name.split("-")[0])); };
+  const externalDuels = Array.isArray(full?.externalDuels) ? full.externalDuels.filter(ownSide).slice(-MAX_EXTERNAL_DUELS) : [];
+  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
 }
 
 const base = (config) => config.uploadUrl;

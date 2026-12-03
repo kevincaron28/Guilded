@@ -127,7 +127,7 @@ export interface WorldPvpData { weekKey: number; standings: WorldPvpStanding[]; 
  * with deaths but nothing else is left out like any member with nothing.
  */
 export function worldPvpStandings(rows: readonly (WorldPvpCounts & { memberId: string })[], names: ReadonlyMap<string, string>): WorldPvpStanding[] {
-  return rows.filter(row => row.kills || row.defends || row.helped).map(row => ({ ...row, name: names.get(row.memberId) ?? "?" }))
+  return rows.filter(row => row.kills || row.deaths || row.defends || row.helped).map(row => ({ ...row, name: names.get(row.memberId) ?? "?" }))
     .sort((a, b) => b.kills - a.kills || b.defends - a.defends || b.helped - a.helped || (a.deaths ?? 0) - (b.deaths ?? 0) || a.name.localeCompare(b.name));
 }
 
@@ -189,7 +189,7 @@ export function worldPvpEmbed(data: WorldPvpData, lang: Lang, image?: string): E
   return embed.setFooter({ text: reportedFooter(lang) });
 }
 
-export interface WorldPvpWeekLine { kills: number; defends: number; helped: number }
+export interface WorldPvpWeekLine { kills: number; defends: number; helped: number; /** Absent counts as 0. */ deaths?: number }
 
 /**
  * The guild's world PvP for the raid week holding `at`, summed over its members (the line on the daily recap and the weekly report),
@@ -200,7 +200,7 @@ export async function worldPvpWeekLine(db: Pick<PrismaClient, "worldPvpWeek" | "
     if (!db.worldPvpWeek || !db.member) return null;
     if (db.guildSettings && (await db.guildSettings.findUnique({ where: { guildId }, select: { worldPvpEnabled: true } }))?.worldPvpEnabled === false) return null;
     const { standings } = await loadWorldPvpData(db, guildId, edition, at);
-    const line = standings.reduce((sum, row) => ({ kills: sum.kills + row.kills, defends: sum.defends + row.defends, helped: sum.helped + row.helped }), { kills: 0, defends: 0, helped: 0 });
-    return line.kills || line.defends || line.helped ? line : null;
+    const line = standings.reduce((sum, row) => ({ kills: sum.kills + row.kills, defends: sum.defends + row.defends, helped: sum.helped + row.helped, deaths: sum.deaths + (row.deaths ?? 0) }), { kills: 0, defends: 0, helped: 0, deaths: 0 });
+    return line.kills || line.deaths || line.defends || line.helped ? line : null;
   } catch { return null; }
 }

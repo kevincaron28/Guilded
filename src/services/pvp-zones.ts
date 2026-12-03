@@ -31,6 +31,12 @@ export const PVP_ZONES: readonly PvpZone[] = [
   { id: 1457, continent: "kalimdor", en: "Darnassus", fr: "Darnassus", city: true }, { id: 1458, continent: "eastern", en: "Undercity", fr: "Fossoyeuse", city: true }
 ];
 
+/**
+ * WoW Forever zones that are on neither continent map, by map id: named in the zone table instead of "Map <id>" (E2E check 3 Dec 2026:
+ * 2548 is Riverglades, the zone name the addon saved beside that map id on the owner's PC). They light no zone on the map.
+ */
+export const OFF_MAP_ZONES: Readonly<Record<number, { en: string; fr: string }>> = { 2548: { en: "Riverglades", fr: "Riverglades" } };
+
 const BY_ID = new Map(PVP_ZONES.map((zone) => [zone.id, zone]));
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const BY_NAME = new Map(PVP_ZONES.flatMap((zone) => [[fold(zone.en), zone], [fold(zone.fr), zone]] as const));

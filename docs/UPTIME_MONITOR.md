@@ -1,10 +1,42 @@
-# Uptime monitor on the database server
+# Uptime monitors
 
-`.github/workflows/uptime.yml` asks to run every 10 minutes, but GitHub really ran it 1 to 5 times a day (audit of
-2 December 2026). The main check is now a small cron script on the second Oracle VM ("Guilded-DB"). It does not run on
-the bot's server, so it still alerts when that server is down. The GitHub workflow stays as a second check.
+There are two, because the database server cannot report its own death and both Oracle servers are in one tenancy:
 
-Both servers are in one Oracle tenancy: if the whole tenancy stops, only the GitHub workflow can notice.
+1. A cron script on the second Oracle VM ("Guilded-DB"), described from "What it does" below.
+2. A GitHub Actions workflow outside Oracle, `.github/workflows/uptime.yml`.
+
+## The monitor outside Oracle
+
+`scripts/external-uptime.mjs`, run by the workflow, reads public addresses only:
+
+| Job | Fails when |
+|---|---|
+| `guilded` | `https://guildedwow.com/health` or the website pages do not answer as expected |
+| `goblin` | Goblin Ledger's [status.json](https://raw.githubusercontent.com/kevincaron28/Trading-Wow/data/status.json) cannot be read, its prices are over 12 hours old, or its indexes or recaps have stalled |
+
+The workflow asks to run every 15 minutes, but GitHub starts scheduled runs far less often here (1 to 3 a day in late
+November 2026). So each run keeps checking every 10 minutes for 5.5 hours. **There can still be hours with no check**
+between one run ending and GitHub starting the next. A run stops at the first failure that survives three tries.
+
+**Alerts.** GitHub emails a failed run (to whoever last changed the schedule; check **Settings > Notifications >
+Actions**). For Discord, the owner adds a repository secret named **`UPTIME_DISCORD_WEBHOOK`** (Settings > Secrets and
+variables > Actions) holding a webhook address from a watched channel. Test one round by hand: **Actions > Guilded
+uptime > Run workflow**.
+
+GitHub switches schedules off after 60 days without activity in a public repository, and emails first.
+
+### Backup freshness (not published yet)
+
+Nothing public says when the last off-site backup succeeded: the dumps and their manifests are in a private bucket and
+on the server. Smallest way to publish it, with no new secret, route or account:
+
+1. `deploy/offsite-backup/guilded-offsite-backup.service` gets `StateDirectory=guilded-backup`, and
+   `scripts/offsite-backup.mjs backup` writes the time to `/var/lib/guilded-backup/last-success` after the upload.
+2. The bot's `/health` adds `"backupAt"` (an ISO time) read from that file, and omits it when there is none. The
+   website Worker already forwards `/health`.
+
+The workflow already reads `backupAt` and fails when it is over 30 hours old; until the field exists it ignores it.
+It needs a bot deploy and a one-time re-install of the service unit.
 
 ## What it does
 

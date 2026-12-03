@@ -1,15 +1,23 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, type ButtonInteraction, type ChatInputCommandInteraction, type MessageComponentInteraction, MessageFlags } from "discord.js";
 import { prisma } from "../database.js";
+import type { Character } from "../generated/prisma/client.js";
 import { CHARACTER_REQUIRED } from "../services/signup-character.js";
 import { asLang } from "../i18n.js";
 import { characterName } from "../services/character-display.js";
 
+type PickerInteraction = ButtonInteraction | ChatInputCommandInteraction | MessageComponentInteraction;
+type Authorize = (choice: MessageComponentInteraction) => Promise<boolean>;
+
 // A paginated private picker also supports owners with more than Discord's 25 menu options.
-export async function pickSignupCharacter(interaction: ButtonInteraction | ChatInputCommandInteraction | MessageComponentInteraction, guildId: string, memberId: string, authorize?: (choice: MessageComponentInteraction) => Promise<boolean>) {
+export function pickSignupCharacter(interaction: PickerInteraction, guildId: string, memberId: string, authorize?: Authorize): Promise<Character | null>;
+export function pickSignupCharacter(interaction: PickerInteraction, guildId: string, memberId: string, authorize: Authorize | undefined, allowNone: true): Promise<Character | "none" | null>;
+export async function pickSignupCharacter(interaction: PickerInteraction, guildId: string, memberId: string, authorize?: Authorize, allowNone = false): Promise<Character | "none" | null> {
   const wasAcknowledged = interaction.replied || interaction.deferred;
   if (!wasAcknowledged) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const characters = await prisma.character.findMany({ where: { memberId, member: { guildId } }, orderBy: [{ name: "asc" }, { realm: "asc" }] });
   if (!characters.length) {
+    // The raid signup buttons: no character is fine, the class is asked under the signup reply instead.
+    if (allowNone) return "none" as const;
     const reply = { content: CHARACTER_REQUIRED, components: [] };
     if (wasAcknowledged) await interaction.followUp({ ...reply, flags: MessageFlags.Ephemeral });
     else await interaction.editReply(reply);

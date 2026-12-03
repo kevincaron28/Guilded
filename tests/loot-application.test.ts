@@ -23,6 +23,7 @@ describe("loot and application validation", () => {
     // existing GP balance, or nobody could ever place a first bid.
     const bid = { id: "bid1", auctionId: "auction1", memberId: "member1", amount: 15 };
     const tx = {
+      $executeRaw: async () => 0,
       auction: {
         findUnique: vi.fn().mockResolvedValue({
           id: "auction1", guildId: "guild", status: "ACTIVE",
@@ -42,6 +43,7 @@ describe("loot and application validation", () => {
   it("awards loot to the top bidder without re-checking their GP balance", async () => {
     const award = { id: "award1", itemName: "Sword", amount: 20, memberId: "member1" };
     const tx = {
+      $executeRaw: async () => 0,
       auction: {
         findUnique: vi.fn().mockResolvedValue({
           id: "auction1", guildId: "guild", itemName: "Sword", status: "ACTIVE",

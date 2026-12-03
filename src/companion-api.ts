@@ -69,10 +69,12 @@ import { linkVerifiedCharacters, tellVerified } from "./services/character-verif
 import { tellLinkConflicts } from "./services/link-conflict-dm.js";
 import { applyGuildmateRelay } from "./services/guildmate-relay.js";
 import { applyGuildData } from "./services/guild-data.js";
+import { postToLogChannel } from "./services/housekeeping.js";
 import { promptDepartures } from "./services/do-not-invite-flow.js";
 import { dniNamesForGuild } from "./services/do-not-invite.js";
 import { announcePromotions } from "./services/promotion.js";
 import { applyGuildBank } from "./services/guild-bank.js";
+import { holdBankUpload, postBankHoldNotice } from "./services/guild-bank-hold.js";
 import { serverKnowsWowGuild } from "./services/wow-guilds.js";
 import { RETRY_OUTCOME, saveRunReceipts } from "./services/dungeon-import.js";
 import { retryWriteConflict, serializeByKey } from "./services/transaction-retry.js";
@@ -868,6 +870,18 @@ export function createUploadTimer(startedAt = Date.now()) {
       return `upload guild=${createHash("sha256").update(guildId).digest("hex").slice(0, 8)} total=${total} bytes=${bytes} officer=${officer ? 1 : 0}${overlapped.length ? ` lanes=${overlapped.join(",")}` : ""} phases=${slow.join(",")}`;
     }
   };
+}
+
+// A refused roster shrink is told to the officers once a day per guild (guild-data.ts shrinkLimit).
+const shrinkTold = new Map<string, number>();
+async function tellShrinkRefused(client: Client, guild: { id: string; discordId: string }, count: number): Promise<void> {
+  if (Date.now() - (shrinkTold.get(guild.id) ?? 0) < 24 * 3_600_000) return;
+  const discordGuild = client.guilds.cache.get(guild.discordId);
+  if (!discordGuild) return;
+  shrinkTold.set(guild.id, Date.now());
+  await withGuildScope(prisma, guild.id, () => postToLogChannel(discordGuild, (lang) => lang === "fr"
+    ? `⚠️ La liste de guilde envoyée par un membre retirerait ${count} personnages d'un coup. Personne n'a été marqué comme parti. Si c'est un vrai ménage, un officier avec le compagnon (connecté avec Discord) doit envoyer la liste.`
+    : `⚠️ A member's guild roster upload would remove ${count} characters at once. Nobody was marked as left. If this is a real clean-out, an officer running the companion (signed in with Discord) needs to upload the roster.`));
 }
 
 // Craft requests being posted to Discord right now, so a later upload does not post the same one twice.
@@ -1789,6 +1803,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           // 16 Nov 2026: a rank moved up in the officer's roster: one line in the officer log (the bot is the single source; nothing public).
           const promotedDiscord = guildData?.promotions.length ? client?.guilds.cache.get(guild.discordId) : undefined;
           if (promotedDiscord && guildData) void announcePromotions(promotedDiscord, guildData.promotions, { db: prisma, guildId: guild.id });
+          // A member's roster that would drop a large part of the guild changed nobody: the officers hear it, once a day.
+          if (guildData?.shrinkRefused && client) void tellShrinkRefused(client, guild, guildData.shrinkRefused).catch((error: unknown) => console.warn("Roster shrink notice failed", error));
           // Someone left: ask the officer log once, for all of them ("Add to do-not-invite?"). Never adds by itself.
           if (guildData?.leftEntries.length && client) void promptDepartures(client.guilds.cache.get(guild.discordId), guild.id, guildData.leftEntries);
           // The whole guild roster (any member's upload) is now stored: waiting invite requests for those names are done.
@@ -1816,6 +1832,13 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // 9.0 guild bank ledger (guild-bank.ts): contents, gold history and the game's logs, deduped across uploaders.
       if (uploadSnapshot.guildBank !== undefined) {
         laneBank.push({ name: "guild-bank", payload: true, onError: (error) => console.error("Guild bank upload failed", error), run: async () => {
+          // 3 December 2026 audit: only an officer's upload writes the bank; anyone else's waits for an officer (guild-bank-hold.ts).
+          if (!access.officer) {
+            const held = await serializeByKey(`guild-bank:${guild.id}`, () => retryWriteConflict(() => prisma.$transaction((tx) => holdBankUpload(tx, guild.id, pairedMemberId ?? createdBy, pairedMemberId ?? null, uploadSnapshot.guildBank),
+              { timeout: 60_000, maxWait: 15_000 })));
+            if (held?.notify && client) void postBankHoldNotice(client, prisma, guild.id, held.id).catch((error: unknown) => console.warn("Bank review notice failed", error));
+            return;
+          }
           const bankResult = await serializeByKey(`guild-bank:${guild.id}`, () => retryWriteConflict(() => prisma.$transaction((tx) => applyGuildBank(tx, guild.id, pairedMemberId ?? null, uploadSnapshot.guildBank),
             { timeout: 60_000, maxWait: 15_000 })));
           // 9.1: one alert in the log channel for items that just went below their minimum (/officer bank stock).

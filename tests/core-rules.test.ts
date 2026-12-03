@@ -58,6 +58,7 @@ describe("point pools", () => {
   it("an auction for a raid of a separate-pool core charges GP to that pool", async () => {
     const created: Record<string, unknown>[] = [];
     const tx = {
+      $executeRaw: async () => 0,
       auction: { findUnique: async () => ({ id: "a1", guildId: "g", itemName: "Helm", raidId: "r1", bossName: null, status: "ACTIVE", bids: [{ memberId: "m1", amount: 30 }] }), updateMany: async () => ({ count: 1 }) },
       raid: { findFirst: async () => ({ core: { id: "core1", separatePool: true } }) },
       epgpTransaction: { aggregate: vi.fn(async () => ({ _sum: { epAmount: 0, gpAmount: 0 } })), create: async ({ data }: { data: Record<string, unknown> }) => { created.push(data); return data; } },

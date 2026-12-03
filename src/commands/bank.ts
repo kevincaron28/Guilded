@@ -7,6 +7,8 @@ import { bankItems, dmRequester, guildLang, itemMarkdown, lowStock, lowStockLine
   searchReplyText, statusIcon, statusWord, BANK_REQUEST_PREFIX } from "../services/guild-bank-member.js";
 import { bankDonorChoices, hideBankDonor, listHiddenBankDonors, showBankDonor } from "../services/bank-donor-privacy.js";
 import { requireGuildContext } from "./context.js";
+import { BANK_HOLD_PREFIX, bankHoldMessage, decideBankHold } from "../services/guild-bank-hold.js";
+import { alertLowStock } from "../services/guild-bank-member.js";
 
 const bankService = createBankService(prisma);
 
@@ -216,6 +218,14 @@ export async function executeBank(interaction: ChatInputCommandInteraction): Pro
     const text = requests.map((r) =>
       `${statusIcon(r.status)} ${r.quantity} × ${r.itemId ? itemMarkdown(r.itemId, r.item) : `**${r.item}**`} ${t("for", "pour")} ${r.member.displayName}${r.note ? ` (${r.note})` : ""}${r.source === "addon" ? " 🎮" : ""} <t:${Math.floor(r.createdAt.getTime() / 1000)}:R> \`${r.id}\``).join("\n");
     await reply(text || t("No requests.", "Aucune demande."));
+    // Bank uploads waiting for review, with their buttons (also posted in the log channel).
+    if (choice === "OPEN") {
+      const holds = await prisma.guildBankHold.findMany({ where: { guildId: context.guildId, pending: true }, orderBy: { receivedAt: "asc" }, take: 3, select: { id: true } });
+      for (const hold of holds) {
+        const message = await bankHoldMessage(prisma, context.guildId, hold.id, lang);
+        if (message) await interaction.followUp({ ...message, flags: MessageFlags.Ephemeral });
+      }
+    }
     return;
   }
 
@@ -226,6 +236,29 @@ export async function executeBank(interaction: ChatInputCommandInteraction): Pro
     `${updated.quantity} × **${updated.item}** pour ${updated.member.displayName} : ${statusWord(status, lang)}.`));
   await refreshRequestCard(interaction.client, prisma, updated).catch(() => undefined);
   await dmRequester(interaction.client, updated, lang);
+}
+
+/** Approve / Refuse on a held bank upload (officers only). */
+export async function handleBankHoldButton(interaction: ButtonInteraction): Promise<void> {
+  const [id, revision, action] = interaction.customId.slice(BANK_HOLD_PREFIX.length).split(":");
+  const context = await requireGuildContext(interaction);
+  if (!context || !id || !revision || (action !== "approve" && action !== "refuse")) return;
+  const lang = await guildLang(prisma, context.guildId);
+  const t = (en: string, fr: string) => lang === "fr" ? fr : en;
+  if (!isOfficer(interaction)) { await interaction.reply({ content: t("Only officers can review bank uploads.", "Seuls les officiers vérifient les envois de la banque."), flags: MessageFlags.Ephemeral }); return; }
+  await interaction.deferUpdate();
+  const decision = await decideBankHold(prisma, context.guildId, id, Number(revision), action === "approve", interaction.user.id);
+  if (decision.state === "changed") {
+    const message = await bankHoldMessage(prisma, context.guildId, id, lang);
+    if (message) await interaction.editReply(message);
+    await interaction.followUp({ content: t("More arrived since this message was written. Read it again, then choose.", "D'autres données sont arrivées depuis ce message. Relis-le, puis choisis."), flags: MessageFlags.Ephemeral });
+    return;
+  }
+  const done = decision.state === "approved" ? t(`✅ Added by <@${interaction.user.id}>.`, `✅ Ajouté par <@${interaction.user.id}>.`)
+    : decision.state === "refused" ? t(`✖ Refused by <@${interaction.user.id}>.`, `✖ Refusé par <@${interaction.user.id}>.`)
+    : t("This upload was already handled.", "Cet envoi a déjà été traité.");
+  await interaction.editReply({ content: `${interaction.message.content.slice(0, 1900)}\n${done}`, components: [], allowedMentions: { parse: [] } });
+  if (decision.state === "approved" && decision.result.contents) await alertLowStock(interaction.client, prisma, context.guildId).catch((error: unknown) => console.warn("Bank stock alert failed", error));
 }
 
 /** The card's Approve / Fulfilled / Deny buttons (officers only). */

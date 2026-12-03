@@ -32,6 +32,11 @@ export function rankBids<T extends { memberId: string; amount: number; createdAt
   });
 }
 
+// Row lock on one auction: bids and the close for it run one at a time, so each reads what the one before committed.
+// Without it two bids could both pass the same minimum, or a bid could land after the auction closed.
+const lockAuction = (tx: Prisma.TransactionClient, auctionId: string) => tx.$executeRaw`SELECT 1 FROM "Auction" WHERE "id" = ${auctionId} FOR UPDATE`;
+const AUCTION_TX = { timeout: 15_000, maxWait: 15_000 } as const;
+
 export function createLootService(database: PrismaClient) {
   return {
     async createAuction(input: CreateAuctionInput) {
@@ -59,6 +64,7 @@ export function createLootService(database: PrismaClient) {
     async placeBid(input: { auctionId: string; memberId: string; amount: number }) {
       if (!Number.isInteger(input.amount) || input.amount < 1) throw new Error("Bid must be a positive integer");
       return database.$transaction(async (tx) => {
+        await lockAuction(tx, input.auctionId);
         const auction = await tx.auction.findUnique({ where: { id: input.auctionId }, include: { bids: true } });
         if (!auction || auction.status !== AuctionStatus.ACTIVE || auction.closesAt <= new Date()) {
           throw new Error("Auction is not active");
@@ -84,11 +90,12 @@ export function createLootService(database: PrismaClient) {
           auction: { itemName: auction.itemName, closesAt: auction.closesAt },
           outbid: outbid && !outbid.isTest ? { discordUserId: outbid.discordUserId } : null
         });
-      });
+      }, AUCTION_TX);
     },
 
     async closeAuction(auctionId: string, closedBy: string) {
       return database.$transaction(async (tx) => {
+        await lockAuction(tx, auctionId);
         const auction = await tx.auction.findUnique({
           where: { id: auctionId },
           include: { bids: { orderBy: [{ amount: "desc" }, { createdAt: "asc" }] } }
@@ -148,7 +155,7 @@ export function createLootService(database: PrismaClient) {
           include: { member: true }
         });
         return { auction: { ...auction, status: AuctionStatus.CLOSED }, award, transaction };
-      }).then((result) => { if (result.award) markGuildChanged(result.award.guildId); return result; });
+      }, AUCTION_TX).then((result) => { if (result.award) markGuildChanged(result.award.guildId); return result; });
     },
 
     // Loot council / direct award: no auction. GP is charged only when gp > 0

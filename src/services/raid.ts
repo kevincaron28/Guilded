@@ -12,6 +12,7 @@ import { assertRealm, requiredRealm } from "./realm-check.js";
 import { SIGNUP_CHARACTER_SELECT } from "./character-display.js";
 import { raidPreset } from "./raid-presets.js";
 import { dpsKind, signupSpec, specsForRole, type DpsKind } from "./dps-kind.js";
+import { FOREVER_CLASSES } from "../wow-data.js";
 
 const activeSignupStatuses: RaidSignupStatus[] = ["SIGNED_UP"];
 
@@ -28,11 +29,17 @@ const roleCapField: Record<RaidRole, "tankLimit" | "healerLimit" | "dpsLimit"> =
 const KIND_SELECT = {
   id: true, memberId: true, role: true, status: true, spec: true, signedUpAt: true, characterId: true,
   character: { select: { className: true, spec: true } },
-  member: { select: { characters: { where: { isMain: true }, take: 1, select: { className: true, spec: true } } } }
+  member: { select: { signupClass: true, characters: { where: { isMain: true }, take: 1, select: { className: true, spec: true } } } }
 } as const;
-type KindRow = { spec: string | null; character: { className: string; spec: string | null } | null; member: { characters: { className: string; spec: string | null }[] } };
+type ClassRow = { className: string; spec: string | null };
+type KindRow = { spec: string | null; character: ClassRow | null; member: { signupClass?: string | null; characters: ClassRow[] } };
+// Whose class counts for a signup: its character, else the member's main, else the class a member with no saved
+// character picked under the signup post (Member.signupClass).
+export function signupClassOf(character: ClassRow | null | undefined, member: { signupClass?: string | null; characters?: ClassRow[] }): ClassRow | null {
+  return character ?? member.characters?.[0] ?? (member.signupClass ? { className: member.signupClass, spec: null } : null);
+}
 export function signupDpsKind(row: KindRow): DpsKind | null {
-  const character = row.character ?? row.member.characters[0] ?? null;
+  const character = signupClassOf(row.character, row.member);
   return character ? dpsKind(character.className, signupSpec(row, character)) : null;
 }
 
@@ -323,13 +330,15 @@ export function createRaidService(database: PrismaClient) {
     // full. MAYBE never takes a slot.
     // respectDeadline: a member signing up themselves (buttons, /raid signup). Imports and
     // calendar sync record what already happened in game, so they pass false.
-    async signup(raidId: string, guildId: string, memberId: string, role: RaidRole, availability: SignupAvailability = "AVAILABLE", characterValue?: string | null, respectDeadline = false) {
+    // classOnly (the signup buttons): a member with no saved character may sign up even where signups name a character.
+    async signup(raidId: string, guildId: string, memberId: string, role: RaidRole, availability: SignupAvailability = "AVAILABLE", characterValue?: string | null, respectDeadline = false, classOnly = false) {
       return locked(raidId, async tx => {
         const raid = await getRaid(raidId, guildId, tx);
         if (raid.status !== "PLANNED") throw new Error("Signups are closed for this raid.");
         if (respectDeadline && raid.signupsCloseAt && raid.signupsCloseAt.getTime() <= Date.now()) throw new SignupsClosedError(raid.signupsCloseAt);
         const byCharacter = (await tx.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } }))?.characterSignups ?? false;
-        const character = characterValue || byCharacter ? await ownedSignupCharacter(tx, guildId, memberId, characterValue) : null;
+        const noCharacter = byCharacter && classOnly && !characterValue && await tx.character.count({ where: { memberId, member: { guildId } } }) === 0;
+        const character = characterValue || (byCharacter && !noCharacter) ? await ownedSignupCharacter(tx, guildId, memberId, characterValue) : null;
         if (character && await tx.raidSignup.findFirst({ where: { raidId, characterId: character.id, memberId: { not: memberId }, status: { not: "CANCELLED" } } })) {
           throw new Error("This character is already signed up for this raid: one signup per character and one spot per person.");
         }
@@ -344,7 +353,8 @@ export function createRaidService(database: PrismaClient) {
         let kind: DpsKind | null = null;
         let kindFull = false;
         if (status === "SIGNED_UP" && role === "DPS" && (raid.meleeLimit != null || raid.rangedLimit != null)) {
-          const own = character ?? await tx.character.findFirst({ where: { memberId, isMain: true }, select: { className: true, spec: true } });
+          const own = character ?? await tx.character.findFirst({ where: { memberId, isMain: true }, select: { className: true, spec: true } })
+            ?? signupClassOf(null, await tx.member?.findUnique({ where: { id: memberId }, select: { signupClass: true } }) ?? {});
           kind = own ? dpsKind(own.className, signupSpec({ spec }, own)) : null;
           const room = kind ? (await dpsKindRoom(raid, tx, memberId))[kind] : null;
           kindFull = room !== null && room <= 0;
@@ -378,7 +388,9 @@ export function createRaidService(database: PrismaClient) {
         const saved = await tx.raidSignup.upsert({
           where: { raidId_memberId: { raidId, memberId } },
           create: { raidId, memberId, role, status, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm } : {}) },
-          update: { status, role, spec, signedUpAt: new Date(), cancelledAt: null, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm } : {}) }
+          update: { status, role, spec, signedUpAt: new Date(), cancelledAt: null, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm }
+            // A character that is no longer theirs does not stay on a class-only signup.
+            : noCharacter ? { characterId: null, characterName: null, characterRealm: null } : {}) }
         });
         // Leaving a taken slot (another role, Maybe or the waitlist) frees it, as a cancellation does.
         const promoted = previous?.status === "SIGNED_UP" && (previous.role !== role || status !== "SIGNED_UP" || (previous.spec ?? null) !== spec)
@@ -395,7 +407,7 @@ export function createRaidService(database: PrismaClient) {
         if (raid.status !== "PLANNED") throw new Error("Signups are closed for this raid.");
         const signup = await tx.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } }, select: KIND_SELECT });
         if (!signup || signup.status === "CANCELLED") throw new Error("Sign up for this raid first, then choose your spec.");
-        const character = signup.character ?? signup.member.characters[0] ?? null;
+        const character = signupClassOf(signup.character, signup.member);
         if (!character) throw new Error("Link your character first (/character link), so Guilded knows your class.");
         const chosen = specName ? specsForRole(character.className, signup.role).find(spec => spec.name === specName) : null;
         if (specName && !chosen) throw new Error("That spec does not fit your class and role for this raid.");
@@ -408,6 +420,30 @@ export function createRaidService(database: PrismaClient) {
         const saved = await tx.raidSignup.update({ where: { id: signup.id }, data: { spec: chosen?.name ?? null } });
         const promoted = signup.status === "SIGNED_UP" && before !== after ? await promoteWaitlist(raidId, tx) : [];
         return Object.assign(saved, { kind: after, promoted, chosen: chosen ?? null });
+      });
+    },
+
+    // The class picked under the signup reply by a member with no saved character. A damage player whose melee or
+    // ranged group turns out to be full moves to the waitlist, as if they had signed up knowing it.
+    async setSignupClass(raidId: string, guildId: string, memberId: string, className: string) {
+      if (!(FOREVER_CLASSES as readonly string[]).includes(className)) throw new Error("Unknown class.");
+      return locked(raidId, async tx => {
+        const raid = await getRaid(raidId, guildId, tx);
+        if (raid.status !== "PLANNED") throw new Error("Signups are closed for this raid.");
+        const signup = await tx.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } }, select: KIND_SELECT });
+        if (!signup || signup.status === "CANCELLED") throw new Error("Sign up for this raid first, then choose your class.");
+        const before = signupDpsKind(signup);
+        await tx.member.updateMany({ where: { id: memberId, guildId }, data: { signupClass: className } });
+        const spec = signup.spec && specsForRole(className, signup.role).some(entry => entry.name === signup.spec) ? signup.spec : null;
+        const after = signupDpsKind({ ...signup, spec, member: { ...signup.member, signupClass: className } });
+        let waitlisted = false;
+        if (signup.status === "SIGNED_UP" && signup.role === "DPS" && after && after !== before) {
+          const room = (await dpsKindRoom(raid, tx, memberId))[after];
+          waitlisted = room !== null && room <= 0;
+        }
+        await tx.raidSignup.update({ where: { id: signup.id }, data: { spec, ...(waitlisted ? { status: "WAITLISTED" as const } : {}) } });
+        const promoted = signup.status === "SIGNED_UP" && before !== after ? await promoteWaitlist(raidId, tx) : [];
+        return { kind: after, waitlisted, promoted };
       });
     },
 

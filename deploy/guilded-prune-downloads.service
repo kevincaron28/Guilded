@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the three newest companion installers in /var/lib/guilded/downloads
+Documentation=file:///opt/guilded/deploy/prune-downloads.sh
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/guilded/deploy/prune-downloads.sh /var/lib/guilded/downloads 3
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/guilded/downloads

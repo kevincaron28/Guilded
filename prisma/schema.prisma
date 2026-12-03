@@ -2980,6 +2980,8 @@ model PublicRunPlayer {
   wowId     BigInt?
   @@unique([runId, character, realm])
   @@index([character, realm])
+  // Also "PublicRunPlayer_lower_character_realm_idx" on (lower(character) text_pattern_ops, lower(realm)), made by migration
+  // 20270331090000_public_run_player_lower_name: Prisma cannot describe it. Keep it if a generated migration offers to drop it.
   @@index([wowId])
   @@index([guild])
 }

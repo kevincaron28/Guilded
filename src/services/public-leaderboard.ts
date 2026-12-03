@@ -1,4 +1,5 @@
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
+import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { HIDDEN_MARK, NOBODY_HIDDEN, hiddenKey, hiddenLookup, isHiddenKey, isHiddenPlayer, showHiddenMarks, type HiddenIdentity } from "./profile-privacy.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
 import { integrityRole, readDungeonIntegrity, readPlayerIntegrity } from "./dungeon-integrity.js";
@@ -541,6 +542,11 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       if (isHiddenPlayer(await hiddenNow(), character, realm)) return [];
       // Older uploads store the first name only: "Hulke Hogan" is also found under "Hulke", and "Hulke" under "Hulke Hogan".
       const first = character.split(" ")[0]!;
+      // Through the lower(character) index (public-run-player-lookup.ts); a fake database without $queryRaw keeps the Prisma filter.
+      if (canLookUpPlayersByIndex(database)) {
+        const ids = await acceptedRunIdsForPlayers(database, [{ name: character, realm }, { name: first, realm }, { name: `${character} `, realm, prefix: true }]);
+        return ids.length ? (await every({ status: "ACCEPTED", id: { in: ids } })).sort(newestFirst) : [];
+      }
       const names: Prisma.PublicRunPlayerWhereInput[] = [{ character: { equals: character, mode: "insensitive" } }, { character: { equals: first, mode: "insensitive" } },
         { character: { startsWith: `${character} `, mode: "insensitive" } }];
       return (await every({ status: "ACCEPTED", players: { some: { OR: names, ...(realm !== null ? { realm: { equals: realm, mode: "insensitive" } } : {}) } } })).sort(newestFirst);

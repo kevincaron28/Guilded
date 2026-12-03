@@ -93,6 +93,11 @@ export function personalSnapshot(snapshot: AddonSnapshot, owned: { name: string;
   const ownNames = new Set(owned.map((c) => c.name.toLowerCase()));
   const ownIds = new Map(owned.flatMap((c) => c.wowId === null || c.wowId === undefined ? [] : [[c.name.toLowerCase(), c.wowId] as const]));
   const ownsName = (name: string) => ownNames.has(name.split("-")[0]!.trim().toLowerCase()) || looseOwn(name);
+  // Milestones are saved under the first name alone (UnitName on Forever): one of this PC's own characters with an owned row of that first
+  // name makes them the member's (E2E check 3 Dec 2026: every member's milestones were dropped here). The file holds only this PC's characters' milestones.
+  const pcFirst = new Set([...pcNames].map((n) => n.split(" ")[0]!));
+  const ownFirst = new Set([...ownNames].map((n) => n.split(" ")[0]!));
+  const ownsMilestone = (name: string) => { const first = name.split("-")[0]!.trim().toLowerCase(); return ownsName(name) || (!!first && !first.includes(" ") && pcFirst.has(first) && ownFirst.has(first)); };
   return parseAddonSnapshot({
     source: snapshot.source, exportedAt: snapshot.exportedAt, wowGuild: snapshot.wowGuild,
     gameEdition: snapshot.gameEdition, interface: snapshot.interface,
@@ -107,7 +112,7 @@ export function personalSnapshot(snapshot: AddonSnapshot, owned: { name: string;
     duelResults: snapshot.duelResults.filter((row) => { const r = row as { winner?: unknown; loser?: unknown } | null; return [r?.winner, r?.loser].some((n) => typeof n === "string" && ownsName(n)); }),
     // Duels outside the guild: only the ones this member reported as a side of the duel (the record's own side decides).
     externalDuels: snapshot.externalDuels.filter((row) => { const r = row as { winner?: unknown; loser?: unknown; side?: unknown } | null; const name = r?.side === "winner" ? r.winner : r?.side === "loser" ? r.loser : null; return typeof name === "string" && ownsName(name); }),
-    milestones: snapshot.milestones.filter((row) => { const c = (row as { character?: unknown } | null)?.character; return typeof c === "string" && ownsName(c); }),
+    milestones: snapshot.milestones.filter((row) => { const c = (row as { character?: unknown } | null)?.character; return typeof c === "string" && ownsMilestone(c); }),
     // 8.5: the member's own dungeon runs and guildmates' runs reported by someone who played them
     // (guildmate-relay.ts). The usual run validation and one-row-per-run-id still apply on import.
     dungeonRuns: relayableDungeonRuns(snapshot.dungeonRuns, ownNames, undefined, ownIds)

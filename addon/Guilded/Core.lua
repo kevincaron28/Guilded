@@ -2821,6 +2821,7 @@ local function onEvent(_, event, ...)
     ns.infoMessage(activeRaid
       and string.format(L("Loaded. /guilded help for commands - raid '%s' is still active."), activeRaid.title)
       or L("Loaded. /guilded help for commands."))
+    pcall(ns.util.trialNotice, db)
     for _, pending in ipairs(pendingDiagnostics) do
       logDiagnostic(pending.kind, pending.detail, pending.foreign)
     end

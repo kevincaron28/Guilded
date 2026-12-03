@@ -140,7 +140,7 @@ describe("direct-download page and release process", () => {
     expect(page.match(/\{\{COMPANION_DIRECT_URL\}\}/g)!.length).toBeGreaterThanOrEqual(2);
     expect(page).toContain("{{COMPANION_DIRECT_SHA256}}");
     expect(page).toContain(index === 0 ? "More info → Run anyway" : "Exécuter quand même");
-    // The plug-and-play download leads (owner, 7 November); the Store stays one click away.
+    // The Store leads (owner, 3 December 2026); the direct download stays one click away.
     expect(page).toContain(index === 0 ? "Download for Windows" : "Télécharger pour Windows");
     expect(page).toContain(index === 0 ? "Already have Guilded Companion from the Microsoft Store (listed there as Guild Sync Companion)?" : "Vous avez déjà Guilded Companion du Microsoft Store (affiché sous le nom Guild Sync Companion) ?");
   });

@@ -2,7 +2,7 @@ const { pathToFileURL } = require("node:url");
 const path = require("node:path");
 
 const configFields = new Set(["uploadUrl", "guildDiscordId", "pairingCode", "watchFile", "realm", "wowGuild", "standingsIntervalMinutes", "poeLogFile", "poeCharacter", "poeLeague", "poeMode", "wowEnabled", "poeEnabled", "syncEnabled"]);
-const noArgs = new Set(["account-no", "account-yes", "claim-offers", "companion-me", "copy-problem-report", "get-all", "install-addon", "reinstall-addon", "install-update", "open-connections", "open-storage-settings", "open-store-listing", "open-update", "pick-wow-folder", "recover-sync", "remove-data", "repair", "sign-in-cancel", "sign-in-switch", "sign-in-wait", "switch-live-folder", "toggle-tracking", "upload-now"]);
+const noArgs = new Set(["account-no", "account-yes", "check-updates", "claim-offers", "companion-me", "copy-problem-report", "get-all", "install-addon", "reinstall-addon", "install-update", "open-connections", "open-storage-settings", "open-store-listing", "open-update", "pick-wow-folder", "recover-sync", "remove-data", "repair", "sign-in-cancel", "sign-in-switch", "sign-in-wait", "switch-live-folder", "toggle-tracking", "upload-now"]);
 function fail() { throw new Error("Invalid companion request."); }
 function object(value, fields) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail();

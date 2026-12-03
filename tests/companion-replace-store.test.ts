@@ -61,8 +61,8 @@ describe("the download page", () => {
   const en = readFileSync("site/pages/companion.md", "utf8");
   const fr = readFileSync("site/pages/companion.fr.md", "utf8");
 
-  it("leads with the plug-and-play download and three plain steps", () => {
-    expect(en.indexOf("Download for Windows")).toBeLessThan(en.indexOf("apps.microsoft.com"));
+  it("leads with the Microsoft Store (owner, 3 December 2026) and three plain steps", () => {
+    for (const page of [en, fr]) expect(page.indexOf("apps.microsoft.com")).toBeLessThan(page.indexOf("{{COMPANION_DIRECT_URL}}"));
     expect(en).toContain("## Sync with Discord in 3 steps");
     expect(en).toContain("There is nothing to choose: it installs and opens the companion by itself.");
     expect(en).toContain("The companion finds World of Warcraft on any drive, installs or updates the Guilded addon, and picks your guild's Discord server from your in-game guild");

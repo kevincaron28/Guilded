@@ -21,6 +21,11 @@ export const TEST_BANNER_UNIT = "ca-app-pub-3940256099942544/9214589741";
 export const ADS_FROM_SESSION = 2;
 /** Space kept for the banner while it loads, so the screen does not jump; the real height replaces it. */
 export const BANNER_RESERVE = 56;
+/**
+ * Empty space between the banner and the tab bar. AdMob discourages a banner against navigation (accidental clicks), and
+ * all of the owner's apps share the account.
+ */
+export const BANNER_GAP = 16;
 
 /** The real unit only in store builds (the binary's production channel), never in development or preview builds. */
 export function bannerUnitFor(state: { channel: string | null | undefined; dev: boolean }): string {

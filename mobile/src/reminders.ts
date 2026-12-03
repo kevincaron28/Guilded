@@ -63,3 +63,12 @@ export function notificationId(raidId: string, leadMs: number = REMINDER_LEAD_MS
   const base = `guilded-raid-${encodeURIComponent(raidId)}`;
   return leadMs === REMINDER_LEAD_MS ? base : `${base} ${Math.round(leadMs / 3_600_000)}h`;
 }
+
+/**
+ * Whether to offer reminders after a sign-up: once, after an "I'm in" (a seat or the waiting list), to a member who gets
+ * none yet. Not in the sample guild or the web preview, which schedule nothing.
+ */
+export function offersReminders(state: { status: string | null; remindersOn: boolean; remoteOn: boolean; preview: boolean; web: boolean; offered: boolean }): boolean {
+  if (state.status !== "SIGNED_UP" && state.status !== "WAITLISTED") return false;
+  return !state.remindersOn && !state.remoteOn && !state.preview && !state.web && !state.offered;
+}

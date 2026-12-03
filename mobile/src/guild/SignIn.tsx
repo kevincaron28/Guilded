@@ -1,8 +1,9 @@
 import { errorText } from "../errors";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { GuildedClient, apiOrigin } from "../api";
 import { t, type Lang } from "../i18n";
+import { pollStep } from "../signInPoll";
 import { saveOrigin, saveSession, type Session } from "../storage";
 import { colors } from "../ui";
 import { common } from "../ui/common";
@@ -29,36 +30,45 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
   const [pairOpen, setPairOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The last polls failed: say so under the code while the phone keeps trying.
+  const [unreachable, setUnreachable] = useState(false);
   // 0.7.0: the keyboard no longer covers the pairing code, server ID or server address fields (Testers Community report).
   const keyboard = useKeyboardScroll();
 
   useEffect(() => {
     if (!pending) return;
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let polling = false;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setUnreachable(false);
+    const end = (message: string) => { setPending(null); setError(message); };
     const tick = async () => {
-      if (stopped) return;
-      if (Date.parse(pending.expiresAt) <= Date.now()) {
-        setPending(null);
-        setError(t(lang, "expired"));
-        return;
-      }
+      if (stopped || polling) return;
+      polling = true;
+      clearTimeout(timer);
       try {
-        const answer = await new GuildedClient(pending.origin).pollSignIn(pending.requestId);
+        const step = await pollStep(() => new GuildedClient(pending.origin).pollSignIn(pending.requestId), pending.expiresAt, failures);
         if (stopped) return;
-        if (answer === "pending") { timer = setTimeout(() => void tick(), 2000); return; }
-        const session = { ...answer, apiOrigin: pending.origin };
-        await saveSession(session);
+        if (step.kind === "wait") {
+          failures = step.failures;
+          setUnreachable(failures > 1);
+          timer = setTimeout(() => void tick(), step.delayMs);
+          return;
+        }
+        if (step.kind === "expired") return end(t(lang, "expired"));
+        if (step.kind === "refused") return end(errorText(step.error, lang, t(lang, "signInTitle")));
+        const session = { ...step.grant, apiOrigin: pending.origin };
+        try { await saveSession(session); }
+        catch (caught) { return end(errorText(caught, lang, t(lang, "signInTitle"))); }
         setPending(null);
         onSession(session);
-      } catch (caught) {
-        if (stopped) return;
-        setPending(null);
-        setError(errorText(caught, lang, t(lang, "signInTitle")));
-      }
+      } finally { polling = false; }
     };
     timer = setTimeout(() => void tick(), 1500);
-    return () => { stopped = true; clearTimeout(timer); };
+    // Back from the browser: ask at once instead of waiting for a delayed timer.
+    const resume = AppState.addEventListener("change", (state) => { if (state === "active") void tick(); });
+    return () => { stopped = true; clearTimeout(timer); resume.remove(); };
   }, [pending, lang, onSession]);
 
   const originOrError = (): string | null => {
@@ -114,7 +124,7 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
     {pending ? <View style={common.hero}>
       <Text style={common.code} accessibilityLabel={pending.confirm.split("").join(" ")} maxFontSizeMultiplier={1.3}>{pending.confirm}</Text>
       <Text style={common.muted}>{t(lang, "codeHelp")}</Text>
-      <View style={styles.waiting} accessibilityLiveRegion="polite"><ActivityIndicator color={colors.gold} size="small" /><Text style={[common.muted, styles.waitingText]}>{t(lang, "waiting")}</Text></View>
+      <View style={styles.waiting} accessibilityLiveRegion="polite"><ActivityIndicator color={colors.gold} size="small" /><Text style={[common.muted, styles.waitingText]}>{t(lang, unreachable ? "signInRetrying" : "waiting")}</Text></View>
       <Pressable onPress={() => void Linking.openURL(pending.url).catch(() => setError(t(lang, "openPageFailed")))} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{t(lang, "openPage")}</Text></Pressable>
       <Pressable onPress={() => setPending(null)} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{t(lang, "cancel")}</Text></Pressable>
     </View> : <Pressable onPress={() => void start()} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={[common.primary, busy && common.disabled]}>

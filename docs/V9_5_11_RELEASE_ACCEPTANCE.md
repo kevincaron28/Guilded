@@ -1,12 +1,12 @@
 # 9.5.11 release acceptance
 
-Status: prepared 3 December 2026 (packages built locally, nothing published).
+Status: published 3 December 2026.
 
 | Provider | State |
 | --- | --- |
-| GitHub | not published. |
-| Installer | built locally, not uploaded. |
-| CurseForge | not uploaded; the website points at the 9.5.10 files (or 9.5.9 until 9.5.10 is approved). |
+| GitHub | v9.5.11 published (tag 5803a85e). |
+| Installer | server and R2 mirror, sha256 76a724bd…. |
+| CurseForge | uploaded 3 December 2026 (Guilded file 10020896, Guilded Dungeons file 10020899), in review; the website points at the 9.5.9 files until approval. |
 | Microsoft Store | 9.5.11.0 package built, not submitted (Submission 28, 9.5.10.0, must leave certification first). |
 | Bot | already live with every bot change of this release (4da3c70b, deployed 3 December 2026); the bump itself changes no bot code. |
 

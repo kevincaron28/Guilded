@@ -4,6 +4,7 @@ import { characterPath, runPath, leaderRun, hideRunPlayers, PUBLIC_RUN_SELECT, t
 import { loadHiddenIdentity } from "./profile-privacy.js";
 import { scoreRun, publicRules } from "./public-score.js";
 import { gameEditionOf } from "./game-edition.js";
+import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { currentEdition } from "./edition-context.js";
 import { classLabel, roleLabel, ROLES } from "./recruitment.js";
@@ -110,12 +111,17 @@ export function prismaProfileStore(database: PrismaClient, allows: (id: string) 
       }
       // Only public, accepted runs. A profile never promotes private guild run data.
       // One bounded query even for accounts with many alts.
-      const runs = characters.length ? await database.publicRun.findMany({
-        where: { status: "ACCEPTED", OR: characters.slice(0, 25).map(char => ({ gameEdition: gameEditionOf(char), players: { some: {
+      // The ids come from the lower(character) index (public-run-player-lookup.ts); a fake database without $queryRaw keeps the Prisma filter.
+      const wanted = characters.slice(0, 25);
+      const ids = wanted.length && canLookUpPlayersByIndex(database)
+        ? await acceptedRunIdsForPlayers(database, wanted.map((char) => ({ name: char.name, realm: char.realm, gameEdition: gameEditionOf(char) })), 50)
+        : null;
+      const runs = !wanted.length || (ids && !ids.length) ? [] : await database.publicRun.findMany({
+        where: ids ? { status: "ACCEPTED", id: { in: ids } } : { status: "ACCEPTED", OR: wanted.map(char => ({ gameEdition: gameEditionOf(char), players: { some: {
           character: { equals: char.name, mode: "insensitive" as const }, realm: { equals: char.realm, mode: "insensitive" as const }
         } } })) },
         orderBy: [{ endedAt: "desc" }, { id: "asc" }], take: 50, select: PUBLIC_RUN_SELECT
-      }) : [];
+      });
       const hidden = (await database.publicProfileHidden.findUnique({ where: { discordUserId: account.discordUserId }, select: { discordUserId: true } })) !== null;
       // Other players who hid their profile are anonymous in this profile's runs too (the owner's own name stays for the owner).
       const others = await loadHiddenIdentity(database, account.discordUserId);

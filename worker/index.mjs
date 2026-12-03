@@ -375,8 +375,36 @@ export function withSecurityHeaders(request, response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// Last resort (3 December 2026): a visitor sometimes got Cloudflare's bare "error code: 1101" after 17 s, the Worker having
+// thrown. Nothing may escape the handler: a thrown error becomes the stored copy, the branded 503 page or the JSON 502.
+export async function lastResort(request) {
+  try {
+    const url = new URL(request.url);
+    const pageView = ["GET", "HEAD"].includes(request.method) && (request.headers.get("accept") ?? "").includes("text/html");
+    if (pageView) {
+      const pagePath = splitEditionPath(url.pathname)?.rest || url.pathname;
+      const key = pageCacheKey(request, url, pagePath);
+      const cached = key ? await cacheLookup(key) : null;
+      return withSecurityHeaders(request, cached ? servedFromCache(request, cached.response, true) : unavailablePage(request, url));
+    }
+    return withSecurityHeaders(request, failure(502, "The guild bot is temporarily unavailable. Try again shortly."));
+  } catch {
+    return failure(502, "The guild bot is temporarily unavailable. Try again shortly.");
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
+    try {
+      return await handle(request, env, ctx);
+    } catch (error) {
+      console.error("worker: unhandled error", error?.name, error?.message);
+      return lastResort(request);
+    }
+  }
+};
+
+async function handle(request, env, ctx) {
     if (request.method === "OPTIONS" && mobileDevCors(request)) {
       return withSecurityHeaders(request, new Response(null, { status: 204, headers: { ...mobileDevCors(request), "cache-control": "no-store" } }));
     }
@@ -393,8 +421,7 @@ export default {
     // Page views and downloads, when the optional SITE_VISITS Analytics Engine binding exists (worker/visits.mjs).
     countVisit(env, request, response, url);
     return response;
-  }
-};
+}
 
 async function route(request, env, ctx) {
     // Guard every hostname, including workers.dev, before any static fallback.
@@ -660,12 +687,15 @@ async function route(request, env, ctx) {
         responseHeaders.set("permissions-policy", PERMISSIONS_POLICY);
       }
       if (web) for (const cookie of hostCookies(upstream)) responseHeaders.append("set-cookie", cookie);
-      // Keep a copy of a good anonymous page (never one that sets a cookie).
-      if (cacheKey && upstream.status === 200 && upstream.body && !upstream.headers.has("set-cookie") && !responseHeaders.has("set-cookie")
-        && (responseHeaders.get("content-type") ?? "").toLowerCase().startsWith("text/html")) {
-        const [forVisitor, forCache] = upstream.body.tee();
-        cacheStore(ctx, cacheKey, new Response(forCache, { status: 200, headers: responseHeaders }));
-        return new Response(forVisitor, { status: 200, headers: responseHeaders });
+      // A page view's HTML is read whole here, inside the try and the origin budget: the timeout signal also cuts the body,
+      // and a body cut off later (by withAds reading it, or mid-stream) threw outside this catch: Cloudflare's bare 1101.
+      if (pageView && upstream.status === 200 && upstream.body && (responseHeaders.get("content-type") ?? "").toLowerCase().startsWith("text/html")) {
+        const bytes = await upstream.arrayBuffer();
+        // Keep a copy of a good anonymous page (never one that sets a cookie).
+        if (cacheKey && !upstream.headers.has("set-cookie") && !responseHeaders.has("set-cookie")) {
+          cacheStore(ctx, cacheKey, new Response(bytes.slice(0), { status: 200, headers: responseHeaders }));
+        }
+        return new Response(bytes, { status: 200, headers: responseHeaders });
       }
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch (error) {

@@ -9,6 +9,7 @@ import { loadHiddenDonors, NO_HIDDEN_DONORS, withoutHiddenDeposits, type DonorPr
 // 9.0 guild bank ledger (docs/GUILD_BANK_LEDGER.md). Whenever anyone with access opens the guild
 // bank with Guilded on, the addon keeps the contents, the gold and the game's item and money logs;
 // any member's companion uploads them. Read-only: nothing here changes the bank or EP/GP.
+// An officer's upload is stored at once; anyone else's waits for an officer (guild-bank-hold.ts).
 //   * Contents: the newest reading wins.
 //   * Gold history: one point per reading; a point within 5 minutes of a stored one is the same.
 //   * Logs: the game gives ages in hours, so the same line (kind, type, name, item, count, tab,
@@ -44,8 +45,95 @@ interface Line { kind: string; type: string; actor: string; itemId: number | nul
 const sameLine = (a: Line, b: Line) => a.kind === b.kind && a.type === b.type && a.actor.toLowerCase() === b.actor.toLowerCase()
   && a.itemId === b.itemId && a.count === b.count && a.tab === b.tab && a.amount === b.amount && Math.abs(a.at.getTime() - b.at.getTime()) <= SAME_LINE_MS;
 
-/** Stores one upload's guild bank data inside the caller's transaction. */
-export async function applyGuildBank(tx: Tx, guildId: string, reportedById: string | null, raw: unknown, now = new Date()): Promise<GuildBankResult> {
+/** What one upload (or a held part of one) says, in the same shape the addon sends. */
+export interface BankUpload {
+  contents?: NonNullable<z.infer<typeof bankSchema>["contents"]>;
+  gold: z.infer<typeof goldSchema>[];
+  itemLog: z.infer<typeof itemLineSchema>[];
+  moneyLog: z.infer<typeof moneyLineSchema>[];
+}
+const HELD_CAP = { gold: 400, lines: 1000 };
+
+// Key order does not matter (the database reorders JSON object keys).
+const stable = (value: unknown): string => Array.isArray(value) ? `[${value.map(stable).join(",")}]`
+  : value && typeof value === "object" ? `{${Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => `${JSON.stringify(k)}:${stable(v)}`).join(",")}}`
+  : JSON.stringify(value) ?? "null";
+
+const itemLine = (l: BankUpload["itemLog"][number]): Line => ({ kind: "item", type: l.type, actor: l.name, itemId: l.itemId, count: l.count, tab: l.tab ?? null, amount: null, at: new Date(l.at * 1000) });
+const moneyLine = (l: BankUpload["moneyLog"][number]): Line => ({ kind: "money", type: l.type, actor: l.name, itemId: null, count: null, tab: null, amount: BigInt(l.amount), at: new Date(l.at * 1000) });
+
+type ReadTx = Pick<Prisma.TransactionClient, "guildBankContents" | "guildBankGold" | "guildBankTransaction">;
+
+/**
+ * What this upload would add to the stored bank, without writing anything: newer contents that really differ, gold
+ * readings that change the amount, and log lines not stored yet. Only entries after `after` count (what an officer
+ * already refused stays refused). `sameContentsAt` is set when the upload only confirms the stored contents.
+ */
+export async function unstoredBank(tx: ReadTx, guildId: string, raw: unknown, now = new Date(), after: Date | null = null): Promise<{ upload: BankUpload | null; sameContentsAt: Date | null }> {
+  const parsed = bankSchema.safeParse(raw);
+  if (!parsed.success) return { upload: null, sameContentsAt: null };
+  const bank = parsed.data;
+  const ok = (at: Date) => at.getTime() <= now.getTime() + FUTURE_SLACK_MS && (!after || at > after);
+  const found: BankUpload = { gold: [], itemLog: [], moneyLog: [] };
+  let sameContentsAt: Date | null = null;
+  const current = await tx.guildBankContents.findUnique({ where: { guildId }, select: { observedAt: true, money: true, tabs: true } });
+
+  if (bank.contents) {
+    const at = new Date(bank.contents.at * 1000);
+    const money = bank.contents.money !== undefined ? BigInt(bank.contents.money) : null;
+    if (ok(at) && (!current || current.observedAt < at)) {
+      if (current && current.money === money && stable(current.tabs) === stable(bank.contents.tabs)) sameContentsAt = at;
+      else found.contents = bank.contents;
+    }
+  }
+
+  const gold = bank.gold.flatMap((p) => { const g = goldSchema.safeParse(p); return g.success && ok(new Date(g.data.at * 1000)) ? [g.data] : []; });
+  if (gold.length) {
+    const from = new Date(Math.min(...gold.map((p) => p.at * 1000)) - SAME_GOLD_MS);
+    const stored = await tx.guildBankGold.findMany({ where: { guildId, at: { gte: from } }, select: { at: true, money: true } });
+    // The amount the bank holds now, as stored: a reading that says the same adds nothing to review.
+    const known = current?.money ?? null;
+    found.gold = gold.filter((p) => BigInt(p.money) !== known && !stored.some((s) => Math.abs(s.at.getTime() - p.at * 1000) <= SAME_GOLD_MS));
+  }
+
+  const items = bank.itemLog.flatMap((l) => { const p = itemLineSchema.safeParse(l); return p.success && ok(new Date(p.data.at * 1000)) ? [p.data] : []; });
+  const money = bank.moneyLog.flatMap((l) => { const p = moneyLineSchema.safeParse(l); return p.success && ok(new Date(p.data.at * 1000)) ? [p.data] : []; });
+  if (items.length || money.length) {
+    const from = new Date(Math.min(...[...items, ...money].map((l) => l.at * 1000)) - SAME_LINE_MS);
+    const stored: Line[] = await tx.guildBankTransaction.findMany({ where: { guildId, at: { gte: from } },
+      select: { kind: true, type: true, actor: true, itemId: true, count: true, tab: true, amount: true, at: true } });
+    found.itemLog = items.filter((l) => !stored.some((s) => sameLine(s, itemLine(l))));
+    found.moneyLog = money.filter((l) => !stored.some((s) => sameLine(s, moneyLine(l))));
+  }
+  const any = found.contents || found.gold.length || found.itemLog.length || found.moneyLog.length;
+  return { upload: any ? found : null, sameContentsAt };
+}
+
+/** Two held parts of one reporter's uploads as one: the newest contents, every distinct reading and line. */
+export function mergeBankUploads(older: BankUpload, newer: BankUpload): BankUpload {
+  const union = <T extends { at: number }>(a: T[], b: T[], same: (x: T, y: T) => boolean, cap: number): T[] =>
+    [...b, ...a.filter((x) => !b.some((y) => same(x, y)))].sort((x, y) => x.at - y.at).slice(-cap);
+  const contents = [older.contents, newer.contents].filter((c) => !!c).sort((a, b) => b!.at - a!.at)[0];
+  return {
+    ...(contents ? { contents } : {}),
+    gold: union(older.gold, newer.gold, (x, y) => Math.abs(x.at - y.at) * 1000 <= SAME_GOLD_MS, HELD_CAP.gold),
+    itemLog: union(older.itemLog, newer.itemLog, (x, y) => sameLine(itemLine(x), itemLine(y)), HELD_CAP.lines),
+    moneyLog: union(older.moneyLog, newer.moneyLog, (x, y) => sameLine(moneyLine(x), moneyLine(y)), HELD_CAP.lines)
+  };
+}
+
+/** The same for two readings of one bank: the times the game gives move with each reading, so they are left out. */
+export function bankUploadSignature(upload: BankUpload): string {
+  const line = (l: Line) => [l.kind, l.type, l.actor.toLowerCase(), l.itemId, l.count, l.tab, String(l.amount)].join("|");
+  return stable([upload.contents ? [upload.contents.money ?? null, upload.contents.tabs] : null, upload.gold.map((p) => p.money).sort(),
+    [...upload.itemLog.map((l) => line(itemLine(l))), ...upload.moneyLog.map((l) => line(moneyLine(l)))].sort()]);
+}
+
+/**
+ * Stores one upload's guild bank data inside the caller's transaction. `receivedAt` dates the lines of an upload that
+ * waited for review from when it arrived, so the donation cards treat it as they would have then.
+ */
+export async function applyGuildBank(tx: Tx, guildId: string, reportedById: string | null, raw: unknown, now = new Date(), receivedAt?: Date): Promise<GuildBankResult> {
   const result: GuildBankResult = { contents: false, gold: 0, items: 0, money: 0, duplicates: 0 };
   const parsed = bankSchema.safeParse(raw);
   if (!parsed.success) return result;
@@ -86,7 +174,7 @@ export async function applyGuildBank(tx: Tx, guildId: string, reportedById: stri
       select: { kind: true, type: true, actor: true, itemId: true, count: true, tab: true, amount: true, at: true } });
     for (const line of lines) {
       if (known.some((stored) => sameLine(stored, line))) { result.duplicates++; continue; }
-      await tx.guildBankTransaction.create({ data: { guildId, ...line, reportedById } });
+      await tx.guildBankTransaction.create({ data: { guildId, ...line, reportedById, ...(receivedAt ? { createdAt: receivedAt } : {}) } });
       known.push(line);
       if (line.kind === "item") result.items++; else result.money++;
     }

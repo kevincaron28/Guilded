@@ -77,3 +77,13 @@ describe("private signup character selection", () => {
     expect(timedOut.webhook.editMessage).toHaveBeenCalledWith("private", expect.objectContaining({ content: expect.stringContaining(expired), components: [] }));
   });
 });
+
+describe("raid signup without a saved character", () => {
+  it("returns \"none\" without the linking reply when the caller allows it", async () => {
+    findMany.mockResolvedValue([]);
+    const i = { user: { id: "owner" }, deferred: false, replied: false, deferReply: vi.fn(), editReply: vi.fn(), followUp: vi.fn() };
+    expect(await pickSignupCharacter(i as never, "guild", "member", undefined, true)).toBe("none");
+    expect(i.editReply).not.toHaveBeenCalled();
+    expect(i.followUp).not.toHaveBeenCalled();
+  });
+});

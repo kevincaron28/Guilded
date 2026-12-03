@@ -18,7 +18,10 @@ Nothing here can change the bank, EP/GP or anyone's rank.
    client without them records nothing.
 2. **Companion** (`exportGuildBank` in `companion/lua-export-content.mjs`): uploads the contents,
    the gold history and the logs, field by field, with the next sync.
-3. **Bot** (`src/services/guild-bank.ts`, called for every paired upload, members and officers):
+3. **Bot** (`src/services/guild-bank.ts`). An officer's upload is stored at once. Anyone else's is held
+   (`src/services/guild-bank-hold.ts`, 3 December 2026): only what is not stored yet, one waiting entry
+   per sender, with Approve / Refuse buttons in the officer log channel and in `/officer bank list`.
+   Refused entries are not asked about again. Stored data follows these rules:
    - contents (`GuildBankContents`): the newest reading wins;
    - gold history (`GuildBankGold`): a reading within 5 minutes of a stored one is the same;
    - logs (`GuildBankTransaction`): the same kind, type, name, item, count, tab and amount within

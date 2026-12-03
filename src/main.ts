@@ -56,7 +56,7 @@ import { commands } from "./commands/index.js";
 import { legacyView, resolveCommand } from "./commands/router.js";
 import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
-import { handleRaidSignupButton, handleRaidSpecSelect, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { handleRaidClassSelect, handleRaidSignupButton, handleRaidSpecSelect, RAID_CLASS_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
 import { executeLoot } from "./commands/loot.js";
@@ -105,7 +105,8 @@ import { answerCandidate, answerMessage, FAQ_MODAL_PREFIX, handleFaqModal } from
 import { GROUP_ALERT_OPEN_ID, GROUP_ALERT_PREFIX, handleGroupAlertComponent, openGroupAlerts } from "./commands/group-alerts.js";
 import { runDailyRecaps, runWeeklyRecords, runWeeklyReports } from "./commands/stats.js";
 import { runAutoDecay } from "./services/auto-decay.js";
-import { executeBank, handleBankRequestButton } from "./commands/bank.js";
+import { executeBank, handleBankHoldButton, handleBankRequestButton } from "./commands/bank.js";
+import { BANK_HOLD_PREFIX } from "./services/guild-bank-hold.js";
 import { executeDeleteMyData } from "./commands/delete-my-data.js";
 import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
@@ -670,36 +671,43 @@ client.once(Events.ClientReady, (readyClient) => {
     eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => withReportContext({ guildId: guild.id, guildName: guild.name, operation: "raid-signup.repair" }, () => forEachGuildScope(prisma, guild.id, () => repairCoreRaids(guild))), perGuild("Raid signup repair", "raid-signup.repair"))
       .catch(reportJobError("Raid signup repair")).finally(() => { repairing = false; });
   }, 5 * 60 * 1000);
-  // Weekly guild report (if enabled): checked hourly.
-  setInterval(() => {
+  // The hourly jobs run a few minutes after start and then every hour: several deploys a day used to push the first run
+  // back each time, so a raid night check could be late or skipped. Each job keeps its own "once" guard (a stored date or
+  // claim), so running again after a restart repeats nothing.
+  const hourly = noOverlap(async () => {
+    const jobs: Promise<unknown>[] = [];
     // Retry failed approval DMs without querying Postgres or resending delivered requests.
     for (const guild of readyClient.guilds.cache.values()) {
-      if (!hostedPilot.allows(guild.id)) void pilotRequests.request(guild).catch(reportJobError("Pilot approval DM", { guildId: guild.id, guildName: guild.name }));
+      if (!hostedPilot.allows(guild.id)) jobs.push(pilotRequests.request(guild).catch(reportJobError("Pilot approval DM", { guildId: guild.id, guildName: guild.name })));
     }
     // Lite servers nobody used for 30 days are told, then left 7 days later.
-    pilotRequests.sweepIdle().catch(reportJobError("Idle Lite servers"));
+    jobs.push(pilotRequests.sweepIdle().catch(reportJobError("Idle Lite servers")));
     // Set-up, active Lite servers are approved by themselves when HOSTED_AUTO_APPROVE_DAYS is set.
-    pilotRequests.sweepAutoApprove().catch(reportJobError("Automatic Lite approval"));
+    jobs.push(pilotRequests.sweepAutoApprove().catch(reportJobError("Automatic Lite approval")));
     // The owner console's optional daily digest (off unless the owner turned it on).
-    ownerConsole.digestTick().catch(reportJobError("Owner console digest"));
+    jobs.push(ownerConsole.digestTick().catch(reportJobError("Owner console digest")));
     // Re-evaluate snapshot age even when nobody clicks a signup or uploads new gear.
-    eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => withReportContext({ guildId: guild.id, guildName: guild.name, operation: "character-display.refresh" }, () => forEachGuildScope(prisma, guild.id, async () => {
+    jobs.push(eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => withReportContext({ guildId: guild.id, guildName: guild.name, operation: "character-display.refresh" }, () => forEachGuildScope(prisma, guild.id, async () => {
       const record = await guildService.ensureGuild(guild.id, guild.name);
       await queueCharacterDisplayRefresh(prisma, record.id);
-    })), perGuild("Character display refresh", "character-display.refresh")).catch(reportJobError("Character display refresh"));
-    runWeeklyReports(readyClient).catch(reportJobError("Weekly report check"));
+    })), perGuild("Character display refresh", "character-display.refresh")).catch(reportJobError("Character display refresh")));
+    jobs.push(runWeeklyReports(readyClient).catch(reportJobError("Weekly report check")));
     // 9.1: the daily recap card, once per server day (on by default, officers switch it off with /officer reports posts recap-posts:false).
-    runDailyRecaps(readyClient).catch(reportJobError("Daily recap check"));
+    jobs.push(runDailyRecaps(readyClient).catch(reportJobError("Daily recap check")));
     // The weekly records card: opt-in per server (officers: /officer reports posts records-posts:true).
-    runWeeklyRecords(readyClient).catch(reportJobError("Weekly records check"));
+    jobs.push(runWeeklyRecords(readyClient).catch(reportJobError("Weekly records check")));
     // 9.1: the raid night check card, once per planned raid about four hours before it starts (officers switch it off).
-    runRaidNightChecks(readyClient, prisma, pilotGuildScope).catch(reportJobError("Raid night check"));
+    jobs.push(runRaidNightChecks(readyClient, prisma, pilotGuildScope).catch(reportJobError("Raid night check")));
     // Automatic EPGP decay after each weekly reset (guilds that turned it on).
-    runAutoDecay(prisma).catch(reportJobError("Automatic decay"));
+    jobs.push(runAutoDecay(prisma).catch(reportJobError("Automatic decay")));
     // One private reminder to new members who have not finished onboarding (guilds that turned it on).
-    runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders"));
-    runGameReminders(readyClient).catch(reportJobError("Game reminders"));
-  }, 60 * 60 * 1000);
+    jobs.push(runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders")));
+    jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
+    await Promise.all(jobs);
+  });
+  const runHourly = () => void hourly().catch(reportJobError("Hourly jobs"));
+  setTimeout(runHourly, 3 * 60_000);
+  setInterval(runHourly, 60 * 60 * 1000);
 });
 
 // Bot just added to a server: point whoever invited it at /setup.
@@ -1063,6 +1071,10 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     await handleBankRequestButton(interaction).catch((error: unknown) => reportInteractionError("Bank request button", interaction, error));
     return;
   }
+  if (interaction.isButton() && interaction.customId.startsWith(BANK_HOLD_PREFIX)) {
+    await handleBankHoldButton(interaction).catch((error: unknown) => reportInteractionError("Bank upload review button", interaction, error));
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith(OFFER_PREFIX)) {
     await handleOfferButton(interaction).catch((error: unknown) => reportInteractionError("Craft offer button", interaction, error));
     return;
@@ -1177,6 +1189,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     } catch (error) {
       reportInteractionError("Raid signup button", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not update your signup.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith(RAID_CLASS_PREFIX)) {
+    try {
+      await handleRaidClassSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Raid class choice", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not save your class.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

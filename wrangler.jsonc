@@ -35,6 +35,12 @@
     "GUILDED_CANONICAL_HOST": "guildedwow.com",
     "GUILDED_ADS": "on"
   },
+  "analytics_engine_datasets": [
+    {
+      "binding": "SITE_VISITS",
+      "dataset": "guilded_site_visits"
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "OWNER_RESOURCES",

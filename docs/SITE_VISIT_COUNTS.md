@@ -10,7 +10,7 @@ request appears under **Workers & Pages > guilded-wow > Observability**: path, s
 counts. The free plan includes 200,000 log events a day, kept 3 days; the Worker served under 100,000 requests a day in
 late November 2026. If the daily limit is ever reached, lower `head_sampling_rate` (0.1 keeps one request in ten).
 
-## Page views and download counts (needs one owner step)
+## Page views and download counts (on since 3 Dec 2026)
 
 `worker/visits.mjs` writes one Workers Analytics Engine data point per HTML page view (static pages and the pages the bot
 renders: leaderboards, characters, runs, guilds, players) and per download under `/downloads/` (the companion

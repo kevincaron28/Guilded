@@ -1,9 +1,9 @@
 <section class="community-hero companion-hero" aria-labelledby="companion-title">
 <p class="eyebrow">COMPAGNON · WINDOWS</p>
 <h1 id="companion-title">Obtenir le compagnon <em>Guilded.</em></h1>
-<p>Une petite application Windows gratuite qui envoie les données enregistrées de votre addon à Discord et au site, et rapporte les classements dans le jeu.</p>
-<div class="actions"><a class="button" href="{{COMPANION_DIRECT_URL}}">Télécharger pour Windows <span aria-hidden="true">↓</span></a><a class="button secondary" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store <span aria-hidden="true">↗</span></a></div>
-<p class="micro">Gratuit · Windows 10 et 11 · environ 120 Mo · se met à jour tout seul</p>
+<p>Une petite application Windows gratuite qui envoie les données enregistrées de votre addon à Discord et au site, et, une fois connecté avec Discord, rapporte les classements dans le jeu.</p>
+<div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommandé) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Télécharger pour Windows <span aria-hidden="true">↓</span></a></div>
+<p class="micro">Gratuit · Windows 10 et 11 · le Store d’abord : il y est affiché sous le nom <strong>Guild Sync Companion</strong> · téléchargement direct d’environ 120 Mo · se met à jour tout seul</p>
 </section>
 
 <h2 id="android">Application Android</h2>
@@ -24,11 +24,11 @@ Le compagnon fonctionne **sous Windows seulement**. Il n’existe pas de version
 
 ## Synchroniser avec Discord en 3 étapes
 
-1. **Téléchargez.** [Télécharger pour Windows]({{COMPANION_DIRECT_URL}}), ou cherchez **Guild Sync Companion** dans le Microsoft Store (le Store liste le compagnon sous ce nom). Le lien donne toujours la version la plus récente.
-2. **Lancez-le.** Ouvrez le fichier téléchargé. Windows peut indiquer qu’il « a protégé votre PC » : choisissez **Informations complémentaires → Exécuter quand même** (l’installateur est gratuit et n’est pas signé). Il n’y a rien à choisir : il s’installe et ouvre le compagnon tout seul.
+1. **Procurez-vous-le, le Store d’abord.** [Installez-le à partir du Microsoft Store](https://apps.microsoft.com/detail/9N680XX3QFL9), où il est affiché sous le nom **Guild Sync Companion** : il est signé par le Store, donc Windows n’affiche aucun avertissement. Pas de Store sur ce PC ? [Télécharger pour Windows]({{COMPANION_DIRECT_URL}}) ; ce lien donne toujours la version la plus récente.
+2. **Lancez-le.** Ouvrez l’application (ou le fichier téléchargé). Pour le téléchargement direct seulement, Windows peut indiquer qu’il « a protégé votre PC » : choisissez **Informations complémentaires → Exécuter quand même** (l’installateur est gratuit et n’est pas signé). Il n’y a rien à choisir : il s’installe et ouvre le compagnon tout seul.
 3. **Laissez-le ouvert.** Il démarre avec Windows et reste dans la zone de notification. Le compagnon trouve World of Warcraft sur n’importe quel disque, installe ou met à jour l’addon Guilded et choisit le serveur Discord de votre guilde d’après votre guilde en jeu. Après votre prochain `/reload` dans WoW (ou à la déconnexion), il synchronise tout seul.
 
-**La connexion avec Discord est facultative.** Tant que vous ne vous connectez pas, vos personnages sont affichés comme signalés par votre PC ; appuyez sur **Se connecter avec Discord** dans le compagnon pour les confirmer et débloquer les messages Discord.
+**La connexion avec Discord est facultative.** Tant que vous ne vous connectez pas, vos personnages sont affichés comme signalés par votre PC ; appuyez sur **Se connecter avec Discord** dans le compagnon pour les confirmer et débloquer les messages Discord. **Les classements en jeu exigent aussi la connexion :** sans elle, vos données partent, mais rien ne revient de Discord dans le jeu.
 
 C’est tout. Le compagnon **se met à jour tout seul** : les nouvelles versions se téléchargent en arrière-plan et s’installent quand vous le quittez ou le redémarrez, ou tout de suite avec **Mettre à jour** dans sa fenêtre.
 

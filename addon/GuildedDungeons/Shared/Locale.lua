@@ -122,7 +122,6 @@ local FR = {
   ["Join a guild to call for help."] = "Rejoignez une guilde pour appeler \195\160 l'aide.",
   ["Your call for help is still open. /guilded sos clear when it is over."] = "Votre appel est toujours ouvert. /guilded sos clear quand c'est fini.",
   ["You called for help a moment ago. You can call again in %d seconds."] = "Vous avez appel\195\169 \195\160 l'aide \195\160 l'instant. R\195\169essayez dans %d secondes.",
-  ["Could not send the call for help."] = "Impossible d'envoyer l'appel \195\160 l'aide.",
   ["Call for help sent to the guild."] = "Appel \195\160 l'aide envoy\195\169 \195\160 la guilde.",
   ["All clear sent."] = "Fin d'alerte envoy\195\169e.",
   ["%s is under attack in %s"] = "%s est attaqu\195\169 \195\160 %s",
@@ -1340,7 +1339,6 @@ local DE = {
   ["Join a guild to call for help."] = "Tritt einer Gilde bei, um Hilfe zu rufen.",
   ["Your call for help is still open. /guilded sos clear when it is over."] = "Dein Hilferuf ist noch offen. /guilded sos clear, wenn es vorbei ist.",
   ["You called for help a moment ago. You can call again in %d seconds."] = "Du hast gerade erst Hilfe gerufen. Neuer Ruf in %d Sekunden m\195\182glich.",
-  ["Could not send the call for help."] = "Hilferuf konnte nicht gesendet werden.",
   ["Call for help sent to the guild."] = "Hilferuf an die Gilde gesendet.",
   ["All clear sent."] = "Entwarnung gesendet.",
   ["%s is under attack in %s"] = "%s wird in %s angegriffen",
@@ -3802,6 +3800,14 @@ local DE = {
   ["item level and missing enchants of group members from outside the guild"] = "Gegenstandsstufe und fehlende Verzauberungen von Gruppenmitgliedern au\195\159erhalb der Gilde",
   ["open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish"] = "Kills, Tode, Verteidigungen und Hilferufe in der offenen Welt; Kills und Tode erscheinen nach Gebiet und Position auf den \195\182ffentlichen Seiten von Gilden, die ver\195\182ffentlichen",
   ["softres.it lists and That's My BiS priorities"] = "softres.it-Listen und That's-My-BiS-Priorit\195\164ten",
+  ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Dies ist ein Test- oder Veteranenkonto: WoW l\195\164sst es keine Addon-Nachrichten senden, daher kann Guilded von diesem Konto nicht mit deiner Gilde synchronisieren.",
+  ["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "Hilferuf nicht an das Guilded deiner Gilde gesendet: nur die Zeile im Gildenchat ging raus.",
+  ["Call for help not sent: the game refused it. Try again in a moment."] = "Hilferuf nicht gesendet: das Spiel hat ihn abgelehnt. Versuche es gleich noch einmal.",
+  ["Call for help not sent yet: the game is holding it back. You will be told when it goes."] = "Hilferuf noch nicht gesendet: das Spiel h\195\164lt ihn zur\195\188ck. Du erf\195\164hrst, wenn er rausgeht.",
+  ["All clear not sent to your guildmates' Guilded: the game refused it."] = "Entwarnung nicht an das Guilded deiner Gilde gesendet: das Spiel hat sie abgelehnt.",
+  ["Your call for help was cancelled before it was sent."] = "Dein Hilferuf wurde abgebrochen, bevor er gesendet wurde.",
+  ["Your answer to %s was not sent."] = "Deine Antwort an %s wurde nicht gesendet.",
+  ["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Die gespeicherten Daten dieser Gilde sind zu gro\195\159 f\195\188r einen Sicherungscode. Kopiere stattdessen die Datei SavedVariables/Guilded.lua.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -3906,7 +3912,6 @@ local ES = {
   ["Join a guild to call for help."] = "\195\154nete a una hermandad para pedir ayuda.",
   ["Your call for help is still open. /guilded sos clear when it is over."] = "Tu llamada de ayuda sigue abierta. /guilded sos clear cuando termine.",
   ["You called for help a moment ago. You can call again in %d seconds."] = "Pediste ayuda hace un momento. Puedes volver a pedirla en %d segundos.",
-  ["Could not send the call for help."] = "No se pudo enviar la llamada de ayuda.",
   ["Call for help sent to the guild."] = "Llamada de ayuda enviada a la hermandad.",
   ["All clear sent."] = "Aviso de todo despejado enviado.",
   ["%s is under attack in %s"] = "%s est\195\161 siendo atacado en %s",
@@ -6368,6 +6373,14 @@ local ES = {
   ["item level and missing enchants of group members from outside the guild"] = "nivel de objeto y encantamientos que faltan a quienes no son de la hermandad",
   ["open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish"] = "muertes causadas, recibidas, defensas y llamadas de ayuda en mundo abierto; las muertes se muestran por zona y posici\195\179n en las p\195\161ginas p\195\186blicas de las hermandades que publican",
   ["softres.it lists and That's My BiS priorities"] = "listas de softres.it y prioridades de That's My BiS",
+  ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Esta es una cuenta de prueba o veterana: WoW no le permite enviar mensajes de addon, as\195\173 que Guilded no puede sincronizar con tu hermandad desde ella.",
+  ["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "La llamada de ayuda no lleg\195\179 al Guilded de tu hermandad: solo sali\195\179 la l\195\173nea del chat de hermandad.",
+  ["Call for help not sent: the game refused it. Try again in a moment."] = "Llamada de ayuda no enviada: el juego la rechaz\195\179. Int\195\169ntalo de nuevo en un momento.",
+  ["Call for help not sent yet: the game is holding it back. You will be told when it goes."] = "Llamada de ayuda a\195\186n no enviada: el juego la retiene. Se te avisar\195\161 cuando salga.",
+  ["All clear not sent to your guildmates' Guilded: the game refused it."] = "El aviso de todo despejado no lleg\195\179 al Guilded de tu hermandad: el juego lo rechaz\195\179.",
+  ["Your call for help was cancelled before it was sent."] = "Tu llamada de ayuda se cancel\195\179 antes de enviarse.",
+  ["Your answer to %s was not sent."] = "Tu respuesta a %s no se envi\195\179.",
+  ["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Los datos de esta hermandad son demasiado grandes para un c\195\179digo de copia. Copia el archivo SavedVariables/Guilded.lua.",
 }
 -- END ES
 
@@ -7897,3 +7910,12 @@ FR["%s - no Discord link"] = "%s - aucun lien Discord"
 FR["ready for the next rank after the move"] = "pr\195\170t pour le rang suivant apr\195\168s le passage"
 FR["Move up"] = "Monter"
 FR["+%d more new members"] = "+%d autres nouveaux membres"
+-- (9.5.11) Calls for help that were not sent, the trial account notice, a backup too large to restore.
+FR["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "C'est un compte d'essai ou v\195\169t\195\169ran : WoW ne le laisse pas envoyer de messages d'addon, donc Guilded ne peut pas synchroniser avec ta guilde depuis ce compte."
+FR["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "Appel \195\160 l'aide non envoy\195\169 au Guilded de ta guilde : seule la ligne dans le clavardage de guilde est partie."
+FR["Call for help not sent: the game refused it. Try again in a moment."] = "Appel \195\160 l'aide non envoy\195\169 : le jeu l'a refus\195\169. R\195\169essaie dans un instant."
+FR["Call for help not sent yet: the game is holding it back. You will be told when it goes."] = "Appel \195\160 l'aide pas encore envoy\195\169 : le jeu le retient. Tu seras averti quand il partira."
+FR["All clear not sent to your guildmates' Guilded: the game refused it."] = "Fin d'alerte non envoy\195\169e au Guilded de ta guilde : le jeu l'a refus\195\169e."
+FR["Your call for help was cancelled before it was sent."] = "Ton appel \195\160 l'aide a \195\169t\195\169 annul\195\169 avant d'\195\170tre envoy\195\169."
+FR["Your answer to %s was not sent."] = "Ta r\195\169ponse \195\160 %s n'a pas \195\169t\195\169 envoy\195\169e."
+FR["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Les donn\195\169es de cette guilde sont trop grosses pour un code de sauvegarde. Copie plut\195\180t le fichier SavedVariables/Guilded.lua."

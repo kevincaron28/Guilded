@@ -987,6 +987,32 @@ function module.cooldownLeft()
   return math.max(0, math.ceil(COOLDOWN_SECONDS - (now() - lastCallAt)))
 end
 
+-- Sends an urgent message and says how it really went: "sent" (the game took it), "waiting" (held back: onSent or
+-- onLost follows) or "lost" (refused). comm.send's true only means "queued". ticket.cancelled drops it while it waits.
+local function urgent(text, channel, target, ticket, onSent, onLost)
+  local result, returned
+  local queued = ns.comm.send(PREFIX, text, channel, target, function() return not ticket.cancelled end, "interactive",
+    function() result = "lost"; if returned and onLost then onLost() end end,
+    function() result = "sent"; ticket.sent = true; if returned and onSent then onSent() end end)
+  returned = true
+  if not queued then return "lost" end
+  return result or "waiting"
+end
+
+-- My call never reached the guild's addons. With no guild chat line either, nobody heard it: it is closed (and can be
+-- made again at once). With the line posted it stays open, so the all clear closes it in guild chat too.
+local function callLost()
+  if mine.posted then
+    say(L("Call for help not sent to your guildmates' Guilded: only the guild chat line went out."))
+    return
+  end
+  local db = ns.getDb and ns.getDb()
+  if mine.saved and type(db) == "table" and type(db.helpCalls) == "table" then db.helpCalls[mine.saved] = nil end
+  mine, lastCallAt = nil, nil
+  say(L("Call for help not sent: the game refused it. Try again in a moment."))
+  refreshOffer()
+end
+
 -- The Call for help action: button, key binding, /guilded sos and the quick menu all come here.
 function module.open()
   if not (IsInGuild and IsInGuild()) then say(L("Join a guild to call for help.")); return false end
@@ -999,14 +1025,15 @@ function module.open()
   local call = { id = string.format("%d", serverTime() % 100000), level = UnitLevel and UnitLevel("player") or 0,
     mapId = mapId, x = x, y = y, zone = zone, subzone = sub, attackers = attackers, time = serverTime(), name = playerName() }
   local text = module.encode(call)
-  if not ns.comm.send(PREFIX, text, "GUILD", nil, nil, "interactive") then
-    say(L("Could not send the call for help.")); return false
-  end
-  mine = { id = clean(call.id, 8), at = now(), zone = zone, responders = {}, posted = false }
+  local ticket = {}
+  local status = urgent(text, "GUILD", nil, ticket,
+    function() if mine and mine.ticket == ticket then say(L("Call for help sent to the guild.")) end end,
+    function() if mine and mine.ticket == ticket then callLost() end end)
+  mine = { id = clean(call.id, 8), at = now(), zone = zone, responders = {}, posted = false, ticket = ticket }
   local okSave, savedKey = pcall(module.saveCall, call)
   mine.saved = okSave and savedKey or nil
   lastCallAt = now()
-  if ns.worldPvp then pcall(ns.worldPvp.note, "call") end
+  if ns.worldPvp and status ~= "lost" then pcall(ns.worldPvp.note, "call") end
   if module.guildChat() and SendChatMessage then
     local t, key = now(), zone ~= "" and zone or "?"
     if not module.attacked() then
@@ -1019,14 +1046,30 @@ function module.open()
     end
     mine.name = call.name
   end
-  say(L("Call for help sent to the guild."))
+  if status == "lost" then
+    callLost()
+    if not mine then return false end
+  elseif status == "waiting" then
+    say(L("Call for help not sent yet: the game is holding it back. You will be told when it goes."))
+  else
+    say(L("Call for help sent to the guild."))
+  end
   showOffer()
   return true
 end
 
 function module.allClear()
   if not mine then return false end
-  ns.comm.send(PREFIX, "C|" .. mine.id, "GUILD", nil, nil, "interactive")
+  local told = L("All clear sent.")
+  local lost = L("All clear not sent to your guildmates' Guilded: the game refused it.")
+  if mine.ticket and not mine.ticket.sent then
+    -- The call itself never left: drop it if it still waits, and there is nothing to call off.
+    mine.ticket.cancelled = true
+    told = L("Your call for help was cancelled before it was sent.")
+  else
+    local status = urgent("C|" .. mine.id, "GUILD", nil, {}, function() say(told) end, function() say(lost) end)
+    if status == "lost" then told = lost elseif status == "waiting" then told = nil end
+  end
   local db = ns.getDb and ns.getDb()
   local saved = mine.saved and type(db) == "table" and type(db.helpCalls) == "table" and db.helpCalls[mine.saved]
   if type(saved) == "table" then saved.clr = serverTime() end
@@ -1036,7 +1079,7 @@ function module.allClear()
   end
   local invited = mine.invited
   mine = nil
-  say(L("All clear sent."))
+  if told then say(told) end
   refreshOffer()
   closeOffer()
   if invited then module.offerLeave() end
@@ -1171,7 +1214,8 @@ function module.reply(coming)
   local entry = ns.normalizeName and incoming[ns.normalizeName(banner.sender)]
   local id = entry and entry.id or banner.call.id
   local sender = banner.sender
-  ns.comm.send(PREFIX, "R|" .. id .. "|" .. (coming and "Y" or "N"), "WHISPER", sender, nil, "interactive")
+  local function lost() say(string.format(L("Your answer to %s was not sent."), display(sender))) end
+  if urgent("R|" .. id .. "|" .. (coming and "Y" or "N"), "WHISPER", sender, {}, nil, lost) == "lost" then lost() end
   if coming and ns.worldPvp then pcall(ns.worldPvp.note, "responded", banner.call.zone, banner.call.mapId) end
   if coming then responded[baseName(sender)] = id end
   closeToast()

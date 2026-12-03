@@ -170,6 +170,7 @@ frame:SetScript("OnEvent", function(_, event)
     local db = ns.getDb()
     db.addonVersion = ns.compat.addonVersion()
     if ns.guildedPresent() then return end
+    ns.util.trialNotice(db) -- once; with Guilded loaded, Guilded says it instead
     -- Who this SavedVariables file belongs to, for the companion's personal upload.
     local identity = ns.compat.identity()
     local class = UnitClass and select(2, UnitClass("player")) or nil

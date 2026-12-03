@@ -9,7 +9,7 @@
 -- format read by a plain parser (never loadstring), so pasting a code can't
 -- run anything. It holds the raids, EPGP ledger, roster, attendance, loot
 -- and settings for THIS guild; scratch data (diagnostics, journal, peer
--- digests, exports, Discord standings) is left out. A backup from a
+-- digests, exports, Discord standings, the dungeon score board) is left out. A backup from a
 -- different guild is refused.
 local addonName, ns = ...
 ns = ns or {}
@@ -21,13 +21,14 @@ local MAX_CHARS = 4000000
 
 -- Fields that are not part of a backup (scratch or per-machine data), and
 -- fields that always stay in place.
--- Also left out: data that rebuilds itself (recipes are re-read and re-shared, the calendar
--- and consumable scans are redone, open loot sessions are minutes long), which keeps codes
+-- Also left out: data that rebuilds itself (recipes are re-read and re-shared, the companion
+-- writes the dungeon score board again, the calendar and consumable scans are redone, open loot sessions are minutes long), which keeps codes
 -- much smaller: a very long code is slow to paste into the game's edit box.
 local SKIP = {
   diagnostics = true, peerRoster = true, events = true, exports = true, standings = true, items = true,
   calendarCheck = true, character = true, preRestore = true, recipeBook = true, calendarEvents = true,
-  consumeScan = true, lootRules = true, biddingSession = true, councilSession = true
+  consumeScan = true, lootRules = true, biddingSession = true, councilSession = true,
+  dungeonBoard = true, trialNoticeShown = true
 }
 -- The copy kept for /guilded restore undo is a whole second set of data in the saved file,
 -- so it is dropped after this long (or at once with /guilded restore forget).
@@ -47,6 +48,7 @@ local PER_PC_SETTINGS = {
 
 local module = {}
 ns.backup = module
+module.maxChars = MAX_CHARS -- (a field so a test need not build four million characters)
 
 -- ---------------------------------------------------------------------
 -- base64 (RFC 4648)
@@ -226,7 +228,12 @@ function module.build()
   if standalone then standaloneStandings = db.standings or false end
   local payload = encode({ v = 1, guildKey = db.guildKey or "", gameEdition = ns.util.gameEdition(), at = ns.now and ns.now() or "", by = ns.playerName and ns.playerName() or "", data = data,
     standaloneStandings = standaloneStandings })
-  return FORMAT .. ":" .. checksum(payload) .. ":" .. b64encode(payload)
+  local code = FORMAT .. ":" .. checksum(payload) .. ":" .. b64encode(payload)
+  -- Restore refuses a longer code, so never hand one out as a backup.
+  if #code > module.maxChars then
+    return nil, L("This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead.")
+  end
+  return code
 end
 
 -- Reads and checks a code without changing anything.
@@ -234,7 +241,7 @@ function module.inspect(code)
   local db = activeDb()
   if type(code) ~= "string" then return nil, "Paste the backup code first." end
   code = string.gsub(code, "%s", "")
-  if #code > MAX_CHARS then return nil, "That is too large to be a backup." end
+  if #code > module.maxChars then return nil, "That is too large to be a backup." end
   local sum, body = string.match(code, "^" .. FORMAT .. ":(%x+):(.+)$")
   if not sum then return nil, "That is not a Guilded backup code (it should start with " .. FORMAT .. ":)." end
   local payload = b64decode(body)

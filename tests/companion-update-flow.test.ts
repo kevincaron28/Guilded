@@ -76,6 +76,13 @@ describe("companion updater handoff", () => {
     expect(h.openExternal).not.toHaveBeenCalled();
     expect(h.updates.downloadInstaller).not.toHaveBeenCalled();
   });
+  it("Check for updates now offers the new version, installs nothing by itself, and says when nothing could be read", async () => {
+    const h = harness({ version: "7.3.0", installer });
+    expect(await h.handlers.get("check-updates")!()).toMatchObject({ ok: true, install: true, message: "Version 7.3.0 is out. Press Update now to download and install it." });
+    expect(h.updates.launchInstaller).not.toHaveBeenCalled();
+    expect(await harness({ version: "7.2.0" }).handlers.get("check-updates")!()).toMatchObject({ ok: true, message: "Your companion is up to date." });
+    expect(await harness(null).handlers.get("check-updates")!()).toMatchObject({ ok: false });
+  });
   it("awaits spawn and catches asynchronous launch errors", async () => {
     const child = Object.assign(new EventEmitter(), { unref: vi.fn() });
     const spawn = vi.fn(() => child);

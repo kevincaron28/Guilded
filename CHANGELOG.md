@@ -2,7 +2,7 @@
 
 ## 9.5.11 — 3 December 2026
 
-Addon and companion fixes before the 9 December raid launch, then a freeze until the launch. In-game checks: docs/V9_5_11_RELEASE_ACCEPTANCE.md.
+Published 3 December 2026 (GitHub v9.5.11, website download and installer). Addon and companion fixes before the 9 December raid launch, then a freeze until the launch. In-game checks: docs/V9_5_11_RELEASE_ACCEPTANCE.md.
 
 Addon (#1347, #1351):
 - A call for help or another urgent message waits up to 30 seconds when the game holds addon messages back, and says "not sent" if the game refuses it, instead of looking sent.

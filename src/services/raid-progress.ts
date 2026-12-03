@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { escapeHtml, link, utcDateTime } from "./web-layout.js";
 import { factionTag, guildFactions } from "./guild-faction.js";
+import { localizedHref } from "../../site/nav.mjs";
+import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { SECTION_ART_CSS, sectionArt } from "./leaderboard-hub.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
@@ -401,18 +403,42 @@ export function raidBoardJson(board: RaidBoard, now: Date): Record<string, unkno
 
 const guildHref = (guild: BoardGuild, lang: "en" | "fr") => link(`/leaderboards/guild/${encodeURIComponent(guild.slug ?? guild.id)}`, lang);
 
+/** Whole days left before the raids open (the last part of a day counts as one). */
+const daysToOpening = (now: Date) => Math.ceil((RAIDS_OPEN_AT.getTime() - now.getTime()) / 86_400_000);
+
+/** The raids WoW Forever opens with, as Blizzard announced them (raid-presets.ts). No boss list: none is confirmed. */
+const LAUNCH_RAIDS = RAID_PRESETS.filter((raid) => ["barrow", "hyjal", "onyxia"].includes(raid.id));
+
+/**
+ * The launch page shown while no kill is on the board. It must not promise more than the board does: a kill shows only when a
+ * signed-in member uploads it, enough of the raid is the guild's, the guild shares its runs and the owner has confirmed the boss.
+ */
+function raidLaunchBody({ t, lang, now }: Pick<WebContext, "t" | "lang" | "now">): string {
+  const open = now >= RAIDS_OPEN_AT;
+  const days = daysToOpening(now);
+  const left = days <= 1 ? t("Less than a day to go.", "Moins d'une journée à attendre.") : t(`${days} days to go.`, `Plus que ${days} jours.`);
+  const when = utcDateTime(RAIDS_OPEN_AT, lang);
+  return (open
+    ? `<div class="notice"><strong>${t("No raid kill is on the board yet", "Aucune victoire en raid au classement pour l'instant")}</strong><br>${t("The raids are open. A new boss shows here once Guilded has confirmed it, which is done by hand: the first kills can take a while to appear.", "Les raids sont ouverts. Un nouveau boss apparaît ici une fois confirmé par Guilded, à la main : les premières victoires peuvent prendre un moment avant d'apparaître.")}</div>`
+    : `<div class="notice"><strong>${t("Raids open 9 December", "Les raids ouvrent le 9 décembre")}</strong><br>${t(`WoW Forever's first raids open on ${when} (3 p.m. Pacific), together with Guilded Season 2.`, `Les premiers raids de WoW Forever ouvrent le ${when} (15 h, heure du Pacifique), en même temps que la saison 2 de Guilded.`)} <strong>${left}</strong></div>`)
+    + `<h2>${t("The first raids", "Les premiers raids")}</h2><div class="table-wrap"><table><thead><tr><th>${t("Raid", "Raid")}</th><th>${t("Players", "Joueurs")}</th></tr></thead><tbody>`
+    + LAUNCH_RAIDS.map((raid) => `<tr><td>${escapeHtml(raid.name)}</td><td>${raid.raidSize}</td></tr>`).join("")
+    + `</tbody></table></div>`
+    + `<h2>${t("Get your guild on this board", "Mets ta guilde sur ce classement")}</h2><ol>`
+    + `<li>${t("Raiders install the Guilded addon and the Windows companion. The addon records each boss kill by itself.", "Les raideurs installent l'addon Guilded et le compagnon Windows. L'addon enregistre chaque boss tué tout seul.")}</li>`
+    + `<li>${t("At least one of them signs in with Discord in the companion. A kill sent by a companion with no sign-in stays inside the guild.", "Au moins un d'entre eux se connecte avec Discord dans le compagnon. Une victoire envoyée par un compagnon sans connexion reste dans la guilde.")}</li>`
+    + `<li>${t("An officer shares the guild's runs in Discord with /mod leaderboard.", "Un officier partage les parcours de la guilde dans Discord avec /mod leaderboard.")}</li>`
+    + `<li>${t("Bring your guild: at least 40% of the raid, and at least 3 players, must be members.", "Amène ta guilde : au moins 40 % du raid, et au moins 3 joueurs, doivent en être membres.")}</li></ol>`
+    + `<p class="muted">${t("Guilded confirms each boss by hand the first time it is killed, so a kill can take a while to show.", "Guilded confirme chaque boss à la main la première fois qu'il est tué : une victoire peut donc prendre un moment avant d'apparaître.")}</p>`
+    + `<p class="actions"><a class="button" href="${localizedHref("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a></p>`;
+}
+
 export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lang" | "now">): string {
   const { t, lang } = ctx;
   const date = (d: Date) => utcDateTime(d, lang);
-  const opens = RAIDS_OPEN_AT.toLocaleDateString(lang === "fr" ? "fr-CA" : "en-CA", { timeZone: "UTC", dateStyle: "long" });
   let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
-    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when most of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand la majorité du raid vient de la guilde.")}</p>`;
-  if (!board.rows.length) {
-    body += ctx.now < RAIDS_OPEN_AT
-      ? `<div class="notice"><strong>${t("Raids open 9 December", "Les raids ouvrent le 9 décembre")}</strong><br>${t(`WoW Forever's first raids open on ${opens}. Install Guilded and its companion now: your guild's first kills will appear here by themselves once your guild shares its runs (an officer can check with /mod leaderboard in Discord).`, `Les premiers raids de WoW Forever ouvrent le ${opens}. Installe Guilded et son compagnon dès maintenant : les premières victoires de ta guilde apparaîtront ici toutes seules dès que ta guilde partage ses parcours (un officier peut le vérifier avec /mod leaderboard dans Discord).`)}</div>`
-      : `<div class="notice">${t("No raid kill has been recorded yet. Guilds that share their runs publicly appear here after their first boss (an officer can check with /mod leaderboard in Discord).", "Aucune victoire en raid n'a encore été enregistrée. Les guildes qui partagent leurs parcours publiquement apparaissent ici après leur premier boss (un officier peut le vérifier avec /mod leaderboard dans Discord).")}</div>`;
-    return body + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
-  }
+    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`;
+  if (!board.rows.length) return body + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
   body += `<h2>${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("World firsts", "Premières mondiales")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
     + board.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td><a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}</td><td>${row.bosses}</td><td>${row.worldFirsts}</td><td>${date(row.lastKillAt)}</td></tr>`).join("")
     + `</tbody></table></div>`;
@@ -422,7 +448,7 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
       return `<tr><td>${escapeHtml(label.instance)}${difficultyLabel(first.difficultyId, lang, first.difficultyName) ? ` <span class="muted">${escapeHtml(difficultyLabel(first.difficultyId, lang, first.difficultyName)!)}</span>` : ""}</td><td>${escapeHtml(label.boss)}</td><td><a href="${escapeHtml(guildHref(first.guild, lang))}">${escapeHtml(first.guild.name)}</a>${first.guild.faction ? ` ${factionTag(first.guild.faction, lang)}` : ""}</td><td>${date(first.killedAt)}</td></tr>`;
     }).join("")
     + `</tbody></table></div>`;
-  return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). WoW Forever has no regions, so firsts are worldwide.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). WoW Forever n'a pas de régions : les premières sont mondiales.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
+  return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). A new boss shows once Guilded has confirmed it. WoW Forever has no regions, so firsts are worldwide.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). Un nouveau boss apparaît une fois confirmé par Guilded. WoW Forever n'a pas de régions : les premières sont mondiales.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
     + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
 }
 
@@ -440,6 +466,8 @@ export function createRaidProgressWeb(db: PrismaClient): { route: WebRoute } {
       return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : text };
     }
     return kit.page(200, ctx.t("Raid progress", "Progression en raid"), raidBoardBody(board, ctx), {
+      shareImage: "/images/social/og-raids.jpg",
+      documentTitle: ctx.t("WoW Forever raid progress: world firsts from 9 December | Guilded", "Progression en raid de WoW Forever : premières mondiales dès le 9 décembre | Guilded"),
       description: ctx.t("WoW Forever raid progress: guilds ranked by bosses killed, and the world first on every boss.", "Progression en raid de WoW Forever : les guildes classées par boss tués, et la première mondiale sur chaque boss.") });
   };
   return { route };

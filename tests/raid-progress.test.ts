@@ -44,7 +44,12 @@ describe("raid board", () => {
     expect(en).toContain("Raids open 9 December");
     const fr = raidBoardBody(empty, { t: (_e, f) => f, lang: "fr", now: new Date("2026-11-20T00:00:00Z") });
     expect(fr).toContain("Les raids ouvrent le 9 décembre");
-    expect(raidBoardBody(empty, { t: (e) => e, lang: "en", now: NOW })).toContain("No raid kill has been recorded yet");
+    expect(raidBoardBody(empty, { t: (e) => e, lang: "en", now: NOW })).toContain("No raid kill is on the board yet");
+    // The launch page: a countdown, the three raids, the steps, and no promise that kills show by themselves.
+    expect(en).toContain("20 days to go.");
+    for (const part of ["Barrow Deeps", "Hyjal Summit", "Onyxia&#39;s Lair", "confirms each boss by hand", 'href="/download/"']) expect(en).toContain(part);
+    expect(fr).toContain('href="/fr/download/"');
+    expect(en).not.toContain("by themselves");
     expect(raidBoardJson(empty, new Date("2026-11-20T00:00:00Z"))).toMatchObject({ open: false, opensAt: RAIDS_OPEN_AT.toISOString(), guilds: [], firsts: [] });
   });
   it("renders escaped names", () => {

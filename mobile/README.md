@@ -23,6 +23,13 @@ bot, addon and Windows companion version). Store identifiers are
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
+**0.8.0 update on Play** (4 December 2026, over the air, no store build): the raid alerts below, the first-run fixes, the 320x50
+banner with its 16 dp gap and the phone privacy text about supporters (the app does not read the supporter mark yet, so supporters
+still see the banner in the app; nothing in the app sells anything). EAS update group `ea1c9edf-afa9-4ded-bcc9-c3b4450626fc`
+(Android update `01a24216`), channel `production`, runtime 0.8.0, code of main `5d6e3dd5` with the store build's `package.json`
+and lock file (`ef74060f`). Play still serves versionCode 18 (0.8.0, EAS build `5f997011`). `version` stays **0.8.0**: with the
+`appVersion` runtime policy a 0.8.1 would reach no installed app until a new store build.
+
 **Raid alerts** (4 December 2026, owner's four tracks; JavaScript only, so it can reach 0.8.0 as an update; the bot parts deploy with the bot,
 migration `20270403090000_mobile_raid_alerts`):
 
@@ -40,8 +47,8 @@ migration `20270403090000_mobile_raid_alerts`):
 - **Switches** (Alerts, under push, on by default): "A new raid is posted" (`newRaids`) and "One reminder a day before a raid I haven't answered"
   (`raidNudges`), optional fields of `POST /api/v1/mobile/device` and its `GET` answer (additive).
 
-**0.8.0, first over-the-air update** (3 December 2026 audit; JavaScript only, same version and runtime; **not published until
-the owner runs it**, see "First over-the-air update"):
+**0.8.0, first over-the-air update** (3 December 2026 audit; JavaScript only, same version and runtime; published on `production`
+on 4 December 2026 with the raid alerts, see "0.8.0 update on Play" above):
 
 - **Sign-in keeps waiting** through lost network, timeouts and server errors (`src/signInPoll.ts`): only expiry or a definite
   refusal ends it. It asks again as soon as the app comes back from the browser.
@@ -333,11 +340,16 @@ Updates must respect store rules; OTA is not a replacement for native review.
 
 ### First over-the-air update (rehearsal plan; the owner runs it)
 
+**Published 4 December 2026:** step 6 ran from main `5d6e3dd5` with the `ef74060f` package files (update group
+`ea1c9edf-afa9-4ded-bcc9-c3b4450626fc`). The preview rehearsal (steps 1, 3-5) was skipped: there is still no 0.8.0 preview
+build. The phone checks of step 4 are owed on a Play install. To roll back, follow step 5 with `--channel production
+--environment production`. Use this recipe again for the next update to 0.8.0 (fresh folder from the newest main).
+
 **Checked on 3 December 2026** (read-only):
 
 - Runtime version is the app version (`appVersion` policy): **0.8.0**. Keep `version` at 0.8.0, or the update reaches nobody.
 - The Play build is EAS build `5f997011` (version code 18), made from commit **`ef74060f`**, channel `production`.
-- The `production` and `preview` channels exist. **No update has ever been published** on `production`.
+- The `production` and `preview` channels exist. No update had been published on `production` (the first one went out on 4 December).
 - There is **no 0.8.0 preview build**, so the rehearsal needs one.
 - The EAS `production` environment holds only `GOOGLE_SERVICES_JSON`; nothing turns Clash on (`metro.config.js` leaves it out).
 - Since `ef74060f`, main moved four **native** packages by a patch (expo 58.1.1, expo-modules-core 58.2.1, expo-file-system

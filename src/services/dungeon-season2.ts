@@ -55,7 +55,7 @@ export function proposeTarget(priorSec: number, obs: Pick<RouteObservation, "sam
     note: obs!.ready ? "crew/day median" : `median blended with the Season 1 estimate (${samples} samples)` };
 }
 
-/** `added`: a route Season 1 never had (Season 2 endgame, dungeon-endgame-routes.ts): provisional, no data, starts from its design target. */
+/** `added`: a route Season 1 never had (Season 2 endgame, dungeon-endgame-routes.ts): starts from its design target, moved by the clears Season 1 recorded on it. */
 export interface Season2Row extends TargetProposal { key: string; name: string; bracket: string; previousSec: number; added?: true }
 export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; counts: Record<TargetBasis, number>; added: number; waiting: readonly { id: string; reason: string }[] }
 
@@ -67,10 +67,13 @@ export interface Season2Proposal { rules: BracketedRules; rows: Season2Row[]; co
  */
 export type Season2Policy = "current-v1" | "current-v2";
 /**
- * Scoring model 2 defaults (docs/plans/DUNGEON_SCORING_V2.md): 5% of the time per level of difference, parties of 3 or more.
- * Owner decision, 30 November 2026: up to 2 levels under and only 3 over (`maxOver`), so carries stay unranked until the level price is measured.
+ * Scoring model 2 defaults (docs/plans/DUNGEON_SCORING_V2.md): parties of 3 or more.
+ * Owner decision, 30 November 2026: up to 2 levels under and only 3 over (`maxOver`), so carries stay unranked.
+ * Owner decision, 4 December 2026: 2% of the time per level of difference (was 5%). Season 1's 335 fitted runs showed about 1% per
+ * level: groups 3-6 levels over ran at the band's pace and 3+ under only 7% slower, so 5% punished over-level groups and rewarded
+ * under-level ones.
  */
-export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.05, minParty: 3, maxOver: 3 };
+export const SCORING_V2 = { version: 2 as const, timePerLevel: 0.02, minParty: 3, maxOver: 3 };
 /** Best-N per bracket that Season 2 sets whatever the base rules say (owner decision, 30 November 2026: 45-59 counts the best 3 of its 4 routes). */
 export const SEASON2_BEST_COUNT: Readonly<Record<string, number>> = { "45-59": 3 };
 export function season2Proposal(base: BracketedRules, observations: RouteObservation[], startsAt: Date, policy: Season2Policy = "current-v2", scoring: BracketedRules["scoring"] = undefined, bossScoring: BracketedRules["bossScoring"] | null = BOSS_SCORING_V1): Season2Proposal {
@@ -86,9 +89,12 @@ export function season2Proposal(base: BracketedRules, observations: RouteObserva
     const previousSec = base.targets[route.dungeonKey] ?? route.targetSec!;
     const band = route.competitionBand!;
     const bracket = base.routeBracket[route.dungeonKey] ?? brackets.find(b => b.min <= band.min && band.max <= b.max)?.key ?? "";
+    // A new route starts from its design target and moves with the clears Season 1 recorded on it (reviewSeason2 observes them under
+    // the new routes; owner decision, 4 December 2026), by the same measured/blended rule and 0.5x-2x bound as every other route.
+    const proposal = proposeTarget(previousSec, byKey.get(route.dungeonKey));
     return { key: route.dungeonKey, name: route.name, bracket, previousSec,
-      ...(isNew ? { targetSec: previousSec, basis: "carried" as const, samples: 0, note: "new route: no Season 1 data, provisional design target", added: true as const }
-        : proposeTarget(previousSec, byKey.get(route.dungeonKey))) };
+      ...(isNew && proposal.basis === "carried" ? { ...proposal, note: `new route: ${proposal.samples} independent sample(s), provisional design target` } : proposal),
+      ...(isNew ? { added: true as const } : {}) };
   });
   const planIds = new Set(SEASON2_ENDGAME_ROUTES.map(r => r.planId));
   const waiting = [...(base.provisional?.waiting ?? []).filter(w => !planIds.has(w.id) && !SEASON2_WAITING.some(x => x.id === w.id)), ...SEASON2_WAITING];

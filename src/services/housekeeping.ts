@@ -1,5 +1,5 @@
 import { welcomeCardFile } from "./welcome-card.js";
-import { quebecLine } from "./fr-quebec-voice.js";
+import { cheerLine } from "./cheer-lines.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { PILOT_DENIED } from "./pilot-policy.js";
 import { type ButtonInteraction, type Guild as DiscordGuild, type GuildMember, type PartialGuildMember, MessageFlags } from "discord.js";
@@ -8,7 +8,7 @@ import { prisma } from "../database.js";
 import { createGuildService } from "./guild.js";
 import { isPermissionRole, type Permission } from "../permissions.js";
 import { currentGuildScope } from "./guild-scope.js";
-import { asLang, t } from "../i18n.js";
+import { asLang, t, type Lang } from "../i18n.js";
 import { linkedCharactersRow } from "./companion-link-dm.js";
 import { onboardingButtons, rulesGateActive, rulesPending, rulesPrompt } from "./onboarding.js";
 import { findWowRoleId } from "./invite-channel.js";
@@ -113,6 +113,12 @@ export function welcomeEnabled(settings: Pick<GuildSettings, "welcomeDelivery" |
   return delivery !== "CHANNEL" || !!settings.welcomeChannelId;
 }
 
+/** The server's own words win; otherwise a rotating greeting, then what the buttons do (the French lines carry that sentence). */
+function defaultWelcome(lang: Lang, guildId: string, memberId: string): string {
+  const greeting = cheerLine(lang, "welcome", `${guildId}:${memberId}`, {}, guildId);
+  return lang === "fr" ? greeting : `${greeting} Use the buttons below to get started: they answer privately, only you see the replies.`;
+}
+
 // The welcome message: text plus the onboarding buttons (rules, games, pairing, first steps).
 // Button ids carry the server id so they also work in DMs.
 export function buildWelcomeMessage(
@@ -121,7 +127,7 @@ export function buildWelcomeMessage(
   member: { id: string; username: string }
 ) {
   const lang = asLang(settings.language);
-  const text = renderTemplate(settings.welcomeMessageTemplate ?? (lang === "fr" ? quebecLine("welcome", `${discordGuild.id}:${member.id}`) : t(lang, "welcome.default")), {
+  const text = renderTemplate(settings.welcomeMessageTemplate ?? defaultWelcome(lang, discordGuild.id, member.id), {
     mention: `<@${member.id}>`,
     username: member.username,
     guildName: discordGuild.name,

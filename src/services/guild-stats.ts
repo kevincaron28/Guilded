@@ -35,7 +35,7 @@ export async function guildStats(database: Db, guildId: string, since: Date, unt
       where: { guildId, createdAt: window, type: "EP_AWARD", ...(coreId ? { OR: [{ coreId }, ...coreRaids.map(raid => ({ sourceRef: { startsWith: `raid-ep:${raid.id}:` } }))] } : {}) },
       _sum: { epAmount: true }
     }),
-    database.member.count({ where: { guildId, createdAt: window } }),
+    database.member.count({ where: { guildId, status: { not: "REPORTED" }, createdAt: window } }),
     database.application.count({ where: { guildId, createdAt: window } })
   ]);
 

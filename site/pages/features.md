@@ -13,6 +13,8 @@ Recipes, the guild map, attendance, loot and EP/GP standings, shared with your g
 
 [Get Guilded on CurseForge](https://www.curseforge.com/wow/addons/guilded) · [Install guide](../docs/MEMBER_INSTALL.html)
 
+<a id="in-game"></a>
+
 ## Guilded in game, in pictures
 
 Captured in WoW Forever (Guilded 9.0.7 and later). Click a picture to enlarge it.
@@ -41,6 +43,8 @@ Captured in WoW Forever (Guilded 9.0.7 and later). Click a picture to enlarge it
 <figure><a href="/images/addon/16-call-for-help-confirm.webp"><img src="/images/addon/16-call-for-help-confirm.webp" alt="Guilded in game : Call for help" width="343" height="66" loading="lazy"></a><figcaption><strong>Call for help.</strong> Asking for help is confirmed first, so it is never sent by accident.</figcaption></figure>
 <figure><a href="/images/addon/17-world-map-guildmate-dots.webp"><img src="/images/addon/17-world-map-guildmate-dots.webp" alt="Guilded in game : Guildmates on the world map" width="330" height="251" loading="lazy"></a><figcaption><strong>Guildmates on the world map.</strong> Guildmates appear as dots on the world map.</figcaption></figure>
 </div>
+
+<a id="discord"></a>
 
 ## On Discord
 
@@ -76,11 +80,11 @@ The Android app shows the leaderboards, your guild, your raids and your badges, 
 <figure><a href="/images/phone/clash-pvp-10-ladder.webp"><img src="/images/phone/clash-pvp-10-ladder.webp" alt="Global ladder (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Global ladder.</strong> The monthly ladder, global or for your server.</figcaption></figure>
 </div>
 
-<div class="actions"><a class="button" href="{{ANDROID_APK_URL}}" download>Download for Android <span aria-hidden="true">↓</span></a></div>
+{{PLAY_BADGE}}
 
-## New in 9.0
+## Highlights
 
-What changed in 9.0, and why you would care.
+What Guilded adds to a guild, and why you would care.
 
 <div class="feature-cards">
 <article><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/><path d="M12 14v4M8 20h8"/></svg></span><h3>Achievements</h3><p>Earn medals for levels and first clears, and share them as a card.</p></article>

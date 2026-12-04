@@ -32,7 +32,19 @@ export function parseDeviceReceipts(text) {
   for (const match of block("GuildedDungeonNotes").matchAll(new RegExp(String.raw`^\s*\[${QUOTED}\] = ${QUOTED},\s*$`, "gm"))) notes[unquote(match[1])] = unquote(match[2]);
   const pending = {};
   for (const match of block("GuildedDungeonPending").matchAll(new RegExp(String.raw`^\s*\[${QUOTED}\] = ${QUOTED},\s*$`, "gm"))) pending[unquote(match[1])] = unquote(match[2]);
-  return { refs, notes, pending, cards: parseRunCards(text) };
+  const challenge = /GuildedCompanion = \{[^\n]*duelChallenge = "([0-9a-f]{8,64})", duelChallengeAt = (\d+)/.exec(text);
+  return { refs, notes, pending, cards: parseRunCards(text), ...(challenge ? { duelChallenge: { nonce: challenge[1], at: Number(challenge[2]) } } : {}) };
+}
+
+/**
+ * (2 December 2026) The challenge the bot hands an unsigned PC with each upload: the addon puts it on the duel records it makes next, and
+ * hands it to players near it who have no companion, so their duels can count (src/services/duel-global.ts). A bot answer without one keeps the
+ * last one. `at` is when this PC received it (seconds), so the addon can tell an old one.
+ */
+export function mergeDuelChallenge(previous, answer, now = new Date()) {
+  const nonce = typeof answer?.duelChallenge === "string" && /^[0-9a-f]{8,64}$/.test(answer.duelChallenge) ? answer.duelChallenge : null;
+  if (nonce) return { nonce, at: Math.floor(now.getTime() / 1000) };
+  return previous && typeof previous.nonce === "string" && Number.isFinite(previous.at) ? previous : null;
 }
 
 /** The note a 9.1.3 bot gave a guildmate's run it refused from this PC: no bot holds that run, so it is no receipt. */
@@ -55,15 +67,15 @@ export function mergeDeviceReceipts(previous, answer) {
   return { refs, notes: Object.fromEntries(Object.entries(notes).filter(([ref]) => refs.includes(ref)).slice(0, MAX_NOTES)), pending: Object.fromEntries(Object.entries(pending).slice(-MAX_PENDING)), ...(Object.keys(cards).length ? { cards } : {}) };
 }
 
-/** @param {{ refs: string[], notes: Record<string, string>, pending?: Record<string, string>, reported?: string[], cards?: Record<string, any[]> }} receipts */
-export function deviceReceiptsToLua({ refs, notes, pending, reported, cards }, updatedAt) {
+/** @param {{ refs: string[], notes: Record<string, string>, pending?: Record<string, string>, reported?: string[], cards?: Record<string, any[]>, duelChallenge?: { nonce: string, at: number } | null }} receipts */
+export function deviceReceiptsToLua({ refs, notes, pending, reported, cards, duelChallenge }, updatedAt) {
   return [
     "-- Written by the Guilded companion for an unsigned (zero-setup) PC. Overwritten automatically; edits here are lost.",
     "-- This PC is not signed in with Discord, so any earlier \"Linked to Discord as ...\" line no longer applies.",
     "GuildedLinkedAs = nil",
     // Per character (9.1.4): the characters the bot holds for this device, reported and never confirmed (no Discord name).
     linkedMapLua((reported ?? []).map((name) => ({ name, confirmed: false })), updatedAt).trimEnd(),
-    `GuildedCompanion = { mode = "device", updatedAt = ${luaString(updatedAt)} }`,
+    `GuildedCompanion = { mode = "device", updatedAt = ${luaString(updatedAt)}${duelChallenge ? `, duelChallenge = ${luaString(duelChallenge.nonce)}, duelChallengeAt = ${Math.floor(duelChallenge.at)}` : ""} }`,
     "GuildedDungeonAccepted = {",
     ...refs.map((ref) => `  ${luaString(ref)},`),
     "}",
@@ -150,7 +162,9 @@ export async function readDeviceReceipts(config) {
 export async function writeDeviceReceipts(config, answer, signal, now = new Date()) {
   const standings = resolveStandingsPath(config);
   if (!standings) return [];
-  const merged = mergeDeviceReceipts(await readDeviceReceipts(config), answer);
+  const previous = await readDeviceReceipts(config);
+  const merged = mergeDeviceReceipts(previous, answer);
+  const duelChallenge = mergeDuelChallenge(previous.duelChallenge, answer, now);
   // Runs of a parked guild the bot acknowledged (parked-runs.mjs) stay acknowledged: the addon marks them synced when that guild loads again.
   const parked = recordReceipts(await readRecord(config));
   merged.refs = [...new Set([...merged.refs, ...parked.refs])].slice(0, MAX_REFS);
@@ -158,7 +172,7 @@ export async function writeDeviceReceipts(config, answer, signal, now = new Date
   const stamp = now.toISOString();
   // `reported`: the characters of this PC the bot holds as reported (9.1.4); only the newest answer counts, never merged.
   const reported = Array.isArray(answer?.reported) ? answer.reported.filter((name) => typeof name === "string" && name).slice(0, 24) : [];
-  const text = deviceReceiptsToLua({ ...merged, reported }, stamp);
+  const text = deviceReceiptsToLua({ ...merged, reported, duelChallenge }, stamp);
   // The per-character map is ignored by the addon after 14 days: rewrite the file when its stamp is a day old even if nothing else changed.
   const stampAge = (value) => { const at = Date.parse(/GuildedLinkedMeta = \{ updatedAt = "([^"]*)"/.exec(value)?.[1] ?? ""); return Number.isNaN(at) ? Infinity : now.getTime() - at; };
   const written = [];

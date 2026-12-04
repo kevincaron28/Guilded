@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import type { AddonSnapshot } from "../integrations/addon.js";
 import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
 import { gameEditionOf } from "./game-edition.js";
+import { keepsDate } from "./alt-rank.js";
 import { findCharacter } from "./character-match.js";
 import { clearGuildMembershipCache } from "./guild-participants.js";
 import { characterIdFromGuid } from "./guild-armory-id.js";
@@ -21,9 +22,18 @@ import { adoptWowId, parseWowId, indexCharacters, addToIndex, resolveCharacter, 
 //   * Rank is applied only from an OFFICER's upload: rank drives Discord rank roles, and a
 //     member's saved file could be edited. The roster table keeps every reading for display.
 //   * Never links a character to a member and never deletes anything; "left the guild" is
-//     concluded only from the newest COMPLETE roster (offline members shown).
+//     concluded only from the newest COMPLETE roster (offline members shown), and a member's
+//     upload cannot report a large shrink (shrinkLimit).
 
 export const SAME_EVENT_MS = 3 * 3600 * 1000;
+// 3 December 2026 audit: any paired member's "complete" roster could mark everyone else as left (rank roles and
+// do-not-invite follow). A member's upload may only report a small number of departures: at most 5, or a fifth of the
+// guild, counting those already applied in the last day so it cannot be done a few at a time. A larger shrink is
+// refused (nobody is marked as left) and officers are told; an officer's own upload applies it.
+export const SHRINK_ALWAYS_ALLOWED = 5;
+export const SHRINK_SHARE = 0.2;
+const SHRINK_WINDOW_MS = 24 * 3600 * 1000;
+export const shrinkLimit = (rosterSize: number) => Math.max(SHRINK_ALWAYS_ALLOWED, Math.ceil(rosterSize * SHRINK_SHARE));
 const FUTURE_SLACK_MS = 10 * 60 * 1000;
 const MAX_AGE_MS = 30 * 86_400_000;
 
@@ -50,7 +60,9 @@ const eventSchema = z.object({
 
 export interface GuildDataResult { roster: number; skippedOlder: boolean; left: number; characters: number; unclaimed: number; events: number; duplicateEvents: number; text: boolean; ranksDated: number;
   /** Linked characters whose rank moved up in this officer roster (lower rank index): announced once in the officer log. */
-  promotions: { name: string; rankName: string; memberId?: string | null }[]; leftEntries: { id: string; name: string }[] }
+  promotions: { name: string; rankName: string; memberId?: string | null }[]; leftEntries: { id: string; name: string }[];
+  /** Departures a member's roster reported that were refused as too large a shrink (0: none). */
+  shrinkRefused: number }
 
 type Tx = Pick<Prisma.TransactionClient, "guildRosterEntry" | "guildEventEntry" | "guildText" | "character" | "unclaimedCharacter" | "characterRankSeen">;
 
@@ -69,7 +81,7 @@ const titleClass = (value: string) => value.charAt(0) + value.slice(1).toLowerCa
 /** Applies one upload's guild data inside the caller's transaction. */
 export async function applyGuildData(tx: Tx, guildId: string, uploader: { memberId: string | null; officer: boolean },
   snapshot: Pick<AddonSnapshot, "guildRoster" | "guildEvents" | "guildInfo" | "gameEdition" | "interface">, now = new Date()): Promise<GuildDataResult> {
-  const result: GuildDataResult = { roster: 0, skippedOlder: false, left: 0, characters: 0, unclaimed: 0, events: 0, duplicateEvents: 0, text: false, ranksDated: 0, promotions: [], leftEntries: [] };
+  const result: GuildDataResult = { roster: 0, skippedOlder: false, left: 0, characters: 0, unclaimed: 0, events: 0, duplicateEvents: 0, text: false, ranksDated: 0, promotions: [], leftEntries: [], shrinkRefused: 0 };
   const edition = gameEditionOf(snapshot);
   const fresh = (at: Date) => at.getTime() <= now.getTime() + FUTURE_SLACK_MS && now.getTime() - at.getTime() <= MAX_AGE_MS;
   const reportedById = uploader.memberId;
@@ -248,7 +260,12 @@ export async function applyGuildData(tx: Tx, guildId: string, uploader: { member
     }
     // Only the newest complete roster may say someone left.
     if (roster.complete && !result.skippedOlder && seenKeys.size) {
-      const goneRows = stored.filter((row) => row.inGuild && !seenKeys.has(row.nameKey));
+      let goneRows = stored.filter((row) => row.inGuild && !seenKeys.has(row.nameKey));
+      if (goneRows.length && !uploader.officer) {
+        const recent = stored.filter((row) => !row.inGuild && observedAt.getTime() - row.observedAt.getTime() < SHRINK_WINDOW_MS).length;
+        const size = stored.filter((row) => row.inGuild).length + recent;
+        if (goneRows.length + recent > shrinkLimit(size)) { result.shrinkRefused = goneRows.length; goneRows = []; }
+      }
       const gone = goneRows.map((row) => row.id);
       // The officer log asks "Add to do-not-invite?" about these (services/do-not-invite-flow.ts).
       result.leftEntries = goneRows.map((row) => ({ id: row.id, name: row.name }));
@@ -315,9 +332,11 @@ export async function dateRanksFromLog(tx: Pick<Tx, "guildEventEntry" | "charact
     if (!match) continue;
     const seen = character.rankSeen;
     if (seen && seen.rankName === character.guildRankName && seen.since <= match.at) continue;
+    // A new member moved up out of the Alt rank keeps the Alt rank's date: their days count from joining (keepsDate, 2 Dec 2026).
+    const since = seen && keepsDate(seen.rankName, character.guildRankName) && seen.since < match.at ? seen.since : match.at;
     await tx.characterRankSeen.upsert({ where: { characterId: character.id },
-      create: { characterId: character.id, rankName: character.guildRankName!, since: match.at },
-      update: { rankName: character.guildRankName!, since: match.at } });
+      create: { characterId: character.id, rankName: character.guildRankName!, since },
+      update: { rankName: character.guildRankName!, since } });
     dated++;
   }
   return dated;

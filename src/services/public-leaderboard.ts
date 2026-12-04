@@ -1,4 +1,5 @@
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
+import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { HIDDEN_MARK, NOBODY_HIDDEN, hiddenKey, hiddenLookup, isHiddenKey, isHiddenPlayer, showHiddenMarks, type HiddenIdentity } from "./profile-privacy.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
 import { integrityRole, readDungeonIntegrity, readPlayerIntegrity } from "./dungeon-integrity.js";
@@ -14,6 +15,7 @@ import { issuePersonalCode, type PersonalStore } from "./personal-pairing.js";
 import { GAIN_STEP, MIN_ROLE_RUNS, planImprovements, roleScores, roleSummary, type ImprovementPlan, type RoutePlan } from "./public-guidance.js";
 import { classLabel as classLabelRaw, className as classFromText, factionLabel, FACTIONS, roleLabel, ROLES } from "./recruitment.js";
 import type { OfficialWindow } from "./official-seasons.js";
+import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossRuleText, bossTally } from "./dungeon-boss-scoring.js";
 import { localDungeonName } from "./dungeon-names.js";
@@ -43,7 +45,7 @@ import { ADDON_SHOWS_RATING, DUEL_RULES, duelRuleLines, ratingRuleLines } from "
 import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName, seasonOf, showChange } from "./duel-rating.js";
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
-import { buildGlobalBoard, characterKey as duelKey, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
+import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
 import { emptyPvp, guildPvpPanel, loadPvpData, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
@@ -495,7 +497,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const [rows, excluded, open, hiddenMembers, optedOut] = await Promise.all([
         database.publicDuel.findMany({ where: { gameEdition: edition, counted: true, held: false }, orderBy: { endedAt: "desc" }, take: 50_000,
           select: { winnerKey: true, loserKey: true, winnerName: true, loserName: true, winnerRealm: true, loserRealm: true, winnerClass: true, loserClass: true, winnerLevel: true, loserLevel: true, winnerGuild: true, loserGuild: true,
-            winnerMemberId: true, loserMemberId: true, endedAt: true, reason: true, zone: true, durationSec: true, reports: { select: { reporterCharacterKey: true, deviceId: true, guildId: true } } } }),
+            winnerMemberId: true, loserMemberId: true, endedAt: true, reason: true, zone: true, durationSec: true, reports: { select: { reporterCharacterKey: true, reporterKey: true, deviceId: true, guildId: true } } } }),
         database.publicDuelExclusion.findMany({ select: { deviceId: true }, take: 5_000 }),
         database.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true }, take: 5_000 }),
         database.member.findMany({ where: { OR: [{ raceHidden: true }, { isTest: true }] }, select: { id: true }, take: 20_000 }),
@@ -506,7 +508,8 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       return rows.reverse().flatMap((row): GlobalDuel[] => {
         if ((row.winnerMemberId && hidden.has(row.winnerMemberId)) || (row.loserMemberId && hidden.has(row.loserMemberId))) return [];
         // A report counts when its device is not excluded and, for a guild server, that server shows public pages (a standalone addon has no server).
-        const valid = row.reports.filter((report) => !(report.deviceId && out.has(report.deviceId)) && (!report.guildId || allowed.has(report.guildId)));
+        // An exclusion names a device id, or a reporter ("member:<id>"), which also covers the duels that member's companion carried.
+        const valid = row.reports.filter((report) => !(report.deviceId && out.has(report.deviceId)) && !duelReporterExcluded(out, report.reporterKey) && (!report.guildId || allowed.has(report.guildId)));
         if (!valid.length) return [];
         const reporters = [...new Set(valid.map((report) => report.reporterCharacterKey))];
         const confirmed = reporters.includes(row.winnerKey) && reporters.includes(row.loserKey);
@@ -539,6 +542,11 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       if (isHiddenPlayer(await hiddenNow(), character, realm)) return [];
       // Older uploads store the first name only: "Hulke Hogan" is also found under "Hulke", and "Hulke" under "Hulke Hogan".
       const first = character.split(" ")[0]!;
+      // Through the lower(character) index (public-run-player-lookup.ts); a fake database without $queryRaw keeps the Prisma filter.
+      if (canLookUpPlayersByIndex(database)) {
+        const ids = await acceptedRunIdsForPlayers(database, [{ name: character, realm }, { name: first, realm }, { name: `${character} `, realm, prefix: true }]);
+        return ids.length ? (await every({ status: "ACCEPTED", id: { in: ids } })).sort(newestFirst) : [];
+      }
       const names: Prisma.PublicRunPlayerWhereInput[] = [{ character: { equals: character, mode: "insensitive" } }, { character: { equals: first, mode: "insensitive" } },
         { character: { startsWith: `${character} `, mode: "insensitive" } }];
       return (await every({ status: "ACCEPTED", players: { some: { OR: names, ...(realm !== null ? { realm: { equals: realm, mode: "insensitive" } } : {}) } } })).sort(newestFirst);
@@ -554,8 +562,17 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
       const seen = observedGuilds.get(guildId);
       const hiding = await hiddenNow();
       if (seen) return [...seen.characters].filter(([name, realm]) => !isHiddenPlayer(hiding, name, realm)).map(([name, realm]) => characterKey(name, realm, currentEdition()));
-      const rows = await database.character.findMany({ where: { member: { guildId, status: "ACTIVE", ...(hiding.users.size ? { discordUserId: { notIn: [...hiding.users] } } : {}) } }, select: { name: true, realm: true, gameEdition: true }, take: 5_000 });
-      return rows.map((row) => characterKey(row.name, row.realm, row.gameEdition ?? "forever"));
+      const [rows, reported] = await Promise.all([
+        database.character.findMany({ where: { member: { guildId, status: "ACTIVE", ...(hiding.users.size ? { discordUserId: { notIn: [...hiding.users] } } : {}) } }, select: { name: true, realm: true, gameEdition: true }, take: 5_000 }),
+        // Board proof relax (2 December 2026): the guild's in-game roster as its members' addons read it (GuildRosterEntry) counts too, so a
+        // guildmate who never linked a character (no companion, addon only, or no addon at all) still scores for the guild. Reported, not confirmed:
+        // the roster comes from a signed-in member's upload of this very server, never from a bare device.
+        typeof database.guildRosterEntry?.findMany === "function"
+          ? database.guildRosterEntry.findMany({ where: { guildId, gameEdition: currentEdition(), inGuild: true }, select: { name: true }, take: 5_000 }).catch(() => [] as { name: string }[])
+          : Promise.resolve([] as { name: string }[])
+      ]);
+      return [...new Set([...rows.map((row) => characterKey(row.name, row.realm, row.gameEdition ?? "forever")),
+        ...reported.filter((row) => !isHiddenPlayer(hiding, row.name, "")).map((row) => characterKey(row.name, "", currentEdition()))])];
     },
     async guildRuns(guildId, query) {
       const seen = observedGuilds.get(guildId);
@@ -585,7 +602,8 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
         const first = name.split(" ")[0]!.toLowerCase();
         return (own.find((c) => c.name.toLowerCase() === name.toLowerCase()) ?? own.find((c) => c.name.split(" ")[0]!.toLowerCase() === first) ?? (own.length === 1 ? own[0] : undefined))?.className ?? null;
       };
-      const listed = (status: string) => status === "ACTIVE" || status === "TRIAL";
+      // (9.5.12) REPORTED: an unsigned companion's stand-in (device-member.ts); its duels are listed under the reported character.
+      const listed = (status: string) => status === "ACTIVE" || status === "TRIAL" || status === "REPORTED";
       const hiding = await hiddenNow();
       return rows.map((row) => {
         const wHidden = hiding.users.has(row.winner.discordUserId), lHidden = hiding.users.has(row.loser.discordUserId);
@@ -637,7 +655,7 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
   };
 }
 
-const PAGE_CSS = `<style>${EMBLEM_CSS}.advanced-filters>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}.advanced-filters[open]>summary{margin-bottom:8px}details.rules{margin:0 0 20px}details.rules>summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--gold)}details.rules p{margin-top:4px}.empty-cta{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px}.empty-cta p{margin:0 0 6px}.c-warrior{color:#c69b6d}.c-paladin{color:#f48cba}.c-hunter{color:#aad372}.c-rogue{color:#fff468}.c-priest{color:#fff}.c-shaman{color:#2a8cff}
+const PAGE_CSS = `<style>${EMBLEM_CSS}.advanced-filters>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}.advanced-filters[open]>summary{margin-bottom:8px}details.rules{margin:0 0 20px}details.rules>summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--gold)}details.rules p{margin-top:4px}.empty-cta{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px 18px}.empty-cta p{margin:0 0 6px}.join-cta{margin-top:40px}.c-warrior{color:#c69b6d}.c-paladin{color:#f48cba}.c-hunter{color:#aad372}.c-rogue{color:#fff468}.c-priest{color:#fff}.c-shaman{color:#2a8cff}
 .c-mage{color:#3fc7eb}.c-warlock{color:#8788ee}.c-druid{color:#ff7c0a}.c-deathknight{color:#c41e3a}.c-monk{color:#00ff98}.c-demonhunter{color:#a330c9}.c-evoker{color:#33937f}
 a.char{text-decoration:none;font-weight:600}.score{font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted)}
 .badge.ok{border-color:#4f7a4a;color:#9fd49a}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tabs a{border:1px solid var(--line);border-radius:6px;padding:4px 12px;text-decoration:none}.tabs a.on{background:var(--gold);color:#111;border-color:var(--gold)}
@@ -720,7 +738,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); coldLoads.clear(); inflight?.clear(); };
   registerLeaderboardCache(clear);
   // This request's seasons: the calendar, read at most once a minute.
-  const seasonsNow = async () => publicSeasons(now(), await cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL)));
+  const calendarNow = () => cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL));
+  const seasonsNow = async () => publicSeasons(now(), await calendarNow());
+  // Season 2 while it has not started (null after): the banner of the hub, the dungeon board and the scoring page.
+  const season2Now = async () => (currentEdition() === "forever" ? upcomingSeason2(now(), await calendarNow()) : null);
   const pageFilters = async (ctx: WebContext) => {
     const periods = await seasonsNow();
     const filters = readLeaderFilters(ctx.request.query, now(), periods);
@@ -731,8 +752,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
 
   const time = (seconds: number) => formatDuration(seconds);
   const date = (value: Date) => value.toISOString().slice(0, 10);
+  // "WoW Forever" (or "Forever") stands in for a realm the game left blank: it is the only game, so it says nothing next to a name.
+  const shownRealm = (realm: string | null | undefined): boolean => Boolean(realm) && !/^(wow )?forever$/i.test(realm!.trim());
   const who = (ctx: WebContext, player: LeaderPlayer) => player.hidden ? `<span class="char c-${classSlug(player.className)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`
-    + (player.realm ? ` <span class="tag">${escapeHtml(player.realm)}</span>` : "");
+    + (shownRealm(player.realm) ? ` <span class="tag">${escapeHtml(player.realm!)}</span>` : "");
   const party = (ctx: WebContext, run: LeaderRun) => run.players.map((player) => player.hidden ? `<span class="c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${escapeHtml(player.displayName || player.character)}</a>`).join(", ");
   const bracketName = (ctx: WebContext, key: string) => key === "60" ? ctx.t("Level 60", "Niveau 60") : `${ctx.t("Levels", "Niveaux")} ${key.replace("-", "–")}`;
   const periodName = (ctx: WebContext, period: PublicPeriod) => ctx.t(period.label, period.labelFr);
@@ -787,7 +810,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       .sort((a, b) => b.s.points - a.s.points || a.run.durationSec - b.run.durationSec).slice(0, limit);
     if (!rated.length) return `<div class="empty-cta"><p><strong>${t("No rated standard dungeon run this week yet. Be the first on the board.", "Aucun essai de donjon standard classé cette semaine. Soyez le premier au classement.")}</strong></p>`
       + `<p class="muted">${t("Install Guilded Dungeons and clear a dungeon with your group. Your run reaches this board when your companion, or the companion of anyone in your group, sends it.", "Installez Guilded Dungeons et terminez un donjon en groupe. Votre essai arrive ici quand votre compagnon, ou celui d'un membre de votre groupe, l'envoie.")} `
-      + `<a href="${link("/editions/", ctx.lang)}">${t("Download", "Télécharger")}</a> · <a href="/docs/DUNGEONS_GUIDE.html${ctx.lang === "fr" ? "#fr" : ""}">${t("How it works", "Comment ça marche")}</a></p></div>`;
+      + `<a href="${link("/download/", ctx.lang)}">${t("Download", "Télécharger")}</a> · <a href="${link("/guide/dungeons/", ctx.lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
     return table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Time", "Temps"), t("Score", "Score"), t("Party", "Groupe"), ""],
       rated.map(({ run, s }) => `<tr><td>${escapeHtml(localDungeonName(run, ctx.lang))}</td><td>${escapeHtml(bracketName(ctx, s.bracket))}</td><td class="num">${time(run.durationSec)}</td>`
         + `<td class="num score">${s.points}${s.penaltyPercent ? ` <span class="tag">−${s.penaltyPercent}%</span>` : ""}</td><td>${party(ctx, run)}</td><td></td></tr>`), [2, 3]);
@@ -1280,7 +1303,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const body = PAGE_CSS + HUB_CSS
       + `<header class="hub-banner"><p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${t("WoW Forever leaderboards", "Classements WoW Forever")}</h1>`
       + `<p class="season-line"><b>${escapeHtml(periodName(ctx, period))}</b> · ${periodRange(ctx, period)}</p>`
-      + `<p>${t("Dungeon runs, duels, players and guilds: who is fastest, who is climbing, and what changed this week.", "Donjons, duels, joueurs et guildes : qui est le plus rapide, qui monte, et ce qui a changé cette semaine.")}</p>${searchForm(t, lang, q, edition)}</header>`
+      + `<p>${t("Dungeon runs, duels, players and guilds: who is fastest, who is climbing, and what changed this week.", "Donjons, duels, joueurs et guildes : qui est le plus rapide, qui monte, et ce qui a changé cette semaine.")}</p>${searchForm(t, lang, q, edition)}</header>` + season2Banner(lang, await season2Now())
       + hubTabs(t, lang, "overview") + results + kpis + picker
       + `<div class="hub-grid">`
       + card(t("Top players", "Meilleurs joueurs") + (bracketName_ ? ` · ${bracketName_}` : ""), HUB_EMBLEMS.players, charEntries.length ? podium(charEntries) : empty(t("No ranked player yet", "Aucun joueur classé")), link("/leaderboards/characters/", lang), t("Full player ranking", "Classement des joueurs"))
@@ -1365,7 +1388,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + guildsBlock;
     }
     const scoreExample = `<p class="muted">${t("Standard dungeon score example: two counted routes worth 150 and 200 points give 350. Unranked reports add no points; provisional targets may still change before rules are frozen.", "Exemple de score des donjons standards : deux parcours comptabilisés à 150 et 200 points donnent 350. Les rapports non classés n'ajoutent aucun point ; les cibles provisoires peuvent évoluer avant le gel des règles.")}</p>`;
-    return kit.page(200, t("Dungeon leaderboards", "Classements des donjons"), PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + intro(ctx, period) + body + periodDates(ctx, period) + `<p><a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p>` + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link("/leaderboards/dungeons/", lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link("/leaderboards/dungeons/", lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>` + filterForm(ctx, filters, filterDungeons, periods) + scoreExample,
+    return kit.page(200, t("Dungeon leaderboards", "Classements des donjons"), PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + intro(ctx, period) + season2Banner(lang, await season2Now()) + body + periodDates(ctx, period) + `<p><a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p>` + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link("/leaderboards/dungeons/", lang, { season: filters.season })}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link("/leaderboards/dungeons/", lang, { period: "week" })}">${t("This week", "Cette semaine")}</a></nav>` + filterForm(ctx, filters, filterDungeons, periods) + scoreExample,
       { shareImage: "/images/social/og-dungeons.jpg", description: t("WoW Forever dungeon scores and leaderboards by season, week, level bracket, dungeon, class, role and realm.", "Scores et classements des donjons WoW Forever par saison, semaine, niveaux, donjon, classe, rôle et royaume.") });
   }
 
@@ -1399,7 +1422,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       return kit.page(200, name, `<h1>${escapeHtml(name)}</h1><p>${t("Which character?", "Quel personnage ?")}</p><ul>${items}</ul>`, { noindex: true });
     }
     const duelSide: DuelSide | null = [...sidesFound.values()][0] ?? null;
-    const title = `${me?.displayName || me?.character || duelSide?.name || name}${realm ? `-${realm}` : duelSide?.realm ? `-${duelSide.realm}` : ""}`;
+    const shown = shownRealm(realm) ? realm : shownRealm(duelSide?.realm) ? duelSide!.realm : null;
+    // The address keeps the realm, as before; only the heading drops the placeholder one.
+    const addressName = `${me?.displayName || me?.character || duelSide?.name || name}${realm ? `-${realm}` : duelSide?.realm ? `-${duelSide.realm}` : ""}`;
+    const title = `${me?.displayName || me?.character || duelSide?.name || name}${shown ? `-${shown}` : ""}`;
     const seasons = await seasonsNow();
     const inPeriod = (p: PublicPeriod) => runs.filter((run) => (!p.from || run.endedAt >= p.from) && (!p.to || run.endedAt < p.to));
     const mine = (rows: ScoreRow[]) => rows.filter((row) => isMe(row.player));
@@ -1513,7 +1539,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + `<h2>${t("Score history", "Historique du score")}</h2>` + (history.length
           ? table([t("Season", "Saison"), t("Levels", "Niveaux"), t("Score", "Score"), ""], history.flatMap((h) => h.rows.map((row) => `<tr><td>${escapeHtml(periodName(ctx, h.p))}</td><td>${escapeHtml(bracketName(ctx, row.bracket))}</td><td class="num score">${row.points}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * row.points / top)}%"></div></td></tr>`)), [2])
           : `<p class="muted">${t("No rated season yet.", "Aucune saison classée.")}</p>`)
-        : emptyPage(t("No public run yet", "Aucun essai public"), [t("No public run for this character yet.", "Aucun essai public pour ce personnage.")], "notfound") + duelPanel + pvpPanel);
+        : emptyPage(t("No public run yet", "Aucun essai public"), [t("No public run for this character yet.", "Aucun essai public pour ce personnage.")], "notfound") + duelPanel + pvpPanel)
+      + `<div class="empty-cta join-cta"><p><strong>${t("Want your own page like this one?", "Vous voulez votre propre page comme celle-ci ?")}</strong></p>`
+      + `<p class="muted">${t("Install the free Guilded addon and clear a dungeon with your group: your runs, scores and duels appear here.", "Installez l'addon gratuit Guilded et terminez un donjon en groupe : vos essais, vos scores et vos duels apparaissent ici.")} `
+      + `<a href="${link("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a> · <a href="${link("/guide/dungeons/", lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
     // The link preview leads with this season's score per bracket, so a pasted link shows it.
     const scoreLine = current.map((row) => `${row.points} (${bracketName(ctx, row.bracket)})`).join(", ");
     const shownName = me?.displayName || me?.character || duelSide?.name || name;
@@ -1523,7 +1552,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       ? t(`${shownName}${classWords ? `, ${classWords}` : ""}: dungeon score ${scoreLine}${topRun ? `, best clear ${localDungeonName(topRun, lang)} in ${time(topRun.durationSec)}` : ""}. WoW Forever leaderboards on Guilded.`,
         `${shownName}${classWords ? `, ${classWords}` : ""} : score de donjon ${scoreLine}${topRun ? `, meilleur essai ${localDungeonName(topRun, lang)} en ${time(topRun.durationSec)}` : ""}. Classements WoW Forever sur Guilded.`)
       : t(`${shownName}${classWords ? `, ${classWords}` : ""}: dungeon score and times on Guilded's public WoW Forever leaderboards.`, `${shownName}${classWords ? `, ${classWords}` : ""} : score et temps de donjon sur les classements publics WoW Forever de Guilded.`);
-    const characterUrl = publicUrl(`/leaderboards/character/${encodeURIComponent(me ? [me.character, me.realm].join("-") : title)}`, currentEdition());
+    const characterUrl = publicUrl(`/leaderboards/character/${encodeURIComponent(me ? [me.character, me.realm].join("-") : addressName)}`, currentEdition());
     const documentTitle = seoTitle(shownName, classWords ? t(`${classWords}, WoW Forever dungeon score`, `${classWords}, score de donjon WoW Forever`) : t("WoW Forever dungeon score", "score de donjon WoW Forever"));
     const jsonLd = runs.length ? ldGraph({ "@type": "ProfilePage", url: characterUrl, name: documentTitle, ...(runs[0] ? { dateModified: runs[0].endedAt.toISOString() } : {}),
       mainEntity: { "@type": "Person", name: shownName, description, url: characterUrl, ...(classWords ? { jobTitle: classWords } : {}) } },
@@ -2056,34 +2085,81 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     return slice.length ? send(200, sitemapUrlset(slice, absolute)) : send(404, "");
   }
 
+  // The two rule lists of the scoring page, written from one rule set: the running season's, or the scheduled next one's.
+  // Scoring model 2 (`rules.scoring`, Season 2) prices levels into the target and asks for a minimum party.
+  function scoringRuleItems(ctx: WebContext, rules: ReturnType<typeof periodRules>): { run: string[]; ranked: string[] } {
+    const { t, lang } = ctx;
+    const len = leniencyOf(rules);
+    const model = rules.scoring;
+    const presence = Math.round(len.presence * 100);
+    const step = model ? Math.round(model.timePerLevel * 1000) / 10 : 0;
+    const percent = lang === "fr" ? `${String(step).replace(".", ",")} %` : `${step}%`;
+    return {
+      run: [
+        ...(model ? [
+          t(`The target follows your levels. Each level the highest player is above the route's levels makes the target ${percent} shorter; each level the lowest player is below makes it ${percent} longer. It never goes below half of the route's target.`,
+            `La cible suit vos niveaux. Chaque niveau du joueur le plus haut au-dessus des niveaux du parcours raccourcit la cible de ${percent} ; chaque niveau du joueur le plus bas en dessous l'allonge de ${percent}. Elle ne descend jamais sous la moitié de la cible du parcours.`),
+          t(`A run is ranked up to ${len.overLevels} levels above a route and ${len.belowLevels} levels below it. Outside that, it is not ranked.`,
+            `Un essai est classé jusqu'à ${len.overLevels} niveaux au-dessus d'un parcours et ${len.belowLevels} niveaux en dessous. Au-delà, il n'est pas classé.`)
+        ] : [t(`Playing above the levels of a route costs ${rules.overlevelPenalty.percentPerLevel}% of the score per level, up to ${len.overLevels} levels above. Further above, the run is not ranked.`,
+          `Jouer au-dessus des niveaux d'un parcours retire ${rules.overlevelPenalty.percentPerLevel} % du score par niveau, jusqu'à ${len.overLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)]),
+        ...(rules.bossScoring ? [bossRuleText(lang, rules.bossScoring)] : [])
+      ],
+      ranked: [
+        t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas."),
+        t("The dungeon route and difficulty must be recognised, and the party's levels must fit the route.", "Le parcours et la difficulté doivent être reconnus, et les niveaux du groupe doivent convenir au parcours."),
+        ...(model ? [t(`The party needs at least ${model.minParty} players.`, `Le groupe doit compter au moins ${model.minParty} joueurs.`)] : []),
+        t(`A player earns the run only if they were inside for at least ${presence}% of it.`, `Un joueur obtient l'essai seulement s'il y est resté au moins ${presence} % du temps.`)
+      ]
+    };
+  }
+  const items = (list: string[]) => list.map((text) => `<li>${escapeHtml(text)}</li>`).join("");
+  const bestLines = (ctx: WebContext, rules: ReturnType<typeof periodRules>) => rules.brackets.map((b) => `<li><strong>${escapeHtml(bracketName(ctx, b.key as string))}</strong>: ${ctx.t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}</li>`).join("");
+
+  // The scheduled Season 2, from the rules stored with it. Nothing is stated about rules the bot has not stored.
+  function season2Section(ctx: WebContext, upcoming: NonNullable<ReturnType<typeof upcomingSeason2>>): string {
+    const { t, lang } = ctx;
+    const day = season2Day(upcoming.start, lang);
+    const title = `<h2 id="season2">${escapeHtml(t(`Season 2, from ${day}`, `La saison 2, dès le ${day}`))}</h2>`;
+    const rules = upcoming.window?.rules?.rules;
+    if (!rules) return title + `<p>${t("Season 2's rules and target times appear here once the season is scheduled.", "Les règles et les temps cibles de la saison 2 apparaîtront ici dès que la saison sera programmée.")}</p>`;
+    const list = scoringRuleItems(ctx, rules);
+    const targets = rules.brackets.map((b) => {
+      const rows = rules.routes.filter((r) => r.targetSec !== null && r.competitionBand && r.competitionBand.min >= b.min && r.competitionBand.max <= b.max)
+        .sort((x, y) => x.competitionBand!.min - y.competitionBand!.min || x.name.localeCompare(y.name))
+        .map((r) => `<tr><td>${escapeHtml(localDungeonName({ instanceId: r.instanceId, dungeonName: r.name }, lang))}${r.dungeonKey.includes(":") ? ` <span class="tag">${escapeHtml(r.dungeonKey.split(":")[1]!)}</span>` : ""}</td><td>${r.competitionBand!.min === r.competitionBand!.max ? r.competitionBand!.min : `${r.competitionBand!.min}-${r.competitionBand!.max}`}</td><td class="num">${time(r.targetSec!)}</td></tr>`);
+      return rows.length ? `<h3>${escapeHtml(bracketName(ctx, b.key as string))}</h3>${table([t("Dungeon", "Donjon"), t("Levels", "Niveaux"), t("Target", "Cible")], rows, [2])}` : "";
+    }).join("");
+    return title + `<p>${t("These are the rules stored for Season 2. Season 1 keeps its own until it ends.", "Voici les règles enregistrées pour la saison 2. La saison 1 garde les siennes jusqu'à sa fin.")}</p>`
+      + `<ul>${items([...list.run, ...list.ranked.slice(2)])}${bestLines(ctx, rules)}</ul>`
+      + (targets ? `<details class="rules"><summary>${t("Season 2 target times", "Les temps cibles de la saison 2")}</summary>${targets}</details>` : "");
+  }
+
   // "How scores work": written from the running season's own rules (the same numbers rateRun and characterScores use).
   async function scoringPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
     const { t, lang } = ctx;
     const season = (await seasonsNow())[0]!;
     const rules = periodRules(season);
-    const len = leniencyOf(rules);
-    const penalty = rules.overlevelPenalty;
-    const presence = Math.round(len.presence * 100);
-    const bracketLines = rules.brackets.map((b) => `<li><strong>${escapeHtml(bracketName(ctx, b.key as string))}</strong>: ${t(`your best ${b.bestCount} routes count`, `vos ${b.bestCount} meilleurs parcours comptent`)}</li>`).join("");
+    const list = scoringRuleItems(ctx, rules);
+    const upcoming = await season2Now();
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "dungeons") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("How scores work", "Comment les scores sont calculés"), null]], escapeHtml)
       + `<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, season))}</p><h1>${t("How dungeon scores work", "Comment les scores de donjon sont calculés")}</h1>`
+      + season2Banner(lang, upcoming)
       + `<p>${t("A score compares your clear time with a target time for each dungeon. Faster than the target is worth more; slower is worth less. Your season score adds up your best dungeons.", "Un score compare votre temps de complétion à un temps cible pour chaque donjon. Plus rapide que la cible vaut plus de points ; plus lent, moins. Votre score de saison additionne vos meilleurs donjons.")}</p>`
       + `<h2>${t("1. The score of one run", "1. Le score d'un essai")}</h2><ul>`
       + `<li>${t("Score = 200 × target time ÷ your time, rounded. Matching the target gives 200. It never goes below 50 or above 400.", "Score = 200 × temps cible ÷ votre temps, arrondi. Atteindre la cible donne 200. Il ne descend jamais sous 50 ni ne dépasse 400.")}</li>`
       + `<li>${t("Each dungeon route has its own target. Targets are provisional until enough launch data exists, and each season freezes the targets it started with.", "Chaque parcours de donjon a sa propre cible. Les cibles sont provisoires tant que les données du lancement manquent, et chaque saison fige les cibles de son départ.")}</li>`
-      + `<li>${t(`Playing above the levels of a route costs ${penalty.percentPerLevel}% of the score per level, up to ${penalty.maxLevels} levels above. Further above, the run is not ranked.`, `Jouer au-dessus des niveaux d'un parcours retire ${penalty.percentPerLevel} % du score par niveau, jusqu'à ${penalty.maxLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)}</li>`
-      + (rules.bossScoring ? `<li>${escapeHtml(bossRuleText(lang, rules.bossScoring))}</li>` : "") + `</ul>`
+      + items(list.run) + `</ul>`
       + `<h2>${t("2. Which runs are ranked", "2. Quels essais sont classés")}</h2><ul>`
-      + `<li>${t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas.")}</li>`
-      + `<li>${t("The dungeon route and difficulty must be recognised, and the party's levels must fit the route.", "Le parcours et la difficulté doivent être reconnus, et les niveaux du groupe doivent convenir au parcours.")}</li>`
-      + `<li>${t(`A player earns the run only if they were inside for at least ${presence}% of it.`, `Un joueur obtient l'essai seulement s'il y est resté au moins ${presence} % du temps.`)}</li>`
+      + items(list.ranked)
       + `<li>${t("A run that is not ranked still shows on the page as activity, with its time. Hover the dash in the score column to see why.", "Un essai non classé apparaît quand même sur la page comme activité, avec son temps. Survolez le tiret de la colonne du score pour voir pourquoi.")}</li></ul>`
       + `<h2>${t("3. Your season score", "3. Votre score de saison")}</h2><ul>`
-      + `<li>${t("For each dungeon route, only your best run counts. Your score in a level bracket is the sum of your best routes there:", "Pour chaque parcours, seul votre meilleur essai compte. Votre score dans une tranche de niveaux est la somme de vos meilleurs parcours :")}<ul>${bracketLines}</ul></li>`
+      + `<li>${t("For each dungeon route, only your best run counts. Your score in a level bracket is the sum of your best routes there:", "Pour chaque parcours, seul votre meilleur essai compte. Votre score dans une tranche de niveaux est la somme de vos meilleurs parcours :")}<ul>${bestLines(ctx, rules)}</ul></li>`
       + `<li>${t("Example: two counted routes worth 150 and 200 points give 350.", "Exemple : deux parcours comptabilisés à 150 et 200 points donnent 350.")}</li>`
       + `<li>${t("Tank, healer and DPS scores are computed from the runs played in that role only and are never added together.", "Les scores de tank, de soigneur et de DPS viennent uniquement des essais joués dans ce rôle et ne s'additionnent jamais.")}</li></ul>`
       + `<h2>${t("4. Guild score", "4. Score de guilde")}</h2><p>${t(`A guild's score in a bracket is the sum of its ${GUILD_COUNT} best members' scores, so one strong player cannot carry a guild alone. Only members of the guild count.`, `Le score d'une guilde dans une tranche est la somme des scores de ses ${GUILD_COUNT} meilleurs membres : un seul joueur fort ne peut pas porter une guilde. Seuls les membres de la guilde comptent.`)}</p>`
       + `<h2>${t("5. Records and first clears", "5. Records et premières réussites")}</h2><p>${t("Each dungeon page shows the fastest ranked clear and the first ranked clear of the season, and a time record only counts for runs that score.", "Chaque page de donjon montre l'essai classé le plus rapide et la première réussite classée de la saison ; un record de temps ne compte que pour les essais qui obtiennent un score.")}</p>`
+      + (upcoming ? season2Section(ctx, upcoming) : "")
       + `<p class="muted">${t("Community reports from the Guilded addon. Provisional targets. Not verified by Blizzard.", "Rapports communautaires de l'addon Guilded. Cibles provisoires. Non vérifié par Blizzard.")}</p>`
       + `<p><a href="${link("/leaderboards/dungeons/", lang)}">${t("Dungeon leaderboards →", "Classements des donjons →")}</a></p>`;
     return kit.page(200, t("How dungeon scores work", "Comment les scores de donjon sont calculés"), body, {

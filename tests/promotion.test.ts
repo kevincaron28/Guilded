@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_PROMOTION_RULE, formatPromotionPlan, observeRanks, planPromotions, ruleFrom, type PromotionCharacter, type PromotionPerson } from "../src/services/promotion.js";
+import { DEFAULT_PROMOTION_RULE, formatPromotionPlan, keepsDate, observeRanks, planPromotions, ruleFrom, type PromotionCharacter, type PromotionPerson } from "../src/services/promotion.js";
+import { evaluateProgress, formatProgress } from "../src/services/promotion-status.js";
+import { promotionForAddon } from "../src/services/promotion-feed.js";
+import { dateRanksFromLog } from "../src/services/guild-data.js";
 import { noteIsWritable, professionNoteTag } from "../src/services/profession-note.js";
 import { rosterProfessionSkills } from "../src/services/roster-dashboard-store.js";
 
@@ -48,6 +51,89 @@ describe("promotion plan", () => {
     expect(upsert).toHaveBeenCalledTimes(2);
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ create: { characterId: "new", rankName: "Initiate", since: days(12) } }));
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ update: { rankName: "Member", since: NOW } }));
+  });
+});
+
+// 2 Dec 2026 (owner): WoW puts every invite in the lowest rank, which is Alt in Québec Gold (Guild Master 0 ... Initiate 5, Alt 6).
+describe("new members in the Alt rank", () => {
+  const alt = (over: Partial<PromotionCharacter> = {}) => char({ rankName: "Alt", rankIndex: 6, ...over });
+  it("lists a member's main, or only in-guild character, at the Alt rank with their days in the guild; real alts stay as they are", () => {
+    const plan = planPromotions({ now: NOW, rule: NO_VOICE, unclaimed: [], people: [
+      person("main", [alt({ name: "Nia Main", since: days(9) })]),
+      person("only", [alt({ name: "Ola Only", isMain: false, since: days(2) }), char({ name: "Ola Away", isMain: true, rankName: null, rankAt: null })]),
+      person("realalt", [char({ name: "Rex Main", rankName: "Member", rankIndex: 4 }), alt({ name: "Rex Alt", isMain: false })]),
+      person("twoalts", [alt({ name: "Tia One", isMain: false }), alt({ name: "Tia Two", isMain: false })]),
+      person("officer", [alt({ name: "Off Icer", rankName: "Alt", rankIndex: 1 })]),
+      person("stale", [alt({ name: "Old Gone", rankAt: days(60) })])] });
+    expect(plan.newMembers).toEqual([
+      { displayName: "MAIN", character: "Nia Main", level: 20, days: 9, readyAfterMove: true },
+      { displayName: "ONLY", character: "Ola Only", level: 20, days: 2, readyAfterMove: false }]);
+    expect(plan.ready).toEqual([]);
+    expect(plan.waiting).toEqual([]);
+    expect(plan.alts).toEqual([]); // Rex Alt is already in the Alt rank
+  });
+  it("needs the rest of the rule for 'ready after the move' (Discord, voice, level)", () => {
+    const rule = { ...DEFAULT_PROMOTION_RULE, minLevel: 30 };
+    const plan = planPromotions({ now: NOW, rule, unclaimed: [], people: [
+      { ...person("low", [alt({ name: "Low Level", level: 20, since: days(9) })]), voiceMinutes: 600 },
+      { ...person("quiet", [alt({ name: "Quiet One", level: 40, since: days(9) })]), voiceMinutes: 10 },
+      { ...person("good", [alt({ name: "Good One", level: 40, since: days(9) })]), voiceMinutes: 600 },
+      { ...person("left", [alt({ name: "Left One", level: 40, since: days(9) })], false), voiceMinutes: 600 }] });
+    expect(Object.fromEntries(plan.newMembers.map((n) => [n.displayName, n.readyAfterMove]))).toEqual({ LOW: false, QUIET: false, GOOD: true, LEFT: false });
+  });
+  it("adds unclaimed roster characters in the Alt rank, never one of a linked member's characters", () => {
+    const plan = planPromotions({ now: NOW, rule: NO_VOICE, people: [person("rex", [char({ name: "Rex Main", rankName: "Member", rankIndex: 4 })])],
+      unclaimed: [{ name: "Una Known", addon: "Una Known", level: 5, rankName: "Alt", rankAt: days(1) }, { name: "Rex Main", level: 60, rankName: "Alt", rankAt: days(1) },
+        { name: "Old Una", level: 5, rankName: "Alt", rankAt: days(60) }, { name: "Ini Tiate", level: 5, rankName: "Initiate", rankAt: days(1) }] });
+    expect(plan.newMembers).toEqual([{ displayName: null, character: "Una Known", addon: "Una Known", level: 5, days: null, readyAfterMove: false }]);
+    expect(plan.unclaimed.map((u) => u.name)).toEqual(["Ini Tiate"]);
+  });
+  it("leaves a main change to the swap and shows the section with the /gpromote line, in both languages", () => {
+    const swap = planPromotions({ now: NOW, rule: NO_VOICE, unclaimed: [], people: [person("sw", [char({ name: "Old Main", isMain: false, rankName: "Member", rankIndex: 4 }), alt({ name: "New Main", mainChosen: true })])] });
+    expect(swap.newMembers).toEqual([]);
+    expect(swap.swaps).toHaveLength(1);
+    const plan = planPromotions({ now: NOW, rule: NO_VOICE, unclaimed: [], people: [person("nia", [alt({ name: "Nia Main", addon: "Nia Main", since: days(9) })])] });
+    const en = formatPromotionPlan(plan, DEFAULT_PROMOTION_RULE, "en");
+    expect(en).toContain("**New members in the Alt rank → move to Initiate** (1)");
+    expect(en).toContain("• NIA — Nia Main 20 · 9 days in the guild · ready for the next rank after the move · `/gpromote Nia Main`");
+    expect(formatPromotionPlan(plan, DEFAULT_PROMOTION_RULE, "fr")).toContain("Nouveaux membres au rang Alt → passer à Initiate");
+  });
+  it("keeps the Alt rank's date when a character moves up out of it, so the days count from joining", async () => {
+    expect(keepsDate("Alt", "Initiate")).toBe(true);
+    expect(keepsDate("Initiate", "Member")).toBe(false);
+    expect(keepsDate("Member", "Alt")).toBe(false);
+    const upsert = vi.fn(async () => ({}));
+    const db = { character: { findMany: async () => [
+      { id: "moved", guildRankName: "Initiate", createdAt: days(40), rankSeen: { rankName: "Alt", since: days(9) } }] }, characterRankSeen: { upsert } };
+    await observeRanks(db as never, "g1", NOW);
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ update: { rankName: "Initiate", since: days(9) } }));
+    // The game's log dates the move to Initiate, but the earlier Alt date wins.
+    const logUpsert = vi.fn(async () => ({}));
+    await dateRanksFromLog({ character: { findMany: async () => [{ id: "moved", name: "Nia", guildRankName: "Initiate", rankSeen: { rankName: "Alt", since: days(9) } }] },
+      guildEventEntry: { findMany: async () => [{ kind: "promote", actor: "Boss", target: "Nia", rank: "Initiate", at: days(1) }] }, characterRankSeen: { upsert: logUpsert } } as never, "g1", "forever");
+    expect(logUpsert).toHaveBeenCalledWith(expect.objectContaining({ update: { rankName: "Initiate", since: days(9) } }));
+  });
+  it("tells the member in /promotion status that an officer moves them and their days already count", () => {
+    const characters = [{ name: "Nia Main", displayName: null, guildRankName: "Alt", guildRankAt: days(1), since: days(9), level: 20, isMain: true }];
+    const p = evaluateProgress({ rule: DEFAULT_PROMOTION_RULE, characters, voiceMinutes: 200, now: NOW });
+    expect(p).toMatchObject({ state: "progress", newMember: true, days: 9, ready: false, character: "Nia Main" });
+    const en = formatProgress(p, "en");
+    expect(en).toContain("An officer moves you to Initiate; your days count from when you joined.");
+    expect(en).toContain("✅ Days in the guild: 9 / 7");
+    expect(en).toContain("Once you're Initiate, you're on the list for the next rank right away.");
+    expect(formatProgress(p, "fr")).toContain("Jours dans la guilde: 9 / 7");
+    // A real alt (main at Member) is not a new member.
+    expect(evaluateProgress({ rule: DEFAULT_PROMOTION_RULE, voiceMinutes: 0, now: NOW, characters: [{ ...characters[0]!, isMain: false }, { ...characters[0]!, name: "Rex", guildRankName: "Member" }] }).newMember).toBeUndefined();
+  });
+  it("sends the new members to the officer's addon", async () => {
+    const row = (name: string, rank: string, since: Date) => ({ name, realm: "Realm", displayName: null, level: 30, guildRankName: rank, guildRankIndex: rank === "Alt" ? 6 : 5, guildRankAt: days(1), isMain: true, mainChosenAt: null, rankSeen: { since } });
+    const people = [{ discordUserId: "a", displayName: "A", characters: [row("Nia Main", "Alt", days(9))] }];
+    const db = { memberVoiceHour: { groupBy: async () => [{ userId: "a", _sum: { seconds: 10 * 3600 } }] }, guildSettings: { findUnique: async () => null },
+      character: { findMany: async () => [] }, characterRankSeen: { upsert: async () => ({}) }, member: { findMany: async () => people },
+      unclaimedCharacter: { findMany: async () => [{ name: "Una Known", realm: "Realm", displayName: null, level: 5, guildRankName: "Alt", guildRankAt: days(1) }] } } as never;
+    const feed = await promotionForAddon(db, { id: "d1", memberCount: 1, members: { cache: new Map([["a", {}]]), fetch: async () => undefined } } as never, "g1", "forever", NOW);
+    expect(feed?.newMembers).toEqual([{ name: "Nia Main", days: 9, ready: true }, { name: "Una Known" }]);
+    expect(feed?.ready).toEqual([]);
   });
 });
 

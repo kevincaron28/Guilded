@@ -1,5 +1,87 @@
 # Changelog
 
+## 9.5.12 — 4 December 2026
+
+Published 4 December 2026 (GitHub v9.5.12, website download and installer). Addon and companion changes before the 9 December raid launch. In-game checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.
+
+Addon (#1373):
+- Each raid boss kill records the group's class and role counts, for the per-raid boards. Older addons are unaffected.
+
+Companion (#1372, #1373, #1375):
+- Backups of each synced account's Guilded saved files: before every addon update, before the standings file is written (at most hourly) and daily while WoW is closed. The last day, 7 daily and a month of weekly copies are kept. The Advanced view lists them with date and size; Restore works only while WoW is closed and keeps a copy of the current files first.
+- A PC with no Discord sign-in now gets its world PvP, PvP map events, guild duels and milestones counted, like a signed-in one, for its own reported characters.
+- Raid kills carry the group's class and role counts.
+- The companion carries the owner's release key (78a54941ce4398df) and checks the Ed25519 signature on the website's release feed: a wrong signature is refused. The 9.5.12 feed is signed; an unsigned one is still accepted and logged until enforcement is turned on.
+
+Bot, website and phone app (already live on 775d7b24). Migrations 20270331090000 to 20270403100000:
+- One raid board per raid: guilds ranked by bosses killed, then the first full clear, with each boss's kill time, fight length and group (#1373).
+- Owner commands only in the owner's server; a server that has not run /setup gets one welcome and one reminder a day later (#1374).
+- Supporters remove ads, with owner-made gift codes redeemed with `/character supporter` or on /me/ (#1376).
+- Raid sign-up: a Class & role button, Remind me (one private message before the start) and a Not signed yet list for officers (#1378).
+- Season 2: the new routes take their targets from Season 1's recorded clears, and a level difference costs 2% of the target per level instead of 5% (#1379).
+- Website: product pictures on the home page, real guides in English and French, WoW Forever titles (#1367), page view and download counts (#1366); the server keeps only the three newest companion installers (#1369).
+- Phone app: a smaller ad banner (#1371), and raid alerts: a push for a new raid, one day-before nudge, a link to the raid and an officer view (#1377).
+
+## 9.5.11 — 3 December 2026
+
+Published 3 December 2026 (GitHub v9.5.11, website download and installer). Addon and companion fixes before the 9 December raid launch, then a freeze until the launch. In-game checks: docs/V9_5_11_RELEASE_ACCEPTANCE.md.
+
+Addon (#1347, #1351):
+- A call for help or another urgent message waits up to 30 seconds when the game holds addon messages back, and says "not sent" if the game refuses it, instead of looking sent.
+- Of the dungeon messages, only run receipts may use the send budget kept for urgent messages.
+- Backups leave out the dungeon board and are never made too large to restore.
+- One notice on a trial or veteran account, which the game limits.
+- The guild bank gold amount no longer drops to 0 when the bank is opened: a 0 read before the server answers is ignored, and the server's own answer records the real amount, also a truly empty bank.
+
+Companion (#1347, #1351, #1352, #1360):
+- "Check for updates now" in the Advanced view and the tray menu.
+- The account line says in-game standings need the Discord sign-in.
+- Guild bank tab 1 is sent again; the other tabs are no longer shown one number lower.
+- A PC with no Discord sign-in sends its own characters' duels against players outside the guild (at most 200), so they reach the duel boards.
+- A character the bot holds only as reported shows "Reported, not confirmed" in game instead of "Linked to Discord".
+- The companion and download pages put the Microsoft Store first.
+
+Bot and website (already live, deployed 3 December 2026). Migrations 20270328090000_signup_class_bank_hold, 20270329090000_bot_line_memory and 20270330090000_dungeon_unranked_posts:
+- World PvP boards show players who only have deaths, and Riverglades is named (#1348).
+- Milestones saved by the addon under a character's first name are accepted (#1350).
+- A raid launch page and checklist, Season 2 on the public pages, and Race to 60 lists Guilded players first (#1353).
+- A member with no saved character can sign up for a raid and pick their class under the signup reply, so the post and the melee/ranged seats see a real composition (#1355).
+- Two auction bids arriving together can no longer both pass the minimum: the auction is locked while a bid or the closing is applied (#1355).
+- Hourly jobs run 3 minutes after the bot starts, then every hour, instead of waiting a full hour after each restart (#1355).
+- A member's guild roster upload can no longer mark a large part of the guild as left (more than 5 characters or a fifth of the roster in a day); officers are told (#1355).
+- Guild bank data uploaded by someone who is not an officer waits for an officer to approve or refuse it (log channel and `/officer bank list`) (#1355).
+- No dungeon card is posted for an unranked run that set nothing new (#1356).
+- The bot's congratulation lines vary and recent ones are not repeated (#1357).
+- The standings feed marks characters that are only reported, for the companion fix above (#1360).
+- Uptime is watched from outside Oracle, the first database restore drill is recorded (#1349), and /health shows when the last off-site backup and restore test passed (#1362).
+- Website: Worker logs, a page visit counter, Duels, PvP and Race to 60 boards in the sitemap, and fixed /forever/ links (#1362).
+
+## 9.5.10 — 2 December 2026
+
+Published 3 December 2026 (GitHub v9.5.10, website download and installer, bot). In-game checks: docs/V9_5_10_RELEASE_ACCEPTANCE.md.
+
+Companion (#1334, #1340):
+- When the bot refuses one part of a large upload split into several, the companion no longer shows "synced". It says what was not accepted and why, and sends it again at the next upload.
+- Only the rows of accepted parts are marked as sent, so refused dungeon runs are not lost.
+- A PC with no Discord sign-in now gives the addon the bot's duel check code.
+
+Addon (#1336, #1340, #1326):
+- Ready to promote lists new members who are still in the Alt rank in their own section, "move to Initiate". Alts of established members are left alone.
+- Duel records carry a proof, also when a nearby player's companion sends them. With it, a duel sent by a PC with no Discord sign-in counts at once; without it (older versions) it stays held.
+- Season details show "Party too small" for a run Season 2 does not rank.
+
+Bot and website (already live):
+- Raid boss kills on the public board need the guild's own characters and a known or owner-approved boss; officers can void and restore kills (#1332).
+- Easier public leaderboard proof, a Race to 60 page, and officer and owner tools to hide names and void runs (#1337).
+- Guilds not on Guilded can appear on Race to 60 and in the guild directory from their Blizzard roster (#1340).
+- Everyone in a raid core gets a Raider role, and each core has its own officer role and private channel (#1338).
+- Members can hide their guild bank donations, and officers can hide a bank log name (#1327).
+- Season 2 scoring and dungeon rules set (#1326).
+- A database failure now shows in the bot's health check and error reports (#1333).
+- The website uses less of its daily request limit (#1335).
+
+Phone app 0.8.0 (its own version): the Android app is on Google Play (#1306), with one ad banner and a consent choice where required (#1329).
+
 ## 9.5.9 — 30 November 2026
 
 Published 30 November 2026 (GitHub v9.5.9, website download and installer, bot). In-game checks: docs/V9_5_9_RELEASE_ACCEPTANCE.md.

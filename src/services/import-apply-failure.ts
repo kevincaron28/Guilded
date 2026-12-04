@@ -4,11 +4,11 @@ import { GameEditionError } from "./game-edition.js";
 
 // Why an automatic addon import was not applied (investigation, 7 November 2026: Québec Gold's
 // officer journal showed "Addon import not applied" four times and the server log seemed to have
-// nothing). The server log did have it: src/services/diagnostic-console.ts replaces every text
-// passed to console.error/warn with "[diagnostic:<hash>]" ("Auto-apply of an addon import failed"
+// nothing). The server log did have it: src/services/diagnostic-console.ts then replaced every text
+// passed to console.error/warn with "[diagnostic:<hash>]" (until December 2026: redacted text now) ("Auto-apply of an addon import failed"
 // is [diagnostic:a197968563bf]), so the line could not be found by its words, and the duplicate
-// retry path logged nothing at all. Every failure now writes one console.info line (not hashed:
-// it holds codes only, no names, no payload) and transient database failures are retried.
+// retry path logged nothing at all. Every failure now writes one console.info line
+// (it holds codes only, no names, no payload) and transient database failures are retried.
 
 export type ApplyFailureReason =
   | "transaction-timeout" // P2028: the transaction could not start or ran out of time (lock or pool wait under load)

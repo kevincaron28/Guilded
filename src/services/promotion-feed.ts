@@ -17,6 +17,9 @@ export interface PromotionFeed {
   alts?: { name: string; main: string }[];
   /** Optional: a member switched mains. The addon gives `to` the rank `from` holds now and moves `from` to the Alt rank (roster names). */
   swaps?: { to: string; from: string }[];
+  /** Optional (old addons ignore it; 2 Dec 2026): new members who landed in the Alt rank, to move up to `fromRank` (roster names).
+   *  `days` = days in the guild when known; `ready` = they meet the rest of the rule and are ready for the next rank after the move. */
+  newMembers?: { name: string; days?: number; ready?: boolean }[];
 }
 export type PromotionFeedDb = Parameters<typeof loadPromotionPlan>[0] & Pick<PrismaClient, "guild">;
 
@@ -30,5 +33,6 @@ export async function promotionForAddon(db: PromotionFeedDb, discordGuild: Pick<
   waiting.splice(100);
   const alts = plan.alts.flatMap((a) => a.addon ? [{ name: a.addon, main: a.main }] : []).slice(0, 200);
   const swaps = plan.swaps.flatMap((w) => w.newAddon && w.oldAddon ? [{ to: w.newAddon, from: w.oldAddon }] : []).slice(0, 50);
-  return { updatedAt: now.toISOString(), fromRank: rule.fromRank, minDays: rule.minDays, minLevel: rule.minLevel ?? 0, minVoiceMinutes: rule.minVoiceMinutes, requireLink: rule.requireLink, ready, waiting, ...(alts.length ? { alts } : {}), ...(swaps.length ? { swaps } : {}) };
+  const newMembers = plan.newMembers.flatMap((n) => n.addon ? [{ name: n.addon, ...(n.days !== null ? { days: n.days } : {}), ...(n.readyAfterMove ? { ready: true } : {}) }] : []).slice(0, 100);
+  return { updatedAt: now.toISOString(), fromRank: rule.fromRank, minDays: rule.minDays, minLevel: rule.minLevel ?? 0, minVoiceMinutes: rule.minVoiceMinutes, requireLink: rule.requireLink, ready, waiting, ...(alts.length ? { alts } : {}), ...(swaps.length ? { swaps } : {}), ...(newMembers.length ? { newMembers } : {}) };
 }

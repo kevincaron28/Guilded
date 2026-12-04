@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from "discord.js";
-import { quebecLine } from "./fr-quebec-voice.js";
+import { cheerLine } from "./cheer-lines.js";
 import { t, type Lang } from "../i18n.js";
 import { achievementName } from "./dungeon-achievements.js";
 import { highlightHeadline, highlightText } from "./dungeon-records.js";
@@ -11,11 +11,10 @@ import type { ScoreCard } from "./score-card.js";
 import { recordItems } from "./record-card.js";
 
 /** Button on a run post: shows the boss chronology to whoever asks, privately. */
-/** A record line: French rotates in the gang voice (stable per dungeon and time), English keeps its fixed text. */
+/** A record line, rotating and stable per dungeon and time. */
 function recordLine(lang: Lang, kind: "guildRecord" | "personalBest", run: Parameters<typeof runLabel>[0], vars: Record<string, string>): string {
   const dungeon = runLabel(run, lang);
-  if (lang === "fr") return quebecLine(kind, `${dungeon}:${vars["now"] ?? vars["names"] ?? ""}`, { dungeon, ...vars });
-  return t(lang, kind === "guildRecord" ? "dungeon.post.guildRecord" : "dungeon.post.personal", { dungeon, ...vars });
+  return cheerLine(lang, kind, `${dungeon}:${vars["now"] ?? vars["names"] ?? ""}`, { dungeon, ...vars });
 }
 
 export const DUNGEON_TIMELINE_PREFIX = "dgtl:";
@@ -40,6 +39,32 @@ const MAX_POSTS = 12;
 /** Completed, valid runs with at least one guildmate. Abandoned and rejected runs stay out of the channel. */
 function announced(summary: DungeonImportSummary): DungeonImportResult[] {
   return summary.results.filter((run) => run.valid && run.state === "COMPLETED" && run.durationSec !== null && guildPlayers(run).size > 0);
+}
+
+/**
+ * A run nobody in the guild is ranked for and that set nothing: usually farming or boosting (below the minimum level, unknown
+ * route...). Every guildmate must carry an unranked reason; a record, challenge, personal best or achievement keeps the post.
+ */
+function quiet(run: DungeonImportResult): boolean {
+  const members = guildPlayers(run);
+  const unranked = new Set((run.playerDetails ?? []).filter((player) => player.unrankedReason).map((player) => player.character));
+  return members.size > 0 && [...members].every((member) => unranked.has(member))
+    && !run.guildRecord && !run.highlights?.length
+    && !run.personalRecords.some((record) => members.has(record.character))
+    && !run.achievements.some((achievement) => members.has(achievement.character));
+}
+
+/**
+ * The runs that may be posted when unranked runs are not (the default). Only the posts are affected: every run stays stored, on
+ * the website, in the daily recap and in the sender's in-game receipt.
+ */
+export function withoutQuietRuns(summary: DungeonImportSummary): DungeonImportSummary {
+  return { ...summary, results: summary.results.filter((run) => !quiet(run)) };
+}
+
+/** True when the import holds a completed guild run, posted or not: the dungeon board then needs its refresh. */
+export function hasCompletedRun(summary: DungeonImportSummary): boolean {
+  return announced(summary).length > 0;
 }
 
 /**

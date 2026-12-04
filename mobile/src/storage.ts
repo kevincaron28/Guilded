@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { getRandomBytesAsync } from "expo-crypto";
 import { ApiError, apiOrigin, parseGrant, type Grant } from "./api";
+import { phoneLang } from "./phoneLang";
 
 export interface Session extends Grant {
   apiOrigin: string;
@@ -13,6 +14,7 @@ const SESSION = "guilded.mobile.session";
 const ORIGIN = "guilded.mobile.origin";
 const LANG = "guilded.mobile.lang";
 const REMINDERS = "guilded.mobile.reminders";
+const REMINDER_OFFER = "guilded.mobile.reminderoffer";
 const APK_CACHE = "guilded.mobile.apkupdate";
 let sessionEpoch = 0;
 let sessionWrites: Promise<unknown> = Promise.resolve();
@@ -155,8 +157,12 @@ export async function saveOrigin(origin: string): Promise<void> {
   await writeKey(ORIGIN, apiOrigin(origin));
 }
 
+/** The language chosen in the app; the phone's own language until the member picks one. */
 export async function readLang(): Promise<"en" | "fr"> {
-  try { return (await readKey(LANG)) === "fr" ? "fr" : "en"; } catch { return "en"; }
+  try {
+    const saved = await readKey(LANG);
+    return saved === "fr" || saved === "en" ? saved : phoneLang();
+  } catch { return phoneLang(); }
 }
 
 export async function saveLang(lang: "en" | "fr"): Promise<void> {
@@ -169,6 +175,15 @@ export async function readReminders(): Promise<boolean> {
 
 export async function saveReminders(on: boolean): Promise<void> {
   try { await writeKey(REMINDERS, on ? "1" : "0"); } catch { /* the switch still applies for this visit */ }
+}
+
+/** True once the reminder offer after "I'm in" was answered: it is made once. */
+export async function readReminderOffered(): Promise<boolean> {
+  try { return (await readKey(REMINDER_OFFER)) === "1"; } catch { return true; } // a broken store must not ask forever
+}
+
+export async function saveReminderOffered(): Promise<void> {
+  try { await writeKey(REMINDER_OFFER, "1"); } catch { /* it may be offered once more */ }
 }
 
 export async function readApkCache(): Promise<string | null> {

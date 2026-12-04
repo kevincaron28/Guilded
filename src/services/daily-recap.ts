@@ -178,7 +178,7 @@ export function dailyRecapEmbed(recap: DailyRecap, lang: Lang): EmbedBuilder {
     lines.push(`⚔️ **${fr ? "JcJ" : "PvP"}** · ${parts.join(" · ")}`);
     if (recap.pvp.topDueler) lines.push(`🤺 ${fr ? "Le plus de duels gagnés" : "Most duel wins"}: ${recap.pvp.topDueler.name} (×${recap.pvp.topDueler.wins})`);
   }
-  if (recap.worldPvp) lines.push(`🗡️ **${fr ? "JcJ en monde ouvert cette semaine" : "World PvP this week"}** · ${recap.worldPvp.kills} ${fr ? "victoires" : "kills"} · ${recap.worldPvp.defends} ${fr ? "défenses" : "defends"} · ${recap.worldPvp.helped} ${fr ? "appels répondus" : "calls answered"}`);
+  if (recap.worldPvp) lines.push(`🗡️ **${fr ? "JcJ en monde ouvert cette semaine" : "World PvP this week"}** · ${recap.worldPvp.kills} ${fr ? "victoires" : "kills"}${recap.worldPvp.deaths ? ` · ${recap.worldPvp.deaths} ${fr ? "morts" : "deaths"}` : ""} · ${recap.worldPvp.defends} ${fr ? "défenses" : "defends"} · ${recap.worldPvp.helped} ${fr ? "appels répondus" : "calls answered"}`);
   return new EmbedBuilder().setColor(0xd4af37).setTitle(`${fr ? "🗓️ Bilan du" : "🗓️ Recap for"} ${dayLabel(recap.day, lang)}`.slice(0, 256))
     .setDescription(lines.join("\n").slice(0, 3800));
 }

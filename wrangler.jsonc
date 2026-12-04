@@ -24,6 +24,10 @@
     }
   ],
   "previews": {},
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
   "keep_vars": true,
   "vars": {
     "GUILDED_DOWNLOAD_MIRROR_URL": "https://dl.kcaron.top",
@@ -31,6 +35,12 @@
     "GUILDED_CANONICAL_HOST": "guildedwow.com",
     "GUILDED_ADS": "on"
   },
+  "analytics_engine_datasets": [
+    {
+      "binding": "SITE_VISITS",
+      "dataset": "guilded_site_visits"
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "OWNER_RESOURCES",
@@ -57,7 +67,6 @@
     "run_worker_first": [
       "/",
       "/robots.txt",
-      "/ads.txt",
       "/start",
       "/start/",
       "/guides",
@@ -103,7 +112,11 @@
       "/creator/*",
       "/index",
       "/index.html",
-      "/creator"
+      "/creator",
+      "!/docs/images/*",
+      "!/creator/assets/*",
+      "!/creator/*.css",
+      "!/creator/*.js"
     ],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none"

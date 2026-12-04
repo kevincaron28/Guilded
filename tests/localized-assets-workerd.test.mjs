@@ -21,10 +21,10 @@ beforeAll(async () => {
   }}}}]}); await runtime.ready;
 },30000);
 afterAll(async()=>{await runtime?.dispose();},30000);
-it('sends the retired features page with ?lang=fr to the French home',async()=>{
+it('sends the features page with ?lang=fr to its French address',async()=>{
   const response=await runtime.dispatchFetch('https://fixture.invalid/features/?lang=fr',{redirect:'manual'});
   expect(response.status).toBe(301);
-  expect(response.headers.get('location')).toBe('/fr/');
+  expect(response.headers.get('location')).toBe('/fr/features/');
 });
 it('renders French content, metadata, visibility, multi-query links and canonical without JavaScript',async()=>{
   const response=await runtime.dispatchFetch('https://fixture.invalid/fr/features/');

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
-import { createPlayerProfiles, decodeCursor, encodeCursor, PAGE_SIZE, prismaProfileStore, readPlayerFilters, type PlayerProfile, type ProfileStore } from "../src/services/player-profiles.js";
+import { createPlayerProfiles, decodeCursor, encodeCursor, PAGE_SIZE, PLAYERS_DESCRIPTION, prismaProfileStore, readPlayerFilters, type PlayerProfile, type ProfileStore } from "../src/services/player-profiles.js";
 import { createWebApp } from "../src/services/web-app.js";
 import { csrfToken, hashToken, SESSION_COOKIE, sign } from "../src/services/web-auth.js";
 import { memoryWebStore } from "./helpers/memory-web-store.js";
@@ -44,6 +44,12 @@ describe("player profiles", () => {
     expect(page!.body).not.toContain("My applications");
     const directory = await request("/players/");
     expect(directory!.body).toContain(`/players/${profileId}`);
+  });
+  it("gives the players directory a real meta description in both languages", async () => {
+    const { request } = fixture();
+    const directory = await request("/players/");
+    expect(directory!.body).toContain(`<meta name="description" content="${PLAYERS_DESCRIPTION.en}">`);
+    for (const text of Object.values(PLAYERS_DESCRIPTION)) expect(text.length).toBeLessThanOrEqual(160);
   });
   it("has no visibility switch: the old POST route is gone", async () => {
     const { memory, request } = fixture();

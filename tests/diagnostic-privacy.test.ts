@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { approvedDiagnosticFields, automaticDiagnostic, installDiagnosticConsole, redactDiagnosticText } from "../src/services/diagnostic-privacy.js";
+import { approvedDiagnosticFields, automaticDiagnostic, installDiagnosticConsole, redactDiagnosticText, redactLogText } from "../src/services/diagnostic-privacy.js";
 
 describe("diagnostic privacy", () => {
   it("removes configured secrets even without a credential label", () => {
@@ -34,14 +34,27 @@ describe("diagnostic privacy", () => {
       .toEqual({addonVersion:"7.5.1",build:70532,interface:16001,routeId:3065,encounterId:3496,edition:"forever",event:"BOSS_KILL",capability:"native"});
     expect(approvedDiagnosticFields({build:Infinity,edition:"secret",event:"private chat",addonVersion:"token=secret"})).toEqual({});
   });
-  it("console errors and warnings cannot serialize raw strings, objects or exception payloads", () => {
+  it("console errors and warnings keep readable text and numbers, never secrets, objects or exception messages", () => {
     const error=vi.fn(),warn=vi.fn(),target={error,warn};
     const restore=installDiagnosticConsole(target);
-    target.error("private chat without labels",{secret:"private object"},new Error("private exception"));
+    target.error("Mobile alerts paused: apply database migrations",{secret:"private object"},new Error("private exception"),3);
     target.warn("https://secret.invalid");
-    expect(JSON.stringify([error.mock.calls,warn.mock.calls])).not.toMatch(/private chat|private object|private exception|secret.invalid/);
-    expect(error.mock.calls[0]![0]).toMatch(/^\[diagnostic:/);
+    expect(JSON.stringify([error.mock.calls,warn.mock.calls])).not.toMatch(/private object|private exception|secret.invalid/);
+    expect(error.mock.calls[0]![0]).toBe("Mobile alerts paused: apply database migrations");
+    expect(error.mock.calls[0]![1]).toBe("[value omitted]");
+    expect(error.mock.calls[0]![3]).toBe(3);
     restore();expect(target.error).toBe(error);
+  });
+});
+
+describe("log text", () => {
+  it("removes tokens, push tokens, emails and echoed queries, and keeps ids and the reason on one line", () => {
+    const credential="Ab3_".repeat(11);
+    const line=redactLogText(`Upload failed for guild 123456789012345678\nkey ${credential} ExponentPushToken[abc123] someone@example.com password=hunter22`,[]);
+    expect(line).toContain("Upload failed for guild 123456789012345678");
+    expect(line).not.toMatch(/Ab3_|abc123|example\.com|hunter22|\n/);
+    expect(redactLogText("Relayed runs failed: Invalid `prisma.dungeonRun.create()` invocation:\n{ data: { name: \"PrivateName\" } }",[])).toBe("Relayed runs failed: Invalid `prisma.dungeonRun.create()` invocation [payload removed]");
+    expect(redactLogText("x ".repeat(2000),[]).length).toBe(500);
   });
 });
 

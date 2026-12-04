@@ -14,5 +14,11 @@
   Content-Type: application/json
   Cache-Control: public, max-age=3600
 
+/ads.txt
+  Cache-Control: public, max-age=3600
+
+/app-ads.txt
+  Cache-Control: public, max-age=3600
+
 /releases.json
   Cache-Control: public, max-age=300

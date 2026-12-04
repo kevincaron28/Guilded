@@ -4,6 +4,7 @@ import { localizedAsset } from "./localized-assets.mjs";
 import { editionSection, splitEditionPath } from "../site/nav.mjs";
 import { POE_ENABLED } from "../companion/active-games.mjs";
 import { adsOn, adsTxtResponse, consentScriptResponse, withAds } from "./ads.mjs";
+import { countVisit } from "./visits.mjs";
 
 // WoW Forever's section (/forever/, /forever/leaderboards/...: site/nav.mjs). The cookie remembered a
 // visitor's edition when there were several; only Forever is recognized now.
@@ -112,6 +113,9 @@ const apiMethods = new Map([
   ["/api/v1/companion/sign-in/poll", ["POST"]],
   ["/api/v1/companion/renew", ["POST"]],
   ["/api/v1/mobile/device", ["GET", "POST"]],
+  // Phone raid alerts (4 Dec 2026): an officer's view of one raid's sign-ups and "Send a reminder" (the bot checks the officer role).
+  ["/api/v1/mobile/raid-roster", ["GET"]],
+  ["/api/v1/mobile/raid-reminder", ["POST"]],
   // Phone app 0.4.0: "Send error report" on its friendly error screen (a person taps it; nothing is sent automatically).
   ["/api/v1/mobile/report", ["POST"]],
   // 8.5 Track L: who is signed in and the join invite for the member's in-game guild.
@@ -323,14 +327,14 @@ export async function hostedDownload(request, env, ctx, url = new URL(request.ur
   return github();
 }
 
-// The Android phone app (APK) lives on the R2 mirror (dl.kcaron.top); this short website address redirects there so the
-// button on the site is one tap on a phone. The bytes never pass through the Worker.
-const ANDROID_APK = /^\/downloads\/(Guilded-Android(?:-\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z]+-\d{1,3})?)?\.apk)$/;
+// The Android app comes from Google Play only (26 November 2026). The old APK addresses, short and versioned, move there
+// for good so links already shared keep working.
+const ANDROID_APK = /^\/downloads\/Guilded-Android(?:-\d{1,3}\.\d{1,3}\.\d{1,3}(?:-[a-z]+-\d{1,3})?)?\.apk$/;
+const ANDROID_STORE = "https://play.google.com/store/apps/details?id=top.kcaron.guilded";
 export function androidDownload(request, url = new URL(request.url)) {
-  const match = ANDROID_APK.exec(url.pathname);
-  if (!match) return null;
+  if (!ANDROID_APK.test(url.pathname)) return null;
   if (!["GET", "HEAD"].includes(request.method)) return failure(405, "Method not allowed");
-  return new Response(null, { status: 302, headers: { location: `https://dl.kcaron.top/${match[1]}`, "cache-control": "no-store" } });
+  return new Response(null, { status: 301, headers: { location: ANDROID_STORE, "cache-control": "public, max-age=3600" } });
 }
 
 // Guilded's own public home. guildedwow.com is canonical (docs/plans/GUILDEDWOW_DOMAIN.md); guilded.kcaron.top keeps
@@ -374,8 +378,36 @@ export function withSecurityHeaders(request, response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// Last resort (3 December 2026): a visitor sometimes got Cloudflare's bare "error code: 1101" after 17 s, the Worker having
+// thrown. Nothing may escape the handler: a thrown error becomes the stored copy, the branded 503 page or the JSON 502.
+export async function lastResort(request) {
+  try {
+    const url = new URL(request.url);
+    const pageView = ["GET", "HEAD"].includes(request.method) && (request.headers.get("accept") ?? "").includes("text/html");
+    if (pageView) {
+      const pagePath = splitEditionPath(url.pathname)?.rest || url.pathname;
+      const key = pageCacheKey(request, url, pagePath);
+      const cached = key ? await cacheLookup(key) : null;
+      return withSecurityHeaders(request, cached ? servedFromCache(request, cached.response, true) : unavailablePage(request, url));
+    }
+    return withSecurityHeaders(request, failure(502, "The guild bot is temporarily unavailable. Try again shortly."));
+  } catch {
+    return failure(502, "The guild bot is temporarily unavailable. Try again shortly.");
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
+    try {
+      return await handle(request, env, ctx);
+    } catch (error) {
+      console.error("worker: unhandled error", error?.name, error?.message);
+      return lastResort(request);
+    }
+  }
+};
+
+async function handle(request, env, ctx) {
     if (request.method === "OPTIONS" && mobileDevCors(request)) {
       return withSecurityHeaders(request, new Response(null, { status: 204, headers: { ...mobileDevCors(request), "cache-control": "no-store" } }));
     }
@@ -388,9 +420,11 @@ export default {
       remembered.headers.append("set-cookie", editionCookie(section.slug));
       response = remembered;
     }
-    return withSecurityHeaders(request, withMobileDevCors(request, await withAds(request, env, response, url)));
-  }
-};
+    response = withSecurityHeaders(request, withMobileDevCors(request, await withAds(request, env, response, url)));
+    // Page views and downloads, when the optional SITE_VISITS Analytics Engine binding exists (worker/visits.mjs).
+    countVisit(env, request, response, url);
+    return response;
+}
 
 async function route(request, env, ctx) {
     // Guard every hostname, including workers.dev, before any static fallback.
@@ -481,7 +515,7 @@ async function route(request, env, ctx) {
     }
     const pagePath = section ? section.rest : url.pathname;
     // Pages that exist only with a trailing slash (the bot would redirect the other form, through ?edition=).
-    const DATA_DIRECTORY = /^\/(?:leaderboards(?:\/(?:dungeons|guilds|characters|duels|pvp|raids|scoring|guilds\/realms))?|recruitment(?:\/guilds)?|players)$/;
+    const DATA_DIRECTORY = /^\/(?:leaderboards(?:\/(?:dungeons|guilds|characters|duels|pvp|raids|levels|scoring|guilds\/realms))?|recruitment(?:\/guilds)?|players)$/;
     const dataPage = /^\/(?:leaderboards|recruitment|players)(?:\/|$)/.test(pagePath);
     // A page view that still names its edition in the address (?edition=retail: older links and
     // the filter forms) moves into that edition's section; one without a section goes to the
@@ -656,12 +690,15 @@ async function route(request, env, ctx) {
         responseHeaders.set("permissions-policy", PERMISSIONS_POLICY);
       }
       if (web) for (const cookie of hostCookies(upstream)) responseHeaders.append("set-cookie", cookie);
-      // Keep a copy of a good anonymous page (never one that sets a cookie).
-      if (cacheKey && upstream.status === 200 && upstream.body && !upstream.headers.has("set-cookie") && !responseHeaders.has("set-cookie")
-        && (responseHeaders.get("content-type") ?? "").toLowerCase().startsWith("text/html")) {
-        const [forVisitor, forCache] = upstream.body.tee();
-        cacheStore(ctx, cacheKey, new Response(forCache, { status: 200, headers: responseHeaders }));
-        return new Response(forVisitor, { status: 200, headers: responseHeaders });
+      // A page view's HTML is read whole here, inside the try and the origin budget: the timeout signal also cuts the body,
+      // and a body cut off later (by withAds reading it, or mid-stream) threw outside this catch: Cloudflare's bare 1101.
+      if (pageView && upstream.status === 200 && upstream.body && (responseHeaders.get("content-type") ?? "").toLowerCase().startsWith("text/html")) {
+        const bytes = await upstream.arrayBuffer();
+        // Keep a copy of a good anonymous page (never one that sets a cookie).
+        if (cacheKey && !upstream.headers.has("set-cookie") && !responseHeaders.has("set-cookie")) {
+          cacheStore(ctx, cacheKey, new Response(bytes.slice(0), { status: 200, headers: responseHeaders }));
+        }
+        return new Response(bytes, { status: 200, headers: responseHeaders });
       }
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch (error) {

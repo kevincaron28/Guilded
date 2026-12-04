@@ -1,26 +1,18 @@
 <section class="community-hero companion-hero" aria-labelledby="companion-title">
 <p class="eyebrow">COMPAGNON · WINDOWS</p>
 <h1 id="companion-title">Obtenir le compagnon <em>Guilded.</em></h1>
-<p>Une petite application Windows gratuite qui envoie les données enregistrées de votre addon à Discord et au site, et rapporte les classements dans le jeu.</p>
-<div class="actions"><a class="button" href="{{COMPANION_DIRECT_URL}}">Télécharger pour Windows <span aria-hidden="true">↓</span></a><a class="button secondary" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store <span aria-hidden="true">↗</span></a></div>
-<p class="micro">Gratuit · Windows 10 et 11 · environ 120 Mo · se met à jour tout seul</p>
+<p>Une petite application Windows gratuite qui envoie les données enregistrées de votre addon à Discord et au site, et, une fois connecté avec Discord, rapporte les classements dans le jeu.</p>
+<div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommandé) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Télécharger pour Windows <span aria-hidden="true">↓</span></a></div>
+<p class="micro">Gratuit · Windows 10 et 11 · le Store d’abord : il y est affiché sous le nom <strong>Guild Sync Companion</strong> · téléchargement direct d’environ 120 Mo · se met à jour tout seul</p>
 </section>
 
-<h2 id="android">Application Android (préversion)</h2>
+<h2 id="android">Application Android</h2>
 
-<div class="actions"><a class="button" href="{{ANDROID_APK_URL}}">Télécharger pour Android <span aria-hidden="true">↓</span></a><a class="button secondary" href="{{ANDROID_RELEASE_URL}}">GitHub <span aria-hidden="true">↗</span></a></div>
+{{PLAY_BADGE}}
 
-Une **préversion** gratuite de l’application mobile Guilded pour Android : consultez le roster de raid de votre guilde, les réserves, la liste de souhaits de butin et les classements, et recevez des rappels de raid. C’est une préversion installée hors boutique, version {{ANDROID_VERSION}}, pas encore offerte à tous sur Google Play (elle y est en test fermé). Après avoir ouvert le fichier, Android vous demande d’autoriser l’installation depuis votre navigateur : autorisez-le une fois, puis installez. L’application vous avertit quand une version plus récente est prête et met son contenu à jour d’elle-même.
+L’application mobile gratuite de Guilded : consultez le roster de raid de votre guilde, les réserves, la liste de souhaits de butin et les classements, et recevez des rappels de raid. Installez-la à partir de Google Play, ouvrez **Guilded** et connectez-vous avec Discord. L’iPhone n’est pas encore pris en charge.
 
-**Installez-la sur votre téléphone en trois touches :**
-
-1. Touchez **Télécharger pour Android** (environ 74 Mo). Si votre navigateur le demande, conservez le fichier.
-2. Ouvrez le fichier téléchargé. Android demande une fois d’**autoriser les installations depuis votre navigateur** : autorisez-le, puis touchez **Installer**.
-3. Ouvrez **Guilded** et connectez-vous avec Discord.
-
-Si Android indique que l’application ne peut pas s’installer à cause d’une ancienne version de Guilded, **désinstallez d’abord l’ancienne application Guilded**, puis réinstallez. Version {{ANDROID_VERSION}} (préversion). La copie GitHub d’une ancienne version reste sur la [page de version]({{ANDROID_RELEASE_URL}}).
-
-SHA-256 du fichier : `{{ANDROID_SHA256}}`. Vous pouvez le comparer à la somme de contrôle affichée par un outil de hachage avant d’installer.
+Si vous avez installé une ancienne application Guilded à partir de ce site, **désinstallez-la d’abord**, puis installez-la à partir de Google Play.
 
 ## En ai-je besoin ?
 
@@ -32,11 +24,11 @@ Le compagnon fonctionne **sous Windows seulement**. Il n’existe pas de version
 
 ## Synchroniser avec Discord en 3 étapes
 
-1. **Téléchargez.** [Télécharger pour Windows]({{COMPANION_DIRECT_URL}}), ou cherchez **Guild Sync Companion** dans le Microsoft Store (le Store liste le compagnon sous ce nom). Le lien donne toujours la version la plus récente.
-2. **Lancez-le.** Ouvrez le fichier téléchargé. Windows peut indiquer qu’il « a protégé votre PC » : choisissez **Informations complémentaires → Exécuter quand même** (l’installateur est gratuit et n’est pas signé). Il n’y a rien à choisir : il s’installe et ouvre le compagnon tout seul.
+1. **Procurez-vous-le, le Store d’abord.** [Installez-le à partir du Microsoft Store](https://apps.microsoft.com/detail/9N680XX3QFL9), où il est affiché sous le nom **Guild Sync Companion** : il est signé par le Store, donc Windows n’affiche aucun avertissement. Pas de Store sur ce PC ? [Télécharger pour Windows]({{COMPANION_DIRECT_URL}}) ; ce lien donne toujours la version la plus récente.
+2. **Lancez-le.** Ouvrez l’application (ou le fichier téléchargé). Pour le téléchargement direct seulement, Windows peut indiquer qu’il « a protégé votre PC » : choisissez **Informations complémentaires → Exécuter quand même** (l’installateur est gratuit et n’est pas signé). Il n’y a rien à choisir : il s’installe et ouvre le compagnon tout seul.
 3. **Laissez-le ouvert.** Il démarre avec Windows et reste dans la zone de notification. Le compagnon trouve World of Warcraft sur n’importe quel disque, installe ou met à jour l’addon Guilded et choisit le serveur Discord de votre guilde d’après votre guilde en jeu. Après votre prochain `/reload` dans WoW (ou à la déconnexion), il synchronise tout seul.
 
-**La connexion avec Discord est facultative.** Tant que vous ne vous connectez pas, vos personnages sont affichés comme signalés par votre PC ; appuyez sur **Se connecter avec Discord** dans le compagnon pour les confirmer et débloquer les messages Discord.
+**La connexion avec Discord est facultative.** Tant que vous ne vous connectez pas, vos personnages sont affichés comme signalés par votre PC ; appuyez sur **Se connecter avec Discord** dans le compagnon pour les confirmer et débloquer les messages Discord. Vos donjons, votre JcJ en monde ouvert, vos duels et vos jalons comptent dès la première synchronisation ; les badges et les annonces de hauts faits arrivent une fois connecté. **Les classements en jeu exigent aussi la connexion :** sans elle, vos données partent, mais rien ne revient de Discord dans le jeu.
 
 C’est tout. Le compagnon **se met à jour tout seul** : les nouvelles versions se téléchargent en arrière-plan et s’installent quand vous le quittez ou le redémarrez, ou tout de suite avec **Mettre à jour** dans sa fenêtre.
 

@@ -76,7 +76,8 @@ function accountLine({ config, state, problems, me = null }) {
     const name = me?.account?.displayName || me?.account?.username || null;
     return line("account", "ok", name ? ["{0} (Discord)", name] : ["Signed in with Discord"], null, { action: "sign-in-switch", label: "Switch account" });
   }
-  if (device) return line("account", "ok", ["This PC, not signed in"], state.device?.server ? ["Syncing to {0}.", state.device.server] : null, { action: "sign-in", label: "Sign in with Discord" });
+  // Without a sign-in the data goes out but nothing comes back into the game: said here, before anyone waits for it.
+  if (device) return line("account", "ok", ["This PC, not signed in"], state.device?.server ? ["Syncing to {0}. In-game standings need the Discord sign-in.", state.device.server] : ["In-game standings need the Discord sign-in."], { action: "sign-in", label: "Sign in with Discord" });
   // Setting itself up (zero-setup, no sign-in needed); failed or switched off: sign in.
   const settingUp = config.wowEnabled !== false && !config.personal && config.zeroSetupOff !== true && state.device?.status !== "unsupported" && !(state.zeroSetupFailures > 0);
   if (settingUp) return line("account", "busy", ["Setting this PC up…"], null);

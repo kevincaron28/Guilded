@@ -1,7 +1,7 @@
 {
   "name": "guilded-companion",
   "productName": "Guilded Companion",
-  "version": "9.5.9",
+  "version": "9.5.12",
   "description": "Your guild, connected. World of Warcraft sync and Path of Exile 2 mapping.",
   "main": "entry.cjs",
   "private": true,
@@ -53,7 +53,10 @@
       "store-decrypt.cjs",
       "store-startup.cjs",
       "run-log.cjs",
-      "selftest.cjs"
+      "selftest.cjs",
+      "saved-backups.cjs",
+      "release-signature.cjs",
+      "release-keys.cjs"
     ],
     "extraResources": [
       {

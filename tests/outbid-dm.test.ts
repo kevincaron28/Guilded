@@ -3,6 +3,7 @@ import { createLootService } from "../src/services/loot.js";
 
 function service(bids: { memberId: string; amount: number; createdAt: Date }[], members: Record<string, { discordUserId: string; isTest: boolean }>) {
   const tx = {
+    $executeRaw: async () => 0,
     auction: { findUnique: vi.fn().mockResolvedValue({ id: "a", guildId: "g", itemName: "Ashkandi", status: "ACTIVE", closesAt: new Date(Date.now() + 60_000), minimumBid: 10, bidIncrement: 5, bids }) },
     member: { findUnique: vi.fn(async ({ where }) => where.id === "bidder" ? { id: "bidder", guildId: "g" } : members[where.id] ?? null) },
     auctionBid: { upsert: vi.fn(async ({ create }) => ({ id: "b", ...create })) }

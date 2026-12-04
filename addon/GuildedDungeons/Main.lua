@@ -68,6 +68,7 @@ frame:SetScript("OnEvent", function()
     -- Who this SavedVariables file belongs to, for the companion's personal upload (Shim.lua; nothing when Guilded is loaded).
     if not ns.captureCharacter() then return end
     local db = ns.getDb()
+    ns.util.trialNotice(db) -- once; with Guilded loaded, Guilded says it instead (captureCharacter returned above)
     local identity = ns.compat.identity()
     -- One account SavedVariables file can be used by many alts. Never show the
     -- last synced character's public score as the newly logged-in character's.

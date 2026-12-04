@@ -2,14 +2,9 @@
   "verifiedAt": "2026-11-17",
   "mobile": {
     "android": {
-      "version": "0.2.0",
-      "build": "preview 2 (versionCode 2)",
-      "stage": "preview",
-      "apkUrl": "https://guilded.kcaron.top/downloads/Guilded-Android.apk",
-      "mirrorUrl": "https://dl.kcaron.top/Guilded-Android.apk",
-      "releaseUrl": "https://github.com/kevincaron28/Guilded/releases/tag/mobile-v0.2.0-preview",
-      "size": 77082979,
-      "sha256": "2c4122fb50bd55acf3662f269c7e974fb758e0f283f231ee9a9f2acdb1643be3"
+      "stage": "production",
+      "storeUrl": "https://play.google.com/store/apps/details?id=top.kcaron.guilded",
+      "testingUrl": "https://play.google.com/apps/testing/top.kcaron.guilded"
     },
     "ads": {
       "android": "on"
@@ -17,37 +12,42 @@
   },
   "guilded": {
     "github": {
-      "version": "9.5.9",
+      "version": "9.5.12",
       "stage": "release",
-      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.9"
+      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.12"
     },
     "curseforge": {
-      "version": "9.5.9",
+      "version": "9.5.11",
       "stage": "release",
       "url": "https://www.curseforge.com/wow/addons/guilded",
       "editions": {
         "forever": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/9933989",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/9933991"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10020896",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10020899"
         }
       }
     },
     "companionDirect": {
-      "version": "9.5.9",
+      "version": "9.5.12",
       "url": "https://github.com/kevincaron28/Guilded/releases/latest/download/Guilded.Companion.Setup.exe",
       "siteUrl": "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.exe",
-      "size": 122905274,
-      "sha256": "3dd08c38f95f0ff82083f1d38646e6701424e4e993ade5b6094acec78ac30195"
+      "size": 122918085,
+      "sha256": "47016584cb078e2ad20d1c733b687abb407d2945cdcf8d10d0942dba0e19182d"
     },
     "addonZips": {
-      "Guilded-v9.5.9-forever.zip": "9ca2963f47d9b1e108fd09f953e535eb9a60afea5e5caa05221a39e5d6b1a7a2",
-      "GuildedDungeons-v9.5.9-forever.zip": "bab458cc4b6947207646ad14419e780697e21c58c058373dfa7f9226336933e1"
+      "Guilded-v9.5.12-forever.zip": "064413eefd331501c14c7491d0e19991c4deeaa7b78b71da5cafa496545d7cbe",
+      "GuildedDungeons-v9.5.12-forever.zip": "d51a657990e3652b9dea79180abcf308afc2389aea81d6ffd95364233dd632c4"
     },
     "microsoftStore": {
-      "version": "9.4.1",
-      "packageVersion": "9.4.1.0",
+      "version": "9.5.9",
+      "packageVersion": "9.5.9.0",
       "url": "https://apps.microsoft.com/detail/9N680XX3QFL9",
-      "verifiedAt": "2026-11-18"
+      "verifiedAt": "2026-12-04"
+    },
+    "signature": {
+      "alg": "ed25519",
+      "keyId": "78a54941ce4398df",
+      "value": "m4L7DE2d2EW/0nD/ewfYi1lYY2HXBiwlaLIwj6HJ+hC9JbVZIWXyr3L2D1ux5HYLrhcmNXd5NmVxqZUDJCXhDQ=="
     }
   }
 }

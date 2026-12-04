@@ -50,3 +50,12 @@ describe("/dungeon records switches for officers", () => {
     expect(update).not.toHaveBeenCalled();
   });
 });
+
+describe("/officer dungeon announce unranked", () => {
+  it("switches unranked run posts back on", async () => {
+    const { value, reply } = interaction({ unranked: true });
+    await executeDungeon(value);
+    expect(update).toHaveBeenCalledWith({ where: { guildId: "g1" }, data: { dungeonUnrankedPosts: true } });
+    expect((reply.mock.calls[0] as unknown as [{ content: string }])[0].content).toContain("posted too");
+  });
+});

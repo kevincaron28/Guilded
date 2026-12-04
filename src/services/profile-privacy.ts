@@ -63,19 +63,35 @@ export function isHiddenPlayer(hidden: HiddenIdentity, name: string, realm: stri
   return !n.includes(" ") && (hidden.firsts.has(`${n}|${r}`) || (r === "" && hidden.names.has(`${n}|`)) || hidden.blankRealm.has(`${n}|`));
 }
 
+/**
+ * The user id standing for the officers' and owner's board hides (PublicBoardHide) in `HiddenIdentity.users`: never a Discord id (no digits only),
+ * so a `notIn` on Discord ids is unchanged by it; it only makes `isHiddenPlayer` look at the names.
+ */
+export const BOARD_HIDE_USER = "board-hide";
+
+/** The names an officer or the owner took off the public pages, as character rows (realm '' = any realm). */
+async function boardHides(db: { publicBoardHide?: Pick<PrismaClient["publicBoardHide"], "findMany"> }): Promise<{ name: string; displayName: null; realm: string }[]> {
+  if (typeof db.publicBoardHide?.findMany !== "function") return [];
+  const rows = await db.publicBoardHide.findMany({ select: { name: true, realmKey: true }, take: 50_000 }).catch(() => []);
+  return rows.map((row) => ({ name: row.name, displayName: null, realm: row.realmKey }));
+}
+
 /** `except`: one Discord user left out of the set (a person looking at their own page still sees their own name). */
-export async function loadHiddenIdentity(db: Pick<PrismaClient, "publicProfileHidden" | "character" | "webCharacter" | "deviceCharacter">, except?: string): Promise<HiddenIdentity> {
-  const rows = (await db.publicProfileHidden.findMany({ select: { discordUserId: true }, take: 50_000 })).filter((row) => row.discordUserId !== except);
-  if (!rows.length) return NOBODY_HIDDEN;
+export async function loadHiddenIdentity(db: Pick<PrismaClient, "publicProfileHidden" | "character" | "webCharacter" | "deviceCharacter"> & { publicBoardHide?: Pick<PrismaClient["publicBoardHide"], "findMany"> }, except?: string): Promise<HiddenIdentity> {
+  const [rows, board] = await Promise.all([
+    db.publicProfileHidden.findMany({ select: { discordUserId: true }, take: 50_000 }).then((found) => found.filter((row) => row.discordUserId !== except)),
+    boardHides(db)
+  ]);
+  if (!rows.length && !board.length) return NOBODY_HIDDEN;
   const ids = rows.map((row) => row.discordUserId);
-  const [guild, web, device] = await Promise.all([
+  const [guild, web, device] = ids.length ? await Promise.all([
     db.character.findMany({ where: { member: { discordUserId: { in: ids } } }, select: { name: true, displayName: true, realm: true }, take: 100_000 }),
     db.webCharacter.findMany({ where: { account: { discordUserId: { in: ids } } }, select: { name: true, displayName: true, realm: true }, take: 100_000 }),
     // Characters an unsigned companion reported are tied to a person only once that companion was claimed by a member.
     db.deviceCharacter.findMany({ where: { device: { claimedMember: { discordUserId: { in: ids } } } }, select: { name: true, displayName: true, realm: true }, take: 100_000 })
-  ]);
+  ]) : [[], [], []];
   const keys = new Set<string>(), firsts = new Set<string>(), names = new Set<string>(), blankRealm = new Set<string>();
-  for (const row of [...guild, ...web, ...device]) {
+  for (const row of [...guild, ...web, ...device, ...board]) {
     const r = realmNorm(row.realm);
     for (const spelled of [row.name, row.displayName ?? ""]) {
       const n = norm(spelled);
@@ -86,7 +102,7 @@ export async function loadHiddenIdentity(db: Pick<PrismaClient, "publicProfileHi
       if (first && first !== n) { firsts.add(`${first}|${r}`); names.add(`${first}|`); if (!r) blankRealm.add(`${first}|`); }
     }
   }
-  return { users: new Set(ids), keys, firsts, names, blankRealm };
+  return { users: new Set(board.length ? [...ids, BOARD_HIDE_USER] : ids), keys, firsts, names, blankRealm };
 }
 
 /** The hidden set, kept for a short while and dropped with every leaderboard cache (a toggle clears it at once). */

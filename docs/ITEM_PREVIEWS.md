@@ -2,7 +2,7 @@
 
 ## Step 0 in one command (8.5)
 
-`/guilded-previews test channel:#chat-guilde` (bot owner, home server). The bot creates a TEMPORARY webhook in that
+`/guilded-previews test channel_id:<id of #chat-guilde>` (bot owner, in the owner's server: copy the channel id with right-click > Copy Channel ID). The bot creates a TEMPORARY webhook in that
 channel, posts one test embed through the same code path production uses, and deletes the webhook again. Then look at
 the channel (the embed must be there) and at WoW guild chat (it must NOT be there) and press one button:
 
@@ -44,7 +44,7 @@ until an owner enables it for a server.
   preview webhook itself. **Other bots/webhooks are deliberately not skipped**: the Blizzard relay is
   probably one, and skipping it would defeat the feature. The preview webhook's id is stored for the
   loop check.
-- Owner-only `/guilded-previews enable|disable|delete|status` (home server only, like
+- Owner-only `/guilded-previews enable|disable|delete|status` (owner's server only, `server_id` required for disable/delete/status; like
   `/guilded-season`; the `/setup` and `/config` size limit is untouched).
 
 ## What is NOT verified / not built

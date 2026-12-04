@@ -61,10 +61,10 @@ What counts, by companion mode (the bot's existing rules, `src/services/duels.ts
 
 | Duel | Companion signed in with Discord | Companion not signed in (device) | No companion on this PC |
 |---|---|---|---|
-| Guild duel (both in the guild) | Counts: the uploader is one of the two players | Not accepted from a device (as for Guilded): counts when the opponent's signed-in companion sends it | Counts when the opponent's signed-in companion sends it (the addon shares it on the guild channel) |
-| Duel with anyone else | Counts on the global ladder | **New:** counts, the device upload now sends `externalDuels` (the bot takes them since #1149; it was never sent) | Carried by a nearby player's companion (`Carry.lua`) |
+| Guild duel (both in the guild) | Counts: the uploader is one of the two players | Counts since 9.5.12 (the device upload's member lanes, sent to a bot that announces `pvp-milestones`) | Counts when the opponent's companion sends it (the addon shares it on the guild channel) |
+| Duel with anyone else | Counts on the global ladder | Counts (`externalDuels` in the device upload, since 9.5.12) | Carried by a nearby player's companion (`Carry.lua`) |
 
-The device change is additive: an older bot ignores the field, and it is the same whitelisted export the signed upload sends.
+The device upload changes came with 9.5.12 on main; Guilded Duels only adds its saved file to what the companion reads.
 
 Other companion pieces: `GuildedDuels.lua` is found by WoW detection; the installed `GuildedDuels` folder is updated together with
 Guilded like `GuildedDungeons` (only when it is installed); carried-record receipts are written to `GuildedDuels/Carry.lua`; and a
@@ -117,10 +117,10 @@ cross-addon coupling the standalone addons avoid.
 - Website: `site/editions.mjs` shows a third download card only once `site/downloads/GuildedDuels-v<version>-forever.zip` exists,
   so merging this changes nothing on the site. At the release, copy that zip to `site/downloads/` and add its hash to
   `site/releases.json` (`guilded.addonZips`), then update `tests/site-editions.test.mjs`'s download list.
-- CurseForge: the owner creates the project (name "Guilded Duels", category PvP, the text in
-  `docs/curseforge/DUELS_DESCRIPTION.md`, license PolyForm Noncommercial 1.0.0) and puts its project id in
-  `scripts/curseforge-upload.mjs` (`DUELS_PROJECT_ID`). Until then the upload script skips it.
-- The version is the product version (the .toc says 9.5.9 today); the coordinator bumps it with the others.
+- CurseForge: project 1849264 ("Guilded Duels", created by the owner on 3 December 2026; description in
+  `docs/curseforge/DUELS_DESCRIPTION.md`). `scripts/curseforge-upload.mjs` (`DUELS_PROJECT_ID`) uploads its zip with the others at
+  the next release; the first file upload is still owed.
+- The version is the product version (the .toc says 9.5.12 today); the coordinator bumps it with the others.
 
 ## Still owed
 
@@ -129,5 +129,5 @@ cross-addon coupling the standalone addons avoid.
   Guilded loaded; Guilded Dungeons and Guilded Duels together (one carrier); the addon list button.
 - A companion run on a PC with Guilded Duels alone, signed in and not signed in: the duels reach the guild and global ladders,
   `GuildedDuels/Companion.lua` is written.
-- The CurseForge project (owner), the first published zip, and the website card at the release.
+- The first CurseForge file and published zip, and the website card, at the release.
 - The "Discord ladder" view described above, if wanted.

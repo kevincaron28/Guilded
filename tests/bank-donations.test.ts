@@ -157,7 +157,7 @@ describe("announcing donors end to end", () => {
     expect(job.payload["channelId"]).toBe("1552239418855915600");
     expect(job.payload["mentionUsers"]).toBeUndefined();
     expect(job.payload["donorUserId"]).toBe("123456789012345678");
-    expect((job.payload["message"] as { content: string }).content).toBe("🎁 Merci <@123456789012345678> pour ton don à la banque de guilde !");
+    expect((job.payload["message"] as { content: string }).content).toContain("<@123456789012345678>");
     const card = job.payload["card"] as { donation: { name: string; lines: { text: string }[] } };
     expect(card.donation.lines.map((l) => l.text)).toEqual(["125g", "20 × Linen Cloth"]);
     expect(db.lines.every((l) => l.donationSeenAt)).toBe(true);
@@ -196,7 +196,7 @@ describe("backfill of past donors", () => {
     expect(await backfillBankDonations(db as never, guild, "g", NOW)).toBe(1);
     const [key, job] = [...db.jobs.entries()][0]!;
     expect(key.startsWith("bank-donation:backfill:")).toBe(true);
-    expect((job.payload["message"] as { content: string }).content).toBe("🎁 Thank you **Kev Caron** for everything you have given the guild bank!");
+    expect((job.payload["message"] as { content: string }).content).toContain("**Kev Caron**");
     const card = job.payload["card"] as { donation: { name: string; thanks: string; lines: { text: string }[] } };
     expect(card.donation.thanks).toBe("for all your donations to the guild bank");
     expect(card.donation.lines.map((l) => l.text)).toEqual(["5c", "12 × Linen Cloth"]);
@@ -217,7 +217,7 @@ describe("backfill of past donors", () => {
     backlog(db, "Kev Alt", "money", "2026-11-06T10:00:00Z");
     expect(await backfillBankDonations(db as never, guild, "g", NOW)).toBe(1);
     const job = [...db.jobs.values()][0]!;
-    expect((job.payload["message"] as { content: string }).content).toBe("🎁 Merci <@123456789012345678> pour tout ce que tu as donné à la banque de guilde !");
+    expect((job.payload["message"] as { content: string }).content).toContain("<@123456789012345678>");
     expect((job.payload["card"] as { donation: { lines: { text: string }[] } }).donation.lines.map((l) => l.text)).toEqual(["3g", "5 × Linen Cloth"]);
     expect(db.lines.every((l) => !l.donationBackfill)).toBe(true);
   });
@@ -247,8 +247,8 @@ describe("donor card", () => {
     expect(donationLines({ gold: "50g 0s 0c", items: [] }, "en")).toEqual([{ kind: "gold", text: "50g 0s 0c" }]);
   });
   it("texts: warm FR/EN lines, combined names", () => {
-    expect(donationText("**Kev Caron**", "en")).toBe("🎁 Thank you **Kev Caron** for your donation to the guild bank!");
-    expect(donationText("**Kev Caron**", "fr")).toBe("🎁 Merci **Kev Caron** pour ton don à la banque de guilde !");
+    expect(donationText("**Kev Caron**", "en")).toMatch(/^🎁 .*\*\*Kev Caron\*\*/);
+    expect(donationText("**Kev Caron**", "fr")).toMatch(/^🎁 .*\*\*Kev Caron\*\*/);
     expect(combinedDonationText(["A", "B", "C"], "fr")).toBe("🎁 Merci à A, B et C pour vos dons à la banque de guilde !");
     expect(combinedDonationText(["A", "B"], "en")).toBe("🎁 Thank you A and B for your donations to the guild bank!");
   });

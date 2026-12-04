@@ -81,13 +81,14 @@ describe("a PC with Guilded Duels alone", () => {
     expect(full.dungeonRuns ?? []).toEqual([]);
   });
 
-  it("sends the outside duel in the unsigned device upload (guild duels need a signed-in member, as for Guilded)", () => {
+  it("sends the outside duel in the unsigned device upload, and the guild duel to a bot that takes member lanes (9.5.12)", () => {
     const { full } = parseSavedFiles({ duels: duelsSaved(), duelsAt: CLOCK * 1000 }, "TestRealm");
     const body = deviceUploadBody(full);
     expect(body.guild).toEqual({ name: "Test Guild", realm: "TestRealm" });
     expect(body.characters.map((entry: { name: string }) => entry.name)).toEqual(["Tester"]);
     expect(body).toMatchObject({ externalDuels: [expect.objectContaining({ winner: "Zed", loser: "Tester", side: "loser" })] });
     expect(body).not.toHaveProperty("duelResults");
+    expect(deviceUploadBody(full, { memberLanes: true })).toMatchObject({ duelResults: [expect.objectContaining({ winner: "Tester", loser: "Bob" })] });
     // A parked guild's runs-only upload never carries duels.
     expect(deviceUploadBody(full, { runsOnly: true })).not.toHaveProperty("externalDuels");
   });

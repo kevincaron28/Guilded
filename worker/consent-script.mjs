@@ -8,10 +8,12 @@ export const CONSENT_SCRIPT = String.raw`(function () {
   var LOAD_AFTER_DECLINE = true;
   var TEXTS = { fr: {
     text: "Guilded affiche de la publicité Google pour couvrir l'hébergement. Acceptez-vous les témoins publicitaires personnalisés de Google? Refuser affiche des publicités non personnalisées; Google peut tout de même utiliser des témoins pour la mesure et la prévention de la fraude.",
-    accept: "Accepter", decline: "Refuser", change: "Choix de témoins", more: "En savoir plus", label: "Publicité et témoins"
+    accept: "Accepter", decline: "Refuser", change: "Choix de témoins", more: "En savoir plus", label: "Publicité et témoins",
+    remove: "Retirer les publicités"
   }, en: {
     text: "Guilded shows Google ads to help pay for hosting. Do you accept Google's personalised advertising cookies? Declining still shows ads, but not personalised ones; Google may still set cookies for measurement and fraud prevention.",
-    accept: "Accept", decline: "Decline", change: "Cookie choices", more: "Learn more", label: "Advertising and cookies"
+    accept: "Accept", decline: "Decline", change: "Cookie choices", more: "Learn more", label: "Advertising and cookies",
+    remove: "Remove ads"
   } };
   // The site's language: <html lang> (the Worker renders /fr/ and ?lang=fr pages in French, and site/language.js
   // sets it from ?lang or the remembered kc.language choice); the switch then sends a kc-language event.
@@ -64,18 +66,25 @@ export const CONSENT_SCRIPT = String.raw`(function () {
     function room() { if (banner && document.body.style) document.body.style.paddingBottom = (banner.offsetHeight || 0) + "px"; }
     room(); if (window.addEventListener) window.addEventListener("resize", room);
   }
-  var footerButton = null;
+  var footerButton = null, removeLink = null;
+  // "Remove ads" sits beside "Cookie choices": supporters see no ads (docs/plans/SUPPORTER_REMOVES_ADS.md). Ads never get a close
+  // button (AdSense rules); this plain link is the way out.
+  function removeHref() { return fr ? "/fr/supporter/" : "/supporter/"; }
   function footerLink() {
     var b = document.createElement("button"); b.type = "button"; b.className = "gc-link"; b.textContent = T.change;
     b.addEventListener("click", show);
     var host = document.querySelector("footer") || document.body;
-    var wrap = document.createElement("p"); wrap.appendChild(b); host.appendChild(wrap);
-    footerButton = b;
+    var wrap = document.createElement("p"); wrap.appendChild(b);
+    var r = document.createElement("a"); r.className = "gc-link gc-remove"; r.href = removeHref(); r.textContent = T.remove;
+    var dot = document.createElement("span"); dot.textContent = " · "; wrap.appendChild(dot); wrap.appendChild(r);
+    host.appendChild(wrap);
+    footerButton = b; removeLink = r;
   }
   // The page's EN/FR switch (site/language.js) changes the language without a reload: follow it.
   function relabel(language) {
     fr = language === "fr"; T = fr ? TEXTS.fr : TEXTS.en;
     if (footerButton) footerButton.textContent = T.change;
+    if (removeLink) { removeLink.textContent = T.remove; removeLink.href = removeHref(); }
     if (banner) { close(); show(); }
   }
   function start() {

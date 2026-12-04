@@ -15,6 +15,7 @@ function withBackup(): LuaSession {
       roster = { Bob = { firstSeen = "x" }, Amy = { firstSeen = "y" } },
       epgp = { Bob = { ep = 50.5, gp = 12, ledger = { { epAmount = 10, gpAmount = 0, reason = "Raid, attendance", at = "t" } } } },
       loot = { { player = "Bob", item = "Helm", cost = 30 } },
+      dungeonBoard = { updatedAt = "2026-09-26T00:00:00Z" },
       diagnostics = { { kind = "X" } }, peerRoster = { Amy = {} }, events = { 1, 2, 3 }
     }
     NS = {
@@ -57,6 +58,15 @@ describe("Backup.lua", () => {
     const payload = s.run(`local body = (${JSON.stringify(code)}):match("^QGBKP1:%x+:(.+)$"); return NS.backup.b64decode(body)`);
     expect(payload).not.toContain("diagnostics");
     expect(payload).not.toContain("peerRoster");
+    expect(payload).not.toContain("dungeonBoard");
+    expect(s.run(`return DB.dungeonBoard.updatedAt`)).toBe("2026-09-26T00:00:00Z");
+  });
+
+  it("refuses to build a code that restore would refuse as too large", () => {
+    const s = withBackup();
+    expect(s.run(`return tostring(NS.backup.maxChars)`)).toBe("4000000");
+    s.run(`NS.backup.maxChars = 100`);
+    expect(s.run(`local code, err = NS.backup.build(); return tostring(code) .. "|" .. err`)).toContain("nil|This guild's saved data is too large");
   });
 
   it("refuses damaged, foreign and other-guild codes without changing anything", () => {

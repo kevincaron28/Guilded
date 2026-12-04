@@ -56,7 +56,8 @@ import { commands } from "./commands/index.js";
 import { legacyView, resolveCommand } from "./commands/router.js";
 import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
-import { handleRaidSignupButton, handleRaidSpecSelect, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
 import { executeLoot } from "./commands/loot.js";
@@ -105,13 +106,16 @@ import { answerCandidate, answerMessage, FAQ_MODAL_PREFIX, handleFaqModal } from
 import { GROUP_ALERT_OPEN_ID, GROUP_ALERT_PREFIX, handleGroupAlertComponent, openGroupAlerts } from "./commands/group-alerts.js";
 import { runDailyRecaps, runWeeklyRecords, runWeeklyReports } from "./commands/stats.js";
 import { runAutoDecay } from "./services/auto-decay.js";
-import { executeBank, handleBankRequestButton } from "./commands/bank.js";
+import { executeBank, handleBankHoldButton, handleBankRequestButton } from "./commands/bank.js";
+import { BANK_HOLD_PREFIX } from "./services/guild-bank-hold.js";
 import { executeDeleteMyData } from "./commands/delete-my-data.js";
 import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
 import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
+import { runSetupReminders } from "./services/setup-welcome.js";
 import { announceVersionUpdates } from "./services/version-announce.js";
+import { startLineMemory } from "./services/line-memory.js";
 import { announceAvailableUpdate } from "./services/update-check.js";
 import { executeUninstall } from "./commands/uninstall.js";
 import { executeHelp } from "./commands/help.js";
@@ -142,6 +146,8 @@ import { postToLogChannel } from "./services/housekeeping.js";
 import { remindSeason2 } from "./services/season2-reminder.js";
 import { finalizeClosingSeasons } from "./services/dungeon-admin.js";
 import { executeOwnerProbes, OWNER_PROBES_COMMAND, ownerProbesCommand } from "./commands/owner-probes.js";
+import { executeOwnerRaidKills, OWNER_RAID_KILLS_COMMAND, ownerRaidKillsCommand } from "./commands/raid-kills-admin.js";
+import { executeOwnerBoards, OWNER_BOARDS_COMMAND, ownerBoardsCommand } from "./commands/public-boards-admin.js";
 import { executeOwnerPreviews, handleItemPreviewButton, OWNER_PREVIEWS_COMMAND, ownerPreviewsCommand } from "./commands/owner-previews.js";
 import { ITEM_PREVIEW_PREFIX } from "./services/item-preview-step0.js";
 import { handlePreviewMessage } from "./services/item-preview.js";
@@ -151,6 +157,7 @@ import { itemData } from "./item-data.js";
 import { withDeadline } from "./services/blizzard-items.js";
 import { botOwnerId, executeOwnerSeason, OWNER_SEASON_COMMAND, ownerSeasonCommand } from "./commands/owner-season.js";
 import { executeOwnerConsole, OWNER_CONSOLE_COMMAND, ownerConsoleCommand } from "./commands/owner-console.js";
+import { OWNER_COMMAND_NAMES, withOwnerCommands } from "./services/owner-commands.js";
 import { createOwnerConsole } from "./services/owner-console.js";
 import { consoleTools } from "./services/owner-console-tools.js";
 import { CONSOLE_PREFIX } from "./services/owner-console-model.js";
@@ -161,6 +168,7 @@ import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
 import { armoryClientFromEnv } from "./services/blizzard-armory.js";
 import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.js";
+import { syncOutsideArmory } from "./services/armory-outside.js";
 import { standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
@@ -169,6 +177,8 @@ import { handlePugComponent } from "./commands/pug-requests.js";
 import { PUG_PREFIX } from "./services/pug-discord.js";
 import { sweepPugRequests } from "./services/pug-requests.js";
 import { prismaWebStore } from "./services/web-store.js";
+import { prismaSupporterStore } from "./services/supporters.js";
+import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { publishGuildRuns } from "./services/public-runs.js";
 import { backfillPublicRunGuilds } from "./services/public-run-guild-backfill.js";
 import { keepStampsOnDisk, standingsFeed } from "./services/standings-feed.js";
@@ -501,6 +511,7 @@ client.once(Events.ClientReady, (readyClient) => {
   // per-ClientReady check is enough (safe on reconnect too: it marks each
   // guild before posting, so it won't repeat once it's caught up).
   announceVersionUpdates(readyClient).catch(reportJobError("Version announcement"));
+  startLineMemory(prisma).catch(reportJobError("Line memory"));
   // Sync health: a once-a-day developer summary in the error-log channel (hourly tick, one post a day).
   setInterval(() => void sendSyncHealthAlert(readyClient, prisma).catch(reportJobError("Sync health alert")), 60 * 60 * 1000);
   // One DM to members whose website companion stopped on 9.3.7 (owner decision, 17 Nov 2026); COMPANION_937_NOTICE=dry logs only, =off disables.
@@ -529,7 +540,9 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void statSnapshots(), 6 * 60 * 60 * 1000);
   // Blizzard Armory roster per server (services/armory-sync.ts, docs/ARMORY_SYNC.md): every 6 h (first run 9-14 min in), one guild at a time; no-op without Battle.net credentials.
   const armoryClient = armoryClientFromEnv({ BATTLENET_CLIENT_ID: config.BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET: config.BATTLENET_CLIENT_SECRET });
-  const armory = () => syncAllArmoryGuilds(prisma, armoryClient, { log: (message) => console.warn(message) }).catch(reportJobError("Armory roster sync"));
+  // Then the guilds that are not on Guilded but that Guilded met in runs and duels (services/armory-outside.ts): a few dozen per run, each at most daily.
+  const armory = () => syncAllArmoryGuilds(prisma, armoryClient, { log: (message) => console.warn(message) }).catch(reportJobError("Armory roster sync"))
+    .then(() => syncOutsideArmory(prisma, armoryClient, { log: (message) => console.warn(message) })).catch(reportJobError("Armory roster sync (guilds not on Guilded)"));
   if (armoryClient) {
     setTimeout(() => void armory(), 9 * 60 * 1000 + Math.floor(Math.random() * 5 * 60 * 1000));
     setInterval(() => void armory(), ARMORY_INTERVAL_MS + Math.floor(Math.random() * 10 * 60 * 1000));
@@ -609,7 +622,11 @@ client.once(Events.ClientReady, (readyClient) => {
   };
   void recurring();
   setInterval(() => void recurring(), 5 * 60_000);
-  const raidReminderRun = noOverlap(() => runRaidReminders(readyClient, prisma));
+  // The channel reminder, then the private "Remind me" messages members asked for on the signup post.
+  const raidReminderRun = noOverlap(async () => {
+    await runRaidReminders(readyClient, prisma).catch(reportJobError("Raid reminder check"));
+    await runRaidDmReminders(readyClient, prisma).catch(reportJobError("Raid Remind me messages"));
+  });
   const raidNudgeRun = noOverlap(() => runRaidNudges(readyClient, prisma));
   const auctionCloseRun = noOverlap(() => runAuctionAutoClose(readyClient, prisma));
   // A weekly raid nobody ended still gets its next week posted.
@@ -665,36 +682,45 @@ client.once(Events.ClientReady, (readyClient) => {
     eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => withReportContext({ guildId: guild.id, guildName: guild.name, operation: "raid-signup.repair" }, () => forEachGuildScope(prisma, guild.id, () => repairCoreRaids(guild))), perGuild("Raid signup repair", "raid-signup.repair"))
       .catch(reportJobError("Raid signup repair")).finally(() => { repairing = false; });
   }, 5 * 60 * 1000);
-  // Weekly guild report (if enabled): checked hourly.
-  setInterval(() => {
+  // The hourly jobs run a few minutes after start and then every hour: several deploys a day used to push the first run
+  // back each time, so a raid night check could be late or skipped. Each job keeps its own "once" guard (a stored date or
+  // claim), so running again after a restart repeats nothing.
+  const hourly = noOverlap(async () => {
+    const jobs: Promise<unknown>[] = [];
     // Retry failed approval DMs without querying Postgres or resending delivered requests.
     for (const guild of readyClient.guilds.cache.values()) {
-      if (!hostedPilot.allows(guild.id)) void pilotRequests.request(guild).catch(reportJobError("Pilot approval DM", { guildId: guild.id, guildName: guild.name }));
+      if (!hostedPilot.allows(guild.id)) jobs.push(pilotRequests.request(guild).catch(reportJobError("Pilot approval DM", { guildId: guild.id, guildName: guild.name })));
     }
     // Lite servers nobody used for 30 days are told, then left 7 days later.
-    pilotRequests.sweepIdle().catch(reportJobError("Idle Lite servers"));
+    jobs.push(pilotRequests.sweepIdle().catch(reportJobError("Idle Lite servers")));
     // Set-up, active Lite servers are approved by themselves when HOSTED_AUTO_APPROVE_DAYS is set.
-    pilotRequests.sweepAutoApprove().catch(reportJobError("Automatic Lite approval"));
+    jobs.push(pilotRequests.sweepAutoApprove().catch(reportJobError("Automatic Lite approval")));
     // The owner console's optional daily digest (off unless the owner turned it on).
-    ownerConsole.digestTick().catch(reportJobError("Owner console digest"));
+    jobs.push(ownerConsole.digestTick().catch(reportJobError("Owner console digest")));
     // Re-evaluate snapshot age even when nobody clicks a signup or uploads new gear.
-    eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => withReportContext({ guildId: guild.id, guildName: guild.name, operation: "character-display.refresh" }, () => forEachGuildScope(prisma, guild.id, async () => {
+    jobs.push(eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => withReportContext({ guildId: guild.id, guildName: guild.name, operation: "character-display.refresh" }, () => forEachGuildScope(prisma, guild.id, async () => {
       const record = await guildService.ensureGuild(guild.id, guild.name);
       await queueCharacterDisplayRefresh(prisma, record.id);
-    })), perGuild("Character display refresh", "character-display.refresh")).catch(reportJobError("Character display refresh"));
-    runWeeklyReports(readyClient).catch(reportJobError("Weekly report check"));
+    })), perGuild("Character display refresh", "character-display.refresh")).catch(reportJobError("Character display refresh")));
+    jobs.push(runWeeklyReports(readyClient).catch(reportJobError("Weekly report check")));
     // 9.1: the daily recap card, once per server day (on by default, officers switch it off with /officer reports posts recap-posts:false).
-    runDailyRecaps(readyClient).catch(reportJobError("Daily recap check"));
+    jobs.push(runDailyRecaps(readyClient).catch(reportJobError("Daily recap check")));
     // The weekly records card: opt-in per server (officers: /officer reports posts records-posts:true).
-    runWeeklyRecords(readyClient).catch(reportJobError("Weekly records check"));
+    jobs.push(runWeeklyRecords(readyClient).catch(reportJobError("Weekly records check")));
     // 9.1: the raid night check card, once per planned raid about four hours before it starts (officers switch it off).
-    runRaidNightChecks(readyClient, prisma, pilotGuildScope).catch(reportJobError("Raid night check"));
+    jobs.push(runRaidNightChecks(readyClient, prisma, pilotGuildScope).catch(reportJobError("Raid night check")));
     // Automatic EPGP decay after each weekly reset (guilds that turned it on).
-    runAutoDecay(prisma).catch(reportJobError("Automatic decay"));
+    jobs.push(runAutoDecay(prisma).catch(reportJobError("Automatic decay")));
     // One private reminder to new members who have not finished onboarding (guilds that turned it on).
-    runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders"));
-    runGameReminders(readyClient).catch(reportJobError("Game reminders"));
-  }, 60 * 60 * 1000);
+    jobs.push(runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders")));
+    jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
+    // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
+    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
+    await Promise.all(jobs);
+  });
+  const runHourly = () => void hourly().catch(reportJobError("Hourly jobs"));
+  setTimeout(runHourly, 3 * 60_000);
+  setInterval(runHourly, 60 * 60 * 1000);
 });
 
 // Bot just added to a server: point whoever invited it at /setup.
@@ -840,8 +866,7 @@ client.on(Events.InteractionCreate, async interaction => {
     const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
-    const ownerCommands = ["guilded-season", OWNER_PREVIEWS_COMMAND, OWNER_PROBES_COMMAND, OWNER_CONSOLE_COMMAND];
-    const globalCommand = ("commandName" in interaction && ownerCommands.includes(interaction.commandName))
+    const globalCommand = ("commandName" in interaction && (OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName))
       || ((interaction.isChatInputCommand() || interaction.isAutocomplete()) && serverWideCommand(commands, interaction)) || skipsGuildScope(interaction);
     const scope = interaction.guildId && hostedPilot.allows(interaction.guildId) && !globalCommand && !globalButton
       ? ("customId" in interaction ? await entityGuildScope(prisma, interaction.guildId, interaction.customId) : null)
@@ -1058,6 +1083,10 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     await handleBankRequestButton(interaction).catch((error: unknown) => reportInteractionError("Bank request button", interaction, error));
     return;
   }
+  if (interaction.isButton() && interaction.customId.startsWith(BANK_HOLD_PREFIX)) {
+    await handleBankHoldButton(interaction).catch((error: unknown) => reportInteractionError("Bank upload review button", interaction, error));
+    return;
+  }
   if (interaction.isButton() && interaction.customId.startsWith(OFFER_PREFIX)) {
     await handleOfferButton(interaction).catch((error: unknown) => reportInteractionError("Craft offer button", interaction, error));
     return;
@@ -1177,6 +1206,28 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith(RAID_PREF_PREFIX)) {
+    try {
+      await handleRaidPrefSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Raid class and role choice", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not save your class and role.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith(RAID_CLASS_PREFIX)) {
+    try {
+      await handleRaidClassSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Raid class choice", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not save your class.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith(RAID_SPEC_PREFIX)) {
     try {
       await handleRaidSpecSelect(interaction);
@@ -1236,11 +1287,19 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
   }
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName === OWNER_CONSOLE_COMMAND) {
-    await executeOwnerConsole(interaction, ownerConsole, () => botOwnerId(client)).catch((error: unknown) => replyWithCommandError(interaction, error));
+    await executeOwnerConsole(interaction, ownerConsole, () => botOwnerId(client), prismaSupporterStore(prisma), supporterCodeTools(prisma)).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
   }
   if (interaction.commandName === OWNER_PREVIEWS_COMMAND) {
     await executeOwnerPreviews(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
+    return;
+  }
+  if (interaction.commandName === OWNER_BOARDS_COMMAND) {
+    await executeOwnerBoards(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
+    return;
+  }
+  if (interaction.commandName === OWNER_RAID_KILLS_COMMAND) {
+    await executeOwnerRaidKills(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
   }
   if (interaction.commandName === OWNER_PROBES_COMMAND) {
@@ -1270,10 +1329,13 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
 }
 
 // Replaces the server's whole command list: the full set, or Guilded Lite's (commands/lite.ts).
-// The bot owner's /guilded-season exists only in the home server (DISCORD_GUILD_ID).
-async function registerCommands(guildId: string, body: unknown[] = commands.map((command) => command.toJSON())): Promise<void> {
+// The bot owner's commands exist only in the owner's own server (OWNER_CONSOLE_GUILD_ID, services/owner-commands.ts),
+// never in a guild's community: registering here also removes them from any server that had them before.
+const ownerCommandJson = () => [ownerSeasonCommand, ownerPreviewsCommand, ownerProbesCommand, ownerRaidKillsCommand, ownerBoardsCommand, ownerConsoleCommand].map((command) => command.toJSON());
+async function registerCommands(guildId: string, body: unknown[] | null = commands.map((command) => command.toJSON())): Promise<void> {
+  const full = withOwnerCommands(guildId, body, config.OWNER_CONSOLE_GUILD_ID, ownerCommandJson());
+  if (!full) return;
   const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
-  const full = [...body, ...(guildId === config.DISCORD_GUILD_ID ? [ownerSeasonCommand.toJSON(), ownerPreviewsCommand.toJSON(), ownerProbesCommand.toJSON()] : []), ...(guildId === config.OWNER_CONSOLE_GUILD_ID ? [ownerConsoleCommand.toJSON()] : [])];
   await rest.put(Routes.applicationGuildCommands(config.DISCORD_CLIENT_ID, guildId), { body: full });
 }
 
@@ -1284,7 +1346,7 @@ async function registerCommandsEverywhere(): Promise<void> {
   const guildIds = new Set<string>([config.DISCORD_GUILD_ID, config.OWNER_CONSOLE_GUILD_ID, ...client.guilds.cache.keys()]);
   for (const guildId of guildIds) {
     const body = commandSetFor(hostedPilot.tier(guildId), commands);
-    if (!body) continue;
+    if (!body && guildId !== config.OWNER_CONSOLE_GUILD_ID) continue;
     await registerCommands(guildId, body).catch((error: unknown) => {
       console.warn(`Command registration failed for guild ${guildId}`, error);
       commandRegistration.failed(guildId, error);
@@ -1296,7 +1358,7 @@ async function registerCommandsEverywhere(): Promise<void> {
 
 const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals,
   liteLimit: config.HOSTED_LITE_LIMIT, replaceLite: replacePilotLite,
-  activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild); },
+  activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild, false, false); },
   demote: async guild => { const lite = commandSetFor("lite", commands); if (lite) await registerCommands(guild.id, lite).catch(reportJobError("Registering Lite commands after demotion", { guildId: guild.id, guildName: guild.name })); },
   welcome: guild => welcomeApprovedOwner(client, guild), warnIdle: guild => warnIdleLite(client, guild),
   autoApprove: { days: config.HOSTED_AUTO_APPROVE_DAYS, members: config.HOSTED_AUTO_APPROVE_MEMBERS,

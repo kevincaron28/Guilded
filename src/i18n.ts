@@ -42,6 +42,12 @@ const STRINGS = {
   "signup.dpsSplit": { en: "{melee} melee · {ranged} ranged", fr: "{melee} mêlée · {ranged} distance" },
   "signup.specPrompt": { en: "Playing a different spec for this raid?", fr: "Tu joues une autre spé pour ce raid?" },
   "signup.specCurrent": { en: "Current spec ({spec})", fr: "Spé actuelle ({spec})" },
+  "signup.specNone": { en: "No spec chosen", fr: "Aucune spé choisie" },
+  "signup.classPrompt": { en: "Which class do you play?", fr: "Tu joues quelle classe?" },
+  "reply.pickClass": { en: "Pick your class below so the raid leader sees it.", fr: "Choisis ta classe ci-dessous pour que le chef de raid la voie." },
+  "reply.classSaved": { en: "Class saved: **{className}**. It is used until you link a character (/character link).", fr: "Classe enregistrée : **{className}**. Elle sert jusqu'à ce que tu lies un personnage (/character link)." },
+  "reply.classWaitlisted": { en: "{kind} spots are full for this raid, so you are on the waitlist.", fr: "Les places {kind} sont pleines pour ce raid : tu es sur la liste d'attente." },
+  "reply.hasCharacter": { en: "You have a saved character now, so its class is used.", fr: "Tu as maintenant un personnage enregistré : sa classe est utilisée." },
   "reply.specSaved": { en: "Spec for this raid: **{spec}** ({kind}).", fr: "Spé pour ce raid : **{spec}** ({kind})." },
   "reply.specCleared": { en: "Back to your character's current spec.", fr: "Retour à la spé actuelle de ton personnage." },
   "reply.kindFull": { en: "{kind} spots are full for this raid, so your spec was not changed.", fr: "Les places {kind} sont pleines pour ce raid : ton spé n’a pas changé." },
@@ -84,6 +90,24 @@ const STRINGS = {
   "signup.closes": { en: "Signups close", fr: "Fin des inscriptions" },
   "signup.lateLegend": { en: "⏰ arriving late", fr: "⏰ arrivera en retard" },
   "button.late": { en: "⏰ Late", fr: "⏰ En retard" },
+  "button.classRole": { en: "🎭 Class & role", fr: "🎭 Classe et rôle" },
+  "button.remindMe": { en: "🔔 Remind me", fr: "🔔 Me rappeler" },
+  "signup.rolePrompt": { en: "Your raid role", fr: "Ton rôle en raid" },
+  "reply.classRoleIntro": { en: "Pick your class and raid role. Guilded remembers them for your next raids.", fr: "Choisis ta classe et ton rôle en raid. Guilded s'en souvient pour tes prochains raids." },
+  "reply.roleIntro": { en: "Your class comes from **{character}** ({className}). Pick your raid role: Guilded remembers it for your next raids.", fr: "Ta classe vient de **{character}** ({className}). Choisis ton rôle en raid : Guilded s'en souvient pour tes prochains raids." },
+  "reply.roleSaved": { en: "Raid role saved: **{role}**. It is your default for the next raids.", fr: "Rôle en raid enregistré : **{role}**. C'est ton choix par défaut pour les prochains raids." },
+  "reply.roleMoved": { en: "Your sign-up for this raid is now **{role}**.", fr: "Ton inscription à ce raid est maintenant **{role}**." },
+  "reply.roleWaitlisted": { en: "**{role}** spots are full for this raid, so you are on the waitlist.", fr: "Les places **{role}** sont pleines pour ce raid : tu es sur la liste d'attente." },
+  "reply.roleClosed": { en: "Sign-ups are locked for this raid: your sign-up keeps its role.", fr: "Les inscriptions à ce raid sont verrouillées : ton inscription garde son rôle." },
+  "reply.classOnlySaved": { en: "Class saved: **{className}**.", fr: "Classe enregistrée : **{className}**." },
+  "reply.buttonOff": { en: "Officers turned this button off on this server.", fr: "Les officiers ont désactivé ce bouton sur ce serveur." },
+  "reply.remindOn": { en: "🔔 I'll send you a private message {minutes} minutes before **{raid}** starts. Click Remind me again to cancel.", fr: "🔔 Je t'enverrai un message privé {minutes} minutes avant le début de **{raid}**. Clique encore sur Me rappeler pour annuler." },
+  "reply.remindOff": { en: "🔕 Reminder cancelled for **{raid}**.", fr: "🔕 Rappel annulé pour **{raid}**." },
+  "reply.remindSent": { en: "Your reminder for **{raid}** was already sent.", fr: "Ton rappel pour **{raid}** a déjà été envoyé." },
+  "reply.remindClosed": { en: "This raid has started or is no longer planned: no reminder needed.", fr: "Ce raid a commencé ou n'est plus prévu : pas besoin de rappel." },
+  "dm.raidReminder": { en: "⏰ **{raid}** starts {when} on **{guild}**.", fr: "⏰ **{raid}** commence {when} sur **{guild}**." },
+  "dm.raidReminderLink": { en: "Sign-up post: {link}", fr: "Message d'inscription : {link}" },
+  "dm.raidReminderNotSigned": { en: "You have not signed up yet.", fr: "Tu n'es pas encore inscrit." },
   "reply.late": { en: "Marked as **late**. Click Late again to undo.", fr: "Noté **en retard**. Clique En retard de nouveau pour annuler." },
   "reply.notLate": { en: "You're no longer marked late.", fr: "Tu n'es plus noté en retard." },
   "reply.lateNeedsSignup": { en: "Pick a role first, then click Late.", fr: "Choisis d'abord un rôle, puis clique En retard." },
@@ -269,10 +293,6 @@ const STRINGS = {
   "invite.notify.wrongFaction": {
     en: "**{name}** seems to be on the other faction: this guild is **{faction}**, and a guild can only invite characters of its own faction. Please ask again with a **{faction}** character.",
     fr: "**{name}** semble être de l'autre faction : cette guilde est **{faction}**, et une guilde ne peut inviter que des personnages de sa propre faction. Redemande avec un personnage **{faction}**."
-  },
-  "invite.done.note": {
-    en: "✅ **{name}** joined the guild. Welcome!",
-    fr: "✅ **{name}** a rejoint la guilde. Bienvenue!"
   },
   "invite.notify.role": {
     en: "{role} — **{name}** is asking for a guild invite. Nobody who can invite is known to be online in game right now.",
@@ -612,8 +632,6 @@ const STRINGS = {
   "dungeon.post.records": { en: "Records", fr: "Records" },
   "dungeon.post.achievements": { en: "🎖️ Achievements", fr: "🎖️ Hauts faits" },
   "dungeon.player.achievements": { en: "Achievements", fr: "Hauts faits" },
-  "dungeon.post.guildRecord": { en: "🏆 New guild record in **{dungeon}**: {before} → **{now}**", fr: "🏆 Nouveau record de guilde dans **{dungeon}** : {before} → **{now}**" },
-  "dungeon.post.personal": { en: "⭐ Personal best in {dungeon}: {names}", fr: "⭐ Record personnel dans {dungeon} : {names}" },
   "dungeon.post.footer": { en: "/dungeon leaderboard · /dungeon records", fr: "/dungeon leaderboard · /dungeon records" }
 } satisfies Record<string, Record<Lang, string>>;
 

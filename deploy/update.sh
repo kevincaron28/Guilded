@@ -152,6 +152,28 @@ if ! cmp -s "$APP/deploy/guilded.service" "$UNIT"; then
   fi
 fi
 
+# Old companion installers in /var/lib/guilded/downloads are pruned by a path unit whenever the folder
+# changes (deploy/prune-downloads.sh keeps the three newest), so every release upload cleans up by itself.
+# Housekeeping only: a failure here is reported and never stops the deploy.
+PRUNE_UNITS_CHANGED=0
+for PRUNE_UNIT in guilded-prune-downloads.service guilded-prune-downloads.path; do
+  if ! cmp -s "$APP/deploy/$PRUNE_UNIT" "/etc/systemd/system/$PRUNE_UNIT"; then
+    if install -m 644 "$APP/deploy/$PRUNE_UNIT" "/etc/systemd/system/$PRUNE_UNIT"; then
+      PRUNE_UNITS_CHANGED=1
+    else
+      echo "Could not install $PRUNE_UNIT; old installers are not pruned automatically."
+    fi
+  fi
+done
+if [ "$PRUNE_UNITS_CHANGED" = 1 ]; then
+  say "Installer pruning unit changed"
+  if systemctl daemon-reload && systemctl enable --now guilded-prune-downloads.path; then
+    systemctl start guilded-prune-downloads.service || echo "The first installer prune failed: sudo journalctl -u guilded-prune-downloads -n 20"
+  else
+    echo "Could not enable guilded-prune-downloads.path; old installers are not pruned automatically."
+  fi
+fi
+
 # The Caddy config is the repository's deploy/Caddyfile with this server's hostname filled in.
 # Only a file setup-server.sh installed (it keeps that line) with a single site is replaced;
 # anything else was edited by hand and is left alone. Validated first, the old one kept.
@@ -198,7 +220,7 @@ systemctl restart guilded
 PORT="$(grep -E '^COMPANION_API_PORT=' "$APP/.env.local" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '"' || true)"
 PORT="${PORT:-8787}"
 health_commands() {
-  curl -fsS "http://127.0.0.1:$PORT/health" 2>/dev/null \
+  curl -sS --max-time 10 "http://127.0.0.1:$PORT/health" 2>/dev/null \
     | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commands??"unknown"))}catch{process.stdout.write("unknown")}})' \
     || echo unknown
 }
@@ -221,12 +243,13 @@ for i in $(seq 1 40); do
       failed)
         say "Discord refused the new slash commands"
         echo "The bot is running, but members still see the previous commands."
-        journalctl -u guilded -n 300 --no-pager | grep -A4 'Command registration failed' | tail -20 || true
+        # Everything since this deploy stopped the old bot; a busy log pushes the line out of any fixed line count.
+        journalctl -u guilded --since "@$STOPPED_AT" --no-pager | grep -A8 'Command registration failed' | tail -40 || true
         echo "Fix the command definition (the error above names it), then deploy again."
         exit 2 ;;
       pending)
         say "Command registration did not finish within 90 seconds"
-        echo "Check: sudo journalctl -u guilded -n 200 | grep 'Command registration'"
+        echo "Check: sudo journalctl -u guilded --since '10 minutes ago' | grep 'Command registration'"
         exit 2 ;;
       *) echo "This bot version does not report command registration on /health." ;;
     esac
@@ -236,7 +259,9 @@ for i in $(seq 1 40); do
   sleep 1
 done
 
-say "The bot did not answer within 40 seconds"
+say "The bot did not answer healthy within 40 seconds"
+curl -sS --max-time 10 "http://127.0.0.1:$PORT/health" || true
+echo
 journalctl -u guilded -n 30 --no-pager || true
 echo
 echo "The last lines above usually say why (a missing setting in .env.local, a database error)."

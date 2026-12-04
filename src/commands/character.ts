@@ -21,6 +21,8 @@ import { addRaceSubcommand, executeRace } from "./race.js";
 import { characterPanel } from "../services/character-panel.js";
 import { isProfileHidden, privacyReply, setProfileHidden } from "../services/profile-privacy.js";
 import { bankPrivacyReply, isBankDonationHidden, setBankDonationHidden } from "../services/bank-donor-privacy.js";
+import { redeemCode, redeemReply } from "../services/supporter-codes.js";
+import { supporterCodeTools } from "../services/supporter-codes-live.js";
 import { isHoldingMember, officerMoveCharacter, WITH_DETACHED, DETACHED } from "../services/character-move.js";
 
 // One line for the claim and unlink replies so members find the panel (both languages: the replies themselves are English).
@@ -77,6 +79,11 @@ export const characterCommand = new SlashCommandBuilder()
   .addSubcommand((subcommand) => subcommand
     .setName("list")
     .setDescription("Your characters: link, set main, unlink."))
+  // Supporter gift codes (services/supporter-codes.ts): under /character to keep the top-level command count.
+  .addSubcommand((subcommand) => subcommand
+    .setName("supporter")
+    .setDescription("Redeem a supporter code: no ads")
+    .addStringOption((option) => option.setName("code").setDescription("The code, GLD-XXXX-XXXX").setRequired(true).setMaxLength(20)))
   .addSubcommand((subcommand) => addRaceSubcommand(subcommand));
 
 // Commands restructure (November 2026): one way in for members. /character link replaces pair,
@@ -171,6 +178,16 @@ async function executePrivacy(interaction: ChatInputCommandInteraction, asked: s
   await reply(privacyReply(lang, action, action === "hide"));
 }
 
+/** /character supporter code: redeems a gift code for the person who typed it (supporter-codes.ts). */
+async function executeSupporterRedeem(interaction: ChatInputCommandInteraction): Promise<void> {
+  const lang = interaction.locale.startsWith("fr") ? "fr" : "en";
+  const tools = supporterCodeTools(prisma);
+  if (!tools) { await interaction.reply({ content: lang === "fr" ? "Les codes de soutien ne sont pas encore activés." : "Supporter codes are not set up yet.", flags: MessageFlags.Ephemeral }); return; }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await redeemCode(tools, interaction.user.id, interaction.options.getString("code", true), new Date());
+  await interaction.editReply({ content: redeemReply(lang, result) });
+}
+
 // The realm most of the guild's characters use, so nobody types it.
 async function defaultRealm(guildId: string): Promise<string> {
   const rows = await prisma.character.groupBy({ by: ["realm"], where: { member: { guildId } }, _count: { realm: true }, orderBy: { _count: { realm: "desc" } }, take: 1 });
@@ -191,6 +208,8 @@ export async function executeCharacter(interaction: ChatInputCommandInteraction)
     await executePrivacy(interaction, asked);
     return;
   }
+  // Supporter gift codes: per Discord user, any server.
+  if (subcommand === "supporter") { await executeSupporterRedeem(interaction); return; }
   const context = await requireGuildContext(interaction);
   if (!context) return;
   if (subcommand === "race") { await executeRace(interaction, context); return; }

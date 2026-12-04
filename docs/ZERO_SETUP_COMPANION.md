@@ -25,7 +25,10 @@ confirmed.
    the in-game guild (`GuildedDB.guildKey`, split into name and realm) and up to 12 characters on
    this PC (name, realm, class, race, level). Since 9.1.1 it also sends the newest 50 finished dungeon runs (the bot stores each run it does not already hold, scores it with the normal rules, and only when a character this device reported was in it; per device 300 runs per hour). Nothing else from the saved file leaves the PC:
    no EP/GP ledger, loot, ranks, guild roster, bank or votes (`device-sync.mjs`
-   `deviceUploadBody`). No standings are fetched before a sign-in.
+   `deviceUploadBody`). No standings are fetched before a sign-in. Since 9.5.12 (owner decision,
+   4 December 2026), to a bot that announces the `pvp-milestones` device feature, it also sends this
+   PC's world PvP counters and PvP map events, its guild duels (one of its characters on a side, newest
+   300) and its characters' milestones (newest 500): see step 6.
 3. **Which server.** `companion-device.ts` `pickServer`: the `WowGuild` rows `/setup` registered for
    that guild name and realm (WoW Forever). One: that one. Several Discord servers: the ones whose
    officers' companion syncs (`Guild.officerSyncAt`); still several: the member picks once under
@@ -41,6 +44,20 @@ confirmed.
    credential: the device becomes that member's (`claimedMemberId`), and the companion drops its
    device key and switches to the normal signed-in upload. That upload links and **confirms** the
    characters (`Character.confirmedAt`) and sends everything else, as before.
+6. **PvP and milestones (9.5.12).** World PvP, PvP map events, guild duels and milestones are keyed by
+   a `Member`, which a device does not have. Each device gets, per server, one hidden stand-in member
+   (`discordUserId` `device-<deviceId>`, status `REPORTED`; `src/services/device-member.ts`) and the
+   signed path's own functions write its rows, with the same caps (weekly kill cap, repeat-victim
+   limit, calls checked against the guild's real calls, duel pair and reporter daily caps, the other
+   side's report deduped). Only the device's reported characters count, never one a member already
+   linked. `REPORTED` is outside every `ACTIVE`/`TRIAL` filter: no roster, rank, nickname, promotion,
+   community points, DM or mention. The world PvP board, the public PvP pages and the duel ladders
+   list it under its highest reported character. The claim (step 5) merges the stand-in into the
+   member of the same Discord account in that server in the same transaction: rows move, a week the
+   member already has keeps the higher numbers, a duplicate stays behind, and the stand-in becomes
+   `LEFT` and test, so nothing counts twice and nothing is deleted. Badges and achievement posts need
+   a Discord member, so they come after the sign-in, from the merged rows. A device forgotten after 90
+   idle days leaves its stand-in hidden, not deleted.
 
 Signed-in companions are unchanged: they never get a device key, and every existing endpoint still
 requires a personal credential.
@@ -52,7 +69,7 @@ nothing about who sends it.
 
 | Threat | Defence |
 | --- | --- |
-| Pose as a member to change their data | Device uploads write only `DeviceCharacter` rows of that device. They never touch `Character`, `Member`, the EP/GP ledger, loot, ranks, guild roster/bank/events, crafting orders, votes or map data: those paths still need a member credential (`companionAccess`). No global write bypass exists. |
+| Pose as a member to change their data | Device uploads write only `DeviceCharacter` rows of that device and, since 9.5.12, the PvP and milestone rows of the device's own hidden stand-in member (step 6; a character a member linked is never the device's). They never touch `Character`, another `Member`, the EP/GP ledger, loot, ranks, guild roster/bank/events, crafting orders, votes or map data: those paths still need a member credential (`companionAccess`). No global write bypass exists. |
 | Take over a member's account through a device | Only a Discord sign-in claims a device (member credential + device key in one request). A device already claimed by one member can never be claimed by another (409). A `/guilded verify` code is **not** a device proof: the addon broadcasts it to guildmates (Core.lua `|V:` digest), so any guildmate's saved file may hold it. Verify and officer links still confirm *characters*, not devices. |
 | Pump public rankings or scores | Device runs go through the normal import checks (validity, final boss, season window, route, presence) and never replace a run the server already stores; they reach the public site only through the guild sharing job with the #203 evidence rules, so many fake devices cannot "confirm" a public run. |
 | Flood the bot (1 GB server) | Registration: 5 per IP per hour at the bot plus the Worker's pairing limiter. Uploads: 30 per device and 120 per IP per hour. 12 characters per upload and per device (known ones keep updating). Strict schema (unknown fields dropped, names without `|` or control characters). Unknown keys count toward the shared failed-auth lockout. |

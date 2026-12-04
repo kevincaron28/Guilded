@@ -8,7 +8,7 @@ export const OFFICER_PREFIX = "offt:";
 export type OfficerKind = "raid" | "core";
 export type OfficerAction =
   | "menu" | "edit" | "cancel" | "cancel-ok" | "cancel-ping" | "cancel-stop" | "reopen" | "lock" | "unlock"
-  | "archive" | "archive-ok" | "unarchive" | "appchan";
+  | "archive" | "archive-ok" | "unarchive" | "appchan" | "missing";
 
 export const officerId = (kind: OfficerKind, entityId: string, action: OfficerAction) => `${OFFICER_PREFIX}${kind}:${entityId}:${action}`;
 export const officerModalId = (kind: OfficerKind, entityId: string) => `${OFFICER_PREFIX}m:${kind}:${entityId}`;

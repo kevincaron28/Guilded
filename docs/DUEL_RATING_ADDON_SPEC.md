@@ -113,6 +113,11 @@ Results are verified by the server. To let it do so the addon records, for every
 
 * `nonce`: the latest challenge the bot gave the companion. At each sync the companion receives a fresh value (`duelChallenge` in the
   upload answer) and writes it where the addon reads it; the addon puts the newest one on every record it makes.
+  (2 December 2026) An unsigned companion writes it into `GuildedCompanion` in Standings.lua (`duelChallenge`, and `duelChallengeAt`, the
+  time it received it); the addon reads it at login (`duels.challengeFromCompanion`). A player with no companion asks a carrier it heard for
+  one by whisper on the carry prefix (`CQ|1`, at most once an hour and only when its own is over 12 hours old); a carrier whose own unsigned
+  companion wrote one answers `CN|<challenge>|<when>` (at most once per asker every 10 minutes). Older addons ignore both messages. A carried
+  outside duel now also carries `seq`, `nonce`, `prev` and `chain`.
 * `prev` and `chain`: a hash chain per install. `chain` = the first 16 hex characters of SHA-256 over
   `prev|nonce|seq|winner|winnerRealm|loser|loserRealm|at|reason` (`chainHash` in `src/services/duel-integrity.ts`; Lua tests reuse its vectors).
   `prev` is the previous record's `chain` (sixteen zeros for the first record of an install).

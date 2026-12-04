@@ -1,6 +1,6 @@
 {
-  "version": "9.5.9",
+  "version": "9.5.12",
   "channel": "release",
-  "notes": "docs/V9_5_9_RELEASE_NOTES.md",
-  "acceptance": "docs/V9_5_9_RELEASE_ACCEPTANCE.md"
+  "notes": "docs/V9_5_12_RELEASE_NOTES.md",
+  "acceptance": "docs/V9_5_12_RELEASE_ACCEPTANCE.md"
 }

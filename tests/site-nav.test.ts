@@ -88,12 +88,12 @@ describe("site menu", () => {
 
   it("keeps French across the product, guide and public-page navigation", () => {
     const html = page("/leaderboards/", "fr");
-    expect(html).toContain('href="/fr/#features"');
-    expect(html).toContain('href="/fr/guides/install/"');
+    expect(html).toContain('href="/fr/features/"');
+    expect(html).toContain('href="/fr/guide/install/"');
     expect(html).not.toContain("QUICK_START");
     expect(html).not.toContain("MEMBER_INSTALL");
-    expect(html).toContain('href="/fr/editions/"');
-    expect(html).toContain('href="/fr/officers/"');
+    expect(html).toContain('href="/fr/download/"');
+    expect(html).toContain('href="/fr/guide/officers/"');
     expect(html).toContain('href="/forever/?lang=fr"');
     expect(localizedHref("/leaderboards/?season=s1&lang=en#records", "fr")).toBe("/leaderboards/?season=s1&lang=fr#records");
     expect(localizedHref("features/", "fr")).toBe("features/?lang=fr");
@@ -139,7 +139,7 @@ describe("site menu", () => {
   it("keeps Help to the one install path", () => {
     const help = FOOTER_NAV.filter((item) => item.column === "help");
     expect(help.map((item) => [item.en, item.href])).toEqual([
-      ["Install guide", "/guides/install/"],
+      ["Install guide", "/guide/install/"],
       ["Quick reference", "/reference/"],
       ["Setup help", "/docs/AI_SETUP_HELP.html"],
       ["Service status", "/status/"]
@@ -158,7 +158,7 @@ describe("site menu", () => {
       for (const column of Object.values(FOOTER_COLUMNS)) expect(html).toContain(`<p class="footer-title">${column[lang]}</p>`);
     }
     expect(page("/leaderboards/", "fr")).toContain('href="/forever/recruitment/?lang=fr"');
-    expect(page("/leaderboards/", "fr")).toContain('href="/fr/officers/"');
+    expect(page("/leaderboards/", "fr")).toContain('href="/fr/guide/officers/"');
     expect(footerLinks({ label: item => item.en })).toContain('href="https://discord.gg/YjzFwtP64V"');
   });
 

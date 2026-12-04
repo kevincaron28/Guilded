@@ -984,6 +984,31 @@ function util.truncate(text, limit)
 end
 
 -- ---------------------------------------------------------------------
+-- Trial and veteran accounts: from game version 1.60.1 they cannot send addon messages, so guild sync fails
+-- without a word. One local notice, remembered in the addon's saved data until the account is a full one.
+-- ---------------------------------------------------------------------
+function util.restrictedAccount()
+  for _, name in ipairs({ "IsTrialAccount", "IsVeteranTrialAccount" }) do
+    local fn = _G[name]
+    if type(fn) == "function" then
+      local ok, value = pcall(fn)
+      if ok and value == true then return true end
+    end
+  end
+  return false
+end
+
+function util.trialNotice(store)
+  if type(store) ~= "table" then return false end
+  if not util.restrictedAccount() then store.trialNoticeShown = nil; return false end
+  if store.trialNoticeShown or not ns.message then return false end
+  store.trialNoticeShown = true
+  local text = "This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."
+  ns.message(ns.L and ns.L(text) or text)
+  return true
+end
+
+-- ---------------------------------------------------------------------
 -- Outgoing addon messages (ns.comm). The server lets each prefix send a
 -- burst of about ten messages, then about one a second; anything faster is
 -- dropped without a word. Every module sends through this one paced queue
@@ -995,6 +1020,8 @@ local BURST, PER_SECOND, MAX_TRIES = 8, 1, 5
 local MAX_QUEUED = 1024
 local INTERACTIVE_RESERVE = 16
 local LOCKDOWN_RETRY_SECONDS = 5
+-- An urgent ("interactive") message waits out an addon-message lockdown this long, then counts as not sent.
+local URGENT_LOCKDOWN_SECONDS = 30
 local INSTANCE_RETRY_SECONDS = 10
 -- Inside a 5-player dungeon, raid, battleground, arena or scenario (IsInInstance's type).
 local HELD_INSTANCES = { party = true, raid = true, pvp = true, arena = true, scenario = true }
@@ -1032,7 +1059,12 @@ local BACKOFF_FIRST, BACKOFF_MAX, BACKOFF_FORGET = 2, 60, 30
 -- Positions and "free to group" notes are the first traffic to wait or be dropped.
 local LOW_VALUE = { GuildedMap = true, GuildedLayer = true }
 -- Call for help and dungeon run receipts (plus any message queued "interactive") may use the reserved tokens.
-local HIGH_VALUE = { GuildedSOS = true, GuildedDgn = true }
+-- Of the dungeon traffic only the receipts ("ACK|", "ACKS|") do: a run summary of many parts is ordinary traffic.
+local function highValue(prefix, text)
+  if prefix == "GuildedSOS" then return true end
+  if prefix ~= "GuildedDgn" or type(text) ~= "string" then return false end
+  return string.sub(text, 1, 4) == "ACK|" or string.sub(text, 1, 5) == "ACKS|"
+end
 local function globalBudget()
   local g = _G.GuildedCommBudget
   if type(g) ~= "table" then
@@ -1261,7 +1293,7 @@ local function globalWait(item, prefix)
   g.tokens = math.min(calm and CALM_BURST or GLOBAL_BURST, g.tokens + dt * rate)
   g.at = t
   local need = 1 + HIGH_RESERVE
-  if item.interactive or HIGH_VALUE[prefix] then need = 1
+  if item.interactive or highValue(prefix, item.text) then need = 1
   elseif LOW_VALUE[prefix] then need = 1 + LOW_VALUE_RESERVE end
   if g.tokens >= need then return 0 end
   -- Positions need more than a calm budget holds: they wait for its end (and are replaced meanwhile).
@@ -1330,7 +1362,12 @@ pump = function(prefix)
       local status, code = rawSend(prefix, item.text, item.channel, item.target, item.chat)
       -- Lockdown may outlast a combat encounter. Keep ordered, replay-safe data
       -- queued without using its throttle retries or probing on each enqueue.
-      if code == 11 and item.retryLockdown then
+      local locked = code == 11
+      if locked and item.interactive then
+        item.lockedAt = item.lockedAt or b.at
+        locked = b.at - item.lockedAt < URGENT_LOCKDOWN_SECONDS
+      end
+      if locked and (item.retryLockdown or item.interactive) then
         b.retryAt = b.at + LOCKDOWN_RETRY_SECONDS
         b.lastResult, b.lastCode = "lockdown", code
         break
@@ -1357,6 +1394,13 @@ pump = function(prefix)
       b.tokens = b.tokens - 1
       local g = globalBudget()
       g.tokens = math.max(0, g.tokens - 1)
+      if status == "sent" then
+        if type(item.onSent) == "function" then pcall(item.onSent) end
+      elseif item.interactive then
+        diag("SEND", string.format("%s: an urgent message was not sent (%s, code %s; %d refused so far)",
+          prefix, status, tostring(code or "none"), b.results.refused))
+        if type(item.onAbandon) == "function" then pcall(item.onAbandon) end
+      end
     end
   end
   if b.queue[1] then schedule(prefix, b) end
@@ -1371,7 +1415,10 @@ end
 -- "hold-in-instance" does the same and also waits while the player is inside a dungeon, raid,
 -- battleground or arena (guild messages are unreliable there), for background sync only.
 -- A false result or error discards the packet without consuming a send token.
-function comm.send(prefix, text, channel, target, guard, priority, onAbandon)
+-- True only means "queued". An "interactive" sender that must tell the player what happened passes onSent (the game
+-- took it) and onAbandon (refused, or still locked down after URGENT_LOCKDOWN_SECONDS); exactly one is called, unless
+-- its guard cancels it. Both may run before comm.send returns.
+function comm.send(prefix, text, channel, target, guard, priority, onAbandon, onSent)
   if not channel then return false end
   text = tostring(text)
   local b = bucket(prefix)
@@ -1388,7 +1435,7 @@ function comm.send(prefix, text, channel, target, guard, priority, onAbandon)
   end
   local hold = priority == "hold-in-instance"
   local item = { text = text, channel = channel, target = target, guard = guard,
-    onAbandon = onAbandon, interactive = priority == "interactive", retryLockdown = hold or priority == "retry-lockdown", holdInInstance = hold }
+    onAbandon = onAbandon, onSent = onSent, interactive = priority == "interactive", retryLockdown = hold or priority == "retry-lockdown", holdInInstance = hold }
   -- A position or presence note is only worth sending fresh: the oldest waiting one gives way.
   if LOW_VALUE[prefix] then
     while #b.queue >= LOW_VALUE_MAX_QUEUED do

@@ -37,9 +37,9 @@ const API = "https://wow.curseforge.com/api";
 const notesFile = `docs/V${version.replaceAll(".", "_")}_RELEASE_NOTES.md`;
 const changelog = existsSync(notesFile) ? readFileSync(notesFile, "utf8") : `Guilded ${version}`;
 
-// Guilded Duels (docs/plans/GUILDED_DUELS_ADDON.md) has no CurseForge project yet: the owner creates it on CurseForge, then puts its
-// project id here. Until then its zip is not uploaded (it is still on GitHub and the website).
-const DUELS_PROJECT_ID = null;
+// Guilded Duels (docs/plans/GUILDED_DUELS_ADDON.md): the CurseForge project the owner created on 3 December 2026. Set it to null to
+// leave its zip out of an upload (it is still on GitHub and the website).
+const DUELS_PROJECT_ID = 1849264;
 const uploads = [
   { projectId: 1712677, file: `Guilded-v${version}-forever.zip`, displayName: `Guilded ${version} (WoW Forever)` },
   { projectId: 1754138, file: `GuildedDungeons-v${version}-forever.zip`, displayName: undefined },

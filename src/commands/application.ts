@@ -12,7 +12,7 @@ import { createRaidCoreService, DEFAULT_TRIAL_DAYS, syncCoreRoster } from "../se
 import { warnDoNotInvite } from "../services/do-not-invite.js";
 import { syncApprovedMemberRoles } from "../services/housekeeping.js";
 import { notifyInteractive, resolveNotifyChannel } from "../services/notify.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission, hasPermission, isCoreOfficer } from "../permissions.js";
 import { requireGuildContext, guildService } from "./context.js";
 import { asLang, type Lang } from "../i18n.js";
 import { CLASSES, FOREVER_CLASSES } from "../wow-data.js";
@@ -56,8 +56,15 @@ const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
 const ROLE_TEXT: Record<RaidRole, string> = { TANK: "🛡️ Tank", HEALER: "💚 Healer", DPS: "⚔️ DPS" };
 const asRole = (value: string | null | undefined): RaidRole | undefined => ROLES.find((role) => role === value);
 
+type Member = Parameters<typeof hasPermission>[0];
 function isOfficer(interaction: ChatInputCommandInteraction): boolean {
-  return !!interaction.member && hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer");
+  return !!interaction.member && hasPermission(interaction.member as Member, "officer");
+}
+// The cores whose officer role this member holds (they review those cores' applications only).
+async function officerCoreIds(member: Member | null, guildId: string): Promise<Set<string>> {
+  if (!member) return new Set();
+  const cores = await prisma.raidCore.findMany({ where: { guildId, officerRoleId: { not: null } }, select: { id: true, officerRoleId: true } });
+  return new Set(cores.filter((core) => isCoreOfficer(member as never, core)).map((core) => core.id));
 }
 
 type ApplicationCard = {
@@ -190,14 +197,19 @@ export async function executeApply(interaction: ChatInputCommandInteraction): Pr
 export async function executeApplication(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);
   if (!context) return;
-  if (!isOfficer(interaction)) {
-    await interaction.reply({ content: "Only officers, Guild Masters, or administrators can view or review applications.", flags: MessageFlags.Ephemeral });
+  // Guild officers see every application; a core's officers see and decide that core's applications.
+  const member = interaction.member as Member | null;
+  const everyCore = isOfficer(interaction);
+  const ownCores = everyCore ? new Set<string>() : await officerCoreIds(member, context.guildId);
+  if (!everyCore && ownCores.size === 0) {
+    await interaction.reply({ content: "Only officers, Guild Masters, administrators, or a core's officers can view or review applications.", flags: MessageFlags.Ephemeral });
     return;
   }
+  const mayReview = (app: { core: { officerRoleId: string | null } | null }) => hasCorePermission(member, app.core, "applications");
   const subcommand = interaction.options.getSubcommand();
   if (subcommand === "list") {
     const rawStatus = interaction.options.getString("status") as ApplicationStatus | null;
-    const applications = await applicationService.list(context.guildId, rawStatus ?? undefined);
+    const applications = (await applicationService.list(context.guildId, rawStatus ?? undefined)).filter((app) => everyCore || (app.coreId !== null && ownCores.has(app.coreId)));
     await interaction.reply(applications.length
       ? applications.map((app) => `\`${app.id}\` — **${cleanCharacterName(app.character)}** (<@${app.member.discordUserId}>)${app.core ? ` — ${app.core.name}` : ""} — ${app.status}`).join("\n")
       : "No applications found.");
@@ -206,12 +218,12 @@ export async function executeApplication(interaction: ChatInputCommandInteractio
   const id = interaction.options.getString("id", true);
   if (subcommand === "view") {
     const app = await applicationService.get(context.guildId, id);
-    if (!app) throw new Error("Application not found");
+    if (!app || !mayReview(app)) throw new Error("Application not found");
     await interaction.reply(`\`${app.id}\` **${cleanCharacterName(app.character)}** — ${app.status}${app.core ? `\nCore: ${app.core.name}` : ""}\nClass/spec: ${app.className} / ${app.spec}${app.role ? ` (${ROLE_TEXT[app.role]})` : ""}\nExperience: ${app.experience}\nAvailability: ${app.availability}${app.notes ? `\nNotes: ${app.notes}` : ""}`);
     return;
   }
   const application = await applicationService.get(context.guildId, id);
-  if (!application) throw new Error("Application not found");
+  if (!application || !mayReview(application)) throw new Error("Application not found");
   const status = ({ approve: ApplicationStatus.APPROVED, reject: ApplicationStatus.REJECTED, trial: ApplicationStatus.TRIAL } as const)[subcommand as "approve" | "reject" | "trial"];
   const updated = await applicationService.transition(context.guildId, id, status, interaction.user.id);
   await applyDecision(interaction.guild, context.guildId, application, status, status === ApplicationStatus.TRIAL
@@ -258,8 +270,11 @@ function matchClass(typed: string): string {
 // application, so two officers clicking at once can't both "win".
 async function handleApplyDecision(interaction: ButtonInteraction, decision: string, id: string): Promise<void> {
   if (!interaction.guild) return;
-  if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer")) {
-    await interaction.reply({ content: "Only officers, Guild Masters, or administrators can review applications.", flags: MessageFlags.Ephemeral });
+  const denied = "Only officers, Guild Masters, administrators, or this core's officers can review this application.";
+  const member = interaction.member as Member | null;
+  // A core's officers are checked against the application's own core below.
+  if (!member) {
+    await interaction.reply({ content: denied, flags: MessageFlags.Ephemeral });
     return;
   }
   const status = ({ approve: ApplicationStatus.APPROVED, reject: ApplicationStatus.REJECTED, trial: ApplicationStatus.TRIAL } as const)[decision as "approve" | "reject" | "trial"];
@@ -268,6 +283,10 @@ async function handleApplyDecision(interaction: ButtonInteraction, decision: str
   const application = await applicationService.get(guild.id, id);
   if (!application) {
     await interaction.reply({ content: "That application no longer exists.", flags: MessageFlags.Ephemeral });
+    return;
+  }
+  if (!hasCorePermission(member, application.core, "applications")) {
+    await interaction.reply({ content: denied, flags: MessageFlags.Ephemeral });
     return;
   }
   try {

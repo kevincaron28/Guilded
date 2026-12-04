@@ -154,6 +154,8 @@ frame:SetScript("OnEvent", function()
   local ok, err = pcall(function()
     -- Who this SavedVariables file belongs to, for the companion's upload (Shim.lua; nothing when Guilded is loaded).
     if not ns.captureCharacter() then return end
+    -- The trial-account notice, once; Guilded or Guilded Dungeons says it instead when loaded.
+    if not ns.addonLoaded("GuildedDungeons") and ns.util.trialNotice then ns.util.trialNotice(ns.getDb()) end
     ns.noteIdentitySoon()
   end)
   if not ok then ns.logDiagnostic("LUA_ERROR", "login: " .. tostring(err)) end

@@ -9,6 +9,7 @@ export const OG_IMAGES = [
   { name: "leaderboards", art: "season-banner-1600.webp", title: "Leaderboards", sub: "Dungeons, duels, players and guilds" },
   { name: "dungeons", art: "header-dungeons-1600.webp", title: "Dungeon leaderboards", sub: "Who is fastest this season" },
   { name: "duels", art: "header-duels-1600.webp", title: "Duel ladder", sub: "Rating, record and recent duels" },
+  { name: "raids", art: "header-raids-1600.webp", title: "Raid progress", sub: "World firsts from 9 December" },
   { name: "players", art: "header-players-1600.webp", title: "Character rankings", sub: "Dungeon score by level bracket" },
   { name: "guilds", art: "header-guilds-1600.webp", title: "Guild rankings", sub: "Guilds ranked by their members" },
   { name: "community", art: "tile-guild-800.webp", title: "Community", sub: "Guilds, raids and players on WoW Forever" },

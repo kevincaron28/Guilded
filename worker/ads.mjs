@@ -23,6 +23,8 @@ export function adPage(url) {
   const section = splitEditionPath(path);
   const page = section?.rest ? section.rest : path;
   if (FILE.test(page)) return false;
+  // No ads on a view fed by Blizzard's Armory (the level board's ?source=armory or ?guild=armory:...) until its terms are read.
+  if (page.startsWith("/leaderboards/levels") && (url.searchParams.get("source")?.startsWith("armory") || url.searchParams.get("guild")?.startsWith("armory:"))) return false;
   return GUIDES.test(page) || DATA_PAGE.test(page) || GUILD_PAGE.test(page);
 }
 
@@ -56,9 +58,14 @@ export const consentScriptResponse = (request) => new Response(request.method ==
   headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" }
 });
 
+// Supporters (src/services/supporters.ts, docs/plans/SUPPORTER_REMOVES_ADS.md): the bot sets this cookie on a signed-in supporter's
+// page views, and no page gets the ad script for that browser. It is not signed: setting it by hand only hides ads for oneself.
+export const NO_ADS_COOKIE = "__Host-guilded_noads";
+export const supporterBrowser = (request) => new RegExp(`(?:^|;\\s*)${NO_ADS_COOKIE}=1(?:;|$)`).test(request.headers.get("cookie") ?? "");
+
 // A page view on an ad page gets the banner script and the wider CSP; everything else passes untouched.
 export async function withAds(request, env, response, url = new URL(request.url)) {
-  if (!adsOn(env) || request.method !== "GET" || response.status !== 200) return response;
+  if (!adsOn(env) || request.method !== "GET" || response.status !== 200 || supporterBrowser(request)) return response;
   if (!(response.headers.get("content-type") ?? "").includes("text/html") || !adPage(url)) return response;
   const html = await response.text();
   const tag = '<script src="/consent.js" defer></script>';

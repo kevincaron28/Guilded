@@ -2,9 +2,13 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { escapeHtml, link, utcDateTime } from "./web-layout.js";
 import { factionTag, guildFactions } from "./guild-faction.js";
+import { localizedHref } from "../../site/nav.mjs";
+import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { SECTION_ART_CSS, sectionArt } from "./leaderboard-hub.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
+import { characterKey, foreverNameMatches } from "../../companion/character-identity.mjs";
+import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidJson, raidBoardPath, rolesText, type PerRaidBoard, type RaidComposition } from "./raid-boards.js";
 
 // Raid progress (9 December 2026, WoW Forever's first raids). Members' addons record boss kills inside raid instances
 // (addon Modules/RaidProgress.lua); companions upload them; this file stores them and ranks guilds on a public board:
@@ -15,15 +19,62 @@ import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 // guild raid group (at least 40 % of the raid, three or more, are guild members), a believable time, and is capped per guild and day.
 // One report is enough (no two-witness rule); more reporters only raise the "confirmed by N" count. Only guilds that publish their
 // dungeon runs (/mod leaderboard) appear on the public board.
+//
+// Forgery rules (audit 2 December 2026, finding #1: a device key alone could invent kills for any guild, with its own text):
+// - a kill must name the guild's own characters (in-game roster or linked): one for a paired member's upload, three for a device,
+//   whose own character must be one of them; a device claimed (Discord sign-in) by a member of the guild counts as that member;
+// - kills before RAIDS_OPEN_AT, and bosses missing from a raid RAID_CATALOG knows, are refused;
+// - only valid member kills of a known boss (RAID_CATALOG, or one the owner approved: RaidBossKnown) reach the public board, under
+//   the known names and never the text an upload sent; device kills stay inside the guild (weekly records, guild feed);
+// - every name an upload sends is cleaned (plainText); officers (/lead raid-kills) and the bot owner (/guilded-raidkills) void a kill.
 
 /** The first raids open at this instant: 9 December 2026 15:00 Pacific = 23:00 UTC, the Season 2 start. Before it the board shows its "raids open" empty state. */
 export const RAIDS_OPEN_AT = new Date(Date.UTC(2026, 11, 9, 23, 0, 0));
 
+const same = (name: string) => ({ en: name, fr: name });
+
 /**
- * Raid and boss names the bot knows by id, filled in when the game's ids are confirmed (the owner's saved kills show them).
- * Until then every kill inside a raid instance is accepted and shown with the names the game sent.
+ * Raid and boss names the bot knows by id (the Forever client's achievement data, build 1.60.1.71139:
+ * docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md). A raid listed here refuses every encounter id it does not list, so a raid is listed
+ * only once every one of its encounter ids is known. Kills in a raid not listed yet (Hyjal Summit, 2981: 7 of 13 ids known) are stored
+ * but kept off the public board until the owner approves the boss (/guilded-raidkills approve), which needs no deploy.
+ * If a hotfix renumbers a listed raid, its kills show as "unknown-boss" refusals: remove the raid here and approve by hand.
  */
-export const RAID_CATALOG: Record<number, { name: { en: string; fr: string }; bosses: Record<number, { en: string; fr: string }> }> = {};
+export const RAID_CATALOG: Record<number, { name: { en: string; fr: string }; bosses: Record<number, { en: string; fr: string }> }> = {
+  3052: { name: same("Barrow Deeps"), bosses: {
+    3491: same("Chillhowl"), 3486: same("Elder Tangleclaw"), 3489: same("Khalith the Dreadspinner"), 3483: same("Well of Sorrow"),
+    3484: same("Amethrax"), 3487: same("Del'lynar Songwood"), 3485: same("Ravus and Darlissa"), 3490: same("Sonya Darkhallow")
+  } },
+  249: { name: { en: "Onyxia's Lair", fr: "Repaire d'Onyxia" }, bosses: { 1084: same("Onyxia") } }
+};
+
+/**
+ * Names known for raids that cannot be listed in RAID_CATALOG yet (some encounter ids are still unknown). They never let a kill
+ * through by themselves: /guilded-raidkills shows them beside an unknown boss, and approve uses them when no name is typed.
+ */
+export const RAID_NAME_HINTS: Record<number, { name: string; bosses: Record<number, string> }> = {
+  2981: { name: "Hyjal Summit", bosses: {
+    3339: "Time-Lost Battalion", 3340: "Sylvestris Dusksong", 3342: "Elder Minderel", 3345: "Gharalis the Abyssal",
+    3347: "Council of Thorns", 3348: "Nythus the Dreambound", 3349: "The Wild King"
+  } }
+};
+
+/** The player count of each raid (Blizzard, 20 October 2026): the difficulty shown when the game sends an id the bot has no name for. */
+export const RAID_SIZES: Record<number, number> = { 3052: 10, 2981: 20, 249: 40 };
+
+/** Difficulty names shown publicly, by the game's difficulty id (the name an upload sends is never shown on the public board). */
+const DIFFICULTY_NAMES: Record<number, { en: string; fr: string }> = {
+  3: { en: "10 players", fr: "10 joueurs" }, 4: { en: "25 players", fr: "25 joueurs" }, 9: { en: "40 players", fr: "40 joueurs" },
+  148: { en: "20 players", fr: "20 joueurs" }, 175: { en: "10 players", fr: "10 joueurs" }, 176: { en: "25 players", fr: "25 joueurs" }
+};
+
+/** The difficulty shown publicly: the name of a known difficulty id, else the raid's own size (a new raid may send a new id), else none. */
+export function difficultyName(difficultyId: number, instanceId: number, lang: "en" | "fr"): string | null {
+  const known = DIFFICULTY_NAMES[difficultyId]?.[lang];
+  if (known) return known;
+  const size = RAID_SIZES[instanceId];
+  return size ? (lang === "fr" ? `${size} joueurs` : `${size} players`) : null;
+}
 
 const MIN_GUILD_SHARE = 0.4;
 const MIN_GUILD_MEMBERS = 3;
@@ -31,24 +82,48 @@ const MAX_FUTURE_MS = 10 * 60_000;
 const MAX_AGE_MS = 45 * 86_400_000;
 const SAME_KILL_MS = 15 * 60_000;
 export const KILLS_PER_GUILD_PER_DAY = 200;
+/** Device kills have their own, smaller daily room, so forged device kills cannot use up the room of real ones. */
+export const DEVICE_KILLS_PER_GUILD_PER_DAY = 30;
+/** The guild's own names (roster or linked) a kill must carry: a paired member's upload, an unsigned device's. */
+export const KNOWN_NAMES_NEEDED = { member: 1, device: MIN_GUILD_MEMBERS } as const;
 const clean = (max: number) => z.string().trim().min(1).max(max).refine((value) => !value.includes("|") && Array.from(value).every((char) => char.charCodeAt(0) >= 32 && char.charCodeAt(0) !== 127));
+
+/**
+ * Text an upload sends, made safe to store and show anywhere (website, Discord, phone): no control or format characters, no links,
+ * no markup or Discord syntax (`<>@#*_~|[]{}\` and backticks), spaces collapsed, at most `max` characters.
+ */
+export function plainText(value: unknown, max: number): string {
+  if (typeof value !== "string") return "";
+  return value.normalize("NFC")
+    .replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}]/gu, " ")
+    .replace(/[a-z][a-z0-9+.-]*:\/\/\S*/giu, " ")
+    .replace(/(?:www\.|discord\.gg\/)\S*/giu, " ")
+    .replace(/[<>@#*_~|`[\]\\{}]/gu, " ")
+    .replace(/\s+/gu, " ").trim().slice(0, max).trim();
+}
 
 const killSchema = z.object({
   ref: clean(80),
   instanceId: z.number().int().min(1).max(1_000_000),
-  instance: clean(60),
+  instance: clean(60).transform((value) => plainText(value, 60)).refine((value) => value.length > 0),
   encounterId: z.number().int().min(1).max(10_000_000),
-  boss: z.string().trim().max(60).optional().default(""),
+  boss: z.string().trim().max(60).optional().default("").transform((value) => plainText(value, 60)),
   difficultyId: z.number().int().min(0).max(1000).optional().default(0),
-  difficulty: z.string().trim().max(30).optional(),
+  difficulty: z.string().trim().max(30).transform((value) => plainText(value, 30) || undefined).optional(),
   groupSize: z.number().int().min(1).max(40),
   guildCount: z.number().int().min(0).max(40),
-  guildNames: z.array(z.string().trim().min(1).max(40)).max(40).optional().default([]),
+  guildNames: z.array(z.string().trim().min(1).max(40)).max(40).optional().default([])
+    .transform((names) => names.map((name) => plainText(name, 40)).filter(Boolean)),
   at: z.number().int().min(1_600_000_000).max(4_000_000_000),
   durationSec: z.number().int().min(1).max(21_600).optional(),
-  reporter: z.string().trim().max(40).optional()
+  reporter: z.string().trim().max(40).optional(),
+  // (9.5.12 addon) The raid group's class and role counts at the kill. Optional; a malformed one is dropped, never the kill.
+  comp: z.unknown().transform((value): RaidComposition | undefined => cleanComposition(value)).optional()
 });
 export type RaidKillUpload = z.infer<typeof killSchema>;
+
+/** A cleaned composition as Prisma's JSON input (it is plain counts by name). */
+const compositionJson = (comp: RaidComposition) => comp as unknown as Record<string, Record<string, number>>;
 
 /** Rows that pass the shape check; the rest are dropped one by one (a bad row never rejects an upload). */
 export function parseRaidKills(raw: unknown[]): RaidKillUpload[] {
@@ -60,48 +135,120 @@ export function parseRaidKills(raw: unknown[]): RaidKillUpload[] {
   return out;
 }
 
-const key = (value: string) => value.normalize("NFC").trim().toLowerCase();
+/** A character name as the roster stores it (forever: the character part, lowercase, NFC). */
+const key = (value: string) => String(characterKey(plainText(value, 40), "", "forever"));
 
-export type RaidKillVerdict = { ok: true } | { ok: false; reason: "future" | "old" | "not-guild-raid" | "reporter-not-in-kill" };
+export type RaidKillTrust = "member" | "device";
+export type RaidKillRefusal = "future" | "old" | "before-open" | "unknown-boss" | "not-guild-raid" | "reporter-not-in-kill" | "no-known-member";
+export type RaidKillVerdict = { ok: true } | { ok: false; reason: RaidKillRefusal };
 
-/** The plausibility and trust rules for one kill. `reporterKeys` are the lowercase names the uploader may speak for (an unsigned device's own characters). */
-export function checkRaidKill(kill: RaidKillUpload, now: Date, trust: "member" | "device", reporterKeys: ReadonlySet<string> = new Set()): RaidKillVerdict {
+/** A raid RAID_CATALOG knows refuses every encounter id it does not list; a raid it does not know yet is stored and kept off the public board. */
+export function bossAllowed(instanceId: number, encounterId: number, catalog = RAID_CATALOG): boolean {
+  const raid = catalog[instanceId];
+  return !raid || Object.hasOwn(raid.bosses, encounterId);
+}
+
+/** The kill's names that are the guild's own characters (in-game roster or linked), by the roster's name rule (a first name alone matches one full name). */
+export function knownNamesIn(kill: Pick<RaidKillUpload, "guildNames">, known: ReadonlySet<string>): string[] {
+  const index = nameIndex(known);
+  return [...new Set(kill.guildNames.map(key))].filter((name) => {
+    if (!name) return false;
+    if (known.has(name)) return true;
+    // foreverSameName's loose rule, from an index instead of a scan per name: a first name alone matches exactly one full name,
+    // and a full name matches a stored first name.
+    const first = name.split(" ")[0]!;
+    return name.includes(" ") ? index.short.has(first) && foreverNameMatches([first], name, (item: string) => item).length > 0 : index.firstCount.get(name) === 1;
+  });
+}
+const indexes = new WeakMap<ReadonlySet<string>, { short: Set<string>; firstCount: Map<string, number> }>();
+function nameIndex(known: ReadonlySet<string>) {
+  let index = indexes.get(known);
+  if (!index) {
+    index = { short: new Set(), firstCount: new Map() };
+    for (const name of known) {
+      if (!name.includes(" ")) index.short.add(name);
+      else { const first = name.split(" ")[0]!; index.firstCount.set(first, (index.firstCount.get(first) ?? 0) + 1); }
+    }
+    indexes.set(known, index);
+  }
+  return index;
+}
+
+/**
+ * The plausibility and trust rules for one kill. `reporterKeys` are the names the uploader may speak for (an unsigned device's own
+ * characters); `known` the guild's own characters (in-game roster and linked). Without `known` the membership rule is not checked
+ * (applyRaidKills always passes it).
+ */
+export function checkRaidKill(kill: RaidKillUpload, now: Date, trust: RaidKillTrust, reporterKeys: ReadonlySet<string> = new Set(), known?: ReadonlySet<string>, opensAt = RAIDS_OPEN_AT): RaidKillVerdict {
   const killedAt = kill.at * 1000;
   if (killedAt > now.getTime() + MAX_FUTURE_MS) return { ok: false, reason: "future" };
+  if (killedAt < opensAt.getTime()) return { ok: false, reason: "before-open" };
   if (killedAt < now.getTime() - MAX_AGE_MS) return { ok: false, reason: "old" };
+  if (!bossAllowed(kill.instanceId, kill.encounterId)) return { ok: false, reason: "unknown-boss" };
   if (kill.guildCount < Math.max(MIN_GUILD_MEMBERS, Math.ceil(kill.groupSize * MIN_GUILD_SHARE)) || kill.guildCount > kill.groupSize) return { ok: false, reason: "not-guild-raid" };
-  if (trust === "device") {
-    const names = new Set(kill.guildNames.map(key));
-    if (![...reporterKeys].some((own) => names.has(own))) return { ok: false, reason: "reporter-not-in-kill" };
+  const names = new Set(kill.guildNames.map(key));
+  const own = [...reporterKeys].map(key).filter((name) => names.has(name));
+  if (trust === "device" && !own.length) return { ok: false, reason: "reporter-not-in-kill" };
+  if (known) {
+    if (knownNamesIn(kill, known).length < KNOWN_NAMES_NEEDED[trust]) return { ok: false, reason: "no-known-member" };
+    // A device speaks only for its own character, and only when that character is one of the guild's.
+    if (trust === "device" && !own.some((name) => knownNamesIn({ guildNames: [name] }, known).length)) return { ok: false, reason: "no-known-member" };
   }
   return { ok: true };
 }
 
-export interface ApplyRaidKills { stored: number; confirmed: number; refused: number }
+type KnownNamesDb = { guildRosterEntry: { findMany: (args: never) => Promise<{ nameKey: string }[]> }; character: { findMany: (args: never) => Promise<{ name: string }[]> } };
+
+/** The guild's own characters: its in-game roster (members still in the guild) and the characters its members linked. */
+export async function guildKnownNames(db: KnownNamesDb, guildId: string): Promise<Set<string>> {
+  const [roster, linked] = await Promise.all([
+    db.guildRosterEntry.findMany({ where: { guildId, gameEdition: "forever", inGuild: true }, select: { nameKey: true }, take: 5000 } as never),
+    db.character.findMany({ where: { member: { guildId } }, select: { name: true }, take: 5000 } as never)
+  ]);
+  return new Set([...roster.map((row) => row.nameKey), ...linked.map((row) => key(row.name))].filter(Boolean));
+}
+
+export interface ApplyRaidKills { stored: number; confirmed: number; refused: number; reasons: Partial<Record<RaidKillRefusal | "room", number>> }
 
 /** Stores the kills of one upload for a guild. Idempotent: a resent upload changes nothing. */
-export async function applyRaidKills(db: PrismaClient, input: { guildId: string; trust: "member" | "device"; reporterKeys?: ReadonlySet<string>; kills: RaidKillUpload[]; now?: Date }): Promise<ApplyRaidKills> {
+export async function applyRaidKills(db: PrismaClient, input: { guildId: string; trust: RaidKillTrust; reporterKeys?: ReadonlySet<string>; kills: RaidKillUpload[]; now?: Date; opensAt?: Date }): Promise<ApplyRaidKills> {
   const now = input.now ?? new Date();
-  const result: ApplyRaidKills = { stored: 0, confirmed: 0, refused: 0 };
+  const result: ApplyRaidKills = { stored: 0, confirmed: 0, refused: 0, reasons: {} };
   if (!input.kills.length) return result;
+  const refuse = (reason: RaidKillRefusal | "room") => { result.refused += 1; result.reasons[reason] = (result.reasons[reason] ?? 0) + 1; };
+  const known = await guildKnownNames(db as unknown as KnownNamesDb, input.guildId);
   const dayStart = new Date(now.getTime() - 86_400_000);
-  let room = Math.max(0, KILLS_PER_GUILD_PER_DAY - await db.raidKill.count({ where: { guildId: input.guildId, createdAt: { gte: dayStart } } }));
+  const cap = input.trust === "member" ? KILLS_PER_GUILD_PER_DAY : DEVICE_KILLS_PER_GUILD_PER_DAY;
+  let room = Math.max(0, cap - await db.raidKill.count({ where: { guildId: input.guildId, trust: input.trust, createdAt: { gte: dayStart } } }));
   for (const kill of input.kills) {
-    if (!checkRaidKill(kill, now, input.trust, input.reporterKeys).ok) { result.refused += 1; continue; }
+    const verdict = checkRaidKill(kill, now, input.trust, input.reporterKeys, known, input.opensAt);
+    if (!verdict.ok) { refuse(verdict.reason); continue; }
     const killedAt = new Date(kill.at * 1000);
     const near = await db.raidKill.findFirst({ where: { guildId: input.guildId, instanceId: kill.instanceId, encounterId: kill.encounterId, difficultyId: kill.difficultyId,
-      killedAt: { gte: new Date(killedAt.getTime() - SAME_KILL_MS), lte: new Date(killedAt.getTime() + SAME_KILL_MS) } }, select: { id: true, killedAt: true } });
+      killedAt: { gte: new Date(killedAt.getTime() - SAME_KILL_MS), lte: new Date(killedAt.getTime() + SAME_KILL_MS) } }, select: { id: true, killedAt: true, trust: true, durationSec: true, composition: true } });
     if (near) {
-      // The same kill told by another member: only the exact same timestamp is the same report, anything else is a new witness.
-      if (near.killedAt.getTime() !== killedAt.getTime()) { await db.raidKill.update({ where: { id: near.id }, data: { reporters: { increment: 1 } } }); result.confirmed += 1; }
+      // A later report fills in the fight length and the group's make-up the first one did not have (an older addon); it never replaces them.
+      const fill = { ...(near.durationSec == null && kill.durationSec ? { durationSec: kill.durationSec } : {}), ...(near.composition == null && kill.comp ? { composition: compositionJson(kill.comp) } : {}) };
+      if (Object.keys(fill).length && (input.trust === "member" || near.trust === "device")) await db.raidKill.update({ where: { id: near.id }, data: fill });
+      if (near.trust === "device" && input.trust === "member") {
+        // A paired member tells a kill only a device told: it becomes a member kill (it may now reach the public board).
+        await db.raidKill.update({ where: { id: near.id }, data: { trust: "member", reporters: { increment: 1 } } });
+        result.confirmed += 1;
+      } else if (near.killedAt.getTime() !== killedAt.getTime() && input.trust === "member") {
+        // The same kill told by another member: only the exact same timestamp is the same report, anything else is a new witness.
+        // A device never raises the public "confirmed by" count.
+        await db.raidKill.update({ where: { id: near.id }, data: { reporters: { increment: 1 } } });
+        result.confirmed += 1;
+      }
       continue;
     }
-    if (room <= 0) { result.refused += 1; continue; }
+    if (room <= 0) { refuse("room"); continue; }
     room -= 1;
     await db.raidKill.create({ data: {
       guildId: input.guildId, instanceId: kill.instanceId, instanceName: kill.instance, encounterId: kill.encounterId, bossName: kill.boss || String(kill.encounterId),
       difficultyId: kill.difficultyId, difficultyName: kill.difficulty ?? null, killedAt, durationSec: kill.durationSec ?? null, groupSize: kill.groupSize,
-      guildCount: kill.guildCount, members: kill.guildNames.map(key).slice(0, 40), trust: input.trust
+      guildCount: kill.guildCount, members: [...new Set(kill.guildNames.map(key))].filter(Boolean).slice(0, 40), trust: input.trust,
+      ...(kill.comp ? { composition: compositionJson(kill.comp) } : {})
     } }).then(() => { result.stored += 1; }, (error: { code?: string }) => { if (error?.code !== "P2002") throw error; });
   }
   if (result.stored || result.confirmed) clearRaidBoardCache();
@@ -111,14 +258,15 @@ export async function applyRaidKills(db: PrismaClient, input: { guildId: string;
 // ---------------------------------------------------------------------------------------------------------------------------
 // The board
 
-export interface BoardKill { guildId: string; instanceId: number; instanceName: string; encounterId: number; bossName: string; difficultyId: number; difficultyName: string | null; killedAt: Date; reporters: number }
+export interface BoardKill { guildId: string; instanceId: number; instanceName: string; encounterId: number; bossName: string; difficultyId: number; difficultyName: string | null; killedAt: Date; reporters: number;
+  /** The pull time in seconds, when the addon had it. */ durationSec?: number | null; /** The group's class and role counts (raid-boards.ts), when the addon sent them. */ composition?: unknown }
 export interface BoardGuild { id: string; name: string; slug: string | null; /** ALLIANCE or HORDE when known (guild-faction.ts). */ faction?: string | null }
 export interface RaidBoardRow { guild: BoardGuild; bosses: number; lastKillAt: Date; firstKillAt: Date; worldFirsts: number }
 export interface RaidFirst { instanceId: number; instanceName: string; encounterId: number; bossName: string; difficultyId: number; difficultyName: string | null; guild: BoardGuild; killedAt: Date; reporters: number }
-export interface RaidBoard { rows: RaidBoardRow[]; firsts: RaidFirst[]; totalKills: number }
+export interface RaidBoard { rows: RaidBoardRow[]; firsts: RaidFirst[]; totalKills: number; /** One board per raid (raid-boards.ts). */ raids: PerRaidBoard<BoardGuild>[] }
 
 /** Guilds ranked by distinct bosses killed (a boss on another difficulty counts once per difficulty), then the earlier last kill. */
-export function buildRaidBoard(kills: BoardKill[], guilds: ReadonlyMap<string, BoardGuild>): RaidBoard {
+export function buildRaidBoard(kills: BoardKill[], guilds: ReadonlyMap<string, BoardGuild>, knownBosses: ReadonlyMap<number, number> = new Map()): RaidBoard {
   const bossKey = (kill: BoardKill) => `${kill.instanceId}:${kill.encounterId}:${kill.difficultyId}`;
   const earliest = new Map<string, BoardKill>();
   const perGuild = new Map<string, Map<string, BoardKill>>();
@@ -145,7 +293,16 @@ export function buildRaidBoard(kills: BoardKill[], guilds: ReadonlyMap<string, B
     const times = [...mine.values()].map((kill) => kill.killedAt.getTime());
     return { guild: guilds.get(guildId)!, bosses: mine.size, lastKillAt: new Date(Math.max(...times)), firstKillAt: new Date(Math.min(...times)), worldFirsts: firstsByGuild.get(guildId) ?? 0 };
   }).sort((a, b) => b.bosses - a.bosses || a.lastKillAt.getTime() - b.lastKillAt.getTime() || a.guild.name.localeCompare(b.guild.name));
-  return { rows, firsts, totalKills };
+  return { rows, firsts, totalKills, raids: buildPerRaidBoards(kills, guilds, knownBosses) };
+}
+
+/** How many bosses Guilded knows in each raid (RAID_CATALOG and the owner's approvals): a guild that killed them all cleared it. */
+export function knownBossCounts(approved: readonly Pick<ApprovedBoss, "instanceId" | "encounterId">[], catalog = RAID_CATALOG): Map<number, number> {
+  const ids = new Map<number, Set<number>>();
+  const add = (instanceId: number, encounterId: number) => { const set = ids.get(instanceId) ?? new Set<number>(); set.add(encounterId); ids.set(instanceId, set); };
+  for (const [instanceId, raid] of Object.entries(catalog)) for (const encounterId of Object.keys(raid.bosses)) add(Number(instanceId), Number(encounterId));
+  for (const boss of approved) add(boss.instanceId, boss.encounterId);
+  return new Map([...ids].map(([instanceId, set]) => [instanceId, set.size]));
 }
 
 const MAX_BOARD_KILLS = 20_000;
@@ -154,20 +311,126 @@ const CACHE_MS = 60_000;
 export function clearRaidBoardCache(): void { boardCache = null; }
 registerLeaderboardCache(clearRaidBoardCache);
 
-/** The public board: only guilds on the Forever edition that publish their dungeon runs and are not test servers. */
+/** A boss the owner approved (RaidBossKnown), with the names the public board shows. */
+export interface ApprovedBoss { instanceId: number; encounterId: number; instanceName: string; bossName: string }
+
+/**
+ * The kills the public board may show: of a known boss (RAID_CATALOG or approved), renamed with the known names; the names and the
+ * difficulty text an upload sent are never shown publicly. The query already kept valid member kills from the opening on.
+ */
+export function publicBoardKills<T extends BoardKill>(kills: T[], approved: readonly ApprovedBoss[], catalog = RAID_CATALOG): T[] {
+  const byId = new Map(approved.map((boss) => [`${boss.instanceId}:${boss.encounterId}`, boss]));
+  return kills.flatMap((kill) => {
+    const listed = catalog[kill.instanceId]?.bosses[kill.encounterId];
+    const owner = byId.get(`${kill.instanceId}:${kill.encounterId}`);
+    if (!listed && !owner) return [];
+    return [{ ...kill, instanceName: catalog[kill.instanceId]?.name.en ?? owner!.instanceName, bossName: listed?.en ?? owner!.bossName,
+      difficultyName: difficultyName(kill.difficultyId, kill.instanceId, "en") }];
+  });
+}
+
+/** The public board: only guilds on the Forever edition that publish their dungeon runs and are not test servers; only valid member kills of a known boss. */
 export async function loadRaidBoard(db: PrismaClient, now = new Date()): Promise<RaidBoard> {
   if (boardCache && now.getTime() - boardCache.at < CACHE_MS) return boardCache.board;
-  const kills = await db.raidKill.findMany({ where: { valid: true, guild: { gameEdition: "forever", isTestServer: false, settings: { publicDungeonRuns: true } } },
-    orderBy: { killedAt: "asc" }, take: MAX_BOARD_KILLS,
-    select: { guildId: true, instanceId: true, instanceName: true, encounterId: true, bossName: true, difficultyId: true, difficultyName: true, killedAt: true, reporters: true,
-      guild: { select: { id: true, name: true, settings: { select: { publicSlug: true } } } } } });
+  const [rows, approved] = await Promise.all([
+    db.raidKill.findMany({ where: { valid: true, trust: "member", killedAt: { gte: RAIDS_OPEN_AT }, guild: { gameEdition: "forever", isTestServer: false, settings: { publicDungeonRuns: true } } },
+      orderBy: { killedAt: "asc" }, take: MAX_BOARD_KILLS,
+      select: { guildId: true, instanceId: true, instanceName: true, encounterId: true, bossName: true, difficultyId: true, difficultyName: true, killedAt: true, reporters: true,
+        durationSec: true, composition: true, guild: { select: { id: true, name: true, settings: { select: { publicSlug: true } } } } } }),
+    db.raidBossKnown.findMany({ select: { instanceId: true, encounterId: true, instanceName: true, bossName: true } })
+  ]);
+  const kills = publicBoardKills(rows, approved);
   const guilds = new Map<string, BoardGuild>();
   for (const kill of kills) guilds.set(kill.guildId, { id: kill.guild.id, name: kill.guild.name, slug: kill.guild.settings?.publicSlug ?? null });
   const factions = await guildFactions(db, [...guilds.keys()]);
   for (const [id, guild] of guilds) guild.faction = factions.get(id) ?? null;
-  const board = buildRaidBoard(kills, guilds);
+  const board = buildRaidBoard(kills, guilds, knownBossCounts(approved));
   boardCache = { at: now.getTime(), board };
   return board;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Officer and owner corrections
+
+/** The short code officers and the owner type for a kill: the end of its id. */
+export const killCode = (id: string) => id.slice(-8);
+
+type VoidDb = Pick<PrismaClient, "raidKill">;
+export type VoidResult = { ok: true; kill: { id: string; guildId: string; bossName: string; instanceName: string; killedAt: Date } } | { ok: false; reason: "none" | "ambiguous" | "unchanged" };
+
+/**
+ * Voids (or restores) one kill by its code. `guildId` limits it to one guild (an officer); null is the bot owner, for any guild.
+ * A voided kill stays stored for the audit, leaves every board, and a resent upload of it changes nothing.
+ */
+export async function setRaidKillVoid(db: VoidDb, input: { code: string; guildId: string | null; actorId: string; reason?: string | null; restore?: boolean; now?: Date }): Promise<VoidResult> {
+  const code = input.code.trim();
+  if (code.length < 6 || !/^[a-z0-9]+$/iu.test(code)) return { ok: false, reason: "none" };
+  const found = await db.raidKill.findMany({ where: { id: { endsWith: code }, ...(input.guildId ? { guildId: input.guildId } : {}) }, take: 2,
+    select: { id: true, guildId: true, bossName: true, instanceName: true, killedAt: true, valid: true } });
+  if (!found.length) return { ok: false, reason: "none" };
+  if (found.length > 1) return { ok: false, reason: "ambiguous" };
+  const kill = found[0]!;
+  if (kill.valid === !!input.restore) return { ok: false, reason: "unchanged" };
+  await db.raidKill.update({ where: { id: kill.id }, data: input.restore
+    ? { valid: true, voidedAt: null, voidedBy: null, voidReason: null }
+    : { valid: false, voidedAt: input.now ?? new Date(), voidedBy: input.actorId, voidReason: plainText(input.reason ?? "", 200) || null } });
+  clearRaidBoardCache();
+  return { ok: true, kill: { id: kill.id, guildId: kill.guildId, bossName: kill.bossName, instanceName: kill.instanceName, killedAt: kill.killedAt } };
+}
+
+export interface RaidKillLine { id: string; guildId: string; instanceId: number; encounterId: number; instanceName: string; bossName: string; killedAt: Date; trust: string; valid: boolean; reporters: number; voidReason: string | null }
+
+/** The latest kills of one guild (an officer) or of every guild (the owner, null), newest first. */
+export async function recentRaidKills(db: VoidDb, guildId: string | null, take = 15): Promise<RaidKillLine[]> {
+  return db.raidKill.findMany({ where: guildId ? { guildId } : {}, orderBy: { killedAt: "desc" }, take,
+    select: { id: true, guildId: true, instanceId: true, encounterId: true, instanceName: true, bossName: true, killedAt: true, trust: true, valid: true, reporters: true, voidReason: true } });
+}
+
+/** One line per kill for a Discord reply (the names were cleaned on upload; Discord markup is not possible in them). */
+export function raidKillLine(kill: RaidKillLine, lang: "en" | "fr", approved: readonly ApprovedBoss[] = []): string {
+  const fr = lang === "fr";
+  const known = !!RAID_CATALOG[kill.instanceId]?.bosses[kill.encounterId] || approved.some((boss) => boss.instanceId === kill.instanceId && boss.encounterId === kill.encounterId);
+  const flags = [
+    !kill.valid ? (fr ? "annulée" : "voided") + (kill.voidReason ? ` (${kill.voidReason})` : "") : null,
+    kill.trust !== "member" ? (fr ? "PC seul, pas public" : "device only, not public") : null,
+    kill.valid && kill.trust === "member" && !known ? (fr ? "boss pas encore confirmé, pas public" : "boss not confirmed yet, not public") : null
+  ].filter(Boolean);
+  return `\`${killCode(kill.id)}\` <t:${Math.floor(kill.killedAt.getTime() / 1000)}:f> ${kill.bossName} · ${kill.instanceName} [${kill.instanceId}:${kill.encounterId}]${flags.length ? ` · ${flags.join(", ")}` : ""}`;
+}
+
+/** Bosses with valid member kills that no catalog or approval knows yet, with how many guilds killed them (the owner approves them). */
+export async function unknownRaidBosses(db: Pick<PrismaClient, "raidKill" | "raidBossKnown">): Promise<{ instanceId: number; encounterId: number; instanceName: string; bossName: string; guilds: number }[]> {
+  const [rows, approved] = await Promise.all([
+    db.raidKill.findMany({ where: { valid: true, trust: "member", killedAt: { gte: RAIDS_OPEN_AT } }, select: { instanceId: true, encounterId: true, instanceName: true, bossName: true, guildId: true }, take: MAX_BOARD_KILLS }),
+    db.raidBossKnown.findMany({ select: { instanceId: true, encounterId: true } })
+  ]);
+  const done = new Set(approved.map((boss) => `${boss.instanceId}:${boss.encounterId}`));
+  const seen = new Map<string, { instanceId: number; encounterId: number; instanceName: string; bossName: string; guildIds: Set<string> }>();
+  for (const row of rows) {
+    const id = `${row.instanceId}:${row.encounterId}`;
+    if (done.has(id) || RAID_CATALOG[row.instanceId]?.bosses[row.encounterId]) continue;
+    const entry = seen.get(id) ?? { instanceId: row.instanceId, encounterId: row.encounterId, instanceName: row.instanceName, bossName: row.bossName, guildIds: new Set<string>() };
+    entry.guildIds.add(row.guildId);
+    seen.set(id, entry);
+  }
+  return [...seen.values()].map(({ guildIds, ...entry }) => ({ ...entry, guilds: guildIds.size })).sort((a, b) => b.guilds - a.guilds || a.instanceId - b.instanceId || a.encounterId - b.encounterId);
+}
+
+/** The owner confirms a boss (or forgets one): kills of it reach the public board under these names. */
+export async function approveRaidBoss(db: Pick<PrismaClient, "raidBossKnown">, input: { instanceId: number; encounterId: number; instanceName: string; bossName: string; actorId: string; remove?: boolean }): Promise<boolean> {
+  if (input.remove) {
+    const gone = await db.raidBossKnown.deleteMany({ where: { instanceId: input.instanceId, encounterId: input.encounterId } });
+    clearRaidBoardCache();
+    return gone.count > 0;
+  }
+  const instanceName = plainText(input.instanceName, 60);
+  const bossName = plainText(input.bossName, 60);
+  if (!instanceName || !bossName) return false;
+  await db.raidBossKnown.upsert({ where: { instanceId_encounterId: { instanceId: input.instanceId, encounterId: input.encounterId } },
+    create: { instanceId: input.instanceId, encounterId: input.encounterId, instanceName, bossName, approvedBy: input.actorId },
+    update: { instanceName, bossName, approvedBy: input.actorId } });
+  clearRaidBoardCache();
+  return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -177,6 +440,7 @@ const names = (instanceId: number, encounterId: number, lang: "en" | "fr", fallb
   const known = RAID_CATALOG[instanceId];
   return { instance: known?.name[lang] ?? fallback.instance, boss: known?.bosses[encounterId]?.[lang] ?? fallback.boss };
 };
+const difficultyLabel = (difficultyId: number, instanceId: number, lang: "en" | "fr", fallback: string | null) => difficultyName(difficultyId, instanceId, lang) ?? fallback;
 
 export function raidBoardJson(board: RaidBoard, now: Date): Record<string, unknown> {
   const open = now >= RAIDS_OPEN_AT;
@@ -185,41 +449,112 @@ export function raidBoardJson(board: RaidBoard, now: Date): Record<string, unkno
     guilds: board.rows.map((row, index) => ({ rank: index + 1, name: row.guild.name, slug: row.guild.slug, faction: row.guild.faction ?? null, bosses: row.bosses, worldFirsts: row.worldFirsts, lastKillAt: row.lastKillAt.toISOString() })),
     firsts: board.firsts.map((first) => ({ instanceId: first.instanceId, instance: names(first.instanceId, first.encounterId, "en", { instance: first.instanceName, boss: first.bossName }).instance,
       encounterId: first.encounterId, boss: names(first.instanceId, first.encounterId, "en", { instance: first.instanceName, boss: first.bossName }).boss, difficultyId: first.difficultyId,
-      difficulty: first.difficultyName, guild: first.guild.name, slug: first.guild.slug, faction: first.guild.faction ?? null, killedAt: first.killedAt.toISOString(), confirmedBy: first.reporters }))
+      difficulty: first.difficultyName, guild: first.guild.name, slug: first.guild.slug, faction: first.guild.faction ?? null, killedAt: first.killedAt.toISOString(), confirmedBy: first.reporters })),
+    raids: perRaidJson(board.raids)
   };
 }
 
 const guildHref = (guild: BoardGuild, lang: "en" | "fr") => link(`/leaderboards/guild/${encodeURIComponent(guild.slug ?? guild.id)}`, lang);
 
+/** Whole days left before the raids open (the last part of a day counts as one). */
+const daysToOpening = (now: Date) => Math.ceil((RAIDS_OPEN_AT.getTime() - now.getTime()) / 86_400_000);
+
+/** The raids WoW Forever opens with, as Blizzard announced them (raid-presets.ts). No boss list: none is confirmed. */
+const LAUNCH_RAIDS = RAID_PRESETS.filter((raid) => ["barrow", "hyjal", "onyxia"].includes(raid.id));
+
+/**
+ * The launch page shown while no kill is on the board. It must not promise more than the board does: a kill shows only when a
+ * signed-in member uploads it, enough of the raid is the guild's, the guild shares its runs and the owner has confirmed the boss.
+ */
+function raidLaunchBody({ t, lang, now }: Pick<WebContext, "t" | "lang" | "now">): string {
+  const open = now >= RAIDS_OPEN_AT;
+  const days = daysToOpening(now);
+  const left = days <= 1 ? t("Less than a day to go.", "Moins d'une journée à attendre.") : t(`${days} days to go.`, `Plus que ${days} jours.`);
+  const when = utcDateTime(RAIDS_OPEN_AT, lang);
+  return (open
+    ? `<div class="notice"><strong>${t("No raid kill is on the board yet", "Aucune victoire en raid au classement pour l'instant")}</strong><br>${t("The raids are open. A new boss shows here once Guilded has confirmed it, which is done by hand: the first kills can take a while to appear.", "Les raids sont ouverts. Un nouveau boss apparaît ici une fois confirmé par Guilded, à la main : les premières victoires peuvent prendre un moment avant d'apparaître.")}</div>`
+    : `<div class="notice"><strong>${t("Raids open 9 December", "Les raids ouvrent le 9 décembre")}</strong><br>${t(`WoW Forever's first raids open on ${when} (3 p.m. Pacific), together with Guilded Season 2.`, `Les premiers raids de WoW Forever ouvrent le ${when} (15 h, heure du Pacifique), en même temps que la saison 2 de Guilded.`)} <strong>${left}</strong></div>`)
+    + `<h2>${t("The first raids", "Les premiers raids")}</h2><div class="table-wrap"><table><thead><tr><th>${t("Raid", "Raid")}</th><th>${t("Players", "Joueurs")}</th></tr></thead><tbody>`
+    + LAUNCH_RAIDS.map((raid) => `<tr><td>${escapeHtml(raid.name)}</td><td>${raid.raidSize}</td></tr>`).join("")
+    + `</tbody></table></div>`
+    + `<h2>${t("Get your guild on this board", "Mets ta guilde sur ce classement")}</h2><ol>`
+    + `<li>${t("Raiders install the Guilded addon and the Windows companion. The addon records each boss kill by itself.", "Les raideurs installent l'addon Guilded et le compagnon Windows. L'addon enregistre chaque boss tué tout seul.")}</li>`
+    + `<li>${t("At least one of them signs in with Discord in the companion. A kill sent by a companion with no sign-in stays inside the guild.", "Au moins un d'entre eux se connecte avec Discord dans le compagnon. Une victoire envoyée par un compagnon sans connexion reste dans la guilde.")}</li>`
+    + `<li>${t("An officer shares the guild's runs in Discord with /mod leaderboard.", "Un officier partage les parcours de la guilde dans Discord avec /mod leaderboard.")}</li>`
+    + `<li>${t("Bring your guild: at least 40% of the raid, and at least 3 players, must be members.", "Amène ta guilde : au moins 40 % du raid, et au moins 3 joueurs, doivent en être membres.")}</li></ol>`
+    + `<p class="muted">${t("Guilded confirms each boss by hand the first time it is killed, so a kill can take a while to show.", "Guilded confirme chaque boss à la main la première fois qu'il est tué : une victoire peut donc prendre un moment avant d'apparaître.")}</p>`
+    + `<p class="actions"><a class="button" href="${localizedHref("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a></p>`;
+}
+
 export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lang" | "now">): string {
   const { t, lang } = ctx;
   const date = (d: Date) => utcDateTime(d, lang);
-  const opens = RAIDS_OPEN_AT.toLocaleDateString(lang === "fr" ? "fr-CA" : "en-CA", { timeZone: "UTC", dateStyle: "long" });
   let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
-    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when most of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand la majorité du raid vient de la guilde.")}</p>`;
-  if (!board.rows.length) {
-    body += ctx.now < RAIDS_OPEN_AT
-      ? `<div class="notice"><strong>${t("Raids open 9 December", "Les raids ouvrent le 9 décembre")}</strong><br>${t(`WoW Forever's first raids open on ${opens}. Install Guilded and its companion now: your guild's first kills will appear here by themselves once your guild shares its runs (an officer can check with /mod leaderboard in Discord).`, `Les premiers raids de WoW Forever ouvrent le ${opens}. Installe Guilded et son compagnon dès maintenant : les premières victoires de ta guilde apparaîtront ici toutes seules dès que ta guilde partage ses parcours (un officier peut le vérifier avec /mod leaderboard dans Discord).`)}</div>`
-      : `<div class="notice">${t("No raid kill has been recorded yet. Guilds that share their runs publicly appear here after their first boss (an officer can check with /mod leaderboard in Discord).", "Aucune victoire en raid n'a encore été enregistrée. Les guildes qui partagent leurs parcours publiquement apparaissent ici après leur premier boss (un officier peut le vérifier avec /mod leaderboard dans Discord).")}</div>`;
-    return body + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
-  }
+    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`;
+  if (!board.rows.length) return body + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
+  body += perRaidSummaries(board, ctx);
   body += `<h2>${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("World firsts", "Premières mondiales")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
     + board.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td><a href="${escapeHtml(guildHref(row.guild, lang))}">${escapeHtml(row.guild.name)}</a>${row.guild.faction ? ` ${factionTag(row.guild.faction, lang)}` : ""}</td><td>${row.bosses}</td><td>${row.worldFirsts}</td><td>${date(row.lastKillAt)}</td></tr>`).join("")
     + `</tbody></table></div>`;
   body += `<h2>${t("World firsts", "Premières mondiales")}</h2><div class="table-wrap"><table><thead><tr><th>${t("Raid", "Raid")}</th><th>${t("Boss", "Boss")}</th><th>${t("First guild", "Première guilde")}</th><th>${t("When", "Quand")}</th></tr></thead><tbody>`
     + board.firsts.slice(0, 200).map((first) => {
       const label = names(first.instanceId, first.encounterId, lang, { instance: first.instanceName, boss: first.bossName });
-      return `<tr><td>${escapeHtml(label.instance)}${first.difficultyName ? ` <span class="muted">${escapeHtml(first.difficultyName)}</span>` : ""}</td><td>${escapeHtml(label.boss)}</td><td><a href="${escapeHtml(guildHref(first.guild, lang))}">${escapeHtml(first.guild.name)}</a>${first.guild.faction ? ` ${factionTag(first.guild.faction, lang)}` : ""}</td><td>${date(first.killedAt)}</td></tr>`;
+      return `<tr><td>${escapeHtml(label.instance)}${difficultyLabel(first.difficultyId, first.instanceId, lang, first.difficultyName) ? ` <span class="muted">${escapeHtml(difficultyLabel(first.difficultyId, first.instanceId, lang, first.difficultyName)!)}</span>` : ""}</td><td>${escapeHtml(label.boss)}</td><td><a href="${escapeHtml(guildHref(first.guild, lang))}">${escapeHtml(first.guild.name)}</a>${first.guild.faction ? ` ${factionTag(first.guild.faction, lang)}` : ""}</td><td>${date(first.killedAt)}</td></tr>`;
     }).join("")
     + `</tbody></table></div>`;
-  return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). WoW Forever has no regions, so firsts are worldwide.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). WoW Forever n'a pas de régions : les premières sont mondiales.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
+  return body + `<p class="muted">${t("Only guilds that share their runs publicly are listed (officers: /mod leaderboard in Discord). A new boss shows once Guilded has confirmed it. WoW Forever has no regions, so firsts are worldwide.", "Seules les guildes qui partagent publiquement leurs parcours sont listées (officiers : /mod leaderboard dans Discord). Un nouveau boss apparaît une fois confirmé par Guilded. WoW Forever n'a pas de régions : les premières sont mondiales.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
     + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
+}
+
+const clearCell = (row: { fullClearAt: Date | null }, lang: "en" | "fr") => row.fullClearAt ? utcDateTime(row.fullClearAt, lang) : "—";
+const guildCell = (guild: BoardGuild, lang: "en" | "fr") => `<a href="${escapeHtml(guildHref(guild, lang))}">${escapeHtml(guild.name)}</a>${guild.faction ? ` ${factionTag(guild.faction, lang)}` : ""}`;
+const raidTitle = (raid: PerRaidBoard<BoardGuild>, lang: "en" | "fr") => RAID_CATALOG[raid.instanceId]?.name[lang] ?? raid.instanceName;
+const bossTitle = (instanceId: number, encounterId: number, fallback: string, lang: "en" | "fr") => RAID_CATALOG[instanceId]?.bosses[encounterId]?.[lang] ?? fallback;
+
+/** The main raid page's "By raid" part: the top guilds of each raid, with a link to the raid's own board. */
+function perRaidSummaries(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | "lang">): string {
+  if (!board.raids.length) return "";
+  return `<h2>${t("By raid", "Par raid")}</h2>` + board.raids.map((raid) => `<h3>${escapeHtml(raidTitle(raid, lang))}</h3><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th></tr></thead><tbody>`
+    + raid.rows.slice(0, 10).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${row.bosses}/${raid.knownBosses}</td><td>${clearCell(row, lang)}</td></tr>`).join("")
+    + `</tbody></table></div><p><a href="${escapeHtml(link(raidBoardPath(raid.instanceId), lang))}">${t("Every guild, kill times, fight lengths and groups →", "Toutes les guildes, les heures, les durées des combats et les groupes →")}</a></p>`).join("");
+}
+
+/** One raid's board: every guild ranked, then each guild's bosses with the kill time, the fight length and the raid group. */
+export function singleRaidBody(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick<WebContext, "t" | "lang" | "now">): string {
+  const name = escapeHtml(raidTitle(raid, lang));
+  let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow"><a href="${escapeHtml(link("/leaderboards/raids/", lang))}">${t("Raid progress", "Progression en raid")}</a></p><h1>${name}</h1>`
+    + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}</p>`
+    + `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th><th>${t("Latest boss", "Dernier boss")}</th></tr></thead><tbody>`
+    + raid.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${row.bosses}/${raid.knownBosses}</td><td>${clearCell(row, lang)}</td><td>${utcDateTime(row.progressAt, lang)}</td></tr>`).join("")
+    + `</tbody></table></div>`;
+  for (const row of raid.rows.slice(0, 25)) {
+    body += `<h2>${guildCell(row.guild, lang)}</h2><div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("First kill", "Première victoire")}</th><th>${t("Fight", "Combat")}</th><th>${t("Raid group", "Groupe de raid")}</th></tr></thead><tbody>`
+      + row.kills.map((kill) => {
+        const group = [rolesText(kill.composition, lang), classesText(kill.composition, lang)].filter(Boolean).map((part) => escapeHtml(part!));
+        return `<tr><td>${escapeHtml(bossTitle(raid.instanceId, kill.encounterId, kill.bossName, lang))}</td><td>${utcDateTime(kill.killedAt, lang)}</td><td>${fightLength(kill.durationSec) ?? "—"}</td><td>${group.length ? group.join("<br><span class=\"muted\">") + (group.length > 1 ? "</span>" : "") : "—"}</td></tr>`;
+      }).join("")
+      + `</tbody></table></div>`;
+  }
+  return body + `<p class="muted">${t("The fight length is the pull time the addon measured, and the group is the raid's classes and roles at the kill; older addons send neither. Only guilds that share their runs publicly are listed.", "La durée du combat est celle mesurée par l'addon, et le groupe donne les classes et les rôles du raid à la victoire ; les anciens addons n'envoient ni l'un ni l'autre. Seules les guildes qui partagent publiquement leurs parcours sont listées.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
+    + `<p><a href="${link("/leaderboards/raids/", lang)}">${t("All raids →", "Tous les raids →")}</a></p>`;
 }
 
 /** /leaderboards/raids/ and /leaderboards/raids.json (also served inside the Forever section: the website strips the prefix). */
 export function createRaidProgressWeb(db: PrismaClient): { route: WebRoute } {
   const route: WebRoute = async (ctx: WebContext, kit: WebKit) => {
     const path = ctx.request.path;
+    const single = /^\/leaderboards\/raids\/(\d{1,7})(\/?)$/u.exec(path);
+    if (single) {
+      if (!["GET", "HEAD"].includes(ctx.request.method)) return null;
+      if (!single[2]) return kit.redirect(`${raidBoardPath(Number(single[1]))}${ctx.request.query.size ? `?${ctx.request.query.toString()}` : ""}`);
+      const raid = (await loadRaidBoard(db, ctx.now)).raids.find((entry) => entry.instanceId === Number(single[1]));
+      if (!raid) return null;
+      const name = raidTitle(raid, ctx.lang);
+      return kit.page(200, name, singleRaidBody(raid, ctx), {
+        shareImage: "/images/social/og-raids.jpg",
+        documentTitle: ctx.t(`${name} raid progress: guilds, kill times and groups | Guilded`, `${name} : progression en raid, victoires et groupes | Guilded`),
+        description: ctx.t(`WoW Forever ${name}: guilds ranked by bosses killed and first full clear, with each kill's time, fight length and raid group.`, `${name} sur WoW Forever : les guildes classées par boss tués et premier raid nettoyé, avec l'heure, la durée et le groupe de chaque victoire.`) });
+    }
     const isJson = path === "/leaderboards/raids.json";
     if (!isJson && path !== "/leaderboards/raids/" && path !== "/leaderboards/raids") return null;
     if (!["GET", "HEAD"].includes(ctx.request.method)) return null;
@@ -230,6 +565,8 @@ export function createRaidProgressWeb(db: PrismaClient): { route: WebRoute } {
       return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : text };
     }
     return kit.page(200, ctx.t("Raid progress", "Progression en raid"), raidBoardBody(board, ctx), {
+      shareImage: "/images/social/og-raids.jpg",
+      documentTitle: ctx.t("WoW Forever raid progress: world firsts from 9 December | Guilded", "Progression en raid de WoW Forever : premières mondiales dès le 9 décembre | Guilded"),
       description: ctx.t("WoW Forever raid progress: guilds ranked by bosses killed, and the world first on every boss.", "Progression en raid de WoW Forever : les guildes classées par boss tués, et la première mondiale sur chaque boss.") });
   };
   return { route };

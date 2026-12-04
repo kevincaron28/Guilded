@@ -157,7 +157,8 @@ describe("PvP leaderboards: the store query", () => {
     expect(calls.map((c) => c.table).sort()).toEqual(["battlegroundReport", "guildHelpCall", "worldPvpEvent", "worldPvpEvent.groups", "worldPvpWeek", "worldPvpWeek.total", "worldPvpWeek.total"]);
     for (const call of calls) {
       expect(call.where["guildId"]).toEqual({ in: ["g1"] });
-      expect(call.where["member"]).toEqual({ status: { in: ["ACTIVE", "TRIAL"] }, isTest: false, raceHidden: false });
+      // REPORTED: an unsigned companion's stand-in (device-member.ts, 9.5.12).
+      expect(call.where["member"]).toEqual({ status: { in: ["ACTIVE", "TRIAL", "REPORTED"] }, isTest: false, raceHidden: false });
     }
   });
 });
@@ -566,5 +567,24 @@ describe("guild page PvP panel (9.4)", () => {
   it("reads the period from the address", () => {
     expect(readPvpPeriod(new URLSearchParams("pvpPeriod=all"))).toBe("all");
     expect(readPvpPeriod(new URLSearchParams("pvpPeriod=x"))).toBe("week");
+  });
+});
+
+describe("PvP leaderboards: deaths without kills and off-map zones (E2E check 3 Dec 2026)", () => {
+  it("shows a player whose week has only deaths, counts those deaths, and names Riverglades instead of Map 2548", async () => {
+    const week = weekKeyOf(NOW);
+    const weekRows = [{ memberId: "k", guildId: "g1", kills: 1, deaths: 1, defends: 0, helped: 0 }, { memberId: "d", guildId: "g1", kills: 0, deaths: 4, defends: 0, helped: 0 }];
+    const total = weekRows.map((r) => ({ memberId: r.memberId, guildId: r.guildId, _sum: { kills: r.kills, deaths: r.deaths, defends: 0, helped: 0 } }));
+    const chars = [{ memberId: "k", name: "Killer", displayName: null, realm: "", className: "Rogue", level: 35 }, { memberId: "d", name: "Lebowski", displayName: null, realm: "", className: "Priest", level: 43 }];
+    const groups = [{ memberId: "d", guildId: "g1", mapId: 2548, kind: "death", weekKey: week, _count: { _all: 4 } }];
+    const database = { worldPvpWeek: { findMany: async () => weekRows, groupBy: async () => total }, battlegroundReport: { findMany: async () => [] }, guildHelpCall: { findMany: async () => [] },
+      character: { findMany: async () => chars }, worldPvpEvent: { groupBy: async () => groups, findMany: async () => [] } };
+    const loaded = await loadPvpData(database as never, ["g1"], "forever", NOW);
+    const board = worldBoard(loaded, { className: null, band: null, period: "week", mode: null });
+    expect(board.rows.map((r) => r.short)).toEqual(["Killer", "Lebowski"]);
+    expect(board.deaths).toBe(5);
+    expect(guildPvp(loaded, "g1").week).toEqual({ kills: 1, deaths: 5 });
+    expect(playerPvp(loaded, "Lebowski", null).week?.deaths).toBe(4);
+    expect(zoneStats(loaded, { className: null, band: null, period: "week", mode: null }).find((z) => z.deaths === 4)?.en).toBe("Riverglades");
   });
 });

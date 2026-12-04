@@ -5,19 +5,23 @@
 // use this module (tests/fr-quebec-voice.test.ts enforces it): they stay clear French with "tu".
 //
 // To tone the whole thing down, set QUEBEC_SWEARING to false: every line then uses its joual-only variant
-// (same slang, no sacres). Each event has a few variants; the one shown is chosen from a stable key so the
-// same event always reads the same and different events do not all repeat one sentence.
+// (same slang, no sacres). Themed lines without sacres come from cheer-fr.ts. The line shown is chosen by
+// line-picker.ts: the same occurrence keeps its line, and a server's last few lines are not used again.
+
+import { THEMED_FR } from "./cheer-fr.js";
+import { currentGuildScope } from "./guild-scope.js";
+import { pickIndex } from "./line-picker.js";
 
 export const QUEBEC_SWEARING = true;
 
 export type VoiceEvent = "promotion" | "promotionKicker" | "achievement" | "mvp" | "weeklyMvp" | "top3" | "badge" | "welcome" | "joined" | "guildRecord" | "personalBest" | "rookie"
-  | "duelKo" | "duelFled" | "duelUpset" | "duelSwing" | "duelUpsetLine" | "duelSummaryTitle" | "hallTitle" | "hallHead" | "anniversary";
+  | "duelKo" | "duelFled" | "duelUpset" | "duelSwing" | "duelUpsetLine" | "duelSummaryTitle" | "hallTitle" | "hallHead" | "anniversary" | "donation" | "donationPast";
 
 interface Variant { /** With sacres, used while QUEBEC_SWEARING is on. */ swear: string; /** Joual only, no sacres. */ clean: string }
 
 // Placeholders: {who} (a mention or name), {rank}, {names}, {dungeon}, {before}, {now}, {name}, {threshold}, {guild}, {mention}, {id}.
 // Rules: "tu" register, never an insult at a member, no slurs, nothing sexual. Sacres are exclamations only.
-const VARIANTS: Record<VoiceEvent, readonly Variant[]> = {
+const GANG: Record<VoiceEvent, readonly Variant[]> = {
   promotion: [
     { swear: "🎉 Tabarnak, {who}, t’es rendu(e) **{rank}** ! C’est ben mérité, pas pire pantoute !", clean: "🎉 Ben voyons donc, {who}, t’es rendu(e) **{rank}** ! C’est ben mérité, pas pire pantoute !" },
     { swear: "🎉 Câlisse, {who} passe **{rank}** ! La gang est fière de toé, continue de même !", clean: "🎉 Wow, {who} passe **{rank}** ! La gang est fière de toé, continue de même !" },
@@ -162,30 +166,40 @@ const VARIANTS: Record<VoiceEvent, readonly Variant[]> = {
     { swear: "🎂 Câlisse, **{name}** a {years} {unit} astheure ! Faut fêter ça !", clean: "🎂 Wow, **{name}** a {years} {unit} astheure ! Faut fêter ça !" },
     { swear: "🎂 Ostie qu’on est fiers : **{name}** fête ses {years} {unit} !", clean: "🎂 On est ben fiers : **{name}** fête ses {years} {unit} !" },
     { swear: "🎂 Ciboire, **{name}** fête ses {years} {unit} ! Du vrai hockey de gang, joyeux anniversaire !", clean: "🎂 Wow, **{name}** fête ses {years} {unit} ! Du vrai hockey de gang, joyeux anniversaire !" }
+  ],
+  donation: [
+    { swear: "🎁 Merci {who} pour ton don à la banque de guilde !", clean: "🎁 Merci {who} pour ton don à la banque de guilde !" },
+    { swear: "🎁 Tabarouette, merci {who} ! La banque de guilde est ben contente.", clean: "🎁 Ben merci {who} ! La banque de guilde est ben contente." },
+    { swear: "🎁 {who} a nourri la banque de guilde. Le banquier sourit, pour une fois !", clean: "🎁 {who} a nourri la banque de guilde. Le banquier sourit, pour une fois !" },
+    { swear: "🎁 Merci {who} ! Du butin tout frais pour la banque de guilde.", clean: "🎁 Merci {who} ! Du butin tout frais pour la banque de guilde." },
+    { swear: "🎁 L’effort de guerre te remercie, {who}.", clean: "🎁 L’effort de guerre te remercie, {who}." },
+    { swear: "🎁 {who} a rempli le coffre de guerre de la guilde. Merci ben !", clean: "🎁 {who} a rempli le coffre de guerre de la guilde. Merci ben !" },
+    { swear: "🎁 {who} a apporté de quoi pour tout le parc. Merci, voisin !", clean: "🎁 {who} a apporté de quoi pour tout le parc. Merci, voisin !" },
+    { swear: "🎁 {who} a laissé un paquet mystérieux dans la banque de guilde. Merci !", clean: "🎁 {who} a laissé un paquet mystérieux dans la banque de guilde. Merci !" },
+    { swear: "🎁 Entrée discrète, sortie généreuse : merci {who} pour la banque de guilde !", clean: "🎁 Entrée discrète, sortie généreuse : merci {who} pour la banque de guilde !" }
+  ],
+  donationPast: [
+    { swear: "🎁 Merci {who} pour tout ce que tu as donné à la banque de guilde !", clean: "🎁 Merci {who} pour tout ce que tu as donné à la banque de guilde !" },
+    { swear: "🎁 {who}, la banque de guilde se souvient de tout. Merci !", clean: "🎁 {who}, la banque de guilde se souvient de tout. Merci !" },
+    { swear: "🎁 En relisant le registre : merci {who} pour tout ça !", clean: "🎁 En relisant le registre : merci {who} pour tout ça !" }
   ]
 };
+
+/** The gang lines plus the themed ones. */
+const VARIANTS = Object.fromEntries(Object.entries(GANG).map(([event, lines]) =>
+  [event, [...lines, ...(THEMED_FR[event as VoiceEvent] ?? []).map(line => ({ swear: line, clean: line }))]])) as unknown as Record<VoiceEvent, readonly Variant[]>;
 
 /** Every sacre the module may use, for the tests that keep them out of formal text. */
 export const QUEBEC_SACRES = /\b(?:tabarn\w*|tabarou\w*|c[âa]lisse|c[âa]line|criss\w*|ostie|osti|sacrament|viarge)\b/i;
 
-/** A small stable hash (FNV-1a): the same key always picks the same variant. */
-function hashKey(key: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < key.length; i++) { hash ^= key.charCodeAt(i); hash = Math.imul(hash, 0x01000193) >>> 0; }
-  return hash >>> 0;
-}
-
 export function variantCount(event: VoiceEvent): number { return VARIANTS[event].length; }
-
-/** The variant index chosen for an event key (stable). */
-export function variantIndex(event: VoiceEvent, key: string): number { return hashKey(`${event}:${key}`) % VARIANTS[event].length; }
 
 /**
  * One rotating line. `key` identifies the occurrence (member id and day, rank, run id...). Placeholders in `vars`
  * are filled; unknown ones stay as written, so a template that a later renderer fills (welcome) keeps them.
  */
-export function quebecLine(event: VoiceEvent, key: string, vars: Record<string, string | number> = {}, swearing = QUEBEC_SWEARING): string {
-  const variant = VARIANTS[event][variantIndex(event, key)]!;
+export function quebecLine(event: VoiceEvent, key: string, vars: Record<string, string | number> = {}, swearing = QUEBEC_SWEARING, server = currentGuildScope()?.guild.id ?? ""): string {
+  const variant = VARIANTS[event][pickIndex(`${server}|fr:${event}`, key, VARIANTS[event].length)]!;
   const template = swearing ? variant.swear : variant.clean;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
 }

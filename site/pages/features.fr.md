@@ -13,6 +13,8 @@ Recettes, carte de guilde, présence, butin et classements EP/GP sont partagés 
 
 [Obtenir Guilded sur CurseForge](https://www.curseforge.com/wow/addons/guilded) · [Guide d’installation](../docs/MEMBER_INSTALL.html#fr)
 
+<a id="in-game"></a>
+
 ## Guilded en jeu, en images
 
 Capturé dans WoW Forever (Guilded 9.0.7 et plus). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
@@ -41,6 +43,8 @@ Capturé dans WoW Forever (Guilded 9.0.7 et plus). Les fenêtres sont montrées 
 <figure><a href="/images/addon/16-call-for-help-confirm.webp"><img src="/images/addon/16-call-for-help-confirm.webp" alt="Fenêtre Guilded en jeu : Appel à l’aide" width="343" height="66" loading="lazy"></a><figcaption><strong>Appel à l’aide.</strong> L’appel à l’aide demande d’abord une confirmation, pour ne jamais partir par erreur.</figcaption></figure>
 <figure><a href="/images/addon/17-world-map-guildmate-dots.webp"><img src="/images/addon/17-world-map-guildmate-dots.webp" alt="Fenêtre Guilded en jeu : Les membres sur la carte du monde" width="330" height="251" loading="lazy"></a><figcaption><strong>Les membres sur la carte du monde.</strong> Les membres de la guilde apparaissent en points sur la carte du monde.</figcaption></figure>
 </div>
+
+<a id="discord"></a>
 
 ## Sur Discord
 
@@ -76,11 +80,11 @@ L’application Android montre les classements, votre guilde, vos raids et vos b
 <figure><a href="/images/phone/clash-pvp-10-ladder.webp"><img src="/images/phone/clash-pvp-10-ladder.webp" alt="Classement mondial (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Classement mondial.</strong> Le classement du mois, mondial ou pour votre serveur.</figcaption></figure>
 </div>
 
-<div class="actions"><a class="button" href="{{ANDROID_APK_URL}}" download>Télécharger pour Android <span aria-hidden="true">↓</span></a></div>
+{{PLAY_BADGE}}
 
-## Nouveau dans la 9.0
+## Points forts
 
-Ce qui change dans la 9.0, et pourquoi cela vous sert.
+Ce que Guilded ajoute à une guilde, et pourquoi cela vous sert.
 
 <div class="feature-cards">
 <article><span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/><path d="M12 14v4M8 20h8"/></svg></span><h3>Succès</h3><p>Gagnez des médailles pour vos niveaux et vos premiers donjons, et partagez-les en carte.</p></article>

@@ -60,7 +60,7 @@ function GuildedApp() {
   const { lang } = guild;
   const insets = useSafeAreaInsets();
   // Which part of the Guild tab a link asked for; `n` makes the same link work twice.
-  const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number } | null>(null);
+  const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string } | null>(null);
   // Android Back: from any other tab it goes to the home tab, and only from there leaves the app.
   useBack(backTarget(tab, home) !== null, () => setChosen(null));
   useEffect(() => { setReportScreen(tab); }, [tab]);
@@ -91,7 +91,7 @@ function GuildedApp() {
       if (!active || !route) return;
       const target = routeTarget(route);
       setChosen(target.tab);
-      if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1 }));
+      if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId } : {}) }));
     };
     void Linking.getInitialURL().then((url) => { if (url) accept(mobileRoute(url)); }).catch(() => {});
     const links = Linking.addEventListener("url", ({ url }) => accept(mobileRoute(url)));

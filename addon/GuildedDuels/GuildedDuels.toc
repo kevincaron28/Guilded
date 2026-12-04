@@ -3,7 +3,7 @@
 ## Notes: Duel results, a rating that starts at 1000 each season, head-to-head records and an end-of-duel card for WoW Forever. Counts on the Guilded duel ladders with the free companion.
 ## Notes-frFR: Résultats de duels, cote qui part de 1000 à chaque saison, bilans face à face et carte de fin de duel pour WoW Forever.
 ## Author: Kevin Caron
-## Version: 9.5.9
+## Version: 9.5.12
 ## Category: PvP
 ## AddonCompartmentFunc: GuildedDuels_OnAddonCompartmentClick
 ## X-License: PolyForm-Noncommercial-1.0.0

@@ -516,8 +516,10 @@ export function exportGuildBank(database) {
   const snap = database?.guildBank;
   if (snap && typeof snap === "object" && snap.tabs && typeof snap.tabs === "object") {
     const at = typeof snap.at === "string" ? Date.parse(snap.at) : NaN;
+    // The addon saves tabs[1..n], a Lua list: readDatabase gives a JS array, whose keys start at 0 (E2E check 3 Dec 2026: tab 1 was
+    // dropped and every other tab was shown one lower). A keyed table (tabs[2] without tabs[1]) stays an object and keeps its keys.
     const tabs = Object.entries(snap.tabs).flatMap(([tab, info]) => {
-      const index = Math.trunc(Number(tab));
+      const index = Array.isArray(snap.tabs) ? Number(tab) + 1 : Math.trunc(Number(tab));
       if (!Number.isInteger(index) || index < 1 || index > 8 || !info || typeof info !== "object") return [];
       const items = Object.entries(info.items ?? {}).flatMap(([id, item]) => {
         const itemId = Math.trunc(Number(id)), count = Math.trunc(Number(item?.count));
@@ -687,10 +689,27 @@ export function exportRaidKills(database) {
     out.push({
       ref, instanceId, instance, encounterId, boss: text(row.boss, 60), difficultyId: int(row.difficultyId, 0, 1000) ?? 0,
       ...(text(row.difficulty, 30) ? { difficulty: text(row.difficulty, 30) } : {}), groupSize, guildCount, guildNames: names, at,
-      ...(int(row.durationSec, 1, 21_600) ? { durationSec: row.durationSec } : {}), ...(text(row.reporter, 40) ? { reporter: text(row.reporter, 40) } : {})
+      ...(int(row.durationSec, 1, 21_600) ? { durationSec: row.durationSec } : {}), ...(text(row.reporter, 40) ? { reporter: text(row.reporter, 40) } : {}),
+      ...(raidComposition(row.comp) ? { comp: raidComposition(row.comp) } : {})
     });
   }
   return out.sort((a, b) => b.at - a.at).slice(0, RAID_KILLS_MAX);
+}
+
+// (9.5.12) The raid's make-up the addon saw at the kill: { classes: { WARRIOR: 3, ... }, roles: { TANK: 2, HEALER: 6, DPS: 12 } }.
+// Only known class files and roles with counts 1..40 are kept; nothing when neither is left. An older bot ignores the field.
+const RAID_CLASSES = new Set(["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER"]);
+const RAID_ROLES = new Set(["TANK", "HEALER", "DPS"]);
+export function raidComposition(comp) {
+  if (!comp || typeof comp !== "object") return null;
+  const counts = (table, allowed) => {
+    const out = {};
+    if (!table || typeof table !== "object") return out;
+    for (const [name, count] of Object.entries(table)) if (allowed.has(name) && Number.isSafeInteger(count) && count >= 1 && count <= 40) out[name] = count;
+    return out;
+  };
+  const classes = counts(comp.classes, RAID_CLASSES), roles = counts(comp.roles, RAID_ROLES);
+  return Object.keys(classes).length || Object.keys(roles).length ? { classes, roles } : null;
 }
 
 export const PVP_EVENTS_FEATURE = "pvp-events";

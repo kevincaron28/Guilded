@@ -36,7 +36,13 @@ function setup() {
       guildMap = { members = {}, myPosition = function() if MAP then return MAP[1], MAP[2], MAP[3] end end, refresh = function() end },
       comm = { register = function() end,
         accept = function(prefix, text, channel, sender, expected) return prefix == expected and type(text) == "string" and #text <= 255 end,
-        send = function(prefix, text, channel, target) SENT_OUT[#SENT_OUT + 1] = prefix .. ":" .. channel .. ":" .. (target or "") .. ":" .. text; return true end } }
+        send = function(prefix, text, channel, target, guard, priority, onAbandon, onSent)
+          if SEND_MODE == "wait" then HELD = { guard = guard, onAbandon = onAbandon, onSent = onSent }; return true end
+          if SEND_MODE == "refuse" then if onAbandon then onAbandon() end; return true end
+          SENT_OUT[#SENT_OUT + 1] = prefix .. ":" .. channel .. ":" .. (target or "") .. ":" .. text
+          if onSent then onSent() end
+          return true
+        end } }
     SETTINGS = {}
     -- Two hits from an enemy player in combat who targets me: a real attack.
     function ATTACK() ENEMY = { name = "Thug", level = 60 }; NS.callForHelp.noteDamage(5); CLOCK = CLOCK + 1; NS.callForHelp.noteDamage(5) end`);
@@ -178,6 +184,49 @@ describe("call for help: confirm and all clear", () => {
     lua.run(`NS.commandHandlers.sos({ "chat", "off" }); NS.callForHelp.open(); NS.commandHandlers.sos({ "clear" })`);
     expect(chat()).toBe("");
     expect(sent()).toMatch(/C\|\d+$/);
+  });
+});
+
+describe("call for help: not sent", () => {
+  it("says not sent when the game refuses the call, and allows a new one at once", () => {
+    const lua = setup();
+    lua.run(`NS.commandHandlers.sos({ "chat", "off" }); SEND_MODE = "refuse"`);
+    expect(lua.run(`return tostring(NS.callForHelp.open())`)).toBe("false");
+    expect(msgs()).toContain("Call for help not sent");
+    expect(msgs()).not.toContain("sent to the guild");
+    lua.run(`SEND_MODE = nil`);
+    expect(lua.run(`return tostring(NS.callForHelp.open())`)).toBe("true");
+    expect(msgs()).toContain("Call for help sent to the guild.");
+  });
+  it("keeps the call open when only the guild chat line went out", () => {
+    const lua = setup();
+    lua.run(`ATTACK(); SEND_MODE = "refuse"`);
+    expect(lua.run(`return tostring(NS.callForHelp.open())`)).toBe("true");
+    expect(msgs()).toContain("only the guild chat line went out");
+    expect(msgs()).not.toContain("sent to the guild.");
+    lua.run(`SEND_MODE = nil; NS.callForHelp.allClear()`);
+    expect(sentCount()).toBe(0); // nothing to call off on the addon channel
+    expect(chat()).toContain("All clear: Kev is safe.");
+  });
+  it("says sent only when a held call really goes, or not sent when it expires", () => {
+    const lua = setup();
+    lua.run(`SEND_MODE = "wait"; NS.callForHelp.open()`);
+    expect(msgs()).toContain("not sent yet");
+    expect(msgs()).not.toContain("sent to the guild.");
+    lua.run(`HELD.onSent()`);
+    expect(msgs()).toContain("Call for help sent to the guild.");
+    lua.run(`SEND_MODE = nil; NS.callForHelp.allClear()`);
+    tick(130);
+    lua.run(`MSGS = {}; SEND_MODE = "wait"; NS.callForHelp.open(); HELD.onAbandon()`);
+    expect(msgs()).toContain("Call for help not sent: the game refused it.");
+    expect(lua.run(`return tostring(NS.callForHelp.myCallId())`)).toBe("nil");
+  });
+  it("an all clear cancels a call that never left", () => {
+    const lua = setup();
+    lua.run(`SEND_MODE = "wait"; NS.callForHelp.open(); NS.callForHelp.allClear()`);
+    expect(lua.run(`return tostring(HELD.guard())`)).toBe("false");
+    expect(msgs()).toContain("cancelled before it was sent");
+    expect(msgs()).not.toContain("All clear sent.");
   });
 });
 

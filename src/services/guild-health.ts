@@ -64,7 +64,7 @@ export function healthCharacters(database: Pick<PrismaClient, "character">, guil
 
 export async function guildHealth(database: Db, guildId: string, now = new Date()): Promise<GuildHealth> {
   const [members, characters, openApplications] = await Promise.all([
-    database.member.findMany({ where: { guildId, isTest: false }, select: { createdAt: true, status: true, _count: { select: { characters: true } } } }),
+    database.member.findMany({ where: { guildId, isTest: false, status: { not: "REPORTED" } }, select: { createdAt: true, status: true, _count: { select: { characters: true } } } }),
     healthCharacters(database, guildId),
     database.application.count({ where: { guildId, status: { in: ["PENDING", "TRIAL"] } } })
   ]);

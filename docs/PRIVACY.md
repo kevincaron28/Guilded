@@ -116,6 +116,11 @@ before then are kept privately, unused: Battle.net account ID/BattleTag, charact
 names, region, edition, account main choice and verification time. They never published alts or
 changed guild permissions. **Delete my data** removes them; retained backups follow their normal rules.
 
+Guilds that do not use Guilded: since 2 December 2026 the public Race to 60 board and the guild directory also show the public
+Blizzard Armory roster (first names, levels, classes) of WoW Forever guilds that Guilded players met in dungeons and duels, marked
+"Armory". Nobody in those guilds is contacted and no account is made for them. Profile hides apply to these rows as well, and the Guilded
+owner removes a guild that asks.
+
 Character pictures: since 20 November 2026 members no longer upload pictures. Cards show the public WoW
 Armory picture of your character (looked up by its character id or name) or, without one, your Discord
 avatar. Pictures that members uploaded earlier are no longer shown or changed; they stay stored until they
@@ -206,6 +211,9 @@ version 0.8.0 (see "Phone app" below).
 - **Where the choice is kept:** only in your browser (local storage, key `guilded_ad_consent`). Guilded does not
   send it anywhere. Use **Cookie choices** at the bottom of a page to change your mind; withdrawing consent reloads
   the page without the ad script. You can also clear the site's data in your browser.
+- **Supporters:** a supporter's Discord ID is kept with a supporter mark (and, for a payment, the payment service's
+  reference, never card details). When a supporter signs in, the website sets a `__Host-guilded_noads` cookie that
+  only says "show no ads"; signing out removes it. Deleting your data removes the mark. See [Remove ads](https://guildedwow.com/supporter/).
 - **Quebec Law 25 and PIPEDA:** personalised advertising is opt-in. The person responsible for the protection of
   personal information on guildedwow.com and kcaron.top is **Kevin Caron**; reach them through the private
   request route described under Contact below.
@@ -385,6 +393,11 @@ région, l'édition, le choix du principal du compte et la date de vérification
 publié les alts ni modifié les permissions de guilde. **Supprimer mes données** les efface; les
 sauvegardes conservées suivent leurs règles habituelles.
 
+Guildes qui n'utilisent pas Guilded : depuis le 2 décembre 2026, la course au niveau 60 publique et l'annuaire des guildes montrent
+aussi la liste publique de l'Armurerie de Blizzard (prénoms, niveaux, classes) des guildes de WoW Forever que des joueurs de Guilded ont
+croisées en donjon et en duel, marquée « Armurerie ». Personne dans ces guildes n'est contacté et aucun compte n'est créé pour eux. Les
+profils masqués s'appliquent aussi à ces lignes, et le propriétaire de Guilded retire une guilde qui le demande.
+
 Les images de personnage sont facultatives. Une image choisie pour un personnage dans Ma page
 est réduite par votre navigateur; Guilded ne garde qu'une copie réencodée de 512 px et une
 vignette, sans les métadonnées du fichier (appareil, lieu). Elle apparaît sur les cartes et
@@ -486,6 +499,10 @@ mobile » plus bas).
   Guilded ne l'envoie nulle part. Utilisez **Choix de témoins** au bas d'une page pour changer d'avis; le retrait du
   consentement recharge la page sans le script publicitaire. Vous pouvez aussi effacer les données du site dans votre
   navigateur.
+- **Soutien :** l'identifiant Discord d'une personne qui soutient Guilded est gardé avec une marque de soutien (et,
+  pour un paiement, la référence du service de paiement, jamais de données de carte). À la connexion, le site place un
+  témoin `__Host-guilded_noads` qui dit seulement « aucune publicité »; la déconnexion le retire. Supprimer vos données
+  retire la marque. Voyez [Retirer les publicités](https://guildedwow.com/fr/supporter/).
 - **Loi 25 du Québec et LPRPDE :** la publicité personnalisée repose sur votre consentement. La personne responsable
   de la protection des renseignements personnels sur guildedwow.com et kcaron.top est **Kevin Caron**; joignez-la par
   la voie de demande privée décrite sous Contact ci-dessous.

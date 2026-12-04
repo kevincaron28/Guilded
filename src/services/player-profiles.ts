@@ -4,6 +4,7 @@ import { characterPath, runPath, leaderRun, hideRunPlayers, PUBLIC_RUN_SELECT, t
 import { loadHiddenIdentity } from "./profile-privacy.js";
 import { scoreRun, publicRules } from "./public-score.js";
 import { gameEditionOf } from "./game-edition.js";
+import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { formatDuration } from "./dungeon-rules.js";
 import { currentEdition } from "./edition-context.js";
 import { classLabel, roleLabel, ROLES } from "./recruitment.js";
@@ -25,6 +26,11 @@ export interface ProfileStore {
 // Server-side limits for /players/: one fixed page size and short filter texts.
 export const PAGE_SIZE = 24;
 const TEXT_MAX = 40;
+/** The /players/ page's meta description (it was the bare word "Players"): under 160 characters for search results. */
+export const PLAYERS_DESCRIPTION = {
+  en: "Find WoW Forever players on Guilded: public character profiles with class, role, realm, guild, dungeon runs and season scores.",
+  fr: "Trouvez des joueurs WoW Forever sur Guilded : profils publics avec classe, rôle, royaume, guilde, donjons et scores de saison."
+} as const;
 
 export function readPlayerFilters(query: URLSearchParams, edition: string): PlayerFilters {
   const text = (name: string) => (query.get(name) ?? "").trim().slice(0, TEXT_MAX);
@@ -105,12 +111,17 @@ export function prismaProfileStore(database: PrismaClient, allows: (id: string) 
       }
       // Only public, accepted runs. A profile never promotes private guild run data.
       // One bounded query even for accounts with many alts.
-      const runs = characters.length ? await database.publicRun.findMany({
-        where: { status: "ACCEPTED", OR: characters.slice(0, 25).map(char => ({ gameEdition: gameEditionOf(char), players: { some: {
+      // The ids come from the lower(character) index (public-run-player-lookup.ts); a fake database without $queryRaw keeps the Prisma filter.
+      const wanted = characters.slice(0, 25);
+      const ids = wanted.length && canLookUpPlayersByIndex(database)
+        ? await acceptedRunIdsForPlayers(database, wanted.map((char) => ({ name: char.name, realm: char.realm, gameEdition: gameEditionOf(char) })), 50)
+        : null;
+      const runs = !wanted.length || (ids && !ids.length) ? [] : await database.publicRun.findMany({
+        where: ids ? { status: "ACCEPTED", id: { in: ids } } : { status: "ACCEPTED", OR: wanted.map(char => ({ gameEdition: gameEditionOf(char), players: { some: {
           character: { equals: char.name, mode: "insensitive" as const }, realm: { equals: char.realm, mode: "insensitive" as const }
         } } })) },
         orderBy: [{ endedAt: "desc" }, { id: "asc" }], take: 50, select: PUBLIC_RUN_SELECT
-      }) : [];
+      });
       const hidden = (await database.publicProfileHidden.findUnique({ where: { discordUserId: account.discordUserId }, select: { discordUserId: true } })) !== null;
       // Other players who hid their profile are anonymous in this profile's runs too (the owner's own name stays for the owner).
       const others = await loadHiddenIdentity(database, account.discordUserId);
@@ -174,7 +185,8 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
         + form
         + (shown.length ? `<div class="cards">${shown.map(card).join("")}</div>` : `<p class="muted">${t("No player matches these filters.", "Aucun joueur ne correspond à ces filtres.")}</p>`)
         + `<p>${after ? `<a href="${link("/players/", lang, keep)}">${t("First page", "Première page")}</a> ` : ""}`
-        + (rows.length > PAGE_SIZE ? `<a href="${link("/players/", lang, { ...keep, after: encodeCursor(shown[shown.length - 1]!) })}">${t("Next", "Suivant")}</a>` : "") + "</p>");
+        + (rows.length > PAGE_SIZE ? `<a href="${link("/players/", lang, { ...keep, after: encodeCursor(shown[shown.length - 1]!) })}">${t("Next", "Suivant")}</a>` : "") + "</p>",
+        { description: PLAYERS_DESCRIPTION[lang] });
     }
     const match = /^\/players\/([a-z0-9]{20,40})\/?$/.exec(target);
     if (!match) return null;

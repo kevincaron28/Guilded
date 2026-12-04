@@ -1,4 +1,5 @@
 import type { RaidEvent } from "./api";
+import { t } from "./i18n";
 
 export const REMINDER_LEAD_MS = 60 * 60 * 1000;
 /** Reminders before each raid: a day, two hours and an hour. Longest first. */
@@ -27,7 +28,9 @@ const WORDS = {
  * One reminder per raid and lead whose moment is still ahead, soonest raid first. A raid the member answered "Can't come"
  * (`skip`) gets none. A raid already inside an hour gets none (it is listed by soonRaids instead).
  */
-export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "core">[], now = Date.now(), lang: "en" | "fr" = "en", skip: ReadonlySet<string> = new Set()): PlannedReminder[] {
+export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "core">[], now = Date.now(), lang: "en" | "fr" = "en", skip: ReadonlySet<string> = new Set(),
+  /** Raids I have not answered: their 24-hour reminder says so (the on-device stand-in for the server's "not answered" push). */
+  unanswered: ReadonlySet<string> = new Set()): PlannedReminder[] {
   const planned: PlannedReminder[] = [];
   const seen = new Set<string>();
   for (const raid of [...raids].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
@@ -39,7 +42,7 @@ export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "co
       const fire = start - leadMs;
       if (fire <= now) continue;
       const when = WORDS[leadMs][lang];
-      const body = lang === "fr"
+      const body = leadMs === REMINDER_LEADS_MS[0] && unanswered.has(raid.id) ? t(lang, "nudgeLocal") : lang === "fr"
         ? (raid.core ? `${raid.core} commence dans ${when}.` : `Commence dans ${when}.`)
         : (raid.core ? `${raid.core} starts in ${when}.` : `Starts in ${when}.`);
       planned.push({ id: raid.id, title: raid.title, startsAt: new Date(start).toISOString(), fireAt: new Date(fire).toISOString(), body, leadMs });
@@ -62,4 +65,13 @@ export function notificationId(raidId: string, leadMs: number = REMINDER_LEAD_MS
   // scheduled by an earlier version is replaced and never doubled; the others end in a space and the lead, which encoding never leaves in an id.
   const base = `guilded-raid-${encodeURIComponent(raidId)}`;
   return leadMs === REMINDER_LEAD_MS ? base : `${base} ${Math.round(leadMs / 3_600_000)}h`;
+}
+
+/**
+ * Whether to offer reminders after a sign-up: once, after an "I'm in" (a seat or the waiting list), to a member who gets
+ * none yet. Not in the sample guild or the web preview, which schedule nothing.
+ */
+export function offersReminders(state: { status: string | null; remindersOn: boolean; remoteOn: boolean; preview: boolean; web: boolean; offered: boolean }): boolean {
+  if (state.status !== "SIGNED_UP" && state.status !== "WAITLISTED") return false;
+  return !state.remindersOn && !state.remoteOn && !state.preview && !state.web && !state.offered;
 }

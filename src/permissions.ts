@@ -73,3 +73,36 @@ export function hasPermission(member: GuildMember, permission: Permission): bool
     member.roles.cache.some((guildRole) => isPermissionRoleName(role, guildRole.name))
   );
 }
+
+// Per-core officers (2 December 2026). A raid core can have its own officer role (RaidCore.officerRoleId,
+// "<Core> Officer" / "Officier <Core>", made with the core). Holders manage THAT core only: its
+// applications, its roster and raids, its loot, EP/GP and reserves, and read its private officer
+// channel. Guild-wide roles keep full access: each kind falls back to the guild permission that
+// guarded it before (applications and loot: Officer; roster and raids: Raid Leader).
+export type CorePermissionKind = "applications" | "roster" | "loot";
+export const CORE_GUILD_PERMISSION: Record<CorePermissionKind, Permission> = { applications: "officer", roster: "raidLeader", loot: "officer" };
+
+type MemberRoles = { roles: string[] | { cache: { has(id: string): boolean } } };
+/** True when the member holds this Discord role (a full GuildMember or an interaction's raw member). */
+export function memberHasRole(member: MemberRoles | null | undefined, roleId: string | null | undefined): boolean {
+  if (!member || !roleId) return false;
+  const roles = member.roles;
+  return Array.isArray(roles) ? roles.includes(roleId) : roles.cache.has(roleId);
+}
+
+/** True when the member holds this core's own officer role. */
+export function isCoreOfficer(member: MemberRoles | null | undefined, core: { officerRoleId?: string | null } | null | undefined): boolean {
+  return memberHasRole(member, core?.officerRoleId);
+}
+
+/**
+ * May this member do `kind` on this core? Guild-wide access (the `guildWide` permission, by default the
+ * one each kind used before) or this core's officer role. A null core (a guild-wide action, or a raid
+ * with no core) needs guild-wide access.
+ */
+export function hasCorePermission(member: GuildMember | null | undefined, core: { officerRoleId?: string | null } | null | undefined, kind: CorePermissionKind,
+  guildWide: Permission = CORE_GUILD_PERMISSION[kind]): boolean {
+  if (!member) return false;
+  if (hasPermission(member, guildWide)) return true;
+  return isCoreOfficer(member as unknown as MemberRoles, core);
+}

@@ -137,7 +137,10 @@ export async function writeStandings(config, signal, options = {}) {
   const tally = new Map();
   for (const { member } of mine) tally.set(member, (tally.get(member) ?? 0) + 1);
   const self = [...tally.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
-  const linked = account ? mine.filter(({ member }) => member === self).map(({ name }) => ({ name, discord: account, confirmed: true })) : [];
+  // A character the bot holds only as reported (no sign-in or officer confirmed it: `unconfirmedAccounts`, E2E check 3 Dec 2026) is
+  // written as reported, so the addon says "Reported, not confirmed" instead of "Linked to Discord". An older bot sends no list: confirmed.
+  const unconfirmed = new Set((Array.isArray(body.unconfirmedAccounts) ? body.unconfirmedAccounts : []).filter((name) => typeof name === "string").map(linkedMapKey));
+  const linked = account ? mine.filter(({ member }) => member === self).map(({ name }) => ({ name, discord: account, confirmed: !unconfirmed.has(linkedMapKey(name)) })) : [];
   // Runs of a parked guild the bot acknowledged stay in the accepted list (the answer above only knows this server's guild).
   // 9.4.7 ("shrink the board"): only this PC's own characters get their complete dungeon profile (runs, bosses, scenarios, per-role
   // runs); a guildmate's is written as much as the addon reads of it (standings-format.mjs). An officer's file keeps every
@@ -161,6 +164,7 @@ export async function writeStandings(config, signal, options = {}) {
       let same = false;
       try { same = await readFile(accepted, "utf8") === receipts; } catch { /* first write */ }
       if (!same) {
+        await beforeWrite(options);
         const temporary = `${accepted}.${process.pid}.tmp`;
         try { await writeFile(temporary, receipts, "utf8"); signal?.throwIfAborted(); await rename(temporary, accepted); }
         finally { await rm(temporary, { force: true }); }
@@ -178,6 +182,7 @@ export async function writeStandings(config, signal, options = {}) {
   } catch { /* Missing file: restore it and report the repair. */ }
   signal?.throwIfAborted();
   if (!unchanged) {
+    await beforeWrite(options);
     const temporary = `${path}.${process.pid}.tmp`;
     try { await writeFile(temporary, text, "utf8"); signal?.throwIfAborted(); await rename(temporary, path); }
     finally { await rm(temporary, { force: true }); }
@@ -190,6 +195,13 @@ export async function writeStandings(config, signal, options = {}) {
   }
   return { notModified: false, etag, body, path, dataPath, text, count: body.standings.length, unchanged, refreshOnly, botVersion: body.botVersion, namesKey };
   });
+}
+
+// `options.beforeWrite` (9.5.12): the desktop companion copies the member's Guilded saved files before a generated file is
+// replaced (companion-app/saved-backups.cjs). A failing copy never stops the standings.
+async function beforeWrite(options) {
+  if (typeof options?.beforeWrite !== "function") return;
+  try { await options.beforeWrite(); } catch { /* the backup reports its own failure */ }
 }
 
 // True when the addon's Standings.lua still holds `text` (an addon update replaces it with the

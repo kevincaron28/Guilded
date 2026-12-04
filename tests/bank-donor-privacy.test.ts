@@ -4,6 +4,7 @@ import { announceBankDonations, backfillBankDonations, planDonations, visibleDon
 import { bankDonorChoices, bankPrivacyReply, hiddenDonorMatcher, hideBankDonor, listHiddenBankDonors, loadHiddenDonors, retireHiddenDonations, setBankDonationHidden, showBankDonor } from "../src/services/bank-donor-privacy.js";
 import { emptyNameBook, fullNameBook } from "../src/services/character-display.js";
 import { weeklyBankText } from "../src/services/guild-bank.js";
+import { donationText } from "../src/services/card-donation.js";
 import { guildFeedFor } from "../src/services/mobile-guild-feed.js";
 import { commands } from "../src/commands/index.js";
 import { resolveCommand } from "../src/commands/router.js";
@@ -186,7 +187,7 @@ describe("donor cards", () => {
     db.self.add(MEMBER); // Cy hides after the card was queued: Dee is thanked alone, on a single card.
     const rebuilt = (await visibleDonationPayload(db as never, "g", combined))!;
     expect(JSON.stringify(rebuilt)).not.toContain("Cy");
-    expect(rebuilt["message"]).toEqual({ content: "🎁 Thank you **Dee Roy** for your donation to the guild bank!" });
+    expect(rebuilt["message"]).toEqual({ content: donationText("**Dee Roy**", "en", false, JSON.stringify((rebuilt["donors"] as { total: unknown }[])[0]!.total)) });
     expect(rebuilt["channelId"]).toBe("chat");
     await hideBankDonor(db as never, "g", "Ana Roy");
     expect(await visibleDonationPayload(db as never, "g", single)).toBeNull();

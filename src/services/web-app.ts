@@ -14,6 +14,7 @@ import type { CardFields, DecisionView, WebAccountView, WebStore } from "./web-s
 import { publicRaidMatches, type PublicRaid } from "./public-raids.js";
 import { notFoundBody } from "./leaderboard-hub.js";
 import { normalizeSections, renderGroups, renderSpec, type MeSectionInput } from "./me-layout.js";
+import { appendSetCookie, noAdsCookie, noAdsUntil, type SupporterStore } from "./supporters.js";
 
 // The bot-served half of guilded.kcaron.top (7.0): Discord sign-in, /recruitment/ and /me/.
 // Requests arrive through the Cloudflare Worker (worker/index.mjs), which forwards cookies and
@@ -50,6 +51,8 @@ export interface WebAppDeps {
   routes?: WebRoute[];
   /** Extra sections at the end of /me/ (the personal companion code). */
   meSections?: MeSectionInput[];
+  /** Supporters see no ads (services/supporters.ts): their signed-in page views get the no-ads cookie. */
+  supporters?: Pick<SupporterStore, "get">;
 }
 
 // news/headlines.json is the phone app's News tab (news-feed.ts). It was missing here, so that route never ran and the tab always
@@ -114,9 +117,27 @@ export function createWebApp(deps: WebAppDeps) {
     catch { return { status: 400, headers: SECURITY_HEADERS, body: "Unknown WoW edition" }; }
     return withEdition(edition, () => respondInEdition(request));
   }
+  // The no-ads cookie for supporters (services/supporters.ts): set or cleared on signed-in page views and on sign-out. A failed
+  // lookup never breaks the page; the cookie is simply left as it was.
+  async function noAdsFor(ctx: WebContext, discordUserId: string | null, signingOut: boolean): Promise<string | null> {
+    if (!deps.supporters || !deps.auth) return null;
+    try {
+      const until = discordUserId && !signingOut ? noAdsUntil(await deps.supporters.get(discordUserId), ctx.now) : null;
+      return noAdsCookie({ cookieHeader: ctx.request.headers.cookie, signedIn: Boolean(discordUserId), signingOut, until, now: ctx.now });
+    } catch { return null; }
+  }
+
   async function respondInEdition(request: WebRequest): Promise<WebResponse | null> {
     if (!isWebPath(request.path)) return null;
     const ctx = await context(request);
+    const answer = await answerInEdition(ctx);
+    if (request.path === "/auth/callback") return answer; // the callback sets it itself, for the account it just signed in
+    const cookie = await noAdsFor(ctx, ctx.account?.discordUserId ?? null, request.path === "/auth/logout" && request.method === "POST");
+    return cookie ? { ...answer, headers: appendSetCookie(answer.headers, cookie) } : answer;
+  }
+
+  async function answerInEdition(ctx: WebContext): Promise<WebResponse> {
+    const request = ctx.request;
     const kit = kitFor(ctx);
     const { t } = ctx;
     if (!["GET", "HEAD", "POST"].includes(request.method)) return { status: 405, headers: { ...SECURITY_HEADERS, allow: "GET, HEAD, POST" }, body: "" };
@@ -149,7 +170,8 @@ export function createWebApp(deps: WebAppDeps) {
       const account = await deps.store.upsertAccount(identity, ctx.now);
       const token = newToken();
       await deps.store.createSession(account.id, hashToken(token), new Date(ctx.now.getTime() + SESSION_DAYS * 86_400_000));
-      return kit.redirect(saved.returnPath, [clearCookie(STATE_COOKIE), serializeCookie(SESSION_COOKIE, sign(deps.auth.sessionSecret, token), SESSION_DAYS * 86_400)]);
+      const noAds = await noAdsFor(ctx, identity.id, false);
+      return kit.redirect(saved.returnPath, [clearCookie(STATE_COOKIE), serializeCookie(SESSION_COOKIE, sign(deps.auth.sessionSecret, token), SESSION_DAYS * 86_400), ...(noAds ? [noAds] : [])]);
     }
     if (path === "/auth/logout") {
       if (request.method !== "POST") return kit.redirect(link("/recruitment/", ctx.lang));

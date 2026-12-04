@@ -23,16 +23,19 @@ import { siteUrl } from "../site-url.js";
 import { createRaidService, DpsKindFullError, SignupsClosedError } from "../services/raid.js";
 import { coreSpotLabel, createRaidCoreService } from "../services/raid-core.js";
 import { buildSignupEmbed, openKindSpots, openSpots } from "../services/signup-embed.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission, hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { SIGNUP_CHARACTER_SELECT, loadClassEmojis, cleanCharacterName, displayCharacterName } from "../services/character-display.js";
 import { signupLayout } from "../services/signup-layout.js";
 import { dpsKind, signupSpec, specsForRole } from "../services/dps-kind.js";
-import { signupDpsKind } from "../services/raid.js";
+import { signupClassOf, signupDpsKind } from "../services/raid.js";
+import { CLASS_NAMES_FR } from "../permissions.js";
+import { FOREVER_CLASSES } from "../wow-data.js";
 import { officerEntryButton } from "../services/officer-buttons.js";
 import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-attendance.js";
+import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
 
 const raidService = createRaidService(prisma);
 
@@ -90,6 +93,8 @@ export const raidCommand = new SlashCommandBuilder()
     .addBooleanOption((o) => o.setName("stop_weekly").setDescription("Also end the weekly repeat")))
   .addSubcommand((sub) => sub.setName("cancel-signup").setDescription("Cancel your raid signup.")
     .addStringOption((o) => o.setName("raid").setDescription("Raid").setAutocomplete(true).setRequired(true)))
+  .addSubcommand((sub) => sub.setName("missing").setDescription("Officers: core members who have not answered a raid yet.")
+    .addStringOption((o) => o.setName("raid").setDescription("Raid").setAutocomplete(true).setRequired(true)))
   .addSubcommand((sub) => sub.setName("status").setDescription("View raid status.")
     .addStringOption((o) => o.setName("raid").setDescription("Raid").setAutocomplete(true).setRequired(true)))
   .addSubcommand((sub) => sub.setName("roster").setDescription("View the raid roster.")
@@ -121,11 +126,23 @@ export const raidCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("raid").setDescription("Raid").setAutocomplete(true).setRequired(true))
     .addChannelOption((o) => o.setName("channel").setDescription("Voice channel (default: the one you are in)").addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice)));
 
-function requireRaidLeader(interaction: ChatInputCommandInteraction): void {
-  if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "raidLeader")) {
-    throw new Error("Only Raid Leaders, Officers, Guild Masters, or Administrators can manage raids.");
+// Raid Leaders and above manage every raid; a core's officers manage that core's raids (and create
+// raids for it with core:). A raid with no core stays with Raid Leaders.
+async function requireRaidManager(interaction: ChatInputCommandInteraction, guildId: string, subcommand: string): Promise<void> {
+  const member = interaction.member as Parameters<typeof hasPermission>[0] | null;
+  if (member && hasPermission(member, "raidLeader")) return;
+  if (member) {
+    const coreValue = subcommand === "create" ? interaction.options.getString("core") : null;
+    const raidId = subcommand === "create" ? null : interaction.options.getString("raid");
+    const core = coreValue
+      ? await prisma.raidCore.findFirst({ where: { guildId, OR: [{ id: coreValue }, { name: { equals: coreValue, mode: "insensitive" } }] }, select: { officerRoleId: true } })
+      : raidId ? (await prisma.raid.findFirst({ where: { id: raidId, guildId }, select: { core: { select: { officerRoleId: true } } } }))?.core ?? null : null;
+    if (hasCorePermission(member, core, "roster")) return;
   }
+  throw new Error("Only Raid Leaders, Officers, Guild Masters, Administrators, or that raid's core officers can manage raids.");
 }
+const isRaidManager = async (interaction: ChatInputCommandInteraction, guildId: string, subcommand: string) =>
+  requireRaidManager(interaction, guildId, subcommand).then(() => true, () => false);
 
 // "friday 8pm" etc. in the guild's timezone (see services/raid-time.ts).
 async function readRaidTime(guildId: string, value: string): Promise<Date> {
@@ -136,7 +153,11 @@ async function readRaidTime(guildId: string, value: string): Promise<Date> {
 // Buttons on the live signup post, so signing up needs no command. Only
 // shown while the raid is still planned.
 export const RAID_SIGNUP_PREFIX = "raidsignup:";
-function signupButtons(raidId: string, status: string, lang: Lang) {
+// Class & role and Remind me (4 December 2026) are on unless officers turned them off (/setup start, raid step).
+type SignupExtras = { classRole: boolean; remindMe: boolean };
+export const signupExtrasOf = (settings: { raidClassRole?: boolean | null; raidRemindMe?: boolean | null } | null | undefined): SignupExtras =>
+  ({ classRole: settings?.raidClassRole !== false, remindMe: settings?.raidRemindMe !== false });
+export function signupButtons(raidId: string, status: string, lang: Lang, extras: SignupExtras = { classRole: true, remindMe: true }) {
   // A cancelled raid keeps one Officer button so an officer can reopen it.
   if (status === "CANCELLED") return [new ActionRowBuilder<ButtonBuilder>().addComponents(officerEntryButton("raid", raidId, lang))];
   if (status !== "PLANNED") return [];
@@ -148,7 +169,11 @@ function signupButtons(raidId: string, status: string, lang: Lang) {
     b("DPS", t(lang, "button.dps"), ButtonStyle.Danger),
     b("MAYBE", t(lang, "button.maybe"), ButtonStyle.Secondary),
     b("CANCEL", t(lang, "button.cancel"), ButtonStyle.Secondary)
-  ), new ActionRowBuilder<ButtonBuilder>().addComponents(b("LATE", t(lang, "button.late"), ButtonStyle.Secondary), officerEntryButton("raid", raidId, lang))];
+  ), new ActionRowBuilder<ButtonBuilder>().addComponents(
+    b("LATE", t(lang, "button.late"), ButtonStyle.Secondary),
+    ...(extras.classRole ? [b("CLASSROLE", t(lang, "button.classRole"), ButtonStyle.Secondary)] : []),
+    ...(extras.remindMe ? [b("REMIND", t(lang, "button.remindMe"), ButtonStyle.Secondary)] : []),
+    officerEntryButton("raid", raidId, lang))];
 }
 
 // "Playing a different spec for this raid?": shown under a signup reply when the player's class
@@ -156,8 +181,8 @@ function signupButtons(raidId: string, status: string, lang: Lang) {
 export const RAID_SPEC_PREFIX = "raidspec:";
 async function specMenu(raidId: string, memberId: string, lang: Lang): Promise<ActionRowBuilder<StringSelectMenuBuilder>[]> {
   const signup = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } },
-    select: { role: true, status: true, spec: true, character: { select: { className: true, spec: true } }, member: { select: { characters: { where: { isMain: true }, take: 1, select: { className: true, spec: true } } } } } });
-  const character = signup?.character ?? signup?.member.characters[0] ?? null;
+    select: { role: true, status: true, spec: true, character: { select: { className: true, spec: true } }, member: { select: { signupClass: true, characters: { where: { isMain: true }, take: 1, select: { className: true, spec: true } } } } } });
+  const character = signup ? signupClassOf(signup.character, signup.member) : null;
   if (!signup || signup.status === "CANCELLED" || !character) return [];
   const specs = specsForRole(character.className, signup.role);
   if (specs.length < 2) return [];
@@ -170,9 +195,28 @@ async function specMenu(raidId: string, memberId: string, lang: Lang): Promise<A
   return [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
     .setCustomId(`${RAID_SPEC_PREFIX}${raidId}`).setPlaceholder(t(lang, "signup.specPrompt"))
     .addOptions(
-      { label: t(lang, "signup.specCurrent", { spec: own ? name(own) : character.spec || "?" }).slice(0, 100), value: "current", default: !signup.spec },
+      { label: (own || character.spec ? t(lang, "signup.specCurrent", { spec: own ? name(own) : character.spec! }) : t(lang, "signup.specNone")).slice(0, 100), value: "current", default: !signup.spec },
       ...specs.map(spec => ({ label: name(spec).slice(0, 100), description: kindWord(spec).slice(0, 100), value: spec.name, default: signup.spec === spec.name }))
     ))];
+}
+
+// "Which class do you play?": shown under the signup reply of a member with no saved character, so the post and the
+// raid leader see a real composition. Saved on the member and reused for their next signups.
+export const RAID_CLASS_PREFIX = "raidclass:";
+async function classMenu(raidId: string, guildId: string, memberId: string, lang: Lang): Promise<{ rows: ActionRowBuilder<StringSelectMenuBuilder>[]; unknown: boolean }> {
+  const none = { rows: [], unknown: false };
+  const signup = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } }, select: { status: true, member: { select: { signupClass: true } } } });
+  if (!signup || signup.status === "CANCELLED") return none;
+  if (await prisma.character.count({ where: { memberId, member: { guildId } } })) return none;
+  const picked = signup.member.signupClass;
+  return { unknown: !picked, rows: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(`${RAID_CLASS_PREFIX}${raidId}`).setPlaceholder(t(lang, "signup.classPrompt"))
+    .addOptions(FOREVER_CLASSES.map(value => ({ label: lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value, value, default: picked === value }))))] };
+}
+// The class menu (no saved character) and the spec menu under a signup reply.
+async function signupMenus(raidId: string, guildId: string, memberId: string, lang: Lang) {
+  const asked = await classMenu(raidId, guildId, memberId, lang);
+  return { components: [...asked.rows, ...await specMenu(raidId, memberId, lang)], unknownClass: asked.unknown };
 }
 
 const closedText = (lang: Lang, error: SignupsClosedError) => t(lang, "reply.signupsClosed", { when: `<t:${Math.floor(error.closedAt.getTime() / 1000)}:R>` });
@@ -206,7 +250,10 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       signups: everyone.map((signup) => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
         // A spec picked for this raid replaces the character's own spec (icon and melee/ranged).
-        const character = owned ? { ...owned, spec: signupSpec(signup, owned) } : null;
+        // With no saved character at all, the class picked under the signup reply.
+        const declared = !owned && !signup.member.characters.length && signup.member.signupClass ? { className: signup.member.signupClass, spec: null } : null;
+        const shown = owned ?? declared;
+        const character = shown ? { ...shown, spec: signupSpec(signup, shown) } : null;
         return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late,
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
       }),
@@ -222,13 +269,13 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const settings = await guildService.getSettings(guildId);
     const coreChannel = raid.coreId ? (await prisma.raidCore.findFirst({ where: { id: raid.coreId, guildId }, select: { signupChannelId: true } }))?.signupChannelId ?? null : null;
     await syncRaidPosts(discordGuild, prisma, raid, settings?.raidSignupChannelId ?? null, coreChannel,
-      { embeds: [embed], components: signupButtons(raid.id, raid.status, lang), allowedMentions: { parse: [] } },
+      { embeds: [embed], components: signupButtons(raid.id, raid.status, lang, signupExtrasOf(settings)), allowedMentions: { parse: [] } },
       signupLayout({
         ...input,
         signups: [...input.signups, ...declined.map((signup) => ({ memberId: signup.memberId, displayName: label(signup), role: signup.role, status: "CANCELLED" }))],
         guild: { name: discordGuild.name, iconUrl: discordGuild.iconURL({ size: 128 }) },
         eventUrl: event?.discordId && /^\d{15,22}$/.test(event.discordId) ? `https://discord.com/events/${discordGuild.id}/${event.discordId}` : null
-      }, signupButtons(raid.id, raid.status, lang)));
+      }, signupButtons(raid.id, raid.status, lang, signupExtrasOf(settings))));
     failedSignupSyncs.get(guildId)?.delete(raidId);
   } catch (error) {
     if (!failedSignupSyncs.has(guildId)) failedSignupSyncs.set(guildId, new Set());
@@ -308,8 +355,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   const subcommand = interaction.options.getSubcommand();
   const lang = asLang((await guildService.getSettings(context.guildId))?.language);
   const say = (en: string, fr: string) => lang === "fr" ? fr : en;
-  const management = ["create", "edit", "cancel", "start", "end", "attendance", "attendance-voice", "boss", "note", "award-ep", "fill"].includes(subcommand);
-  if (management) requireRaidLeader(interaction);
+  const management = ["create", "edit", "cancel", "start", "end", "attendance", "attendance-voice", "boss", "note", "award-ep", "fill", "missing"].includes(subcommand);
+  if (management) await requireRaidManager(interaction, context.guildId, subcommand);
   // These post or edit the signup message (and a core's mirror) before answering, which can take
   // longer than Discord's 3 seconds.
   if (["create", "edit", "cancel", "start", "end", "attendance-voice"].includes(subcommand)) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -398,6 +445,11 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     await postFillCall(interaction, context.guildId, raidId);
     return;
   }
+  if (subcommand === "missing") {
+    const list = await notSignedYet(prisma, raidId, context.guildId);
+    await interaction.reply({ content: notSignedText(lang, list), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    return;
+  }
   if (subcommand === "cancel-signup") {
     const { promoted } = await raidService.cancelSignup(raidId, context.guildId, context.memberId);
     if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raidId);
@@ -408,7 +460,7 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   if (subcommand === "report") {
     const report = await buildRaidReport(prisma, context.guildId, raidId);
     const raid = await prisma.raid.findFirst({ where: { id: raidId, guildId: context.guildId }, select: { coreId: true, status: true } });
-    const leader = !!interaction.member && hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "raidLeader");
+    const leader = await isRaidManager(interaction, context.guildId, subcommand);
     // Posting for everyone: a raid leader, once the raid has ended. Anyone else sees a private copy.
     const publish = leader && raid?.status === "COMPLETED";
     if (publish && raid.coreId) {
@@ -440,7 +492,7 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     const raid = await raidService.getStatus(raidId, context.guildId);
     const bosses = raid.bosses.length ? raid.bosses.map((boss) => `${boss.status === "KILLED" ? "✅" : "⬜"} ${boss.name}`).join("\n") : say("No bosses recorded.", "Aucun boss inscrit.");
     // Notes are officer-written; only raid leaders see them.
-    const canSeeNotes = !!interaction.member && hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "raidLeader");
+    const canSeeNotes = await isRaidManager(interaction, context.guildId, subcommand);
     const notes = canSeeNotes && raid.notes.length
       ? `\n\n**Notes**\n${raid.notes.map((note) => `• ${note.bossName ? `[${note.bossName}] ` : ""}${note.body}`).join("\n")}`
       : "";
@@ -642,7 +694,7 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
   if (!interaction.guild || !raidId || !action) return;
   // Late and Can't come never open the character picker: acknowledge before any database work
   // (Late takes the raid lock). Role clicks acknowledge as soon as the settings say no picker is needed.
-  if (action === "LATE" || action === "CANCEL") await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  if (action === "LATE" || action === "CANCEL" || action === "REMIND" || action === "CLASSROLE") await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const guild = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
   const member = await guildService.ensureMember(guild.id, interaction.user.id,
     (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
@@ -651,6 +703,17 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
   if (!settings?.characterSignups && !interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let content: string;
   let components: ActionRowBuilder<StringSelectMenuBuilder>[] = [];
+  if (action === "REMIND") {
+    // A private reply only: the post itself does not change.
+    content = settings?.raidRemindMe === false ? t(lang, "reply.buttonOff") : remindReplyText(lang, await toggleRaidDmReminder(prisma, raidId, guild.id, member.id));
+    await interaction.editReply({ content, components });
+    return;
+  }
+  if (action === "CLASSROLE") {
+    if (settings?.raidClassRole === false) await interaction.editReply({ content: t(lang, "reply.buttonOff"), components });
+    else await interaction.editReply(await classRolePanel(raidId, guild.id, member.id, lang));
+    return;
+  }
   if (action === "LATE") {
     const signup = await raidService.toggleLate(raidId, guild.id, member.id);
     content = !signup ? t(lang, "reply.lateNeedsSignup") : signup.late ? t(lang, "reply.late") : t(lang, "reply.notLate");
@@ -665,7 +728,8 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
     }
   } else {
     const existing = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId: member.id } } });
-    const role = (action === "MAYBE" ? existing?.role ?? "DPS" : action) as RaidRole;
+    // Maybe keeps the current role; with none yet, the role remembered from earlier raids (Class & role).
+    const role = (action === "MAYBE" ? existing?.role ?? await rememberedRaidRole(prisma, guild.id, member.id) ?? "DPS" : action) as RaidRole;
     // Past the deadline, say so before opening the character picker (the service checks again).
     const closesAt = (await prisma.raid.findFirst({ where: { id: raidId, guildId: guild.id }, select: { signupsCloseAt: true } }))?.signupsCloseAt;
     if (closesAt && closesAt.getTime() <= Date.now()) {
@@ -673,10 +737,11 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
       else await interaction.reply({ content: closedText(lang, new SignupsClosedError(closesAt)), flags: MessageFlags.Ephemeral });
       return;
     }
-    const character = settings?.characterSignups ? await pickSignupCharacter(interaction, guild.id, member.id) : null;
-    if (settings?.characterSignups && !character) return;
+    const picked = settings?.characterSignups ? await pickSignupCharacter(interaction, guild.id, member.id, undefined, true) : null;
+    if (settings?.characterSignups && !picked) return;
+    const character = picked === "none" ? null : picked;
     if (!interaction.replied && !interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const signup = await raidService.signup(raidId, guild.id, member.id, role, action === "MAYBE" ? "MAYBE" : "AVAILABLE", character?.id, true).catch((error: unknown) => {
+    const signup = await raidService.signup(raidId, guild.id, member.id, role, action === "MAYBE" ? "MAYBE" : "AVAILABLE", character?.id, true, picked === "none").catch((error: unknown) => {
       if (error instanceof SignupsClosedError) return error;
       throw error;
     });
@@ -685,6 +750,8 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
     } else {
       await tellBumped(interaction.client, signup.bumped);
       await tellPromoted(interaction, signup.promoted);
+      // A role button is a choice: it is remembered for the next raids (per character, or per member).
+      if (action !== "MAYBE") await rememberRaidRole(prisma, guild.id, member.id, role, signup.characterId).catch(() => undefined);
       const roleText = t(lang, `role.${role}` as const);
       const replies: Record<string, string> = {
         SIGNED_UP: t(lang, "reply.signedUp", { role: roleText }),
@@ -692,7 +759,9 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
         WAITLISTED: t(lang, "reply.waitlisted", { role: roleText })
       };
       content = (character ? `**${displayCharacterName(character)} — ${character.realm}** : ` : "") + (replies[signup.status] ?? "Signup saved.") + await clashNote(raidId, guild.id, member.id, lang);
-      components = await specMenu(raidId, member.id, lang);
+      const menus = await signupMenus(raidId, guild.id, member.id, lang);
+      components = menus.components;
+      if (menus.unknownClass) content += `\n${t(lang, "reply.pickClass")}`;
     }
   }
   if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components });
@@ -721,6 +790,112 @@ export async function handleRaidSpecSelect(interaction: StringSelectMenuInteract
     if (!(error instanceof DpsKindFullError)) throw error;
     content = t(lang, "reply.kindFull", { kind: t(lang, `role.${error.kind}` as const) });
   }
-  await interaction.editReply({ content, components: await specMenu(raidId, member.id, lang) });
+  await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang)).components });
   await syncSignupEmbed(interaction.guild, guild.id, raidId);
+}
+
+// The class menu under a signup reply (members with no saved character).
+export async function handleRaidClassSelect(interaction: StringSelectMenuInteraction): Promise<void> {
+  const raidId = interaction.customId.slice(RAID_CLASS_PREFIX.length);
+  const value = interaction.values[0];
+  if (!interaction.guild || !raidId || !value) return;
+  await interaction.deferUpdate();
+  const guild = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
+  const member = await guildService.ensureMember(guild.id, interaction.user.id,
+    (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
+  const lang = asLang((await guildService.getSettings(guild.id))?.language);
+  let content: string;
+  // A character saved since the menu was shown decides the class by itself.
+  if (await prisma.character.count({ where: { memberId: member.id, member: { guildId: guild.id } } })) {
+    content = t(lang, "reply.hasCharacter");
+  } else {
+    const saved = await raidService.setSignupClass(raidId, guild.id, member.id, value);
+    await tellPromoted(interaction, saved.promoted);
+    const className = lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value;
+    content = t(lang, "reply.classSaved", { className }) + (saved.waitlisted && saved.kind ? `\n${t(lang, "reply.classWaitlisted", { kind: t(lang, `role.${saved.kind}` as const) })}` : "");
+  }
+  await interaction.editReply({ content, components: (await signupMenus(raidId, guild.id, member.id, lang)).components });
+  await syncSignupEmbed(interaction.guild, guild.id, raidId);
+}
+
+// "Class & role" on the signup post: a private panel with the class menu (members with no saved character) and the
+// raid role menu. The role is remembered for the next raids and, when the member is down for this raid, moves their
+// signup to that role (with the same caps, waitlist and core priority as the role buttons).
+export const RAID_PREF_PREFIX = "raidpref:";
+async function classRolePanel(raidId: string, guildId: string, memberId: string, lang: Lang): Promise<{ content: string; components: ActionRowBuilder<StringSelectMenuBuilder>[] }> {
+  const signup = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } },
+    select: { status: true, role: true, characterId: true, character: { select: { memberId: true, name: true, displayName: true, className: true } } } });
+  const member = await prisma.member.findFirst({ where: { id: memberId, guildId }, select: { signupClass: true,
+    characters: { orderBy: [{ isMain: "desc" }, { createdAt: "asc" }], take: 1, select: { name: true, displayName: true, className: true } } } });
+  const own = signup?.character?.memberId === memberId ? signup.character : member?.characters[0] ?? null;
+  const className = own?.className ?? member?.signupClass ?? null;
+  const active = signup && signup.status !== "CANCELLED" ? signup.role : null;
+  const current = active ?? await rememberedRaidRole(prisma, guildId, memberId, signup?.characterId);
+  const classLabel = (value: string) => lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value;
+  const rows: ActionRowBuilder<StringSelectMenuBuilder>[] = [];
+  if (!own) rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(`${RAID_PREF_PREFIX}${raidId}:class`).setPlaceholder(t(lang, "signup.classPrompt"))
+    .addOptions(FOREVER_CLASSES.map(value => ({ label: classLabel(value), value, default: className === value })))));
+  rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+    .setCustomId(`${RAID_PREF_PREFIX}${raidId}:role`).setPlaceholder(t(lang, "signup.rolePrompt"))
+    .addOptions(rolesForClass(className).map(role => ({ label: t(lang, `role.${role}` as const), value: role, default: current === role })))));
+  const content = own
+    ? t(lang, "reply.roleIntro", { character: displayCharacterName(own), className: classLabel(own.className) })
+    : t(lang, "reply.classRoleIntro");
+  return { content, components: rows };
+}
+
+export async function handleRaidPrefSelect(interaction: StringSelectMenuInteraction): Promise<void> {
+  const [raidId, kind] = interaction.customId.slice(RAID_PREF_PREFIX.length).split(":");
+  const value = interaction.values[0];
+  if (!interaction.guild || !raidId || !value || (kind !== "class" && kind !== "role")) return;
+  await interaction.deferUpdate();
+  const guild = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
+  const member = await guildService.ensureMember(guild.id, interaction.user.id,
+    (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
+  const settings = await guildService.getSettings(guild.id);
+  const lang = asLang(settings?.language);
+  if (settings?.raidClassRole === false) { await interaction.editReply({ content: t(lang, "reply.buttonOff"), components: [] }); return; }
+  const signup = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId: member.id } }, select: { status: true, role: true, characterId: true } });
+  const active = signup && signup.status !== "CANCELLED" ? signup : null;
+  const lines: string[] = [];
+  let changed = false;
+  if (kind === "class") {
+    if (!(FOREVER_CLASSES as readonly string[]).includes(value)) return;
+    if (await prisma.character.count({ where: { memberId: member.id, member: { guildId: guild.id } } })) {
+      lines.push(t(lang, "reply.hasCharacter"));
+    } else {
+      const className = lang === "fr" ? CLASS_NAMES_FR[value] ?? value : value;
+      lines.push(t(lang, "reply.classOnlySaved", { className }));
+      if (active) {
+        const saved = await raidService.setSignupClass(raidId, guild.id, member.id, value).catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
+        if (saved instanceof Error) await prisma.member.updateMany({ where: { id: member.id, guildId: guild.id }, data: { signupClass: value } });
+        else {
+          changed = true;
+          await tellPromoted(interaction, saved.promoted);
+          if (saved.waitlisted && saved.kind) lines.push(t(lang, "reply.classWaitlisted", { kind: t(lang, `role.${saved.kind}` as const) }));
+        }
+      } else await prisma.member.updateMany({ where: { id: member.id, guildId: guild.id }, data: { signupClass: value } });
+    }
+  } else {
+    if (!(["TANK", "HEALER", "DPS"] as string[]).includes(value)) return;
+    const role = value as RaidRole;
+    await rememberRaidRole(prisma, guild.id, member.id, role, active?.characterId);
+    lines.push(t(lang, "reply.roleSaved", { role: t(lang, `role.${role}` as const) }));
+    if (active && active.role !== role) {
+      const moved = await raidService.signup(raidId, guild.id, member.id, role, active.status === "MAYBE" ? "MAYBE" : "AVAILABLE", active.characterId ?? undefined, true, !active.characterId)
+        .catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
+      if (moved instanceof SignupsClosedError) lines.push(t(lang, "reply.roleClosed"));
+      else if (moved instanceof Error) lines.push(moved.message);
+      else {
+        changed = true;
+        await tellBumped(interaction.client, moved.bumped);
+        await tellPromoted(interaction, moved.promoted);
+        lines.push(moved.status === "WAITLISTED" ? t(lang, "reply.roleWaitlisted", { role: t(lang, `role.${role}` as const) }) : t(lang, "reply.roleMoved", { role: t(lang, `role.${role}` as const) }));
+      }
+    }
+  }
+  const panel = await classRolePanel(raidId, guild.id, member.id, lang);
+  await interaction.editReply({ content: lines.join("\n"), components: panel.components });
+  if (changed) await syncSignupEmbed(interaction.guild, guild.id, raidId);
 }

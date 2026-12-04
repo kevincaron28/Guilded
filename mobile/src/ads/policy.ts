@@ -1,7 +1,7 @@
 // Ads in the phone app (0.8.0, owner decision 1 December 2026: one AdMob banner, nothing else). The rules, kept pure
 // for tests; AdBanner.tsx and consent.ts do the native work.
 //
-// - One anchored adaptive banner at the bottom of the browsing tabs: Stats, News, and Guild once a guild (or the sample
+// - One standard 320x50 banner (BannerAdSize.BANNER, owner 4 December 2026: smaller than the adaptive one) at the bottom of the browsing tabs: Stats, News, and Guild once a guild (or the sample
 //   guild) is open. Never on the first launch, the walkthrough, sign-in or pairing, Me (settings, privacy policy, delete
 //   my data, report a problem) or Alerts.
 // - Google's UMP consent runs before the first ad request. Ads are non-personalized unless the member gave consent.
@@ -20,7 +20,14 @@ export const TEST_BANNER_UNIT = "ca-app-pub-3940256099942544/9214589741";
 /** The first launch never shows an ad (the walkthrough and first look around stay clean). */
 export const ADS_FROM_SESSION = 2;
 /** Space kept for the banner while it loads, so the screen does not jump; the real height replaces it. */
-export const BANNER_RESERVE = 56;
+/** The banner's height in dp: Google's standard BANNER is 320x50. */
+export const BANNER_HEIGHT = 50;
+export const BANNER_RESERVE = BANNER_HEIGHT;
+/**
+ * Empty space between the banner and the tab bar. AdMob discourages a banner against navigation (accidental clicks), and
+ * all of the owner's apps share the account.
+ */
+export const BANNER_GAP = 16;
 
 /** The real unit only in store builds (the binary's production channel), never in development or preview builds. */
 export function bannerUnitFor(state: { channel: string | null | undefined; dev: boolean }): string {

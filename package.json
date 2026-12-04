@@ -1,6 +1,6 @@
 {
   "name": "guilded-bot",
-  "version": "9.5.9",
+  "version": "9.5.12",
   "private": true,
   "packageManager": "npm@11.13.0",
   "description": "Guild management and addon integration bot for Guilded",
@@ -50,6 +50,8 @@
     "names:forever": "node scripts/with-env.mjs tsx scripts/forever-names.ts",
     "cleanup:prelaunch": "node scripts/with-env.mjs tsx scripts/prelaunch-cleanup.ts",
     "release:prepare": "node scripts/release-prepare.mjs",
+    "release:sign": "node scripts/release-sign.mjs sign",
+    "release:verify-signature": "node scripts/release-sign.mjs verify",
     "companion:build": "node companion-app/make-icon.mjs && node scripts/build-companion-renderer.mjs",
     "companion:selftest": "node scripts/companion-selftest.mjs",
     "worker:build": "npm run site:build && wrangler deploy --dry-run",
@@ -72,19 +74,19 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@typescript/native": "npm:typescript@^7.0.2",
     "esbuild": "^0.28.2",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "fengari": "^0.1.5",
     "fflate": "^0.8.3",
-    "marked": "^18.2.1",
+    "marked": "^18.3.0",
     "prisma": "^7.10.1",
     "tsx": "^4.19.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.73.0",
-    "vitest": "^5.1.1",
-    "wrangler": "4.166.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2",
+    "wrangler": "4.169.1"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.0",

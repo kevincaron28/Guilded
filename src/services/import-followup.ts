@@ -4,7 +4,7 @@ import { prisma } from "../database.js";
 import { loadCardTimeZone } from "./card-format.js";
 import { autoLinkUnclaimed } from "./character-autolink.js";
 import { currentEdition } from "./edition-context.js";
-import { dungeonPosts, postingGuildName } from "./dungeon-announce.js";
+import { dungeonPosts, hasCompletedRun, postingGuildName, withoutQuietRuns } from "./dungeon-announce.js";
 import { applyPublicScores } from "./card-public-scores.js";
 import { recordRunHighlights } from "./dungeon-records.js";
 import { recordCard, recordEmbed, recordItems } from "./record-card.js";
@@ -55,23 +55,28 @@ export async function ownGuildNames(database: Pick<typeof prisma, "wowGuild" | "
   return devices.flatMap((row) => { const name = row.wowGuildName?.trim(); const key = name?.normalize("NFC").toLowerCase(); if (!name || !key || seen.has(key)) return []; seen.add(key); return [{ name }]; });
 }
 
-// One post (card + short embed) per completed run, oldest first. True when there was at least one run to announce.
+// One post (card + short embed) per completed run, oldest first. True when there was at least one completed guild run.
 // 9.1: records and challenges are stored first (always), and called out on the run's post unless an officer switched that off.
+// A run no guildmate is ranked for and that set nothing gets no post unless an officer asks for them (/officer dungeon announce).
 export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dungeons: ImportResult["dungeons"], guildId?: string): Promise<boolean> {
+  // No server settings to read (a /testraid simulation): every run is posted.
+  let postUnranked = !guildId;
   if (guildId) {
     await recordRunHighlights(prisma, guildId, dungeons.results);
-    const settings = await prisma.guildSettings.findUnique({ where: { guildId }, select: { dungeonHighlightsEnabled: true } }).catch(() => null);
+    const settings = await prisma.guildSettings.findUnique({ where: { guildId }, select: { dungeonHighlightsEnabled: true, dungeonUnrankedPosts: true } }).catch(() => null);
     if (settings && !settings.dungeonHighlightsEnabled) for (const run of dungeons.results) delete run.highlights;
+    postUnranked = settings?.dungeonUnrankedPosts === true;
   }
+  const postable = postUnranked ? dungeons : withoutQuietRuns(dungeons);
   // The posting guild's in-game name fills the Guild column of guildmates whose game client gave no guild text.
   const ownGuild = guildId ? postingGuildName(await ownGuildNames(prisma, guildId), dungeons.results) : null;
   // Players outside the guild whose run is also public get their public season total (best effort, after the guild-run numbers).
   await applyPublicScores(prisma, dungeons.results);
   const timeZone = guildId ? await loadCardTimeZone(prisma, guildId) : undefined;
-  const runs = dungeonPosts(dungeons, "en", { ownGuild, ...(timeZone ? { timeZone } : {}) });
+  const runs = dungeonPosts(postable, "en", { ownGuild, ...(timeZone ? { timeZone } : {}) });
   for (const index of runs.keys()) {
     await notifyDungeon(discordGuild, (lang) => {
-      const post = dungeonPosts(dungeons, lang, { ownGuild, ...(timeZone ? { timeZone } : {}) })[index] ?? runs[index]!;
+      const post = dungeonPosts(postable, lang, { ownGuild, ...(timeZone ? { timeZone } : {}) })[index] ?? runs[index]!;
       return { embed: post.embed, card: post.card, cardOnly: post.cardOnly, components: post.components, ...(post.content ? { content: post.content } : {}) };
     });
     // A guild record gets its own card right after the run's post, so it is not lost among the run cards. Highlights were
@@ -81,7 +86,7 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
       await notifyDungeon(discordGuild, (lang) => ({ embed: recordEmbed(run!, item, lang), card: recordCard(run!, item, lang, timeZone), cardOnly: { embed: new EmbedBuilder().setColor(0xffd100) } }));
     }
   }
-  return runs.length > 0;
+  return hasCompletedRun(dungeons);
 }
 
 // Everything that follows an applied import, whoever applied it (an officer

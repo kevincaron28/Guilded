@@ -21,6 +21,8 @@ enum MembershipStatus {
   INACTIVE
   TRIAL
   LEFT
+  // (9.5.12) The hidden stand-in of one unsigned companion in one server (device-member.ts): holds its PvP and milestones until a sign-in merges them.
+  REPORTED
 }
 
 enum DkpTransactionType {
@@ -487,6 +489,13 @@ model Member {
   // Track M: the member turned off sharing their map position with the guild on the phone map
   // (their stored positions were deleted then; uploads keep none while this is true).
   mapShareOff Boolean @default(false)
+  // The class picked on a raid sign-up by a member with no saved character (never a Character row: it has no name or
+  // realm). Used only for their sign-ups while they have none.
+  signupClass String?
+  // The raid role (tank, healer, DPS) last picked on a raid sign-up by a member with no saved character; with a
+  // character it is kept on Character.raidRole. The default for their next sign-up (Maybe, Class & role).
+  signupRole RaidRole?
+  raidDmReminders RaidDmReminder[]
   mapSightings GuildMapSighting[]
   helpCalls GuildHelpCall[]
   achievements MemberAchievement[]
@@ -569,6 +578,8 @@ model Character {
   displayName        String?
   realm              String
   className          String
+  // The raid role last picked on a raid sign-up with this character: the default for the next raid.
+  raidRole           RaidRole?
   spec               String?
   level              Int?
   isMain             Boolean                      @default(false)
@@ -960,6 +971,10 @@ model GuildSettings {
   raidReminderMinutes      Int       @default(60)
   // The day before a raid, one message for those who have not answered or answered Maybe.
   raidNudge                Boolean   @default(true)
+  // The Remind me button on raid sign-up posts (a private message before the start). Officers turn it off.
+  raidRemindMe             Boolean   @default(true)
+  // The Class & role button on raid sign-up posts. Officers turn it off.
+  raidClassRole            Boolean   @default(true)
   // Extra EP proposed when every planned boss of a raid dies.
   epCompletionBonus        Int       @default(0)
   // Weekly guild report posted to the notify channel.
@@ -1065,6 +1080,8 @@ model GuildSettings {
   raceHallBackfilledAt     DateTime?
   // 9.1 records and recaps (docs/plans/RECORDS_AND_RECAPS.md): record/challenge callouts on run posts and the daily recap card, both on by default.
   dungeonHighlightsEnabled Boolean @default(true)
+  // Runs no guildmate is ranked for and that set nothing (farming, boosting) are not posted. Officers can have them posted again.
+  dungeonUnrankedPosts     Boolean @default(false)
   // 9.3.2 (docs/plans/CROSS_GUILD_RUN_SHARING_2026-11-14.md): runs made with another guild's members also count for this guild's members. Officers can switch it off.
   crossGuildRuns           Boolean @default(true)
   dailyRecapEnabled        Boolean @default(true)
@@ -1190,6 +1207,11 @@ model GuildSettings {
   statsEnabled             Boolean   @default(true)
   statsFeedKeyHash         String?
   statsFeedKeyAt           DateTime?
+  // The common Discord role of everyone in any raid core (roster, bench and trial): "Raider" /
+  // "Raideur". raiderRoleManaged: the bot made it, so it also takes it off members in no core; an
+  // existing role of that name the bot adopted is only ever given, never taken off.
+  raiderRoleId             String?
+  raiderRoleManaged        Boolean   @default(false)
 }
 
 // Personal, self-reported log observations; never completion evidence or loot points.
@@ -1326,6 +1348,8 @@ model Raid {
   updatedAt       DateTime         @updatedAt
   guild           Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
   signups         RaidSignup[]
+  mobileNudges    MobileRaidNudge[]
+  dmReminders     RaidDmReminder[]
   attendance      RaidAttendance[]
   notes           RaidNote[]
   reminderSentAt  DateTime?
@@ -1435,6 +1459,20 @@ model StarboardPost {
   guild              Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@index([guildId])
+}
+
+// A member's "Remind me" on a raid sign-up post: one private message before the start (the guild's raid reminder
+// time, 60 minutes when that is off). One per member per raid; a second click deletes it before it is sent.
+model RaidDmReminder {
+  raidId    String
+  memberId  String
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  raid      Raid      @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  member    Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([raidId, memberId])
+  @@index([sentAt])
 }
 
 model RaidAttendance {
@@ -2128,8 +2166,12 @@ model RaidCore {
   attendanceChannelId String?
   // Officers-only: this core's own applications. Empty = the guild's common applications channel.
   applicationChannelId String?
-  // Extra Discord role (this core's officers) allowed to read the application channel.
+  // This core's officers ("<Core> Officer", made with the core since 2 December 2026, or a role an
+  // officer picked): they review this core's applications, manage its roster, raids, loot and
+  // EP/GP, and read its private officer channel. Guild-wide Officer and Guild Master keep full access.
   officerRoleId   String?
+  // Private channel of this core's officers (#<core>-officers), next to its other channels.
+  officerChannelId String?
   // Short free-text summary of the core's loot rules, shown on its roster post.
   lootRulesNote   String?
   // Set by an officer's Archive button; an archived core takes no applications and spawns no weekly raids.
@@ -2523,11 +2565,60 @@ model PublicProfileHidden {
   hiddenAt      DateTime @default(now())
 }
 
+/// A character an officer (their own server's roster) or the bot owner took off every public page (/setup boards, /guilded-boards):
+/// it reads like a hidden profile (anonymous placeholder in runs and duels, gone from rosters and boards). `nameKey` is the lower-case
+/// name, `realmKey` the realm's letters and digits ('' = any realm). `guildId` is the officer's server, null for the owner.
+model PublicBoardHide {
+  id       String   @id @default(cuid())
+  nameKey  String
+  realmKey String   @default("")
+  name     String
+  guildId  String?
+  reason   String   @default("")
+  hiddenBy String
+  hiddenAt DateTime @default(now())
+
+  @@unique([nameKey, realmKey])
+  @@index([guildId])
+}
+
 /// A Discord user who keeps their guild bank donations off Discord and the phone app (/character privacy). One row per user, so it
 /// covers every linked character, also ones linked later (bank-donor-privacy.ts). The bank transactions themselves are unchanged.
 model BankDonationHidden {
   discordUserId String   @id
   hiddenAt      DateTime @default(now())
+}
+
+/// A Guilded supporter: guildedwow.com shows this Discord account no ads (docs/plans/SUPPORTER_REMOVES_ADS.md). The owner adds
+/// one with /guilded-console supporter; a future payment webhook would write source "kofi" (or another provider) and its own
+/// reference. Never card or bank details. `until` null = no end date. Deleted with the person's data (data-deletion.ts).
+model Supporter {
+  discordUserId String    @id
+  source        String    @default("owner")
+  reference     String?
+  note          String?
+  until         DateTime?
+  addedBy       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+/// A supporter gift code (services/supporter-codes.ts). Only an HMAC of the code and its last 4 characters are kept, never the
+/// code. `days` null = lifetime. Single use: `redeemedBy` is the Discord account that redeemed it.
+model SupporterCode {
+  id         String    @id @default(cuid())
+  codeHash   String    @unique
+  last4      String
+  days       Int?
+  note       String?
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  redeemedBy String?
+  redeemedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([last4])
+  @@index([redeemedBy])
 }
 
 /// A guild bank log name an officer hid in one server (/officer bank hide-donor), for donors who are not linked to Discord.
@@ -2898,7 +2989,8 @@ model PublicRun {
   season        String
   // Rated route: the map id, or "189:<wing>" for Scarlet Monastery (public-score.ts).
   routeKey      String?
-  // ACCEPTED (shown) or DISPUTED (uploads disagree: hidden until the owner looks).
+  // ACCEPTED (shown), DISPUTED (uploads disagree: hidden until the owner looks) or VOIDED (an officer or the owner took it off the
+  // public boards with /setup boards or /guilded-boards; a later upload never brings it back).
   status        String   @default("ACCEPTED")
   // Different uploaders (players or guilds) whose upload agreed with this run.
   confirmations Int      @default(1)
@@ -2948,6 +3040,8 @@ model PublicRunPlayer {
   wowId     BigInt?
   @@unique([runId, character, realm])
   @@index([character, realm])
+  // Also "PublicRunPlayer_lower_character_realm_idx" on (lower(character) text_pattern_ops, lower(realm)), made by migration
+  // 20270331090000_public_run_player_lower_name: Prisma cannot describe it. Keep it if a generated migration offers to drop it.
   @@index([wowId])
   @@index([guild])
 }
@@ -3388,12 +3482,31 @@ model MobileDevice {
   // On by default (owner rule); older apps never send them and keep the defaults.
   helpCalls Boolean @default(true)
   raidSpots Boolean @default(true)
+  // Phone raid alerts (4 Dec 2026): a raid posted for my guild, and the one "you have not answered" push a day before.
+  // On by default; older apps never send them and keep the defaults.
+  newRaids Boolean @default(true)
+  raidNudges Boolean @default(true)
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)
   checkedAt DateTime @default(now())
   deliveries MobileDelivery[]
+  nudges MobileRaidNudge[]
   @@index([enabled, checkedAt])
+}
+// One "you have not answered" push per raid and phone, whichever comes first: the automatic one a day before or an
+// officer's reminder from the app. The row is the claim; a second nudge for the same raid on the same phone is never sent.
+model MobileRaidNudge {
+  id String @id @default(cuid())
+  deviceId String
+  device MobileDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  raidId String
+  raid Raid @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  // "auto" (the day-before push) or "officer" (sent from the app's officer view).
+  source String
+  createdAt DateTime @default(now())
+  @@unique([deviceId, raidId])
+  @@index([raidId])
 }
 model MobileDelivery {
   id String @id @default(cuid())
@@ -3781,6 +3894,30 @@ model GuildBankGold {
   money   BigInt
 
   @@unique([guildId, at])
+}
+
+// 3 December 2026 audit: bank data uploaded by someone who is not an officer waits here until an officer approves or
+// refuses it (services/guild-bank-hold.ts). One row per reporter, replaced by their newer uploads.
+model GuildBankHold {
+  id             String    @id @default(cuid())
+  guildId        String
+  // Member id, or the upload's account when no member is linked.
+  reporterKey    String
+  reportedById   String?
+  pending        Boolean   @default(true)
+  // Only what is not stored yet, in the addon's own shape (guild-bank.ts BankUpload).
+  payload        Json
+  digest         String
+  // Goes up when what is waiting changes, so a button never approves lines the officer did not see.
+  revision       Int       @default(1)
+  receivedAt     DateTime
+  // Entries older than the last refusal are not asked about again.
+  rejectedBefore DateTime?
+  decidedBy      String?
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([guildId, reporterKey])
+  @@index([guildId, pending])
 }
 
 // The game's guild bank logs. The game gives ages in hours, so the same line read by two members
@@ -4327,6 +4464,7 @@ model PublicDuelReport {
 
 // A device whose duel reports no longer count (owner decision per device; ratings are recomputed without them).
 model PublicDuelExclusion {
+  // A companion device id, or a reporter key ("member:<id>"; "device:<id>" for a carrier) the owner excluded with /guilded-boards.
   deviceId  String   @id
   note      String   @default("")
   createdAt DateTime @default(now())
@@ -4363,6 +4501,7 @@ model DuelChallenge {
 
   @@index([deviceId, nonce])
   @@index([deviceId, issuedAt])
+  @@index([nonce])
 }
 
 /// (9.3.5) What a companion says about itself on an upload (x-companion-health): records it parked, a damaged parked-uploads record.
@@ -4427,17 +4566,37 @@ model RaidKill {
   guildCount     Int
   // Guild members in the raid group, as the first reporter's addon saw them (lowercase, at most 40).
   members        String[] @default([])
+  // (Per-raid boards, December 2026) The whole raid group's make-up at the kill, as the first reporter's addon saw it:
+  // { classes: { WARRIOR: 3, ... }, roles: { TANK: 2, HEALER: 6, DPS: 12 } }. Null from older addons.
+  composition    Json?
   // "member" (a signed-in member's upload) or "device" (an unsigned companion whose own character was in the kill).
   trust          String   @default("member")
   reporters      Int      @default(1)
   // false when an officer or a check refused it (kept for the audit).
   valid          Boolean  @default(true)
+  // (December 2026, audit #1) Who voided it (an officer's or the bot owner's Discord id), when and why; cleared by a restore.
+  voidedAt       DateTime?
+  voidedBy       String?
+  voidReason     String?
   createdAt      DateTime @default(now())
   guild          Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, instanceId, encounterId, difficultyId, killedAt])
   @@index([guildId, killedAt])
   @@index([instanceId, encounterId, difficultyId, killedAt])
+}
+
+// (December 2026, audit #1) Raid bosses the bot owner confirmed with /guilded-raidkills approve, beside RAID_CATALOG in raid-progress.ts.
+// The public raid board shows only kills of a known boss, under these names (never the names an upload sent).
+model RaidBossKnown {
+  instanceId   Int
+  encounterId  Int
+  instanceName String
+  bossName     String
+  approvedBy   String
+  createdAt    DateTime @default(now())
+
+  @@id([instanceId, encounterId])
 }
 
 // 9.4.x: one row per bot message of a profession forum thread (one message per recipe category part), so the board edits them in place.
@@ -4481,4 +4640,61 @@ model ArmoryRosterEntry {
   guild               Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@unique([guildId, wowId])
+}
+
+/// (2 December 2026) A WoW Forever guild that is not on Guilded, seen in Guilded's own data (public runs, duels, companions), and its Blizzard
+/// Armory roster (services/armory-outside.ts). Public data, first names only. Nobody is contacted and no account is made. The owner can hide a
+/// guild (/guilded-boards hide-guild); a guild that joins Guilded is dropped here and read by the normal Armory sync.
+model ArmoryOutsideGuild {
+  slug        String                @id
+  name        String
+  faction     String?
+  memberCount Int?
+  // pending | synced | not-found | wrong-guild | empty
+  status      String                @default("pending")
+  misses      Int                   @default(0)
+  seenCount   Int                   @default(0)
+  firstSeenAt DateTime              @default(now())
+  lastSeenAt  DateTime              @default(now())
+  fetchedAt   DateTime?
+  nextFetchAt DateTime              @default(now())
+  hiddenAt    DateTime?
+  hiddenBy    String?
+  members     ArmoryOutsideMember[]
+
+  @@index([nextFetchAt])
+}
+
+model ArmoryOutsideMember {
+  id        String             @id @default(cuid())
+  guildSlug String
+  wowId     BigInt
+  name      String
+  level     Int?
+  classId   Int?
+  raceId    Int?
+  rank      Int?
+  seenAt    DateTime
+  guild     ArmoryOutsideGuild @relation(fields: [guildSlug], references: [slug], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([guildSlug, wowId])
+  @@index([wowId])
+}
+
+// Which congratulation lines a server saw last, per kind and language (services/line-picker.ts). Key hashes and indexes only.
+model BotLineMemory {
+  slot      String   @id
+  picks     Json
+  updatedAt DateTime @updatedAt
+}
+
+// The welcome a server's owner gets when the bot joins before /setup, and the one reminder a day later
+// (services/setup-welcome.ts). One row per Discord server, so each is sent at most once.
+model SetupWelcome {
+  discordGuildId String    @id
+  welcomedAt     DateTime  @default(now())
+  dmDelivered    Boolean   @default(false)
+  remindedAt     DateTime?
+
+  @@index([remindedAt, welcomedAt])
 }

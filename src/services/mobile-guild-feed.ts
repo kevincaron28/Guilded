@@ -41,7 +41,7 @@ export async function guildFeedFor(database: Db, discordUserId: string, guildDis
       select: { kind: true, actor: true, target: true, rank: true, at: true } }),
     database.guildBankTransaction.findMany({ where: { guildId: member.guildId, at: { gte: since, lte: now }, type: { equals: "deposit", mode: "insensitive" }, kind: { in: ["item", "money"] } }, orderBy: { at: "desc" }, take: FEED_MAX * 5,
       select: { kind: true, actor: true, itemName: true, count: true, amount: true, at: true } }),
-    database.raidKill.findMany({ where: { guildId: member.guildId, killedAt: { gte: since, lte: now } }, orderBy: { killedAt: "desc" }, take: 40,
+    database.raidKill.findMany({ where: { guildId: member.guildId, valid: true, killedAt: { gte: since, lte: now } }, orderBy: { killedAt: "desc" }, take: 40,
       select: { bossName: true, instanceName: true, killedAt: true } })
   ]);
   const hidden = await loadHiddenDonors(database, member.guildId, bank.map((row) => row.actor));

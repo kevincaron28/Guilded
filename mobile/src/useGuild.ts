@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { guildCacheKey, clearGuildCaches, readCache, writeCache } from "./cache";
 import { reviewMoment } from "./review";
 import { ApiError, GuildedClient, parseHub, parseManage, parseStandings, type HubView, type ManageView, type PushKinds, type StandingsView } from "./api";
 import { errorText } from "./errors";
 import { t, type Lang } from "./i18n";
 import { PushSetupError, pushToken, syncRaidReminders, type ReminderSync } from "./notify";
-import { planReminders, soonRaids } from "./reminders";
-import { parseSignupAnswer, parseSignups, type Choice, type MySignup, type RaidRoleName } from "./signups";
+import { offersReminders, planReminders, soonRaids } from "./reminders";
+import { parseSignupAnswer, parseSignups, signable, type Choice, type MySignup, type RaidRoleName } from "./signups";
 import { sampleHubBody, sampleManageBody, sampleStandingsBody } from "./sample";
-import { clearSession, onSessionCleared, readLang, readOrigin, readReminders, readSession, renewSession, saveLang, saveReminders, type Session } from "./storage";
+import { phoneLang } from "./phoneLang";
+import { clearSession, onSessionCleared, readLang, readOrigin, readReminderOffered, readReminders, readSession, renewSession, saveLang, saveReminderOffered, saveReminders, type Session } from "./storage";
 
 // The signed-in guild, shared by every tab (moved out of the old GuildScreen for the five-tab shell).
 // Storage keys and the session format are unchanged.
@@ -47,7 +48,7 @@ export function sampleSnapshot(): Snapshot {
 }
 
 export function useGuild(defaultOrigin: string) {
-  const [lang, setLangState] = useState<Lang>("en");
+  const [lang, setLangState] = useState<Lang>(phoneLang);
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [preview, setPreview] = useState(false);
@@ -57,12 +58,16 @@ export function useGuild(defaultOrigin: string) {
   const [remindersOn, setRemindersState] = useState(false);
   const [reminderSync, setReminderSync] = useState<ReminderSync | null>(null);
   const [remoteOn, setRemoteOn] = useState(false);
-  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true });
+  // The raid whose "I'm in" brought up the reminder offer (it stays there to say how it went).
+  const [reminderOffer, setReminderOffer] = useState<string | null>(null);
+  const reminderOffered = useRef(true);
+  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [pushNeedsSettings, setPushNeedsSettings] = useState(false);
   // My own answer per upcoming raid (0.5.1), by raid id. Reminders skip a raid answered "Can't come".
   const [answers, setAnswers] = useState<Record<string, MySignup>>({});
+  const [answersRead, setAnswersRead] = useState(false);
   const snapshotRef = useRef<Snapshot | null>(null);
   snapshotRef.current = snapshot;
   const sessionRef = useRef<Session | null>(null);
@@ -74,8 +79,9 @@ export function useGuild(defaultOrigin: string) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [stored, language, reminders, savedOrigin] = await Promise.all([readSession(), readLang(), readReminders(), readOrigin()]);
+      const [stored, language, reminders, savedOrigin, offered] = await Promise.all([readSession(), readLang(), readReminders(), readOrigin(), readReminderOffered()]);
       if (!active) return;
+      reminderOffered.current = offered;
       setLangState(language);
       setRemindersState(reminders);
       if (savedOrigin) setOriginDraft(savedOrigin);
@@ -120,9 +126,9 @@ export function useGuild(defaultOrigin: string) {
       setLoading(false);
       return;
     }
-    void client.deviceState(current.guildDiscordId).then((state) => { setRemoteOn(state.enabled); setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots }); }).catch(() => {});
+    void client.deviceState(current.guildDiscordId).then((state) => { setRemoteOn(state.enabled); setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges }); }).catch(() => {});
     // A server without the route (older bot) leaves the buttons off; a failed read keeps the answers already shown.
-    void client.mySignups(current.guildDiscordId).then((body) => setAnswers(parseSignups(body))).catch(() => {});
+    void client.mySignups(current.guildDiscordId).then((body) => { setAnswers(parseSignups(body)); setAnswersRead(true); }).catch(() => {});
     const now = Date.now();
     if (hub.status === "fulfilled") void writeCache(guildCacheKey(current.guildDiscordId, "hub"), hub.value, now);
     // 0.7.0: the guild refreshed fine; review.ts allows the review sheet once, from the third session, never in the first minute.
@@ -162,7 +168,10 @@ export function useGuild(defaultOrigin: string) {
 
   const raids = snapshot?.standings?.raids;
   const declinedIds = useMemo(() => new Set(Object.values(answers).filter((answer) => answer.status === "CANCELLED").map((answer) => answer.raidId)), [answers]);
-  const planned = useMemo(() => planReminders(raids ?? [], Date.now(), lang, declinedIds), [raids, lang, declinedIds]);
+  // Without push, the day-before reminder of a bot raid I have not answered says so (the on-device stand-in for the server's nudge).
+  // Only once the answers were read: an empty list from an older bot must not call every raid unanswered.
+  const unansweredIds = useMemo(() => answersRead ? new Set((raids ?? []).filter((raid) => signable(raid.id) && !answers[raid.id]?.status).map((raid) => raid.id)) : new Set<string>(), [raids, answers, answersRead]);
+  const planned = useMemo(() => planReminders(raids ?? [], Date.now(), lang, declinedIds, pushKinds.raidNudges ? unansweredIds : new Set()), [raids, lang, declinedIds, unansweredIds, pushKinds.raidNudges]);
   const imminent = useMemo(() => soonRaids(raids ?? []), [raids]);
 
   useEffect(() => {
@@ -188,11 +197,20 @@ export function useGuild(defaultOrigin: string) {
     setAnswers((current) => ({ ...current, [raidId]: answer }));
     // 0.7.0: a raid sign-up saved is a good moment for the one-time review sheet (review.ts decides; never in the sample).
     if (!preview && choice === "YES") void reviewMoment();
+    if (offersReminders({ status: answer.status, remindersOn, remoteOn, preview, web: Platform.OS === "web", offered: reminderOffered.current })) setReminderOffer(raidId);
     return answer;
   };
 
   const setLang = (next: Lang) => { setLangState(next); void saveLang(next); };
   const setRemindersOn = (on: boolean) => { setRemindersState(on); if (!preview) void saveReminders(on); };
+  const answerReminderOffer = (yes: boolean) => {
+    reminderOffered.current = true;
+    void saveReminderOffered();
+    if (!yes) { setReminderOffer(null); return; }
+    // Forget the "off" result: the offer waits for the one that asked Android for permission.
+    setReminderSync(null);
+    setRemindersOn(true);
+  };
   const startPreview = () => { setPreview(true); setSnapshot(sampleSnapshot()); };
   const togglePush = async () => {
     if (!session || session.personal || preview || pushBusy) return;
@@ -235,6 +253,7 @@ export function useGuild(defaultOrigin: string) {
     setSession(null);
     setSnapshot(null);
     setAnswers({});
+    setReminderOffer(null);
     setRemoteOn(false);
     setPushNotice(null);
   };
@@ -269,7 +288,7 @@ export function useGuild(defaultOrigin: string) {
   return {
     lang, setLang, ready, session, setSession, preview, startPreview, leave, deleteMyData, refresh,
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
-    remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid,
+    remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,
     hasGuild, signedIn, guildName
   };

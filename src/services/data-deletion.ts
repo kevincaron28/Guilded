@@ -147,6 +147,8 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.communityBadgeSharing.deleteMany({ where: { userId: discordUserId } });
     await tx.publicProfileHidden.deleteMany({ where: { discordUserId } }); // the choice goes with the data (nothing of this person is left to hide)
     await tx.bankDonationHidden.deleteMany({ where: { discordUserId } }); // same: the officers' per-server hidden names stay
+    await tx.supporter.deleteMany({ where: { discordUserId } }); // the no-ads supporter mark (the payment service keeps its own record)
+    await tx.supporterCode.updateMany({ where: { redeemedBy: discordUserId }, data: { redeemedBy: null } }); // used codes stay used, without the account
     const own = { memberId: { in: memberIds } };
     await tx.battlegroundReport.deleteMany({ where: own });
     await tx.battlegroundConsent.deleteMany({ where: own });
@@ -178,7 +180,7 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.character.deleteMany({ where: { detachedFromMemberId: { in: memberIds }, detachedAt: { not: null } } });
     for (const { id } of members) {
       // The id keeps the (guildId, discordUserId) pair unique and can never match a real Discord account.
-      await tx.member.update({ where: { id }, data: { discordUserId: `deleted-${id}`, displayName: DELETED_MEMBER_NAME, status: "LEFT" } });
+      await tx.member.update({ where: { id }, data: { discordUserId: `deleted-${id}`, displayName: DELETED_MEMBER_NAME, status: "LEFT", signupClass: null, signupRole: null } });
     }
     return { members: members.length, characters: characters.count, account: account.count > 0 };
   });

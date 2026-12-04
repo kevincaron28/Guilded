@@ -7,9 +7,12 @@ import { revokeCompanionCredential } from "./services/companion-revoke.js";
 import { credentialBySecret, renewCompanionCredential } from "./services/companion-renew.js";
 import { allowMobileReport, mobileReportText } from "./services/mobile-app-report.js";
 import { createErrorReportService } from "./services/error-report.js";
+import { createDatabaseCheck } from "./services/database-health.js";
+import { apiRoute, createApiFailureReporter } from "./services/api-failure-report.js";
 import { guildFeedFor } from "./services/mobile-guild-feed.js";
 import { cancelCraftRequestFor, craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
 import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, retireMobileDevice } from "./services/mobile-alerts.js";
+import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-officer.js";
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { assertForeverEdition, GameEditionError, gameEditionOf } from "./services/game-edition.js";
@@ -21,6 +24,7 @@ import { createLinkedRolesWeb } from "./services/linked-roles-web.js";
 import { retiredAvailabilityRoute, retiredPicturesRoute, retiredToolsRoute } from "./services/retired-pages.js";
 import { autoLinkUnclaimed } from "./services/character-autolink.js";
 import { linkUploaderCharacters, repairMissingLinks } from "./services/upload-linking.js";
+import { laterSplitPart, uploadPart } from "./services/upload-part.js";
 import { guildDataDigest, isRepeatGuildData, isRepeatUpload, rememberAppliedUpload, rememberGuildData, runUploadLanes, uploadRepeatKey, type UploadStep } from "./services/upload-repeat.js";
 import { linkedCharacterCount, scheduleLinkedCharacters } from "./services/companion-link-dm.js";
 import { hasPermission } from "./permissions.js";
@@ -33,7 +37,9 @@ import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
 import { applyPvpEvents, parsePvpEvents } from "./services/world-pvp-events.js";
+import { applyDeviceMemberLanes } from "./services/device-member.js";
 import { applyRaidKills, createRaidProgressWeb, parseRaidKills } from "./services/raid-progress.js";
+import { createLevelBoardWeb } from "./services/public-levels.js";
 import { scheduleBgLadderRefresh } from "./services/pvp-board-refresh.js";
 import { applyGuildMapUpload, guildMapFor, parseGuildMapUpload, setMapSharing } from "./services/guild-map.js";
 import { liveNewsFeed } from "./services/news-feed.js";
@@ -65,10 +71,12 @@ import { linkVerifiedCharacters, tellVerified } from "./services/character-verif
 import { tellLinkConflicts } from "./services/link-conflict-dm.js";
 import { applyGuildmateRelay } from "./services/guildmate-relay.js";
 import { applyGuildData } from "./services/guild-data.js";
+import { postToLogChannel } from "./services/housekeeping.js";
 import { promptDepartures } from "./services/do-not-invite-flow.js";
 import { dniNamesForGuild } from "./services/do-not-invite.js";
 import { announcePromotions } from "./services/promotion.js";
 import { applyGuildBank } from "./services/guild-bank.js";
+import { holdBankUpload, postBankHoldNotice } from "./services/guild-bank-hold.js";
 import { serverKnowsWowGuild } from "./services/wow-guilds.js";
 import { RETRY_OUTCOME, saveRunReceipts } from "./services/dungeon-import.js";
 import { retryWriteConflict, serializeByKey } from "./services/transaction-retry.js";
@@ -110,6 +118,9 @@ import { concedeMatch, getMatch, isAiLevel, isClassKey, listMatches, parseIntent
 import { announceOrderChanges, postCraftRequest } from "./commands/craft-board.js";
 import { webAuthConfig } from "./services/web-auth.js";
 import { prismaWebStore } from "./services/web-store.js";
+import { prismaSupporterStore } from "./services/supporters.js";
+import { createSupporterWeb } from "./services/supporter-web.js";
+import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
 import { refreshSeasonCalendar } from "./services/season-calendar.js";
 import { createLeaderboardPages, guildDungeonSummary, prismaLeaderboardStore } from "./services/public-leaderboard.js";
@@ -136,6 +147,7 @@ import type { Guild as PrismaGuild } from "./generated/prisma/client.js";
 import { createStandingsAuthCache } from "./services/standings-auth-cache.js";
 import { commandRegistration } from "./services/command-registration.js";
 import { deriveSealKey } from "./services/run-challenge.js";
+import { readBackupHeartbeat } from "./services/backup-heartbeat.js";
 const BOT_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
 
 const importService = createAddonImportService(prisma);
@@ -414,18 +426,19 @@ export function createSiteApp(client?: Client) {
   });
   const devices = createDevicePages(prismaDeviceStore(prisma));
   const privacyWeb = createPrivacyWeb(prisma);
+  const supporterWeb = createSupporterWeb({ supporters: prismaSupporterStore(prisma), codes: supporterCodeTools(prisma) });
   const memberData = createMemberData(memberDataStore(prisma, guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member")));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route];
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
     meSection({ id: "characters", group: "overview", render: charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)) }),
     meSection({ id: "connections", group: "account", render: devices.meSection }),
     // The "hide my profile" switch lives with the member's data (one basic /me/ page keeps its three sections).
-    meSection({ id: "your-data", group: "account", render: async ctx => `${await memberData.meSection(ctx)}${await privacyWeb.meSection(ctx)}` })
+    meSection({ id: "your-data", group: "account", render: async ctx => `${await memberData.meSection(ctx)}${await privacyWeb.meSection(ctx)}${await supporterWeb.meSection(ctx)}` })
   ];
   return createWebApp({
     publicRaids: now => publicRaids(prisma, hostedPilot.allows, now),
-    store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes, meSections,
+    store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes, meSections, supporters: prismaSupporterStore(prisma),
     postApplication: (view) => view.guildId ? withGuildScope(prisma, view.guildId, () => postWebApplication(client, view)) : postWebApplication(client, view),
     tellOwner: async (text) => {
       const channel = client && config.ERROR_LOG_CHANNEL_ID ? await client.channels.fetch(config.ERROR_LOG_CHANNEL_ID).catch(() => null) : null;
@@ -649,12 +662,12 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   const guildSnapshot = await standingsFeed.shared(guild.id, "snapshot", () => prisma.$transaction((transaction) => guildConsistentReads(transaction as unknown as PrismaClient, guild.id),
     { isolationLevel: "RepeatableRead", timeout: STANDINGS_READ_BUDGET_MS.query, maxWait: STANDINGS_READ_BUDGET_MS.poolWait }));
   const acceptedLedgerRefs = await ledgerRefsFor(prisma, guild.id, access.memberId);
-  const { accounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes } = guildSnapshot;
+  const { accounts, unconfirmedAccounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes } = guildSnapshot;
   const runCards = guildSnapshot.runCards ?? {};
   // Shared: the same for every member, so it sets the stamp. Discord events are filtered
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
-    shared: { accounts, baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
+    shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
     personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
@@ -717,10 +730,14 @@ export async function guildConsistentReads(database: PrismaClient, guildId: stri
   const acceptedRunRefs = [...new Set([...receipts.map((row) => row.runRef), ...storedRefs])].filter((ref) => !waitingRefs.has(ref)).slice(0, 1200);
   const runNotes = Object.fromEntries(receipts.flatMap((row) => row.reason ? [[row.runRef, row.reason] as const] : []).slice(0, 300));
   const pendingRunNotes: Record<string, string> = Object.fromEntries(waiting.flatMap((row) => row.reason && !acceptedRunRefs.includes(row.runRef) ? [[row.runRef, row.reason.slice(0, 80)] as const] : []));
-  const accounts = Object.fromEntries((await database.character.findMany({ where: { member: { guildId } }, select: { name: true, realm: true, memberId: true } })).map((c) => [addonName(c.name, c.realm), c.memberId]));
+  const characters = await database.character.findMany({ where: { member: { guildId } }, select: { name: true, realm: true, memberId: true, confirmedAt: true } });
+  const accounts = Object.fromEntries(characters.map((c) => [addonName(c.name, c.realm), c.memberId]));
+  // (E2E check 3 Dec 2026) The characters of `accounts` the bot holds only as reported (no sign-in or officer confirmed them): the
+  // companion writes them as "Reported, not confirmed" instead of "Linked to Discord". Additive: older companions ignore it.
+  const unconfirmedAccounts = characters.filter((c) => !c.confirmedAt).map((c) => addonName(c.name, c.realm));
   const acceptedLootRefs = await lootRefsFor(database, guildId);
   const standings = (await createEpgpService(database).getGuildStandings(guildId, baseGp)).map(row => ({ ...row, character: addonName(row.character, row.realm) }));
-  return { accounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes, ...(Object.keys(runCards).length ? { runCards } : {}) };
+  return { accounts, unconfirmedAccounts, baseGp, standings, acceptedLootRefs, acceptedRunRefs, runNotes, pendingRunNotes, ...(Object.keys(runCards).length ? { runCards } : {}) };
 }
 
 // The guild board part of an upload: in-game votes (own and relayed) and officers' in-game news.
@@ -763,28 +780,33 @@ export const LANES_WAIT_MS = Math.max(0, Math.floor(Number(process.env["UPLOAD_L
 export function applyWaitMs(graceMs = APPLY_GRACE_MS): number { return Math.max(0, graceMs); }
 /** Applies for one guild never overlap, whoever uploaded (the lanes below only order one uploader's own uploads). */
 export function runGuildApply<T>(guildId: string, work: () => Promise<T>): Promise<T> { return serializeByKey(`apply:${guildId}`, work); }
-const applyLanes = new Map<string, { pending: unknown }>();
+const applyLanes = new Map<string, { pending: unknown; kept: unknown[] }>();
 
 /**
  * One apply at a time per lane (guild + uploader). While one runs, a newer job only replaces the one waiting (latest wins) and
  * null comes back: the caller answers "received" at once. When the running apply ends, the waiting job runs once, and its
  * outcome goes to `onNext`. `run` must not throw (it returns its outcome).
+ * A job with `keep` (a later part of a split companion upload, which holds rows no other request carries) never replaces and is never
+ * replaced: it waits in order and runs too (client audit 2 Dec 2026, finding 1).
  */
-export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promise<O>, onNext: (outcome: O, job: J) => void, onSuperseded?: (job: J) => void): Promise<O> | null {
+export function startApplyLane<J, O>(key: string, job: J, run: (job: J) => Promise<O>, onNext: (outcome: O, job: J) => void, onSuperseded?: (job: J) => void, options: { keep?: boolean } = {}): Promise<O> | null {
   const running = applyLanes.get(key);
   if (running) {
+    if (options.keep) { running.kept.push(job); return null; }
     const replaced = running.pending as J | null;
     running.pending = job;
     if (replaced) onSuperseded?.(replaced);
     return null;
   }
-  const lane: { pending: unknown } = { pending: null };
+  const lane: { pending: unknown; kept: unknown[] } = { pending: null, kept: [] };
   applyLanes.set(key, lane);
   const first = run(job);
   void first.then(async () => {
     try {
-      for (let next = lane.pending as J | null; next; next = lane.pending as J | null) {
-        lane.pending = null;
+      for (;;) {
+        const next = (lane.kept.length ? lane.kept.shift() : lane.pending) as J | null;
+        if (!next) break;
+        if (next === lane.pending) lane.pending = null;
         onNext(await run(next), next);
       }
     } finally { applyLanes.delete(key); }
@@ -861,6 +883,18 @@ export function createUploadTimer(startedAt = Date.now()) {
   };
 }
 
+// A refused roster shrink is told to the officers once a day per guild (guild-data.ts shrinkLimit).
+const shrinkTold = new Map<string, number>();
+async function tellShrinkRefused(client: Client, guild: { id: string; discordId: string }, count: number): Promise<void> {
+  if (Date.now() - (shrinkTold.get(guild.id) ?? 0) < 24 * 3_600_000) return;
+  const discordGuild = client.guilds.cache.get(guild.discordId);
+  if (!discordGuild) return;
+  shrinkTold.set(guild.id, Date.now());
+  await withGuildScope(prisma, guild.id, () => postToLogChannel(discordGuild, (lang) => lang === "fr"
+    ? `⚠️ La liste de guilde envoyée par un membre retirerait ${count} personnages d'un coup. Personne n'a été marqué comme parti. Si c'est un vrai ménage, un officier avec le compagnon (connecté avec Discord) doit envoyer la liste.`
+    : `⚠️ A member's guild roster upload would remove ${count} characters at once. Nobody was marked as left. If this is a real clean-out, an officer running the companion (signed in with Discord) needs to upload the roster.`));
+}
+
 // Craft requests being posted to Discord right now, so a later upload does not post the same one twice.
 const postingCraftRequests = new Set<string>();
 
@@ -890,6 +924,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const autoApplyImport = (input: Omit<AutoApplyInput, "client">) => autoApplyImportWith({ ...input, client });
   const retryApplyLater = (input: Omit<Parameters<typeof retryApplyLaterWith>[0], "client">) => retryApplyLaterWith({ ...input, client });
   const site = createSiteApp(client);
+  const databaseAnswers = createDatabaseCheck(() => prisma.$queryRaw`SELECT 1`);
+  const apiErrors = createErrorReportService(prisma);
+  const reportApiFailure = createApiFailureReporter((error, route) => apiErrors.report(client ?? null, error, { source: "Companion API", operation: route }));
   // One compact line an hour: which companion versions called (in memory, nothing stored).
   setInterval(() => { const line = clientVersionSummary(true); if (line) console.log(`Companion versions in the last hour: ${line}`); }, 3_600_000).unref();
   const server = createServer(async (request, response) => {
@@ -900,7 +937,11 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Compatibility (docs/COMPAT_POLICY.md): count which companion versions are calling; old companions send none.
       const clientVersion = noteClientVersion(request.headers["x-companion-version"]);
       if (request.method === "GET" && request.url === "/health") {
-        json(response, client?.isReady() ? 200 : 503, { ok: client?.isReady() ?? false, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state() });
+        // `ok` means Discord is connected and the database answers; `database` (additive) says whether the second one does.
+        // `backupAt` / `restoreTestAt` (additive, only when known): the off-site backup's last successes, for the uptime monitor.
+        const database = await databaseAnswers();
+        const ok = (client?.isReady() ?? false) && database;
+        json(response, ok ? 200 : 503, { ok, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, ...compatFields(clientVersion), features: COMPANION_FEATURES, commands: commandRegistration.state(), database: database ? "ok" : "unavailable", ...readBackupHeartbeat() });
         return;
       }
       const url = new URL(request.url ?? "/", "http://localhost");
@@ -983,6 +1024,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isRenew = request.method === "POST" && url.pathname === "/api/v1/companion/renew";
       const isMobileReport = request.method === "POST" && url.pathname === "/api/v1/mobile/report";
       const isMobileDevice = ["GET", "POST"].includes(request.method ?? "") && url.pathname === "/api/v1/mobile/device";
+      // Phone raid alerts (4 Dec 2026), officers and raid leaders only: one raid's sign-ups by role and who has not answered, and
+      // "Send a reminder" (services/mobile-raid-officer.ts).
+      const isMobileRaidRoster = request.method === "GET" && url.pathname === "/api/v1/mobile/raid-roster";
+      const isMobileRaidReminder = request.method === "POST" && url.pathname === "/api/v1/mobile/raid-reminder";
       // The companion's own pages: wishlists for members; prices, core rules and rosters for Raid Leaders.
       const isManageView = request.method === "GET" && url.pathname === "/api/v1/manage";
       const isManageEdit = request.method === "POST" && url.pathname === "/api/v1/manage";
@@ -996,7 +1041,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isDeviceRegister = request.method === "POST" && url.pathname === "/api/v1/device/register";
       const isDeviceUpload = request.method === "POST" && url.pathname === "/api/v1/device/uploads";
       const isDeviceClaim = request.method === "POST" && url.pathname === "/api/v1/device/claim";
-      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit) {
+      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder) {
         json(response, 404, { error: "Not found" });
         return;
       }
@@ -1053,10 +1098,20 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           const answered = await handleDeviceUpload(devices, device, deviceBody, { allows: (id) => hostedPilot.allows(id),
             applyRaidKills: async (kills, source) => {
               const target = await prisma.guild.findFirst({ where: { discordId: source.discordId, scopeKey: "default" }, select: { id: true } });
-              if (target) await applyRaidKills(prisma, { guildId: target.id, trust: "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
+              if (!target) return;
+              // A device a member of this guild signed in (Discord) speaks as that member. Any other device stays a device: its kills
+              // need three of the guild's own characters, its own among them, and never reach the public board (raid-progress.ts).
+              const claimed = source.claimedMemberId ? await prisma.member.findFirst({ where: { id: source.claimedMemberId, guildId: target.id }, select: { id: true } }) : null;
+              await applyRaidKills(prisma, { guildId: target.id, trust: claimed ? "member" : "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
             },
             applyExternalDuels: async (duels, source) => {
               await prisma.$transaction((tx) => recordGlobalDuels(tx, { reporterKey: `install:device:${source.deviceId}`, deviceId: source.deviceId }, duels));
+            },
+            // (9.5.12) The device's own world PvP, PvP events, guild duels and milestones, under its stand-in member (device-member.ts).
+            applyMemberLanes: async (lanes, source) => {
+              const done = await applyDeviceMemberLanes(prisma, { guildId: source.guildId, deviceId: source.deviceId, characters: source.characters, upload: lanes });
+              if (done.worldPvp || done.duels?.counted || done.milestones) markGuildChanged(source.guildId);
+              if (done.worldPvp) void scheduleBgLadderRefresh(prisma, source.guildId);
             },
             sealKey: deviceHeader(request) ? deriveSealKey(deviceHeader(request)!) : null,
             applyCarried: async (records, carrier) => (await applyCarriedRecords(prisma, { carrier: `device:${carrier.deviceId}`, carrierKeys: new Set(carrier.names), records, relay: { store: publicRuns, onPlaced: (placed) => { void import("./services/cross-guild-post.js").then((module) => module.shareAndAnnounce(client, { guildId: null, deviceId: carrier.deviceId, characterKeys: [...carrier.names], receivedAt: new Date() }, placed)).catch(() => undefined); } } })).receipts,
@@ -1465,10 +1520,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         }
         });
       }
-      const payload = isImport || isPoeUpload || (isMobileDevice && request.method === "POST") || isPoeLevels || isManageEdit || isHubEdit || isClaimEdit || isMapEdit ? await readBody(request) : null;
+      const payload = isImport || isPoeUpload || (isMobileDevice && request.method === "POST") || isMobileRaidReminder || isPoeLevels || isManageEdit || isHubEdit || isClaimEdit || isMapEdit ? await readBody(request) : null;
       const bodyReadAt = Date.now();
       const requestPayload = payload as { guildDiscordId?: unknown; export?: unknown } | null;
-      const guildDiscordId = isStandings || isPoeStatus || isPoeRecent || isManageView || isHubView || isClaimView || isMapView || (isMobileDevice && request.method === "GET") ? url.searchParams.get("guild") : requestPayload?.guildDiscordId;
+      const guildDiscordId = isStandings || isPoeStatus || isPoeRecent || isManageView || isHubView || isClaimView || isMapView || isMobileRaidRoster || (isMobileDevice && request.method === "GET") ? url.searchParams.get("guild") : requestPayload?.guildDiscordId;
       if (typeof guildDiscordId !== "string") { json(response, 400, { error: "guildDiscordId is required" }); return; }
       if (!hostedPilot.allows(guildDiscordId)) { json(response, 403, { error: "This server is on Guilded Lite: companion sync unlocks when the Guilded owner approves it." }); return; }
       const header = request.headers["x-companion-credential"] ?? request.headers.authorization?.replace(/^Bearer\s+/i, "");
@@ -1498,7 +1553,25 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         // helpCalls and raidSpots are additive (phone app 0.6.0); older apps read only `enabled`.
         if (request.method === "GET") { json(response, 200, { ok: true, ...await mobileDeviceStatus(prisma, header as string) }); return; }
         const device = await configureMobileDevice(prisma, header as string, payload);
-        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots });
+        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots, newRaids: device.newRaids, raidNudges: device.raidNudges });
+        return;
+      }
+      if (isMobileRaidRoster || isMobileRaidReminder) {
+        // The same officer check as the companion's officer pages: a fresh Discord role read (companionAccess), never the phone's word.
+        if (!access.memberId || !(access.officer || access.raidLeader)) { json(response, 403, { error: "Only officers and raid leaders can see this." }); return; }
+        if (isMobileRaidRoster) {
+          const outcome = await officerRaidRoster(prisma, guild.id, url.searchParams.get("raid"));
+          if (outcome.status === "invalid") { json(response, 400, { error: "That raid is not valid." }); return; }
+          if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
+          privateJson(response, outcome.roster);
+          return;
+        }
+        if (!allowManageWrite(access.memberId)) { json(response, 429, { error: "Too many changes in a short time. Try again in a few minutes." }); return; }
+        const outcome = await sendOfficerReminder(prisma, guild.id, (payload as { raidId?: unknown } | null)?.raidId);
+        if (outcome.status === "invalid") { json(response, 400, { error: "That raid is not valid." }); return; }
+        if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
+        if (outcome.status === "closed") { json(response, 409, { error: "Signups are closed for this raid.", closed: true }); return; }
+        privateJson(response, { ok: true, sent: outcome.sent, alreadyReminded: outcome.alreadyReminded, withoutPhone: outcome.withoutPhone });
         return;
       }
       if (isMapView || isMapEdit) {
@@ -1695,7 +1768,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Officers stay exempt (their server may not list every guild an alt is in). The companion shows the warning.
       const guildCheck = await timed("guild-check", () => guildCheckRead).catch(() => undefined);
       if (guildCheck?.known === false && !access.officer) {
-        json(response, 200, { skipped: "wrong-server", ...carriedExtra, serverWowGuild: guildCheck, status: "SKIPPED", pairedCharacterStatus: "wrong-server", checksum: preview.checksum, scope: "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+        json(response, 200, { skipped: "wrong-server", ...carriedExtra, ...uploadPart(preview.snapshot, false, "This server does not know the saved file's guild."), serverWowGuild: guildCheck, status: "SKIPPED", pairedCharacterStatus: "wrong-server", checksum: preview.checksum, scope: "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
         return;
       }
       const uploadStartedAt = new Date();
@@ -1770,6 +1843,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           // 16 Nov 2026: a rank moved up in the officer's roster: one line in the officer log (the bot is the single source; nothing public).
           const promotedDiscord = guildData?.promotions.length ? client?.guilds.cache.get(guild.discordId) : undefined;
           if (promotedDiscord && guildData) void announcePromotions(promotedDiscord, guildData.promotions, { db: prisma, guildId: guild.id });
+          // A member's roster that would drop a large part of the guild changed nobody: the officers hear it, once a day.
+          if (guildData?.shrinkRefused && client) void tellShrinkRefused(client, guild, guildData.shrinkRefused).catch((error: unknown) => console.warn("Roster shrink notice failed", error));
           // Someone left: ask the officer log once, for all of them ("Add to do-not-invite?"). Never adds by itself.
           if (guildData?.leftEntries.length && client) void promptDepartures(client.guilds.cache.get(guild.discordId), guild.id, guildData.leftEntries);
           // The whole guild roster (any member's upload) is now stored: waiting invite requests for those names are done.
@@ -1797,6 +1872,13 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // 9.0 guild bank ledger (guild-bank.ts): contents, gold history and the game's logs, deduped across uploaders.
       if (uploadSnapshot.guildBank !== undefined) {
         laneBank.push({ name: "guild-bank", payload: true, onError: (error) => console.error("Guild bank upload failed", error), run: async () => {
+          // 3 December 2026 audit: only an officer's upload writes the bank; anyone else's waits for an officer (guild-bank-hold.ts).
+          if (!access.officer) {
+            const held = await serializeByKey(`guild-bank:${guild.id}`, () => retryWriteConflict(() => prisma.$transaction((tx) => holdBankUpload(tx, guild.id, pairedMemberId ?? createdBy, pairedMemberId ?? null, uploadSnapshot.guildBank),
+              { timeout: 60_000, maxWait: 15_000 })));
+            if (held?.notify && client) void postBankHoldNotice(client, prisma, guild.id, held.id).catch((error: unknown) => console.warn("Bank review notice failed", error));
+            return;
+          }
           const bankResult = await serializeByKey(`guild-bank:${guild.id}`, () => retryWriteConflict(() => prisma.$transaction((tx) => applyGuildBank(tx, guild.id, pairedMemberId ?? null, uploadSnapshot.guildBank),
             { timeout: 60_000, maxWait: 15_000 })));
           // 9.1: one alert in the log channel for items that just went below their minimum (/officer bank stock).
@@ -1968,9 +2050,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Runs the apply (or queues it behind the one running) and waits for it only until the deadline.
       const applyWithDeadline = async (job: ApplyJob): Promise<{ state: "done"; outcome: ApplyOutcome } | { state: "applying" }> => {
         // A waiting import that a newer one replaces will never be applied: it stops listing as waiting (/setup import, handover, status).
+        // A later part of a split upload (x-companion-part 2/4...) carries rows no other request has: it waits in the lane, never replaced.
         const first = startApplyLane(laneKey, job, runApply, settleLate, (replaced) => inBackground("Superseded import", async () => {
           await prisma.addonImport.updateMany({ where: { id: replaced.importId, guildId: guild.id, status: "PREVIEWED" }, data: { status: "SUPERSEDED" } });
-        }));
+        }), { keep: laterSplitPart(headerOf(request, "x-companion-part")) });
         if (!first) return { state: "applying" };
         const outcome = await raceDeadline(first, applyWaitMs());
         if (!outcome) { void first.then((late) => settleLate(late, job)); return { state: "applying" }; }
@@ -1980,7 +2063,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       };
       // "Received, being applied": the upload is stored; the companion shows it as sent and does not send the same file again.
       const applyingAnswer = (status: number, importId: string) => json(response, status, {
-        applying: true, ...carriedExtra, importId, checksum: preview.checksum, source: preview.snapshot.source, transactionCount: preview.transactionCount, pairedCharacterStatus,
+        applying: true, ...carriedExtra, ...uploadPart(preview.snapshot, true), importId, checksum: preview.checksum, source: preview.snapshot.source, transactionCount: preview.transactionCount, pairedCharacterStatus,
         ...(guildCheck ? { serverWowGuild: guildCheck } : {}), status: "PREVIEWED", scope: access.officer ? "officer" : "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL
       });
       if (preview.duplicate) {
@@ -2001,20 +2084,20 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           if (!answer.outcome.ok) {
             const applyError = failApply(answer.outcome, job);
             if (applyError) {
-              json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "PREVIEWED", applyError, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+              json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, false, applyError), checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "PREVIEWED", applyError, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
               return;
             }
           } else {
             json(response, 200, {
-              autoApplied: answer.outcome.result, ...carriedExtra, importId: existing.id, checksum: preview.checksum, pairedCharacterStatus,
+              autoApplied: answer.outcome.result, ...carriedExtra, ...uploadPart(preview.snapshot, true), importId: existing.id, checksum: preview.checksum, pairedCharacterStatus,
               status: "APPLIED", scope: access.officer ? "officer" : "personal", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL
             });
             return;
           }
-          json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "APPLIED", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+          json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, true), checksum: preview.checksum, pairedCharacterStatus, importId: existing.id, status: "APPLIED", botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
           return;
         }
-        json(response, 409, { error: "This export was already received", ...carriedExtra, checksum: preview.checksum, pairedCharacterStatus, importId: existing?.id, status: existing?.status, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
+        json(response, 409, { error: "This export was already received", ...carriedExtra, ...uploadPart(preview.snapshot, existing?.status === "APPLIED" || existing?.status === "PREVIEWED", existing ? `This export was already received (${existing.status}).` : "This export was already received."), checksum: preview.checksum, pairedCharacterStatus, importId: existing?.id, status: existing?.status, botVersion: BOT_VERSION, protocolVersion: PROTOCOL_VERSION, minProtocol: MIN_PROTOCOL });
         return;
       }
       mark("duplicate-check");
@@ -2045,6 +2128,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // 9.0.9: does this server know the uploading character's WoW guild? The companion warns about a wrong connection.
       json(response, 201, {
         ...carriedExtra,
+        ...uploadPart(preview.snapshot, !applyError, applyError),
         ...(guildCheck ? { serverWowGuild: guildCheck } : {}),
         autoApplied,
         applyError,
@@ -2061,6 +2145,13 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       });
       });
     } catch (error) {
+      // Every 5xx answered below reaches the error log (rate limited). 4xx answers and a body that never fully arrived do not.
+      const route = apiRoute(request.method, request.url);
+      const mobileDevice = request.url?.split("?")[0] === "/api/v1/mobile/device";
+      const callerError = error instanceof MobileCredentialUnknown || error instanceof ZodError
+        || (!mobileDevice && (error instanceof SyntaxError || error instanceof GameEditionError || error instanceof BodyTooLargeError
+          || (error instanceof PoeMappingError && error.status < 500)));
+      if (!callerError && !(!request.complete && request.socket.destroyed)) reportApiFailure(error, route);
       if (error instanceof CompanionUnavailable) { json(response, 503, { error: error.message }); return; }
       if (error instanceof MobileCredentialUnknown) { json(response, 401, { error: error.message }); return; }
       if (request.url?.split("?")[0] === "/api/v1/mobile/device") {
@@ -2074,7 +2165,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         json(response, 413, { error: "This upload is larger than the bot accepts. Update the companion: newer versions compress uploads and send only entries the bot does not have yet." });
         return;
       }
-      console.error("Companion API request failed", error);
+      console.error(`Companion API request failed: ${route}`, error);
       json(response, error instanceof ZodError || error instanceof SyntaxError ? 400 : 503, { error: "Request could not be processed. Check the export or ask an officer to inspect the server log." });
     }
   });

@@ -28,7 +28,7 @@ describe("rookie of the week card", () => {
     const text = JSON.stringify(extra.cardOnly.embeds);
     expect(text).not.toContain("Rookie of the week");
     expect(text).toContain("Top of the week");
-    expect(extra.cardOnly.content).toContain("Congratulations");
+    expect(extra.cardOnly.content).toMatch(/^⭐ .*Aldric/);
     expect(extra.cardOnly.embeds.at(-1)).toEqual({ color: 0x9b59b6 });
   });
 

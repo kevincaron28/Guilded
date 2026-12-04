@@ -30,21 +30,20 @@ export const FOOTER_COLUMNS = {
 
 /** @type {FooterItem[]} */
 export const FOOTER_NAV = [
-  { key: "start", column: "product", href: "/start/", en: "Start here", fr: "Commencer ici" },
-  { key: "download", column: "product", href: "/editions/", en: "Get the addon", fr: "Obtenir l’addon" },
-  // The features live on the home page; the old /features/ address redirects there.
-  { key: "features", column: "product", href: "/#features", en: "Features", fr: "Fonctions" },
-  { key: "officers", column: "product", href: "/officers/", en: "For officers", fr: "Pour les officiers" },
+  { key: "start", column: "product", href: "/guide/start/", en: "Start here", fr: "Commencer ici" },
+  { key: "download", column: "product", href: "/download/", en: "Get the addon", fr: "Obtenir l’addon" },
+  { key: "features", column: "product", href: "/features/", en: "Features", fr: "Fonctions" },
+  { key: "officers", column: "product", href: "/guide/officers/", en: "For officers", fr: "Pour les officiers" },
   { key: "companion", column: "product", href: "/companion/", en: "Companion app", fr: "Application compagnon" },
   { key: "mobile", column: "product", href: "/mobile/", en: "Phone app", fr: "Application mobile" },
-  { key: "forever", column: "product", href: "/forever/", en: "WoW Forever launch", fr: "Lancement de WoW Forever" },
+  { key: "forever", column: "product", href: "/forever/", en: "WoW Forever hub", fr: "Espace WoW Forever" },
   { key: "leaderboards", column: "community", href: "/leaderboards/", en: "Leaderboards", fr: "Classements", bot: true },
   { key: "guilds", column: "community", href: "/recruitment/guilds/", en: "Find a guild", fr: "Trouver une guilde", bot: true },
   { key: "recruitment", column: "community", href: "/recruitment/", en: "Recruitment", fr: "Recrutement", bot: true },
   { key: "players", column: "community", href: "/players/", en: "Players", fr: "Joueurs", bot: true },
   { key: "my-guilded", column: "community", href: "/me/", en: "My Guilded", fr: "Mon Guilded", bot: true },
   { key: "discord", column: "community", href: "https://discord.gg/YjzFwtP64V", en: "Ask on Discord ↗", fr: "Demander sur Discord ↗" },
-  { key: "install", column: "help", href: "/guides/install/", en: "Install guide", fr: "Guide d’installation" },
+  { key: "install", column: "help", href: "/guide/install/", en: "Install guide", fr: "Guide d’installation" },
   { key: "reference", column: "help", href: "/reference/", en: "Quick reference", fr: "Référence rapide" },
   { key: "setup-help", column: "help", href: "/docs/AI_SETUP_HELP.html", en: "Setup help", fr: "Aide à la configuration" },
   { key: "status", column: "help", href: "/status/", en: "Service status", fr: "État du service" },
@@ -147,12 +146,12 @@ export function localizedHref(href, lang) {
   if (/(?:^|\/)docs\/(?:QUICK_START|MEMBER_INSTALL|DUNGEONS_GUIDE|EPGP_GUIDE|HOSTED_PILOT|SUPPORT_GUILDED)(?:\.html)?$/.test(path)) {
     return base + (hash && hash !== "fr" ? `#${hash}` : lang === "fr" ? "#fr" : "");
   }
-  if (!/^(?:\/?|(?:.*\/)?index\.html|(?:.*\/)?(?:features|officers|start|download|reference|guide|community)\/|(?:(?:\/fr)?\/|(?:\.\.\/)+)(?:guides?\/[a-z-]+|mobile|status|delete-my-data|quebec-gold)\/|(?:.*\/)?editions\/(?:[a-z-]+\/)?|\/companion\/|\/(?:(?:forever|classic-era|tbc|mists|retail)\/)?(?:leaderboards|recruitment|players)(?:\/.*)?|\/me(?:\/.*)?|(?:.*\/)?(?:forever|classic-era|tbc|mists|retail)\/)$/.test(path)) return href;
+  if (!/^(?:\/?|(?:.*\/)?index\.html|(?:.*\/)?(?:features|officers|start|download|reference|guide|community)\/|(?:(?:\/fr)?\/|(?:\.\.\/)+)(?:guides?\/[a-z-]+|mobile|status|delete-my-data|supporter|quebec-gold)\/|(?:.*\/)?editions\/(?:[a-z-]+\/)?|\/companion\/|\/(?:(?:forever|classic-era|tbc|mists|retail)\/)?(?:leaderboards|recruitment|players)(?:\/.*)?|\/me(?:\/.*)?|(?:.*\/)?(?:forever|classic-era|tbc|mists|retail)\/)$/.test(path)) return href;
   const query = new URLSearchParams(search);
   // Absolute marketing pages use /fr/<same path>. Relative links, data pages and the companion
   // stay on ?lang= so a link still works from any directory and the Worker can route it.
   const bare = path.startsWith("/") ? (path.replace(/^\/fr(?=\/|$)/, "") || "/") : "";
-  const folder = bare === "/" || /^\/(?:features|officers|start|download|reference|community|mobile|status|delete-my-data|quebec-gold)\//.test(bare) || /^\/guides?(?:\/|$)/.test(bare) || /^\/editions(?:\/|$)/.test(bare) ? bare : null;
+  const folder = bare === "/" || /^\/(?:features|officers|start|download|reference|community|mobile|status|delete-my-data|supporter|quebec-gold)\//.test(bare) || /^\/guides?(?:\/|$)/.test(bare) || /^\/editions(?:\/|$)/.test(bare) ? bare : null;
   if (folder) {
     query.delete("lang");
     const rest = query.toString();

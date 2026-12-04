@@ -3,9 +3,10 @@ import { isHiddenPlayer, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-pr
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { className as classFromText } from "./recruitment.js";
 import { killDeathRatio, weekKeyOf, weekRange } from "./world-pvp.js";
+import { reportedFaces } from "./device-member.js";
 import { escapeHtml, link, options, type Lang } from "./web-layout.js";
 import { emptyBox, strip, type PodiumEntry } from "./leaderboard-hub.js";
-import { foldZoneName, PVP_ZONES, zoneById, zoneOf, type Continent, type PvpZone } from "./pvp-zones.js";
+import { foldZoneName, OFF_MAP_ZONES, PVP_ZONES, zoneById, zoneOf, type Continent, type PvpZone } from "./pvp-zones.js";
 import { CONTINENT_IMAGES, MAP_HEIGHT, MAP_WIDTH, ZONE_RECTS } from "./pvp-zone-rects.js";
 import { CONTINENT_LAND, ZONE_SHAPES } from "./pvp-zone-shapes.js";
 
@@ -42,7 +43,8 @@ export const mapTitle = (id: number, lang: Lang) => MAPS[id]?.[lang === "fr" ? 1
 
 // ----- the store query (public guilds only) -----
 
-const VISIBLE = { status: { in: ["ACTIVE" as const, "TRIAL" as const] }, isTest: false, raceHidden: false };
+// (9.5.12) REPORTED: an unsigned companion's stand-in (device-member.ts), shown under its reported character.
+const VISIBLE = { status: { in: ["ACTIVE" as const, "TRIAL" as const, "REPORTED" as const] }, isTest: false, raceHidden: false };
 /** One battleground match is one key: the premade id when the reports carry it, else guild + map + mode + the end time rounded to ten minutes. */
 export const matchKeyOf = (guildId: string, mapId: number, mode: string, endedAt: Date, nonce: string | null) => `${guildId}|${mapId}|${mode}|${nonce || Math.round(endedAt.getTime() / 600_000)}`;
 
@@ -68,13 +70,16 @@ export async function loadPvpData(database: PrismaClient, guildIds: readonly str
   ]);
   const worldWeek = weekRows.map((row) => ({ memberId: row.memberId, guildId: row.guildId, kills: row.kills, deaths: row.deaths, defends: row.defends, helped: row.helped }));
   const worldTotal = totalRows.map((row) => ({ memberId: row.memberId, guildId: row.guildId, kills: row._sum.kills ?? 0, deaths: row._sum.deaths ?? 0, defends: row._sum.defends ?? 0, helped: row._sum.helped ?? 0 }));
-  const top = (rows: typeof worldWeek) => rows.filter((row) => row.kills || row.defends || row.helped).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+  // A player with only deaths is on the board too (E2E check 3 Dec 2026: a death-only week hid the player and their deaths from the totals).
+  const top = (rows: typeof worldWeek) => rows.filter((row) => row.kills || row.deaths || row.defends || row.helped).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
   const shown = { week: top(worldWeek), total: top(worldTotal) };
   const memberIds = [...new Set([...shown.week, ...shown.total, ...eventGroups, ...eventRows].map((row) => row.memberId))];
   const characters = memberIds.length ? await database.character.findMany({ where: { memberId: { in: memberIds }, gameEdition: edition }, orderBy: [{ isMain: "desc" }, { name: "asc" }],
     select: { memberId: true, name: true, displayName: true, realm: true, className: true, level: true }, take: 10_000 }) : [];
   const mainOf = new Map<string, (typeof characters)[number]>();
   for (const character of characters) if (!mainOf.has(character.memberId)) mainOf.set(character.memberId, character);
+  // A stand-in member has no Character row: its device's highest reported character speaks for it.
+  for (const row of await reportedFaces(database, memberIds.filter((id) => !mainOf.has(id)))) if (!mainOf.has(row.memberId)) mainOf.set(row.memberId, { ...row, className: row.className ?? "" });
   const player = (c: { name: string; displayName: string | null; realm: string | null; className: string | null; level: number | null }, guildId: string): PvpPlayer =>
     ({ key: characterKey(c.name, c.realm ?? "", edition), name: c.displayName?.trim() || c.name, short: c.name, realm: c.realm ?? "", className: c.className, level: c.level, guildId });
   const hideNames = hidden.users.size > 0;
@@ -92,7 +97,7 @@ export async function loadPvpData(database: PrismaClient, guildIds: readonly str
     return [...merged.values()];
   };
   const classOf = (memberId: string) => { const c = mainOf.get(memberId); return { className: c?.className ?? null, level: c?.level ?? null }; };
-  const zoneName = (mapId: number) => zoneById(mapId)?.en ?? `Map ${mapId}`;
+  const zoneName = (mapId: number) => zoneById(mapId)?.en ?? OFF_MAP_ZONES[mapId]?.en ?? `Map ${mapId}`;
   const activity = new Map<string, PvpZoneActivity>();
   for (const row of eventGroups) {
     const who = classOf(row.memberId), key = `${row.weekKey}|${row.mapId}|${row.guildId}|${who.className}|${who.level}`;

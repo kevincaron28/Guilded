@@ -10,7 +10,7 @@ import {
   MessageFlags,
 } from "discord.js";
 import { prisma } from "../database.js";
-import { hasPermission } from "../permissions.js";
+import { hasCorePermission, hasPermission } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { applyRaidEpProposal, computeRaidEpProposal, type EpProposal } from "../services/ep-award.js";
 import { notifications, notify } from "../services/notify.js";
@@ -60,8 +60,11 @@ export async function showEpProposal(interaction: ChatInputCommandInteraction, g
 export async function handleEpAwardButton(interaction: ButtonInteraction): Promise<void> {
   const [, action, raidId] = interaction.customId.split(":");
   if (!interaction.guild || !raidId) return;
-  if (!interaction.member || !hasPermission(interaction.member as GuildMember, "dkpOfficer")) {
-    await interaction.reply({ content: "Only EPGP officers can approve EP awards.", flags: MessageFlags.Ephemeral });
+  // EPGP officers approve any raid's EP; a core's officers approve the EP of that core's raids.
+  const raidCore = interaction.member && !hasPermission(interaction.member as GuildMember, "dkpOfficer")
+    ? (await prisma.raid.findUnique({ where: { id: raidId }, select: { core: { select: { officerRoleId: true } } } }))?.core ?? null : null;
+  if (!interaction.member || !hasCorePermission(interaction.member as GuildMember, raidCore, "loot", "dkpOfficer")) {
+    await interaction.reply({ content: "Only EPGP officers (or this raid's core officers) can approve EP awards.", flags: MessageFlags.Ephemeral });
     return;
   }
   if (action === "cancel") {

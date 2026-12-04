@@ -1,0 +1,40 @@
+// Page views and download counts for the website, including the pages the bot renders (leaderboards, characters,
+// runs, guilds, players), which carry no Cloudflare beacon (their CSP blocks it). See docs/SITE_VISIT_COUNTS.md.
+//
+// One Workers Analytics Engine data point per counted response, written to the optional SITE_VISITS binding. Without the
+// binding (it needs an owner step in the Cloudflare dashboard) this does nothing. Nothing personal is stored: no address,
+// no cookie, no user agent; only the kind, host, path without its query, language, country and a crawler flag.
+
+const CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|bingpreview|headless|lighthouse|curl|wget|python|node-fetch|guilded-uptime/i;
+const DOWNLOAD = /^\/downloads\/[A-Za-z0-9._-]{1,120}$/;
+const MAX_PATH = 200;
+
+/** Pure: the data point for this request and its response, or null when it is not a page view or a download. */
+export function visitEvent(request, response, url = new URL(request.url)) {
+  // 206 is a resumed part of a download already counted; 304 a revisit the browser had cached.
+  if (request.method !== "GET" || response.status >= 400 || response.status === 206 || response.status === 304) return null;
+  let kind;
+  if (DOWNLOAD.test(url.pathname)) kind = "download";
+  else if (response.status === 200 && (response.headers.get("content-type") ?? "").includes("text/html")) kind = "page";
+  else return null;
+  const french = url.pathname === "/fr" || url.pathname.startsWith("/fr/") || url.searchParams.get("lang") === "fr";
+  const crawler = CRAWLER.test(request.headers.get("user-agent") ?? "");
+  const country = typeof request.cf?.country === "string" ? request.cf.country : "";
+  return {
+    indexes: [kind],
+    blobs: [kind, url.hostname, url.pathname.slice(0, MAX_PATH), french ? "fr" : "en", country, crawler ? "crawler" : "visitor"],
+    doubles: [response.status]
+  };
+}
+
+/** Writes the data point when the SITE_VISITS binding exists; never throws and never delays the response. */
+export function countVisit(env, request, response, url) {
+  const dataset = env?.SITE_VISITS;
+  if (!dataset || typeof dataset.writeDataPoint !== "function") return false;
+  try {
+    const event = visitEvent(request, response, url);
+    if (!event) return false;
+    dataset.writeDataPoint(event);
+    return true;
+  } catch { return false; }
+}

@@ -121,7 +121,6 @@ local FR = {
   ["Join a guild to call for help."] = "Rejoignez une guilde pour appeler \195\160 l'aide.",
   ["Your call for help is still open. /guilded sos clear when it is over."] = "Votre appel est toujours ouvert. /guilded sos clear quand c'est fini.",
   ["You called for help a moment ago. You can call again in %d seconds."] = "Vous avez appel\195\169 \195\160 l'aide \195\160 l'instant. R\195\169essayez dans %d secondes.",
-  ["Could not send the call for help."] = "Impossible d'envoyer l'appel \195\160 l'aide.",
   ["Call for help sent to the guild."] = "Appel \195\160 l'aide envoy\195\169 \195\160 la guilde.",
   ["All clear sent."] = "Fin d'alerte envoy\195\169e.",
   ["%s is under attack in %s"] = "%s est attaqu\195\169 \195\160 %s",
@@ -1339,7 +1338,6 @@ local DE = {
   ["Join a guild to call for help."] = "Tritt einer Gilde bei, um Hilfe zu rufen.",
   ["Your call for help is still open. /guilded sos clear when it is over."] = "Dein Hilferuf ist noch offen. /guilded sos clear, wenn es vorbei ist.",
   ["You called for help a moment ago. You can call again in %d seconds."] = "Du hast gerade erst Hilfe gerufen. Neuer Ruf in %d Sekunden m\195\182glich.",
-  ["Could not send the call for help."] = "Hilferuf konnte nicht gesendet werden.",
   ["Call for help sent to the guild."] = "Hilferuf an die Gilde gesendet.",
   ["All clear sent."] = "Entwarnung gesendet.",
   ["%s is under attack in %s"] = "%s wird in %s angegriffen",
@@ -3530,6 +3528,13 @@ local DE = {
   ["%s - alt of %s (%s)"] = "%s - Twink von %s (%s)",
   ["%d alts already in the Alt rank"] = "%d Twinks bereits im Rang Alt",
   ["Alts and main changes"] = "Twinks und Main-\195\132nderungen",
+  -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
+  ["New members in the Alt rank -> move to %s"] = "Neue Mitglieder im Rang Alt -> zu %s bef\195\182rdern",
+  ["%s - %d days in the guild"] = "%s - %d Tage in der Gilde",
+  ["%s - no Discord link"] = "%s - keine Discord-Verkn\195\188pfung",
+  ["ready for the next rank after the move"] = "nach dem Wechsel bereit f\195\188r den n\195\164chsten Rang",
+  ["Move up"] = "Bef\195\182rdern",
+  ["+%d more new members"] = "+%d weitere neue Mitglieder",
   ["+%d more alts"] = "+%d weitere Twinks",
   ["Give rank"] = "Rang geben",
   ["Move to Alt"] = "Auf Alt setzen",
@@ -3802,6 +3807,14 @@ local DE = {
   ["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Kein Companion auf diesem PC: Ein Gildenduell z\195\164hlt, wenn der Companion deines Gegners es sendet, und deine anderen Duelle gehen an den Companion eines Spielers in der N\195\164he. /gduels companion zeigt, wie du einen bekommst.",
   ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelle, die auf einen Companion warten: %d (%d an einen Spieler in der N\195\164he \195\188bergeben, warten auf den Bot).",
   ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Befehle: /gduels (Fenster) | me | top | JJJJ-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
+  ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Dies ist ein Test- oder Veteranenkonto: WoW l\195\164sst es keine Addon-Nachrichten senden, daher kann Guilded von diesem Konto nicht mit deiner Gilde synchronisieren.",
+  ["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "Hilferuf nicht an das Guilded deiner Gilde gesendet: nur die Zeile im Gildenchat ging raus.",
+  ["Call for help not sent: the game refused it. Try again in a moment."] = "Hilferuf nicht gesendet: das Spiel hat ihn abgelehnt. Versuche es gleich noch einmal.",
+  ["Call for help not sent yet: the game is holding it back. You will be told when it goes."] = "Hilferuf noch nicht gesendet: das Spiel h\195\164lt ihn zur\195\188ck. Du erf\195\164hrst, wenn er rausgeht.",
+  ["All clear not sent to your guildmates' Guilded: the game refused it."] = "Entwarnung nicht an das Guilded deiner Gilde gesendet: das Spiel hat sie abgelehnt.",
+  ["Your call for help was cancelled before it was sent."] = "Dein Hilferuf wurde abgebrochen, bevor er gesendet wurde.",
+  ["Your answer to %s was not sent."] = "Deine Antwort an %s wurde nicht gesendet.",
+  ["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Die gespeicherten Daten dieser Gilde sind zu gro\195\159 f\195\188r einen Sicherungscode. Kopiere stattdessen die Datei SavedVariables/Guilded.lua.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -3906,7 +3919,6 @@ local ES = {
   ["Join a guild to call for help."] = "\195\154nete a una hermandad para pedir ayuda.",
   ["Your call for help is still open. /guilded sos clear when it is over."] = "Tu llamada de ayuda sigue abierta. /guilded sos clear cuando termine.",
   ["You called for help a moment ago. You can call again in %d seconds."] = "Pediste ayuda hace un momento. Puedes volver a pedirla en %d segundos.",
-  ["Could not send the call for help."] = "No se pudo enviar la llamada de ayuda.",
   ["Call for help sent to the guild."] = "Llamada de ayuda enviada a la hermandad.",
   ["All clear sent."] = "Aviso de todo despejado enviado.",
   ["%s is under attack in %s"] = "%s est\195\161 siendo atacado en %s",
@@ -6097,6 +6109,13 @@ local ES = {
   ["%s - alt of %s (%s)"] = "%s - alt de %s (%s)",
   ["%d alts already in the Alt rank"] = "%d alts ya en el rango Alt",
   ["Alts and main changes"] = "Alts y cambios de personaje principal",
+  -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
+  ["New members in the Alt rank -> move to %s"] = "Nuevos miembros en el rango Alt -> pasar a %s",
+  ["%s - %d days in the guild"] = "%s - %d d\195\173as en la hermandad",
+  ["%s - no Discord link"] = "%s - sin v\195\173nculo de Discord",
+  ["ready for the next rank after the move"] = "listo para el siguiente rango tras el cambio",
+  ["Move up"] = "Subir",
+  ["+%d more new members"] = "+%d nuevos miembros m\195\161s",
   ["+%d more alts"] = "+%d alts m\195\161s",
   ["Give rank"] = "Dar rango",
   ["Move to Alt"] = "Pasar a Alt",
@@ -6369,6 +6388,14 @@ local ES = {
   ["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "No hay companion en este PC: un duelo de hermandad cuenta cuando el companion de tu rival lo env\195\173a, y tus otros duelos pasan al companion de un jugador cercano. /gduels companion explica c\195\179mo conseguir uno.",
   ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelos esperando un companion: %d (%d entregados a un jugador cercano, esperando al bot).",
   ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Comandos: /gduels (ventana) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
+  ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Esta es una cuenta de prueba o veterana: WoW no le permite enviar mensajes de addon, as\195\173 que Guilded no puede sincronizar con tu hermandad desde ella.",
+  ["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "La llamada de ayuda no lleg\195\179 al Guilded de tu hermandad: solo sali\195\179 la l\195\173nea del chat de hermandad.",
+  ["Call for help not sent: the game refused it. Try again in a moment."] = "Llamada de ayuda no enviada: el juego la rechaz\195\179. Int\195\169ntalo de nuevo en un momento.",
+  ["Call for help not sent yet: the game is holding it back. You will be told when it goes."] = "Llamada de ayuda a\195\186n no enviada: el juego la retiene. Se te avisar\195\161 cuando salga.",
+  ["All clear not sent to your guildmates' Guilded: the game refused it."] = "El aviso de todo despejado no lleg\195\179 al Guilded de tu hermandad: el juego lo rechaz\195\179.",
+  ["Your call for help was cancelled before it was sent."] = "Tu llamada de ayuda se cancel\195\179 antes de enviarse.",
+  ["Your answer to %s was not sent."] = "Tu respuesta a %s no se envi\195\179.",
+  ["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Los datos de esta hermandad son demasiado grandes para un c\195\179digo de copia. Copia el archivo SavedVariables/Guilded.lua.",
 }
 -- END ES
 
@@ -7899,3 +7926,19 @@ FR["Your companion runs on this PC: it sends your duels to the duel ladders afte
 FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun companion sur ce PC : un duel de guilde compte quand le companion de votre adversaire l'envoie, et vos autres duels passent par le companion d'un joueur proche. /gduels companion explique comment en obtenir un."
 FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un companion : %d (%d remis \195\160 un joueur proche, en attente du bot)."
 FR["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Commandes : /gduels (fen\195\170tre) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"
+-- (2 Dec 2026) New members in the Alt rank, in the Ready to promote window.
+FR["New members in the Alt rank -> move to %s"] = "Nouveaux membres au rang Alt -> passer \195\160 %s"
+FR["%s - %d days in the guild"] = "%s - %d jours dans la guilde"
+FR["%s - no Discord link"] = "%s - aucun lien Discord"
+FR["ready for the next rank after the move"] = "pr\195\170t pour le rang suivant apr\195\168s le passage"
+FR["Move up"] = "Monter"
+FR["+%d more new members"] = "+%d autres nouveaux membres"
+-- (9.5.11) Calls for help that were not sent, the trial account notice, a backup too large to restore.
+FR["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "C'est un compte d'essai ou v\195\169t\195\169ran : WoW ne le laisse pas envoyer de messages d'addon, donc Guilded ne peut pas synchroniser avec ta guilde depuis ce compte."
+FR["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "Appel \195\160 l'aide non envoy\195\169 au Guilded de ta guilde : seule la ligne dans le clavardage de guilde est partie."
+FR["Call for help not sent: the game refused it. Try again in a moment."] = "Appel \195\160 l'aide non envoy\195\169 : le jeu l'a refus\195\169. R\195\169essaie dans un instant."
+FR["Call for help not sent yet: the game is holding it back. You will be told when it goes."] = "Appel \195\160 l'aide pas encore envoy\195\169 : le jeu le retient. Tu seras averti quand il partira."
+FR["All clear not sent to your guildmates' Guilded: the game refused it."] = "Fin d'alerte non envoy\195\169e au Guilded de ta guilde : le jeu l'a refus\195\169e."
+FR["Your call for help was cancelled before it was sent."] = "Ton appel \195\160 l'aide a \195\169t\195\169 annul\195\169 avant d'\195\170tre envoy\195\169."
+FR["Your answer to %s was not sent."] = "Ta r\195\169ponse \195\160 %s n'a pas \195\169t\195\169 envoy\195\169e."
+FR["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Les donn\195\169es de cette guilde sont trop grosses pour un code de sauvegarde. Copie plut\195\180t le fichier SavedVariables/Guilded.lua."

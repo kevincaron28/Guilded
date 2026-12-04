@@ -111,4 +111,41 @@ describe("bot-backed page resilience", () => {
     await Promise.all(c.pending);
     expect(cache.store.size).toBe(2);
   });
+  // 3 Dec 2026: pages answered Cloudflare's bare "error code: 1101" after 17.1 s. The timeout signal also cuts the body,
+  // and withAds read that body outside the proxy's try. A body that breaks is now read (and caught) inside it.
+  const brokenBody = () => new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode("<html>half")); controller.error(new DOMException("The operation was aborted due to timeout", "TimeoutError")); }
+  });
+  it("a page body cut off by the timeout gives the 503 page or the stored copy, never a thrown error", async () => {
+    const adsEnv = { ...env, GUILDED_ADS: "on" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(brokenBody(), { headers: html })));
+    const none = await worker.fetch(page("/forever/leaderboards/pvp/"), adsEnv, ctx());
+    expect(none.status).toBe(503);
+    expect(await none.text()).toContain("Back in a moment");
+    const c = ctx();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>pvp v1</html>", { headers: html })));
+    expect((await worker.fetch(page("/forever/leaderboards/pvp/"), adsEnv, c)).status).toBe(200);
+    await Promise.all(c.pending);
+    const key = [...cache.store.keys()][0]!;
+    const old = cache.store.get(key)!;
+    const headers = new Headers(old.headers);
+    headers.set("x-guilded-stored-at", String(Date.now() - 3600_000));
+    cache.store.set(key, new Response(await old.text(), { headers }));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(brokenBody(), { headers: html })));
+    const stale = await worker.fetch(page("/forever/leaderboards/pvp/"), adsEnv, ctx());
+    expect(stale.status).toBe(200);
+    expect(stale.headers.get("x-guilded-cache")).toBe("stale");
+    expect(await stale.text()).toContain("pvp v1");
+  });
+
+  it("any error thrown in the handler becomes the 503 page for a visitor and the JSON 502 for an API call", async () => {
+    const throwing = { ASSETS: { fetch: vi.fn(async () => { throw new Error("boom"); }) } };
+    const visitor = await worker.fetch(page("/"), throwing, ctx());
+    expect(visitor.status).toBe(503);
+    expect(visitor.headers.get("strict-transport-security")).toBeTruthy();
+    expect(await visitor.text()).toContain("Back in a moment");
+    const asset = await worker.fetch(new Request("https://guildedwow.com/logo.png"), throwing, ctx());
+    expect(asset.status).toBe(502);
+    expect(await asset.json()).toEqual({ error: "The guild bot is temporarily unavailable. Try again shortly." });
+  });
 });

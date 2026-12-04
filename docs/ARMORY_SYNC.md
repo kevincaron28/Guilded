@@ -64,6 +64,30 @@ Privacy: members who hid their profile are left out (`profile-privacy.ts`): link
 name, so a first name shared with a hidden character is hidden too. Armory data is Blizzard's public data and is replaced on
 every run; it follows the guild, not Delete my data.
 
+## Guilds not on Guilded (2 December 2026)
+
+Owner decision (docs/plans/BOARD_PROOF_RELAX_2026-12-02.md, section 3, decision 2): the public Race to 60 board and the guild directory also
+show the in-game rosters of WoW Forever guilds that are **not** on Guilded, from the same Armory call. `src/services/armory-outside.ts`:
+
+- **Which guilds.** Only names already in Guilded's own data over the last 30 days: the guild text of public dungeon run players
+  (`PublicRunPlayer.guild`, `DungeonRunPlayer.guild`), of duel sides (`PublicDuel.winnerGuild` / `loserGuild`), and the companions' in-game
+  guilds (`CompanionDevice.wowGuildName`). A plausible WoW guild name only (2 to 24 letters, digits, spaces, apostrophes, hyphens). A name that
+  is a Guilded server's own guild (`WowGuild`, a server's companions, `ArmoryGuild`) is left to the normal sync and dropped from this list.
+- **Schedule.** Right after the normal sync, every 6 hours: at most 60 guilds per run, one roster call each, 1.5 s apart, through the same
+  client (spaced calls, hourly cap, retries). A synced guild is read again after a day; a guild Blizzard does not know after 1, 2, 4, then 7
+  days; a slug that answers as another guild after 7 days. A guild nobody met for 60 days is forgotten with its roster. At most 1500 guilds.
+- **Storage.** Migration `20270327090000_armory_outside_guilds`: `ArmoryOutsideGuild` (slug, name, faction, member count, status, schedule,
+  owner hide) and `ArmoryOutsideMember` (first name, Blizzard id, level, class, race, rank), replaced whole on each read. Never written into a
+  Guilded server's data.
+- **Shown.** Race to 60 (`public-levels.ts`): the rows tagged "Armory" and the guild tagged "not on Guilded"; a character already on the board
+  through a Guilded guild (same Blizzard id) is not repeated; two players with the same first name in two guilds are two rows. The guild's name
+  links to the board narrowed to it (`?guild=armory:<slug>`). The guild directory (`/recruitment/guilds/`) lists them under the Guilded guilds
+  with faction and member count, never under a language or recruiting filter.
+- **Privacy and corrections.** Hidden profiles and officer or owner name hides apply (first names, as for every Armory row). The owner hides a
+  whole guild with `/guilded-boards hide-guild` (its roster is dropped and no longer read; `show-guild` undoes it); a hidden guild is never
+  forgotten, so it does not come back by itself. Nobody is contacted and no account is made. As for every Armory row, the data is Blizzard's
+  public data and follows the guild, not Delete my data.
+
 ## Promotion hint
 
 `armoryRankHint(db, guildId, wowId)` returns a character's Armory rank index. Nothing in the promotion plan

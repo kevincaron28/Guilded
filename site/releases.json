@@ -17,13 +17,13 @@
       "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.5.11"
     },
     "curseforge": {
-      "version": "9.5.9",
+      "version": "9.5.11",
       "stage": "release",
       "url": "https://www.curseforge.com/wow/addons/guilded",
       "editions": {
         "forever": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/9933989",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/9933991"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10020896",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10020899"
         }
       }
     },
@@ -39,10 +39,10 @@
       "GuildedDungeons-v9.5.11-forever.zip": "49aaa5fba003a53a14f343e6e33f84c488d0331c229a1607067bf6df2a9fc548"
     },
     "microsoftStore": {
-      "version": "9.5.8",
-      "packageVersion": "9.5.8.0",
+      "version": "9.5.9",
+      "packageVersion": "9.5.9.0",
       "url": "https://apps.microsoft.com/detail/9N680XX3QFL9",
-      "verifiedAt": "2026-11-30"
+      "verifiedAt": "2026-12-04"
     }
   }
 }

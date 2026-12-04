@@ -506,8 +506,11 @@ ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["cards"] = function(args)
   if string.lower(args and args[1] or "") == "reset" then
     local st = settings()
-    if st then st.runCardPos = nil; st.duelCardPos = nil end
+    if st then st.runCardPos = nil; st.duelCardPos = nil; st.shareBarPos = nil end
     if window then results.restorePosition(window) end
+    if _G.GuildedMilestoneShare and _G.GuildedMilestoneShare.ClearAllPoints then
+      _G.GuildedMilestoneShare:ClearAllPoints(); _G.GuildedMilestoneShare:SetPoint("TOP", UIParent, "TOP", 0, -340)
+    end
     if _G.GuildedDuelCard and _G.GuildedDuelCard.ClearAllPoints then
       _G.GuildedDuelCard:ClearAllPoints(); _G.GuildedDuelCard:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -110, 330)
     end

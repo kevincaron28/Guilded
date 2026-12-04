@@ -192,9 +192,33 @@ local function ensureBar()
   if bar then return bar end
   bar = CreateFrame("Frame", "GuildedMilestoneShare", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
   bar:SetWidth(330); bar:SetHeight(70)
-  bar:SetPoint("TOP", UIParent, "TOP", 0, -150)
+  -- (4 Dec 2026) At TOP -150 the bar sat on the game's "You've Reached Level N" banner and zone text, the very moment a
+  -- level milestone is offered. It now starts below that area and can be dragged; the place is remembered
+  -- (settings.shareBarPos) and `/guilded cards reset` puts it back.
+  local st = ns.getSettings and ns.getSettings() or nil
+  local pos = st and st.shareBarPos
+  local placed = false
+  if type(pos) == "table" and type(pos.point) == "string" and tonumber(pos.x) and tonumber(pos.y) then
+    placed = pcall(bar.SetPoint, bar, pos.point, UIParent, type(pos.relPoint) == "string" and pos.relPoint or pos.point, pos.x, pos.y)
+    if not placed then bar:ClearAllPoints() end
+  end
+  if not placed then bar:SetPoint("TOP", UIParent, "TOP", 0, -340) end
   if bar.SetFrameStrata then bar:SetFrameStrata("MEDIUM") end
   if bar.SetClampedToScreen then bar:SetClampedToScreen(true) end
+  if bar.SetMovable then
+    bar:SetMovable(true)
+    if bar.EnableMouse then bar:EnableMouse(true) end
+    if bar.RegisterForDrag then bar:RegisterForDrag("LeftButton") end
+    bar:SetScript("OnDragStart", function(self) if not inCombat() then self:StartMoving() end end)
+    bar:SetScript("OnDragStop", function(self)
+      self:StopMovingOrSizing()
+      local s = ns.getSettings and ns.getSettings() or nil
+      local ok, point, relativeTo, relPoint, x, y = pcall(self.GetPoint, self)
+      if s and ok and (relativeTo == nil or relativeTo == UIParent) and type(point) == "string" and tonumber(x) and tonumber(y) then
+        s.shareBarPos = { point = point, relPoint = relPoint or point, x = x, y = y }
+      end
+    end)
+  end
   if bar.SetBackdrop then
     pcall(bar.SetBackdrop, bar, { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })

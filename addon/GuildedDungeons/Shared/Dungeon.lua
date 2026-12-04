@@ -125,7 +125,7 @@ local function updatePlayers(run)
   local observationGap = observedElapsed > TICK_SECONDS * 2
   run.lastTick = stamp
   local inside = run.inside and run.state == "ACTIVE"
-  local observations = {}
+  local observations, mine = {}, me()
   for _, member in ipairs(compat.groupMembers()) do
     local player = run.players[member.name]
     if not player then
@@ -157,11 +157,11 @@ local function updatePlayers(run)
     if member.guild then player.guild = member.guild end
     -- (9.3.6) The player's faction as the client reported it (kept when unknown for a moment).
     if member.faction then player.faction = member.faction end
-    if member.name == me() then
+    if member.name == mine then
       local identity = ns.getDb().character
       if identity and type(identity.spec) == "string" and identity.spec ~= "" then player.spec = identity.spec end
     end
-    if dungeon.addonUsers[member.name] or member.name == me() then
+    if dungeon.addonUsers[member.name] or member.name == mine then
       player.addon = true
       player.deaths = player.deaths or 0
     end
@@ -653,14 +653,23 @@ end
 -- tombstone (the run's end time), kept KEEP_PEER_DAYS and at most MAX_DROPPED ids; a run the bot already listed in
 -- GuildedDungeonAccepted counts as dropped too.
 local MAX_DROPPED = 3000
+-- (9.5.12) The bot's list (hundreds of ids, read once at load from Standings.lua) as a set, so a check is one lookup instead of a
+-- walk through the whole list for every run asked about. Built again when the list is another table or changed length.
+local acceptedSet, acceptedFrom, acceptedCount = nil, nil, -1
+local function acceptedIds()
+  local list = GuildedDungeonAccepted
+  if type(list) ~= "table" then return nil end
+  if acceptedSet and acceptedFrom == list and acceptedCount == #list then return acceptedSet end
+  acceptedSet, acceptedFrom, acceptedCount = {}, list, #list
+  for _, accepted in ipairs(list) do acceptedSet[accepted] = true end
+  return acceptedSet
+end
 function dungeon.isDropped(id)
   if not id then return false end
   local d = db()
   if d and type(d.dropped) == "table" and d.dropped[id] then return true end
-  return type(GuildedDungeonAccepted) == "table" and (function()
-    for _, accepted in ipairs(GuildedDungeonAccepted) do if accepted == id then return true end end
-    return false
-  end)()
+  local set = acceptedIds()
+  return set ~= nil and set[id] == true
 end
 
 local function tombstone(d, id, run)
@@ -1052,6 +1061,12 @@ local function lateNativeCompletion(encounterId, name)
 end
 
 local function onEvent(_, event, ...)
+  -- (9.5.12) Every addon's messages reach this frame (boss mods and meters send one per pull or kill in a dungeon): another
+  -- prefix leaves before any other work.
+  if event == "CHAT_MSG_ADDON" then
+    local prefix = ...
+    if (ns.isSecret and ns.isSecret(prefix)) or prefix ~= PREFIX then return end
+  end
   local d = db()
   if event == "PLAYER_LOGIN" then
     ns.util.noteCompanionLoad()
@@ -1088,7 +1103,7 @@ local function onEvent(_, event, ...)
     return
   end
   if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-    dungeon.markSynced()
+    dungeon.markSyncedIfChanged()
     sayHello(false)
     evaluate()
   elseif event == "GROUP_ROSTER_UPDATE" then
@@ -1204,9 +1219,32 @@ end
 -- and GuildedDungeonNotes says in a few words why a run earned nothing.
 -- ---------------------------------------------------------------------
 
+-- (9.5.12) Zone changes (every loading screen, and inside some dungeons) used to walk every saved run, the bot's whole list and the
+-- tombstones each time. The companion's lists are only read at load, so a zone change repeats the pass only when they changed or
+-- it is MARK_SYNCED_EVERY seconds old (the age-based pruning can wait that long). Login and direct calls always run it.
+local MARK_SYNCED_EVERY = 600
+local markedWith = {}
+local function syncInputs(d)
+  local accepted = type(GuildedDungeonAccepted) == "table" and GuildedDungeonAccepted or nil
+  return d, accepted, accepted and #accepted or -1, type(GuildedDungeonNotes) == "table" and GuildedDungeonNotes or nil
+end
+function dungeon.markSyncedIfChanged()
+  local d = db()
+  if not d then return false end
+  local db1, accepted, count, notes = syncInputs(d)
+  local m = markedWith
+  if m.at and now() - m.at < MARK_SYNCED_EVERY and now() >= m.at and m.d == db1 and m.accepted == accepted and m.count == count and m.notes == notes then
+    return false
+  end
+  dungeon.markSynced()
+  return true
+end
+
 function dungeon.markSynced()
   local d = db()
   if not d then return end
+  markedWith.d, markedWith.accepted, markedWith.count, markedWith.notes = syncInputs(d)
+  markedWith.at = now()
   local accepted = type(GuildedDungeonAccepted) == "table" and GuildedDungeonAccepted or {}
   local notes = type(GuildedDungeonNotes) == "table" and GuildedDungeonNotes or nil
   -- (9.1.4) A 9.1.3 unsigned companion listed a guildmate's run it could not upload as received.
@@ -1296,13 +1334,22 @@ function dungeon.markSynced()
 end
 
 -- A run one of this PC's characters played (the character logged in, or one Guilded saw log in here).
-local function playedHere(run)
-  local players = type(run.players) == "table" and run.players or {}
-  if players[me()] then return true end
+-- (9.5.12) This PC's character keys, worked out once per list instead of once per saved run.
+local function hereNames()
+  local names = {}
+  local mine = me()
+  if mine then names[#names + 1] = mine end
   local d = ns.getDb and ns.getDb()
   for _, info in pairs(d and type(d.myCharacters) == "table" and d.myCharacters or {}) do
     local name = type(info) == "table" and ns.normalizeName(info.name)
-    if name and players[name] then return true end
+    if name then names[#names + 1] = name end
+  end
+  return names
+end
+local function playedHere(run, names)
+  local players = type(run.players) == "table" and run.players or {}
+  for _, name in ipairs(names or hereNames()) do
+    if players[name] then return true end
   end
   return false
 end
@@ -1315,8 +1362,9 @@ function dungeon.waitingRuns()
   local d = db()
   local list = {}
   local deviceOnly = type(GuildedCompanion) == "table" and GuildedCompanion.mode == "device"
+  local names = deviceOnly and hereNames() or nil
   for id, run in pairs(d and d.runs or {}) do
-    if not run.synced and not run.syncedVia and TERMINAL[run.state] and (not deviceOnly or playedHere(run)) then
+    if not run.synced and not run.syncedVia and TERMINAL[run.state] and (not deviceOnly or playedHere(run, names)) then
       -- (9.5.6) The bot already listed it as received: it is confirmed, whatever this copy says.
       if dungeon.isDropped(id) then run.synced = true else list[#list + 1] = run end
     end
@@ -1670,9 +1718,10 @@ end
 function dungeon.ownUnconfirmed()
   local d = db()
   local runs = {}
+  local mine, cutoff = me(), now() - REPLAY_DAYS * 86400 -- (9.5.12) once per call, not once per saved run
   for _, run in pairs(d and d.runs or {}) do
-    if offerable(run) and run.players and run.players[me()] and TERMINAL[run.state]
-      and (run.endedAt or 0) >= now() - REPLAY_DAYS * 86400 then runs[#runs + 1] = run end
+    if offerable(run) and run.players and run.players[mine] and TERMINAL[run.state]
+      and (run.endedAt or 0) >= cutoff then runs[#runs + 1] = run end
   end
   table.sort(runs, function(a, b)
     if (a.shareLostAt ~= nil) ~= (b.shareLostAt ~= nil) then return a.shareLostAt ~= nil end
@@ -1947,12 +1996,12 @@ function dungeon.onWant(text, sender, delivery)
   local d = db()
   if not d then return end
   local channel = delivery == "GUILD" and "GUILD" or "GROUP"
-  local sent = 0
+  local sent, mine = 0, me()
   for _, id in ipairs(listOf(text, "WNT")) do
     dungeon.answers.wants[id] = nil -- someone asked already: no second ask from this PC
     dungeon.groupAnswers.wants[id] = nil
     local run = d.runs[id]
-    if run and not run.synced and (run.ackCount or 0) < 2 and run.players and run.players[me()] and TERMINAL[run.state] and sent < RESEND_RUNS
+    if run and not run.synced and (run.ackCount or 0) < 2 and run.players and run.players[mine] and TERMINAL[run.state] and sent < RESEND_RUNS
       and (solicitedRecently(id) or run.players[sender])
       and (not dungeon.resentAt[id] or now() - dungeon.resentAt[id] >= (dungeon.resendGap[id] or RESEND_COOLDOWN)) then
       dungeon.resentAt[id] = now()
@@ -2109,9 +2158,9 @@ local function handleDungeonCommand(args)
   if not d then ns.message(L("Dungeon data is not loaded yet. Try again in a moment, or /reload.")) return end
   if action == "status" then status()
   elseif action == "results" then
-    local latest
+    local latest, mine = nil, me()
     for _, run in pairs(d.runs) do
-      if run.players and run.players[me()] and (not latest or (run.endedAt or 0) > (latest.endedAt or 0)) then latest = run end
+      if run.players and run.players[mine] and (not latest or (run.endedAt or 0) > (latest.endedAt or 0)) then latest = run end
     end
     if latest and ns.onDungeonSummary then ns.onDungeonSummary(latest)
     else ns.message(ns.L and ns.L("No saved dungeon result yet.") or "No saved dungeon result yet.") end
@@ -2181,10 +2230,26 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD
 end
 compat.registerEvent(frame, "BOSS_KILL", true)
 compat.registerEvent(frame, "ENCOUNTER_START", true)
-frame:SetScript("OnEvent", function(...)
+-- (9.5.12) Timed like Guilded's main handler (Core.lua): a slow event is kept quietly in /guilded diag with its name (and the kind
+-- of dungeon message), and an error says which event it came from, so a "script ran too long" names its cause next time.
+local SLOW_HANDLER_MS = 50
+local function eventLabel(event, ...)
+  local label = tostring(event)
+  if event == "CHAT_MSG_ADDON" then
+    local _, text = ...
+    if type(text) == "string" and not (ns.isSecret and ns.isSecret(text)) then label = label .. " " .. string.sub(string.match(text, "^[^|]*") or "", 1, 14) end
+  end
+  return label
+end
+frame:SetScript("OnEvent", function(self, event, ...)
   if ns.moduleActive and not ns.moduleActive("dungeon") then return end -- /guilded modules
-  local ok, err = pcall(onEvent, ...)
-  if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "Guilded dungeon: " .. tostring(err)) end
+  local started = debugprofilestop and debugprofilestop()
+  local ok, err = pcall(onEvent, self, event, ...)
+  if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "Guilded dungeon (" .. eventLabel(event, ...) .. "): " .. tostring(err)) end
+  if started and ns.logDiagnostic then
+    local elapsed = debugprofilestop() - started
+    if elapsed >= SLOW_HANDLER_MS then pcall(ns.logDiagnostic, "SLOW", string.format("dungeon %s took %.0f ms", eventLabel(event, ...), elapsed)) end
+  end
 end)
 
 -- Presence time and the abandon check, every 30 seconds while a run exists.

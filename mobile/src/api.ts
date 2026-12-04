@@ -461,8 +461,11 @@ export function discordEventLink(note: string): string | null {
   return match ? match[0] : null;
 }
 
-/** The two non-raid pushes a phone can turn off (phone app 0.6.0): a guildmate's call for help, a raid spot opening up. */
-export interface PushKinds { helpCalls: boolean; raidSpots: boolean }
+/**
+ * The pushes a phone can turn off one by one, all on by default: a guildmate's call for help and a raid spot opening up (0.6.0), a new raid
+ * posted for my guild and the one "you have not answered" push a day before (raid alerts, December 2026).
+ */
+export interface PushKinds { helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean }
 
 export class GuildedClient {
   constructor(readonly origin: string, private readonly credential: string | null = null) {}
@@ -558,12 +561,12 @@ export class GuildedClient {
     if (status !== 200) throw new ApiError(messageOf(body, "Raid alerts could not be updated."), status);
   }
 
-  /** Push on or off plus the two optional kinds (0.6.0). An older bot sends only `enabled`: the kinds read as on. */
+  /** Push on or off plus the optional kinds. An older bot sends only `enabled` (or fewer kinds): a missing kind reads as on. */
   async deviceState(guildDiscordId: string): Promise<{ enabled: boolean } & PushKinds> {
     const { status, body } = await this.call(`/api/v1/mobile/device?guild=${encodeURIComponent(guildDiscordId)}`);
     if (status !== 200) throw new ApiError(messageOf(body, "Raid alerts could not be checked."), status);
     const row = record(body);
-    return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false };
+    return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false };
   }
 
   async deviceStatus(guildDiscordId: string): Promise<boolean> {
@@ -618,6 +621,22 @@ export class GuildedClient {
     const { status, body } = await this.call(`/api/v1/me/raid-signups?guild=${encodeURIComponent(guildDiscordId)}`);
     if (status !== 200) throw new ApiError(messageOf(body, "Your raid answers could not be loaded."), status);
     return body;
+  }
+
+  /** Officers and raid leaders: one raid's sign-ups by role and who has not answered (parseOfficerRoster). 403 for everyone else. */
+  async raidRoster(guildDiscordId: string, raidId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/mobile/raid-roster?guild=${encodeURIComponent(guildDiscordId)}&raid=${encodeURIComponent(raidId)}`);
+    if (status !== 200) throw new ApiError(messageOf(body, "The sign-ups could not be loaded."), status);
+    return body;
+  }
+
+  /** Officers and raid leaders: one push to each member who has not answered (once per member and raid). */
+  async raidReminder(guildDiscordId: string, raidId: string): Promise<{ sent: number; alreadyReminded: number; withoutPhone: number }> {
+    const { status, body } = await this.call("/api/v1/mobile/raid-reminder", { method: "POST", body: { guildDiscordId, raidId } });
+    if (status === 409 && record(body)?.closed === true) throw new SignupClosedError(null);
+    if (status !== 200) throw new ApiError(messageOf(body, "The reminder was not sent."), status);
+    const row = record(body);
+    return { sent: num(row?.sent) ?? 0, alreadyReminded: num(row?.alreadyReminded) ?? 0, withoutPhone: num(row?.withoutPhone) ?? 0 };
   }
 
   /** I'm in / Maybe / Can't come for one raid. The server applies the post's own rules (role caps, waitlist, deadline). */

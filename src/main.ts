@@ -56,7 +56,8 @@ import { commands } from "./commands/index.js";
 import { legacyView, resolveCommand } from "./commands/router.js";
 import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
-import { handleRaidClassSelect, handleRaidSignupButton, handleRaidSpecSelect, RAID_CLASS_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
 import { executeLoot } from "./commands/loot.js";
@@ -621,7 +622,11 @@ client.once(Events.ClientReady, (readyClient) => {
   };
   void recurring();
   setInterval(() => void recurring(), 5 * 60_000);
-  const raidReminderRun = noOverlap(() => runRaidReminders(readyClient, prisma));
+  // The channel reminder, then the private "Remind me" messages members asked for on the signup post.
+  const raidReminderRun = noOverlap(async () => {
+    await runRaidReminders(readyClient, prisma).catch(reportJobError("Raid reminder check"));
+    await runRaidDmReminders(readyClient, prisma).catch(reportJobError("Raid Remind me messages"));
+  });
   const raidNudgeRun = noOverlap(() => runRaidNudges(readyClient, prisma));
   const auctionCloseRun = noOverlap(() => runAuctionAutoClose(readyClient, prisma));
   // A weekly raid nobody ended still gets its next week posted.
@@ -1196,6 +1201,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     } catch (error) {
       reportInteractionError("Raid signup button", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not update your signup.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith(RAID_PREF_PREFIX)) {
+    try {
+      await handleRaidPrefSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Raid class and role choice", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not save your class and role.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

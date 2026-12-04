@@ -17,7 +17,7 @@ const matches = (query: string, ...fields: (string | null | undefined)[]) => {
 // Which raids make sense for each /raid subcommand.
 export function raidStatusesFor(subcommand: string | null): RaidStatus[] {
   switch (subcommand) {
-    case "cancel-signup": case "edit": case "cancel": case "start": return ["PLANNED"];
+    case "cancel-signup": case "edit": case "cancel": case "start": case "missing": return ["PLANNED"];
     case "end": return ["ACTIVE"];
     case "attendance": case "boss": return ["ACTIVE", "COMPLETED"];
     default: return ["PLANNED", "ACTIVE", "COMPLETED"];

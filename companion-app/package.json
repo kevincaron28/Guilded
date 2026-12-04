@@ -53,7 +53,10 @@
       "store-decrypt.cjs",
       "store-startup.cjs",
       "run-log.cjs",
-      "selftest.cjs"
+      "selftest.cjs",
+      "saved-backups.cjs",
+      "release-signature.cjs",
+      "release-keys.cjs"
     ],
     "extraResources": [
       {

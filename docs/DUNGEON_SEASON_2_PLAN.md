@@ -6,7 +6,7 @@ Status (6 November 2026): audit done, observation and the Season 2 proposal tool
 > They replace the defaults described further down where they differ:
 > - Evidence: **current-v1** (Season 1's rule), with Season 1's leniency carried over (50% presence). `season2-review` / `season2-activate` now
 >   default to it; `evidence: current-v2` is still available.
-> - Levels: **scoring model 2 on by default**: up to 2 levels under the route (longer target, +5% per level) and 3 over (shorter target, −5% per
+> - Levels: **scoring model 2 on by default**: up to 2 levels under the route (longer target, +2% per level; 5% until 4 December 2026, when Season 1's runs measured about 1%) and 3 over (shorter target, −2% per
 >   level); 4 or more over is a carry (unranked). Parties of fewer than 3 are unranked. `scoring_v2:false` turns it off.
 > - Boss lists for the 12 level 45-60 routes (`dungeon-bosses.ts`, marked `unverified`: Classic names, no Forever ids yet; doubtful bosses optional;
 >   an unrecognised kill name counts toward the required bosses so a French client or a renamed boss never looks like a skip).

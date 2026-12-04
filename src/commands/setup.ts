@@ -477,6 +477,10 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("weekly", settings.weeklyReportEnabled ? T("Turn weekly report off") : T("Turn weekly report on")),
         button("auto-import", settings.autoApplyImports ? T("Auto-apply uploads: on") : T("Auto-apply uploads: off"), settings.autoApplyImports ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        button("raid-classrole", settings.raidClassRole !== false ? T("Class & role button: on") : T("Class & role button: off"), settings.raidClassRole !== false ? ButtonStyle.Success : ButtonStyle.Secondary),
+        button("raid-remindme", settings.raidRemindMe !== false ? T("Remind me button: on") : T("Remind me button: off"), settings.raidRemindMe !== false ? ButtonStyle.Success : ButtonStyle.Secondary)
+      ),
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId("setup:tz")
         .setPlaceholder(T("🕗 Pick your timezone"))
         .addOptions(TIMEZONES.map(([label, value]) => ({ label: T(label), value, default: value === settings.timezone })))),
@@ -1223,6 +1227,14 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const on = (settings?.raidReminderMinutes ?? 0) > 0;
           await guildService.updateSettings(guildId, { raidReminderMinutes: on ? 0 : 60 });
           note = on ? T("Raid reminders off.") : T("Raid reminders on: signed-up players get pinged 60 minutes before start.");
+        } else if (action === "raid-classrole" || action === "raid-remindme") {
+          const settings = await guildService.getSettings(guildId);
+          const classRole = action === "raid-classrole";
+          const on = classRole ? settings?.raidClassRole !== false : settings?.raidRemindMe !== false;
+          await guildService.updateSettings(guildId, classRole ? { raidClassRole: !on } : { raidRemindMe: !on });
+          note = classRole
+            ? (on ? T("Class & role button off: new and refreshed raid posts no longer show it.") : T("Class & role button on: members pick their class and raid role on the raid post."))
+            : (on ? T("Remind me button off: no reminder is sent by private message.") : T("Remind me button on: members get one private message before the raid starts."));
         } else if (action === "raid-nudge") {
           const settings = await guildService.getSettings(guildId);
           const on = settings?.raidNudge !== false;

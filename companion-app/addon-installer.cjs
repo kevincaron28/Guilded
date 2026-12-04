@@ -225,7 +225,10 @@ function installedVersion(addOnsFolder, name, fs = require("node:fs")) {
  * (9.1.3) Every installed Guilded addon follows: GuildedDungeons is updated too, with its own zip.
  * A failing extra never undoes Guilded's own update (it is reported in `failed`).
  */
-async function installAddon({ addon, companionVersion, wowRunning = false, force = false, fetchImpl = globalThis.fetch, fs = require("node:fs"), now = new Date() }) {
+// (9.5.12) `beforeInstall` copies the member's saved files first (saved-backups.cjs; a failing copy is reported, not fatal: the
+// addon update never touches SavedVariables). `report(text)` hears how the release signature was judged. `signature` (tests)
+// replaces the build's keys and switch: { keys, require }.
+async function installAddon({ addon, companionVersion, wowRunning = false, force = false, fetchImpl = globalThis.fetch, fs = require("node:fs"), now = new Date(), beforeInstall = null, report = () => {}, signature = undefined }) {
   const decision = decideAddonInstall({ addon, companionVersion, wowRunning, force });
   if (decision.action === "none") throw new Error("The Guilded addon is already installed and up to date.");
   if (decision.blocked === "wow-running") throw new Error("Exit World of Warcraft first: WoW is running.");
@@ -236,12 +239,22 @@ async function installAddon({ addon, companionVersion, wowRunning = false, force
     if (!EXTRA_ADDONS.includes(extra?.name)) continue;
     if (decision.only === "extras" ? (decision.stale ?? []).includes(extra.name) : (force || !extra.version || newer(companionVersion, extra.version))) wanted.push(extra.name);
   }
+  const { checkRelease, unsignedSourceAllowed } = require("./release-signature.cjs");
   const siteReleases = await fetchSiteReleases(fetchImpl);
+  // Signed releases (9.5.12): the website's checksums count only with a signature that matches (or none, until required).
+  const check = siteReleases ? checkRelease(siteReleases, signature) : null;
+  if (check?.note) report(`addon release: ${check.note}`);
+  if (check && !check.accept && check.status === "invalid") throw new Error("The addon release signature did not match. Nothing was installed.");
+  const trusted = check?.accept ? siteReleases : null;
+  if (beforeInstall) await beforeInstall();
   const installOne = async (name) => {
     const assets = releaseAssets(companionVersion, name);
     // The checksum: the website's releases.json when it lists this zip, otherwise the release's SHA256SUMS.
-    let expected = siteChecksumFor(siteReleases, assets.zipName);
+    let expected = siteChecksumFor(trusted, assets.zipName);
     if (!expected) {
+      // GitHub's SHA256SUMS is not signed: used only while signatures are not required.
+      if (!unsignedSourceAllowed(siteReleases, signature)) throw new Error("The addon release is not signed. Nothing was installed.");
+      if (trusted && check?.status === "valid") report(`addon release: ${assets.zipName} is not in the signed list; GitHub's unsigned checksum is used`);
       const sums = (await fetchBuffer(assets.sums, fetchImpl, 1024 * 1024)).toString("utf8");
       expected = checksumFor(sums, assets.zipName);
     }

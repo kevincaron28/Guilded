@@ -50,7 +50,7 @@ describe("Delete my data", () => {
     expect(f.tx.supporterCode.updateMany).toHaveBeenCalledWith({ where: { redeemedBy: "123456789012345678" }, data: { redeemedBy: null } });
     expect(f.tx.webAccount.deleteMany).toHaveBeenCalledWith({ where: { discordUserId: "123456789012345678" } });
     expect(f.tx.battlegroundReport.deleteMany).toHaveBeenCalledWith({ where: { memberId: { in: ["m1", "m2"] } } });
-    expect(f.tx.member.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { discordUserId: "deleted-m1", displayName: DELETED_MEMBER_NAME, status: "LEFT", signupClass: null } });
+    expect(f.tx.member.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { discordUserId: "deleted-m1", displayName: DELETED_MEMBER_NAME, status: "LEFT", signupClass: null, signupRole: null } });
     expect(f.tx.member.update).toHaveBeenCalledTimes(2);
   });
   it("refuses anything that is not a Discord id, touching nothing", async () => {

@@ -165,6 +165,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Raid summary. Raid leaders post it once the raid has ended.": "Résumé du raid. Les chefs de raid le publient une fois le raid terminé.",
   "Raid": "Raid",
   "Cancel your raid signup.": "Annuler ton inscription au raid.",
+  "Officers: core members who have not answered a raid yet.": "Officiers : membres du core qui n'ont pas encore répondu à un raid.",
   "View raid status.": "Voir l'état du raid.",
   "View the raid roster.": "Voir la composition du raid.",
   "Find or share open raid spots.": "Trouver ou partager des places de raid ouvertes.",

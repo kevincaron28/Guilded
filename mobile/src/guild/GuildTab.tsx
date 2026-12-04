@@ -17,10 +17,13 @@ import { SignInAgain } from "./SignInAgain";
 type Section = "roster" | "activity" | "crafting" | "map" | "raids";
 
 /** Guild tab: Roster (characters, reserves) | Activity | Crafting (0.6.0) | Map | Raids. Signed out, it is the sign-in screen. */
-export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number } | null }) {
+export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string } | null }) {
   const [section, setSection] = useState<Section>(focus?.part ?? "roster");
+  // The raid a tapped push named: shown first on the Raids part until another part is opened.
+  const [focusRaid, setFocusRaid] = useState<string | null>(focus?.raidId ?? null);
   // An app link or a tapped reminder opens a given part (Raids for a raid reminder).
-  useEffect(() => { if (focus) setSection(focus.part); }, [focus]);
+  useEffect(() => { if (focus) { setSection(focus.part); setFocusRaid(focus.raidId ?? null); } }, [focus]);
+  const pick = (next: Section) => { setSection(next); if (next !== "raids") setFocusRaid(null); };
   // Android Back from Map or Raids returns to the Roster before it leaves the tab.
   useBack(section !== "roster", () => setSection("roster"));
   const { lang, session, preview, snapshot } = guild;
@@ -48,7 +51,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       <Text style={common.muted}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ")}</Text>
     </View>
     {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
-    <SegmentedTabs options={(["roster", "activity", "crafting", "map", "raids"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={setSection} />
+    <SegmentedTabs options={(["roster", "activity", "crafting", "map", "raids"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
     {guild.loading && !snapshot ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} /> : null}
     {section === "roster" ? <>
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
@@ -61,7 +64,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
-      : <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview}
+      : <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
+        {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid } : {})} />) : null}
     {(manage?.raidLeader || hub?.raidLeader) ? <Text style={common.note}>{t(lang, "leaderNote")}</Text> : null}
   </Screen>;

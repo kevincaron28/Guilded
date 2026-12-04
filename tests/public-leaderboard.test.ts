@@ -277,12 +277,12 @@ describe("leaderboard and personal pages", () => {
     });
     it("shows the scheduled Season 2's scoring model 2 rules and targets, then uses them once it starts", async () => {
       const before = (await setup([], false, scheduled()).request("GET", "/leaderboards/scoring/")).body;
-      for (const text of ["Season 2, from 9 December", "at least 3 players", "5% shorter", "3 levels above a route and 2 levels below", "Season 2 target times", "Blackrock Depths", "per level, up to"]) expect(before).toContain(text);
+      for (const text of ["Season 2, from 9 December", "at least 3 players", "2% shorter", "3 levels above a route and 2 levels below", "Season 2 target times", "Blackrock Depths", "per level, up to"]) expect(before).toContain(text);
       const fr = (await setup([], false, scheduled()).request("GET", "/leaderboards/scoring/?lang=fr")).body;
       expect(fr).toContain("au moins 3 joueurs");
       const after = (await setup([], false, scheduled(), new Date("2026-12-10T12:00:00Z")).request("GET", "/leaderboards/scoring/")).body;
       expect(after).toContain("at least 3 players");
-      expect(after).toContain("5% shorter");
+      expect(after).toContain("2% shorter");
       expect(after).not.toContain("Season 2 starts");
       expect(after).not.toContain('id="season2"');
       expect(after).not.toContain("of the score per level");

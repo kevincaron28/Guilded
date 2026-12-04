@@ -31,12 +31,15 @@ export function notificationRoute(data: unknown): MobileRoute | null {
 
 export type TabName = "guild" | "stats" | "me" | "alerts" | "news";
 export type GuildPart = "roster" | "map" | "raids";
-/** Where a destination lands: the tab, and for the Guild tab which part. Wishlist lives in Me; raids open on the Raids part. */
-export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPart } {
+/**
+ * Where a destination lands: the tab, and for the Guild tab which part. Wishlist lives in Me; raids open on the Raids part, and a raid
+ * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
+ */
+export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPart; raidId?: string } {
   switch (route.section) {
     case "alerts": return { tab: "alerts" };
     case "wishlist": return { tab: "me" };
-    case "raids": return { tab: "guild", part: "raids" };
+    case "raids": return { tab: "guild", part: "raids", ...(route.raidId ? { raidId: route.raidId } : {}) };
     case "map": return { tab: "guild", part: "map" };
     default: return { tab: "guild", part: "roster" };
   }

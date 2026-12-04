@@ -1,4 +1,5 @@
 import type { RaidEvent } from "./api";
+import { t } from "./i18n";
 
 export const REMINDER_LEAD_MS = 60 * 60 * 1000;
 /** Reminders before each raid: a day, two hours and an hour. Longest first. */
@@ -27,7 +28,9 @@ const WORDS = {
  * One reminder per raid and lead whose moment is still ahead, soonest raid first. A raid the member answered "Can't come"
  * (`skip`) gets none. A raid already inside an hour gets none (it is listed by soonRaids instead).
  */
-export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "core">[], now = Date.now(), lang: "en" | "fr" = "en", skip: ReadonlySet<string> = new Set()): PlannedReminder[] {
+export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "core">[], now = Date.now(), lang: "en" | "fr" = "en", skip: ReadonlySet<string> = new Set(),
+  /** Raids I have not answered: their 24-hour reminder says so (the on-device stand-in for the server's "not answered" push). */
+  unanswered: ReadonlySet<string> = new Set()): PlannedReminder[] {
   const planned: PlannedReminder[] = [];
   const seen = new Set<string>();
   for (const raid of [...raids].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
@@ -39,7 +42,7 @@ export function planReminders(raids: Pick<RaidEvent, "id" | "title" | "at" | "co
       const fire = start - leadMs;
       if (fire <= now) continue;
       const when = WORDS[leadMs][lang];
-      const body = lang === "fr"
+      const body = leadMs === REMINDER_LEADS_MS[0] && unanswered.has(raid.id) ? t(lang, "nudgeLocal") : lang === "fr"
         ? (raid.core ? `${raid.core} commence dans ${when}.` : `Commence dans ${when}.`)
         : (raid.core ? `${raid.core} starts in ${when}.` : `Starts in ${when}.`);
       planned.push({ id: raid.id, title: raid.title, startsAt: new Date(start).toISOString(), fireAt: new Date(fire).toISOString(), body, leadMs });

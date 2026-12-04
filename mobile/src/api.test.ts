@@ -125,7 +125,7 @@ describe("mobile companion client", () => {
     expect(JSON.parse(calls[1]![1].body)).toEqual({ guildDiscordId: "123456", enabled: true, locale: "fr", expoPushToken: "ExponentPushToken[abc]" });
     expect(await client.deviceStatus("123456")).toBe(true);
     // An older bot answers only `enabled`: both optional pushes read as on.
-    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true });
+    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true });
   });
 
   it("sends one push kind change and reads the stored kinds (0.6.0)", async () => {
@@ -135,7 +135,7 @@ describe("mobile companion client", () => {
     await client.device("123456", true, "en", "ExponentPushToken[abc]", { helpCalls: false });
     const calls = fetchMock.mock.calls as unknown as [URL, { body: string }][];
     expect(JSON.parse(calls[0]![1].body)).toEqual({ guildDiscordId: "123456", enabled: true, locale: "en", expoPushToken: "ExponentPushToken[abc]", helpCalls: false });
-    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: false, raidSpots: true });
+    expect(await client.deviceState("123456")).toEqual({ enabled: true, helpCalls: false, raidSpots: true, newRaids: true, raidNudges: true });
   });
 
   it("deletes the member's data with the confirm word, and tells a server without the route apart from a refusal", async () => {

@@ -27,7 +27,7 @@ describe("Season 2 rules as decided", () => {
     expect(validBracketedRules(decided)).toBe(true);
     expect(decided.evidencePolicy).toBe("current-v1");
     expect(decided.leniency).toBe(1);
-    expect(decided.scoring).toEqual({ version: 2, timePerLevel: 0.05, minParty: 3, maxOver: 3 });
+    expect(decided.scoring).toEqual({ version: 2, timePerLevel: 0.02, minParty: 3, maxOver: 3 });
     expect(leniencyOf(decided)).toEqual({ on: true, presence: 0.5, overLevels: 3, belowLevels: 2 });
   });
   it("never carries leniency into a current-v2 season", () => {
@@ -43,9 +43,9 @@ describe("Season 2 rules as decided", () => {
   it("prices 2 levels under into the target and leaves 4 over unranked (a carry)", () => {
     const band = decided.levelBands["36"]!; // The Deadmines
     const target = decided.targets["36"]!;
-    expect(bracketedVerdict(run(36, [band.min - 2, band.max, band.max]), decided).targetSec).toBe(Math.round(target * 1.1));
+    expect(bracketedVerdict(run(36, [band.min - 2, band.max, band.max]), decided).targetSec).toBe(Math.round(target * 1.04));
     expect(bracketedVerdict(run(36, [band.min - 3, band.max, band.max]), decided).reason).toBe("Below level range");
-    expect(bracketedVerdict(run(36, [band.max + 3, band.max, band.max]), decided).targetSec).toBe(Math.round(target * 0.85));
+    expect(bracketedVerdict(run(36, [band.max + 3, band.max, band.max]), decided).targetSec).toBe(Math.round(target * 0.94));
     expect(bracketedVerdict(run(36, [band.max + 4, band.max, band.max]), decided).reason).toBe("Overlevel carry");
     expect(bracketedVerdict(run(36, [band.max, band.max]), decided).reason).toBe("Party too small");
   });

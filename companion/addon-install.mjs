@@ -30,9 +30,9 @@ export async function checkInstalledAddon(watchFile) {
   const expected = parts ? FOLDER_EDITIONS[parts.flavor.toLowerCase()] : undefined;
   if (!parts || !expected) return { status: "unchecked" };
   const folder = join(parts.root, parts.flavor, "Interface", "AddOns", "Guilded");
-  // (9.1.3) Other Guilded addons installed beside Guilded (GuildedDungeons): the companion updates them with it.
+  // (9.1.3) Other Guilded addons installed beside Guilded (GuildedDungeons, GuildedDuels): the companion updates them with it.
   const extras = [];
-  for (const name of ["GuildedDungeons"]) {
+  for (const name of ["GuildedDungeons", "GuildedDuels"]) {
     try {
       const text = await readFile(join(parts.root, parts.flavor, "Interface", "AddOns", name, name + ".toc"), "utf8");
       extras.push({ name, version: /^##\s*Version:\s*(\d{1,3}\.\d{1,3}\.\d{1,3})\s*$/m.exec(text)?.[1] ?? null });

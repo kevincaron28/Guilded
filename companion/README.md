@@ -93,6 +93,14 @@ https://guilded.kcaron.top/leaderboards/ (each run once) and writes
 `Interface/AddOns/GuildedDungeons/Accepted.lua` so the addon marks them as sent. No standings are
 fetched in this mode.
 
+## Guilded Duels (the standalone duel addon)
+
+A PC with Guilded Duels (alone, or beside Guilded or Guilded Dungeons) needs nothing more: the guild and zero-setup uploads read
+`GuildedDuels.lua` from the same SavedVariables folder as `Guilded.lua` and `GuildedDungeons.lua`, and send its guild duels (with a
+Discord sign-in) and its duels with other players (with or without one) to the duel ladders. The companion writes
+`Interface/AddOns/GuildedDuels/Companion.lua` (its alive marker) and `Carry.lua` (carried-record receipts). Design:
+`docs/plans/GUILDED_DUELS_ADDON.md`.
+
 ## Export to spreadsheet
 
 On the World of Warcraft page, **Export to spreadsheet** turns Guilded.lua into CSV files for

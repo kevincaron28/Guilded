@@ -18,8 +18,9 @@ const MAX_ZIP_BYTES = 20 * 1024 * 1024; // the 8.4.7 zip is 0.6 MB
 const MAX_UNPACKED_BYTES = 40 * 1024 * 1024;
 const MAX_ENTRIES = 2000;
 const ADDON = "Guilded";
-// (9.1.3) Installed next to Guilded, updated with it: an older GuildedDungeons left behind made the two disagree.
-const EXTRA_ADDONS = ["GuildedDungeons"];
+// (9.1.3) Installed next to Guilded, updated with it: an older GuildedDungeons left behind made the two disagree. Guilded Duels
+// (docs/plans/GUILDED_DUELS_ADDON.md) the same way: only an installed one is updated, so a release without its zip changes nothing.
+const EXTRA_ADDONS = ["GuildedDungeons", "GuildedDuels"];
 const BACKUPS = "Guilded backups"; // next to AddOns, so WoW never sees a second copy
 
 const VERSION = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})/;

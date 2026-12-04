@@ -44,7 +44,7 @@ function luaFiles(dir: string): string[] {
 }
 
 describe("addons never replace Blizzard globals (taint)", () => {
-  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons")];
+  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons"), ...luaFiles("addon/GuildedDuels")];
   it("finds the addon sources", () => expect(files.length).toBeGreaterThan(10));
   it.each(PROTECTED)("no file assigns %s itself", (name) => {
     const assignment = new RegExp(`^\\s*(?:_G\\.)?${name}\\s*=(?!=)`, "m");
@@ -58,7 +58,7 @@ describe("addons never replace Blizzard globals (taint)", () => {
 // the world map, hook its methods, add a data provider or parent frames to its canvas
 // (Modules/GuildMap.lua draws on its own overlay instead).
 describe("addons never run or hook the world map (taint)", () => {
-  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons")];
+  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons"), ...luaFiles("addon/GuildedDuels")];
   const banned: Array<[string, RegExp]> = [
     ["opens the world map", /\b(?:ToggleWorldMap|OpenWorldMap)\s*\(|ShowUIPanel\s*\(\s*WorldMapFrame/],
     ["hooks WorldMapFrame", /hooksecurefunc\s*\(\s*WorldMapFrame|WorldMapFrame\s*:\s*HookScript/],
@@ -78,7 +78,7 @@ describe("addons never run or hook the world map (taint)", () => {
 // Protected and chat-window functions: some are never called from addon code, the rest only from the files listed,
 // where a button click (or a command the officer typed) runs them. A new caller must be added here on purpose.
 describe("protected calls only where the player's click runs them (taint)", () => {
-  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons")];
+  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons"), ...luaFiles("addon/GuildedDuels")];
   const source = (file: string) => stripComments(readFileSync(file, "utf8"));
   const rel = (file: string) => file.split("\\").join("/");
   const never: Array<[string, RegExp]> = [
@@ -101,11 +101,11 @@ describe("protected calls only where the player's click runs them (taint)", () =
     // (9.4) A PARTY invite is not protected (AutoLayer and ForeverLayers call it from events; Guilded's refusals were the
     // guild invite, macro buttons and addon-written chat lines). Only util.partyInvite calls it: out of combat, alone or as
     // leader, inside ns.guardedCall, and never again on a client build that refused it once. Guild invites stay copy-box.
-    ["party invites", /\bInviteUnit\b/, ["addon/Guilded/Util.lua", "addon/GuildedDungeons/Shared/Util.lua"]],
+    ["party invites", /\bInviteUnit\b/, ["addon/Guilded/Util.lua", "addon/GuildedDuels/Shared/Util.lua", "addon/GuildedDungeons/Shared/Util.lua"]],
     // (9.5.2) On 9 Nov 2026 and again on 23 Nov 2026 (owner test of 9.5.1, from the click of a plain button) WoW Forever
     // refused the guild invite API. util.guildInvite therefore skips it on Forever unless inviteDirect.guildTry is set by hand;
     // the copy box is the default. The API stays confined to Util.lua for clients that may take it.
-    ["guild invites", /\b(?:C_GuildInfo\.Invite|GuildInvite)\b/, ["addon/Guilded/Util.lua", "addon/GuildedDungeons/Shared/Util.lua"]],
+    ["guild invites", /\b(?:C_GuildInfo\.Invite|GuildInvite)\b/, ["addon/Guilded/Util.lua", "addon/GuildedDuels/Shared/Util.lua", "addon/GuildedDungeons/Shared/Util.lua"]],
     ["guild rank, kick and note changes", /\b(?:GuildPromote|GuildDemote|GuildUninvite|GuildRosterSetPublicNote|GuildRosterSetOfficerNote|SetGuildMemberRank|SetGuildRankOrder|RemoveFromGuild)\b/, [
       "addon/Guilded/Modules/RosterTools.lua"   // roster admin, confirmed per click; refusals remembered per build
     ]],
@@ -178,7 +178,7 @@ describe("tooltip post-calls stay out of the game's way (taint)", () => {
 // but the code that decorates the game's tooltips (item tooltips, unit tooltips, the guild roster rows) only adds lines
 // inside the game's own post-call or uses a tooltip frame Guilded owns.
 describe("addons do not drive the game's tooltips (taint)", () => {
-  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons")];
+  const files = [...luaFiles("addon/Guilded"), ...luaFiles("addon/GuildedDungeons"), ...luaFiles("addon/GuildedDuels")];
   const source = (file: string) => stripComments(readFileSync(file, "utf8"));
   const gameTips = "(?:GameTooltip|ItemRefTooltip|ShoppingTooltip[12]|ItemRefShoppingTooltip[12])";
   it("no file refreshes or fills a game tooltip (RefreshData, SetHyperlink, SetInventoryItem, SetBagItem, SetUnit...)", () => {

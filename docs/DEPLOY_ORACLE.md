@@ -144,6 +144,19 @@ Personal pairing controls uploads and standings; the old shared upload token is
 retired. Officer access is checked per request. Configure host security updates
 and monitor the public health endpoint using your preferred hosting tools.
 
+## The A1 server (since 4 December 2026)
+
+The hosted bot moved from the 1 GB x86 VM to an Always Free A1 VM (aarch64, 2 OCPU, 12 GB): inventory, cutover and
+rollback in [BOT_MOVE_A1_2026-12-04.md](plans/BOT_MOVE_A1_2026-12-04.md). What differs from the 1 GB notes below:
+
+- The prebuilt package from `.github/workflows/bot-build.yml` is x86_64 only (its `node_modules` carries x86_64 sharp),
+  so `deploy/application-update.sh` skips it on other architectures and `deploy/update.sh` builds on the server.
+- Two host-only files raise the 1 GB limits: `/etc/systemd/system/guilded.service.d/a1-memory.conf` (the bot's
+  `MemoryMax=4G`, `MemoryLow=512M`) and `/etc/guilded/deploy-limits.sh` (larger caps for the updater's heavy steps).
+  `deploy/update.sh` replaces only the main unit file, so the drop-in survives deploys.
+- The old VM stays as a rollback host with the bot disabled until 11 December 2026; its Caddy forwards
+  `guildedqc.duckdns.org` and `bot.kcaron.top` to the A1 server meanwhile.
+
 ## Deploy guards, the 7-8 November freeze and the uptime monitor
 
 **The freeze.** On 7 November 2026 the 9.0.3 deploy hung the 1 GB Oracle server at about

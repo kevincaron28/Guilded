@@ -7,6 +7,7 @@ import { zipSync, unzipSync } from "fflate";
 import luaparse from "luaparse";
 import { editionFromInterface } from "../companion/game-edition.mjs";
 import { check } from "./build-dungeons-addon.mjs";
+import { check as checkDuels } from "./build-duels-addon.mjs";
 import { releaseMetadata } from "./release-metadata.mjs";
 import { releaseSource } from "./release-source.mjs";
 
@@ -47,6 +48,7 @@ export function packageEdition(addon, edition, api = EDITION_INTERFACES[edition]
 
 export function buildEditionPackages(args=process.argv.slice(2)) {
   check();
+  checkDuels();
   const apis={...EDITION_INTERFACES};
   for(const arg of args) {
     const match=/^--interface=([a-z-]+):(\d+)$/.exec(arg);
@@ -57,7 +59,7 @@ export function buildEditionPackages(args=process.argv.slice(2)) {
   const sourceState=releaseSource();
   if(process.env.CI && sourceState.sourceDirty) throw new Error(`CI packaging changed source: ${[...sourceState.changedPaths,...sourceState.untrackedPaths].join(", ")}`);
   const manifest={sourceCommit:sourceState.sourceCommit,dirty:sourceState.sourceDirty,clientAcceptance:"pending",packages:[]};
-  for(const edition of Object.keys(EDITION_INTERFACES)) for(const addon of ["Guilded","GuildedDungeons"]) {
+  for(const edition of Object.keys(EDITION_INTERFACES)) for(const addon of ["Guilded","GuildedDungeons","GuildedDuels"]) {
     const {packed,...record}=packageEdition(addon,edition,apis[edition]);
     writeFileSync(join(dir,record.filename),packed); manifest.packages.push(record);
   }

@@ -1,12 +1,18 @@
--- Guilded Dungeons: the standalone dungeon addon (7.0). The files in Shared/ are copied from
--- Guilded by scripts/build-dungeons-addon.mjs; this file gives them the few things Guilded's
--- Core.lua normally provides, with this addon's own SavedVariables (GuildedDungeonsDB).
+-- The standalone addons' shim (Guilded Dungeons 7.0, Guilded Duels 9.6). The files in Shared/ are copied from Guilded by
+-- scripts/build-dungeons-addon.mjs and scripts/build-duels-addon.mjs (Guilded Duels takes this file too); this file gives them
+-- the few things Guilded's Core.lua normally provides, with the addon's own SavedVariables (<addon>DB: GuildedDungeonsDB,
+-- GuildedDuelsDB), named from the addon's folder so one file serves both.
 --
--- When Guilded is installed too, Guilded records the run: every shared module checks
--- ns.moduleActive first, and that answers false here, so this addon stays silent.
-local _, ns = ...
+-- When Guilded is installed too, Guilded does the work: every shared module checks ns.moduleActive first, and that answers
+-- false here, so this addon stays silent.
+local addonName, ns = ...
 ns = ns or {}
 ns.standalone = true
+-- Only the two standalone addons load this file; any other name (the Lua test harness passes "Guilded") is Guilded Dungeons.
+local TITLES = { GuildedDungeons = "Guilded Dungeons", GuildedDuels = "Guilded Duels" }
+if not TITLES[addonName] then addonName = "GuildedDungeons" end
+local DB_NAME = addonName .. "DB"
+ns.title = TITLES[addonName]
 
 local function addonLoaded(name)
   if C_AddOns and C_AddOns.IsAddOnLoaded then
@@ -19,17 +25,31 @@ local function addonLoaded(name)
   end
   return false
 end
+ns.addonLoaded = addonLoaded
 
 local guildedSeen = false
 function ns.guildedPresent()
   if not guildedSeen then guildedSeen = addonLoaded("Guilded") end
   return guildedSeen
 end
-function ns.moduleActive() return not ns.guildedPresent() end
+-- (Guilded Duels) One PC runs one carry module: Guilded first, then Guilded Dungeons, then Guilded Duels. With Guilded Dungeons
+-- and Guilded Duels both loaded (no Guilded), Guilded Dungeons carries and hands over Guilded Duels' outside duels too
+-- (ns.otherDuelStore below), so a carrier never hears two copies of every whisper on one PC.
+function ns.moduleActive(module)
+  if ns.guildedPresent() then return false end
+  if module == "carry" and addonName == "GuildedDuels" and addonLoaded("GuildedDungeons") then return false end
+  return true
+end
+-- Guilded Duels' duel table, for Guilded Dungeons' carry module when both standalone addons are loaded (nil otherwise).
+function ns.otherDuelStore()
+  if addonName ~= "GuildedDungeons" or ns.guildedPresent() or not addonLoaded("GuildedDuels") then return nil end
+  local other = rawget(_G, "GuildedDuelsDB")
+  return type(other) == "table" and type(other.duels) == "table" and other.duels or nil
+end
 
 function ns.getDb()
-  GuildedDungeonsDB = type(GuildedDungeonsDB) == "table" and GuildedDungeonsDB or {}
-  local db = GuildedDungeonsDB
+  local db = rawget(_G, DB_NAME)
+  if type(db) ~= "table" then db = {}; _G[DB_NAME] = db end
   db.settings = type(db.settings) == "table" and db.settings or {}
   db.character = type(db.character) == "table" and db.character or {}
   return db
@@ -40,7 +60,7 @@ function ns.isSecret(value)
   return issecretvalue ~= nil and issecretvalue(value) == true
 end
 
--- Same spellings as Guilded (Core.lua), so both addons agree on run ids and player names.
+-- Same spellings as Guilded (Core.lua), so the addons agree on run ids and player names.
 function ns.playerName()
   if ns.util and ns.util.playerKey then return ns.util.playerKey() or "Unknown" end
   if ns.util and ns.util.unitKey then return ns.util.unitKey("player") or "Unknown" end
@@ -58,8 +78,16 @@ function ns.normalizeName(name)
   return string.upper(string.sub(name, 1, 1)) .. string.lower(string.sub(name, 2))
 end
 
+-- (Guilded Duels) The shared duel and carry modules name Guilded's commands in their lines ("/guilded duels card on | off"). With
+-- Guilded Duels alone those commands are /gduels ones, so its lines say so; with Guilded loaded the lines are Guilded's own.
+local OWN_COMMANDS = { GuildedDuels = { { "/guilded duels", "/gduels" }, { "/guilded carry", "/gduels carry" }, { "/guilded lang", "/gduels lang" } } }
 function ns.message(text)
-  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37[Guilded Dungeons]|r " .. tostring(text)) end
+  text = tostring(text)
+  local own = OWN_COMMANDS[addonName]
+  if own and not ns.guildedPresent() then
+    for _, pair in ipairs(own) do text = string.gsub(text, pair[1], pair[2]) end
+  end
+  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37[" .. ns.title .. "]|r " .. text) end
 end
 
 -- No guild officers here: start/complete/abandon follow the group leader (or solo play).
@@ -71,8 +99,9 @@ function ns.isOfficer() return false end
 -- "my bot has your run" (ACK) and an officer's replay request never arrived, and the same runs
 -- were replayed at every login.
 -- (9.3) One scan builds a name -> rank map that every check then reads (a guild message used to rescan the whole roster per
--- chunk); GUILD_ROSTER_UPDATE (Dungeon.lua calls ns.invalidateRoster) drops it. A roster that is not loaded yet (nothing in it, right
--- after login) is never cached, and ns.rosterReady() says so, so a guild message is held back instead of refused.
+-- chunk); GUILD_ROSTER_UPDATE drops it (the frame at the end of this file; Dungeon.lua also calls ns.invalidateRoster). A roster
+-- that is not loaded yet (nothing in it, right after login) is never cached, and ns.rosterReady() says so, so a guild message is
+-- held back instead of refused.
 local rosterMap
 function ns.invalidateRoster() rosterMap = nil end
 function ns.rosterReady()
@@ -114,3 +143,129 @@ end
 
 ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHelp = ns.commandHelp or {}
+
+-- ----- who this saved file belongs to (moved here from Guilded Dungeons' Main.lua for Guilded Duels) -----------------------
+
+-- The guild key, spelled exactly like full Guilded's saved guild key (addon/Guilded/Core.lua
+-- currentGuildKey: "<guild name>-<home realm>", Forever realms without spaces). The companion matches a
+-- standalone-only PC to its Discord server from this. Plain reads only: no protected calls.
+local function compactRealm(realm) return (string.gsub(realm, "%s+", "")) end
+function ns.currentGuildKey()
+  if not (IsInGuild and IsInGuild()) then return nil end
+  local guildName = GetGuildInfo and GetGuildInfo("player")
+  if type(guildName) ~= "string" or guildName == "" or ns.isSecret(guildName) then return nil end
+  local realm = (ns.compat and ns.compat.identity().realm) or (GetRealmName and GetRealmName()) or ""
+  if type(realm) ~= "string" or ns.isSecret(realm) or realm == "0" then realm = "" end
+  local home
+  if ns.util.isForever() and GetGuildInfo then
+    local ok, _, _, _, value = pcall(GetGuildInfo, "player")
+    if ok and type(value) == "string" and value ~= "" and not ns.isSecret(value) then home = value end
+  end
+  if ns.util.isForever() and home == nil and realm == "" then
+    -- (WoW Forever 1.60.1) No realm is revealed any more: keep the key already stored for this guild name (never a new key).
+    local db = ns.getDb and ns.getDb()
+    local prefix = guildName .. "-"
+    local stored = db and db.guildKey
+    if type(stored) == "string" and string.sub(stored, 1, #prefix) == prefix and not string.find(string.sub(stored, #prefix + 1), "-", 1, true) then
+      return stored, true
+    end
+    return prefix, true
+  end
+  if ns.util.isForever() then return guildName .. "-" .. compactRealm(home or realm), home ~= nil end
+  return guildName .. "-" .. (home or realm), home ~= nil
+end
+
+local MAX_CHARACTERS = 50
+-- Forever: the guild's home realm may arrive after the guild name. Until it does (or this wait is over: on the guild's own
+-- realm segment it never comes) no key is stored, so a character on another segment never saves a wrong one.
+-- Same wait as Core.lua (the Lua test harness sets GUILDED_TEST_HOME_WAIT).
+local HOME_WAIT_SECONDS = rawget(_G, "GUILDED_TEST_HOME_WAIT") or 20
+local homeWaitStart, homeWaitOver
+local function clock() return (GetServerTime and GetServerTime()) or time() end
+
+-- Everything the companion needs about whose records these are: the guild key and edition, and every
+-- character of this account that logged in with this addon (name, realm, class, level, guild key).
+-- guildKey "" on a character means "no guild"; the root key is cleared then. A guildless alt logging in last never
+-- leaves another character's guild on the file. Old files without these fields load as before.
+local function noteIdentity()
+  if ns.guildedPresent() then return end
+  local db = ns.getDb()
+  local character = db.character
+  if type(character) ~= "table" or not character.name or character.name == "Unknown" then return end
+  local inGuild = IsInGuild and IsInGuild() or false
+  local key, homeKnown = ns.currentGuildKey()
+  if inGuild and not key then return end -- the guild is not loaded yet: try again later
+  if key and ns.util.isForever() and not homeKnown and db.guildKey ~= key and not homeWaitOver then
+    homeWaitStart = homeWaitStart or clock()
+    if clock() - homeWaitStart < HOME_WAIT_SECONDS then return end
+    homeWaitOver = true
+  end
+  if key then
+    db.guildKey = key
+    db.guildEdition = ns.util.gameEdition()
+  elseif not inGuild then
+    db.guildKey = nil
+  end
+  db.myCharacters = type(db.myCharacters) == "table" and db.myCharacters or {}
+  local id = ns.util.characterKey(character.name, character.realm)
+  db.myCharacters[id] = {
+    name = character.name, displayName = character.displayName, realm = character.realm,
+    class = character.class, level = character.level, guildKey = key or "",
+    gameEdition = character.gameEdition, interface = character.interface,
+    capturedAt = time and time() or 0,
+  }
+  local count, oldest, oldestAt = 0, nil, nil
+  for name, entry in pairs(db.myCharacters) do
+    count = count + 1
+    if not oldestAt or (entry.capturedAt or 0) < oldestAt then oldest, oldestAt = name, entry.capturedAt or 0 end
+  end
+  if count > MAX_CHARACTERS and oldest and oldest ~= id then db.myCharacters[oldest] = nil end
+end
+ns.noteIdentity = noteIdentity
+
+-- The guild is only known once the client has loaded it: try again a few times after login, and on guild changes.
+-- One set of retries at a time: a burst of PLAYER_GUILD_UPDATE events adds no timers.
+local GUILD_RETRY_SECONDS = { 2, 5, 15, 25 }
+local retrying = false
+function ns.noteIdentitySoon()
+  local function try()
+    local ok, err = pcall(noteIdentity)
+    if not ok then ns.logDiagnostic("LUA_ERROR", "identity: " .. tostring(err)) end
+  end
+  try()
+  if retrying then return end
+  if C_Timer and C_Timer.After then
+    retrying = true
+    for index, delay in ipairs(GUILD_RETRY_SECONDS) do
+      C_Timer.After(delay, function()
+        try()
+        if index == #GUILD_RETRY_SECONDS then retrying = false end
+      end)
+    end
+  end
+end
+
+-- At login: who this SavedVariables file belongs to, for the companion's upload. Returns false (and saves nothing but the
+-- version) when Guilded is loaded: Guilded's own file answers then. The caller adds its own login work, then calls
+-- ns.noteIdentitySoon().
+function ns.captureCharacter()
+  local db = ns.getDb()
+  db.addonVersion = ns.compat.addonVersion()
+  if ns.guildedPresent() then return false end
+  local identity = ns.compat.identity()
+  local class = UnitClass and select(2, UnitClass("player")) or nil
+  db.character = { name = ns.util.bareName(ns.playerName()), displayName = ns.util.unitDisplayName("player"), realm = identity.realm, class = class, level = UnitLevel and UnitLevel("player") or nil, spec = db.character.spec }
+  db.character.gameEdition = ns.util.gameEdition()
+  db.character.interface = ns.util.clientInterface()
+  return true
+end
+
+local shimFrame = CreateFrame and CreateFrame("Frame")
+if shimFrame then
+  shimFrame:RegisterEvent("PLAYER_GUILD_UPDATE")
+  shimFrame:RegisterEvent("GUILD_ROSTER_UPDATE")
+  shimFrame:SetScript("OnEvent", function(_, event)
+    if event == "GUILD_ROSTER_UPDATE" then ns.invalidateRoster()
+    elseif event == "PLAYER_GUILD_UPDATE" and not ns.guildedPresent() and ns.getDb().character.name then ns.noteIdentitySoon() end
+  end)
+end

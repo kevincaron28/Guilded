@@ -8,7 +8,8 @@ Status: published 4 December 2026.
 | Installer | server and R2 mirror, sha256 47016584�. |
 | CurseForge | uploaded 4 December 2026 (Guilded file 10038837, Guilded Dungeons file 10038838), in review; the website points at the 9.5.11 files until approval. |
 | Microsoft Store | pending |
-| Bot | already live on 775d7b24 with every bot change of this release; a redeploy after the tag posts the version notice. |
+| Bot | live on 5d6e3dd5 on 4 December 2026 at about 17:05 UTC (about 54 s of downtime, pre-deploy backup 2026-12-04T17-01-56-764Z, no migrations); the redeploy posts the version notice. |
+| Phone app | OTA ea1c9edf (supporter and raid alerts) shipped the same day (#1382). |
 
 ## Checks owed
 

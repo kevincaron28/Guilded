@@ -173,8 +173,8 @@ describe("a PC with Guilded Dungeons alone", () => {
     await expect(readSavedExport(standaloneFile, "R")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it("watches both files, so a save by either addon uploads", () => {
-    expect(watchedSavedFiles("C:/WoW/SavedVariables/GuildedDungeons.lua")).toEqual(["C:/WoW/SavedVariables/GuildedDungeons.lua", expect.stringMatching(/Guilded\.lua$/)]);
+  it("watches every addon's file, so a save by any of them uploads", () => {
+    expect(watchedSavedFiles("C:/WoW/SavedVariables/GuildedDungeons.lua")).toEqual(["C:/WoW/SavedVariables/GuildedDungeons.lua", expect.stringMatching(/Guilded\.lua$/), expect.stringMatching(/GuildedDuels\.lua$/)]);
     expect(watchedSavedFiles("C:/WoW/SavedVariables/Guilded.lua")[1]).toMatch(/GuildedDungeons\.lua$/);
     expect(watchedSavedFiles("C:/somewhere/else.json")).toEqual(["C:/somewhere/else.json"]);
   });

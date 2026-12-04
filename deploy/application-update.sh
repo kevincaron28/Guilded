@@ -28,6 +28,13 @@ MEMINFO_FILE="${MEMINFO_FILE:-/proc/meminfo}"
 HEAVY_PROPS_FULL=(MemoryMax=450M MemorySwapMax=200M CPUWeight=20 IOWeight=20 CPUQuota=50%)
 HEAVY_PROPS_MEMORY=(MemoryMax=450M MemorySwapMax=200M)
 HEAVY_COPY_HIGH=MemoryHigh=360M
+# A bigger host can raise these limits without changing this file: /etc/guilded/deploy-limits.sh (sourced here when it
+# exists) may set HEAVY_PROPS_FULL, HEAVY_PROPS_MEMORY and HEAVY_COPY_HIGH. The A1 server (12 GB, since 4 December 2026)
+# uses it so a fresh npm ci fallback is not killed by the 450 MB cap meant for the old 1 GB box.
+if [ -r "${GUILDED_DEPLOY_LIMITS:-/etc/guilded/deploy-limits.sh}" ]; then
+  # shellcheck source=/dev/null
+  . "${GUILDED_DEPLOY_LIMITS:-/etc/guilded/deploy-limits.sh}"
+fi
 HEAVY_PROPS=()
 HEAVY_COPY_PROPS=()
 HEAVY_IONICE_OK=0
@@ -437,6 +444,9 @@ prepare_prebuilt_application() {
   [ -d "$app" ] && [ ! -L "$app" ] || return 1
   case "$sha" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*) ;; *) echo "No commit to fetch a prebuilt bot for."; return 1 ;; esac
   command -v curl >/dev/null && command -v sha256sum >/dev/null && command -v tar >/dev/null || { echo "curl, sha256sum and tar are needed for a prebuilt update."; return 1; }
+  # The GitHub build runs on x86_64 and its node_modules carry x86_64 native binaries (sharp); an arm64 server (the A1
+  # host since 4 December 2026) builds here instead.
+  [ "$(uname -m)" = x86_64 ] || { echo "The prebuilt bot is built for x86_64; this server is $(uname -m), so it is built here."; return 1; }
   wait_for_prebuilt "$sha" || { echo "No prebuilt bot is published for $sha."; return 1; }
   STAGED_APP="$(mktemp -d "${app}.stage.XXXXXXXX")" || return 1
   chmod 700 "$STAGED_APP"

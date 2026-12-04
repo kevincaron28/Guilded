@@ -3799,6 +3799,14 @@ local DE = {
   ["item level and missing enchants of group members from outside the guild"] = "Gegenstandsstufe und fehlende Verzauberungen von Gruppenmitgliedern au\195\159erhalb der Gilde",
   ["open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish"] = "Kills, Tode, Verteidigungen und Hilferufe in der offenen Welt; Kills und Tode erscheinen nach Gebiet und Position auf den \195\182ffentlichen Seiten von Gilden, die ver\195\182ffentlichen",
   ["softres.it lists and That's My BiS priorities"] = "softres.it-Listen und That's-My-BiS-Priorit\195\164ten",
+  -- Guilded Duels (standalone duel addon).
+  ["The duels window could not open. Your duels are still recorded."] = "Das Duellfenster konnte nicht ge\195\182ffnet werden. Deine Duelle werden trotzdem gespeichert.",
+  ["Guilded is installed, so it records your duels: use /guilded duels. Guilded Duels stays quiet."] = "Guilded ist installiert und zeichnet deine Duelle auf: nutze /guilded duels. Guilded Duels bleibt still.",
+  ["Saved duels: %d with guildmates, %d with other players."] = "Gespeicherte Duelle: %d mit Gildenmitgliedern, %d mit anderen Spielern.",
+  ["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Dein Companion l\195\164uft auf diesem PC: Er sendet deine Duelle nach jedem /reload oder Ausloggen an die Duell-Ranglisten.",
+  ["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Kein Companion auf diesem PC: Ein Gildenduell z\195\164hlt, wenn der Companion deines Gegners es sendet, und deine anderen Duelle gehen an den Companion eines Spielers in der N\195\164he. /gduels companion zeigt, wie du einen bekommst.",
+  ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelle, die auf einen Companion warten: %d (%d an einen Spieler in der N\195\164he \195\188bergeben, warten auf den Bot).",
+  ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Befehle: /gduels (Fenster) | me | top | JJJJ-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Dies ist ein Test- oder Veteranenkonto: WoW l\195\164sst es keine Addon-Nachrichten senden, daher kann Guilded von diesem Konto nicht mit deiner Gilde synchronisieren.",
   ["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "Hilferuf nicht an das Guilded deiner Gilde gesendet: nur die Zeile im Gildenchat ging raus.",
   ["Call for help not sent: the game refused it. Try again in a moment."] = "Hilferuf nicht gesendet: das Spiel hat ihn abgelehnt. Versuche es gleich noch einmal.",
@@ -6372,6 +6380,14 @@ local ES = {
   ["item level and missing enchants of group members from outside the guild"] = "nivel de objeto y encantamientos que faltan a quienes no son de la hermandad",
   ["open-world kills, deaths, defends and calls for help; kills and deaths are shown by zone and position on the public pages of guilds that publish"] = "muertes causadas, recibidas, defensas y llamadas de ayuda en mundo abierto; las muertes se muestran por zona y posici\195\179n en las p\195\161ginas p\195\186blicas de las hermandades que publican",
   ["softres.it lists and That's My BiS priorities"] = "listas de softres.it y prioridades de That's My BiS",
+  -- Guilded Duels (standalone duel addon).
+  ["The duels window could not open. Your duels are still recorded."] = "La ventana de duelos no pudo abrirse. Tus duelos se siguen registrando.",
+  ["Guilded is installed, so it records your duels: use /guilded duels. Guilded Duels stays quiet."] = "Guilded est\195\161 instalado y registra tus duelos: usa /guilded duels. Guilded Duels permanece en silencio.",
+  ["Saved duels: %d with guildmates, %d with other players."] = "Duelos guardados: %d con compa\195\177eros de hermandad, %d con otros jugadores.",
+  ["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Tu companion funciona en este PC: env\195\173a tus duelos a las clasificaciones tras cada /reload o desconexi\195\179n.",
+  ["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "No hay companion en este PC: un duelo de hermandad cuenta cuando el companion de tu rival lo env\195\173a, y tus otros duelos pasan al companion de un jugador cercano. /gduels companion explica c\195\179mo conseguir uno.",
+  ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelos esperando un companion: %d (%d entregados a un jugador cercano, esperando al bot).",
+  ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Comandos: /gduels (ventana) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Esta es una cuenta de prueba o veterana: WoW no le permite enviar mensajes de addon, as\195\173 que Guilded no puede sincronizar con tu hermandad desde ella.",
   ["Call for help not sent to your guildmates' Guilded: only the guild chat line went out."] = "La llamada de ayuda no lleg\195\179 al Guilded de tu hermandad: solo sali\195\179 la l\195\173nea del chat de hermandad.",
   ["Call for help not sent: the game refused it. Try again in a moment."] = "Llamada de ayuda no enviada: el juego la rechaz\195\179. Int\195\169ntalo de nuevo en un momento.",
@@ -7902,6 +7918,14 @@ FR["Main names in chat off"] = "Noms des persos principaux d\195\169sactiv\195\1
 FR["Stop the login summary."] = "Arr\195\170te le r\195\169sum\195\169 de connexion."
 FR["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "R\195\169sum\195\169 de connexion : ce qui a chang\195\169 depuis ta derni\195\168re connexion. Noms des persos principaux : le nom du perso principal d'un alt dans le clavardage de guilde."
 FR["No EP/GP recorded yet."] = "Aucun EP/GP enregistr\195\169 pour l'instant."
+-- Guilded Duels (standalone duel addon).
+FR["The duels window could not open. Your duels are still recorded."] = "La fen\195\170tre des duels n'a pas pu s'ouvrir. Vos duels sont quand m\195\170me enregistr\195\169s."
+FR["Guilded is installed, so it records your duels: use /guilded duels. Guilded Duels stays quiet."] = "Guilded est install\195\169 et enregistre vos duels : utilisez /guilded duels. Guilded Duels reste silencieux."
+FR["Saved duels: %d with guildmates, %d with other players."] = "Duels enregistr\195\169s : %d avec des membres de la guilde, %d avec d'autres joueurs."
+FR["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Votre companion fonctionne sur ce PC : il envoie vos duels aux classements apr\195\168s chaque /reload ou d\195\169connexion."
+FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun companion sur ce PC : un duel de guilde compte quand le companion de votre adversaire l'envoie, et vos autres duels passent par le companion d'un joueur proche. /gduels companion explique comment en obtenir un."
+FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un companion : %d (%d remis \195\160 un joueur proche, en attente du bot)."
+FR["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Commandes : /gduels (fen\195\170tre) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"
 -- (2 Dec 2026) New members in the Alt rank, in the Ready to promote window.
 FR["New members in the Alt rank -> move to %s"] = "Nouveaux membres au rang Alt -> passer \195\160 %s"
 FR["%s - %d days in the guild"] = "%s - %d jours dans la guilde"

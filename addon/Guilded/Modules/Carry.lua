@@ -343,16 +343,25 @@ function carry.collectOwn(fresh)
       if record and not s.done["run:" .. record.key] then out[#out + 1] = record end
     end
   end
-  for _, row in pairs(list) do
-    if type(row) == "table" and type(row.winner) == "string" and type(row.loser) == "string" and tonumber(row.at) then
-      local data = {}
-      for _, field in ipairs(DUEL_FIELDS) do
-        local v = row[field]
-        if type(v) == "string" or type(v) == "number" then data[field] = v end
-      end
-      local key = string.format("%d-%s", tonumber(row.at), hash(row.winner .. "|" .. row.loser))
-      if not s.done["externalDuel:" .. key] and #carry.encode(data) <= MAX_RECORD_BYTES then
-        out[#out + 1] = { kind = "externalDuel", key = key, author = me(), data = data, at = tonumber(row.at) }
+  -- (Guilded Duels) With Guilded Dungeons and Guilded Duels both loaded, Guilded Dungeons' carry hands over Guilded Duels' outside
+  -- duels too (ns.otherDuelStore, defined by the standalone shim only). The same duel in both lists is offered once.
+  local other = ns.otherDuelStore and ns.otherDuelStore()
+  local lists = { list }
+  if type(other) == "table" and type(other.external) == "table" and other.external ~= list then lists[2] = other.external end
+  local offered = {}
+  for _, source in ipairs(lists) do
+    for _, row in pairs(source) do
+      if type(row) == "table" and type(row.winner) == "string" and type(row.loser) == "string" and tonumber(row.at) then
+        local data = {}
+        for _, field in ipairs(DUEL_FIELDS) do
+          local v = row[field]
+          if type(v) == "string" or type(v) == "number" then data[field] = v end
+        end
+        local key = string.format("%d-%s", tonumber(row.at), hash(row.winner .. "|" .. row.loser))
+        if not offered[key] and not s.done["externalDuel:" .. key] and #carry.encode(data) <= MAX_RECORD_BYTES then
+          offered[key] = true
+          out[#out + 1] = { kind = "externalDuel", key = key, author = me(), data = data, at = tonumber(row.at) }
+        end
       end
     end
   end

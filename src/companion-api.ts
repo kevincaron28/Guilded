@@ -117,6 +117,7 @@ import { concedeMatch, getMatch, isAiLevel, isClassKey, listMatches, parseIntent
 import { announceOrderChanges, postCraftRequest } from "./commands/craft-board.js";
 import { webAuthConfig } from "./services/web-auth.js";
 import { prismaWebStore } from "./services/web-store.js";
+import { prismaSupporterStore } from "./services/supporters.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
 import { refreshSeasonCalendar } from "./services/season-calendar.js";
 import { createLeaderboardPages, guildDungeonSummary, prismaLeaderboardStore } from "./services/public-leaderboard.js";
@@ -433,7 +434,7 @@ export function createSiteApp(client?: Client) {
   ];
   return createWebApp({
     publicRaids: now => publicRaids(prisma, hostedPilot.allows, now),
-    store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes, meSections,
+    store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes, meSections, supporters: prismaSupporterStore(prisma),
     postApplication: (view) => view.guildId ? withGuildScope(prisma, view.guildId, () => postWebApplication(client, view)) : postWebApplication(client, view),
     tellOwner: async (text) => {
       const channel = client && config.ERROR_LOG_CHANNEL_ID ? await client.channels.fetch(config.ERROR_LOG_CHANNEL_ID).catch(() => null) : null;

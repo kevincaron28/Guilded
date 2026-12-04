@@ -11,6 +11,17 @@
     "draft": false
   },
   {
+    "source": "supporter.md",
+    "sourceFr": "supporter.fr.md",
+    "path": "supporter/",
+    "title": "Remove ads",
+    "titleFr": "Retirer les publicités",
+    "description": "Supporters see no ads on guildedwow.com: a tip on Ko-fi, then sign in with Discord.",
+    "descriptionFr": "Les membres qui soutiennent Guilded ne voient aucune publicité sur guildedwow.com : un pourboire sur Ko-fi, puis la connexion avec Discord.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "delete-my-data.md",
     "sourceFr": "delete-my-data.fr.md",
     "path": "delete-my-data/",

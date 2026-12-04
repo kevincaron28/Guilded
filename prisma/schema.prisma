@@ -2563,6 +2563,20 @@ model BankDonationHidden {
   hiddenAt      DateTime @default(now())
 }
 
+/// A Guilded supporter: guildedwow.com shows this Discord account no ads (docs/plans/SUPPORTER_REMOVES_ADS.md). The owner adds
+/// one with /guilded-console supporter; a future payment webhook would write source "kofi" (or another provider) and its own
+/// reference. Never card or bank details. `until` null = no end date. Deleted with the person's data (data-deletion.ts).
+model Supporter {
+  discordUserId String    @id
+  source        String    @default("owner")
+  reference     String?
+  note          String?
+  until         DateTime?
+  addedBy       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
 /// A guild bank log name an officer hid in one server (/officer bank hide-donor), for donors who are not linked to Discord.
 /// `nameKey` is the bank log's actor name trimmed, NFC and lower case.
 model BankDonorHidden {

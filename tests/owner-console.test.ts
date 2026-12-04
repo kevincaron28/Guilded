@@ -110,7 +110,7 @@ describe("owner console model", () => {
   });
   it("registers /guilded-console with setup and refresh, admin-only", () => {
     const json = ownerConsoleCommand.toJSON();
-    expect(json.options?.map(o => o.name)).toEqual(["setup", "refresh", "test"]);
+    expect(json.options?.map(o => o.name)).toEqual(["setup", "refresh", "test", "supporter"]);
     expect(json.default_member_permissions).toBe("8");
   });
 });

@@ -176,6 +176,7 @@ import { handlePugComponent } from "./commands/pug-requests.js";
 import { PUG_PREFIX } from "./services/pug-discord.js";
 import { sweepPugRequests } from "./services/pug-requests.js";
 import { prismaWebStore } from "./services/web-store.js";
+import { prismaSupporterStore } from "./services/supporters.js";
 import { publishGuildRuns } from "./services/public-runs.js";
 import { backfillPublicRunGuilds } from "./services/public-run-guild-backfill.js";
 import { keepStampsOnDisk, standingsFeed } from "./services/standings-feed.js";
@@ -1269,7 +1270,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
   }
   if (!interaction.isChatInputCommand()) return;
   if (interaction.commandName === OWNER_CONSOLE_COMMAND) {
-    await executeOwnerConsole(interaction, ownerConsole, () => botOwnerId(client)).catch((error: unknown) => replyWithCommandError(interaction, error));
+    await executeOwnerConsole(interaction, ownerConsole, () => botOwnerId(client), prismaSupporterStore(prisma)).catch((error: unknown) => replyWithCommandError(interaction, error));
     return;
   }
   if (interaction.commandName === OWNER_PREVIEWS_COMMAND) {

@@ -2,7 +2,7 @@
 
 ## 9.5.12 — 4 December 2026
 
-Addon and companion changes before the 9 December raid launch. In-game checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.
+Published 4 December 2026 (GitHub v9.5.12, website download and installer). Addon and companion changes before the 9 December raid launch. In-game checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.
 
 Addon (#1373):
 - Each raid boss kill records the group's class and role counts, for the per-raid boards. Older addons are unaffected.

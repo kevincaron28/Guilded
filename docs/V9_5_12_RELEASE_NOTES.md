@@ -1,6 +1,6 @@
 # Guilded 9.5.12 release notes
 
-Prepared 4 December 2026. Protocol 2, WoW Forever only. Addon and companion changes before the 9 December raid launch; the bot, website and phone changes since 9.5.11 are already live. The bump itself adds no database migration.
+Published 4 December 2026. Protocol 2, WoW Forever only. Addon and companion changes before the 9 December raid launch; the bot, website and phone changes since 9.5.11 are already live. The bump itself adds no database migration.
 
 Real-client checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.
 

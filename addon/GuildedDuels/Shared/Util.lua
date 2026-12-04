@@ -533,6 +533,28 @@ function util.unitKey(unit)
   return util.characterKey(first, second)
 end
 
+-- (9.5.12) The player's own key (ns.playerName), asked for in loops and on every addon message. util.unitKey("player") checks the
+-- build three times, makes a protected call and rebuilds the name each time; on 4 December 2026 the game's script-time watchdog
+-- stopped the dungeon module inside it ("script ran too long") while trash died in a dungeon. A full "First Last" key only depends on
+-- what UnitName says, so it is kept while UnitName gives the same answer (one plain call to compare). A first name alone is never
+-- kept: it can still become a full name once one is learned (util.fullNameFor).
+local playerKeyCache, playerKeyFirst, playerKeySecond
+function util.playerKey()
+  local first, second
+  if UnitName then
+    local ok, a, b = pcall(UnitName, "player")
+    if ok and type(a) == "string" and not isSecret(a) and not isSecret(b) then first, second = a, b end
+  end
+  if first and playerKeyCache and first == playerKeyFirst and second == playerKeySecond then return playerKeyCache end
+  local key = util.unitKey("player")
+  if first and type(key) == "string" and key:find(" ", 1, true) then
+    playerKeyCache, playerKeyFirst, playerKeySecond = key, first, second
+  else
+    playerKeyCache, playerKeyFirst, playerKeySecond = nil, nil, nil
+  end
+  return key
+end
+
 -- A name without its realm. On Forever that keeps "First Last".
 function util.bareName(name)
   if type(name) ~= "string" or isSecret(name) then return nil end

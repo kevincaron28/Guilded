@@ -216,7 +216,7 @@ async function loadBackups(message) {
   else result.textContent = answer.wowRunning ? T('Close World of Warcraft to restore a backup.') : '';
 }
 async function restoreBackup(key, backup) {
-  if (!window.confirm(T('Restore your Guilded saved data from {0}? Your current data is backed up first, so you can undo this.', backupDate(backup.at)))) return;
+  if (!window.confirm(T('Restore your Guilded addon data from {0}? Your current data is backed up first, so you can undo this.', backupDate(backup.at)))) return;
   for (const button of $('backupList').querySelectorAll('button')) button.disabled = true;
   $('backupResult').textContent = T('Restoring…');
   let answer;

@@ -281,7 +281,7 @@ async function fetchLatest() {
   const found = await updates.fetchLatestRelease(undefined, (reason) => reasons.push(reason));
   latestRelease = found ?? latestRelease;
   updateLine(found
-    ? `check: running ${app.getVersion()}, the release feed says ${found.version} (from the ${found.source}${found.installer ? "" : ", no checked installer"})${reasons.length ? "; " + reasons.join("; ") : ""}`
+    ? `check: running ${app.getVersion()}, the release feed says ${found.version} (from the ${found.source}${found.installer ? "" : ", no checked installer"}${found.signature === "valid" ? ", signature valid" : found.signatureNote ? `, ${found.signatureNote}` : ""})${reasons.length ? "; " + reasons.join("; ") : ""}`
     : `check: running ${app.getVersion()}, no release could be read${reasons.length ? ": " + reasons.join("; ") : ""}`);
   return found;
 }
@@ -1509,7 +1509,7 @@ async function backupSavedData(reason, { folders = backupFolders(), minIntervalM
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       backupLine(`${reason}: failed: ${message}`);
-      pushLog({ time: new Date().toISOString(), level: "warn", message: E("Could not back up your Guilded saved data: {0}", message) });
+      pushLog({ time: new Date().toISOString(), level: "warn", message: E("Could not back up your Guilded addon data: {0}", message) });
       results.push({ created: false, error: message });
     }
   }
@@ -1526,7 +1526,7 @@ async function maybeDailyBackup(now = Date.now()) {
     }
   } catch { /* tried again at a later look */ } finally { dailyBackupBusy = false; }
 }
-// Advanced, "Backups of your saved data": every synced account's copies, newest first.
+// Advanced, "Backups of your addon data": every synced account's copies, newest first.
 registerIpc("list-backups", async () => {
   const wowOpen = process.platform === "win32" ? await wowIsRunning() : false;
   const accounts = [];
@@ -1540,9 +1540,9 @@ registerIpc("backup-now", async () => {
   const folders = backupFolders();
   if (!folders.length) return { ok: false, message: T("Choose your WoW folder first (Advanced).") };
   const results = await backupSavedData("manual", { folders });
-  if (results.some((result) => result.error)) return { ok: false, message: T("Could not back up your Guilded saved data: {0}", results.find((result) => result.error).error) };
-  if (results.every((result) => result.skipped === "no-files")) return { ok: false, message: T("There is no Guilded saved data to back up yet. Log in to WoW once with the addon on.") };
-  return { ok: true, message: results.some((result) => result.created) ? T("Backup made.") : T("Your saved data has not changed since the last backup.") };
+  if (results.some((result) => result.error)) return { ok: false, message: T("Could not back up your Guilded addon data: {0}", results.find((result) => result.error).error) };
+  if (results.every((result) => result.skipped === "no-files")) return { ok: false, message: T("There is no Guilded addon data to back up yet. Log in to WoW once with the addon on.") };
+  return { ok: true, message: results.some((result) => result.created) ? T("Backup made.") : T("Your addon data has not changed since the last backup.") };
 });
 // One click restores a copy, only while WoW is closed. The current files are copied first, so the Restore can be undone.
 registerIpc("restore-backup", async (_event, { key, id }) => {
@@ -1553,7 +1553,7 @@ registerIpc("restore-backup", async (_event, { key, id }) => {
   try {
     const result = await savedBackups().restoreBackup({ root: backupsRoot(), folder, id, wowRunning: running });
     backupLine(`restored ${id} (${result.restored} file(s)); undo copy ${result.undoId ?? "none (no files before)"}`);
-    pushLog({ time: new Date().toISOString(), level: "ok", message: E("Guilded saved data of {0} restored from a backup ({1} file(s)). The data from before the restore was backed up too.", savedBackups().accountLabel(folder), result.restored) });
+    pushLog({ time: new Date().toISOString(), level: "ok", message: E("Guilded addon data of {0} restored from a backup ({1} file(s)). The data from before the restore was backed up too.", savedBackups().accountLabel(folder), result.restored) });
     setTimeout(() => void refreshSavedFile(), 500);
     return { ok: true, message: T("Restored. Your data from just before was backed up too: restore that copy to undo.") };
   } catch (error) {

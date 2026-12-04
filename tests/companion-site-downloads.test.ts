@@ -52,7 +52,9 @@ describe("update check: website first", () => {
     const latest = await updates.fetchLatestRelease(fetchVia((url) => url === updates.SITE_RELEASES ? json(siteJson()) : new Error("GitHub not needed")));
     expect(latest).toEqual({ source: "website",
       version: "9.1.0", url: "https://github.com/kevincaron28/Guilded/releases/tag/v9.1.0",
-      installer: { name: "Guilded.Companion.Setup.9.1.0.exe", url: "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.9.1.0.exe", size: bytes.length, sha256: sha(bytes) }
+      installer: { name: "Guilded.Companion.Setup.9.1.0.exe", url: "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.9.1.0.exe", size: bytes.length, sha256: sha(bytes) },
+      // 9.5.12: an unsigned feed is still used, and the companion says so in startup.log.
+      signatureNote: "the release is not signed: accepted (signatures are not required yet)"
     });
     expect(calls).toEqual([updates.SITE_RELEASES]);
   });

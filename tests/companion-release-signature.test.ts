@@ -87,8 +87,9 @@ describe("the companion update check", () => {
     const { keys } = keyPair();
     const reasons: string[] = [];
     const found = await updates.fetchLatestRelease(async () => response({ guilded: feed() }), (text: string) => reasons.push(text), { keys, require: false });
-    expect(found).toMatchObject({ source: "website", signature: "missing", installer: { sha256: "a".repeat(64) } });
-    expect(reasons.join(" ")).toContain("not signed");
+    expect(found).toMatchObject({ source: "website", installer: { sha256: "a".repeat(64) }, signatureNote: expect.stringContaining("not signed: accepted") });
+    expect(found.signature).toBeUndefined();
+    expect(reasons).toEqual([]);
   });
 
   it("drops GitHub's unsigned installer once signatures are required", async () => {

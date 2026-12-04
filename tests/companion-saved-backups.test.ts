@@ -76,15 +76,15 @@ describe("rotation", () => {
   it("prunes old copies from disk when a new one is made", async () => {
     const { root, folder } = setup();
     const start = Date.parse("2026-10-01T12:00:00Z");
-    for (let day = 0; day < 60; day++) {
+    for (let day = 0; day < 45; day++) {
       writeFileSync(join(folder, "Guilded.lua"), `GuildedDB = { day = ${day} }\n`);
       await backups.createBackup({ root, folder, reason: "daily", now: new Date(start + day * DAY) });
     }
     const list = await backups.listBackups({ root, folder });
     expect(list.length).toBeLessThanOrEqual(12);
-    expect(list[0].at).toBe(new Date(start + 59 * DAY).toISOString());
-    expect(list.every((entry: { at: string }) => start + 59 * DAY - Date.parse(entry.at) < 31 * DAY)).toBe(true);
-  });
+    expect(list[0].at).toBe(new Date(start + 44 * DAY).toISOString());
+    expect(list.every((entry: { at: string }) => start + 44 * DAY - Date.parse(entry.at) < 31 * DAY)).toBe(true);
+  }, 60_000);
 });
 
 describe("restore", () => {

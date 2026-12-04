@@ -85,9 +85,11 @@ async function fetchLatestRelease(fetchImpl = globalThis.fetch, report = () => {
   const { checkRelease, unsignedSourceAllowed } = require("./release-signature.cjs");
   const feed = await fetchSiteReleases(fetchImpl, report);
   const check = feed ? checkRelease(feed, signature) : null;
-  if (check?.note) report(`website feed: ${check.note}`);
+  // A refusal is a reason the website was not used; an unsigned feed that is still accepted is said beside the result
+  // (signatureNote, written to startup.log by main.cjs), so the result and its reasons stay as they were for an unsigned feed.
+  if (check?.note && !check.accept) report(`website feed: ${check.note}`);
   const fromSite = check?.accept ? siteRelease(feed) : null;
-  if (fromSite) return { ...fromSite, source: "website", signature: check.status };
+  if (fromSite) return { ...fromSite, source: "website", ...(check.status === "valid" ? { signature: "valid" } : check.note ? { signatureNote: check.note } : {}) };
   if (feed && check?.accept) report("the website feed has no usable installer (version or checksum missing)");
   const fromGithub = await fetchGithubRelease(fetchImpl, report);
   if (!fromGithub) return null;
@@ -95,9 +97,9 @@ async function fetchLatestRelease(fetchImpl = globalThis.fetch, report = () => {
     report("GitHub's installer is not signed: refused (signatures are required)");
     const rest = { ...fromGithub };
     delete rest.installer;
-    return { ...rest, source: "github", signature: "missing" };
+    return { ...rest, source: "github" };
   }
-  return { ...fromGithub, source: "github", ...(fromGithub.installer ? { signature: "missing" } : {}) };
+  return { ...fromGithub, source: "github" };
 }
 
 // The latest stable GitHub release, or null when GitHub is unreachable or answers oddly.

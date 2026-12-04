@@ -602,7 +602,8 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
         const first = name.split(" ")[0]!.toLowerCase();
         return (own.find((c) => c.name.toLowerCase() === name.toLowerCase()) ?? own.find((c) => c.name.split(" ")[0]!.toLowerCase() === first) ?? (own.length === 1 ? own[0] : undefined))?.className ?? null;
       };
-      const listed = (status: string) => status === "ACTIVE" || status === "TRIAL";
+      // (9.5.12) REPORTED: an unsigned companion's stand-in (device-member.ts); its duels are listed under the reported character.
+      const listed = (status: string) => status === "ACTIVE" || status === "TRIAL" || status === "REPORTED";
       const hiding = await hiddenNow();
       return rows.map((row) => {
         const wHidden = hiding.users.has(row.winner.discordUserId), lHidden = hiding.users.has(row.loser.discordUserId);

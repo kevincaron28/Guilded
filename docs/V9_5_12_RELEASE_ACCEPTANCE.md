@@ -1,12 +1,12 @@
 # 9.5.12 release acceptance
 
-Status: prepared 4 December 2026.
+Status: published 4 December 2026.
 
 | Provider | State |
 | --- | --- |
-| GitHub | pending |
-| Installer | pending |
-| CurseForge | pending |
+| GitHub | v9.5.12 published (tag 5d6e3dd5); site/releases.json signed with key 78a54941ce4398df. |
+| Installer | server and R2 mirror, sha256 47016584�. |
+| CurseForge | uploaded 4 December 2026 (Guilded file 10038837, Guilded Dungeons file 10038838), in review; the website points at the 9.5.11 files until approval. |
 | Microsoft Store | pending |
 | Bot | already live on 775d7b24 with every bot change of this release; a redeploy after the tag posts the version notice. |
 

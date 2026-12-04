@@ -62,6 +62,7 @@ end
 
 -- Same spellings as Guilded (Core.lua), so the addons agree on run ids and player names.
 function ns.playerName()
+  if ns.util and ns.util.playerKey then return ns.util.playerKey() or "Unknown" end
   if ns.util and ns.util.unitKey then return ns.util.unitKey("player") or "Unknown" end
   local name = UnitName and UnitName("player")
   if type(name) == "string" and not ns.isSecret(name) then name = string.match(name, "^([^%-%s]+)") or name end

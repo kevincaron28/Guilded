@@ -37,6 +37,8 @@ local function now()
 end
 
 local function playerName()
+  -- (9.5.12) util.playerKey keeps the answer while the game reports the same name (this runs in loops and per addon message).
+  if ns.util and ns.util.playerKey then return ns.util.playerKey() or "Unknown" end
   if ns.util and ns.util.unitKey then return ns.util.unitKey("player") or "Unknown" end
   local name = UnitName("player")
   -- Same spelling as everyone else's entry for you (no realm part).

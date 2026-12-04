@@ -1,5 +1,27 @@
 # Changelog
 
+## 9.5.12 — 4 December 2026
+
+Addon and companion changes before the 9 December raid launch. In-game checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.
+
+Addon (#1373):
+- Each raid boss kill records the group's class and role counts, for the per-raid boards. Older addons are unaffected.
+
+Companion (#1372, #1373, #1375):
+- Backups of each synced account's Guilded saved files: before every addon update, before the standings file is written (at most hourly) and daily while WoW is closed. The last day, 7 daily and a month of weekly copies are kept. The Advanced view lists them with date and size; Restore works only while WoW is closed and keeps a copy of the current files first.
+- A PC with no Discord sign-in now gets its world PvP, PvP map events, guild duels and milestones counted, like a signed-in one, for its own reported characters.
+- Raid kills carry the group's class and role counts.
+- The companion can check an Ed25519 signature on the website's release feed and refuses a wrong one. Releases are not signed yet: an unsigned release is accepted and logged, as before.
+
+Bot, website and phone app (already live on 775d7b24). Migrations 20270331090000 to 20270403100000:
+- One raid board per raid: guilds ranked by bosses killed, then the first full clear, with each boss's kill time, fight length and group (#1373).
+- Owner commands only in the owner's server; a server that has not run /setup gets one welcome and one reminder a day later (#1374).
+- Supporters remove ads, with owner-made gift codes redeemed with `/character supporter` or on /me/ (#1376).
+- Raid sign-up: a Class & role button, Remind me (one private message before the start) and a Not signed yet list for officers (#1378).
+- Season 2: the new routes take their targets from Season 1's recorded clears, and a level difference costs 2% of the target per level instead of 5% (#1379).
+- Website: product pictures on the home page, real guides in English and French, WoW Forever titles (#1367), page view and download counts (#1366); the server keeps only the three newest companion installers (#1369).
+- Phone app: a smaller ad banner (#1371), and raid alerts: a push for a new raid, one day-before nudge, a link to the raid and an officer view (#1377).
+
 ## 9.5.11 — 3 December 2026
 
 Published 3 December 2026 (GitHub v9.5.11, website download and installer). Addon and companion fixes before the 9 December raid launch, then a freeze until the launch. In-game checks: docs/V9_5_11_RELEASE_ACCEPTANCE.md.

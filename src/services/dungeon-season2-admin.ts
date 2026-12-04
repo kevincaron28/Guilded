@@ -1,7 +1,8 @@
 import { EmbedBuilder } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { formatDuration } from "./dungeon-rules.js";
-import { observeSeason, type SeasonObservations } from "./dungeon-season-observations.js";
+import { observeSeason, type RouteObservation, type SeasonObservations } from "./dungeon-season-observations.js";
+import type { ScoreRun } from "./public-score.js";
 import { season2Proposal, SEASON2_NAME, TARGET_POLICY, type Season2Policy, type Season2Proposal } from "./dungeon-season2.js";
 import { withIntegrityWindow } from "./dungeon-integrity.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
@@ -12,7 +13,7 @@ import { publicRules } from "./public-score.js";
 // Owner tools around the Season 2 proposal. Read-only except activateSeason2, which only the
 // bot owner's /guilded-season season2-activate reaches.
 
-export interface LoadedObservations { window: OfficialWindow; rules: BracketedRules; observations: SeasonObservations }
+export interface LoadedObservations { window: OfficialWindow; rules: BracketedRules; observations: SeasonObservations; /** The window's runs, for observing them under other routes. */ runs?: ScoreRun[] }
 
 /** The running season's real runs (all guilds, every accepted public run once) summarised per route. Null before Season 1. */
 export async function loadSeasonObservations(database: PrismaClient, now: Date): Promise<LoadedObservations | null> {
@@ -21,7 +22,19 @@ export async function loadSeasonObservations(database: PrismaClient, now: Date):
   const base = window.rules?.rules ?? { ...publicRules(), evidencePolicy: "current-v1" as const };
   const rules = withIntegrityWindow(base, window.start, window.end);
   const runs = await prismaLeaderboardStore(database).runs({ from: window.start, to: window.end });
-  return { window, rules, observations: observeSeason(runs, rules, window.start, window.end) };
+  return { window, rules, observations: observeSeason(runs, rules, window.start, window.end), runs };
+}
+
+/**
+ * Observations of the routes Season 2 adds (levels 45-60, Drowned City), read from the same runs under the proposed routes: the clears
+ * Season 1 could not rate still give those routes a measured or blended target instead of a design guess. Season 1's own routes keep
+ * their observations from Season 1's rules.
+ */
+export function addedRouteObservations(loaded: LoadedObservations, startsAt: Date): RouteObservation[] {
+  if (!loaded.runs?.length) return [];
+  const known = new Set(loaded.rules.routes.map(r => r.dungeonKey));
+  const preview = withIntegrityWindow(season2Proposal(loaded.rules, [], startsAt, "current-v1").rules, loaded.window.start, loaded.window.end);
+  return observeSeason(loaded.runs, preview, loaded.window.start, loaded.window.end).routes.filter(r => !known.has(r.key));
 }
 
 const minutes = (seconds: number | null) => seconds === null ? "—" : formatDuration(seconds);
@@ -54,7 +67,8 @@ export interface Season2Review { loaded: LoadedObservations; startsAt: Date; pro
 export async function reviewSeason2(database: PrismaClient, startsAt: Date, now: Date, policy: Season2Policy = "current-v2", scoring?: BracketedRules["scoring"], bossScoring?: BracketedRules["bossScoring"] | null): Promise<Season2Review | null> {
   const loaded = await loadSeasonObservations(database, now);
   if (!loaded) return null;
-  return { loaded, startsAt, proposal: season2Proposal(loaded.rules, loaded.observations.routes, startsAt, policy, scoring, bossScoring) };
+  const observations = [...loaded.observations.routes, ...addedRouteObservations(loaded, startsAt)];
+  return { loaded, startsAt, proposal: season2Proposal(loaded.rules, observations, startsAt, policy, scoring, bossScoring) };
 }
 
 export function season2Embed(review: Season2Review): EmbedBuilder {
@@ -63,14 +77,14 @@ export function season2Embed(review: Season2Review): EmbedBuilder {
   const embed = new EmbedBuilder().setColor(0x22c55e).setTitle(`${SEASON2_NAME} · proposed targets (not active)`)
     .setDescription([
       `Computed from ${loaded.window.name}'s observed times. Starts **<t:${Math.floor(startsAt.getTime() / 1000)}:f>**; evidence policy **${review.proposal.rules.evidencePolicy}**; levels, brackets, best-N and over-level penalty unchanged.`,
-      `${c.measured} measured · ${c.blended} blended · ${c.carried - proposal.added} carried (kept at their ${loaded.window.name} estimate) · ${proposal.added} new endgame routes (provisional, no data yet: levels 45-60, from their design targets until runs move them). Each target is within ${TARGET_POLICY.floor}x–${TARGET_POLICY.ceiling}x of the old one and rounded to a minute.`,
+      `${c.measured} measured · ${c.blended} blended · ${proposal.rows.filter(r => r.basis === "carried" && !r.added).length} carried (kept at their ${loaded.window.name} estimate) · ${proposal.added} new endgame routes (levels 45-60: measured or blended from the clears ${loaded.window.name} recorded on them, else their design target). Each target is within ${TARGET_POLICY.floor}x–${TARGET_POLICY.ceiling}x of the old one and rounded to a minute.`,
       `Readiness for current-v2: **${loaded.observations.v2Runs} of ${loaded.observations.ratedRuns}** ranked runs so far also carry the stricter evidence (observed first-combat start, native boss checkpoint, known presence). If that share is low, hold Season 2 on current-v1 or wait for more addon updates.`,
       "Nothing is scheduled yet. `/guilded-season season2-activate` schedules the season and stores these targets; run it only after reviewing the attached rules."
     ].join("\n\n"));
   for (const bracket of [...new Set(proposal.rows.map(r => r.bracket))]) {
     const rows = proposal.rows.filter(r => r.bracket === bracket);
     embed.addFields({ name: `${bracketLabel(bracket)}`, value: rows.map(r =>
-      r.added ? `${r.name} · **${minutes(r.targetSec)}** · provisional, no data`
+      r.added ? `${r.name} · **${minutes(r.targetSec)}** · ${r.basis === "carried" ? r.samples ? `provisional design target (${r.samples} samples, too few)` : "provisional, no data" : `new route, ${r.basis} (${r.samples})`}`
         : `${r.name} · ${minutes(r.previousSec)} → **${minutes(r.targetSec)}** · ${r.basis}${r.basis === "carried" ? "" : ` (${r.samples})`}`).join("\n").slice(0, 1024) });
   }
   const o = loaded.observations;

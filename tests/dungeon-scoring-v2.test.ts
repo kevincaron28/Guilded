@@ -76,8 +76,8 @@ describe("scoring model 2 (inactive until a season carries it)", () => {
     const under = bracketedVerdict(asRun([band.min - 1, band.max, band.max]), v2);
     expect(even.targetSec).toBe(v2.targets["389"]);
     expect(over.penaltyPercent).toBe(0);
-    expect(over.targetSec).toBe(Math.round(v2.targets["389"]! * 0.85));
-    expect(under.targetSec).toBe(Math.round(v2.targets["389"]! * 1.05));
+    expect(over.targetSec).toBe(Math.round(v2.targets["389"]! * 0.94));
+    expect(under.targetSec).toBe(Math.round(v2.targets["389"]! * 1.02));
     expect(bracketedVerdict(asRun([band.max + 7, band.max, band.max]), v2).reason).toBe("Overlevel carry");
   });
   it("leaves a party under the minimum unranked, for the guild and the public board alike", () => {

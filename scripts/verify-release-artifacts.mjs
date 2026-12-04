@@ -67,6 +67,17 @@ for (const resource of companionPackage.build.extraResources.filter(resource => 
       readFileSync(join("companion", path)), `Stale packaged engine: ${path}`);
   }
 }
+// Signed releases (9.5.12, scripts/release-sign.mjs): a signature on site/releases.json must match the companion's built-in keys.
+// A missing one is only reported until the owner turns enforcement on (docs/COMPANION_AUTO_UPDATE.md, "Signed releases").
+{
+  const { verifyRelease } = require("./release-signature.cjs");
+  const { RELEASE_PUBLIC_KEYS, REQUIRE_RELEASE_SIGNATURE } = require("./release-keys.cjs");
+  const feed = JSON.parse(readFileSync("site/releases.json", "utf8")).guilded;
+  const signed = verifyRelease(feed, RELEASE_PUBLIC_KEYS).status;
+  assert.notEqual(signed, "invalid", "site/releases.json: the release signature does not match (run npm run release:sign)");
+  if (REQUIRE_RELEASE_SIGNATURE) assert.equal(signed, "valid", "site/releases.json must be signed: the companion requires signatures");
+  if (signed !== "valid") console.warn(`site/releases.json signature: ${signed} (sign it with npm run release:sign after its checksums are updated).`);
+}
 const installer = readFileSync(installerPath);
 assert.equal(installer.subarray(0, 2).toString(), "MZ", "Installer is not a Windows executable");
 writeFileSync(notesPath, release.notesText);

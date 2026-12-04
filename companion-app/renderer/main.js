@@ -179,6 +179,60 @@ $('btnUpdateNow').onclick = async () => {
 };
 api.onCheckUpdatesRequested?.(() => { showAdvanced(true, 'updateResult'); void checkUpdates(); });
 
+// Backups of the member's saved data (Advanced, 9.5.12): the list with date and size, and one click to restore.
+const backupReasons = { daily: 'Daily copy', 'addon-update': 'Before an addon update', standings: 'Before scores were written', 'before-restore': 'Before a restore', manual: 'Made by you' };
+function backupSize(bytes) {
+  if (bytes >= 1024 * 1024) return T('{0} MB', (bytes / (1024 * 1024)).toFixed(1));
+  return T('{0} KB', Math.max(1, Math.round(bytes / 1024)));
+}
+function backupDate(iso) {
+  const date = new Date(iso);
+  return date.toLocaleString(languageUI.language === 'fr' ? 'fr-CA' : 'en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+}
+async function loadBackups(message) {
+  const list = $('backupList'), result = $('backupResult');
+  result.textContent = message ? M(message) : T('Checking…');
+  let answer;
+  try { answer = await api.listBackups(); } catch (error) { result.textContent = M(error?.message) || T('This action could not be completed.'); return; }
+  const accounts = answer?.accounts || [];
+  const several = accounts.length > 1;
+  const items = [];
+  for (const account of accounts) {
+    for (const backup of account.backups) {
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = `${backupDate(backup.at)} · ${backupSize(backup.size)} · ${T(backupReasons[backup.reason] || 'Backup')}${several ? ` · ${account.account}` : ''}`;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'small'; button.textContent = T('Restore');
+      button.disabled = answer.wowRunning === true;
+      button.onclick = () => restoreBackup(account.key, backup);
+      row.append(label, ' ', button);
+      items.push(row);
+    }
+  }
+  list.replaceChildren(...items);
+  if (message) result.textContent = M(message);
+  else if (!items.length) result.textContent = accounts.length ? T('No backups yet. The first one is made today while WoW is closed, or press Back up now.') : T('Choose your WoW folder first (Advanced).');
+  else result.textContent = answer.wowRunning ? T('Close World of Warcraft to restore a backup.') : '';
+}
+async function restoreBackup(key, backup) {
+  if (!window.confirm(T('Restore your Guilded addon data from {0}? Your current data is backed up first, so you can undo this.', backupDate(backup.at)))) return;
+  for (const button of $('backupList').querySelectorAll('button')) button.disabled = true;
+  $('backupResult').textContent = T('Restoring…');
+  let answer;
+  try { answer = await api.restoreBackup(key, backup.id); } catch (error) { answer = { ok: false, message: error?.message }; }
+  await loadBackups(answer?.message || T('This action could not be completed.'));
+}
+$('btnBackups').onclick = () => loadBackups();
+$('btnBackupNow').onclick = async () => {
+  $('btnBackupNow').disabled = true;
+  $('backupResult').textContent = T('Checking…');
+  let answer;
+  try { answer = await api.backupNow(); } catch (error) { answer = { ok: false, message: error?.message }; }
+  $('btnBackupNow').disabled = false;
+  await loadBackups(answer?.message || T('This action could not be completed.'));
+};
+
 // ---- actions: each one is an existing IPC call ----
 async function run(action, value) {
   say('');
@@ -299,6 +353,7 @@ function showAdvanced(on, target) {
   $('home').hidden = on; $('advanced').hidden = !on;
   document.title = on ? T('Advanced') + ' · ' + T('Guilded Companion') : T('Guilded Companion');
   if (on) $('btnBack').focus(); else $('btnAdvanced').focus();
+  if (on) void loadBackups().catch(() => {});
   // "See why" and friends land on their section, not at the top.
   if (on && target) $(target).scrollIntoView({ block: 'start' });
 }

@@ -77,13 +77,29 @@ function siteRelease(guilded) {
 
 // The latest stable release: the website's releases.json first, the GitHub API when the site fails.
 // `report(text)` (optional) hears every reason a source was not used; the result gets `source` ("website" or "github").
-async function fetchLatestRelease(fetchImpl = globalThis.fetch, report = () => {}) {
+// Signed releases (9.5.12, release-signature.cjs): the website feed's signature is checked before its checksum is trusted. A wrong
+// signature, or a missing one once signatures are required, leaves the website's installer out; GitHub's own checksum (unsigned)
+// is then used only while signatures are not required, otherwise the release is shown without an installer (download page only).
+// `signature` (tests) replaces the build's keys and switch: { keys, require }.
+async function fetchLatestRelease(fetchImpl = globalThis.fetch, report = () => {}, signature = undefined) {
+  const { checkRelease, unsignedSourceAllowed } = require("./release-signature.cjs");
   const feed = await fetchSiteReleases(fetchImpl, report);
-  const fromSite = siteRelease(feed);
-  if (fromSite) return { ...fromSite, source: "website" };
-  if (feed) report("the website feed has no usable installer (version or checksum missing)");
+  const check = feed ? checkRelease(feed, signature) : null;
+  // A refusal is a reason the website was not used; an unsigned feed that is still accepted is said beside the result
+  // (signatureNote, written to startup.log by main.cjs), so the result and its reasons stay as they were for an unsigned feed.
+  if (check?.note && !check.accept) report(`website feed: ${check.note}`);
+  const fromSite = check?.accept ? siteRelease(feed) : null;
+  if (fromSite) return { ...fromSite, source: "website", ...(check.status === "valid" ? { signature: "valid" } : check.note ? { signatureNote: check.note } : {}) };
+  if (feed && check?.accept) report("the website feed has no usable installer (version or checksum missing)");
   const fromGithub = await fetchGithubRelease(fetchImpl, report);
-  return fromGithub ? { ...fromGithub, source: "github" } : null;
+  if (!fromGithub) return null;
+  if (fromGithub.installer && !unsignedSourceAllowed(feed, signature)) {
+    report("GitHub's installer is not signed: refused (signatures are required)");
+    const rest = { ...fromGithub };
+    delete rest.installer;
+    return { ...rest, source: "github" };
+  }
+  return { ...fromGithub, source: "github" };
 }
 
 // The latest stable GitHub release, or null when GitHub is unreachable or answers oddly.

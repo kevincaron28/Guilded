@@ -952,7 +952,7 @@ export function createEngine(initialConfig, hooks = {}) {
   // One standings answer: written to the addon folder (unless unchanged), and what it says about
   // the bot (features, stored entries) remembered. `waitSeconds` long-polls.
   async function fetchStandings(epoch, options = {}) {
-    const result = await writeStandings({ ...config }, controller.signal, { etag: options.force ? null : etag, namesKey: writtenNames, waitSeconds: options.waitSeconds, lock: fileLock });
+    const result = await writeStandings({ ...config }, controller.signal, { etag: options.force ? null : etag, namesKey: writtenNames, waitSeconds: options.waitSeconds, lock: fileLock, ...(hooks.beforeStandingsWrite ? { beforeWrite: () => hooks.beforeStandingsWrite({ ...config }) } : {}) });
     if (!result.notModified && !result.unchanged) heartbeat.wrote();
     if (epoch !== generation) return result;
     state.standingsError = null;

@@ -1,6 +1,7 @@
 import { PermissionFlagsBits } from "discord.js";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { missingSetupPermissions, runSetupReminders, SETUP_REMINDER_AFTER_MS, setupWelcomeEmbed, welcomeNewServer } from "../src/services/setup-welcome.js";
+import { missingSetupPermissions, runSetupReminders, SETUP_REMINDER_AFTER_MS, setupWelcomeEmbed, WELCOME_JOIN_WINDOW_MS, welcomeNewServer } from "../src/services/setup-welcome.js";
 
 // A new server's first contact (owner, 4 December 2026): one welcome DM to its owner and the same text in the
 // system channel, then one reminder a day later if /setup is still not done, never more.
@@ -31,12 +32,13 @@ function fakeDb() {
   return { db: db as never, rows, state };
 }
 
-function fakeGuild(options: { locale?: string; system?: boolean; dmClosed?: boolean; permissions?: bigint[] } = {}) {
+function fakeGuild(options: { locale?: string; system?: boolean; dmClosed?: boolean; permissions?: bigint[]; joinedAt?: number | null } = {}) {
   const dm = vi.fn(async () => (options.dmClosed ? Promise.reject(Object.assign(new Error("Cannot send messages to this user"), { code: 50007 })) : {}));
   const post = vi.fn(async () => ({}));
   const granted = options.permissions ?? [PermissionFlagsBits.Administrator];
   const guild = {
     id: "900000000000000001", name: "DPS", ownerId: "owner-7", preferredLocale: options.locale ?? "en-US",
+    joinedTimestamp: options.joinedAt === undefined ? Date.now() : options.joinedAt,
     systemChannel: options.system === false ? null : { send: post },
     members: { me: { permissions: { has: (flag: bigint) => granted.includes(flag) } } },
     client: { users: { fetch: vi.fn(async () => ({ bot: false, send: dm })) } }
@@ -127,7 +129,7 @@ describe("the one reminder a day later", () => {
 
   it("waits a full day, then reminds once and never again", async () => {
     const { db } = fakeDb();
-    const { guild, dm } = fakeGuild();
+    const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS - 60_000))).toBe(0);
     expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(1);
@@ -139,7 +141,7 @@ describe("the one reminder a day later", () => {
 
   it("sends nothing when setup was done in the meantime", async () => {
     const { db, state, rows } = fakeDb();
-    const { guild, dm } = fakeGuild();
+    const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     state.setupDone = true;
     expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(0);
@@ -149,7 +151,7 @@ describe("the one reminder a day later", () => {
 
   it("sends nothing to a server waiting for approval or one the bot left", async () => {
     const { db } = fakeDb();
-    const { guild, dm } = fakeGuild();
+    const { guild, dm } = fakeGuild({ joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     expect(await runSetupReminders(db, clientWith(guild) as never, () => "blocked", later(SETUP_REMINDER_AFTER_MS))).toBe(0);
     const other = fakeDb();
@@ -160,10 +162,42 @@ describe("the one reminder a day later", () => {
 
   it("uses the system channel when the owner's DMs are closed", async () => {
     const { db } = fakeDb();
-    const { guild, post } = fakeGuild({ dmClosed: true });
+    const { guild, post } = fakeGuild({ dmClosed: true, joinedAt: joined.getTime() });
     await welcomeNewServer(db, guild as never, { dmOwner: true, now: joined });
     expect(await runSetupReminders(db, clientWith(guild) as never, () => "approved", later(SETUP_REMINDER_AFTER_MS))).toBe(1);
     expect(post).toHaveBeenCalledTimes(2);
     expect(description(post, 1).description).toContain("hasn't finished setting up");
+  });
+});
+
+// PR review, 4 December 2026: the servers the bot is already in when this ships (DPS, High Guard, Québec Gold,
+// K Caron Projects, ...) get nothing: no welcome, no reminder. Only a real join after the deploy is welcomed.
+describe("servers the bot was already in", () => {
+  it("are not welcomed, even when Discord replays them or they come back from an outage", async () => {
+    const { db, rows } = fakeDb();
+    const { guild, dm, post } = fakeGuild({ joinedAt: Date.now() - WELCOME_JOIN_WINDOW_MS - 60_000 });
+    expect(await welcomeNewServer(db, guild as never, { dmOwner: true })).toBe("joined-before");
+    const unknown = fakeGuild({ joinedAt: null });
+    expect(await welcomeNewServer(db, unknown.guild as never, { dmOwner: true })).toBe("joined-before");
+    expect(dm).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(unknown.dm).not.toHaveBeenCalled();
+    expect(rows.size).toBe(0);
+  });
+
+  it("never get a reminder: the sweep reads only rows written by a welcome", async () => {
+    const { db } = fakeDb();
+    const { guild, dm, post } = fakeGuild({ joinedAt: Date.now() - 30 * SETUP_REMINDER_AFTER_MS });
+    await welcomeNewServer(db, guild as never, { dmOwner: true });
+    const client = { guilds: { cache: new Map([[guild.id, guild]]) } };
+    expect(await runSetupReminders(db, client as never, () => "approved", new Date(Date.now() + 10 * SETUP_REMINDER_AFTER_MS))).toBe(0);
+    expect(dm).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("are seeded as welcomed and reminded by the migration", () => {
+    const sql = readFileSync("prisma/migrations/20270402110000_setup_welcome/migration.sql", "utf8");
+    expect(sql).toMatch(/INSERT INTO "SetupWelcome"[\s\S]*SELECT DISTINCT "discordId", CURRENT_TIMESTAMP, false, CURRENT_TIMESTAMP FROM "Guild"/);
+    expect(sql).toContain("ON CONFLICT (\"discordGuildId\") DO NOTHING");
   });
 });

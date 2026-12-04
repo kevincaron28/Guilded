@@ -8,3 +8,9 @@ CREATE TABLE "SetupWelcome" (
 );
 
 CREATE INDEX "SetupWelcome_remindedAt_welcomedAt_idx" ON "SetupWelcome"("remindedAt", "welcomedAt");
+
+-- Every server the bot already knows counts as welcomed and reminded, so the first deploy sends them nothing
+-- (only a real join after the deploy is welcomed; setup-welcome.ts also skips servers joined over an hour ago).
+INSERT INTO "SetupWelcome" ("discordGuildId", "welcomedAt", "dmDelivered", "remindedAt")
+SELECT DISTINCT "discordId", CURRENT_TIMESTAMP, false, CURRENT_TIMESTAMP FROM "Guild"
+ON CONFLICT ("discordGuildId") DO NOTHING;

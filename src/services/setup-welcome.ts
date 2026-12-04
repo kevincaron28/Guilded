@@ -11,6 +11,8 @@ import type { Lang } from "../i18n.js";
 export const ADDON_URL = "https://www.curseforge.com/wow/addons/guilded";
 export const STORE_URL = "https://apps.microsoft.com/detail/9N680XX3QFL9";
 export const START_URL = "https://guildedwow.com/start/";
+/** Only a server the bot joined this recently is welcomed: the servers it was already in before this feature never are. */
+export const WELCOME_JOIN_WINDOW_MS = 60 * 60_000;
 /** The reminder waits this long after the welcome. */
 export const SETUP_REMINDER_AFTER_MS = 24 * 3_600_000;
 
@@ -117,7 +119,13 @@ async function postInSystemChannel(guild: Guild, embed: EmbedBuilder): Promise<b
   return channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).then(() => true, () => false);
 }
 
-export type WelcomeOutcome = "setup-done" | "already-welcomed" | "sent";
+export type WelcomeOutcome = "joined-before" | "setup-done" | "already-welcomed" | "sent";
+
+/** The bot joined this server in the last hour (Discord's join time for the bot). An unknown join time counts as old. */
+export function joinedRecently(guild: Pick<Guild, "joinedTimestamp">, now: Date): boolean {
+  const joined = guild.joinedTimestamp;
+  return typeof joined === "number" && joined > 0 && now.getTime() - joined <= WELCOME_JOIN_WINDOW_MS;
+}
 
 /**
  * The bot joined `guild` (or it was approved): the welcome, once per server. `dmOwner: false` when the owner
@@ -125,9 +133,13 @@ export type WelcomeOutcome = "setup-done" | "already-welcomed" | "sent";
  * reminder still follow.
  */
 export async function welcomeNewServer(db: Db, guild: Guild, options: { dmOwner: boolean; lite?: boolean; now?: Date }): Promise<WelcomeOutcome> {
+  const now = options.now ?? new Date();
+  // Servers the bot was already in (they have no SetupWelcome row on the first deploy) never get a welcome or a
+  // reminder: no row is written for them, and the reminder sweep only reads rows.
+  if (!joinedRecently(guild, now)) return "joined-before";
   if (await setupDone(db, guild.id)) return "setup-done";
   try {
-    await db.setupWelcome.create({ data: { discordGuildId: guild.id, welcomedAt: options.now ?? new Date() } });
+    await db.setupWelcome.create({ data: { discordGuildId: guild.id, welcomedAt: now } });
   } catch (error) {
     if ((error as { code?: string } | null)?.code === "P2002") return "already-welcomed";
     throw error;

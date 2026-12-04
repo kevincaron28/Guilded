@@ -11,5 +11,5 @@
 <li>Rien d’autre ne change : toutes les fonctions de Guilded restent gratuites pour tout le monde, et un pourboire n’achète ni priorité ni approbation.</li>
 <li>Les publicités n’ont jamais de bouton de fermeture : c’est la règle de Google. Cette page est la façon de les retirer.</li>
 <li>Vous déconnecter du site ramène les publicités dans ce navigateur jusqu’à votre prochaine connexion.</li>
-<li>Des questions ? Demandez dans la <a href="https://discord.gg/YjzFwtP64V">communauté de soutien Guilded</a>. <a href="/docs/PRIVACY?lang=fr#publicit%C3%A9-et-t%C3%A9moins">Publicité et témoins</a>.</li>
+<li>Des questions ? Demandez dans la <a href="https://discord.gg/YjzFwtP64V">communauté de soutien Guilded</a>. <a href="/docs/PRIVACY.html?lang=fr#publicit%C3%A9-et-t%C3%A9moins">Publicité et témoins</a>.</li>
 </ul>

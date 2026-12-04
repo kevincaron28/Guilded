@@ -11,5 +11,5 @@
 <li>Nothing else changes: every Guilded feature stays free for everyone, and a tip never buys priority or approval.</li>
 <li>Ads never have a close button: that is Google's rule. This page is the way to turn them off.</li>
 <li>Signing out of the website brings ads back in that browser until you sign in again.</li>
-<li>Questions? Ask in the <a href="https://discord.gg/YjzFwtP64V">Guilded support community</a>. <a href="/docs/PRIVACY#advertising-and-cookies">Advertising and cookies</a>.</li>
+<li>Questions? Ask in the <a href="https://discord.gg/YjzFwtP64V">Guilded support community</a>. <a href="/docs/PRIVACY.html#advertising-and-cookies">Advertising and cookies</a>.</li>
 </ul>

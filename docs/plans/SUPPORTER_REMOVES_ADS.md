@@ -37,7 +37,7 @@ these repos and have no accounts: no supporter option planned; rules 1 to 4 stil
 
 ## What was built here (Guilded website)
 
-- `Supporter` table (migration `20270401140000_supporter`): Discord user id, source (`owner`, later `kofi` or `play`),
+- `Supporter` table (migration `20270402120000_supporter`): Discord user id, source (`owner`, later `kofi` or `play`),
   payment reference, private note, end date (`until`, empty = no end), who added it.
 - `/guilded-console supporter action:add|remove|list user|id days note` (owner only, home console server, ephemeral).
   No new top-level command.

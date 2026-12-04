@@ -11,7 +11,7 @@ Real-client checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.
 - Backups of your Guilded saved files: before every addon update, before the standings file is written and once a day while WoW is closed. Advanced lists them with their date and size; Restore works while WoW is closed and keeps a copy of the current files first, so it can be undone.
 - A PC with no Discord sign-in now has its world PvP, guild duels and milestones counted, for its own characters.
 - Raid kills carry the group's class and role counts.
-- The companion can check a signature on the website's release list and refuses a wrong one. Releases are not signed yet, so nothing changes for members today.
+- The companion checks the owner's signature on the website's release list and refuses a wrong one. This release is signed; an unsigned list is still accepted for now.
 
 ## Addon
 

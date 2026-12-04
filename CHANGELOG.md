@@ -11,7 +11,7 @@ Companion (#1372, #1373, #1375):
 - Backups of each synced account's Guilded saved files: before every addon update, before the standings file is written (at most hourly) and daily while WoW is closed. The last day, 7 daily and a month of weekly copies are kept. The Advanced view lists them with date and size; Restore works only while WoW is closed and keeps a copy of the current files first.
 - A PC with no Discord sign-in now gets its world PvP, PvP map events, guild duels and milestones counted, like a signed-in one, for its own reported characters.
 - Raid kills carry the group's class and role counts.
-- The companion can check an Ed25519 signature on the website's release feed and refuses a wrong one. Releases are not signed yet: an unsigned release is accepted and logged, as before.
+- The companion carries the owner's release key (78a54941ce4398df) and checks the Ed25519 signature on the website's release feed: a wrong signature is refused. The 9.5.12 feed is signed; an unsigned one is still accepted and logged until enforcement is turned on.
 
 Bot, website and phone app (already live on 775d7b24). Migrations 20270331090000 to 20270403100000:
 - One raid board per raid: guilds ranked by bosses killed, then the first full clear, with each boss's kill time, fight length and group (#1373).

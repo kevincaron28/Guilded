@@ -33,7 +33,7 @@ protection now answers only the Worker. That false alarm is removed.
 
 ### Owner steps for the full fix (about 10 minutes, after the next bot deployment)
 
-1. **Cloudflare DNS** for `kcaron.top`: add an **A** record, name `bot`, IPv4 `168.138.70.194`,
+1. **Cloudflare DNS** for `kcaron.top`: add an **A** record, name `bot`, IPv4 `168.138.70.194` (the A1 server `148.116.77.196` since 4 December 2026),
    proxy status **DNS only** (grey cloud), so Caddy can get its own certificate.
 2. **On the Oracle server**, once the deployment has installed the new Caddyfile:
 

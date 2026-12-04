@@ -45,6 +45,37 @@ This only works if every release carries an asset with that exact name. `scripts
 - **Visible failures.** A failed download, size or SHA-256 check, or install shows one line in the companion window: "Update failed — retrying at HH:MM" (the next check, every 4 hours; or the end of an install back-off), with a Try again button. A checked update that waits for WoW to close shows "Update ready — installs when WoW closes". Both clear by themselves after the next good step.
 - **`x-sha256` on downloads.** The companion already rejects a download whose `x-sha256` response header differs from the feed's hash, before reading the body. `worker/index.mjs` now passes that header through from the origin. The origin (Caddy `file_server` on Oracle, `/var/lib/guilded/downloads/`) must send it: see `docs/DOWNLOADS_RELIABILITY.md`. Until it does, nothing changes (the header is optional).
 
+## Signed releases (9.5.12)
+
+`site/releases.json` carries `guilded.signature`, an Ed25519 signature (`{ "alg": "ed25519", "keyId", "value" }`) over exactly the fields the companion installs from: `companionDirect.version`, `.size` and `.sha256`, and every `addonZips` name and SHA-256 (the message is built by `signedMessage()` in `companion-app/release-signature.cjs`). CurseForge links, Store versions and the other blocks are not signed, so they can be edited without signing again. The companion carries the owner's public key (`companion-app/release-keys.cjs`) and checks the signature before it trusts a checksum; the downloaded installer or zip must then match that checksum.
+
+- **Wrong signature** (a listed key, a signature that does not match): always refused. The website installer is not used; an addon install stops before downloading anything.
+- **No signature, or one made with a key this build does not list:** accepted and written to `startup.log` (`... not signed: accepted (signatures are not required yet)`), exactly as before 9.5.12, until enforcement is on.
+- **Enforcement on** (`REQUIRE_RELEASE_SIGNATURE = true` in `release-keys.cjs`, or `"requireSignature": true` in the `guilded` block of releases.json; the feed can turn it on, never off): an unsigned release is refused, GitHub's own checksums (not signed) are no longer used, and the update is shown with the download page only. Enforcement needs at least one key in the build; without one it stays off, so a mistake cannot lock every member out.
+
+### The owner's key (once)
+
+1. Make the key pair **outside the repository**: `node scripts/release-sign.mjs keygen --out "%USERPROFILE%\.guilded-release"`. It writes `guilded-release-ed25519.pem` (PKCS#8, never overwritten) and refuses any folder inside the repository. Keep that file only on your PC, plus one copy in your password manager or on an offline USB key. Losing it means shipping a companion with a new public key before releases can be signed again; anyone who has it can sign a release members will install.
+   (Equivalent without the script: `openssl genpkey -algorithm ed25519 -out guilded-release-ed25519.pem`; the raw public key is the last 32 bytes of `openssl pkey -in guilded-release-ed25519.pem -pubout -outform DER`, in base64.)
+2. Paste the line it prints (`{ id: "...", publicKey: "..." }`) into `RELEASE_PUBLIC_KEYS` in `companion-app/release-keys.cjs`, merge, and ship that companion. Only companions from that release on can check signatures.
+3. Set `GUILDED_RELEASE_SIGNING_KEY` to the `.pem` path in your own shell or user environment (never in `.env.local` or any file in the repository).
+
+### Every release
+
+After step 2 of "What each release must do" (the new `companionDirect` and `addonZips` checksums are in `site/releases.json`), run `npm run release:sign` and commit the file with the pointer change. It signs only those fields, checks the result against the keys in `release-keys.cjs` and exits 1 if the key is not listed there. `npm run release:verify-signature` checks the file (add `-- --require` to fail on a missing signature); `scripts/verify-release-artifacts.mjs` and `tests/companion-release-signature.test.ts` fail on a wrong one. Any later edit of a checksum needs `release:sign` again.
+
+### Turning enforcement on
+
+After at least one release with your key in `release-keys.cjs` has reached most members and every `site/releases.json` since then is signed: either add `"requireSignature": true` to the `guilded` block of releases.json (takes effect at the next update check, no release needed), or set `REQUIRE_RELEASE_SIGNATURE = true` in `release-keys.cjs` for the next build. Companions older than the key-carrying release never check signatures.
+
+### Key rotation
+
+Add the new public key to `RELEASE_PUBLIC_KEYS` beside the old one, ship that companion, then sign with the new key. Remove the old key a few releases later.
+
+## Backups of the member's saved data (9.5.12)
+
+`companion-app/saved-backups.cjs` keeps gzip copies of every `Guilded*.lua` in each synced account's `WTF\Account\<account>\SavedVariables` under the companion's data folder (`%APPDATA%\Guilded Companionackups\<account>-<hash>\<time>-<reason>\`; the Store build uses its own data folder). A copy is taken before every addon update, before Standings.lua or Accepted.lua is replaced (at most once an hour), and once a day while WoW is surely closed; identical bytes are never copied twice. Kept: every copy of the last 24 hours (at most 30), the newest of each of the last 7 days, the newest of each week for a month, and always the newest one. Advanced, "Backups of your saved data", lists them with date and size; Restore works only while WoW is closed, copies the current files first ("Before a restore") so it can be undone, checks each file's SHA-256 before writing, and replaces files through a temporary file. Reset this companion removes the backups with the rest of the data folder.
+
 ## Getting existing 8.4.6 direct installs onto auto-updates
 
 8.4.6 and earlier only update when the member presses "Update now". They need one last manual update to the first release that contains this updater; from then on it is automatic.

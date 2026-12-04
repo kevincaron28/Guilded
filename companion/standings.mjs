@@ -162,6 +162,7 @@ export async function writeStandings(config, signal, options = {}) {
       let same = false;
       try { same = await readFile(accepted, "utf8") === receipts; } catch { /* first write */ }
       if (!same) {
+        await beforeWrite(options);
         const temporary = `${accepted}.${process.pid}.tmp`;
         try { await writeFile(temporary, receipts, "utf8"); signal?.throwIfAborted(); await rename(temporary, accepted); }
         finally { await rm(temporary, { force: true }); }
@@ -178,6 +179,7 @@ export async function writeStandings(config, signal, options = {}) {
   } catch { /* Missing file: restore it and report the repair. */ }
   signal?.throwIfAborted();
   if (!unchanged) {
+    await beforeWrite(options);
     const temporary = `${path}.${process.pid}.tmp`;
     try { await writeFile(temporary, text, "utf8"); signal?.throwIfAborted(); await rename(temporary, path); }
     finally { await rm(temporary, { force: true }); }
@@ -190,6 +192,13 @@ export async function writeStandings(config, signal, options = {}) {
   }
   return { notModified: false, etag, body, path, dataPath, text, count: body.standings.length, unchanged, refreshOnly, botVersion: body.botVersion, namesKey };
   });
+}
+
+// `options.beforeWrite` (9.5.12): the desktop companion copies the member's Guilded saved files before a generated file is
+// replaced (companion-app/saved-backups.cjs). A failing copy never stops the standings.
+async function beforeWrite(options) {
+  if (typeof options?.beforeWrite !== "function") return;
+  try { await options.beforeWrite(); } catch { /* the backup reports its own failure */ }
 }
 
 // True when the addon's Standings.lua still holds `text` (an addon update replaces it with the

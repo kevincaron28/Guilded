@@ -635,6 +635,8 @@ function checkWowRunning() {
     }
     // A pending addon update is tried at every look while WoW is surely closed (not only at the moment it exits).
     void addonUpdater().tick();
+    // The daily copy of the saved files, only while WoW is surely closed (it may be writing them while it runs).
+    if (!error && !running) void maybeDailyBackup();
   });
 }
 // 4 seconds while an addon update waits for WoW to close (a client closed and reopened inside 20 seconds used to be missed),
@@ -966,7 +968,9 @@ app.whenReady().then(async () => {
     engine = engineModules.createProfileEngine(config, {
       profileConfig: (id, current) => ({ ...current, poeJournalFile: path.join(app.getPath("userData"), id === "default" ? "poe-journal.json" : `poe-journal-${id}.json`) }),
       onLog: (entry) => pushLog(entry),
-      onState
+      onState,
+      // A copy of the member's saved files before Standings.lua (or Accepted.lua) is replaced, at most once an hour.
+      beforeStandingsWrite: (engineConfig) => backupSavedData("standings", { folders: backupFolders(engineConfig), minIntervalMs: savedBackups().STANDINGS_INTERVAL_MS })
     });
     await refreshAutostart();
     restartedQuietly = readRestartMarker();
@@ -1479,6 +1483,88 @@ registerIpc("copy-problem-report", () => {
 // Downloads this release's Forever zip, checks it against the release's SHA256SUMS, refuses while
 // WoW runs, backs up an existing Guilded folder and puts the new one in AddOns.
 let addonInstalling = false;
+
+// Backups of the member's Guilded saved files (9.5.12, saved-backups.cjs): before every addon update, before Standings.lua is
+// written, once a day while WoW is closed, and before a Restore. Kept under the companion's data folder (userData\backups).
+const savedBackups = () => require("./saved-backups.cjs");
+const backupsRoot = () => savedBackups().backupRoot(app.getPath("userData"));
+// The SavedVariables folder of every WoW account this connection syncs (one per account, no repeats).
+function backupFolders(source = config) {
+  if (!source || source.wowEnabled === false || !source.watchFile) return [];
+  let files = [source.watchFile];
+  try { if (typeof engineModules?.accountFiles === "function") files = engineModules.accountFiles(source); } catch { /* the watched file alone */ }
+  const folders = new Map();
+  for (const file of files) { const folder = savedBackups().savedFolderOf(file); if (folder) folders.set(folder.toLowerCase(), folder); }
+  return [...folders.values()];
+}
+function backupLine(text) { try { runLog().raw(`${new Date().toISOString()} backup ${text}`); } catch { /* diagnostics only */ } }
+// Never throws: a failed copy is said in Activity and the work that asked for it goes on (only a Restore needs its copy).
+async function backupSavedData(reason, { folders = backupFolders(), minIntervalMs = 0 } = {}) {
+  const results = [];
+  for (const folder of folders) {
+    try {
+      const result = await savedBackups().createBackup({ root: backupsRoot(), folder, reason, minIntervalMs });
+      backupLine(result.created ? `${reason}: ${result.files} file(s) of ${savedBackups().accountLabel(folder)} copied as ${result.id}` : `${reason}: skipped (${result.skipped})`);
+      results.push(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      backupLine(`${reason}: failed: ${message}`);
+      pushLog({ time: new Date().toISOString(), level: "warn", message: E("Could not back up your Guilded saved data: {0}", message) });
+      results.push({ created: false, error: message });
+    }
+  }
+  return results;
+}
+let dailyBackupLook = 0, dailyBackupBusy = false;
+async function maybeDailyBackup(now = Date.now()) {
+  if (dailyBackupBusy || now - dailyBackupLook < 30 * 60_000) return;
+  dailyBackupBusy = true;
+  dailyBackupLook = now;
+  try {
+    for (const folder of backupFolders()) {
+      if (await savedBackups().dailyBackupDue({ root: backupsRoot(), folder })) await backupSavedData("daily", { folders: [folder] });
+    }
+  } catch { /* tried again at a later look */ } finally { dailyBackupBusy = false; }
+}
+// Advanced, "Backups of your saved data": every synced account's copies, newest first.
+registerIpc("list-backups", async () => {
+  const wowOpen = process.platform === "win32" ? await wowIsRunning() : false;
+  const accounts = [];
+  for (const folder of backupFolders()) {
+    const backups = await savedBackups().listBackups({ root: backupsRoot(), folder }).catch(() => []);
+    accounts.push({ key: savedBackups().folderKey(folder), account: savedBackups().accountLabel(folder), backups: backups.map(({ id, at, reason, size }) => ({ id, at, reason, size })) });
+  }
+  return { wowRunning: wowOpen, accounts };
+});
+registerIpc("backup-now", async () => {
+  const folders = backupFolders();
+  if (!folders.length) return { ok: false, message: T("Choose your WoW folder first (Advanced).") };
+  const results = await backupSavedData("manual", { folders });
+  if (results.some((result) => result.error)) return { ok: false, message: T("Could not back up your Guilded saved data: {0}", results.find((result) => result.error).error) };
+  if (results.every((result) => result.skipped === "no-files")) return { ok: false, message: T("There is no Guilded saved data to back up yet. Log in to WoW once with the addon on.") };
+  return { ok: true, message: results.some((result) => result.created) ? T("Backup made.") : T("Your saved data has not changed since the last backup.") };
+});
+// One click restores a copy, only while WoW is closed. The current files are copied first, so the Restore can be undone.
+registerIpc("restore-backup", async (_event, { key, id }) => {
+  const folder = backupFolders().find((entry) => savedBackups().folderKey(entry) === key);
+  if (!folder) return { ok: false, message: T("This backup was not found.") };
+  const running = process.platform === "win32" ? await wowIsRunning() : false;
+  if (running) return { ok: false, wowRunning: true, message: T("Close World of Warcraft first, then press Restore again.") };
+  try {
+    const result = await savedBackups().restoreBackup({ root: backupsRoot(), folder, id, wowRunning: running });
+    backupLine(`restored ${id} (${result.restored} file(s)); undo copy ${result.undoId ?? "none (no files before)"}`);
+    pushLog({ time: new Date().toISOString(), level: "ok", message: E("Guilded saved data of {0} restored from a backup ({1} file(s)). The data from before the restore was backed up too.", savedBackups().accountLabel(folder), result.restored) });
+    setTimeout(() => void refreshSavedFile(), 500);
+    return { ok: true, message: T("Restored. Your data from just before was backed up too: restore that copy to undo.") };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    backupLine(`restore of ${id} failed: ${message}`);
+    if (error?.code === "wow-running") return { ok: false, wowRunning: true, message: T("Close World of Warcraft first, then press Restore again.") };
+    if (error?.code === "damaged") return { ok: false, message: T("This backup is damaged and was not restored.") };
+    if (error?.code === "not-found") return { ok: false, message: T("This backup was not found.") };
+    return { ok: false, message: T("The backup could not be restored: {0}", message) };
+  }
+});
 // Throws with the reason; the IPC, Repair and the automatic update word it their own way.
 async function installAddonNow({ refresh = true, force = false } = {}) {
   if (addonInstalling) throw new Error(T("The addon is already being installed."));
@@ -1488,7 +1574,8 @@ async function installAddonNow({ refresh = true, force = false } = {}) {
     const disk = checkDisk();
     if (!disk.ok) throw new Error(lowDiskMessage(disk));
     const running = process.platform === "win32" ? await wowIsRunning() : false;
-    const result = await addonInstallerModule().installAddon({ addon: savedFile?.addon, companionVersion: app.getVersion(), wowRunning: running, force });
+    const result = await addonInstallerModule().installAddon({ addon: savedFile?.addon, companionVersion: app.getVersion(), wowRunning: running, force,
+      beforeInstall: () => backupSavedData("addon-update"), report: (text) => updateLine(text) });
     pushLog({ time: new Date().toISOString(), level: "info", message: result.backup ? E("Guilded addon {0} installed in {1}. The previous Guilded folder was moved to {2}.", result.version, result.folder, result.backup) : E("Guilded addon {0} installed in {1}.", result.version, result.folder) });
     // Every other installed Guilded addon (GuildedDungeons) goes with it; a failing one is said, never silent.
     for (const extra of (result.updated ?? []).filter((entry) => entry.name !== "Guilded")) pushLog({ time: new Date().toISOString(), level: "info", message: E("Also installed {0} {1} in {2}.", extra.name, result.version, extra.folder) });

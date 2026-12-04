@@ -124,6 +124,8 @@ export function createGuildService(database: PrismaClient) {
       baseGp?: number;
       raidReminderMinutes?: number;
       raidNudge?: boolean;
+      raidRemindMe?: boolean;
+      raidClassRole?: boolean;
       epCompletionBonus?: number;
       notifyChannelId?: string | null;
       dungeonChannelId?: string | null;

@@ -13,6 +13,7 @@ import { createCoreApplicationChannel } from "../services/core-channels.js";
 import { syncCoreRoster } from "../services/raid-core.js";
 import { officerId, officerModalId, parseOfficerId, parseOfficerModalId, type OfficerAction } from "../services/officer-buttons.js";
 import { guildService } from "./context.js";
+import { notSignedText, notSignedYet } from "../services/raid-signup-extras.js";
 import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
 
 // Officer buttons on the raid signup post and on a core's roster post (see services/officer-buttons.ts).
@@ -105,7 +106,8 @@ function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signups
     locked
       ? button(officerId("raid", raid.id, "unlock"), pick(lang, "Unlock signups", "Déverrouiller"))
       : button(officerId("raid", raid.id, "lock"), pick(lang, "Lock signups", "Verrouiller")),
-    button(officerId("raid", raid.id, "cancel"), pick(lang, "Cancel raid", "Annuler le raid"), ButtonStyle.Danger)
+    button(officerId("raid", raid.id, "cancel"), pick(lang, "Cancel raid", "Annuler le raid"), ButtonStyle.Danger),
+    button(officerId("raid", raid.id, "missing"), pick(lang, "Not signed yet", "Pas encore inscrits"))
   )];
 }
 
@@ -204,6 +206,10 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
         await interaction.editReply({ content: `${locking ? "🔒" : "🔓"} **${raid.title}** · ${locking ? pick(lang, "signups locked", "inscriptions verrouillées") : pick(lang, "signups unlocked", "inscriptions déverrouillées")}`, components: [] });
         return;
       }
+      case "missing":
+        // Read-only: who of the raid's core has not answered (mentions shown, nobody pinged).
+        await interaction.reply({ content: notSignedText(lang, await notSignedYet(deps.db, raid.id, guildId)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        return;
       default:
         await reply(interaction, missing);
         return;

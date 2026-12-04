@@ -492,6 +492,10 @@ model Member {
   // The class picked on a raid sign-up by a member with no saved character (never a Character row: it has no name or
   // realm). Used only for their sign-ups while they have none.
   signupClass String?
+  // The raid role (tank, healer, DPS) last picked on a raid sign-up by a member with no saved character; with a
+  // character it is kept on Character.raidRole. The default for their next sign-up (Maybe, Class & role).
+  signupRole RaidRole?
+  raidDmReminders RaidDmReminder[]
   mapSightings GuildMapSighting[]
   helpCalls GuildHelpCall[]
   achievements MemberAchievement[]
@@ -574,6 +578,8 @@ model Character {
   displayName        String?
   realm              String
   className          String
+  // The raid role last picked on a raid sign-up with this character: the default for the next raid.
+  raidRole           RaidRole?
   spec               String?
   level              Int?
   isMain             Boolean                      @default(false)
@@ -965,6 +971,10 @@ model GuildSettings {
   raidReminderMinutes      Int       @default(60)
   // The day before a raid, one message for those who have not answered or answered Maybe.
   raidNudge                Boolean   @default(true)
+  // The Remind me button on raid sign-up posts (a private message before the start). Officers turn it off.
+  raidRemindMe             Boolean   @default(true)
+  // The Class & role button on raid sign-up posts. Officers turn it off.
+  raidClassRole            Boolean   @default(true)
   // Extra EP proposed when every planned boss of a raid dies.
   epCompletionBonus        Int       @default(0)
   // Weekly guild report posted to the notify channel.
@@ -1339,6 +1349,7 @@ model Raid {
   guild           Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
   signups         RaidSignup[]
   mobileNudges    MobileRaidNudge[]
+  dmReminders     RaidDmReminder[]
   attendance      RaidAttendance[]
   notes           RaidNote[]
   reminderSentAt  DateTime?
@@ -1448,6 +1459,20 @@ model StarboardPost {
   guild              Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@index([guildId])
+}
+
+// A member's "Remind me" on a raid sign-up post: one private message before the start (the guild's raid reminder
+// time, 60 minutes when that is off). One per member per raid; a second click deletes it before it is sent.
+model RaidDmReminder {
+  raidId    String
+  memberId  String
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+  raid      Raid      @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  member    Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([raidId, memberId])
+  @@index([sentAt])
 }
 
 model RaidAttendance {

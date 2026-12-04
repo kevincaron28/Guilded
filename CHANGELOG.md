@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.5.13 — 4 December 2026
+
+Addon fixes from in-game testing and the first release with Guilded Duels. In-game checks: docs/V9_5_13_RELEASE_ACCEPTANCE.md.
+
+Addon (#1385, #1386, #1331):
+- Dungeons: no more "script ran too long" on characters with a long run history; the tracker does bounded work per event and `/guilded diag` names any event over 50 ms.
+- The Share in guild chat bar starts below the level-up and achievement banners, can be dragged out of combat and keeps its place; `/guilded cards reset` puts it back.
+- Guilded Duels: a new standalone addon with Guilded's duel tracking, result card and duel board.
+
+Companion (#1331):
+- Writes a marker for Guilded Duels so it knows the companion runs, also when installed alone.
+
+Bot (already live): runs on the Oracle A1 server since 4 December 2026 (#1384).
+
 ## 9.5.12 — 4 December 2026
 
 Published 4 December 2026 (GitHub v9.5.12, website download and installer). Addon and companion changes before the 9 December raid launch. In-game checks: docs/V9_5_12_RELEASE_ACCEPTANCE.md.

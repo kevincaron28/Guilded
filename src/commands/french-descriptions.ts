@@ -128,6 +128,8 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Hide or show your public pages or bank donations.": "Masquer ou afficher tes pages publiques ou tes dons à la banque.",
   "Action": "Action",
   "Your characters: link, set main, unlink.": "Tes personnages : lier, définir le principal, délier.",
+  "Redeem a supporter code: no ads": "Utiliser un code de soutien : aucune publicité",
+  "The code, GLD-XXXX-XXXX": "Le code, GLD-XXXX-XXXX",
   "Line from /guilded character or code from /guilded share": "Ligne de /guilded character ou code de /guilded share",
   "Set as your main (default: only if you have none)": "Définir comme ton principal (par défaut : seulement si tu n'en as pas)",
   "Guild ID to use, or default (empty: list)": "ID de guilde à utiliser, ou celle par défaut (vide : liste)",

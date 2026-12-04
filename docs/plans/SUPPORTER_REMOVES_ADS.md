@@ -50,6 +50,19 @@ these repos and have no accounts: no supporter option planned; rules 1 to 4 stil
 - The consent footer now reads **Cookie choices · Remove ads**; Remove ads leads to `/supporter/` (`/fr/supporter/`), an
   EN/FR page with no ads that explains the Ko-fi tip, the Discord name in the Ko-fi message, and signing in once per
   browser.
+- **Gift codes** (owner request, 4 December 2026), to hand to guildmates and friends or raffle on Discord:
+  - `/guilded-console supporter-codes action:make count:1-50 length:30 days|90 days|1 year|lifetime note:` replies once with
+    the codes as a `.txt` file; `dm-to:` (with `language:`) instead DMs one fresh code with a short thank-you line.
+    `action:list` shows each code's last 4, length, note, date made and who redeemed it when; `action:revoke code:` (the whole
+    code or its last 4) stops an unused code, or takes back a redeemed code's days (a lifetime code ends that support now).
+  - Codes look like `GLD-XXXX-XXXX` (no 0, O, 1 or I). The `SupporterCode` table keeps only an HMAC-SHA256 of each code
+    (secret `SUPPORTER_CODE_SECRET`, else `WEB_SESSION_SECRET`; changing it voids unused codes) and its last 4 characters.
+  - Anyone redeems with `/character supporter code:` in any server (a top-level `/supporter` would break the 26-command cap)
+    or the Redeem box on My Guilded (`/me/`, Account). Single use; the length stacks onto time left; lifetime wins.
+    5 failed tries per account per hour (Discord and website together, in memory), and the same "invalid or already used"
+    answer for a wrong code and a used one.
+  - The supporter mark is per Discord account, so it covers the website now and the phone app and companion when they read it
+    (phone: later step 2 below; the phone app has no Redeem box yet).
 - `recordSupporterPayment()` in `src/services/supporters.ts` is the placeholder a future payment webhook calls. It is
   not wired to any route.
 - `/delete-my-data` (`/character privacy action:delete`) also removes the supporter mark; the privacy page names the cookie.
@@ -82,5 +95,7 @@ next signed-in page view or within 30 days.
 - **AdMob**: publish the consent messages for each app (already owed), keep your phone as a test device.
 - **Marking supporters** until a webhook exists: when a Ko-fi tip arrives, run
   `/guilded-console supporter action:add user:<member> days:365 note:<Ko-fi date>` in the console server.
+- **Gift codes**: optionally set `SUPPORTER_CODE_SECRET` (32+ random characters) in the bot's `.env.local` before making
+  the first codes; without it codes use `WEB_SESSION_SECRET`. Never change the secret while unused codes are out.
 - **Deploy** (coordinator): bot (migration + command registration) and the Worker/site (the cookie check, footer link,
   `/supporter/` page). Nothing changes for visitors while `GUILDED_ADS` is off.

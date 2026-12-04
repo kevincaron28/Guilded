@@ -11,3 +11,21 @@ CREATE TABLE IF NOT EXISTS "Supporter" (
     "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "Supporter_pkey" PRIMARY KEY ("discordUserId")
 );
+
+-- Supporter gift codes: only an HMAC of each code and its last 4 characters, never the code itself.
+CREATE TABLE IF NOT EXISTS "SupporterCode" (
+    "id" TEXT NOT NULL,
+    "codeHash" TEXT NOT NULL,
+    "last4" TEXT NOT NULL,
+    "days" INTEGER,
+    "note" TEXT,
+    "createdBy" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "redeemedBy" TEXT,
+    "redeemedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+    CONSTRAINT "SupporterCode_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "SupporterCode_codeHash_key" ON "SupporterCode"("codeHash");
+CREATE INDEX IF NOT EXISTS "SupporterCode_last4_idx" ON "SupporterCode"("last4");
+CREATE INDEX IF NOT EXISTS "SupporterCode_redeemedBy_idx" ON "SupporterCode"("redeemedBy");

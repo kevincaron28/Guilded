@@ -118,6 +118,8 @@ import { announceOrderChanges, postCraftRequest } from "./commands/craft-board.j
 import { webAuthConfig } from "./services/web-auth.js";
 import { prismaWebStore } from "./services/web-store.js";
 import { prismaSupporterStore } from "./services/supporters.js";
+import { createSupporterWeb } from "./services/supporter-web.js";
+import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
 import { refreshSeasonCalendar } from "./services/season-calendar.js";
 import { createLeaderboardPages, guildDungeonSummary, prismaLeaderboardStore } from "./services/public-leaderboard.js";
@@ -423,14 +425,15 @@ export function createSiteApp(client?: Client) {
   });
   const devices = createDevicePages(prismaDeviceStore(prisma));
   const privacyWeb = createPrivacyWeb(prisma);
+  const supporterWeb = createSupporterWeb({ supporters: prismaSupporterStore(prisma), codes: supporterCodeTools(prisma) });
   const memberData = createMemberData(memberDataStore(prisma, guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member")));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route];
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
     meSection({ id: "characters", group: "overview", render: charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)) }),
     meSection({ id: "connections", group: "account", render: devices.meSection }),
     // The "hide my profile" switch lives with the member's data (one basic /me/ page keeps its three sections).
-    meSection({ id: "your-data", group: "account", render: async ctx => `${await memberData.meSection(ctx)}${await privacyWeb.meSection(ctx)}` })
+    meSection({ id: "your-data", group: "account", render: async ctx => `${await memberData.meSection(ctx)}${await privacyWeb.meSection(ctx)}${await supporterWeb.meSection(ctx)}` })
   ];
   return createWebApp({
     publicRaids: now => publicRaids(prisma, hostedPilot.allows, now),

@@ -13,7 +13,7 @@ export const NO_ADS_COOKIE = "__Host-guilded_noads";
 /** The cookie lasts as long as a sign-in (SESSION_DAYS) or until the support ends, whichever comes first. */
 export const NO_ADS_DAYS = 30;
 
-export type SupporterSource = "owner" | "kofi" | "play" | "other";
+export type SupporterSource = "owner" | "code" | "kofi" | "play" | "other";
 export interface SupporterRow { discordUserId: string; source: string; reference: string | null; note: string | null; until: Date | null; addedBy: string | null; createdAt: Date }
 
 export interface SupporterStore {
@@ -70,7 +70,7 @@ export function prismaSupporterStore(database: Pick<PrismaClient, "supporter">):
  * the supporter gave (Ko-fi lets the buyer leave a message; the supporter page asks for the Discord name), and calls this. Monthly
  * support passes the paid-through date as `until`; a one-time tip gives a fixed period. Only the provider's reference is stored.
  */
-export interface SupporterPayment { discordUserId: string; provider: Exclude<SupporterSource, "owner">; reference: string; until: Date | null }
+export interface SupporterPayment { discordUserId: string; provider: Exclude<SupporterSource, "owner" | "code">; reference: string; until: Date | null }
 export async function recordSupporterPayment(store: SupporterStore, payment: SupporterPayment): Promise<void> {
   if (!/^\d{17,20}$/.test(payment.discordUserId)) throw new Error("A Discord user id is required.");
   await store.upsert({ discordUserId: payment.discordUserId, source: payment.provider, reference: payment.reference.slice(0, 120), until: payment.until, addedBy: payment.provider });

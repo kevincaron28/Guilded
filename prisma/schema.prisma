@@ -2577,6 +2577,24 @@ model Supporter {
   updatedAt     DateTime  @updatedAt
 }
 
+/// A supporter gift code (services/supporter-codes.ts). Only an HMAC of the code and its last 4 characters are kept, never the
+/// code. `days` null = lifetime. Single use: `redeemedBy` is the Discord account that redeemed it.
+model SupporterCode {
+  id         String    @id @default(cuid())
+  codeHash   String    @unique
+  last4      String
+  days       Int?
+  note       String?
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  redeemedBy String?
+  redeemedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([last4])
+  @@index([redeemedBy])
+}
+
 /// A guild bank log name an officer hid in one server (/officer bank hide-donor), for donors who are not linked to Discord.
 /// `nameKey` is the bank log's actor name trimmed, NFC and lower case.
 model BankDonorHidden {

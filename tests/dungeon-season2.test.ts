@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validBracketedRules } from "../src/services/dungeon-november-rules.js";
 import { observeSeason } from "../src/services/dungeon-season-observations.js";
 import { proposeTarget, season2Proposal, TARGET_POLICY } from "../src/services/dungeon-season2.js";
+import { addedRouteObservations } from "../src/services/dungeon-season2-admin.js";
 import { publicRules, readRuleSnapshot, snapshotRules, type ScoreRun } from "../src/services/public-score.js";
 
 // Observation only: Season 1 keeps its frozen rules; Season 2 is a proposal computed from what it saw.
@@ -98,5 +99,29 @@ describe("Season 2 proposal", () => {
     expect(snapshotRules(s2, start, true).rules.evidencePolicy).toBe("current-v2");
     expect(readRuleSnapshot(snapshotRules(s2, start, true))).not.toBeNull();
     expect(snapshotRules(publicRules(), start).rules.evidencePolicy).toBe("current-v1");
+  });
+});
+
+describe("Season 2 endgame targets from Season 1's clears (owner decision, 4 December 2026)", () => {
+  const start = new Date("2026-12-09T23:00:00Z");
+  const maraudon = Array.from({ length: 25 }, (_, i) => run({ crew: i % 6, day: Math.floor(i / 6), durationSec: 2400, levels: 50, instanceId: 349 }));
+  const loaded = { window: { name: "Season 1", start: FROM, end: null }, rules, observations: observeSeason(maraudon, rules, FROM, null), runs: maraudon } as never;
+
+  it("observes clears of a route Season 1 could not rate under the proposed Season 2 routes", () => {
+    const added = addedRouteObservations(loaded, start);
+    expect(added.map(r => r.key)).toContain("349");
+    expect(added.find(r => r.key === "349")).toMatchObject({ count: 25, independentMedian: 2400, ready: true });
+    expect(added.some(r => rules.routes.some(base => base.dungeonKey === r.key))).toBe(false);
+  });
+  it("gives that route a measured target instead of its design guess, and leaves routes without clears on the design target", () => {
+    const { rules: s2, rows } = season2Proposal(rules, addedRouteObservations(loaded, start), start);
+    expect(validBracketedRules(s2)).toBe(true);
+    expect(rows.find(r => r.key === "349")).toMatchObject({ added: true, basis: "measured", targetSec: 2400, previousSec: 3000 });
+    expect(s2.targets["349"]).toBe(2400);
+    expect(s2.catalog.find(d => d.dungeonKey === "349")).toMatchObject({ provisional: false });
+    expect(rows.find(r => r.key === "230")).toMatchObject({ added: true, basis: "carried", samples: 0, targetSec: 4200 });
+  });
+  it("has nothing to add without the window's runs", () => {
+    expect(addedRouteObservations({ ...(loaded as object), runs: undefined } as never, start)).toEqual([]);
   });
 });

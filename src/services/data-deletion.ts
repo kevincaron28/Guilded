@@ -178,7 +178,7 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.character.deleteMany({ where: { detachedFromMemberId: { in: memberIds }, detachedAt: { not: null } } });
     for (const { id } of members) {
       // The id keeps the (guildId, discordUserId) pair unique and can never match a real Discord account.
-      await tx.member.update({ where: { id }, data: { discordUserId: `deleted-${id}`, displayName: DELETED_MEMBER_NAME, status: "LEFT", signupClass: null } });
+      await tx.member.update({ where: { id }, data: { discordUserId: `deleted-${id}`, displayName: DELETED_MEMBER_NAME, status: "LEFT", signupClass: null, signupRole: null } });
     }
     return { members: members.length, characters: characters.count, account: account.count > 0 };
   });

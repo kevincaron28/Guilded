@@ -33,7 +33,8 @@ local SIDEBAR_WIDTH = 160
 local CONTENT_X = SIDEBAR_WIDTH + 26
 -- 576: what a scrolled page really shows (the scroll frame ends 28 px from the right edge); 582 ran 6 px under it and cut text off.
 local PAGE_WIDTH = PANEL_WIDTH - CONTENT_X - 28
-local ATTUNEMENT_PRESETS = { "Barrow Deeps", "Hyjal Summit", "Onyxia's Lair" }
+-- Only Onyxia's Lair needs an attunement (the Drakefire Amulet); Barrow Deeps and Hyjal Summit have none (Blizzard, 20 October 2026).
+local ATTUNEMENT_PRESETS = { "Onyxia's Lair" }
 
 local button, panel
 

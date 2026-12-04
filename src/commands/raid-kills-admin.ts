@@ -3,7 +3,7 @@ import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { postToLogChannel } from "../services/housekeeping.js";
-import { approveRaidBoss, killCode, raidKillLine, recentRaidKills, setRaidKillVoid, unknownRaidBosses, type VoidResult } from "../services/raid-progress.js";
+import { approveRaidBoss, killCode, RAID_NAME_HINTS, raidKillLine, recentRaidKills, setRaidKillVoid, unknownRaidBosses, type VoidResult } from "../services/raid-progress.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { botOwnerId } from "./owner-season.js";
 
@@ -105,7 +105,10 @@ export async function executeOwnerRaidKills(interaction: ChatInputCommandInterac
     const rows = await unknownRaidBosses(prisma);
     await answer(rows.length
       ? ["Bosses killed by members that the public board does not show yet (approve each real one with its ids):",
-        ...rows.slice(0, 25).map((row) => `[${row.instanceId}:${row.encounterId}] ${row.bossName} · ${row.instanceName} · ${row.guilds} guild(s)`)].join("\n")
+        ...rows.slice(0, 25).map((row) => {
+          const hint = RAID_NAME_HINTS[row.instanceId]?.bosses[row.encounterId];
+          return `[${row.instanceId}:${row.encounterId}] ${row.bossName} · ${row.instanceName} · ${row.guilds} guild(s)${hint ? ` · known as ${hint} (approve without names uses it)` : ""}`;
+        })].join("\n")
       : "Every boss killed by members is known.");
     return;
   }
@@ -113,8 +116,10 @@ export async function executeOwnerRaidKills(interaction: ChatInputCommandInterac
     const instanceId = interaction.options.getInteger("instance", true);
     const encounterId = interaction.options.getInteger("boss", true);
     const remove = interaction.options.getBoolean("remove") === true;
-    const instanceName = interaction.options.getString("raid-name") ?? "";
-    const bossName = interaction.options.getString("boss-name") ?? "";
+    // A raid whose ids are partly known (RAID_NAME_HINTS: Hyjal Summit) gives the names when none is typed.
+    const hint = RAID_NAME_HINTS[instanceId];
+    const instanceName = interaction.options.getString("raid-name") ?? hint?.name ?? "";
+    const bossName = interaction.options.getString("boss-name") ?? hint?.bosses[encounterId] ?? "";
     if (!remove && (!instanceName.trim() || !bossName.trim())) { await answer("Give the raid name and the boss name the public board shows."); return; }
     const done = await approveRaidBoss(prisma, { instanceId, encounterId, instanceName, bossName, actorId: interaction.user.id, remove });
     await answer(remove ? (done ? `Forgotten: [${instanceId}:${encounterId}]. Its kills left the public board.` : `[${instanceId}:${encounterId}] was not approved.`)

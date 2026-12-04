@@ -1,0 +1,212 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- minimal in-memory database fakes */
+import { describe, expect, it, vi } from "vitest";
+import { buildPerRaidBoards, classesText, cleanComposition, fightLength, perRaidEmbedFields, perRaidJson, rolesText } from "../src/services/raid-boards.js";
+import { applyRaidKills, bossAllowed, buildRaidBoard, checkRaidKill, difficultyName, knownBossCounts, parseRaidKills, publicBoardKills, RAID_CATALOG, RAID_NAME_HINTS,
+  raidBoardBody, raidBoardJson, singleRaidBody, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
+import { exportRaidKills, raidComposition } from "../companion/lua-export-content.mjs";
+
+vi.mock("../src/database.js", () => ({ prisma: {} }));
+
+const NOW = new Date("2026-12-12T12:00:00Z");
+const at = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
+const COMP = { classes: { WARRIOR: 2, PRIEST: 3, MAGE: 5 }, roles: { TANK: 2, HEALER: 3, DPS: 5 } };
+const upload = (over: Record<string, unknown> = {}): RaidKillUpload => parseRaidKills([{ ref: "RK-1", instanceId: 3052, instance: "Barrow Deeps", encounterId: 3491, boss: "Chillhowl", difficultyId: 3,
+  groupSize: 10, guildCount: 9, guildNames: ["Alice", "Bea"], at: at("2026-12-10T10:00:00Z"), ...over }])[0]!;
+
+describe("raid group composition", () => {
+  it("keeps known classes and roles with believable counts, and nothing else", () => {
+    expect(cleanComposition(COMP)).toEqual(COMP);
+    expect(cleanComposition({ classes: { WARRIOR: 2, HACKER: 3, MAGE: 0, ROGUE: 1.5, PRIEST: "3" }, roles: { TANK: 41, HEALER: 2, BOSS: 1 } }))
+      .toEqual({ classes: { WARRIOR: 2 }, roles: { HEALER: 2 } });
+    // A group is at most 40 players: counts past that are dropped.
+    expect(cleanComposition({ classes: { WARRIOR: 30, MAGE: 30 }, roles: {} })).toEqual({ classes: { WARRIOR: 30 }, roles: {} });
+    for (const bad of [null, "x", [], { classes: [] }, { classes: { HACKER: 1 }, roles: { X: 1 } }]) expect(cleanComposition(bad)).toBeUndefined();
+  });
+  it("is read from an upload when present, and a broken one never drops the kill", () => {
+    expect(upload({ comp: COMP }).comp).toEqual(COMP);
+    const broken = upload({ comp: { classes: "lots" } });
+    expect(broken).toBeDefined();
+    expect(broken.comp).toBeUndefined();
+    expect(upload().comp).toBeUndefined();
+  });
+  it("is whitelisted by the companion export the same way", () => {
+    expect(raidComposition({ classes: { WARRIOR: 2, HACKER: 1 }, roles: { TANK: 2, BOSS: 1 } })).toEqual({ classes: { WARRIOR: 2 }, roles: { TANK: 2 } });
+    expect(raidComposition({ classes: {}, roles: {} })).toBeNull();
+    const rows = exportRaidKills({ raidProgress: { kills: {
+      a: { ref: "RK-1", instanceId: 3052, instance: "Barrow Deeps", encounterId: 3491, boss: "Chillhowl", difficultyId: 3, groupSize: 10, guildCount: 9, guildNames: ["Alice"], at: 1800000000, comp: COMP },
+      b: { ref: "RK-2", instanceId: 3052, instance: "Barrow Deeps", encounterId: 3486, boss: "Elder Tangleclaw", difficultyId: 3, groupSize: 10, guildCount: 9, guildNames: ["Alice"], at: 1800000100 } } } });
+    expect(rows.find((row: any) => row.ref === "RK-1")!.comp).toEqual(COMP);
+    expect(rows.find((row: any) => row.ref === "RK-2")).not.toHaveProperty("comp");
+  });
+  it("reads as roles and classes in both languages", () => {
+    expect(rolesText(COMP, "en")).toBe("2 tanks, 3 healers, 5 damage");
+    expect(rolesText({ classes: {}, roles: { TANK: 1, HEALER: 1 } }, "fr")).toBe("1 tank, 1 soigneur");
+    expect(classesText(COMP, "en")).toBe("Mage 5, Priest 3, Warrior 2");
+    expect(classesText(COMP, "fr")).toBe("Mage 5, Prêtre 3, Guerrier 2");
+    expect(rolesText(null, "en")).toBeNull();
+    expect(fightLength(245)).toBe("4:05");
+    expect(fightLength(3729)).toBe("1:02:09");
+    expect(fightLength(null)).toBeNull();
+  });
+});
+
+function fakeDb() {
+  const rows: any[] = [];
+  const db = {
+    guildRosterEntry: { findMany: async () => ["alice", "bea", "cara"].map((nameKey) => ({ nameKey })) },
+    character: { findMany: async () => [] },
+    raidKill: {
+      count: async () => rows.length,
+      findFirst: async ({ where }: any) => rows.find((r) => r.guildId === where.guildId && r.encounterId === where.encounterId && r.killedAt >= where.killedAt.gte && r.killedAt <= where.killedAt.lte) ?? null,
+      update: async ({ where, data }: any) => {
+        const r = rows.find((x) => x.id === where.id)!;
+        for (const [field, value] of Object.entries(data)) r[field] = (value as any)?.increment !== undefined ? r[field] + (value as any).increment : value;
+      },
+      create: async ({ data }: any) => { rows.push({ id: `kill${rows.length}`, reporters: 1, valid: true, composition: null, ...data }); }
+    }
+  };
+  return { db: db as any, rows };
+}
+
+describe("storing the fight length and the group", () => {
+  it("stores them with the kill, and a later report fills in what an older addon left out without replacing anything", async () => {
+    const { db, rows } = fakeDb();
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [upload()], now: NOW });
+    expect(rows[0]).toMatchObject({ durationSec: null, composition: null });
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [upload({ at: at("2026-12-10T10:00:20Z"), durationSec: 245, comp: COMP })], now: NOW });
+    expect(rows[0]).toMatchObject({ durationSec: 245, composition: COMP, reporters: 2 });
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [upload({ at: at("2026-12-10T10:00:40Z"), durationSec: 999, comp: { classes: { ROGUE: 10 }, roles: {} } })], now: NOW });
+    expect(rows[0]).toMatchObject({ durationSec: 245, composition: COMP });
+    expect(rows).toHaveLength(1);
+  });
+  it("lets an unsigned device fill in only a device kill", async () => {
+    const { db, rows } = fakeDb();
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [upload()], now: NOW });
+    await applyRaidKills(db, { guildId: "g", trust: "device", reporterKeys: new Set(["alice"]), kills: [upload({ guildNames: ["Alice", "Bea", "Cara"], durationSec: 300, comp: COMP })], now: NOW });
+    expect(rows[0]).toMatchObject({ durationSec: null, composition: null });
+  });
+});
+
+describe("the raid catalog (research of 4 December 2026)", () => {
+  it("knows Barrow Deeps' eight bosses and Onyxia, and refuses another boss id in them", () => {
+    expect(Object.keys(RAID_CATALOG[3052]!.bosses)).toHaveLength(8);
+    expect(RAID_CATALOG[3052]!.bosses[3490]!.en).toBe("Sonya Darkhallow");
+    expect(RAID_CATALOG[249]!.bosses[1084]!.en).toBe("Onyxia");
+    expect(bossAllowed(3052, 3488)).toBe(false);
+    expect(checkRaidKill(upload({ encounterId: 3488 }), NOW, "member")).toEqual({ ok: false, reason: "unknown-boss" });
+    expect(checkRaidKill(upload(), NOW, "member").ok).toBe(true);
+  });
+  it("leaves Hyjal Summit open (some of its ids are unknown), with names for the approval only", () => {
+    expect(RAID_CATALOG[2981]).toBeUndefined();
+    expect(bossAllowed(2981, 3343)).toBe(true);
+    expect(RAID_NAME_HINTS[2981]!.bosses[3349]).toBe("The Wild King");
+    // Hints never put a kill on the public board by themselves.
+    const kill: BoardKill = { guildId: "a", instanceId: 2981, instanceName: "x", encounterId: 3349, bossName: "x", difficultyId: 0, difficultyName: null, killedAt: NOW, reporters: 1 };
+    expect(publicBoardKills([kill], [])).toHaveLength(0);
+    expect(publicBoardKills([kill], [{ instanceId: 2981, encounterId: 3349, instanceName: "Hyjal Summit", bossName: "The Wild King" }])[0]).toMatchObject({ bossName: "The Wild King", difficultyName: "20 players" });
+  });
+  it("names an unknown difficulty by the raid's size", () => {
+    expect(difficultyName(9, 2981, "en")).toBe("40 players");
+    expect(difficultyName(201, 2981, "en")).toBe("20 players");
+    expect(difficultyName(201, 2981, "fr")).toBe("20 joueurs");
+    expect(difficultyName(201, 9001, "en")).toBeNull();
+  });
+  it("counts the known bosses of each raid from the catalog and the approvals", () => {
+    const counts = knownBossCounts([{ instanceId: 2981, encounterId: 3339 }, { instanceId: 2981, encounterId: 3340 }, { instanceId: 3052, encounterId: 3491 }]);
+    expect(counts.get(3052)).toBe(8);
+    expect(counts.get(249)).toBe(1);
+    expect(counts.get(2981)).toBe(2);
+  });
+});
+
+describe("one board per raid", () => {
+  const guilds = new Map<string, BoardGuild>([["a", { id: "a", name: "Alpha", slug: "alpha" }], ["b", { id: "b", name: "Beta", slug: null }], ["c", { id: "c", name: "Gamma", slug: null }]]);
+  const row = (guildId: string, instanceId: number, encounterId: number, iso: string, over: Partial<BoardKill> = {}): BoardKill => ({ guildId, instanceId, instanceName: instanceId === 249 ? "Onyxia's Lair" : "Barrow Deeps",
+    encounterId, bossName: `Boss ${encounterId}`, difficultyId: 3, difficultyName: null, killedAt: new Date(iso), reporters: 1, ...over });
+  const known = new Map([[3052, 3], [249, 1]]);
+  const kills = [
+    row("a", 3052, 1, "2026-12-10T00:00:00Z"), row("a", 3052, 2, "2026-12-10T01:00:00Z"), row("a", 3052, 3, "2026-12-11T05:00:00Z", { durationSec: 300 }),
+    row("b", 3052, 1, "2026-12-10T00:30:00Z"), row("b", 3052, 2, "2026-12-10T00:40:00Z"), row("b", 3052, 3, "2026-12-10T23:00:00Z", { composition: COMP }),
+    row("b", 3052, 3, "2026-12-11T23:00:00Z", { durationSec: 410 }),
+    row("c", 3052, 1, "2026-12-09T23:30:00Z"), row("c", 3052, 2, "2026-12-09T23:50:00Z"),
+    row("c", 249, 1084, "2026-12-10T03:00:00Z"), row("zzz", 3052, 1, "2026-12-09T23:01:00Z")
+  ];
+  it("ranks by bosses, then the earlier full clear, then who reached the count first", () => {
+    const boards = buildPerRaidBoards(kills, guilds, known);
+    expect(boards.map((board) => board.instanceName)).toEqual(["Barrow Deeps", "Onyxia's Lair"]);
+    const barrow = boards[0]!;
+    expect(barrow.knownBosses).toBe(3);
+    expect(barrow.rows.map((r) => [r.guild.name, r.bosses, r.fullClearAt?.toISOString() ?? null])).toEqual([
+      ["Beta", 3, "2026-12-10T23:00:00.000Z"], ["Alpha", 3, "2026-12-11T05:00:00.000Z"], ["Gamma", 2, null]]);
+    // The first kill's line, with the fight length of a later kill when the first had none.
+    const beta = barrow.rows[0]!.kills.find((kill) => kill.encounterId === 3)!;
+    expect(beta).toMatchObject({ killedAt: new Date("2026-12-10T23:00:00Z"), durationSec: 410, composition: COMP });
+    expect(boards[1]!.rows.map((r) => [r.guild.name, r.fullClearAt !== null])).toEqual([["Gamma", true]]);
+  });
+  it("never calls a raid cleared while Guilded knows none of its bosses", () => {
+    const boards = buildPerRaidBoards([row("a", 7777, 1, "2026-12-10T00:00:00Z")], guilds, new Map());
+    expect(boards[0]!.rows[0]!.fullClearAt).toBeNull();
+    expect(boards[0]!.knownBosses).toBe(1);
+  });
+  it("is part of the board, raids.json and the pages, with names escaped", () => {
+    const evil = new Map(guilds);
+    evil.set("a", { id: "a", name: "<b>Alpha</b>", slug: null });
+    const board = buildRaidBoard(kills, evil, known);
+    expect(board.raids).toHaveLength(2);
+    const json = raidBoardJson(board, NOW) as any;
+    expect(json.guilds.length).toBeGreaterThan(0);
+    expect(json.raids[0]).toMatchObject({ instanceId: 3052, knownBosses: 3, path: "/leaderboards/raids/3052/" });
+    expect(json.raids[0].guilds[0]).toMatchObject({ rank: 1, name: "Beta", bosses: 3, fullClearAt: "2026-12-10T23:00:00.000Z" });
+    expect(json.raids[0].guilds[0].kills[2]).toMatchObject({ durationSec: 410, composition: COMP });
+    const ctx = { t: (e: string) => e, lang: "en" as const, now: NOW };
+    const main = raidBoardBody(board, ctx);
+    expect(main).toContain("By raid");
+    expect(main).toMatch(/href="[^"]*\/leaderboards\/raids\/3052\/"/u);
+    expect(main).not.toContain("<b>Alpha</b>");
+    const page = singleRaidBody(board.raids[0]!, ctx);
+    for (const part of ["Barrow Deeps", "6:50", "2 tanks, 3 healers, 5 damage", "Mage 5, Priest 3, Warrior 2", "3/3"]) expect(page).toContain(part);
+    expect(page).not.toContain("<b>Alpha</b>");
+    const fr = singleRaidBody(board.raids[0]!, { t: (_e: string, f: string) => f, lang: "fr", now: NOW });
+    expect(fr).toContain("Prêtre 3");
+    expect(fr).toMatch(/href="[^"]*leaderboards\/raids\/\?lang=fr"/u);
+    expect(perRaidJson([])).toEqual([]);
+  });
+  it("fits Discord's field limits and shows the caller's guild with its bosses", () => {
+    const boards = buildPerRaidBoards(kills, guilds, known);
+    const fields = perRaidEmbedFields(boards, "en", { ownGuildId: "c", top: 1 });
+    expect(fields).toHaveLength(2);
+    expect(fields[0]!.name).toBe("Barrow Deeps · 3 guilds");
+    expect(fields[0]!.value).toContain("1. **Beta** 3/3 · cleared <t:");
+    expect(fields[0]!.value).toContain("3. **Gamma** 2/3");
+    expect(fields[0]!.value).toContain("__Your guild__");
+    expect(fields[0]!.value).toContain("• Boss 1 · <t:");
+    const many = Array.from({ length: 60 }, (_, i) => row(`g${i}`, 3052, 1, "2026-12-10T00:00:00Z"));
+    const crowd = new Map(Array.from({ length: 60 }, (_, i) => [`g${i}`, { id: `g${i}`, name: `Guild with a long name number ${i} **bold**`, slug: null }]));
+    const [big] = perRaidEmbedFields(buildPerRaidBoards(many, crowd, known), "fr", { top: 60 });
+    expect(big!.value.length).toBeLessThanOrEqual(1024);
+    expect(big!.value).not.toContain("**bold**");
+    expect(big!.name).toContain("60 guildes");
+  });
+  it("builds the /leaderboard raids embed, with the opening date before any kill", async () => {
+    const { raidBoardEmbed } = await import("../src/commands/raid-board.js");
+    const empty = raidBoardEmbed(buildRaidBoard([], guilds), "en", new Date("2026-12-01T00:00:00Z"), { siteUrl: "https://guilded.example" }).toJSON();
+    expect(empty.description).toContain("Raids open <t:");
+    expect(empty.url).toBe("https://guilded.example/leaderboards/raids/");
+    const full = raidBoardEmbed(buildRaidBoard(kills, guilds, known), "fr", NOW, { ownGuildId: "a" }).toJSON();
+    expect(full.title).toBe("Progression en raid");
+    expect(full.fields).toHaveLength(2);
+    expect(full.fields![0]!.value).toContain("__Ta guilde__");
+  }, 30_000);
+});
+
+describe("per-raid page wiring", () => {
+  it("the Worker forwards a raid's own page to the bot", async () => {
+    const worker = (await import("../worker/index.mjs")).default;
+    const upstream = vi.fn(async () => new Response("ok", { headers: { "content-type": "text/html" } }));
+    vi.stubGlobal("fetch", upstream);
+    try {
+      await worker.fetch(new Request("https://guilded.kcaron.top/forever/leaderboards/raids/3052/", { headers: { accept: "text/html" } }), { ASSETS: { fetch: vi.fn(async () => new Response("website")) } });
+      expect(String((upstream.mock.calls.at(-1) as unknown[])[0])).toContain("/leaderboards/raids/3052/");
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

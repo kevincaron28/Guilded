@@ -31,7 +31,7 @@ export function serverWideCommand(commands: AnyCommand[], interaction: { command
   if (SERVER_WIDE.includes(found.legacy)) return true;
   if (interaction.commandName === "character" && found.sub === "guild" && found.legacy === "character") return true;
   if (interaction.commandName === "leaderboard") {
-    try { return interaction.options.getString?.("board") === "community"; } catch { return false; }
+    try { return ["community", "raids"].includes(interaction.options.getString?.("board") ?? ""); } catch { return false; }
   }
   return false;
 }

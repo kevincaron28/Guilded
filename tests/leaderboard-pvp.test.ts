@@ -157,7 +157,8 @@ describe("PvP leaderboards: the store query", () => {
     expect(calls.map((c) => c.table).sort()).toEqual(["battlegroundReport", "guildHelpCall", "worldPvpEvent", "worldPvpEvent.groups", "worldPvpWeek", "worldPvpWeek.total", "worldPvpWeek.total"]);
     for (const call of calls) {
       expect(call.where["guildId"]).toEqual({ in: ["g1"] });
-      expect(call.where["member"]).toEqual({ status: { in: ["ACTIVE", "TRIAL"] }, isTest: false, raceHidden: false });
+      // REPORTED: an unsigned companion's stand-in (device-member.ts, 9.5.12).
+      expect(call.where["member"]).toEqual({ status: { in: ["ACTIVE", "TRIAL", "REPORTED"] }, isTest: false, raceHidden: false });
     }
   });
 });

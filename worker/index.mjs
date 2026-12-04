@@ -113,6 +113,9 @@ const apiMethods = new Map([
   ["/api/v1/companion/sign-in/poll", ["POST"]],
   ["/api/v1/companion/renew", ["POST"]],
   ["/api/v1/mobile/device", ["GET", "POST"]],
+  // Phone raid alerts (4 Dec 2026): an officer's view of one raid's sign-ups and "Send a reminder" (the bot checks the officer role).
+  ["/api/v1/mobile/raid-roster", ["GET"]],
+  ["/api/v1/mobile/raid-reminder", ["POST"]],
   // Phone app 0.4.0: "Send error report" on its friendly error screen (a person taps it; nothing is sent automatically).
   ["/api/v1/mobile/report", ["POST"]],
   // 8.5 Track L: who is signed in and the join invite for the member's in-game guild.

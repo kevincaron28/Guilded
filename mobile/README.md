@@ -23,6 +23,23 @@ bot, addon and Windows companion version). Store identifiers are
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
+**Raid alerts** (4 December 2026, owner's four tracks; JavaScript only, so it can reach 0.8.0 as an update; the bot parts deploy with the bot,
+migration `20270403090000_mobile_raid_alerts`):
+
+- **New raid**: when a raid is posted for my guild (a bot raid or a Discord event I can see), phones with push on get "A new raid was posted"
+  (`mobileRaidChanges` kind `new` in `src/services/mobile-alerts.ts`). Only raids made after the phone's last check (or its enrollment) and in
+  the last 48 hours; not to the member who made it or already answered.
+- **One nudge a day before**: the 24-hour reminder of a bot raid I have not answered says "You have not answered this raid yet". One per raid and
+  phone, ever (`MobileRaidNudge`, shared with the officer's reminder). Without push, the on-device 24-hour reminder says the same.
+- **Tap opens that raid**: the push carries the raid id; the Raids part shows it first under "From your notification", with its answer buttons.
+- **Officer view**: on each bot raid, officers and raid leaders (the same Discord role check as the companion's officer pages) open
+  **Who's coming**: sign-ups by role with caps, Maybe, waiting list, Can't come, and who has not answered (the raid's core, else every raid core's
+  members, else members who answered a raid in the last 60 days), with **Send a reminder**: one push to each of them with push on, never twice per
+  raid. Routes `GET /api/v1/mobile/raid-roster?guild=&raid=` and `POST /api/v1/mobile/raid-reminder` (`src/services/mobile-raid-officer.ts`),
+  allow-listed in `worker/index.mjs`.
+- **Switches** (Alerts, under push, on by default): "A new raid is posted" (`newRaids`) and "One reminder a day before a raid I haven't answered"
+  (`raidNudges`), optional fields of `POST /api/v1/mobile/device` and its `GET` answer (additive).
+
 **0.8.0, first over-the-air update** (3 December 2026 audit; JavaScript only, same version and runtime; **not published until
 the owner runs it**, see "First over-the-air update"):
 

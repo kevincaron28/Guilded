@@ -1338,6 +1338,7 @@ model Raid {
   updatedAt       DateTime         @updatedAt
   guild           Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
   signups         RaidSignup[]
+  mobileNudges    MobileRaidNudge[]
   attendance      RaidAttendance[]
   notes           RaidNote[]
   reminderSentAt  DateTime?
@@ -3424,12 +3425,31 @@ model MobileDevice {
   // On by default (owner rule); older apps never send them and keep the defaults.
   helpCalls Boolean @default(true)
   raidSpots Boolean @default(true)
+  // Phone raid alerts (4 Dec 2026): a raid posted for my guild, and the one "you have not answered" push a day before.
+  // On by default; older apps never send them and keep the defaults.
+  newRaids Boolean @default(true)
+  raidNudges Boolean @default(true)
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)
   checkedAt DateTime @default(now())
   deliveries MobileDelivery[]
+  nudges MobileRaidNudge[]
   @@index([enabled, checkedAt])
+}
+// One "you have not answered" push per raid and phone, whichever comes first: the automatic one a day before or an
+// officer's reminder from the app. The row is the claim; a second nudge for the same raid on the same phone is never sent.
+model MobileRaidNudge {
+  id String @id @default(cuid())
+  deviceId String
+  device MobileDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  raidId String
+  raid Raid @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  // "auto" (the day-before push) or "officer" (sent from the app's officer view).
+  source String
+  createdAt DateTime @default(now())
+  @@unique([deviceId, raidId])
+  @@index([raidId])
 }
 model MobileDelivery {
   id String @id @default(cuid())

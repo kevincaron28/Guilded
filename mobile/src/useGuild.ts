@@ -7,7 +7,7 @@ import { errorText } from "./errors";
 import { t, type Lang } from "./i18n";
 import { PushSetupError, pushToken, syncRaidReminders, type ReminderSync } from "./notify";
 import { offersReminders, planReminders, soonRaids } from "./reminders";
-import { parseSignupAnswer, parseSignups, type Choice, type MySignup, type RaidRoleName } from "./signups";
+import { parseSignupAnswer, parseSignups, signable, type Choice, type MySignup, type RaidRoleName } from "./signups";
 import { sampleHubBody, sampleManageBody, sampleStandingsBody } from "./sample";
 import { phoneLang } from "./phoneLang";
 import { clearSession, onSessionCleared, readLang, readOrigin, readReminderOffered, readReminders, readSession, renewSession, saveLang, saveReminderOffered, saveReminders, type Session } from "./storage";
@@ -61,12 +61,13 @@ export function useGuild(defaultOrigin: string) {
   // The raid whose "I'm in" brought up the reminder offer (it stays there to say how it went).
   const [reminderOffer, setReminderOffer] = useState<string | null>(null);
   const reminderOffered = useRef(true);
-  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true });
+  const [pushKinds, setPushKinds] = useState<PushKinds>({ helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNotice, setPushNotice] = useState<string | null>(null);
   const [pushNeedsSettings, setPushNeedsSettings] = useState(false);
   // My own answer per upcoming raid (0.5.1), by raid id. Reminders skip a raid answered "Can't come".
   const [answers, setAnswers] = useState<Record<string, MySignup>>({});
+  const [answersRead, setAnswersRead] = useState(false);
   const snapshotRef = useRef<Snapshot | null>(null);
   snapshotRef.current = snapshot;
   const sessionRef = useRef<Session | null>(null);
@@ -125,9 +126,9 @@ export function useGuild(defaultOrigin: string) {
       setLoading(false);
       return;
     }
-    void client.deviceState(current.guildDiscordId).then((state) => { setRemoteOn(state.enabled); setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots }); }).catch(() => {});
+    void client.deviceState(current.guildDiscordId).then((state) => { setRemoteOn(state.enabled); setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges }); }).catch(() => {});
     // A server without the route (older bot) leaves the buttons off; a failed read keeps the answers already shown.
-    void client.mySignups(current.guildDiscordId).then((body) => setAnswers(parseSignups(body))).catch(() => {});
+    void client.mySignups(current.guildDiscordId).then((body) => { setAnswers(parseSignups(body)); setAnswersRead(true); }).catch(() => {});
     const now = Date.now();
     if (hub.status === "fulfilled") void writeCache(guildCacheKey(current.guildDiscordId, "hub"), hub.value, now);
     // 0.7.0: the guild refreshed fine; review.ts allows the review sheet once, from the third session, never in the first minute.
@@ -167,7 +168,10 @@ export function useGuild(defaultOrigin: string) {
 
   const raids = snapshot?.standings?.raids;
   const declinedIds = useMemo(() => new Set(Object.values(answers).filter((answer) => answer.status === "CANCELLED").map((answer) => answer.raidId)), [answers]);
-  const planned = useMemo(() => planReminders(raids ?? [], Date.now(), lang, declinedIds), [raids, lang, declinedIds]);
+  // Without push, the day-before reminder of a bot raid I have not answered says so (the on-device stand-in for the server's nudge).
+  // Only once the answers were read: an empty list from an older bot must not call every raid unanswered.
+  const unansweredIds = useMemo(() => answersRead ? new Set((raids ?? []).filter((raid) => signable(raid.id) && !answers[raid.id]?.status).map((raid) => raid.id)) : new Set<string>(), [raids, answers, answersRead]);
+  const planned = useMemo(() => planReminders(raids ?? [], Date.now(), lang, declinedIds, pushKinds.raidNudges ? unansweredIds : new Set()), [raids, lang, declinedIds, unansweredIds, pushKinds.raidNudges]);
   const imminent = useMemo(() => soonRaids(raids ?? []), [raids]);
 
   useEffect(() => {

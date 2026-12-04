@@ -8,7 +8,7 @@ import { guildService, requireGuildContext } from "./context.js";
 import { botOwnerId } from "./owner-season.js";
 
 // Raid kill corrections (audit 2 December 2026, finding #1). Officers void or restore their own guild's kills with
-// /lead raid-kills; the bot owner does it for any guild with /guilded-raidkills (home server only, like /guilded-probes) and
+// /lead raid-kills; the bot owner does it for any guild with /guilded-raidkills (owner's server only, services/owner-commands.ts) and
 // confirms the raid bosses whose kills may reach the public raid board. A voided kill stays stored for the audit and leaves every board.
 
 type Lang = "en" | "fr";

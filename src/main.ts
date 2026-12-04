@@ -112,6 +112,7 @@ import { BANK_REQUEST_PREFIX } from "./services/guild-bank-member.js";
 import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
 import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
+import { runSetupReminders } from "./services/setup-welcome.js";
 import { announceVersionUpdates } from "./services/version-announce.js";
 import { startLineMemory } from "./services/line-memory.js";
 import { announceAvailableUpdate } from "./services/update-check.js";
@@ -155,6 +156,7 @@ import { itemData } from "./item-data.js";
 import { withDeadline } from "./services/blizzard-items.js";
 import { botOwnerId, executeOwnerSeason, OWNER_SEASON_COMMAND, ownerSeasonCommand } from "./commands/owner-season.js";
 import { executeOwnerConsole, OWNER_CONSOLE_COMMAND, ownerConsoleCommand } from "./commands/owner-console.js";
+import { OWNER_COMMAND_NAMES, withOwnerCommands } from "./services/owner-commands.js";
 import { createOwnerConsole } from "./services/owner-console.js";
 import { consoleTools } from "./services/owner-console-tools.js";
 import { CONSOLE_PREFIX } from "./services/owner-console-model.js";
@@ -705,6 +707,8 @@ client.once(Events.ClientReady, (readyClient) => {
     // One private reminder to new members who have not finished onboarding (guilds that turned it on).
     jobs.push(runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders")));
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
+    // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
+    jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
     await Promise.all(jobs);
   });
   const runHourly = () => void hourly().catch(reportJobError("Hourly jobs"));
@@ -855,8 +859,7 @@ client.on(Events.InteractionCreate, async interaction => {
     const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
-    const ownerCommands = ["guilded-season", OWNER_PREVIEWS_COMMAND, OWNER_PROBES_COMMAND, OWNER_RAID_KILLS_COMMAND, OWNER_CONSOLE_COMMAND];
-    const globalCommand = ("commandName" in interaction && ownerCommands.includes(interaction.commandName))
+    const globalCommand = ("commandName" in interaction && (OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName))
       || ((interaction.isChatInputCommand() || interaction.isAutocomplete()) && serverWideCommand(commands, interaction)) || skipsGuildScope(interaction);
     const scope = interaction.guildId && hostedPilot.allows(interaction.guildId) && !globalCommand && !globalButton
       ? ("customId" in interaction ? await entityGuildScope(prisma, interaction.guildId, interaction.customId) : null)
@@ -1308,10 +1311,13 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
 }
 
 // Replaces the server's whole command list: the full set, or Guilded Lite's (commands/lite.ts).
-// The bot owner's /guilded-season exists only in the home server (DISCORD_GUILD_ID).
-async function registerCommands(guildId: string, body: unknown[] = commands.map((command) => command.toJSON())): Promise<void> {
+// The bot owner's commands exist only in the owner's own server (OWNER_CONSOLE_GUILD_ID, services/owner-commands.ts),
+// never in a guild's community: registering here also removes them from any server that had them before.
+const ownerCommandJson = () => [ownerSeasonCommand, ownerPreviewsCommand, ownerProbesCommand, ownerRaidKillsCommand, ownerBoardsCommand, ownerConsoleCommand].map((command) => command.toJSON());
+async function registerCommands(guildId: string, body: unknown[] | null = commands.map((command) => command.toJSON())): Promise<void> {
+  const full = withOwnerCommands(guildId, body, config.OWNER_CONSOLE_GUILD_ID, ownerCommandJson());
+  if (!full) return;
   const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
-  const full = [...body, ...(guildId === config.DISCORD_GUILD_ID ? [ownerSeasonCommand.toJSON(), ownerPreviewsCommand.toJSON(), ownerProbesCommand.toJSON(), ownerRaidKillsCommand.toJSON(), ownerBoardsCommand.toJSON()] : []), ...(guildId === config.OWNER_CONSOLE_GUILD_ID ? [ownerConsoleCommand.toJSON()] : [])];
   await rest.put(Routes.applicationGuildCommands(config.DISCORD_CLIENT_ID, guildId), { body: full });
 }
 
@@ -1322,7 +1328,7 @@ async function registerCommandsEverywhere(): Promise<void> {
   const guildIds = new Set<string>([config.DISCORD_GUILD_ID, config.OWNER_CONSOLE_GUILD_ID, ...client.guilds.cache.keys()]);
   for (const guildId of guildIds) {
     const body = commandSetFor(hostedPilot.tier(guildId), commands);
-    if (!body) continue;
+    if (!body && guildId !== config.OWNER_CONSOLE_GUILD_ID) continue;
     await registerCommands(guildId, body).catch((error: unknown) => {
       console.warn(`Command registration failed for guild ${guildId}`, error);
       commandRegistration.failed(guildId, error);
@@ -1334,7 +1340,7 @@ async function registerCommandsEverywhere(): Promise<void> {
 
 const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals,
   liteLimit: config.HOSTED_LITE_LIMIT, replaceLite: replacePilotLite,
-  activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild); },
+  activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild, false, false); },
   demote: async guild => { const lite = commandSetFor("lite", commands); if (lite) await registerCommands(guild.id, lite).catch(reportJobError("Registering Lite commands after demotion", { guildId: guild.id, guildName: guild.name })); },
   welcome: guild => welcomeApprovedOwner(client, guild), warnIdle: guild => warnIdleLite(client, guild),
   autoApprove: { days: config.HOSTED_AUTO_APPROVE_DAYS, members: config.HOSTED_AUTO_APPROVE_MEMBERS,

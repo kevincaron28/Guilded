@@ -28,7 +28,7 @@ import { classLeaderRoleName, hasPermission, isPermissionRole, permissionRoleNam
 import { FOREVER_CLASSES } from "../wow-data.js";
 import { commandVisibility } from "../services/command-visibility.js";
 import { inviteChannelCandidates, pickInviteChannel } from "../services/invite-extras.js";
-import { formatChecks, publicSharingNotice, setupChecks, setupComplete, type ChannelFact, type SetupFacts } from "../services/setup-status.js";
+import { formatChecks, progressLine, publicSharingNotice, requiredProgress, setupChecks, setupComplete, setupErrorNote, type ChannelFact, type SetupFacts } from "../services/setup-status.js";
 import { rosterFreshness } from "../services/guild-data.js";
 import { blockedMemberCount, botCanRename } from "../services/nickname-sync.js";
 import { guildService, requireGuildContext } from "./context.js";
@@ -50,7 +50,8 @@ import { CATEGORY_NAMES, isSetupLeftover, categoryNames, channelNames, channelSp
 import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
-import { LITE_SETUP_STEPS, LITE_SUMMARY } from "./lite.js";
+import { LITE_SETUP_STEPS } from "./lite.js";
+import { missingSetupPermissions, STORE_URL, welcomeNewServer } from "../services/setup-welcome.js";
 import { boardTagNames, postBoardGuide } from "./craft-board.js";
 import { ensureRaceBoard } from "../services/race-board.js";
 import { boardChannelIds, repairBoardPermissions } from "../services/board-permissions.js";
@@ -231,6 +232,19 @@ const channelLabel = (lang: Lang, id: string | null) => id ? `<#${id}>` : tx(lan
 const roleLabel = (lang: Lang, id: string | null) => id ? `<@&${id}>` : tx(lang, "*not set*");
 const same = (lang: Lang, id: string | null | undefined, fallback: string) => id ? `<#${id}>` : tx(lang, fallback);
 
+/** The progress line on the wizard steps: the four required items (roles, then the three core channels), read without network calls. */
+function quickProgress(guild: DiscordGuild, settings: GuildSettings, lang: Lang): string {
+  const rolesOk = REQUIRED_ROLES.every((permission) => guild.roles.cache.some((role) => isPermissionRole(permission, role)));
+  const done = [rolesOk, Boolean(settings.notifyChannelId), Boolean(settings.raidSignupChannelId), Boolean(settings.logChannelId)].filter(Boolean).length;
+  return progressLine(done, 4, lang);
+}
+
+/** A warning line when the bot's role lacks what /setup needs to create roles and channels; empty when it has it. */
+function permissionWarning(guild: DiscordGuild, lang: Lang): string[] {
+  const missing = missingSetupPermissions(guild, lang);
+  return missing.length ? [tx(lang, "⚠️ **I'm missing {permissions}.** I can't create roles or channels until you turn them on: Server Settings > Roles > {name}.", { permissions: missing.join(", "), name: BRAND.name }), ""] : [];
+}
+
 export async function renderStep(step: number, guild: DiscordGuild, guildId: string, note: string) {
   const settings = await guildService.getSettings(guildId);
   if (!settings) throw new Error("Guild settings are missing.");
@@ -242,6 +256,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
 
   if (step === 0) {
     embed.setDescription([
+      ...permissionWarning(guild, lang),
       "🗣️ **Language / Langue** — choose with the buttons below / choisis avec les boutons ci-dessous. Roles, channels and messages will use it. / Les rôles, salons et messages l'utiliseront.",
       "",
       T("This takes about **2 minutes**. Every step is buttons and menus — nothing to type."),
@@ -256,7 +271,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       T("**6. New member roles** — optional automatic Applicant / Member roles."),
       T("**7. EPGP, time & language** — point values, reminders, your timezone, English or French."),
       "",
-      T("You can **run /setup start again any time**: it shows what's already done and only changes what you click. Nothing gets deleted.")
+      T("You can **run /setup start again any time**: it shows what's already done and only changes what you click. Nothing gets deleted."),
+      T("Every click is saved right away, so you can stop and come back later.")
     ].join("\n"));
     components.push(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -499,20 +515,24 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     const missingChannels = ALL_CHANNELS.filter((field) => !settings[field]).length + missingPvp + (settings.raceBoardEnabled && !settings.raceBoardChannelId ? 1 : 0);
     await guild.roles.fetch();
     const missingRoles = REQUIRED_ROLES.filter((permission) => !guild.roles.cache.some((role) => isPermissionRole(permission, role))).length;
+    const progress = requiredProgress(checks);
+    embed.setFooter({ text: progressLine(progress.done, progress.total, lang) });
     embed.setDescription([
-      done ? T("**Everything required is set up.** 🎉") : T("**Almost there** — fix the ❌ items (each says how)."),
+      ...permissionWarning(guild, lang),
+      done ? T("✅ **You're ready!** Everything required is set up. 🎉") : T("**Almost there**: {count} required item(s) left. Fix the ❌ items below (each says how).", { count: progress.total - progress.done }),
       "",
       publicSharingNotice(settings, lang),
       "",
-      formatChecks(checks),
-      "",
-      T("**Next steps**"),
-      T("1. Members: use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players."),
-      T("2. WoW players: install the addon ({url}) and start in-game only. Character linking and the companion are optional; the welcome character button explains both.", { url: ADDON_URL }),
+      formatChecks(checks)
+    ].join("\n").slice(0, 4000));
+    // Its own field, so a long checklist on a brand-new server never cuts the next steps off.
+    embed.addFields({ name: T("Next steps"), value: [
+      T("1. Members: press **Post a getting-started message for members** below; members use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players."),
+      T("2. WoW players: install the addon ({url}). On Windows, the companion ({store}) sends their runs and duels to Discord. Character linking and the companion are optional; the welcome character button explains both.", { url: ADDON_URL, store: STORE_URL }),
       T("3. Raid leaders: `/core setup` builds a raid core (name, players, rules) with menus; then `/lead create core:<name>`."),
       T("4. Try everything safely: `/setup testraid start` (fake raid, removed with `/setup testraid cleanup`)."),
       T("5. `/help` lists every command by role.")
-    ].join("\n").slice(0, 4000));
+    ].join("\n").slice(0, 1024) });
     // A missing channel/role after an update used to mean walking back through
     // every wizard step just to reach the one that creates it. These fix
     // everything at once, right from the checklist, in the standard categories
@@ -564,6 +584,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       ));
   }
 
+  // Every wizard step shows how far the required part is (the checklist sets its own, exact, line).
+  if (step >= 0 && step <= LAST_STEP) embed.setFooter({ text: quickProgress(guild, settings, lang) });
   if (note) embed.addFields({ name: T("Last action"), value: note.slice(0, 1000) });
   return { embeds: [embed], components };
 }
@@ -1229,9 +1251,7 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
       }
       await interaction.editReply(await renderStep(step, guild, guildId, note));
     } catch (error) {
-      const lang = await currentLang().catch(() => "en" as Lang);
-      const text = error instanceof Error ? error.message : String(error);
-      note = `⚠️ ${tx(lang, "That didn't work: {error}", { error: text })}${/Missing Permissions/i.test(text) ? ` — ${tx(lang, "I need the Manage Roles / Manage Channels permissions (or Administrator).")}` : ""}`;
+      note = setupErrorNote(error, await currentLang().catch(() => "en" as Lang));
       await interaction.editReply(await renderStep(step, guild, guildId, note)).catch(() => undefined);
     }
   }
@@ -1254,18 +1274,11 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
   }));
 }
 
-// Posted in the server's system channel when the bot is added, so whoever
-// invited it knows the one command to run.
-export async function greetNewGuild(guild: DiscordGuild, lite = false): Promise<void> {
-  const channel = guild.systemChannel;
-  if (!channel) return;
-  await channel.send({
-    embeds: [new EmbedBuilder().setTitle(`${BRAND.emoji} Thanks for adding ${BRAND.name}!`).setColor(BRAND.color)
-      // The server's language is not chosen yet at this point, so both languages.
-      .setDescription("A server admin should run **`/setup start`** now — it's a 2-minute, click-through guide (no typing). You pick English or Français on its first screen.\n\n"
-        + "Un administrateur devrait lancer **`/setup start`** maintenant — un guide de 2 minutes, avec des boutons (rien à écrire). Tu choisiras English ou Français sur le premier écran.\n\n`/help`"
-        + (lite ? `\n\n**${BRAND.name} Lite**: ${LITE_SUMMARY.en}\n${LITE_SUMMARY.fr}` : ""))]
-  }).catch(() => undefined);
+// The bot was added (or approved): the owner's welcome DM with the three steps, the same text in the system
+// channel, and one reminder a day later if /setup is still not done (services/setup-welcome.ts). Once per server.
+// `dmOwner: false` when the owner already got the approval DM for the same event.
+export async function greetNewGuild(guild: DiscordGuild, lite = false, dmOwner = true): Promise<void> {
+  await welcomeNewServer(prisma, guild, { dmOwner, lite });
 }
 
 // Printed in the bot's console window at startup, so whoever runs the bot

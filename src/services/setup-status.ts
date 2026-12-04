@@ -282,3 +282,28 @@ export function formatChecks(checks: SetupCheck[]): string {
 export function setupComplete(checks: SetupCheck[]): boolean {
   return checks.every((check) => check.ok || check.optional);
 }
+
+/** How many required items are done: the checklist's non-optional rows. */
+export function requiredProgress(checks: SetupCheck[]): { done: number; total: number } {
+  const required = checks.filter((check) => !check.optional);
+  return { done: required.filter((check) => check.ok).length, total: required.length };
+}
+
+/** The progress line under every setup screen: "▰▰▰▱ 3 of 4 required items done." */
+export function progressLine(done: number, total: number, lang: Lang = "en"): string {
+  const shown = Math.max(0, Math.min(done, total));
+  const bar = `${"▰".repeat(shown)}${"▱".repeat(Math.max(0, total - shown))}`;
+  return `${bar} ${shown >= total ? tx(lang, "All {total} required items done.", { total }) : tx(lang, "{done} of {total} required items done.", { done: shown, total })}`;
+}
+
+/** A setup click Discord refused, in plain words with the fix (Discord's error codes), instead of the raw API text. */
+export function setupErrorNote(error: unknown, lang: Lang = "en"): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  const text = error instanceof Error ? error.message : String(error);
+  const T = (english: string, vars: Record<string, string | number> = {}) => tx(lang, english, vars);
+  if (code === 50013 || /Missing Permissions/i.test(text)) return `⚠️ ${T("I'm missing a permission for that. Give my role \"Manage Roles\" and \"Manage Channels\" (or Administrator) in Server Settings > Roles, drag it above the roles I should hand out, then press the button again.")}`;
+  if (code === 50001 || /Missing Access/i.test(text)) return `⚠️ ${T("I can't see that channel or category. Give my role \"View Channel\" there (or pick another one), then press the button again.")}`;
+  if (code === 30005) return `⚠️ ${T("This server has reached Discord's limit of 250 roles. Delete roles you no longer use, then press the button again.")}`;
+  if (code === 30013) return `⚠️ ${T("This server has reached Discord's limit of 500 channels. Delete channels you no longer use, then press the button again.")}`;
+  return `⚠️ ${T("That didn't work: {error}", { error: text.slice(0, 300) })} ${T("Press the button again; if it keeps failing, tell the developer with /report bug.")}`;
+}

@@ -211,6 +211,9 @@ version 0.8.0 (see "Phone app" below).
 - **Where the choice is kept:** only in your browser (local storage, key `guilded_ad_consent`). Guilded does not
   send it anywhere. Use **Cookie choices** at the bottom of a page to change your mind; withdrawing consent reloads
   the page without the ad script. You can also clear the site's data in your browser.
+- **Supporters:** a supporter's Discord ID is kept with a supporter mark (and, for a payment, the payment service's
+  reference, never card details). When a supporter signs in, the website sets a `__Host-guilded_noads` cookie that
+  only says "show no ads"; signing out removes it. Deleting your data removes the mark. See [Remove ads](https://guildedwow.com/supporter/).
 - **Quebec Law 25 and PIPEDA:** personalised advertising is opt-in. The person responsible for the protection of
   personal information on guildedwow.com and kcaron.top is **Kevin Caron**; reach them through the private
   request route described under Contact below.
@@ -496,6 +499,10 @@ mobile » plus bas).
   Guilded ne l'envoie nulle part. Utilisez **Choix de témoins** au bas d'une page pour changer d'avis; le retrait du
   consentement recharge la page sans le script publicitaire. Vous pouvez aussi effacer les données du site dans votre
   navigateur.
+- **Soutien :** l'identifiant Discord d'une personne qui soutient Guilded est gardé avec une marque de soutien (et,
+  pour un paiement, la référence du service de paiement, jamais de données de carte). À la connexion, le site place un
+  témoin `__Host-guilded_noads` qui dit seulement « aucune publicité »; la déconnexion le retire. Supprimer vos données
+  retire la marque. Voyez [Retirer les publicités](https://guildedwow.com/fr/supporter/).
 - **Loi 25 du Québec et LPRPDE :** la publicité personnalisée repose sur votre consentement. La personne responsable
   de la protection des renseignements personnels sur guildedwow.com et kcaron.top est **Kevin Caron**; joignez-la par
   la voie de demande privée décrite sous Contact ci-dessous.

@@ -689,10 +689,27 @@ export function exportRaidKills(database) {
     out.push({
       ref, instanceId, instance, encounterId, boss: text(row.boss, 60), difficultyId: int(row.difficultyId, 0, 1000) ?? 0,
       ...(text(row.difficulty, 30) ? { difficulty: text(row.difficulty, 30) } : {}), groupSize, guildCount, guildNames: names, at,
-      ...(int(row.durationSec, 1, 21_600) ? { durationSec: row.durationSec } : {}), ...(text(row.reporter, 40) ? { reporter: text(row.reporter, 40) } : {})
+      ...(int(row.durationSec, 1, 21_600) ? { durationSec: row.durationSec } : {}), ...(text(row.reporter, 40) ? { reporter: text(row.reporter, 40) } : {}),
+      ...(raidComposition(row.comp) ? { comp: raidComposition(row.comp) } : {})
     });
   }
   return out.sort((a, b) => b.at - a.at).slice(0, RAID_KILLS_MAX);
+}
+
+// (9.5.12) The raid's make-up the addon saw at the kill: { classes: { WARRIOR: 3, ... }, roles: { TANK: 2, HEALER: 6, DPS: 12 } }.
+// Only known class files and roles with counts 1..40 are kept; nothing when neither is left. An older bot ignores the field.
+const RAID_CLASSES = new Set(["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID", "DEATHKNIGHT", "MONK", "DEMONHUNTER", "EVOKER"]);
+const RAID_ROLES = new Set(["TANK", "HEALER", "DPS"]);
+export function raidComposition(comp) {
+  if (!comp || typeof comp !== "object") return null;
+  const counts = (table, allowed) => {
+    const out = {};
+    if (!table || typeof table !== "object") return out;
+    for (const [name, count] of Object.entries(table)) if (allowed.has(name) && Number.isSafeInteger(count) && count >= 1 && count <= 40) out[name] = count;
+    return out;
+  };
+  const classes = counts(comp.classes, RAID_CLASSES), roles = counts(comp.roles, RAID_ROLES);
+  return Object.keys(classes).length || Object.keys(roles).length ? { classes, roles } : null;
 }
 
 export const PVP_EVENTS_FEATURE = "pvp-events";

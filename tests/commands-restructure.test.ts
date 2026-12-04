@@ -61,7 +61,7 @@ describe("/leaderboard", () => {
   it("is one top-level command with a board choice and a French name", () => {
     const json = leaderboardCommand.toJSON() as any;
     expect(json.name_localizations.fr).toBe("classement");
-    expect(json.options[0].choices.map((c: { value: string }) => c.value)).toEqual(["dungeon", "guild", "pvp", "community", "epgp"]);
+    expect(json.options[0].choices.map((c: { value: string }) => c.value)).toEqual(["dungeon", "guild", "pvp", "community", "epgp", "raids"]);
     expect(commands.map((command) => command.name)).toContain("leaderboard");
   });
 
@@ -88,6 +88,8 @@ describe("/leaderboard", () => {
   it("community points run per Discord server, the other boards per in-game guild", () => {
     expect(serverWideCommand(commands, { commandName: "leaderboard", options: slash("leaderboard", null, { board: "community" }).value.options })).toBe(true);
     expect(serverWideCommand(commands, { commandName: "leaderboard", options: slash("leaderboard", null, { board: "dungeon" }).value.options })).toBe(false);
+    // The raid boards are public, one for every guild: the reply only marks the server's own guild.
+    expect(serverWideCommand(commands, { commandName: "leaderboard", options: slash("leaderboard", null, { board: "raids" }).value.options })).toBe(true);
     expect(serverWideCommand(commands, { commandName: "character", options: slash("character", "guild").value.options })).toBe(true);
     expect(serverWideCommand(commands, { commandName: "setup", options: slash("setup", "add", {}, "guild").value.options })).toBe(true);
     expect(serverWideCommand(commands, { commandName: "organize", options: slash("organize", "create", {}, "poll").value.options })).toBe(false);

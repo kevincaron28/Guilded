@@ -5,7 +5,8 @@
 -- Records a kill when the game's own ENCOUNTER_END says success inside a raid instance (the same event the dungeon recorder
 -- reads for dungeon bosses; BOSS_KILL is the fallback when the client sends only that). One row per kill: the instance, the
 -- boss, the kill time and how long the pull took (from ENCOUNTER_START), the difficulty, the size of the raid group and which
--- members are in my guild (their names and count). Nothing is sent from here: the rows are in the saved variables
+-- members are in my guild (their names and count), and (9.5.12) the group's make-up: how many of each class and of each role
+-- (tank, healer, damage) the game reports for the whole raid, as `comp`. Nothing is sent from here: the rows are in the saved variables
 -- (raidProgress.kills) and the companion carries them to the bot, which ranks guilds on the public Raid progress board.
 -- Plain reads only: no combat log, no protected call, and no chat output.
 local _, ns = ...
@@ -15,9 +16,14 @@ ns.raidProgress = rp
 local KEEP = 200
 local MAX_AGE = 180 * 86400
 local MAX_NAMES = 40
--- Raid and boss IDs the bot already knows by name. Left empty until Forever's raids open: every kill inside a raid instance is
--- recorded with the names the event gives, and the bot keeps the matching list (src/services/raid-progress.ts).
-rp.KNOWN = {}
+-- Raid and boss ids known by name (the Forever client's achievement data, docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md), the same
+-- list as the bot's RAID_CATALOG (src/services/raid-progress.ts). Every kill inside a raid instance is still recorded; these names only
+-- fill in a boss or raid name the event did not give. Hyjal Summit (2981) is left out until all 13 encounter ids are known.
+rp.KNOWN = {
+  [3052] = { name = "Barrow Deeps", bosses = { [3491] = "Chillhowl", [3486] = "Elder Tangleclaw", [3489] = "Khalith the Dreadspinner",
+    [3483] = "Well of Sorrow", [3484] = "Amethrax", [3487] = "Del'lynar Songwood", [3485] = "Ravus and Darlissa", [3490] = "Sonya Darkhallow" } },
+  [249] = { name = "Onyxia's Lair", bosses = { [1084] = "Onyxia" } },
+}
 
 local function L(text) return ns.L and ns.L(text) or text end
 local function epoch() local ok, v = pcall(GetServerTime); return ok and tonumber(v) or time() end
@@ -45,17 +51,27 @@ local function raidInstance()
   return instance
 end
 
+-- Class files the game uses (UnitClass's second value); anything else is not counted, so a saved row stays small and plain.
+local CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true,
+  WARLOCK = true, DRUID = true, DEATHKNIGHT = true, MONK = true, DEMONHUNTER = true, EVOKER = true }
+local ROLES = { TANK = true, HEALER = true, DPS = true }
+
 local function guildGroup()
   local compat = ns.compat
   local names, total, inGuild = {}, 0, 0
+  local classes, roles, known = {}, {}, false
   for _, member in ipairs(compat and compat.groupMembers and compat.groupMembers() or {}) do
     total = total + 1
+    local class = (not secret(member.class)) and member.class or nil
+    if type(class) == "string" and CLASSES[class] then classes[class] = (classes[class] or 0) + 1; known = true end
+    local role = (not secret(member.role)) and member.role or nil
+    if type(role) == "string" and ROLES[role] then roles[role] = (roles[role] or 0) + 1; known = true end
     if member.inGuild == true then
       inGuild = inGuild + 1
       if #names < MAX_NAMES and type(member.name) == "string" then names[#names + 1] = plain(member.name, 40) end
     end
   end
-  return total, inGuild, names
+  return total, inGuild, names, known and { classes = classes, roles = roles } or nil
 end
 
 local function prune(s, at)
@@ -84,7 +100,7 @@ function rp.record(encounterId, name, difficultyId, groupSize)
   end
   local started = pulls[encounterId]
   pulls[encounterId] = nil
-  local total, inGuild, names = guildGroup()
+  local total, inGuild, names, comp = guildGroup()
   local me = ns.playerName and ns.playerName() or "?"
   local ref = string.format("RK-%d-%d-%d-%d-%s", instance.id, encounterId, tonumber(difficultyId) or instance.difficultyId or 0, at, plain(me, 24))
   local first = true
@@ -93,11 +109,16 @@ function rp.record(encounterId, name, difficultyId, groupSize)
   end
   local size = tonumber(groupSize)
   if secret(groupSize) or not size or size < 1 then size = total end
+  local known = rp.KNOWN[instance.id]
+  local boss = (not secret(name)) and plain(name, 60) or ""
+  if boss == "" and known and known.bosses[encounterId] then boss = known.bosses[encounterId] end
+  local instanceName = plain(instance.name, 60)
+  if instanceName == "" and known then instanceName = known.name end
   local row = {
-    ref = ref, instanceId = instance.id, instance = plain(instance.name, 60), encounterId = encounterId,
-    boss = (not secret(name)) and plain(name, 60) or "", difficultyId = tonumber(difficultyId) or instance.difficultyId or 0,
+    ref = ref, instanceId = instance.id, instance = instanceName, encounterId = encounterId,
+    boss = boss, difficultyId = tonumber(difficultyId) or instance.difficultyId or 0,
     difficulty = plain(instance.difficultyName, 30), groupSize = size, guildCount = inGuild, guildNames = names, at = at,
-    first = first, reporter = plain(me, 40)
+    first = first, reporter = plain(me, 40), comp = comp
   }
   if started and at >= started and at - started < 6 * 3600 then row.durationSec = at - started end
   s.kills[ref] = row

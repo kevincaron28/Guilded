@@ -33,6 +33,24 @@ describe("raid progress", () => {
     expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss .. "|" .. r.groupSize .. "|" .. r.guildCount .. "|" .. r.durationSec .. "|" .. tostring(r.first) .. "|" .. #r.guildNames`))
       .toBe("Test Raid|Boss One|12|10|300|true|10");
   });
+  it("records the raid's class and role counts with the kill, and none when the game reports neither", () => {
+    setup();
+    s!.run(`MEMBERS[1].class = "WARRIOR"; MEMBERS[1].role = "TANK"; MEMBERS[2].class = "PRIEST"; MEMBERS[2].role = "HEALER"
+      MEMBERS[3].class = "MAGE"; MEMBERS[3].role = "DPS"; MEMBERS[4].class = "MAGE"; MEMBERS[11].class = "ROGUE"; MEMBERS[12].class = "SECRET"; MEMBERS[12].role = "NOPE"
+      fire_event("ENCOUNTER_END", 1234, "Boss One", 14, 12, 1)`);
+    expect(s!.run(`local c = NS.raidProgress.list()[1].comp; return c.classes.WARRIOR .. c.classes.PRIEST .. c.classes.MAGE .. c.classes.ROGUE .. "|" .. tostring(c.classes.SECRET) .. "|" .. c.roles.TANK .. c.roles.HEALER .. c.roles.DPS .. "|" .. tostring(c.roles.NOPE)`))
+      .toBe("1121|nil|111|nil");
+    s!.run(`for i = 1, 12 do MEMBERS[i].class = nil; MEMBERS[i].role = nil end; EPOCH = EPOCH + 700; fire_event("ENCOUNTER_END", 99, "Boss Two", 14, 12, 1)`);
+    expect(s!.run(`return tostring(NS.raidProgress.list()[1].comp)`)).toBe("nil");
+  });
+  it("fills a missing boss or raid name from the known Forever raids, and keeps the game's own names", () => {
+    setup();
+    s!.run(`INSTANCE = { id = 3052, name = "", type = "raid", difficultyId = 3 }; fire_event("BOSS_KILL", 3490)`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss`)).toBe("Barrow Deeps|Sonya Darkhallow");
+    s!.run(`EPOCH = EPOCH + 700; INSTANCE.name = "Profondeurs"; fire_event("ENCOUNTER_END", 3491, "Hurlefroid", 3, 10, 1)`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss`)).toBe("Profondeurs|Hurlefroid");
+    expect(s!.run(`return tostring(NS.raidProgress.KNOWN[2981])`)).toBe("nil");
+  });
   it("ignores wipes, dungeons, secret values and the duplicate BOSS_KILL of the same kill", () => {
     setup();
     s!.run(`fire_event("ENCOUNTER_END", 1, "Wipe", 14, 12, 0)`);

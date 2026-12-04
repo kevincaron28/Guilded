@@ -15,8 +15,8 @@
 -- It only ever ADDS: a completed attunement is never cleared by itself. Manual /guilded attune
 -- still works for anything not tracked.
 --
--- Nothing is built in: WoW Forever's raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) are not
--- the old ones, so guessing quest ids would be wrong. Find the quest id of the attunement quest
+-- Nothing is built in: of WoW Forever's raids only Onyxia's Lair needs an attunement (the Drakefire
+-- Amulet; Barrow Deeps and Hyjal Summit have none), and guessing its quest ids would be wrong. Find the quest id of the attunement quest
 -- (its Wowhead-style link, or /dump on the quest link) and track it once with the command above;
 -- the choice is saved on this computer. Built-in entries can still be added to LIST below.
 local addonName, ns = ...

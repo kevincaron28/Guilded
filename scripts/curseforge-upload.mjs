@@ -3,7 +3,7 @@
 // Uploads release zips to CurseForge through the official upload API, without the authors website.
 //
 //   node scripts/curseforge-upload.mjs --dry-run                 (checks token, versions, files; uploads nothing)
-//   node scripts/curseforge-upload.mjs                           (uploads both Forever zips for package.json's version)
+//   node scripts/curseforge-upload.mjs                           (uploads the Forever zips for package.json's version)
 //   node scripts/curseforge-upload.mjs --dir <folder> --game-version 1.60.1 --type release
 //
 // Token: CURSEFORGE_API_TOKEN in .env.local (create it at https://legacy.curseforge.com/account/api-tokens).
@@ -37,10 +37,15 @@ const API = "https://wow.curseforge.com/api";
 const notesFile = `docs/V${version.replaceAll(".", "_")}_RELEASE_NOTES.md`;
 const changelog = existsSync(notesFile) ? readFileSync(notesFile, "utf8") : `Guilded ${version}`;
 
+// Guilded Duels (docs/plans/GUILDED_DUELS_ADDON.md): the CurseForge project the owner created on 3 December 2026. Set it to null to
+// leave its zip out of an upload (it is still on GitHub and the website).
+const DUELS_PROJECT_ID = 1849264;
 const uploads = [
   { projectId: 1712677, file: `Guilded-v${version}-forever.zip`, displayName: `Guilded ${version} (WoW Forever)` },
   { projectId: 1754138, file: `GuildedDungeons-v${version}-forever.zip`, displayName: undefined },
+  ...(DUELS_PROJECT_ID ? [{ projectId: DUELS_PROJECT_ID, file: `GuildedDuels-v${version}-forever.zip`, displayName: undefined }] : []),
 ];
+if (!DUELS_PROJECT_ID) console.log("Guilded Duels has no CurseForge project yet (DUELS_PROJECT_ID): its zip is not uploaded.");
 
 const uploadedIds = [];
 const token = readEnvToken();
@@ -98,7 +103,8 @@ const snippet = {
   editions: {
     forever: {
       guilded: `https://www.curseforge.com/wow/addons/guilded/files/${byProject[1712677] ?? "<guilded-file-id>"}`,
-      dungeons: `https://www.curseforge.com/wow/addons/guilded-dungeons/files/${byProject[1754138] ?? "<dungeons-file-id>"}`
+      dungeons: `https://www.curseforge.com/wow/addons/guilded-dungeons/files/${byProject[1754138] ?? "<dungeons-file-id>"}`,
+      ...(DUELS_PROJECT_ID ? { duels: `https://www.curseforge.com/wow/addons/guilded-duels/files/${byProject[DUELS_PROJECT_ID] ?? "<duels-file-id>"}` } : {})
     }
   }
 };

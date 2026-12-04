@@ -21,7 +21,7 @@ import { splitExport, describeCounts, partOutcome, acceptedParts, refusedSummary
 import { normalizeSavedPath } from "./saved-folder.mjs";
 import { errorDetail, isTimeout, rememberError } from "./error-detail.mjs";
 import { DEVICE_MEMBER_LANES_FEATURE, deviceHeaders, deviceMessage, deviceSummary, deviceUploadBody, hasDeviceKey, uploadAsDevice } from "./device-sync.mjs";
-import { readDeviceReceipts, writeDeviceReceipts, refreshParkedReceipts } from "./device-receipts.mjs";
+import { readDeviceReceipts, writeDeviceReceipts, refreshParkedReceipts, duelsMarkerPath } from "./device-receipts.mjs";
 import { readRecord, readRecordStrict, parkedRecordState, createRecordUpdater, recordAcknowledged, rememberServer, forgetServer, serverHoldsGuild, waitLine, chooseParked, noteOutcome, minimalParkedExport } from "./parked-runs.mjs";
 
 // Zero-setup companion (device-sync.mjs): no Discord sign-in yet, only the per-install device key.
@@ -946,7 +946,8 @@ export function createEngine(initialConfig, hooks = {}) {
     const standings = (() => { try { return resolveStandingsPath(config); } catch { return null; } })();
     const personal = (() => { try { return resolveAcceptedPath(config); } catch { return null; } })();
     const beside = standings ? join(dirname(dirname(standings)), "GuildedDungeons", "Accepted.lua") : null;
-    return [...new Set([standings, personal, beside].filter(Boolean))];
+    const duels = standings ? duelsMarkerPath(dirname(dirname(standings))) : null;
+    return [...new Set([standings, personal, beside, duels].filter(Boolean))];
   }
 
   // One standings answer: written to the addon folder (unless unchanged), and what it says about

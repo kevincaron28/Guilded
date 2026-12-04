@@ -119,3 +119,5 @@ if (new Set(bindingHeaders).size !== bindingHeaders.length) throw new Error("Bin
 console.log("Guilded addon static validation passed.");
 // The standalone dungeon addon is built from these files: check it with them.
 await import("../GuildedDungeons/validate-addon.mjs");
+// The standalone duel addon too (docs/plans/GUILDED_DUELS_ADDON.md).
+await import("../GuildedDuels/validate-addon.mjs");

@@ -16,7 +16,7 @@ export const CURSEFORGE_FLAVORS = { forever: "Forever" };
 
 export function verifyEditionZip(file) {
   const name = basename(file);
-  const match = /^(Guilded|GuildedDungeons)-v(\d+\.\d+\.\d+)-([a-z-]+)\.zip$/.exec(name);
+  const match = /^(Guilded|GuildedDungeons|GuildedDuels)-v(\d+\.\d+\.\d+)-([a-z-]+)\.zip$/.exec(name);
   if (!match || !Object.hasOwn(CURSEFORGE_FLAVORS, match[3])) return [`${name}: not an edition package name`];
   const [, addon, version, edition] = match;
   const problems = [];

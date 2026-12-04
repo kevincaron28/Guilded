@@ -8,7 +8,7 @@ import { writeDataAddon } from "./data-addon.mjs";
 import { dirname, join, sep } from "node:path";
 import { withoutFeatureStamp } from "./group-relay.mjs";
 import { readSavedIdentity, savedFilePair } from "./addon-files.mjs";
-import { standaloneReceiptsToLua } from "./device-receipts.mjs";
+import { standaloneReceiptsToLua, writeDuelsMarker } from "./device-receipts.mjs";
 import { existsSync } from "node:fs";
 import { assertSameEdition } from "./game-edition.mjs";
 import { readRecord, withRecordReceipts } from "./parked-runs.mjs";
@@ -29,7 +29,7 @@ export function resolveStandingsPath(config) {
 const identityCache = new Map();
 async function savedIdentityCached(file) {
   const pair = savedFilePair(file);
-  const stamp = (await Promise.all([file, pair.guilded, pair.standalone].map((path) => stat(path).then((s) => `${s.size}:${s.mtimeMs}`, () => "-")))).join("|");
+  const stamp = (await Promise.all([file, pair.guilded, pair.standalone, pair.duels].map((path) => stat(path).then((s) => `${s.size}:${s.mtimeMs}`, () => "-")))).join("|");
   const kept = identityCache.get(file);
   if (kept && kept.stamp === stamp) return kept.identity;
   const identity = await readSavedIdentity(file);
@@ -156,6 +156,8 @@ export async function writeStandings(config, signal, options = {}) {
   return (options.lock ?? ((job) => job()))(async () => {
   const guildedFolder = dirname(path);
   if (!config.standingsFile && !existsSync(guildedFolder)) {
+    // Guilded Duels alone or beside Guilded Dungeons: its Companion.lua says this PC's companion runs (no receipts to write for it).
+    const duelsMarker = await writeDuelsMarker(dirname(guildedFolder), signal).catch(() => null);
     const accepted = join(dirname(guildedFolder), "GuildedDungeons", "Accepted.lua");
     if (existsSync(dirname(accepted))) {
       const receipts = standaloneReceiptsToLua({ refs: Array.isArray(body.acceptedRunRefs) ? body.acceptedRunRefs : [], notes: body.runNotes && typeof body.runNotes === "object" ? body.runNotes : {}, cards: cleanRunCards(body.runCards) });
@@ -169,6 +171,7 @@ export async function writeStandings(config, signal, options = {}) {
       }
       return { notModified: false, etag, body, path: accepted, dataPath: null, text: receipts, count: body.standings.length, unchanged: same, refreshOnly: false, acceptedOnly: true, botVersion: body.botVersion, namesKey };
     }
+    if (duelsMarker) return { notModified: false, etag, body, path: duelsMarker.path, dataPath: null, text: duelsMarker.text, count: body.standings.length, unchanged: duelsMarker.unchanged, refreshOnly: false, acceptedOnly: true, botVersion: body.botVersion, namesKey };
   }
   let unchanged = false;
   let refreshOnly = false;

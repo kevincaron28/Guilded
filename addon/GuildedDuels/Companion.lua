@@ -1,0 +1,2 @@
+-- Replaced by your Guilded companion: it says the companion runs on this PC (so your duels wait for it instead of a nearby
+-- player's companion). Nothing here until then.

@@ -11,20 +11,24 @@ import { parkedGuildDatabases } from "./parked-runs.mjs";
 //    roster, officer or guild data, so those parts of the export are empty (the same shape as a fresh full-Guilded save).
 //  - both: Guilded's export, plus every run only the standalone addon recorded (for example while Guilded's dungeon module
 //    was off), by run id; Guilded's copy of a run wins.
+// Guilded Duels (docs/plans/GUILDED_DUELS_ADDON.md) is a third saved file, GuildedDuels.lua (GuildedDuelsDB): its duels (guild duels
+// and duels with other players) and the same who-am-I fields as Guilded Dungeons. With Guilded Dungeons it is merged into one
+// standalone table first (the newer file decides who logged in last); with Guilded it adds the duels Guilded does not have.
 
 export const GUILDED_FILE = "Guilded.lua";
 export const STANDALONE_FILE = "GuildedDungeons.lua";
+export const DUELS_FILE = "GuildedDuels.lua";
 
-/** The two saved files that sit beside `watchFile` (either of them may be the one chosen). */
+/** The saved files that sit beside `watchFile` (any of them may be the one chosen). */
 export function savedFilePair(watchFile) {
   const folder = dirname(String(watchFile ?? ""));
-  return { guilded: join(folder, GUILDED_FILE), standalone: join(folder, STANDALONE_FILE) };
+  return { guilded: join(folder, GUILDED_FILE), standalone: join(folder, STANDALONE_FILE), duels: join(folder, DUELS_FILE) };
 }
 
-/** True when `watchFile` is one of the two addon saved files (a .json file or any other name is read as it always was). */
+/** True when `watchFile` is one of the addon saved files (a .json file or any other name is read as it always was). */
 export function isAddonSavedFile(watchFile) {
   const name = basename(String(watchFile ?? "")).toLowerCase();
-  return name === GUILDED_FILE.toLowerCase() || name === STANDALONE_FILE.toLowerCase();
+  return [GUILDED_FILE, STANDALONE_FILE, DUELS_FILE].some((file) => name === file.toLowerCase());
 }
 
 async function readIfPresent(path) {
@@ -33,6 +37,7 @@ async function readIfPresent(path) {
 }
 
 const hasStandaloneDatabase = (text) => typeof text === "string" && /(^|\n)\s*GuildedDungeonsDB\s*=/.test(text);
+const hasDuelsDatabase = (text) => typeof text === "string" && /(^|\n)\s*GuildedDuelsDB\s*=/.test(text);
 const hasGuildedDatabase = (text) => typeof text === "string" && /(^|\n)\s*GuildedDB\s*=/.test(text);
 
 const compactKey = (key) => String(key ?? "").replace(/\s+/g, "").toLowerCase();
@@ -112,9 +117,57 @@ export function standaloneAsGuildedDatabase(sdb, { withGuild = true, onlyGuild =
     dungeon: dungeonForGuild(sdb, guild),
     ...(sdb.displayNames ? { displayNames: sdb.displayNames } : {}),
     ...(sdb.carry ? { carry: sdb.carry } : {}),
+    // Guilded Duels: its guild duels and its duels with other players (the bot checks membership and who reported them).
+    ...(sdb.duels ? { duels: sdb.duels } : {}),
     addonVersion: sdb.addonVersion ?? null,
     exports: { [savedAt.toISOString()]: true }
   };
+}
+
+/**
+ * Guilded Dungeons' and Guilded Duels' tables as one standalone table (either may be null). Both addons save at the same logout, so
+ * who logged in last (guild key, character) comes from the newer file that has a character; the characters of the account are
+ * merged (the newest capture of each wins), the runs come from Guilded Dungeons and the duels from Guilded Duels.
+ */
+export function mergeStandaloneDatabases(dungeons, duels, { dungeonsAt = 0, duelsAt = 0 } = {}) {
+  if (!duels) return dungeons;
+  if (!dungeons) return duels;
+  const [older, newer] = duelsAt > dungeonsAt ? [dungeons, duels] : [duels, dungeons];
+  const lead = newer.character?.name ? newer : older;
+  const myCharacters = {};
+  for (const database of [older, newer]) {
+    for (const [key, entry] of Object.entries(database.myCharacters ?? {})) {
+      const kept = myCharacters[key];
+      if (!kept || Number(entry?.capturedAt ?? 0) >= Number(kept?.capturedAt ?? 0)) myCharacters[key] = entry;
+    }
+  }
+  const records = { ...(duels.carry?.records ?? {}), ...(dungeons.carry?.records ?? {}) };
+  const carry = dungeons.carry ?? duels.carry;
+  return {
+    ...(lead.guildKey ? { guildKey: lead.guildKey } : {}),
+    ...(lead.guildEdition ? { guildEdition: lead.guildEdition } : {}),
+    ...(lead.character ? { character: lead.character } : {}),
+    myCharacters,
+    ...(dungeons.dungeon ? { dungeon: dungeons.dungeon } : {}),
+    ...(duels.duels ? { duels: duels.duels } : {}),
+    ...(dungeons.displayNames || duels.displayNames ? { displayNames: { ...duels.displayNames, ...dungeons.displayNames } } : {}),
+    ...(carry ? { carry: { ...carry, records } } : {}),
+    addonVersion: lead.addonVersion ?? older.addonVersion ?? null
+  };
+}
+
+/** Duel rows of `extra` that `full` does not have yet (the same pair at the same second), added to it. */
+function withExtraDuels(full, extra) {
+  const key = (row) => `${String(row.winner).toLowerCase()}|${String(row.loser).toLowerCase()}|${row.at}`;
+  const out = { ...full };
+  for (const field of ["duelResults", "externalDuels"]) {
+    const rows = Array.isArray(extra?.[field]) ? extra[field] : [];
+    if (!rows.length) continue;
+    const have = new Set((full[field] ?? []).map(key));
+    const added = rows.filter((row) => !have.has(key(row)));
+    if (added.length) out[field] = [...(full[field] ?? []), ...added];
+  }
+  return out;
 }
 
 /**
@@ -125,13 +178,23 @@ export function standaloneAsGuildedDatabase(sdb, { withGuild = true, onlyGuild =
 /**
  * `parked` (Guilded.lua only): the finished runs of guilds Guilded parked when another guild's character logged in, one export per guild
  * ({ key, full }); `full` holds that guild's runs and this account's characters in it, nothing else. `options.skip`: run ids already acknowledged.
- * @param {{ guilded?: string | null, standalone?: string | null, standaloneAt?: number }} files
+ * @param {{ guilded?: string | null, standalone?: string | null, standaloneAt?: number, duels?: string | null, duelsAt?: number }} files
  * @param {string} realm
  * @param {{ skip?: Set<string> }} [options]
  */
-export function parseSavedFiles({ guilded = null, standalone = null, standaloneAt = 0 }, realm, options = {}) {
-  const standaloneDb = hasStandaloneDatabase(standalone) ? readDatabase(standalone, "GuildedDungeonsDB") : null;
-  const savedAt = new Date(standaloneAt || 0);
+export function parseSavedFiles({ guilded = null, standalone = null, standaloneAt = 0, duels = null, duelsAt = 0 }, realm, options = {}) {
+  const dungeonsDb = hasStandaloneDatabase(standalone) ? readDatabase(standalone, "GuildedDungeonsDB") : null;
+  const duelsDb = hasDuelsDatabase(duels) ? readDatabase(duels, "GuildedDuelsDB") : null;
+  if (hasGuildedDatabase(guilded) && duelsDb) {
+    // Guilded records the duels while it is loaded (Guilded Duels stays quiet); Guilded Duels' file adds those it kept before.
+    const result = parseSavedFiles({ guilded, standalone, standaloneAt }, realm, options);
+    if (!result.full.wowGuild) return result;
+    const extra = parseAddonExportDatabase(standaloneAsGuildedDatabase(duelsDb, { withGuild: false, savedAt: new Date(duelsAt || 0) }), realm);
+    const full = withExtraDuels(result.full, extra);
+    return full === result.full ? result : { ...result, full, source: "both" };
+  }
+  const standaloneDb = mergeStandaloneDatabases(dungeonsDb, duelsDb, { dungeonsAt: standaloneAt, duelsAt });
+  const savedAt = new Date(Math.max(standaloneAt || 0, duelsAt || 0));
   if (hasGuildedDatabase(guilded) || !standaloneDb) {
     // No standalone data: the plain Guilded export (a missing GuildedDB throws the usual "was not found" error).
     const full = parseAddonExportText(guilded ?? "", realm);
@@ -157,21 +220,22 @@ export function parseSavedFiles({ guilded = null, standalone = null, standaloneA
 export async function readSavedExport(watchFile, realm, options = {}) {
   if (!isAddonSavedFile(watchFile)) return { full: parseAddonExportText(await readSavedText(watchFile), realm), source: "guilded", noGuildKey: false, parked: [] };
   const pair = savedFilePair(watchFile);
-  const [guilded, standalone] = await Promise.all([readIfPresent(pair.guilded), readIfPresent(pair.standalone)]);
-  if (!guilded && !standalone) {
+  const [guilded, standalone, duels] = await Promise.all([readIfPresent(pair.guilded), readIfPresent(pair.standalone), readIfPresent(pair.duels)]);
+  if (!guilded && !standalone && !duels) {
     const error = new Error(`ENOENT: no such file or directory, open '${watchFile}'`);
     error.code = "ENOENT";
     throw error;
   }
-  return parseSavedFiles({ guilded: guilded?.text ?? null, standalone: standalone?.text ?? null, standaloneAt: standalone?.at ?? 0 }, realm, options);
+  return parseSavedFiles({ guilded: guilded?.text ?? null, standalone: standalone?.text ?? null, standaloneAt: standalone?.at ?? 0,
+    duels: duels?.text ?? null, duelsAt: duels?.at ?? 0 }, realm, options);
 }
 
 /** The saved-file paths worth watching and stamping: the chosen one first, then its neighbour from the other addon. */
 export function watchedSavedFiles(watchFile) {
   if (!isAddonSavedFile(watchFile)) return [watchFile];
   const pair = savedFilePair(watchFile);
-  const chosenIsGuilded = basename(watchFile).toLowerCase() === GUILDED_FILE.toLowerCase();
-  return chosenIsGuilded ? [watchFile, pair.standalone] : [watchFile, pair.guilded];
+  const chosen = basename(watchFile).toLowerCase();
+  return [watchFile, ...[pair.guilded, pair.standalone, pair.duels].filter((path) => basename(path).toLowerCase() !== chosen)];
 }
 
 /** What to tell the member when Guilded Dungeons alone has no guild saved yet (English; the app translates it). */
@@ -182,12 +246,13 @@ export const NO_GUILD_KEY_MESSAGE = "Guilded Dungeons has not saved your guild y
  * are the logged-in character and every saved character of this account, from whichever saved files exist.
  */
 export async function readSavedIdentity(watchFile) {
-  const pair = isAddonSavedFile(watchFile) ? savedFilePair(watchFile) : { guilded: watchFile, standalone: null };
-  const [guilded, standalone] = await Promise.all([readIfPresent(pair.guilded), pair.standalone ? readIfPresent(pair.standalone) : null]);
-  if (!guilded && !standalone) { const error = new Error(`ENOENT: no such file or directory, open '${watchFile}'`); error.code = "ENOENT"; throw error; }
+  const pair = isAddonSavedFile(watchFile) ? savedFilePair(watchFile) : { guilded: watchFile, standalone: null, duels: null };
+  const [guilded, standalone, duels] = await Promise.all([readIfPresent(pair.guilded), pair.standalone ? readIfPresent(pair.standalone) : null, pair.duels ? readIfPresent(pair.duels) : null]);
+  if (!guilded && !standalone && !duels) { const error = new Error(`ENOENT: no such file or directory, open '${watchFile}'`); error.code = "ENOENT"; throw error; }
   const sources = [];
   if (guilded && hasGuildedDatabase(guilded.text)) sources.push(readDatabase(guilded.text, "GuildedDB"));
   if (standalone && hasStandaloneDatabase(standalone.text)) sources.push(readDatabase(standalone.text, "GuildedDungeonsDB"));
+  if (duels && hasDuelsDatabase(duels.text)) sources.push(readDatabase(duels.text, "GuildedDuelsDB"));
   if (!sources.length) readDatabase(guilded?.text ?? "", "GuildedDB"); // throws the usual "GuildedDB was not found" error
   const character = sources.find((database) => database.character?.name)?.character ?? null;
   const entries = sources.flatMap((database) => [database.character, ...(Array.isArray(database.alts) ? database.alts : []), ...Object.values(database.myCharacters ?? {})]);

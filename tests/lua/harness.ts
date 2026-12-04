@@ -81,7 +81,8 @@ end }
 function loadaddon(name, source, ns)
   local chunk, err = load(source, "=" .. name)
   if not chunk then error(err) end
-  return chunk("Guilded", ns)
+  -- The addon folder name WoW passes as the first vararg: "Guilded" unless a test names another addon (TEST_ADDON_NAME = "GuildedDuels").
+  return chunk(rawget(_G, "TEST_ADDON_NAME") or "Guilded", ns)
 end
 `;
 

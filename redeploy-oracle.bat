@@ -37,13 +37,13 @@ if not "%LOCAL_SHA%"=="%REMOTE_SHA%" (
 
 echo.
 echo Ready to deploy GitHub main commit %REMOTE_SHA%.
-echo This updates the live bot (guildedqc.duckdns.org) and restarts it.
+echo This updates the live bot (bot.kcaron.top, the A1 server) and restarts it.
 echo The database applies migrations during startup.
 echo Expect about 15 seconds where the bot is offline.
 echo.
 if /I not "%~1"=="--yes" pause
 
-ssh -i "%USERPROFILE%\.ssh\guilded_oracle" -o StrictHostKeyChecking=accept-new ubuntu@168.138.70.194 "cd ~/guilded && sudo bash deploy/update.sh"
+ssh -i "%USERPROFILE%\.ssh\guilded_oracle" -o StrictHostKeyChecking=accept-new ubuntu@148.116.77.196 "cd ~/guilded && sudo bash deploy/update.sh"
 
 if errorlevel 1 (
   echo.

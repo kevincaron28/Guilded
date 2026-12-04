@@ -23,7 +23,7 @@ const files = [];
 for (const name of ["database.dump", "application.tar.gz"]) {
   const nonce = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, nonce);
-  const child = spawn(ssh, ["-i", identity, "ubuntu@168.138.70.194", "sudo", "cat", `${remote}/${name}`], { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(ssh, ["-i", identity, "ubuntu@148.116.77.196", "sudo", "cat", `${remote}/${name}`], { stdio: ["ignore", "pipe", "pipe"] });
   const exited = new Promise((resolve, reject) => { child.on("error", reject); child.on("exit", code => code === 0 ? resolve() : reject(new Error("Recovery transfer failed"))); });
   child.stderr.resume();
   const path = join(directory, `${name}.aes`);
@@ -35,7 +35,7 @@ for (const name of ["database.dump", "application.tar.gz"]) {
   const hash = createHash("sha256");
   await pipeline(createReadStream(path), decipher, hash);
   const localHash = hash.digest("hex");
-  const remoteHash = execFileSync(ssh, ["-i", identity, "ubuntu@168.138.70.194", "sudo", "sha256sum", `${remote}/${name}`], { encoding: "utf8" }).split(/\s+/)[0];
+  const remoteHash = execFileSync(ssh, ["-i", identity, "ubuntu@148.116.77.196", "sudo", "sha256sum", `${remote}/${name}`], { encoding: "utf8" }).split(/\s+/)[0];
   if (remoteHash !== localHash) throw new Error("Recovery checksum mismatch");
   files.push({ name, nonce: nonce.toString("hex"), tag: tag.toString("hex"), sha256: localHash });
 }

@@ -1,0 +1,9 @@
+[Unit]
+Description=Prune old companion installers whenever the downloads folder changes
+
+[Path]
+PathChanged=/var/lib/guilded/downloads
+Unit=guilded-prune-downloads.service
+
+[Install]
+WantedBy=multi-user.target

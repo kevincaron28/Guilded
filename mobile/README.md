@@ -36,7 +36,7 @@ the owner runs it**, see "First over-the-air update"):
 
 **0.8.0** (1 December 2026, owner decision: banner ads only; a new native module, so a store build):
 
-- **One AdMob banner** (`react-native-google-mobile-ads`, anchored adaptive) between the screen and the tab bar on Stats, News
+- **One AdMob banner** (`react-native-google-mobile-ads`, standard 320x50 `BANNER` since 4 December 2026, was anchored adaptive) between the screen and the tab bar on Stats, News
   and the Guild tab once a guild is open, from the second launch. None on the walkthrough, sign-in or pairing, Me (settings,
   privacy policy, Delete my data, Report a problem) or Alerts. Rules in `src/ads/policy.ts`.
 - **Consent first**: Google UMP runs before the first ad request (`src/ads/consent.ts`); ads are non-personalized unless the

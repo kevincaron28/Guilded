@@ -3,12 +3,12 @@ import { StyleSheet, View } from "react-native";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { countSession } from "../review";
-import { colors } from "../ui";
 import { prepareAds, type AdsReady } from "./consent";
 import { adsNativePresent, loadAds } from "./native";
 import { BANNER_GAP, BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
 
-// The one banner (policy.ts), between the screen and the tab bar, BANNER_GAP above the tabs. Before consent it takes no space; while an ad loads it
+// The one banner (policy.ts), Google's standard 320x50 BANNER, between the screen and the tab bar, BANNER_GAP above the tabs.
+// The slot is exactly the ad's height: no border, padding or background of its own. Before consent it takes no space; while an ad loads it
 // keeps BANNER_RESERVE so the screen does not jump; with no ad (no fill, offline, error) it takes no space at all.
 
 let remote: Promise<boolean> | null = null;
@@ -61,7 +61,7 @@ export function AdBanner({ tab, guildOpen, intro, origin }: { tab: AdTab; guildO
   return <View style={[styles.slot, { height }]} accessibilityLabel="Advertisement">
     <BannerAd
       unitId={bannerUnitFor({ channel: Updates.channel, dev: __DEV__ })}
-      size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+      size={BannerAdSize.BANNER}
       requestOptions={{ requestNonPersonalizedAdsOnly: !ready.personalized }}
       onAdLoaded={(size) => { if (size?.height) setHeight(size.height); }}
       onSizeChange={(size) => { if (size?.height) setHeight(size.height); }}
@@ -71,5 +71,5 @@ export function AdBanner({ tab, guildOpen, intro, origin }: { tab: AdTab; guildO
 }
 
 const styles = StyleSheet.create({
-  slot: { alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, borderTopWidth: 1, borderColor: colors.line, overflow: "hidden", marginBottom: BANNER_GAP }
+  slot: { alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: BANNER_GAP }
 });

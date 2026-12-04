@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ADMOB_BANNER_UNIT, TEST_BANNER_UNIT, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, personalizedAllowed, type BannerState } from "./policy";
+import { ADMOB_BANNER_UNIT, BANNER_HEIGHT, BANNER_RESERVE, TEST_BANNER_UNIT, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, personalizedAllowed, type BannerState } from "./policy";
 
 const open: BannerState = { tab: "stats", guildOpen: false, intro: false, sessions: 2, nativeReady: true, configOn: true, remoteOn: true };
 
@@ -64,5 +64,14 @@ describe("the ad banner (0.8.0)", () => {
     const config = JSON.parse(readFileSync("mobile/app.json", "utf8")).expo;
     expect(config.extra.ads).toEqual({ android: true });
     expect(config.plugins).toContainEqual(["react-native-google-mobile-ads", { androidAppId: "ca-app-pub-6948243189424271~3260674766", iosAppId: "ca-app-pub-3940256099942544~1458002511", delayAppMeasurementInit: true }]);
+  });
+  it("uses the small 320x50 banner in a slot no taller than the ad (owner, 4 December 2026)", () => {
+    const banner = readFileSync("mobile/src/ads/AdBanner.tsx", "utf8");
+    expect(banner).toContain("size={BannerAdSize.BANNER}");
+    expect(banner).not.toContain("ADAPTIVE");
+    const slot = /slot: \{([^}]*)\}/.exec(banner)?.[1] ?? "";
+    expect(slot).not.toMatch(/padding|border|backgroundColor|position/);
+    expect(BANNER_HEIGHT).toBe(50);
+    expect(BANNER_RESERVE).toBe(BANNER_HEIGHT);
   });
 });

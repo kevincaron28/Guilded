@@ -324,7 +324,7 @@ async function weekRecap(tx: Db, guildId: string, window: { start: Date; end: Da
     tx.communityActivity.count({ where: { season, kind: { not: "DICE" }, status: { notIn: ["OPEN", "CANCELLED"] }, endsAt: range } }),
     tx.raid.findMany({ where: { guildId, status: "COMPLETED", isTest: false, endedAt: range }, select: { bosses: { select: { status: true } } } }),
     tx.dungeonRun.count({ where: { guildId, valid: true, createdAt: range } }),
-    tx.member.count({ where: { guildId, isTest: false, createdAt: range } })
+    tx.member.count({ where: { guildId, isTest: false, status: { not: "REPORTED" }, createdAt: range } })
   ]);
   const ranked = board.filter(row => row.points > 0);
   return {

@@ -3,6 +3,7 @@ import { isHiddenPlayer, NOBODY_HIDDEN, type HiddenIdentity } from "./profile-pr
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { className as classFromText } from "./recruitment.js";
 import { killDeathRatio, weekKeyOf, weekRange } from "./world-pvp.js";
+import { reportedFaces } from "./device-member.js";
 import { escapeHtml, link, options, type Lang } from "./web-layout.js";
 import { emptyBox, strip, type PodiumEntry } from "./leaderboard-hub.js";
 import { foldZoneName, OFF_MAP_ZONES, PVP_ZONES, zoneById, zoneOf, type Continent, type PvpZone } from "./pvp-zones.js";
@@ -42,7 +43,8 @@ export const mapTitle = (id: number, lang: Lang) => MAPS[id]?.[lang === "fr" ? 1
 
 // ----- the store query (public guilds only) -----
 
-const VISIBLE = { status: { in: ["ACTIVE" as const, "TRIAL" as const] }, isTest: false, raceHidden: false };
+// (9.5.12) REPORTED: an unsigned companion's stand-in (device-member.ts), shown under its reported character.
+const VISIBLE = { status: { in: ["ACTIVE" as const, "TRIAL" as const, "REPORTED" as const] }, isTest: false, raceHidden: false };
 /** One battleground match is one key: the premade id when the reports carry it, else guild + map + mode + the end time rounded to ten minutes. */
 export const matchKeyOf = (guildId: string, mapId: number, mode: string, endedAt: Date, nonce: string | null) => `${guildId}|${mapId}|${mode}|${nonce || Math.round(endedAt.getTime() / 600_000)}`;
 
@@ -76,6 +78,8 @@ export async function loadPvpData(database: PrismaClient, guildIds: readonly str
     select: { memberId: true, name: true, displayName: true, realm: true, className: true, level: true }, take: 10_000 }) : [];
   const mainOf = new Map<string, (typeof characters)[number]>();
   for (const character of characters) if (!mainOf.has(character.memberId)) mainOf.set(character.memberId, character);
+  // A stand-in member has no Character row: its device's highest reported character speaks for it.
+  for (const row of await reportedFaces(database, memberIds.filter((id) => !mainOf.has(id)))) if (!mainOf.has(row.memberId)) mainOf.set(row.memberId, { ...row, className: row.className ?? "" });
   const player = (c: { name: string; displayName: string | null; realm: string | null; className: string | null; level: number | null }, guildId: string): PvpPlayer =>
     ({ key: characterKey(c.name, c.realm ?? "", edition), name: c.displayName?.trim() || c.name, short: c.name, realm: c.realm ?? "", className: c.className, level: c.level, guildId });
   const hideNames = hidden.users.size > 0;

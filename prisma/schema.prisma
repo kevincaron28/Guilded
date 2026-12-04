@@ -21,6 +21,8 @@ enum MembershipStatus {
   INACTIVE
   TRIAL
   LEFT
+  // (9.5.12) The hidden stand-in of one unsigned companion in one server (device-member.ts): holds its PvP and milestones until a sign-in merges them.
+  REPORTED
 }
 
 enum DkpTransactionType {

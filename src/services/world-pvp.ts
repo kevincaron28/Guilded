@@ -133,9 +133,10 @@ export function worldPvpStandings(rows: readonly (WorldPvpCounts & { memberId: s
 
 export async function loadWorldPvpData(db: Pick<PrismaClient, "worldPvpWeek" | "member"> & Partial<Pick<PrismaClient, "unclaimedCharacter" | "guildRosterEntry" | "character" | "officialSeason">>, guildId: string, edition: string, now = new Date()): Promise<WorldPvpData> {
   const weekKey = weekKeyOf(now);
-  const rows = await db.worldPvpWeek.findMany({ where: { guildId, weekKey, member: { guildId, status: "ACTIVE" } }, select: { memberId: true, kills: true, defends: true, helped: true, deaths: true } });
+  // (9.5.12) An unsigned companion's stand-in (REPORTED, device-member.ts) is listed under its reported character's name.
+  const rows = await db.worldPvpWeek.findMany({ where: { guildId, weekKey, member: { guildId, status: { in: ["ACTIVE", "REPORTED"] } } }, select: { memberId: true, kills: true, defends: true, helped: true, deaths: true } });
   const official = await currentOfficialSeason(db, edition, now);
-  const seasonRows = official ? await db.worldPvpWeek.findMany({ where: { guildId, weekKey: { gte: weekKeyOf(official.start), lte: weekKey }, member: { guildId, status: "ACTIVE" } }, select: { memberId: true, kills: true, defends: true, helped: true, deaths: true } }) : [];
+  const seasonRows = official ? await db.worldPvpWeek.findMany({ where: { guildId, weekKey: { gte: weekKeyOf(official.start), lte: weekKey }, member: { guildId, status: { in: ["ACTIVE", "REPORTED"] } } }, select: { memberId: true, kills: true, defends: true, helped: true, deaths: true } }) : [];
   const members = await db.member.findMany({ where: { id: { in: [...new Set([...rows, ...seasonRows].map(row => row.memberId))] } }, select: { id: true, displayName: true, characters: { where: { gameEdition: edition }, orderBy: [{ isMain: "desc" }, { name: "asc" }], take: 1, select: { name: true, displayName: true } } } });
   const book = await loadFullNameBook(db as never, guildId);
   const names = new Map(members.map(member => [member.id, member.characters?.[0] ? displayCharacterName(member.characters[0], book) : member.displayName]));

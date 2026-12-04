@@ -28,7 +28,7 @@ The companion works on **Windows only**. There is no Mac or Linux version and no
 2. **Run it.** Open the app (or the file you downloaded). For the direct download only, Windows may say it "protected your PC": choose **More info → Run anyway** (the installer is free and not code-signed). There is nothing to choose: it installs and opens the companion by itself.
 3. **Keep it open.** It starts with Windows and lives in the tray. The companion finds World of Warcraft on any drive, installs or updates the Guilded addon, and picks your guild's Discord server from your in-game guild. After your next `/reload` in WoW (or when you log out) it syncs by itself.
 
-**Signing in with Discord is optional.** Until you sign in, your characters are shown as reported by your PC; press **Sign in with Discord** in the companion to confirm them and unlock Discord messages. **Standings inside the game also need the sign-in:** without it your data is sent, but nothing comes back to the game from Discord.
+**Signing in with Discord is optional.** Until you sign in, your characters are shown as reported by your PC; press **Sign in with Discord** in the companion to confirm them and unlock Discord messages. Your dungeon runs, world PvP, duels and milestones count from the first sync; badges and achievement posts come once you sign in. **Standings inside the game also need the sign-in:** without it your data is sent, but nothing comes back to the game from Discord.
 
 That's all. The companion **updates itself**: new versions download in the background and install when you quit or restart it, or at once with **Update** in its window.
 

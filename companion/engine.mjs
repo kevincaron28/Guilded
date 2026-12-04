@@ -20,7 +20,7 @@ import { GAME_EDITIONS } from "./game-edition.mjs";
 import { splitExport, describeCounts, partOutcome, acceptedParts, refusedSummary } from "./upload-split.mjs";
 import { normalizeSavedPath } from "./saved-folder.mjs";
 import { errorDetail, isTimeout, rememberError } from "./error-detail.mjs";
-import { deviceHeaders, deviceMessage, deviceSummary, deviceUploadBody, hasDeviceKey, uploadAsDevice } from "./device-sync.mjs";
+import { DEVICE_MEMBER_LANES_FEATURE, deviceHeaders, deviceMessage, deviceSummary, deviceUploadBody, hasDeviceKey, uploadAsDevice } from "./device-sync.mjs";
 import { readDeviceReceipts, writeDeviceReceipts, refreshParkedReceipts } from "./device-receipts.mjs";
 import { readRecord, readRecordStrict, parkedRecordState, createRecordUpdater, recordAcknowledged, rememberServer, forgetServer, serverHoldsGuild, waitLine, chooseParked, noteOutcome, minimalParkedExport } from "./parked-runs.mjs";
 
@@ -685,7 +685,7 @@ export function createEngine(initialConfig, hooks = {}) {
       state.syncEvidence = { savedAt: new Date().toISOString(), savedRevision: revision, character: full.character?.name ? `${full.character.name} — ${full.character.realm || current.realm || "?"}` : null, edition: full.gameEdition || full.character?.gameEdition };
       // Only the newest 50 runs go in one upload.
       const carryAcknowledged = await readCarryReceipts(current).catch(() => new Set());
-      const { response, body, sent } = await uploadAsDevice(current, full, controller.signal, { acknowledged, groupRelay: deviceFeatureSet.has(GROUP_RELAY_FEATURE), carry: deviceFeatureSet.has(CARRY_FEATURE), carryAcknowledged, health: healthHeader() });
+      const { response, body, sent } = await uploadAsDevice(current, full, controller.signal, { acknowledged, groupRelay: deviceFeatureSet.has(GROUP_RELAY_FEATURE), carry: deviceFeatureSet.has(CARRY_FEATURE), carryAcknowledged, memberLanes: deviceFeatureSet.has(DEVICE_MEMBER_LANES_FEATURE), health: healthHeader() });
       if (epoch !== generation) return;
       // The bot's receipts for carried records are written whatever else the answer says (a duplicate upload still dealt with them).
       if (response.ok || response.status === 409) await writeCarryReceipts(current, body, controller.signal).catch(() => undefined);

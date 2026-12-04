@@ -48,11 +48,16 @@ describe("T7: caps and expiry", () => {
     expect((expireIdle.mock.calls[0] as unknown as [Date])[0].toISOString()).toBe(new Date(now.getTime() - 90 * 86_400_000).toISOString());
   });
 
-  it("deletes only unclaimed idle devices in the real store", async () => {
+  it("deletes only unclaimed idle devices in the real store, leaving their stand-in members hidden (9.5.12)", async () => {
+    const findMany = vi.fn(async () => [{ id: "d1" }, { id: "d2" }, { id: "d3" }]);
     const deleteMany = vi.fn(async () => ({ count: 3 }));
-    const real = prismaInstallStore({ companionDevice: { deleteMany } } as never);
+    const updateMany = vi.fn(async () => ({ count: 1 }));
+    const tx = { companionDevice: { findMany, deleteMany }, member: { updateMany } };
+    const real = prismaInstallStore({ ...tx, $transaction: async (work: (t: unknown) => Promise<unknown>) => work(tx) } as never);
     expect(await real.expireIdle!(new Date("2026-08-01"))).toBe(3);
-    expect(deleteMany).toHaveBeenCalledWith({ where: { claimedMemberId: null, lastSeenAt: { lt: new Date("2026-08-01") } } });
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { claimedMemberId: null, lastSeenAt: { lt: new Date("2026-08-01") } } }));
+    expect(deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["d1", "d2", "d3"] }, claimedMemberId: null } });
+    expect(updateMany).toHaveBeenCalledWith({ where: { discordUserId: { in: ["device-d1", "device-d2", "device-d3"] }, status: "REPORTED" }, data: { status: "LEFT", isTest: true } });
   });
 });
 

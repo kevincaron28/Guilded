@@ -27,6 +27,10 @@ export function splitGuildKey(value) {
 const MAX_CHARACTERS = 12;
 const MAX_RUNS = 50;
 const MAX_EXTERNAL_DUELS = 200;
+/** (9.5.12) The bot counts an unsigned companion's world PvP, guild duels and milestones (src/services/device-member.ts); sent only to a bot that says so. */
+export const DEVICE_MEMBER_LANES_FEATURE = "pvp-milestones";
+const MAX_GUILD_DUELS = 300;
+const MAX_MILESTONES = 500;
 const label = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
 
 /** What an unsigned upload sends: the guild and this PC's characters, nothing else from the saved data. */
@@ -78,7 +82,20 @@ export function deviceUploadBody(full, options = {}) {
   const ownSide = (row) => { const name = row?.side === "winner" ? row.winner : row?.side === "loser" ? row.loser : null;
     return typeof name === "string" && characters.some(own => foreverSameName(own.name, name.split("-")[0])); };
   const externalDuels = Array.isArray(full?.externalDuels) ? full.externalDuels.filter(ownSide).slice(-MAX_EXTERNAL_DUELS) : [];
-  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
+  // (9.5.12) This PC's own world PvP counters and PvP map events, its guild duels (one of its characters on a side) and its characters'
+  // milestones, newest first and capped: the bot applies them for the reported characters as it does for a signed-in member.
+  const lanes = options.memberLanes === true ? memberLanes(full, characters) : {};
+  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...lanes, ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
+}
+
+/** (9.5.12) The member lanes of an unsigned upload: only what this PC's own characters did. Empty fields are left out. */
+export function memberLanes(full, characters) {
+  const mine = (name) => typeof name === "string" && characters.some(own => foreverSameName(own.name, name.split("-")[0]));
+  const worldPvp = Array.isArray(full?.worldPvp) ? full.worldPvp.slice(0, 2) : [];
+  const pvpEvents = Array.isArray(full?.pvpEvents) ? full.pvpEvents.slice(0, 300) : [];
+  const duelResults = Array.isArray(full?.duelResults) ? full.duelResults.filter(row => mine(row?.winner) || mine(row?.loser)).slice(0, MAX_GUILD_DUELS) : [];
+  const milestones = Array.isArray(full?.milestones) ? full.milestones.filter(row => mine(row?.character)).slice(0, MAX_MILESTONES) : [];
+  return { ...(worldPvp.length ? { worldPvp } : {}), ...(pvpEvents.length ? { pvpEvents } : {}), ...(duelResults.length ? { duelResults } : {}), ...(milestones.length ? { milestones } : {}) };
 }
 
 const base = (config) => config.uploadUrl;
@@ -93,7 +110,7 @@ export async function registerDevice(config, signal) {
 
 /** One unsigned upload. The answer says where the data went (or why it waits). */
 export async function uploadAsDevice(config, full, signal, options = {}) {
-  const sent = deviceUploadBody(full, { server: options.runsOnly ? undefined : config.deviceServer, acknowledged: options.acknowledged, runsOnly: options.runsOnly, groupRelay: options.groupRelay, carry: options.carry, carryAcknowledged: options.carryAcknowledged });
+  const sent = deviceUploadBody(full, { server: options.runsOnly ? undefined : config.deviceServer, acknowledged: options.acknowledged, runsOnly: options.runsOnly, groupRelay: options.groupRelay, carry: options.carry, carryAcknowledged: options.carryAcknowledged, memberLanes: options.memberLanes });
   const { response, body } = await requestJson(new URL("/api/v1/device/uploads", base(config)), {
     method: "POST",
     headers: { ...deviceHeaders(config), "content-type": "application/json", ...(options.runsOnly ? { "x-guilded-runs-only": "1" } : {}), ...(options.health ? { "x-companion-health": options.health } : {}) },

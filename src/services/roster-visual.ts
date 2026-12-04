@@ -65,7 +65,7 @@ export async function loadRosterVisual(db: Pick<PrismaClient, "character" | "pro
   const [characters, skills, members] = await Promise.all([
     healthCharacters(db, guildId),
     db.professionSkill.findMany({ where: { character: { member: { guildId, status: "ACTIVE", isTest: false } } }, select: { profession: true, skillLevel: true, characterId: true } }),
-    db.member.count({ where: { guildId, isTest: false, status: { not: "LEFT" } } })
+    db.member.count({ where: { guildId, isTest: false, status: { notIn: ["LEFT", "REPORTED"] } } })
   ]);
   return buildRosterVisual(characters, skills, members);
 }

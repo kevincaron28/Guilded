@@ -21,6 +21,7 @@ import { normalizeClassName, normalizeRaceName } from "./character-import.js";
 import { prismaPublicRunStore } from "./public-runs.js";
 import { CARRY_FEATURE } from "./carried-records.js";
 import { parseWowId } from "./character-ref.js";
+import { mergeDeviceMembers, retireDeviceMembers, type DeviceLaneCharacter } from "./device-member.js";
 import { GROUP_RELAY_FEATURE, ingestRelayedRuns, runIds, splitGroupCarried, STRANGER_NOTE, strangerReceipts } from "./relay-public.js";
 
 // Zero-setup companion (owner decision, 9 November 2026; docs/ZERO_SETUP_COMPANION.md).
@@ -38,7 +39,9 @@ import { GROUP_RELAY_FEATURE, ingestRelayedRuns, runIds, splitGroupCarried, STRA
 // links confirm characters (Character.confirmedAt); only a sign-in claims a device.
 
 /** What this bot's device endpoint can do, sent with every answer: an older bot ignores `runsOnly`, so a companion must not send one to it. */
-export const DEVICE_FEATURES = ["runs-only", GROUP_RELAY_FEATURE, CARRY_FEATURE] as const;
+/** (9.5.12) "pvp-milestones": world PvP, PvP events, guild duels and milestones are counted from a device (device-member.ts; companion/device-sync.mjs). */
+export const DEVICE_MEMBER_LANES_FEATURE = "pvp-milestones";
+export const DEVICE_FEATURES = ["runs-only", GROUP_RELAY_FEATURE, CARRY_FEATURE, DEVICE_MEMBER_LANES_FEATURE] as const;
 
 export const DEVICE_LIMITS = {
   /** New device keys per IP address per hour (a household or LAN party shares one). */
@@ -128,10 +131,19 @@ export const deviceUploadSchema = z.object({
   /**
    * (9.4.2) Duels against players outside the guild, for the global ladder: the same schema and ingest path as the signed-in upload
    * (recordGlobalDuels, which verifies and holds suspect records). Only a duel one of this device's own characters took part in is applied.
-   * Not accepted from a device, and why: guild duels, milestones and world PvP belong to a linked member (no member yet); battleground
-   * reports are consent-bound to a paired member; recipes and craft orders would let an unsigned install write any guildmate's data.
+   * Not accepted from a device, and why: battleground reports are consent-bound to a paired member; recipes and craft orders would let an
+   * unsigned install write any guildmate's data. (Guild duels, milestones and world PvP are, since 9.5.12: see below and device-member.ts.)
    */
   externalDuels: z.array(z.unknown()).max(5000).default([]),
+  /**
+   * (9.5.12, owner decision 4 December 2026) The device's own PvP and milestones, in the signed upload's shapes (integrations/addon.ts) and
+   * through the same functions, under the device's hidden stand-in member for the server (device-member.ts). Only the device's own reported
+   * characters count, never one a member linked; a Discord sign-in merges them into the member. Absent from older companions.
+   */
+  worldPvp: z.array(z.unknown()).max(2).default([]),
+  pvpEvents: z.array(z.unknown()).max(500).default([]),
+  duelResults: z.array(z.unknown()).max(5000).default([]),
+  milestones: z.array(z.unknown()).max(5000).default([]),
   /** Client probes (/guilded probe ...), stored by services/client-probes.ts. Optional: older companions send none. */
   probes: z.record(z.string(), z.unknown()).optional()
 });
@@ -210,11 +222,14 @@ export const splitGroupRuns = (raw: unknown[]): { group: unknown[]; rest: unknow
 /** The runs of one unsigned upload the server now holds, in the shape the signed-in standings use. */
 export interface DeviceRunReceipts { acceptedRunRefs: string[]; /** (9.4) Refs of the upload's runs the bot already held; a subset of acceptedRunRefs, so an older companion loses nothing by ignoring it. */ knownRunRefs?: string[]; runNotes: Record<string, string>; /** Received but not counted yet, with the reason. Never "synced". */ pendingRunNotes?: Record<string, string>; /** (9.3.5) The result card rows of the runs held, by run ref. */ runCards?: Record<string, ReceiptCardRow[]> }
 
-/** What an unsigned companion should tell its member. PvP counters (kills, defends, duels, calls) are applied only for a signed-in member. */
+/**
+ * What an unsigned companion should tell its member. Since 9.5.12 its PvP (world PvP, duels) and milestones count under its reported characters
+ * (device-member.ts); a sign-in confirms the characters and brings the badges, which need a Discord member.
+ */
 export interface DeviceNotice { en: string; fr: string }
 export const DEVICE_PVP_NOTICE: DeviceNotice = {
-  en: "Sign in with Discord to count your PvP on the boards.",
-  fr: "Connecte-toi avec Discord pour que ton JcJ compte dans les classements."
+  en: "Your PvP, duels and milestones count under your reported characters. Sign in with Discord to confirm them and get your badges.",
+  fr: "Ton JcJ, tes duels et tes jalons comptent pour tes personnages signalés. Connecte-toi avec Discord pour les confirmer et recevoir tes badges."
 };
 
 export type DeviceUploadAnswer =
@@ -280,11 +295,25 @@ export async function handleDeviceUpload(store: DeviceStore, device: DeviceRow, 
   /** Raid progress: stores the boss kills of a synced upload for the server the device is on (the server's Discord id). */
   applyRaidKills?: (kills: unknown[], source: { deviceId: string; discordId: string; names: string[]; /** The member who signed this device in (claimDevice), if any. */ claimedMemberId?: string | null }) => Promise<void>;
   /** (9.4.2) Duels against outsiders, for the global ladder (already filtered to the device's own characters). */
-  applyExternalDuels?: (duels: unknown[], source: { deviceId: string; discordId: string | null; names: string[] }) => Promise<void> } = {}): Promise<DeviceUploadAnswer & { carriedReceipts?: string[] }> {
-  const { applyCarried, applyRaidKills, applyExternalDuels, ...rest } = options;
-  const answer = await handleDeviceUploadCore(store, device, body, rest);
+  applyExternalDuels?: (duels: unknown[], source: { deviceId: string; discordId: string | null; names: string[] }) => Promise<void>;
+  /**
+   * (9.5.12) World PvP, PvP events, guild duels and milestones of a synced upload, for the server (its Guild id) it went to, with the
+   * device's reported characters this upload kept (device-member.ts applies them under the device's stand-in member).
+   */
+  applyMemberLanes?: (lanes: { worldPvp: unknown[]; pvpEvents: unknown[]; duelResults: unknown[]; milestones: unknown[] }, source: { deviceId: string; guildId: string; characters: DeviceLaneCharacter[] }) => Promise<void> } = {}): Promise<DeviceUploadAnswer & { carriedReceipts?: string[] }> {
+  const { applyCarried, applyRaidKills, applyExternalDuels, applyMemberLanes, ...rest } = options;
+  let synced: { guildId: string; characters: DeviceLaneCharacter[] } | null = null;
+  const answer = await handleDeviceUploadCore(store, device, body, { ...rest, onSynced: (target) => { synced = target; } });
   if (answer.status === "claimed") return answer;
   const parsed = deviceUploadSchema.safeParse(body);
+  const lanes = synced as { guildId: string; characters: DeviceLaneCharacter[] } | null;
+  if (parsed.success && applyMemberLanes && lanes && answer.status === "synced" && parsed.data.runsOnly !== true && lanes.characters.length) {
+    const { worldPvp, pvpEvents, duelResults, milestones } = parsed.data;
+    if (worldPvp.length || pvpEvents.length || duelResults.length || milestones.length) {
+      await applyMemberLanes({ worldPvp, pvpEvents, duelResults, milestones }, { deviceId: device.id, guildId: lanes.guildId, characters: lanes.characters })
+        .catch((error: unknown) => console.warn("Device PvP and milestones upload failed", error));
+    }
+  }
   if (parsed.success && applyRaidKills && answer.status === "synced" && parsed.data.raidKills.length && parsed.data.runsOnly !== true) {
     await applyRaidKills(parsed.data.raidKills, { deviceId: device.id, discordId: answer.server.discordId, names: parsed.data.characters.map((character) => key(character.name)), claimedMemberId: device.claimedMemberId }).catch((error: unknown) => console.warn("Raid kills upload failed", error));
   }
@@ -300,6 +329,8 @@ export async function handleDeviceUpload(store: DeviceStore, device: DeviceRow, 
 }
 
 async function handleDeviceUploadCore(store: DeviceStore, device: DeviceRow, body: unknown, options: { allows?: (discordId: string) => boolean; now?: Date; runLimiter?: (deviceId: string) => boolean; sealKey?: string | null;
+  /** (9.5.12) The server (Guild id) a synced upload went to and the reported characters it kept: the member lanes' input. */
+  onSynced?: (target: { guildId: string; characters: DeviceLaneCharacter[] }) => void;
   /** (9.3.2) Runs this upload stored (a guild's id) or placed on the public boards (null): other guilds with a member in them get a copy. Called after the runs are saved. */
   afterShare?: (origin: { guildId: string | null; deviceId: string; characterKeys: string[]; receivedAt: Date }, runs: unknown[]) => void } = {}): Promise<DeviceUploadAnswer> {
   if (device.claimedMemberId) return { status: "claimed" };
@@ -432,6 +463,7 @@ async function handleDeviceUploadCore(store: DeviceStore, device: DeviceRow, bod
   // confirmed" for the one being played. Names the device itself sent, nothing else: no Discord name and nothing about
   // anyone else's characters ever goes back to an unsigned device.
   const reported = rows.map((row) => row.name);
+  if (!runsOnly && target) options.onSynced?.({ guildId: target.guildId, characters: rows.map((row) => ({ name: row.name, realm: row.realm, displayName: row.displayName ?? null, level: row.level ?? null, wowId: (row as { wowId?: bigint }).wowId ?? null })) });
   return { status: "synced", server: { discordId: decision.pick.discordId, name: decision.pick.serverName }, guild, characters: known.size, claimed: false, notice: DEVICE_PVP_NOTICE, ...(challengeSecret() ? { challenge: issueChallenge(challengeSecret()!, device.id, now.getTime() / 1000) } : {}), ...(runs ? { runs } : {}), ...(runReceipts ? { runReceipts } : {}), ...(reported.length && !runsOnly ? { reported } : {}) };
 }
 
@@ -746,7 +778,13 @@ export function prismaInstallStore(database: PrismaClient, serverName: (discordI
       .then((result) => { if (result.stored) invalidateDungeonBoard(guildId); return result; }),
     guildCharacterCount: (guildId) => database.deviceCharacter.count({ where: { device: { guildId, claimedMemberId: null, revokedAt: null } } }),
     // Claimed devices stay (the member sees and revokes them on /me/connections); characters and waiting runs go with the device.
-    expireIdle: async (before) => (await database.companionDevice.deleteMany({ where: { claimedMemberId: null, lastSeenAt: { lt: before } } })).count,
+    // (9.5.12) Their PvP and milestones stay under the device's stand-in member, which becomes hidden (device-member.ts): never deleted.
+    expireIdle: async (before) => database.$transaction(async (tx) => {
+      const idle = await tx.companionDevice.findMany({ where: { claimedMemberId: null, lastSeenAt: { lt: before } }, select: { id: true }, take: 5000 });
+      if (!idle.length) return 0;
+      await retireDeviceMembers(tx, idle.map((row) => row.id));
+      return (await tx.companionDevice.deleteMany({ where: { id: { in: idle.map((row) => row.id) }, claimedMemberId: null } })).count;
+    }, { timeout: 60_000, maxWait: 15_000 }),
     membership: (guildId, own, now) => guildMembership(database, guildId, now, own),
     async publicRuns(deviceId, runs, now, deviceKeys, onPlaced) {
       // The relay lane: only a participant's statement counts, the plausibility checks and a daily cap apply, no guild is claimed.
@@ -759,8 +797,13 @@ export function prismaInstallStore(database: PrismaClient, serverName: (discordI
         create: { guildId, nameKey, name: guild.name, realm: guild.realm, createdAt: now, lastSeenAt: now }, update: { seen: { increment: 1 }, lastSeenAt: now } });
     },
     async claim(deviceId, memberId, now) {
-      const done = await database.companionDevice.updateMany({ where: { id: deviceId, revokedAt: null, OR: [{ claimedMemberId: null }, { claimedMemberId: memberId }] }, data: { claimedMemberId: memberId, claimedAt: now } });
-      return done.count === 1;
+      // (9.5.12) The device's PvP and milestones move to the member with the claim, in the same transaction (device-member.ts).
+      return database.$transaction(async (tx) => {
+        const done = await tx.companionDevice.updateMany({ where: { id: deviceId, revokedAt: null, OR: [{ claimedMemberId: null }, { claimedMemberId: memberId }] }, data: { claimedMemberId: memberId, claimedAt: now } });
+        if (done.count !== 1) return false;
+        await mergeDeviceMembers(tx, deviceId, memberId);
+        return true;
+      }, { timeout: 60_000, maxWait: 15_000 });
     }
   };
 }

@@ -36,6 +36,7 @@ import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
 import { applyPvpEvents, parsePvpEvents } from "./services/world-pvp-events.js";
+import { applyDeviceMemberLanes } from "./services/device-member.js";
 import { applyRaidKills, createRaidProgressWeb, parseRaidKills } from "./services/raid-progress.js";
 import { createLevelBoardWeb } from "./services/public-levels.js";
 import { scheduleBgLadderRefresh } from "./services/pvp-board-refresh.js";
@@ -1096,6 +1097,12 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
             },
             applyExternalDuels: async (duels, source) => {
               await prisma.$transaction((tx) => recordGlobalDuels(tx, { reporterKey: `install:device:${source.deviceId}`, deviceId: source.deviceId }, duels));
+            },
+            // (9.5.12) The device's own world PvP, PvP events, guild duels and milestones, under its stand-in member (device-member.ts).
+            applyMemberLanes: async (lanes, source) => {
+              const done = await applyDeviceMemberLanes(prisma, { guildId: source.guildId, deviceId: source.deviceId, characters: source.characters, upload: lanes });
+              if (done.worldPvp || done.duels?.counted || done.milestones) markGuildChanged(source.guildId);
+              if (done.worldPvp) void scheduleBgLadderRefresh(prisma, source.guildId);
             },
             sealKey: deviceHeader(request) ? deriveSealKey(deviceHeader(request)!) : null,
             applyCarried: async (records, carrier) => (await applyCarriedRecords(prisma, { carrier: `device:${carrier.deviceId}`, carrierKeys: new Set(carrier.names), records, relay: { store: publicRuns, onPlaced: (placed) => { void import("./services/cross-guild-post.js").then((module) => module.shareAndAnnounce(client, { guildId: null, deviceId: carrier.deviceId, characterKeys: [...carrier.names], receivedAt: new Date() }, placed)).catch(() => undefined); } } })).receipts,

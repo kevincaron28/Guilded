@@ -4,7 +4,7 @@ import { latestClientProbes, probeDetail, probeLine } from "../services/client-p
 import { botOwnerId } from "./owner-season.js";
 
 // /guilded-probes: the bot owner reads the latest client probes companions uploaded (/guilded probe auctions, maps, ...), per kind
-// and WoW client build. Home server only, like /guilded-season; refused for anyone but the Discord application's owner.
+// and WoW client build. Owner's server only (services/owner-commands.ts); refused for anyone but the Discord application's owner.
 export const OWNER_PROBES_COMMAND = "guilded-probes";
 
 export const ownerProbesCommand = new SlashCommandBuilder()

@@ -1,7 +1,7 @@
 # Raid launch night: owner checklist (9 December 2026)
 
 Season 2 and WoW Forever's first raids (Barrow Deeps 10, Hyjal Summit 20, Onyxia's Lair 40) both start **9 December 2026 at 15:00
-Pacific = 23:00 UTC (18:00 Québec)**. Every `/guilded-...` command below is for the bot's owner, in the bot's home server.
+Pacific = 23:00 UTC (18:00 Québec)**. Every `/guilded-...` command below is for the bot's owner, in the owner's own server (K Caron Projects; since 4 December 2026 no owner command is registered in Québec Gold).
 
 Nothing here was checked against the live bot. Whether Season 2 is already scheduled in production is unknown until step 1.
 

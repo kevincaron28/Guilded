@@ -10,7 +10,7 @@ import {
 } from "../services/official-seasons.js";
 
 // /guilded-season: the bot owner's season calendar (services/official-seasons.ts). Registered only in
-// the bot's home server (DISCORD_GUILD_ID) and refused for anyone but the Discord application's owner,
+// the owner's server (OWNER_CONSOLE_GUILD_ID, services/owner-commands.ts) and refused for anyone but the Discord application's owner,
 // so guild officers cannot start or end dungeon seasons.
 export const OWNER_SEASON_COMMAND = "guilded-season";
 

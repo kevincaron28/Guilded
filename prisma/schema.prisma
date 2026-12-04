@@ -4610,3 +4610,14 @@ model BotLineMemory {
   picks     Json
   updatedAt DateTime @updatedAt
 }
+
+// The welcome a server's owner gets when the bot joins before /setup, and the one reminder a day later
+// (services/setup-welcome.ts). One row per Discord server, so each is sent at most once.
+model SetupWelcome {
+  discordGuildId String    @id
+  welcomedAt     DateTime  @default(now())
+  dmDelivered    Boolean   @default(false)
+  remindedAt     DateTime?
+
+  @@index([remindedAt, welcomedAt])
+}

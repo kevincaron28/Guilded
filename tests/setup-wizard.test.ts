@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { PermissionFlagsBits } from "discord.js";
 import { frenchTypography as fr } from "../src/fr-typography.js";
 import { guildService, requireGuildContext } from "../src/commands/context.js";
 
@@ -145,7 +146,10 @@ describe("setup wizard screens", () => {
   });
 
   it("explains that WoW setup is for WoW players and that the Windows app is optional", async () => {
-    const text = (await renderStep(8, guild as never, "g1", "")).embeds[0]!.data.description!;
+    const embed = (await renderStep(8, guild as never, "g1", "")).embeds[0]!.data;
+    // The next steps have their own field, so a long checklist never cuts them off.
+    const text = embed.fields?.find((field) => field.name === "Next steps")?.value ?? "";
+    expect(embed.description).not.toContain("Next steps");
     expect(text).toContain("WoW linking is only for WoW players");
     expect(text).toContain("Character linking and the companion are optional");
   });
@@ -204,5 +208,31 @@ describe("setup wizard in French", () => {
     const first = await renderStep(0, guild as never, "g1", "");
     const labels = first.components.flatMap((row) => row.toJSON().components.map((c) => (c as { label?: string }).label));
     expect(labels).toEqual(expect.arrayContaining(["English", "Français", "Start ▶"]));
+  });
+});
+
+// 4 December 2026 polish: a progress line on every screen, a warning when the bot lacks permissions,
+// a "you're ready" summary and Discord errors in plain words.
+describe("setup wizard progress and permissions", () => {
+  it("shows how many required items are done under every step", async () => {
+    settings.language = "en";
+    for (const step of [0, 1, 2, 5, 7]) {
+      const footer = (await renderStep(step, guild as never, "g1", "")).embeds[0]!.data.footer?.text ?? "";
+      // The mock has the Officer role only and one core channel (announcements): 1 of 4.
+      expect(footer).toBe("▰▱▱▱ 1 of 4 required items done.");
+    }
+    const summary = (await renderStep(8, guild as never, "g1", "")).embeds[0]!.data;
+    expect(summary.footer?.text).toMatch(/required items done\.$/);
+    expect(summary.description).toMatch(/\*\*Almost there\*\*: \d+ required item\(s\) left/);
+  });
+
+  it("warns on the first screen and the checklist when the bot's role lacks Manage Roles / Manage Channels", async () => {
+    settings.language = "en";
+    const limited = { ...guild, members: { me: { ...guild.members.me, permissions: { has: (flag: bigint) => flag !== PermissionFlagsBits.ManageRoles && flag !== PermissionFlagsBits.ManageChannels && flag !== PermissionFlagsBits.Administrator } } } };
+    for (const step of [0, 8]) {
+      const text = (await renderStep(step, limited as never, "g1", "")).embeds[0]!.data.description!;
+      expect(text).toContain("⚠️ **I'm missing Manage Roles, Manage Channels.**");
+    }
+    expect((await renderStep(0, guild as never, "g1", "")).embeds[0]!.data.description).not.toContain("I'm missing");
   });
 });

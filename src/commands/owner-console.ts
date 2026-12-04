@@ -2,7 +2,7 @@ import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ChatInputC
 import type { OwnerConsole } from "../services/owner-console.js";
 
 // /guilded-console: the bot owner's private fleet console (services/owner-console.ts). Registered
-// only in the home server (DISCORD_GUILD_ID), like /guilded-season; refused for anyone but the
+// only in the owner's server (OWNER_CONSOLE_GUILD_ID, services/owner-commands.ts); refused for anyone but the
 // Discord application's owner.
 export const OWNER_CONSOLE_COMMAND = "guilded-console";
 

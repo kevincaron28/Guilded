@@ -286,11 +286,7 @@ export const FR_TEXT: Record<string, string> = {
   "UTC": "UTC",
 
   // --- summary
-  "**Everything required is set up.** 🎉": "**Tout le nécessaire est configuré.** 🎉",
-  "**Almost there** — fix the ❌ items (each says how).": "**Presque terminé** — corrige les éléments ❌ (chacun explique comment).",
-  "**Next steps**": "**Prochaines étapes**",
-  "1. Members: use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players.": "1. Membres : utilise les boutons d'accueil pour accepter les règles et choisir tes jeux. Le lien WoW concerne seulement les joueurs WoW.",
-  "2. WoW players: install the addon ({url}) and start in-game only. Character linking and the companion are optional; the welcome character button explains both.": "2. Joueurs WoW : installe l'addon ({url}) et commence en jeu uniquement. Le lien du personnage et le compagnon sont facultatifs; le bouton d'accueil explique les deux.",
+  "Next steps": "Prochaines étapes",
   "3. Raid leaders: `/core setup` builds a raid core (name, players, rules) with menus; then `/lead create core:<name>`.": "3. Chefs de raid : `/core setup` crée un core de raid (nom, joueurs, règles) avec des menus ; ensuite `/lead create core:<nom>`.",
   "4. Try everything safely: `/setup testraid start` (fake raid, removed with `/setup testraid cleanup`).": "4. Tout essayer sans risque : `/setup testraid start` (faux raid, supprimé avec `/setup testraid cleanup`).",
   "5. `/help` lists every command by role.": "5. `/help` liste toutes les commandes par rôle.",
@@ -310,7 +306,6 @@ export const FR_TEXT: Record<string, string> = {
   "Setup timed out after 15 minutes — your choices are saved. Run `/setup start` to continue.": "La configuration a expiré après 15 minutes — tes choix sont enregistrés. Relance `/setup start` pour continuer.",
   "Working on it: creating everything can take up to 30 seconds...": "Je m'en occupe : tout créer peut prendre jusqu'à 30 secondes...",
   "That didn't work: {error}": "Ça n'a pas fonctionné : {error}",
-  "I need the Manage Roles / Manage Channels permissions (or Administrator).": "Il me faut les permissions Gérer les rôles / Gérer les salons (ou Administrateur).",
 
   // --- the checklist
   "The saved channel was deleted.": "Le salon enregistré a été supprimé.",
@@ -715,5 +710,18 @@ export const FR_TEXT: Record<string, string> = {
   "Auction closed. **{item}** awarded to {user} for **{amount} GP**.": "Enchère terminée. **{item}** attribué à {user} pour **{amount} GP**.",
   "Auction **{item}** closed with no bids.": "Enchère **{item}** terminée sans offre.",
   "{tanks} tanks / {healers} healers / {dps} DPS, editable": "{tanks} tanks / {healers} soigneurs / {dps} DPS, modifiable",
-  "📅 {schedule} · {timezone} · start {start} · {count} new raids prepared. Posting automatically.": "📅 {schedule} · {timezone} · début {start} · {count} nouveaux raids préparés. Publication automatique en cours."
+  "📅 {schedule} · {timezone} · start {start} · {count} new raids prepared. Posting automatically.": "📅 {schedule} · {timezone} · début {start} · {count} nouveaux raids préparés. Publication automatique en cours.",
+  "All {total} required items done.": "Les {total} éléments nécessaires sont faits.",
+  "{done} of {total} required items done.": "{done} éléments nécessaires sur {total} faits.",
+  "I'm missing a permission for that. Give my role \"Manage Roles\" and \"Manage Channels\" (or Administrator) in Server Settings > Roles, drag it above the roles I should hand out, then press the button again.": "Il me manque une permission pour ça. Donne à mon rôle « Gérer les rôles » et « Gérer les salons » (ou Administrateur) dans Paramètres du serveur > Rôles, place-le au-dessus des rôles que je dois donner, puis appuie de nouveau sur le bouton.",
+  "I can't see that channel or category. Give my role \"View Channel\" there (or pick another one), then press the button again.": "Je ne vois pas ce salon ou cette catégorie. Donne à mon rôle « Voir le salon » à cet endroit (ou choisis-en un autre), puis appuie de nouveau sur le bouton.",
+  "This server has reached Discord's limit of 250 roles. Delete roles you no longer use, then press the button again.": "Ce serveur a atteint la limite de 250 rôles de Discord. Supprime les rôles inutilisés, puis appuie de nouveau sur le bouton.",
+  "This server has reached Discord's limit of 500 channels. Delete channels you no longer use, then press the button again.": "Ce serveur a atteint la limite de 500 salons de Discord. Supprime les salons inutilisés, puis appuie de nouveau sur le bouton.",
+  "Press the button again; if it keeps failing, tell the developer with /report bug.": "Appuie de nouveau sur le bouton; si ça échoue encore, préviens le développeur avec /report bug.",
+  "⚠️ **I'm missing {permissions}.** I can't create roles or channels until you turn them on: Server Settings > Roles > {name}.": "⚠️ **Il me manque {permissions}.** Je ne peux pas créer de rôles ni de salons tant que tu ne les actives pas : Paramètres du serveur > Rôles > {name}.",
+  "Every click is saved right away, so you can stop and come back later.": "Chaque clic est enregistré tout de suite : tu peux arrêter et revenir plus tard.",
+  "✅ **You're ready!** Everything required is set up. 🎉": "✅ **Tu es prêt !** Tout le nécessaire est configuré. 🎉",
+  "**Almost there**: {count} required item(s) left. Fix the ❌ items below (each says how).": "**Presque terminé** : il reste {count} élément(s) nécessaire(s). Corrige les éléments ❌ ci-dessous (chacun explique comment).",
+  "1. Members: press **Post a getting-started message for members** below; members use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players.": "1. Membres : appuie sur **Publier un message de démarrage pour les membres** ci-dessous; les membres utilisent les boutons d'accueil pour accepter les règles et choisir leurs jeux. Lier un personnage WoW ne concerne que les joueurs WoW.",
+  "2. WoW players: install the addon ({url}). On Windows, the companion ({store}) sends their runs and duels to Discord. Character linking and the companion are optional; the welcome character button explains both.": "2. Joueurs WoW : installe l'addon ({url}). Sur Windows, le compagnon ({store}) envoie leurs donjons et duels sur Discord. Lier un personnage et le compagnon sont facultatifs; le bouton personnage de l'accueil explique les deux."
 };

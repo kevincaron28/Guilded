@@ -24,7 +24,7 @@ bot, addon and Windows companion version). Store identifiers are
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
 **Raid alerts** (4 December 2026, owner's four tracks; JavaScript only, so it can reach 0.8.0 as an update; the bot parts deploy with the bot,
-migration `20270401120000_mobile_raid_alerts`):
+migration `20270403090000_mobile_raid_alerts`):
 
 - **New raid**: when a raid is posted for my guild (a bot raid or a Discord event I can see), phones with push on get "A new raid was posted"
   (`mobileRaidChanges` kind `new` in `src/services/mobile-alerts.ts`). Only raids made after the phone's last check (or its enrollment) and in

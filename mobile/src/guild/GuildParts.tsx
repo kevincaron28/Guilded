@@ -7,9 +7,10 @@ import { Linking, Pressable, Text, View } from "react-native";
 import { discordEventLink, withMine, type CoreBoard, type HubView, type ManageView, type StandingsView } from "../api";
 import { classLabel, formatPr, formatWhen, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
 import { classesOf, filterCharacters, filterStandings, filtersActive, noFilters, type CharacterSort, type RosterFilters, type StandingSort } from "../rosterFilter";
-import { EmptyState, shownName } from "../ui";
+import { EmptyState, colors, shownName } from "../ui";
 import { common } from "../ui/common";
 import { RosterControls } from "./RosterControls";
+import { OfficerRaid } from "./OfficerRaid";
 
 const CHARACTER_SORTS = [{ value: "name", label: "sortName" }, { value: "level", label: "sortLevel" }] as const;
 const STANDING_SORTS = [{ value: "pr", label: "sortPr" }, { value: "ep", label: "sortEp" }, { value: "name", label: "sortName" }] as const;
@@ -69,12 +70,16 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   </>;
 }
 
-export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, offerRaidId, offer, preview = false }: {
+export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, offerRaidId, offer, preview = false, focusRaidId = null, officerSession = null }: {
   lang: Lang; hub: HubView | null; manage: ManageView | null; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
   /** The reminder offer, shown under the raid just answered "I'm in". */
   offerRaidId?: string | null; offer?: ReactNode;
+  /** The raid a tapped push named (new raid, reminder, "not answered"): shown first, with its answer buttons. */
+  focusRaidId?: string | null;
+  /** Officers and raid leaders: the sign-in that loads each raid's sign-ups and sends a reminder (the server checks the role again). */
+  officerSession?: Session | null;
 }) {
   // Only bot-made raids have a sign-up list; the sample guild answers on the phone itself.
   const answerable = (id: string) => Boolean(onAnswer) && (preview || signable(id));
@@ -87,7 +92,19 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
   // Your own characters come first when nobody is searching or sorting; a search shows every match.
   const rows = searching && (search.trim() || sort !== "pr") ? filterStandings(mine, search, sort).slice(0, 50) : [...mine.filter((row) => row.mine), ...mine.filter((row) => !row.mine)].slice(0, 20);
   const next = standings.nextRaid;
+  const focused = focusRaidId ? standings.raids.find((raid) => raid.id === focusRaidId) ?? null : null;
+  const officerTools = (id: string) => officerSession && signable(id) ? <OfficerRaid lang={lang} session={officerSession} raidId={id} /> : null;
   return <>
+    {focusRaidId ? <View style={[common.hero, { borderColor: colors.gold }]} accessibilityLiveRegion="polite">
+      <Text style={common.label}>{t(lang, "raidFromAlert")}</Text>
+      {!focused ? <Text style={common.muted}>{t(lang, "raidGone")}</Text> : <>
+        <Text style={common.heroTitle}>{focused.title}</Text>
+        <Text style={common.muted}>{formatWhen(focused.at, lang)}{focused.core ? ` · ${focused.core}` : ""}</Text>
+        {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} /> : null}
+        {offerRaidId === focused.id ? offer : null}
+        {officerTools(focused.id)}
+      </>}
+    </View> : null}
     <Text style={common.intro}>{t(lang, "raidIntro")}</Text>
     <View style={common.hero}>
       <Text style={common.label}>{t(lang, "nextRaid")}</Text>
@@ -97,8 +114,9 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <Text style={common.body}>{t(lang, "signedUp")}</Text>
         {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
-        {onAnswer && answerable(next.id) ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} /> : null}
-        {offerRaidId === next.id ? offer : null}
+        {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} /> : null}
+        {offerRaidId === next.id && next.id !== focused?.id ? offer : null}
+        {next.id !== focused?.id ? officerTools(next.id) : null}
       </>}
     </View>
     <Text style={common.label}>{t(lang, "upcoming")}</Text>
@@ -108,8 +126,9 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <View style={{ flex: 1 }}>
           <Text style={common.body}>{raid.title}</Text>
           <Text style={common.muted}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
-          {onAnswer && answerable(raid.id) && raid.id !== next?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
-          {offerRaidId === raid.id && raid.id !== next?.id ? offer : null}
+          {onAnswer && answerable(raid.id) && raid.id !== next?.id && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
+          {offerRaidId === raid.id && raid.id !== next?.id && raid.id !== focused?.id ? offer : null}
+          {raid.id !== next?.id && raid.id !== focused?.id ? officerTools(raid.id) : null}
         </View>
         {link ? <Pressable onPress={() => void Linking.openURL(link).catch(() => {})} accessibilityRole="link" style={common.textButton}><Text style={common.textButtonLabel}>{t(lang, "openDiscord")}</Text></Pressable> : null}
       </View>;

@@ -8,8 +8,11 @@ import { Alerts } from "./AlertsList";
 import type { PushKinds } from "../api";
 
 // Alerts tab: on-device raid reminders, then push from the guild server (src/services/mobile-alerts.ts, mobile-notices.ts).
-// 0.6.0: help calls and raid spots are sent, each with its own switch.
-const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [{ key: "helpCalls", label: "pushHelp" }, { key: "raidSpots", label: "pushRaid" }];
+// 0.6.0: help calls and raid spots are sent, each with its own switch. Raid alerts (December 2026): a new raid, and the one
+// "not answered" push a day before (which also covers an officer's reminder from the app). All on by default.
+const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [
+  { key: "newRaids", label: "pushNewRaid" }, { key: "raidNudges", label: "pushNudge" }, { key: "helpCalls", label: "pushHelp" }, { key: "raidSpots", label: "pushRaid" }
+];
 
 export function AlertsTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => void }) {
   const { lang } = guild;

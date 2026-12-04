@@ -12,6 +12,7 @@ import { apiRoute, createApiFailureReporter } from "./services/api-failure-repor
 import { guildFeedFor } from "./services/mobile-guild-feed.js";
 import { cancelCraftRequestFor, craftingFor, requestCraftFor } from "./services/mobile-crafting.js";
 import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, retireMobileDevice } from "./services/mobile-alerts.js";
+import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-officer.js";
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
 import { assertForeverEdition, GameEditionError, gameEditionOf } from "./services/game-edition.js";
@@ -1019,6 +1020,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isRenew = request.method === "POST" && url.pathname === "/api/v1/companion/renew";
       const isMobileReport = request.method === "POST" && url.pathname === "/api/v1/mobile/report";
       const isMobileDevice = ["GET", "POST"].includes(request.method ?? "") && url.pathname === "/api/v1/mobile/device";
+      // Phone raid alerts (4 Dec 2026), officers and raid leaders only: one raid's sign-ups by role and who has not answered, and
+      // "Send a reminder" (services/mobile-raid-officer.ts).
+      const isMobileRaidRoster = request.method === "GET" && url.pathname === "/api/v1/mobile/raid-roster";
+      const isMobileRaidReminder = request.method === "POST" && url.pathname === "/api/v1/mobile/raid-reminder";
       // The companion's own pages: wishlists for members; prices, core rules and rosters for Raid Leaders.
       const isManageView = request.method === "GET" && url.pathname === "/api/v1/manage";
       const isManageEdit = request.method === "POST" && url.pathname === "/api/v1/manage";
@@ -1032,7 +1037,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isDeviceRegister = request.method === "POST" && url.pathname === "/api/v1/device/register";
       const isDeviceUpload = request.method === "POST" && url.pathname === "/api/v1/device/uploads";
       const isDeviceClaim = request.method === "POST" && url.pathname === "/api/v1/device/claim";
-      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit) {
+      if (!isRenew && !isMobileReport && !isMobileDevice && !isDeviceRegister && !isDeviceUpload && !isDeviceClaim && !isImport && !isPairing && !isSignInStart && !isSignInPoll && !isPublicRuns && !isPersonalStatus && !isCompanionMe && !isAlbum && !isMeApi && !isCards && !isClash && !isStandings && !isPoeUpload && !isPoeLevels && !isPoeStatus && !isPoeRecent && !isLogout && !isDeleteData && !isManageView && !isManageEdit && !isHubView && !isHubEdit && !isClaimView && !isClaimEdit && !isMapView && !isMapEdit && !isMobileRaidRoster && !isMobileRaidReminder) {
         json(response, 404, { error: "Not found" });
         return;
       }
@@ -1511,10 +1516,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         }
         });
       }
-      const payload = isImport || isPoeUpload || (isMobileDevice && request.method === "POST") || isPoeLevels || isManageEdit || isHubEdit || isClaimEdit || isMapEdit ? await readBody(request) : null;
+      const payload = isImport || isPoeUpload || (isMobileDevice && request.method === "POST") || isMobileRaidReminder || isPoeLevels || isManageEdit || isHubEdit || isClaimEdit || isMapEdit ? await readBody(request) : null;
       const bodyReadAt = Date.now();
       const requestPayload = payload as { guildDiscordId?: unknown; export?: unknown } | null;
-      const guildDiscordId = isStandings || isPoeStatus || isPoeRecent || isManageView || isHubView || isClaimView || isMapView || (isMobileDevice && request.method === "GET") ? url.searchParams.get("guild") : requestPayload?.guildDiscordId;
+      const guildDiscordId = isStandings || isPoeStatus || isPoeRecent || isManageView || isHubView || isClaimView || isMapView || isMobileRaidRoster || (isMobileDevice && request.method === "GET") ? url.searchParams.get("guild") : requestPayload?.guildDiscordId;
       if (typeof guildDiscordId !== "string") { json(response, 400, { error: "guildDiscordId is required" }); return; }
       if (!hostedPilot.allows(guildDiscordId)) { json(response, 403, { error: "This server is on Guilded Lite: companion sync unlocks when the Guilded owner approves it." }); return; }
       const header = request.headers["x-companion-credential"] ?? request.headers.authorization?.replace(/^Bearer\s+/i, "");
@@ -1544,7 +1549,25 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         // helpCalls and raidSpots are additive (phone app 0.6.0); older apps read only `enabled`.
         if (request.method === "GET") { json(response, 200, { ok: true, ...await mobileDeviceStatus(prisma, header as string) }); return; }
         const device = await configureMobileDevice(prisma, header as string, payload);
-        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots });
+        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots, newRaids: device.newRaids, raidNudges: device.raidNudges });
+        return;
+      }
+      if (isMobileRaidRoster || isMobileRaidReminder) {
+        // The same officer check as the companion's officer pages: a fresh Discord role read (companionAccess), never the phone's word.
+        if (!access.memberId || !(access.officer || access.raidLeader)) { json(response, 403, { error: "Only officers and raid leaders can see this." }); return; }
+        if (isMobileRaidRoster) {
+          const outcome = await officerRaidRoster(prisma, guild.id, url.searchParams.get("raid"));
+          if (outcome.status === "invalid") { json(response, 400, { error: "That raid is not valid." }); return; }
+          if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
+          privateJson(response, outcome.roster);
+          return;
+        }
+        if (!allowManageWrite(access.memberId)) { json(response, 429, { error: "Too many changes in a short time. Try again in a few minutes." }); return; }
+        const outcome = await sendOfficerReminder(prisma, guild.id, (payload as { raidId?: unknown } | null)?.raidId);
+        if (outcome.status === "invalid") { json(response, 400, { error: "That raid is not valid." }); return; }
+        if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
+        if (outcome.status === "closed") { json(response, 409, { error: "Signups are closed for this raid.", closed: true }); return; }
+        privateJson(response, { ok: true, sent: outcome.sent, alreadyReminded: outcome.alreadyReminded, withoutPhone: outcome.withoutPhone });
         return;
       }
       if (isMapView || isMapEdit) {

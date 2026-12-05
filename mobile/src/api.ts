@@ -3,6 +3,7 @@
 
 import { parseGuildMap, type GuildMap } from "./guildMap";
 import { parseAlbum, type Album } from "./album";
+import { parseSignupRows, type RaidSignupRow } from "./raidCounts";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -159,6 +160,8 @@ export interface RaidEvent {
   at: string;
   core: string | null;
   note: string;
+  /** Who answered, for the roster and role counts (raidCounts.ts). Optional: only the nearest bot raids carry it. */
+  signups?: RaidSignupRow[];
 }
 
 export interface NextRaidView {
@@ -399,7 +402,8 @@ function parseRaid(value: unknown): RaidEvent | null {
   const title = str(row?.title);
   const at = str(row?.at);
   if (!row || !id || !title || !at || Number.isNaN(Date.parse(at))) return null;
-  return { id, title: title.slice(0, 80), at, core: str(row.core), note: text(row.note, 400) };
+  const signups = parseSignupRows(row.signups);
+  return { id, title: title.slice(0, 80), at, core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}) };
 }
 
 export function parseStandings(body: unknown): StandingsView {

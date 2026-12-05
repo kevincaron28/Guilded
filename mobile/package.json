@@ -9,15 +9,15 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "build:android:preview": "eas build --platform android --profile preview",
+    "build:android:preview": "npx eas-cli@27.11.0 build --platform android --profile preview",
     "config:check": "expo config --type public",
-    "build:android:store": "eas build --platform android --profile production",
-    "build:android:store:no-push": "eas build --platform android --profile production-no-push",
-    "build:ios:simulator": "eas build --platform ios --profile preview",
-    "build:ios:device": "eas build --platform ios --profile device",
-    "build:ios:store": "eas build --platform ios --profile production",
-    "update:preview": "eas update --channel preview --environment preview --platform android --non-interactive --auto",
-    "update:production": "eas update --channel production --environment production"
+    "build:android:store": "npx eas-cli@27.11.0 build --platform android --profile production",
+    "build:android:store:no-push": "npx eas-cli@27.11.0 build --platform android --profile production-no-push",
+    "build:ios:simulator": "npx eas-cli@27.11.0 build --platform ios --profile preview",
+    "build:ios:device": "npx eas-cli@27.11.0 build --platform ios --profile device",
+    "build:ios:store": "npx eas-cli@27.11.0 build --platform ios --profile production",
+    "update:preview": "npx eas-cli@27.11.0 update --channel preview --environment preview --platform android --non-interactive --auto",
+    "update:production": "npx eas-cli@27.11.0 update --channel production --environment production"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

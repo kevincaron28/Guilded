@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ADMOB_BANNER_UNIT, BANNER_HEIGHT, BANNER_RESERVE, TEST_BANNER_UNIT, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, personalizedAllowed, type BannerState } from "./policy";
+import { ADMOB_BANNER_UNIT, BANNER_HEIGHT, BANNER_RESERVE, TEST_BANNER_UNIT, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, personalizedAllowed, requestPersonalized, TAG_UNDER_AGE_OF_CONSENT, type BannerState } from "./policy";
 
 const open: BannerState = { tab: "stats", guildOpen: false, intro: false, sessions: 2, nativeReady: true, configOn: true, remoteOn: true };
 
@@ -44,6 +44,15 @@ describe("the ad banner (0.8.0)", () => {
     expect(personalizedAllowed({ status: "NOT_REQUIRED", selectPersonalisedAds: undefined })).toBe(false);
     expect(personalizedAllowed({ status: "REQUIRED", selectPersonalisedAds: true })).toBe(false);
     expect(personalizedAllowed({ status: "UNKNOWN", selectPersonalisedAds: null })).toBe(false);
+  });
+  it("tags every request under the age of consent, so no request is personalised even after a yes (13 to 15 year olds play)", () => {
+    expect(TAG_UNDER_AGE_OF_CONSENT).toBe(true);
+    expect(requestPersonalized({ status: "OBTAINED", selectPersonalisedAds: true })).toBe(false);
+    expect(requestPersonalized({ status: "NOT_REQUIRED", selectPersonalisedAds: undefined })).toBe(false);
+    const consent = readFileSync("mobile/src/ads/consent.ts", "utf8");
+    expect(consent).toContain("tagForUnderAgeOfConsent: TAG_UNDER_AGE_OF_CONSENT");
+    expect(consent).not.toMatch(/tagForUnderAgeOfConsent: false/);
+    expect(consent).toContain("personalized: requestPersonalized(");
   });
   it("never imports the ads library outside the guarded loader (an OTA update must not crash 0.7.0)", () => {
     const files = readdirSync("mobile/src", { recursive: true, encoding: "utf8" }).map((file) => file.replace(/\\/g, "/"))

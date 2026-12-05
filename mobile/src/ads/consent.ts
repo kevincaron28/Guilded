@@ -1,8 +1,9 @@
 import { loadAds } from "./native";
-import { personalizedAllowed } from "./policy";
+import { TAG_UNDER_AGE_OF_CONSENT, requestPersonalized } from "./policy";
 
 // Google UMP consent, then the Mobile Ads SDK, once per launch and before the first ad request (policy.ts).
-// The audience is 13 and over: ads are limited to content rated T (teen) or lower.
+// The audience is 13 and over: ads are limited to content rated T (teen) or lower, and every request is tagged for users
+// under the age of consent, because 13 to 15 year olds are under it in much of the EEA and the UK (policy.ts).
 
 export interface AdsReady { personalized: boolean; privacyOptions: boolean }
 
@@ -23,11 +24,11 @@ async function start(): Promise<AdsReady | null> {
   await ads.default().setRequestConfiguration({
     maxAdContentRating: ads.MaxAdContentRating.T,
     tagForChildDirectedTreatment: false,
-    tagForUnderAgeOfConsent: false
+    tagForUnderAgeOfConsent: TAG_UNDER_AGE_OF_CONSENT
   });
   await ads.default().initialize();
   return {
-    personalized: personalizedAllowed({ status: info.status, selectPersonalisedAds: choices?.selectPersonalisedAds }),
+    personalized: requestPersonalized({ status: info.status, selectPersonalisedAds: choices?.selectPersonalisedAds }),
     privacyOptions: info.privacyOptionsRequirementStatus === ads.AdsConsentPrivacyOptionsRequirementStatus.REQUIRED
   };
 }

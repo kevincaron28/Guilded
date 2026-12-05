@@ -98,7 +98,10 @@ export const sampleStandingsBody = {
   },
   raids: [
     { id: "raid-soon", title: "Barrow Deeps", at: soon, core: "Thursday", note: "Bring flasks." },
-    { id: "raid-later", title: "Emberfall Depths", at: later, core: "Sunday", note: "https://discord.com/events/100/200" }
+    { id: "raid-later", title: "Emberfall Depths", at: later, core: "Sunday", note: "https://discord.com/events/100/200", signups: [
+      { name: "Borin", role: "T", class: "WARRIOR", status: "S", at: 1762192800 }, { name: "Aelira", role: "H", class: "PRIEST", status: "S", at: 1762192900 },
+      { name: "Mira", role: "D", class: "MAGE", status: "S", at: 1762193000 }, { name: "Cindra", role: "D", class: "ROGUE", status: "M", at: 1762193100 }
+    ] }
   ],
   standings: [
     { character: "Aelira-Stonehall", realm: "Stonehall", main: true, ep: 1400, gp: 220, pr: 6.36 },

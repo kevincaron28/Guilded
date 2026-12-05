@@ -11,6 +11,7 @@ import { EmptyState, colors, shownName } from "../ui";
 import { common } from "../ui/common";
 import { RosterControls } from "./RosterControls";
 import { OfficerRaid } from "./OfficerRaid";
+import { countPlayers, countSignups, countsLine } from "../raidCounts";
 
 const CHARACTER_SORTS = [{ value: "name", label: "sortName" }, { value: "level", label: "sortLevel" }] as const;
 const STANDING_SORTS = [{ value: "pr", label: "sortPr" }, { value: "ep", label: "sortEp" }, { value: "name", label: "sortName" }] as const;
@@ -100,6 +101,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
       {!focused ? <Text style={common.muted}>{t(lang, "raidGone")}</Text> : <>
         <Text style={common.heroTitle}>{focused.title}</Text>
         <Text style={common.muted}>{formatWhen(focused.at, lang)}{focused.core ? ` · ${focused.core}` : ""}</Text>
+        {focused.signups ? <Text style={common.muted}>{countsLine(countSignups(focused.signups), lang)}</Text> : null}
         {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} /> : null}
         {offerRaidId === focused.id ? offer : null}
         {officerTools(focused.id)}
@@ -111,7 +113,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
       {!next ? <Text style={common.muted}>{t(lang, "noNextRaid")}</Text> : <>
         <Text style={common.heroTitle}>{next.title}</Text>
         <Text style={common.muted}>{formatWhen(next.scheduledAt, lang)}{next.core ? ` · ${next.core}` : ""}</Text>
-        <Text style={common.body}>{t(lang, "signedUp")}</Text>
+        <Text style={common.body}>{countsLine(countPlayers(next.players, next.maybe), lang)}</Text>
         {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
         {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} /> : null}
@@ -126,6 +128,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <View style={{ flex: 1 }}>
           <Text style={common.body}>{raid.title}</Text>
           <Text style={common.muted}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
+          {raid.signups ? <Text style={common.muted}>{countsLine(countSignups(raid.signups), lang)}</Text> : null}
           {onAnswer && answerable(raid.id) && raid.id !== next?.id && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
           {offerRaidId === raid.id && raid.id !== next?.id && raid.id !== focused?.id ? offer : null}
           {raid.id !== next?.id && raid.id !== focused?.id ? officerTools(raid.id) : null}

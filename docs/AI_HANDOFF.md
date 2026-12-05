@@ -27,32 +27,32 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 (11:30 UTC) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+Updated 5 December 2026 (12:30 UTC) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
 **Running now (worker sessions, coordinator merges and deploys)**
-1. `audit-ops-2`: `docs/IF_KEV_IS_AWAY.md` runbook, `deploy/db-vm/` setup script, `scripts/release/` helpers, daily health report with Worker/R2 usage, Electron cache in CI.
-2. `audit-bot-2`: bot backup paging and pruning (BOT 12), self-role class/raid-role select menu.
-3. `audit-web-2`: 60 s Worker cache for signed-out visitors, paged Armory reads, real guilds first in the finder plus "how to appear here", consent check, French Play docs that still say "no ads", Search Console/CurseForge screenshots check.
-4. `audit-goblin-2` (Trading-Wow): charts out of localStorage, monthly recap fix, collector heartbeat for the external monitor, check the rescale ran, `history/` marked frozen (not deleted).
+1. `standalone-companion`: Guilded Dungeons and Guilded Duels alone link to the companion and sync fully through it. PR pending, then the next addon release.
+2. `owner-dashboard-web`: the revenue dashboard online with email + password from any device, every number filled automatically (Google token ready in `~/.guilded-stats/`, non-expiring since the OAuth app went to production).
+3. `polish-cardstead-site`: Cardstead site polish on cardstead.kcaron.top.
+4. #1412: the outside uptime check alerts when Goblin Ledger's collector heartbeat (`run`) is 3 hours old.
 
-**Still open after those**
-- Coordinator: GitHub secret `UPTIME_DISCORD_WEBHOOK` for the outside uptime workflow (value from Guilded-DB `/etc/guilded-uptime.env`, never printed).
+**Still open**
+- Goblin Ledger: Play production access applied 5 December 07:23 (Eastern); Google answers by email in about 7 days. Then publish to production (decision 22: 1.2.0 without ads unless the ad gates are done; the closed track has 1.3.0). Keep 12+ testers opted in until the answer.
+- Goblin Ledger: the November monthly recap needs a manual "Post recap" run (house 113, monthly, 2026-11). It posts to Discord, so Kevin says when.
+- Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
 - Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace).
 - Release signing: turn enforcement on and cover installer and addon zips (after the raid launch freeze).
-- Raid night 9 December (Kevin): `/guilded-raidkills approve` for each boss.
 - In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
-- Cardstead: DNS cutover to Cloudflare Pages and Resend mail need Kevin's Cloudflare and Resend sign-in.
+- Cardstead: cardstead.kcaron.top is live on Cloudflare Pages; pokeflip-studio #99 merged, #100 (remaining old addresses) merging. Left: set CARDSTEAD_URL in the Supabase function secrets and the shop checker's checker.env, Supabase Site URL to the new address, Play Console privacy/deletion URLs, Resend (Kevin signs up, then the mail.kcaron.top domain and DNS; Kevin pastes the key into Supabase SMTP), eBay keys on Pages before an Android build.
 
 **Release follow-ups**
-- Store: submit the newest package, 9.5.14.0 (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73), once Submission 28 clears certification. On 5 December Partner Center stopped at the Microsoft sign-in in Chrome: Kevin signs in first.
+- Store: submit the newest package, 9.5.14.0 (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73), once Submission 28 clears certification. Partner Center stopped at the Microsoft sign-in in Chrome: Kevin signs in first.
 - CurseForge pointer PRs after approval: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973, 9.5.14 files 10056949/10056950/10056953.
 - Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).
 
 **Later**
 - Phone app: #1396 reaches players with the next Play build (Play update session kept open). Doc sizes (CLAUDE.md is long).
-- Revenue dashboard (private artifact): daily task `revenue-limits-refresh`; AdMob/AdSense reporting API waits for Kevin's one Google consent click.
 - Other projects with kept sessions: Cardstead, kcaron.top, Guilded Duels, Guilded Clash (on hold until the phone app ships).
 
 ## In progress
@@ -66,6 +66,10 @@ _Empty. Format: item id, PR link, who._
 - Audit fixes merged: #1395 (records need a scoring full clear, dungeon names from ids on guild pages, no internal realm ids), #1396 (phone help-call channel, pull-to-refresh, tappable raid rows; migration `20270404090000_mobile_help_channel`), #1397 (`deploy/update.sh` waits for green CI and dumps the database before the switch; streamed off-site dumps; watchdog; Dependabot for `mobile/`), #1398 (addon French in tu, standalone locales trimmed; not released yet).
 - Bot live 170173dd (5 December 04:43 UTC, about 17 s downtime) through the new gated deploy: CI checked, dump in `~/guilded-recovery/2026-12-05T04-43-12-463Z`, migration applied.
 - 9.5.14 published: GitHub v9.5.14 latest (tag 99ab8245, #1403), installer sha256 7fdb1def on A1 (+ .prev-9.5.13) and R2, site #1404 (signed feed), bot live 63d5ad4a (11:44 UTC, 17 s, dump 2026-12-05T11-43-31-131Z + encrypted copy), CurseForge 10056949/10056950/10056953 in review, Store package built, not submitted.
+- Bot live cbe44b4e (12:26 UTC, 17 s, dump 2026-12-05T12-26-16-410Z, no migrations): #1406 backup paging, #1409 web finish, #1410 self-role menus, #1411 ops runbook and helpers.
+- Audit worker PRs merged: #1406, #1409, #1410, #1411 (Guilded), Trading-Wow #92 (collector heartbeat). Records #1408.
+- Uptime: GitHub secret `UPTIME_DISCORD_WEBHOOK` set. Google AdMob/AdSense read-only consent done; Revenue Stats OAuth app in production.
+- Cardstead moved to cardstead.kcaron.top (Cloudflare Pages, CNAME proxied).
 - Watchdog on: `/etc/guilded-watchdog.env` uses the uptime monitor's webhook, `guilded-watchdog.timer` every 3 minutes, test message sent.
 
 ## Done

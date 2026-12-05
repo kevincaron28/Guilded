@@ -3147,11 +3147,11 @@ function view.attach()
   if not host then return end
   local nativeUI = ns.nativeUI
   if not nativeUI then return end
-  -- (5 Dec 2026) A fifth side tab: the game's own tab template (its border, highlight and checked glow), the same size and
-  -- the same gap as the game's four tabs, directly under the last one (Modules/NativeUI.lua). Docked again each time the
-  -- window opens, as the game shows or hides some of its tabs then. With no native tab found it keeps the old place.
+  -- (5 Dec 2026) A fifth side tab, the same size and the same gap as the game's four tabs, directly under the last one
+  -- (Modules/NativeUI.lua). Docked again each time the window opens, as the game shows or hides some of its tabs then.
+  -- With no native tab found it keeps the old place. Self-drawn like the Social window's tab: on WoW Forever the game's
+  -- CommunitiesFrameTabTemplate drew nothing for an addon's tab (checked in game, 5 December 2026).
   local tab = nativeUI.sideTab(host, {
-    template = CommunitiesFrameTabMixin ~= nil and "CommunitiesFrameTabTemplate" or nil,
     icon = ICON, title = "Guilded", text = "Open the Guilded window",
     onClick = function() if ns.openToolsPage then ns.openToolsPage("Guild overview") end end,
   })

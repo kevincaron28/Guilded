@@ -119,6 +119,22 @@ describe("side tabs docked under the game's own tabs", () => {
     expect(s.run("return tostring(NS.nativeUI.friendsHost == SocialUIFrame) .. ' ' .. NS.nativeUI.friendsTab.points[1][5]")).toBe("true -8");
   });
 
+  it("draws the tab above the window's art, with the emblem inset to the size of the game's icons", () => {
+    const s = native();
+    s.run(`
+      local base = CreateFrame
+      CreateFrame = function(...) local f = base(...)
+        f.SetFrameLevel = function(self, l) self.level = l end
+        f.SetFrameStrata = function(self, st) self.strata = st end
+        f.SetNormalTexture = function(self, t) self.normal = base(); self.normal.points = {}
+          self.normal.SetPoint = function(n, ...) table.insert(n.points, { ... }) end; self.normal.ClearAllPoints = function(n) n.points = {} end end
+        f.GetNormalTexture = function(self) return self.normal end
+        return f end
+      HOST = rectFrame(0, 400, 500, 0); HOST.GetFrameLevel = function() return 3 end; HOST.GetFrameStrata = function() return "HIGH" end
+      TAB = NS.nativeUI.sideTab(HOST, {})`);
+    expect(s.run("return TAB.level .. ' ' .. TAB.strata .. ' ' .. TAB.normal.points[1][4] .. ' ' .. TAB.normal.points[2][5]")).toBe("13 HIGH 3 3");
+  });
+
   it("never moves a tab in combat", () => {
     const s = native();
     s.run(`HOST = rectFrame(0, 400, 500, 0); HOST.ChatTab = rectFrame(400, 432, 460, 428)

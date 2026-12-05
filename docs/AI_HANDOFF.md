@@ -27,15 +27,12 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 (13:00 UTC, verified against main) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+Updated 5 December 2026 (16:10 UTC, verified against main) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
-**Running now (worker sessions, coordinator merges and deploys)**
-1. `standalone-companion`: Guilded Dungeons and Guilded Duels alone link to the companion and sync fully through it. PR pending, then the next addon release.
-2. `owner-dashboard-web`: the revenue dashboard online with email + password from any device, every number filled automatically (Google token ready in `~/.guilded-stats/`, non-expiring since the OAuth app went to production).
-3. `polish-cardstead-site`: Cardstead site polish on cardstead.kcaron.top.
-4. #1412: the outside uptime check alerts when Goblin Ledger's collector heartbeat (`run`) is 3 hours old.
+**Running now**
+_No worker is mid-task. Kept idle: queue-bot, queue-site, queue-phone, queue-addon-native, standalone-companion, queue-cardstead (done)._
 
 **Still open**
 - Goblin Ledger: Play production access applied 5 December 07:23 (Eastern); Google answers by email in about 7 days. Then publish to production (decision 22: 1.2.0 without ads unless the ad gates are done; the closed track has 1.3.0). Keep 12+ testers opted in until the answer.
@@ -43,14 +40,12 @@ Updated 5 December 2026 (13:00 UTC, verified against main) by the coordinator se
 - Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
 - Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace).
 - Release signing: turn enforcement on and cover installer and addon zips (after the raid launch freeze).
+- Addon polish #1416 (merged, not released): the guild-window tab, Social-window tab (SocialUIFrame), character-window gear button and full-name Armory link were fixed after the first in-game check; recheck them in game, plus the profession buttons and #1417 (Dungeons-only public score, steps in the PR), before the 9.5.15 addon/companion release. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
 - In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
 - Cardstead: cardstead.kcaron.top is live on Cloudflare Pages; pokeflip-studio #99 merged, #100 (remaining old addresses) merging. Left: set CARDSTEAD_URL in the Supabase function secrets and the shop checker's checker.env, Supabase Site URL to the new address, Play Console privacy/deletion URLs, Resend (Kevin signs up, then the mail.kcaron.top domain and DNS; Kevin pastes the key into Supabase SMTP), eBay keys on Pages before an Android build.
 
 **Code queue (verified against main 5 Dec; full list in ROADMAP "Start here — 5 December 2026")**
-1. Before 9 Dec, low risk: honest outer error text (`src/main.ts` ~885), card retry for instant replies (`score-card.ts` ~406), overlap guards on the PUG and poll sweeps, long polls ended at shutdown.
-2. Bot data growth: bounded history in `dungeon-import.ts` and `dungeon-evidence-awards.ts`, `DungeonRun(guildId, createdAt)` index, prune DuelResult and GuildBankTransaction, ref-less ledger lines, per-device cap on reported characters.
-3. Site: sitemap with dungeons and characters (drop internal docs), local Play badge, HSTS includeSubDomains; leaderboards: "1 report" mark, reached-60 dates, folded empty cards, "Map N" names.
-4. Phone: roster and role counts on every raid; ages 13-15 as under the age of consent for ads; one eas-cli version.
+1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
 5. After the raid freeze: signing enforcement, faster companion rollback, saved file off the main thread, addon backup pruning, compat limits guard, companion cleanup, automatic rollback in `update.sh`, retire the typed sign-in code.
 6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps.
 
@@ -66,6 +61,10 @@ Updated 5 December 2026 (13:00 UTC, verified against main) by the coordinator se
 ## In progress
 
 _Empty. Format: item id, PR link, who._
+
+## Done 5 December 2026 (day)
+- Bot live 1d8089c7 (16:06 UTC, 34 s, dump 2026-12-05T16-05-36-621Z, migration `20270405090000_dungeon_run_guild_created`): #1415 standalone companion sync, #1417 Dungeons-only public score, #1418 bot hardening, #1420 board polish, #1421 data growth. Site #1419, phone #1422, addon #1416 merged.
+- pokeflip-studio #101-#103 merged (shop paging, release check, caps); migration 011 waits for Kevin. Uptime #1412 live.
 
 ## Done 5 December 2026 (night)
 - Bot live a320a833: audit web/ops batch (#1392) and the foreign-roster guard (#1393); 159 roster rows, 275 events and 158 unclaimed names from another in-game guild removed from Québec Gold (CSV backups in `backups/cleanup-2026-12-05/`, git-ignored).

@@ -11,7 +11,7 @@ One shared document between Kevin (owner), Grok Bot (research, analysis, design,
 **Rules**
 - Claude: pick items from **Ready for Claude**, top first. One PR per item, each with a test. Don't change behaviour beyond the spec. If a spec is unclear, write the question under the item and skip it until it's answered.
 - Website/worker items marked `Owner: Grok Bot` are done by Grok Bot, not Claude.
-- Nothing merges, deploys or publishes without Kevin's OK. Deploy only after a backup.
+- Green, reviewed PRs merge without asking (owner, 3 December 2026). Deploys and publishing keep their gates: backup, diff live, Kevin's release OK. Deploy only after a backup.
 - Keep each item short. Detailed design notes go in `docs/` and get linked from the item.
 - `ROADMAP.md` stays the release and status record. This file is the work queue.
 
@@ -27,14 +27,35 @@ _Empty._
 
 ## Ready for Claude
 
-Nothing is open. Every item that was listed here shipped:
-- S7 mobile dependencies: #1069.
-- SEO3 canonical and hreflang: #1071.
-- SEO4 redirects, sitemap lastmod and robots: #1072.
-- W1–W4 Worker hardening (client IP header, HSTS, no-framing, SHA-pinned Actions): #1031. `GUILDED_ORIGIN_TOKEN` is set on the bot.
-- R1.7 analytics: #1040, with the beacon live on guildedwow.com.
-- R2.6 phone app page: #1153.
-- R2.7 visual regression in CI: #1292 (Playwright, `.github/workflows/visual.yml`, `docs/VISUAL_REGRESSION.md`; leaderboards are bot-served and skipped, `/fr/download/` is checked as `?lang=fr` plus a slug test).
+Updated 5 December 2026 by the coordinator session, so work can resume if a session stops or hits a limit. Top first. Details are in `docs/plans/AUDIT_2026-12-03_*.md` (merged in #1390).
+
+**Before 9 December (Season 2 and raid launch)**
+1. **Audit web/ops batch**: a worker is on it in session "Guilded: pre-launch web and ops audit fixes" (branch `claude/audit-open-web-ops-1de638`). The items: no ads load after Decline (`worker/consent-script.mjs:8`), the "No ads" lines in `mobile/store/play-console-checklist.md`, the IPv6 /64 lockout (`src/companion-api.ts:251-265`), the duel-rules text and the take caps in public-levels, the old server IP in scripts. One PR, no deploy. When it lands, merge it, then deploy the bot with the usual backup.
+2. **Leaderboard fixes still open**: full clear, `localDungeonName` (AUDIT_2026-12-03_LEADERBOARDS.md).
+3. **French**: addon lines still using "vous" where members get "tu"; locale size (AUDIT_2026-12-03_ADDONS.md).
+4. **Ops**: `deploy/update.sh` takes a database dump and checks CI before deploying; backup retention and streaming; a health watchdog (AUDIT_2026-12-03_OPS_SECURITY.md).
+5. **R2 pruning**: `guilded-downloads` holds 36 old installers (4.33 GB of 10 GB free). Keep the three newest, like #1369 does on the server.
+
+**Owner steps (Kevin)**
+- Season 2: run season2-review, then season2-activate, around 5-7 December.
+- Raid night 9 December: `/guilded-raidkills approve` for each boss.
+- 2FA on every account, key rotation, Play app signing fingerprint (AUDIT_2026-12-03_OPS_SECURITY.md).
+- In-game checks owed for 9.5.9 to 9.5.13 (see each `docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
+
+**Release follow-ups**
+- Store: submit 9.5.13.0 (package in `Desktopguilded-store-9.5.13`) once Submission 28 clears certification.
+- CurseForge: after approval, open the pointer PRs: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973.
+- Old bot VM 168.138.70.194: delete after 11 December (Guilded-A1 at 148.116.77.196 has been live since 4 December; guildedqc.duckdns.org already points at it).
+
+**Phone app and later**
+- Phone app: notification channel, pull-to-refresh, tappable rows (AUDIT_2026-12-03_MOBILE.md). The Play update session (supporter + raid alerts) is kept open.
+- Doc sizes (CLAUDE.md is long).
+
+**Revenue dashboard** (owner's private artifact; not in this repo)
+- Daily task `revenue-limits-refresh` (9:35 local) runs `~/.guilded-stats/refresh-limits.mjs` and reads AdMob, AdSense and CurseForge in Chrome.
+- In progress 5 December: read earnings through the AdMob and AdSense reporting APIs (Google Cloud OAuth desktop client, read-only scopes, token kept in `~/.guilded-stats`). Kevin gives consent once. CurseForge has no API and stays a page read.
+
+**Other projects** (each has its own kept session): Goblin Ledger polish, Cardstead polish, kcaron.top polish, Guilded Duels standalone addon, raid boards per raid, Guilded Clash (on hold until the phone app ships).
 
 ## In progress
 

@@ -248,12 +248,8 @@ local function buildRun(pane, width)
   -- The painting of the dungeon being recorded, as a dark band behind the "Current run" text (same textures as the result
   -- card; the upper part of the picture, before it fades). Hidden without a run, a painting, or with Card art off.
   run.banner = run:CreateTexture(nil, "BACKGROUND", nil, 1)
-  run.banner:SetPoint("TOPLEFT", run, "TOPLEFT", 4, -4); run.banner:SetPoint("TOPRIGHT", run, "TOPRIGHT", -4, -4)
+  run.banner:SetPoint("TOPLEFT", run, "TOPLEFT", 4, -34); run.banner:SetPoint("TOPRIGHT", run, "TOPRIGHT", -4, -34)
   run.banner:SetHeight(100); run.banner:SetTexCoord(0, 1, 0.06, 0.5); run.banner:Hide()
-  -- Current run: what is being recorded now.
-  label(run, 16, -6, width - 32, "GameFontNormal"):SetText(L("Current run"))
-  run.status = label(run, 16, -26, width - 32)
-  run.boss = label(run, 16, -78, width - 32)
   local function action(key)
     if not active("dungeon") then return end
     local handler = ns.commandHandlers and ns.commandHandlers.dungeon
@@ -261,28 +257,44 @@ local function buildRun(pane, width)
     pane.pendingAction = nil
   end
   run.action = action
-  run.last = tip(button(run, "Last result", 16, -146, width < 500 and 108 or 120, function() action("results") end), "Shows the result card of your last run.")
-  run.timer = tip(button(run, "Live timer", width < 500 and 130 or 142, -146, width < 500 and 150 or 170, function()
+  -- (5 Dec 2026) The three buttons in one tidy row at the top of the tab, not floating mid-panel below an empty area.
+  local narrow = width < 500
+  run.last = tip(button(run, "Last result", 16, -6, narrow and 108 or 120, function() action("results") end), "Shows the result card of your last run.")
+  run.timer = tip(button(run, "Live timer", narrow and 130 or 142, -6, narrow and 150 or 170, function()
     if not active("dungeon") then return end
     if ns.runResults then ns.runResults.setTimerEnabled(not ns.runResults.timerEnabled()) end
     pane:Refresh()
   end), "Shows the run clock and boss splits on screen while you are in a dungeon.")
-  run.cardArt = tip(button(run, "Card art", width < 500 and 286 or 318, -146, width < 500 and 138 or 150, function()
+  run.cardArt = tip(button(run, "Card art", narrow and 286 or 318, -6, narrow and 138 or 150, function()
     if not active("dungeon") then return end
     if ns.dungeonArt then ns.dungeonArt.setEnabled(not ns.dungeonArt.enabled()) end
     pane:Refresh()
   end), "Shows the dungeon's painting behind the result card. Turn it off to save a little memory.")
+  -- Current run: what is being recorded now. One line when no run is going; the history moves up under it.
+  label(run, 16, -38, width - 32, "GameFontNormal"):SetText(L("Current run"))
+  run.status = label(run, 16, -58, width - 32)
+  run.boss = label(run, 16, -110, width - 32)
   -- History: your latest saved runs, with the season each one counts in.
-  label(run, 16, -186, width - 32, "GameFontNormal"):SetText(L("Recent runs"))
+  run.recentTitle = label(run, 16, -186, width - 32, "GameFontNormal")
+  run.recentTitle:SetText(L("Recent runs"))
   run.recent = label(run, 16, -206, width - 32)
+  -- Where the history starts: right under the one idle line, or below the run and its live timer.
+  function run:PlaceRecent(busy)
+    local top = busy and -186 or -88
+    if self.recentTop == top then return end
+    self.recentTop = top
+    self.recentTitle:ClearAllPoints(); self.recentTitle:SetPoint("TOPLEFT", self, "TOPLEFT", 16, top)
+    self.recent:ClearAllPoints(); self.recent:SetPoint("TOPLEFT", self, "TOPLEFT", 16, top - 20)
+  end
   run:SetScript("OnHide", function()
     pane.pendingAction = nil
     if pane.completeButton then pane.completeButton:SetText(L("Complete")); pane.abandonButton:SetText(L("Abandon")) end
   end)
   function run:Refresh()
     local model = view.runModel()
-    if not active("dungeon") then self.status:SetText(L("Dungeon recording is off in Settings.")); self.boss:SetText(""); self.recent:SetText(""); return end
+    if not active("dungeon") then self.status:SetText(L("Dungeon recording is off in Settings.")); self.boss:SetText(""); self.recent:SetText(""); self:PlaceRecent(false); return end
     local current = model.current
+    self:PlaceRecent(current ~= nil)
     local bannerPath = current and ns.dungeonArt and ns.dungeonArt.enabled() and ns.dungeonArt.path(current.name) or nil
     self.bannerPath = bannerPath
     if bannerPath then self.banner:SetTexture(bannerPath); self.banner:Show() else self.banner:Hide() end

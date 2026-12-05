@@ -291,6 +291,33 @@ function page.entries()
   return out
 end
 
+-- (5 Dec 2026) The switches people change most, with a short label, for the quick-settings page of the Guilded window
+-- (Minimap.lua). Same entries as above, so both pages read and change the same saved values.
+page.QUICK = {
+  { "Show the minimap button", "Minimap button" },
+  { "Show what changed since my last login", "Login summary" },
+  { "Quiet login: no Guilded messages in chat at login", "Quiet login" },
+  { "Main names in chat", "Main names in chat" },
+  { "Announce my milestones in guild chat", "Announce my milestones" },
+  { "Reminder to /reload after a run or duel", "Reminder to /reload" },
+  { "Show a card after each of my duels", "Card after my duels" },
+}
+function page.quickEntries()
+  local byLabel, out = {}, {}
+  for _, e in ipairs(page.entries()) do
+    if e.kind == "check" and not e.module and not e.officer then byLabel[e.label] = e end
+  end
+  for _, q in ipairs(page.QUICK) do
+    local e = byLabel[q[1]]
+    if e then
+      local copy = { short = q[2] }
+      for k, v in pairs(e) do copy[k] = v end
+      out[#out + 1] = copy
+    end
+  end
+  return out
+end
+
 -- The check and cycle entries a player can see (officer entries only for officers), as the old flat list.
 function page.switches()
   local out = {}
@@ -352,6 +379,14 @@ local function showTooltip(owner, e)
   GameTooltip:Show()
 end
 local function hideTooltip() if GameTooltip then GameTooltip:Hide() end end
+
+-- A tab button's width: its label as the game measures it, plus room for the button's ends (an estimate in tests).
+function page.tabWidth(button, text)
+  local font = button and button.GetFontString and button:GetFontString()
+  local measured = font and font.GetStringWidth and font:GetStringWidth()
+  if type(measured) == "number" and measured > 0 then return math.max(56, math.ceil(measured) + 26, #text * 6 + 20) end
+  return math.max(56, #text * 7 + 24)
+end
 
 -- parent: the frame to draw in. opts: width, left, top (to the tab row), right, bottom (scroll area insets),
 -- title (true: "Guilded - Version X" header is drawn by the caller, nothing here).
@@ -540,6 +575,11 @@ function page.build(parent, opts)
     local visible = {}
     for _, key in ipairs(page.visibleTabs()) do visible[key] = true end
     local x, row = 0, 0
+    -- (5 Dec 2026) The room the bar really has: the game's options canvas can be narrower than asked, and then "Dungeons
+    -- and PvP" was cut off and ran into its neighbours. A tab that does not fit starts a second row.
+    local room = width
+    local parentWidth = parent.GetWidth and parent:GetWidth()
+    if type(parentWidth) == "number" and parentWidth > 200 then room = math.min(width, parentWidth - (opts.left or 0) - 12) end
     for _, tab in ipairs(page.TABS) do
       local b = ui.tabButtons[tab.key]
       if not b then
@@ -549,8 +589,8 @@ function page.build(parent, opts)
         b:SetText(L(tab.label))
       end
       if visible[tab.key] then
-        local w = math.max(56, #L(tab.label) * 6 + 20) -- narrow enough for the seven tabs on one row
-        if x + w > width and x > 0 then x = 0; row = row + 1 end
+        local w = page.tabWidth(b, L(tab.label))
+        if x + w > room and x > 0 then x = 0; row = row + 1 end
         b:SetSize(w, 22)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", bar, "TOPLEFT", x, -row * 24)

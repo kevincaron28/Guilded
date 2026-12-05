@@ -1753,3 +1753,66 @@ function util.normalizeProfessionData(db)
   end
   return changed
 end
+
+-- (5 Dec 2026) A small page in the game's Options > AddOns for the standalone addons (Guilded Dungeons, Guilded Duels):
+-- a title, one line of text, check boxes and buttons. Guilded has its own page (Modules/Options.lua). Returns a table
+-- with open(), or nil on a client with no addon options. opts: title, text, checks = { { label, desc, get, set } },
+-- buttons = { { label, run } }.
+function util.optionsPage(opts)
+  local registerNew = Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory
+  if not (CreateFrame and (registerNew or InterfaceOptions_AddCategory)) then return nil end
+  local L = ns.L or function(text) return text end
+  local panel = CreateFrame("Frame", nil, UIParent)
+  panel.name = opts.title
+  local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+  title:SetPoint("TOPLEFT", 16, -16)
+  title:SetText(opts.version and (opts.title .. " - " .. opts.version) or opts.title)
+  local text = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  text:SetPoint("TOPLEFT", 16, -46); text:SetWidth(560); text:SetJustifyH("LEFT")
+  text:SetText(L(opts.text or ""))
+  local y, boxes = -96, {}
+  for _, check in ipairs(opts.checks or {}) do
+    local box = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    box:SetSize(24, 24); box:SetPoint("TOPLEFT", 16, y)
+    local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("LEFT", box, "RIGHT", 4, 0); label:SetText(L(check[1]))
+    local desc = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    desc:SetPoint("TOPLEFT", 46, y - 22); desc:SetWidth(530); desc:SetJustifyH("LEFT"); desc:SetText(L(check[2] or ""))
+    box:SetScript("OnClick", function(self)
+      pcall(check[4], self:GetChecked() and true or false)
+      local ok, on = pcall(check[3]); self:SetChecked(ok and on and true or false)
+    end)
+    boxes[#boxes + 1] = { box = box, get = check[3] }
+    y = y - 52
+  end
+  local x = 16
+  for _, item in ipairs(opts.buttons or {}) do
+    local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    local w = math.max(150, #L(item[1]) * 7 + 24)
+    b:SetSize(w, 24); b:SetPoint("TOPLEFT", x, y - 8); b:SetText(L(item[1]))
+    b:SetScript("OnClick", function() pcall(item[2]) end)
+    x = x + w + 8
+  end
+  local page = { panel = panel, boxes = boxes }
+  function page.refresh()
+    for _, row in ipairs(boxes) do local ok, on = pcall(row.get); row.box:SetChecked(ok and on and true or false) end
+  end
+  panel:SetScript("OnShow", function() page.refresh() end)
+  if registerNew then
+    page.category = Settings.RegisterCanvasLayoutCategory(panel, opts.title)
+    Settings.RegisterAddOnCategory(page.category)
+  else
+    InterfaceOptions_AddCategory(panel)
+  end
+  function page.open()
+    if InCombatLockdown and InCombatLockdown() then return false end
+    local category = page.category
+    if category and Settings and Settings.OpenToCategory then
+      pcall(Settings.OpenToCategory, category.GetID and category:GetID() or category.ID)
+    elseif InterfaceOptionsFrame_OpenToCategory then
+      pcall(InterfaceOptionsFrame_OpenToCategory, panel)
+    end
+    return true
+  end
+  return page
+end

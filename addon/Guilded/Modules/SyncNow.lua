@@ -44,6 +44,28 @@ end
 
 local function L(text) return ns.L and ns.L(text) or text end
 
+-- (5 Dec 2026) The sidebar footer of the Guilded window, in plain words: "Unsent changes - 11 h ago" read as if the
+-- changes were 11 hours old. What it means: the change is kept in game and only reaches the saved file (which the
+-- companion reads) at the next /reload or logout. The second line is the last save, as a time of day.
+function module.footerText(dirty, toDiscord, savedAt)
+  local first
+  if not dirty then first = L("All saved")
+  elseif toDiscord then first = L("Saved in game, waiting for /reload so the companion can send it.")
+  else first = L("Saved in game, waiting for /reload or logout to reach your saved file.") end
+  local when = savedAt and ns.util and ns.util.whenText and ns.util.whenText(savedAt)
+  if not when then return first end
+  return first .. "\n" .. string.format(L("Last /reload: %s"), when)
+end
+
+-- The save button's tooltip: what the click does (it reloads the interface), then where things stand.
+function module.buttonTip(toDiscord, status)
+  local what = toDiscord
+    and L("Reloads your interface (/reload). The game then writes Guilded's data to your saved file, and the companion sends it to Discord.")
+    or L("Reloads your interface (/reload), so the game writes Guilded's data to your saved file now.")
+  if type(status) == "string" and status ~= "" then return what .. "\n\n" .. L(status) end
+  return what
+end
+
 -- (9.3.5) The companion writes GuildedCompanionFeatures.at (its own heartbeat, at least hourly) into the generated addon file;
 -- the game reads it at the last load, so this is "when the companion last looked at this PC's files".
 function module.companionSeenAge()

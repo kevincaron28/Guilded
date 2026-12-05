@@ -53,6 +53,34 @@ SLASH_GUILDEDDUNGEONS2 = "/gdg"
 -- every Blizzard slash command typed afterwards (/ginvite, ...) is blocked as "only available to the Blizzard UI".
 SlashCmdList["GUILDEDDUNGEONS"] = function(text) ns.slash(text) end
 
+-- The game's addon list button (Addon Compartment, 5 Dec 2026): opens the dungeons window, or Guilded's with Guilded loaded.
+function GuildedDungeons_OnAddonCompartmentClick()
+  ns.slash("")
+end
+
+-- The game's Options > AddOns page (5 Dec 2026), only without Guilded: then Guilded's own page has these switches.
+local function addonVersion()
+  local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local ok, v = pcall(function() return get and get("GuildedDungeons", "Version") end)
+  return ok and type(v) == "string" and v or nil
+end
+function ns.buildOptions()
+  if ns.optionsPage or ns.guildedPresent() or not (ns.util and ns.util.optionsPage) then return end
+  ns.optionsPage = ns.util.optionsPage({
+    title = "Guilded Dungeons", version = addonVersion(),
+    text = "Dungeon run timer and personal records. /gdg opens the dungeons window, also a tab of the game's group finder.",
+    checks = {
+      { "Live timer", "Shows the run clock and boss splits on screen while you are in a dungeon.",
+        function() return ns.runResults and ns.runResults.timerEnabled() end,
+        function(on) if ns.runResults then ns.runResults.setTimerEnabled(on) end end },
+      { "Card art", "Shows the dungeon's painting behind the result card. Turn it off to save a little memory.",
+        function() return ns.dungeonArt and ns.dungeonArt.enabled() end,
+        function(on) if ns.dungeonArt then ns.dungeonArt.setEnabled(on) end end },
+    },
+    buttons = { { "Open dungeons window", function() ns.slash("") end }, { "Get the companion", function() ns.slash("companion") end } },
+  })
+end
+
 -- Who this saved file belongs to (the guild key, the characters of this account) is noted by Shim.lua, shared with Guilded Duels.
 
 local frame = CreateFrame("Frame")
@@ -61,6 +89,7 @@ frame:SetScript("OnEvent", function()
   local ok, err = pcall(function()
     -- Who this SavedVariables file belongs to, for the companion's personal upload (Shim.lua; nothing when Guilded is loaded).
     if not ns.captureCharacter() then return end
+    pcall(ns.buildOptions)
     local db = ns.getDb()
     ns.util.trialNotice(db) -- once; with Guilded loaded, Guilded says it instead (captureCharacter returned above)
     ns.companionFirstRun() -- once, while no companion was ever seen on this PC (Shim.lua)

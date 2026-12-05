@@ -5,6 +5,7 @@
 ## Author: Kevin Caron
 ## Version: 9.5.14
 ## Category: PvP
+## IconTexture: Interface\Icons\Ability_Dualwield
 ## AddonCompartmentFunc: GuildedDuels_OnAddonCompartmentClick
 ## X-License: PolyForm-Noncommercial-1.0.0
 ## OptionalDeps: Guilded, GuildedDungeons

@@ -42,6 +42,6 @@ téléchargements, la connexion ou les pages de compte, et un soutien financier 
 
 ## Vos données
 
-L’[avis de confidentialité](/docs/PRIVACY) explique ce que Guilded conserve, pourquoi et pendant combien de temps.
+L’[avis de confidentialité](/docs/PRIVACY.html) explique ce que Guilded conserve, pourquoi et pendant combien de temps.
 Vous pouvez [supprimer vos données](/delete-my-data/) avec une seule commande Discord, ou nous le demander par la
 [page de contact](/contact/).

@@ -40,6 +40,6 @@ appear on downloads, sign-in or account pages, and buying support never changes 
 
 ## Your data
 
-The [privacy notice](/docs/PRIVACY) explains what Guilded keeps, why, and for how long.
+The [privacy notice](/docs/PRIVACY.html) explains what Guilded keeps, why, and for how long.
 You can [delete your data](/delete-my-data/) with one Discord command, or ask us through the
 [contact page](/contact/).

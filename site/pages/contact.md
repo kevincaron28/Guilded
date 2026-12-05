@@ -23,7 +23,7 @@ companion not syncing and a character that will not link.
 
 Ask for a private conversation with the maintainer in the [support community](https://discord.gg/YjzFwtP64V) and
 name the guild or account concerned. Never post passwords, pairing codes or identity documents in a public channel.
-To delete your data yourself, see [Delete my data](/delete-my-data/). The [privacy notice](/docs/PRIVACY)
+To delete your data yourself, see [Delete my data](/delete-my-data/). The [privacy notice](/docs/PRIVACY.html)
 explains what is kept and for how long.
 
 ## Corrections to an article

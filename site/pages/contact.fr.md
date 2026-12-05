@@ -24,7 +24,7 @@ charge pas, le compagnon qui ne se synchronise pas et un personnage qui refuse d
 Demandez une conversation privée avec la personne responsable dans la [communauté de soutien](https://discord.gg/YjzFwtP64V)
 et nommez la guilde ou le compte concerné. Ne publiez jamais de mots de passe, de codes de jumelage ni de pièces
 d’identité dans un canal public. Pour supprimer vos données vous-même, voyez [Supprimer mes données](/delete-my-data/).
-L’[avis de confidentialité](/docs/PRIVACY) explique ce qui est conservé et pendant combien de temps.
+L’[avis de confidentialité](/docs/PRIVACY.html) explique ce qui est conservé et pendant combien de temps.
 
 ## Corrections à un article
 

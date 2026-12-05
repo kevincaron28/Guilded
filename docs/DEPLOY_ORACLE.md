@@ -157,6 +157,23 @@ rollback in [BOT_MOVE_A1_2026-12-04.md](plans/BOT_MOVE_A1_2026-12-04.md). What d
 - The old VM stays as a rollback host with the bot disabled until 11 December 2026; its Caddy forwards
   `guildedqc.duckdns.org` and `bot.kcaron.top` to the A1 server meanwhile.
 
+## Deploy gates (since 4 December 2026)
+
+Two gates run in `deploy/update.sh` before the bot is stopped (audit of 3 December 2026, W2 and W5):
+
+- **CI.** The commit must have a successful "Guilded quality" run (`.github/workflows/quality.yml`) on GitHub. A run
+  still going is waited for, up to 25 minutes (`CI_WAIT_SECONDS`). A red, missing or unreadable result stops the deploy
+  with the running bot untouched; the checkout may stay ahead, which changes nothing.
+- **Database dump.** `scripts/predeploy-backup.mjs` dumps the database to `~/guilded-recovery/<UTC time>/` while the old
+  bot still runs (no extra downtime), checks the dump with `pg_restore --list`, saves the running code beside it and keeps
+  the newest 5 (details in [OFFSITE_BACKUPS.md](OFFSITE_BACKUPS.md), "Before each deploy"). A failed dump stops the
+  deploy before the bot is touched.
+
+Emergency overrides, each printed in capitals in the deploy log: `--skip-ci-check` (`GUILDED_SKIP_CI_CHECK=1`) and
+`--skip-backup` (`GUILDED_SKIP_BACKUP=1`). Use the first for an urgent fix while GitHub is down, the second only with
+another fresh backup in hand. The same deploy also installs the bot server's watchdog
+([UPTIME_MONITOR.md](UPTIME_MONITOR.md), "The watchdog on the bot server").
+
 ## Deploy guards, the 7-8 November freeze and the uptime monitor
 
 **The freeze.** On 7 November 2026 the 9.0.3 deploy hung the 1 GB Oracle server at about

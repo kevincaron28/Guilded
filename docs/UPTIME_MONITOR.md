@@ -5,6 +5,9 @@ There are two, because the database server cannot report its own death and both 
 1. A cron script on the second Oracle VM ("Guilded-DB"), described from "What it does" below.
 2. A GitHub Actions workflow outside Oracle, `.github/workflows/uptime.yml`.
 
+A third check, the **watchdog**, runs on the bot server itself and watches the machine rather than the address: see
+"The watchdog on the bot server" at the end.
+
 ## The monitor outside Oracle
 
 `scripts/external-uptime.mjs`, run by the workflow, reads public addresses only:
@@ -135,3 +138,36 @@ Follow "If the monitor emails you" in [DEPLOY_ORACLE.md](DEPLOY_ORACLE.md). "dat
 the bot answers but the database does not: look at the database server before rebooting the bot.
 
 A planned deploy restarts the bot and normally stays inside the three tries.
+
+## The watchdog on the bot server
+
+`deploy/watchdog/guilded-watchdog.sh`, started every 3 minutes by `guilded-watchdog.timer` on the bot server (audit of
+3 December 2026, W1 and W6). It sees what the outside monitors cannot: a hung bot behind a working website, a full disk, a
+nightly backup that silently stopped running.
+
+| Check | Alerts when |
+|---|---|
+| bot | `http://127.0.0.1:8787/health` does not answer `"ok":true` (3 tries, 15 s apart). Skipped while `deploy/update.sh` holds its lock, for up to 30 minutes |
+| disk | less than 10 % of `/` is free |
+| memory | less than 5 % of memory is available |
+| backup | `/var/lib/guilded-backup/last-success` is over 30 hours old, or missing while the nightly timer is enabled (the dead man's switch for the backup) |
+| units | a `guilded*` unit failed (the backup, the restore test, the installer prune) |
+
+It posts to the same kind of Discord webhook as the uptime monitor: once when a check starts failing, again every hour
+(bot) or 6 hours (others) while it lasts, and once when it is fine again. It never restarts anything: systemd already
+restarts a bot that exits (`Restart=always`). It runs as a throwaway unprivileged user; the settings file reaches it as a
+systemd credential, so it can stay root-only.
+
+**Install.** `deploy/update.sh` copies the script to `/usr/local/lib/guilded/` and the two units to
+`/etc/systemd/system/` on every deploy where they changed. It switches the timer on only once the settings file exists:
+
+```bash
+sudo install -m 600 -o root -g root /opt/guilded/deploy/watchdog/guilded-watchdog.env.example /etc/guilded-watchdog.env
+sudo nano /etc/guilded-watchdog.env          # paste DISCORD_WEBHOOK_URL (the uptime monitor's webhook is fine)
+sudo systemctl daemon-reload && sudo systemctl enable --now guilded-watchdog.timer
+sudo systemd-run --wait -p DynamicUser=yes -p LoadCredential=env:/etc/guilded-watchdog.env /usr/local/lib/guilded/guilded-watchdog.sh --test
+```
+
+The last line must post a test message. Logs: `sudo journalctl -t guilded-watchdog -n 20`. Thresholds (`DISK_MIN_PERCENT`,
+`MEMORY_MIN_PERCENT`, `BACKUP_MAX_HOURS`, `REMIND_HOURS`) and `HEALTH_URL` can be set in the same file. Remove:
+`sudo systemctl disable --now guilded-watchdog.timer`.

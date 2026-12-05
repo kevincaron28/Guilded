@@ -6,6 +6,17 @@ API, `npm audit`, and public requests to guildedwow.com. No SSH, no production d
 
 Marks: **High** = seen in code or measured. **Medium** = inferred, or from session notes. "Unknown" = needs a sign-in or SSH.
 
+## Status, 4 December 2026 (branch `claude/audit-ops`)
+
+Done in code, installed by the next deploy: `deploy/update.sh` refuses a commit without a green "Guilded quality" run and
+dumps the database before it stops the bot, with `--skip-ci-check` / `--skip-backup` overrides (W2, W5, Medium 1);
+pre-deploy dumps keep the newest 5 (the old server held 7.2 GB of them); the nightly off-site dump and the restore test
+stream through the encryption instead of writing a plain copy (W4); a watchdog timer on the bot server alerts on a hung
+bot, low disk or memory, a stale nightly backup and failed units (W1, W6, Medium 4 for the bot server); Dependabot covers
+`/mobile` and `.env.example` lists `GUILDED_ORIGIN_TOKEN` (W9, W3). Still owner steps: branch protection, 2FA and token
+scopes, R2 key rotation and bucket lock, key copies in a password manager, the Oracle SSH rule, the desktop shortcut,
+Play signing, and a watchdog on the database VM (Medium 4 there).
+
 ## 1. What exists today
 
 | Area | Today | Where |

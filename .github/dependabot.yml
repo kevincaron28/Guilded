@@ -21,6 +21,19 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+  # The phone app (audit 3 December 2026, W9). Expo pins its own package versions, so only security fixes and
+  # grouped minor/patch updates arrive; `expo install --check` in the mobile CI job says when one does not fit.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

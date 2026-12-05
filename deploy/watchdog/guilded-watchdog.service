@@ -1,0 +1,22 @@
+[Unit]
+Description=Guilded watchdog: bot health, disk, memory, last backup and failed units on this server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Unprivileged throwaway user; the root-only settings file (webhook) is handed over as a credential.
+DynamicUser=yes
+LoadCredential=env:/etc/guilded-watchdog.env
+StateDirectory=guilded-watchdog
+ExecStart=/usr/local/lib/guilded/guilded-watchdog.sh
+TimeoutStartSec=150
+Nice=10
+MemoryMax=64M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

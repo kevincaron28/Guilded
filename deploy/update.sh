@@ -17,14 +17,25 @@
 #   sudo bash deploy/update.sh --build-on-server  the old path: npm ci / prisma generate / bundle on this server
 #   sudo bash deploy/update.sh --prebuilt         prebuilt only; stop instead of building here
 # GUILDED_BUILD_ON_SERVER=1 does the same as --build-on-server.
+#
+# Two gates run before the bot is stopped (audit 3 December 2026):
+#   CI: the commit must have passed the "Guilded quality" workflow on GitHub (waits up to 25 minutes for a running one).
+#   Backup: a pg_dump of the database, checked with pg_restore --list, goes to ~/guilded-recovery/<time>/ (newest 5 kept).
+# Overrides, for an emergency only, each printed loudly in the deploy log:
+#   --skip-ci-check  (GUILDED_SKIP_CI_CHECK=1)   deploy a commit whose CI is red, running or unreadable
+#   --skip-backup    (GUILDED_SKIP_BACKUP=1)     no database dump (only with another fresh backup in hand)
 set -euo pipefail
 
 BUILD_MODE=auto
+SKIP_CI_CHECK="${GUILDED_SKIP_CI_CHECK:-0}"
+SKIP_BACKUP="${GUILDED_SKIP_BACKUP:-0}"
 for arg in "$@"; do
   case "$arg" in
     --build-on-server) BUILD_MODE=server ;;
     --prebuilt) BUILD_MODE=prebuilt ;;
-    *) echo "Unknown option: $arg (use --build-on-server or --prebuilt)"; exit 1 ;;
+    --skip-ci-check) SKIP_CI_CHECK=1 ;;
+    --skip-backup) SKIP_BACKUP=1 ;;
+    *) echo "Unknown option: $arg (use --build-on-server, --prebuilt, --skip-ci-check or --skip-backup)"; exit 1 ;;
   esac
 done
 [ "${GUILDED_BUILD_ON_SERVER:-}" = 1 ] && BUILD_MODE=server
@@ -74,6 +85,20 @@ if [ "$BEFORE" = "$AFTER" ]; then echo "Already on the newest code ($AFTER)."; e
 # Sourced only now, after the checkout was updated, so this run uses its own version of the helpers.
 source "$SRC/deploy/application-update.sh"
 
+# Nothing is prepared or stopped for a commit that did not pass CI. The checkout may stay ahead of the running bot:
+# that changes nothing, and the next run checks the same commit again.
+HEAD_SHA="$(sudo -u "$WHO" git -C "$SRC" rev-parse HEAD)"
+if [ "$SKIP_CI_CHECK" = 1 ]; then
+  say "CI CHECK SKIPPED (--skip-ci-check): deploying $AFTER without a green quality run"
+else
+  say "Checking CI on $AFTER"
+  if ! wait_for_green_ci "$HEAD_SHA"; then
+    echo "Not deploying: the running bot was not touched. Fix main (or wait for CI), then run this again."
+    echo "Emergency only: sudo bash deploy/update.sh --skip-ci-check"
+    exit 1
+  fi
+fi
+
 # Holding the lock: no other run can be preparing a staging directory, so leftovers are safe to remove.
 remove_stale_staging "$APP" || true
 
@@ -118,6 +143,22 @@ if [ "$PREPARED" != 1 ]; then
     exit 1
   fi
 fi
+# A database dump right before the stop: the start step may migrate, and a migration cannot be undone without one.
+# Taken while the old bot still runs (pg_dump reads one consistent snapshot), so it adds no downtime.
+if [ "$SKIP_BACKUP" = 1 ]; then
+  say "DATABASE BACKUP SKIPPED (--skip-backup): no dump was taken before this deploy"
+else
+  say "Dumping the database before the switch"
+  RECOVERY_DIR="$(recovery_dir_for "$WHO")"
+  if ! node "$SRC/scripts/predeploy-backup.mjs" --env "$APP/.env.local" --dir "$RECOVERY_DIR" --app "$APP" \
+      --commit "$(sudo -u "$WHO" git -C "$SRC" rev-parse "$BEFORE")" --keep "${GUILDED_RECOVERY_KEEP:-5}"; then
+    if [ -n "${STAGED_APP:-}" ]; then discard_own_staging "$STAGED_APP" || echo "Could not remove the staging directory: $STAGED_APP"; fi
+    echo "The database dump failed; the running application was not replaced or stopped."
+    echo "Fix the dump (the line above says why), or, with another fresh backup in hand: sudo bash deploy/update.sh --skip-backup"
+    exit 1
+  fi
+fi
+
 say "Stopping the bot and activating the prepared application"
 STOPPED_AT="$(date +%s)"
 systemctl stop guilded
@@ -171,6 +212,28 @@ if [ "$PRUNE_UNITS_CHANGED" = 1 ]; then
     systemctl start guilded-prune-downloads.service || echo "The first installer prune failed: sudo journalctl -u guilded-prune-downloads -n 20"
   else
     echo "Could not enable guilded-prune-downloads.path; old installers are not pruned automatically."
+  fi
+fi
+
+# The bot server's own watchdog (deploy/watchdog): a timer that checks /health on this machine, disk, memory, the last
+# backup and failed guilded units, and alerts the Discord webhook in /etc/guilded-watchdog.env. The timer is enabled
+# only once that file exists (docs/UPTIME_MONITOR.md). Housekeeping only: a failure here never stops the deploy.
+WATCHDOG_CHANGED=0
+if install -d -m 755 /usr/local/lib/guilded && ! cmp -s "$APP/deploy/watchdog/guilded-watchdog.sh" /usr/local/lib/guilded/guilded-watchdog.sh; then
+  install -m 755 "$APP/deploy/watchdog/guilded-watchdog.sh" /usr/local/lib/guilded/guilded-watchdog.sh && WATCHDOG_CHANGED=1 || echo "Could not install the watchdog script."
+fi
+for WATCHDOG_UNIT in guilded-watchdog.service guilded-watchdog.timer; do
+  if ! cmp -s "$APP/deploy/watchdog/$WATCHDOG_UNIT" "/etc/systemd/system/$WATCHDOG_UNIT"; then
+    install -m 644 "$APP/deploy/watchdog/$WATCHDOG_UNIT" "/etc/systemd/system/$WATCHDOG_UNIT" && WATCHDOG_CHANGED=1 || echo "Could not install $WATCHDOG_UNIT."
+  fi
+done
+if [ "$WATCHDOG_CHANGED" = 1 ]; then
+  say "Watchdog changed"
+  systemctl daemon-reload || true
+  if [ -f /etc/guilded-watchdog.env ]; then
+    systemctl enable --now guilded-watchdog.timer || echo "Could not enable guilded-watchdog.timer."
+  else
+    echo "Watchdog installed but not enabled: create /etc/guilded-watchdog.env (deploy/watchdog/guilded-watchdog.env.example), then: sudo systemctl enable --now guilded-watchdog.timer"
   fi
 fi
 

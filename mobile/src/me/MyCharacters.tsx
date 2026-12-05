@@ -5,7 +5,7 @@ import { ApiError, GuildedClient } from "../api";
 import { guildCacheKey } from "../cache";
 import { classLabel, type Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
-import { Card, ClassName, EmptyState, LastUpdated, RetryCard, colors } from "../ui";
+import { Card, ClassName, EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useCachedResource } from "../useCachedResource";
 import { isMeCharacters, parseMeCharacters, type MeCharacter } from "./meData";
@@ -39,6 +39,7 @@ const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 /** My characters (0.5.0): the member's own characters with their server and rank, Make main, and Unlink after a confirmation. Signed-in only. */
 export function MyCharacters({ lang, session, onOpen }: { lang: Lang; session: Session; /** 0.6.0: opens the character's page (ranks, runs, duels). */ onOpen?: (character: MeCharacter) => void }) {
   const feed = useCachedResource<MeCharacter[]>(guildCacheKey("me", "characters"), async () => parseMeCharacters(await new GuildedClient(session.apiOrigin, session.companionCredential).meCharacters()), isMeCharacters);
+  useOnPull(feed.reload);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const sending = useRef(false);

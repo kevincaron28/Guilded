@@ -20,7 +20,7 @@ describe("push switches", () => {
   it("reads the two new kinds, on unless the server says off (an older bot sends none)", async () => {
     const old = new GuildedClient("https://guildedwow.com", "x".repeat(40));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 })));
-    expect(await old.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true });
+    expect(await old.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, needsHelpChannel: false });
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true, newRaids: false, raidNudges: false }), { status: 200 })));
     expect(await old.deviceState("123456")).toMatchObject({ newRaids: false, raidNudges: false });
     vi.unstubAllGlobals();

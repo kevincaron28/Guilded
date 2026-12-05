@@ -3486,6 +3486,8 @@ model MobileDevice {
   // On by default; older apps never send them and keep the defaults.
   newRaids Boolean @default(true)
   raidNudges Boolean @default(true)
+  // The app on this phone has the separate Android channel for calls for help. Older apps never say so and keep "raids".
+  helpChannel Boolean @default(false)
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)

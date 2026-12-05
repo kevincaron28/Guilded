@@ -556,17 +556,21 @@ export class GuildedClient {
   }
 
   async device(guildDiscordId: string, enabled: boolean, locale: "en" | "fr", expoPushToken?: string, kinds?: Partial<PushKinds>): Promise<void> {
-    const { status, body } = await this.call("/api/v1/mobile/device", { method: "POST", body: { guildDiscordId, enabled, locale, ...(expoPushToken ? { expoPushToken } : {}), ...(kinds ?? {}) } });
+    const { status, body } = await this.call("/api/v1/mobile/device", { method: "POST", body: { guildDiscordId, enabled, locale, ...(expoPushToken ? { expoPushToken } : {}), ...(kinds ?? {}),
+      // The app made its "help" channel before asking for the token (notify.ts), so calls for help may be sent there.
+      ...(enabled ? { helpChannel: true } : {}) } });
     if (status === 404 || status === 405) throw new ApiError("Push alerts are not available on this server yet. Device reminders still work.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "Raid alerts could not be updated."), status);
   }
 
   /** Push on or off plus the optional kinds. An older bot sends only `enabled` (or fewer kinds): a missing kind reads as on. */
-  async deviceState(guildDiscordId: string): Promise<{ enabled: boolean } & PushKinds> {
+  async deviceState(guildDiscordId: string): Promise<{ enabled: boolean; needsHelpChannel: boolean } & PushKinds> {
     const { status, body } = await this.call(`/api/v1/mobile/device?guild=${encodeURIComponent(guildDiscordId)}`);
     if (status !== 200) throw new ApiError(messageOf(body, "Raid alerts could not be checked."), status);
     const row = record(body);
-    return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false };
+    return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
+      // True only when the bot knows about the channel and this phone enrolled before it had one.
+      needsHelpChannel: row?.enabled === true && row.helpChannel === false };
   }
 
   async deviceStatus(guildDiscordId: string): Promise<boolean> {

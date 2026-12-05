@@ -98,4 +98,9 @@ describe("sending notices", () => {
     const body = JSON.parse(send.mock.calls[0]![1].body);
     expect(body).toMatchObject({ title: "Call for help", body: "Aelira needs help in Duskwood.", data: { type: "help", guildDiscordId: "999" }, channelId: "raids", ttl: 900 });
   });
+  it("uses the help channel only on a phone whose app says it made one", async () => {
+    const { send } = await run({ kind: "help", helpCallId: "c", character: "Aelira", zone: "Duskwood", at: now.toISOString() }, device({ helpChannel: true }),
+      { guildHelpCall: { findFirst: vi.fn().mockResolvedValue({ clearedAt: null, calledAt: now }) } });
+    expect(JSON.parse(send.mock.calls[0]![1].body)).toMatchObject({ channelId: "help" });
+  });
 });

@@ -89,7 +89,7 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
   </ScrollView>;
 }
 
-function PublicGuildView({ origin, lang, slug, onBack }: { origin: string; lang: Lang; slug: string; onBack: () => void }) {
+export function PublicGuildView({ origin, lang, slug, onBack }: { origin: string; lang: Lang; slug: string; onBack: () => void }) {
   const feed = useCachedResource<PublicGuild>(cacheKey("guildpage", origin, slug), () => fetchPublicGuild(origin, slug), isGuild);
   const guild = feed.data;
   const mix = guild ? classMix(guild) : [];

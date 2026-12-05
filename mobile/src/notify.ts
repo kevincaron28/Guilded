@@ -10,8 +10,15 @@ export interface ReminderSync {
   error?: string;
 }
 
-// One Android channel ("raids", kept for older builds) carries raid alerts, raid spots and guildmates' calls for help (0.6.0).
-const CHANNEL_NAME = "Raids & guild calls";
+/**
+ * Two Android channels, so a member can set each one's sound in the phone's settings: "raids" (kept for older builds) for raid
+ * reminders and alerts, and "help", louder, for a guildmate's call for help, which is useless a quarter of an hour later.
+ */
+async function ensureChannels(Notifications: typeof import("expo-notifications")): Promise<void> {
+  if (Platform.OS !== "android") return;
+  await Notifications.setNotificationChannelAsync("raids", { name: "Raids & reminders", importance: Notifications.AndroidImportance.DEFAULT });
+  await Notifications.setNotificationChannelAsync("help", { name: "Calls for help", importance: Notifications.AndroidImportance.HIGH });
+}
 
 let revision = 0;
 let queue: Promise<unknown> = Promise.resolve();
@@ -25,7 +32,7 @@ export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[]
       const Notifications = await import("expo-notifications");
       Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) });
       if (request !== revision) return { supported: true, granted: false, scheduled: 0 };
-      if (Platform.OS === "android") await Notifications.setNotificationChannelAsync("raids", { name: CHANNEL_NAME, importance: Notifications.AndroidImportance.DEFAULT });
+      await ensureChannels(Notifications);
       // Keep the previous calendar if permission lookup fails. Cancellation happens only once
       // the replacement is valid, or when the owner explicitly disables reminders.
       let granted = !enabled;
@@ -65,17 +72,17 @@ export class PushSetupError extends Error {
 
 /**
  * The Expo push token for this phone, asking for notification permission first (Android 13+ shows the POST_NOTIFICATIONS
- * prompt once the "raids" channel exists, so the channel is created before asking). Throws PushSetupError with the copy key
- * of a sentence the Alerts tab shows in the member's language.
+ * prompt once a channel exists, so the channels are created before asking). Throws PushSetupError with the copy key of a
+ * sentence the Alerts tab shows in the member's language. `quiet`: never show the permission prompt (background upkeep).
  */
-export async function pushToken(): Promise<string> {
+export async function pushToken(quiet = false): Promise<string> {
   if (Platform.OS === "web") throw new PushSetupError("pushNeedsInstall");
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
   if (typeof projectId !== "string" || !projectId) throw new PushSetupError("pushNotLinked");
   const Notifications = await import("expo-notifications");
-  if (Platform.OS === "android") await Notifications.setNotificationChannelAsync("raids", { name: CHANNEL_NAME, importance: Notifications.AndroidImportance.DEFAULT });
+  await ensureChannels(Notifications);
   let permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain !== false) permission = await Notifications.requestPermissionsAsync();
+  if (!quiet && !permission.granted && permission.canAskAgain !== false) permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) throw new PushSetupError("pushPermissionOff", permission.canAskAgain === false);
   try { return (await Notifications.getExpoPushTokenAsync({ projectId })).data; }
   catch { throw new PushSetupError("pushNotInBuild"); }

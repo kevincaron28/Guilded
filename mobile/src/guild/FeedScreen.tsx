@@ -5,7 +5,7 @@ import { byDay, feedLine, parseFeed, type Feed, type FeedItem } from "../feed";
 import type { Lang } from "../i18n";
 import { sampleFeed } from "../sample";
 import { clearSession, type Session } from "../storage";
-import { EmptyState, LastUpdated, RetryCard, colors } from "../ui";
+import { EmptyState, LastUpdated, RetryCard, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useCachedResource } from "../useCachedResource";
 
@@ -28,6 +28,7 @@ export function FeedScreen({ lang, session }: { lang: Lang; session: Session | n
     try { return parseFeed(await new GuildedClient(session.apiOrigin, session.companionCredential).guildFeed(session.guildDiscordId)); }
     catch (error) { if (error instanceof ApiError && error.status === 401) await clearSession(); throw error; }
   }, isFeed);
+  useOnPull(feed.reload);
   const data = feed.data;
   return <>
     <Text style={common.muted}>{w("intro", lang).replace("{days}", String(data?.days ?? 14))}</Text>

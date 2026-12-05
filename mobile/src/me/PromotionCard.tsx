@@ -3,7 +3,7 @@ import { GuildedClient } from "../api";
 import { guildCacheKey } from "../cache";
 import type { Lang } from "../i18n";
 import type { Session } from "../storage";
-import { Card, LastUpdated, RetryCard, colors } from "../ui";
+import { Card, LastUpdated, RetryCard, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useCachedResource } from "../useCachedResource";
 import { isPromotion, parsePromotion, promotionChecklist, type PromotionServer } from "./meData";
@@ -25,6 +25,7 @@ const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 /** "What I still need to be promoted" (0.5.0): the member's own progress toward each server's promotion rule. Signed-in only. */
 export function PromotionCard({ lang, session }: { lang: Lang; session: Session }) {
   const feed = useCachedResource<PromotionServer[]>(guildCacheKey("me", "promotion"), async () => parsePromotion(await new GuildedClient(session.apiOrigin, session.companionCredential).mePromotion()), isPromotion);
+  useOnPull(feed.reload);
   const servers = feed.data;
   // Nothing to show on a server that has no promotion at all (an empty list); the card then stays out of the way.
   if (servers && servers.length === 0) return null;

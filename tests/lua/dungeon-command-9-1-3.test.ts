@@ -73,14 +73,14 @@ describe("/guilded dungeon", () => {
 });
 
 describe("French on the character page and /guilded companion", () => {
-  it("translates the readiness notes and uses 'vous' in the companion line", () => {
+  it("translates the readiness notes and says tu in the companion line", () => {
     start();
     const french = (text: string) => s.run(`return NS.L(${JSON.stringify(text)})`);
     expect(french("No off-hand item equipped (expected when using a two-handed weapon).")).toBe("Aucun objet en main gauche (normal avec une arme à deux mains).");
     expect(s.run(`return string.format(NS.L("Empty slots (normal while levelling): %s."), "Head, Neck")`)).toBe("Emplacements vides (normal en montant de niveau) : Head, Neck.");
     const line = french("Guilded companion (Windows): sends your data to Discord and brings standings, raids and signups into the game.");
-    expect(line).toContain("vos données");
-    expect(line).not.toMatch(/\btes\b|\bton\b|\bta\b/);
+    expect(line).toContain("tes données");
+    expect(line).not.toMatch(/\bvous\b|\bvos\b|\bvotre\b/);
   });
 });
 

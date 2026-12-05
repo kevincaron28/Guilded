@@ -135,7 +135,7 @@ describe("end of dungeon run summary", () => {
     expect(session.run('return NS.runResults.syncText({})')).toContain("Type /reload or log out");
     expect(session.run('return NS.runResults.syncText({synced=true})')).toContain("Companion receipt recorded");
     session.run('GetLocale = function() return "frFR" end');
-    expect(session.run('return NS.runResults.syncText({})')).toContain("Tapez /reload");
+    expect(session.run('return NS.runResults.syncText({})')).toContain("Tape /reload");
   });
   it("shows recorded deaths without claiming unknown players had zero deaths", () => {
     session = newLuaSession(); session.run("NS = {}"); session.load("Modules/RunResults.lua");

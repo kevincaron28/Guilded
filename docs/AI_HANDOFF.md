@@ -27,30 +27,34 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 (05:00 UTC) by the coordinator session, so work can resume if a session stops or hits a limit. Top first. Details are in `docs/plans/AUDIT_2026-12-03_*.md` (merged in #1390).
+Updated 5 December 2026 (11:30 UTC) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
-**Before 9 December (Season 2 and raid launch)**
-- All 3 December audit items are merged and the bot parts are live (see Done below). The addon parts (#1398 French in tu, smaller standalone locales) ship with the next addon release, which needs Kevin's OK.
+**Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
-**Owner steps (Kevin)**
-- Raid night 9 December: `/guilded-raidkills approve` for each boss.
-- 2FA on every account, key rotation, Play app signing fingerprint (AUDIT_2026-12-03_OPS_SECURITY.md).
-- In-game checks owed for 9.5.9 to 9.5.13 (see each `docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
+**Running now (worker sessions, coordinator merges and deploys)**
+1. 9.5.14 release (French in tu, trimmed standalone locales): bump PR #1403, CurseForge 10056949/10056950/10056953 in review, site downloads PR, bot deploy, Store package (submit only after Submission 28), records PR.
+2. `audit-ops-2`: `docs/IF_KEV_IS_AWAY.md` runbook, `deploy/db-vm/` setup script, `scripts/release/` helpers, daily health report with Worker/R2 usage, Electron cache in CI.
+3. `audit-bot-2`: bot backup paging and pruning (BOT 12), self-role class/raid-role select menu.
+4. `audit-web-2`: 60 s Worker cache for signed-out visitors, paged Armory reads, real guilds first in the finder plus "how to appear here", consent check, French Play docs that still say "no ads", Search Console/CurseForge screenshots check.
+5. `audit-goblin-2` (Trading-Wow): charts out of localStorage, monthly recap fix, collector heartbeat for the external monitor, check the rescale ran, `history/` marked frozen (not deleted).
+
+**Still open after those**
+- Coordinator: GitHub secret `UPTIME_DISCORD_WEBHOOK` for the outside uptime workflow (value from Guilded-DB `/etc/guilded-uptime.env`, never printed).
+- Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace).
+- Release signing: turn enforcement on and cover installer and addon zips (after the raid launch freeze).
+- Raid night 9 December (Kevin): `/guilded-raidkills approve` for each boss.
+- In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
+- Cardstead: DNS cutover to Cloudflare Pages and Resend mail need Kevin's Cloudflare and Resend sign-in.
 
 **Release follow-ups**
-- Store: submit 9.5.13.0 (package in `Desktopguilded-store-9.5.13`) once Submission 28 clears certification.
-- CurseForge: after approval, open the pointer PRs: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973.
-- Old bot VM 168.138.70.194: delete after 11 December (Guilded-A1 at 148.116.77.196 has been live since 4 December; guildedqc.duckdns.org already points at it).
+- Store: submit the newest package (9.5.14.0) once Submission 28 clears certification.
+- CurseForge pointer PRs after approval: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973, 9.5.14 files 10056949/10056950/10056953.
+- Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).
 
-**Phone app and later**
-- Phone app: the audit fixes (#1396) are merged; they reach players with the next Play build (the Play update session, supporter + raid alerts, is kept open).
-- Doc sizes (CLAUDE.md is long).
-
-**Revenue dashboard** (owner's private artifact; not in this repo)
-- Daily task `revenue-limits-refresh` (9:35 local) runs `~/.guilded-stats/refresh-limits.mjs` and reads AdMob, AdSense and CurseForge in Chrome.
-- In progress 5 December: read earnings through the AdMob and AdSense reporting APIs (Google Cloud OAuth desktop client, read-only scopes, token kept in `~/.guilded-stats`). Kevin gives consent once. CurseForge has no API and stays a page read.
-
-**Other projects** (each has its own kept session): Goblin Ledger polish, Cardstead polish, kcaron.top polish, Guilded Duels standalone addon, raid boards per raid, Guilded Clash (on hold until the phone app ships).
+**Later**
+- Phone app: #1396 reaches players with the next Play build (Play update session kept open). Doc sizes (CLAUDE.md is long).
+- Revenue dashboard (private artifact): daily task `revenue-limits-refresh`; AdMob/AdSense reporting API waits for Kevin's one Google consent click.
+- Other projects with kept sessions: Cardstead, kcaron.top, Guilded Duels, Guilded Clash (on hold until the phone app ships).
 
 ## In progress
 

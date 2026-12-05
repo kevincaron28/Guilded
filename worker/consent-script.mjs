@@ -1,17 +1,18 @@
 // The consent banner, served by the Worker as /consent.js on the pages that may carry ads (worker/ads.mjs).
-// Nothing from Google loads before a choice. Accept loads AdSense; Decline loads it in non-personalised mode
-// (owner decision, 12 November 2026). To load nothing after Decline instead, change LOAD_AFTER_DECLINE to false.
+// Nothing from Google loads before a choice. Accept loads AdSense; Decline loads nothing from Google (audit of
+// 3 December 2026, accepted by the owner; until then Decline loaded non-personalised ads). LOAD_AFTER_DECLINE = true
+// would bring that back.
 export const CONSENT_SCRIPT = String.raw`(function () {
   "use strict";
   var KEY = "guilded_ad_consent";
   var CLIENT = "ca-pub-6948243189424271";
-  var LOAD_AFTER_DECLINE = true;
+  var LOAD_AFTER_DECLINE = false;
   var TEXTS = { fr: {
-    text: "Guilded affiche de la publicité Google pour couvrir l'hébergement. Acceptez-vous les témoins publicitaires personnalisés de Google? Refuser affiche des publicités non personnalisées; Google peut tout de même utiliser des témoins pour la mesure et la prévention de la fraude.",
+    text: "Guilded affiche de la publicité Google pour couvrir l'hébergement. Acceptez-vous les publicités et les témoins publicitaires de Google? Si vous refusez, rien de Google ne se charge sur ce site.",
     accept: "Accepter", decline: "Refuser", change: "Choix de témoins", more: "En savoir plus", label: "Publicité et témoins",
     remove: "Retirer les publicités"
   }, en: {
-    text: "Guilded shows Google ads to help pay for hosting. Do you accept Google's personalised advertising cookies? Declining still shows ads, but not personalised ones; Google may still set cookies for measurement and fraud prevention.",
+    text: "Guilded shows Google ads to help pay for hosting. Do you accept Google's ads and advertising cookies? If you decline, nothing from Google loads on this site.",
     accept: "Accept", decline: "Decline", change: "Cookie choices", more: "Learn more", label: "Advertising and cookies",
     remove: "Remove ads"
   } };

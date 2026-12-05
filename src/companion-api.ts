@@ -248,20 +248,24 @@ export function clientAddress(request: IncomingMessage): string {
   return peer || "unknown";
 }
 
+// Lockouts and per-address limits count by network (networkKey: an IPv4 address, or the /64 of an IPv6 address), since
+// one IPv6 home or machine holds a whole /64 and could otherwise rotate addresses past every limit (audit 3 Dec 2026).
 export function isLockedOut(address: string, now = Date.now()): boolean {
-  const recent = (failures.get(address) ?? []).filter((at) => now - at < FAILURE_WINDOW_MS);
-  if (recent.length === 0) failures.delete(address);
-  else failures.set(address, recent);
+  const key = networkKey(address);
+  const recent = (failures.get(key) ?? []).filter((at) => now - at < FAILURE_WINDOW_MS);
+  if (recent.length === 0) failures.delete(key);
+  else failures.set(key, recent);
   return recent.length >= MAX_FAILURES;
 }
 
 export function recordFailure(address: string, now = Date.now()): void {
-  const recent = [...(failures.get(address) ?? []).filter((at) => now - at < FAILURE_WINDOW_MS), now];
-  if (!failures.has(address) && failures.size >= MAX_TRACKED_ADDRESSES) {
+  const key = networkKey(address);
+  const recent = [...(failures.get(key) ?? []).filter((at) => now - at < FAILURE_WINDOW_MS), now];
+  if (!failures.has(key) && failures.size >= MAX_TRACKED_ADDRESSES) {
     const oldest = failures.keys().next().value;
     if (oldest !== undefined) failures.delete(oldest);
   }
-  failures.set(address, recent);
+  failures.set(key, recent);
 }
 
 export function resetFailures(): void {
@@ -353,9 +357,10 @@ const deviceHeader = (request: IncomingMessage) => headerOf(request, "x-companio
 const companionSignIn = createCompanionSignIn();
 const signInStarts = new Map<string, number[]>();
 export function allowSignInStart(address: string, now = Date.now()): boolean {
-  const recent = (signInStarts.get(address) ?? []).filter((at) => now - at < 3_600_000);
-  if (recent.length >= 30) { signInStarts.set(address, recent); return false; }
-  signInStarts.set(address, [...recent, now]);
+  const key = networkKey(address);
+  const recent = (signInStarts.get(key) ?? []).filter((at) => now - at < 3_600_000);
+  if (recent.length >= 30) { signInStarts.set(key, recent); return false; }
+  signInStarts.set(key, [...recent, now]);
   if (signInStarts.size > 5_000) signInStarts.delete(signInStarts.keys().next().value!);
   return true;
 }
@@ -1077,7 +1082,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (!device) { if (wellFormedCredential(deviceHeader(request))) recordFailure(address); json(response, 401, { error: "This companion's device key is not known. Restart the companion to get a new one." }); return; }
         if (isDeviceClaim) {
           // Both the device key and the member's own credential from a Discord sign-in in the same app.
-          if (!allowCompanionRevocation(`device-claim:${address}`)) { json(response, 429, { error: "Too many requests. Try again in a minute." }); return; }
+          if (!allowCompanionRevocation(`device-claim:${networkKey(address)}`)) { json(response, 429, { error: "Too many requests. Try again in a minute." }); return; }
           const memberId = await memberForCredential(prisma, headerOf(request, "x-companion-credential"));
           if (!memberId) { recordFailure(address); json(response, 401, { error: "Sign in with Discord first." }); return; }
           const ok = await claimDevice(devices, device, memberId);
@@ -1086,7 +1091,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         }
         // The rate limits come before the body is read. A runs-only upload (a parked guild) says so in a header and has its own budget.
         const runsOnlyHeader = headerOf(request, "x-guilded-runs-only") === "1";
-        if (!(runsOnlyHeader ? deviceRunsOnlyPerDevice(device.id) : deviceUploadsPerDevice(device.id)) || !deviceUploadsPerIp(address)) { json(response, 429, { error: "Too many uploads in the last hour. Try again later." }); return; }
+        if (!(runsOnlyHeader ? deviceRunsOnlyPerDevice(device.id) : deviceUploadsPerDevice(device.id)) || !deviceUploadsPerIp(networkKey(address))) { json(response, 429, { error: "Too many uploads in the last hour. Try again later." }); return; }
         const deviceBody = await readBody(request);
         if (device.guildId && headerOf(request, "x-companion-health")) void recordHealthReport(prisma, { guildId: device.guildId, ownerKey: `device:${device.id}`, memberId: null, header: headerOf(request, "x-companion-health"), version: clientVersion });
         const runsOnly = (deviceBody as { runsOnly?: unknown } | null)?.runsOnly === true;
@@ -1129,7 +1134,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       if (isLogout) {
         // Unknown/already-revoked secrets get the same idempotent response, so
         // bound attempts independently of the failed-authentication counter.
-        if (!allowCompanionRevocation(address)) { json(response, 429, { error: "Too many disconnect requests. Try again in a minute." }); return; }
+        if (!allowCompanionRevocation(networkKey(address))) { json(response, 429, { error: "Too many disconnect requests. Try again in a minute." }); return; }
         const secret = request.headers["x-companion-credential"] ?? request.headers.authorization?.replace(/^Bearer\s+/i, "");
         const ok = await revokeCompanionCredential(prisma, secret);
         if (ok && typeof secret === "string") { standingsAuth.forget(secret); await retireMobileDevice(prisma, secret); }
@@ -1139,7 +1144,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       }
       if (isDeleteData) {
         // "Delete my data" from the companion: same erasure as the website, confirmed with the word DELETE.
-        if (!allowCompanionRevocation(address)) { json(response, 429, { error: "Too many requests. Try again in a minute." }); return; }
+        if (!allowCompanionRevocation(networkKey(address))) { json(response, 429, { error: "Too many requests. Try again in a minute." }); return; }
         const secret = request.headers["x-companion-credential"] ?? request.headers.authorization?.replace(/^Bearer\s+/i, "");
         if (typeof secret !== "string" || secret.length < 32 || secret.length > 256) { json(response, 401, { error: "Sign in with Discord in the companion first." }); return; }
         const payload = await readBody(request).catch(() => null) as { confirm?: unknown } | null;

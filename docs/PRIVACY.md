@@ -204,10 +204,9 @@ version 0.8.0 (see "Phone app" below).
   **Decline**, with equal weight.
 - **If you accept**, Google loads its ad script in personalised mode, which may set or read advertising cookies and
   similar identifiers in your browser, and Google receives your IP address and page address to select and measure ads.
-- **If you decline**, ads are still shown, but in non-personalised mode (not based on your browsing history).
-  Non-personalised ads still let Google set cookies and receive your IP address and page address for measurement and
-  fraud prevention. Google acts as
-  its own controller for this; see [Google's advertising policies](https://policies.google.com/technologies/ads).
+- **If you decline**, nothing from Google loads: no ads, no Google cookies and nothing sent to Google from these pages
+  (since December 2026; before, declining showed non-personalised ads). Google acts as its own controller for the ads
+  it serves after you accept; see [Google's advertising policies](https://policies.google.com/technologies/ads).
 - **Where the choice is kept:** only in your browser (local storage, key `guilded_ad_consent`). Guilded does not
   send it anywhere. Use **Cookie choices** at the bottom of a page to change your mind; withdrawing consent reloads
   the page without the ad script. You can also clear the site's data in your browser.
@@ -491,9 +490,9 @@ mobile » plus bas).
 - **Si vous acceptez**, Google charge son script publicitaire en mode personnalisé, qui peut déposer ou lire des
   témoins (cookies) et identifiants publicitaires dans votre navigateur, et Google reçoit votre adresse IP et
   l'adresse de la page pour choisir et mesurer les publicités.
-- **Si vous refusez**, des publicités sont tout de même affichées, mais en mode non personnalisé (sans tenir compte
-  de votre historique de navigation). Les publicités non personnalisées permettent tout de même à Google de déposer
-  des témoins et de recevoir votre adresse IP et l'adresse de la page, pour la mesure et la prévention de la fraude. Google agit à titre de responsable distinct; voyez les
+- **Si vous refusez**, rien de Google ne se charge : aucune publicité, aucun témoin de Google et rien n'est envoyé à
+  Google depuis ces pages (depuis décembre 2026; avant, un refus affichait des publicités non personnalisées). Google
+  agit à titre de responsable distinct pour les publicités qu'il sert après votre accord; voyez les
   [règles publicitaires de Google](https://policies.google.com/technologies/ads).
 - **Où le choix est conservé :** uniquement dans votre navigateur (stockage local, clé `guilded_ad_consent`).
   Guilded ne l'envoie nulle part. Utilisez **Choix de témoins** au bas d'une page pour changer d'avis; le retrait du

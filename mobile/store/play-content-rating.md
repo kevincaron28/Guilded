@@ -45,7 +45,7 @@ If the app ever gets chat, comments, uploads or purchases, start a new questionn
 | --- | --- |
 | Target age groups | **13–15, 16–17, 18 and over** (not under 13: Discord sign-in requires 13+). This keeps the app out of the Families programme. |
 | Could the app unintentionally appeal to children? | No |
-| Ads | The app does not contain ads |
+| Ads | The app contains ads: one AdMob banner on the Stats, News and Guild tabs (0.8.0 and later) |
 | News app | **No**. News is not the app's main purpose (one tab of headlines that link out). |
 | COVID-19 tracing or status app | No |
 | Government app | No |

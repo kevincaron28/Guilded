@@ -83,7 +83,7 @@ Answer each card with the files in `mobile/store/`:
 | --- | --- |
 | Privacy policy | `https://guildedwow.com/docs/PRIVACY` |
 | App access | "All or some functionality is restricted" → add instructions: the text in play-content-rating.md (sample guild) |
-| Ads | No ads |
+| Ads | Contains ads (one AdMob banner since 0.8.0) |
 | Content ratings | play-content-rating.md → category **All Other App Types** |
 | Target audience and content | 13–15, 16–17, 18+ |
 | News apps | No |

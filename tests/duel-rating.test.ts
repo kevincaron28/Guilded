@@ -200,6 +200,10 @@ describe("duel rating: the member-facing text", () => {
       expect(text).not.toMatch(/same pair|même duo|factors|facteurs \d+, /i);
     }
     expect(en).toContain("ranked from their first counted duel");
+    // Audit 3 Dec 2026: "re-rated in date order: No rewards." read as one broken sentence.
+    expect(en).toContain("Counted duels are re-rated in date order. The rating carries no rewards.");
+    expect(fr).toContain("dans l'ordre des dates. La cote ne donne aucune récompense.");
+    for (const text of [en, fr]) expect(text).not.toMatch(/dates? ?: (No rewards|Aucune)/);
     expect(en).not.toMatch(/per pair per day|placement/);
     expect(en).toContain("November 13, 2026");
     expect(en).toContain("Season 2");

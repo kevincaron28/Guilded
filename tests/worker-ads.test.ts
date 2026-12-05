@@ -124,7 +124,7 @@ describe("consent script", () => {
   it("is French on a French page", () => {
     expect(run("fr-CA", null).buttons().map((b) => b.textContent)).toEqual(["Accepter", "Refuser"]);
   });
-  it("Accept loads AdSense personalised; Decline loads it non-personalised; the choice is remembered", () => {
+  it("Accept loads AdSense personalised; Decline loads nothing from Google; the choice is remembered", () => {
     const a = run("en", null);
     a.click(0);
     const s = a.scripts()[0];
@@ -135,10 +135,10 @@ describe("consent script", () => {
     expect((a.win["adsbygoogle"] as { requestNonPersonalizedAds?: number }).requestNonPersonalizedAds).toBeUndefined();
     const d = run("en", null);
     d.click(1);
-    expect(d.scripts()).toHaveLength(1);
-    expect((d.win["adsbygoogle"] as { requestNonPersonalizedAds?: number }).requestNonPersonalizedAds).toBe(1);
+    expect(d.scripts()).toHaveLength(0);
+    expect(d.win["adsbygoogle"]).toBeUndefined();
     expect(d.store.get("guilded_ad_consent")).toBe("decline");
-    expect(run("en", "decline").scripts()).toHaveLength(1);
+    expect(run("en", "decline").scripts()).toHaveLength(0);
     expect(run("en", "decline").banner()).toBeUndefined();
     expect(run("en", "accept").scripts()).toHaveLength(1);
   });

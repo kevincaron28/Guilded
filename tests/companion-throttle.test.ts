@@ -16,6 +16,18 @@ describe("companion API failed-login throttle", () => {
     expect(isLockedOut("1.2.3.4", start + 10 * 60_000 + 500)).toBe(false);
   });
 
+  it("counts IPv6 failures by /64, so rotating addresses inside one network does not escape the lockout", () => {
+    const start = 2_000_000;
+    for (let i = 1; i <= 10; i++) recordFailure(`2001:db8:abcd:12::${i.toString(16)}`, start + i);
+    expect(isLockedOut("2001:db8:abcd:12:ffff:1:2:3", start + 100)).toBe(true);
+    expect(isLockedOut("[2001:0db8:abcd:0012::99]", start + 100)).toBe(true);
+    expect(isLockedOut("2001:db8:abcd:13::1", start + 100)).toBe(false);
+    // An IPv4 address mapped into IPv6 is the same IPv4 address, not a /64.
+    for (let i = 0; i < 10; i++) recordFailure("::ffff:198.51.100.7", start + i);
+    expect(isLockedOut("198.51.100.7", start + 100)).toBe(true);
+    expect(isLockedOut("198.51.100.8", start + 100)).toBe(false);
+  });
+
   it("uses the first x-forwarded-for address when the direct peer is the trusted loopback proxy", () => {
     const request = (headers: Record<string, string>, remote = "127.0.0.1") => ({ headers, socket: { remoteAddress: remote } }) as never;
     expect(clientAddress(request({ "x-forwarded-for": "9.9.9.9, 127.0.0.1" }))).toBe("9.9.9.9");

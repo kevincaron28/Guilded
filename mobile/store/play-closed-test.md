@@ -52,7 +52,7 @@ counted one per launcher brand.
 | `com.android.vending.CHECK_LICENSE` | Google Play's licensing check. It is in Play's list for the bundle; which library or Play step adds it was not traced. The app does not check a licence itself and has nothing to buy. |
 | `top.kcaron.guilded.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | The app's own private permission, added by the AndroidX library so that other apps cannot send it internal broadcasts. It grants nothing. |
 
-Not present: `com.google.android.gms.permission.AD_ID`, location, camera, microphone, contacts, storage.
+From 0.8.0 the ads SDK adds `com.google.android.gms.permission.AD_ID` (the advertising ID, declared in Play Console; see [play-data-safety.md](play-data-safety.md)). Not present: location, camera, microphone, contacts, storage.
 
 **Can the messaging component be dropped from the no-push bundle later?** Yes, with a small Expo config plugin that
 removes the Firebase messaging service and the `c2dm` permission from the merged manifest when the build is
@@ -65,7 +65,7 @@ would have to stay in the `production` (push) bundle.
 | --- | --- | --- |
 | Target age groups | **13-15, 16-17, 18 and over** | Sign-in is Discord only and Discord requires 13+. Under-13 would pull the app into the Families programme. |
 | Appeal to children | **No** | A guild companion for a game with a teen-and-up audience. |
-| Ads | No ads | The app has no ads SDK. |
+| Ads | Contains ads (0.8.0 and later) | One Google Mobile Ads (AdMob) banner; before 0.8.0 the app had no ads SDK. |
 
 Why not 18+ only: nothing here is adult. There is no free-text chat, no comments, no photo upload and no payments. What
 members exchange is game data (characters, ranks, wishlist item names, in-game last-seen positions), inside one guild.

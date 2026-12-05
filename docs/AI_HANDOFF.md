@@ -30,14 +30,11 @@ _Empty._
 Updated 5 December 2026 by the coordinator session, so work can resume if a session stops or hits a limit. Top first. Details are in `docs/plans/AUDIT_2026-12-03_*.md` (merged in #1390).
 
 **Before 9 December (Season 2 and raid launch)**
-1. **Audit web/ops batch**: a worker is on it in session "Guilded: pre-launch web and ops audit fixes" (branch `claude/audit-open-web-ops-1de638`). The items: no ads load after Decline (`worker/consent-script.mjs:8`), the "No ads" lines in `mobile/store/play-console-checklist.md`, the IPv6 /64 lockout (`src/companion-api.ts:251-265`), the duel-rules text and the take caps in public-levels, the old server IP in scripts. One PR, no deploy. When it lands, merge it, then deploy the bot with the usual backup.
-2. **Leaderboard fixes still open**: full clear, `localDungeonName` (AUDIT_2026-12-03_LEADERBOARDS.md).
-3. **French**: addon lines still using "vous" where members get "tu"; locale size (AUDIT_2026-12-03_ADDONS.md).
-4. **Ops**: `deploy/update.sh` takes a database dump and checks CI before deploying; backup retention and streaming; a health watchdog (AUDIT_2026-12-03_OPS_SECURITY.md).
-5. **R2 pruning**: `guilded-downloads` holds 36 old installers (4.33 GB of 10 GB free). Keep the three newest, like #1369 does on the server.
+1. **Leaderboard fixes still open** (worker session audit-leaderboards, 5 Dec night): full clear, `localDungeonName` (AUDIT_2026-12-03_LEADERBOARDS.md).
+2. **French** (worker session audit-addon-french): addon lines still using "vous" where members get "tu"; locale size (AUDIT_2026-12-03_ADDONS.md).
+3. **Ops** (worker session audit-ops): `deploy/update.sh` takes a database dump and checks CI before deploying; backup retention and streaming; a health watchdog (AUDIT_2026-12-03_OPS_SECURITY.md).
 
 **Owner steps (Kevin)**
-- Season 2: run season2-review, then season2-activate, around 5-7 December.
 - Raid night 9 December: `/guilded-raidkills approve` for each boss.
 - 2FA on every account, key rotation, Play app signing fingerprint (AUDIT_2026-12-03_OPS_SECURITY.md).
 - In-game checks owed for 9.5.9 to 9.5.13 (see each `docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
@@ -48,7 +45,7 @@ Updated 5 December 2026 by the coordinator session, so work can resume if a sess
 - Old bot VM 168.138.70.194: delete after 11 December (Guilded-A1 at 148.116.77.196 has been live since 4 December; guildedqc.duckdns.org already points at it).
 
 **Phone app and later**
-- Phone app: notification channel, pull-to-refresh, tappable rows (AUDIT_2026-12-03_MOBILE.md). The Play update session (supporter + raid alerts) is kept open.
+- Phone app (worker session audit-mobile, 5 Dec night): notification channel, pull-to-refresh, tappable rows (AUDIT_2026-12-03_MOBILE.md). The Play update session (supporter + raid alerts) is kept open.
 - Doc sizes (CLAUDE.md is long).
 
 **Revenue dashboard** (owner's private artifact; not in this repo)
@@ -58,6 +55,11 @@ Updated 5 December 2026 by the coordinator session, so work can resume if a sess
 **Other projects** (each has its own kept session): Goblin Ledger polish, Cardstead polish, kcaron.top polish, Guilded Duels standalone addon, raid boards per raid, Guilded Clash (on hold until the phone app ships).
 
 ## In progress
+
+## Done 5 December 2026 (night)
+- Bot live a320a833: audit web/ops batch (#1392) and the foreign-roster guard (#1393); 159 roster rows, 275 events and 158 unclaimed names from another in-game guild removed from Québec Gold (CSV backups in `backups/cleanup-2026-12-05/`, git-ignored).
+- Season 2 activated: Season 1 ends and Season 2 starts 9 December 2026 23:00 UTC (15:00 Pacific), evidence current-v1, scoring v2 with boss scoring, 33 targets from Season 1 times.
+- R2 `guilded-downloads`: 30 old versioned installers (9.0.9 to 9.5.10) deleted; 9.5.11-9.5.13, the latest Setup.exe and the APKs kept. Old versions redirect to their GitHub release asset.
 
 _Empty. Format: item id, PR link, who._
 

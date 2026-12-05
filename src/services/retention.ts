@@ -70,18 +70,24 @@ export async function runRetention(database: Db, now = new Date()): Promise<{ im
 // import audit rows (one per auto-applied upload; officer handover reads 101 recent rows, moderation history and
 // money audit rows are kept forever), dungeon run receipts the addon can no longer ask about (it keeps runs 30 days
 // and tombstones 45), and daily statistics older than the member-trend graph shows (MAX_FEED_DAYS, 400) or bank gold
-// samples older than any bank view. Duel results, bank transactions and raid/points history are never touched.
+// samples older than any bank view. Raid/points history is never touched.
+// (5 Dec 2026, audit 2 Dec) Duel results: only ones that never counted (refused by the daily caps or a hold), after 90 days. Counted
+// duels feed every season ladder, head-to-head and the lifetime achievements, so they all stay; so do archived pre-ladder rows.
+// Bank transactions: only lines that are not deposits, after 400 days, once the donation cards have dealt with them. Deposits stay
+// (donor history, "has deposited before", the donor privacy search); the bank views read 30 days and the duplicate check minutes.
 export const GROWTH_RETENTION = {
   importAuditDays: 90,
   runReceiptDays: 90,
   statSnapshotDays: 400,
-  bankGoldDays: 400
+  bankGoldDays: 400,
+  uncountedDuelDays: 90,
+  bankLineDays: 400
 };
 // Audit rows written by uploads; every other action is officer history and stays.
 export const PRUNED_AUDIT_ACTIONS = ["IMPORT_APPLIED", "IMPORT_PREVIEWED", "READINESS_SNAPSHOT_RECORDED"] as const;
 
-type GrowthDb = Pick<PrismaClient, "auditLog" | "dungeonRunReceipt" | "guildStatSnapshot" | "guildBankGold">;
-export type GrowthCounts = { auditLogs: number; runReceipts: number; statSnapshots: number; bankGold: number };
+type GrowthDb = Pick<PrismaClient, "auditLog" | "dungeonRunReceipt" | "guildStatSnapshot" | "guildBankGold" | "duelResult" | "guildBankTransaction">;
+export type GrowthCounts = { auditLogs: number; runReceipts: number; statSnapshots: number; bankGold: number; uncountedDuels: number; bankLines: number };
 
 // RETENTION_GROWTH=on deletes; anything else (the default) is a dry run that only counts and logs, so the first
 // deploy shows what would go before anything is removed. =off skips the job.
@@ -97,7 +103,9 @@ export async function pruneGrowingTables(database: GrowthDb, now = new Date(), m
     auditLogs: { action: { in: [...PRUNED_AUDIT_ACTIONS] }, createdAt: { lt: before(GROWTH_RETENTION.importAuditDays) } },
     runReceipts: { seenAt: { lt: before(GROWTH_RETENTION.runReceiptDays) } },
     statSnapshots: { day: { lt: before(GROWTH_RETENTION.statSnapshotDays).toISOString().slice(0, 10) } },
-    bankGold: { at: { lt: before(GROWTH_RETENTION.bankGoldDays) } }
+    bankGold: { at: { lt: before(GROWTH_RETENTION.bankGoldDays) } },
+    uncountedDuels: { counted: false, archived: false, createdAt: { lt: before(GROWTH_RETENTION.uncountedDuelDays) } },
+    bankLines: { at: { lt: before(GROWTH_RETENTION.bankLineDays) }, NOT: { type: { equals: "deposit", mode: "insensitive" } }, donationSeenAt: { not: null }, donationBackfill: false }
   };
   // Each delegate takes its own where type; the filters above are written for these four models.
   type Prunable = { count: (args: { where: unknown }) => Promise<number>; deleteMany: (args: { where: unknown }) => Promise<{ count: number }> };
@@ -109,11 +117,13 @@ export async function pruneGrowingTables(database: GrowthDb, now = new Date(), m
     auditLogs: await run(database.auditLog, where.auditLogs),
     runReceipts: await run(database.dungeonRunReceipt, where.runReceipts),
     statSnapshots: await run(database.guildStatSnapshot, where.statSnapshots),
-    bankGold: await run(database.guildBankGold, where.bankGold)
+    bankGold: await run(database.guildBankGold, where.bankGold),
+    uncountedDuels: await run(database.duelResult, where.uncountedDuels),
+    bankLines: await run(database.guildBankTransaction, where.bankLines)
   };
-  const total = counts.auditLogs + counts.runReceipts + counts.statSnapshots + counts.bankGold;
+  const total = counts.auditLogs + counts.runReceipts + counts.statSnapshots + counts.bankGold + counts.uncountedDuels + counts.bankLines;
   if (total || mode === "dry") {
-    log(`Retention${mode === "dry" ? " (dry run, RETENTION_GROWTH=on to delete): would remove" : ": removed"} ${counts.auditLogs} import audit row(s), ${counts.runReceipts} run receipt(s), ${counts.statSnapshots} daily statistic(s), ${counts.bankGold} bank gold sample(s).`);
+    log(`Retention${mode === "dry" ? " (dry run, RETENTION_GROWTH=on to delete): would remove" : ": removed"} ${counts.auditLogs} import audit row(s), ${counts.runReceipts} run receipt(s), ${counts.statSnapshots} daily statistic(s), ${counts.bankGold} bank gold sample(s), ${counts.uncountedDuels} uncounted duel(s), ${counts.bankLines} old bank line(s) (not deposits).`);
   }
   return counts;
 }

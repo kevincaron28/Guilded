@@ -256,14 +256,16 @@ export function createAddonImportService(database: PrismaClient) {
         };
 
         // Each addon export carries the officer's WHOLE ledger, not just new
-        // entries. Entries with a stable ref are keyed `addon:<ref>` and skipped
-        // when already imported, so re-importing next week doesn't double
-        // everyone's EP/GP. Entries without a ref keep the old per-import key.
-        const ledgerRef = (item: { sourceRef?: string | undefined; character: string }) =>
-          item.sourceRef ? `addon:${item.sourceRef}` : `addon:${importId}:${item.character}`;
-        const candidateRefs = [...snapshot.transactions, ...snapshot.epgpTransactions]
-          .filter((item) => item.sourceRef)
-          .map(ledgerRef);
+        // entries. Entries are keyed `addon:<ref>` and skipped when already
+        // imported, so re-importing next week doesn't double everyone's EP/GP.
+        // (5 Dec 2026, audit 2 Dec) An entry without a ref is refused and counted (`noRef`): its old per-import key credited it
+        // again on every import and dropped a second one for the same character. Current companions always send a ref; a ref
+        // derived now would credit old ref-less entries once more.
+        const ledgerRef = (item: { sourceRef?: string | undefined }) => `addon:${item.sourceRef}`;
+        const dkpLines = snapshot.transactions.filter((item) => item.sourceRef);
+        const epgpLines = snapshot.epgpTransactions.filter((item) => item.sourceRef);
+        const noRef = snapshot.transactions.length - dkpLines.length + snapshot.epgpTransactions.length - epgpLines.length;
+        const candidateRefs = [...dkpLines, ...epgpLines].map(ledgerRef);
         const [existingDkp, existingEpgp] = await Promise.all([
           tx.dkpTransaction.findMany({ where: { guildId, sourceRef: { in: candidateRefs } }, select: { sourceRef: true } }),
           tx.epgpTransaction.findMany({ where: { guildId, sourceRef: { in: candidateRefs } }, select: { sourceRef: true } })
@@ -278,7 +280,7 @@ export function createAddonImportService(database: PrismaClient) {
         const dismissedDkp = dismissed("DKP"), dismissedEpgp = dismissed("EPGP");
 
         const dkpRows: Prisma.DkpTransactionCreateManyInput[] = [];
-        for (const item of snapshot.transactions) {
+        for (const item of dkpLines) {
           const sourceRef = ledgerRef(item);
           if (alreadyImported.has(sourceRef) || dismissedDkp.has(sourceRef)) { skipped++; continue; }
           const character = ledgerOwner(characters, item.character, item.realm);
@@ -304,7 +306,7 @@ export function createAddonImportService(database: PrismaClient) {
         const validPoolIds = new Set(validPools.map((pool) => pool.id));
         // Entries voided in game (/guilded void): one not imported yet never is; one already in
         // the ledger gets a reversal, once (the same guard /lead epgp reverse uses).
-        const voidedRefs = snapshot.epgpTransactions.filter((item) => item.voided && item.sourceRef).map(ledgerRef);
+        const voidedRefs = epgpLines.filter((item) => item.voided).map(ledgerRef);
         let voided = 0;
         if (voidedRefs.length) {
           const originals = await tx.epgpTransaction.findMany({ where: { guildId, sourceRef: { in: voidedRefs } } });
@@ -325,9 +327,9 @@ export function createAddonImportService(database: PrismaClient) {
           }
         }
         const epgpRows: Prisma.EpgpTransactionCreateManyInput[] = [];
-        for (const item of snapshot.epgpTransactions) {
+        for (const item of epgpLines) {
           const sourceRef = ledgerRef(item);
-          if (item.voided) { if (item.sourceRef) importedRefs.push(sourceRef); continue; }
+          if (item.voided) { importedRefs.push(sourceRef); continue; }
           if (alreadyImported.has(sourceRef) || dismissedEpgp.has(sourceRef)) { skipped++; continue; }
           const detail = `${[item.epAmount ? `${signed(item.epAmount)} EP` : "", item.gpAmount ? `${signed(item.gpAmount)} GP` : ""].filter(Boolean).join(", ")} - ${item.reason}`;
           const hold = (reason: HeldReason) => held.push({ kind: "EPGP", sourceRef, character: item.character, reason, detail });
@@ -565,7 +567,8 @@ export function createAddonImportService(database: PrismaClient) {
         return {
           import: imported, transactions, epgpTransactions, readinessSnapshots, attunements, consumables, reserves, itemPrices, crafting, calendarPlan, discovery, raids, loot, dungeons, battlegrounds, duels, milestones, skipped,
           duelCards: duels.fresh.length && settings?.duelCardsEnabled && settings.duelBoardChannelId ? { edition: guildEdition, lang: asLang(settings.language), fresh: duels.fresh, classRows: characters.map((character) => ({ name: character.name, displayName: (character as { displayName?: string | null }).displayName ?? null, className: (character as { className?: string | null }).className ?? null })) } : null,
-          voided, held: { rows: held, fresh: newlyHeld.length }, rejected: snapshot.rejected, unchangedSections
+          voided, held: { rows: held, fresh: newlyHeld.length }, noRef, unchangedSections,
+          rejected: noRef ? [...snapshot.rejected, { section: "ledger", label: `${noRef} ledger line(s)`, reason: "no ledger ref: refused, so a later import cannot credit it twice" }] : snapshot.rejected
         };
         });
       }, { timeout: 60_000, maxWait: 15_000 });

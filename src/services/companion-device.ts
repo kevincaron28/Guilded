@@ -62,6 +62,12 @@ export const DEVICE_LIMITS = {
   runsPerDevicePerHour: 300,
   /** Reported characters of unclaimed devices one server keeps (T7): new names beyond it are ignored. */
   charactersPerGuild: 2000,
+  /**
+   * (5 Dec 2026, audit 2 Dec) New reported names one network (networkKey) may add to one server per day, over every device key it
+   * holds. Each device already keeps at most charactersPerDevice; this stops one network registering key after key to fill the
+   * server's charactersPerGuild slots. Three accounts' worth: a household or a LAN party stays well under it.
+   */
+  newCharactersPerNetworkPerGuildPerDay: 36,
   /** An unclaimed device that has not uploaded for this long is forgotten with what it reported (T7). */
   idleDays: 90
 } as const;
@@ -419,6 +425,8 @@ async function handleDeviceUploadLanes(store: DeviceStore, device: DeviceRow, bo
 }
 
 async function handleDeviceUploadCore(store: DeviceStore, device: DeviceRow, body: unknown, options: { allows?: (discordId: string) => boolean; now?: Date; runLimiter?: (deviceId: string) => boolean; sealKey?: string | null;
+  /** Spends one new reported name for this server (a Guild id) from the uploading network's budget; false: the name is not kept. */
+  newCharacterBudget?: (guildId: string) => boolean;
   /** (9.5.12) The server (Guild id) a synced upload went to and the reported characters it kept: the member lanes' input. */
   onSynced?: (target: { guildId: string; characters: DeviceLaneCharacter[] }) => void;
   /** (9.3.2) Runs this upload stored (a guild's id) or placed on the public boards (null): other guilds with a member in them get a copy. Called after the runs are saved. */
@@ -464,6 +472,7 @@ async function handleDeviceUploadCore(store: DeviceStore, device: DeviceRow, bod
     if (rows.some((row) => row.nameKey === nameKey)) continue;
     if (!known.has(nameKey)) {
       if (known.size >= DEVICE_LIMITS.charactersPerDevice || guildFull) continue;
+      if (target && options.newCharacterBudget && !options.newCharacterBudget(target.guildId)) continue;
       known.add(nameKey);
     }
     rows.push({

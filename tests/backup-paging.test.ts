@@ -105,7 +105,7 @@ describe("growth retention (audit 3 Dec, BOT 12)", () => {
   const now = new Date("2026-12-05T12:00:00Z");
   function fakeDb() {
     const table = (count: number) => ({ count: vi.fn(async () => count), deleteMany: vi.fn(async () => ({ count })) });
-    return { auditLog: table(4), dungeonRunReceipt: table(3), guildStatSnapshot: table(2), guildBankGold: table(1) };
+    return { auditLog: table(4), dungeonRunReceipt: table(3), guildStatSnapshot: table(2), guildBankGold: table(1), duelResult: table(5), guildBankTransaction: table(6) };
   }
 
   it("is a dry run by default: counts and logs, deletes nothing", async () => {
@@ -114,7 +114,7 @@ describe("growth retention (audit 3 Dec, BOT 12)", () => {
     expect(growthMode("off")).toBe("off");
     const db = fakeDb();
     const lines: string[] = [];
-    expect(await pruneGrowingTables(db as never, now, "dry", line => lines.push(line))).toEqual({ auditLogs: 4, runReceipts: 3, statSnapshots: 2, bankGold: 1 });
+    expect(await pruneGrowingTables(db as never, now, "dry", line => lines.push(line))).toEqual({ auditLogs: 4, runReceipts: 3, statSnapshots: 2, bankGold: 1, uncountedDuels: 5, bankLines: 6 });
     for (const delegate of Object.values(db)) expect(delegate.deleteMany).not.toHaveBeenCalled();
     expect(lines).toEqual([expect.stringContaining("dry run")]);
     expect(lines[0]).toContain("would remove 4 import audit row(s)");
@@ -130,6 +130,9 @@ describe("growth retention (audit 3 Dec, BOT 12)", () => {
     expect(db.dungeonRunReceipt.deleteMany).toHaveBeenCalledWith({ where: { seenAt: { lt: day(GROWTH_RETENTION.runReceiptDays) } } });
     expect(db.guildStatSnapshot.deleteMany).toHaveBeenCalledWith({ where: { day: { lt: day(GROWTH_RETENTION.statSnapshotDays).toISOString().slice(0, 10) } } });
     expect(db.guildBankGold.deleteMany).toHaveBeenCalledWith({ where: { at: { lt: day(GROWTH_RETENTION.bankGoldDays) } } });
+    // Counted duels (season ladders, head-to-head, achievements), archived rows and every deposit or unannounced line stay.
+    expect(db.duelResult.deleteMany).toHaveBeenCalledWith({ where: { counted: false, archived: false, createdAt: { lt: day(GROWTH_RETENTION.uncountedDuelDays) } } });
+    expect(db.guildBankTransaction.deleteMany).toHaveBeenCalledWith({ where: { at: { lt: day(GROWTH_RETENTION.bankLineDays) }, NOT: { type: { equals: "deposit", mode: "insensitive" } }, donationSeenAt: { not: null }, donationBackfill: false } });
     expect(lines).toEqual([expect.stringContaining("Retention: removed 4 import audit row(s)")]);
   });
 

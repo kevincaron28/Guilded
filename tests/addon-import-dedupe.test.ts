@@ -6,15 +6,17 @@ import { createAddonImportService } from "../src/services/addon-import.js";
 function fakeDatabase() {
   const epgpRows: { sourceRef: string | null; epAmount: number }[] = [];
   const imports = new Map<string, { id: string; status: string; payload: unknown }>();
-  const payload = (refs: string[]) => ({
+  const payload = (refs: (string | undefined)[]) => ({
     source: "Guilded",
     exportedAt: "2026-09-24T00:00:00Z",
     epgpTransactions: refs.map((ref) => ({
-      character: "Kevin", realm: "Forever", epAmount: 10, gpAmount: 0, type: "EP_AWARD", reason: "Raid attendance", sourceRef: ref
+      character: "Kevin", realm: "Forever", epAmount: 10, gpAmount: 0, type: "EP_AWARD", reason: "Raid attendance", ...(ref ? { sourceRef: ref } : {})
     }))
   });
   imports.set("import-1", { id: "import-1", status: "PREVIEWED", payload: payload(["qg:a"]) });
   imports.set("import-2", { id: "import-2", status: "PREVIEWED", payload: payload(["qg:a", "qg:b"]) });
+  imports.set("import-3", { id: "import-3", status: "PREVIEWED", payload: payload(["qg:c", undefined, undefined]) });
+  imports.set("import-4", { id: "import-4", status: "PREVIEWED", payload: payload(["qg:c", undefined]) });
 
   const tx = { guild: { findUnique: async () => ({ gameEdition: "forever" }) },
     guildSettings: { findUnique: async () => null },
@@ -58,5 +60,18 @@ describe("addon import apply", () => {
 
     expect(epgpRows.map((row) => row.sourceRef)).toEqual(["addon:qg:a", "addon:qg:b"]);
     expect(epgpRows.reduce((total, row) => total + row.epAmount, 0)).toBe(20);
+  });
+
+  it("refuses ledger lines without a ref and counts them, so a later import never credits them again (audit 2 Dec 2026)", async () => {
+    const { database, epgpRows } = fakeDatabase();
+    const service = createAddonImportService(database as never);
+    const first = await service.apply("guild-1", "import-3", "officer");
+    expect(first.epgpTransactions).toHaveLength(1);
+    expect(first.noRef).toBe(2);
+    expect(first.rejected).toContainEqual(expect.objectContaining({ section: "ledger", label: "2 ledger line(s)" }));
+    const second = await service.apply("guild-1", "import-4", "officer");
+    expect(second.epgpTransactions).toHaveLength(0);
+    expect(second.noRef).toBe(1);
+    expect(epgpRows.map((row) => row.sourceRef)).toEqual(["addon:qg:c"]);
   });
 });

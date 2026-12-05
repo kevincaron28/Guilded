@@ -662,8 +662,11 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
     const personalRecords: DungeonImportResult["personalRecords"] = [];
     if (earnsPoints) {
       // Filter old evidence too: a historical carry must not block a fair record.
+      // Only what the checks below read (audit 2 Dec 2026): every use needs an end time no later than the end of this run's reset
+      // week (records and first clears: ended by this run's end; the weekly budget: ended within its week), so later runs are not loaded.
+      const historyEnd = new Date(weekStart(new Date((run.endedAt ?? 0) * 1000)).getTime() + 7 * 86_400_000);
       const history = await tx.dungeonRun.findMany({
-        where: { guildId, ...(existing ? {id:{not:existing.id}} : {}), instanceId: run.instanceId, valid: true, state: "COMPLETED", durationSec: { not: null }, ...(bestEight ? { NOT: { runRef: { startsWith: "SIM-" } } } : {}) },
+        where: { guildId, ...(existing ? {id:{not:existing.id}} : {}), instanceId: run.instanceId, valid: true, state: "COMPLETED", durationSec: { not: null }, endedAt: { not: null, lt: historyEnd }, ...(bestEight ? { NOT: { runRef: { startsWith: "SIM-" } } } : {}) },
         select: { instanceId: true, difficultyId: true, durationSec: true, completedBy: true, competitionData: true,
           startedAt: true, endedAt: true, createdAt: true, players: { select: { character: true, memberId: true, presentSec: true } } }
       });

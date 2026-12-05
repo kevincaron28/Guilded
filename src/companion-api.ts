@@ -348,6 +348,8 @@ export function allowPublicUpload(accountId: string, now = Date.now()): boolean 
 const mobileReports = createErrorReportService(prisma);
 const deviceRegistrations = windowLimiter(DEVICE_LIMITS.registrationsPerIpPerHour, 3_600_000);
 const deviceUploadsPerDevice = windowLimiter(DEVICE_LIMITS.uploadsPerDevicePerHour, 3_600_000);
+// New reported names per network and server (networkKey|Guild id), over every device key of that network: one network cannot fill a server.
+const deviceNewCharacters = windowLimiter(DEVICE_LIMITS.newCharactersPerNetworkPerGuildPerDay, 86_400_000, 20_000);
 const deviceUploadsPerIp = windowLimiter(DEVICE_LIMITS.uploadsPerIpPerHour, 3_600_000);
 // (9.3.1) Runs-only uploads (a parked guild's runs) have their own hourly budget, so they never use up the loaded guild's.
 const deviceRunsOnlyPerDevice = windowLimiter(DEVICE_LIMITS.runsOnlyPerDevicePerHour, 3_600_000);
@@ -1101,6 +1103,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (deviceProbes && typeof deviceProbes === "object") void storeClientProbes(prisma, deviceProbes, clientVersion ?? null).catch(() => undefined);
         try {
           const answered = await handleDeviceUpload(devices, device, deviceBody, { allows: (id) => hostedPilot.allows(id),
+            newCharacterBudget: (guildId) => deviceNewCharacters(`${networkKey(address)}|${guildId}`),
             applyRaidKills: async (kills, source) => {
               const target = await prisma.guild.findFirst({ where: { discordId: source.discordId, scopeKey: "default" }, select: { id: true } });
               if (!target) return;

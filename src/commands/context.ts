@@ -56,6 +56,9 @@ export async function interactionLang(interaction: { guildId: string | null }): 
 /** Discord error 10062 "Unknown interaction": the 3-second window had passed, so no answer can be sent. */
 export const isExpiredInteraction = (error: unknown): boolean => typeof error === "object" && error !== null && (error as { code?: number }).code === 10062;
 
+/** The last-resort reply when an interaction fails for a reason that is not the member's own answer. */
+export const INTERACTION_FAILED = "Something went wrong with that. Try again in a moment.";
+
 /** What a failed button or menu tells the member: the service's own answer (translated), else the fallback. */
 export async function buttonErrorText(interaction: { locale?: string; guildId: string | null }, error: unknown, fallback: string): Promise<string> {
   const english = isMemberAnswer(error) ? (error as Error).message : fallback;

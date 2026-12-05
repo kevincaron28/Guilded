@@ -751,7 +751,27 @@ export async function guildConsistentReads(database: PrismaClient, guildId: stri
  * The upload response never waits on Discord (12 Nov 2026: uploads passed the Worker's 20 s limit while the database was idle).
  */
 export function inBackground(label: string, task: () => Promise<unknown>): void {
-  void Promise.resolve().then(task).catch((error: unknown) => console.warn(`${label} failed`, error));
+  const work: Promise<void> = Promise.resolve().then(task).then(() => undefined, (error: unknown) => console.warn(`${label} failed`, error));
+  backgroundWork.add(work);
+  void work.finally(() => backgroundWork.delete(work));
+}
+const backgroundWork = new Set<Promise<void>>();
+/** Background tasks still running (shutdown waits for them, with a deadline, before closing Discord and the database). */
+export const backgroundRunning = (): number => backgroundWork.size;
+/**
+ * Waits until every background task has ended, including ones they start meanwhile, or `ms` has passed. True when nothing is left.
+ * A restart used to cut them off mid-way (audit 2 Dec 2026): a follow-up of an import, a board or a card lost on every deploy.
+ */
+export async function drainBackground(ms: number): Promise<boolean> {
+  const deadline = Date.now() + Math.max(0, ms);
+  while (backgroundWork.size > 0) {
+    const left = deadline - Date.now();
+    if (left <= 0) return false;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([Promise.allSettled([...backgroundWork]), new Promise<void>(resolve => { timer = setTimeout(resolve, left); })]);
+    clearTimeout(timer);
+  }
+  return true;
 }
 
 // Background Discord work for one guild runs one task at a time (boards, directories and cards are find-or-post, so two

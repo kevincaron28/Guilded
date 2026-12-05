@@ -253,7 +253,11 @@ export function createStandingsFeed(options: StandingsFeedOptions = {}) {
     return entry.gz;
   }
 
+  // Shutdown: every waiting long poll answers now (304) and no new one waits, so the server can close at once.
+  let ended = false;
+
   function wait(guildId: string, ms: number): Promise<void> {
+    if (ended) return Promise.resolve();
     return new Promise((resolve) => {
       const set = waiters.get(guildId) ?? new Set();
       waiters.set(guildId, set);
@@ -282,7 +286,7 @@ export function createStandingsFeed(options: StandingsFeedOptions = {}) {
         const entry = fresh ? cached : await build(key, input.guildId, input.compose, input.header, cached, budget);
         if (!input.ifNoneMatch || input.ifNoneMatch !== entry.etag) return { status: 200, etag: entry.etag, body: entry.body, gzip: () => compressed(key, entry) };
         const left = deadline - now();
-        if (left <= 0) return { status: 304, etag: entry.etag };
+        if (left <= 0 || ended) return { status: 304, etag: entry.etag };
         // Nothing new yet: sleep until the guild changes, the wait ends, or the cache expires.
         await wait(input.guildId, Math.min(left, Math.max(1, entry.at + ttlMs - now())));
       }
@@ -321,6 +325,12 @@ export function createStandingsFeed(options: StandingsFeedOptions = {}) {
     },
 
     waiting(guildId: string) { return waiters.get(guildId)?.size ?? 0; },
+
+    /** Before a restart: wakes every waiting long poll, which answers 304 at once, and stops new ones from waiting. */
+    endWaits() {
+      ended = true;
+      for (const set of [...waiters.values()]) for (const wake of [...set]) wake();
+    },
 
     // Stamps saved before a restart. Identical shared data then keeps its old stamp, so the
     // first answer after a restart does not make every in-game client rebroadcast it. Only

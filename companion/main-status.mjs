@@ -44,6 +44,8 @@ function addonLine({ problems, savedFile, addonAction = null, wowRunning = false
   // The companion updates the addon by itself, as soon as WoW closes.
   if (addonAction?.action === "update" && wowRunning) return line("addon", "warn", ["Update ready, installs when WoW closes"], null);
   if (has(problems, "wow-running-update")) return line("addon", "warn", ["Updated: restart WoW to use it"], null);
+  // Searched and no WoW folder yet (fresh PC): the WoW line asks for it; this line does not spin meanwhile.
+  if (!addon && savedFile?.searched) return line("addon", "warn", ["Waits for the WoW folder"], null);
   if (!addon) return line("addon", "busy", ["Checking…"], null);
   if (addon.status === "ok") return line("addon", "ok", ["Up to date"], addon.version ? ["Version {0}", addon.version] : (state.addonVersion ? ["Version {0}", state.addonVersion] : null));
   return line("addon", "busy", ["Checking…"], null);
@@ -63,6 +65,8 @@ function syncLine({ config, state, problems }) {
   if (state.device?.status === "no-guild") return line("sync", "warn", ["Waiting for your guild"], ["Your data waits here."]);
   if (state.device?.status === "choose") return line("sync", "warn", ["Waiting for you to choose a server"], null);
   if (state.lastUpload?.at) return line("sync", "ok", [{ ago: state.lastUpload.at }], null);
+  // A new member before their first login: no saved file to watch yet. The next step, said plainly.
+  if (config.wowEnabled !== false && !config.watchFile) return line("sync", "warn", ["Waiting for WoW"], ["Log in to WoW and type /reload once. The companion finds your data by itself."]);
   return line("sync", "ok", ["Ready. Waiting for your first /reload in WoW."], null);
 }
 
@@ -77,10 +81,19 @@ function accountLine({ config, state, problems, me = null }) {
     return line("account", "ok", name ? ["{0} (Discord)", name] : ["Signed in with Discord"], null, { action: "sign-in-switch", label: "Switch account" });
   }
   // Without a sign-in the data goes out but nothing comes back into the game: said here, before anyone waits for it.
-  if (device) return line("account", "ok", ["This PC, not signed in"], state.device?.server ? ["Syncing to {0}. In-game standings need the Discord sign-in.", state.device.server] : ["In-game standings need the Discord sign-in."], { action: "sign-in", label: "Sign in with Discord" });
-  // Setting itself up (zero-setup, no sign-in needed); failed or switched off: sign in.
-  const settingUp = config.wowEnabled !== false && !config.personal && config.zeroSetupOff !== true && state.device?.status !== "unsupported" && !(state.zeroSetupFailures > 0);
-  if (settingUp) return line("account", "busy", ["Setting this PC up…"], null);
+  // Sign-in is optional: the line says what it adds, never that syncing needs it.
+  if (device) return line("account", "ok", ["This PC, not signed in"], state.device?.server ? ["Syncing to {0} without sign-in. Optional: sign in with Discord to confirm your characters and see standings in game.", state.device.server] : ["Syncs without sign-in. Optional: sign in with Discord to confirm your characters and see standings in game."], { action: "sign-in", label: "Sign in with Discord (optional)" });
+  // Setting itself up (zero-setup, no sign-in needed). It never spins without end: each try has a deadline in the
+  // app (ZERO_SETUP_TIMEOUT_MS), and a failed try says why, when it tries again, and offers Try again, not a sign-in.
+  const setup = state.zeroSetup ?? null;
+  const zeroSetup = config.wowEnabled !== false && !config.personal && config.zeroSetupOff !== true && state.device?.status !== "unsupported" && setup?.phase !== "unsupported";
+  if (zeroSetup && (state.zeroSetupFailures > 0 || setup?.phase === "retry")) {
+    const when = setup?.retryAt ? retryClock(setup.retryAt) : "";
+    return line("account", "warn", when ? ["Not set up yet: trying again at {0}", when] : ["Not set up yet: trying again soon"],
+      Array.isArray(setup?.reason) && setup.reason.length ? setup.reason : ["Guilded did not answer."], { action: "retry-setup", label: "Try again" });
+  }
+  if (zeroSetup) return line("account", "busy", ["Setting this PC up…"], ["No sign-in needed. This takes a few seconds."]);
+  // An older bot without zero-setup (or setup switched off): Sign in with Discord is the way to sync.
   return line("account", "warn", ["Not signed in"], null, { action: "sign-in", label: "Sign in with Discord" });
 }
 

@@ -587,6 +587,8 @@ async function refreshSavedFile() {
         // addon can still go in, from the install folder alone.
         const install = searchWow(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions()).installs[0];
         if (install) { result = { addon: await engineModules.checkInstalledAddon(path.join(install, "_forever_", "WTF", "Account", "-", "SavedVariables", "Guilded.lua")) }; addonSeen = result.addon; }
+        // Nothing found: said as searched, so the addon line asks for the WoW folder instead of "Checking…" for ever.
+        else result = { addon: null, searched: true };
       }
     } catch { /* checked again later */ }
   }
@@ -663,7 +665,7 @@ function addonAction() {
 let shownProblems = "";
 function onState(raw) {
   noteDeviceSync(raw);
-  const state = { ...raw, zeroSetupFailures };
+  const state = { ...raw, zeroSetupFailures, zeroSetup: zeroSetupInfo };
   refreshUpdate(state);
   const status = health(state);
   const found = problems(state);
@@ -689,10 +691,12 @@ function onState(raw) {
   }
 }
 
-// Automatic setup tries that failed since the last good one: the status card stops saying "Getting this PC ready…".
+// Automatic setup tries that failed in a row: the window then says why and when it tries again (runZeroSetup).
 let zeroSetupFailures = 0;
+// What the window shows about automatic setup: { phase: "working" | "ready" | "retry" | "unsupported", reason?, retryAt? }.
+let zeroSetupInfo = { phase: "working" };
 function currentState() {
-  const state = { ...engine.state(), zeroSetupFailures };
+  const state = { ...engine.state(), zeroSetupFailures, zeroSetup: zeroSetupInfo };
   return { state, health: health(state), update, savedFile, problems: problems(state), addonAction: addonAction(), updateNotice: updateNotice(), accountRows: accountRowsFor(state) };
 }
 
@@ -994,12 +998,11 @@ app.whenReady().then(async () => {
   onState(engine.state());
   void refreshSavedFile();
   // Zero-setup companion: no sign-in needed to start syncing (tried again every 5 minutes until it works).
-  const zeroSetup = () => void zeroSetupStep().then((done) => { if (done !== undefined && zeroSetupFailures) { zeroSetupFailures = 0; onState(engine.state()); } }).catch((error) => { zeroSetupFailures += 1; if (zeroSetupFailures === 1) onState(engine.state()); pushLog({ level: "warn", time: new Date().toISOString(), message: E("Automatic setup will try again: {0}", error instanceof Error ? error.message : String(error)) }); });
   // 9.1.4: a Discord sign-in left in a Store copy on this PC is taken over once, so the device claim runs.
   // It runs beside the automatic setup, not before it, and only once per PC (a marker file), so it never delays start-up.
-  zeroSetup();
+  // Each try has a deadline and a failed one comes back within 30 s, then less often (runZeroSetup); never a spinner without end.
+  runZeroSetup();
   void importStoreSignIn().catch((error) => pushLog({ level: "warn", time: new Date().toISOString(), message: E("The Microsoft Store sign-in could not be imported: {0}", error instanceof Error ? error.message : String(error)) }));
-  setInterval(zeroSetup, 5 * 60 * 1000).unref?.();
   if (!STORE_PACKAGE) setInterval(() => void refreshAutostart(), 5 * 60 * 1000).unref?.();
   // Every 5 minutes: a few file dates, so a /reload that did not save Guilded.lua shows up soon.
   setInterval(() => void refreshSavedFile(), 5 * 60 * 1000);
@@ -1205,21 +1208,32 @@ function dpapiUnprotect(blob) {
   });
 }
 let zeroSetupRunning = false;
+/** Saves what automatic setup found. False when a sign-in finished or started meanwhile (it wins). */
+async function applyZeroSetup(fields) {
+  if (configLoadModule().configSummary(config).signedIn || signIn) return false;
+  const next = { ...config, ...fields, device: true };
+  const changed = ["uploadUrl", "watchFile", "deviceSecret", "device"].some((key) => next[key] !== config[key]);
+  if (!changed) return true;
+  config = { ...config, uploadUrl: next.uploadUrl, watchFile: next.watchFile, deviceSecret: next.deviceSecret, device: true };
+  await saveConfig();
+  await engine.configure(config);
+  void refreshSavedFile();
+  return true;
+}
+/**
+ * One automatic setup try (zero-setup companion, docs/ZERO_SETUP_COMPANION.md). No sign-in is ever needed.
+ * Since 9.5.15 the device key comes first and is saved at once: the companion is ready as soon as it has one,
+ * and the WoW folder (which a new member may not have yet, before the first login and /reload) is looked for after.
+ * @returns {Promise<"ready" | "unsupported" | "skipped" | "busy">} throws when Guilded could not be reached.
+ */
 async function zeroSetupStep() {
-  if (zeroSetupRunning || !engine || signIn) return false;
+  if (!engine || signIn) return "skipped";
+  if (zeroSetupRunning) return "busy";
   const summary = configLoadModule().configSummary(config);
-  if (summary.signedIn || config.personal || config.wowEnabled === false || config.zeroSetupOff === true) return false;
+  if (summary.signedIn || config.personal || config.wowEnabled === false || config.zeroSetupOff === true) return "skipped";
   zeroSetupRunning = true;
   try {
-    const next = { ...config };
-    if (!next.uploadUrl) next.uploadUrl = engineModules.HOSTED_UPLOAD_URL;
-    if (!next.watchFile) {
-      const detected = await detectSavedVariables(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions());
-      const found = detected.filter((entry) => entry.exists);
-      const chosen = pickPrimaryAccount(found) || (found.length === 0 ? pickSavedVariables(detected.filter((entry) => !/beta/i.test(entry.game))) : null);
-      // Not found (or several accounts): the window offers one folder picker; nothing else to choose.
-      if (chosen) next.watchFile = chosen.path;
-    }
+    const next = { uploadUrl: config.uploadUrl || engineModules.HOSTED_UPLOAD_URL, watchFile: config.watchFile, deviceSecret: config.deviceSecret };
     // The bot no longer knows this key (its data was reset): get a new one.
     if (/device key is not known/.test(String(engine.state()?.uploadError ?? ""))) delete next.deviceSecret;
     if (!engineModules.deviceSync.hasDeviceKey(next)) {
@@ -1227,23 +1241,47 @@ async function zeroSetupStep() {
       if (!registered.ok) {
         // An older bot without zero-setup: Sign in with Discord still works as before.
         if (!registered.unsupported) throw new Error(registered.message);
-        return false;
+        return "unsupported";
       }
       next.deviceSecret = registered.deviceSecret;
       pushLog({ time: new Date().toISOString(), level: "info", message: E("This companion got its own device key: it syncs without Discord sign-in.") });
     }
-    next.device = true;
-    const changed = ["uploadUrl", "watchFile", "deviceSecret", "device"].some((key) => next[key] !== config[key]);
-    // A sign-in that finished meanwhile wins.
-    if (!changed || configLoadModule().configSummary(config).signedIn || signIn) return false;
-    config = { ...config, uploadUrl: next.uploadUrl, watchFile: next.watchFile, deviceSecret: next.deviceSecret, device: true };
-    await saveConfig();
-    await engine.configure(config);
-    void refreshSavedFile();
-    return true;
+    if (!(await applyZeroSetup(next))) return "skipped";
+    if (!config.watchFile) {
+      try {
+        const detected = await detectSavedVariables(savedNames(), engineModules.isOtherEditionFolder, wowSearchOptions());
+        const found = detected.filter((entry) => entry.exists);
+        const chosen = pickPrimaryAccount(found) || (found.length === 0 ? pickSavedVariables(detected.filter((entry) => !/beta/i.test(entry.game))) : null);
+        // Not found (or several accounts): the window offers one folder picker; nothing else to choose.
+        if (chosen) await applyZeroSetup({ watchFile: chosen.path });
+      } catch (error) {
+        pushLog({ time: new Date().toISOString(), level: "warn", message: E("The WoW folder could not be searched: {0}", error instanceof Error ? error.message : String(error)) });
+      }
+    }
+    return "ready";
   } finally {
     zeroSetupRunning = false;
   }
+}
+let zeroSetupTimer = null;
+/** Runs one automatic setup try now (start-up, Try again, a chosen folder, sign-out) and plans the next one. */
+function runZeroSetup() {
+  if (!engine || !engineModules) return;
+  clearTimeout(zeroSetupTimer);
+  zeroSetupTimer = null;
+  const sync = engineModules.deviceSync;
+  const ready = sync.hasDeviceKey(config) && config.device === true;
+  if (!ready && zeroSetupInfo.phase !== "working") { zeroSetupInfo = { phase: "working" }; onState(engine.state()); }
+  void sync.withZeroSetupDeadline(zeroSetupStep()).then((outcome) => outcome, (error) => ({ error })).then((outcome) => {
+    const after = sync.zeroSetupAfter(outcome, { failures: zeroSetupFailures, watchFile: Boolean(config.watchFile) });
+    const changed = (after.info && JSON.stringify(after.info) !== JSON.stringify(zeroSetupInfo)) || after.failures !== zeroSetupFailures;
+    if (outcome?.error) pushLog({ level: "warn", time: new Date().toISOString(), message: E("Automatic setup will try again at {0}: {1}", new Date(Date.now() + after.delayMs).toLocaleTimeString(), outcome.error instanceof Error ? outcome.error.message : String(outcome.error)) });
+    zeroSetupFailures = after.failures;
+    if (after.info) zeroSetupInfo = after.info;
+    if (changed) onState(engine.state());
+    zeroSetupTimer = setTimeout(runZeroSetup, after.delayMs);
+    zeroSetupTimer.unref?.();
+  });
 }
 
 // "Advanced: choose server": when several Discord servers set up the same in-game guild ("" = automatic).
@@ -1469,7 +1507,8 @@ registerIpc("toggle-tracking", async () => {
 });
 
 registerIpc("open-connections", () => shell.openExternal(new URL("/me/connections", engineModules.checkUrl(config.uploadUrl || "https://guilded.kcaron.top")).href));
-registerIpc("recover-sync", () => engine.resume());
+// Try again: the sync, and automatic setup at once when this PC is not set up yet.
+registerIpc("recover-sync", () => { if (!configLoadModule().configSummary(config).signedIn && !(engineModules.deviceSync.hasDeviceKey(config) && config.device === true)) runZeroSetup(); return engine.resume(); });
 
 // Problems panel: Copy report for the developer. Built here from the allowlisted summary
 // (companion/problems.mjs, companion/sync-status.mjs) and put on the clipboard; the page only
@@ -1678,8 +1717,8 @@ async function useAccount(entry) {
   await saveConfig();
   pushLog({ time: new Date().toISOString(), level: "info", message: E("WoW folder chosen: watching {0}.", entry.path) });
   await engine.configure(config);
-  // A PC with no device key yet gets one now instead of at the next 5-minute try.
-  void zeroSetupStep().catch((error) => pushLog({ time: new Date().toISOString(), level: "warn", message: E("Automatic setup will try again: {0}", error instanceof Error ? error.message : String(error)) }));
+  // A PC with no device key yet gets one now instead of at the next try.
+  runZeroSetup();
   engine.uploadNow();
   await refreshSavedFile();
   return entry.exists ? T("WoW folder saved. Watching the account {0}.", entry.account)

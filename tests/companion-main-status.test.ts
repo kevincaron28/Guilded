@@ -59,9 +59,14 @@ describe("mainStatus: four lines and one needs-you line", () => {
   it("words who the PC syncs as: Discord name, zero-setup device, setting up, signed out", () => {
     const account = (config: object, extra: object = {}) => byId(mainStatus({ savedFile: okAddon, ...extra, config: { watchFile: FILE, ...config } }), "account");
     expect(account({ companionCredential: "c" }).text).toEqual(["Signed in with Discord"]);
-    expect(account({ device: true, deviceSecret: "s" }, { state: { device: { status: "synced", server: "Québec Gold" } } })).toMatchObject({ tone: "ok", text: ["This PC, not signed in"], detail: ["Syncing to {0}. In-game standings need the Discord sign-in.", "Québec Gold"], button: { action: "sign-in" } });
-    expect(account({})).toMatchObject({ tone: "busy", text: ["Setting this PC up…"] });
-    expect(account({}, { state: { zeroSetupFailures: 2 } })).toMatchObject({ tone: "warn", button: { action: "sign-in" } });
+    expect(account({ device: true, deviceSecret: "s" }, { state: { device: { status: "synced", server: "Québec Gold" } } })).toMatchObject({ tone: "ok", text: ["This PC, not signed in"], detail: ["Syncing to {0} without sign-in. Optional: sign in with Discord to confirm your characters and see standings in game.", "Québec Gold"], button: { action: "sign-in", label: "Sign in with Discord (optional)" } });
+    expect(account({})).toMatchObject({ tone: "busy", text: ["Setting this PC up…"], detail: ["No sign-in needed. This takes a few seconds."], button: null });
+    // A failed automatic setup says why and when it tries again, with Try again: never a sign-in as the way forward.
+    expect(account({}, { state: { zeroSetupFailures: 2 } })).toMatchObject({ tone: "warn", text: ["Not set up yet: trying again soon"], button: { action: "retry-setup", label: "Try again" } });
+    expect(account({}, { state: { zeroSetupFailures: 1, zeroSetup: { phase: "retry", reason: ["Guilded did not answer within {0} seconds.", 45], retryAt: "2026-12-05T10:15:00.000Z" } } }))
+      .toMatchObject({ tone: "warn", text: ["Not set up yet: trying again at {0}", expect.any(String)], detail: ["Guilded did not answer within {0} seconds.", 45], button: { action: "retry-setup" } });
+    // An older bot without zero-setup: only then is Sign in with Discord the way to sync.
+    expect(account({}, { state: { zeroSetup: { phase: "unsupported" } } })).toMatchObject({ tone: "warn", text: ["Not signed in"], button: { action: "sign-in" } });
     expect(account({ companionCredential: "c" }, { problems: [{ id: "sign-in-expired" }] })).toMatchObject({ tone: "bad", text: ["Signed out"] });
   });
 

@@ -62,6 +62,22 @@ confirmed.
 Signed-in companions are unchanged: they never get a device key, and every existing endpoint still
 requires a personal credential.
 
+### First run never waits on a sign-in (5 December 2026)
+
+A new member reported the window sitting on "Setting this PC up…" until they signed in with Discord and Battle.net.
+Since then (`zeroSetupStep` and `runZeroSetup` in `companion-app/main.cjs`, the helpers in `companion/device-sync.mjs`):
+
+- The device key is registered and saved first; the WoW folder is looked for after. The companion is ready as soon
+  as it has its key, also before the member's first login and `/reload` (no SavedVariables yet).
+- One setup try never waits longer than `ZERO_SETUP_TIMEOUT_MS` (45 s). A failed try shows the reason, the time of the
+  next try (30 s, 2, 5, 10, then every 15 minutes: under the bot's 5 registrations per network per hour) and
+  **Try again** (`retry-setup`, the `recover-sync` IPC). It never offers Sign in as the way past setup.
+- Only an older bot without `/api/v1/device/register` (404) shows "Not signed in" with Sign in with Discord.
+- Without a saved file yet, the Sync line says "Waiting for WoW: log in to WoW and type /reload once", and the folder is
+  looked for every minute until the file exists. Discord sign-in is labelled optional and says what it adds
+  (confirmed characters, standings in game). Battle.net is never needed by the companion.
+- Tests: `tests/companion-fresh-install.test.ts` runs the real setup code against a fake bot.
+
 ## Threat model (short)
 
 Anyone can install the companion and write any SavedVariables file, so an unsigned upload proves

@@ -1119,6 +1119,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
               if (done.worldPvp) void scheduleBgLadderRefresh(prisma, source.guildId);
             },
             sealKey: deviceHeader(request) ? deriveSealKey(deviceHeader(request)!) : null,
+            // (9.5.15) The same board a signed personal upload gets (public data, realm-scoped), for a device that set includeScore.
+            publicScore: async (character) => publicAddonBoard(await prismaLeaderboardStore(prisma).characterRuns(character.name, character.realm), { character: character.name, realm: character.realm },
+              publicSeasons(new Date(), await loadOfficialWindows(prisma))),
             applyCarried: async (records, carrier) => (await applyCarriedRecords(prisma, { carrier: `device:${carrier.deviceId}`, carrierKeys: new Set(carrier.names), records, relay: { store: publicRuns, onPlaced: (placed) => { void import("./services/cross-guild-post.js").then((module) => module.shareAndAnnounce(client, { guildId: null, deviceId: carrier.deviceId, characterKeys: [...carrier.names], receivedAt: new Date() }, placed)).catch(() => undefined); } } })).receipts,
             afterShare: (origin, placed) => { void import("./services/cross-guild-post.js").then((module) => module.shareAndAnnounce(client, origin, placed)).catch(() => undefined); } });
           // A fresh challenge for the duel records the addon makes next (the companion writes it where the addon reads it).

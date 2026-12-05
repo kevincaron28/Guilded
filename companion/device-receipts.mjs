@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { resolveStandingsPath } from "./standings.mjs";
 import { writeDataAddon } from "./data-addon.mjs";
-import { linkedMapLua } from "./standings-format.mjs";
+import { linkedMapLua, publicScoreToLua } from "./standings-format.mjs";
 import { featuresLua, withoutFeatureStamp } from "./group-relay.mjs";
 import { mergeRunCards, parseRunCards, runCardsToAddLua, runCardsToLua } from "./run-cards.mjs";
 import { patchReceiptBlocks, readRecord, recordReceipts } from "./parked-runs.mjs";
@@ -168,6 +168,29 @@ async function writeAtomic(path, text) {
 }
 
 /**
+ * (9.5.15) Guilded Dungeons' public score board for an unsigned PC, in Accepted.lua between two marker lines, as the signed personal upload
+ * writes it (personal-runs-content.mjs). The bot answers it to an upload that set includeScore; a write without a fresh answer (the
+ * heartbeat, the first write after a start) keeps the block already on disk. The addon keeps it only for the character and realm it names.
+ */
+export const SCORE_START = "-- Public score (unsigned companion)";
+export const SCORE_END = "-- End of public score";
+export function publicScoreBlock(answer, current) {
+  if (answer && Object.hasOwn(answer, "publicScore")) {
+    const board = answer.publicScore && typeof answer.publicScore === "object" && Array.isArray(answer.publicScore.rows) ? answer.publicScore : null;
+    return `${SCORE_START}\n${publicScoreToLua(board)}${SCORE_END}\n`;
+  }
+  const start = typeof current === "string" ? current.indexOf(SCORE_START) : -1;
+  const end = start >= 0 ? current.indexOf(SCORE_END, start) : -1;
+  return start >= 0 && end > start ? `${current.slice(start, end + SCORE_END.length)}\n` : "";
+}
+
+/** (9.5.15) Whether this PC has Guilded Dungeons installed beside the WoW folder the companion watches (it reads the public score). */
+export function standaloneDungeonsInstalled(config) {
+  const path = resolveStandingsPath(config);
+  return !!path && existsSync(join(dirname(dirname(path)), "GuildedDungeons"));
+}
+
+/**
  * The refs already acknowledged on this PC (read from the file the last answer wrote), so a run is never sent twice.
  * @returns {Promise<{ refs: string[], notes: Record<string, string>, pending?: Record<string, string>, cards?: Record<string, any[]>, duelChallenge?: { nonce: string, at: number } }>}
  */
@@ -230,7 +253,9 @@ export async function writeDeviceReceipts(config, answer, signal, now = new Date
   if (existsSync(dirname(accepted))) {
     try {
       // Same shape the personal upload writes: it adds to the list GuildedDungeonAccepted already holds.
-      await writeAtomic(accepted, standaloneReceiptsToLua(merged, { mode: "device", updatedAt: stamp, duelChallenge }));
+      let current = null;
+      try { current = await readFile(accepted, "utf8"); } catch { /* first write */ }
+      await writeAtomic(accepted, standaloneReceiptsToLua(merged, { mode: "device", updatedAt: stamp, duelChallenge }) + publicScoreBlock(answer, current));
       written.push(accepted);
     } catch { signal?.throwIfAborted(); }
   }

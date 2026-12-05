@@ -18,7 +18,7 @@ import { gameEditionOf } from "./game-edition.js";
 import { hashCompanionSecret } from "./character-pairing.js";
 import { looseKey } from "./loose-key.js";
 import { normalizeClassName, normalizeRaceName } from "./character-import.js";
-import { prismaPublicRunStore } from "./public-runs.js";
+import { ingestPublicRuns, prismaPublicRunStore, PUBLIC_LIMITS, PublicUploadError, type IngestResult, type PublicRunStore } from "./public-runs.js";
 import { CARRY_FEATURE } from "./carried-records.js";
 import { parseWowId } from "./character-ref.js";
 import { mergeDeviceMembers, retireDeviceMembers, type DeviceLaneCharacter } from "./device-member.js";
@@ -145,7 +145,12 @@ export const deviceUploadSchema = z.object({
   duelResults: z.array(z.unknown()).max(5000).default([]),
   milestones: z.array(z.unknown()).max(5000).default([]),
   /** Client probes (/guilded probe ...), stored by services/client-probes.ts. Optional: older companions send none. */
-  probes: z.record(z.string(), z.unknown()).optional()
+  probes: z.record(z.string(), z.unknown()).optional(),
+  /**
+   * (9.5.15) Asks for the public score of the character that logged in last (the first of `characters`), as the signed personal upload
+   * does (`publicScore` in the answer, null when there is none). Absent from older companions: their answer is unchanged.
+   */
+  includeScore: z.boolean().optional()
 });
 export type DeviceUpload = z.infer<typeof deviceUploadSchema>;
 
@@ -155,6 +160,8 @@ export { looseKey };
 
 export interface DeviceRow {
   id: string; guildId: string | null; chosenGuildId: string | null; claimedMemberId: string | null; revokedAt: Date | null; uploads: number;
+  /** When this PC registered: its runs that ended earlier need no challenge (run-challenge.ts verifyBatch). Absent from test fakes. */
+  createdAt?: Date;
 }
 /** A Guild row (in-game guild scope) that /setup registered for this WoW guild. */
 export interface ServerCandidate {
@@ -211,6 +218,70 @@ export interface DeviceStore {
   /** Who counts as a participant of this guild (guild-participants.ts); `own` is the uploading device's characters. */
   membership?(guildId: string, own: ReadonlySet<string>, now: Date): Promise<GuildMembership>;
   publicRuns?(deviceId: string, runs: unknown[], now: Date, deviceKeys: ReadonlySet<string>, onPlaced?: (runs: unknown[]) => void): Promise<string[]>;
+  /**
+   * (9.5.15) A guildless device's OWN finished runs (one of its reported characters played them, and they passed its challenge): the
+   * personal public lane, as a signed personal upload's runs (public-runs.ts ingestPublicRuns, source "personal", uploader `device:<id>`):
+   * the presence rule, the evidence checks and the hourly cap apply. `own` is the device's reported characters, the one that logged in first.
+   */
+  ownPublicRuns?(deviceId: string, runs: unknown[], now: Date, own: readonly string[]): Promise<IngestResult>;
+}
+
+/** (9.5.15) Why a guildless device's own run is not on the public boards: it carries no proof from this PC's companion. */
+export const DEVICE_PROOF_NOTE = "Not on the public boards: the run does not carry this PC's companion proof";
+/** (9.5.15) The note for an own run the public checks refused (public-runs.ts checkPublicRun and the agreement rule). */
+export const publicRefusalNote = (reason: string) => `Not on the public boards: ${reason}`;
+
+/**
+ * (9.5.15) The own runs of a device no server holds the guild of: the device's proof first (the same seal and challenge checks as the guild
+ * lane, run-challenge.ts verifyBatch; nothing flags while the challenge secret is unset, as there), then the personal public lane
+ * (DeviceStore.ownPublicRuns). Only first-hand runs (a character this device reported played it) are sent; a relayed guildmate's run
+ * gets no receipt, as in the guild lane. Answers receipts for every run dealt with, refused ones with a note; nothing when the hourly
+ * cap or the store refused, so the companion sends them again.
+ */
+export async function ownPublicLane(store: DeviceStore, device: Pick<DeviceRow, "id" | "createdAt">, raw: readonly unknown[], known: ReadonlySet<string>,
+  deviceIds: KeyIds, now: Date, sealKey: string | null, loggedIn: string | null): Promise<DeviceRunReceipts | undefined> {
+  if (!store.ownPublicRuns || !raw.length || !known.size) return undefined;
+  const refOf = (run: unknown) => { const id = (run as { id?: unknown } | null)?.id; return typeof id === "string" && id.length <= 80 ? id : null; };
+  const mine = raw.filter((run) => refOf(run) !== null && voucherOf(run, known, deviceIds)?.kind === "first-hand").slice(0, PUBLIC_LIMITS.runsPerUpload);
+  if (!mine.length) return undefined;
+  const config = integrityConfig();
+  const flags = verifyBatch(mine.map((run) => ({ raw: run, ref: refOf(run)!, endedAt: fingerprintOf(run)?.endedAt ?? null, kind: "first-hand" as const, earlier: false })),
+    { deviceId: device.id, sealKey, secret: challengeSecret(), windowSec: config.challengeWindowSec, clockSlackSec: config.clockSlackSec,
+      deviceSince: device.createdAt ? Math.floor(device.createdAt.getTime() / 1000) : null, requireSeal: config.requireSeal });
+  const runNotes: Record<string, string> = {};
+  const proven = mine.filter((run) => {
+    if (!flags.get(refOf(run)!)?.length) return true;
+    runNotes[refOf(run)!] = DEVICE_PROOF_NOTE;
+    return false;
+  });
+  // The character that logged in last vouches first, then the device's other reported ones (ownCharacterIn).
+  const own = [...new Set([...(loggedIn && known.has(loggedIn) ? [loggedIn] : []), ...known])];
+  let result: IngestResult | null = null;
+  if (proven.length) {
+    try { result = await store.ownPublicRuns(device.id, proven, now, own); }
+    catch (error) {
+      if (!(error instanceof PublicUploadError)) console.error(`Own public runs of device ${device.id} failed: ${error instanceof Error ? error.message : String(error)}`);
+      // Unproven runs keep their note; the rest are sent again next upload.
+      return Object.keys(runNotes).length ? { acceptedRunRefs: Object.keys(runNotes), runNotes } : undefined;
+    }
+  }
+  const refs = new Set(mine.map((run) => refOf(run)!));
+  const held = result ? [...result.accepted, ...result.confirmed, ...result.duplicates, ...result.historyOnly].filter((ref) => refs.has(ref)) : [];
+  for (const refusal of result?.rejected ?? []) if (refs.has(refusal.id)) runNotes[refusal.id] = publicRefusalNote(refusal.reason);
+  const acceptedRunRefs = [...new Set([...held, ...Object.keys(runNotes)])];
+  const knownRunRefs = (result?.knownRunRefs ?? []).filter((ref) => refs.has(ref));
+  return acceptedRunRefs.length ? { acceptedRunRefs, runNotes, ...(knownRunRefs.length ? { knownRunRefs } : {}) } : undefined;
+}
+
+/** (9.5.15) The personal public lane for a device's own runs: uploader `device:<id>`, the logged-in character first (DeviceStore.ownPublicRuns). */
+export const ingestOwnDeviceRuns = (publicStore: PublicRunStore, deviceId: string, runs: unknown[], now: Date, own: readonly string[]): Promise<IngestResult> =>
+  ingestPublicRuns(publicStore, { uploaderKey: `device:${deviceId}`, character: own[0] ?? null, characters: own.slice(1, 13), gameEdition: "forever", source: "personal", runs }, now);
+
+/** Two receipt sets of one upload as one. */
+export function mergeRunReceipts(a: DeviceRunReceipts | undefined, b: DeviceRunReceipts | undefined): DeviceRunReceipts | undefined {
+  if (!a || !b) return a ?? b;
+  const knownRunRefs = [...new Set([...(a.knownRunRefs ?? []), ...(b.knownRunRefs ?? [])])];
+  return { ...a, ...b, acceptedRunRefs: [...new Set([...a.acceptedRunRefs, ...b.acceptedRunRefs])], runNotes: { ...a.runNotes, ...b.runNotes }, ...(knownRunRefs.length ? { knownRunRefs } : {}) };
 }
 
 /**
@@ -300,7 +371,26 @@ export async function handleDeviceUpload(store: DeviceStore, device: DeviceRow, 
    * (9.5.12) World PvP, PvP events, guild duels and milestones of a synced upload, for the server (its Guild id) it went to, with the
    * device's reported characters this upload kept (device-member.ts applies them under the device's stand-in member).
    */
-  applyMemberLanes?: (lanes: { worldPvp: unknown[]; pvpEvents: unknown[]; duelResults: unknown[]; milestones: unknown[] }, source: { deviceId: string; guildId: string; characters: DeviceLaneCharacter[] }) => Promise<void> } = {}): Promise<DeviceUploadAnswer & { carriedReceipts?: string[] }> {
+  applyMemberLanes?: (lanes: { worldPvp: unknown[]; pvpEvents: unknown[]; duelResults: unknown[]; milestones: unknown[] }, source: { deviceId: string; guildId: string; characters: DeviceLaneCharacter[] }) => Promise<void>;
+  /**
+   * (9.5.15) The public score board of one character (the signed personal upload's publicAddonBoard), for an upload that set
+   * includeScore. Null or a failure answers `publicScore: null`.
+   */
+  publicScore?: (character: { name: string; realm: string }) => Promise<unknown> } = {}): Promise<DeviceUploadAnswer & { carriedReceipts?: string[]; publicScore?: unknown }> {
+  const { publicScore, ...lanes } = options;
+  const answer = await handleDeviceUploadLanes(store, device, body, lanes);
+  if (answer.status === "claimed") return answer;
+  const parsed = deviceUploadSchema.safeParse(body);
+  if (!parsed.success || parsed.data.includeScore !== true) return answer;
+  // As the personal upload: the character that logged in last, only with a realm the boards can key (WoW Forever 1.60.1 may hide it as "-").
+  const first = parsed.data.characters[0];
+  const realm = first?.realm.trim() ?? "";
+  const score = first && publicScore && realm && realm !== "-"
+    ? await publicScore({ name: first.name, realm }).catch((error: unknown) => { console.warn("Device public score failed", error); return null; }) : null;
+  return { ...answer, publicScore: score ?? null };
+}
+
+async function handleDeviceUploadLanes(store: DeviceStore, device: DeviceRow, body: unknown, options: Omit<NonNullable<Parameters<typeof handleDeviceUpload>[3]>, "publicScore"> = {}): Promise<DeviceUploadAnswer & { carriedReceipts?: string[] }> {
   const { applyCarried, applyRaidKills, applyExternalDuels, applyMemberLanes, ...rest } = options;
   let synced: { guildId: string; characters: DeviceLaneCharacter[] } | null = null;
   const answer = await handleDeviceUploadCore(store, device, body, { ...rest, onSynced: (target) => { synced = target; } });
@@ -399,7 +489,13 @@ async function handleDeviceUploadCore(store: DeviceStore, device: DeviceRow, bod
     if (allowedGroup.length) carried.push(...await store.publicRuns(device.id, allowedGroup, now, known, options.afterShare ? (placed) => options.afterShare!({ guildId: null, deviceId: device.id, characterKeys: [...known], receivedAt: now }, placed) : undefined).catch(() => []));
   }
   let carriedReceipts: DeviceRunReceipts | undefined = carried.length ? { acceptedRunRefs: carried, runNotes: {} } : undefined;
-  if (!guild || "none" in decision) return { status: "no-guild", guild, ...(carriedReceipts ? { runReceipts: carriedReceipts } : {}) };
+  if (!guild || "none" in decision) {
+    // (9.5.15) No server holds this device's guild (or the addon saved none): its own runs go to the public boards, as a signed
+    // personal companion's do, instead of being dropped. A parked guild's runs-only upload keeps the old answer.
+    const own = runsOnly ? undefined : await ownPublicLane(store, device, split.rest, known, deviceIds, now, options.sealKey ?? null, characterKeys[0] ?? null);
+    const merged = mergeRunReceipts(carriedReceipts, own);
+    return { status: "no-guild", guild, ...(merged ? { runReceipts: merged } : {}) };
+  }
   if ("choose" in decision) return { status: "choose", guild, servers: decision.choose.map((candidate) => ({ discordId: candidate.discordId, name: candidate.serverName })), ...(carriedReceipts ? { runReceipts: carriedReceipts } : {}) };
   // T9: the guild was renamed in game. The roster sent this device to the right server; officers get the new name.
   if (!runsOnly && target?.viaRoster && store.noteAlias) await store.noteAlias(target.guildId, guild, now).catch(() => undefined);
@@ -689,7 +785,7 @@ export async function storeDeviceRuns(tx: RunTx, guildId: string, runs: unknown[
 export function prismaInstallStore(database: PrismaClient, serverName: (discordId: string) => string | null = () => null): DeviceStore {
   return {
     create: (tokenHash, now) => database.companionDevice.create({ data: { tokenHash, createdAt: now, lastSeenAt: now }, select: { id: true } }),
-    find: (tokenHash) => database.companionDevice.findUnique({ where: { tokenHash }, select: { id: true, guildId: true, chosenGuildId: true, claimedMemberId: true, revokedAt: true, uploads: true } }),
+    find: (tokenHash) => database.companionDevice.findUnique({ where: { tokenHash }, select: { id: true, guildId: true, chosenGuildId: true, claimedMemberId: true, revokedAt: true, uploads: true, createdAt: true } }),
     async candidates(nameKey, realmKey, characterKeys = []) {
       // Matched on the loosened guild name, any realm: WoW Forever guilds span connected realms (the character is on
       // "Realm 8", the guild's home is "Realm 2"), and a server is registered under its own spelling ("✤Quebec Gold✤").
@@ -789,6 +885,9 @@ export function prismaInstallStore(database: PrismaClient, serverName: (discordI
     async publicRuns(deviceId, runs, now, deviceKeys, onPlaced) {
       // The relay lane: only a participant's statement counts, the plausibility checks and a daily cap apply, no guild is claimed.
       return (await ingestRelayedRuns(prismaPublicRunStore(database), { carrier: deviceId, carrierKeys: deviceKeys, runs, now, ...(onPlaced ? { onPlaced } : {}) })).receipts;
+    },
+    async ownPublicRuns(deviceId, runs, now, own) {
+      return ingestOwnDeviceRuns(prismaPublicRunStore(database), deviceId, runs, now, own);
     },
     async noteAlias(guildId, guild, now) {
       const nameKey = looseKey(guild.name);

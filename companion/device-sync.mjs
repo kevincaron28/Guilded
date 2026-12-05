@@ -3,6 +3,7 @@ import { UPLOAD_TIMEOUT_MS } from "./retry.mjs";
 import { foreverSameName, sameCharacter, characterId } from "./character-identity.mjs";
 import { leaveOut } from "./group-relay.mjs";
 import { carryId } from "./carry-content.mjs";
+import { standaloneDungeonsInstalled } from "./device-receipts.mjs";
 
 // Zero-setup companion (docs/ZERO_SETUP_COMPANION.md). Without a Discord sign-in, the companion
 // syncs with a device key it gets on first start (kept in its encrypted settings). It sends only
@@ -85,7 +86,7 @@ export function deviceUploadBody(full, options = {}) {
   // (9.5.12) This PC's own world PvP counters and PvP map events, its guild duels (one of its characters on a side) and its characters'
   // milestones, newest first and capped: the bot applies them for the reported characters as it does for a signed-in member.
   const lanes = options.memberLanes === true ? memberLanes(full, characters) : {};
-  return { guild: splitGuildKey(full?.wowGuild), characters, ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...lanes, ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
+  return { guild: splitGuildKey(full?.wowGuild), characters, ...(options.includeScore === true ? { includeScore: true } : {}), ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...lanes, ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
 }
 
 /** (9.5.12) The member lanes of an unsigned upload: only what this PC's own characters did. Empty fields are left out. */
@@ -110,7 +111,9 @@ export async function registerDevice(config, signal) {
 
 /** One unsigned upload. The answer says where the data went (or why it waits). */
 export async function uploadAsDevice(config, full, signal, options = {}) {
-  const sent = deviceUploadBody(full, { server: options.runsOnly ? undefined : config.deviceServer, acknowledged: options.acknowledged, runsOnly: options.runsOnly, groupRelay: options.groupRelay, carry: options.carry, carryAcknowledged: options.carryAcknowledged, memberLanes: options.memberLanes });
+  const sent = deviceUploadBody(full, { server: options.runsOnly ? undefined : config.deviceServer, acknowledged: options.acknowledged, runsOnly: options.runsOnly, groupRelay: options.groupRelay, carry: options.carry, carryAcknowledged: options.carryAcknowledged, memberLanes: options.memberLanes,
+    // (9.5.15) Guilded Dungeons shows the public score: ask for it (an older bot ignores the field and answers none).
+    includeScore: !options.runsOnly && standaloneDungeonsInstalled(config) });
   const { response, body } = await requestJson(new URL("/api/v1/device/uploads", base(config)), {
     method: "POST",
     headers: { ...deviceHeaders(config), "content-type": "application/json", ...(options.runsOnly ? { "x-guilded-runs-only": "1" } : {}), ...(options.health ? { "x-companion-health": options.health } : {}) },

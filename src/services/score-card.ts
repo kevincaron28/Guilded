@@ -414,12 +414,27 @@ export function unbrandCard(card: ScoreCard): ScoreCard {
   return { ...card, ...(eyebrow && eyebrow !== "Guilded" ? { eyebrow } : { eyebrow: card.title }), footer };
 }
 
-export async function scoreCardPng(source: ScoreCard, options: { branded?: boolean } = {}): Promise<Buffer | null> {
+/** How long a busy render waits for a slot before its one retry: until a render in flight ends, at most this long. */
+export const CARD_BUSY_WAIT_MS = 3_000;
+
+/**
+ * `wait: false` answers null at once when both render slots are taken (the website: its 503 carries retry-after). Otherwise a
+ * busy render waits once for a slot (a render in flight ending, or CARD_BUSY_WAIT_MS) and tries again, so an instant reply to a
+ * command during a burst still gets its card; queued Discord cards retry on their own as well (discord-jobs.ts "card-busy").
+ */
+export async function scoreCardPng(source: ScoreCard, options: { branded?: boolean; wait?: boolean } = {}): Promise<Buffer | null> {
   const card = options.branded ? source : unbrandCard(source);
   const key = createHash("sha256").update(JSON.stringify(card)).digest("hex") + (options.branded ? "b" : "");
   const cached = images.get(key);
   if (cached) return cached;
   let work = pending.get(key);
+  if (!work && pending.size >= 2) {
+    if (options.wait === false) return null;
+    await waitForRenderSlot();
+    const done = images.get(key);
+    if (done) return done;
+    work = pending.get(key);
+  }
   if (!work) {
     if (pending.size >= 2) return null;
     work = withBadgeImages(card).then(prepared => render(prepared, Boolean(options.branded)));
@@ -437,10 +452,19 @@ export async function scoreCardPng(source: ScoreCard, options: { branded?: boole
   } finally { if (pending.get(key) === work) pending.delete(key); }
 }
 
+async function waitForRenderSlot(): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<void>(resolve => { timer = setTimeout(resolve, CARD_BUSY_WAIT_MS); });
+  await Promise.race([timeout, ...[...pending.values()].map(work => work.then(() => undefined, () => undefined))]);
+  clearTimeout(timer);
+  // The render that ended frees its slot in its caller's finally, a few microtasks later.
+  await new Promise<void>(resolve => setImmediate(resolve));
+}
+
 // Only call after the route has checked public visibility.
 export async function scoreCardResponse(card: ScoreCard, head = false): Promise<WebResponse> {
   const headers = { "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff" };
   if (head) return { status: 200, headers, body: "" };
-  const binaryBody = await scoreCardPng(card, { branded: true });
+  const binaryBody = await scoreCardPng(card, { branded: true, wait: false });
   return binaryBody ? { status: 200, headers, body: "", binaryBody } : { status: 503, headers: { ...headers, "retry-after": "2" }, body: "" };
 }

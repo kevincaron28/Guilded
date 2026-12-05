@@ -131,6 +131,7 @@ const EXACT: Record<string, string> = {
   "Could not apply that change.": "Impossible d'appliquer ce changement.",
   "Could not post the dungeon group.": "Impossible de publier le groupe de donjon.",
   "Could not save the answer.": "Impossible d'enregistrer la réponse.",
+  "Something went wrong with that. Try again in a moment.": "Quelque chose n'a pas marché. Réessaie dans un instant.",
   "Could not save your class.": "Impossible d'enregistrer ta classe.",
   "Unknown class.": "Classe inconnue.",
   "Signups are closed for this raid.": "Les inscriptions sont fermées pour ce raid.",

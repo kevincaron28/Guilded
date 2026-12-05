@@ -26,7 +26,7 @@ import { runAuctionAutoClose } from "./services/auction-close.js";
 import { runTeamSchedules } from "./services/activity-core.js";
 import { autocompleteTeam, executeTeam, handleTeamButton } from "./commands/team.js";
 import { TEAM_BUTTON_PREFIX } from "./services/activity-core-discord.js";
-import { buttonErrorText, guildService, interactionLang } from "./commands/context.js";
+import { buttonErrorText, guildService, INTERACTION_FAILED, interactionLang } from "./commands/context.js";
 import { adoptCommunityHonors } from "./services/community-honors.js";
 import { rememberRookieJoin } from "./services/monthly-rookie.js";
 import { COMMUNITY_PREFIX, executeCommunity, handleCommunityButton, handleCommunityModal, runCommunityActivities } from "./commands/community.js";
@@ -170,7 +170,7 @@ import { config } from "./config.js";
 import { armoryClientFromEnv } from "./services/blizzard-armory.js";
 import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.js";
 import { syncOutsideArmory } from "./services/armory-outside.js";
-import { standingsParts, startCompanionApi } from "./companion-api.js";
+import { backgroundRunning, drainBackground, standingsParts, startCompanionApi } from "./companion-api.js";
 import { warmStandings } from "./services/standings-warmup.js";
 import { handleWebApplicationButton, WEB_APPLY_PREFIX } from "./services/recruitment-discord.js";
 import { refreshPugBoard } from "./services/pug-board.js";
@@ -259,7 +259,14 @@ async function shutdown(code: number): Promise<void> {
   stopping = true;
   // Never hang on a stuck connection: systemd would wait, then kill it anyway.
   setTimeout(() => process.exit(code), 10_000).unref();
-  await new Promise<void>((resolve) => companionApi.close(() => resolve()));
+  const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+  // Waiting standings long polls (up to 12-15 s) answer now, so closing the server does not outlast the 10 s above.
+  standingsFeed.endWaits();
+  const closed = new Promise<void>((resolve) => companionApi.close(() => resolve()));
+  companionApi.closeIdleConnections();
+  await Promise.race([closed, pause(4_000)]);
+  // Background follow-ups (Discord posts, an import's follow-up) finish while Discord and the database are still open.
+  if (!await drainBackground(4_000)) console.warn(`Shutdown: ${backgroundRunning()} background task(s) still running, stopping anyway`);
   await standingsStamps.flush().catch(() => undefined);
   await client.destroy().catch(() => undefined);
   await prisma.$disconnect().catch(() => undefined);
@@ -319,6 +326,8 @@ async function repairCoreRaids(guild: import("discord.js").Guild, provision = fa
 }
 
 client.once(Events.ClientReady, (readyClient) => {
+  // A run that outlasts its interval (slow database, backup) must not stack a second copy on the small connection pool.
+  const noOverlap = <T>(run: () => Promise<T>) => { let busy = false; return async (): Promise<T | undefined> => { if (busy) return undefined; busy = true; try { return await run(); } finally { busy = false; } }; };
   let refreshingPugs = false;
   const refreshPugs = async () => {
     if (refreshingPugs) return;
@@ -355,7 +364,8 @@ client.once(Events.ClientReady, (readyClient) => {
     if (await queueHelpCallPush(prisma, call)) void mobileAlerts().catch(reportJobError("Mobile raid alerts"));
   });
   // Cross-guild PUG requests: close finished ones, retire orphaned posts (delivery itself runs in the job queue).
-  const sweepPugs = () => void sweepPugRequests(prisma, hostedPilot.allows).catch(reportJobError("PUG board sweep"));
+  const sweepPugsOnce = noOverlap(() => sweepPugRequests(prisma, hostedPilot.allows));
+  const sweepPugs = () => void sweepPugsOnce().catch(reportJobError("PUG board sweep"));
   sweepPugs();
   setInterval(sweepPugs, 60_000);
   // After a restart the caches are cold: build the standings once, in the background, for the few guilds whose companions were
@@ -376,8 +386,6 @@ client.once(Events.ClientReady, (readyClient) => {
   // One server at a time, each failure reported for its server without stopping the others (each-guild.ts).
   const perGuild = (source: string, operation?: string) => (error: unknown, guild: Guild) =>
     reportJobError(source, { guildId: guild.id, guildName: guild.name, ...(operation ? { operation } : {}) })(error);
-  // A run that outlasts its interval (slow database, backup) must not stack a second copy on the small connection pool.
-  const noOverlap = <T>(run: () => Promise<T>) => { let busy = false; return async (): Promise<T | undefined> => { if (busy) return undefined; busy = true; try { return await run(); } finally { busy = false; } }; };
   const voice = noOverlap(() => eachGuild(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values(), guild => participationTracker.sampleVoice(guild), perGuild("Participation voice checkpoint")));
   void voice().catch(reportJobError("Participation voice checkpoint"));
   setInterval(() => void voice().catch(reportJobError("Participation voice checkpoint")), 30_000);
@@ -452,8 +460,9 @@ client.once(Events.ClientReady, (readyClient) => {
   // Crafter offers past their time are closed (a no-op for servers that never turned them on).
   const craftOfferSweep = noOverlap(() => sweepCraftOffers(readyClient));
   setInterval(() => void craftOfferSweep().catch(reportJobError("Craft offer expiry")), 10 * 60_000);
-  void queueExpiredPolls(prisma).catch(reportJobError("Poll expiry"));
-  setInterval(() => void queueExpiredPolls(prisma).catch(reportJobError("Poll expiry")), 60_000);
+  const pollExpiry = noOverlap(() => queueExpiredPolls(prisma));
+  void pollExpiry().catch(reportJobError("Poll expiry"));
+  setInterval(() => void pollExpiry().catch(reportJobError("Poll expiry")), 60_000);
   // Repair missing event jobs after a restart and advance game nights at their times.
   let reconcilingEvents = false;
   const reconcileEvents = async () => {
@@ -882,7 +891,9 @@ client.on(Events.InteractionCreate, async interaction => {
   } catch (error) {
     if (interaction.isAutocomplete()) await interaction.respond([]).catch(() => undefined);
     else if (interaction.isRepliable()) {
-      const content = error instanceof Error && error.message.length < 220 ? error.message : "Could not select the in-game guild. Use /character guild.";
+      // The member's own answer (a plain short Error) as is, translated; anything else gets the generic line, never an internal message.
+      if (!isMemberAnswer(error)) console.warn("Interaction failed", error);
+      const content = await buttonErrorText(interaction, error, INTERACTION_FAILED).catch(() => INTERACTION_FAILED);
       if (interaction.deferred || interaction.replied) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

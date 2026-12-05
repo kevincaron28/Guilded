@@ -93,6 +93,32 @@ describe("side tabs docked under the game's own tabs", () => {
     expect(s.run("return tostring(FELL)")).toBe("true");
   });
 
+  it("on a shown window counts only frames really on screen, and only the named tabs when they are found", () => {
+    const s = native();
+    s.run(`
+      HOST = rectFrame(0, 400, 500, 0); HOST.IsVisible = function() return true end
+      local function vis(f) f.IsVisible = function() return true end; return f end
+      HOST.ChatTab = vis(rectFrame(400, 432, 460, 428)); HOST.GuildInfoTab = vis(rectFrame(400, 432, 356, 324))
+      -- A hidden dialog's checkbox: IsShown says true, but it is not on screen (WoW Forever, 5 December 2026).
+      DIALOG = rectFrame(0, 400, 300, 100); CHECK = rectFrame(410, 430, 200, 180)
+      DIALOG.GetChildren = function() return CHECK end
+      HOST.GetChildren = function() return DIALOG end
+      TAB = NS.nativeUI.sideTab(HOST, {})
+      NS.nativeUI.dock(TAB, HOST, { names = { "ChatTab", "GuildInfoTab" }, trustNames = true })`);
+    expect(s.run("return tostring(TAB.points[1][2] == HOST.GuildInfoTab)")).toBe("true");
+    s.run(`CHECK.IsVisible = function() return false end; HOST.ChatTab = nil; HOST.GuildInfoTab = nil
+      NS.nativeUI.dock(TAB, HOST, { names = {}, fallback = function() FELL = true end })`);
+    expect(s.run("return tostring(FELL)")).toBe("true");
+  });
+
+  it("uses WoW Forever's SocialUIFrame for the Social tab when it exists", () => {
+    const s = native();
+    s.run(`FriendsFrame = rectFrame(0, 380, 500, 0); SocialUIFrame = rectFrame(0, 380, 500, 0)
+      SocialUIFrame.GetChildren = function() return rectFrame(380, 412, 450, 418), rectFrame(380, 412, 410, 378) end
+      NS.nativeUI.attachAll()`);
+    expect(s.run("return tostring(NS.nativeUI.friendsHost == SocialUIFrame) .. ' ' .. NS.nativeUI.friendsTab.points[1][5]")).toBe("true -8");
+  });
+
   it("never moves a tab in combat", () => {
     const s = native();
     s.run(`HOST = rectFrame(0, 400, 500, 0); HOST.ChatTab = rectFrame(400, 432, 460, 428)
@@ -153,6 +179,23 @@ describe("right-click menus on players", () => {
     expect(s.run("return #R.buttons")).toBe("0");
   });
 
+  it("on WoW Forever builds the full First Last name (the menu's server is the surname) for the armory link", () => {
+    const s = native(`MODIFIED = {}
+      Menu = { ModifyMenu = function(tag, fn) MODIFIED[tag] = fn end }
+      function GetRealmName() return "Forever" end
+      ${MENU}`);
+    s.run(`NS.util.isForever = function() return true end; NS.util.characterKey = function(n) return n end
+      NS.util.fullNameFor = function(first) return first == "Athena" and "Athena Featherfall" or nil end
+      NS.util.unitKey = function(unit) return unit == "target" and "Ann Lee" or nil end
+      NS.nativeUI.attachMenus()`);
+    s.run(`R = newRoot(); MODIFIED.MENU_UNIT_PLAYER(nil, R, { name = "Athena", server = "Featherfall" }); R.buttons[1].fn()`);
+    expect(s.run("return COPIED")).toBe("https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/athena-featherfall");
+    s.run(`COPIED = nil; R = newRoot(); MODIFIED.MENU_UNIT_PLAYER(nil, R, { name = "Athena", server = "Forever" }); R.buttons[1].fn()`);
+    expect(s.run("return COPIED")).toBe("https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/athena-featherfall");
+    s.run(`COPIED = nil; R = newRoot(); MODIFIED.MENU_UNIT_TARGET(nil, R, { unit = "target", name = "Ann" }); R.buttons[1].fn()`);
+    expect(s.run("return COPIED")).toBe("https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/character/ann-lee");
+  });
+
   it("stays out of the menus on a client without Menu.ModifyMenu", () => {
     const s = native(`Menu = nil`);
     s.run("NS.nativeUI.attachMenus()");
@@ -183,6 +226,17 @@ describe("the character window's gear check line", () => {
     expect(s.run(`return ${b}.text .. ' | ' .. tostring(${b}.points[1][2] == CharacterModelFrame)`)).toBe("Gear check: 2 things to fix | true");
     s.run(`${b}.scripts.OnClick(${b})`);
     expect(s.run("return OPENED")).toBe("Me");
+  });
+
+  it("sits on WoW Forever's model scene, drawn above it", () => {
+    const s = native();
+    s.run(`PaperDollFrame = CreateFrame(); CharacterModelScene = CreateFrame()
+      CharacterModelScene.GetFrameLevel = function() return 4 end
+      local base = CreateFrame
+      CreateFrame = function(...) local f = base(...); f.SetFrameLevel = function(self, l) self.level = l end; return f end
+      NS.nativeUI.attachPaperDoll()`);
+    const b = "NS.nativeUI.gearButton";
+    expect(s.run(`return tostring(${b}.points[1][2] == CharacterModelScene) .. ' ' .. ${b}.level`)).toBe("true 14");
   });
 });
 

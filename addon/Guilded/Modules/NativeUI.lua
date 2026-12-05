@@ -54,9 +54,11 @@ end
 function native.sideTabs(host, names, trustNames)
   local list, seen = {}, {}
   local _, hostRight = rect(host)
+  -- A shown host: only frames really on screen count (a hidden dialog's checkbox still says IsShown, 5 December 2026).
+  local hostVisible = call(host, "IsVisible") == true
   local function consider(frame, named)
     if type(frame) ~= "table" or frame == host or seen[frame] or rawget(frame, "guildedTab") then return end
-    if call(frame, "IsShown") ~= true then return end
+    if call(frame, hostVisible and "IsVisible" or "IsShown") ~= true then return end
     local left, right, top, bottom = rect(frame)
     if left and hostRight then
       local width, height = right - left, top - bottom
@@ -72,7 +74,8 @@ function native.sideTabs(host, names, trustNames)
     if type(frame) ~= "table" then frame = _G[name] end
     consider(frame, true)
   end
-  if hostRight then
+  -- Trusted names found: those are the tabs, nothing else on the edge is scanned.
+  if hostRight and not (trustNames and #list > 0) then
     local ok, children = pcall(function() return { host:GetChildren() } end)
     for _, child in ipairs(ok and children or {}) do
       consider(child, false)
@@ -205,8 +208,12 @@ end
 local FRIENDS_TABS = { "FriendsTab", "RecentAlliesTab", "FriendRequestsTab", "RaidTab" }
 function native.attachFriends()
   if native.friendsTab or inCombat() then return end
-  local host = _G.FriendsFrame
+  -- WoW Forever's Social window (O) is SocialUIFrame, its side tabs unnamed children on the right edge; older clients
+  -- have FriendsFrame.
+  local host = _G.SocialUIFrame
+  if type(host) ~= "table" then host = _G.FriendsFrame end
   if type(host) ~= "table" then return end
+  native.friendsHost = host
   native.friendsTab = native.sideTab(host, {
     icon = ICON, title = "Guilded",
     text = "Raids: open raids, your sign-ups and the next raid with sign-up.",
@@ -238,16 +245,42 @@ function native.menuName(context)
     local ok, isPlayer = pcall(UnitIsPlayer, unit)
     if ok and not secret(isPlayer) and isPlayer == false then return nil end
   end
+  local util = ns.util
+  local forever = util and util.isForever and util.isForever()
+  -- The unit's own "First Last" (Forever's UnitName gives the surname as its second value).
+  if type(unit) == "string" and util and util.unitKey then
+    local ok, key = pcall(util.unitKey, unit)
+    if ok and type(key) == "string" and key:find(" ", 1, true) and not secret(key) then return key end
+  end
   local name = context.name
   if (type(name) ~= "string" or name == "") and type(unit) == "string" and UnitName then
     local ok, unitName = pcall(UnitName, unit)
     name = ok and unitName or nil
   end
   if type(name) ~= "string" or name == "" or secret(name) then return nil end
-  if type(context.server) == "string" and context.server ~= "" and not secret(context.server) and not name:find("-", 1, true) then
-    name = name .. "-" .. context.server
+  local server = context.server
+  if type(server) ~= "string" or secret(server) then server = nil end
+  if not server and not name:find(" ", 1, true) then
+    local first, rest = name:match("^([^%-]+)%-(.+)$")
+    if first then name, server = first, rest end
   end
+  if forever then
+    -- On WoW Forever the menu's "server" is the surname unless it is this realm's name.
+    if server and server ~= "" and not name:find(" ", 1, true) and server:match("^%S+$") and not native.isRealm(server) then
+      name = name .. " " .. server
+    end
+    return (util.characterKey and util.characterKey(name)) or name
+  end
+  if server and server ~= "" and not name:find("-", 1, true) then name = name .. "-" .. server end
   return name
+end
+
+local function squash(text) return (text or ""):gsub("[%s%-']", ""):lower() end
+function native.isRealm(text)
+  local realm = GetNormalizedRealmName and select(2, pcall(GetNormalizedRealmName)) or nil
+  local shown = GetRealmName and select(2, pcall(GetRealmName)) or nil
+  local wanted = squash(text)
+  return wanted ~= "" and ((type(realm) == "string" and squash(realm) == wanted) or (type(shown) == "string" and squash(shown) == wanted))
 end
 
 local function keyOf(name) return ns.normalizeName and ns.normalizeName(name) or name end
@@ -288,6 +321,8 @@ function native.armoryUrl(name)
   if type(name) ~= "string" then return nil end
   local full = name:gsub("%-.*$", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
   if full == "" then return nil end
+  -- A first name alone: the one full name Guilded knows for it (the armory needs "first-last").
+  if not full:find(" ", 1, true) and ns.util and ns.util.fullNameFor then full = ns.util.fullNameFor(full) or full end
   local slug = string.lower(full):gsub(" ", "-"):gsub("[^%w%-]", function(char) return string.format("%%%02X", string.byte(char)) end)
   local locale = (ns.language and ns.language() == "fr") and "fr-fr" or "en-us"
   return "https://worldofwarcraft.blizzard.com/" .. locale .. "/forever/us/armory/character/" .. slug
@@ -359,10 +394,14 @@ function native.attachPaperDoll()
   local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
   native.gearButton = button
   call(button, "SetSize", 170, 20)
-  local model = _G.CharacterModelFrame
-  -- Centred at the top of the character model, clear of the item slots on both sides.
+  -- Centred at the top of the character model (a model scene on WoW Forever), clear of the item slots on both sides, and
+  -- drawn above the model, which would otherwise hide it.
+  local model = _G.CharacterModelScene or _G.CharacterModelFrame
   if type(model) == "table" then call(button, "SetPoint", "TOP", model, "TOP", 0, -4)
   else call(button, "SetPoint", "TOP", host, "TOP", 0, -70) end
+  call(button, "SetFrameStrata", "HIGH")
+  local level = num(call(model, "GetFrameLevel")) or num(call(host, "GetFrameLevel")) or 0
+  call(button, "SetFrameLevel", level + 10)
   local font = call(button, "GetFontString")
   if font then call(font, "SetFontObject", "GameFontNormalSmall") end
   local function update()

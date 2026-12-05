@@ -101,6 +101,59 @@ export function memberLanes(full, characters) {
 
 const base = (config) => config.uploadUrl;
 
+// First-run setup (fix for "Setting this PC up…" that never ended, 5 December 2026): one automatic setup try
+// never waits longer than this, and a failed try comes back sooner than the old fixed 5 minutes. The bot lets one
+// network register 5 new companions an hour (src/services/companion-device.ts), so five quick tries stay under it.
+export const ZERO_SETUP_TIMEOUT_MS = 45_000;
+const ZERO_SETUP_RETRY_MS = [30_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000];
+/** When the next automatic setup try runs after `failures` failed tries in a row (1 = the first failure). */
+export function zeroSetupRetryDelayMs(failures) {
+  const index = Math.min(Math.max(1, Math.floor(Number(failures) || 1)), ZERO_SETUP_RETRY_MS.length) - 1;
+  return ZERO_SETUP_RETRY_MS[index];
+}
+/** The reason a try ran out of time, as a window key plus values. */
+export const ZERO_SETUP_TIMEOUT_REASON = Object.freeze(["Guilded did not answer within {0} seconds.", ZERO_SETUP_TIMEOUT_MS / 1000]);
+export class ZeroSetupTimeout extends Error {
+  constructor() { super(`Guilded did not answer within ${ZERO_SETUP_TIMEOUT_MS / 1000} seconds.`); this.name = "ZeroSetupTimeout"; }
+}
+/** `work` or a ZeroSetupTimeout after `ms`, whichever comes first. */
+export function withZeroSetupDeadline(work, ms = ZERO_SETUP_TIMEOUT_MS) {
+  let timer;
+  const deadline = new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new ZeroSetupTimeout()), ms); timer.unref?.(); });
+  return Promise.race([Promise.resolve(work), deadline]).finally(() => clearTimeout(timer));
+}
+
+/** Why a setup try failed, in plain words for the window (an English key plus values). */
+export function zeroSetupReason(error) {
+  if (error instanceof ZeroSetupTimeout || error?.name === "ZeroSetupTimeout") return [...ZERO_SETUP_TIMEOUT_REASON];
+  // requestJson's own 15-second limit (AbortSignal.timeout).
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") return ["Guilded did not answer within {0} seconds.", 15];
+  // fetch could not connect at all: no internet, DNS, firewall.
+  // (Checked by name, not instanceof: an error can come from another realm.)
+  if (error?.name === "TypeError" && /fetch failed|network/i.test(String(error.message))) return ["Could not reach Guilded. Check this PC's internet connection."];
+  const text = typeof error?.message === "string" ? error.message : String(error ?? "");
+  return text ? ["{0}", text.slice(0, 200)] : ["Guilded did not answer."];
+}
+
+/**
+ * After one automatic setup try: what the window shows (`info`, or null to keep it), the failures in a row, and when
+ * the next try runs. `outcome` is "ready" (the device key is saved), "unsupported" (an older bot without zero-setup),
+ * "skipped" (signed in, a sign-in running, or setup off), "busy" (the previous try is still running) or { error }.
+ * @returns {{ failures: number, info: { phase: string, reason?: any[], retryAt?: string } | null, delayMs: number }}
+ */
+export function zeroSetupAfter(outcome, { failures = 0, watchFile = false, now = Date.now() } = {}) {
+  if (outcome && typeof outcome === "object") {
+    const count = failures + 1;
+    const delayMs = zeroSetupRetryDelayMs(count);
+    return { failures: count, info: { phase: "retry", reason: zeroSetupReason(outcome.error), retryAt: new Date(now + delayMs).toISOString() }, delayMs };
+  }
+  if (outcome === "unsupported") return { failures: 0, info: { phase: "unsupported" }, delayMs: 15 * 60_000 };
+  if (outcome === "busy") return { failures, info: null, delayMs: 30_000 };
+  if (outcome === "skipped") return { failures, info: null, delayMs: 60_000 };
+  // Ready: look again every minute until the WoW folder is found (the first /reload makes the saved file), then every 5 minutes.
+  return { failures: 0, info: { phase: "ready" }, delayMs: watchFile ? 5 * 60_000 : 60_000 };
+}
+
 /** A new device key from the bot (once per install). */
 export async function registerDevice(config, signal) {
   const { response, body } = await requestJson(new URL("/api/v1/device/register", base(config)), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }, signal, 15_000);

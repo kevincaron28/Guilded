@@ -252,6 +252,8 @@ async function run(action, value) {
       }
       case 'install-addon': { const answer = await api.installAddon(); say(answer.message, answer.ok); return; }
       case 'retry': startSyncNote(T('Trying again.')); await api.recoverSync(); await api.uploadNow(); return;
+      // Automatic setup (no sign-in): try now instead of at the planned time.
+      case 'retry-setup': say(T('Trying again.')); await api.recoverSync(); return;
       case 'sync-now': startSyncNote(T('Syncing now.')); await api.uploadNow(); return;
       case 'toggle-tracking': await api.toggleTracking(); return;
       case 'problems': showAdvanced(true, 'problemsSection'); return;

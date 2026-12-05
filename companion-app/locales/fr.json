@@ -1294,5 +1294,18 @@
   "Guilded addon data of {0} restored from a backup ({1} file(s)). The data from before the restore was backed up too.": "Données Guilded enregistrées de {0} restaurées à partir d’une copie ({1} fichier(s)). Les données d’avant la restauration ont aussi été copiées.",
   "Restored. Your data from just before was backed up too: restore that copy to undo.": "Restauré. Vos données d’avant ont aussi été copiées : restaurez cette copie pour annuler.",
   "This backup is damaged and was not restored.": "Cette copie est endommagée et n’a pas été restaurée.",
-  "The backup could not be restored: {0}": "La copie n’a pas pu être restaurée : {0}"
+  "The backup could not be restored: {0}": "La copie n’a pas pu être restaurée : {0}",
+  "Waits for the WoW folder": "En attente du dossier de WoW",
+  "Waiting for WoW": "En attente de WoW",
+  "Log in to WoW and type /reload once. The companion finds your data by itself.": "Connectez-vous à WoW et tapez /reload une fois. Le compagnon trouve vos données tout seul.",
+  "Syncing to {0} without sign-in. Optional: sign in with Discord to confirm your characters and see standings in game.": "Synchronisation vers {0} sans connexion. Facultatif : connectez-vous avec Discord pour confirmer vos personnages et voir les classements en jeu.",
+  "Syncs without sign-in. Optional: sign in with Discord to confirm your characters and see standings in game.": "Synchronise sans connexion. Facultatif : connectez-vous avec Discord pour confirmer vos personnages et voir les classements en jeu.",
+  "Not set up yet: trying again at {0}": "Pas encore configuré : nouvel essai à {0}",
+  "Not set up yet: trying again soon": "Pas encore configuré : nouvel essai bientôt",
+  "Guilded did not answer.": "Guilded n’a pas répondu.",
+  "Guilded did not answer within {0} seconds.": "Guilded n’a pas répondu en {0} secondes.",
+  "Could not reach Guilded. Check this PC's internet connection.": "Impossible de joindre Guilded. Vérifiez la connexion Internet de ce PC.",
+  "No sign-in needed. This takes a few seconds.": "Aucune connexion nécessaire. Cela prend quelques secondes.",
+  "Automatic setup will try again at {0}: {1}": "La configuration automatique réessaiera à {0} : {1}",
+  "The WoW folder could not be searched: {0}": "Le dossier de WoW n’a pas pu être cherché : {0}"
 }

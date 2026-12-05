@@ -41,7 +41,7 @@ function loadMain(config: Record<string, unknown>, engineState: Record<string, u
   const appRequire = createRequire(mainUrl);
   const hooks: { setup?: (...args: unknown[]) => void; applyPairing?: (next: object, result: object) => Promise<{ ok: boolean; message: string }>; config?: () => Record<string, unknown> } = {};
   runInNewContext(readFileSync(mainUrl, "utf8") + `
-hooks.setup = (c, w, e, m, s) => { config = c; win = { webContents: w }; engine = e; engineModules = m; storeConfig = s; onState = () => {}; refreshSavedFile = async () => {}; zeroSetupStep = async () => false; };
+hooks.setup = (c, w, e, m, s) => { config = c; win = { webContents: w }; engine = e; engineModules = m; storeConfig = s; onState = () => {}; refreshSavedFile = async () => {}; zeroSetupStep = async () => "skipped"; runZeroSetup = () => {}; };
 hooks.applyPairing = applyPairing;
 hooks.config = () => config;`, {
     hooks,

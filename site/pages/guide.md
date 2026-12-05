@@ -15,4 +15,5 @@
 <li data-guide><a href="/guide/self-host/"><img class="guide-icon" src="/images/web/guide-selfhost.webp" alt="" width="48" height="48" loading="lazy">Host your own bot<small>For the technical.</small></a></li>
 <li data-guide><a href="/guide/troubleshooting/"><img class="guide-icon" src="/images/web/guide-troubleshooting.webp" alt="" width="48" height="48" loading="lazy">Troubleshooting<small>When something does not work.</small></a></li>
 </ul>
+<p>Looking for the game itself rather than Guilded? Read our <a href="/articles/">articles for WoW Forever players</a>: the raids, every dungeon, group roles and running a guild.</p>
 <p data-guide-empty hidden>No matching page. The full list is still on this page when the box is empty.</p>

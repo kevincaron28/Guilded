@@ -194,7 +194,8 @@ const isRedirected = path => Object.hasOwn(GUIDE_REDIRECTS, path) || Object.hasO
 // hreflang pointing at the pair (src/services/web-layout.ts), so both are valid sitemap entries.
 // Source file of each static sitemap URL, for its lastmod (a page's markdown).
 const pageSources = new Map();
-// Single players and runs are in the bot's own sitemap (/leaderboards/sitemap.xml); a dungeon's ranking is the board with
+// Single players and runs are noindex and in no sitemap (AdSense review, 5 Dec 2026); the bot's /leaderboards/sitemap.xml
+// lists guild pages only. A dungeon's ranking is the board with
 // ?dungeon=, whose canonical is the board itself, so it is not listed apart.
 const BOT_SECTION_PAGES = ["leaderboards/", "leaderboards/dungeons/", "leaderboards/characters/", "leaderboards/guilds/", "leaderboards/scoring/", "leaderboards/raids/", "leaderboards/duels/", "leaderboards/pvp/", "leaderboards/levels/", "recruitment/", "recruitment/guilds/", "players/"];
 const publicUrls = ["/", ...guides.filter(name => !UNLISTED_GUIDES.has(name)).map(name => `/docs/${name}`), ...EDITION_SECTIONS.flatMap(({ slug }) => BOT_SECTION_PAGES.flatMap(page => [`/${slug}/${page}`, `/fr/${slug}/${page}`]))].filter(path => !isRedirected(path));

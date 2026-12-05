@@ -8,11 +8,11 @@ export const ADS_TXT = "google.com, pub-6948243189424271, DIRECT, f08c47fec0942f
 export const adsOn = (env) => String(env?.GUILDED_ADS ?? "").trim().toLowerCase() === "on";
 
 const CREATOR_HOSTS = ["kcaron.top", "www.kcaron.top"];
-// Public pages only. Never downloads, the companion, install, sign-in, accounts, officers, or anything a program fetches.
-// Reading pages: the guides hub, the content guides and the command reference (21 Nov 2026: + troubleshooting, reference).
+// Public reading pages only (AdSense "low value content" review, 5 Dec 2026): the home page, the guides hub, the content
+// guides, the command reference and the player articles. Never downloads, the companion, install, sign-in, accounts,
+// officers, anything a program fetches, nor the data pages (leaderboards, players, guild pages), which are mostly tables.
 const GUIDES = /^\/(?:guide\/(?:|dungeons\/?|epgp\/?|discord-bot\/?|link-character\/?|troubleshooting\/?)|reference\/?)$/;
-const DATA_PAGE = /^\/(?:leaderboards|players)(?:\/|$)/;
-const GUILD_PAGE = /^\/g\/[a-z0-9-]{1,40}\/?$/;
+const ARTICLES = /^\/articles\/(?:[a-z0-9-]{1,60}\/?)?$/;
 const FILE = /\.[a-z0-9]{2,5}$/i;
 
 export function adPage(url) {
@@ -23,10 +23,11 @@ export function adPage(url) {
   const section = splitEditionPath(path);
   const page = section?.rest ? section.rest : path;
   if (FILE.test(page)) return false;
-  // No ads on a view fed by Blizzard's Armory (the level board's ?source=armory or ?guild=armory:...) until its terms are read.
-  if (page.startsWith("/leaderboards/levels") && (url.searchParams.get("source")?.startsWith("armory") || url.searchParams.get("guild")?.startsWith("armory:"))) return false;
-  return GUIDES.test(page) || DATA_PAGE.test(page) || GUILD_PAGE.test(page);
+  return GUIDES.test(page) || ARTICLES.test(page);
 }
+
+// A page that asks search engines not to index it never gets ads, whatever its address.
+const NOINDEX = /<meta\s+name="robots"\s+content="[^"]*noindex/i;
 
 // Google's ad hosts, added only to the pages above.
 const AD_HOSTS = {
@@ -68,6 +69,7 @@ export async function withAds(request, env, response, url = new URL(request.url)
   if (!adsOn(env) || request.method !== "GET" || response.status !== 200 || supporterBrowser(request)) return response;
   if (!(response.headers.get("content-type") ?? "").includes("text/html") || !adPage(url)) return response;
   const html = await response.text();
+  if (NOINDEX.test(html)) return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
   const tag = '<script src="/consent.js" defer></script>';
   const body = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${tag}</body>`) : html + tag;
   const headers = new Headers(response.headers);

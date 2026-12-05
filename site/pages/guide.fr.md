@@ -15,4 +15,5 @@
 <li data-guide><a href="/guide/self-host/"><img class="guide-icon" src="/images/web/guide-selfhost.webp" alt="" width="48" height="48" loading="lazy">Héberger votre bot<small>Pour les plus techniques.</small></a></li>
 <li data-guide><a href="/guide/troubleshooting/"><img class="guide-icon" src="/images/web/guide-troubleshooting.webp" alt="" width="48" height="48" loading="lazy">Dépannage<small>Quand quelque chose ne marche pas.</small></a></li>
 </ul>
+<p>Vous cherchez le jeu lui-même plutôt que Guilded ? Lisez nos <a href="/articles/">articles pour les joueurs de WoW Forever</a> : les raids, tous les donjons, les rôles en groupe et la gestion d’une guilde.</p>
 <p data-guide-empty hidden>Aucune page correspondante. La liste complète reste sur cette page quand le champ est vide.</p>

@@ -1,11 +1,11 @@
 # 9.5.14 release acceptance
 
-Status: prepared 5 December 2026.
+Status: published 5 December 2026.
 
 | Provider | State |
 | --- | --- |
-| GitHub | pending |
-| Installer | pending |
+| GitHub | v9.5.14 published (tag 99ab8245); site/releases.json signed with key 78a54941ce4398df. |
+| Installer | server (+ .prev-9.5.13) and R2 mirror, sha256 7fdb1def. |
 | CurseForge | pending |
 | Microsoft Store | pending (Submission 28, 9.5.10.0, still in certification) |
 | Bot | pending |

@@ -1,5 +1,5 @@
 import type { Lang } from "../i18n";
-import type { RaidBoard } from "../publicApi";
+import type { RaidBoard, RaidKill } from "../publicApi";
 
 const MONTHS = {
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
@@ -19,3 +19,20 @@ export function raidsView(board: RaidBoard): "opens" | "none" | "boards" {
   return board.open ? "none" : "opens";
 }
 
+
+export interface GuildRaid { instanceId: number; instance: string; killed: number; known: number; kills: RaidKill[] }
+
+/** One guild's raids from the per-raid boards. Two guilds can share a name, so the public page's address decides when both have one. */
+export function guildRaids(board: RaidBoard, guild: { name: string; slug: string | null }): GuildRaid[] {
+  return (board.raids ?? []).flatMap((raid) => {
+    const row = raid.guilds.find((entry) => guild.slug && entry.slug ? entry.slug === guild.slug : entry.name === guild.name);
+    return row ? [{ instanceId: raid.instanceId, instance: raid.instance, killed: row.bosses, known: Math.max(raid.knownBosses, row.bosses), kills: row.kills }] : [];
+  });
+}
+
+/** A fight length as 4:05, or null when the addon did not time the pull. */
+export function fightTime(seconds: number | null): string | null {
+  if (!seconds || seconds < 1) return null;
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

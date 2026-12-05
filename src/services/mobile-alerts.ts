@@ -14,7 +14,9 @@ const enrollment = z.object({ enabled: z.boolean(), expoPushToken: z.string().re
   // Phone app 0.6.0 (optional, additive): the two non-raid pushes. Left out, the stored choice stays (on by default).
   helpCalls: z.boolean().optional(), raidSpots: z.boolean().optional(),
   // Phone raid alerts (4 Dec 2026, optional, additive): a raid posted for my guild, and the day-before "not answered yet" push.
-  newRaids: z.boolean().optional(), raidNudges: z.boolean().optional() })
+  newRaids: z.boolean().optional(), raidNudges: z.boolean().optional(),
+  // Optional, additive: the app created its own Android channel for calls for help. Older apps leave it out.
+  helpChannel: z.boolean().optional() })
   .refine(input => !input.enabled || !!input.expoPushToken, { message: "A push token is required to enable mobile alerts." });
 type RaidState = { title: string; at: string; revision: string };
 type Snapshot = Record<string, RaidState>;
@@ -66,11 +68,11 @@ export class MobileCredentialUnknown extends Error {
   constructor() { super("This device connection is no longer valid. Sign in again."); }
 }
 /** Push state of the device that holds this secret: on or off, and the two optional kinds (on by default). */
-export async function mobileDeviceStatus(database: PrismaClient, secret: string, now = new Date()): Promise<{ enabled: boolean; helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean }> {
+export async function mobileDeviceStatus(database: PrismaClient, secret: string, now = new Date()): Promise<{ enabled: boolean; helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean; helpChannel: boolean }> {
   const credential = await database.companionCredential.findFirst({ where: { ...credentialBySecret(secret, now), revokedAt: null }, select: { id: true } });
   if (!credential) throw new MobileCredentialUnknown();
-  const device = await database.mobileDevice.findUnique({ where: { credentialId: credential.id }, select: { enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true } });
-  return { enabled: device?.enabled ?? false, helpCalls: device?.helpCalls ?? true, raidSpots: device?.raidSpots ?? true, newRaids: device?.newRaids ?? true, raidNudges: device?.raidNudges ?? true };
+  const device = await database.mobileDevice.findUnique({ where: { credentialId: credential.id }, select: { enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, helpChannel: true } });
+  return { enabled: device?.enabled ?? false, helpCalls: device?.helpCalls ?? true, raidSpots: device?.raidSpots ?? true, newRaids: device?.newRaids ?? true, raidNudges: device?.raidNudges ?? true, helpChannel: device?.helpChannel ?? false };
 }
 /** Whether push alerts are on for the device that holds this secret. */
 export async function mobileDeviceEnabled(database: PrismaClient, secret: string, now = new Date()): Promise<boolean> {
@@ -101,6 +103,7 @@ export async function configureMobileDevice(database: PrismaClient, secret: stri
     const data = { enabled: input.enabled, expoPushToken: input.enabled ? input.expoPushToken! : null, locale: input.locale,
       ...(input.helpCalls !== undefined ? { helpCalls: input.helpCalls } : {}), ...(input.raidSpots !== undefined ? { raidSpots: input.raidSpots } : {}),
       ...(input.newRaids !== undefined ? { newRaids: input.newRaids } : {}), ...(input.raidNudges !== undefined ? { raidNudges: input.raidNudges } : {}),
+      ...(input.helpChannel !== undefined ? { helpChannel: input.helpChannel } : {}),
       // A fresh enrollment starts its "new raid" clock now: raids made before push was turned on are not announced as new.
       ...(!input.enabled ? { snapshot: {} } : snapshot ? { snapshot, checkedAt: new Date() } : {}) };
     const device = await tx.mobileDevice.upsert({ where: { credentialId: credential.id }, create: { credentialId: credential.id, ...data }, update: data });
@@ -238,7 +241,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
   }
 }
 type DeliveryRow = { id: string; generation: number };
-type DeviceRow = { id: string; enabled: boolean; expoPushToken: string | null; generation: number; locale: string; helpCalls: boolean; raidSpots: boolean; raidNudges?: boolean;
+type DeviceRow = { id: string; enabled: boolean; expoPushToken: string | null; generation: number; locale: string; helpCalls: boolean; raidSpots: boolean; raidNudges?: boolean; helpChannel?: boolean;
   credential: { revokedAt: Date | null; member: { id: string; guildId: string; discordUserId: string; status: string; guild: { discordId: string } } } };
 /** A call for help older than this is not pushed any more (companion uploads can arrive a few minutes late). */
 export const HELP_PUSH_FRESH_MS = 20 * 60_000;
@@ -312,7 +315,7 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
     ? { type: "help", guildDiscordId: owner.guild.discordId }
     : { type: "raid", guildDiscordId: owner.guild.discordId, raidId: notice.raidId, kind: notice.kind };
   const ttl = notice.kind === "help" ? 900 : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
-  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: "raids", ttl }) });
+  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: notice.kind === "help" && device.helpChannel ? "help" : "raids", ttl }) });
   if (!response.ok) throw new Error("push unavailable");
   const result = await response.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };
   if (result.data?.details?.error === "DeviceNotRegistered") { await retireToken(database, device.id, device.generation, hashCompanionSecret(device.expoPushToken)); return "drop"; }

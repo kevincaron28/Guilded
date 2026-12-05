@@ -1558,7 +1558,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         // helpCalls and raidSpots are additive (phone app 0.6.0); older apps read only `enabled`.
         if (request.method === "GET") { json(response, 200, { ok: true, ...await mobileDeviceStatus(prisma, header as string) }); return; }
         const device = await configureMobileDevice(prisma, header as string, payload);
-        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots, newRaids: device.newRaids, raidNudges: device.raidNudges });
+        json(response, 200, { ok: true, enabled: device.enabled, helpCalls: device.helpCalls, raidSpots: device.raidSpots, newRaids: device.newRaids, raidNudges: device.raidNudges, helpChannel: device.helpChannel });
         return;
       }
       if (isMobileRaidRoster || isMobileRaidReminder) {

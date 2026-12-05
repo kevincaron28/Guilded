@@ -5,7 +5,7 @@ vi.mock("expo-constants", () => ({ default: { easConfig: { projectId: "test-proj
 vi.mock("expo-notifications", () => ({
   setNotificationHandler: vi.fn(), getAllScheduledNotificationsAsync: fixture.existing,
   cancelScheduledNotificationAsync: fixture.cancel, scheduleNotificationAsync: fixture.schedule,
-  getPermissionsAsync: fixture.permission, requestPermissionsAsync: fixture.request, getExpoPushTokenAsync: fixture.token, setNotificationChannelAsync: fixture.channel, AndroidImportance: { DEFAULT: 3 },
+  getPermissionsAsync: fixture.permission, requestPermissionsAsync: fixture.request, getExpoPushTokenAsync: fixture.token, setNotificationChannelAsync: fixture.channel, AndroidImportance: { DEFAULT: 3, HIGH: 4 },
   SchedulableTriggerInputTypes: { DATE: "date" }
 }));
 import { PushSetupError, pushToken, syncRaidReminders } from "./notify";
@@ -44,8 +44,14 @@ describe("push token and the Android 13 permission prompt", () => {
     fixture.token.mockResolvedValue({ data: "ExpoPushToken[abcdefghijk]" });
     expect(await pushToken()).toBe("ExpoPushToken[abcdefghijk]");
     expect(fixture.channel).toHaveBeenCalledWith("raids", expect.objectContaining({ importance: 3 }));
+    expect(fixture.channel).toHaveBeenCalledWith("help", expect.objectContaining({ importance: 4 }));
     expect(fixture.channel.mock.invocationCallOrder[0]).toBeLessThan(fixture.request.mock.invocationCallOrder[0]!);
     expect(fixture.token).toHaveBeenCalledWith({ projectId: "test-project" });
+  });
+  it("never shows the prompt when asked quietly", async () => {
+    fixture.permission.mockResolvedValue({ granted: false, canAskAgain: true });
+    await expect(pushToken(true)).rejects.toBeInstanceOf(PushSetupError);
+    expect(fixture.request).not.toHaveBeenCalled();
   });
   it("does not ask again when the permission is already granted", async () => {
     fixture.permission.mockResolvedValue({ granted: true });

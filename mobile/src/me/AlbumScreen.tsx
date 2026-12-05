@@ -5,7 +5,7 @@ import { ApiError, GuildedClient } from "../api";
 import { groupSets, isNew, parseAlbum, type Album, type AlbumCard } from "../album";
 import type { Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
-import { EmptyState, Medal as MedalRing, ProgressBar, RetryCard, SegmentedTabs, colors } from "../ui";
+import { EmptyState, Medal as MedalRing, ProgressBar, RetryCard, SegmentedTabs, colors, useOnPull } from "../ui";
 
 const words = {
   title: { en: "Badge album", fr: "Album de badges" },
@@ -67,6 +67,15 @@ export function AlbumScreen({ lang, session }: { lang: Lang; session: Session | 
       });
     return () => { active = false; };
   }, [session, lang, attempt]);
+
+  useOnPull(async () => {
+    if (!session) return;
+    try { setAlbum(await new GuildedClient(session.apiOrigin, session.companionCredential).album(lang)); setError(null); }
+    catch (e) {
+      // A failed pull keeps the cards on screen.
+      if (e instanceof ApiError && e.status === 401) await clearSession();
+    }
+  });
 
   const sets = useMemo(() => album ? groupSets(album.cards, onlyMine) : [], [album, onlyMine]);
   const now = Date.now();

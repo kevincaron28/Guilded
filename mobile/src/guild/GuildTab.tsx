@@ -62,7 +62,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     </> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
-    {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} /> : null}
+    {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
       : <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}

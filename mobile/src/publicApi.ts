@@ -61,8 +61,13 @@ export function parseDuels(body: unknown): Duels {
 }
 
 export interface RaidGuildRow { rank: number; name: string; slug: string | null; bosses: number; worldFirsts: number; lastKillAt: string | null }
-export interface RaidFirst { instance: string; boss: string; difficulty: string | null; guild: string; killedAt: string | null }
-export interface RaidBoard { opensAt: string | null; open: boolean; totalKills: number; guilds: RaidGuildRow[]; firsts: RaidFirst[] }
+export interface RaidFirst { instance: string; boss: string; difficulty: string | null; guild: string; slug: string | null; killedAt: string | null }
+export interface RaidKill { boss: string; killedAt: string | null; durationSec: number | null }
+export interface RaidGuildKills { name: string; slug: string | null; bosses: number; kills: RaidKill[] }
+/** One raid's own board: how many bosses Guilded knows in it, and each guild's first kill of each. */
+export interface RaidProgress { instanceId: number; instance: string; knownBosses: number; guilds: RaidGuildKills[] }
+/** `raids` is missing from an older server's answer, and from a copy saved by an earlier version of the app. */
+export interface RaidBoard { opensAt: string | null; open: boolean; totalKills: number; guilds: RaidGuildRow[]; firsts: RaidFirst[]; raids?: RaidProgress[] }
 
 /** Raid progress (GET /leaderboards/raids.json): guilds by bosses killed, and the world first on each boss. Boss names are English. */
 export function parseRaids(body: unknown): RaidBoard {
@@ -71,7 +76,16 @@ export function parseRaids(body: unknown): RaidBoard {
   return {
     opensAt: str(data.opensAt), open: data.open === true, totalKills: num(data.totalKills),
     guilds: arr(data.guilds).flatMap((raw) => { const g = obj(raw); return g && str(g.name) ? [{ rank: num(g.rank), name: str(g.name)!, slug: str(g.slug), bosses: num(g.bosses), worldFirsts: num(g.worldFirsts), lastKillAt: str(g.lastKillAt) }] : []; }),
-    firsts: arr(data.firsts).flatMap((raw) => { const f = obj(raw); return f && str(f.boss) && str(f.guild) ? [{ instance: str(f.instance) ?? "", boss: str(f.boss)!, difficulty: str(f.difficulty), guild: str(f.guild)!, killedAt: str(f.killedAt) }] : []; })
+    firsts: arr(data.firsts).flatMap((raw) => { const f = obj(raw); return f && str(f.boss) && str(f.guild) ? [{ instance: str(f.instance) ?? "", boss: str(f.boss)!, difficulty: str(f.difficulty), guild: str(f.guild)!, slug: str(f.slug), killedAt: str(f.killedAt) }] : []; }),
+    raids: arr(data.raids).flatMap((raw) => {
+      const r = obj(raw);
+      if (!r || !str(r.instance)) return [];
+      return [{
+        instanceId: num(r.instanceId), instance: str(r.instance)!, knownBosses: num(r.knownBosses),
+        guilds: arr(r.guilds).flatMap((entry) => { const g = obj(entry); return g && str(g.name) ? [{ name: str(g.name)!, slug: str(g.slug), bosses: num(g.bosses),
+          kills: arr(g.kills).flatMap((line) => { const k = obj(line); return k && str(k.boss) ? [{ boss: str(k.boss)!, killedAt: str(k.killedAt), durationSec: num(k.durationSec) || null }] : []; }) }] : []; })
+      }];
+    })
   };
 }
 export const fetchRaids = async (origin: string): Promise<RaidBoard> => parseRaids(await getJson(`${origin}/leaderboards/raids.json`));

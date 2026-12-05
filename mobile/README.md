@@ -23,6 +23,17 @@ bot, addon and Windows companion version). Store identifiers are
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
+**Audit follow-up** (3 December audit; JavaScript only, **not published yet**: it can reach 0.8.0 as an update):
+
+- **Two Android channels**: "Raids & reminders" (`raids`, unchanged id) and the louder "Calls for help" (`help`). The app says
+  `helpChannel: true` when it registers for push; the bot (migration `20270404090000_mobile_help_channel`, deploy it first or after,
+  either order works) sends help calls on `help` only to those phones. A phone that already had push on registers again by itself,
+  without a permission prompt.
+- **Pull-to-refresh fetches what is on screen**: Activity, Map, Crafting, My characters, promotion, badges and a character's page,
+  not only the guild hub. A tapped help push reloads a map that is already open.
+- **Tappable rows**: a guild on the raid board opens its raids (x of y bosses, kill dates, fight lengths) and its public roster;
+  a call for help on the Map shows its pin. Boss names stay English.
+
 **0.8.0 update on Play** (4 December 2026, over the air, no store build): the raid alerts below, the first-run fixes, the 320x50
 banner with its 16 dp gap and the phone privacy text about supporters (the app does not read the supporter mark yet, so supporters
 still see the banner in the app; nothing in the app sells anything). EAS update group `ea1c9edf-afa9-4ded-bcc9-c3b4450626fc`

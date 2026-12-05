@@ -5,7 +5,7 @@ import { parseCrafting, professionLabel, sampleCrafting, type CraftableItem, typ
 import { errorText } from "../errors";
 import type { Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
-import { Card, EmptyState, colors } from "../ui";
+import { Card, EmptyState, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 
 // Guild tab, Crafting part (phone app 0.6.0): search who in the guild can make an item, ask for it, see my open requests.
@@ -79,6 +79,18 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
     }, query ? 400 : 0);
     return () => clearTimeout(timer);
   }, [session, query, lang, reload]);
+
+  useOnPull(async () => {
+    if (!session) return;
+    const request = ++latest.current;
+    try {
+      const body = await new GuildedClient(session.apiOrigin, session.companionCredential).crafting(session.guildDiscordId, query.trim());
+      if (request === latest.current) { setData(parseCrafting(body)); setError(null); }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) await clearSession();
+      if (request === latest.current) setError(errorText(e, lang, w("failed", lang)));
+    } finally { if (request === latest.current) setLoading(false); }
+  });
 
   const typed = query.trim().length;
   return <>

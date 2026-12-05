@@ -1,5 +1,5 @@
 import { errorText } from "../errors";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View, type LayoutChangeEvent } from "react-native";
 import { ApiError, GuildedClient } from "../api";
 import {
@@ -8,7 +8,7 @@ import {
 } from "../guildMap";
 import { classLabel, type Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
-import { Card, EmptyState, RetryCard, Row, SegmentedTabs, colors as theme } from "../ui";
+import { Card, EmptyState, RetryCard, Row, SegmentedTabs, colors as theme, useOnPull } from "../ui";
 
 // Track M items 3 and 4: guildmate dots, the last-seen heat map and help pins on one plain grid.
 // The map art is our own: a grid with zone names placed where the guild has been. No game map images.
@@ -41,8 +41,8 @@ const words = {
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 
-/** The map tab. `session` null shows the sample map and a switch that changes nothing. */
-export function MapScreen({ lang, session }: { lang: Lang; session: Session | null }) {
+/** The map tab. `session` null shows the sample map and a switch that changes nothing. `reloadKey`: a tapped help push, so reload. */
+export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; session: Session | null; reloadKey?: number }) {
   const [map, setMap] = useState<GuildMap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -52,18 +52,22 @@ export function MapScreen({ lang, session }: { lang: Lang; session: Session | nu
   const [width, setWidth] = useState(0);
   const now = Date.now();
 
-  useEffect(() => {
-    let active = true;
+  // The newest request wins: a slow older answer never replaces a newer map.
+  const latest = useRef(0);
+  const load = useCallback(async () => {
+    const request = ++latest.current;
     setError(null);
-    if (!session) { setMap(sampleGuildMap()); return () => { active = false; }; }
-    new GuildedClient(session.apiOrigin, session.companionCredential).guildMap(session.guildDiscordId)
-      .then((data) => { if (active) setMap(data); })
-      .catch(async (e: unknown) => {
-        if (e instanceof ApiError && e.status === 401) await clearSession();
-        if (active) setError(errorText(e, lang, w("failed", lang)));
-      });
-    return () => { active = false; };
-  }, [session, lang, attempt]);
+    if (!session) { setMap(sampleGuildMap()); return; }
+    try {
+      const data = await new GuildedClient(session.apiOrigin, session.companionCredential).guildMap(session.guildDiscordId);
+      if (request === latest.current) setMap(data);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) await clearSession();
+      if (request === latest.current) setError(errorText(e, lang, w("failed", lang)));
+    }
+  }, [session, lang]);
+  useEffect(() => { void load(); return () => { latest.current++; }; }, [load, attempt, reloadKey]);
+  useOnPull(load);
 
   const tabs = useMemo(() => map ? continentTabs(map) : [], [map]);
   const shown = continent !== null && tabs.some((tab) => tab.id === continent) ? continent : tabs[0]?.id ?? null;
@@ -132,6 +136,7 @@ export function MapScreen({ lang, session }: { lang: Lang; session: Session | nu
       <Card>
         <Text style={styles.subheading}>{w("calls", lang)}</Text>
         {map.calls.length ? map.calls.map((pin) => <Row key={pinKey(pin)}
+          {...(pin.continentId !== null && pin.cx !== null ? { onPress: () => { setContinent(pin.continentId); setPicked(pinKey(pin)); } } : {})}
           name={`${pin.name}${pin.mine ? ` (${w("you", lang)})` : ""} · ${[pin.zone, pin.subzone].filter(Boolean).join(", ")}`}
           sub={pin.attackers.length ? `${w("attackers", lang)}: ${attackersLine(pin)}` : null}
           trailing={<Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)

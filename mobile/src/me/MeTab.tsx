@@ -46,7 +46,7 @@ export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => 
     {clashParts ? <clashParts.ClashTeaser lang={lang} onOpen={() => setClash(true)} /> : null}
     <Settings guild={guild} onOpen={setInfo} />
   </Screen>;
-  if (page && session && !preview) return <Screen><CharacterPage lang={lang} origin={session.apiOrigin} name={page.name} className={page.className} level={page.level} onBack={() => setPage(null)} /></Screen>;
+  if (page && session && !preview) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={session.apiOrigin} name={page.name} className={page.className} level={page.level} onBack={() => setPage(null)} /></Screen>;
   const characters = hub?.characters ?? [];
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <Screen onRefresh={guild.refresh}>

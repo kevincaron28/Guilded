@@ -74,6 +74,8 @@ export function useGuild(defaultOrigin: string) {
   const previewRef = useRef(false);
   previewRef.current = preview;
   const inFlight = useRef(false);
+  // Counts the member's own push switches, so a background re-registration never undoes one made meanwhile.
+  const pushChanges = useRef(0);
   sessionRef.current = session;
 
   useEffect(() => {
@@ -126,7 +128,15 @@ export function useGuild(defaultOrigin: string) {
       setLoading(false);
       return;
     }
-    void client.deviceState(current.guildDiscordId).then((state) => { setRemoteOn(state.enabled); setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges }); }).catch(() => {});
+    const pushAtStart = pushChanges.current;
+    void client.deviceState(current.guildDiscordId).then(async (state) => {
+      setRemoteOn(state.enabled);
+      setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges });
+      // Push was turned on before calls for help had their own channel: register again, without any prompt.
+      if (!state.needsHelpChannel) return;
+      const token = await pushToken(true);
+      if (pushChanges.current === pushAtStart) await client.device(current.guildDiscordId, true, lang, token);
+    }).catch(() => {});
     // A server without the route (older bot) leaves the buttons off; a failed read keeps the answers already shown.
     void client.mySignups(current.guildDiscordId).then((body) => { setAnswers(parseSignups(body)); setAnswersRead(true); }).catch(() => {});
     const now = Date.now();
@@ -215,6 +225,7 @@ export function useGuild(defaultOrigin: string) {
   const togglePush = async () => {
     if (!session || session.personal || preview || pushBusy) return;
     setPushBusy(true); setPushNotice(null); setPushNeedsSettings(false);
+    pushChanges.current++;
     try {
       const token = remoteOn ? undefined : await pushToken();
       await new GuildedClient(session.apiOrigin, session.companionCredential).device(session.guildDiscordId, !remoteOn, lang, token);

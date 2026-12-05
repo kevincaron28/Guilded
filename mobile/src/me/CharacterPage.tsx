@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { cacheKey } from "../cache";
 import { classLabel, formatWhen, t, type Lang } from "../i18n";
-import { Card, ClassName, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, StatTile, colors } from "../ui";
+import { Card, ClassName, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, StatTile, colors, useOnPull } from "../ui";
 import { common } from "../ui/common";
 import { useBack } from "../useBack";
 import { useCachedResource } from "../useCachedResource";
@@ -38,6 +38,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack }: 
     const [standing, duels] = await Promise.all([fetchStanding(origin, name, lang), fetchDuelRecord(origin, name, lang)]);
     return { standing, duels };
   }, isNumbers);
+  useOnPull(feed.reload);
   const data = feed.data;
   return <>
     <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={w("back", lang)} style={[common.textButton, { flexDirection: "row", alignItems: "center", gap: 8 }]}>

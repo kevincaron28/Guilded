@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mergeStandaloneDatabases, parseSavedFiles, readSavedExport, readSavedIdentity, watchedSavedFiles } from "../companion/addon-files.mjs";
 import { deviceUploadBody } from "../companion/device-sync.mjs";
-import { duelsMarkerPath, writeDuelsMarker } from "../companion/device-receipts.mjs";
+import { duelsMarkerPath, parseDuelChallenge, readDeviceReceipts, writeDeviceReceipts, writeDuelsMarker } from "../companion/device-receipts.mjs";
+import { createEngine } from "../companion/engine.mjs";
 import { checkInstalledAddon } from "../companion/addon-install.mjs";
 import { readCarryReceipts, writeCarryReceipts } from "../companion/carry.mjs";
 import { newLuaSession, type LuaSession } from "./lua/harness.js";
@@ -160,5 +161,79 @@ describe("Guilded Duels beside the other addons", () => {
     expect(merged.character.name).toBe("New");
     // The newer file's character had no guild: the older file's guild key does not leak in.
     expect(merged.guildKey).toBeUndefined();
+  });
+});
+
+// (5 December 2026) The bot holds an unsigned PC's duel without the challenge it handed out with the last upload. The challenge reached
+// the addon only through Guilded's Standings.lua, which a PC with Guilded Duels alone never loads: its duels were held for good.
+describe("the duel challenge reaches Guilded Duels without Guilded", () => {
+  const CHALLENGE = "0123456789abcdef0123456789abcdef";
+  const KEY = "k".repeat(43);
+
+  /** The real Guilded Duels with `companionLua` as its Companion.lua: the nonce on the record of a duel with an outsider. */
+  function nonceAfterDuel(companionLua: string): string {
+    lua = newLuaSession();
+    lua.run(`NS = {}; GuildedDB = nil; GuildedDuelsDB = nil; GuildedCompanion = nil; TEST_ADDON_NAME = "GuildedDuels"
+      C_AddOns = { IsAddOnLoaded = function(name) return name == "GuildedDuels" end }
+      function GetServerTime() return ${CLOCK} end
+      DUEL_WINNER_KNOCKOUT = "%1$s has defeated %2$s in a duel"
+      ROSTER = { { "Tester-TestRealm", 60, "WARRIOR" } }
+      function GetNumGuildMembers() return #ROSTER end
+      function GetGuildRosterInfo(i) local r = ROSTER[i]; return r[1], "Member", 4, r[2], r[3], "Zone", "", "", true, 0, r[3] end`);
+    for (const file of tocFiles()) {
+      const source = file === "Companion.lua" ? companionLua : readFileSync(new URL(`../addon/GuildedDuels/${file}`, import.meta.url), "utf8");
+      lua.run(`loadaddon("GuildedDuels", [=====[${source}]=====], NS)`);
+    }
+    lua.run(`TEST_ADDON_NAME = nil; fire_event("PLAYER_LOGIN"); NS.comm.send = function() return true end
+      fire_event("CHAT_MSG_SYSTEM", "Zed has defeated Tester in a duel")`);
+    const nonce = lua.run(`local _, r = next(GuildedDuelsDB.duels.external or {}); return tostring(r and r.nonce)`);
+    lua.close(); lua = undefined;
+    return nonce;
+  }
+
+  it("an unsigned upload writes the challenge into GuildedDuels/Companion.lua, and the addon's next duel carries it", async () => {
+    const { duelsFile, addons } = layout({ duels: duelsSaved() });
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
+      if (!String(url).endsWith("/api/v1/device/uploads")) return Response.json({ error: "unexpected" }, { status: 500 });
+      return Response.json({ status: "synced", server: { discordId: "1", name: "Quebec Gold" }, guild: { name: "Test Guild", realm: "TestRealm" }, characters: 1, duelChallenge: CHALLENGE });
+    }));
+    const engine = createEngine({ watchFile: duelsFile, uploadUrl: "https://bot.test/api/v1/addon-imports", device: true, deviceSecret: KEY }, { onLog: () => undefined });
+    try {
+      expect(await engine.start()).toBe(true);
+      await vi.waitFor(() => expect(existsSync(duelsMarkerPath(addons)) && readFileSync(duelsMarkerPath(addons), "utf8")).toContain(CHALLENGE), { timeout: 10_000 });
+    } finally { await engine.stop(); vi.unstubAllGlobals(); }
+    const marker = readFileSync(duelsMarkerPath(addons), "utf8");
+    expect(marker).toMatch(/^GuildedCompanionFeatures = \{/m);
+    expect(marker).toContain(`GuildedCompanion = GuildedCompanion or { mode = "device", duelChallenge = "${CHALLENGE}", duelChallengeAt = `);
+    // No Guilded folder was made for it.
+    expect(existsSync(join(addons, "Guilded"))).toBe(false);
+    expect(nonceAfterDuel(marker)).toBe(CHALLENGE);
+  });
+
+  it("keeps the challenge across a restart with no Guilded folder (the first write of a start has no bot answer)", async () => {
+    const { duelsFile, addons } = layout({ duels: "" });
+    const config = { watchFile: duelsFile };
+    await writeDeviceReceipts(config, { duelChallenge: CHALLENGE }, undefined, new Date(CLOCK * 1000));
+    expect((await readDeviceReceipts(config)).duelChallenge).toEqual({ nonce: CHALLENGE, at: CLOCK });
+    await writeDeviceReceipts(config, null, undefined, new Date(CLOCK * 1000 + 3_600_000));
+    expect(readFileSync(duelsMarkerPath(addons), "utf8")).toContain(`duelChallenge = "${CHALLENGE}", duelChallengeAt = ${CLOCK}`);
+  });
+
+  it("beside Guilded Dungeons, its Accepted.lua (loaded first) carries the challenge too", async () => {
+    const { duelsFile, addons } = layout({ duels: "" }, ["GuildedDungeons", "GuildedDuels"]);
+    await writeDeviceReceipts({ watchFile: duelsFile }, { duelChallenge: CHALLENGE, acceptedRunRefs: ["run-1"] }, undefined, new Date(CLOCK * 1000));
+    const accepted = readFileSync(join(addons, "GuildedDungeons", "Accepted.lua"), "utf8");
+    expect(accepted).toContain(`GuildedCompanion = GuildedCompanion or { mode = "device", updatedAt = "${new Date(CLOCK * 1000).toISOString()}", duelChallenge = "${CHALLENGE}", duelChallengeAt = ${CLOCK} }`);
+    expect(parseDuelChallenge(accepted)).toEqual({ nonce: CHALLENGE, at: CLOCK });
+    expect(nonceAfterDuel(accepted)).toBe(CHALLENGE);
+  });
+
+  it("a signed-in companion's marker carries no device line (the addon only takes a device's challenge)", async () => {
+    const { addons } = layout({});
+    await writeDuelsMarker(addons, undefined, new Date(CLOCK * 1000), { device: true, duelChallenge: { nonce: CHALLENGE, at: CLOCK } });
+    expect(readFileSync(duelsMarkerPath(addons), "utf8")).toContain("GuildedCompanion = GuildedCompanion or");
+    expect((await writeDuelsMarker(addons, undefined, new Date(CLOCK * 1000)))?.unchanged).toBe(false);
+    expect(readFileSync(duelsMarkerPath(addons), "utf8")).not.toContain("GuildedCompanion =");
+    expect(nonceAfterDuel(readFileSync(duelsMarkerPath(addons), "utf8"))).toBe("nil");
   });
 });

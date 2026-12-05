@@ -284,6 +284,8 @@ local FR = {
   -- 8.5 Track K: guildmate relay (Modules/GuildRelay.lua)
   -- 8.5: Forever full names
   -- Companion download window (9.0.1)
+  ["Get the Windows companion"] = "Obtenir le compagnon Windows",
+  ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "Le jeu ne peut pas ouvrir de pages web. Appuie sur Ctrl+C pour copier le lien, puis colle-le (Ctrl+V) dans ton navigateur.",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notes",
   ["GRM archive"] = "Archive GRM",
@@ -754,6 +756,8 @@ local DE = {
   ["Copy with Ctrl+C, then paste in chat"] = "Mit Strg+C kopieren, dann im Chat einf\195\188gen",  ["Type %s to invite them."] = "Tippe %s, um den Spieler einzuladen.",
   ["The game would not send the invite. Invite them by hand."] = "Das Spiel hat die Einladung nicht gesendet. Lade den Spieler von Hand ein.",
   -- Companion download window (9.0.1)
+  ["Get the Windows companion"] = "Windows-Begleiter holen",
+  ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "Das Spiel kann keine Webseiten \195\182ffnen. Dr\195\188cke Strg+C, um den Link zu kopieren, und f\195\188ge ihn (Strg+V) in deinem Browser ein.",
   ["rank %s to the next rank up (linked to Discord)"] = "Rang %s zum n\195\164chsth\195\182heren Rang (mit Discord verkn\195\188pft)",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notizen",
@@ -829,7 +833,7 @@ local DE = {
   ["registers"] = "registriert sich",
   ["does not register"] = "registriert sich nicht",
   ["Sync with Discord in 3 steps (Windows only):"] = "In 3 Schritten mit Discord synchronisieren (nur Windows):",
-  ["1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."] = "1) Herunterladen: Link kopieren oder im Microsoft Store nach \"Guild Sync Companion\" suchen.",
+  ["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Hol ihn dir im Microsoft Store (suche \"Guild Sync Companion\") oder kopiere den Download-Link.",
   ["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Installer ausf\195\188hren. Er findet WoW und den Discord-Server deiner Gilde von selbst.",
   ["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) Offen lassen (startet mit Windows). Die Anmeldung mit Discord ist optional.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Befehle: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto",
@@ -873,6 +877,7 @@ local DE = {
   ["A /ginvite line when someone whispers a phrase."] = "Eine /ginvite-Zeile, wenn jemand eine bestimmte Phrase fl\195\188stert.",
   ["A dungeon score per player from recorded runs, on tooltips."] = "Eine Dungeon-Wertung pro Spieler aus aufgezeichneten Durchl\195\164ufen, in den Tooltips.",
   ["BiS / upgrade / off-spec answers for loot council guilds."] = "Antworten BiS / Verbesserung / Zweitskillung f\195\188r Gilden mit Loot-Rat.",
+  ["Companion"] = "Companion",
   ["Copy this guild's saved data as one code."] = "Kopiert die gespeicherten Daten dieser Gilde als einen Code.",
   ["Duel results between guildmates and a leaderboard."] = "Duellergebnisse zwischen Gildenmitgliedern und eine Rangliste.",
   ["Dungeon run tracking and points."] = "Aufzeichnung von Dungeon-Durchl\195\164ufen und Punkte.",
@@ -970,6 +975,13 @@ local DE = {
   ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelle, die auf einen Companion warten: %d (%d an einen Spieler in der N\195\164he \195\188bergeben, warten auf den Bot).",
   ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Befehle: /gduels (Fenster) | me | top | JJJJ-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Dies ist ein Test- oder Veteranenkonto: WoW l\195\164sst es keine Addon-Nachrichten senden, daher kann Guilded von diesem Konto nicht mit deiner Gilde synchronisieren.",
+  -- (5 Dec 2026) The companion guide of the standalone addons.
+  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Ein Guilded-Begleiter hat von diesem PC schon synchronisiert. Wenn er angehalten hat, starte ihn neu (oder installiere ihn neu):",
+  ["Microsoft Store (recommended)"] = "Microsoft Store (empfohlen)",
+  ["Or download it from the website"] = "Oder lade ihn von der Webseite herunter",
+  ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Deine Dungeonl\195\164ufe k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Ranglisten z\195\164hlen: tippe /gdungeons companion.",
+  ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Deine Duelle k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Duellranglisten z\195\164hlen: tippe /gduels companion.",
+  ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "So bekommst du den kostenlosen Guild Sync Companion, der deine Dungeonl\195\164ufe an die Guilded-Ranglisten sendet.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -1402,6 +1414,8 @@ local ES = {
   ["Copy with Ctrl+C, then paste in chat"] = "Copia con Ctrl+C y pega en el chat",  ["Type %s to invite them."] = "Escribe %s para invitarlo.",
   ["The game would not send the invite. Invite them by hand."] = "El juego no envi\195\179 la invitaci\195\179n. Invita al jugador a mano.",
   -- Companion download window (9.0.1)
+  ["Get the Windows companion"] = "Obtener el acompa\195\177ante de Windows",
+  ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "El juego no puede abrir p\195\161ginas web. Pulsa Ctrl+C para copiar el enlace y p\195\169galo (Ctrl+V) en tu navegador.",
   ["rank %s to the next rank up (linked to Discord)"] = "del rango %s al siguiente rango (vinculado a Discord)",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notas",
@@ -1477,7 +1491,7 @@ local ES = {
   ["registers"] = "se registra",
   ["does not register"] = "no se registra",
   ["Sync with Discord in 3 steps (Windows only):"] = "Sincroniza con Discord en 3 pasos (solo Windows):",
-  ["1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."] = "1) Desc\195\161rgalo: copia el enlace o busca \"Guild Sync Companion\" en la Microsoft Store.",
+  ["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Cons\195\173guelo en la Microsoft Store (busca \"Guild Sync Companion\") o copia el enlace de descarga.",
   ["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Ejecuta el instalador. Encuentra WoW y el servidor de Discord de tu hermandad por s\195\173 solo.",
   ["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) D\195\169jalo abierto (arranca con Windows). Iniciar sesi\195\179n con Discord es opcional.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto",
@@ -1521,6 +1535,7 @@ local ES = {
   ["A /ginvite line when someone whispers a phrase."] = "Una l\195\173nea /ginvite cuando alguien susurra una frase.",
   ["A dungeon score per player from recorded runs, on tooltips."] = "Una puntuaci\195\179n de mazmorra por jugador seg\195\186n las partidas registradas, en las descripciones emergentes.",
   ["BiS / upgrade / off-spec answers for loot council guilds."] = "Respuestas BiS / mejora / secundaria para hermandades con consejo de bot\195\173n.",
+  ["Companion"] = "Acompa\195\177ante",
   ["Copy this guild's saved data as one code."] = "Copia los datos guardados de esta hermandad como un solo c\195\179digo.",
   ["Duel results between guildmates and a leaderboard."] = "Resultados de duelos entre miembros de la hermandad y una clasificaci\195\179n.",
   ["Dungeon run tracking and points."] = "Seguimiento de partidas de mazmorra y puntos.",
@@ -1618,6 +1633,13 @@ local ES = {
   ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelos esperando un companion: %d (%d entregados a un jugador cercano, esperando al bot).",
   ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Comandos: /gduels (ventana) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Esta es una cuenta de prueba o veterana: WoW no le permite enviar mensajes de addon, as\195\173 que Guilded no puede sincronizar con tu hermandad desde ella.",
+  -- (5 Dec 2026) The companion guide of the standalone addons.
+  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un acompa\195\177ante de Guilded ya sincroniz\195\179 desde este PC. Si se detuvo, in\195\173cialo de nuevo (o vuelve a instalarlo):",
+  ["Microsoft Store (recommended)"] = "Microsoft Store (recomendado)",
+  ["Or download it from the website"] = "O desc\195\161rgalo desde el sitio web",
+  ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tus mazmorras pueden contar en las clasificaciones de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gdungeons companion.",
+  ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tus duelos pueden contar en las clasificaciones de duelos de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gduels companion.",
+  ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "C\195\179mo conseguir el Guild Sync Companion gratuito, que env\195\173a tus mazmorras a las clasificaciones de Guilded.",
 }
 -- END ES
 
@@ -1672,6 +1694,7 @@ FR["the achievement probe finished its job."] = "la sonde des succ\195\168s a te
 FR["A /ginvite line when someone whispers a phrase."] = "Une ligne /ginvite quand quelqu'un chuchote une phrase."
 FR["A dungeon score per player from recorded runs, on tooltips."] = "Un score de donjon par joueur, calcul\195\169 sur les donjons enregistr\195\169s, dans les infobulles."
 FR["BiS / upgrade / off-spec answers for loot council guilds."] = "R\195\169ponses BiS / am\195\169lioration / hors-sp\195\169 pour les guildes \195\160 conseil de butin."
+FR["Companion"] = "Compagnon"
 FR["Copy this guild's saved data as one code."] = "Copie les donn\195\169es enregistr\195\169es de cette guilde en un seul code."
 FR["Duel results between guildmates and a leaderboard."] = "R\195\169sultats des duels entre membres de la guilde et classement."
 FR["Dungeon run tracking and points."] = "Suivi des donjons et points."
@@ -1982,7 +2005,7 @@ FR["does not register"] = "ne s'enregistre pas"
 
 -- Companion in three steps (9.1: Util.lua companionSteps, Home page, /guilded companion)
 FR["Sync with Discord in 3 steps (Windows only):"] = "Synchroniser avec Discord en 3 \195\169tapes (Windows seulement) :"
-FR["1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."] = "1) T\195\169l\195\169charge-le : copie le lien, ou cherche \"Guild Sync Companion\" dans le Microsoft Store."
+FR["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Prends-le dans le Microsoft Store (cherche \"Guild Sync Companion\") ou copie le lien de t\195\169l\195\169chargement."
 FR["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Lance l'installateur. Il trouve WoW et le serveur Discord de ta guilde tout seul."
 FR["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) Laisse-le ouvert (il d\195\169marre avec Windows). La connexion avec Discord est facultative."
 FR["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"
@@ -2114,3 +2137,10 @@ FR["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on
 -- (2 Dec 2026) New members in the Alt rank, in the Ready to promote window.
 -- (9.5.11) Calls for help that were not sent, the trial account notice, a backup too large to restore.
 FR["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "C'est un compte d'essai ou v\195\169t\195\169ran : WoW ne le laisse pas envoyer de messages d'addon, donc Guilded ne peut pas synchroniser avec ta guilde depuis ce compte."
+-- (5 Dec 2026) The companion guide of the standalone addons (GuildedDungeons/Shim.lua): window, first-run line, button.
+FR["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un companion Guilded a d\195\169j\195\160 synchronis\195\169 depuis ce PC. S'il s'est arr\195\170t\195\169, relance-le (ou r\195\169installe-le) :"
+FR["Microsoft Store (recommended)"] = "Microsoft Store (recommand\195\169)"
+FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le site web"
+FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."
+FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
+FR["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "Comment obtenir le Guild Sync Companion gratuit, qui envoie tes donjons aux classements Guilded."

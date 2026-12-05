@@ -16,6 +16,9 @@ import { CONSENT_SCRIPT } from "../worker/consent-script.mjs";
 import { ADS_TXT } from "../worker/ads.mjs";
 
 const guides = ["PRIVACY", "HOSTED_PILOT", "SUPPORT_GUILDED", "OWNER_WALKTHROUGH", "QUICK_START", "MEMBER_INSTALL", "DUNGEONS_GUIDE", "EPGP_GUIDE", "GUILD_OWNER_SETUP", "DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START"];
+// Self-hosting, setup-prompt and automation notes: still built so existing links work, but kept out of search
+// (noindex) and out of the sitemap, which lists only member-facing pages (audit 3 Dec 2026).
+const UNLISTED_GUIDES = new Set(["DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START"]);
 // The public address written into canonical links, the sitemap and robots.txt (docs/plans/GUILDEDWOW_DOMAIN.md).
 // guildedwow.com is the main site (12 November 2026). SITE_ORIGIN (https only) overrides it; rollback = revert that PR.
 const OLD_ORIGIN = "https://guilded.kcaron.top";
@@ -62,11 +65,12 @@ const startEditions = french => {
 };
 const renderVersions = content => content.replaceAll("{{GUILDED_VERSION}}", version).replaceAll("{{GUILDED_CURSEFORGE_VERSION}}", publishedGuilded.curseforge.version)
   .replaceAll("{{COMPANION_DIRECT_URL}}", publishedGuilded.companionDirect.siteUrl ?? publishedGuilded.companionDirect.url).replaceAll("{{COMPANION_DIRECT_VERSION}}", publishedGuilded.companionDirect.version).replaceAll("{{COMPANION_DIRECT_SHA256}}", publishedGuilded.companionDirect.sha256);
-// The Android app comes from Google Play only: Google's own badge (served by Google, unaltered) linking to the listing.
+// The Android app comes from Google Play only: Google's own badge (unaltered, a copy in site/images/play so no request
+// reaches Google before consent) linking to the listing.
 // While releases.json says stage "testing", a line under it links to the closed test; "production" removes that line.
 const playBadge = french => {
   const { stage, storeUrl, testingUrl } = publishedMobile.android;
-  const image = `https://play.google.com/intl/en_us/badges/static/images/badges/${french ? "fr-ca" : "en"}_badge_web_generic.png`;
+  const image = `/images/play/${french ? "fr-ca" : "en"}_badge_web_generic.png`;
   const testing = stage === "testing" ? `<p class="small play-testing">${french ? "En test : " : "In testing: "}<a href="${testingUrl}">${french ? "rejoindre le test" : "join the test"}</a></p>` : "";
   const legal = french ? "Google Play et le logo Google Play sont des marques de commerce de Google LLC." : "Google Play and the Google Play logo are trademarks of Google LLC.";
   return `<div class="play-download"><a class="play-badge" href="${storeUrl}"><img src="${image}" alt="${french ? "L’obtenir sur Google Play" : "Get it on Google Play"}" width="194" height="75" loading="lazy"></a>${testing}<p class="small play-legal">${legal}</p></div>`;
@@ -102,6 +106,7 @@ cpSync("site/images/cards", `${out}/images/cards`, { recursive: true });
 cpSync("site/images/addon", `${out}/images/addon`, { recursive: true });
 cpSync("site/images/discord", `${out}/images/discord`, { recursive: true });
 cpSync("site/images/phone", `${out}/images/phone`, { recursive: true });
+cpSync("site/images/play", `${out}/images/play`, { recursive: true });
 cpSync("site/images/hero", `${out}/images/hero`, { recursive: true });
 // Painted website pictures (banner, tiles, section headers, medals): site/images/web.
 cpSync("site/images/web", `${out}/images/web`, { recursive: true });
@@ -172,7 +177,7 @@ for (const source of sources) {
   });
   if (source === "docs/AUTOMATION_QUICK_START.md") body = body.replace('id="français"', 'id="fr"');
   if (source === "docs/QUICK_START.md") body = body.replace('<section id="fr"', '</div><section data-language-copy="fr" id="fr"').replace(/^/, '<div data-language-copy="en">');
-  writeFileSync(`${out}/${source.replace(/\.md$/, ".html")}`, rootAssets(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111312"><title>${escape(title)} · Guilded</title><meta name="description" content="${description}"><link rel="canonical" href="${canonical}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${description}"><meta property="og:type" content="article"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin}/images/social/guilded-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="../favicon.png" type="image/png"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><link rel="stylesheet" href="../design-tokens.css"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../atelier.css"><script src="../site.js" defer></script><script src="../language.js" type="module"></script></head><body class="site-page docs-page"><a class="skip" href="#main">Skip to content</a>${siteHeader('../', false, 'guides', true)}<main class="guide" id="main" tabindex="-1">${guideHeader('../')}${relatedGuides}${body}</main><footer class="site-footer">${siteFooterCols('../', { bilingual: true })}<div class="footer-bottom"><a href="../index.html">← Back to Guilded</a><a href="https://ko-fi.com/wowguilded">Buy me a coffee ↗</a><span>Installation and setup guides · Check each store's listed release</span></div></footer></body></html>`, `/${source.replace(/\.md$/, ".html")}`));
+  writeFileSync(`${out}/${source.replace(/\.md$/, ".html")}`, rootAssets(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111312"><title>${escape(title)} · Guilded</title><meta name="description" content="${description}">${UNLISTED_GUIDES.has(source.slice(5, -3)) ? '<meta name="robots" content="noindex,follow">' : ""}<link rel="canonical" href="${canonical}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${description}"><meta property="og:type" content="article"><meta property="og:url" content="${canonical}"><meta property="og:image" content="${origin}/images/social/guilded-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="../favicon.png" type="image/png"><link rel="apple-touch-icon" href="../apple-touch-icon.png"><link rel="stylesheet" href="../design-tokens.css"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../atelier.css"><script src="../site.js" defer></script><script src="../language.js" type="module"></script></head><body class="site-page docs-page"><a class="skip" href="#main">Skip to content</a>${siteHeader('../', false, 'guides', true)}<main class="guide" id="main" tabindex="-1">${guideHeader('../')}${relatedGuides}${body}</main><footer class="site-footer">${siteFooterCols('../', { bilingual: true })}<div class="footer-bottom"><a href="../index.html">← Back to Guilded</a><a href="https://ko-fi.com/wowguilded">Buy me a coffee ↗</a><span>Installation and setup guides · Check each store's listed release</span></div></footer></body></html>`, `/${source.replace(/\.md$/, ".html")}`));
 }
 // Public content is explicitly curated; never import guild/database data here.
 
@@ -189,8 +194,10 @@ const isRedirected = path => Object.hasOwn(GUIDE_REDIRECTS, path) || Object.hasO
 // hreflang pointing at the pair (src/services/web-layout.ts), so both are valid sitemap entries.
 // Source file of each static sitemap URL, for its lastmod (a page's markdown).
 const pageSources = new Map();
-const BOT_SECTION_PAGES = ["leaderboards/", "leaderboards/guilds/", "leaderboards/scoring/", "leaderboards/raids/", "leaderboards/duels/", "leaderboards/pvp/", "leaderboards/levels/", "recruitment/", "recruitment/guilds/", "players/"];
-const publicUrls = ["/", ...guides.map(name => `/docs/${name}`), ...EDITION_SECTIONS.flatMap(({ slug }) => BOT_SECTION_PAGES.flatMap(page => [`/${slug}/${page}`, `/fr/${slug}/${page}`]))].filter(path => !isRedirected(path));
+// Single players and runs are in the bot's own sitemap (/leaderboards/sitemap.xml); a dungeon's ranking is the board with
+// ?dungeon=, whose canonical is the board itself, so it is not listed apart.
+const BOT_SECTION_PAGES = ["leaderboards/", "leaderboards/dungeons/", "leaderboards/characters/", "leaderboards/guilds/", "leaderboards/scoring/", "leaderboards/raids/", "leaderboards/duels/", "leaderboards/pvp/", "leaderboards/levels/", "recruitment/", "recruitment/guilds/", "players/"];
+const publicUrls = ["/", ...guides.filter(name => !UNLISTED_GUIDES.has(name)).map(name => `/docs/${name}`), ...EDITION_SECTIONS.flatMap(({ slug }) => BOT_SECTION_PAGES.flatMap(page => [`/${slug}/${page}`, `/fr/${slug}/${page}`]))].filter(path => !isRedirected(path));
 for (const page of pages) {
   const prefix = "../".repeat(page.path.split("/").filter(Boolean).length);
   const french = page.lang === "fr";

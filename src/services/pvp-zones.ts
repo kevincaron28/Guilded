@@ -42,6 +42,11 @@ const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const BY_NAME = new Map(PVP_ZONES.flatMap((zone) => [[fold(zone.en), zone], [fold(zone.fr), zone]] as const));
 
 export const zoneById = (id: number | null | undefined): PvpZone | null => (id === null || id === undefined ? null : BY_ID.get(id) ?? null);
+/** A zone's English and French names by map id: the zone table, then the off-map table, else "Unknown zone (id)", never a bare "Map id". */
+export const zoneNamesById = (id: number): { en: string; fr: string } => {
+  const known = zoneById(id) ?? OFF_MAP_ZONES[id];
+  return known ? { en: known.en, fr: known.fr } : { en: `Unknown zone (${id})`, fr: `Zone inconnue (${id})` };
+};
 /** A zone from the text a game client sent (English or French), or null. */
 export const zoneByName = (name: string): PvpZone | null => BY_NAME.get(fold(name)) ?? null;
 /** The zone of a call: its map id when the catalogue knows it, else its name. */

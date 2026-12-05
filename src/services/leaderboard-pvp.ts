@@ -6,7 +6,7 @@ import { killDeathRatio, weekKeyOf, weekRange } from "./world-pvp.js";
 import { reportedFaces } from "./device-member.js";
 import { escapeHtml, link, options, type Lang } from "./web-layout.js";
 import { emptyBox, strip, type PodiumEntry } from "./leaderboard-hub.js";
-import { foldZoneName, OFF_MAP_ZONES, PVP_ZONES, zoneById, zoneOf, type Continent, type PvpZone } from "./pvp-zones.js";
+import { foldZoneName, PVP_ZONES, zoneById, zoneNamesById, zoneOf, type Continent, type PvpZone } from "./pvp-zones.js";
 import { CONTINENT_IMAGES, MAP_HEIGHT, MAP_WIDTH, ZONE_RECTS } from "./pvp-zone-rects.js";
 import { CONTINENT_LAND, ZONE_SHAPES } from "./pvp-zone-shapes.js";
 
@@ -97,7 +97,7 @@ export async function loadPvpData(database: PrismaClient, guildIds: readonly str
     return [...merged.values()];
   };
   const classOf = (memberId: string) => { const c = mainOf.get(memberId); return { className: c?.className ?? null, level: c?.level ?? null }; };
-  const zoneName = (mapId: number) => zoneById(mapId)?.en ?? OFF_MAP_ZONES[mapId]?.en ?? `Map ${mapId}`;
+  const zoneName = (mapId: number) => zoneNamesById(mapId).en;
   const activity = new Map<string, PvpZoneActivity>();
   for (const row of eventGroups) {
     const who = classOf(row.memberId), key = `${row.weekKey}|${row.mapId}|${row.guildId}|${who.className}|${who.level}`;
@@ -182,10 +182,10 @@ export interface ZoneStat {
 export function zoneStats(data: PvpData, f: PvpFilters, guildId: string | null = null): ZoneStat[] {
   const from = f.period === "week" ? weekRange(data.weekKey).from : null;
   const stats = new Map<string, ZoneStat & { by: Map<string, number> }>();
-  const slot = (zone: PvpZone | null, name: string) => {
+  const slot = (zone: PvpZone | null, name: string, fr = name) => {
     const key = zone ? `z${zone.id}` : `n${foldZoneName(name)}`;
     let stat = stats.get(key);
-    if (!stat) { stat = { key, zone, en: zone?.en ?? name, fr: zone?.fr ?? name, calls: 0, kills: 0, deaths: 0, heat: 0, guilds: [], dots: [], by: new Map() }; stats.set(key, stat); }
+    if (!stat) { stat = { key, zone, en: zone?.en ?? name, fr: zone?.fr ?? fr, calls: 0, kills: 0, deaths: 0, heat: 0, guilds: [], dots: [], by: new Map() }; stats.set(key, stat); }
     return stat;
   };
   for (const zone of PVP_ZONES) slot(zone, zone.en);
@@ -197,7 +197,9 @@ export function zoneStats(data: PvpData, f: PvpFilters, guildId: string | null =
   }
   for (const row of data.zoneActivity ?? []) {
     if ((guildId && row.guildId !== guildId) || (f.period === "week" && row.weekKey !== data.weekKey) || !matches({ className: row.className, level: row.level } as PvpPlayer, f)) continue;
-    const stat = slot(zoneOf(row.mapId, row.zone), row.zone);
+    // A zone outside the catalogue is named from its map id (the off-map table, else "Unknown zone (id)"), in both languages.
+    const names = row.mapId === null || row.mapId === undefined || zoneById(row.mapId) ? null : zoneNamesById(row.mapId);
+    const stat = slot(zoneOf(row.mapId, row.zone), names?.en ?? row.zone, names?.fr ?? row.zone);
     stat.kills += row.kills; stat.deaths += row.deaths;
     stat.by.set(row.guildId, (stat.by.get(row.guildId) ?? 0) + row.kills + row.deaths);
   }

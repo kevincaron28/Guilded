@@ -9,8 +9,9 @@ shows your record against each player and a card after each of your duels. No se
 - A duel is read from the game's own result line ("X has defeated Y in a duel"), in every client language.
   Duels between two guildmates go on the guild ladder; duels with anyone else are kept for the global ladder.
 - Get your duels onto the Discord and website duel ladders in 3 steps (`/gduels companion` shows them in game):
-  1. Download the free Guilded Companion (Windows only): search "Guild Sync Companion" in the Microsoft Store, or
-     https://guildedwow.com/companion/
+  1. Get the free Guild Sync Companion (Windows only) from the Microsoft Store:
+     https://apps.microsoft.com/detail/9N680XX3QFL9 (or download it from https://guildedwow.com/companion/).
+     In game, the Companion button of the addon's window shows both links ready to copy.
   2. Run the installer. It finds WoW and your guild's Discord server by itself.
   3. Keep it open (it starts with Windows). `/reload` or log out and your duels are sent.
 - No companion? A guild duel still counts when your opponent's companion sends it, and your duels with other

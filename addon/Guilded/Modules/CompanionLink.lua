@@ -226,6 +226,8 @@ ns.commandHandlers["companion"] = function(args)
     if line then ns.message(line) end
     ns.message(module.text())
     for _, line in ipairs(module.steps()) do ns.message(line) end
+    -- Store first, then the website (5 December 2026).
+    if ns.util and ns.util.COMPANION_STORE then ns.message(ns.util.COMPANION_STORE) end
     ns.message(module.SHORT)
     ns.message(module.DIRECT)
   end

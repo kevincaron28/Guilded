@@ -56,29 +56,31 @@ describe("companion link and weekly reminder", () => {
     s.run(`C_Timer = { After = function(_, fn) fn() end }; fire_event("PLAYER_ENTERING_WORLD")`);
     const out = s.run(`return table.concat(MSGS, "|")`);
     expect(out).not.toContain("Sync with Discord");
-    expect(out).not.toContain("1) Download it");
+    expect(out).not.toContain("1) Get it from the Microsoft Store");
   });
 
   it("says the three steps in the forced reminder and the command, with the install facts", () => {
     const s = withLink();
     s.run(`NS.companionLink.remind(true)`);
     let out = s.run(`return table.concat(MSGS, "|")`);
-    expect(out).toContain("1) Download it");
+    expect(out).toContain("1) Get it from the Microsoft Store");
     expect(out).toContain("2) Run the installer");
     expect(out).toContain("3) Keep it open");
     expect(out).toContain("Signing in with Discord is optional");
     s.run(`MSGS = {}; NS.commandHandlers["companion"]({})`);
     out = s.run(`return table.concat(MSGS, "|")`);
     expect(out).toContain("Microsoft Store");
-    expect(out).toContain("1) Download it");
+    expect(out).toContain("1) Get it from the Microsoft Store");
   });
 
-  it("the bare command shows both links", () => {
+  it("the bare command shows the Store link first, then the website's", () => {
     const s = withLink();
     s.run(`NS.commandHandlers["companion"]({})`);
     const out = s.run(`return table.concat(MSGS, "|")`);
     expect(out).toContain("guildedwow.com/companion/");
     expect(out).toContain("Guilded.Companion.Setup.exe");
+    expect(out.indexOf("https://apps.microsoft.com/detail/9N680XX3QFL9")).toBeGreaterThan(-1);
+    expect(out.indexOf("https://apps.microsoft.com/detail/9N680XX3QFL9")).toBeLessThan(out.indexOf("guildedwow.com/companion/"));
   });
 });
 

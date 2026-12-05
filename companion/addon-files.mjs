@@ -238,8 +238,8 @@ export function watchedSavedFiles(watchFile) {
   return [watchFile, ...[pair.guilded, pair.standalone, pair.duels].filter((path) => basename(path).toLowerCase() !== chosen)];
 }
 
-/** What to tell the member when Guilded Dungeons alone has no guild saved yet (English; the app translates it). */
-export const NO_GUILD_KEY_MESSAGE = "Guilded Dungeons has not saved your guild yet, so the bot cannot tell which Discord server your runs belong to. Update Guilded Dungeons to 9.3.0 or newer, log in to WoW once with it enabled, then type /reload.";
+/** What to tell the member when Guilded Dungeons or Guilded Duels alone has no guild saved yet (English; the app translates it). */
+export const NO_GUILD_KEY_MESSAGE = "Guilded Dungeons or Guilded Duels has not saved your guild yet, so the bot cannot tell which Discord server your runs and duels belong to. Update the addon, log in to WoW once with it enabled, then type /reload.";
 
 /**
  * Who this PC is, without building the whole export (the standings step runs often): { character, entries } where `entries`

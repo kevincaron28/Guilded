@@ -2890,7 +2890,7 @@ local DE = {
   ["Secret achievement unlocked: %s!"] = "Geheimer Erfolg freigeschaltet: %s!",
   ["Silverpine Welcome Committee"] = "Willkommenskomitee von Silberwald",
   ["Sync with Discord in 3 steps (Windows only):"] = "In 3 Schritten mit Discord synchronisieren (nur Windows):",
-  ["1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."] = "1) Herunterladen: Link kopieren oder im Microsoft Store nach \"Guild Sync Companion\" suchen.",
+  ["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Hol ihn dir im Microsoft Store (suche \"Guild Sync Companion\") oder kopiere den Download-Link.",
   ["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Installer ausf\195\188hren. Er findet WoW und den Discord-Server deiner Gilde von selbst.",
   ["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) Offen lassen (startet mit Windows). Die Anmeldung mit Discord ist optional.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Befehle: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto",
@@ -3815,6 +3815,13 @@ local DE = {
   ["Your call for help was cancelled before it was sent."] = "Dein Hilferuf wurde abgebrochen, bevor er gesendet wurde.",
   ["Your answer to %s was not sent."] = "Deine Antwort an %s wurde nicht gesendet.",
   ["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Die gespeicherten Daten dieser Gilde sind zu gro\195\159 f\195\188r einen Sicherungscode. Kopiere stattdessen die Datei SavedVariables/Guilded.lua.",
+  -- (5 Dec 2026) The companion guide of the standalone addons.
+  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Ein Guilded-Begleiter hat von diesem PC schon synchronisiert. Wenn er angehalten hat, starte ihn neu (oder installiere ihn neu):",
+  ["Microsoft Store (recommended)"] = "Microsoft Store (empfohlen)",
+  ["Or download it from the website"] = "Oder lade ihn von der Webseite herunter",
+  ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Deine Dungeonl\195\164ufe k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Ranglisten z\195\164hlen: tippe /gdungeons companion.",
+  ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Deine Duelle k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Duellranglisten z\195\164hlen: tippe /gduels companion.",
+  ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "So bekommst du den kostenlosen Guild Sync Companion, der deine Dungeonl\195\164ufe an die Guilded-Ranglisten sendet.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -5471,7 +5478,7 @@ local ES = {
   ["Secret achievement unlocked: %s!"] = "\194\161Logro secreto desbloqueado: %s!",
   ["Silverpine Welcome Committee"] = "Comit\195\169 de bienvenida de Piel de Plata",
   ["Sync with Discord in 3 steps (Windows only):"] = "Sincroniza con Discord en 3 pasos (solo Windows):",
-  ["1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."] = "1) Desc\195\161rgalo: copia el enlace o busca \"Guild Sync Companion\" en la Microsoft Store.",
+  ["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Cons\195\173guelo en la Microsoft Store (busca \"Guild Sync Companion\") o copia el enlace de descarga.",
   ["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Ejecuta el instalador. Encuentra WoW y el servidor de Discord de tu hermandad por s\195\173 solo.",
   ["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) D\195\169jalo abierto (arranca con Windows). Iniciar sesi\195\179n con Discord es opcional.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto",
@@ -6396,6 +6403,13 @@ local ES = {
   ["Your call for help was cancelled before it was sent."] = "Tu llamada de ayuda se cancel\195\179 antes de enviarse.",
   ["Your answer to %s was not sent."] = "Tu respuesta a %s no se envi\195\179.",
   ["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Los datos de esta hermandad son demasiado grandes para un c\195\179digo de copia. Copia el archivo SavedVariables/Guilded.lua.",
+  -- (5 Dec 2026) The companion guide of the standalone addons.
+  ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un acompa\195\177ante de Guilded ya sincroniz\195\179 desde este PC. Si se detuvo, in\195\173cialo de nuevo (o vuelve a instalarlo):",
+  ["Microsoft Store (recommended)"] = "Microsoft Store (recomendado)",
+  ["Or download it from the website"] = "O desc\195\161rgalo desde el sitio web",
+  ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tus mazmorras pueden contar en las clasificaciones de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gdungeons companion.",
+  ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tus duelos pueden contar en las clasificaciones de duelos de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gduels companion.",
+  ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "C\195\179mo conseguir el Guild Sync Companion gratuito, que env\195\173a tus mazmorras a las clasificaciones de Guilded.",
 }
 -- END ES
 
@@ -7407,7 +7421,7 @@ FR["Silverpine Welcome Committee"] = "Comit\195\169 d'accueil des Pins-Argent\19
 
 -- Companion in three steps (9.1: Util.lua companionSteps, Home page, /guilded companion)
 FR["Sync with Discord in 3 steps (Windows only):"] = "Synchroniser avec Discord en 3 \195\169tapes (Windows seulement) :"
-FR["1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."] = "1) T\195\169l\195\169charge-le : copie le lien, ou cherche \"Guild Sync Companion\" dans le Microsoft Store."
+FR["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Prends-le dans le Microsoft Store (cherche \"Guild Sync Companion\") ou copie le lien de t\195\169l\195\169chargement."
 FR["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Lance l'installateur. Il trouve WoW et le serveur Discord de ta guilde tout seul."
 FR["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) Laisse-le ouvert (il d\195\169marre avec Windows). La connexion avec Discord est facultative."
 FR["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"
@@ -7942,3 +7956,10 @@ FR["All clear not sent to your guildmates' Guilded: the game refused it."] = "Fi
 FR["Your call for help was cancelled before it was sent."] = "Ton appel \195\160 l'aide a \195\169t\195\169 annul\195\169 avant d'\195\170tre envoy\195\169."
 FR["Your answer to %s was not sent."] = "Ta r\195\169ponse \195\160 %s n'a pas \195\169t\195\169 envoy\195\169e."
 FR["This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead."] = "Les donn\195\169es de cette guilde sont trop grosses pour un code de sauvegarde. Copie plut\195\180t le fichier SavedVariables/Guilded.lua."
+-- (5 Dec 2026) The companion guide of the standalone addons (GuildedDungeons/Shim.lua): window, first-run line, button.
+FR["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un companion Guilded a d\195\169j\195\160 synchronis\195\169 depuis ce PC. S'il s'est arr\195\170t\195\169, relance-le (ou r\195\169installe-le) :"
+FR["Microsoft Store (recommended)"] = "Microsoft Store (recommand\195\169)"
+FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le site web"
+FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."
+FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
+FR["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "Comment obtenir le Guild Sync Companion gratuit, qui envoie tes donjons aux classements Guilded."

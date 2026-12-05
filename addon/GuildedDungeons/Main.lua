@@ -35,16 +35,10 @@ function ns.slash(text)
     ns.commandHandlers["dungeon"](args)
   elseif action == "score" and not args[2] and ns.dungeonScorePanel then
     ns.dungeonScorePanel.open("season")
-  elseif action == "setup" then
-    -- The standalone addon has no setup window: the companion steps are the setup (Guilded has the full window).
-    for _, line in ipairs(ns.util.companionSteps()) do ns.message(line) end
-    ns.message(ns.util.COMPANION_PAGE)
-    ns.message(ns.util.COMPANION_DOWNLOAD)
-  elseif action == "companion" then
-    -- The three steps to get runs to Discord (the standalone addon has no Home page to show them).
-    for _, line in ipairs(ns.util.companionSteps()) do ns.message(line) end
-    ns.message(ns.util.COMPANION_PAGE)
-    ns.message(ns.util.COMPANION_DOWNLOAD)
+  elseif action == "setup" or action == "companion" then
+    -- The standalone addon has no setup window or Home page: the companion guide is the setup (Shim.lua: the three steps, the
+    -- Store link, then the website's download, in chat and in a window to copy them).
+    ns.showCompanionGuide()
   elseif (action == "score" or action == "lang" or action == "cards") and ns.commandHandlers[action] then
     table.remove(args, 1)
     ns.commandHandlers[action](args)
@@ -69,6 +63,7 @@ frame:SetScript("OnEvent", function()
     if not ns.captureCharacter() then return end
     local db = ns.getDb()
     ns.util.trialNotice(db) -- once; with Guilded loaded, Guilded says it instead (captureCharacter returned above)
+    ns.companionFirstRun() -- once, while no companion was ever seen on this PC (Shim.lua)
     local identity = ns.compat.identity()
     -- One account SavedVariables file can be used by many alts. Never show the
     -- last synced character's public score as the newly logged-in character's.

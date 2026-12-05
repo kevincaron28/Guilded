@@ -15,8 +15,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateKeyPairSync } from "node:crypto";
-import { spawnSync } from "node:child_process";
-import { ObjectStore, dailyKey, decryptFile, encryptFile, keyId, manifestKeyFor, monthlyKey, retentionDeletes, sha256File } from "./offsite-backup-lib.mjs";
+import { spawn, spawnSync } from "node:child_process";
+import { ObjectStore, dailyKey, decryptFile, decryptToStream, encryptStream, keyId, manifestKeyFor, monthlyKey, retentionDeletes, sha256File } from "./offsite-backup-lib.mjs";
 
 /** Tables counted in every manifest and compared after a restore. Names are Prisma model names (no @@map). */
 export const COUNTED_TABLES = ["Guild", "Member", "Character", "GuildSettings", "DungeonRun", "DungeonRunPlayer", "DungeonPointTransaction", "DuelResult", "AuditLog"];
@@ -92,6 +92,49 @@ export function writeHeartbeat(name, now = new Date(), directory = heartbeatDire
   catch (error) { console.error(`Could not record the ${name} time: ${error.message}`); return false; }
 }
 
+/**
+ * Runs `command` (pg_dump by default) and encrypts its standard output straight into `encrypted`. Fails, and removes the
+ * partial file, when the command cannot start or exits non-zero, so a cut-off dump is never uploaded.
+ */
+export async function dumpEncrypted(env, encrypted, recipients, command = "pg_dump", args = ["--format=custom", "--no-owner"]) {
+  const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+  const exited = new Promise((resolve, reject) => {
+    child.on("error", (error) => reject(new Error(`${command} could not run: ${error.message}`)));
+    child.on("close", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed (exit ${code}): ${stderr.trim().split("\n").slice(-3).join(" | ")}`)));
+  });
+  const encrypting = encryptStream(child.stdout, encrypted, recipients);
+  try {
+    const [sealed] = await Promise.all([encrypting, exited]);
+    if (!sealed.plainBytes) throw new Error(`${command} wrote nothing.`);
+    return sealed;
+  } catch (error) {
+    child.kill();
+    child.stdout.destroy();
+    await encrypting.catch(() => {});
+    rmSync(encrypted, { force: true });
+    throw error;
+  }
+}
+
+/** Decrypts `encrypted` into the standard input of `command` (pg_restore by default). Fails when either side fails. */
+export async function restoreDecrypted(encrypted, privatePem, env, args, command = "pg_restore") {
+  const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: ["pipe", "ignore", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+  const exited = new Promise((resolve, reject) => {
+    child.on("error", (error) => reject(new Error(`${command} could not run: ${error.message}`)));
+    child.on("close", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed (exit ${code}): ${stderr.trim().split("\n").slice(-3).join(" | ")}`)));
+  });
+  try {
+    await Promise.all([decryptToStream(encrypted, child.stdin, privatePem), exited]);
+  } catch (error) {
+    child.kill();
+    throw error;
+  }
+}
+
 const workdir = () => mkdtempSync(join(optional("BACKUP_WORKDIR") ?? tmpdir(), "guilded-backup-"));
 const pem = (path) => readFileSync(path, "utf8");
 
@@ -103,12 +146,11 @@ export async function backup(now = new Date()) {
     if (optional("BACKUP_RESTORE_TEST_PUBLIC_KEY_FILE")) recipients.push({ pem: pem(optional("BACKUP_RESTORE_TEST_PUBLIC_KEY_FILE")) });
     const r2 = store();
     const day = now.toISOString().slice(0, 10), month = day.slice(0, 7);
-    const dump = join(dir, "database.dump"), encrypted = join(dir, "database.dump.enc");
+    const encrypted = join(dir, "database.dump.enc");
     const countsBefore = countTables(env);
-    run("pg_dump", ["--format=custom", "--no-owner", "--file", dump], env);
+    // Streamed: pg_dump's output is encrypted as it arrives, so the plain dump never lands on disk (one copy, not two).
+    const sealed = await dumpEncrypted(env, encrypted, recipients);
     const countsAfter = countTables(env);
-    const sealed = await encryptFile(dump, encrypted, recipients);
-    rmSync(dump, { force: true });
     const key = dailyKey(day);
     await r2.putFile(key, encrypted);
     const manifest = { createdAt: now.toISOString(), key, plainBytes: sealed.plainBytes, encryptedBytes: statSync(encrypted).size, sha256: sealed.sha256, keyIds: sealed.keyIds, countsBefore, countsAfter, tool: run("pg_dump", ["--version"], env).trim() };
@@ -141,13 +183,11 @@ export async function restoreTest() {
     if (live.PGDATABASE === SCRATCH_DATABASE) throw new Error("DATABASE_URL points at the scratch database name; refusing.");
     const admin = pgEnvFromUrl(optional("RESTORE_TEST_ADMIN_URL") ?? databaseUrl, optional("RESTORE_TEST_ADMIN_URL") ? undefined : "postgres");
     const scratch = { ...admin, PGDATABASE: SCRATCH_DATABASE };
-    const dump = join(dir, "database.dump");
-    await decryptFile(encrypted, dump, pem(privateKeyFile));
-    rmSync(encrypted, { force: true });
     try {
       run("psql", ["--no-psqlrc", "-c", `DROP DATABASE IF EXISTS ${SCRATCH_DATABASE}`], admin);
       run("psql", ["--no-psqlrc", "-c", `CREATE DATABASE ${SCRATCH_DATABASE}`], admin);
-      run("pg_restore", ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname", SCRATCH_DATABASE, dump], scratch);
+      // Streamed: decrypted straight into pg_restore, so the plain dump never lands on disk. A failed GCM tag fails the test.
+      await restoreDecrypted(encrypted, pem(privateKeyFile), scratch, ["--no-owner", "--no-privileges", "--exit-on-error", "--dbname", SCRATCH_DATABASE]);
       const restored = countTables(scratch);
       const problems = compareCounts(manifest, restored);
       if (problems.length) throw new Error(`row counts differ: ${problems.join("; ")}`);

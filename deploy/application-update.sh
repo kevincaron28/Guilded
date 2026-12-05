@@ -469,3 +469,60 @@ prepare_prebuilt_application() {
   if [ "$(id -u)" -eq 0 ]; then chown -R "$owner:$owner" "$STAGED_APP" || return 1; fi
   echo "[prepare] prebuilt $sha unpacked in $(( $(date +%s) - total_started ))s"
 }
+
+# ---------------------------------------------------------------------------------------------------------------------
+# CI gate (audit 3 December 2026, W2/W5): update.sh deploys a commit only after the "Guilded quality" workflow
+# (.github/workflows/quality.yml) passed on that very commit. The repository is public, so GitHub's API answers
+# without a token. GUILDED_SKIP_CI_CHECK=1 or --skip-ci-check deploys anyway (an urgent fix while GitHub is down).
+CI_WORKFLOW="${CI_WORKFLOW:-quality.yml}"
+CI_API_BASE="${CI_API_BASE:-https://api.github.com}"
+# How long a deploy waits for a run still in progress (it starts as soon as main moves). 0 = do not wait.
+CI_WAIT_SECONDS="${CI_WAIT_SECONDS:-1500}"
+CI_POLL_SECONDS="${CI_POLL_SECONDS:-60}"
+
+# Prints the state of the quality workflow on commit $1: success, failure, pending, missing or unknown (API not reachable).
+ci_state() {
+  local sha="$1" answer
+  answer="$(curl -fsSL --connect-timeout 15 --max-time 30 -H 'Accept: application/vnd.github+json' \
+    "$CI_API_BASE/repos/$PREBUILT_REPO/actions/workflows/$CI_WORKFLOW/runs?head_sha=$sha&per_page=30" 2>/dev/null)" || { echo unknown; return 0; }
+  printf '%s' "$answer" | CI_SHA="$sha" node -e '
+let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => {
+  let runs;
+  try { runs = (JSON.parse(s).workflow_runs || []).filter((r) => r.head_sha === process.env.CI_SHA); } catch { process.stdout.write("unknown"); return; }
+  if (runs.some((r) => r.conclusion === "success")) process.stdout.write("success");
+  else if (runs.some((r) => r.status !== "completed")) process.stdout.write("pending");
+  else if (!runs.length) process.stdout.write("missing");
+  else process.stdout.write("failure");
+});' 2>/dev/null || echo unknown
+}
+
+# True when commit $1 passed CI; waits up to CI_WAIT_SECONDS for a run in progress (or not registered yet).
+wait_for_green_ci() {
+  local sha="$1" waited=0 state
+  while :; do
+    state="$(ci_state "$sha")"
+    case "$state" in
+      success) echo "CI passed on $sha."; return 0 ;;
+      failure) echo "CI FAILED on $sha: https://github.com/$PREBUILT_REPO/actions/workflows/$CI_WORKFLOW"; return 1 ;;
+    esac
+    if [ "$waited" -ge "$CI_WAIT_SECONDS" ]; then
+      case "$state" in
+        pending) echo "CI is still running on $sha after ${waited}s." ;;
+        missing) echo "No CI run of $CI_WORKFLOW was found for $sha." ;;
+        *) echo "Could not read the CI result for $sha from GitHub." ;;
+      esac
+      return 1
+    fi
+    [ "$waited" -eq 0 ] && echo "CI on $sha: $state; waiting up to ${CI_WAIT_SECONDS}s for it."
+    sleep "$CI_POLL_SECONDS"; waited=$((waited + CI_POLL_SECONDS))
+  done
+}
+
+# Where update.sh keeps its pre-deploy database dumps: the deploying user's ~/guilded-recovery (the directory the owner's
+# preflight used, so scripts/backup-oracle-offsite.mjs still finds them). GUILDED_RECOVERY_DIR overrides it.
+recovery_dir_for() {
+  local home
+  if [ -n "${GUILDED_RECOVERY_DIR:-}" ]; then printf '%s' "$GUILDED_RECOVERY_DIR"; return 0; fi
+  home="$(getent passwd "$1" 2>/dev/null | cut -d: -f6)"
+  printf '%s/guilded-recovery' "${home:-/root}"
+}

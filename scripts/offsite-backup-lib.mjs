@@ -25,6 +25,15 @@ export function keyId(publicPem) {
 /** Encrypts `inputPath` into `outputPath` for every PEM public key in `recipients` ([{ id?, pem }]). Returns the plain size and the ciphertext sha256. */
 export async function encryptFile(inputPath, outputPath, recipients) {
   if (!recipients.length) throw new Error("At least one recipient public key is required.");
+  return encryptStream(createReadStream(inputPath), outputPath, recipients);
+}
+
+/**
+ * Encrypts a readable stream (for example pg_dump's standard output) into `outputPath`, so the plain dump is never
+ * written to disk and never held whole in memory (audit 3 December 2026). Same file format as encryptFile.
+ */
+export async function encryptStream(input, outputPath, recipients) {
+  if (!recipients.length) throw new Error("At least one recipient public key is required.");
   const key = randomBytes(32), iv = randomBytes(12);
   const wraps = recipients.map(({ pem }) => ({
     kid: keyId(pem),
@@ -39,12 +48,15 @@ export async function encryptFile(inputPath, outputPath, recipients) {
   const hash = createHash("sha256");
   const write = (chunk) => new Promise((resolve, reject) => { hash.update(chunk); out.write(chunk, (error) => error ? reject(error) : resolve()); });
   await write(prefix); await write(header);
-  const input = createReadStream(inputPath);
-  for await (const chunk of input) await write(cipher.update(chunk));
-  await write(cipher.final());
-  await write(cipher.getAuthTag());
-  await new Promise((resolve, reject) => out.end((error) => error ? reject(error) : resolve()));
-  return { plainBytes: statSync(inputPath).size, sha256: hash.digest("hex"), keyIds: wraps.map((w) => w.kid) };
+  let plainBytes = 0;
+  try {
+    for await (const chunk of input) { plainBytes += chunk.length; await write(cipher.update(chunk)); }
+    await write(cipher.final());
+    await write(cipher.getAuthTag());
+  } finally {
+    await new Promise((resolve, reject) => out.end((error) => error ? reject(error) : resolve()));
+  }
+  return { plainBytes, sha256: hash.digest("hex"), keyIds: wraps.map((w) => w.kid) };
 }
 
 /** Reads the header of an encrypted file without decrypting. */
@@ -64,6 +76,14 @@ export async function readHeader(path) {
 
 /** Decrypts with a PEM private key (the recipient whose key id matches one of the wraps). Verifies the GCM tag before reporting success. */
 export async function decryptFile(inputPath, outputPath, privatePem) {
+  await decryptToStream(inputPath, createWriteStream(outputPath, { flags: "wx", mode: 0o600 }), privatePem);
+}
+
+/**
+ * Decrypts into any writable stream (for example pg_restore's standard input), so the plain dump never lands on disk.
+ * The GCM tag is checked at the end: a reader must treat the data as untrusted until this resolves.
+ */
+export async function decryptToStream(inputPath, sink, privatePem) {
   const { header, dataStart } = await readHeader(inputPath);
   const privateKey = createPrivateKey(privatePem);
   const publicPem = createPublicKey(privateKey).export({ type: "spki", format: "pem" });
@@ -77,7 +97,7 @@ export async function decryptFile(inputPath, outputPath, privatePem) {
   await handle.close();
   const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(header.iv, "base64"));
   decipher.setAuthTag(tag);
-  await pipeline(createReadStream(inputPath, { start: dataStart, end: size - TAG_LENGTH - 1 }), decipher, createWriteStream(outputPath, { flags: "wx", mode: 0o600 }));
+  await pipeline(createReadStream(inputPath, { start: dataStart, end: size - TAG_LENGTH - 1 }), decipher, sink);
 }
 
 export async function sha256File(file) {

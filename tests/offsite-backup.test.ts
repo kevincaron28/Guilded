@@ -1,11 +1,11 @@
 import { createServer } from "node:http";
 import { generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ObjectStore, dailyKey, decryptFile, encryptFile, keyId, manifestKeyFor, monthlyKey, readHeader, retentionDeletes, signRequest } from "../scripts/offsite-backup-lib.mjs";
-import { COUNTED_TABLES, compareCounts, pgEnvFromUrl } from "../scripts/offsite-backup.mjs";
+import { COUNTED_TABLES, compareCounts, dumpEncrypted, pgEnvFromUrl, restoreDecrypted } from "../scripts/offsite-backup.mjs";
 
 const pair = () => generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
 const scratch = () => mkdtempSync(join(tmpdir(), "offsite-test-"));
@@ -40,6 +40,40 @@ describe("off-site backup encryption", () => {
       writeFileSync(join(dir, "bad"), bytes);
       await expect(decryptFile(join(dir, "bad"), join(dir, "out"), keys.privateKey)).rejects.toThrow();
       await expect(encryptFile(join(dir, "in"), join(dir, "none"), [])).rejects.toThrow(/recipient/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  // pg_dump and pg_restore are stood in for by node itself, so this runs on every platform.
+  it("streams a dump into the encrypted file and back into a restore command, with no plain copy on disk", async () => {
+    const dir = scratch();
+    try {
+      const keys = pair();
+      const encrypted = join(dir, "db.enc"), restored = join(dir, "restored");
+      const writer = "process.stdout.write('PGDMP-stream'); process.stdout.write(Buffer.alloc(200000, 3));";
+      const sealed = await dumpEncrypted({}, encrypted, [{ pem: keys.publicKey }], process.execPath, ["-e", writer]);
+      expect(sealed.plainBytes).toBe(12 + 200_000);
+      expect(readdirSync(dir)).toEqual(["db.enc"]);
+      expect(readFileSync(encrypted).includes(Buffer.from("PGDMP"))).toBe(false);
+      const reader = `process.stdin.pipe(require('fs').createWriteStream(${JSON.stringify(restored)}))`;
+      await restoreDecrypted(encrypted, keys.privateKey, {}, ["-e", reader], process.execPath);
+      expect(readFileSync(restored).subarray(0, 12).toString()).toBe("PGDMP-stream");
+      expect(readFileSync(restored)).toHaveLength(200_012);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("fails and leaves no partial file when the dump command fails or the restore command refuses", async () => {
+    const dir = scratch();
+    try {
+      const keys = pair();
+      const cut = "process.stdout.write('PGDMP-partial'); process.stderr.write('connection lost'); process.exit(1);";
+      await expect(dumpEncrypted({}, join(dir, "cut.enc"), [{ pem: keys.publicKey }], process.execPath, ["-e", cut])).rejects.toThrow(/exit 1.*connection lost/);
+      expect(readdirSync(dir)).toEqual([]);
+      await expect(dumpEncrypted({}, join(dir, "empty.enc"), [{ pem: keys.publicKey }], process.execPath, ["-e", ""])).rejects.toThrow(/wrote nothing/);
+      await expect(dumpEncrypted({}, join(dir, "x.enc"), [{ pem: keys.publicKey }], join(dir, "no-such-pg_dump"))).rejects.toThrow(/could not run/);
+      expect(readdirSync(dir)).toEqual([]);
+      await dumpEncrypted({}, join(dir, "ok.enc"), [{ pem: keys.publicKey }], process.execPath, ["-e", "process.stdout.write('PGDMP')"]);
+      const refuse = "process.stdin.resume(); process.stdin.on('end', () => { process.stderr.write('relation exists'); process.exit(1); });";
+      await expect(restoreDecrypted(join(dir, "ok.enc"), keys.privateKey, {}, ["-e", refuse], process.execPath)).rejects.toThrow(/relation exists/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

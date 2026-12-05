@@ -69,6 +69,22 @@ describe("guild directory page", () => {
     expect((await open("/recruitment/guilds"))!.headers["location"]).toBe("/recruitment/guilds/");
   });
 
+  // Audit 3 Dec 2026 (website #8): real Guilded guilds first, Armory-only ones after, and a way in for officers.
+  it("lists Guilded guilds before Armory-only ones, with a setup guide button in both languages", async () => {
+    const store = {
+      guilds: vi.fn(async () => [quebecGold]),
+      outside: vi.fn(async () => [{ slug: "stormwind-watch", name: "Stormwind Watch", faction: "ALLIANCE", memberCount: 40, fetchedAt: new Date() }])
+    };
+    const web = createWebApp({ auth: null, store: memoryWebStore().store, allows: () => true, postApplication: async () => null, routes: [createGuildDirectory(store as never).route] });
+    const open = (query: string) => web.respond({ method: "GET", path: "/recruitment/guilds/", query: new URLSearchParams(query), headers: {} });
+    const en = (await open(""))!.body;
+    expect(en).toContain('href="/guide/officers/">How to appear here</a>');
+    expect(en.indexOf("Québec Gold")).toBeGreaterThan(0);
+    expect(en.indexOf("Québec Gold")).toBeLessThan(en.indexOf("Stormwind Watch"));
+    expect(en.indexOf("How to appear here")).toBeLessThan(en.indexOf("Stormwind Watch"));
+    expect((await open("lang=fr"))!.body).toContain('href="/fr/guide/officers/">Comment apparaître ici</a>');
+  });
+
   it("escapes guild names", async () => {
     const { open } = app([{ ...beard, name: "<script>x</script>" }]);
     expect((await open("/recruitment/guilds/"))!.body).not.toContain("<script>x");

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import worker from "../worker/index.mjs";
+import worker, { PAGE_FRESH_SECONDS, pageCacheKey } from "../worker/index.mjs";
 
 // 20 Nov 2026: about 70 bot-backed pages answered 502 and one the 503 "back in a moment" page, then recovered.
 // The Worker now retries the bot once or twice on 502/503/504 and keeps a copy of good anonymous pages.
@@ -101,6 +101,46 @@ describe("bot-backed page resilience", () => {
     await worker.fetch(page("/forever/leaderboards/duels/"), env, c);
     await Promise.all(c.pending);
     expect(cache.store.size).toBe(0);
+  });
+
+  // Audit 3 Dec 2026 (leaderboards #11): signed-out visitors share one copy for 60 s; a session cookie or an
+  // Authorization header always reaches the bot, even when a fresh copy exists.
+  it("answers signed-out visitors from a copy for 60 s, then asks the bot again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const c = ctx();
+    const bot = vi.fn(async () => new Response("<html>v1</html>", { headers: html }));
+    vi.stubGlobal("fetch", bot);
+    await worker.fetch(page("/forever/leaderboards/raids/"), env, c);
+    await Promise.all(c.pending);
+    vi.advanceTimersByTime((PAGE_FRESH_SECONDS - 1) * 1000);
+    const hit = await worker.fetch(page("/forever/leaderboards/raids/"), env, ctx());
+    expect(hit.headers.get("x-guilded-cache")).toBe("fresh");
+    expect(hit.headers.get("cache-control")).toBe("no-store");
+    expect(bot).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2_000);
+    const again = await worker.fetch(page("/forever/leaderboards/raids/"), env, ctx());
+    expect(again.headers.get("x-guilded-cache")).toBeNull();
+    expect(bot).toHaveBeenCalledTimes(2);
+  });
+
+  it("never answers a signed-in or authorized request from a copy, even a fresh one", async () => {
+    const c = ctx();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>public</html>", { headers: html })));
+    await worker.fetch(page("/forever/leaderboards/dungeons/"), env, c);
+    await Promise.all(c.pending);
+    expect(cache.store.size).toBe(1);
+    const bot = vi.fn(async () => new Response("<html>yours</html>", { headers: html }));
+    vi.stubGlobal("fetch", bot);
+    const signedIn = await worker.fetch(page("/forever/leaderboards/dungeons/", { cookie: "theme=dark; __Host-guilded_session=secret" }), env, ctx());
+    const authorized = await worker.fetch(page("/forever/leaderboards/dungeons/", { authorization: "Bearer x" }), env, ctx());
+    for (const response of [signedIn, authorized]) {
+      expect(response.headers.get("x-guilded-cache")).toBeNull();
+      expect(await response.text()).toContain("yours");
+    }
+    expect(bot).toHaveBeenCalledTimes(2);
+    expect(pageCacheKey(page("/leaderboards/", { authorization: "Bearer x" }), new URL("https://guildedwow.com/leaderboards/"), "/leaderboards/")).toBeNull();
+    expect(pageCacheKey(page("/leaderboards/", { cookie: "__Host-guilded_session=s" }), new URL("https://guildedwow.com/leaderboards/"), "/leaderboards/")).toBeNull();
+    expect(pageCacheKey(page("/leaderboards/", { cookie: "guilded_edition=forever" }), new URL("https://guildedwow.com/leaderboards/"), "/leaderboards/")).not.toBeNull();
   });
 
   it("keeps English and French copies apart", async () => {

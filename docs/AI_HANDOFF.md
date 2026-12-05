@@ -32,11 +32,10 @@ Updated 5 December 2026 (11:30 UTC) by the coordinator session. This is the save
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
 **Running now (worker sessions, coordinator merges and deploys)**
-1. 9.5.14 release (French in tu, trimmed standalone locales): bump PR #1403, CurseForge 10056949/10056950/10056953 in review, site downloads PR, bot deploy, Store package (submit only after Submission 28), records PR.
-2. `audit-ops-2`: `docs/IF_KEV_IS_AWAY.md` runbook, `deploy/db-vm/` setup script, `scripts/release/` helpers, daily health report with Worker/R2 usage, Electron cache in CI.
-3. `audit-bot-2`: bot backup paging and pruning (BOT 12), self-role class/raid-role select menu.
-4. `audit-web-2`: 60 s Worker cache for signed-out visitors, paged Armory reads, real guilds first in the finder plus "how to appear here", consent check, French Play docs that still say "no ads", Search Console/CurseForge screenshots check.
-5. `audit-goblin-2` (Trading-Wow): charts out of localStorage, monthly recap fix, collector heartbeat for the external monitor, check the rescale ran, `history/` marked frozen (not deleted).
+1. `audit-ops-2`: `docs/IF_KEV_IS_AWAY.md` runbook, `deploy/db-vm/` setup script, `scripts/release/` helpers, daily health report with Worker/R2 usage, Electron cache in CI.
+2. `audit-bot-2`: bot backup paging and pruning (BOT 12), self-role class/raid-role select menu.
+3. `audit-web-2`: 60 s Worker cache for signed-out visitors, paged Armory reads, real guilds first in the finder plus "how to appear here", consent check, French Play docs that still say "no ads", Search Console/CurseForge screenshots check.
+4. `audit-goblin-2` (Trading-Wow): charts out of localStorage, monthly recap fix, collector heartbeat for the external monitor, check the rescale ran, `history/` marked frozen (not deleted).
 
 **Still open after those**
 - Coordinator: GitHub secret `UPTIME_DISCORD_WEBHOOK` for the outside uptime workflow (value from Guilded-DB `/etc/guilded-uptime.env`, never printed).
@@ -47,7 +46,7 @@ Updated 5 December 2026 (11:30 UTC) by the coordinator session. This is the save
 - Cardstead: DNS cutover to Cloudflare Pages and Resend mail need Kevin's Cloudflare and Resend sign-in.
 
 **Release follow-ups**
-- Store: submit the newest package (9.5.14.0) once Submission 28 clears certification.
+- Store: submit the newest package, 9.5.14.0 (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73), once Submission 28 clears certification. On 5 December Partner Center stopped at the Microsoft sign-in in Chrome: Kevin signs in first.
 - CurseForge pointer PRs after approval: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973, 9.5.14 files 10056949/10056950/10056953.
 - Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).
 
@@ -66,6 +65,7 @@ _Empty. Format: item id, PR link, who._
 - R2 `guilded-downloads`: 30 old versioned installers (9.0.9 to 9.5.10) deleted; 9.5.11-9.5.13, the latest Setup.exe and the APKs kept. Old versions redirect to their GitHub release asset.
 - Audit fixes merged: #1395 (records need a scoring full clear, dungeon names from ids on guild pages, no internal realm ids), #1396 (phone help-call channel, pull-to-refresh, tappable raid rows; migration `20270404090000_mobile_help_channel`), #1397 (`deploy/update.sh` waits for green CI and dumps the database before the switch; streamed off-site dumps; watchdog; Dependabot for `mobile/`), #1398 (addon French in tu, standalone locales trimmed; not released yet).
 - Bot live 170173dd (5 December 04:43 UTC, about 17 s downtime) through the new gated deploy: CI checked, dump in `~/guilded-recovery/2026-12-05T04-43-12-463Z`, migration applied.
+- 9.5.14 published: GitHub v9.5.14 latest (tag 99ab8245, #1403), installer sha256 7fdb1def on A1 (+ .prev-9.5.13) and R2, site #1404 (signed feed), bot live 63d5ad4a (11:44 UTC, 17 s, dump 2026-12-05T11-43-31-131Z + encrypted copy), CurseForge 10056949/10056950/10056953 in review, Store package built, not submitted.
 - Watchdog on: `/etc/guilded-watchdog.env` uses the uptime monitor's webhook, `guilded-watchdog.timer` every 3 minutes, test message sent.
 
 ## Done

@@ -27,7 +27,7 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 (12:30 UTC) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+Updated 5 December 2026 (13:00 UTC, verified against main) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
@@ -45,6 +45,14 @@ Updated 5 December 2026 (12:30 UTC) by the coordinator session. This is the save
 - Release signing: turn enforcement on and cover installer and addon zips (after the raid launch freeze).
 - In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
 - Cardstead: cardstead.kcaron.top is live on Cloudflare Pages; pokeflip-studio #99 merged, #100 (remaining old addresses) merging. Left: set CARDSTEAD_URL in the Supabase function secrets and the shop checker's checker.env, Supabase Site URL to the new address, Play Console privacy/deletion URLs, Resend (Kevin signs up, then the mail.kcaron.top domain and DNS; Kevin pastes the key into Supabase SMTP), eBay keys on Pages before an Android build.
+
+**Code queue (verified against main 5 Dec; full list in ROADMAP "Start here — 5 December 2026")**
+1. Before 9 Dec, low risk: honest outer error text (`src/main.ts` ~885), card retry for instant replies (`score-card.ts` ~406), overlap guards on the PUG and poll sweeps, long polls ended at shutdown.
+2. Bot data growth: bounded history in `dungeon-import.ts` and `dungeon-evidence-awards.ts`, `DungeonRun(guildId, createdAt)` index, prune DuelResult and GuildBankTransaction, ref-less ledger lines, per-device cap on reported characters.
+3. Site: sitemap with dungeons and characters (drop internal docs), local Play badge, HSTS includeSubDomains; leaderboards: "1 report" mark, reached-60 dates, folded empty cards, "Map N" names.
+4. Phone: roster and role counts on every raid; ages 13-15 as under the age of consent for ads; one eas-cli version.
+5. After the raid freeze: signing enforcement, faster companion rollback, saved file off the main thread, addon backup pruning, compat limits guard, companion cleanup, automatic rollback in `update.sh`, retire the typed sign-in code.
+6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps.
 
 **Release follow-ups**
 - Store: submit the newest package, 9.5.14.0 (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73), once Submission 28 clears certification. Partner Center stopped at the Microsoft sign-in in Chrome: Kevin signs in first.

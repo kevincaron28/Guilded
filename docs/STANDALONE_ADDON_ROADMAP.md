@@ -73,7 +73,7 @@ set on Discord (the addon then uses its defaults), wishlist data on item tooltip
 points and the leaderboard, Warcraft Logs, the weekly report, applications, the answer channel
 and the Discord group finder.
 
-Steps 0, 1 and 4 below are still open (a first-run "in game only" path, and relabelling the
+(Historical note, superseded by the 20 October table: steps 0 to 4 are done.) Steps 0, 1 and 4 below were open (a first-run "in game only" path, and relabelling the
 Discord wording on pages when no bot is used).
 
 ## Current standalone boundaries

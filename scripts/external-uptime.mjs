@@ -18,6 +18,8 @@ export const MAX_FAILED_RUNS = 2;
 export const MAX_EXTRAS_BEHIND_HOURS = 2;
 /** The off-site backup runs once a night, so 30 hours means a night was missed. */
 export const MAX_BACKUP_AGE_HOURS = 30;
+/** The collector's heartbeat (`run`, Trading-Wow audit S4): its timer starts a run every hour, so 3 hours means it stopped. */
+export const MAX_RUN_AGE_HOURS = 3;
 
 const SITE = "https://guilded.kcaron.top";
 const GOBLIN = "https://raw.githubusercontent.com/kevincaron28/Trading-Wow/data/status.json";
@@ -43,7 +45,13 @@ export function goblinProblem(body, now = Date.now()) {
   const status = parse(body);
   if (!Number.isFinite(status?.prices)) return "status.json cannot be read";
   const problems = [];
-  const age = (now / 1000 - status.prices) / 3600;
+  // `run` is judged only once the collector publishes it, like the bot's backupAt.
+  if (status.run !== undefined) {
+    const runAge = (now / 1000 - status.run) / 3600;
+    if (!Number.isFinite(runAge)) problems.push("the last collector run cannot be read");
+    else if (runAge > MAX_RUN_AGE_HOURS) problems.push(`no collector run for ${Math.round(runAge)} hours`);
+  }
+  const age =(now / 1000 - status.prices) / 3600;
   if (age > MAX_PRICE_AGE_HOURS) problems.push(`prices are ${Math.round(age)} hours old`);
   for (const name of ["indexes", "recaps"]) {
     const step = status[name];

@@ -21,6 +21,9 @@ describe("external uptime check", () => {
     expect(goblinProblem(status(hoursAgo(1), hoursAgo(1), 2), now)).toBe("indexes failed 2 runs in a row");
     expect(goblinProblem(status(hoursAgo(1), hoursAgo(5)), now)).toBe("indexes are behind the prices");
     expect(goblinProblem("404: Not Found", now)).toBe("status.json cannot be read");
+    const withRun = (run: number) => JSON.stringify({ ...JSON.parse(status(hoursAgo(1))), run });
+    expect(goblinProblem(withRun(hoursAgo(1)), now)).toBeNull();
+    expect(goblinProblem(withRun(hoursAgo(4)), now)).toBe("no collector run for 4 hours");
   });
 
   it("keeps checking every 10 minutes and stops at the first failure that survives three tries", async () => {

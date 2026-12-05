@@ -95,6 +95,7 @@ Modules\PugCheck.lua
 Modules\PasteBox.lua
 Modules\LootImports.lua
 Modules\SettingsPage.lua
+Modules\NativeUI.lua
 Modules\Minimap.lua
 Modules\Options.lua
 Modules\FirstRunSetup.lua

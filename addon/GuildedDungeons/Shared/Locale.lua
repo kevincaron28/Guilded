@@ -9,6 +9,12 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
+  ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "R\195\169sultats de duels, une cote qui part de 1000 \195\160 chaque saison et les bilans face \195\160 face. /gduels ouvre la fen\195\170tre.",
+  ["A small card with the result, the record and the rank change after each of your duels."] = "Une petite carte avec le r\195\169sultat, le bilan et le changement de rang apr\195\168s chacun de tes duels.",
+  ["One line in your own chat after each of your duels: who won. Only you see it."] = "Une ligne dans ta propre discussion apr\195\168s chacun de tes duels : qui a gagn\195\169. Toi seul la vois.",
+  ["Open the duels window"] = "Ouvrir la fen\195\170tre des duels",
+  ["Dungeon run timer and personal records. /gdg opens the dungeons window, also a tab of the game's group finder."] = "Chronom\195\168tre de donjon et records personnels. /gdg ouvre la fen\195\170tre des donjons, aussi un onglet de la recherche de groupe du jeu.",
   -- 9.4 chat and window lines that were English only (test raids, calendar check, modules, chat tab).
   -- 9.3.6 quiet login.
   -- 9.3.2 records carried for players near you.
@@ -180,6 +186,7 @@ local FR = {
   ["Sending your data to Discord"] = "Envoi de tes donn\195\169es \195\160 Discord",
   ["Start duel"] = "Lancer le duel",
   ["Test tools (fake players, nothing reaches Discord)"] = "Outils de test (faux joueurs, rien ne va sur Discord)",
+  ["Unsent changes"] = "Changements non envoy\195\169s",
   ["Your data reaches Discord after you /reload or log out (an officer's companion sends it)."] = "Tes donn\195\169es arrivent sur Discord apr\195\168s un /reload ou une d\195\169connexion (le compagnon d'un officier les envoie).",
   ["Your standing (from Discord)"] = "Ton classement (depuis Discord)",
   ["guild calendar and Discord raids"] = "calendrier de guilde et raids Discord",
@@ -227,6 +234,7 @@ local FR = {
   ["Target"] = "Cible",
   ["Right-click: check my gear"] = "Clic droit : v\195\169rifier mon \195\169quipement",
   ["Top by PR (from Discord, %s):"] = "Meilleurs PR (Discord, %s) :",
+  ["Hide minimap button"] = "Cacher le bouton",
   ["Yours"] = "\195\128 toi",
   ["Crafted by"] = "Fabriqu\195\169 par",
   ["you"] = "toi",
@@ -284,6 +292,7 @@ local FR = {
   -- 8.5 Track K: guildmate relay (Modules/GuildRelay.lua)
   -- 8.5: Forever full names
   -- Companion download window (9.0.1)
+  ["Get the companion"] = "Obtenir le compagnon",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notes",
   ["GRM archive"] = "Archive GRM",
@@ -326,6 +335,11 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Duellergebnisse, eine Wertung, die jede Saison bei 1000 beginnt, und direkte Bilanzen. /gduels \195\182ffnet das Fenster.",
+  ["A small card with the result, the record and the rank change after each of your duels."] = "Eine kleine Karte mit Ergebnis, Bilanz und Rang\195\164nderung nach jedem deiner Duelle.",
+  ["One line in your own chat after each of your duels: who won. Only you see it."] = "Eine Zeile in deinem eigenen Chat nach jedem deiner Duelle: wer gewonnen hat. Nur du siehst sie.",
+  ["Open the duels window"] = "Duellfenster \195\182ffnen",
+  ["Dungeon run timer and personal records. /gdg opens the dungeons window, also a tab of the game's group finder."] = "Dungeon-Timer und pers\195\182nliche Rekorde. /gdg \195\182ffnet das Dungeon-Fenster, auch ein Reiter der Gruppensuche des Spiels.",
   -- 9.3.6 quiet login.
   -- Result card party table (9.3.5)
   ["Lv"] = "Stufe",
@@ -514,6 +528,8 @@ local DE = {
   ["Guild message ready: click the Update guild message button, then press Enter (%s)."] = "Gildennachricht bereit: Klicke auf die Schaltfl\195\164che Gildennachricht aktualisieren und dr\195\188cke dann Enter (%s).",
   ["Guild rankings"] = "Gildenrangliste",
   ["guild record"] = "Gildenrekord",
+  ["Guild-wide: allowed (click to turn off for all)"] = "Gildenweit: erlaubt (klicken, um f\195\188r alle auszuschalten)",
+  ["Guild-wide: turned off (click to allow)"] = "Gildenweit: ausgeschaltet (klicken zum Erlauben)",
   ["Guilded"] = "Guilded",
   ["Guilded dungeon score: %d (%d dungeons)"] = "Guilded-Dungeon-Wertung: %d (%d Dungeons)",
   ["Guilded dungeons"] = "Guilded-Dungeons",
@@ -521,6 +537,7 @@ local DE = {
   ["Guilded season score: %d"] = "Guilded-Saisonwertung: %d",
   ["Healer"] = "Heiler",
   ["HEALER"] = "HEILER",
+  ["Hide minimap button"] = "Minikartenknopf ausblenden",
   ["Hide the live timer without stopping fight recording or results."] = "Live-Timer ausblenden, ohne Kampfaufzeichnung oder Ergebnisse zu stoppen.",
   ["Highest roll wins. A tie rolls again between the tied players. Just for fun, no gold."] = "Der h\195\182chste Wurf gewinnt. Bei Gleichstand w\195\188rfeln nur die gleichstehenden Spieler erneut. Nur zum Spa\195\159, ohne Gold.",
   ["Historical rules: 100 per distinct dungeon, no speed bonus."] = "Historische Regeln: 100 pro unterschiedlichem Dungeon, kein Tempobonus.",
@@ -553,7 +570,11 @@ local DE = {
   ["Losses"] = "Niederlagen",
   ["Mastery"] = "Meisterschaft",
   ["milestones in guild chat"] = "Meilensteine im Gildenchat",
+  ["Milestones: duel wins"] = "Meilensteine: Duellsiege",
   ["Milestones: profession skill"] = "Meilensteine: Berufsfertigkeit",
+  ["Milestones: first dungeon clears"] = "Meilensteine: erste Dungeons",
+  ["Milestones: honorable kills"] = "Meilensteine: ehrenhafte Kills",
+  ["Milestones: level 10, 20..."] = "Meilensteine: Stufe 10, 20...",
   ["Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer."] = "Minikartenknopf verborgen? /guilded minimap show. Problem? Klicke auf Diagnose und sende einem Offizier einen Screenshot.",
   ["Mon"] = "Mo",
   ["Monday"] = "Montag",
@@ -717,6 +738,7 @@ local DE = {
   ["Unknown"] = "Unbekannt",
   ["Unranked"] = "Ungewertet",
   ["Unrated"] = "Ungewertet",
+  ["Unsent changes"] = "Ungesendete \195\132nderungen",
   ["Updated %s%s."] = "Aktualisiert %s%s.",
   ["Versatility"] = "Vielseitigkeit",
   ["View plan / status"] = "Plan / Status ansehen",
@@ -744,6 +766,10 @@ local DE = {
   -- 8.5: Forever full names
   ["Promote from the guild roster: right-click the name, then Promote (or set the rank to Member)."] = "In der Gildenliste bef\195\182rdern: Namen rechtsklicken, dann Bef\195\182rdern (oder Rang Mitglied setzen).",
   ["Copy name"] = "Namen kopieren",
+  ["Login summary on"] = "Login-Zusammenfassung an",
+  ["Login summary off"] = "Login-Zusammenfassung aus",
+  ["Stop the login summary."] = "Beendet die Login-Zusammenfassung.",
+  ["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "Login-Zusammenfassung: was sich seit deinem letzten Login ge\195\164ndert hat. Hauptnamen: der Hauptname eines Alts im Gildenchat.",
   -- NEEDS NATIVE REVIEW (9.5.2): the nine promotion copy-mode lines below (Copy command ... paste it in chat) are machine-written.
   ["Open guild roster"] = "Gildenliste \195\182ffnen",
   ["An alt rank is in the way. Promote from the guild roster."] = "Ein Alt-Rang ist im Weg. In der Gildenliste bef\195\182rdern.",
@@ -754,6 +780,7 @@ local DE = {
   ["Copy with Ctrl+C, then paste in chat"] = "Mit Strg+C kopieren, dann im Chat einf\195\188gen",  ["Type %s to invite them."] = "Tippe %s, um den Spieler einzuladen.",
   ["The game would not send the invite. Invite them by hand."] = "Das Spiel hat die Einladung nicht gesendet. Lade den Spieler von Hand ein.",
   -- Companion download window (9.0.1)
+  ["Get the companion"] = "Begleiter holen",
   ["rank %s to the next rank up (linked to Discord)"] = "Rang %s zum n\195\164chsth\195\182heren Rang (mit Discord verkn\195\188pft)",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notizen",
@@ -862,6 +889,7 @@ local DE = {
   ["Help guildmates change layer?"] = "Gildenmitgliedern beim Layer-Wechsel helfen?",
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Gib oben ein, was du brauchst. Die Treffer zeigen, wer es herstellen kann; Anfragen fragt die Gilde.",
   ["Fewer options"] = "Weniger Optionen",
+  ["Open dungeons window"] = "Dungeon-Fenster \195\182ffnen",
   ["+%d points"] = "+%d Punkte",
   ["Duel card: %s. /guilded duels card on | off | test"] = "Duellkarte: %s. /guilded duels card on | off | test",
   ["30 days"] = "30 Tage",
@@ -900,6 +928,7 @@ local DE = {
   ["Who is missing a flask or food."] = "Wer ein Fl\195\164schchen oder Essen vergessen hat.",
   ["Who wants an item and what it costs, on item tooltips."] = "Wer einen Gegenstand will und was er kostet, in den Tooltips.",
   -- 9.3 settings page (Modules/SettingsPage.lua)
+  ["All settings"] = "Alle Einstellungen",
   -- Officer "To invite" window in three sections (9.3)
   -- To invite window: copied vs invited, per-officer marks (9.3)
   -- 9.3 world PvP deaths (Modules/WorldPVP.lua)
@@ -974,6 +1003,11 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Resultados de duelos, una puntuaci\195\179n que empieza en 1000 cada temporada y los historiales cara a cara. /gduels abre la ventana.",
+  ["A small card with the result, the record and the rank change after each of your duels."] = "Una peque\195\177a tarjeta con el resultado, el historial y el cambio de puesto tras cada uno de tus duelos.",
+  ["One line in your own chat after each of your duels: who won. Only you see it."] = "Una l\195\173nea en tu propio chat tras cada uno de tus duelos: qui\195\169n gan\195\179. Solo t\195\186 la ves.",
+  ["Open the duels window"] = "Abrir la ventana de duelos",
+  ["Dungeon run timer and personal records. /gdg opens the dungeons window, also a tab of the game's group finder."] = "Cron\195\179metro de mazmorras y r\195\169cords personales. /gdg abre la ventana de mazmorras, tambi\195\169n una pesta\195\177a del buscador de grupos del juego.",
   -- 9.3.6 quiet login.
   -- Result card party table (9.3.5)
   ["Lv"] = "Nv",
@@ -1162,6 +1196,8 @@ local ES = {
   ["Guild message ready: click the Update guild message button, then press Enter (%s)."] = "Mensaje de hermandad listo: pulsa el bot\195\179n Actualizar mensaje de hermandad y luego Intro (%s).",
   ["Guild rankings"] = "Clasificaci\195\179n de hermandades",
   ["guild record"] = "r\195\169cord de hermandad",
+  ["Guild-wide: allowed (click to turn off for all)"] = "Hermandad: permitido (clic para desactivar a todos)",
+  ["Guild-wide: turned off (click to allow)"] = "Hermandad: desactivado (clic para permitir)",
   ["Guilded"] = "Guilded",
   ["Guilded dungeon score: %d (%d dungeons)"] = "Puntuaci\195\179n de mazmorra de Guilded: %d (%d mazmorras)",
   ["Guilded dungeons"] = "Mazmorras de Guilded",
@@ -1169,6 +1205,7 @@ local ES = {
   ["Guilded season score: %d"] = "Puntuaci\195\179n de temporada de Guilded: %d",
   ["Healer"] = "Sanador",
   ["HEALER"] = "SANADOR",
+  ["Hide minimap button"] = "Ocultar bot\195\179n del minimapa",
   ["Hide the live timer without stopping fight recording or results."] = "Oculta el cron\195\179metro en directo sin detener la grabaci\195\179n del combate ni los resultados.",
   ["Highest roll wins. A tie rolls again between the tied players. Just for fun, no gold."] = "Gana la tirada m\195\161s alta. En caso de empate, vuelven a tirar solo los empatados. Solo por diversi\195\179n, sin oro.",
   ["Historical rules: 100 per distinct dungeon, no speed bonus."] = "Reglas hist\195\179ricas: 100 por mazmorra distinta, sin bonificaci\195\179n de velocidad.",
@@ -1201,7 +1238,11 @@ local ES = {
   ["Losses"] = "Derrotas",
   ["Mastery"] = "Maestr\195\173a",
   ["milestones in guild chat"] = "hitos en el chat de hermandad",
+  ["Milestones: duel wins"] = "Hitos: duelos ganados",
   ["Milestones: profession skill"] = "Hitos: habilidad de profesi\195\179n",
+  ["Milestones: first dungeon clears"] = "Hitos: primeras mazmorras",
+  ["Milestones: honorable kills"] = "Hitos: muertes honorables",
+  ["Milestones: level 10, 20..."] = "Hitos: nivel 10, 20...",
   ["Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer."] = "\194\191Bot\195\179n del minimapa oculto? /guilded minimap show. \194\191Problemas? Pulsa Diagn\195\179stico y env\195\173a una captura a un oficial.",
   ["Mon"] = "Lun",
   ["Monday"] = "lunes",
@@ -1365,6 +1406,7 @@ local ES = {
   ["Unknown"] = "Desconocido",
   ["Unranked"] = "Sin clasificaci\195\179n",
   ["Unrated"] = "Sin puntuar",
+  ["Unsent changes"] = "Cambios sin enviar",
   ["Updated %s%s."] = "Actualizado %s%s.",
   ["Versatility"] = "Versatilidad",
   ["View plan / status"] = "Ver plan / estado",
@@ -1392,6 +1434,10 @@ local ES = {
   -- 8.5: Forever full names
   ["Promote from the guild roster: right-click the name, then Promote (or set the rank to Member)."] = "Asciende desde la lista de la hermandad: clic derecho en el nombre y Ascender (o rango Miembro).",
   ["Copy name"] = "Copiar nombre",
+  ["Login summary on"] = "Resumen de inicio activado",
+  ["Login summary off"] = "Resumen de inicio desactivado",
+  ["Stop the login summary."] = "Detiene el resumen de inicio.",
+  ["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "Resumen de inicio: lo que cambi\195\179 desde tu \195\186ltima sesi\195\179n. Nombres de principales: el nombre del principal de un alt en el chat de hermandad.",
   -- NEEDS NATIVE REVIEW (9.5.2): the nine promotion copy-mode lines below (Copy command ... paste it in chat) are machine-written.
   ["Open guild roster"] = "Abrir lista de la hermandad",
   ["An alt rank is in the way. Promote from the guild roster."] = "Un rango de alt est\195\161 en medio. Asciende desde la lista de la hermandad.",
@@ -1402,6 +1448,7 @@ local ES = {
   ["Copy with Ctrl+C, then paste in chat"] = "Copia con Ctrl+C y pega en el chat",  ["Type %s to invite them."] = "Escribe %s para invitarlo.",
   ["The game would not send the invite. Invite them by hand."] = "El juego no envi\195\179 la invitaci\195\179n. Invita al jugador a mano.",
   -- Companion download window (9.0.1)
+  ["Get the companion"] = "Obtener el acompa\195\177ante",
   ["rank %s to the next rank up (linked to Discord)"] = "del rango %s al siguiente rango (vinculado a Discord)",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notas",
@@ -1510,6 +1557,7 @@ local ES = {
   ["Help guildmates change layer?"] = "\194\191Ayudar a la hermandad a cambiar de capa?",
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Escribe arriba lo que necesitas. Los resultados muestran qui\195\169n puede fabricarlo; Pedir se lo pide a la hermandad.",
   ["Fewer options"] = "Menos opciones",
+  ["Open dungeons window"] = "Abrir la ventana de mazmorras",
   ["+%d points"] = "+%d puntos",
   ["Duel card: %s. /guilded duels card on | off | test"] = "Tarjeta de duelo: %s. /guilded duels card on | off | test",
   ["30 days"] = "30 d\195\173as",
@@ -1548,6 +1596,7 @@ local ES = {
   ["Who is missing a flask or food."] = "Qui\195\169n no lleva frasco o comida.",
   ["Who wants an item and what it costs, on item tooltips."] = "Qui\195\169n quiere un objeto y cu\195\161nto cuesta, en las descripciones.",
   -- 9.3 settings page (Modules/SettingsPage.lua)
+  ["All settings"] = "Todos los ajustes",
   -- Officer "To invite" window in three sections (9.3)
   -- To invite window: copied vs invited, per-officer marks (9.3)
   -- 9.3 world PvP deaths (Modules/WorldPVP.lua)
@@ -1699,6 +1748,7 @@ FR["Who can craft what, profession cooldowns."] = "Qui peut fabriquer quoi, et l
 FR["Who is missing a flask or food."] = "Qui n'a pas de flacon ou de nourriture."
 FR["Who wants an item and what it costs, on item tooltips."] = "Qui veut un objet et combien il co\195\187te, dans les infobulles."
 -- 9.3 settings page: tabs, groups and descriptions (Modules/SettingsPage.lua).
+FR["All settings"] = "Tous les r\195\169glages"
 -- 9.3 world PvP deaths (Modules/WorldPvP.lua).
 -- 9.3 UI polish (Modules/LayerInvite.lua).
 -- 9.3 UI polish (Modules/RunResults.lua).
@@ -1869,6 +1919,10 @@ FR["COMPLETED"] = "TERMIN\195\137"
 FR["Test tools (fake players; saved tests can sync to Discord)"] = "Tests (faux joueurs; donn\195\169es synchronisables vers Discord)"
 
 -- Milestone announcements and guild duels (8.4.5). Accents as byte escapes (the validator rejects non-ASCII).
+FR["Milestones: level 10, 20..."] = "Jalons : niveaux 10, 20..."
+FR["Milestones: first dungeon clears"] = "Jalons : premiers donjons termin\195\169s"
+FR["Milestones: honorable kills"] = "Jalons : mises \195\160 mort honorables"
+FR["Milestones: duel wins"] = "Jalons : duels gagn\195\169s"
 FR["Milestones: profession skill"] = "Jalons : comp\195\169tence de m\195\169tier"
 FR["Wins"] = "Victoires"
 FR["Losses"] = "D\195\169faites"
@@ -1896,6 +1950,8 @@ FR["Save"] = "Enregistrer"
 FR["Guild message"] = "Message de guilde"
 FR["milestones in guild chat"] = "jalons dans le chat de guilde"
 FR["Say your milestones (levels, first dungeon clears, honorable kills, duel wins) once in guild chat so guildmates can cheer. On by default; untick to turn them off."] = "Annonce tes jalons (niveaux, premiers donjons, victoires honorables, duels gagn\195\169s) une fois dans le chat de guilde pour que tes camarades te f\195\169licitent. Activ\195\169 par d\195\169faut ; d\195\169coche pour le d\195\169sactiver."
+FR["Guild-wide: turned off (click to allow)"] = "Guilde : d\195\169sactiv\195\169 (cliquer pour autoriser)"
+FR["Guild-wide: allowed (click to turn off for all)"] = "Guilde : autoris\195\169 (cliquer pour d\195\169sactiver pour tous)"
 FR["Say your milestones in guild chat (on by default)."] = "Annoncer tes jalons dans le chat de guilde (activ\195\169 par d\195\169faut)."
 FR["Guild message ready: click the Update guild message button (%s)."] = "Message de guilde pr\195\169t : clique sur le bouton Mettre \195\160 jour le message de guilde (%s)."
 FR["A new guild message is ready. Click the Update guild message button (the game only allows it from a click)."] = "Un nouveau message de guilde est pr\195\169t. Clique sur le bouton Mettre \195\160 jour le message de guilde (le jeu ne l'autorise que par un clic)."
@@ -2008,6 +2064,7 @@ FR["Archaeology"] = "Arch\195\169ologie"
 FR["Dungeon data is not loaded yet. Try again in a moment, or /reload."] = "Les donn\195\169es de donjon ne sont pas encore charg\195\169es. R\195\169essaie dans un instant, ou fais /reload."
 FR["The dungeon command failed. /guilded diag shows the details."] = "La commande de donjon a \195\169chou\195\169. /guilded diag montre les d\195\169tails."
 FR["Guilded Dungeons %s is installed next to Guilded %s. Guilded records your runs; update Guilded Dungeons with the Guilded Companion (or remove it)."] = "Guilded Dungeons %s est install\195\169 \195\160 c\195\180t\195\169 de Guilded %s. Guilded enregistre tes donjons ; mets Guilded Dungeons \195\160 jour avec le Guilded Companion (ou retire-le)."
+FR["Open dungeons window"] = "Ouvrir la fen\195\170tre des donjons"
 
 -- Duel leaderboard page and end-of-duel card (9.2.x). Accents as byte escapes (the validator rejects non-ASCII).
 FR["+%d points"] = "+%d points"
@@ -2104,6 +2161,10 @@ do
   FR["Help is coming: %s"] = Q("C\195\162line, du renfort s'en vient : %s", "Du renfort s'en vient : %s")
   FR["%s is coming to help you"] = Q("%s s'en vient t'aider, c\195\162line !", "%s s'en vient t'aider !")
 end
+FR["Login summary on"] = "R\195\169sum\195\169 de connexion activ\195\169"
+FR["Login summary off"] = "R\195\169sum\195\169 de connexion d\195\169sactiv\195\169"
+FR["Stop the login summary."] = "Arr\195\170te le r\195\169sum\195\169 de connexion."
+FR["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "R\195\169sum\195\169 de connexion : ce qui a chang\195\169 depuis ta derni\195\168re connexion. Noms des persos principaux : le nom du perso principal d'un alt dans le clavardage de guilde."
 -- Guilded Duels (standalone duel addon).
 FR["Guilded is installed, so it records your duels: use /guilded duels. Guilded Duels stays quiet."] = "Guilded est install\195\169 et enregistre tes duels : utilise /guilded duels. Guilded Duels reste silencieux."
 FR["Saved duels: %d with guildmates, %d with other players."] = "Duels enregistr\195\169s : %d avec des membres de la guilde, %d avec d'autres joueurs."

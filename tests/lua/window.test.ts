@@ -73,7 +73,7 @@ function openWindow(rank: number, extraLua = "", extraFiles: string[] = []): Lua
     function GetGuildInfo() return "Alpha", "Rank", ${rank} end
     ${extraLua}
   `);
-  for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", ...extraFiles, "Modules/Minimap.lua"]) session.load(file);
+  for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", ...extraFiles, "Modules/NativeUI.lua", "Modules/Minimap.lua"]) session.load(file);
   session.run(`fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD"); NS.commandHandlers["menu"]()`);
   return session;
 }
@@ -345,7 +345,7 @@ describe("the tools window (sidebar and Home page)", () => {
     expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].group")).toBe("Guild");
   });
 
-  it("adds the calendar button when the calendar loads later, for officers only, and it opens the Calendar page", () => {
+  it("adds the calendar button when the calendar loads later: the Calendar page for officers, the raid sign-up for members", () => {
     const officer = openWindow(1);
     officer.run("NS.guildPanel.calendarTab = nil; fire_event('PLAYER_LOGIN')");
     expect(officer.run("return tostring(NS.guildPanel.calendarTab == nil)")).toBe("true"); // no calendar yet
@@ -356,7 +356,10 @@ describe("the tools window (sidebar and Home page)", () => {
     session?.close();
     const member = openWindow(5);
     member.run(`CalendarFrame = CreateFrame(); fire_event("ADDON_LOADED")`);
-    expect(member.run("return tostring(NS.guildPanel.calendarTab ~= nil and NS.guildPanel.calendarTab.shown == true)")).toBe("false");
+    // (5 Dec 2026) Members get the button too: it opens the raid sign-up (Guilded's raid nights).
+    expect(member.run("return tostring(NS.guildPanel.calendarTab ~= nil and NS.guildPanel.calendarTab.shown == true)")).toBe("true");
+    member.run("NS.guildPanel.calendarTab.scripts.OnClick(NS.guildPanel.calendarTab)");
+    expect(member.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Signups");
   });
 
   it("filters core rosters, uses each pool, and never changes the loot selection", () => {
@@ -450,9 +453,9 @@ describe("the tools window (sidebar and Home page)", () => {
         NS.commandHandlers[name] = function(args) CALLED[#CALLED + 1] = name .. ":" .. table.concat(args or {}, ",") end
       end
       NS.windowState().selectTabByName("Info")`);
-    const labels = ["Who runs which version", "Data relay status", "Sync EP/GP history now", "Interface options", "Login summary off", "Invite queue", "Pending loot rolls"];
+    const labels = ["Who runs which version", "Data relay status", "Sync EP/GP history now", "Interface options", "Invite queue", "Pending loot rolls"];
     for (const label of labels) s.run(`for _, f in ipairs(FRAMES) do if f.text == "${label}" and f.scripts.OnClick then f.scripts.OnClick(f) end end`);
-    expect(s.run(`return table.concat(CALLED, ";")`)).toBe("peers:;relay:;ledgersync:now;options:;digest:off;invites:;lootroll:");
+    expect(s.run(`return table.concat(CALLED, ";")`)).toBe("peers:;relay:;ledgersync:now;options:;invites:;lootroll:");
   });
 
   it("officers see every group in order; members only what they can use", () => {
@@ -502,7 +505,7 @@ describe("the tools window (sidebar and Home page)", () => {
       SlashCmdList["GUILDED"]("menu"); SlashCmdList["GUILDED"]("menu")
     `);
     expect(s.run(`return NS.windowState().syncStatus`)).toContain("Changes are waiting");
-    expect(s.run(`return NS.windowState().sidebarSync.text`)).toBe("Unsent changes");
+    expect(s.run(`return NS.windowState().sidebarSync.text`)).toContain("Saved in game, waiting for /reload");
   });
 
   it("the Player field appears only on pages that act on a player", () => {
@@ -524,7 +527,7 @@ describe("the tools window (sidebar and Home page)", () => {
         MOCK_UNITS = { player = { name = "Kev", buffs = {} } }
         function GetGuildInfo() return "Alpha", "Rank", ${rank} end
       `);
-      for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", "Modules/Loot.lua", "Modules/Minimap.lua"]) s.load(file);
+      for (const file of ["Core.lua", "Compat.lua", "Modules/Sync.lua", "Modules/SyncNow.lua", "Modules/LootRoll.lua", "Modules/ConsumableData.lua", "Modules/Consumables.lua", "Modules/Ready.lua", "Modules/Loot.lua", "Modules/NativeUI.lua", "Modules/Minimap.lua"]) s.load(file);
       s.run(`fire_event("PLAYER_LOGIN"); fire_event("PLAYER_ENTERING_WORLD")`);
       if (lootMode) s.run(`NS.getSettings().lootMode = ${JSON.stringify(lootMode)}`);
       s.run(`NS.commandHandlers["menu"]()`);
@@ -710,7 +713,7 @@ describe("in-game UI fixes from the 5 November pass", () => {
     s.run(`NS.windowState().selectTabByName("Home")`);
     s.run(`NS.windowState().selectTabByName("Announcements")`);
     expect(s.run(`return tostring(NS.windowState().settingsAdvanced:IsShown())`)).toBe("false");
-    expect(s.run(`return tostring(NS.windowState().announceChecks ~= nil)`)).toBe("true");
+    expect(s.run(`return tostring(NS.windowState().settingsGeneral:IsShown())`)).toBe("true");
   });
 
   it("lays the Settings page out without overlaps, with the call alerts in the scrolling Advanced view", () => {
@@ -761,10 +764,13 @@ describe("in-game UI fixes from the 5 November pass", () => {
     expect(s.run(`local W = NS.windowState(); return W.callAlertStatus.points[1][5] - W.callAlertSound.points[1][5]`)).toBe("-50");
   });
 
-  it("shows every member that an officer turned announcements off for the guild", () => {
-    const s = openWindow(5, `NS.milestones = { enabled = function() return true end, guildOff = function() return true end }`);
-    s.run(`NS.windowState().selectTabByName("Announcements"); NS.windowState().refreshAnnouncements()`);
-    expect(s.run(`return NS.windowState().announceStatus.text`)).toBe("Milestone announcements are turned off for the whole guild by an officer.");
+  it("makes Settings a quick-settings page with real check boxes and one button to the game's options", () => {
+    const s = openWindow(5);
+    s.run(`NS.windowState().selectTabByName("Tools")`);
+    const labels = s.run(`local out = {}; for _, f in ipairs(FRAMES) do if f.text and f.text ~= "" then out[#out + 1] = f.text end end; return table.concat(out, "|")`);
+    expect(labels).toContain("All settings: Options > AddOns > Guilded");
+    for (const gone of ["Login summary on", "Login summary off", "Main names in chat on", "Main names in chat off"]) expect(labels).not.toContain(gone);
+    expect(s.run(`return tostring(NS.windowState().quickChecks ~= nil)`)).toBe("true");
   });
 
   it("hangs the Modules heading below the help text instead of at a fixed offset", () => {

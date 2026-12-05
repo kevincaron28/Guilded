@@ -146,6 +146,30 @@ function GuildedDuels_OnAddonCompartmentClick()
   if ns.guildedPresent() then ns.slash("") else ns.toggleWindow() end
 end
 
+-- ----- the game's Options > AddOns page (5 Dec 2026) ----------------------------------------------------------------------------
+-- Only when Guilded is not loaded: then Guilded's own page has these switches.
+
+local function addonVersion()
+  local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local ok, v = pcall(function() return get and get("GuildedDuels", "Version") end)
+  return ok and type(v) == "string" and v or nil
+end
+function ns.buildOptions()
+  if ns.optionsPage or ns.guildedPresent() or not (ns.util and ns.util.optionsPage) or not ns.duels then return end
+  ns.optionsPage = ns.util.optionsPage({
+    title = "Guilded Duels", version = addonVersion(),
+    text = "Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window.",
+    checks = {
+      { "Show a card after each of my duels", "A small card with the result, the record and the rank change after each of your duels.",
+        function() return ns.duels.cardEnabled() end, function(on) ns.duels.setCardEnabled(on) end },
+      { "Say the result of my duels in chat", "One line in your own chat after each of your duels: who won. Only you see it.",
+        function() local s = ns.getSettings(); return not (s and s.duelLine == false) end,
+        function(on) if ns.duels.setNoticeEnabled then ns.duels.setNoticeEnabled(on) end end },
+    },
+    buttons = { { "Open the duels window", function() ns.openWindow() end }, { "Get the companion", function() ns.slash("companion") end } },
+  })
+end
+
 -- ----- login ------------------------------------------------------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")
@@ -154,6 +178,7 @@ frame:SetScript("OnEvent", function()
   local ok, err = pcall(function()
     -- Who this SavedVariables file belongs to, for the companion's upload (Shim.lua; nothing when Guilded is loaded).
     if not ns.captureCharacter() then return end
+    pcall(ns.buildOptions)
     -- The trial-account notice, once; Guilded or Guilded Dungeons says it instead when loaded.
     if not ns.addonLoaded("GuildedDungeons") and ns.util.trialNotice then ns.util.trialNotice(ns.getDb()) end
     ns.noteIdentitySoon()

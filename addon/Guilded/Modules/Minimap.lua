@@ -1016,59 +1016,60 @@ local function runInBox(command, title)
   end
 end
 
+-- (5 Dec 2026) Settings in the Guilded window is a short quick-settings page: real check boxes for the switches people
+-- change most (the same entries as the game's Options > AddOns > Guilded page, Modules/SettingsPage.lua), one clear
+-- button to that page for everything else, and the help tools. The on/off button pairs and the announcements block that
+-- repeated the Options page are gone; Diagnostics, Backup, Guilded setup and Advanced stay here.
+local QUICK_COLUMNS = 2
 local function buildGeneralSettings(page)
-  at(newButton(page, "Guilded setup", 170, function() run("setup") end), page, PAGE_WIDTH - 170, -64)
-  local everyone = {
-    { "Diagnostics", "diag", true }, { "Raid status", "status" }, { "All commands", "help", true }, { "Addon version", "version" }
-  }
-  for i, item in ipairs(everyone) do
-    at(newButton(page, L(item[1]), 136, function()
-      if item[3] then runInBox(item[2], L(item[1])) else run(item[2]) end
-    end), page, ((i - 1) % 3) * 142, -math.floor((i - 1) / 3) * 28)
-  end
-  at(newButton(page, L("Hide minimap button"), 180, function() run("minimap hide") end), page, 0, -64)
-  -- All settings, grouped in tabs with a description of each, are in the game's own options (Modules/SettingsPage.lua).
-  tip(at(newButton(page, "All settings", 136, function() if ns.options and ns.options.open then ns.options.open() end end), page, 142, -28),
+  tip(at(newButton(page, "All settings: Options > AddOns > Guilded", 300, function() if ns.options and ns.options.open then ns.options.open() end end, 24), page, 0, 0),
     "Opens Guilded's page in the game's options: every setting in tabs, each with a description.")
+  -- Advanced: info and data, developer tools, speed report and the GRM import.
+  tip(at(newButton(page, "Advanced...", 136, function() if ui.showAdvanced then ui.showAdvanced(true) end end), page, PAGE_WIDTH - 136, 0), "Data and guildmate status, test tools, speed report, GRM import. Closed by default.")
 
-  officerOnly(at(newLabel(page, "Officer", "GameFontNormalSmall"), page, 0, -100))
-  officerOnly(at(newButton(page, "Backup", 136, function() run("backup") end), page, 0, -116))
-  officerOnly(tip(at(newButton(page, "Officer setup", 136, function() run("officer list") end), page, 142, -116), "Who counts as an officer in this guild."))
+  local tools = {
+    { "Diagnostics", function() runInBox("diag", L("Diagnostics")) end },
+    { "All commands", function() runInBox("help", L("All commands")) end },
+    { "Guilded setup", function() run("setup") end },
+    { "Raid status", function() run("status") end },
+    { "Addon version", function() run("version") end },
+  }
+  for i, item in ipairs(tools) do
+    at(newButton(page, L(item[1]), 136, item[2]), page, ((i - 1) % 4) * 142, -32 - math.floor((i - 1) / 4) * 28)
+  end
+  officerOnly(at(newButton(page, "Backup", 136, function() run("backup") end), page, 142, -60))
+  officerOnly(tip(at(newButton(page, "Officer setup", 136, function() run("officer list") end), page, 284, -60), "Who counts as an officer in this guild."))
 
-  -- Personal switches (moved here from the Info page in 9.2). 9.5.5: each button is as wide as its text and the two pairs are on
-  -- two rows, so a long (translated) label never runs into its neighbour.
-  do
-    local rows = {
-      { { "Login summary on", "digest", { "on" }, "Show what changed since your last login, once at login." },
-        { "Login summary off", "digest", { "off" }, "Stop the login summary." } },
-      { { "Main names in chat on", "chattags", { "on" }, "Show an alt's main name in guild and officer chat." },
-        { "Main names in chat off", "chattags", { "off" }, "Stop showing main names in chat." } },
-    }
-    for r, row in ipairs(rows) do
-      local x = 0
-      for _, def in ipairs(row) do
-        local width = math.min(PAGE_WIDTH / 2 - 4, math.max(110, #L(def[1]) * 7 + 24))
-        tip(at(newButton(page, def[1], width, function()
-          local handler = ns.commandHandlers and ns.commandHandlers[def[2]]
-          if handler then handler(def[3]) end
-        end), page, x, -300 - (r - 1) * 28), def[4])
-        x = x + width + 6
-      end
+  at(newLabel(page, "Quick settings", "GameFontNormal"), page, 0, -98)
+  ui.quickChecks = {}
+  local quick = ns.settingsPage and ns.settingsPage.quickEntries and ns.settingsPage.quickEntries() or {}
+  local columnWidth = math.floor(PAGE_WIDTH / QUICK_COLUMNS)
+  for i, entry in ipairs(quick) do
+    local box = at(newCheck(page, entry.short), page, ((i - 1) % QUICK_COLUMNS) * columnWidth, -118 - math.floor((i - 1) / QUICK_COLUMNS) * 24)
+    tip(box, entry.desc)
+    box:SetScript("OnClick", function(self)
+      pcall(entry.set, self:GetChecked() and true or false)
+      if ui.refreshQuick then ui.refreshQuick() end
+    end)
+    ui.quickChecks[#ui.quickChecks + 1] = { box = box, entry = entry }
+  end
+  local quickBottom = -118 - math.ceil(#quick / QUICK_COLUMNS) * 24
+  ui.refreshQuick = function()
+    for _, row in ipairs(ui.quickChecks or {}) do
+      local ok, value = pcall(row.entry.get)
+      row.box:SetChecked(ok and value and true or false)
     end
   end
-  -- Announcements (merged in from their own page in 9.2).
-  if ui.announcementsBlock then ui.announcementsBlock(page, -146) end
-  -- Advanced: info and data, developer tools, speed report and the GRM import.
-  tip(at(newButton(page, "Advanced...", 170, function() if ui.showAdvanced then ui.showAdvanced(true) end end), page, PAGE_WIDTH - 170, -28), "Data and guildmate status, test tools, speed report, GRM import. Closed by default.")
+  page:HookScript("OnShow", function() ui.refreshQuick() end)
 
   -- Window size, kept between sessions.
   -- One row: label, then the buttons each beside the last (a translated label or button may be wider than in English).
-  local sizeLabel = at(newLabel(page, "Window size", "GameFontNormalSmall"), page, 0, -278)
-  local smaller = tip(at(newButton(page, "-", 30, function() run("menu scale smaller") end), page, 90, -274), "Smaller window")
+  local sizeLabel = at(newLabel(page, "Window size", "GameFontNormalSmall"), page, 0, quickBottom - 14)
+  local smaller = tip(at(newButton(page, "-", 30, function() run("menu scale smaller") end), page, 90, quickBottom - 10), "Smaller window")
   smaller:ClearAllPoints(); smaller:SetPoint("LEFT", sizeLabel, "RIGHT", 10, 0)
-  local bigger = tip(at(newButton(page, "+", 30, function() run("menu scale bigger") end), page, 124, -274), "Bigger window")
+  local bigger = tip(at(newButton(page, "+", 30, function() run("menu scale bigger") end), page, 124, quickBottom - 10), "Bigger window")
   bigger:ClearAllPoints(); bigger:SetPoint("LEFT", smaller, "RIGHT", 4, 0)
-  local resetSize = tip(at(newButton(page, "Reset", 60, function() run("menu scale reset") end), page, 158, -274), "Normal size, back in the middle of the screen")
+  local resetSize = tip(at(newButton(page, "Reset", 60, function() run("menu scale reset") end), page, 158, quickBottom - 10), "Normal size, back in the middle of the screen")
   resetSize:ClearAllPoints(); resetSize:SetPoint("LEFT", bigger, "RIGHT", 4, 0)
 
   -- (9.5.4) The companion download links are on Home until the character is linked; they are not repeated here.
@@ -1076,11 +1077,8 @@ local function buildGeneralSettings(page)
   local help = at(newLabel(page,
     L("Minimap button hidden? /guilded minimap show. Problem? Press Diagnostics and send a screenshot to an officer. A key can open this window: Options > Keybindings > Guilded.")
       .. " " .. L("Guilded is free. A coffee helps pay for hosting: kcaron.top/support"),
-    "GameFontHighlightSmall"), page, 0, -384)
+    "GameFontHighlightSmall"), page, 0, quickBottom - 44)
   help:SetWidth(PAGE_WIDTH - 40)
-  -- One line of help for the four switches above it (9.5.4).
-  local switchHelp = at(newLabel(page, L("Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."), "GameFontDisableSmall"), page, 0, -358)
-  switchHelp:SetWidth(PAGE_WIDTH - 40)
 
   -- Optional modules: your own switch, and (officers) the guild-wide one. There are more of
   -- these than fit in the page, so they scroll instead of running off the bottom of the window.
@@ -1681,49 +1679,6 @@ ns.commandHandlers["rosteradmin"] = ns.commandHandlers["rosteradmin"] or functio
   if ns.openRosterAdmin then ns.openRosterAdmin() end
 end
 
--- Milestone announcements in guild chat (Modules/Milestones.lua): your master switch, one per
--- kind, and (officers) the guild-wide off switch. The same switches exist in Interface Options.
--- Milestone announcements in guild chat (Modules/Milestones.lua), a block of the Settings page since 9.2: your
--- master switch, one per kind, and (officers) the guild-wide off switch. Same switches as Interface Options.
-ui.announcementsBlock = function(page, top)
-  at(newLabel(page, "Announcements", "GameFontNormalSmall"), page, 0, top)
-  local rows = {
-    { nil, "Announce my milestones in guild chat" },
-    { "level", "Milestones: level 10, 20..." },
-    { "dungeon", "Milestones: first dungeon clears" },
-    { "hk", "Milestones: honorable kills" },
-    { "duel", "Milestones: duel wins" },
-  }
-  ui.announceChecks = {}
-  for i, row in ipairs(rows) do
-    local kind = row[1]
-    local x, y = 0, top - 20
-    if kind then x, y = ((i - 2) % 2) * math.floor(PAGE_WIDTH / 2), top - 46 - math.floor((i - 2) / 2) * 26 end
-    local box = at(newCheck(page, row[2]), page, x, y)
-    box:SetScript("OnClick", function(self)
-      run("announce " .. (kind and (kind .. " ") or "") .. (self:GetChecked() and "on" or "off"))
-      if ui.refreshAnnouncements then ui.refreshAnnouncements() end
-    end)
-    ui.announceChecks[i] = { box = box, kind = kind }
-  end
-  ui.announceStatus = at(newLabel(page, "", "GameFontHighlightSmall"), page, 300, top - 20)
-  ui.announceStatus:SetWidth(PAGE_WIDTH - 300)
-  ui.announceGuild = officerOnly(at(newButton(page, "", 440, function()
-    run("announce guild " .. ((ns.milestones and ns.milestones.guildOff and ns.milestones.guildOff()) and "on" or "off"))
-    if ui.refreshAnnouncements then ui.refreshAnnouncements() end
-  end), page, 0, top - 100))
-  ui.refreshAnnouncements = function()
-    local ms = ns.milestones
-    for _, entry in ipairs(ui.announceChecks) do
-      entry.box:SetChecked(ms and ms.enabled and ms.enabled(entry.kind) or false)
-    end
-    local off = ms and ms.guildOff and ms.guildOff() or false
-    ui.announceGuild:SetText(L(off and "Guild-wide: turned off (click to allow)" or "Guild-wide: allowed (click to turn off for all)"))
-    ui.announceStatus:SetText(off and L("Milestone announcements are turned off for the whole guild by an officer.") or "")
-  end
-  page:HookScript("OnShow", function() ui.refreshAnnouncements() end)
-end
-
 -- Call for help alerts, a block of the Settings page: the same switches as /guilded sos alert|sound|quiet|mute.
 ui.callAlertBlock = function(page, top)
   at(newLabel(page, "Call for help alerts", "GameFontNormalSmall"), page, 0, top)
@@ -1774,7 +1729,7 @@ local function buildSettingsPage(page)
     if on then general:Hide(); advanced:Show() else advanced:Hide(); general:Show() end
   end
   page:HookScript("OnShow", function() ui.showAdvanced(false) end)
-  if general.HookScript then general:HookScript("OnShow", function() if ui.refreshAnnouncements then ui.refreshAnnouncements() end end) end
+  if general.HookScript then general:HookScript("OnShow", function() if ui.refreshQuick then ui.refreshQuick() end end) end
 end
 
 -- Dungeons (9.2): the runs and boards live in their own window (inside the game's group finder). This page
@@ -2097,10 +2052,12 @@ local function refreshHome(db, officer, me)
   end
   if ui.sidebarSync then
     local dirty = ns.syncNow and ns.syncNow.isDirty and ns.syncNow.isDirty()
-    local text = dirty and L(sendsToDiscord() and "Unsent changes" or "Local changes") or L("All saved")
-    -- Last save (a /reload or logout, when the companion can pick the data up), next to the button.
-    local ago = ns.syncNow and ns.syncNow.savedAgoText and ns.syncNow.savedAgoText()
-    ui.sidebarSync:SetText(ago and (text .. " - " .. ago) or text)
+    -- (5 Dec 2026) Plain words and the last save as a time of day (SyncNow.lua's footerText), not "Unsent changes - 11 h ago".
+    if ns.syncNow and ns.syncNow.footerText then
+      ui.sidebarSync:SetText(ns.syncNow.footerText(dirty, sendsToDiscord(), ns.syncNow.savedAt and ns.syncNow.savedAt()))
+    else
+      ui.sidebarSync:SetText(dirty and L("Local changes") or L("All saved"))
+    end
   end
 end
 
@@ -2564,7 +2521,11 @@ local function buildPanel()
   sendButton:Hide()
   ui.sidebarSave = sendButton
   ui.homeSave = sendButton -- one shared save action; retained internal alias
-  tip(sendButton, function() return ui.syncStatus end)
+  -- The tooltip says first that the click reloads the interface, then where things stand.
+  tip(sendButton, function()
+    if ns.syncNow and ns.syncNow.buttonTip then return ns.syncNow.buttonTip(sendsToDiscord(), ui.syncStatus) end
+    return ui.syncStatus
+  end)
 
   -- Shared player field (shown only on pages that act on a player).
   ui.playerRow = {}
@@ -3184,33 +3145,21 @@ function view.attach()
   if view.tab or (InCombatLockdown and InCombatLockdown()) then return end
   local host = CommunitiesFrame or GuildFrame
   if not host then return end
-  local native = CommunitiesFrameTabMixin ~= nil
-  local tab = CreateFrame("CheckButton", nil, host, native and "CommunitiesFrameTabTemplate" or nil)
-  tab:SetSize(32, 32)
-  -- The upper side rail may already contain other addons' tabs. Anchor to
-  -- the host's lower edge, independently of hidden/repositioned native tabs.
-  tab:SetPoint("BOTTOMLEFT", host, "BOTTOMRIGHT", 0, 16)
-  if native then tab.Icon:SetTexture(ICON) else
-    tab:SetNormalTexture(ICON)
-    local border = tab:CreateTexture(nil, "BORDER")
-    border:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
-    border:SetSize(64, 64); border:SetPoint("TOPLEFT", tab, "TOPLEFT", -3, 11)
-  end
-  tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  tab:SetScript("OnClick", function(self)
-    self:SetChecked(false)
-    if InCombatLockdown and InCombatLockdown() then return end
-    if ns.openToolsPage then ns.openToolsPage("Guild overview") end
-  end)
-  tab:SetScript("OnEnter", function(self)
-    if not GameTooltip then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Guilded")
-    GameTooltip:AddLine(ns.L("Open the Guilded window"))
-    GameTooltip:Show()
-  end)
-  tab:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  local nativeUI = ns.nativeUI
+  if not nativeUI then return end
+  -- (5 Dec 2026) A fifth side tab: the game's own tab template (its border, highlight and checked glow), the same size and
+  -- the same gap as the game's four tabs, directly under the last one (Modules/NativeUI.lua). Docked again each time the
+  -- window opens, as the game shows or hides some of its tabs then. With no native tab found it keeps the old place.
+  local tab = nativeUI.sideTab(host, {
+    template = CommunitiesFrameTabMixin ~= nil and "CommunitiesFrameTabTemplate" or nil,
+    icon = ICON, title = "Guilded", text = "Open the Guilded window",
+    onClick = function() if ns.openToolsPage then ns.openToolsPage("Guild overview") end end,
+  })
   view.tab = tab
+  view.place = nativeUI.keepDocked(tab, host, {
+    names = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab" }, trustNames = true, spacing = 20,
+    fallback = function(t) t:SetPoint("BOTTOMLEFT", host, "BOTTOMRIGHT", 0, 16) end,
+  })
   tab:Show()
 end
 
@@ -3221,13 +3170,21 @@ events:SetScript("OnEvent", function()
     view.attach()
     if CalendarFrame and not view.calendarTab and not (InCombatLockdown and InCombatLockdown()) then
       local host = CalendarFrame
+      -- (5 Dec 2026) Officers get the Calendar page; members the raid sign-up (Guilded's raid nights). Guilded's raid nights
+      -- are not drawn into the game's calendar days: its day buttons are the game's own, redrawn by protected calendar code,
+      -- and writing on them from an addon risks blocking event creation, so the button is the safe way in.
       view.calendarTab = newButton(host, "Guilded", 100, function()
-        if not (InCombatLockdown and InCombatLockdown()) and ns.openToolsPage then ns.openToolsPage("Calendar") end
+        if (InCombatLockdown and InCombatLockdown()) or not ns.openToolsPage then return end
+        ns.openToolsPage((ns.isOfficer() and moduleOn("calendar")) and "Calendar" or "Signups")
       end)
       view.calendarTab:SetPoint("TOPLEFT", host, "TOPRIGHT", 0, -30)
+      tip(view.calendarTab, function()
+        return (ns.isOfficer() and moduleOn("calendar")) and "Guilded calendar: raid nights and guild events."
+          or "Guilded raid nights: sign up for the next raid."
+      end)
     end
     if view.calendarTab then
-      if ns.isOfficer() and moduleOn("calendar") then view.calendarTab:Show() else view.calendarTab:Hide() end
+      if (ns.isOfficer() and moduleOn("calendar")) or moduleOn("raidsignup") then view.calendarTab:Show() else view.calendarTab:Hide() end
     end
   end)
   if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "guild panel: " .. tostring(err)) end

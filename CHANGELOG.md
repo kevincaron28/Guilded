@@ -1,5 +1,17 @@
 # Changelog
 
+## 9.5.14 — 5 December 2026
+
+French in "tu" and lighter standalone addons. In-game checks: docs/V9_5_14_RELEASE_ACCEPTANCE.md.
+
+Addon (#1398):
+- French says "tu" to the member everywhere (569 lines rewritten).
+- Guilded Dungeons and Guilded Duels ship only the translations they use (841 KB to 199 KB and 152 KB).
+
+Companion: version only.
+
+Bot, website and phone (already live): foreign-roster guard (#1393), records need a scoring full clear (#1395), phone help-call channel (#1396), gated deploys and the bot-server watchdog (#1397).
+
 ## 9.5.13 — 4 December 2026
 
 Addon fixes from in-game testing and the first release with Guilded Duels. In-game checks: docs/V9_5_13_RELEASE_ACCEPTANCE.md.

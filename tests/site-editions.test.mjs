@@ -98,7 +98,7 @@ describe('website refresh', () => {
     const home = page('index.html');
     expect(home).toContain('<meta property="og:image" content="https://guildedwow.com/images/social/og-home.jpg">');
     expect(home).toContain('<meta name="twitter:card" content="summary_large_image">');
-    expect([...home.matchAll(/<img src="([^"]+)"/g)].map(match => match[1]).filter(src => src.endsWith('.png') && !src.startsWith('https://play.google.com/intl/en_us/badges/'))).toEqual([]);
+    expect([...home.matchAll(/<img src="([^"]+)"/g)].map(match => match[1]).filter(src => src.endsWith('.png') && !src.startsWith('/images/play/'))).toEqual([]);
     expect(page('docs/QUICK_START.html')).toContain('images/social/guilded-card.png');
     expect(page('editions/forever/index.html')).toContain('href="/favicon.png"');
   });

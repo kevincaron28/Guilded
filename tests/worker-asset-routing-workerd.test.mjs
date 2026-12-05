@@ -62,7 +62,7 @@ describe('requests that must not spend the daily Worker quota', () => {
     expect(response.headers.get('content-type')).toContain('text/plain');
     expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(response.headers.get('strict-transport-security')).toBe('max-age=31536000');
+    expect(response.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
   });
   it('gives static answers the _headers security headers', async () => {
     for (const path of ['/style.css', '/download/', '/consent.js']) {
@@ -70,7 +70,7 @@ describe('requests that must not spend the daily Worker quota', () => {
       await response.arrayBuffer();
       expect(response.headers.get('x-frame-options'), path).toBe('DENY');
       expect(response.headers.get('x-content-type-options'), path).toBe('nosniff');
-      expect(response.headers.get('strict-transport-security'), path).toBe('max-age=31536000');
+      expect(response.headers.get('strict-transport-security'), path).toBe('max-age=31536000; includeSubDomains');
       expect(response.headers.get('content-security-policy'), path).toContain("default-src 'self'");
       expect(response.headers.get('referrer-policy'), path).toBe('strict-origin-when-cross-origin');
     }

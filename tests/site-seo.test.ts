@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import worker from "../worker/index.mjs";
 import { GUIDE_REDIRECTS } from "../site/static-redirects.mjs";
 import { staticRedirect } from "../worker/localized-assets.mjs";
@@ -80,6 +80,24 @@ describe("built site", () => {
     expect(html).toContain('hreflang="fr" href="https://guildedwow.com/fr/guide/start/"');
     expect(html).toContain('hreflang="x-default" href="https://guildedwow.com/guide/start/"');
     expect(html).not.toContain("/fr/fr/");
+  });
+  it("lists the dungeon and character boards, never the unlisted internal guides", () => {
+    const urls = locs();
+    for (const path of ["/forever/leaderboards/dungeons/", "/forever/leaderboards/characters/"]) expect(urls, path).toContain(`https://guildedwow.com${path}`);
+    for (const name of ["DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START"]) {
+      expect(urls.some(url => url.includes(name)), name).toBe(false);
+      // Still built, so the links to it keep working, but not indexed.
+      expect(readFileSync(`${out}/docs/${name}.html`, "utf8"), name).toContain('<meta name="robots" content="noindex,follow">');
+    }
+    expect(urls).toContain("https://guildedwow.com/docs/PRIVACY");
+  });
+  it("serves the Google Play badge from the site itself, with no request to Google", () => {
+    for (const page of ["index.html", "mobile/index.html"]) {
+      const html = readFileSync(`${out}/${page}`, "utf8");
+      expect(html, page).not.toContain("play.google.com/intl");
+    }
+    expect(readFileSync(`${out}/index.html`, "utf8")).toContain('src="/images/play/en_badge_web_generic.png"');
+    for (const name of ["en", "fr-ca"]) expect(existsSync(`${out}/images/play/${name}_badge_web_generic.png`), name).toBe(true);
   });
   it("references the guild sitemap from robots.txt", () => {
     expect(readFileSync(`${out}/robots.txt`, "utf8")).toContain("Sitemap: https://guildedwow.com/recruitment/guilds/sitemap.xml");

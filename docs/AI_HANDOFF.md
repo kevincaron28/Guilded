@@ -27,12 +27,10 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 by the coordinator session, so work can resume if a session stops or hits a limit. Top first. Details are in `docs/plans/AUDIT_2026-12-03_*.md` (merged in #1390).
+Updated 5 December 2026 (05:00 UTC) by the coordinator session, so work can resume if a session stops or hits a limit. Top first. Details are in `docs/plans/AUDIT_2026-12-03_*.md` (merged in #1390).
 
 **Before 9 December (Season 2 and raid launch)**
-1. **Leaderboard fixes still open** (worker session audit-leaderboards, 5 Dec night): full clear, `localDungeonName` (AUDIT_2026-12-03_LEADERBOARDS.md).
-2. **French** (worker session audit-addon-french): addon lines still using "vous" where members get "tu"; locale size (AUDIT_2026-12-03_ADDONS.md).
-3. **Ops** (worker session audit-ops): `deploy/update.sh` takes a database dump and checks CI before deploying; backup retention and streaming; a health watchdog (AUDIT_2026-12-03_OPS_SECURITY.md).
+- All 3 December audit items are merged and the bot parts are live (see Done below). The addon parts (#1398 French in tu, smaller standalone locales) ship with the next addon release, which needs Kevin's OK.
 
 **Owner steps (Kevin)**
 - Raid night 9 December: `/guilded-raidkills approve` for each boss.
@@ -45,7 +43,7 @@ Updated 5 December 2026 by the coordinator session, so work can resume if a sess
 - Old bot VM 168.138.70.194: delete after 11 December (Guilded-A1 at 148.116.77.196 has been live since 4 December; guildedqc.duckdns.org already points at it).
 
 **Phone app and later**
-- Phone app (worker session audit-mobile, 5 Dec night): notification channel, pull-to-refresh, tappable rows (AUDIT_2026-12-03_MOBILE.md). The Play update session (supporter + raid alerts) is kept open.
+- Phone app: the audit fixes (#1396) are merged; they reach players with the next Play build (the Play update session, supporter + raid alerts, is kept open).
 - Doc sizes (CLAUDE.md is long).
 
 **Revenue dashboard** (owner's private artifact; not in this repo)
@@ -56,12 +54,15 @@ Updated 5 December 2026 by the coordinator session, so work can resume if a sess
 
 ## In progress
 
+_Empty. Format: item id, PR link, who._
+
 ## Done 5 December 2026 (night)
 - Bot live a320a833: audit web/ops batch (#1392) and the foreign-roster guard (#1393); 159 roster rows, 275 events and 158 unclaimed names from another in-game guild removed from Québec Gold (CSV backups in `backups/cleanup-2026-12-05/`, git-ignored).
 - Season 2 activated: Season 1 ends and Season 2 starts 9 December 2026 23:00 UTC (15:00 Pacific), evidence current-v1, scoring v2 with boss scoring, 33 targets from Season 1 times.
 - R2 `guilded-downloads`: 30 old versioned installers (9.0.9 to 9.5.10) deleted; 9.5.11-9.5.13, the latest Setup.exe and the APKs kept. Old versions redirect to their GitHub release asset.
-
-_Empty. Format: item id, PR link, who._
+- Audit fixes merged: #1395 (records need a scoring full clear, dungeon names from ids on guild pages, no internal realm ids), #1396 (phone help-call channel, pull-to-refresh, tappable raid rows; migration `20270404090000_mobile_help_channel`), #1397 (`deploy/update.sh` waits for green CI and dumps the database before the switch; streamed off-site dumps; watchdog; Dependabot for `mobile/`), #1398 (addon French in tu, standalone locales trimmed; not released yet).
+- Bot live 170173dd (5 December 04:43 UTC, about 17 s downtime) through the new gated deploy: CI checked, dump in `~/guilded-recovery/2026-12-05T04-43-12-463Z`, migration applied.
+- Watchdog on: `/etc/guilded-watchdog.env` uses the uptime monitor's webhook, `guilded-watchdog.timer` every 3 minutes, test message sent.
 
 ## Done
 

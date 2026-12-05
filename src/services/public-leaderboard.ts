@@ -19,7 +19,7 @@ import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js"
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
 import { bossRuleText, bossTally } from "./dungeon-boss-scoring.js";
 import { localDungeonName } from "./dungeon-names.js";
-import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, rulesAt, type PublicPeriod, type ScoreRow, type ScoreRun } from "./public-score.js";
+import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, type PublicPeriod, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { breadcrumbs } from "./site-header.js";
 import { EMBLEM_CSS, classEmblem, roleEmblem } from "./class-emblem.js";
 import { guildBanner } from "./guild-banner.js";
@@ -91,7 +91,7 @@ export function rosterKeysOf(name: string, realm: string, edition: string): stri
   const key = characterKey(name, realm, edition);
   return edition === "forever" && key && !/\s/.test(key) ? [key, `${key} ${key}`] : [key];
 }
-export interface DungeonSummary { instanceId: number; dungeonName: string; bestSec: number; runs: number }
+export interface DungeonSummary { instanceId: number; dungeonName: string; /** The record: the fastest run `dungeonSummaries` was told may hold one; null when none may. */ bestSec: number | null; runs: number }
 export interface RunQuery { from: Date | null; to: Date | null; instanceId?: number | null }
 
 export interface LeaderboardStore {
@@ -175,12 +175,13 @@ export const averageLevel = (stats: GuildStats | null) => stats && stats.levelle
 
 /**
  * Every listed guild, one row each: its best bracket score (rankGuilds), public runs in the period, and the
- * dungeon records its members hold (the period's fastest public clear of a dungeon has one of its members).
+ * dungeon records its members hold (the period's fastest public clear of a dungeon has one of its members). Only scoring full clears
+ * hold records (recordRun): a boss-skip run never does.
  */
-export function guildOverview(entries: { guild: PublicGuild; runs: LeaderRun[]; roster: string[] }[], ranks: GuildRank[], stats: GuildStats[], allRuns: LeaderRun[], edition = "forever"): GuildOverviewRow[] {
+export function guildOverview(entries: { guild: PublicGuild; runs: LeaderRun[]; roster: string[] }[], ranks: GuildRank[], stats: GuildStats[], allRuns: LeaderRun[], edition = "forever", rules: BracketedRules = publicRules()): GuildOverviewRow[] {
   const fastest = new Map<string, LeaderRun>();
   for (const run of allRuns) {
-    if (run.challenge) continue;
+    if (!recordRun(run, rules)) continue;
     const best = fastest.get(routeKeyOf(run));
     if (!best || run.durationSec < best.durationSec || (run.durationSec === best.durationSec && run.endedAt < best.endedAt)) fastest.set(routeKeyOf(run), run);
   }
@@ -247,11 +248,12 @@ export async function guildDungeonSummary(store: LeaderboardStore, guildId: stri
     .map((row) => ({ name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm, className: row.player.className, bracket: row.bracket, points: row.points, path: characterPath(row.player) }));
   const day = (value: Date) => value.toISOString().slice(0, 10);
   const recent = [...runs].sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime()).slice(0, limit)
-    .map((run) => ({ dungeon: run.dungeonName, time: formatDuration(run.durationSec), date: day(run.endedAt), points: rateRun(run, rules).score?.points ?? null, path: runPath(run.runId) }));
+    .map((run) => ({ dungeon: localDungeonName(run, "en"), time: formatDuration(run.durationSec), date: day(run.endedAt), points: rateRun(run, rules).score?.points ?? null, path: runPath(run.runId) }));
+  // Records: the guild's fastest scoring full clear of each dungeon (a boss-skip run is not a record), named from the instance id.
   const fastest = new Map<number, LeaderRun>();
-  for (const run of runs) { const best = fastest.get(run.instanceId); if (!best || run.durationSec < best.durationSec) fastest.set(run.instanceId, run); }
-  const records = [...fastest.values()].sort((a, b) => a.dungeonName.localeCompare(b.dungeonName))
-    .map((run) => ({ dungeon: run.dungeonName, time: formatDuration(run.durationSec), date: day(run.endedAt), path: runPath(run.runId) }));
+  for (const run of runs) { if (!recordRun(run, rules)) continue; const best = fastest.get(run.instanceId); if (!best || run.durationSec < best.durationSec) fastest.set(run.instanceId, run); }
+  const records = [...fastest.values()].map((run) => ({ dungeon: localDungeonName(run, "en"), time: formatDuration(run.durationSec), date: day(run.endedAt), path: runPath(run.runId) }))
+    .sort((a, b) => a.dungeon.localeCompare(b.dungeon));
   return { season: { en: season.label, fr: season.labelFr }, top, recent, records };
 }
 
@@ -330,15 +332,37 @@ export function rankCharacters(runs: LeaderRun[], filters: PlayerFilters, limit 
   return [...best.values()].sort((a, b) => a.run.durationSec - b.run.durationSec || a.run.endedAt.getTime() - b.run.endedAt.getTime()).slice(0, limit);
 }
 
-export function dungeonSummaries(runs: LeaderRun[]): DungeonSummary[] {
+/** One row per dungeon: its runs, and its record from the runs `record` accepts (every run when not given; a boss-skip run is counted, never the record). */
+export function dungeonSummaries(runs: LeaderRun[], record: (run: LeaderRun) => boolean = () => true): DungeonSummary[] {
   const map = new Map<number, DungeonSummary>();
   for (const run of runs) {
     if (run.challenge) continue;
-    const row = map.get(run.instanceId) ?? { instanceId: run.instanceId, dungeonName: run.dungeonName, bestSec: run.durationSec, runs: 0 };
-    row.runs += 1; row.bestSec = Math.min(row.bestSec, run.durationSec);
+    const row = map.get(run.instanceId) ?? { instanceId: run.instanceId, dungeonName: run.dungeonName, bestSec: null, runs: 0 };
+    row.runs += 1;
+    if (record(run)) row.bestSec = row.bestSec === null ? run.durationSec : Math.min(row.bestSec, run.durationSec);
     map.set(run.instanceId, row);
   }
   return [...map.values()].sort((a, b) => a.dungeonName.localeCompare(b.dungeonName));
+}
+
+/**
+ * A realm as the public pages print it, or null: no realm, the edition's own name ("WoW Forever"), or an internal realm id a client
+ * sent instead of a realm name ("CAMWOWUS2Realm2PvP": a word, "Realm", a digit) are not printed. Display only: keys and links keep the stored realm.
+ */
+export function publicRealm(realm: string | null | undefined): string | null {
+  const text = (realm ?? "").trim();
+  if (!text || /^(wow )?forever$/i.test(text) || /[a-z0-9]Realm\d/i.test(text)) return null;
+  return text;
+}
+
+/**
+ * The tag after a dungeon name on the guild page, telling apart two rows that would read the same: the difficulty, when another row
+ * has the same name (route rows already have their own names, "Scarlet Monastery: Armory"). Never a raw route key or "difficulty 0".
+ */
+export function guildRowTag(d: { name: string; difficultyId: number | null }, rows: { name: string; difficultyId: number | null }[], t: (en: string, fr: string) => string): string {
+  if (!rows.some((o) => o !== d && o.name === d.name)) return "";
+  const label = d.difficultyId === null || d.difficultyId === 0 || d.difficultyId === 1 ? t("normal", "normal") : d.difficultyId === 2 ? t("heroic", "héroïque") : `${t("difficulty", "difficulté")} ${d.difficultyId}`;
+  return ` <span class="tag">${escapeHtml(label)}</span>`;
 }
 
 export const characterPath = (player: { character: string; realm: string }) => `/leaderboards/character/${encodeURIComponent(player.realm ? `${player.character}-${player.realm}` : player.character)}`;
@@ -753,7 +777,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const time = (seconds: number) => formatDuration(seconds);
   const date = (value: Date) => value.toISOString().slice(0, 10);
   // "WoW Forever" (or "Forever") stands in for a realm the game left blank: it is the only game, so it says nothing next to a name.
-  const shownRealm = (realm: string | null | undefined): boolean => Boolean(realm) && !/^(wow )?forever$/i.test(realm!.trim());
+  const shownRealm = (realm: string | null | undefined): boolean => !!publicRealm(realm);
   const who = (ctx: WebContext, player: LeaderPlayer) => player.hidden ? `<span class="char c-${classSlug(player.className)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</span>` : `<a class="char c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${classEmblem(player.className)}${escapeHtml(player.displayName || player.character)}</a>`
     + (shownRealm(player.realm) ? ` <span class="tag">${escapeHtml(player.realm!)}</span>` : "");
   const party = (ctx: WebContext, run: LeaderRun) => run.players.map((player) => player.hidden ? `<span class="c-${classSlug(player.className)}">${escapeHtml(player.displayName || player.character)}</span>` : `<a class="c-${classSlug(player.className)}" href="${link(characterPath(player), ctx.lang)}">${escapeHtml(player.displayName || player.character)}</a>`).join(", ");
@@ -1093,7 +1117,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const entries = await guildEntries(period);
     const ranks = rankGuilds(entries, periodRules(period));
     const stats = await allGuildStats();
-    const overview = guildOverview(entries, ranks, stats, await periodRuns(period), currentEdition());
+    const overview = guildOverview(entries, ranks, stats, await periodRuns(period), currentEdition(), periodRules(period));
     const base = "/leaderboards/guilds/";
     const body = PAGE_CSS + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), scope ? link("/leaderboards/guilds/", lang) : null], ...(scope ? [[scope.title, null] as [string, null]] : [])], escapeHtml)
       + `${sectionArt("guilds")}<p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${scope?.title ?? t("Guild rankings", "Classement des guildes")}</h1>`
@@ -1332,7 +1356,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const periodResults = await periodRuns(period);
     const all = periodResults.filter(run => !run.challenge);
     const activeRules = periodRules(period);
-    const dungeons = dungeonSummaries(activeRules.evidencePolicy ? all.filter(run => rateRun(run, activeRules).score) : all).sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang)));
+    const dungeons = dungeonSummaries(activeRules.evidencePolicy ? all.filter(run => rateRun(run, activeRules).score) : all, (run) => recordRun(run, activeRules)).sort((a, b) => localDungeonName(a, lang).localeCompare(localDungeonName(b, lang)));
     const filterDungeons = [...dungeons];
     for (const run of periodResults) if (!filterDungeons.some(d => d.instanceId === run.instanceId)) {
       filterDungeons.push({ instanceId: run.instanceId, dungeonName: run.dungeonName, bestSec: run.durationSec, runs: 1 });
@@ -1344,7 +1368,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       const found = dungeons.find((d) => d.instanceId === filters.instanceId);
       const name = found ? localDungeonName(found, lang) : t("Dungeon", "Donjon");
       const levels = [...new Set(runs.map((run) => run.bracket).filter((key): key is string => !!key))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-      const facts = [...(levels.length ? [escapeHtml(levels.map((key) => bracketName(ctx, key)).join(", "))] : []), ...(found ? [`${t("Record", "Record")} <b>${time(found.bestSec)}</b>`, `${found.runs} ${t("runs", "essais")}`] : [])];
+      const facts = [...(levels.length ? [escapeHtml(levels.map((key) => bracketName(ctx, key)).join(", "))] : []), ...(found ? [...(found.bestSec === null ? [] : [`${t("Record", "Record")} <b>${time(found.bestSec)}</b>`]), `${found.runs} ${t("runs", "essais")}`] : [])];
       const marks = dungeonMilestones(runs, activeRules);
       const markTile = (label: string, run: LeaderRun | null) => run ? `<div class="tile"><div class="k">${label}</div><div class="v"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a></div><div class="tag">${date(run.endedAt)} · ${party(ctx, run)}</div></div>` : "";
       const milestones = marks.fastest ? `<div class="tiles">${markTile(t("Fastest clear", "Essai le plus rapide"), marks.fastest)}${markTile(t("First clear", "Première réussite"), marks.first)}</div>` : "";
@@ -1383,7 +1407,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         + (filters.bracket && !allBrackets.some((b) => b.key === filters.bracket) ? `<p class="muted">${t("This bracket is not rated yet (launch data needed).", "Cette tranche n'est pas encore classée (données de lancement requises).")}</p>` : "")
         + weekBlock
         + `<h2>${t("Dungeon records", "Records des donjons")}</h2>` + (dungeons.length
-          ? table([t("Dungeon", "Donjon"), t("Record", "Record"), t("Runs", "Essais")], dungeons.map((d) => `<tr><td><span class="dcell">${dungeonThumb(d.dungeonName, localDungeonName(d, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(d.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })}">${escapeHtml(localDungeonName(d, lang))}</a></span></td><td class="num">${time(d.bestSec)}</td><td class="num">${d.runs}</td></tr>`), [1, 2], "rank-cards")
+          ? table([t("Dungeon", "Donjon"), t("Record", "Record"), t("Runs", "Essais")], dungeons.map((d) => `<tr><td><span class="dcell">${dungeonThumb(d.dungeonName, localDungeonName(d, lang))}<a href="${link("/leaderboards/", lang, { dungeon: String(d.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket })}">${escapeHtml(localDungeonName(d, lang))}</a></span></td><td class="num">${d.bestSec === null ? "–" : time(d.bestSec)}</td><td class="num">${d.runs}</td></tr>`), [1, 2], "rank-cards")
           : `<p class="muted">${t("No standard dungeon record in this period yet. Install Guilded Dungeons and finish a dungeon with a group: your companion, or a groupmate's, sends it.", "Aucun record de donjon standard pour cette période. Installez Guilded Dungeons et terminez un donjon en groupe : votre compagnon, ou celui d'un coéquipier, l'envoie.")} <a href="${link("/me/", lang)}">${t("My page", "Ma page")}</a></p>`)
         + guildsBlock;
     }
@@ -1672,7 +1696,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + (stats.ranked ? tile(t("Role mix", "Rôles"), (["TANK", "HEALER", "DPS"] as const).map((role) => `<span title="${escapeHtml(roleLabel(role, lang))}">${roleEmblem(role)}${stats.roleMix[role]}</span>`).join(" ")) : "")
       + (info ? tile(t("Members", "Membres"), String(info.members)) + tile(t("At level 60", "Niveau 60"), `${info.at60}<span class="tag">/${info.levelled}</span>`) : "") + `</div>`;
     const dungeonTable = stats.dungeons.length ? table([t("Dungeon", "Donjon"), t("Clears", "Réussites"), t("Best time", "Meilleur temps"), t("Date", "Date"), ""],
-      stats.dungeons.map((d) => `<tr><td>${escapeHtml(d.name)}${stats.dungeons.some((o) => o !== d && o.instanceId === d.instanceId) ? ` <span class="tag">${escapeHtml(d.routeKey ?? (d.difficultyId === null ? "" : `${t("difficulty", "difficulté")} ${d.difficultyId}`))}</span>` : ""}</td><td class="num">${d.runs}</td><td class="num"><a href="${link(runPath(d.bestRunId), lang)}">${time(d.bestSec)}</a></td><td>${date(d.bestAt)}</td><td>${d.record ? `<span class="badge ok" title="${t("Fastest public clear of this dungeon this period", "Essai public le plus rapide de ce donjon pour la période")}">${t("Record", "Record")}</span>` : ""}</td></tr>`), [1, 2])
+      stats.dungeons.map((d) => `<tr><td>${escapeHtml(d.name)}${guildRowTag(d, stats.dungeons, t)}</td><td class="num">${d.runs}</td><td class="num"><a href="${link(runPath(d.bestRunId), lang)}">${time(d.bestSec)}</a></td><td>${date(d.bestAt)}</td><td>${d.record ? `<span class="badge ok" title="${t("Fastest public clear of this dungeon this period", "Essai public le plus rapide de ce donjon pour la période")}">${t("Record", "Record")}</span>` : ""}</td></tr>`), [1, 2])
       : `<p class="muted">${t("No dungeon cleared by a member in this period yet.", "Aucun donjon terminé par un membre pour cette période.")}</p>`;
     const roleRows = stats.topByRole.length ? table([t("Role", "Rôle"), t("Player", "Joueur"), t("Levels", "Niveaux"), t("Score", "Score")],
       stats.topByRole.map(({ role, row }) => `<tr><td>${roleEmblem(role)}${escapeHtml(roleLabel(role, lang))}</td><td>${who(ctx, row.player)}</td><td>${escapeHtml(bracketName(ctx, row.bracket))}</td><td class="num score">${row.points}</td></tr>`), [3]) : "";
@@ -1884,7 +1908,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<div><button class="button" type="submit">${t("Show", "Afficher")}</button></div></form>`;
     const person = (name: string, className: string | null, realm: string, key?: string) => {
       const label = `<span class="c-${classSlug(className)}">${escapeHtml(name)}</span>`;
-      return `${key && !isHiddenKey(key) ? `<a class="char" href="${link(here, lang, { when: seasonId, p: key })}">${label}</a>` : label}${realm ? ` <span class="muted">${escapeHtml(realm)}</span>` : ""}`;
+      return `${key && !isHiddenKey(key) ? `<a class="char" href="${link(here, lang, { when: seasonId, p: key })}">${label}</a>` : label}${publicRealm(realm) ? ` <span class="muted">${escapeHtml(publicRealm(realm)!)}</span>` : ""}`;
     };
     const guildCells = new Map<string, string>();
     for (const row of board.rows.slice(0, 100)) guildCells.set(row.key, await guildLinkFor(ctx, row.guild));

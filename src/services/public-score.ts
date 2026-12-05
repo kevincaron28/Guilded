@@ -5,6 +5,7 @@ import type { OfficialWindow } from "./official-seasons.js";
 import { weekWindow } from "./dungeon-periods.js";
 import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
 import type { ChallengeEvidence } from "./challenge-evidence.js";
+import { bossTally } from "./dungeon-boss-scoring.js";
 
 // Public dungeon score (website, 7.1). The same time rating as guild seasons, with the release
 // season's provisional all-level rules: 200 x target / time per route (50-400), the over-level
@@ -134,6 +135,23 @@ export function publicRouteKey(instanceId: number, kills: { name?: string | unde
 /** A run's rated score, or null when it is unrated (rateRun says why). */
 export function scoreRun(run: ScoreRun, rules: BracketedRules = publicRules()): RunScore | null {
   return rateRun(run, rules).score;
+}
+
+/**
+ * Whether the run killed every required boss of its dungeon. True when the bot cannot tell (no boss list for the dungeon, no
+ * encounters, an unknown Scarlet wing): only a run known to have skipped bosses is not a full clear. Display only: scores are unchanged.
+ */
+export function fullClear(run: Pick<ScoreRun, "instanceId" | "evidence">): boolean {
+  const tally = bossTally(run.instanceId, run.evidence?.encounters);
+  return !tally || tally.killed >= tally.total;
+}
+
+/**
+ * Whether a run may hold a time record (audit 3 December 2026, track 2 #4): a scoring run under `rules` (any run when the period has no
+ * evidence policy, as the dungeon board already did) that is a full clear. A boss-skip run keeps its capped score but never sets a record.
+ */
+export function recordRun(run: ScoreRun, rules: BracketedRules = publicRules()): boolean {
+  return !run.challenge && (!rules.evidencePolicy || !!scoreRun(run, rules)) && fullClear(run);
 }
 
 export interface ScoreRow { player: ScorePlayer; bracket: string; points: number; routes: { key: string; points: number; run: ScoreRun; counted: boolean }[] }

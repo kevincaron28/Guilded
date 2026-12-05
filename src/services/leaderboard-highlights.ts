@@ -1,4 +1,4 @@
-import { characterId, characterScores, scoreRun, type ScoreRow, type ScoreRun } from "./public-score.js";
+import { characterId, characterScores, fullClear, scoreRun, type ScoreRow, type ScoreRun } from "./public-score.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 
 // What changed this week, computed from the runs the page already loaded. Pure.
@@ -34,11 +34,11 @@ export function rankMovement(runs: ScoreRun[], since: Date, rules: BracketedRule
 
 export interface BrokenRecord { run: ScoreRun; previousSec: number | null }
 
-/** Dungeons whose best time was set since `since`, with the time it beat (null when it was the first). Only runs that score count. */
+/** Dungeons whose best time was set since `since`, with the time it beat (null when it was the first). Only scoring full clears count (a boss-skip run never sets a record). */
 export function recordsBroken(runs: ScoreRun[], since: Date, rules: BracketedRules, limit = 5): BrokenRecord[] {
   const byDungeon = new Map<string, ScoreRun[]>();
   for (const run of runs) {
-    if (run.challenge || !scoreRun(run, rules)) continue;
+    if (run.challenge || !scoreRun(run, rules) || !fullClear(run)) continue;
     // One record per dungeon and route or difficulty: different routes are different races.
     const key = `${run.instanceId}|${run.routeKey ?? ""}|${run.difficultyId ?? ""}`;
     const list = byDungeon.get(key) ?? [];
@@ -59,10 +59,10 @@ export interface DungeonMilestones<R extends ScoreRun> { fastest: R | null; firs
 
 /**
  * A dungeon's fastest clear and first clear among its runs. Only runs that score under `rules` count (a manual stop or an
- * unrecognised route is activity, not a record); a tie in time goes to the earlier finish.
+ * unrecognised route is activity, not a record), and only full clears (a boss-skip run is not a record); a tie in time goes to the earlier finish.
  */
 export function dungeonMilestones<R extends ScoreRun>(runs: R[], rules: BracketedRules): DungeonMilestones<R> {
-  const counted = runs.filter((run) => !run.challenge && (!rules.evidencePolicy || scoreRun(run, rules)));
+  const counted = runs.filter((run) => !run.challenge && (!rules.evidencePolicy || scoreRun(run, rules)) && fullClear(run));
   const fastest = counted.reduce<R | null>((best, run) => !best || run.durationSec < best.durationSec || run.durationSec === best.durationSec && run.endedAt < best.endedAt ? run : best, null);
   const first = counted.reduce<R | null>((best, run) => !best || run.endedAt < best.endedAt ? run : best, null);
   return { fastest, first };

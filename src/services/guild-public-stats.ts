@@ -2,7 +2,8 @@
 // scores as every other leaderboard (characterScores): no second scoring. Dungeons are grouped by instance id, never
 // by name: a French client uploads "Profondeurs de Brassenoire" and an English one "Blackfathom Deeps" for instance 48.
 
-import { characterScores } from "./public-score.js";
+import { characterScores, recordRun } from "./public-score.js";
+import { localDungeonName } from "./dungeon-names.js";
 import { rosterKeysOf, type LeaderPlayer, type LeaderRun, type PublicGuild } from "./public-leaderboard.js";
 import type { BracketedRules } from "./dungeon-november-rules.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
@@ -78,19 +79,21 @@ export function guildPageStats(runs: LeaderRun[], roster: string[], rules: Brack
   const own = runs.filter((run) => !run.challenge && run.players.some((p) => rosterHas(members, p, edition)));
   const scores = characterScores(own, rules).filter((row) => rosterHas(members, row.player as LeaderPlayer, edition));
 
+  // Records and best times come from scoring full clears only (audit 3 December 2026): a boss-skip run is listed as a clear, never as the time.
+  const recordOk = (run: LeaderRun) => recordRun(run, rules);
   const fastest = new Map<string, LeaderRun>();
   for (const run of allRuns) {
-    if (run.challenge) continue;
+    if (!recordOk(run)) continue;
     const best = fastest.get(routeKeyOf(run));
     if (!best || run.durationSec < best.durationSec || (run.durationSec === best.durationSec && run.endedAt < best.endedAt)) fastest.set(routeKeyOf(run), run);
   }
   const byInstance = new Map<string, LeaderRun[]>();
   for (const run of own) byInstance.set(routeKeyOf(run), [...(byInstance.get(routeKeyOf(run)) ?? []), run]);
   const dungeons: GuildDungeonRow[] = [...byInstance.entries()].map(([key, list]) => {
-    const best = list.reduce((a, b) => b.durationSec < a.durationSec || (b.durationSec === a.durationSec && b.endedAt < a.endedAt) ? b : a);
-    const names = new Map<string, { n: number; at: number }>();
-    for (const run of list) { const row = names.get(run.dungeonName) ?? { n: 0, at: 0 }; row.n++; row.at = Math.max(row.at, run.endedAt.getTime()); names.set(run.dungeonName, row); }
-    const name = [...names.entries()].sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at || a[0].localeCompare(b[0]))[0]![0];
+    const eligible = list.filter(recordOk);
+    const best = (eligible.length ? eligible : list).reduce((a, b) => b.durationSec < a.durationSec || (b.durationSec === a.durationSec && b.endedAt < a.endedAt) ? b : a);
+    // The canonical English name from the instance and route ids, never the uploader's client language or the raw route key.
+    const name = localDungeonName(best, "en");
     const top = fastest.get(key);
     return { key, instanceId: best.instanceId, difficultyId: best.difficultyId ?? null, routeKey: best.routeKey ?? null, name, runs: list.length, bestSec: best.durationSec, bestRunId: best.runId, bestAt: best.endedAt, record: !!top && top.players.some((p) => rosterHas(members, p, edition)) };
   }).sort((a, b) => a.instanceId - b.instanceId || a.key.localeCompare(b.key));

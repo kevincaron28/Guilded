@@ -47,11 +47,11 @@ Optional but wanted: `.github/workflows/mobile-update.yml` publishes JavaScript-
 ## 2. Give both files to EAS (from `mobile\` on the PC)
 
 ```bash
-npx.cmd eas-cli env:create --name GOOGLE_SERVICES_JSON --type file --value "C:/Users/Kev/Documents/guilded-secrets/google-services.json" --environment production --visibility secret
+npx.cmd eas-cli@27.11.0 env:create --name GOOGLE_SERVICES_JSON --type file --value "C:/Users/Kev/Documents/guilded-secrets/google-services.json" --environment production --visibility secret
 ```
 
 ```bash
-npx.cmd eas-cli credentials -p android
+npx.cmd eas-cli@27.11.0 credentials -p android
 ```
 
 In the menu: **production** → **Google Service Account** → **Manage your Google Service Account Key for Push
@@ -62,7 +62,7 @@ Notifications (FCM V1)** → **Set up** → **Upload a new service account key**
 ## 3. Build the Play bundle
 
 ```bash
-npx.cmd eas-cli build -p android --profile production
+npx.cmd eas-cli@27.11.0 build -p android --profile production
 ```
 
 Without Firebase, use `--profile production-no-push` instead. This produces an `.aab` (app bundle) on expo.dev. Download it when the build finishes. Play refuses a versionCode it has

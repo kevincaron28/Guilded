@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 1 December / décembre 2026.
+Last updated / Dernière mise à jour : 5 December / décembre 2026.
 
 ## English
 
@@ -224,11 +224,14 @@ sign-in or pairing, the Me tab (settings, this policy, Delete my data, Report a 
 - **Consent first.** Where the law asks for it (for example in the European Economic Area and the United Kingdom),
   Google's consent form appears before any ad is requested, and **Me > Settings > Ad privacy choices** lets you change
   your answer later.
-- **Non-personalised unless you say yes.** The app asks for personalised ads only when you have agreed to them in that
-  form; otherwise every ad request is non-personalised. Ads are limited to content rated for teens (T) or lower.
+- **Never personalised.** Players aged 13 to 15 use the app, and in many countries they are under the age of consent
+  for personalised ads. The app cannot tell anyone's age, so from the update after 0.8.0 every ad request is tagged for
+  users under the age of consent: Google then shows no personalised ads or remarketing, sends no request to third-party
+  ad vendors and does not receive the advertising ID, whatever you answer in the consent form. (0.8.0 as first built
+  asked for personalised ads only when you agreed to them in that form.) Ads are limited to content rated for teens (T)
+  or lower.
 - **What Google receives.** The Google Mobile Ads SDK sends Google your IP address (which can show your general area),
-  how you interact with ads, technical diagnostics and the device's advertising ID and app set ID, to show and measure
-  ads and prevent fraud. Google acts as its own controller for this; see
+  how you interact with ads and technical diagnostics, to show and measure ads and prevent fraud. Google acts as its own controller for this; see
   [how Google uses information from apps that use its services](https://policies.google.com/technologies/partner-sites).
   You can reset or delete the advertising ID in Android's settings.
 - **What Guilded does not do.** Guilded sends Google nothing about your account, guild or characters, and **Delete my
@@ -514,12 +517,16 @@ données, Signaler un problème) ni l'onglet Alertes.
 - **Le consentement d'abord.** Là où la loi l'exige (par exemple dans l'Espace économique européen et au Royaume-Uni),
   le formulaire de consentement de Google paraît avant toute demande de publicité, et **Moi > Réglages > Choix de
   confidentialité des pubs** permet de changer votre réponse plus tard.
-- **Non personnalisée sauf si vous acceptez.** L'appli ne demande des publicités personnalisées que si vous les avez
-  acceptées dans ce formulaire; sinon chaque demande est non personnalisée. Le contenu est limité à la cote adolescents
-  (T) ou moins.
+- **Jamais personnalisée.** Des joueurs de 13 à 15 ans utilisent l'appli et, dans plusieurs pays, ils n'ont pas l'âge
+  du consentement pour la publicité personnalisée. L'appli ne peut pas connaître l'âge de chacun : depuis la mise à jour
+  qui suit la 0.8.0, chaque demande de publicité est marquée pour les utilisateurs sous l'âge du consentement. Google
+  n'affiche alors ni publicité personnalisée ni remarketing, n'envoie aucune demande à des régies tierces et ne reçoit
+  pas l'identifiant publicitaire, quelle que soit votre réponse au formulaire de consentement. (La 0.8.0 telle que
+  compilée au départ demandait des publicités personnalisées seulement si vous les aviez acceptées dans ce formulaire.)
+  Le contenu est limité à la cote adolescents (T) ou moins.
 - **Ce que Google reçoit.** Le SDK Google Mobile Ads envoie à Google votre adresse IP (qui peut révéler votre région),
-  vos interactions avec les publicités, des diagnostics techniques ainsi que l'identifiant publicitaire et l'app set ID
-  de l'appareil, pour afficher et mesurer les publicités et prévenir la fraude. Google agit à titre de responsable
+  vos interactions avec les publicités et des diagnostics techniques, pour afficher et mesurer les publicités et
+  prévenir la fraude. Google agit à titre de responsable
   distinct; voyez [comment Google utilise les données des applis qui utilisent ses services](https://policies.google.com/technologies/partner-sites?hl=fr).
   Vous pouvez réinitialiser ou supprimer l'identifiant publicitaire dans les réglages d'Android.
 - **Ce que Guilded ne fait pas.** Guilded n'envoie à Google rien sur votre compte, votre guilde ou vos personnages, et

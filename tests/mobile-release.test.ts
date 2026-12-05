@@ -5,6 +5,22 @@ const require = createRequire(import.meta.url);
 afterEach(() => vi.unstubAllEnvs());
 
 describe("mobile release links", () => {
+  it("pins one eas-cli version everywhere it is set (mobile audit, 3 December 2026: 27.10 and 27.11 were both pinned)", () => {
+    const eas = JSON.parse(readFileSync("mobile/eas.json", "utf8"));
+    const pinned = eas.cli.version as string;
+    expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
+    const files = ["mobile/package.json", ".github/workflows/mobile-update.yml", ".github/workflows/mobile-store-build.yml", "mobile/README.md",
+      "docs/ANDROID_PLAY_LAUNCH.md", "mobile/store/play-console-checklist.md", "mobile/store/play-console-checklist.fr.md"];
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      const versions = [...text.matchAll(/eas-cli@(\d+\.\d+\.\d+)/g)].map((match) => match[1]);
+      expect(new Set(versions), file).toEqual(new Set(versions.length ? [pinned] : []));
+      // No unpinned `npx eas-cli` command and no bare `eas build`/`eas update` script that would run whatever is installed.
+      expect(text, file).not.toMatch(/npx(\.cmd)? eas-cli(?!@)/);
+      expect(text, file).not.toMatch(/"eas (build|update)\b/);
+    }
+    expect(readFileSync("mobile/package.json", "utf8")).toContain(`npx eas-cli@${pinned} build`);
+  });
   it("keeps release versions, runtime and packaging consistent", () => {
     const config = JSON.parse(readFileSync("mobile/app.json", "utf8")).expo;
     const pkg = JSON.parse(readFileSync("mobile/package.json", "utf8"));

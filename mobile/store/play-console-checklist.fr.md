@@ -27,8 +27,8 @@ PowerShell bloque `npx` sur ce PC : utiliser `npx.cmd`.
 | # | Étape | Qui |
 | --- | --- | --- |
 | 1.1 | Installer les dépendances : `npm.cmd ci` dans `mobile\` (la copie principale, jamais un worktree qui a une jonction `node_modules`). | Agent |
-| 1.2 | Vérifier la connexion Expo : `npx.cmd eas-cli whoami` doit répondre `kevincaron28`. Sinon : `npx.cmd eas-cli login`. | Le **propriétaire** tape le mot de passe s'il faut se connecter |
-| 1.3 | Lancer la compilation : `npx.cmd eas-cli build --platform android --profile production-no-push` (ou `--profile production` avec Firebase). | Agent, après le oui du propriétaire pour 1.4 |
+| 1.2 | Vérifier la connexion Expo : `npx.cmd eas-cli@27.11.0 whoami` doit répondre `kevincaron28`. Sinon : `npx.cmd eas-cli@27.11.0 login`. | Le **propriétaire** tape le mot de passe s'il faut se connecter |
+| 1.3 | Lancer la compilation : `npx.cmd eas-cli@27.11.0 build --platform android --profile production-no-push` (ou `--profile production` avec Firebase). | Agent, après le oui du propriétaire pour 1.4 |
 | 1.4 | La première compilation pour la boutique demande **« Generate a new Android Keystore? »** Répondre **Yes**. Cela crée la clé de téléversement et la garde dans le compte Expo du propriétaire. Rien n'est téléchargé et aucun fichier de clé n'entre dans le dépôt. | **Oui du propriétaire** (une clé de signature est créée) |
 | 1.5 | Attendre la fin sur expo.dev (environ 15 minutes), puis télécharger le `.aab` depuis la page de la compilation vers `Documents\guilded-secrets\builds\` (pas dans le dépôt). | Agent |
 | 1.6 | Noter l'adresse de la page de compilation, le versionCode affiché sur cette page et le SHA-256 du fichier dans les notes d'acceptation. | Agent |

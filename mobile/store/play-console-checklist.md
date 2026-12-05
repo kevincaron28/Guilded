@@ -25,8 +25,8 @@ on this PC: use `npx.cmd`.
 | # | Step | Who |
 | --- | --- | --- |
 | 1.1 | Install the dependencies: `npm.cmd ci` in `mobile\` (the main checkout, never a worktree that has a `node_modules` junction). | Agent |
-| 1.2 | Check the Expo sign-in: `npx.cmd eas-cli whoami` must answer `kevincaron28`. If it does not: `npx.cmd eas-cli login`. | **Owner** types the password if a login is needed |
-| 1.3 | Start the build: `npx.cmd eas-cli build --platform android --profile production-no-push` (or `--profile production` with Firebase). | Agent, after the owner's yes for 1.4 |
+| 1.2 | Check the Expo sign-in: `npx.cmd eas-cli@27.11.0 whoami` must answer `kevincaron28`. If it does not: `npx.cmd eas-cli@27.11.0 login`. | **Owner** types the password if a login is needed |
+| 1.3 | Start the build: `npx.cmd eas-cli@27.11.0 build --platform android --profile production-no-push` (or `--profile production` with Firebase). | Agent, after the owner's yes for 1.4 |
 | 1.4 | The first store build asks **"Generate a new Android Keystore?"** Answer **Yes**. This creates the upload key and keeps it in the owner's Expo account. Nothing is downloaded and no key file is put in the repository. | **Owner's yes** (a signing key is created) |
 | 1.5 | Wait for the build on expo.dev (about 15 minutes), then download the `.aab` from the build page to `Documents\guilded-secrets\builds\` (not into the repository). | Agent |
 | 1.6 | Note the build page address, the versionCode the build page shows and the file's SHA-256 in the release acceptance notes. | Agent |

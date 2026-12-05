@@ -284,7 +284,7 @@ was available. No account/project was created and no build was submitted.
 These are release inputs, not values to guess.
 
 After signing into the owner's actual Expo account, inspect the existing
-project with `npx eas-cli project:info`. Use the verified UUID as
+project with `npx eas-cli@27.11.0 project:info`. Use the verified UUID as
 `EAS_PROJECT_ID`, and the actual account slug as `EAS_OWNER` if required. Keep
 these public identifiers consistent in local build/update and EAS environments.
 Set `GOOGLE_SERVICES_JSON` as an EAS **file** environment variable containing
@@ -314,11 +314,11 @@ member opt-in.
 | store | Alias of production | Alias of production | production |
 
 ```sh
-npx eas-cli build --platform android --profile preview
-npx eas-cli build --platform ios --profile preview
-npx eas-cli build --platform ios --profile device
-npx eas-cli build --platform android --profile production
-npx eas-cli build --platform ios --profile production
+npx eas-cli@27.11.0 build --platform android --profile preview
+npx eas-cli@27.11.0 build --platform ios --profile preview
+npx eas-cli@27.11.0 build --platform ios --profile device
+npx eas-cli@27.11.0 build --platform android --profile production
+npx eas-cli@27.11.0 build --platform ios --profile production
 ```
 
 Production requires Google Play/App Store accounts and signing. iOS ad hoc
@@ -343,8 +343,8 @@ project UUID, OTA stays disabled. Use the same verified EAS project/environment
 when building and publishing, and verify on a signed preview build first.
 
 ```sh
-npx eas-cli update --channel preview --environment preview --platform android
-npx eas-cli update --channel production --environment production --platform android
+npx eas-cli@27.11.0 update --channel preview --environment preview --platform android
+npx eas-cli@27.11.0 update --channel production --environment production --platform android
 ```
 
 Updates must respect store rules; OTA is not a replacement for native review.
@@ -379,7 +379,7 @@ git fetch origin
 git worktree add ..guilded-ota ef74060f
 cd ..guilded-otamobile
 npm.cmd ci
-npx.cmd eas-cli@27.10.0 build --platform android --profile preview
+npx.cmd eas-cli@27.11.0 build --platform android --profile preview
 ```
 
 On the test phone, uninstall the Play app (the signatures differ), install the APK, and set the phone to French. It opens
@@ -400,7 +400,7 @@ npm.cmd run typecheck
 **3. Publish to preview only:**
 
 ```powershell
-npx.cmd eas-cli@27.10.0 update --channel preview --environment preview --platform android --message "0.8.0 first-run fixes (rehearsal)"
+npx.cmd eas-cli@27.11.0 update --channel preview --environment preview --platform android --message "0.8.0 first-run fixes (rehearsal)"
 ```
 
 **4. Check on the phone.** Open the app, wait for it to restart (or close it fully and open it again).
@@ -421,13 +421,13 @@ cd "$HOMEDesktopguilded-ota"
 git switch --detach --force ef74060f
 cd mobile
 npm.cmd ci
-npx.cmd eas-cli@27.10.0 update --channel preview --environment preview --platform android --message "back to 0.8.0 as built"
+npx.cmd eas-cli@27.11.0 update --channel preview --environment preview --platform android --message "back to 0.8.0 as built"
 ```
 
 **6. Publish to everyone**, from the folder as step 2 left it:
 
 ```powershell
-npx.cmd eas-cli@27.10.0 update --channel production --environment production --platform android --message "0.8.0 first-run fixes"
+npx.cmd eas-cli@27.11.0 update --channel production --environment production --platform android --message "0.8.0 first-run fixes"
 ```
 
 Reinstall the app from Play on the test phone, open it twice and repeat the checks of step 4 (the banner is a real ad there:
@@ -483,7 +483,7 @@ Reference: [Expo updates](https://docs.expo.dev/versions/latest/sdk/updates/),
 raises it on each store build. The version name lives in `app.json`. Do not bump the repo root version for a phone-only build: that
 version posts a Discord notice from the bot.
 
-Submission (`npx eas-cli submit`) needs the Apple and Google accounts. The
+Submission (`npx eas-cli@27.11.0 submit`) needs the Apple and Google accounts. The
 first iOS store build also needs a distribution certificate and a provisioning
 profile; EAS can create them when the Apple account is logged in. Google Play
 needs a Play App Signing key, which Play Console creates the first time you
@@ -539,9 +539,9 @@ both sides (`src/services/mobile-alerts.ts`, `mobile/src/notify.ts`, the Alerts 
 1. **Firebase (Android).** console.firebase.google.com: create a project, add an Android app with package `top.kcaron.guilded`, download `google-services.json`.
    In EAS (expo.dev, project `guilded-mobile`, environment `production`): create a **file** variable `GOOGLE_SERVICES_JSON` with that file. Then, in the project's
    **Credentials** for Android, upload a Firebase service-account key for **FCM V1** (Firebase: Project settings, Service accounts, Generate new private key). Never commit either file.
-2. **Apple (iOS).** With the Apple Developer account: let EAS create the push key (`npx eas-cli credentials`, iOS, Push Notifications), or give it an APNs key (.p8) with its key id and team id.
+2. **Apple (iOS).** With the Apple Developer account: let EAS create the push key (`npx eas-cli@27.11.0 credentials`, iOS, Push Notifications), or give it an APNs key (.p8) with its key id and team id.
 3. **Expo access token.** expo.dev, Account settings, Access tokens: create one. Add it as the GitHub secret `EXPO_TOKEN` (enables the manual OTA workflow) and, if
    the bot should send with an authorised Expo account, as `EXPO_ACCESS_TOKEN` in the bot's environment (`src/config.ts`; `expoHeaders` uses it).
-4. **A store build with push**: `npx eas-cli build --platform android --profile production` (not `production-no-push`) and the iOS production build. The version name changes only in a reviewed PR.
+4. **A store build with push**: `npx eas-cli@27.11.0 build --platform android --profile production` (not `production-no-push`) and the iOS production build. The version name changes only in a reviewed PR.
 5. **Check** on a real phone: Alerts tab, switch on "Remote alerts", accept the permission; the bot's next minute tick registers the token; raise a test raid a day ahead and watch
    the 24 h / 2 h / 1 h pushes (the bot sends them even when the phone's local reminders are off).

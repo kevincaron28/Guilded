@@ -4,7 +4,8 @@
 // - One standard 320x50 banner (BannerAdSize.BANNER, owner 4 December 2026: smaller than the adaptive one) at the bottom of the browsing tabs: Stats, News, and Guild once a guild (or the sample
 //   guild) is open. Never on the first launch, the walkthrough, sign-in or pairing, Me (settings, privacy policy, delete
 //   my data, report a problem) or Alerts.
-// - Google's UMP consent runs before the first ad request. Ads are non-personalized unless the member gave consent.
+// - Google's UMP consent runs before the first ad request. Every request is tagged under the age of consent and is
+//   non-personalized (TAG_UNDER_AGE_OF_CONSENT below).
 // - OTA safety: binaries before 0.8.0 have no ads native module. The banner needs the module, the build's switch
 //   (app.json extra.ads.android) and the website's switch (releases.json mobile.ads.android, "off" stops it), so an
 //   update published with `eas update` can never call into a module that is not there.
@@ -74,4 +75,20 @@ export function adsRemoteOn(body: unknown): boolean {
  */
 export function personalizedAllowed(state: { status: string | null | undefined; selectPersonalisedAds: boolean | null | undefined }): boolean {
   return state.status === "OBTAINED" && state.selectPersonalisedAds === true;
+}
+
+/**
+ * The audience is 13 and over, so it includes players aged 13 to 15. In much of the EEA and the UK they are under the
+ * GDPR's age of digital consent (13 to 16 by country), and the app cannot tell anyone's age. Every ad request is therefore
+ * tagged for users under the age of consent (TFUA, consent.ts), which Google documents as disabling personalised
+ * advertising, remarketing, third-party ad vendors and advertising ID transmission for those requests:
+ * https://developers.google.com/admob/android/targeting, "Users under the age of consent" (mobile audit, 3 December 2026).
+ * Google now names this the TEEN age treatment (targeting#set_the_age_treatment); react-native-google-mobile-ads 17.4 maps
+ * tagForUnderAgeOfConsent: true to AgeRestrictedTreatment.TEEN, and the boolean also works on a binary with an older library.
+ */
+export const TAG_UNDER_AGE_OF_CONSENT = true;
+
+/** Whether a request may ask for personalised ads: never while every request is tagged under the age of consent. */
+export function requestPersonalized(state: { status: string | null | undefined; selectPersonalisedAds: boolean | null | undefined }): boolean {
+  return !TAG_UNDER_AGE_OF_CONSENT && personalizedAllowed(state);
 }

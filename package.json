@@ -1,6 +1,6 @@
 {
   "name": "guilded-bot",
-  "version": "9.5.13",
+  "version": "9.5.14",
   "private": true,
   "packageManager": "npm@11.13.0",
   "description": "Guild management and addon integration bot for Guilded",

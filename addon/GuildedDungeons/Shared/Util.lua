@@ -221,13 +221,15 @@ function util.placeBeside(frame, gap)
   return placed
 end
 
+-- Store first, the website's download second (the guides' order everywhere).
+util.COMPANION_STORE = "https://apps.microsoft.com/detail/9N680XX3QFL9"
 util.COMPANION_PAGE = "https://guildedwow.com/companion/"
 util.COMPANION_DOWNLOAD = "https://guildedwow.com/downloads/Guilded.Companion.Setup.exe"
 function util.companionSteps()
   local function L(text) return ns.L and ns.L(text) or text end
   return {
     L("Sync with Discord in 3 steps (Windows only):"),
-    L("1) Download it: copy the link, or search \"Guild Sync Companion\" in the Microsoft Store."),
+    L("1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."),
     L("2) Run the installer. It finds WoW and your guild's Discord server by itself."),
     L("3) Keep it open (it starts with Windows). Signing in with Discord is optional."),
   }

@@ -32,9 +32,22 @@ export function parseDeviceReceipts(text) {
   for (const match of block("GuildedDungeonNotes").matchAll(new RegExp(String.raw`^\s*\[${QUOTED}\] = ${QUOTED},\s*$`, "gm"))) notes[unquote(match[1])] = unquote(match[2]);
   const pending = {};
   for (const match of block("GuildedDungeonPending").matchAll(new RegExp(String.raw`^\s*\[${QUOTED}\] = ${QUOTED},\s*$`, "gm"))) pending[unquote(match[1])] = unquote(match[2]);
-  const challenge = /GuildedCompanion = \{[^\n]*duelChallenge = "([0-9a-f]{8,64})", duelChallengeAt = (\d+)/.exec(text);
-  return { refs, notes, pending, cards: parseRunCards(text), ...(challenge ? { duelChallenge: { nonce: challenge[1], at: Number(challenge[2]) } } : {}) };
+  const challenge = parseDuelChallenge(text);
+  return { refs, notes, pending, cards: parseRunCards(text), ...(challenge ? { duelChallenge: challenge } : {}) };
 }
+
+/**
+ * The duel challenge a generated file holds ({ nonce, at }) or null: Standings.lua's `GuildedCompanion = { ... }` and the standalone addons'
+ * `GuildedCompanion = GuildedCompanion or { ... }` (Guilded Dungeons' Accepted.lua, Guilded Duels' Companion.lua).
+ */
+export function parseDuelChallenge(text) {
+  const match = /GuildedCompanion = (?:GuildedCompanion or )?\{[^\n]*duelChallenge = "([0-9a-f]{8,64})", duelChallengeAt = (\d+)/.exec(String(text ?? ""));
+  return match ? { nonce: match[1], at: Number(match[2]) } : null;
+}
+
+/** The Lua fields of an unsigned PC's challenge (`, duelChallenge = "...", duelChallengeAt = N`), or "" without one. */
+const challengeFields = (duelChallenge) => (duelChallenge && /^[0-9a-f]{8,64}$/.test(String(duelChallenge.nonce)) && Number.isFinite(Number(duelChallenge.at))
+  ? `, duelChallenge = ${luaString(duelChallenge.nonce)}, duelChallengeAt = ${Math.floor(Number(duelChallenge.at))}` : "");
 
 /**
  * (2 December 2026) The challenge the bot hands an unsigned PC with each upload: the addon puts it on the duel records it makes next, and
@@ -75,7 +88,7 @@ export function deviceReceiptsToLua({ refs, notes, pending, reported, cards, due
     "GuildedLinkedAs = nil",
     // Per character (9.1.4): the characters the bot holds for this device, reported and never confirmed (no Discord name).
     linkedMapLua((reported ?? []).map((name) => ({ name, confirmed: false })), updatedAt).trimEnd(),
-    `GuildedCompanion = { mode = "device", updatedAt = ${luaString(updatedAt)}${duelChallenge ? `, duelChallenge = ${luaString(duelChallenge.nonce)}, duelChallengeAt = ${Math.floor(duelChallenge.at)}` : ""} }`,
+    `GuildedCompanion = { mode = "device", updatedAt = ${luaString(updatedAt)}${challengeFields(duelChallenge)} }`,
     "GuildedDungeonAccepted = {",
     ...refs.map((ref) => `  ${luaString(ref)},`),
     "}",
@@ -95,12 +108,17 @@ export function deviceReceiptsToLua({ refs, notes, pending, reported, cards, due
  * ADD to whatever Guilded's file defined first (both addons installed). `mode` "device" tells the addon this PC has no Discord
  * sign-in, so it does not count a guildmate's run as waiting on this PC.
  */
-/** @param {{ refs?: string[], notes?: Record<string, string>, pending?: Record<string, string>, cards?: Record<string, any[]> }} receipts @param {{ mode?: string | null, updatedAt?: string }} [options] */
-export function standaloneReceiptsToLua({ refs = [], notes = {}, pending = {}, cards = {} }, { mode = null, updatedAt = "" } = {}) {
+/**
+ * (5 December 2026) An unsigned PC's duel challenge rides along (`duelChallenge`), so Guilded Duels beside Guilded Dungeons (no Guilded) puts it
+ * on its duel records: Standings.lua, the only other file that carried it, is never loaded without Guilded.
+ * @param {{ refs?: string[], notes?: Record<string, string>, pending?: Record<string, string>, cards?: Record<string, any[]> }} receipts
+ * @param {{ mode?: string | null, updatedAt?: string, duelChallenge?: { nonce: string, at: number } | null }} [options]
+ */
+export function standaloneReceiptsToLua({ refs = [], notes = {}, pending = {}, cards = {} }, { mode = null, updatedAt = "", duelChallenge = null } = {}) {
   const entry = (name, [ref, note]) => `${name}[${luaString(ref)}] = ${luaString(note)}`;
   return [
     "-- Written by the Guilded companion. Overwritten automatically; edits here are lost.",
-    ...(mode ? [`GuildedCompanion = GuildedCompanion or { mode = ${luaString(mode)}, updatedAt = ${luaString(updatedAt)} }`] : []),
+    ...(mode ? [`GuildedCompanion = GuildedCompanion or { mode = ${luaString(mode)}, updatedAt = ${luaString(updatedAt)}${mode === "device" ? challengeFields(duelChallenge) : ""} }`] : []),
     "GuildedDungeonAccepted = GuildedDungeonAccepted or {}",
     `for _, id in ipairs({ ${refs.slice(0, MAX_REFS).map(luaString).join(", ")} }) do table.insert(GuildedDungeonAccepted, id) end`,
     "GuildedDungeonNotes = type(GuildedDungeonNotes) == \"table\" and GuildedDungeonNotes or {}",
@@ -114,19 +132,27 @@ export function standaloneReceiptsToLua({ refs = [], notes = {}, pending = {}, c
 }
 
 /**
- * Guilded Duels' Companion.lua (docs/plans/GUILDED_DUELS_ADDON.md): only the companion's alive marker, so the addon knows this PC's
+ * Guilded Duels' Companion.lua (docs/plans/GUILDED_DUELS_ADDON.md): the companion's alive marker, so the addon knows this PC's
  * companion sends its duels (and carries records for players near it) when no Guilded folder carries Standings.lua. The heartbeat
  * rewrites the marker like the other generated files (engine.mjs markerFiles).
+ * (5 December 2026) An unsigned (zero-setup) companion also says so here, with the bot's latest duel challenge (`device`), the same
+ * GuildedCompanion fields Standings.lua carries: without them a PC with Guilded Duels alone never had the challenge, and the bot held
+ * every duel it sent. `GuildedCompanion or`: Guilded's or Guilded Dungeons' file, loaded first, wins when there is one.
  */
 export const duelsMarkerPath = (addonsFolder) => join(addonsFolder, "GuildedDuels", "Companion.lua");
-export function duelsMarkerLua(updatedAt = "") {
-  return ["-- Written by the Guilded companion: it runs on this PC. Overwritten automatically; edits here are lost.", featuresLua(updatedAt), ""].join("\n");
+/** @param {string} [updatedAt] @param {{ device?: boolean, duelChallenge?: { nonce: string, at: number } | null }} [options] */
+export function duelsMarkerLua(updatedAt = "", { device = false, duelChallenge = null } = {}) {
+  return ["-- Written by the Guilded companion: it runs on this PC. Overwritten automatically; edits here are lost.", featuresLua(updatedAt),
+    ...(device ? [`GuildedCompanion = GuildedCompanion or { mode = "device"${challengeFields(duelChallenge)} }`] : []), ""].join("\n");
 }
-/** Writes Companion.lua when the GuildedDuels folder exists (unless only the marker's time would change). Returns { path, text, unchanged } or null. */
-export async function writeDuelsMarker(addonsFolder, signal, now = new Date()) {
+/**
+ * Writes Companion.lua when the GuildedDuels folder exists (unless only the marker's time would change). Returns { path, text, unchanged } or null.
+ * @param {string} addonsFolder @param {AbortSignal} [signal] @param {Date} [now] @param {{ device?: boolean, duelChallenge?: { nonce: string, at: number } | null }} [options]
+ */
+export async function writeDuelsMarker(addonsFolder, signal, now = new Date(), options = {}) {
   const path = duelsMarkerPath(addonsFolder);
   if (!existsSync(dirname(path))) return null;
-  const text = duelsMarkerLua(now.toISOString());
+  const text = duelsMarkerLua(now.toISOString(), options);
   let current = null;
   try { current = await readFile(path, "utf8"); } catch { /* first write */ }
   if (current !== null && withoutFeatureStamp(current) === withoutFeatureStamp(text)) return { path, text: current, unchanged: true };
@@ -141,17 +167,26 @@ async function writeAtomic(path, text) {
   finally { await rm(temporary, { force: true }); }
 }
 
-/** The refs already acknowledged on this PC (read from the file the last answer wrote), so a run is never sent twice. */
+/**
+ * The refs already acknowledged on this PC (read from the file the last answer wrote), so a run is never sent twice.
+ * @returns {Promise<{ refs: string[], notes: Record<string, string>, pending?: Record<string, string>, cards?: Record<string, any[]>, duelChallenge?: { nonce: string, at: number } }>}
+ */
 export async function readDeviceReceipts(config) {
   const path = resolveStandingsPath(config);
   if (!path) return { refs: [], notes: {} };
-  try { return parseDeviceReceipts(await readFile(path, "utf8")); } catch { /* No Guilded folder: the standalone addon's file below. */ }
+  try { return parseDeviceReceipts(await readFile(path, "utf8")); } catch { /* No Guilded folder: the standalone addons' files below. */ }
+  // (5 December 2026) The duel challenge is kept between starts from the standalone addons' files too (a PC with Guilded Duels alone has no other).
+  const addons = dirname(dirname(path));
+  let duelChallenge = null;
+  try { duelChallenge = parseDuelChallenge(await readFile(duelsMarkerPath(addons), "utf8")); } catch { /* no Guilded Duels */ }
+  const withChallenge = (receipts) => (duelChallenge && !receipts.duelChallenge ? { ...receipts, duelChallenge } : receipts);
   try {
-    const text = await readFile(join(dirname(dirname(path)), "GuildedDungeons", "Accepted.lua"), "utf8");
+    const text = await readFile(join(addons, "GuildedDungeons", "Accepted.lua"), "utf8");
     const list = /ipairs\(\{([^}]*)\}\)/.exec(text)?.[1] ?? "";
     const lines = (name) => Object.fromEntries([...text.matchAll(new RegExp(String.raw`^${name}\[${QUOTED}\] = ${QUOTED}\s*$`, "gm"))].map((match) => [unquote(match[1]), unquote(match[2])]));
-    return { refs: [...list.matchAll(new RegExp(QUOTED, "g"))].map((match) => unquote(match[1])), notes: lines("GuildedDungeonNotes"), pending: lines("GuildedDungeonPending"), cards: {} };
-  } catch { return { refs: [], notes: {} }; }
+    const challenge = parseDuelChallenge(text);
+    return withChallenge({ refs: [...list.matchAll(new RegExp(QUOTED, "g"))].map((match) => unquote(match[1])), notes: lines("GuildedDungeonNotes"), pending: lines("GuildedDungeonPending"), cards: {}, ...(challenge ? { duelChallenge: challenge } : {}) });
+  } catch { return withChallenge({ refs: [], notes: {} }); }
 }
 
 /**
@@ -189,13 +224,13 @@ export async function writeDeviceReceipts(config, answer, signal, now = new Date
       if (config.dataAddon !== false) { try { const data = await writeDataAddon(standings, text, stamp, signal); if (data) written.push(data); } catch { signal?.throwIfAborted(); } }
     } catch { signal?.throwIfAborted(); }
   }
-  // Guilded Duels: the alive marker beside the receipts (written only when its folder exists).
-  try { const marker = await writeDuelsMarker(dirname(guilded), signal, now); if (marker && !marker.unchanged) written.push(marker.path); } catch { signal?.throwIfAborted(); }
+  // Guilded Duels: the alive marker beside the receipts (written only when its folder exists), with this unsigned PC's duel challenge.
+  try { const marker = await writeDuelsMarker(dirname(guilded), signal, now, { device: true, duelChallenge }); if (marker && !marker.unchanged) written.push(marker.path); } catch { signal?.throwIfAborted(); }
   const accepted = join(dirname(guilded), "GuildedDungeons", "Accepted.lua");
   if (existsSync(dirname(accepted))) {
     try {
       // Same shape the personal upload writes: it adds to the list GuildedDungeonAccepted already holds.
-      await writeAtomic(accepted, standaloneReceiptsToLua(merged, { mode: "device", updatedAt: stamp }));
+      await writeAtomic(accepted, standaloneReceiptsToLua(merged, { mode: "device", updatedAt: stamp, duelChallenge }));
       written.push(accepted);
     } catch { signal?.throwIfAborted(); }
   }

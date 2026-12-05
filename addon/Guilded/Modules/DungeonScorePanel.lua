@@ -659,7 +659,14 @@ function view.build(parent, compact)
   pane.seasonTab = pane.tabs.season
   pane.rankingToggle = pane.tabs.board
   pane.runTab = pane.tabs.run
-  if ns.standalone then pane.rankingToggle:Hide() end
+  if ns.standalone then
+    pane.rankingToggle:Hide()
+    -- Guilded Dungeons alone has no guild board: its place holds the way to the companion that sends runs to the leaderboards.
+    if ns.openCompanionWindow then
+      pane.companionButton = tip(button(pane, "Companion", 124, TAB_Y, 104, function() ns.openCompanionWindow() end),
+        "How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards.", "ANCHOR_BOTTOM")
+    end
+  end
   pane.moreButton = tip(button(pane, "More", width - 86, TAB_Y, 70, function()
     if pane.more:IsShown() then pane.more:Hide() else pane.more:Layout(); pane.more:Show() end
   end), "Less common options: role, level bracket, older seasons, run corrections.")

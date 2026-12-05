@@ -145,6 +145,118 @@ end
 ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHelp = ns.commandHelp or {}
 
+-- ----- the companion: how to get it (5 December 2026) -------------------------------------------------------------------------
+-- Guilded has its Home page and /guilded companion; a player with only this addon gets the same three steps, the Microsoft Store
+-- link first and the website's download second: in chat and in a small window with the links ready to copy (the game cannot
+-- open web pages), from /gdungeons companion, /gduels companion and a Companion button in the addon's window. One chat line at
+-- the first login with no companion seen says where to look (once per saved file).
+local function tr(text) return ns.L and ns.L(text) or text end
+local COMPANION_COMMANDS = { GuildedDungeons = "/gdungeons companion", GuildedDuels = "/gduels companion" }
+ns.companionCommand = COMPANION_COMMANDS[addonName]
+
+-- True when a Guilded companion has written this PC's generated files at least once (Guilded Dungeons' Accepted.lua, Guilded Duels'
+-- Companion.lua or Guilded's Standings.lua): its alive marker, the unsigned-PC line or a public score.
+function ns.companionSeen()
+  return type(rawget(_G, "GuildedCompanionFeatures")) == "table" or type(rawget(_G, "GuildedCompanion")) == "table"
+    or type(rawget(_G, "GuildedDungeonsPublicScore")) == "table"
+end
+
+-- The guide, one chat line each: the three steps, then the Store link, then the website's download.
+function ns.companionLines()
+  local util = ns.util or {}
+  local lines = {}
+  if ns.companionSeen() then lines[1] = tr("A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):") end
+  for _, line in ipairs(util.companionSteps and util.companionSteps() or {}) do lines[#lines + 1] = line end
+  lines[#lines + 1] = util.COMPANION_STORE
+  lines[#lines + 1] = util.COMPANION_DOWNLOAD
+  return lines
+end
+
+local guideWindow
+local function copyRow(parent, caption, text, y)
+  local label = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  label:SetPoint("TOPLEFT", parent, "TOPLEFT", 22, y)
+  label:SetText(caption)
+  local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+  box:SetSize(470, 20)
+  box:SetPoint("TOPLEFT", parent, "TOPLEFT", 28, y - 16)
+  box:SetAutoFocus(false)
+  box:SetText(text)
+  box.link = text
+  -- The box only shows the link: a key press puts it back, selected, ready for Ctrl+C.
+  box:SetScript("OnTextChanged", function(self, user)
+    if user and self:GetText() ~= self.link then self:SetText(self.link); self:HighlightText() end
+  end)
+  box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); if guideWindow then guideWindow:Hide() end end)
+  return box
+end
+
+-- The window with both links to copy and the three steps. Returns the window.
+function ns.openCompanionWindow()
+  local util = ns.util or {}
+  if not guideWindow then
+    local name = addonName .. "CompanionWindow"
+    local f = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    f:SetSize(530, 268)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    if UISpecialFrames then table.insert(UISpecialFrames, name) end
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    if f.SetBackdrop then
+      f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true, tileSize = 32, edgeSize = 32, insets = { left = 8, right = 8, top = 8, bottom = 8 } })
+    end
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -18)
+    title:SetText(tr("Get the Windows companion"))
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -44)
+    hint:SetWidth(490); hint:SetJustifyH("LEFT")
+    hint:SetText(tr("The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."))
+    f.storeBox = copyRow(f, tr("Microsoft Store (recommended)"), util.COMPANION_STORE or "", -76)
+    f.downloadBox = copyRow(f, tr("Or download it from the website"), util.COMPANION_DOWNLOAD or "", -118)
+    f.steps = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.steps:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -162)
+    f.steps:SetWidth(486); f.steps:SetJustifyH("LEFT")
+    local close = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    close:SetSize(90, 22)
+    close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -20, 16)
+    close:SetText(tr("Close"))
+    close:SetScript("OnClick", function() f:Hide() end)
+    guideWindow = f
+  end
+  guideWindow.steps:SetText(table.concat(util.companionSteps and util.companionSteps() or {}, "\n"))
+  guideWindow:Show()
+  if guideWindow.Raise then guideWindow:Raise() end
+  guideWindow.storeBox:SetFocus()
+  guideWindow.storeBox:HighlightText()
+  return guideWindow
+end
+
+-- /gdungeons companion, /gduels companion: the guide in chat, and the window with the links.
+function ns.showCompanionGuide()
+  for _, line in ipairs(ns.companionLines()) do ns.message(line) end
+  local ok, err = pcall(ns.openCompanionWindow)
+  if not ok then ns.logDiagnostic("LUA_ERROR", "companion window: " .. tostring(err)) end
+end
+
+-- At login: one line, once per saved file, while no companion was ever seen on this PC. Returns true when it spoke.
+local FIRST_RUN_LINES = {
+  GuildedDungeons = "Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion.",
+  GuildedDuels = "Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion.",
+}
+function ns.companionFirstRun()
+  local db = ns.getDb()
+  if db.companionHintShown or ns.guildedPresent() or ns.companionSeen() then return false end
+  db.companionHintShown = true
+  ns.message(tr(FIRST_RUN_LINES[addonName]))
+  return true
+end
+
 -- ----- who this saved file belongs to (moved here from Guilded Dungeons' Main.lua for Guilded Duels) -----------------------
 
 -- The guild key, spelled exactly like full Guilded's saved guild key (addon/Guilded/Core.lua

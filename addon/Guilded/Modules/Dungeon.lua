@@ -1398,6 +1398,7 @@ local function sayCompanionSteps()
   local util = ns.util
   if not (util and util.companionSteps) then return end
   for _, line in ipairs(util.companionSteps()) do ns.message(line) end
+  if util.COMPANION_STORE then ns.message(util.COMPANION_STORE) end
   ns.message(util.COMPANION_PAGE)
 end
 

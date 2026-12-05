@@ -53,6 +53,13 @@ local function build()
   local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -4, -4)
   close:SetScript("OnClick", function() ns.util.hideWindow(window) end)
+  -- How to get the companion that sends these duels to the ladders (Shim.lua's window with the links to copy).
+  local companion = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
+  companion:SetSize(120, 22)
+  companion:SetPoint("TOPRIGHT", window, "TOPRIGHT", -36, -12)
+  companion:SetText(L("Companion"))
+  companion:SetScript("OnClick", function() ns.openCompanionWindow() end)
+  window.companionButton = companion
   local page = CreateFrame("Frame", nil, window)
   page:SetPoint("TOPLEFT", 20, -44)
   page:SetSize(PAGE_WIDTH, HEIGHT - 60)
@@ -123,10 +130,9 @@ function ns.slash(text)
   elseif action == "status" then
     ns.status()
   elseif action == "companion" or action == "setup" then
-    -- The three steps to get duels to Discord (the standalone addon has no Home page to show them).
-    for _, line in ipairs(ns.util.companionSteps()) do ns.message(line) end
-    ns.message(ns.util.COMPANION_PAGE)
-    ns.message(ns.util.COMPANION_DOWNLOAD)
+    -- The standalone addon has no Home page: the companion guide (Shim.lua: the three steps, the Store link, then the website's
+    -- download, in chat and in a window to copy them).
+    ns.showCompanionGuide()
   elseif (action == "carry" or action == "lang") and ns.commandHandlers[action] then
     table.remove(args, 1)
     ns.commandHandlers[action](args)
@@ -181,6 +187,8 @@ frame:SetScript("OnEvent", function()
     pcall(ns.buildOptions)
     -- The trial-account notice, once; Guilded or Guilded Dungeons says it instead when loaded.
     if not ns.addonLoaded("GuildedDungeons") and ns.util.trialNotice then ns.util.trialNotice(ns.getDb()) end
+    -- The companion line, once, while no companion was ever seen on this PC; Guilded Dungeons says its own when loaded.
+    if not ns.addonLoaded("GuildedDungeons") then ns.companionFirstRun() end
     ns.noteIdentitySoon()
   end)
   if not ok then ns.logDiagnostic("LUA_ERROR", "login: " .. tostring(err)) end

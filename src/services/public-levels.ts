@@ -1,4 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { characterKey } from "../../companion/character-identity.mjs";
 import { outsideGuildId, visibleOutsideGuilds } from "./armory-outside.js";
 import { armoryClassName } from "./armory-sync.js";
 import { characterTrust } from "./character-trust.js";
@@ -25,10 +26,12 @@ import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 export type LevelSource = "confirmed" | "reported" | "armory";
 /** `outside`: a guild that is not on Guilded (its rows are Blizzard's roster only); its id is "armory:<slug>". */
 export interface LevelGuild { id: string; name: string; slug: string | null; outside?: boolean }
-export interface LevelRow { name: string; realm: string; level: number; className: string | null; guild: LevelGuild; source: LevelSource }
+export interface LevelRow { name: string; realm: string; level: number; className: string | null; guild: LevelGuild; source: LevelSource;
+  /** When the character reached 60 (the guild's race board and Hall of Fame, race-board.ts); absent when not known. */
+  reachedAt?: Date }
 export interface LevelBoard { rows: LevelRow[]; builtAt: Date }
 
-type Db = Pick<PrismaClient, "guildSettings" | "character" | "guildRosterEntry" | "deviceCharacter" | "armoryRosterEntry" | "publicProfileHidden" | "webCharacter" | "publicBoardHide"> & Partial<Pick<PrismaClient, "armoryOutsideGuild" | "armoryOutsideMember">>;
+type Db = Pick<PrismaClient, "guildSettings" | "character" | "guildRosterEntry" | "deviceCharacter" | "armoryRosterEntry" | "publicProfileHidden" | "webCharacter" | "publicBoardHide"> & Partial<Pick<PrismaClient, "armoryOutsideGuild" | "armoryOutsideMember" | "raceHallEntry" | "levelRaceEntry">>;
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const firstWord = (name: string) => fold(name).split(/\s+/)[0] ?? "";
@@ -144,7 +147,41 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
     outside: outside.map((row) => ({ guildId: outsideGuildId(row.guildSlug), name: row.name, level: row.level, classId: row.classId, wowId: row.wowId })),
     hidden
   });
-  return { rows, builtAt: now };
+  return { rows: withReachedDates(rows, await loadReachedAt(db, ids), edition), builtAt: now };
+}
+
+type ReachedDb = Partial<Pick<PrismaClient, "raceHallEntry" | "levelRaceEntry">>;
+type RaceRead = { guildId: string; nameKey: string; reachedMaxAt: Date | null };
+type HallRead = { guildId: string; nameKey: string; reachedAt: Date };
+/** When each character of these guilds reached 60, by "guildId|name key": the Hall of Fame's arrival time, else the race board's first
+ * sighting at 60 (race-board.ts stores both). A guild with the race board off has none. A failed read only leaves the dates out. */
+export async function loadReachedAt(db: ReachedDb, guildIds: string[]): Promise<Map<string, Date>> {
+  const out = new Map<string, Date>();
+  if (!guildIds.length) return out;
+  const [race, hall] = await Promise.all([
+    db.levelRaceEntry
+      ? db.levelRaceEntry.findMany({ where: { guildId: { in: guildIds }, reachedMaxAt: { not: null } }, select: { guildId: true, nameKey: true, reachedMaxAt: true }, take: 20_000 }).catch((): RaceRead[] => [])
+      : Promise.resolve<RaceRead[]>([]),
+    db.raceHallEntry
+      ? db.raceHallEntry.findMany({ where: { guildId: { in: guildIds }, removed: false }, select: { guildId: true, nameKey: true, reachedAt: true }, take: 20_000 }).catch((): HallRead[] => [])
+      : Promise.resolve<HallRead[]>([])
+  ]);
+  for (const row of race) if (row.reachedMaxAt) out.set(`${row.guildId}|${row.nameKey}`, row.reachedMaxAt);
+  for (const row of hall) out.set(`${row.guildId}|${row.nameKey}`, row.reachedAt);
+  return out;
+}
+
+/** Pure: puts the reached-60 dates on the level 60 rows Guilded saw (never on Blizzard's first-name rows), and orders level 60 by arrival:
+ * the earliest first, then the ones with no known date, by name. Other levels keep their order. */
+export function withReachedDates(rows: LevelRow[], reached: ReadonlyMap<string, Date>, edition: string): LevelRow[] {
+  if (!reached.size) return rows;
+  const dated = rows.map((row) => {
+    if (row.level !== 60 || row.source === "armory") return row;
+    const at = reached.get(`${row.guild.id}|${characterKey(row.name, row.realm, edition)}`);
+    return at ? { ...row, reachedAt: at } : row;
+  });
+  const arrival = (row: LevelRow) => row.reachedAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  return dated.sort((a, b) => b.level - a.level || (a.level === 60 ? arrival(a) - arrival(b) : 0) || a.name.localeCompare(b.name));
 }
 
 export function levelSourceTag(source: LevelSource, lang: "en" | "fr"): string {
@@ -160,6 +197,9 @@ export function outsideTag(lang: "en" | "fr"): string {
   const [label, title] = lang === "fr" ? ["hors Guilded", "Cette guilde n'utilise pas Guilded : sa liste vient de l'Armurerie de Blizzard"] : ["not on Guilded", "This guild does not use Guilded: its roster comes from Blizzard's Armory"];
   return ` <span class="tag" title="${escapeHtml(title)}">${escapeHtml(label)}</span>`;
 }
+
+/** A reached-60 day in the reader's language (UTC, like the race board). */
+const reachedDay = (at: Date, lang: "en" | "fr") => at.toLocaleDateString(lang === "fr" ? "fr-CA" : "en-CA", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 
 export interface LevelFilters {
   className: string | null; guild: string | null;
@@ -229,8 +269,10 @@ export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "l
   const first = (page - 1) * LEVEL_PAGE_SIZE;
   // A guild that is not on Guilded has no page of its own: its name narrows this board to it.
   const guildHref = (guild: LevelRow["guild"]) => guild.outside ? link("/leaderboards/levels/", lang, { guild: guild.id }) : link(`/leaderboards/guild/${encodeURIComponent(guild.slug ?? guild.id)}`, lang);
-  body += `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th>${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Guild", "Guilde")}</th></tr></thead><tbody>`
-    + view.rows.slice(first, first + LEVEL_PAGE_SIZE).map((row, index) => `<tr><td>${first + index + 1}</td><td>${escapeHtml(row.name)}${levelSourceTag(row.source, lang)}</td><td class="num">${row.level}</td><td>${escapeHtml(row.className ?? "")}</td><td><a href="${guildHref(row.guild)}">${escapeHtml(row.guild.name)}</a>${row.guild.outside ? outsideTag(lang) : ""}</td></tr>`).join("")
+  // The reached-60 column shows only when a row of this page has a date.
+  const dates = view.rows.slice(first, first + LEVEL_PAGE_SIZE).some((row) => row.reachedAt);
+  body += `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th>${t("Level", "Niveau")}</th><th>${t("Class", "Classe")}</th><th>${t("Guild", "Guilde")}</th>${dates ? `<th>${t("Reached 60", "60 atteint le")}</th>` : ""}</tr></thead><tbody>`
+    + view.rows.slice(first, first + LEVEL_PAGE_SIZE).map((row, index) => `<tr><td>${first + index + 1}</td><td>${escapeHtml(row.name)}${levelSourceTag(row.source, lang)}</td><td class="num">${row.level}</td><td>${escapeHtml(row.className ?? "")}</td><td><a href="${guildHref(row.guild)}">${escapeHtml(row.guild.name)}</a>${row.guild.outside ? outsideTag(lang) : ""}</td>${dates ? `<td>${row.reachedAt ? `<time datetime="${row.reachedAt.toISOString()}">${reachedDay(row.reachedAt, lang)}</time>` : ""}</td>` : ""}</tr>`).join("")
     + `</tbody></table></div>`;
   if (pages > 1) {
     body += `<nav class="levels-pages" aria-label="${t("Pages", "Pages")}">${page > 1 ? `<a rel="prev" href="${to({}, page - 1)}">${t("← Previous", "← Précédent")}</a>` : ""}`
@@ -242,7 +284,7 @@ export function levelBoardBody(board: LevelBoard, ctx: Pick<WebContext, "t" | "l
 export function levelBoardJson(board: LevelBoard, filters: LevelFilters = { className: null, guild: null }): Record<string, unknown> {
   const view = levelView(board, filters);
   return { builtAt: board.builtAt.toISOString(), total: view.rows.length, at60: view.at60, guilds: view.guilds, armory: view.armory,
-    characters: view.rows.slice(0, JSON_ROWS).map((row) => ({ name: row.name, realm: row.realm || null, level: row.level, class: row.className, guild: row.guild.name, guildSlug: row.guild.slug, source: row.source, ...(row.guild.outside ? { guildOnGuilded: false } : {}) })) };
+    characters: view.rows.slice(0, JSON_ROWS).map((row) => ({ name: row.name, realm: row.realm || null, level: row.level, class: row.className, guild: row.guild.name, guildSlug: row.guild.slug, source: row.source, ...(row.reachedAt ? { reached60At: row.reachedAt.toISOString() } : {}), ...(row.guild.outside ? { guildOnGuilded: false } : {}) })) };
 }
 
 /** /leaderboards/levels/ and /leaderboards/levels.json (also inside the Forever section: the website strips the prefix). */

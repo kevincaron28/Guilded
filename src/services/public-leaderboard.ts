@@ -91,6 +91,16 @@ export function rosterKeysOf(name: string, realm: string, edition: string): stri
   const key = characterKey(name, realm, edition);
   return edition === "forever" && key && !/\s/.test(key) ? [key, `${key} ${key}`] : [key];
 }
+/**
+ * The mark after a record that rests on a single upload. A one-report run counts like any other (owner decision, 14 November 2026); the mark
+ * only says how much stands behind it. A run several uploads agreed on has none.
+ */
+/** The overview shows the duel and PvP cards once their podium has this many players; below it they fold into one line. */
+export const HUB_PODIUM_MIN = 3;
+export function oneReportMark(ctx: Pick<WebContext, "t">, run: { confirmations: number }): string {
+  if (run.confirmations >= 2) return "";
+  return ` <span class="tag one-report" title="${escapeHtml(ctx.t("Only one upload shows this run so far. It counts all the same.", "Un seul envoi montre cet essai pour l'instant. Il compte quand même."))}">${ctx.t("1 report", "1 rapport")}</span>`;
+}
 export interface DungeonSummary { instanceId: number; dungeonName: string; /** The record: the fastest run `dungeonSummaries` was told may hold one; null when none may. */ bestSec: number | null; runs: number }
 export interface RunQuery { from: Date | null; to: Date | null; instanceId?: number | null }
 
@@ -1296,7 +1306,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const broken = panels.broken;
     const recordStrip = strip(broken.map(({ run, previousSec }) => ({
       main: `${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a> <span class="muted">${run.players.slice(0, 3).map((p) => escapeHtml(nameOf(p))).join(", ")}</span>`,
-      side: `${time(run.durationSec)}${previousSec !== null ? ` <span class="muted">(${t("was", "avant")} ${time(previousSec)})</span>` : ` <span class="muted">${t("first", "premier")}</span>`}`
+      side: `${time(run.durationSec)}${oneReportMark(ctx, run)}${previousSec !== null ? ` <span class="muted">(${t("was", "avant")} ${time(previousSec)})</span>` : ` <span class="muted">${t("first", "premier")}</span>`}`
     })));
 
     // Search: characters (any season) and guilds by name, accents and case ignored, best score first; two letters at least.
@@ -1324,6 +1334,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const picker = rules.brackets.length > 1 ? `<form class="hub-picker" method="get" action="/leaderboards/"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="edition" value="${escapeHtml(edition)}">${q ? `<input type="hidden" name="q" value="${escapeHtml(q)}">` : ""}<label for="hub-bracket">${t("Levels", "Niveaux")}</label><select id="hub-bracket" name="bracket">${rules.brackets.map((b) => `<option value="${escapeHtml(b.key as string)}"${b.key === bracket?.key ? " selected" : ""}>${escapeHtml(bracketName(ctx, b.key as string))}</option>`).join("")}</select><button class="button" type="submit">${t("Show", "Afficher")}</button></form>` : "";
     const pvpNow = pvpOpen() ? await pvpDataSafe() : null;
     const pvpHub = pvpNow ? pvpHubParts(await pvpEnv(ctx), pvpNow) : null;
+    // Duels and PvP fold into one line until their podium can fill (audit 3 Dec 2026): the overview leads with what is full, never a blank card.
+    const duelFold = globalOpen() && duelEntries.length < HUB_PODIUM_MIN;
+    const pvpFold = !!pvpHub && pvpHub.podium.length < HUB_PODIUM_MIN;
+    const quiet = [...(duelFold ? [`<a href="${link("/leaderboards/duels/", lang)}">${t("Duel ladder", "Classement des duels")}</a> (${duelCount} ${duelCount === 1 ? "duel" : "duels"})`] : []),
+      ...(pvpFold ? [`<a href="${link("/leaderboards/pvp/", lang)}">${t("PvP leaderboards", "Classements PvP")}</a>`] : [])];
+    const folded = quiet.length ? `<p class="muted hub-folded" style="margin-top:16px">${t("Just getting started:", "Ça commence :")} ${quiet.join(" · ")}</p>` : "";
     const body = PAGE_CSS + HUB_CSS
       + `<header class="hub-banner"><p class="eyebrow">Guilded · ${escapeHtml(periodName(ctx, period))}</p><h1>${t("WoW Forever leaderboards", "Classements WoW Forever")}</h1>`
       + `<p class="season-line"><b>${escapeHtml(periodName(ctx, period))}</b> · ${periodRange(ctx, period)}</p>`
@@ -1332,15 +1348,15 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<div class="hub-grid">`
       + card(t("Top players", "Meilleurs joueurs") + (bracketName_ ? ` · ${bracketName_}` : ""), HUB_EMBLEMS.players, charEntries.length ? podium(charEntries) : empty(t("No ranked player yet", "Aucun joueur classé")), link("/leaderboards/characters/", lang), t("Full player ranking", "Classement des joueurs"))
       + card(t("Top guilds", "Meilleures guildes"), HUB_EMBLEMS.guilds, guildEntries3.length ? podium(guildEntries3) : emptyBox(t("No ranked guild yet", "Aucune guilde classée"), [t("Officers publish their guild's runs with /mod leaderboard in Discord.", "Les officiers publient les essais de leur guilde avec /mod leaderboard dans Discord.")], "guild"), link("/leaderboards/guilds/", lang), t("All guilds", "Toutes les guildes"))
-      + (globalOpen() ? card(t("Duel ladder", "Classement des duels"), HUB_EMBLEMS.duels, duelEntries.length ? podium(duelEntries) : emptyBox(t("No duel yet", "Aucun duel"), [t("Duel someone with the Guilded addon to get on the ladder: your duel arrives when your companion, or another player's, sends it.", "Affrontez quelqu'un avec l'addon Guilded pour entrer au classement : votre duel arrive quand votre compagnon, ou celui d'un autre joueur, l'envoie.")], "duel"), link("/leaderboards/duels/", lang), t("Full duel ladder", "Classement des duels complet")) : "")
+      + (globalOpen() && !duelFold ? card(t("Duel ladder", "Classement des duels"), HUB_EMBLEMS.duels, duelEntries.length ? podium(duelEntries) : emptyBox(t("No duel yet", "Aucun duel"), [t("Duel someone with the Guilded addon to get on the ladder: your duel arrives when your companion, or another player's, sends it.", "Affrontez quelqu'un avec l'addon Guilded pour entrer au classement : votre duel arrive quand votre compagnon, ou celui d'un autre joueur, l'envoie.")], "duel"), link("/leaderboards/duels/", lang), t("Full duel ladder", "Classement des duels complet")) : "")
       + `</div><div class="hub-grid two" style="margin-top:16px">`
       + `<section class="hub-card"><h2>${t("Latest runs", "Derniers essais")}</h2>${latest.length ? latestStrip : emptyBox(t("No run yet", "Aucun essai"), [t("Finish a dungeon with Guilded Dungeons installed and it shows up here.", "Terminez un donjon avec Guilded Dungeons installé et il apparaîtra ici.")], "runs")}<a class="more" href="${link("/leaderboards/dungeons/", lang)}">${t("All dungeons", "Tous les donjons")} →</a></section>`
-      + (globalOpen() ? `<section class="hub-card"><h2>${t("Latest duels", "Derniers duels")}</h2>${duelStrip || `<p class="muted">${t("No duel yet.", "Aucun duel.")}</p>`}<a class="more" href="${link("/leaderboards/duels/", lang)}">${t("All duels", "Tous les duels")} →</a></section>` : "")
-      + (pvpHub ? card(t("PvP this week", "PvP cette semaine"), HUB_EMBLEMS.pvp, pvpHub.podium.length ? podium(pvpHub.podium) : emptyBox(t("No PvP yet", "Aucun PvP"), [t("Open-world kills and battleground results from the Guilded addon show up here.", "Les éliminations en monde ouvert et les résultats de champs de bataille de l'addon Guilded apparaissent ici.")], "pvp"), link("/leaderboards/pvp/", lang), t("PvP leaderboards", "Classements PvP"))
+      + (globalOpen() && !duelFold ? `<section class="hub-card"><h2>${t("Latest duels", "Derniers duels")}</h2>${duelStrip || `<p class="muted">${t("No duel yet.", "Aucun duel.")}</p>`}<a class="more" href="${link("/leaderboards/duels/", lang)}">${t("All duels", "Tous les duels")} →</a></section>` : "")
+      + (pvpHub && !pvpFold ? card(t("PvP this week", "PvP cette semaine"), HUB_EMBLEMS.pvp, pvpHub.podium.length ? podium(pvpHub.podium) : emptyBox(t("No PvP yet", "Aucun PvP"), [t("Open-world kills and battleground results from the Guilded addon show up here.", "Les éliminations en monde ouvert et les résultats de champs de bataille de l'addon Guilded apparaissent ici.")], "pvp"), link("/leaderboards/pvp/", lang), t("PvP leaderboards", "Classements PvP"))
         + `<section class="hub-card"><h2>${t("Latest PvP", "Derniers événements PvP")}</h2>${pvpHub.latest || `<p class="muted">${t("No battleground yet.", "Aucun champ de bataille.")}</p>`}<a class="more" href="${link("/leaderboards/pvp/", lang)}">${t("All PvP", "Tout le PvP")} →</a></section>` : "")
       + `<section class="hub-card"><h2>▲ ${t("Biggest climbers this week", "Plus fortes hausses cette semaine")}</h2>${risers.length ? riserStrip : `<p class="muted">${t("Nobody who already had a score has gained points since the weekly reset yet.", "Personne ayant déjà un score n'a gagné de points depuis la réinitialisation hebdomadaire.")}</p>`}${panels.newcomers.length ? `<h3>${t("New on the board", "Nouveaux au classement")}</h3>${newStrip}` : ""}</section>`
       + `<section class="hub-card"><h2>🏆 ${t("Records broken this week", "Records battus cette semaine")}</h2>${broken.length ? recordStrip : `<p class="muted">${t("No dungeon record has fallen this week.", "Aucun record de donjon battu cette semaine.")}</p>`}<a class="more" href="${link("/leaderboards/dungeons/", lang)}">${t("Dungeon records", "Records des donjons")} →</a></section>`
-      + `</div>`
+      + `</div>` + folded
       + (guildOfWeek ? `<section class="hub-card" style="margin-top:16px"><h2><img src="${HUB_EMBLEMS.guilds}" alt="" width="28" height="28" loading="lazy">${t("Guild of the week", "Guilde de la semaine")}</h2><p>${guildLink(ctx, guildOfWeek.guild)} · <strong>${guildOfWeek.points}</strong> ${t("points", "points")} · ${t(`${guildOfWeek.rated} rated members`, `${guildOfWeek.rated} membres classés`)}</p></section>` : "")
       + `<p class="muted" style="margin-top:18px">${t("Community reports from guilds that publish their runs. ", "Rapports communautaires de guildes qui publient leurs essais. ")}<a href="${link("/me/", lang)}">${t("Find your characters in My Guilded →", "Retrouvez vos personnages dans Mon Guilded →")}</a></p>`;
     return kit.page(200, t("WoW Forever leaderboards", "Classements WoW Forever"), body, {
@@ -1370,7 +1386,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       const levels = [...new Set(runs.map((run) => run.bracket).filter((key): key is string => !!key))].sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
       const facts = [...(levels.length ? [escapeHtml(levels.map((key) => bracketName(ctx, key)).join(", "))] : []), ...(found ? [...(found.bestSec === null ? [] : [`${t("Record", "Record")} <b>${time(found.bestSec)}</b>`]), `${found.runs} ${t("runs", "essais")}`] : [])];
       const marks = dungeonMilestones(runs, activeRules);
-      const markTile = (label: string, run: LeaderRun | null) => run ? `<div class="tile"><div class="k">${label}</div><div class="v"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a></div><div class="tag">${date(run.endedAt)} · ${party(ctx, run)}</div></div>` : "";
+      const markTile = (label: string, run: LeaderRun | null) => run ? `<div class="tile"><div class="k">${label}</div><div class="v"><a href="${link(runPath(run.runId), lang)}">${time(run.durationSec)}</a>${oneReportMark(ctx, run)}</div><div class="tag">${date(run.endedAt)} · ${party(ctx, run)}</div></div>` : "";
       const milestones = marks.fastest ? `<div class="tiles">${markTile(t("Fastest clear", "Essai le plus rapide"), marks.fastest)}${markTile(t("First clear", "Première réussite"), marks.first)}</div>` : "";
       const keep = { dungeon: String(filters.instanceId), season: filters.season, period: filters.week ? "week" : null, bracket: filters.bracket };
       const presentClasses = FOREVER_CLASSES.filter((cls) => runs.some((run) => run.players.some((p) => p.className?.toLowerCase() === cls.toLowerCase())));
@@ -1696,7 +1712,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + (stats.ranked ? tile(t("Role mix", "Rôles"), (["TANK", "HEALER", "DPS"] as const).map((role) => `<span title="${escapeHtml(roleLabel(role, lang))}">${roleEmblem(role)}${stats.roleMix[role]}</span>`).join(" ")) : "")
       + (info ? tile(t("Members", "Membres"), String(info.members)) + tile(t("At level 60", "Niveau 60"), `${info.at60}<span class="tag">/${info.levelled}</span>`) : "") + `</div>`;
     const dungeonTable = stats.dungeons.length ? table([t("Dungeon", "Donjon"), t("Clears", "Réussites"), t("Best time", "Meilleur temps"), t("Date", "Date"), ""],
-      stats.dungeons.map((d) => `<tr><td>${escapeHtml(d.name)}${guildRowTag(d, stats.dungeons, t)}</td><td class="num">${d.runs}</td><td class="num"><a href="${link(runPath(d.bestRunId), lang)}">${time(d.bestSec)}</a></td><td>${date(d.bestAt)}</td><td>${d.record ? `<span class="badge ok" title="${t("Fastest public clear of this dungeon this period", "Essai public le plus rapide de ce donjon pour la période")}">${t("Record", "Record")}</span>` : ""}</td></tr>`), [1, 2])
+      stats.dungeons.map((d) => `<tr><td>${escapeHtml(d.name)}${guildRowTag(d, stats.dungeons, t)}</td><td class="num">${d.runs}</td><td class="num"><a href="${link(runPath(d.bestRunId), lang)}">${time(d.bestSec)}</a></td><td>${date(d.bestAt)}</td><td>${d.record ? `<span class="badge ok" title="${t("Fastest public clear of this dungeon this period", "Essai public le plus rapide de ce donjon pour la période")}">${t("Record", "Record")}</span>${oneReportMark(ctx, { confirmations: d.bestConfirmations ?? 2 })}` : ""}</td></tr>`), [1, 2])
       : `<p class="muted">${t("No dungeon cleared by a member in this period yet.", "Aucun donjon terminé par un membre pour cette période.")}</p>`;
     const roleRows = stats.topByRole.length ? table([t("Role", "Rôle"), t("Player", "Joueur"), t("Levels", "Niveaux"), t("Score", "Score")],
       stats.topByRole.map(({ role, row }) => `<tr><td>${roleEmblem(role)}${escapeHtml(roleLabel(role, lang))}</td><td>${who(ctx, row.player)}</td><td>${escapeHtml(bracketName(ctx, row.bracket))}</td><td class="num score">${row.points}</td></tr>`), [3]) : "";

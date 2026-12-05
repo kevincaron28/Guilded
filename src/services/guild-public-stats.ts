@@ -48,7 +48,9 @@ const rosterHas = (roster: ReadonlySet<string>, player: LeaderPlayer, edition: s
 
 /** One dungeon in one difficulty / route: records and best times never mix them. */
 export const routeKeyOf = (run: Pick<LeaderRun, "instanceId" | "difficultyId" | "routeKey">) => `${run.instanceId}:${run.difficultyId ?? ""}:${run.routeKey ?? ""}`;
-export interface GuildDungeonRow { key: string; instanceId: number; difficultyId: number | null; routeKey: string | null; name: string; runs: number; bestSec: number; bestRunId: string; bestAt: Date; record: boolean }
+export interface GuildDungeonRow { key: string; instanceId: number; difficultyId: number | null; routeKey: string | null; name: string; runs: number; bestSec: number; bestRunId: string; bestAt: Date; record: boolean;
+  /** Uploads that agreed on the best run (1: it rests on a single report; pages mark such a record). */
+  bestConfirmations?: number }
 export interface GuildTopPlayer { player: LeaderPlayer; bracket: string; points: number }
 export interface GuildPageStats {
   /** Members of the guild with a ranked score in the period. */
@@ -95,7 +97,7 @@ export function guildPageStats(runs: LeaderRun[], roster: string[], rules: Brack
     // The canonical English name from the instance and route ids, never the uploader's client language or the raw route key.
     const name = localDungeonName(best, "en");
     const top = fastest.get(key);
-    return { key, instanceId: best.instanceId, difficultyId: best.difficultyId ?? null, routeKey: best.routeKey ?? null, name, runs: list.length, bestSec: best.durationSec, bestRunId: best.runId, bestAt: best.endedAt, record: !!top && top.players.some((p) => rosterHas(members, p, edition)) };
+    return { key, instanceId: best.instanceId, difficultyId: best.difficultyId ?? null, routeKey: best.routeKey ?? null, name, runs: list.length, bestSec: best.durationSec, bestRunId: best.runId, bestAt: best.endedAt, bestConfirmations: best.confirmations, record: !!top && top.players.some((p) => rosterHas(members, p, edition)) };
   }).sort((a, b) => a.instanceId - b.instanceId || a.key.localeCompare(b.key));
 
   const topByRole: GuildPageStats["topByRole"] = [];

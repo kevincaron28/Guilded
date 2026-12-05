@@ -721,7 +721,7 @@ describe("guild page stats", () => {
     const runs = [french("a", 1500, "Profondeurs de Brassenoire"), french("b", 1400, "Blackfathom Deeps"), french("c", 1600, "Profondeurs de Brassenoire")];
     const stats = guildPageStats(runs, ["kev-doomhowl", "amy-doomhowl"].map((n) => characterKey(n.split("-")[0]!, "Doomhowl", "forever")), publicRules(), runs);
     expect(stats.dungeons).toHaveLength(1);
-    expect(stats.dungeons[0]).toMatchObject({ instanceId: 48, runs: 3, bestSec: 1400, bestRunId: "b", name: "Profondeurs de Brassenoire", record: true });
+    expect(stats.dungeons[0]).toMatchObject({ instanceId: 48, runs: 3, bestSec: 1400, bestRunId: "b", name: "Blackfathom Deeps", record: true });
     expect(stats.runs).toBe(3);
   });
   it("names the reason a guild has no rank", () => {

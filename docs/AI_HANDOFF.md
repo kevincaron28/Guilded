@@ -27,7 +27,7 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 (16:10 UTC, verified against main) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+Updated 5 December 2026 (21:15 UTC, verified against main) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
@@ -35,12 +35,14 @@ Updated 5 December 2026 (16:10 UTC, verified against main) by the coordinator se
 _No worker is mid-task. Kept idle: queue-bot, queue-site, queue-phone, queue-addon-native, standalone-companion, queue-cardstead (done)._
 
 **Still open**
+- AdSense: guildedwow.com fixed (#1425 live) and kcaron.top (kcaron #13). Kevin requests review: guildedwow.com about a week after 5 Dec, once its sitemap is resubmitted in Search Console; kcaron.top a few days after its deploy. Open, waiting for Kevin to confirm the facts: PiedMarinFishing #4 (contact info@piedmarinfishing.com, article accuracy), La-Moucherie #8 (the "Shop opening March 1st" date, a contact email or not, check the Vercel preview), amelie-site #6 (real About facts about Amélie, publish a phone number or address or not). Review for each a few days after it deploys. Handover note: `adsense-content-handover.md` in the shared notes.
+- Companion first run (#1426 merged, not released): no sign-in needed to finish setup, a visible reason and Try again on network waits. Ships with the next companion release (9.5.15).
 - Goblin Ledger: Play production access applied 5 December 07:23 (Eastern); Google answers by email in about 7 days. Then publish to production (decision 22: 1.2.0 without ads unless the ad gates are done; the closed track has 1.3.0). Keep 12+ testers opted in until the answer.
 - Goblin Ledger: the November monthly recap needs a manual "Post recap" run (house 113, monthly, 2026-11). It posts to Discord, so Kevin says when.
 - Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
 - Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace).
 - Release signing: turn enforcement on and cover installer and addon zips (after the raid launch freeze).
-- Addon polish #1416 (merged, not released): the guild-window tab, Social-window tab (SocialUIFrame), character-window gear button and full-name Armory link were fixed after the first in-game check; recheck them in game, plus the profession buttons and #1417 (Dungeons-only public score, steps in the PR), before the 9.5.15 addon/companion release. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
+- Addon polish #1416 + #1424 (merged, not released; #1424 draws the guild-window tab ourselves; the Social tab is confirmed in game): the guild-window tab, Social-window tab (SocialUIFrame), character-window gear button and full-name Armory link were fixed after the first in-game check; recheck them in game, plus the profession buttons and #1417 (Dungeons-only public score, steps in the PR), before the 9.5.15 addon/companion release. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
 - In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
 - Cardstead: cardstead.kcaron.top is live on Cloudflare Pages; pokeflip-studio #99 merged, #100 (remaining old addresses) merging. Left: set CARDSTEAD_URL in the Supabase function secrets and the shop checker's checker.env, Supabase Site URL to the new address, Play Console privacy/deletion URLs, Resend (Kevin signs up, then the mail.kcaron.top domain and DNS; Kevin pastes the key into Supabase SMTP), eBay keys on Pages before an Android build.
 
@@ -63,6 +65,7 @@ _No worker is mid-task. Kept idle: queue-bot, queue-site, queue-phone, queue-add
 _Empty. Format: item id, PR link, who._
 
 ## Done 5 December 2026 (day)
+- Bot live c920011b (20:58 UTC, 13 s, no migration): #1424 guild tab, #1425 AdSense site content (articles, About, Contact, no ads or sitemap for thin pages), #1426 companion first run. Disk: 6 finished worktrees removed (7.8 GB free); 9.5.11-9.5.13 Store packages deleted (9.5.10 and 9.5.14 kept).
 - Bot live 1d8089c7 (16:06 UTC, 34 s, dump 2026-12-05T16-05-36-621Z, migration `20270405090000_dungeon_run_guild_created`): #1415 standalone companion sync, #1417 Dungeons-only public score, #1418 bot hardening, #1420 board polish, #1421 data growth. Site #1419, phone #1422, addon #1416 merged.
 - pokeflip-studio #101-#103 merged (shop paging, release check, caps); migration 011 waits for Kevin. Uptime #1412 live.
 

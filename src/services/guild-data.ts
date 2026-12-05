@@ -33,6 +33,16 @@ export const SAME_EVENT_MS = 3 * 3600 * 1000;
 export const SHRINK_ALWAYS_ALLOWED = 5;
 export const SHRINK_SHARE = 0.2;
 const SHRINK_WINDOW_MS = 24 * 3600 * 1000;
+/** At least this many stored members before a roster can be judged as another guild's, and this share of known names to pass. */
+export const FOREIGN_MIN_STORED = 20;
+export const FOREIGN_MIN_KNOWN_SHARE = 0.5;
+/** True when most of an uploaded roster's names are not members of the stored roster (another in-game guild's roster). */
+export function isForeignRoster(uploadedKeys: readonly string[], stored: ReadonlyArray<{ nameKey: string; inGuild: boolean }>): boolean {
+  const members = new Set(stored.filter((row) => row.inGuild).map((row) => row.nameKey));
+  if (members.size < FOREIGN_MIN_STORED || uploadedKeys.length < 10) return false;
+  const known = uploadedKeys.filter((key) => members.has(key)).length;
+  return known / uploadedKeys.length < FOREIGN_MIN_KNOWN_SHARE;
+}
 export const shrinkLimit = (rosterSize: number) => Math.max(SHRINK_ALWAYS_ALLOWED, Math.ceil(rosterSize * SHRINK_SHARE));
 const FUTURE_SLACK_MS = 10 * 60 * 1000;
 const MAX_AGE_MS = 30 * 86_400_000;
@@ -62,7 +72,9 @@ export interface GuildDataResult { roster: number; skippedOlder: boolean; left: 
   /** Linked characters whose rank moved up in this officer roster (lower rank index): announced once in the officer log. */
   promotions: { name: string; rankName: string; memberId?: string | null }[]; leftEntries: { id: string; name: string }[];
   /** Departures a member's roster reported that were refused as too large a shrink (0: none). */
-  shrinkRefused: number }
+  shrinkRefused: number;
+  /** Members of a roster read in another in-game guild (an alt's guild in the account-wide saved file): nothing of it was applied (0: none). */
+  foreignRoster: number }
 
 type Tx = Pick<Prisma.TransactionClient, "guildRosterEntry" | "guildEventEntry" | "guildText" | "character" | "unclaimedCharacter" | "characterRankSeen">;
 
@@ -81,7 +93,7 @@ const titleClass = (value: string) => value.charAt(0) + value.slice(1).toLowerCa
 /** Applies one upload's guild data inside the caller's transaction. */
 export async function applyGuildData(tx: Tx, guildId: string, uploader: { memberId: string | null; officer: boolean },
   snapshot: Pick<AddonSnapshot, "guildRoster" | "guildEvents" | "guildInfo" | "gameEdition" | "interface">, now = new Date()): Promise<GuildDataResult> {
-  const result: GuildDataResult = { roster: 0, skippedOlder: false, left: 0, characters: 0, unclaimed: 0, events: 0, duplicateEvents: 0, text: false, ranksDated: 0, promotions: [], leftEntries: [], shrinkRefused: 0 };
+  const result: GuildDataResult = { roster: 0, skippedOlder: false, left: 0, characters: 0, unclaimed: 0, events: 0, duplicateEvents: 0, text: false, ranksDated: 0, promotions: [], leftEntries: [], shrinkRefused: 0, foreignRoster: 0 };
   const edition = gameEditionOf(snapshot);
   const fresh = (at: Date) => at.getTime() <= now.getTime() + FUTURE_SLACK_MS && now.getTime() - at.getTime() <= MAX_AGE_MS;
   const reportedById = uploader.memberId;
@@ -89,7 +101,7 @@ export async function applyGuildData(tx: Tx, guildId: string, uploader: { member
   // Roster: every member, with or without the addon.
   const roster = snapshot.guildRoster;
   const observedAt = roster ? new Date(roster.at * 1000) : null;
-  if (roster && observedAt && fresh(observedAt)) {
+  rosterBlock: if (roster && observedAt && fresh(observedAt)) {
     const started = Date.now();
     // An unchanged roster must cost a handful of statements, not one per member (a 500-member guild held one
     // transaction for ~19 s on 12 Nov 2026): a row is written on its own only when something real changes; rows
@@ -107,6 +119,14 @@ export async function applyGuildData(tx: Tx, guildId: string, uploader: { member
     const newest = stored.reduce<Date | null>((max, row) => !max || row.observedAt > max ? row.observedAt : max, null);
     if (newest && observedAt <= newest) result.skippedOlder = true;
     const byKey = new Map(stored.map((row) => [row.nameKey, row]));
+    // (5 Dec 2026) The addon keeps one roster per WoW account: a member who logs an alt in another guild uploads that guild's roster
+    // here. It added 154 strangers to Quebec Gold's roster and set off the shrink guard twice. A roster in which most names are not
+    // in this guild's stored roster is another guild's: nothing of it (roster, events, MOTD) is applied, whoever uploads it.
+    if (isForeignRoster(members.map((member) => String(characterKey(member.name, "", edition))), stored)) {
+      result.foreignRoster = members.length;
+      console.info(`Guild roster skipped: ${members.length} members, mostly not in this guild's roster (another in-game guild).`);
+      break rosterBlock;
+    }
     const characters = await tx.character.findMany({ where: { member: { guildId }, gameEdition: edition },
       select: { id: true, wowId: true, memberId: true, name: true, realm: true, gameEdition: true, displayName: true, level: true, className: true, lastSeenAt: true, guildRankName: true, guildRankIndex: true, guildRankAt: true } });
     const unclaimed = await tx.unclaimedCharacter.findMany({ where: { guildId, gameEdition: edition }, select: { id: true, name: true, wowId: true, nameKey: true, level: true, lastSeenAt: true, guildRankName: true, guildRankAt: true } });
@@ -282,7 +302,7 @@ export async function applyGuildData(tx: Tx, guildId: string, uploader: { member
   // Event log: stored once whoever reads it.
   const events = snapshot.guildEvents.flatMap((raw) => { const parsed = eventSchema.safeParse(raw); return parsed.success ? [parsed.data] : []; })
     .map((event) => ({ ...event, when: new Date(event.at * 1000) })).filter((event) => event.when.getTime() <= now.getTime() + FUTURE_SLACK_MS);
-  if (events.length) {
+  if (events.length && !result.foreignRoster) {
     const earliest = new Date(Math.min(...events.map((e) => e.when.getTime())) - SAME_EVENT_MS);
     const known = await tx.guildEventEntry.findMany({ where: { guildId, gameEdition: edition, at: { gte: earliest } } });
     const same = (a: { kind: string; actor: string; target: string | null; rank: string | null; at: Date }, b: typeof a) =>
@@ -300,7 +320,7 @@ export async function applyGuildData(tx: Tx, guildId: string, uploader: { member
 
   // MOTD and info text: the newest reading wins.
   const text = snapshot.guildInfo;
-  if (text && (text.motd !== undefined || text.info !== undefined)) {
+  if (text && !result.foreignRoster && (text.motd !== undefined || text.info !== undefined)) {
     const at = new Date(text.at * 1000);
     const current = await tx.guildText.findUnique({ where: { guildId } });
     if (fresh(at) && (!current || current.observedAt < at)) {

@@ -85,6 +85,17 @@ export function mergeLevelRows(input: {
   return [...byName.values()].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
 }
 
+/** Most rows read from each source. Reads take the highest levels first, so a cap drops the lowest rows, and a cap reached is logged. */
+export const LEVEL_READ_CAPS = { linked: 20_000, roster: 20_000, device: 20_000, armory: 20_000, outside: 40_000 } as const;
+const HIGHEST_FIRST = [{ level: "desc" as const }, { name: "asc" as const }];
+
+/** Logs a source that filled its cap: rows past it were left out of the board (audit 3 Dec 2026: no silent truncation). */
+export function noteLevelCap(source: keyof typeof LEVEL_READ_CAPS, count: number, log: (line: string) => void = console.warn): boolean {
+  if (count < LEVEL_READ_CAPS[source]) return false;
+  log(`Race to 60: the ${source} read reached its cap of ${LEVEL_READ_CAPS[source]} rows; lower levels past it are not on the board.`);
+  return true;
+}
+
 export async function loadLevelBoard(db: Db, allows: (discordId: string) => boolean, now = new Date()): Promise<LevelBoard> {
   const settings = await db.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { gameEdition: currentEdition(), isTestServer: false } },
     select: { guildId: true, publicSlug: true, guild: { select: { name: true, discordId: true, page: { select: { slug: true, published: true } } } } }, take: 500 });
@@ -97,15 +108,17 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
   if (!guilds.length) return { rows: [], builtAt: now };
   const [linked, roster, device, armory, outside, hidden] = await Promise.all([
     db.character.findMany({ where: { gameEdition: edition, level: { not: null }, member: { guildId: { in: ids }, status: { in: ["ACTIVE", "TRIAL"] }, isTest: false, raceHidden: false } },
-      select: { name: true, realm: true, level: true, className: true, confirmedAt: true, linkEvidence: true, member: { select: { guildId: true } } }, take: 20_000 }),
-    db.guildRosterEntry.findMany({ where: { guildId: { in: ids }, gameEdition: edition, inGuild: true, level: { not: null } }, select: { guildId: true, name: true, level: true, className: true, wowId: true }, take: 20_000 }),
-    db.deviceCharacter.findMany({ where: { gameEdition: edition, level: { not: null }, device: { guildId: { in: ids }, revokedAt: null } }, select: { name: true, realm: true, level: true, className: true, device: { select: { guildId: true } } }, take: 20_000 }),
-    db.armoryRosterEntry.findMany({ where: { guildId: { in: ids }, level: { not: null } }, select: { guildId: true, name: true, level: true, classId: true, wowId: true }, take: 20_000 }),
+      select: { name: true, realm: true, level: true, className: true, confirmedAt: true, linkEvidence: true, member: { select: { guildId: true } } }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.linked }),
+    db.guildRosterEntry.findMany({ where: { guildId: { in: ids }, gameEdition: edition, inGuild: true, level: { not: null } }, select: { guildId: true, name: true, level: true, className: true, wowId: true }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.roster }),
+    db.deviceCharacter.findMany({ where: { gameEdition: edition, level: { not: null }, device: { guildId: { in: ids }, revokedAt: null } }, select: { name: true, realm: true, level: true, className: true, device: { select: { guildId: true } } }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.device }),
+    db.armoryRosterEntry.findMany({ where: { guildId: { in: ids }, level: { not: null } }, select: { guildId: true, name: true, level: true, classId: true, wowId: true }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.armory }),
     outsideGuilds.length && db.armoryOutsideMember
-      ? db.armoryOutsideMember.findMany({ where: { guildSlug: { in: outsideGuilds.map((guild) => guild.slug) }, level: { not: null } }, select: { guildSlug: true, name: true, level: true, classId: true, wowId: true }, take: 40_000 })
+      ? db.armoryOutsideMember.findMany({ where: { guildSlug: { in: outsideGuilds.map((guild) => guild.slug) }, level: { not: null } }, select: { guildSlug: true, name: true, level: true, classId: true, wowId: true }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.outside })
       : Promise.resolve([]),
     loadHiddenIdentity(db)
   ]);
+  noteLevelCap("linked", linked.length); noteLevelCap("roster", roster.length); noteLevelCap("device", device.length);
+  noteLevelCap("armory", armory.length); noteLevelCap("outside", outside.length);
   const rows = mergeLevelRows({
     guilds,
     linked: linked.map((row) => ({ guildId: row.member.guildId, name: row.name, realm: row.realm, level: row.level, className: row.className, trust: characterTrust(row) })),

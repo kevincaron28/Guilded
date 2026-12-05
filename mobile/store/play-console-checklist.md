@@ -53,13 +53,13 @@ Every card needs **Save**; some need **Submit**. The answers are ready:
 | --- | --- | --- |
 | Privacy policy | `https://guildedwow.com/docs/PRIVACY` | Agent types, **Owner** saves |
 | App access | "All or some functionality is restricted" → the stored test login "Discord Login", kept by the owner's decision; see [play-content-rating.md](play-content-rating.md) | Agent types, **Owner** saves |
-| Ads | No ads | **Owner** |
+| Ads | **Yes, my app contains ads** (one AdMob banner since 0.8.0; see [play-data-safety.md](play-data-safety.md), "0.8.0: Google Mobile Ads") | **Owner** |
 | Content ratings | [play-content-rating.md](play-content-rating.md): category **All Other App Types**; the email is `support@guildedwow.com` | Agent types, **Owner** submits |
 | Target audience and content | 13–15, 16–17, 18 and over; no appeal to children | **Owner** |
 | News apps | No | **Owner** |
 | Data safety | [play-data-safety.md](play-data-safety.md), row by row | Agent types, **Owner** submits |
 | Government apps, Financial features, Health | No / none | **Owner** |
-| Advertising ID | **No**, the app does not use an advertising ID | **Owner** |
+| Advertising ID | **Yes**: the Google Mobile Ads SDK (0.8.0 and later) uses the advertising ID for advertising, analytics and fraud prevention | **Owner** |
 
 ## 4. Store listing (Grow users → Store presence → Main store listing)
 

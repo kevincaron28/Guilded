@@ -35,15 +35,25 @@ if not "%LOCAL_SHA%"=="%REMOTE_SHA%" (
   goto failed
 )
 
+rem The bot server's SSH address lives in one place: deploy\bot-server.txt (GUILDED_SERVER overrides it for one run).
+set "SERVER="
+set /p SERVER=<"%REPO%\deploy\bot-server.txt"
+if defined GUILDED_SERVER set "SERVER=%GUILDED_SERVER%"
+if not defined SERVER (
+  echo.
+  echo ERROR: deploy\bot-server.txt is missing or empty.
+  goto failed
+)
+
 echo.
-echo Ready to deploy GitHub main commit %REMOTE_SHA%.
+echo Ready to deploy GitHub main commit %REMOTE_SHA% to %SERVER%.
 echo This updates the live bot (bot.kcaron.top, the A1 server) and restarts it.
 echo The database applies migrations during startup.
 echo Expect about 15 seconds where the bot is offline.
 echo.
 if /I not "%~1"=="--yes" pause
 
-ssh -i "%USERPROFILE%\.ssh\guilded_oracle" -o StrictHostKeyChecking=accept-new ubuntu@148.116.77.196 "cd ~/guilded && sudo bash deploy/update.sh"
+ssh -i "%USERPROFILE%\.ssh\guilded_oracle" -o StrictHostKeyChecking=accept-new %SERVER% "cd ~/guilded && sudo bash deploy/update.sh"
 
 if errorlevel 1 (
   echo.

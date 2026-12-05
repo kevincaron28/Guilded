@@ -66,14 +66,14 @@ export function ratingRuleLines(lang: "en" | "fr", startsAt: Date = new Date(RAT
     `Le changement est plus grand au début : facteur ${k1} pour les 10 premiers duels, ${k2} jusqu'à 30, puis ${k3}.`,
     `Le score affiché rapproche la cote de ${r.start} tant que le dossier est court : ${r.start} + (cote − ${r.start}) × duels / (duels + ${r.shrinkGames}).`,
     "Chaque duelliste est classé dès son premier duel compté.",
-    `Les duels comptés sont réévalués dans l'ordre des dates : Aucune récompense.`
+    `Les duels comptés sont réévalués dans l'ordre des dates. La cote ne donne aucune récompense.`
   ] : [
     `From ${dayText(r.startsAt, "en")} (UTC), duels are ranked by a rating. Season 1 runs until Season 2 starts (${season2Day("en")}), then each season follows the official season calendar (the same as dungeons). Everyone starts at ${r.start} each season.`,
     `Beating a stronger player earns more; losing to a weaker one costs more. Each level of difference adds ${r.handicapPerLevel} rating points to the higher-level player's side (up to ${r.handicapMaxLevels} levels). A duel between players more than ${r.maxLevelGap} levels apart changes nothing.`,
     `Moves are bigger early on: factor ${k1} for the first 10 duels, ${k2} up to 30, then ${k3}.`,
     `The score shown pulls the rating toward ${r.start} while a record is short: ${r.start} + (rating − ${r.start}) × duels / (duels + ${r.shrinkGames}).`,
     "Every duelist is ranked from their first counted duel.",
-    `Counted duels are re-rated in date order: No rewards.`
+    `Counted duels are re-rated in date order. The rating carries no rewards.`
   ];
 }
 

@@ -104,6 +104,17 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: companion-app/package-lock.json
+      # Electron and electron-builder download their runtime and Windows tools on every run; a failed download was a
+      # false red (ops audit 3 December 2026, W9/#9). Keyed on the companion lockfile, so a new Electron misses once.
+      - name: Cache the Electron downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~\AppData\Local\electron\Cache
+            ~\AppData\Local\electron-builder\Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('companion-app/package-lock.json') }}
+          restore-keys: |
+            electron-${{ runner.os }}-
       - run: npm ci
       - run: npm ci --prefix companion-app
       # Same rule for the companion (owner decision 17 Nov 2026): block on what ships in the app, report build-tool advisories.

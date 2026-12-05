@@ -1,0 +1,97 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { gather, releaseFiles } from "../scripts/release/build-zips.mjs";
+import { uploadCommand } from "../scripts/release/curseforge.mjs";
+import { parseArgs } from "../scripts/release/lib.mjs";
+import { keyProblem } from "../scripts/release/sign-feed.mjs";
+import { serverScript, uploadSteps } from "../scripts/release/upload-installer.mjs";
+
+// Ops audit of 3 December 2026 ("December" table, item 2): the release steps live in scripts/release/, dry run by default.
+const node = (script: string, args: string[] = [], env: NodeJS.ProcessEnv = {}) =>
+  spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
+
+describe("scripts/release", () => {
+  it("is a dry run unless --apply is given, and refuses unknown options", () => {
+    expect(parseArgs([])["apply"]).toBe(false);
+    expect(parseArgs(["--apply"])["apply"]).toBe(true);
+    expect(parseArgs(["--apply", "--dry-run"])["apply"]).toBe(false);
+    expect(() => parseArgs(["--aply"])).toThrow("Unknown option --aply");
+    expect(() => parseArgs(["--out"], { values: ["--out"] })).toThrow("--out needs a value");
+    const dry = node("scripts/release/build-zips.mjs");
+    expect(dry.status).toBe(0);
+    expect(dry.stdout).toContain("DRY RUN: nothing is changed");
+    expect(dry.stdout).toContain("npm run addon:editions");
+    expect(dry.stdout).toContain("npm run dungeons:zip");
+    expect(dry.stdout).toContain("npm run duels:zip");
+    expect(node("scripts/release/curseforge.mjs", ["--bogus"]).status).toBe(1);
+  });
+
+  it("gathers the release files under the names CurseForge and the website use, with SHA256SUMS", () => {
+    const root = mkdtempSync(join(tmpdir(), "release-root-"));
+    const out = mkdtempSync(join(tmpdir(), "release-out-"));
+    try {
+      const files = releaseFiles("1.2.3", root);
+      expect(files.map((file) => file.name)).toEqual(["Guilded-v1.2.3.zip", "GuildedDungeons-v1.2.3.zip", "GuildedDuels-v1.2.3.zip",
+        "Guilded-v1.2.3-forever.zip", "GuildedDungeons-v1.2.3-forever.zip", "GuildedDuels-v1.2.3-forever.zip",
+        "Guilded.Companion.Setup.1.2.3.exe", "Guilded.Companion.Setup.exe"]);
+      expect(gather(files, out)).toHaveLength(5);
+      const fake = files.map((file) => ({ ...file, from: join(root, file.name) }));
+      for (const file of fake.slice(0, 5)) writeFileSync(file.from, file.name);
+      expect(gather(fake, out)).toEqual([]);
+      const sums = readFileSync(join(out, "SHA256SUMS"), "utf8").trim().split("\n");
+      expect(sums).toHaveLength(5);
+      expect(sums[0]).toMatch(/^[0-9a-f]{64} {2}Guilded-v1\.2\.3-forever\.zip$/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  it("signs only with a key from GUILDED_RELEASE_SIGNING_KEY that lives outside the repository", () => {
+    expect(keyProblem(undefined)).toContain("Set GUILDED_RELEASE_SIGNING_KEY");
+    expect(keyProblem(resolve("package.json"))).toContain("Refused");
+    expect(keyProblem(join(tmpdir(), "no-such-key.pem"))).toContain("No key file");
+    const outside = mkdtempSync(join(tmpdir(), "release-key-"));
+    try {
+      writeFileSync(join(outside, "k.pem"), "not a real key");
+      expect(keyProblem(join(outside, "k.pem"))).toBeUndefined();
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+    const refused = node("scripts/release/sign-feed.mjs", [], { GUILDED_RELEASE_SIGNING_KEY: resolve("package.json") });
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("Refused");
+  });
+
+  it("uploads the installer as both names to the server and R2, keeping the old fixed name as .prev", () => {
+    const script = serverScript("9.5.14", "/tmp/guilded-installer-9.5.14.exe");
+    expect(script).toContain("sudo install -m 644 -D /tmp/guilded-installer-9.5.14.exe /var/lib/guilded/downloads/Guilded.Companion.Setup.9.5.14.exe");
+    expect(script).toContain("sudo install -m 644 -D /tmp/guilded-installer-9.5.14.exe /var/lib/guilded/downloads/Guilded.Companion.Setup.exe");
+    expect(script).toContain('sudo cp -p Guilded.Companion.Setup.exe "Guilded.Companion.Setup.exe.prev-$old"');
+    expect(() => serverScript("9.5.14; rm -rf /", "/tmp/x")).toThrow("Not a release version");
+    const steps = uploadSteps({ v: "9.5.14", file: "setup.exe", server: "ubuntu@host", keyFile: "key" });
+    expect(steps.map((s) => s.command[0])).toEqual(["scp", "ssh", "npx", "npx"]);
+    expect(steps[2]!.command).toContain("guilded-downloads/Guilded.Companion.Setup.9.5.14.exe");
+    expect(steps[3]!.command).toContain("guilded-downloads/Guilded.Companion.Setup.exe");
+    expect(steps[3]!.command).toContain("--remote");
+    expect(uploadSteps({ v: "9.5.14", file: "s", server: "h", keyFile: "k", skipR2: true })).toHaveLength(2);
+  });
+
+  it("runs CurseForge's own dry run unless --apply is given", () => {
+    expect(uploadCommand({ dir: "x" })).toContain("--dry-run");
+    expect(uploadCommand({ dir: "x", apply: true })).not.toContain("--dry-run");
+    expect(uploadCommand({ dir: "x", type: "beta", gameVersion: "1.60.1" })).toEqual(expect.arrayContaining(["--type", "beta", "--game-version", "1.60.1"]));
+    expect(() => uploadCommand({ type: "final" })).toThrow("--type");
+  });
+
+  it("never holds a secret or a key in the repository", () => {
+    for (const file of ["lib.mjs", "build-zips.mjs", "sign-feed.mjs", "upload-installer.mjs", "curseforge.mjs", "README.md"]) {
+      const text = readFileSync(join("scripts/release", file), "utf8");
+      expect(text).not.toMatch(/BEGIN [A-Z ]*PRIVATE KEY/);
+      expect(text).not.toMatch(/CURSEFORGE_API_TOKEN\s*=\s*\S/);
+    }
+  });
+});

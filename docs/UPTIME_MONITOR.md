@@ -152,6 +152,7 @@ nightly backup that silently stopped running.
 | memory | less than 5 % of memory is available |
 | backup | `/var/lib/guilded-backup/last-success` is over 30 hours old, or missing while the nightly timer is enabled (the dead man's switch for the backup) |
 | units | a `guilded*` unit failed (the backup, the restore test, the installer prune) |
+| postgres | only with `POSTGRES_CHECK=on` (the database server): `pg_isready` does not answer |
 
 It posts to the same kind of Discord webhook as the uptime monitor: once when a check starts failing, again every hour
 (bot) or 6 hours (others) while it lasts, and once when it is fine again. It never restarts anything: systemd already
@@ -171,3 +172,27 @@ sudo systemd-run --wait -p DynamicUser=yes -p LoadCredential=env:/etc/guilded-wa
 The last line must post a test message. Logs: `sudo journalctl -t guilded-watchdog -n 20`. Thresholds (`DISK_MIN_PERCENT`,
 `MEMORY_MIN_PERCENT`, `BACKUP_MAX_HOURS`, `REMIND_HOURS`) and `HEALTH_URL` can be set in the same file. Remove:
 `sudo systemctl disable --now guilded-watchdog.timer`.
+
+### The daily report
+
+Once a day, at the first round after `DAILY_REPORT_HOUR` UTC (default 7; `off` turns it off), each watchdog posts one
+line, for example:
+
+> 📋 Guilded daily (bot server): up 3 d 11 h · disk 47% used · memory 75% free of 11718 MB · last backup 5 h ago ·
+> last restore test 3 days ago · Workers 24,310 requests yesterday (24% of 100,000) · R2 1.5 GB stored (15% of 10 GB).
+
+The Workers and R2 figures appear only when `/etc/guilded-watchdog.env` has `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID`: make a token in Cloudflare (**My Profile > API Tokens > Create Custom Token**) with the single
+permission **Account > Account Analytics > Read**, for this account only. Put it on the bot server only, so the figures
+are not reported twice. Without the token the line leaves them out silently. The line starts with ⚠️ and names the
+limit when yesterday's Worker requests or the R2 storage reach `WARN_PERCENT` (default 80) of the free plan:
+100,000 requests a day for the account ([WORKER_QUOTA.md](WORKER_QUOTA.md)) and 10 GB of R2 storage. A report Discord
+refused is sent again at the next round. `sudo systemd-run --wait -p DynamicUser=yes -p LoadCredential=env:/etc/guilded-watchdog.env /usr/local/lib/guilded/guilded-watchdog.sh --daily`
+posts it now.
+
+### The database server
+
+The same script runs on Guilded-DB with `deploy/db-vm/guilded-watchdog.env.example`: `HEALTH_URL=off` (no bot there),
+`POSTGRES_CHECK=on`, and `UNIT_PATTERNS=guilded* goblin* postgresql*` so a failed collector run or PostgreSQL unit
+alerts too. `deploy/db-vm/setup-db-vm.sh` installs it with the uptime monitor; on the live server, copy the script and
+the two units by hand as in that script's step 5b (`deploy/update.sh` only updates the bot server).

@@ -67,6 +67,9 @@ the limit.
 
 ## Checking usage
 
+The bot server's watchdog posts yesterday's request count for the account once a day, and warns at 80 % of the limit,
+when it has a read-only Cloudflare analytics token ([UPTIME_MONITOR.md](UPTIME_MONITOR.md#the-daily-report)). By hand:
+
 1. Cloudflare dashboard, **Workers & Pages**: the overview shows the account's requests today against 100,000.
 2. **Workers & Pages → guilded-wow → Metrics**, last 24 hours or 7 days: requests, errors, CPU time.
 3. By source: **guildedwow.com** and **kcaron.top** zones, **Analytics → Traffic** and **Security → Events**: top paths,

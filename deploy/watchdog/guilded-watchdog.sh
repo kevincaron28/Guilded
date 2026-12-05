@@ -6,11 +6,19 @@
 #   memory   MemAvailable stays above MEMORY_MIN_PERCENT of the total (default 5)
 #   backup   the nightly off-site backup succeeded in the last BACKUP_MAX_HOURS (default 30), once its timer is enabled
 #   units    no guilded* systemd unit is in the failed state (a backup, restore test or prune that broke)
+#   postgres pg_isready answers (only with POSTGRES_CHECK=on: the database server)
+# Once a day, at the first round after DAILY_REPORT_HOUR UTC (default 7; "off" turns it off), it also posts one short
+# report line: uptime, disk, memory, last backup and last restore test, and, when CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID are set (a read-only "Account Analytics: Read" token), yesterday's Worker requests and the R2
+# storage, with a warning at WARN_PERCENT (default 80) of the free-plan limits in docs/WORKER_QUOTA.md.
+# The same script runs on the database server (deploy/db-vm) with HEALTH_URL=off, POSTGRES_CHECK=on and
+# UNIT_PATTERNS="guilded* goblin* postgresql*".
 # Posts to the Discord webhook when a check starts failing, again every REMIND_HOURS while it stays failed (1 h for the
 # bot, 6 h for the rest), and once when it is fine again. Writes only its own state directory; never restarts anything
 # (systemd already restarts a bot that exits: Restart=always in deploy/guilded.service).
 #   guilded-watchdog.sh         one round of checks
 #   guilded-watchdog.sh --test  post a test message, to prove the webhook works
+#   guilded-watchdog.sh --daily post today's report line now (even if it was already sent today), and nothing else
 set -u
 
 # systemd hands the root-only settings file over as a credential (LoadCredential=), so the script itself runs unprivileged.
@@ -20,6 +28,8 @@ STATE_DIR="${GUILDED_WATCHDOG_STATE:-${STATE_DIRECTORY:-/var/lib/guilded-watchdo
 LOCK="${GUILDED_WATCHDOG_LOCK:-/opt/guilded.update.lock}"
 MEMINFO="${GUILDED_WATCHDOG_MEMINFO:-/proc/meminfo}"
 RETRY_WAIT="${GUILDED_WATCHDOG_WAIT:-15}"
+UPTIME_FILE="${GUILDED_WATCHDOG_UPTIME:-/proc/uptime}"
+CF_API="${GUILDED_WATCHDOG_CF_API:-https://api.cloudflare.com/client/v4/graphql}"
 
 # Read, not sourced: the file holds values, never commands. A Windows line ending is dropped.
 setting() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r"' ; }
@@ -33,6 +43,18 @@ MEMORY_MIN="$(number "$(setting MEMORY_MIN_PERCENT)" 5)"
 BACKUP_MAX_HOURS="$(number "$(setting BACKUP_MAX_HOURS)" 30)"
 BACKUP_FILE="$(setting BACKUP_HEARTBEAT_FILE)"; BACKUP_FILE="${GUILDED_WATCHDOG_BACKUP_FILE:-${BACKUP_FILE:-/var/lib/guilded-backup/last-success}}"
 REMIND_HOURS="$(number "$(setting REMIND_HOURS)" 6)"
+RESTORE_FILE="$(setting RESTORE_TEST_HEARTBEAT_FILE)"; RESTORE_FILE="${GUILDED_WATCHDOG_RESTORE_FILE:-${RESTORE_FILE:-/var/lib/guilded-backup/last-restore-test}}"
+UNIT_PATTERNS="$(setting UNIT_PATTERNS)"; UNIT_PATTERNS="${UNIT_PATTERNS:-guilded*}"
+POSTGRES_CHECK="$(setting POSTGRES_CHECK)"
+DAILY_HOUR="$(setting DAILY_REPORT_HOUR)"
+[ "$DAILY_HOUR" = off ] || DAILY_HOUR="$(number "$DAILY_HOUR" 7)"
+WARN_PERCENT="$(number "$(setting WARN_PERCENT)" 80)"
+# Free-plan limits (docs/WORKER_QUOTA.md, docs/DOWNLOADS_RELIABILITY.md): 100,000 Worker requests a day for the whole
+# account, 10 GB of R2 storage.
+WORKER_LIMIT="$(number "$(setting WORKER_DAILY_LIMIT)" 100000)"
+R2_LIMIT_GB="$(number "$(setting R2_FREE_GB)" 10)"
+CF_TOKEN="$(setting CLOUDFLARE_API_TOKEN)"
+CF_ACCOUNT="$(setting CLOUDFLARE_ACCOUNT_ID)"
 
 log() { echo "$1"; command -v logger >/dev/null 2>&1 && logger -t guilded-watchdog -- "$1"; return 0; }
 
@@ -49,12 +71,89 @@ post() {
 }
 
 if [ "${1:-}" = "--test" ]; then
-  if post "✅ Guilded watchdog ($SERVER): test message. It checks <$URL>, disk, memory, the nightly backup and failed units every 3 minutes."; then log "Test message sent."; exit 0; fi
+  what="<$URL>, disk"; [ "$URL" = off ] && what="disk"
+  if post "✅ Guilded watchdog ($SERVER): test message. It checks $what, memory, the nightly backup and failed units every 3 minutes."; then log "Test message sent."; exit 0; fi
   log "The test message could not be posted. Check the webhook address."; exit 1
 fi
 
-NOW="$(date +%s)"
+NOW="${GUILDED_WATCHDOG_NOW:-$(date +%s)}"
 FAILED=0
+
+# --- the daily report ---------------------------------------------------------------------------------------------
+# "5 h ago" / "3 days ago" for the ISO time on the first line of a heartbeat file; nothing when there is none.
+age_of() {
+  local text at hours
+  text="$(head -1 "$1" 2>/dev/null)"; [ -n "$text" ] || return 1
+  at="$(date -d "$text" +%s 2>/dev/null)" || return 1
+  hours=$(( (NOW - at) / 3600 )); [ "$hours" -ge 0 ] || hours=0
+  if [ "$hours" -lt 48 ]; then echo "$hours h ago"; else echo "$(( hours / 24 )) days ago"; fi
+}
+thousands() { echo "$1" | sed ':a;s/\B[0-9]\{3\}\>/,&/;ta'; }
+# Cloudflare's GraphQL analytics. The token goes to curl on standard input (never in the process list or a log); the
+# query and the account id are not secret. Prints the answer without white space, or nothing when the call failed.
+cf_query() {
+  printf 'header = "Authorization: Bearer %s"\n' "$CF_TOKEN" | curl -K - -sS --max-time 15 \
+    -H 'content-type: application/json' --data "$1" "$CF_API" 2>/dev/null | tr -d ' \t\r\n'
+}
+# Adds every "name":number of a JSON answer.
+sum_field() { grep -o "\"$1\":[0-9]*" | cut -d: -f2 | awk '{ s += $1 } END { printf "%.0f", s }'; }
+
+daily_report() {
+  local parts=() warnings=() since until secs used total avail answer requests bytes pct gb age backup_set=0
+  secs="$(awk '{ printf "%d", $1 }' "$UPTIME_FILE" 2>/dev/null)"; secs="$(number "$secs" 0)"
+  if [ "$secs" -ge 86400 ]; then parts+=("up $(( secs / 86400 )) d $(( secs % 86400 / 3600 )) h"); else parts+=("up $(( secs / 3600 )) h $(( secs % 3600 / 60 )) min"); fi
+  used="$(df -P / 2>/dev/null | awk 'NR==2 {sub(/%/, "", $5); print $5}')"
+  parts+=("disk $(number "$used" 0)% used")
+  total="$(awk '/^MemTotal:/ {print $2}' "$MEMINFO" 2>/dev/null)"; avail="$(awk '/^MemAvailable:/ {print $2}' "$MEMINFO" 2>/dev/null)"
+  total="$(number "$total" 0)"; avail="$(number "$avail" 0)"
+  [ "$total" -gt 0 ] && parts+=("memory $(( avail * 100 / total ))% free of $(( total / 1024 )) MB")
+  if [ -f "$BACKUP_FILE" ] || [ "$(systemctl is-enabled guilded-offsite-backup.timer 2>/dev/null)" = enabled ]; then backup_set=1; fi
+  if age="$(age_of "$BACKUP_FILE")"; then parts+=("last backup $age"); elif [ "$backup_set" = 1 ]; then parts+=("last backup: none recorded"); fi
+  if age="$(age_of "$RESTORE_FILE")"; then parts+=("last restore test $age"); elif [ "$backup_set" = 1 ]; then parts+=("last restore test: none recorded"); fi
+
+  # Cloudflare figures: only with a token and an account id; skipped without a word when the token is not set.
+  if [ -n "$CF_TOKEN" ]; then
+    since="$(date -u -d "@$(( NOW - 86400 ))" +%Y-%m-%dT00:00:00Z)"; until="$(date -u -d "@$NOW" +%Y-%m-%dT00:00:00Z)"
+    if [ -z "$CF_ACCOUNT" ]; then
+      parts+=("Cloudflare: CLOUDFLARE_ACCOUNT_ID is not set")
+    else
+      answer="$(cf_query "$(printf '{"query":"query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:10000,filter:{datetime_geq:$s,datetime_lt:$e}){sum{requests}dimensions{scriptName}}}}}","variables":{"a":"%s","s":"%s","e":"%s"}}' "$CF_ACCOUNT" "$since" "$until")")"
+      if [[ "$answer" == *'"workersInvocationsAdaptive":['* ]]; then
+        requests="$(printf '%s' "$answer" | sum_field requests)"; requests="$(number "$requests" 0)"
+        pct=$(( requests * 100 / WORKER_LIMIT ))
+        parts+=("Workers $(thousands "$requests") requests yesterday ($pct% of $(thousands "$WORKER_LIMIT"))")
+        [ "$pct" -ge "$WARN_PERCENT" ] && warnings+=("Workers used $pct% of the free daily limit yesterday (docs/WORKER_QUOTA.md)")
+      else
+        parts+=("Workers: Cloudflare did not answer")
+      fi
+      answer="$(cf_query "$(printf '{"query":"query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){r2StorageAdaptiveGroups(limit:1000,filter:{datetime_geq:$s,datetime_lt:$e}){max{payloadSize metadataSize}dimensions{bucketName}}}}}","variables":{"a":"%s","s":"%s","e":"%s"}}' "$CF_ACCOUNT" "$since" "$until")")"
+      if [[ "$answer" == *'"r2StorageAdaptiveGroups":['* ]]; then
+        bytes="$(printf '%s' "$answer" | awk '{ n = split($0, a, /"(payloadSize|metadataSize)":/); s = 0; for (i = 2; i <= n; i++) s += a[i] + 0; printf "%.0f", s }')"
+        bytes="$(number "$bytes" 0)"
+        pct=$(( bytes / 10000000 / R2_LIMIT_GB ))
+        gb="$(awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1000000000 }')"
+        parts+=("R2 $gb GB stored ($pct% of $R2_LIMIT_GB GB)")
+        [ "$pct" -ge "$WARN_PERCENT" ] && warnings+=("R2 storage is at $pct% of the free $R2_LIMIT_GB GB")
+      else
+        parts+=("R2: Cloudflare did not answer")
+      fi
+    fi
+  fi
+
+  local line icon="📋" joined
+  joined="$(printf '%s · ' "${parts[@]}")"; joined="${joined% · }"
+  line="Guilded daily ($SERVER): $joined."
+  if [ "${#warnings[@]}" -gt 0 ]; then
+    icon="⚠️"
+    line="$line Warning: $(printf '%s; ' "${warnings[@]}" | sed 's/; $//')."
+  fi
+  post "$icon $line"
+}
+
+if [ "${1:-}" = "--daily" ]; then
+  if daily_report; then date -u -d "@$NOW" +%F > "$STATE_DIR/daily" 2>/dev/null; log "Daily report sent."; exit 0; fi
+  log "The daily report could not be posted."; exit 1
+fi
 
 # judge NAME OK(0/1) "problem text" REMIND_SECONDS
 # State per check: "up", or "down SINCE LAST_ALERT". It changes only after Discord accepted the message, so a message
@@ -94,7 +193,9 @@ if [ -r "$LOCK" ] && exec {lockfd}<"$LOCK"; then
   fi
   exec {lockfd}<&-
 fi
-if [ "$deploying" = 1 ]; then
+if [ "$URL" = off ]; then
+  : # no bot on this server (the database server)
+elif [ "$deploying" = 1 ]; then
   log "A deploy is running: the bot check waits for the next round."
 else
   up=0; code=000; body=""
@@ -136,9 +237,24 @@ if [ -f "$BACKUP_FILE" ] || [ "$(systemctl is-enabled guilded-offsite-backup.tim
   fi
 fi
 
-# --- failed units
-failed_units="$(systemctl list-units --state=failed --no-legend --plain 'guilded*' 2>/dev/null | awk '$1 != "guilded-watchdog.service" {print $1}' | tr '\n' ' ' | sed 's/ *$//')"
+# --- postgres (the database server only)
+if [ "$POSTGRES_CHECK" = on ]; then
+  pg_ok=0; pg_isready -q -t 10 >/dev/null 2>&1 && pg_ok=1
+  judge postgres "$pg_ok" "PostgreSQL does not accept connections (pg_isready). See: systemctl status postgresql@18-main" $(( REMIND_HOURS * 3600 ))
+fi
+
+# --- failed units (UNIT_PATTERNS: systemd unit patterns, words split, never expanded as file names)
+set -f
+failed_units="$(systemctl list-units --state=failed --no-legend --plain $UNIT_PATTERNS 2>/dev/null | awk '$1 != "guilded-watchdog.service" {print $1}' | tr '\n' ' ' | sed 's/ *$//')"
+set +f
 judge units "$([ -z "$failed_units" ] && echo 1 || echo 0)" "failed units: ${failed_units}. See: systemctl status ${failed_units%% *}" $(( REMIND_HOURS * 3600 ))
+
+# --- the daily report: the first round after DAILY_REPORT_HOUR UTC; sent again next round if Discord refused it.
+if [ "$DAILY_HOUR" != off ] && [ "$(( 10#$(date -u -d "@$NOW" +%H) ))" -ge "$DAILY_HOUR" ] \
+  && [ "$(cat "$STATE_DIR/daily" 2>/dev/null)" != "$(date -u -d "@$NOW" +%F)" ]; then
+  if daily_report; then date -u -d "@$NOW" +%F > "$STATE_DIR/daily" 2>/dev/null; log "Daily report sent."
+  else log "The daily report could not be posted; next round tries again."; fi
+fi
 
 # A failing check is reported above, not by this unit failing (that would only add itself to the failed units).
 [ "$FAILED" = 1 ] && log "Round finished with a failing check."

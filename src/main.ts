@@ -64,7 +64,8 @@ import { executeLoot } from "./commands/loot.js";
 import { executeEpgp } from "./commands/epgp.js";
 import { APPLY_PREFIX, executeApply, handleApplyButton, handleApplyModal } from "./commands/application.js";
 import { executeTag } from "./commands/tag.js";
-import { handleSelfRoleButton, SELF_ROLE_PREFIX } from "./commands/selfroles.js";
+import { handleSelfRoleButton, SELF_ROLE_PREFIX, selfRoleLanguage } from "./commands/selfroles.js";
+import { handleSelfMenu, SELF_MENU_PREFIX } from "./commands/selfrole-menu.js";
 import { EP_AWARD_PREFIX, handleEpAwardButton } from "./commands/ep-award.js";
 import { executeCore } from "./commands/core.js";
 import { ACHIEVEMENT_SHARE_PREFIX, handleAchievementShare } from "./commands/achievements.js";
@@ -865,7 +866,7 @@ if (config.MESSAGE_CONTENT_INTENT) {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
+    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
     const globalCommand = ("commandName" in interaction && (OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName))
@@ -1269,6 +1270,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     });
+    return;
+  }
+  if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu()) && interaction.customId.startsWith(SELF_MENU_PREFIX)) {
+    try {
+      await handleSelfMenu(interaction, await selfRoleLanguage(interaction.guild));
+    } catch (error) {
+      reportInteractionError("Class and raid role menu", interaction, error);
+      const roleFailure = tx(await interactionLang(interaction), "Could not update that role. Please try again or contact an officer.");
+      if (interaction.deferred || interaction.replied) await interaction.editReply({ content: roleFailure, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content: roleFailure, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(SELF_ROLE_PREFIX)) {

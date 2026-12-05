@@ -5,7 +5,7 @@ import { participationDungeonKey, participationMode, participationRecordEligible
 import { computeWeeklyVarietyPoints, sharedDungeonConfig, weekStart, type PlayerContext } from "./dungeon-rules.js";
 import { qualifiedAchievements, type AchievementKey } from "./dungeon-achievements.js";
 
-type Tx=Pick<Prisma.TransactionClient,"dungeonRun"|"dungeonPointTransaction"|"dungeonAchievement"|"auditLog">;
+type Tx=Pick<Prisma.TransactionClient,"dungeonRun"|"dungeonSeason"|"dungeonPointTransaction"|"dungeonAchievement"|"auditLog">;
 const awardSources=["rule:completion","rule:weeklyVariety","evidence:completion","evidence:weeklyVariety"];
 
 /** Called under the guild/calendar locks. Re-evaluate affected account/weeks,
@@ -15,10 +15,16 @@ export async function reconcileEvidenceAwards(tx:Tx,guildId:string,changedRunId:
   const deltas=new Map<string,number>();
   if(!memberIds.length) return deltas;
   const config=sharedDungeonConfig();
-  const runs=await tx.dungeonRun.findMany({where:{guildId,valid:true,state:"COMPLETED",durationSec:{not:null},endedAt:{not:null}},include:{players:true,season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]});
-  const changed=runs.find(r=>r.id===changedRunId);
+  // Bounded loads (audit 2 Dec 2026), same results as reading every run: only runs of bracketed (v2) seasons can be eligible, the
+  // ledger is corrected only for runs ending in the changed run's week, and an achievement's current run is read by its id.
+  const completed={guildId,valid:true,state:"COMPLETED",durationSec:{not:null},endedAt:{not:null}} satisfies Prisma.DungeonRunWhereInput;
+  const changed=await tx.dungeonRun.findFirst({where:{...completed,id:changedRunId},select:{endedAt:true}});
   if(!changed?.endedAt) return deltas;
   const affectedWeek=weekStart(changed.endedAt).getTime();
+  const bracketed=(await tx.dungeonSeason.findMany({where:{guildId},select:{id:true,ratingRules:true}})).filter(season=>validBracketedRules(season.ratingRules)).map(season=>season.id);
+  const runs=bracketed.length ? await tx.dungeonRun.findMany({where:{...completed,seasonId:{in:bracketed}},include:{players:true,season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]}) : [];
+  // A day of slack each side of the reset week; weekStart below decides.
+  const weekRuns=await tx.dungeonRun.findMany({where:{...completed,endedAt:{gte:new Date(affectedWeek-86_400_000),lt:new Date(affectedWeek+8*86_400_000)}},include:{season:true},orderBy:[{endedAt:"asc"},{runRef:"asc"}]});
   const eligible=runs.flatMap(run=>{
     if(!run.season || !validBracketedRules(run.season.ratingRules) || run.runRef.startsWith("SIM-")) return [];
     const rules=withIntegrityWindow(run.season.ratingRules,run.season.startsAt,run.season.endsAt);
@@ -36,7 +42,7 @@ export async function reconcileEvidenceAwards(tx:Tx,guildId:string,changedRunId:
   const ledger=await tx.dungeonPointTransaction.findMany({where:{guildId,memberId:{in:memberIds},source:{in:awardSources}},select:{runId:true,memberId:true,source:true,amount:true}});
   const balances=new Map<string,number>();
   for(const row of ledger) {const key=`${row.runId}|${row.memberId}|${row.source.split(":")[1]}`;balances.set(key,(balances.get(key)??0)+row.amount);}
-  const mutable=runs.filter(run=>run.season && run.season.status!=="ENDED" && currentIntegrityPolicy(run.season.ratingRules) && weekStart(run.endedAt!).getTime()===affectedWeek);
+  const mutable=weekRuns.filter(run=>run.season && run.season.status!=="ENDED" && currentIntegrityPolicy(run.season.ratingRules) && weekStart(run.endedAt!).getTime()===affectedWeek);
   for(const memberId of new Set(memberIds)) {
     const desired=new Map<string,number>(),counts=new Map<string,number>();
     for(const entry of eligible) {
@@ -71,11 +77,15 @@ export async function reconcileEvidenceAwards(tx:Tx,guildId:string,changedRunId:
       for(const key of qualifiedAchievements(facts,distinct.size,config.dungeonMasterCount)) if(!supporting.has(key)) supporting.set(key,entry);
     }
     const achievements=await tx.dungeonAchievement.findMany({where:{guildId,memberId,NOT:{key:{startsWith:"seasonChampion:"}}}});
+    const loaded=new Set(runs.map(run=>run.id));
+    const missing=[...new Set(achievements.flatMap(row=>row.runId && !loaded.has(row.runId) ? [row.runId] : []))];
+    const sources=new Map<string,{season:typeof runs[number]["season"]}>(runs.map(run=>[run.id,run]));
+    if(missing.length) for(const row of await tx.dungeonRun.findMany({where:{...completed,id:{in:missing}},select:{id:true,season:true}})) sources.set(row.id,row);
     for(const row of achievements) {
       const source=supporting.get(row.key as AchievementKey);
       // Historical finalized awards are immutable. Only an open v2 source or a
       // previously revoked projection can be corrected by this workflow.
-      const original=runs.find(r=>r.id===row.runId);
+      const original=row.runId ? sources.get(row.runId) : undefined;
       if(!row.revokedAt && (!original?.season || original.season.status==="ENDED" || !currentIntegrityPolicy(original.season.ratingRules))) continue;
       if(source && !row.revokedAt && row.runId===source.run.id || !source && row.revokedAt) continue;
       const after=source ? {runId:source.run.id,seasonId:source.run.seasonId,earnedAt:source.run.createdAt,revokedAt:null} : {revokedAt:now};

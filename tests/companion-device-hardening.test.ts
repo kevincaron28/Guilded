@@ -38,6 +38,22 @@ describe("T7: caps and expiry", () => {
     expect(open.saved).toEqual([["kev", "bob"]]);
   });
 
+  it("keeps new names only while the uploading network's daily budget for that server lasts, and keeps names already reported (5 Dec 2026)", async () => {
+    let left = 1;
+    const spent: string[] = [];
+    const newCharacterBudget = (guildId: string) => { spent.push(guildId); return left-- > 0; };
+    const fresh = store();
+    await handleDeviceUpload(fresh.s, device, body, { now: new Date("2026-11-12T12:00:00Z"), newCharacterBudget });
+    expect(fresh.saved).toEqual([["kev"]]);
+    expect(spent).toEqual(["g1", "g1"]);
+    const known = store({ async characterKeys() { return ["kev", "bob"]; } });
+    spent.length = 0;
+    await handleDeviceUpload(known.s, device, body, { now: new Date("2026-11-12T12:00:00Z"), newCharacterBudget });
+    expect(known.saved).toEqual([["kev", "bob"]]);
+    expect(spent).toEqual([]);
+    expect(DEVICE_LIMITS.newCharactersPerNetworkPerGuildPerDay).toBeLessThan(DEVICE_LIMITS.charactersPerGuild);
+  });
+
   it("forgets unclaimed devices idle for 90 days, at most every six hours", async () => {
     const expireIdle = vi.fn(async () => 0);
     const { s } = store({ expireIdle });

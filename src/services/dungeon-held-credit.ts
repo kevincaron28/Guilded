@@ -10,7 +10,7 @@ import { findCharacter } from "./character-match.js";
 // rows get their member and the evidence-based awards and rating are recomputed. A run already
 // stored is otherwise skipped as a duplicate, so without this the credit would never arrive.
 
-type Tx = Pick<Prisma.TransactionClient, "dungeonRun" | "dungeonPointTransaction" | "dungeonAchievement" | "auditLog">
+type Tx = Pick<Prisma.TransactionClient, "dungeonRun" | "dungeonSeason" | "dungeonPointTransaction" | "dungeonAchievement" | "auditLog">
   & Partial<Pick<Prisma.TransactionClient, "dungeonRunPlayer">>
   & Partial<Pick<Prisma.TransactionClient, "$executeRaw">>;
 

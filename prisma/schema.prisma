@@ -1876,6 +1876,7 @@ model DungeonRun {
   @@unique([guildId, runRef])
   @@index([guildId, instanceId, valid])
   @@index([guildId, endedAt])
+  @@index([guildId, createdAt])
 }
 
 // Every dungeon run ref an upload brought, whatever happened to it (9.0.8): stored, another

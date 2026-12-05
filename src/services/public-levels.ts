@@ -85,15 +85,32 @@ export function mergeLevelRows(input: {
   return [...byName.values()].sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
 }
 
-/** Most rows read from each source. Reads take the highest levels first, so a cap drops the lowest rows, and a cap reached is logged. */
-export const LEVEL_READ_CAPS = { linked: 20_000, roster: 20_000, device: 20_000, armory: 20_000, outside: 40_000 } as const;
-const HIGHEST_FIRST = [{ level: "desc" as const }, { name: "asc" as const }];
+/** Most rows read from each source, in pages of LEVEL_READ_PAGE. Reads take the highest levels first, so a ceiling reached drops the
+ * lowest rows only, and it is logged. Below the ceiling every page is read: nothing past the first page is dropped (audit 3 Dec 2026). */
+export const LEVEL_READ_CAPS = { linked: 20_000, roster: 20_000, device: 20_000, armory: 40_000, outside: 80_000 } as const;
+export const LEVEL_READ_PAGE = 5_000;
+// The id breaks ties, so a row never moves between pages while they are read.
+const HIGHEST_FIRST = [{ level: "desc" as const }, { name: "asc" as const }, { id: "asc" as const }];
 
 /** Logs a source that filled its cap: rows past it were left out of the board (audit 3 Dec 2026: no silent truncation). */
 export function noteLevelCap(source: keyof typeof LEVEL_READ_CAPS, count: number, log: (line: string) => void = console.warn): boolean {
   if (count < LEVEL_READ_CAPS[source]) return false;
   log(`Race to 60: the ${source} read reached its cap of ${LEVEL_READ_CAPS[source]} rows; lower levels past it are not on the board.`);
   return true;
+}
+
+/** Reads one source page by page, highest levels first, until a short page or the source's ceiling. */
+export async function readLevelPages<T>(source: keyof typeof LEVEL_READ_CAPS, read: (page: { skip: number; take: number }) => Promise<T[]>, log?: (line: string) => void): Promise<T[]> {
+  const cap = LEVEL_READ_CAPS[source];
+  const rows: T[] = [];
+  while (rows.length < cap) {
+    const take = Math.min(LEVEL_READ_PAGE, cap - rows.length);
+    const page = await read({ skip: rows.length, take });
+    rows.push(...page);
+    if (page.length < take) return rows;
+  }
+  noteLevelCap(source, rows.length, log);
+  return rows;
 }
 
 export async function loadLevelBoard(db: Db, allows: (discordId: string) => boolean, now = new Date()): Promise<LevelBoard> {
@@ -106,19 +123,18 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
   const outsideGuilds = edition === "forever" && db.armoryOutsideGuild ? await visibleOutsideGuilds({ armoryOutsideGuild: db.armoryOutsideGuild }) : [];
   for (const guild of outsideGuilds) guilds.push({ id: outsideGuildId(guild.slug), name: guild.name, slug: null, outside: true });
   if (!guilds.length) return { rows: [], builtAt: now };
+  const outsideMembers = db.armoryOutsideMember;
   const [linked, roster, device, armory, outside, hidden] = await Promise.all([
-    db.character.findMany({ where: { gameEdition: edition, level: { not: null }, member: { guildId: { in: ids }, status: { in: ["ACTIVE", "TRIAL"] }, isTest: false, raceHidden: false } },
-      select: { name: true, realm: true, level: true, className: true, confirmedAt: true, linkEvidence: true, member: { select: { guildId: true } } }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.linked }),
-    db.guildRosterEntry.findMany({ where: { guildId: { in: ids }, gameEdition: edition, inGuild: true, level: { not: null } }, select: { guildId: true, name: true, level: true, className: true, wowId: true }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.roster }),
-    db.deviceCharacter.findMany({ where: { gameEdition: edition, level: { not: null }, device: { guildId: { in: ids }, revokedAt: null } }, select: { name: true, realm: true, level: true, className: true, device: { select: { guildId: true } } }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.device }),
-    db.armoryRosterEntry.findMany({ where: { guildId: { in: ids }, level: { not: null } }, select: { guildId: true, name: true, level: true, classId: true, wowId: true }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.armory }),
-    outsideGuilds.length && db.armoryOutsideMember
-      ? db.armoryOutsideMember.findMany({ where: { guildSlug: { in: outsideGuilds.map((guild) => guild.slug) }, level: { not: null } }, select: { guildSlug: true, name: true, level: true, classId: true, wowId: true }, orderBy: HIGHEST_FIRST, take: LEVEL_READ_CAPS.outside })
+    readLevelPages("linked", (page) => db.character.findMany({ where: { gameEdition: edition, level: { not: null }, member: { guildId: { in: ids }, status: { in: ["ACTIVE", "TRIAL"] }, isTest: false, raceHidden: false } },
+      select: { name: true, realm: true, level: true, className: true, confirmedAt: true, linkEvidence: true, member: { select: { guildId: true } } }, orderBy: HIGHEST_FIRST, ...page })),
+    readLevelPages("roster", (page) => db.guildRosterEntry.findMany({ where: { guildId: { in: ids }, gameEdition: edition, inGuild: true, level: { not: null } }, select: { guildId: true, name: true, level: true, className: true, wowId: true }, orderBy: HIGHEST_FIRST, ...page })),
+    readLevelPages("device", (page) => db.deviceCharacter.findMany({ where: { gameEdition: edition, level: { not: null }, device: { guildId: { in: ids }, revokedAt: null } }, select: { name: true, realm: true, level: true, className: true, device: { select: { guildId: true } } }, orderBy: HIGHEST_FIRST, ...page })),
+    readLevelPages("armory", (page) => db.armoryRosterEntry.findMany({ where: { guildId: { in: ids }, level: { not: null } }, select: { guildId: true, name: true, level: true, classId: true, wowId: true }, orderBy: HIGHEST_FIRST, ...page })),
+    outsideGuilds.length && outsideMembers
+      ? readLevelPages("outside", (page) => outsideMembers.findMany({ where: { guildSlug: { in: outsideGuilds.map((guild) => guild.slug) }, level: { not: null } }, select: { guildSlug: true, name: true, level: true, classId: true, wowId: true }, orderBy: HIGHEST_FIRST, ...page }))
       : Promise.resolve([]),
     loadHiddenIdentity(db)
   ]);
-  noteLevelCap("linked", linked.length); noteLevelCap("roster", roster.length); noteLevelCap("device", device.length);
-  noteLevelCap("armory", armory.length); noteLevelCap("outside", outside.length);
   const rows = mergeLevelRows({
     guilds,
     linked: linked.map((row) => ({ guildId: row.member.guildId, name: row.name, realm: row.realm, level: row.level, className: row.className, trust: characterTrust(row) })),

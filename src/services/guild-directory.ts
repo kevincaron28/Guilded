@@ -92,6 +92,10 @@ export function directoryMatches(guild: DirectoryGuild, filters: DirectoryFilter
   return true;
 }
 
+// The officers' setup guide (site/pages/guide-officers*.md): add the bot, then publish the guild page. Static pages live at /fr/ in French.
+const SETUP_GUIDE = "/guide/officers/";
+const SETUP_GUIDE_FR = "/fr/guide/officers/";
+
 export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRoute } {
   function filterForm(ctx: WebContext, filters: DirectoryFilters): string {
     const { t, lang } = ctx;
@@ -162,6 +166,8 @@ export function createGuildDirectory(store: GuildDirectoryStore): { route: WebRo
     const found = all.filter((guild) => directoryMatches(guild, filters));
     const body = `<p class="eyebrow">Guilded</p><h1>${t("Find a guild", "Trouver une guilde")}</h1>`
       + `<p class="muted">${t("Guilds using Guilded: their page with raid cores, times and loot rules, their recruitment and their dungeon scores.", "Les guildes qui utilisent Guilded : leur page avec les cores de raid, les horaires et les règles de butin, leur recrutement et leurs scores de donjon.")}</p>`
+      + `<p><a class="button" href="${lang === "fr" ? SETUP_GUIDE_FR : SETUP_GUIDE}">${t("How to appear here", "Comment apparaître ici")}</a> `
+      + `<span class="muted">${t("Officers: add the bot, then publish your guild page. It is free.", "Officiers : ajoute le bot, puis publie la page de ta guilde. C'est gratuit.")}</span></p>`
       + filterForm(ctx, filters)
       + `<h2>${t("Guilds", "Guildes")} <span class="tag">(${found.length})</span></h2>`
       + (found.length

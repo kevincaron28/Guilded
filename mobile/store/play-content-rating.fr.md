@@ -49,7 +49,7 @@ questionnaire : les questions 2, 3 et 6 changent.
 | --- | --- | --- |
 | Tranches d'âge visées | **13–15, 16–17, 18 ans et plus** | La connexion passe par Discord, qui exige 13 ans. Viser moins de 13 ans ferait entrer l'appli dans le programme Familles. |
 | L'appli peut-elle attirer les enfants sans le vouloir ? | Non | Un compagnon de guilde, sans contenu pour enfants. |
-| Publicité | L'appli ne contient pas de publicité | Aucun SDK publicitaire. |
+| Publicité | L'appli contient de la publicité | Une bannière AdMob sur les onglets Stats, Nouvelles et Guilde (0.8.0 et plus). |
 | Appli de nouvelles | **Non** | Les nouvelles ne sont pas l'objet principal de l'appli. |
 | Appli gouvernementale, fonctions financières, santé | Non / aucune | |
 | Accès à l'appli (Play l'appelle maintenant « Sign in details ») | Certaines fonctions demandent une connexion | Les examinateurs utilisent le **compte de test enregistré** : l'entrée « Discord Login » dans Play Console contient un compte Discord de test (décision du propriétaire, 15 novembre 2026 : le garder). Play exige la déclaration « Sign in details in this declaration provide full access to all the features and content within this app », cochée sur cette entrée. Ses consignes se terminent par une ligne qui dit que la guilde d'exemple fonctionne aussi sans connexion. Le compte lui-même est seulement dans Play Console, jamais dans ce dépôt. Garder ce compte Discord fonctionnel et sans vérification en deux étapes, sinon les examinateurs sont bloqués. |

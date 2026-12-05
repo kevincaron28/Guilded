@@ -55,13 +55,13 @@ Chaque carte demande **Save**; certaines demandent **Submit**. Les réponses son
 | --- | --- | --- |
 | Privacy policy | `https://guildedwow.com/docs/PRIVACY` | L'agent tape, le **propriétaire** enregistre |
 | App access | « All or some functionality is restricted » → le compte de test enregistré « Discord Login », gardé par décision du propriétaire; voir [play-content-rating.fr.md](play-content-rating.fr.md) (la guilde d'exemple fonctionne aussi sans compte de test) | L'agent tape, le **propriétaire** enregistre |
-| Ads | Pas de publicité | **Propriétaire** |
+| Ads | **Oui, mon appli contient des annonces** (une bannière AdMob depuis 0.8.0; voir [play-data-safety.md](play-data-safety.md), « 0.8.0: Google Mobile Ads ») | **Propriétaire** |
 | Content ratings | [play-content-rating.fr.md](play-content-rating.fr.md) : catégorie **All Other App Types**; courriel `support@guildedwow.com` | L'agent tape, le **propriétaire** soumet |
 | Target audience and content | 13–15, 16–17, 18 ans et plus; n'attire pas les enfants | **Propriétaire** |
 | News apps | Non | **Propriétaire** |
 | Data safety | [play-data-safety.fr.md](play-data-safety.fr.md), ligne par ligne | L'agent tape, le **propriétaire** soumet |
 | Government apps, Financial features, Health | Non / aucune | **Propriétaire** |
-| Advertising ID | **Non**, l'appli n'utilise pas d'identifiant publicitaire | **Propriétaire** |
+| Advertising ID | **Oui** : le SDK Google Mobile Ads (0.8.0 et plus) utilise l'identifiant publicitaire pour la publicité, les statistiques et la prévention de la fraude | **Propriétaire** |
 
 ## 4. Fiche de la boutique (Grow users → Store presence → Main store listing)
 

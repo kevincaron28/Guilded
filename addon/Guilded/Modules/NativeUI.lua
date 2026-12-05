@@ -112,6 +112,14 @@ end
 
 local function resize(tab, width, height)
   call(tab, "SetSize", width, height)
+  -- The emblem is round and fills its square: drawn inset so it reads the size of the game's tab icons.
+  local icon = rawget(tab, "guildedIcon")
+  if icon then
+    local inset = math.floor(math.min(width, height) * 3 / 32 + 0.5)
+    call(icon, "ClearAllPoints")
+    call(icon, "SetPoint", "TOPLEFT", tab, "TOPLEFT", inset, -inset)
+    call(icon, "SetPoint", "BOTTOMRIGHT", tab, "BOTTOMRIGHT", -inset, inset)
+  end
   local border = rawget(tab, "guildedBorder")
   if border then
     call(border, "SetSize", width * 2, height * 2)
@@ -150,11 +158,17 @@ function native.sideTab(host, opts)
   if not tab then tab = CreateFrame("CheckButton", nil, host) end
   tab.guildedTab = true
   call(tab, "SetSize", 32, 32)
+  -- Above the window's own art and borders, which would otherwise cover it.
+  call(tab, "SetFrameStrata", call(host, "GetFrameStrata") or "MEDIUM")
+  local level = num(call(host, "GetFrameLevel"))
+  if level then call(tab, "SetFrameLevel", level + 10) end
   if templated then
     -- The template draws the native border, highlight and checked glow: only the icon is ours.
     call(tab.Icon, "SetTexture", opts.icon or ICON)
   else
     call(tab, "SetNormalTexture", opts.icon or ICON)
+    local icon = call(tab, "GetNormalTexture")
+    if type(icon) == "table" and icon ~= tab then tab.guildedIcon = icon end
     local border = call(tab, "CreateTexture", nil, "BORDER")
     if type(border) == "table" and border ~= tab then
       call(border, "SetTexture", "Interface\\SpellBook\\SpellBook-SkillLineTab")

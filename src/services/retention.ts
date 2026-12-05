@@ -65,3 +65,55 @@ export async function runRetention(database: Db, now = new Date()): Promise<{ im
   await database.$executeRaw`DELETE FROM "WebAvailability" WHERE "expiresAt" <= ${now}`;
   return { imports: imports.count + overflow, snapshots, errors: errors.count };
 }
+
+// Tables the 2 December audit found never pruned (audit 3 Dec 2026, BOT 12). Only rows nothing reads any more:
+// import audit rows (one per auto-applied upload; officer handover reads 101 recent rows, moderation history and
+// money audit rows are kept forever), dungeon run receipts the addon can no longer ask about (it keeps runs 30 days
+// and tombstones 45), and daily statistics older than the member-trend graph shows (MAX_FEED_DAYS, 400) or bank gold
+// samples older than any bank view. Duel results, bank transactions and raid/points history are never touched.
+export const GROWTH_RETENTION = {
+  importAuditDays: 90,
+  runReceiptDays: 90,
+  statSnapshotDays: 400,
+  bankGoldDays: 400
+};
+// Audit rows written by uploads; every other action is officer history and stays.
+export const PRUNED_AUDIT_ACTIONS = ["IMPORT_APPLIED", "IMPORT_PREVIEWED", "READINESS_SNAPSHOT_RECORDED"] as const;
+
+type GrowthDb = Pick<PrismaClient, "auditLog" | "dungeonRunReceipt" | "guildStatSnapshot" | "guildBankGold">;
+export type GrowthCounts = { auditLogs: number; runReceipts: number; statSnapshots: number; bankGold: number };
+
+// RETENTION_GROWTH=on deletes; anything else (the default) is a dry run that only counts and logs, so the first
+// deploy shows what would go before anything is removed. =off skips the job.
+export function growthMode(value: string | undefined = process.env["RETENTION_GROWTH"]): "on" | "dry" | "off" {
+  const mode = value?.trim().toLowerCase();
+  return mode === "on" ? "on" : mode === "off" ? "off" : "dry";
+}
+
+export async function pruneGrowingTables(database: GrowthDb, now = new Date(), mode: "on" | "dry" | "off" = growthMode(), log: (line: string) => void = console.info): Promise<GrowthCounts | null> {
+  if (mode === "off") return null;
+  const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
+  const where = {
+    auditLogs: { action: { in: [...PRUNED_AUDIT_ACTIONS] }, createdAt: { lt: before(GROWTH_RETENTION.importAuditDays) } },
+    runReceipts: { seenAt: { lt: before(GROWTH_RETENTION.runReceiptDays) } },
+    statSnapshots: { day: { lt: before(GROWTH_RETENTION.statSnapshotDays).toISOString().slice(0, 10) } },
+    bankGold: { at: { lt: before(GROWTH_RETENTION.bankGoldDays) } }
+  };
+  // Each delegate takes its own where type; the filters above are written for these four models.
+  type Prunable = { count: (args: { where: unknown }) => Promise<number>; deleteMany: (args: { where: unknown }) => Promise<{ count: number }> };
+  const run = async (delegate: unknown, filter: unknown) => {
+    const table = delegate as Prunable;
+    return mode === "on" ? (await table.deleteMany({ where: filter })).count : await table.count({ where: filter });
+  };
+  const counts: GrowthCounts = {
+    auditLogs: await run(database.auditLog, where.auditLogs),
+    runReceipts: await run(database.dungeonRunReceipt, where.runReceipts),
+    statSnapshots: await run(database.guildStatSnapshot, where.statSnapshots),
+    bankGold: await run(database.guildBankGold, where.bankGold)
+  };
+  const total = counts.auditLogs + counts.runReceipts + counts.statSnapshots + counts.bankGold;
+  if (total || mode === "dry") {
+    log(`Retention${mode === "dry" ? " (dry run, RETENTION_GROWTH=on to delete): would remove" : ": removed"} ${counts.auditLogs} import audit row(s), ${counts.runReceipts} run receipt(s), ${counts.statSnapshots} daily statistic(s), ${counts.bankGold} bank gold sample(s).`);
+  }
+  return counts;
+}

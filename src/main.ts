@@ -197,7 +197,7 @@ import { createErrorReportService, isMemberAnswer } from "./services/error-repor
 import { startCompanionNotice } from "./services/companion-937-notice.js";
 import { sendSyncHealthAlert } from "./services/sync-health-alert.js";
 import { buildGuildedReference } from "./services/guilded-reference.js";
-import { runRetention } from "./services/retention.js";
+import { pruneGrowingTables, runRetention } from "./services/retention.js";
 import { runStatSnapshots } from "./services/stat-snapshots.js";
 import { discordTrialDelivery, remindEndedTrials } from "./services/trial-reminders.js";
 import { warnDoNotInvite } from "./services/do-not-invite.js";
@@ -530,6 +530,8 @@ client.once(Events.ClientReady, (readyClient) => {
   // Old uploads, repeated gear checks and old error reports are pruned (services/retention.ts).
   const retention = () => runRetention(prisma)
     .then((removed) => { if (removed.imports || removed.snapshots || removed.errors) console.info(`Retention: removed ${removed.imports} old upload(s), ${removed.snapshots} old gear check(s), ${removed.errors} old error report(s).`); })
+    // Audit 3 Dec (BOT 12): tables that only grew. A dry run that logs counts unless RETENTION_GROWTH=on.
+    .then(() => pruneGrowingTables(prisma))
     .catch(reportJobError("Data retention"));
   setTimeout(() => void retention(), 5 * 60 * 1000);
   setInterval(() => void retention(), 6 * 60 * 60 * 1000);

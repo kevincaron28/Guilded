@@ -27,6 +27,91 @@ export function backupsToDelete(files: string[], keep: number): string[] {
 
 const delegateName = (model: string) => model.charAt(0).toLowerCase() + model.slice(1);
 
+// Rows read per query (audit 3 Dec 2026, BOT 12). A table used to be read whole with one findMany and
+// written with one JSON.stringify, so memory grew with the biggest table on a 560 MB heap. Now at most
+// one page is held at a time. Pending uploads keep their raw payload, so they come in smaller pages.
+export const BACKUP_PAGE_SIZE = 500;
+export const BACKUP_PENDING_IMPORT_PAGE_SIZE = 25;
+
+// Primary key of every model whose key is not a single "id" column (tests/backup-paging.test.ts checks this
+// list against prisma/schema.prisma, so a new model with another key fails the tests until it is added here).
+export const BACKUP_KEYS: Record<string, readonly string[]> = {
+  AiDailyUsage: ["day", "scope"],
+  MemberOnboarding: ["guildId", "discordUserId"],
+  CommunityHonors: ["guildId"],
+  CommunityRookieMembership: ["guildId", "userId"],
+  CommunitySeasonCounter: ["guildId", "game"],
+  CommunityParticipationConfig: ["seasonId"],
+  CommunityParticipationDeletion: ["seasonId", "messageId"],
+  WowGuildSelection: ["discordId", "userId"],
+  WowGuildChannel: ["discordId", "channelId"],
+  RaidDmReminder: ["raidId", "memberId"],
+  RaidSupplyPledge: ["revisionId", "memberId", "itemIndex"],
+  ReserveList: ["guildId"],
+  PublicProfileHidden: ["discordUserId"],
+  BankDonationHidden: ["discordUserId"],
+  Supporter: ["discordUserId"],
+  BankDonorHidden: ["guildId", "nameKey"],
+  ActivityCoreMember: ["coreId", "memberId"],
+  ActivityResponse: ["sessionId", "memberId"],
+  WebAvailability: ["memberId"],
+  CommunityBadgeConfig: ["seasonId"],
+  CommunityBadgeSharing: ["seasonId", "userId"],
+  CooperativeGoal: ["guildId"],
+  WeeklyQuestionPlan: ["guildId"],
+  RecurringRecap: ["memberId"],
+  BattlegroundConsent: ["memberId"],
+  MemberActivityTotal: ["guildId", "userId"],
+  MemberVoiceHour: ["guildId", "userId", "hour"],
+  InviteDm: ["guildId", "discordUserId"],
+  GuildText: ["guildId"],
+  GuildBankContents: ["guildId"],
+  MemberLinkNotice: ["memberId"],
+  DungeonMapGrid: ["mapId"],
+  TcgAccount: ["discordUserId"],
+  TcgCard: ["discordUserId", "cardKey"],
+  TcgPlayer: ["discordUserId"],
+  TcgDaily: ["discordUserId", "day"],
+  TcgRating: ["discordUserId", "season"],
+  TcgQueue: ["discordUserId"],
+  PublicDuelExclusion: ["deviceId"],
+  RaidBossKnown: ["instanceId", "encounterId"],
+  ArmoryGuild: ["guildId"],
+  ArmoryOutsideGuild: ["slug"],
+  BotLineMemory: ["slot"],
+  SetupWelcome: ["discordGuildId"]
+};
+export const backupKeys = (model: string): readonly string[] => BACKUP_KEYS[model] ?? ["id"];
+
+type Row = Record<string, unknown>;
+type PagedQuery = { where?: Row; orderBy: Row[]; take: number; omit?: Row };
+type FindMany = (query: PagedQuery) => Promise<unknown[]>;
+
+// Keyset condition "key tuple greater than the last row's": (a > x) OR (a = x AND b > y) OR ...
+export function afterKeys(keys: readonly string[], last: Row): Row {
+  const or = keys.map((key, index) => ({
+    ...Object.fromEntries(keys.slice(0, index).map(earlier => [earlier, last[earlier]])),
+    [key]: { gt: last[key] }
+  }));
+  return or.length === 1 ? or[0]! : { OR: or };
+}
+
+// Reads a table in key order, one page at a time, handing each page to `onPage`. Keyset paging (not OFFSET),
+// so each page costs the same however far into the table it is. Returns the number of rows read.
+export async function readInPages(findMany: FindMany, keys: readonly string[], onPage: (rows: Row[]) => Promise<void>, options: { where?: Row; omit?: Row; pageSize?: number } = {}): Promise<number> {
+  const pageSize = options.pageSize ?? BACKUP_PAGE_SIZE;
+  const orderBy = keys.map(key => ({ [key]: "asc" }));
+  let last: Row | undefined, total = 0;
+  for (;;) {
+    const where = last ? { ...options.where, AND: [afterKeys(keys, last)] } : options.where;
+    const page = await findMany({ ...(where ? { where } : {}), orderBy, take: pageSize, ...(options.omit ? { omit: options.omit } : {}) }) as Row[];
+    if (page.length) await onPage(page);
+    total += page.length;
+    if (page.length < pageSize) return total;
+    last = page[page.length - 1];
+  }
+}
+
 // The hourly copy and the season-rotation copy both take a Repeatable Read snapshot
 // of every table. Running them together holds two connections for up to a minute
 // and was enough, with the other startup jobs, to stop new transactions from starting.
@@ -61,7 +146,7 @@ async function writeBackup(database: PrismaClient, now: Date, dir: string, keep:
   // Kept outside the try so a failed backup can close them before its temporary file is removed.
   let gzip: ReturnType<typeof createGzip> | undefined, sink: ReturnType<typeof createWriteStream> | undefined;
   try {
-    // Stream table by table into the gzip file: only one table is in memory at a time. Same file format
+    // Stream page by page into the gzip file: only one page of one table is in memory at a time. Same file format
     // as before ({"createdAt":..., "tables": {Model: [rows], ...}}).
     gzip = createGzip();
     sink = createWriteStream(temporary, { flags: "wx", mode: 0o600 });
@@ -77,11 +162,19 @@ async function writeBackup(database: PrismaClient, now: Date, dir: string, keep:
       await write(`{"createdAt":${JSON.stringify(now.toISOString())},"tables":{`);
       // Every model in the schema (Prisma 7's generated client has no Prisma.dmmf).
       for (const model of Object.values(Prisma.ModelName)) {
-        const delegate = (transaction as unknown as Record<string, { findMany: () => Promise<unknown[]> }>)[delegateName(model)];
+        const delegate = (transaction as unknown as Record<string, { findMany?: FindMany }>)[delegateName(model)];
         if (!delegate?.findMany) continue;
-        const data = model === "AddonImport" ? await addonImportRows(transaction) : await delegate.findMany();
-        rows += data.length;
-        await write(`${first ? "" : ","}${JSON.stringify(model)}:${JSON.stringify(data, bigintSafe)}`);
+        const findMany = delegate.findMany.bind(delegate);
+        // Same file format as before: "Model":[row,row,...], written one page at a time.
+        await write(`${first ? "" : ","}${JSON.stringify(model)}:[`);
+        let firstRow = true;
+        const writePage = async (page: Row[]) => {
+          const text = page.map(row => JSON.stringify(row, bigintSafe)).join(",");
+          await write(firstRow ? text : `,${text}`);
+          firstRow = false;
+        };
+        rows += model === "AddonImport" ? await addonImportRows(findMany, writePage) : await readInPages(findMany, backupKeys(model), writePage);
+        await write("]");
         first = false;
       }
       await write("}}");
@@ -115,10 +208,10 @@ async function writeBackup(database: PrismaClient, now: Date, dir: string, keep:
 // guild does not need an applied upload's payload (it is already in the ledger tables, and the bot
 // compacts it on apply), so applied rows are written without it (payload: {"omitted":true}). Rows still
 // waiting for /setup import apply keep their payload: without it they could not be applied after a restore.
-async function addonImportRows(transaction: Prisma.TransactionClient): Promise<unknown[]> {
-  const applied = await transaction.addonImport.findMany({ where: { status: "APPLIED" }, omit: { payload: true } });
-  const pending = await transaction.addonImport.findMany({ where: { status: { not: "APPLIED" } } });
-  return [...applied.map(row => ({ ...row, payload: { omitted: true } })), ...pending];
+async function addonImportRows(findMany: FindMany, onPage: (rows: Row[]) => Promise<void>): Promise<number> {
+  const applied = await readInPages(findMany, ["id"], page => onPage(page.map(row => ({ ...row, payload: { omitted: true } }))), { where: { status: "APPLIED" }, omit: { payload: true } });
+  const pending = await readInPages(findMany, ["id"], onPage, { where: { status: { not: "APPLIED" } }, pageSize: BACKUP_PENDING_IMPORT_PAGE_SIZE });
+  return applied + pending;
 }
 
 const bigintSafe = (_key: string, value: unknown) => typeof value === "bigint" ? value.toString() : value;

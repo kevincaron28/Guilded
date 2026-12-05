@@ -17,6 +17,12 @@ bot, low disk or memory, a stale nightly backup and failed units (W1, W6, Medium
 scopes, R2 key rotation and bucket lock, key copies in a password manager, the Oracle SSH rule, the desktop shortcut,
 Play signing, and a watchdog on the database VM (Medium 4 there).
 
+5 December 2026 (branch `claude/audit-ops-december`): the "December" code items. `docs/IF_KEV_IS_AWAY.md` (runbook),
+`deploy/db-vm/setup-db-vm.sh` (rebuilds the database VM, W10, with the watchdog for it), `scripts/release/` (release
+steps with dry-run defaults, W11), a daily report line from each watchdog with Worker and R2 figures (Medium 4), and the
+Electron download cache in CI (#9). Still owner steps: installing the watchdog on the live database VM, the read-only
+Cloudflare token, and a second trusted person with recovery access.
+
 ## 1. What exists today
 
 | Area | Today | Where |

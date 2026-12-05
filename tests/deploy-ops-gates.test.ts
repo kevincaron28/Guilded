@@ -125,7 +125,7 @@ else
 fi`);
       script("df", `echo "Filesystem 1024-blocks Used Available Capacity Mounted on"; echo "/dev/sda1 100 0 0 $(cat "${dir}/used")% /"`);
       script("systemctl", `if [ "$1" = list-units ]; then cat "${dir}/failed" 2>/dev/null; else echo enabled; fi`);
-      writeFileSync(join(dir, "env"), "DISCORD_WEBHOOK_URL=https://example.invalid/hook\r\nSERVER_NAME=A1\n");
+      writeFileSync(join(dir, "env"), "DISCORD_WEBHOOK_URL=https://example.invalid/hook\r\nSERVER_NAME=A1\nDAILY_REPORT_HOUR=off\n");
       writeFileSync(join(dir, "meminfo"), "MemTotal: 1000 kB\nMemAvailable: 500 kB\n");
       const posts = () => existsSync(join(dir, "posts")) ? readFileSync(join(dir, "posts"), "utf8").trim().split("\n") : [];
       const round = (o: { health?: string; used?: number; backupHoursAgo?: number; failed?: string } = {}) => {

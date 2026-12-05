@@ -288,5 +288,82 @@
     "descriptionFr": "Pas à pas : connectez-vous avec Discord dans le compagnon, tapez /reload, vérifiez le lien, liez sans compagnon en envoyant le nom de votre personnage au bot et liez un deuxième personnage.",
     "lang": "en",
     "draft": false
+  },
+  {
+    "source": "about.md",
+    "sourceFr": "about.fr.md",
+    "path": "about/",
+    "title": "About Guilded",
+    "titleFr": "À propos de Guilded",
+    "description": "Who makes Guilded, the free guild toolkit for WoW Forever, what the site offers, how it is paid for and how we write.",
+    "descriptionFr": "Qui fait Guilded, la trousse gratuite des guildes de WoW Forever, ce que propose le site, comment il est financé et comment nous écrivons.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "contact.md",
+    "sourceFr": "contact.fr.md",
+    "path": "contact/",
+    "title": "Contact Guilded",
+    "titleFr": "Contacter Guilded",
+    "description": "How to reach Guilded: the Discord support community, bug reports, privacy requests and corrections to an article.",
+    "descriptionFr": "Comment joindre Guilded : la communauté de soutien sur Discord, les rapports de bogue, les demandes de confidentialité et les corrections d’article.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "articles.md",
+    "sourceFr": "articles.fr.md",
+    "path": "articles/",
+    "title": "Articles for WoW Forever players",
+    "titleFr": "Articles pour les joueurs de WoW Forever",
+    "description": "Original guides to WoW Forever: the raids, every dungeon, group roles and running a guild.",
+    "descriptionFr": "Des guides originaux sur WoW Forever : les raids, tous les donjons, les rôles en groupe et la gestion d’une guilde.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "article-raids.md",
+    "sourceFr": "article-raids.fr.md",
+    "path": "articles/forever-raids/",
+    "title": "WoW Forever raids: Barrow Deeps, Hyjal Summit and Onyxia's Lair",
+    "titleFr": "Raids de WoW Forever : Barrow Deeps, Hyjal Summit et Onyxia's Lair",
+    "description": "The three WoW Forever raids opening 9 December 2026: sizes, bosses, attunement, lockouts and how to prepare a guild.",
+    "descriptionFr": "Les trois raids de WoW Forever qui ouvrent le 9 décembre 2026 : tailles, boss, accès, verrouillages et préparation de la guilde.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "article-dungeons.md",
+    "sourceFr": "article-dungeons.fr.md",
+    "path": "articles/forever-dungeons/",
+    "title": "Every WoW Forever dungeon, from Ragefire Chasm to level 60",
+    "titleFr": "Tous les donjons de WoW Forever, de Ragefire Chasm au niveau 60",
+    "description": "The nine new WoW Forever dungeons and the Classic ones, in levelling order, with advice for each stage.",
+    "descriptionFr": "Les neuf nouveaux donjons de WoW Forever et ceux de Classic, dans l’ordre de progression, avec des conseils pour chaque étape.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "article-roles.md",
+    "sourceFr": "article-roles.fr.md",
+    "path": "articles/group-roles/",
+    "title": "Tank, healer, DPS: your first WoW Forever dungeon groups",
+    "titleFr": "Tank, soigneur, DPS : vos premiers groupes de donjon dans WoW Forever",
+    "description": "What the tank, the healer and the damage dealers do in a five-player WoW Forever group, and how to learn a new role.",
+    "descriptionFr": "Le rôle du tank, du soigneur et des DPS dans un groupe de cinq joueurs de WoW Forever, et comment apprendre un nouveau rôle.",
+    "lang": "en",
+    "draft": false
+  },
+  {
+    "source": "article-guild.md",
+    "sourceFr": "article-guild.fr.md",
+    "path": "articles/running-a-guild/",
+    "title": "Running a WoW Forever guild: recruiting, ranks and raid nights",
+    "titleFr": "Diriger une guilde WoW Forever : recrutement, rangs et soirées de raid",
+    "description": "Practical advice for WoW Forever guild leaders: recruiting, ranks, officers, raid nights, the guild bank and keeping members.",
+    "descriptionFr": "Des conseils pratiques pour les chefs de guilde de WoW Forever : recrutement, rangs, officiers, soirées de raid, banque de guilde et rétention.",
+    "lang": "en",
+    "draft": false
   }
 ]

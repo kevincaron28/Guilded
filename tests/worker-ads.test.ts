@@ -6,7 +6,7 @@ import { CONSENT_SCRIPT } from "../worker/consent-script.mjs";
 
 afterEach(() => vi.unstubAllGlobals());
 const STRICT = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
-const page = (csp = STRICT) => new Response("<html><body><main>hi</main><footer></footer></body></html>", { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp } });
+const page = (head = "", csp = STRICT) => new Response(`<html><head>${head}</head><body><main>hi</main><footer></footer></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp } });
 const envWith = (extra: Record<string, string> = {}) => ({ ASSETS: { fetch: vi.fn(async () => page()) }, ...extra });
 const get = (host: string, path: string) => new Request(`https://${host}${path}`);
 
@@ -43,12 +43,11 @@ describe("the switch is off by default", () => {
 describe("page allow-list", () => {
   const url = (host: string, path: string) => new URL(`https://${host}${path}`);
   it("allows the public pages", () => {
-    for (const path of ["/", "/fr/", "/guide/dungeons/", "/guide/epgp/", "/fr/guide/dungeons/", "/leaderboards/", "/leaderboards/?lang=fr", "/forever/leaderboards/", "/leaderboards/character/Kevin-Forever", "/players/x", "/g/quebec-gold/", "/guide/troubleshooting/", "/reference/", "/fr/reference/", "/forever/reference/"]) expect(adPage(url("guildedwow.com", path)), path).toBe(true);
+    for (const path of ["/", "/fr/", "/guide/dungeons/", "/guide/epgp/", "/fr/guide/dungeons/", "/guide/troubleshooting/", "/reference/", "/fr/reference/", "/forever/reference/", "/articles/", "/articles/forever-raids/", "/fr/articles/group-roles/"]) expect(adPage(url("guildedwow.com", path)), path).toBe(true);
     for (const path of ["/", "/creator/"]) expect(adPage(url("kcaron.top", path)), path).toBe(true);
   });
-  it("shows no ads on a level board view fed by Blizzard's Armory", () => {
-    expect(adPage(url("guildedwow.com", "/leaderboards/levels/?class=Mage&page=2"))).toBe(true);
-    for (const path of ["/leaderboards/levels/?source=armory", "/fr/leaderboards/levels/?source=armory&page=3", "/forever/leaderboards/levels/?guild=armory%3Ales-loups"]) expect(adPage(url("guildedwow.com", path)), path).toBe(false);
+  it("shows no ads on the data pages: leaderboards, players and guild pages (AdSense low value content, 5 Dec 2026)", () => {
+    for (const path of ["/leaderboards/", "/leaderboards/?lang=fr", "/forever/leaderboards/", "/leaderboards/character/Kevin-Forever", "/leaderboards/levels/?class=Mage&page=2", "/leaderboards/levels/?source=armory", "/players/x", "/g/quebec-gold/"]) expect(adPage(url("guildedwow.com", path)), path).toBe(false);
   });
   it("refuses downloads, install, companion, sign-in, accounts, officers and program fetches", () => {
     for (const path of ["/download/", "/companion/", "/start/", "/guide/install/", "/guide/companion/", "/guide/start/", "/guide/officers/", "/guide/self-host/", "/me/", "/me/settings", "/auth/login", "/owner/", "/officers/", "/recruitment/", "/docs/PRIVACY", "/forever/", "/api/v1/hub", "/downloads/Guilded.Companion.Setup.exe", "/releases.json", "/leaderboards/summary.json", "/leaderboards/run/r1/card.png", "/health", "/g/quebec-gold/extra", "/community/", "/reference/commands.json", "/mobile/", "/delete-my-data/", "/quebec-gold/"]) expect(adPage(url("guildedwow.com", path)), path).toBe(false);
@@ -68,6 +67,8 @@ describe("switch on", () => {
     expect(csp).toContain("frame-src https://googleads.g.doubleclick.net");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
+    const noindex = await withAds(get("guildedwow.com", "/guide/dungeons/"), on, page('<meta name="robots" content="noindex,follow">'));
+    expect(await noindex.text()).not.toContain("consent.js");
     const refused = await withAds(get("guildedwow.com", "/download/"), on, page());
     expect(await refused.text()).not.toContain("consent.js");
     expect(refused.headers.get("content-security-policy")).toBe(STRICT);

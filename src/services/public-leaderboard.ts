@@ -1597,7 +1597,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const jsonLd = runs.length ? ldGraph({ "@type": "ProfilePage", url: characterUrl, name: documentTitle, ...(runs[0] ? { dateModified: runs[0].endedAt.toISOString() } : {}),
       mainEntity: { "@type": "Person", name: shownName, description, url: characterUrl, ...(classWords ? { jobTitle: classWords } : {}) } },
       breadcrumbLd([{ name: "Guilded", url: publicUrl("/", currentEdition()) }, { name: t("Leaderboards", "Classements"), url: publicUrl("/leaderboards", currentEdition()) }, { name: shownName, url: characterUrl }])) : undefined;
-    return kit.page(runs.length || pvpPanel || duelPanel ? 200 : 404, title, body + (runs.length ? `<p><a href="${imagePath}">${t("Download score card", "Télécharger la carte de score")}</a></p>` : ""), { description, ...(runs.length ? { shareImage: imagePath, documentTitle, jsonLd } : { noindex: true }) });
+    return kit.page(runs.length || pvpPanel || duelPanel ? 200 : 404, title, body + (runs.length ? `<p><a href="${imagePath}">${t("Download score card", "Télécharger la carte de score")}</a></p>` : ""), { description, noindex: true, ...(runs.length ? { shareImage: imagePath, documentTitle, jsonLd } : {}) });
   }
 
   async function runPage(ctx: WebContext, kit: WebKit, id: string, image: boolean): Promise<WebResponse> {
@@ -1670,7 +1670,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + `<h2>${t("Party", "Groupe")} <span class="tag">(${run.players.length})</span></h2>` + partyTable
       + `<h2>${t("Run card", "Carte de l'essai")}</h2><p><img class="run-card" src="${imagePath}" alt="${escapeHtml(t(`Run card: ${title}, ${displayedTime}`, `Carte de l'essai : ${title}, ${displayedTime}`))}" loading="lazy"></p>`
       + `<p><a href="${imagePath}">${t("Download run card", "Télécharger la carte du donjon")}</a> · <a href="${link("/leaderboards/", lang, { dungeon: String(run.instanceId), season: "all" })}">${t("This dungeon's ranking", "Classement de ce donjon")}</a></p>`
-      + `<p class="muted">${t("Scores use this run's season rules. Targets are provisional. Not Blizzard verified.", "Les scores suivent les règles de la saison du donjon. Les cibles sont provisoires. Non vérifié par Blizzard.")}</p>`, { description, shareImage: imagePath, documentTitle, jsonLd });
+      + `<p class="muted">${t("Scores use this run's season rules. Targets are provisional. Not Blizzard verified.", "Les scores suivent les règles de la saison du donjon. Les cibles sont provisoires. Non vérifié par Blizzard.")}</p>`, { description, shareImage: imagePath, documentTitle, jsonLd, noindex: true });
   }
 
   const findGuild = (ctx: WebContext, guilds: PublicGuild[], key: string) => guilds.find((g) => indexOf(ctx).slugs.get(g.id) === key.toLowerCase()) ?? guilds.find((g) => g.id === key) ?? guilds.find((g) => g.aliases?.includes(key.toLowerCase()));
@@ -2088,36 +2088,17 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     });
   }
 
-  // Sitemaps of every public player, guild and run page (robots.txt names /leaderboards/sitemap.xml). Hidden profiles and
-  // guilds that turned indexing off never appear: runs come from the store with hidden players already marked, and a guild
-  // needs indexable === true. Built once a minute from data other pages already load, split into files of SITEMAP_PAGE_SIZE.
-  const sitemapPlan = () => cached("sitemap:plan", async () => {
-    const runs = await allRuns();
-    const players = new Map<string, SitemapEntry>();
-    const runEntries: SitemapEntry[] = [];
-    for (const run of runs) {
-      const visible = run.players.filter((player) => !player.hidden);
-      if (!visible.length) continue;
-      runEntries.push({ path: runPath(run.runId), lastmod: run.endedAt });
-      if (run.challenge) continue;
-      for (const player of visible) {
-        const id = characterId(player);
-        const known = players.get(id);
-        if (!known || (known.lastmod && run.endedAt > known.lastmod)) players.set(id, { path: characterPath(player), lastmod: run.endedAt });
-      }
-    }
-    const byPath = (a: SitemapEntry, b: SitemapEntry) => a.path.localeCompare(b.path);
-    return { players: [...players.values()].sort(byPath), runs: runEntries.sort(byPath) };
-  });
+  // Sitemap of the public guild pages (robots.txt names /leaderboards/sitemap.xml). Single player and run pages are no longer
+  // listed and carry noindex (AdSense "low value content", 5 Dec 2026): thousands of generated one-table pages drowned the
+  // guides and articles. They stay public and linked; old sitemap-players/-runs files answer 404. A guild needs indexable === true.
   async function sitemap(ctx: WebContext, file: string): Promise<WebResponse> {
     const absolute = (path: string) => siteUrl(editionHref(path, currentEdition()));
-    const plan = await sitemapPlan();
     await ensureIndex(ctx);
     const guilds: SitemapEntry[] = (await cached("guilds", () => deps.store.guilds())).filter((guild) => guild.indexable === true).flatMap((guild) => {
       const path = guildPath(ctx, guild);
       return path ? [{ path }] : [];
     }).sort((a, b) => a.path.localeCompare(b.path));
-    const lists: Record<SitemapKind, SitemapEntry[]> = { players: plan.players, guilds, runs: plan.runs };
+    const lists: Record<SitemapKind, SitemapEntry[]> = { players: [], guilds, runs: [] };
     const send = (status: number, body: string): WebResponse => ({ status, headers: { "content-type": "application/xml; charset=utf-8", "cache-control": status === 200 ? "public, max-age=3600" : "no-store", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body });
     if (file === "index") return send(200, sitemapIndex(sitemapFiles({ players: lists.players.length, guilds: lists.guilds.length, runs: lists.runs.length }), absolute));
     const part = parseSitemapPath(file);

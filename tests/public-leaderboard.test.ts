@@ -187,39 +187,37 @@ describe("leaderboard and personal pages", () => {
   });
 
   describe("sitemaps", () => {
-    it("lists every public player, guild and run page, never a hidden player or a guild that turned indexing off", async () => {
+    it("lists only guild pages, never a guild that turned indexing off; player and run pages are no longer listed", async () => {
       const hiddenRun = leaderRun("hid", 1700, [{ ...player("Ghost", "Rogue", "DPS"), hidden: true }]);
       const { request } = setup([hiddenRun], true);
       const index = await request("GET", "/leaderboards/sitemap.xml");
       expect(index.status).toBe(200);
       expect(index.headers["content-type"]).toContain("xml");
-      for (const kind of ["players", "guilds", "runs"]) expect(index.body).toContain(`${SITE}/forever/leaderboards/sitemap-${kind}-1.xml`);
-      const players = (await request("GET", "/leaderboards/sitemap-players-1.xml")).body;
-      expect(players).toContain(`${SITE}/forever/leaderboards/character/Kev-Doomhowl</loc>`);
-      expect(players).toContain(`hreflang="fr" href="${SITE}/fr/forever/leaderboards/character/Kev-Doomhowl"`);
-      expect(players).not.toContain("Ghost");
+      expect(index.body).toContain(`${SITE}/forever/leaderboards/sitemap-guilds-1.xml`);
+      for (const kind of ["players", "runs"]) expect(index.body).not.toContain(`sitemap-${kind}-`);
       const guilds = (await request("GET", "/leaderboards/sitemap-guilds-1.xml")).body;
       expect(guilds).toContain("/leaderboards/guild/quebec-gold<");
       expect(guilds).not.toContain("private-guild");
-      const runs = (await request("GET", "/leaderboards/sitemap-runs-1.xml")).body;
-      expect(runs).toContain("/leaderboards/run/a<");
-      expect(runs).toContain("<lastmod>2026-11-10</lastmod>");
-      expect(runs).not.toContain("/run/hid<");
-      expect((await request("GET", "/leaderboards/sitemap-runs-2.xml")).status).toBe(404);
+      for (const kind of ["players", "runs"]) expect((await request("GET", `/leaderboards/sitemap-${kind}-1.xml`)).status).toBe(404);
+    });
+    it("marks single player and run pages noindex (AdSense low value content, 5 Dec 2026)", async () => {
+      const { request } = setup([], true);
+      const character = await request("GET", "/leaderboards/character/Kev-Doomhowl");
+      expect(character.body).toContain('<meta name="robots" content="noindex">');
+      const run = await request("GET", "/leaderboards/run/a");
+      expect(run.body).toContain('<meta name="robots" content="noindex">');
     });
   });
 
   describe("search metadata and armory links", () => {
-    it("gives a player page its own title, description, canonical, JSON-LD, armory links and guild link", async () => {
+    it("gives a player page its own title and description, armory links and guild link, but noindex and no canonical or JSON-LD", async () => {
       const { request } = setup();
       const page = await request("GET", "/leaderboards/character/Kev-Doomhowl");
       expect(page.status).toBe(200);
       expect(page.body).toMatch(/<title>Kev: Warrior tank, WoW Forever dungeon score \| Guilded<\/title>/);
-      expect(page.body).toContain(`<link rel="canonical" href="${SITE}/forever/leaderboards/character/Kev-Doomhowl">`);
-      expect(page.body).toContain('hreflang="fr"');
-      expect(page.body).toContain('<meta property="og:title" content="Kev: Warrior tank, WoW Forever dungeon score | Guilded">');
-      const ld = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(page.body)![1]!);
-      expect(ld["@graph"].map((node: { "@type": string }) => node["@type"])).toEqual(["ProfilePage", "BreadcrumbList"]);
+      expect(page.body).toContain('<meta name="robots" content="noindex">');
+      expect(page.body).not.toContain('rel="canonical"');
+      expect(page.body).not.toContain("application/ld+json");
       expect(page.body).toContain('href="https://worldofwarcraft.blizzard.com/en-us/forever/us/armory/guild/quebec-gold"');
       expect(page.body).toContain("/leaderboards/guild/quebec-gold");
       const fr = await request("GET", "/leaderboards/character/Kev-Doomhowl?lang=fr");
@@ -230,7 +228,7 @@ describe("leaderboard and personal pages", () => {
       const { request } = setup([], true);
       const run = await request("GET", "/leaderboards/run/a");
       expect(run.body).toMatch(/<title>Ragefire Chasm: 25:00 clear, score \d+, WoW Forever dungeon run \| Guilded<\/title>/);
-      expect(run.body).toContain("application/ld+json");
+      expect(run.body).not.toContain("application/ld+json");
       const guild = await request("GET", "/leaderboards/guild/quebec-gold/");
       expect(guild.body).toContain("WoW Forever guild dungeon score and ranking | Guilded</title>");
       expect(guild.body).toContain("/armory/guild/quebec-gold");

@@ -89,6 +89,8 @@
       "/g/*",
       "/reference",
       "/reference/",
+      "/articles",
+      "/articles/*",
       "/quebec-gold/cores",
       "/quebec-gold/cores/",
       "/quebec-gold/wow",

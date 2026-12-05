@@ -24,9 +24,12 @@ Original rollback note: delete the variable. Pages go back to the strict policy 
   `localStorage` (try/catch), footer button "Cookie choices / Choix de témoins". No Google script before a choice.
   Accept loads `adsbygoogle.js?client=ca-pub-6948243189424271` (async, crossorigin anonymous), personalised; Decline loads the same loader non-personalised. Auto ads are switched on
   in AdSense; there are no manual ad units.
-- Allowed: home (`/`, `/fr/`), `/leaderboards/**` and `/players/**` (also inside `/forever/`), `/g/<slug>/`, the
-  guides hub and the dungeons, EPGP, Discord bot, link-character and troubleshooting guides, the command reference
-  `/reference/` (21 Nov 2026), and the kcaron.top creator page.
+- Allowed: home (`/`, `/fr/`), the guides hub and the dungeons, EPGP, Discord bot, link-character and troubleshooting
+  guides, the command reference `/reference/` (21 Nov 2026), the player articles `/articles/**` (5 Dec 2026), and the
+  kcaron.top creator page. Any page with a robots `noindex` meta never gets the script.
+- Removed 5 Dec 2026 after AdSense flagged guildedwow.com "Low value content": `/leaderboards/**`, `/players/**` and
+  `/g/<slug>/` (data pages, mostly tables). Single player and run pages are also noindex and out of the sitemaps.
+  Bring the boards back only after the site is approved, and only the hub pages with real text.
   Never: download, companion, install, start, self-host, officers, sign-in, `/me`, owner, `/api`, `/downloads`,
   `releases.json`, any `.json/.xml/.png` file. Hall of Fame has no web page yet, so nothing to allow.
 - `wrangler.jsonc`: `/guide/*`, `/fr/*`, `/reference`, `/reference/`, `/ads.txt`, `/consent.js` run the Worker first, so static pages can get the banner.

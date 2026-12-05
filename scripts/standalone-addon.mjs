@@ -2,7 +2,8 @@
 // source. Each one is described by `standaloneAddon({ ... })`:
 //   name     the addon folder and .toc name (addon/<name>/<name>.toc)
 //   shared   files copied into addon/<name>/Shared/ byte for byte (after a one-line header): a path under addon/Guilded/, or
-//            { from, to } for a file of another folder (Guilded Duels takes Guilded Dungeons' generic Shim.lua)
+//            { from, to } for a file of another folder (Guilded Duels takes Guilded Dungeons' generic Shim.lua).
+//            Locale.lua is the exception: its copy keeps only the translations the addon can ask for (trim-locale.mjs)
 //   media    Media files copied byte for byte: { from: "Media/Dungeons", files: /\.blp$/ } copies a folder,
 //            { from: "Media", files: ["DuelCard.blp"] } copies the named files
 //   extra    files of the addon's own folder the zip carries besides the .toc's files (README.md, LICENSE.txt)
@@ -13,9 +14,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync, unzipSync } from "fflate";
 import luaparse from "luaparse";
+import { luaStrings, trimLocale } from "./trim-locale.mjs";
 
 export const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const guilded = join(repo, "addon", "Guilded");
+const readLua = (path) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+
+// Every string of Guilded's own code (not its translations), read once.
+let allStrings;
+const guildedStrings = () => (allStrings ??= luaStrings(readdirSync(guilded, { recursive: true })
+  .filter((file) => file.endsWith(".lua") && file !== "Locale.lua").map((file) => readLua(join(guilded, file)))));
 
 export function standaloneAddon({ name, shared, media = [], extra = ["README.md", "LICENSE.txt"], script, syncCommand }) {
   const target = join(repo, "addon", name);
@@ -24,8 +32,18 @@ export function standaloneAddon({ name, shared, media = [], extra = ["README.md"
     : { key: entry.from, from: join(repo, entry.from), label: entry.from, to: entry.to }));
   const entryOf = (entry) => (typeof entry === "string" ? entries.find((known) => known.key === entry) : entry);
   const header = (label) => `-- Copied from ${label} by ${script}. Edit the original, then run npm run ${syncCommand}.\n`;
+  let ownStrings;
+  /** The strings of the addon's own files and of the files copied into it, read once. */
+  const addonStrings = () => (ownStrings ??= luaStrings([
+    ...entries.filter((entry) => entry.key !== "Locale.lua").map((entry) => entry.from),
+    ...readdirSync(target).filter((file) => file.endsWith(".lua")).map((file) => join(target, file))
+  ].map(readLua)));
+  const body = (known) => {
+    const source = readLua(known.from);
+    return known.key === "Locale.lua" ? trimLocale(source, (key) => !addonStrings().has(key) && guildedStrings().has(key)) : source;
+  };
   /** The copy's expected text, for an entry or one of the `shared` strings. */
-  const expectedCopy = (entry) => { const known = entryOf(entry); return header(known.label) + readFileSync(known.from, "utf8").replace(/\r\n/g, "\n"); };
+  const expectedCopy = (entry) => { const known = entryOf(entry); return header(known.label) + body(known); };
   const copyPath = (entry) => join(target, "Shared", entryOf(entry).to);
 
   // Media: [{ source, target, files }] with the file names resolved now (a folder lists itself).

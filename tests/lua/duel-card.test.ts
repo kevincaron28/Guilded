@@ -487,7 +487,7 @@ describe("duel leaderboard", () => {
     lua.run(`GetLocale = function() return "frFR" end`);
     lua.load("Locale.lua");
     say("Zed Outsider has defeated Kev Caron in a duel");
-    expect(texts(lua)).toContain("n'est pas dans votre guilde");
+    expect(texts(lua)).toContain("n'est pas dans ta guilde");
   });
 
   it("ships Media/DuelCard.blp as a BLP2 texture with power-of-two sides", () => {

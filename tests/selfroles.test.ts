@@ -98,7 +98,7 @@ describe("self-role panels with prerequisites", () => {
     const { guild, role } = fixture();
     const interaction = {
       guild, member: { permissions: { has: () => true } }, reply: vi.fn(),
-      options: { getString: () => "J'accepte les règles", getRole: (name: string) => name === "role1" ? role : name === "requires" ? { id: "exile" } : null }
+      options: { getBoolean: () => null, getString: () => "J'accepte les règles", getRole: (name: string) => name === "role1" ? role : name === "requires" ? { id: "exile" } : null }
     };
     await executeSelfRoles(interaction as never);
     const response = interaction.reply.mock.calls[0]![0];

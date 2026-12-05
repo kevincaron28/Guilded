@@ -12,12 +12,14 @@ import { hasPermission } from "../permissions.js";
 import { selfRoleProblem } from "../services/selfrole.js";
 import { guildService } from "./context.js";
 import { asLang, type Lang } from "../i18n.js";
+import { postClassRolePanel } from "./selfrole-menu.js";
 
 export const SELF_ROLE_PREFIX = "selfrole:";
 
 const COPY = {
   en: {
     officers: "Only Officers, Guild Masters, or administrators can create role panels.",
+    pickRoles: "Pick at least one role, or set classes to True for the class and raid role menus.",
     toggle: "Press a button to add or remove that role.",
     requires: "Required role:",
     invalid: "That role panel is invalid. Ask an officer to replace it.",
@@ -31,6 +33,7 @@ const COPY = {
   },
   fr: {
     officers: "Seuls les officiers, maîtres de guilde et administrateurs peuvent créer ces panneaux.",
+    pickRoles: "Choisis au moins un rôle, ou mets classes à True pour les menus de classe et de rôle de raid.",
     toggle: "Clique sur un bouton pour ajouter ou retirer le rôle.",
     requires: "Rôle préalable :",
     invalid: "Ce panneau de rôles est invalide. Demande à un officier de le remplacer.",
@@ -53,16 +56,19 @@ export const selfRolesCommand = new SlashCommandBuilder()
   .setName("selfroles")
   .setDescription("Post role buttons (officers only).")
   .addStringOption((o) => o.setName("title").setDescription("Panel heading").setRequired(true).setMaxLength(200))
-  .addRoleOption((o) => o.setName("role1").setDescription("First role").setRequired(true))
+  .addRoleOption((o) => o.setName("role1").setDescription("First role"))
   .addRoleOption((o) => o.setName("role2").setDescription("Second role"))
   .addRoleOption((o) => o.setName("role3").setDescription("Third role"))
   .addRoleOption((o) => o.setName("role4").setDescription("Fourth role"))
   .addRoleOption((o) => o.setName("role5").setDescription("Fifth role"))
-  .addRoleOption((o) => o.setName("requires").setDescription("Required role"));
+  .addRoleOption((o) => o.setName("requires").setDescription("Required role"))
+  .addBooleanOption((o) => o.setName("classes").setDescription("Class and raid role menus"));
 
 export async function executeSelfRoles(interaction: ChatInputCommandInteraction): Promise<void> {
   if (!interaction.guild || !interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
-    await interaction.reply({ content: COPY.en.officers, flags: MessageFlags.Ephemeral });
+    // Audit 3 Dec (7): the refusal follows the server's language too.
+    const refusal = interaction.guild ? COPY[await panelLanguage(interaction.guild)].officers : COPY.en.officers;
+    await interaction.reply({ content: refusal, flags: MessageFlags.Ephemeral });
     return;
   }
   const guild = interaction.guild;
@@ -72,6 +78,14 @@ export async function executeSelfRoles(interaction: ChatInputCommandInteraction)
   const required = interaction.options.getRole("requires");
   const lang = await panelLanguage(guild);
   const copy = COPY[lang];
+  if (interaction.options.getBoolean("classes")) {
+    await postClassRolePanel(interaction, guild, interaction.options.getString("title", true), lang);
+    return;
+  }
+  if (!roles.length) {
+    await interaction.reply({ content: copy.pickRoles, flags: MessageFlags.Ephemeral });
+    return;
+  }
 
   for (const role of roles) {
     const permissions = typeof role.permissions === "string" ? BigInt(role.permissions) : role.permissions.bitfield;
@@ -91,6 +105,10 @@ export async function executeSelfRoles(interaction: ChatInputCommandInteraction)
     components: [row],
     allowedMentions: { parse: [] }
   });
+}
+
+export async function selfRoleLanguage(guild: { id: string; name: string } | null): Promise<Lang> {
+  return guild ? panelLanguage(guild) : "en";
 }
 
 export async function handleSelfRoleButton(interaction: ButtonInteraction): Promise<void> {

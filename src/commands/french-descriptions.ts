@@ -24,6 +24,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Fourth role": "Quatrième rôle",
   "Fifth role": "Cinquième rôle",
   "Required role": "Rôle requis",
+  "Class and raid role menus": "Menus de classe et de rôle de raid",
   "Sync status, delivery retries and bot permissions (officers)": "État de la synchro, nouvelles tentatives d'envoi et permissions du bot (officiers)",
   "See pairing, imports, Discord updates and permissions": "Voir les liaisons, imports, mises à jour Discord et permissions",
   "Retry pending Discord updates now": "Réessayer maintenant les mises à jour Discord en attente",

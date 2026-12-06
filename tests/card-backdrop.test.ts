@@ -65,7 +65,7 @@ describe("card backdrops", () => {
     expect(await sharp(withArt!).metadata()).toMatchObject({ width: 1200 });
     // The fallback key is used when the first key has no file.
     expect(await cardBackdropArt({ kind: KIND, key: "nope", fallbackKey: "bright" }, "full")).toBeTruthy();
-  });
+  }, 30_000); // several real renders of a 1600x900 picture: about 4 s on a fast machine, more on a busy CI runner
 
   it("lays a transparent picture on the card background, not black", async () => {
     mkdirSync(dir, { recursive: true });

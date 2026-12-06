@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 5 December / décembre 2026.
+Last updated / Dernière mise à jour : 6 December / décembre 2026.
 
 ## English
 
@@ -44,6 +44,8 @@ Signed in, the app sends only what you ask it to do:
 - craft requests: the item, quantity, an optional character and an optional note of
   up to 300 characters, which your guild can see;
 - your map-sharing switch (turning it off deletes your stored positions);
+- your Daily Dungeon Run choices (hero and cards) and the score the bot works out from them, shown to
+  your guild on the day's board; practice runs stay on the phone;
 - signing out, and **Delete my data**.
 
 If the app breaks and you press **Send error report**, it sends the error text, a
@@ -326,6 +328,8 @@ Une fois connectée, l’appli n’envoie que ce que vous lui demandez de faire 
 - les demandes d’artisanat : l’objet, la quantité, un personnage facultatif et une
   note facultative d’au plus 300 caractères, que votre guilde peut voir ;
 - l’interrupteur de partage sur la carte (le couper efface vos positions gardées) ;
+- vos choix du Donjon du jour (héros et cartes) et le score que le bot en calcule, montré à
+  votre guilde dans le classement du jour ; les parties d’entraînement restent sur le téléphone ;
 - la déconnexion et **Supprimer mes données**.
 
 Si l’appli plante et que vous appuyez sur **Envoyer le rapport d’erreur**, elle

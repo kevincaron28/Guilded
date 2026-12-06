@@ -9,6 +9,7 @@ import type { Session } from "../storage";
 import { myAnswer, openCalls, raidWhen, type MyAnswer } from "../today";
 import { colors } from "../ui";
 import { common } from "../ui/common";
+import { PlayRow } from "../play/PlayRow";
 
 const words = {
   label: { en: "TODAY", fr: "AUJOURD'HUI" },
@@ -42,9 +43,9 @@ function useOpenCalls(session: Session | null, preview: boolean): HelpPin[] {
   return calls;
 }
 
-/** The Today card at the top of Guild > Raids: tonight's (or the next) raid and my answer, the weekly reset, open calls for help. */
-export function TodayCard({ lang, standings, answers, session, preview, onOpenMap }: {
-  lang: Lang; standings: StandingsView | null; answers: Record<string, MySignup>; session: Session | null; preview: boolean; onOpenMap: () => void;
+/** The Today card at the top of Guild > Raids: tonight's (or the next) raid and my answer, the weekly reset, open calls for help, the Daily Dungeon Run. */
+export function TodayCard({ lang, standings, answers, session, preview, onOpenMap, onOpenPlay }: {
+  lang: Lang; standings: StandingsView | null; answers: Record<string, MySignup>; session: Session | null; preview: boolean; onOpenMap: () => void; onOpenPlay?: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(timer); }, []);
@@ -75,6 +76,7 @@ export function TodayCard({ lang, standings, answers, session, preview, onOpenMa
       </View>
       <Text style={styles.count}>›</Text>
     </Pressable> : null}
+    {onOpenPlay ? <PlayRow lang={lang} session={session} preview={preview} onOpen={onOpenPlay} /> : null}
   </View>;
 }
 

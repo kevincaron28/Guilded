@@ -16,8 +16,10 @@ import { SignInAgain } from "./SignInAgain";
 import { guildLabel } from "../guilds";
 import { TodayCard } from "./TodayCard";
 import { RecapCard } from "./RecapCard";
+import { PlayScreen } from "../play/PlayScreen";
 
-type Section = "roster" | "activity" | "crafting" | "map" | "raids";
+// "play" is the Daily Dungeon Run, opened from the Today card (not one of the five parts on the tab line).
+type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "play";
 
 /**
  * Guild tab: Raids | Loot (reserves, then my characters and raid teams) | Map | Crafting | Activity. Signed out, it is the sign-in screen.
@@ -57,6 +59,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     </Screen>;
   }
 
+  if (section === "play") return <PlayScreen lang={lang} session={preview ? null : session} preview={preview} onClose={() => pick("raids")} />;
+
   const hub = snapshot?.hub ?? null;
   const manage = snapshot?.manage ?? null;
   const standings = snapshot?.standings ?? null;
@@ -91,7 +95,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
-      : <><TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
+      : <><TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} onOpenPlay={() => pick("play")} />
       <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
       <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}

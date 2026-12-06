@@ -640,6 +640,21 @@ export class GuildedClient {
     return body;
   }
 
+  /** Daily Dungeon Run: today's seed, my run, streak and the guild's boards (parseDailyRun). Null when this server does not offer it yet. */
+  async dailyRun(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/daily-run?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 404 || status === 405) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, "The Daily Dungeon Run could not be loaded."), status);
+    return body;
+  }
+
+  /** Send the daily run's picks so far; the bot replays them and scores a finished run. 409 carries a `reason` (conflict, closed, version). */
+  async submitDailyRun(guildDiscordId: string, day: string, engineVersion: number, picks: number[]): Promise<unknown> {
+    const { status, body } = await this.call("/api/v1/me/daily-run", { method: "POST", body: { guild: guildDiscordId, day, engineVersion, picks } });
+    if (status !== 200) throw new ApiError(messageOf(body, "The run could not be sent."), status);
+    return body;
+  }
+
   /** The last finished raid of one server, for the recap card (parseRaidRecap). Null when this server does not offer it yet (404/405). */
   async raidRecap(guildDiscordId: string): Promise<unknown> {
     const { status, body } = await this.call(`/api/v1/me/raid-recap?guild=${encodeURIComponent(guildDiscordId)}`);

@@ -47,6 +47,7 @@
       "milestones": true,
       "probes": true,
       "pvpEvents": true,
+      "raidKills": true,
       "raids": true,
       "readiness": true,
       "recipeNames": true,
@@ -65,6 +66,7 @@
       "gameEdition": true,
       "guildRankIndex": true,
       "guildRankName": true,
+      "id": true,
       "interface": true,
       "level": true,
       "name": false,
@@ -73,7 +75,7 @@
       "professionsAt": true,
       "professionsComplete": true,
       "race": true,
-      "realm": false,
+      "realm": true,
       "spec": true,
       "verify": true
     },
@@ -83,6 +85,7 @@
       "gameEdition": true,
       "guildRankIndex": true,
       "guildRankName": true,
+      "id": true,
       "interface": true,
       "level": true,
       "name": false,
@@ -91,7 +94,7 @@
       "professionsAt": true,
       "professionsComplete": true,
       "race": true,
-      "realm": false,
+      "realm": true,
       "spec": true,
       "verify": true
     },
@@ -101,6 +104,7 @@
       "gameEdition": true,
       "guildRankIndex": true,
       "guildRankName": true,
+      "id": true,
       "interface": true,
       "level": true,
       "name": false,
@@ -109,7 +113,7 @@
       "professionsAt": true,
       "professionsComplete": true,
       "race": true,
-      "realm": false,
+      "realm": true,
       "spec": true,
       "verify": true
     },
@@ -145,7 +149,7 @@
       "at": false,
       "character": false,
       "raidId": false,
-      "realm": false,
+      "realm": true,
       "role": true,
       "status": false
     },
@@ -154,19 +158,19 @@
       "character": false,
       "keys": false,
       "profession": false,
-      "realm": false
+      "realm": true
     },
     "addonSnapshot.cooldowns[]": {
       "at": false,
       "character": false,
       "entries": false,
-      "realm": false
+      "realm": true
     },
     "addonSnapshot.transactions[]": {
       "amount": false,
       "character": false,
       "createdAt": true,
-      "realm": false,
+      "realm": true,
       "reason": false,
       "sourceRef": true,
       "type": false
@@ -177,7 +181,7 @@
       "createdAt": true,
       "epAmount": true,
       "gpAmount": true,
-      "realm": false,
+      "realm": true,
       "reason": false,
       "sourceRef": true,
       "type": false,
@@ -193,13 +197,13 @@
       "professions": true,
       "professionsAt": true,
       "professionsComplete": true,
-      "realm": false
+      "realm": true
     },
     "addonSnapshot.attunements[]": {
       "character": false,
       "completed": true,
       "name": false,
-      "realm": false
+      "realm": true
     },
     "addonSnapshot.raids[]": {
       "coreId": true,
@@ -217,7 +221,7 @@
       "item": false,
       "pricing": true,
       "raidRef": true,
-      "realm": false,
+      "realm": true,
       "ref": false
     },
     "addonSnapshot.battlegroundReports[]": {
@@ -234,7 +238,7 @@
       "postmatch": false,
       "premadeNonce": true,
       "presence": false,
-      "realm": false,
+      "realm": true,
       "realmType": false,
       "reloaded": false,
       "reportId": false,
@@ -261,6 +265,7 @@
       "gameEdition": true,
       "guildRankIndex": true,
       "guildRankName": true,
+      "id": true,
       "interface": true,
       "level": true,
       "name": false,
@@ -269,7 +274,7 @@
       "professionsAt": true,
       "professionsComplete": true,
       "race": true,
-      "realm": false,
+      "realm": true,
       "spec": true,
       "verify": true
     },
@@ -353,12 +358,13 @@
       "displayName": true,
       "faction": true,
       "guild": true,
+      "id": true,
       "inGuild": true,
       "integrity": true,
       "level": true,
       "minLevel": true,
       "presentSec": true,
-      "realm": false,
+      "realm": true,
       "role": true,
       "spec": true
     },
@@ -366,24 +372,2501 @@
       "carriedRecords": true,
       "characters": true,
       "deviceName": true,
+      "duelResults": true,
       "dungeonRuns": true,
+      "externalDuels": true,
       "guild": true,
+      "includeScore": true,
+      "milestones": true,
       "probes": true,
+      "pvpEvents": true,
+      "raidKills": true,
       "runsOnly": true,
-      "server": true
+      "server": true,
+      "worldPvp": true
     },
     "deviceUpload.guild": {
       "name": false,
-      "realm": false
+      "realm": true
     },
     "deviceUpload.characters[]": {
       "class": true,
       "displayName": true,
       "gameEdition": true,
+      "id": true,
       "level": true,
       "name": false,
+      "professions": true,
       "race": true,
-      "realm": true
+      "realm": true,
+      "spec": true
+    }
+  },
+  "limits": {
+    "addonCharacter": {
+      "type": "object"
+    },
+    "addonCharacter.class": {
+      "type": "string",
+      "optional": true
+    },
+    "addonCharacter.displayName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 80,
+      "refinements": 1
+    },
+    "addonCharacter.gameEdition": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "addonCharacter.guildRankIndex": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 19,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonCharacter.guildRankName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 60
+    },
+    "addonCharacter.id": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonCharacter.interface": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonCharacter.level": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonCharacter.name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonCharacter.observedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonCharacter.professions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonCharacter.professions[]": {
+      "type": "object"
+    },
+    "addonCharacter.professions[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonCharacter.professions[].skillLevel": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonCharacter.professionsAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonCharacter.professionsComplete": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonCharacter.race": {
+      "type": "string",
+      "optional": true
+    },
+    "addonCharacter.realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonCharacter.spec": {
+      "type": "string",
+      "optional": true
+    },
+    "addonCharacter.verify": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "addonSnapshot": {
+      "type": "object"
+    },
+    "addonSnapshot.alts": {
+      "type": "array",
+      "optional": true,
+      "max": 50
+    },
+    "addonSnapshot.alts[]": {
+      "type": "object"
+    },
+    "addonSnapshot.alts[].class": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.alts[].displayName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 80,
+      "refinements": 1
+    },
+    "addonSnapshot.alts[].gameEdition": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "addonSnapshot.alts[].guildRankIndex": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 19,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.alts[].guildRankName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 60
+    },
+    "addonSnapshot.alts[].id": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.alts[].interface": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.alts[].level": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.alts[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.alts[].observedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.alts[].professions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.alts[].professions[]": {
+      "type": "object"
+    },
+    "addonSnapshot.alts[].professions[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.alts[].professions[].skillLevel": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.alts[].professionsAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.alts[].professionsComplete": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.alts[].race": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.alts[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.alts[].spec": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.alts[].verify": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "addonSnapshot.attunements": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.attunements[]": {
+      "type": "object"
+    },
+    "addonSnapshot.attunements[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.attunements[].completed": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.attunements[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.attunements[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.bankRequests": {
+      "type": "array",
+      "optional": true,
+      "max": 20
+    },
+    "addonSnapshot.bankRequests[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.battlegroundReports": {
+      "type": "array",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.battlegroundReports[]": {
+      "type": "object",
+      "refinements": 1,
+      "strict": true
+    },
+    "addonSnapshot.battlegroundReports[].adapter": {
+      "type": "enum",
+      "values": [
+        "classic-era-postmatch-v1",
+        "classic-mists-postmatch-v1",
+        "classic-tbc-postmatch-v1",
+        "forever-postmatch-v1",
+        "retail-postmatch-v1"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].bracket": {
+      "type": "string",
+      "min": 1,
+      "max": 30
+    },
+    "addonSnapshot.battlegroundReports[].character": {
+      "type": "string",
+      "min": 1,
+      "max": 80
+    },
+    "addonSnapshot.battlegroundReports[].consent": {
+      "type": "literal",
+      "values": [
+        "true"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].durationSeconds": {
+      "type": "number",
+      "min": 0,
+      "max": 14400,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].edition": {
+      "type": "enum",
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].endedAt": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].mapId": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].mode": {
+      "type": "enum",
+      "values": [
+        "blitz",
+        "casual",
+        "rated"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].outcome": {
+      "type": "enum",
+      "values": [
+        "draw",
+        "loss",
+        "unknown",
+        "win"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].postmatch": {
+      "type": "literal",
+      "values": [
+        "true"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].premadeNonce": {
+      "type": "string",
+      "optional": true,
+      "min": 8,
+      "max": 100,
+      "formats": [
+        "regex ^[A-Za-z0-9_:-]+$"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].presence": {
+      "type": "enum",
+      "values": [
+        "backfill",
+        "complete",
+        "early-exit",
+        "unknown"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].realm": {
+      "type": "string",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.battlegroundReports[].realmType": {
+      "type": "literal",
+      "values": [
+        "normal"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].reloaded": {
+      "type": "boolean"
+    },
+    "addonSnapshot.battlegroundReports[].reportId": {
+      "type": "string",
+      "min": 8,
+      "max": 100,
+      "formats": [
+        "regex ^[A-Za-z0-9_:-]+$"
+      ]
+    },
+    "addonSnapshot.battlegroundReports[].version": {
+      "type": "literal",
+      "values": [
+        "1"
+      ]
+    },
+    "addonSnapshot.boardPosts": {
+      "type": "array",
+      "optional": true,
+      "max": 10
+    },
+    "addonSnapshot.boardPosts[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.boardRelayVotes": {
+      "type": "array",
+      "optional": true,
+      "max": 200
+    },
+    "addonSnapshot.boardRelayVotes[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.boardVotes": {
+      "type": "array",
+      "optional": true,
+      "max": 50
+    },
+    "addonSnapshot.boardVotes[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.calendarEvents": {
+      "type": "array",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.calendarEvents[]": {
+      "type": "object"
+    },
+    "addonSnapshot.calendarEvents[].botRaidId": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 80,
+      "formats": [
+        "regex ^[a-zA-Z0-9_-]+$"
+      ]
+    },
+    "addonSnapshot.calendarEvents[].invites": {
+      "type": "array",
+      "optional": true,
+      "max": 200
+    },
+    "addonSnapshot.calendarEvents[].invites[]": {
+      "type": "object"
+    },
+    "addonSnapshot.calendarEvents[].invites[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.calendarEvents[].invites[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.calendarEvents[].invites[].status": {
+      "type": "enum",
+      "values": [
+        "ACCEPTED",
+        "DECLINED",
+        "TENTATIVE"
+      ]
+    },
+    "addonSnapshot.calendarEvents[].ref": {
+      "type": "string",
+      "min": 1,
+      "max": 80
+    },
+    "addonSnapshot.calendarEvents[].startsAt": {
+      "type": "date"
+    },
+    "addonSnapshot.calendarEvents[].title": {
+      "type": "string",
+      "min": 1,
+      "max": 100
+    },
+    "addonSnapshot.carriedRecords": {
+      "type": "array",
+      "optional": true,
+      "max": 200
+    },
+    "addonSnapshot.carriedRecords[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.character": {
+      "type": "object",
+      "optional": true
+    },
+    "addonSnapshot.character.class": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.character.displayName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 80,
+      "refinements": 1
+    },
+    "addonSnapshot.character.gameEdition": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "addonSnapshot.character.guildRankIndex": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 19,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.character.guildRankName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 60
+    },
+    "addonSnapshot.character.id": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.character.interface": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.character.level": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.character.name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.character.observedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.character.professions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.character.professions[]": {
+      "type": "object"
+    },
+    "addonSnapshot.character.professions[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.character.professions[].skillLevel": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.character.professionsAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.character.professionsComplete": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.character.race": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.character.realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.character.spec": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.character.verify": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "addonSnapshot.characters": {
+      "type": "array",
+      "optional": true,
+      "max": 500
+    },
+    "addonSnapshot.characters[]": {
+      "type": "object"
+    },
+    "addonSnapshot.characters[].class": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.characters[].displayName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 80,
+      "refinements": 1
+    },
+    "addonSnapshot.characters[].gameEdition": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "addonSnapshot.characters[].guildRankIndex": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 19,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.characters[].guildRankName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 60
+    },
+    "addonSnapshot.characters[].id": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.characters[].interface": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.characters[].level": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.characters[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.characters[].observedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.characters[].professions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.characters[].professions[]": {
+      "type": "object"
+    },
+    "addonSnapshot.characters[].professions[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.characters[].professions[].skillLevel": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.characters[].professionsAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.characters[].professionsComplete": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.characters[].race": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.characters[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.characters[].spec": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.characters[].verify": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "addonSnapshot.consumeScan": {
+      "type": "object",
+      "optional": true
+    },
+    "addonSnapshot.consumeScan.at": {
+      "type": "date"
+    },
+    "addonSnapshot.consumeScan.by": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.consumeScan.players": {
+      "type": "array",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.consumeScan.players[]": {
+      "type": "object"
+    },
+    "addonSnapshot.consumeScan.players[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.consumeScan.players[].elixirs": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.consumeScan.players[].elixirs[]": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.consumeScan.players[].flask": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.consumeScan.players[].food": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.consumeScan.players[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.consumeScan.players[].weapon": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.cooldowns": {
+      "type": "array",
+      "optional": true,
+      "max": 300
+    },
+    "addonSnapshot.cooldowns[]": {
+      "type": "object"
+    },
+    "addonSnapshot.cooldowns[].at": {
+      "type": "date"
+    },
+    "addonSnapshot.cooldowns[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.cooldowns[].entries": {
+      "type": "array",
+      "max": 20
+    },
+    "addonSnapshot.cooldowns[].entries[]": {
+      "type": "object"
+    },
+    "addonSnapshot.cooldowns[].entries[].name": {
+      "type": "string",
+      "min": 1,
+      "max": 60
+    },
+    "addonSnapshot.cooldowns[].entries[].profession": {
+      "type": "string",
+      "min": 1,
+      "max": 40
+    },
+    "addonSnapshot.cooldowns[].entries[].readyAt": {
+      "type": "date"
+    },
+    "addonSnapshot.cooldowns[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.craftOrderActions": {
+      "type": "array",
+      "optional": true,
+      "max": 60
+    },
+    "addonSnapshot.craftOrderActions[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.craftOrderRelayActions": {
+      "type": "array",
+      "optional": true,
+      "max": 200
+    },
+    "addonSnapshot.craftOrderRelayActions[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.craftOrderRelayRequests": {
+      "type": "array",
+      "optional": true,
+      "max": 60
+    },
+    "addonSnapshot.craftOrderRelayRequests[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.craftOrderRequests": {
+      "type": "array",
+      "optional": true,
+      "max": 20
+    },
+    "addonSnapshot.craftOrderRequests[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.duelResults": {
+      "type": "array",
+      "optional": true,
+      "max": 5000
+    },
+    "addonSnapshot.duelResults[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.dungeonRuns": {
+      "type": "array",
+      "optional": true,
+      "max": 500
+    },
+    "addonSnapshot.dungeonRuns[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.epgpTransactions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.epgpTransactions[]": {
+      "type": "object",
+      "refinements": 1
+    },
+    "addonSnapshot.epgpTransactions[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.epgpTransactions[].coreId": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 100
+    },
+    "addonSnapshot.epgpTransactions[].createdAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.epgpTransactions[].epAmount": {
+      "type": "number",
+      "optional": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.epgpTransactions[].gpAmount": {
+      "type": "number",
+      "optional": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.epgpTransactions[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.epgpTransactions[].reason": {
+      "type": "string",
+      "min": 3
+    },
+    "addonSnapshot.epgpTransactions[].sourceRef": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.epgpTransactions[].type": {
+      "type": "enum",
+      "values": [
+        "ADJUSTMENT",
+        "DECAY",
+        "DEDUCTION",
+        "EP_AWARD",
+        "GP_AWARD",
+        "IMPORT",
+        "ITEM_AWARD",
+        "REVERSAL"
+      ]
+    },
+    "addonSnapshot.epgpTransactions[].voided": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.exportedAt": {
+      "type": "date"
+    },
+    "addonSnapshot.externalDuels": {
+      "type": "array",
+      "optional": true,
+      "max": 5000
+    },
+    "addonSnapshot.externalDuels[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.gameEdition": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "addonSnapshot.guildBank": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.guildEvents": {
+      "type": "array",
+      "optional": true,
+      "max": 500
+    },
+    "addonSnapshot.guildEvents[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.guildInfo": {
+      "type": "object",
+      "optional": true
+    },
+    "addonSnapshot.guildInfo.at": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.guildInfo.info": {
+      "type": "string",
+      "optional": true,
+      "max": 1000
+    },
+    "addonSnapshot.guildInfo.motd": {
+      "type": "string",
+      "optional": true,
+      "max": 255
+    },
+    "addonSnapshot.guildRoster": {
+      "type": "object",
+      "optional": true
+    },
+    "addonSnapshot.guildRoster.at": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.guildRoster.complete": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.guildRoster.members": {
+      "type": "array",
+      "optional": true,
+      "max": 1000
+    },
+    "addonSnapshot.guildRoster.members[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.helpCalls": {
+      "type": "array",
+      "optional": true,
+      "max": 20
+    },
+    "addonSnapshot.helpCalls[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.interface": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.inviteReports": {
+      "type": "array",
+      "optional": true,
+      "max": 60
+    },
+    "addonSnapshot.inviteReports[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.itemPrices": {
+      "type": "array",
+      "optional": true,
+      "max": 500
+    },
+    "addonSnapshot.itemPrices[]": {
+      "type": "object"
+    },
+    "addonSnapshot.itemPrices[].at": {
+      "type": "date"
+    },
+    "addonSnapshot.itemPrices[].coreId": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "addonSnapshot.itemPrices[].gp": {
+      "type": "number",
+      "min": 0,
+      "max": 100000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.itemPrices[].id": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.itemPrices[].name": {
+      "type": "string",
+      "min": 2,
+      "max": 100
+    },
+    "addonSnapshot.loot": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.loot[]": {
+      "type": "object",
+      "refinements": 1
+    },
+    "addonSnapshot.loot[].awardedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.loot[].boss": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.loot[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.loot[].gp": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.loot[].item": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.loot[].pricing": {
+      "type": "object",
+      "optional": true
+    },
+    "addonSnapshot.loot[].pricing.baseGp": {
+      "type": "number",
+      "min": 0,
+      "max": 100000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.loot[].pricing.coreId": {
+      "type": "string",
+      "min": 1,
+      "max": 100
+    },
+    "addonSnapshot.loot[].pricing.edition": {
+      "type": "string",
+      "min": 1,
+      "max": 32
+    },
+    "addonSnapshot.loot[].pricing.finalGp": {
+      "type": "number",
+      "min": 0,
+      "max": 100000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.loot[].pricing.itemLink": {
+      "type": "string",
+      "max": 2048
+    },
+    "addonSnapshot.loot[].pricing.preset": {
+      "type": "literal",
+      "values": [
+        "december-flat-v1"
+      ]
+    },
+    "addonSnapshot.loot[].pricing.provisional": {
+      "type": "boolean"
+    },
+    "addonSnapshot.loot[].pricing.response": {
+      "type": "enum",
+      "values": [
+        "main",
+        "offspec"
+      ]
+    },
+    "addonSnapshot.loot[].pricing.revision": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.loot[].pricing.source": {
+      "type": "enum",
+      "values": [
+        "officer",
+        "override",
+        "slot"
+      ]
+    },
+    "addonSnapshot.loot[].pricing.variant": {
+      "type": "string",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.loot[].raidRef": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.loot[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.loot[].ref": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.mapSightings": {
+      "type": "array",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.mapSightings[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.milestones": {
+      "type": "array",
+      "optional": true,
+      "max": 5000
+    },
+    "addonSnapshot.milestones[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.probes": {
+      "type": "record",
+      "optional": true
+    },
+    "addonSnapshot.probes{}": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.pvpEvents": {
+      "type": "array",
+      "optional": true,
+      "max": 500
+    },
+    "addonSnapshot.pvpEvents[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.raidKills": {
+      "type": "array",
+      "optional": true,
+      "max": 60
+    },
+    "addonSnapshot.raidKills[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.raids": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.raids[]": {
+      "type": "object"
+    },
+    "addonSnapshot.raids[].coreId": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 100
+    },
+    "addonSnapshot.raids[].endedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.raids[].players": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.raids[].players[]": {
+      "type": "object"
+    },
+    "addonSnapshot.raids[].players[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.raids[].players[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.raids[].players[].seen": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.raids[].players[].status": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "ABSENT",
+        "LATE",
+        "PRESENT"
+      ]
+    },
+    "addonSnapshot.raids[].ref": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.raids[].startedAt": {
+      "type": "date"
+    },
+    "addonSnapshot.raids[].title": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.readiness[]": {
+      "type": "object"
+    },
+    "addonSnapshot.readiness[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].consumables": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].consumables[]": {
+      "type": "object"
+    },
+    "addonSnapshot.readiness[].consumables[].category": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.readiness[].consumables[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].consumables[].quantity": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.readiness[].findings": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].findings[]": {
+      "type": "object"
+    },
+    "addonSnapshot.readiness[].findings[].code": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].findings[].message": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].findings[].severity": {
+      "type": "enum",
+      "values": [
+        "ERROR",
+        "INFO",
+        "WARNING"
+      ]
+    },
+    "addonSnapshot.readiness[].inspectedAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].itemLevel": {
+      "type": "number",
+      "optional": true,
+      "min": 0
+    },
+    "addonSnapshot.readiness[].items": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].items[]": {
+      "type": "object"
+    },
+    "addonSnapshot.readiness[].items[].durability": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.readiness[].items[].enchants": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].items[].enchants[]": {
+      "type": "object"
+    },
+    "addonSnapshot.readiness[].items[].enchants[].enchantId": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.readiness[].items[].enchants[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].items[].enchants[].slot": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].items[].itemId": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.readiness[].items[].itemLevel": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.readiness[].items[].itemName": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].items[].slot": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].professions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].professions[]": {
+      "type": "object"
+    },
+    "addonSnapshot.readiness[].professions[].name": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.readiness[].professions[].skillLevel": {
+      "type": "number",
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.readiness[].professionsAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].professionsComplete": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.readiness[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.recipeNames": {
+      "type": "record",
+      "optional": true
+    },
+    "addonSnapshot.recipeNames{}": {
+      "type": "string",
+      "max": 100
+    },
+    "addonSnapshot.recipes": {
+      "type": "array",
+      "optional": true,
+      "max": 800
+    },
+    "addonSnapshot.recipes[]": {
+      "type": "object"
+    },
+    "addonSnapshot.recipes[].at": {
+      "type": "date"
+    },
+    "addonSnapshot.recipes[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.recipes[].keys": {
+      "type": "array",
+      "max": 800
+    },
+    "addonSnapshot.recipes[].keys[]": {
+      "type": "number",
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.recipes[].profession": {
+      "type": "string",
+      "min": 1,
+      "max": 40
+    },
+    "addonSnapshot.recipes[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.rejected": {
+      "type": "array",
+      "optional": true,
+      "max": 200
+    },
+    "addonSnapshot.rejected[]": {
+      "type": "object"
+    },
+    "addonSnapshot.rejected[].label": {
+      "type": "string",
+      "max": 120
+    },
+    "addonSnapshot.rejected[].reason": {
+      "type": "string",
+      "max": 200
+    },
+    "addonSnapshot.rejected[].section": {
+      "type": "string",
+      "max": 40
+    },
+    "addonSnapshot.reserves": {
+      "type": "object",
+      "optional": true
+    },
+    "addonSnapshot.reserves.active": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.reserves.at": {
+      "type": "date"
+    },
+    "addonSnapshot.reserves.by": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.reserves.entries": {
+      "type": "array",
+      "optional": true,
+      "max": 2000
+    },
+    "addonSnapshot.reserves.entries[]": {
+      "type": "object"
+    },
+    "addonSnapshot.reserves.entries[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.reserves.entries[].itemId": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.reserves.entries[].itemName": {
+      "type": "string",
+      "min": 1,
+      "max": 100
+    },
+    "addonSnapshot.reserves.entries[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.reserves.limit": {
+      "type": "number",
+      "optional": true,
+      "min": 1,
+      "max": 5,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.reserves.open": {
+      "type": "boolean",
+      "optional": true
+    },
+    "addonSnapshot.reserves.title": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.signupAnswers": {
+      "type": "array",
+      "optional": true,
+      "max": 100
+    },
+    "addonSnapshot.signupAnswers[]": {
+      "type": "object"
+    },
+    "addonSnapshot.signupAnswers[].at": {
+      "type": "date"
+    },
+    "addonSnapshot.signupAnswers[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.signupAnswers[].raidId": {
+      "type": "string",
+      "min": 1,
+      "max": 80,
+      "formats": [
+        "regex ^[a-zA-Z0-9_-]+$"
+      ]
+    },
+    "addonSnapshot.signupAnswers[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.signupAnswers[].role": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "DPS",
+        "HEALER",
+        "TANK"
+      ]
+    },
+    "addonSnapshot.signupAnswers[].status": {
+      "type": "enum",
+      "values": [
+        "ACCEPTED",
+        "DECLINED",
+        "TENTATIVE"
+      ]
+    },
+    "addonSnapshot.source": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.transactions": {
+      "type": "array",
+      "optional": true
+    },
+    "addonSnapshot.transactions[]": {
+      "type": "object"
+    },
+    "addonSnapshot.transactions[].amount": {
+      "type": "number",
+      "refinements": 1,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "addonSnapshot.transactions[].character": {
+      "type": "string",
+      "min": 1
+    },
+    "addonSnapshot.transactions[].createdAt": {
+      "type": "date",
+      "optional": true
+    },
+    "addonSnapshot.transactions[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "addonSnapshot.transactions[].reason": {
+      "type": "string",
+      "min": 3
+    },
+    "addonSnapshot.transactions[].sourceRef": {
+      "type": "string",
+      "optional": true,
+      "min": 1
+    },
+    "addonSnapshot.transactions[].type": {
+      "type": "enum",
+      "values": [
+        "ADJUSTMENT",
+        "AWARD",
+        "DECAY",
+        "DEDUCTION",
+        "IMPORT",
+        "REFUND"
+      ]
+    },
+    "addonSnapshot.worldPvp": {
+      "type": "array",
+      "optional": true,
+      "max": 2
+    },
+    "addonSnapshot.worldPvp[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "addonSnapshot.wowGuild": {
+      "type": "string",
+      "optional": true
+    },
+    "deviceUpload": {
+      "type": "object"
+    },
+    "deviceUpload.carriedRecords": {
+      "type": "array",
+      "optional": true,
+      "max": 200
+    },
+    "deviceUpload.carriedRecords[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.characters": {
+      "type": "array",
+      "optional": true,
+      "max": 12
+    },
+    "deviceUpload.characters[]": {
+      "type": "object"
+    },
+    "deviceUpload.characters[].class": {
+      "type": "string",
+      "optional": true,
+      "max": 30
+    },
+    "deviceUpload.characters[].displayName": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 80,
+      "refinements": 1
+    },
+    "deviceUpload.characters[].gameEdition": {
+      "type": "literal",
+      "optional": true,
+      "values": [
+        "forever"
+      ]
+    },
+    "deviceUpload.characters[].id": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.characters[].level": {
+      "type": "number",
+      "optional": true,
+      "min": 1,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "deviceUpload.characters[].name": {
+      "type": "string",
+      "min": 1,
+      "max": 40,
+      "refinements": 1
+    },
+    "deviceUpload.characters[].professions": {
+      "type": "array",
+      "optional": true,
+      "max": 12
+    },
+    "deviceUpload.characters[].professions[]": {
+      "type": "object"
+    },
+    "deviceUpload.characters[].professions[].name": {
+      "type": "string",
+      "min": 1,
+      "max": 40
+    },
+    "deviceUpload.characters[].professions[].skillLevel": {
+      "type": "number",
+      "min": 0,
+      "max": 1000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "deviceUpload.characters[].race": {
+      "type": "string",
+      "optional": true,
+      "max": 30
+    },
+    "deviceUpload.characters[].realm": {
+      "type": "string",
+      "optional": true,
+      "max": 100
+    },
+    "deviceUpload.characters[].spec": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "deviceUpload.deviceName": {
+      "type": "string",
+      "optional": true,
+      "max": 80
+    },
+    "deviceUpload.duelResults": {
+      "type": "array",
+      "optional": true,
+      "max": 5000
+    },
+    "deviceUpload.duelResults[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.dungeonRuns": {
+      "type": "array",
+      "optional": true,
+      "max": 50
+    },
+    "deviceUpload.dungeonRuns[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.externalDuels": {
+      "type": "array",
+      "optional": true,
+      "max": 5000
+    },
+    "deviceUpload.externalDuels[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.guild": {
+      "type": "object",
+      "optional": true,
+      "nullable": true
+    },
+    "deviceUpload.guild.name": {
+      "type": "string",
+      "min": 1,
+      "max": 80,
+      "refinements": 1
+    },
+    "deviceUpload.guild.realm": {
+      "type": "string",
+      "optional": true,
+      "max": 80,
+      "refinements": 1
+    },
+    "deviceUpload.includeScore": {
+      "type": "boolean",
+      "optional": true
+    },
+    "deviceUpload.milestones": {
+      "type": "array",
+      "optional": true,
+      "max": 5000
+    },
+    "deviceUpload.milestones[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.probes": {
+      "type": "record",
+      "optional": true
+    },
+    "deviceUpload.probes{}": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.pvpEvents": {
+      "type": "array",
+      "optional": true,
+      "max": 500
+    },
+    "deviceUpload.pvpEvents[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.raidKills": {
+      "type": "array",
+      "optional": true,
+      "max": 60
+    },
+    "deviceUpload.raidKills[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "deviceUpload.runsOnly": {
+      "type": "boolean",
+      "optional": true
+    },
+    "deviceUpload.server": {
+      "type": "string",
+      "optional": true,
+      "formats": [
+        "regex ^\\d{5,25}$"
+      ]
+    },
+    "deviceUpload.worldPvp": {
+      "type": "array",
+      "optional": true,
+      "max": 2
+    },
+    "deviceUpload.worldPvp[]": {
+      "type": "unknown",
+      "optional": true
+    },
+    "dungeonRun": {
+      "type": "object"
+    },
+    "dungeonRun.addonVersion": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "dungeonRun.challenge": {
+      "type": "object",
+      "optional": true
+    },
+    "dungeonRun.challenge.affixIds": {
+      "type": "array",
+      "max": 10,
+      "refinements": 1
+    },
+    "dungeonRun.challenge.affixIds[]": {
+      "type": "number",
+      "min": 1,
+      "max": 1000000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.challenge.durationMs": {
+      "type": "number",
+      "min": 1,
+      "max": 14400000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.challenge.eligibleForScore": {
+      "type": "boolean"
+    },
+    "dungeonRun.challenge.level": {
+      "type": "number",
+      "min": 1,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.challenge.mapId": {
+      "type": "number",
+      "min": 1,
+      "max": 1000000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.challenge.onTime": {
+      "type": "boolean"
+    },
+    "dungeonRun.challenge.practiceRun": {
+      "type": "boolean"
+    },
+    "dungeonRun.challenge.timeLimitSec": {
+      "type": "number",
+      "min": 1,
+      "max": 14400,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.challengeMode": {
+      "type": "boolean",
+      "optional": true
+    },
+    "dungeonRun.completedBy": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "dungeonRun.deathPoints": {
+      "type": "array",
+      "optional": true,
+      "catches": true,
+      "max": 60
+    },
+    "dungeonRun.deathPoints[]": {
+      "type": "object"
+    },
+    "dungeonRun.deathPoints[].character": {
+      "type": "string",
+      "optional": true,
+      "max": 40
+    },
+    "dungeonRun.deathPoints[].map": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "max": 100000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.deathPoints[].x": {
+      "type": "number",
+      "min": 0,
+      "max": 1
+    },
+    "dungeonRun.deathPoints[].y": {
+      "type": "number",
+      "min": 0,
+      "max": 1
+    },
+    "dungeonRun.diagnostic": {
+      "type": "string",
+      "optional": true,
+      "catches": true,
+      "max": 240
+    },
+    "dungeonRun.difficultyId": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.encounters": {
+      "type": "array",
+      "optional": true,
+      "catches": true,
+      "max": 100
+    },
+    "dungeonRun.encounters[]": {
+      "type": "object"
+    },
+    "dungeonRun.encounters[].at": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.encounters[].id": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.encounters[].kind": {
+      "type": "literal",
+      "optional": true,
+      "values": [
+        "npc"
+      ]
+    },
+    "dungeonRun.encounters[].name": {
+      "type": "string",
+      "optional": true,
+      "max": 100
+    },
+    "dungeonRun.encounters[].source": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "combat-log",
+        "native",
+        "peer"
+      ]
+    },
+    "dungeonRun.encounters[].startedAt": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.encounters[].success": {
+      "type": "boolean"
+    },
+    "dungeonRun.endedAt": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.endReason": {
+      "type": "string",
+      "optional": true,
+      "max": 80
+    },
+    "dungeonRun.gameBuild": {
+      "type": "string",
+      "optional": true,
+      "catches": true,
+      "min": 1,
+      "max": 40
+    },
+    "dungeonRun.gameEdition": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "classic-era",
+        "classic-mists",
+        "classic-tbc",
+        "forever",
+        "retail"
+      ]
+    },
+    "dungeonRun.id": {
+      "type": "string",
+      "min": 3,
+      "max": 100
+    },
+    "dungeonRun.instanceId": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.integrity": {
+      "type": "object",
+      "optional": true,
+      "catches": true,
+      "strict": true
+    },
+    "dungeonRun.integrity.combatAt": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.integrity.continuous": {
+      "type": "boolean"
+    },
+    "dungeonRun.integrity.detectedAt": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.integrity.observer": {
+      "type": "string",
+      "optional": true,
+      "min": 1,
+      "max": 100
+    },
+    "dungeonRun.integrity.startTrigger": {
+      "type": "enum",
+      "values": [
+        "challenge start",
+        "encounter end",
+        "encounter start",
+        "first combat",
+        "manual",
+        "peer",
+        "unknown"
+      ]
+    },
+    "dungeonRun.integrity.startWitness": {
+      "type": "enum",
+      "values": [
+        "native-reset",
+        "unknown"
+      ]
+    },
+    "dungeonRun.integrity.version": {
+      "type": "literal",
+      "values": [
+        "2"
+      ]
+    },
+    "dungeonRun.integrity.witnessAt": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.interface": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.mapCells": {
+      "type": "array",
+      "optional": true,
+      "catches": true,
+      "max": 20
+    },
+    "dungeonRun.mapCells[]": {
+      "type": "object"
+    },
+    "dungeonRun.mapCells[].cells": {
+      "type": "array",
+      "max": 600
+    },
+    "dungeonRun.mapCells[].cells[]": {
+      "type": "number",
+      "min": 0,
+      "max": 39999,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.mapCells[].map": {
+      "type": "number",
+      "min": 0,
+      "minOpen": true,
+      "max": 100000,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.name": {
+      "type": "string",
+      "min": 1,
+      "max": 100
+    },
+    "dungeonRun.peerConfirmed": {
+      "type": "boolean",
+      "optional": true,
+      "catches": true
+    },
+    "dungeonRun.players": {
+      "type": "array",
+      "max": 40
+    },
+    "dungeonRun.players[]": {
+      "type": "object"
+    },
+    "dungeonRun.players[].character": {
+      "type": "string",
+      "min": 1,
+      "max": 40
+    },
+    "dungeonRun.players[].class": {
+      "type": "string",
+      "optional": true,
+      "max": 20
+    },
+    "dungeonRun.players[].deaths": {
+      "type": "number",
+      "optional": true,
+      "nullable": true,
+      "min": 0,
+      "max": 500,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.players[].displayName": {
+      "type": "string",
+      "optional": true,
+      "catches": true,
+      "min": 1,
+      "max": 80
+    },
+    "dungeonRun.players[].faction": {
+      "type": "enum",
+      "optional": true,
+      "catches": true,
+      "values": [
+        "ALLIANCE",
+        "HORDE"
+      ]
+    },
+    "dungeonRun.players[].guild": {
+      "type": "string",
+      "optional": true,
+      "catches": true,
+      "min": 1,
+      "max": 80
+    },
+    "dungeonRun.players[].id": {
+      "type": "string",
+      "optional": true,
+      "catches": true,
+      "formats": [
+        "regex ^[0-9a-fA-F]{1,16}$"
+      ]
+    },
+    "dungeonRun.players[].inGuild": {
+      "type": "boolean",
+      "optional": true
+    },
+    "dungeonRun.players[].integrity": {
+      "type": "object",
+      "optional": true,
+      "catches": true,
+      "strict": true
+    },
+    "dungeonRun.players[].integrity.basis": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "local",
+        "self"
+      ]
+    },
+    "dungeonRun.players[].integrity.knownIntervals": {
+      "type": "array",
+      "optional": true,
+      "max": 64
+    },
+    "dungeonRun.players[].integrity.knownIntervals[]": {
+      "type": "tuple"
+    },
+    "dungeonRun.players[].integrity.knownSec": {
+      "type": "number",
+      "min": 0,
+      "max": 14400,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.players[].integrity.lockedRole": {
+      "type": "enum",
+      "optional": true,
+      "values": [
+        "DPS",
+        "HEALER",
+        "TANK"
+      ]
+    },
+    "dungeonRun.players[].integrity.mixedRole": {
+      "type": "boolean"
+    },
+    "dungeonRun.players[].integrity.observers": {
+      "type": "array",
+      "optional": true,
+      "max": 40
+    },
+    "dungeonRun.players[].integrity.observers[]": {
+      "type": "string",
+      "min": 1,
+      "max": 200
+    },
+    "dungeonRun.players[].integrity.unknownSec": {
+      "type": "number",
+      "min": 0,
+      "max": 14400,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.players[].level": {
+      "type": "number",
+      "optional": true,
+      "catches": true,
+      "min": 1,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.players[].minLevel": {
+      "type": "number",
+      "optional": true,
+      "catches": true,
+      "min": 1,
+      "max": 100,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.players[].presentSec": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.players[].realm": {
+      "type": "string",
+      "optional": true
+    },
+    "dungeonRun.players[].role": {
+      "type": "string",
+      "optional": true,
+      "max": 10
+    },
+    "dungeonRun.players[].spec": {
+      "type": "string",
+      "optional": true,
+      "catches": true,
+      "max": 40
+    },
+    "dungeonRun.protocols": {
+      "type": "enum",
+      "values": [
+        "1"
+      ]
+    },
+    "dungeonRun.protocolVersion": {
+      "type": "number",
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.recorder": {
+      "type": "string",
+      "optional": true,
+      "max": 100
+    },
+    "dungeonRun.reporterNames": {
+      "type": "array",
+      "optional": true,
+      "max": 10
+    },
+    "dungeonRun.reporterNames[]": {
+      "type": "string",
+      "min": 1,
+      "max": 100
+    },
+    "dungeonRun.reporters": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.startedAt": {
+      "type": "number",
+      "optional": true,
+      "min": 0,
+      "minOpen": true,
+      "formats": [
+        "safeint"
+      ]
+    },
+    "dungeonRun.startTrigger": {
+      "type": "enum",
+      "optional": true,
+      "catches": true,
+      "values": [
+        "challenge start",
+        "encounter end",
+        "encounter start",
+        "first combat",
+        "manual",
+        "peer"
+      ]
+    },
+    "dungeonRun.state": {
+      "type": "string",
+      "max": 20
+    },
+    "dungeonRun.viaGroup": {
+      "type": "boolean",
+      "optional": true
+    },
+    "request.bodyBytes": {
+      "type": "bytes",
+      "max": 1000000
+    },
+    "request.unpackedBytes": {
+      "type": "bytes",
+      "max": 8000000
     }
   },
   "allow": {

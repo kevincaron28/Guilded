@@ -53,6 +53,10 @@ these rules.
 - `tests/lua/compat-old-messages.test.ts` feeds old addon messages to the current handlers.
 - `tests/compat-guard.test.ts` fails if a `COMPANION_FEATURES` entry disappears or a field in the
   addon-import, character, dungeon-run or device-upload schemas is removed or becomes required.
+- The same guard covers limits and enums, at every depth: a lower maximum, a higher minimum, a removed
+  enum or literal value, a new format or `.refine`, a changed type, a deeper field becoming required, a
+  dropped dungeon-run protocol or a smaller request-size limit fails it. Widening passes. A deliberate
+  narrowing adds the `"path:rule"` the failure names to `allow.limits`. A refinement edited in place is not seen.
   The baseline is `tests/fixtures/compat/wire-shape.json`; a deliberate change adds the item to its
   `allow` lists (a policy decision, in the pull request description).
 

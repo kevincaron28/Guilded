@@ -455,6 +455,10 @@ browser fallback, ranks a leaderboard fallback, and other guild screens a
 signed-in profile fallback. Only EN/FR language is forwarded; arbitrary redirect
 parameters are ignored.
 
+Since 6 December 2026 the site build publishes the Play App Signing fingerprint by itself
+(`PLAY_APP_SIGNING_SHA256` in `scripts/mobile-associations.mjs`, read from Play Console); no Cloudflare variable is needed for
+Android. A set `MOBILE_ANDROID_SHA256_FINGERPRINTS` replaces it (for example to add a preview certificate).
+
 For verified HTTPS links, configure the website build with public identities
 from the real signing accounts:
 

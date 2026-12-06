@@ -44,9 +44,16 @@ local function decorate(tooltip, id)
   if ns.inCombat() or not id or ns.secret(id) then return end
   if ns.db().settings.tooltip == false then return end
   local lines = ns.tooltipLines(id)
-  if #lines == 0 then return end
+  -- A Guilded Market row's own note (resale details, expected profit) goes with the item's lines,
+  -- because the game rebuilds item tooltips and drops lines added after SetItemByID.
+  local hint = tooltip == GameTooltip and ns.hoverHint
+  if hint and hint.id ~= id then hint = nil end
+  if #lines == 0 and not hint then return end
   tooltip:AddLine("|cffd4b038Guilded Market|r")
   for _, line in ipairs(lines) do tooltip:AddDoubleLine(line[1], line[2], 0.8, 0.8, 0.8, 1, 1, 1) end
+  if hint then
+    for text in (hint.text .. "\n"):gmatch("(.-)\n") do tooltip:AddLine(text, 0.95, 0.85, 0.5, true) end
+  end
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then

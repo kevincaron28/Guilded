@@ -134,6 +134,7 @@ local FR = {
   ["Whole house in %d min"] = "Tout l'h\195\180tel dans %d min",
   ["Whole house scanned: %d items."] = "Tout l'h\195\180tel analys\195\169 : %d objets.",
   ["Whole house: "] = "Tout l'h\195\180tel : ",
+  ["Yesterday"] = "Hier",
   ["You have %d"] = "Tu en as %d",
   ["Your bags are full."] = "Tes sacs sont pleins.",
   ["Your cost"] = "Ton co\195\187t",

@@ -113,12 +113,14 @@ local function buildList(parent)
       local d = self.data
       if not d or ns.inCombat() or not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      local item = d.link or d.id
+      ns.hoverHint = (item and d.hint) and { id = d.id or ns.itemID(d.link), text = d.hint } or nil
       if d.link then GameTooltip:SetHyperlink(d.link)
       elseif d.id then GameTooltip:SetItemByID(d.id) end
-      if d.hint then GameTooltip:AddLine(d.hint, 0.8, 0.8, 0.8, true) end
+      if d.hint and not item then GameTooltip:AddLine(d.hint, 0.8, 0.8, 0.8, true) end
       GameTooltip:Show()
     end)
-    r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    r:SetScript("OnLeave", function() ns.hoverHint = nil; if GameTooltip then GameTooltip:Hide() end end)
     r:SetScript("OnClick", function(self, button)
       local d = self.data
       if not d then return end
@@ -380,7 +382,7 @@ local function drawLedger()
       local v = history[i]
       if v then
         local ago = #history - i
-        data[#data + 1] = { noIcon = true, indent = 8, name = ago == 0 and L("Today") or string.format(L("%d days ago"), ago),
+        data[#data + 1] = { noIcon = true, indent = 8, name = ago == 0 and L("Today") or ago == 1 and L("Yesterday") or string.format(L("%d days ago"), ago),
           bar = top > 0 and v / top or 0, c = ns.money(v) }
       end
     end

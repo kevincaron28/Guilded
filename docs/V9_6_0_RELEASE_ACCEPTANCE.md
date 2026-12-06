@@ -6,8 +6,8 @@ Status: published 6 December 2026.
 | --- | --- |
 | GitHub | v9.6.0 published (tag bbcd9686); site/releases.json signed with key 78a54941ce4398df and lists the Guilded, Guilded Dungeons and Guilded Duels zips. |
 | Installer | server (+ .prev-9.5.14) and R2 mirror, sha256 6c3ed201. |
-| CurseForge | pending (Guilded, Guilded Dungeons, Guilded Duels) |
-| Microsoft Store | pending (9.6.0.0 built after Submission 28 clears) |
+| CurseForge | uploaded 6 December 2026, in review: Guilded 10084008, Guilded Dungeons 10084009, Guilded Duels 10084010 (its first file). The pointer in site/releases.json follows approval. |
+| Microsoft Store | 9.6.0.0 msix built (Desktop\guilded-store-9.6.0, sha256 6a8dc0a2), not submitted: waits on Submission 28. |
 | Bot | already live with #1456-#1460; the version bump deploys after merge |
 
 ## Seen in game before the release (6 December 2026, owner PC, main build)

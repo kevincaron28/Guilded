@@ -15,7 +15,7 @@ import { SHEET_TEMPLATE_ID, syncGuildSheet } from "./sheet-sync.js";
 
 export const SHEET_CREATE_PATH = "/auth/google-sheet";
 export const SHEET_CREATE_CALLBACK_PATH = "/auth/google-sheet/callback";
-export const SHEET_CREATE_COOKIE = "__Host-guilded_google_sheet";
+export const SHEET_CREATE_COOKIE = "__Host-guilded_sheet";
 export const GOOGLE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const TICKET_MINUTES = 30;
 const TIMEOUT_MS = 20_000;

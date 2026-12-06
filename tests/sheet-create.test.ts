@@ -127,7 +127,11 @@ describe("web route", () => {
     const go = await web.route(context("/auth/google-sheet", `t=${encodeURIComponent(ticket)}`) as never, kit as never);
     expect(go?.status).toBe(302);
     expect(String(go?.headers["location"])).toContain("accounts.google.com");
-    expect(String((go?.headers as Record<string, string[]>)["set-cookie"]?.[0])).toContain(SHEET_CREATE_COOKIE);
+    const setCookie = String((go?.headers as Record<string, string[]>)["set-cookie"]?.[0]);
+    expect(setCookie).toContain(SHEET_CREATE_COOKIE);
+    // The website Worker passes only cookies of this shape to the browser (worker/index.mjs hostCookies): a name with
+    // an underscore after guilded_ was dropped and every Google callback said "expired" (6 December 2026).
+    expect(setCookie).toMatch(/^__Host-guilded_[a-z]{1,20}=[^;]*; Max-Age=\d+; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
     const old = sheetTicket(config, { guildId: "g1", userId: "u1", title: "QG" }, new Date(now.getTime() - 60 * 60_000));
     expect((await web.route(context("/auth/google-sheet", `t=${encodeURIComponent(old)}`) as never, kit as never))?.status).toBe(400);
   });

@@ -30,7 +30,8 @@ describe('edition-specific downloads', () => {
   it('keeps the WoW Forever downloads, metadata and language alternatives together', () => {
     const html = page('editions/forever/index.html');
     const downloads = [...html.matchAll(/href="(https:\/\/github\.com\/[^" ]+\.zip)"/g)].map(match => match[1]);
-    expect(downloads).toEqual(['Guilded', 'GuildedDungeons'].map(addon => `https://github.com/kevincaron28/Guilded/releases/download/v${published}/${addon}-v${published}-forever.zip`));
+    // Guilded Duels shows once its zip is hosted in site/downloads (from 9.6.0).
+    expect(downloads).toEqual(['Guilded', 'GuildedDungeons', 'GuildedDuels'].map(addon => `https://github.com/kevincaron28/Guilded/releases/download/v${published}/${addon}-v${published}-forever.zip`));
     expect(html).toContain('hreflang="fr" href="https://guildedwow.com/fr/editions/forever/"');
     expect(html).toContain('data-fr="Installer dans le bon dossier de jeu"');
     expect(html).toContain('https://apps.microsoft.com/detail/9N680XX3QFL9');
@@ -134,7 +135,8 @@ describe('edition hubs', () => {
     expect(html.indexOf('id="download"')).toBeLessThan(html.indexOf('id="community-title"'));
     for (const path of ['leaderboards/', 'leaderboards/guilds/', 'recruitment/guilds/', 'recruitment/', 'players/']) expect(html).toContain(`href="/${slug}/${path}"`);
     const downloads = [...html.matchAll(/href="(https:\/\/github\.com\/[^" ]+\.zip)"/g)].map(match => match[1]);
-    expect(downloads).toEqual(['Guilded', 'GuildedDungeons'].map(addon => `https://github.com/kevincaron28/Guilded/releases/download/v${published}/${addon}-v${published}-${edition.id}.zip`));
+    // Guilded Duels shows once its zip is hosted in site/downloads (from 9.6.0).
+    expect(downloads).toEqual(['Guilded', 'GuildedDungeons', 'GuildedDuels'].map(addon => `https://github.com/kevincaron28/Guilded/releases/download/v${published}/${addon}-v${published}-${edition.id}.zip`));
     for (const other of ['classic-era', 'classic-tbc', 'classic-mists', 'retail']) expect(html).not.toContain(`-${other}.zip`);
     expect(html).not.toContain('class="edition-menu"');
     expect(html).not.toMatch(/Choose your WoW|Choisir votre WoW|Je joue à/i);

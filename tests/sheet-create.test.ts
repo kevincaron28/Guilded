@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fetch, SheetsClient } from "../src/services/google-sheets.js";
 import {
-  createLinkedSheet, createRequestFrom, googleAuthorizeUrl, googleOAuthConfig, readSheetTicket, resetTemplateCache, sheetCreateUrl, sheetTicket,
+  createLinkedSheet, createRequestFrom, plainRequest, googleAuthorizeUrl, googleOAuthConfig, readSheetTicket, resetTemplateCache, sheetCreateUrl, sheetTicket,
   SHEET_CREATE_COOKIE
 } from "../src/services/sheet-create.js";
 import { createSheetCreateWeb } from "../src/services/sheet-create-web.js";
@@ -77,6 +77,13 @@ describe("createRequestFrom", () => {
   });
 });
 
+describe("plainRequest", () => {
+  it("drops charts, bands, filters, conditional formats, named ranges and the theme, and keeps the cells", () => {
+    const full = { properties: { title: "T", spreadsheetTheme: {}, locale: "en_US" }, namedRanges: [{}], sheets: [{ properties: { title: "A" }, data: [{ rowData: [] }], merges: [{}], charts: [{}], bandedRanges: [{}], basicFilter: {}, conditionalFormats: [{}] }] };
+    expect(plainRequest(full)).toEqual({ properties: { title: "T", locale: "en_US" }, sheets: [{ properties: { title: "A" }, data: [{ rowData: [] }], merges: [{}] }] });
+  });
+});
+
 describe("createLinkedSheet", () => {
   it("makes the sheet with the officer's token, shares it with the bot without an email, and links it", async () => {
     resetTemplateCache();
@@ -118,7 +125,7 @@ describe("web route", () => {
     expect(isWebPath("/auth/google-sheet/callback")).toBe(true);
     const off = createSheetCreateWeb({} as never, null, client);
     expect(await off.route(context("/me/", "") as never, kit as never)).toBeNull();
-    expect((await off.route(context("/auth/google-sheet", "") as never, kit as never))?.status).toBe(503);
+    expect((await off.route(context("/auth/google-sheet", "") as never, kit as never))?.status).toBe(422);
   });
 
   it("sends a valid ticket to Google with a state cookie, and refuses an expired one", async () => {
@@ -150,5 +157,22 @@ describe("web route", () => {
     const noCode = await web.route(context("/auth/google-sheet/callback", `state=${state}`, cookie) as never, kit as never);
     expect(noCode?.status).toBe(400);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("shows Google's refusal on the page with a status the Worker does not replace", async () => {
+    resetTemplateCache();
+    const fetcher = vi.fn(async (url: string) => url.includes("oauth2.googleapis.com/token")
+      ? { ok: true, status: 200, json: async () => ({ access_token: "tok", scope: "https://www.googleapis.com/auth/drive.file" }), text: async () => "" }
+      : { ok: false, status: 400, json: async () => ({}), text: async () => JSON.stringify({ error: { message: "Invalid value at 'spreadsheet'" } }) });
+    const web = createSheetCreateWeb({} as never, config, client, fetcher as unknown as Fetch);
+    const ticket = sheetTicket(config, { guildId: "g1", userId: "u1", title: "QG" }, now);
+    const go = await web.route(context("/auth/google-sheet", `t=${encodeURIComponent(ticket)}`) as never, kit as never);
+    const cookie = String((go?.headers as Record<string, string[]>)["set-cookie"]?.[0]).split(";")[0]!;
+    const state = new URL(String(go?.headers["location"])).searchParams.get("state");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const failed = await web.route(context("/auth/google-sheet/callback", `code=abc&state=${state}`, cookie) as never, kit as never);
+    expect(failed?.status).toBe(422);
+    expect(failed?.body).toContain("Invalid value at");
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

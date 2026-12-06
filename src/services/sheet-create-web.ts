@@ -24,7 +24,8 @@ export function createSheetCreateWeb(db: Db, config: GoogleOAuthConfig | null, c
       kit.page(status, title, `<h1>${title}</h1>${text}`, { noindex: true, cookies: [clearCookie(SHEET_CREATE_COOKIE)] });
     const fallback = `<p>${t("You can still copy the template by hand", "Vous pouvez toujours copier le modèle vous-même")}: <a href="${SHEET_TEMPLATE_COPY_URL}">${t("make a copy", "faire une copie")}</a>, ${t("then link it with /core sheet action:link.", "puis la lier avec /core sheet action:link.")}</p>`;
     const sheets = client();
-    if (!config || !sheets) return done(503, t("Not available", "Non disponible"), `<p>${t("Creating a sheet is not set up on this bot yet.", "La création de feuille n'est pas encore configurée sur ce bot.")}</p>${fallback}`);
+    // Never a 502/503/504: the website Worker swaps those for its "Back in a moment" page and the officer sees no reason.
+    if (!config || !sheets) return done(422, t("Not available", "Non disponible"), `<p>${t("Creating a sheet is not set up on this bot yet.", "La création de feuille n'est pas encore configurée sur ce bot.")}</p>${fallback}`);
 
     if (path === SHEET_CREATE_PATH) {
       const ticket = ctx.request.query.get("t");
@@ -56,8 +57,10 @@ export function createSheetCreateWeb(db: Db, config: GoogleOAuthConfig | null, c
         + `<p>${t("It is in your Google Drive and belongs to you. The Guilded bot can edit it and fills it every 15 minutes with your raid cores, attendance, loot and boss kills. It never touches Notes columns or formulas.", "Elle est dans votre Google Drive et vous appartient. Le bot Guilded peut la modifier et la remplit toutes les 15 minutes avec vos noyaux de raid, présences, butin et boss. Il ne touche jamais aux colonnes Notes ni aux formules.")}</p>`
         + (made.syncError ? `<p>${t("The first fill did not finish", "Le premier remplissage n'a pas abouti")}: ${escapeHtml(made.syncError)}. ${t("The bot tries again in 15 minutes.", "Le bot réessaie dans 15 minutes.")}</p>` : ""));
     } catch (error) {
-      const message = escapeHtml(error instanceof Error ? error.message : String(error));
-      return done(502, t("No sheet made", "Aucune feuille créée"), `<p>${message}</p>${fallback}`);
+      const raw = error instanceof Error ? error.message : String(error);
+      console.warn(`sheet-create-failed guild=${ticket.guildId} reason=${raw.slice(0, 300)}`);
+      const message = escapeHtml(raw);
+      return done(422, t("No sheet made", "Aucune feuille créée"), `<p>${message}</p>${fallback}`);
     }
   };
   return { route };

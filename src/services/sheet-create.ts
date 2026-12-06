@@ -117,6 +117,17 @@ export function createRequestFrom(template: unknown, title: string): Json {
   };
 }
 
+/** createRequestFrom without the parts most likely to be refused: charts, bands, filters, conditional formats, named
+ *  ranges and the theme. */
+export function plainRequest(request: Json): Json {
+  const without = (value: unknown, drop: string[]): Json => Object.fromEntries(Object.entries((value ?? {}) as Json).filter(([key]) => !drop.includes(key)));
+  return {
+    ...without(request, ["namedRanges", "properties", "sheets"]),
+    properties: without(request["properties"], ["spreadsheetTheme"]),
+    sheets: ((request["sheets"] as Json[] | undefined) ?? []).map((sheet) => without(sheet, ["charts", "bandedRanges", "basicFilter", "conditionalFormats"]))
+  };
+}
+
 // --- Making the sheet ------------------------------------------------------------------------------------------------
 
 let cachedTemplate: { at: number; value: unknown } | null = null;
@@ -152,7 +163,16 @@ export interface CreatedSheet { spreadsheetId: string; url: string; added: numbe
 export async function createLinkedSheet(db: CreateDb, client: SheetsClient, userToken: string, ticket: SheetTicket, fetcher: Fetch, now = new Date()): Promise<CreatedSheet> {
   const requested = `${ticket.title} - Guilded raid sheet`.slice(0, 100);
   const body = createRequestFrom(await template(client, now), requested);
-  const created = await google(fetcher, userToken, "https://sheets.googleapis.com/v4/spreadsheets", body, "create the sheet");
+  let created: Json;
+  try {
+    created = await google(fetcher, userToken, "https://sheets.googleapis.com/v4/spreadsheets", body, "create the sheet");
+  } catch (error) {
+    // A part of the template Google will not take back on create (a chart, a theme, a filter) must not cost the officer
+    // the sheet: try once more with values, formulas, formats, validation and merges only.
+    if (!(error instanceof Error) || !/\(400\)/.test(error.message)) throw error;
+    console.warn(`sheet-create-full-refused reason=${error.message.slice(0, 300)}`);
+    created = await google(fetcher, userToken, "https://sheets.googleapis.com/v4/spreadsheets", plainRequest(body), "create the sheet");
+  }
   const spreadsheetId = String(created["spreadsheetId"] ?? "");
   if (!spreadsheetId) throw new Error("Google made no sheet.");
   await google(fetcher, userToken, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}/permissions?sendNotificationEmail=false`,

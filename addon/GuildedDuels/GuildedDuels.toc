@@ -8,6 +8,7 @@
 ## IconTexture: Interface\Icons\Ability_Dualwield
 ## AddonCompartmentFunc: GuildedDuels_OnAddonCompartmentClick
 ## X-License: PolyForm-Noncommercial-1.0.0
+## X-Curse-Project-ID: 1849264
 ## OptionalDeps: Guilded, GuildedDungeons
 ## SavedVariables: GuildedDuelsDB
 

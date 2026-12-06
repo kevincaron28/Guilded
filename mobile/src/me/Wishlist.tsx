@@ -18,6 +18,8 @@ export function Wishlist({ lang, preview, session, manage, error, onChange }: {
   const [priority, setPriority] = useState(1);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // UX audit 6 Dec (finding 9): the add form opens on "Add an item" instead of always taking a screen.
+  const [adding, setAdding] = useState(false);
   const activeId = characterId ?? manage?.characters[0]?.id ?? null;
   const selected = manage?.characters.find((character) => character.id === activeId) ?? null;
 
@@ -42,6 +44,7 @@ export function Wishlist({ lang, preview, session, manage, error, onChange }: {
         onChange(fresh);
       }
       setItem("");
+      setAdding(false);
     } catch (caught) {
       setNotice(errorText(caught, lang, t(lang, "add")));
     } finally { setBusy(false); }
@@ -73,7 +76,8 @@ export function Wishlist({ lang, preview, session, manage, error, onChange }: {
       <Text style={[styles.body, { flex: 1 }]}>{wish.priority}. {wish.itemName}</Text>
       <Pressable onPress={() => void remove(wish.itemName)} accessibilityRole="button" accessibilityLabel={`${t(lang, "remove")}: ${wish.itemName}`} style={styles.removeButton}><Text style={styles.textButtonLabel}>{t(lang, "remove")}</Text></Pressable>
     </View>)}
-    {selected ? <Card style={styles.form}>
+    {selected && !adding ? <Pressable onPress={() => setAdding(true)} accessibilityRole="button" style={styles.addOpen}><Text style={styles.textButtonLabel}>+ {t(lang, "addItem")}</Text></Pressable> : null}
+    {selected && adding ? <Card style={styles.form}>
       <TextInput value={item} onChangeText={setItem} onSubmitEditing={() => void add()} returnKeyType="done" accessibilityLabel={t(lang, "itemPlaceholder")} placeholder={t(lang, "itemPlaceholder")} placeholderTextColor={colors.muted} style={styles.input} />
       <Text style={styles.label}>{t(lang, "priority")}</Text>
       <SegmentedTabs options={[1, 2, 3].map((value) => ({ value, label: String(value) }))} value={priority} onChange={setPriority} />
@@ -83,6 +87,7 @@ export function Wishlist({ lang, preview, session, manage, error, onChange }: {
 }
 
 const styles = StyleSheet.create({
+  addOpen: { minHeight: 44, justifyContent: "center", marginTop: 6 },
   intro: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 10, marginBottom: 8 },
   muted: { color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 4 },
   body: { color: colors.text, fontSize: 14, lineHeight: 20, marginTop: 4 },

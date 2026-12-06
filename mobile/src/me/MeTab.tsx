@@ -5,6 +5,7 @@ import { classLabel, specClassLabel, t } from "../i18n";
 import type { GuildState } from "../useGuild";
 import { Card, ClassName, EmptyState, Glyph, Screen, SignInCard, colors, shownName } from "../ui";
 import { common } from "../ui/common";
+import { useBack } from "../useBack";
 
 import { Language } from "../guild/SignIn";
 import { AlbumScreen } from "./AlbumScreen";
@@ -35,16 +36,18 @@ export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => 
   const [page, setPage] = useState<MeCharacter | null>(null);
   // 0.7.0: Help & FAQ, the privacy policy and Report a problem open over the Me tab (Settings).
   const [info, setInfo] = useState<Info | null>(null);
-  if (info === "privacy") return <PrivacyScreen lang={lang} onBack={() => setInfo(null)} />;
-  if (info === "help") return <HelpScreen lang={lang} onBack={() => setInfo(null)} />;
-  if (info === "feedback") return <FeedbackScreen lang={lang} origin={session?.apiOrigin ?? DEFAULT_WEB_ORIGIN} onBack={() => setInfo(null)} />;
+  // UX audit 6 Dec (finding 9): Settings is its own page behind one row, and its pages go back to it.
+  if (info === "privacy") return <PrivacyScreen lang={lang} onBack={() => setInfo("settings")} />;
+  if (info === "help") return <HelpScreen lang={lang} onBack={() => setInfo("settings")} />;
+  if (info === "feedback") return <FeedbackScreen lang={lang} origin={session?.apiOrigin ?? DEFAULT_WEB_ORIGIN} onBack={() => setInfo("settings")} />;
+  if (info === "settings") return <Screen><SettingsPage guild={guild} onOpen={setInfo} onBack={() => setInfo(null)} /></Screen>;
   const hub = snapshot?.hub ?? null;
   // Guilded Clash opens in place of the Me list (the bottom tabs stay). Sample guild and signed out: the local sample game.
   if (clash && clashParts) return <Screen><clashParts.ClashHome lang={lang} session={preview ? null : session} defaultClass={hub?.characters.find((c) => c.isMain)?.className ?? null} onBack={() => setClash(false)} /></Screen>;
   if (!guild.signedIn) return <Screen>
     <SignInCard lang={lang} onSignIn={onSignIn} />
     {clashParts ? <clashParts.ClashTeaser lang={lang} onOpen={() => setClash(true)} /> : null}
-    <Settings guild={guild} onOpen={setInfo} />
+    <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
   </Screen>;
   if (page && session && !preview) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={session.apiOrigin} name={page.name} className={page.className} level={page.level} onBack={() => setPage(null)} /></Screen>;
   const characters = hub?.characters ?? [];
@@ -74,13 +77,31 @@ export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => 
           onChange={(next) => guild.setSnapshot((current) => current ? { ...current, manage: next } : current)} />
         <Text style={common.muted}>{t(lang, "mapShareHere")}</Text>
       </> : null}
-      <Settings guild={guild} onOpen={setInfo} />
+      <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
       <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{preview ? t(lang, "closeSample") : t(lang, "signOut")}</Text></Pressable>
     </Screen>
   </KeyboardAvoidingView>;
 }
 
-type Info = "privacy" | "help" | "feedback";
+type Info = "privacy" | "help" | "feedback" | "settings";
+
+/** The one Settings row on the Me list. */
+function SettingsRow({ lang, onOpen }: { lang: GuildState["lang"]; onOpen: () => void }) {
+  return <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t(lang, "settings")} style={[common.textButton, linkRow, settingRow, { marginTop: 18 }]}>
+    <Text style={common.textButtonLabel}>{t(lang, "settings")}</Text><Glyph name="next" />
+  </Pressable>;
+}
+
+/** Settings on its own page: language, help, privacy, report, rate, share, ad choices, Delete my data. Android Back returns to Me. */
+function SettingsPage({ guild, onOpen, onBack }: { guild: GuildState; onOpen: (info: Info) => void; onBack: () => void }) {
+  useBack(true, onBack);
+  return <>
+    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t(guild.lang, "back")} style={[common.textButton, linkRow]}>
+      <Glyph name="back" /><Text style={common.textButtonLabel}>{t(guild.lang, "back")}</Text>
+    </Pressable>
+    <Settings guild={guild} onOpen={onOpen} />
+  </>;
+}
 
 function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) => void }) {
   const lang = guild.lang;

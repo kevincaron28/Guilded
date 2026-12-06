@@ -1761,3 +1761,4 @@ FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le s
 FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."
 FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
 -- (9.5.16) This character left the guild (Core.lua noteGuildLeft).
+-- (9.5.16) Restore box: the paste is collected outside the edit box and read over several frames (Backup.lua).

@@ -51,6 +51,45 @@ ns.backup = module
 module.maxChars = MAX_CHARS -- (a field so a test need not build four million characters)
 
 -- ---------------------------------------------------------------------
+-- Work spread over frames
+-- (6 Dec 2026, seen in game) A 1.6 MB code pasted into /guilded restore froze WoW Forever until the client was killed: the
+-- edit box held the whole paste, and the checksum, base64 and parse of it ran in one frame. Now the box keeps only what it
+-- shows (the paste is collected character by character, see ensureFrame), and reading a code runs in a coroutine that
+-- yields to the game every few milliseconds. Outside a coroutine (tests, small codes) the same functions run straight through.
+-- ---------------------------------------------------------------------
+local FRAME_BUDGET_MS = 8
+local asyncOn, sliceStart = false, 0
+local function clock() return debugprofilestop and debugprofilestop() or (os and os.clock and os.clock() * 1000) or 0 end
+-- Gives the frame back to the game when this slice of work has used its budget (only inside module.runAsync).
+local function tick()
+  if asyncOn and clock() - sliceStart >= FRAME_BUDGET_MS then coroutine.yield() end
+end
+module.tick = tick
+-- Runs fn() over several frames; done(result, err) is called once at the end. One job at a time.
+function module.runAsync(fn, done)
+  if module.busy then return false end
+  module.busy = true
+  local co = coroutine.create(fn)
+  local function finish(a, b)
+    module.busy = false
+    done(a, b)
+  end
+  local step
+  step = function()
+    while true do
+      asyncOn, sliceStart = true, clock()
+      local ok, a, b = coroutine.resume(co)
+      asyncOn = false
+      if not ok then return finish(nil, L("The backup could not be read: ") .. tostring(a)) end
+      if coroutine.status(co) == "dead" then return finish(a, b) end
+      if C_Timer and C_Timer.After then return C_Timer.After(0, step) end
+    end
+  end
+  step()
+  return true
+end
+
+-- ---------------------------------------------------------------------
 -- base64 (RFC 4648)
 -- ---------------------------------------------------------------------
 
@@ -172,7 +211,8 @@ local function decode(text)
   end
   readValue = function(depth)
     nodes = nodes + 1
-    if nodes > 500000 then fail("too much data") end
+    if nodes > 2000000 then fail("too much data") end
+    if nodes % 512 == 0 then tick() end
     skip()
     local c = string.sub(text, pos, pos)
     if c == '"' then return readString()
@@ -199,7 +239,10 @@ module.decode = decode
 
 local function checksum(text)
   local h = 5381
-  for i = 1, #text do h = (h * 33 + string.byte(text, i)) % 4294967296 end
+  for i = 1, #text do
+    h = (h * 33 + string.byte(text, i)) % 4294967296
+    if i % 16384 == 0 then tick() end
+  end
   -- Hex by hand: string.format("%x") is picky about large numbers on some Lua builds.
   local hex = ""
   for _ = 1, 8 do
@@ -236,6 +279,20 @@ function module.build()
   return code
 end
 
+-- base64 in slices (a multiple of 4 characters), so a long code yields between them.
+local B64_SLICE = 65536
+local function decodeBody(body)
+  if #body % 4 ~= 0 then return nil end
+  local parts = {}
+  for i = 1, #body, B64_SLICE do
+    local part = b64decode(string.sub(body, i, i + B64_SLICE - 1))
+    if not part then return nil end
+    parts[#parts + 1] = part
+    tick()
+  end
+  return table.concat(parts)
+end
+
 -- Reads and checks a code without changing anything.
 function module.inspect(code)
   local db = activeDb()
@@ -244,10 +301,12 @@ function module.inspect(code)
   if #code > module.maxChars then return nil, "That is too large to be a backup." end
   local sum, body = string.match(code, "^" .. FORMAT .. ":(%x+):(.+)$")
   if not sum then return nil, "That is not a Guilded backup code (it should start with " .. FORMAT .. ":)." end
-  local payload = b64decode(body)
+  local payload = decodeBody(body)
   if not payload then return nil, "The backup code is damaged (bad characters). Copy the whole code again." end
   if checksum(payload) ~= sum then return nil, "The backup code is damaged (checksum does not match). Copy the whole code again." end
-  local ok, parsed = pcall(decode, payload)
+  -- (Lua 5.1 cannot yield through pcall: inside runAsync a parse error ends the coroutine and runAsync reports it.)
+  local ok, parsed
+  if asyncOn then ok, parsed = true, decode(payload) else ok, parsed = pcall(decode, payload) end
   if not ok or type(parsed) ~= "table" or type(parsed.data) ~= "table" then return nil, "The backup could not be read: " .. tostring(parsed) end
   -- Realm aliases require an explicit local mapping on Forever. Same names
   -- are not evidence that two guilds or editions share a ledger.
@@ -279,8 +338,9 @@ end
 
 -- Replaces the guild's saved data with the backup. The data that was there
 -- is kept once, so /guilded restore undo can put it back.
-function module.restore(code)
-  local info, err = module.inspect(code)
+function module.restore(code, checked)
+  local info, err = checked, nil
+  if not info then info, err = module.inspect(code) end
   if not info then return nil, err end
   local db = activeDb()
   local before = {}
@@ -353,6 +413,31 @@ local function ensureFrame()
   box:SetFontObject(ChatFontNormal or GameFontNormal)
   box:SetScript("OnEscapePressed", function() frame:Hide() end)
   frame.box = box
+  -- Restore box: a paste reaches OnChar one character at a time. The characters are kept in a table and the box itself is
+  -- limited to a few bytes, so the game's edit box never lays out a megabyte of text (that froze the client). Everything
+  -- that arrives in one frame is one paste; the next frame puts it together and the box shows only its size.
+  local pasteParts, pasteCount, pasteAt = {}, 0, nil
+  local function pasteDone(self)
+    self:SetScript("OnUpdate", nil)
+    pasteAt = nil
+    frame.pasted = string.gsub(table.concat(pasteParts), "%s", "")
+    pasteParts, pasteCount = {}, 0
+    previewed = nil
+    self:SetText("")
+    frame.note:SetText(string.format(L("Pasted: %d characters. Press Restore."), #frame.pasted))
+  end
+  box:SetScript("OnChar", function(self, char)
+    if not frame.collecting then return end
+    local now = GetTime and GetTime() or 0
+    if pasteAt ~= now then
+      pasteParts, pasteCount, pasteAt = {}, 0, now
+      self:SetScript("OnUpdate", pasteDone)
+    end
+    pasteCount = pasteCount + 1
+    pasteParts[pasteCount] = char
+  end)
+  frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  frame.note:SetPoint("TOP", box, "BOTTOM", 0, -6)
   local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   close:SetSize(90, 22)
   close:SetPoint("BOTTOMRIGHT", -12, 10)
@@ -363,26 +448,31 @@ local function ensureFrame()
   restore:SetPoint("BOTTOMLEFT", 12, 10)
   restore:SetText(L("Restore"))
   restore:SetScript("OnClick", function()
-    local code = frame.box:GetText() or ""
-    local info, err = module.inspect(code)
-    if not info then ns.message(err) return end
+    local code = frame.pasted or frame.box:GetText() or ""
+    if module.busy then ns.message(L("Still reading the backup code, please wait.")) return end
     local scope = (activeDb().guildKey or "") .. "|" .. ns.util.gameEdition()
-    if not previewed or previewed.code ~= code or previewed.scope ~= scope then
-      previewed = { code = code, scope = scope }
+    if previewed and previewed.code == code and previewed.scope == scope then
+      local checked = previewed.info
+      previewed = nil
+      local done, problem = module.restore(code, checked)
+      if done then
+        ns.message(L("Backup restored. /reload now so everything uses it. The old data is kept for 7 days for /guilded restore undo (/guilded restore forget removes it now)."))
+        frame:Hide()
+      else
+        ns.message(problem)
+      end
+      return
+    end
+    frame.note:SetText(L("Reading the backup code..."))
+    module.runAsync(function() return module.inspect(code) end, function(info, err)
+      frame.note:SetText("")
+      if not info then ns.message(err) return end
+      previewed = { code = code, scope = scope, info = info }
       ns.message(string.format(L("Backup from %s by %s: %d raid(s), %d ledger entries, %d known members. Press Restore again to replace your saved data (undo: /guilded restore undo)."),
         info.parsed.at ~= "" and info.parsed.at or "?", info.parsed.by ~= "" and info.parsed.by or "?", info.raids, info.ledger, info.members))
       local text = "Local guild: %d core(s), %d roster entries. Restore replaces this PC's copy; it does not merge officers' records."
       ns.message(string.format(ns.L and ns.L(text) or text, info.cores, info.coreMembers))
-      return
-    end
-    previewed = nil
-    local done, problem = module.restore(code)
-    if done then
-      ns.message(L("Backup restored. /reload now so everything uses it. The old data is kept for 7 days for /guilded restore undo (/guilded restore forget removes it now)."))
-      frame:Hide()
-    else
-      ns.message(problem)
-    end
+    end)
   end)
   frame.restore = restore
   return frame
@@ -391,7 +481,12 @@ end
 local function openBox(title, text, showRestore)
   local f = ensureFrame()
   f.title:SetText(title)
+  -- The restore box collects pastes itself (OnChar) and holds only a few bytes; the backup box shows the whole code.
+  f.collecting = showRestore and true or false
+  f.pasted = nil
+  if f.box.SetMaxBytes then f.box:SetMaxBytes(showRestore and 64 or 0) end
   f.box:SetText(text or "")
+  f.note:SetText(showRestore and L("Paste the code (Ctrl+V); only its size is shown here.") or "")
   if showRestore then f.restore:Show() else f.restore:Hide() end
   previewed = nil
   f:Show()

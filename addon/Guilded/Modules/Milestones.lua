@@ -172,7 +172,39 @@ end
 -- while mining). The automatic guild welcome was removed in 9.2 for the same refusal. So a reached milestone waits in a small
 -- Share bar (never shown in combat), and the line is sent inside the click, the one moment the game accepts it.
 local MAX_WAITING = 5
+-- (6 Dec 2026, seen in game) The waiting lines lived only in memory, so a /reload or a logout emptied the queue and the Share
+-- bar never came back. They are now kept on the character (`waiting`) and offered again after a reload, for at most this long.
+local WAITING_KEEP_SECONDS = 3 * 86400
 local bar
+-- Writes the waiting lines to the character's saved record (plain fields only), so they survive a /reload.
+local function saveQueue()
+  local c = current()
+  if not c then return end
+  local list = {}
+  for _, item in ipairs(queue) do
+    local copy = {}
+    for k, v in pairs(item) do
+      local t = type(v)
+      if type(k) == "string" and (t == "string" or t == "number" or t == "boolean") then copy[k] = v end
+    end
+    list[#list + 1] = copy
+  end
+  c.waiting = list[1] and list or nil
+end
+-- After a /reload or a login: the lines saved by saveQueue come back (newest MAX_WAITING, none older than WAITING_KEEP_SECONDS).
+function ms.restoreWaiting()
+  local c = current()
+  if not c or queue[1] or type(c.waiting) ~= "table" then return false end
+  local now = epoch()
+  for _, item in ipairs(c.waiting) do
+    if type(item) == "table" and type(item.kind) == "string" and (tonumber(item.queuedAt) or now) > now - WAITING_KEEP_SECONDS then
+      queue[#queue + 1] = item
+    end
+  end
+  while #queue > MAX_WAITING do table.remove(queue, 1) end
+  if not queue[1] then c.waiting = nil end
+  return queue[1] ~= nil
+end
 local function nextText()
   local c = current()
   while queue[1] do
@@ -217,6 +249,8 @@ local function ensureBar()
       if s and ok and (relativeTo == nil or relativeTo == UIParent) and type(point) == "string" and tonumber(x) and tonumber(y) then
         s.shareBarPos = { point = point, relPoint = relPoint or point, x = x, y = y }
       end
+      -- Our saved spot is the only one: the game's own layout cache would move the named bar again after a reload.
+      if self.SetUserPlaced then pcall(self.SetUserPlaced, self, false) end
     end)
   end
   if bar.SetBackdrop then
@@ -252,6 +286,7 @@ local offerTimer = false
 function ms.offer()
   if queue[1] and stale(queue[1]) then queue = {} end
   local text = nextText()
+  saveQueue()
   if not text then
     if bar then bar.text = nil; bar:Hide() end
     return false
@@ -325,6 +360,7 @@ function ms.reach(id, ref, item, silent)
     if (c.log[i].kind == "ach") == isAch then table.remove(c.log, i); over = over - 1 else i = i + 1 end
   end
   if not silent and c.settings.enabled ~= false and not ms.guildOff() and kindOn(c, item.kind) and c.baselined then
+    item.queuedAt = item.queuedAt or epoch()
     queue[#queue + 1] = item
     -- Only the newest few wait; an older one that was never shared is dropped (it stays recorded).
     while #queue > MAX_WAITING do table.remove(queue, 1) end
@@ -674,6 +710,8 @@ frame:SetScript("OnEvent", function(_, event, a, b, c, d)
       end
       ms.checkHonorableKills()
       ms.scheduleGold()
+      -- Lines that were waiting before a /reload or a logout come back in the Share bar.
+      if ms.restoreWaiting() then ms.offer() end
       -- An officer's guild-wide switch is repeated at login so members who were offline get it too.
       local r = root()
       if r and r.guild and r.guild.off and ns.isOfficer and ns.isOfficer() and C_Timer and C_Timer.After then

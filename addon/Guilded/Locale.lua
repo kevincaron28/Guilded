@@ -3899,6 +3899,11 @@ local DE = {
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Deine Dungeonl\195\164ufe k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Ranglisten z\195\164hlen: tippe /gdungeons companion.",
   ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Deine Duelle k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Duellranglisten z\195\164hlen: tippe /gduels companion.",
   ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "So bekommst du den kostenlosen Guild Sync Companion, der deine Dungeonl\195\164ufe an die Guilded-Ranglisten sendet.",
+  ["The backup could not be read: "] = "Die Sicherung konnte nicht gelesen werden: ",
+  ["Pasted: %d characters. Press Restore."] = "Eingef\195\188gt: %d Zeichen. Dr\195\188cke Wiederherstellen.",
+  ["Still reading the backup code, please wait."] = "Der Sicherungscode wird noch gelesen, bitte warte kurz.",
+  ["Reading the backup code..."] = "Sicherungscode wird gelesen...",
+  ["Paste the code (Ctrl+V); only its size is shown here."] = "F\195\188ge den Code ein (Strg+V); hier wird nur seine L\195\164nge angezeigt.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -6527,6 +6532,11 @@ local ES = {
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tus mazmorras pueden contar en las clasificaciones de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gdungeons companion.",
   ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tus duelos pueden contar en las clasificaciones de duelos de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gduels companion.",
   ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "C\195\179mo conseguir el Guild Sync Companion gratuito, que env\195\173a tus mazmorras a las clasificaciones de Guilded.",
+  ["The backup could not be read: "] = "No se pudo leer la copia: ",
+  ["Pasted: %d characters. Press Restore."] = "Pegado: %d caracteres. Pulsa Restaurar.",
+  ["Still reading the backup code, please wait."] = "Todav\195\173a se est\195\161 leyendo el c\195\179digo de copia, espera un momento.",
+  ["Reading the backup code..."] = "Leyendo el c\195\179digo de copia...",
+  ["Paste the code (Ctrl+V); only its size is shown here."] = "Pega el c\195\179digo (Ctrl+V); aqu\195\173 solo se muestra su tama\195\177o.",
 }
 -- END ES
 
@@ -8085,3 +8095,9 @@ FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Co
 FR["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "Comment obtenir le Guild Sync Companion gratuit, qui envoie tes donjons aux classements Guilded."
 -- (9.5.16) This character left the guild (Core.lua noteGuildLeft).
 FR["You are no longer in %s: Guilded marked %s as out of the guild."] = "Tu ne fais plus partie de %s : Guilded a not\195\169 que %s a quitt\195\169 la guilde."
+-- (9.5.16) Restore box: the paste is collected outside the edit box and read over several frames (Backup.lua).
+FR["The backup could not be read: "] = "La sauvegarde n'a pas pu \195\170tre lue : "
+FR["Pasted: %d characters. Press Restore."] = "Coll\195\169 : %d caract\195\168res. Appuie sur Restaurer."
+FR["Still reading the backup code, please wait."] = "Lecture du code de sauvegarde en cours, patiente un peu."
+FR["Reading the backup code..."] = "Lecture du code de sauvegarde..."
+FR["Paste the code (Ctrl+V); only its size is shown here."] = "Colle le code (Ctrl+V) ; seule sa taille s'affiche ici."

@@ -87,4 +87,41 @@ describe("milestone lines go to guild chat only from the Share click", () => {
     expect(source.split("pcall(send, text").length - 1).toBe(1);
     expect(source).not.toContain("function ms.pump");
   });
+
+  // 6 Dec 2026, seen in game (Highpriest Cheech): the bar was dragged, then after /reload it did not come back at all, because
+  // the waiting lines lived only in memory. They are now kept on the character and offered again, at the saved spot.
+  it("a waiting line and the dragged spot survive a /reload", () => {
+    setup();
+    s!.run(`SETTINGS = {}; NS.getSettings = function() return SETTINGS end`);
+    s!.run(`SKILL = 150; fire_event("SKILL_LINES_CHANGED")`);
+    expect(s!.run(`return tostring(NS.milestones.waiting())`)).toBe("1");
+    // The player drags the bar: its spot is saved, and the game's own layout cache is told to keep out.
+    s!.run(`local b = NS.milestones.bar()
+      b.GetPoint = function() return "TOPLEFT", nil, "TOPLEFT", 120, -80 end
+      b.SetUserPlaced = function(self, v) USER_PLACED = v end
+      b.scripts.OnDragStop(b)`);
+    expect(s!.run(`return SETTINGS.shareBarPos.point .. ":" .. SETTINGS.shareBarPos.x .. ":" .. SETTINGS.shareBarPos.y .. ":" .. tostring(USER_PLACED)`)).toBe("TOPLEFT:120:-80:false");
+    // /reload: the module starts again with only the saved data, then the world loads.
+    s!.run(`FRAMES = {}; ORIGINAL_CREATE = CreateFrame
+      CreateFrame = function(...) local f = ORIGINAL_CREATE(...); f.SetPoint = function(self, ...) local p = rawget(self, "points") or {}; rawset(self, "points", p); p[#p + 1] = { ... } end; return f end`);
+    s!.load("Modules/Milestones.lua");
+    expect(s!.run(`return tostring(NS.milestones.waiting())`)).toBe("0");
+    s!.run(`fire_event("PLAYER_ENTERING_WORLD")`);
+    expect(s!.run(`return tostring(NS.milestones.waiting())`)).toBe("1");
+    expect(s!.run(`return tostring(rawget(NS.milestones.bar(), "text"))`)).toBe("Kev reached skill 150 in Mining!");
+    // (The harness's font strings are the bar itself, so the bar's own anchor is the first one set.)
+    expect(s!.run(`local p = rawget(NS.milestones.bar(), "points")[1]; return p[1] .. ":" .. p[3] .. ":" .. p[4] .. ":" .. p[5]`)).toBe("TOPLEFT:TOPLEFT:120:-80");
+    // Shared: nothing waits any more, after the next reload either.
+    click();
+    expect(s!.run(`return tostring(DB.milestones.chars["Kev-Realm"].waiting)`)).toBe("nil");
+  });
+
+  it("a waiting line older than three days is not offered again after a reload", () => {
+    setup();
+    s!.run(`SKILL = 150; fire_event("SKILL_LINES_CHANGED")`);
+    s!.run(`FRAMES = {}; CLOCK = CLOCK + 4 * 86400`);
+    s!.load("Modules/Milestones.lua");
+    s!.run(`fire_event("PLAYER_ENTERING_WORLD")`);
+    expect(s!.run(`return tostring(NS.milestones.waiting())`)).toBe("0");
+  });
 });

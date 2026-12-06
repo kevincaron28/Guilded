@@ -1,10 +1,10 @@
 import { createRequire } from "node:module";
-import { generateKeyPairSync, createHash } from "node:crypto";
+import { generateKeyPairSync, createHash, type KeyObject } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { insideRepo, sign, verify } from "../scripts/release-sign.mjs";
+import { insideRepo, sign, unlistedAddonVersions, verify } from "../scripts/release-sign.mjs";
 
 // Signed releases (companion-app/release-signature.cjs, scripts/release-sign.mjs, 9.5.12).
 const require = createRequire(import.meta.url);
@@ -132,6 +132,79 @@ describe("the addon install", () => {
     // The zip itself is not a real zip: the install stops at reading it, after the checksum matched and the copy was made.
     await expect(installer.installAddon({ addon, companionVersion: "9.6.0", fetchImpl, beforeInstall: async () => { order.push("backup"); }, signature: { keys, require: true } })).rejects.toThrow(/not a zip/);
     expect(order).toEqual(["backup", "download"]);
+  });
+});
+
+// Enforcement on, end to end: signed feed -> checked download -> staged installer -> install decision; and the addon install.
+describe("signatures required, end to end", () => {
+  const installerBytes = Buffer.from("installer 9.6.0 bytes");
+  const installerSha = createHash("sha256").update(installerBytes).digest("hex");
+
+  /** A one-file stored zip holding Guilded/Guilded.toc. */
+  function addonZip() {
+    const name = Buffer.from("Guilded/Guilded.toc"), data = Buffer.from("## Version: 9.6.0\n");
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt32LE(data.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(name.length, 28);
+    const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 10); end.writeUInt32LE(local.length + name.length + data.length, 16);
+    return Buffer.concat([local, name, data, central, name, end]);
+  }
+  function signedFeed(privateKey: KeyObject, zipBytes: Buffer) {
+    const block = {
+      companionDirect: { version: "9.6.0", size: installerBytes.length, sha256: installerSha },
+      addonZips: { "Guilded-v9.6.0-forever.zip": createHash("sha256").update(zipBytes).digest("hex") }
+    };
+    return { guilded: { ...block, signature: signature.signRelease(block, privateKey) } };
+  }
+
+  it("downloads and installs a signed installer, and drops one staged without a signature", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "guilded-signed-"));
+    try {
+      const { privateKey, keys } = keyPair();
+      const feedBody = signedFeed(privateKey, addonZip());
+      const found = await updates.fetchLatestRelease(async () => response(feedBody), () => {}, { keys, require: true });
+      expect(found).toMatchObject({ signature: "valid", signatureRequired: true, installer: { sha256: installerSha } });
+      const decision = updates.decideAutoUpdate({ store: false, packaged: true, platform: "win32", enabled: true, current: "9.5.0", latest: found, pending: undefined });
+      expect(decision).toMatchObject({ action: "download", update: { signature: "valid" } });
+      const target = join(dir, decision.update.installer.name);
+      await updates.downloadInstaller(decision.update.installer, target, { fetchImpl: async () => ({ ok: true, status: 200, headers: { get: () => null }, body: [installerBytes] }) });
+      const pending = { version: "9.6.0", file: target, sha256: installerSha, attempts: 0 };
+      expect(updates.inspectPending({ pending: { ...pending, signed: true }, current: "9.5.0", directory: dir, requireSigned: true })).toMatchObject({ action: "install" });
+      expect(updates.inspectPending({ pending, current: "9.5.0", directory: dir, requireSigned: true })).toEqual({ action: "clear", reason: "unsigned" });
+      expect(updates.signatureRequired(found)).toBe(true);
+      expect(updates.signatureRequired(null)).toBe(false);
+      // Enforcement off: the same download installs as before.
+      expect(updates.inspectPending({ pending, current: "9.5.0", directory: dir })).toMatchObject({ action: "install" });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("installs a signed addon zip, refuses other bytes, and says why an unlisted version is refused", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "guilded-signed-addon-"));
+    try {
+      const { privateKey, keys } = keyPair();
+      const zipBytes = addonZip();
+      const feedBody = signedFeed(privateKey, zipBytes);
+      const folder = join(dir, "Interface", "AddOns", "Guilded");
+      const addon = { folder, expected: "forever", status: "not-installed", extras: [] };
+      const fetchWith = (served: Buffer) => async (url: string) => (String(url).endsWith("releases.json") ? response(feedBody)
+        : { ok: true, status: 200, headers: { get: () => null }, arrayBuffer: async () => served });
+      await expect(installer.installAddon({ addon, companionVersion: "9.6.0", fetchImpl: fetchWith(Buffer.from("tampered")), signature: { keys, require: true } })).rejects.toThrow(/did not match the release checksum/);
+      const result = await installer.installAddon({ addon, companionVersion: "9.6.0", fetchImpl: fetchWith(zipBytes), signature: { keys, require: true } });
+      expect(result.version).toBe("9.6.0");
+      expect(readFileSync(join(folder, "Guilded.toc"), "utf8")).toContain("9.6.0");
+      await expect(installer.installAddon({ addon, companionVersion: "9.5.0", fetchImpl: fetchWith(zipBytes), signature: { keys, require: true } })).rejects.toThrow(/no addon for version 9\.5\.0/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("warns when a version members may still run has no listed addon zip", () => {
+    const listed = { companionDirect: { version: "9.6.0" }, addonZips: { "Guilded-v9.6.0-forever.zip": "a" } };
+    expect(unlistedAddonVersions(listed)).toEqual([]);
+    expect(unlistedAddonVersions({ ...listed, microsoftStore: { version: "9.5.9" } })).toEqual(["9.5.9"]);
+  });
+
+  it("keeps the build switch off", () => {
+    expect(releaseKeys.REQUIRE_RELEASE_SIGNATURE).toBe(false);
+    expect(signature.buildRequiresSignature()).toBe(false);
+    expect(signature.buildRequiresSignature({ keys: releaseKeys.RELEASE_PUBLIC_KEYS, require: true })).toBe(true);
   });
 });
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## 9.6.0 — 6 December 2026
+
+Signed releases required, a scrolling To invite window and Guilded in the game's own windows. Release notes: docs/V9_6_0_RELEASE_NOTES.md. In-game checks: docs/V9_6_0_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- Guilded tab on the guild and Social windows, "Guilded:" lines in a player's menu, a gear check button, Guild crafters and Share my recipes under the profession windows (#1416, #1424); the guild tab docks under WoW Forever's Preferred play tab (#1463).
+- The officer To invite window scrolls through every waiting name: a search box, the mouse wheel and the scrollbar, a fixed set of rows, a height that fits the screen (#1467).
+- Guilded Dungeons and Guilded Duels: the companion guide in game and the duel challenge for a Duels-only PC (#1415).
+
+Companion:
+- Releases must be signed with the owner key 78a54941ce4398df; the signed list covers the Guilded, Guilded Dungeons and Guilded Duels zips and GitHub's unsigned checksums are no longer used (#1447).
+- A Dungeons-only PC with no sign-in gets its public score and its own runs on the public boards (#1417); first run never waits on a sign-in (#1426); the typed sign-in code is deprecated (#1454); cleanup (#1452).
+- Ready but switched off: delta installer downloads (#1455), backup pruning (#1450), saved-file parsing on a worker thread (#1449), faster rollback (#1448).
+
+Bot, website and phone (already live): raid templates and temporary raid roles (#1456), officer panel (#1457), Discord onboarding (#1459), character transfer (#1460), companion API modules (#1458), compat guard at every depth (#1451), deploy auto-rollback switch (#1453), data-growth limits (#1421), board polish (#1420), bot hardening (#1418), site fixes (#1419, #1425, #1464), Ko-fi supporters (#1440), phone app up to 0.9.0 (#1422, #1432-#1446, #1462).
+
 ## 9.5.14 — 5 December 2026
 
 French in "tu" and lighter standalone addons. In-game checks: docs/V9_5_14_RELEASE_ACCEPTANCE.md.

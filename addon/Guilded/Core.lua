@@ -2856,6 +2856,19 @@ function ns.onGuildSystemMessage(text)
   local kind
   local quit, kicked = systemPattern(rawget(_G, "ERR_GUILD_QUIT_S")), systemPattern(rawget(_G, "ERR_GUILD_REMOVE_SELF"))
   if quit and string.find(text, quit) then kind = "quit" elseif kicked and string.find(text, kicked) then kind = "remove" end
+  -- (9.6.1) WoW Forever words this character's own /gquit with the line everyone sees, "<name> has left the guild."
+  -- (ERR_GUILD_LEAVE_S), not "You are no longer a member of %s.": seen in game on 6 December 2026, so the quit never reached
+  -- the guild log. The same line about someone else is not this character's leave.
+  if not kind then
+    local leave = rawget(_G, "ERR_GUILD_LEAVE_S")
+    if type(leave) == "string" and string.find(leave, "%s", 1, true) then
+      local escaped = string.gsub(leave, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+      local who = string.match(text, "^" .. string.gsub(escaped, "%%%%s", "(.+)") .. "$")
+      local me = playerName()
+      local bare = ns.util and ns.util.bareName or function(n) return n end
+      if who and me ~= "Unknown" and (who == me or bare(who) == bare(me)) then kind = "quit" end
+    end
+  end
   if not kind then return nil end
   leftHint = kind
   checkGuildLeftSoon(LEFT_AFTER_MESSAGE_SECONDS)

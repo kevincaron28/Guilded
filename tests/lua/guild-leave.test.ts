@@ -69,6 +69,18 @@ describe("leaving the guild", () => {
     expect(s.chat().join("\n")).not.toContain("no longer in");
   });
 
+  it("/gquit on WoW Forever: the game's line is \"<name> has left the guild.\", and the quit still reaches the guild log", () => {
+    const s = inGuild();
+    s.run(`ERR_GUILD_QUIT_S = "You are no longer a member of %s."; ERR_GUILD_LEAVE_S = "%s has left the guild."; TIMERS = {}
+      fire_event("CHAT_MSG_SYSTEM", "Ann has left the guild.")`);
+    s.run("RUN_TIMERS()");
+    expect(log(s)).not.toContain("quit:Ann"); // someone else's leave is not this character's
+    s.run(`IN_GUILD = false; fire_event("CHAT_MSG_SYSTEM", "Tester has left the guild."); fire_event("PLAYER_GUILD_UPDATE", "player"); RUN_TIMERS()`);
+    expect(state(s)).toBe("false|false|0");
+    expect(events(s)).toBe("leave:Tester");
+    expect(log(s)).toContain("quit:Tester");
+  });
+
   it("removed while offline: noticed at the next login, a leave but no guessed quit in the guild log", () => {
     const s = inGuild();
     s.run(`TIMERS = {}; IN_GUILD = false; fire_event("PLAYER_ENTERING_WORLD"); RUN_TIMERS()`);

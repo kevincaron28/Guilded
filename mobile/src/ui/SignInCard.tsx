@@ -16,7 +16,9 @@ export function SignInCard({ lang, onSignIn }: { lang: Lang; onSignIn: () => voi
 }
 
 const styles = StyleSheet.create({
-  hero: { width: "100%", aspectRatio: 2, borderRadius: 8, marginBottom: 10 },
+  // A fixed height: with only width and aspectRatio the picture kept its own 540 px height on the web build and pushed the
+  // button below the fold (UX audit 6 Dec). 140 keeps the door, the title and the button on one phone screen.
+  hero: { width: "100%", height: 140, borderRadius: 8, marginBottom: 10, resizeMode: "cover" },
   title: { color: colors.text, fontSize: 20, fontWeight: "700" },
   body: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   button: { backgroundColor: colors.gold, borderRadius: 8, minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, marginTop: 4 },

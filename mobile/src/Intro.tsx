@@ -22,7 +22,7 @@ const ICONS = {
 const words = {
   tabsTitle: { en: "Five tabs", fr: "Cinq onglets" },
   tabsBody: { en: "Everything is one tap away at the bottom of the screen.", fr: "Tout est à un toucher, en bas de l'écran." },
-  guild: { en: "Guild: roster, activity, crafting, map and raid sign-up", fr: "Guilde : membres, activité, artisanat, carte et inscription aux raids" },
+  guild: { en: "Guild: raid sign-up, loot reserves, map, crafting and activity", fr: "Guilde : inscription aux raids, réserves de butin, carte, artisanat et activité" },
   stats: { en: "Stats: dungeon, duel and raid leaderboards", fr: "Stats : classements des donjons, des duels et des raids" },
   me: { en: "Me: your characters, badges, help and settings", fr: "Moi : tes personnages, tes badges, l'aide et les réglages" },
   alerts: { en: "Alerts: raid reminders and push alerts", fr: "Alertes : rappels de raid et alertes push" },

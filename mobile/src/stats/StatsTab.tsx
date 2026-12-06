@@ -93,16 +93,19 @@ export function StatsTab({ origin, lang }: { origin: string; lang: Lang }) {
   const summary = useSummary(origin, lang);
   // Android Back from Duels returns to Dungeons.
   useBack(section !== "dungeons", () => setSection("dungeons"));
-  const picker = <View style={styles.sections}><SegmentedTabs options={(["dungeons", "duels", "raids"] as const).map((value) => ({ value, label: w(value, lang) }))} value={section} onChange={setSection} /></View>;
-  if (section === "duels") return <View style={styles.fill}><View style={styles.pickerBar}>{picker}</View><DuelsBoard origin={origin} lang={lang} /></View>;
-  if (section === "raids") return <View style={styles.fill}><View style={styles.pickerBar}>{picker}</View><RaidsBoard origin={origin} lang={lang} /></View>;
-  return <PublicBoards origin={origin} lang={lang} header={<><SummaryCard origin={origin} lang={lang} feed={summary} />{picker}</>} onPull={summary.reload} />;
+  // UX audit 6 Dec: the picker stays at the top of every section (it sat under the weekly card on Dungeons and jumped to the top on the others).
+  const picker = <View style={styles.pickerBar}><SegmentedTabs fill options={(["dungeons", "duels", "raids"] as const).map((value) => ({ value, label: w(value, lang) }))} value={section} onChange={setSection} /></View>;
+  return <View style={styles.fill}>
+    {picker}
+    {section === "duels" ? <DuelsBoard origin={origin} lang={lang} />
+      : section === "raids" ? <RaidsBoard origin={origin} lang={lang} />
+      : <PublicBoards origin={origin} lang={lang} header={<SummaryCard origin={origin} lang={lang} feed={summary} />} onPull={summary.reload} />}
+  </View>;
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  pickerBar: { paddingHorizontal: 24, paddingTop: 16 },
-  sections: { marginVertical: 8 },
+  pickerBar: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 4 },
   card: { marginBottom: 8 },
   boardCard: { gap: 0 },
   content: { padding: 24, paddingBottom: 30 },

@@ -16,16 +16,20 @@ import { SignInAgain } from "./SignInAgain";
 
 type Section = "roster" | "activity" | "crafting" | "map" | "raids";
 
-/** Guild tab: Roster (characters, reserves) | Activity | Crafting (0.6.0) | Map | Raids. Signed out, it is the sign-in screen. */
+/**
+ * Guild tab: Raids | Loot (reserves, then my characters and raid teams) | Map | Crafting | Activity. Signed out, it is the sign-in screen.
+ * UX audit (6 December 2026, docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md): it opens on Raids, the part a raider needs on raid night;
+ * my characters alone duplicated the Me tab, so they moved under the reserves. The five parts sit on one line.
+ */
 export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string } | null }) {
-  const [section, setSection] = useState<Section>(focus?.part ?? "roster");
+  const [section, setSection] = useState<Section>(focus?.part ?? "raids");
   // The raid a tapped push named: shown first on the Raids part until another part is opened.
   const [focusRaid, setFocusRaid] = useState<string | null>(focus?.raidId ?? null);
   // An app link or a tapped reminder opens a given part (Raids for a raid reminder).
   useEffect(() => { if (focus) { setSection(focus.part); setFocusRaid(focus.raidId ?? null); } }, [focus]);
   const pick = (next: Section) => { setSection(next); if (next !== "raids") setFocusRaid(null); };
-  // Android Back from Map or Raids returns to the Roster before it leaves the tab.
-  useBack(section !== "roster", () => setSection("roster"));
+  // Android Back from another part returns to Raids before it leaves the tab.
+  useBack(section !== "raids", () => pick("raids"));
   const { lang, session, preview, snapshot } = guild;
 
   if (!session && !preview) {
@@ -51,13 +55,13 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       <Text style={common.muted}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ")}</Text>
     </View>
     {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
-    <SegmentedTabs options={(["roster", "activity", "crafting", "map", "raids"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
+    <SegmentedTabs fill options={(["raids", "roster", "map", "crafting", "activity"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
     {guild.loading && !snapshot ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} /> : null}
     {section === "roster" ? <>
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
-        <Characters lang={lang} hub={hub} />
-        <Text style={common.label}>{t(lang, "reserves").toUpperCase()}</Text>
         <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} />
+        <Text style={common.label}>{t(lang, "yourCharacters").toUpperCase()}</Text>
+        <Characters lang={lang} hub={hub} />
       </>}
     </> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}

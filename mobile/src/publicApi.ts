@@ -134,3 +134,6 @@ export function classMix(guild: PublicGuild): { className: string; count: number
   for (const className of seen.values()) counts.set(className, (counts.get(className) ?? 0) + 1);
   return [...counts].map(([className, count]) => ({ className, count })).sort((a, b) => b.count - a.count || a.className.localeCompare(b.className));
 }
+
+/** "Levels 15–29" / "Niveaux 15–29" as "15–29" for the one-line level picker (UX audit 6 Dec); a name without a number stays whole. */
+export const shortBracket = (name: string): string => name.replace(/^[^0-9]+/, "").trim() || name;

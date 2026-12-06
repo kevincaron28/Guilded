@@ -36,11 +36,10 @@ export function Characters({ lang, hub, error }: { lang: Lang; hub: HubView | nu
         <Text style={[common.heroTitle, { flexShrink: 1 }]}>{shownName(character)}</Text>
         <Text style={common.pill}>{character.isMain ? t(lang, "main") : classLabel(character.className, lang)}</Text>
       </View>
-      <Text style={common.muted}>{specClassLabel(character.spec, character.className, lang)}{character.level ? ` · ${t(lang, "level")} ${character.level}` : ""}</Text>
-      <Text style={common.muted}>{[character.realm, shownEdition(character.edition)].filter(Boolean).join(" · ")}</Text>
-      <Text style={common.body}>{character.rank ? `${t(lang, "rank")}: ${character.rank}` : t(lang, "noRank")}</Text>
-      {character.guildName ? <Text style={common.muted}>{character.guildName}{character.current ? "" : ` · ${t(lang, "otherServer")}`}</Text> : null}
-      {character.cores.map((core) => <Text key={`${character.id}-${core.name}-${core.role}`} style={common.body}>{core.name} · {roleLabel(core.role, lang)}{core.bench ? ` · ${t(lang, "bench")}` : ""}{core.trial ? ` · ${t(lang, "trial")}` : ""}{core.backup ? ` · ${t(lang, "backup")}` : ""}</Text>)}
+      {/* UX audit 6 Dec: three short lines instead of six (class and level, where and which rank, raid teams). */}
+      <Text style={common.muted}>{[`${specClassLabel(character.spec, character.className, lang)}${character.level ? ` · ${t(lang, "level")} ${character.level}` : ""}`, character.realm, shownEdition(character.edition)].filter(Boolean).join(" · ")}</Text>
+      <Text style={common.body}>{[character.rank ? `${t(lang, "rank")}: ${character.rank}` : t(lang, "noRank"), character.guildName ? `${character.guildName}${character.current ? "" : ` (${t(lang, "otherServer")})`}` : null].filter(Boolean).join(" · ")}</Text>
+      {character.cores.length ? <Text style={common.body}>{character.cores.map((core) => [core.name, roleLabel(core.role, lang), core.bench ? t(lang, "bench") : null, core.trial ? t(lang, "trial") : null, core.backup ? t(lang, "backup") : null].filter(Boolean).join(" · ")).join("\n")}</Text> : null}
     </View>)}
   </>;
 }
@@ -52,7 +51,7 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   const soft = reserves.cores.filter((core) => core.lootMode === "RESERVE");
   return <>
     <View style={common.hero}>
-      <Text style={common.label}>{t(lang, "whereToReserve")}</Text>
+      <Text style={[common.label, { marginTop: 0 }]}>{t(lang, "whereToReserve")}</Text>
       <Text style={common.muted}>{t(lang, "reservesIntro")}</Text>
       {soft.length ? <Text style={common.body}>{t(lang, "coresUsing")}: {soft.map((core) => `${core.name} (${t(lang, "perPlayer", { count: core.reservesPerPlayer ?? 0 })})`).join(", ")}</Text> : <Text style={common.muted}>{t(lang, "noSoftReserveCores")}</Text>}
     </View>
@@ -95,6 +94,8 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
   const next = standings.nextRaid;
   const focused = focusRaidId ? standings.raids.find((raid) => raid.id === focusRaidId) ?? null : null;
   const officerTools = (id: string) => officerSession && signable(id) ? <OfficerRaid lang={lang} session={officerSession} raidId={id} /> : null;
+  // The next raid is drawn in full above; the Upcoming list holds the others only (UX audit 6 Dec: it was listed twice).
+  const later = standings.raids.filter((raid) => raid.id !== next?.id);
   return <>
     {focusRaidId ? <View style={[common.hero, { borderColor: colors.gold }]} accessibilityLiveRegion="polite">
       <Text style={common.label}>{t(lang, "raidFromAlert")}</Text>
@@ -122,22 +123,28 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
       </>}
     </View>
     <Text style={common.label}>{t(lang, "upcoming")}</Text>
-    {standings.raids.length === 0 ? <Text style={common.muted}>{t(lang, "noUpcoming")}</Text> : standings.raids.map((raid) => {
+    {later.length === 0 ? <Text style={common.muted}>{t(lang, "noUpcoming")}</Text> : later.map((raid) => {
       const link = discordEventLink(raid.note);
-      return <View key={raid.id} style={[common.row, { flexWrap: "wrap" }]}>
+      return <View key={raid.id} style={common.row}>
         <View style={{ flex: 1 }}>
-          <Text style={common.body}>{raid.title}</Text>
+          <View style={common.titleRow}>
+            <Text style={[common.body, { flex: 1 }]}>{raid.title}</Text>
+            {link ? <Pressable onPress={() => void Linking.openURL(link).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "openDiscord")}: ${raid.title}`} hitSlop={8}><Text style={common.textButtonLabel}>{t(lang, "openDiscord")}</Text></Pressable> : null}
+          </View>
           <Text style={common.muted}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
           {raid.signups ? <Text style={common.muted}>{countsLine(countSignups(raid.signups), lang)}</Text> : null}
-          {onAnswer && answerable(raid.id) && raid.id !== next?.id && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
-          {offerRaidId === raid.id && raid.id !== next?.id && raid.id !== focused?.id ? offer : null}
-          {raid.id !== next?.id && raid.id !== focused?.id ? officerTools(raid.id) : null}
+          {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
+          {offerRaidId === raid.id && raid.id !== focused?.id ? offer : null}
+          {raid.id !== focused?.id ? officerTools(raid.id) : null}
         </View>
-        {link ? <Pressable onPress={() => void Linking.openURL(link).catch(() => {})} accessibilityRole="link" style={common.textButton}><Text style={common.textButtonLabel}>{t(lang, "openDiscord")}</Text></Pressable> : null}
       </View>;
     })}
     <Text style={common.label}>{t(lang, "standings")}</Text>
     {searching ? <RosterControls lang={lang} search={search} onSearch={setSearch} sorts={STANDING_SORTS} sort={sort} onSort={setSort} /> : null}
+    {rows.length ? <View style={[common.row, { borderTopWidth: 0, paddingVertical: 4 }]} accessible={false}>
+      <Text style={[common.muted, { flex: 1 }]}>{t(lang, "character")}</Text>
+      <Text style={common.muted}>EP / GP · PR</Text>
+    </View> : null}
     {rows.length === 0 ? (search.trim() ? <Text style={common.muted}>{t(lang, "noMatches")}</Text> : <EmptyState art="runs" boxed message={t(lang, "noStandings")} />) : rows.map((row) => <View key={row.character} style={common.row} accessible accessibilityLabel={`${row.mine ? `${t(lang, "you")}, ` : ""}${row.character}, EP ${row.ep}, GP ${row.gp}, ${formatPr(row.pr)}`}>
       <Text style={[common.body, { flex: 1 }]}>{row.mine ? `${t(lang, "you")} · ` : ""}{row.character}</Text>
       <Text style={common.muted}>{row.ep} / {row.gp} · {formatPr(row.pr)}</Text>

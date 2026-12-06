@@ -1,6 +1,6 @@
 # Guilded 9.6.0 release notes
 
-Published 6 December 2026. Protocol 2, WoW Forever only. The last addon and companion release before Season 2 and the raid launch on 9 December. The companion now refuses any update or addon download that is not signed by the owner's key. The version bump adds no database migration (the bot already runs the migrations of #1456-#1460).
+Published 6 December 2026. Protocol 2, WoW Forever only. The last addon and companion release before Season 2 and the raid launch on 9 December. The companion now refuses any update or addon download that is not signed by the owner's key. Database: one new migration, 20270408120000_daily_dungeon_run (#1466, one new table), applied when the coordinator deploys the bot with this release; the bot already runs the migrations of #1456-#1460.
 
 Real-client checks: docs/V9_6_0_RELEASE_ACCEPTANCE.md.
 
@@ -11,6 +11,8 @@ Guilded:
 - Guilded inside the game's own windows: a Guilded tab on the guild window and on the Social window, "Guilded:" lines in a player's right-click menu, a gear check button on the character window, and Guild crafters and Share my recipes buttons under the profession windows (#1416, #1424).
 - The guild window's Guilded tab docks under WoW Forever's fifth guild tab (Preferred play) instead of hiding under it (#1463; seen in game on 6 December).
 - The officer To invite window scrolls: one list with a search box, the mouse wheel and the scrollbar, a fixed set of rows reused as it scrolls, and a height that fits the screen. A 400-member guild can reach every waiting name (#1467).
+
+- A character that leaves the guild (/gquit or removed) is recorded as left: the roster copy and this PC's character list drop it, the guild events feed keeps a leave and a /gquit is a quit in the guild log; joining again undoes it (#1469).
 
 Guilded Dungeons and Guilded Duels:
 
@@ -23,6 +25,10 @@ Guilded Dungeons and Guilded Duels:
 - First run never waits on a Discord sign-in (#1426).
 - Ready but switched off until after the raid launch: delta installer downloads (#1455), pruning old addon backups (#1450), parsing saved files on a worker thread (#1449), faster rollback when an update fails to start (#1448).
 - The typed sign-in code is marked deprecated and its use is counted (#1454). Cleanup of a duplicate import, dead links and CurseForge ids (#1452).
+
+## Bot and phone (deployed with this release)
+
+- The Daily Dungeon Run: today's seed, your run, streak and the guild boards for the phone app (#1466; `DAILY_RUN=off` turns it off), and the week's winner on the weekly report (#1470).
 
 ## Bot, website and phone (already live)
 

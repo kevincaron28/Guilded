@@ -20,4 +20,6 @@ Status: prepared 6 December 2026.
 - The officer To invite window (#1467) in a large guild: the list scrolls with the wheel and the bar, the search finds a name, the window fits the screen. The owner rechecks it while playing.
 - The guild window Guilded tab on a member's client after the update.
 - A PC with Guilded Dungeons alone and an unsigned companion: its public score shows in game and its own runs reach the public boards (#1417).
+- Leaving the guild (#1469): after /gquit the character shows as left, drops from the roster copy and the PC's list, and the guild log has the quit.
+- The Daily Dungeon Run on the phone and its weekly report line (#1466, #1470) after the bot deploy.
 - The companion update from 9.5.14 to 9.6.0 installs (checked the old way), and 9.6.0 then installs the three addon zips from the signed list.

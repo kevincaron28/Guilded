@@ -93,6 +93,25 @@ const pick = (value: unknown, keys: string[]): Json => {
 const CELL_KEYS = ["userEnteredValue", "userEnteredFormat", "dataValidation", "note", "textFormatRuns"];
 const SHEET_KEYS = ["merges", "conditionalFormats", "bandedRanges", "basicFilter", "charts"];
 
+// Sheets saves "Is equal to: Covered" typed in its own editor as NUMBER_EQ with a text value, returns it that way, and
+// then refuses it on create ("Invalid ConditionValue.userEnteredValue: Covered for ConditionType: NUMBER_EQ",
+// 6 December 2026). Equal / not equal with text becomes the TEXT_ condition with the same meaning; any other number
+// condition with text (not a =formula) is left out rather than costing the officer every rule.
+const TEXT_TWIN: Record<string, string> = { NUMBER_EQ: "TEXT_EQ", NUMBER_NOT_EQ: "TEXT_NOT_EQ" };
+const isNumberText = (value: unknown) => typeof value === "string" && value.trim() !== "" && !value.trim().startsWith("=") && !Number.isFinite(Number(value));
+export function creatableRules(rules: Json[]): Json[] {
+  return rules.flatMap((rule) => {
+    const kind = rule["booleanRule"] ? "booleanRule" : null;
+    const condition = kind ? ((rule[kind] as Json)["condition"] as Json | undefined) : undefined;
+    const type = typeof condition?.["type"] === "string" ? condition["type"] : "";
+    const values = (condition?.["values"] as Json[] | undefined) ?? [];
+    if (!condition || !type.startsWith("NUMBER_") || !values.some((value) => isNumberText(value["userEnteredValue"]))) return [rule];
+    const twin = TEXT_TWIN[type];
+    if (!twin) return [];
+    return [{ ...rule, booleanRule: { ...(rule["booleanRule"] as Json), condition: { ...condition, type: twin } } }];
+  });
+}
+
 /** The body of spreadsheets.create that makes a copy of `template` (a spreadsheets.get with grid data) called `title`. */
 export function createRequestFrom(template: unknown, title: string): Json {
   const source = (template ?? {}) as Json;
@@ -107,7 +126,8 @@ export function createRequestFrom(template: unknown, title: string): Json {
     return {
       properties: pick(sheet["properties"], ["sheetId", "title", "index", "sheetType", "gridProperties", "hidden", "tabColor", "tabColorStyle", "rightToLeft"]),
       data,
-      ...pick(sheet, SHEET_KEYS)
+      ...pick(sheet, SHEET_KEYS),
+      ...(sheet["conditionalFormats"] ? { conditionalFormats: creatableRules(sheet["conditionalFormats"] as Json[]) } : {})
     };
   });
   return {

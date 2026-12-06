@@ -2,6 +2,7 @@
 // Keyed by the English description, so one translation serves every place that text appears.
 // Tu register, Quebec voice. Each text stays within Discord's 100-character limit.
 export const FR_DESCRIPTIONS: Record<string, string> = {
+  "Move a character to your other server.": "Déplacer un personnage vers ton autre serveur.",
   "Buttons for the officer tools.": "Boutons pour les outils des officiers.",
   "Post it here": "Le publier ici",
   "Post a raid from a saved template.": "Publier un raid à partir d'un modèle enregistré.",

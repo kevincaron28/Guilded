@@ -5,6 +5,7 @@ import { healthCommand, executeHealth } from "./health.js";
 import { profileCommand, executeProfile } from "./profile.js";
 import { achievementsCommand, executeAchievements } from "./achievements.js";
 import { characterCommand, characterLinkCommand, executeCharacter, executeCharacterLink } from "./character.js";
+import { characterTransferCommand, executeCharacterTransfer } from "./character-transfer.js";
 import { professionCommand, executeProfession } from "./profession.js";
 import { configCommand, executeConfig } from "./settings.js";
 import { raidCommand, executeRaid } from "./raid.js";
@@ -136,6 +137,7 @@ const PARTICIPATION_OFFICER = ["settings", "channels", "claims", "review", "reve
 const character = new MergedCommand("character", "Link your characters; profile, professions, wishlist and readiness.", [
   { command: characterLinkCommand, handler: executeCharacterLink, flat: { link: "link", guild: "guild" } },
   { command: profileCommand, handler: executeProfile, as: "profile" },
+  { command: characterTransferCommand, handler: executeCharacterTransfer, as: "transfer" },
   { command: achievementsCommand, handler: executeAchievements, as: "achievements" },
   { command: whoCommand, handler: executeWho, as: "who" },
   { command: professionCommand, handler: executeProfession, as: "profession" },

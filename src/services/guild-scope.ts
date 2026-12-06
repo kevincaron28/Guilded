@@ -54,6 +54,12 @@ export async function entityGuildScope(database: PrismaClient, discordId: string
   if (prefix === "bgui" && first) return loadGuildScope(database, first, discordId);
   // The officer panel pins its buttons to the in-game guild it was posted for.
   if (prefix === "opanel" && first) return loadGuildScope(database, first, discordId);
+  // A character move: the member's side (pick, go) names the server they asked in; an officer's button belongs to its own side.
+  if (prefix === "ctransfer" && (first === "pick" || first === "go") && second) return loadGuildScope(database, second, discordId);
+  if (prefix === "ctransfer" && (first === "ok" || first === "no") && second) {
+    const move = await database.characterTransfer.findUnique({ where: { id: second }, select: { fromGuildId: true, toGuildId: true } });
+    if (move) return loadGuildScope(database, third === "t" ? move.toGuildId : move.fromGuildId, discordId);
+  }
   if (prefix === "raidsignup" && first) row = await database.raid.findUnique({ where: { id: first }, select: { guildId: true } });
   if (prefix === "epaward" && second) row = await database.raid.findUnique({ where: { id: second }, select: { guildId: true } });
   if (prefix === "dgrp" && first) row = await database.dungeonGroup.findUnique({ where: { id: first }, select: { guildId: true } });

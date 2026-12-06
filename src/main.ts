@@ -60,6 +60,8 @@ import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, ha
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
 import { handleOfficerPanelButton, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
+import { handleTransferButton, handleTransferSelect, TRANSFER_PREFIX } from "./commands/character-transfer.js";
+import { expireTransfers } from "./services/character-transfer.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
 import { executeLoot } from "./commands/loot.js";
 import { executeEpgp } from "./commands/epgp.js";
@@ -662,6 +664,7 @@ client.once(Events.ClientReady, (readyClient) => {
   const tempRoleRun = noOverlap(() => sweepRaidTempRoles(readyClient, prisma, (id) => hostedPilot.allows(id)));
   setInterval(() => {
     void tempRoleRun().catch(reportJobError("Temporary raid roles"));
+    void expireTransfers(prisma).catch(reportJobError("Character moves"));
   }, 5 * 60 * 1000);
   // Loot auctions close by themselves when their time is up.
   setInterval(() => {
@@ -1202,6 +1205,18 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       if (interaction.replied || interaction.deferred) void interaction.editReply({ content, components: [] }).catch(() => undefined);
       else void interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     });
+    return;
+  }
+  if ((interaction.isButton() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(TRANSFER_PREFIX)) {
+    try {
+      if (interaction.isButton()) await handleTransferButton(interaction);
+      else await handleTransferSelect(interaction);
+    } catch (error) {
+      reportInteractionError("Character move", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not do that.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {

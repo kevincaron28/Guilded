@@ -4737,3 +4737,35 @@ model SetupWelcome {
 
   @@index([remindedAt, welcomedAt])
 }
+
+// A member's request to move a character to their other Guilded server (services/character-transfer.ts): both servers'
+// officers approve, then the character moves with its history. No relations on purpose: the record outlives the rows it names.
+model CharacterTransfer {
+  id                 String    @id @default(cuid())
+  characterId        String
+  characterName      String
+  fromGuildId        String
+  toGuildId          String
+  fromMemberId       String
+  toMemberId         String
+  requesterDiscordId String
+  // PENDING, MOVING (inside the move), DONE, REFUSED, FAILED, EXPIRED
+  status             String    @default("PENDING")
+  fromApprovedBy     String?
+  fromApprovedAt     DateTime?
+  toApprovedBy       String?
+  toApprovedAt       DateTime?
+  decidedBy          String?
+  reason             String?
+  fromChannelId      String?
+  fromMessageId      String?
+  toChannelId        String?
+  toMessageId        String?
+  createdAt          DateTime  @default(now())
+  expiresAt          DateTime
+  doneAt             DateTime?
+
+  @@index([characterId, status])
+  @@index([requesterDiscordId, status])
+  @@index([status, expiresAt])
+}

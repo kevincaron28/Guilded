@@ -194,17 +194,95 @@ versions that match SDK 58). The loop:
 
 A low-end safeguard: below about 45 frames a second for 3 seconds, the game drops hit particles and the light flicker.
 
-## 8. Build order (pull requests)
+## 8. Status, what is left, and how to continue
 
-0. **Play tab** (its own small PR, before the game): bottom tabs Guild (opens on Raids), Stats, Play, News, Me; Alerts moves into
-   Me as Notifications; French labels. Play shows the door with practice until the game lands.
-1. **This doc.**
-2. **Engine version 2:** the fixed-step engine and its tests (the same log gives the same score; the two copies are identical; the
-   offers don't depend on movement). `npm run daily-run:sim` plays scripted bots (still, runner, kiter, greedy picker) over 300 days
-   and reports survival time, boss kill rate per hero, and the replay time per run.
-3. **Bot version 2:** migration (`log` column), replay on POST, checkpoints, the abandoned-run scorer, and `me.log` for resume.
-4. **Phone game:** Skia + Reanimated + expo-audio, the atlas and sound scripts, the joystick, the renderer, pause on background,
-   level-up cards, the result and the boards. This replaces #1468, which will be closed. It needs a new store build.
-5. **Weekly report line:** #1470, retargeted to `main`. It does not depend on the engine version.
+This section is the hand-over: a new agent can continue from this doc alone. Status as of 6 December 2026.
 
-The bot parts stay additive and off with `DAILY_RUN=off`. Nothing bot-side deploys before 10 December (raid night is 9 December).
+### 8a. Done
+
+| PR | What | State |
+|---|---|---|
+| #1465 | Version 1 (card game) engine, sim, tests | Merged in `main`, never deployed. Its engine is replaced by 8b step 2. |
+| #1466 | `DailyDungeonRun` table (migration `20270408120000_daily_dungeon_run`), `GET/POST /api/v1/me/daily-run`, Worker allow-list, Delete my data | Merged, never deployed. Kept and extended by 8b step 3. |
+| #1468 | Version 1 phone screens | Closed without merging (does not match version 2). |
+| #1470 | The week's winner on the weekly report card and text (`dailyRunWeekWinner`, Tuesday's to Monday's Dungeon day) | Merged. Works unchanged with version 2. |
+| #1471 | This doc, version 2 | Open, to be merged. |
+| #1473 | Play tab: Guild, Stats, Play, News, Me; Alerts moved into Me > Notifications; Play shows a "coming in the next app update" card (`mobile/src/play/PlayTab.tsx`) | Open. |
+
+Version 1 files now in `main`, all to be **replaced** (not kept beside version 2):
+- `src/services/daily-run-engine.ts` and its byte-identical copy `mobile/src/play/engine.ts`;
+- `scripts/daily-run-sim.ts` (`npm run daily-run:sim`);
+- `tests/daily-run-engine.test.ts`.
+
+`src/services/daily-run.ts` (day helpers, streak, boards, prefix rule, grace, `DAILY_RUN` switch) and
+`tests/daily-run-service.test.ts` are **extended**.
+
+### 8b. What is left, in order (one PR each, each with tests and CLAUDE.md's four checks)
+
+1. **Merge #1471 and #1473.**
+2. **Engine version 2.** Replace both engine copies with the fixed-step survivors engine of sections 2 to 5, with
+   `ENGINE_VERSION = 2`.
+   - Suggested API: `createRun(seed, hero)`, `step(run, stick)`, `choose(run, index)`, `reroll(run)`, `encodeLog`/`decodeLog`,
+     `replay(seed, log)` (returns null on an invalid log), `scoreOf`, plus sprite lists for the renderer.
+   - Tests:
+     - the same log gives the same state and score;
+     - two different movement logs see the same level-up offers at each level;
+     - the two copies are identical;
+     - no float or `Math.*` call (a grep test);
+     - the replay of a 6:00 run stays under the time budget.
+   - Rewrite `scripts/daily-run-sim.ts` with scripted players (still, runner, kiter, greedy picker) over 300 days. Report:
+     - survival time and boss kill rate per hero;
+     - the replay time per run.
+   - Tune the numbers until the targets of section 4 hold, and write the results into a new section 5b.
+3. **Bot version 2.**
+   - Hand-written migration adding `log TEXT` to `DailyDungeonRun`.
+   - `POST` takes `{ guild, day, engineVersion: 2, hero, log?, final? }`. It checks: the size (at most 64 KB), the prefix rule on
+     the decoded log, and replays. Version 1 bodies get `409 version`.
+   - `GET` adds `me.log`, `seconds` and `kills`.
+   - Score abandoned runs in the existing hourly job.
+   - Keep `DAILY_RUN=off`. Measure the replay time on the A1 server before turning it on; move to a worker thread if it is over
+     150 ms.
+4. **Phone game.**
+   - Native libraries: `npx expo install @shopify/react-native-skia react-native-reanimated expo-audio`. Check that they match
+     Expo SDK 58 and React Native 0.88; this needs a **new store build**.
+   - Asset scripts:
+     - an atlas generator (`mobile/scripts/gen-play-atlas.mjs`, SVG to `sharp`, original art);
+     - `mobile/scripts/gen-play-sfx.mjs` (synthesized WAV).
+   - Game:
+     - the floating-stick drag control;
+     - the 30 Hz engine loop plus the Skia `Atlas` renderer interpolating on the UI thread;
+     - pause on `AppState` change and at level-up, with the 3-second countdown;
+     - level-up cards in thumb reach.
+   - Around the game:
+     - result and boards;
+     - checkpoints (every 30 s and on background) and resume from the phone's saved log or the bot's `me.log`;
+     - practice with a random seed.
+   - `PlayTab.tsx` becomes the door: today's crypt and boss, streak, Start/Resume, board, Practice.
+   - Update `docs/PRIVACY.md`: the daily log and score go to the bot and are shown to the guild; practice stays on the phone. Then
+     run `node mobile/scripts/gen-privacy.mjs`.
+5. **Release.**
+   - Bot: deploy no earlier than 10 December (raid night is 9 December), with the Worker redeployed for nothing new (the route
+     is already allow-listed).
+   - Phone: a store build of the app, which bumps the phone version only, not the product version.
+
+### 8c. Open questions (owner)
+
+- **Name:** "Daily Dungeon Run" (French "Donjon du jour") is the working name. Keep it, or choose a game name?
+- **Score weights** (section 4) and the 4:00 boss are first guesses; the sim in step 2 may change them.
+- **Community points** for streaks or the weekly winner: not built; an owner decision.
+- **Art:** the sprites are drawn in code first. Should painted sprites replace them (artwork is pre-approved; no paid account
+  without asking)?
+- **Low-end phones:** the oldest Android the owner wants to support. That sets the 180-monster cap and the effect cutbacks.
+
+### 8d. Notes for whoever continues
+
+- **Previewing the phone app in a browser (Expo web).** In a worktree where `mobile/node_modules` is a link to another checkout,
+  the default `main` entry bundles the other checkout's app. To preview:
+  - Temporarily add `mobile/index.verify.js`:
+    `import { registerRootComponent } from "expo"; import App from "./App"; registerRootComponent(App);`
+  - Set `"main": "index.verify.js"` in `mobile/package.json`.
+  - Run `node mobile/node_modules/expo/bin/cli start mobile --web --port 8098` with `CI=1`.
+  - Revert both before committing. With `CI=1` there is no reload on change, so restart after each edit.
+  - Skia on the web loads CanvasKit (WebAssembly); the preview needs `LoadSkiaWeb` before the game screen renders.
+- Never start the bot itself from an agent session (CLAUDE.md); test the routes through `tests/daily-run-service.test.ts` fakes.
+- The engine must stay import-free and integer-only: the bot's replay is the only source of a score.

@@ -174,6 +174,13 @@ Emergency overrides, each printed in capitals in the deploy log: `--skip-ci-chec
 another fresh backup in hand. The same deploy also installs the bot server's watchdog
 ([UPTIME_MONITOR.md](UPTIME_MONITOR.md), "The watchdog on the bot server").
 
+**Automatic rollback (off by default).** `sudo bash deploy/update.sh --auto-rollback` (or `GUILDED_AUTO_ROLLBACK=1`)
+waits 90 seconds instead of 40 for `/health`; if the new version never answers, `deploy/auto-rollback.sh` stops it, puts
+the previous application and service file back, starts it and checks `/health` again. The failed build is kept as
+`/opt/guilded.failed.*` and the deploy still ends with an error. It does nothing when the database migrations changed
+(roll back by hand then, and never restore the database over newer writes), and it does not act when only the slash
+command registration failed, because that bot is running.
+
 ## Deploy guards, the 7-8 November freeze and the uptime monitor
 
 **The freeze.** On 7 November 2026 the 9.0.3 deploy hung the 1 GB Oracle server at about

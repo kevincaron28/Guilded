@@ -24,18 +24,23 @@
 # Overrides, for an emergency only, each printed loudly in the deploy log:
 #   --skip-ci-check  (GUILDED_SKIP_CI_CHECK=1)   deploy a commit whose CI is red, running or unreadable
 #   --skip-backup    (GUILDED_SKIP_BACKUP=1)     no database dump (only with another fresh backup in hand)
+# Automatic rollback, off unless asked for (deploy/auto-rollback.sh):
+#   --auto-rollback  (GUILDED_AUTO_ROLLBACK=1)   when the new version does not answer /health, put the previous build back
+#                                                (not when the database migrations changed)
 set -euo pipefail
 
 BUILD_MODE=auto
 SKIP_CI_CHECK="${GUILDED_SKIP_CI_CHECK:-0}"
 SKIP_BACKUP="${GUILDED_SKIP_BACKUP:-0}"
+AUTO_ROLLBACK="${GUILDED_AUTO_ROLLBACK:-0}"
 for arg in "$@"; do
   case "$arg" in
     --build-on-server) BUILD_MODE=server ;;
     --prebuilt) BUILD_MODE=prebuilt ;;
     --skip-ci-check) SKIP_CI_CHECK=1 ;;
     --skip-backup) SKIP_BACKUP=1 ;;
-    *) echo "Unknown option: $arg (use --build-on-server, --prebuilt, --skip-ci-check or --skip-backup)"; exit 1 ;;
+    --auto-rollback) AUTO_ROLLBACK=1 ;;
+    *) echo "Unknown option: $arg (use --build-on-server, --prebuilt, --skip-ci-check, --skip-backup or --auto-rollback)"; exit 1 ;;
   esac
 done
 [ "${GUILDED_BUILD_ON_SERVER:-}" = 1 ] && BUILD_MODE=server
@@ -84,6 +89,7 @@ if [ "$BEFORE" = "$AFTER" ]; then echo "Already on the newest code ($AFTER)."; e
 
 # Sourced only now, after the checkout was updated, so this run uses its own version of the helpers.
 source "$SRC/deploy/application-update.sh"
+source "$SRC/deploy/auto-rollback.sh"
 
 # Nothing is prepared or stopped for a commit that did not pass CI. The checkout may stay ahead of the running bot:
 # that changes nothing, and the next run checks the same commit again.
@@ -288,7 +294,10 @@ health_commands() {
     || echo unknown
 }
 
-for i in $(seq 1 40); do
+# With automatic rollback the new version gets longer to answer: a slow start must not be mistaken for a broken one.
+HEALTH_WAIT=40
+[ "$AUTO_ROLLBACK" != 1 ] || HEALTH_WAIT=90
+for i in $(seq 1 "$HEALTH_WAIT"); do
   if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
     VERSION="$(node -p "require('$APP/package.json').version" 2>/dev/null || echo '?')"
     say "The bot is back (version $VERSION, $AFTER)"
@@ -322,12 +331,20 @@ for i in $(seq 1 40); do
   sleep 1
 done
 
-say "The bot did not answer healthy within 40 seconds"
+say "The bot did not answer healthy within $HEALTH_WAIT seconds"
 curl -sS --max-time 10 "http://127.0.0.1:$PORT/health" || true
 echo
 journalctl -u guilded -n 30 --no-pager || true
 echo
 echo "The last lines above usually say why (a missing setting in .env.local, a database error)."
+if [ "$AUTO_ROLLBACK" = 1 ]; then
+  say "Automatic rollback"
+  if auto_rollback "$APP" "${PREVIOUS_APP:-}" "$UNIT" "http://127.0.0.1:$PORT/health"; then
+    echo "The deploy of $AFTER FAILED. The previous build is running again."
+    echo "Fix or revert on main and pass CI before the next deploy: running this again deploys $AFTER."
+    exit 1
+  fi
+fi
 echo "Do not use git checkout $BEFORE with this updater: it requires main and fetches origin/main."
 echo "Recovery: prepare and review a revert on main, resolve conflicts, pass CI, then deploy that commit."
 echo "For urgent recovery, use the saved application backup and the recovery procedure in docs/V5_0_RELEASE_HANDOFF.md."

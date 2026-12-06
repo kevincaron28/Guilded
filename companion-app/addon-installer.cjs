@@ -22,6 +22,9 @@ const ADDON = "Guilded";
 // (docs/plans/GUILDED_DUELS_ADDON.md) the same way: only an installed one is updated, so a release without its zip changes nothing.
 const EXTRA_ADDONS = ["GuildedDungeons", "GuildedDuels"];
 const BACKUPS = "Guilded backups"; // next to AddOns, so WoW never sees a second copy
+// Switch (off until after the 9 December raid night): after an install, only the newest KEPT_BACKUPS copies of each addon stay.
+const PRUNE_ADDON_BACKUPS = false;
+const KEPT_BACKUPS = 3;
 
 const VERSION = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})/;
 function versionParts(value) {
@@ -169,13 +172,29 @@ function readZip(buffer, addon = ADDON) {
 const stamp = (now) => now.toISOString().replace(/[:.]/g, "-").replace(/-\d{3}Z$/, "Z");
 
 /**
+ * Removes the oldest copies of `addon` in Interface\Guilded backups, keeping the newest `keep`. Only real folders named exactly
+ * as installAddonFiles names them: anything else there (a member's own folder, a link) stays, and WTF is never touched.
+ * Best effort: a folder that cannot be removed is left. Returns the names removed.
+ */
+function pruneAddonBackups({ folder, addon, keep = KEPT_BACKUPS, fs = require("node:fs"), path = nodePath }) {
+  const made = new RegExp(`^${addon}-\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}Z$`);
+  let entries;
+  try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { return []; }
+  // The names carry the time, so name order is age order.
+  const copies = entries.filter((entry) => entry.isDirectory() && made.test(entry.name)).map((entry) => entry.name).sort().reverse();
+  return copies.slice(Math.max(keep, 1)).filter((name) => {
+    try { fs.rmSync(path.join(folder, name), { recursive: true, force: true }); return true; } catch { return false; }
+  });
+}
+
+/**
  * Puts the zip's Guilded folder into `addOnsFolder` (…\_forever_\Interface\AddOns). The files are
  * written to a temporary folder first; an existing Guilded folder moves to
  * Interface\Guilded backups\Guilded-<time> (outside AddOns) before the new one takes its place,
- * and comes back if the swap fails.
+ * and comes back if the swap fails. With `prune`, older copies of this addon there are then removed.
  * @returns {{ folder: string, backup: string | null, files: number }}
  */
-function installAddonFiles({ addOnsFolder, files, fs = require("node:fs"), path = nodePath, now = new Date(), addon = ADDON }) {
+function installAddonFiles({ addOnsFolder, files, fs = require("node:fs"), path = nodePath, now = new Date(), addon = ADDON, prune = PRUNE_ADDON_BACKUPS }) {
   const target = path.join(addOnsFolder, addon);
   const interfaceFolder = path.dirname(addOnsFolder);
   const staging = path.join(interfaceFolder, `${addon}-installing`);
@@ -199,6 +218,7 @@ function installAddonFiles({ addOnsFolder, files, fs = require("node:fs"), path 
     fs.rmSync(staging, { recursive: true, force: true });
     throw error;
   }
+  if (prune) pruneAddonBackups({ folder: path.join(interfaceFolder, BACKUPS), addon, fs, path });
   return { folder: target, backup, files: files.length };
 }
 
@@ -287,4 +307,4 @@ async function installAddon({ addon, companionVersion, wowRunning = false, force
   return { folder: main.folder, backup: main.backup, files: main.files, action: decision.action, version: main.version, updated: done.map((entry) => ({ name: entry.name, folder: entry.folder, backup: entry.backup })), failed };
 }
 
-module.exports = { decideAutoAddonUpdate, EXTRA_ADDONS, installedVersion, releaseAssets, siteChecksumFor, decideAddonInstall, checksumFor, verifyChecksum, readZip, installAddonFiles, installAddon, MAX_ZIP_BYTES };
+module.exports = { decideAutoAddonUpdate, EXTRA_ADDONS, installedVersion, releaseAssets, siteChecksumFor, decideAddonInstall, checksumFor, verifyChecksum, readZip, installAddonFiles, pruneAddonBackups, PRUNE_ADDON_BACKUPS, installAddon, MAX_ZIP_BYTES };

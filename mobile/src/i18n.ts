@@ -100,6 +100,7 @@ const copy = {
   noReminders: { en: "No raid is far enough out to schedule. Raids that start within the hour are listed below.", fr: "Aucun raid n'est assez loin pour un rappel. Les raids qui commencent dans l'heure sont listés plus bas." },
   startsSoon: { en: "Starting within the hour", fr: "Commence dans l'heure" },
   openDiscord: { en: "Open in Discord", fr: "Ouvrir dans Discord" },
+  addCalendar: { en: "Add to calendar", fr: "Ajouter au calendrier" },
   leaderNote: { en: "Item prices and roster edits stay on the Windows companion or in Discord.", fr: "Les prix des objets et les modifications de roster restent sur le compagnon Windows ou dans Discord." },
   bench: { en: "Bench", fr: "Banc" },
   trial: { en: "Trial", fr: "Essai" },

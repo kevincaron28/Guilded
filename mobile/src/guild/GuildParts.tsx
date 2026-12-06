@@ -12,6 +12,7 @@ import { common } from "../ui/common";
 import { RosterControls } from "./RosterControls";
 import { OfficerRaid } from "./OfficerRaid";
 import { countPlayers, countSignups, countsLine } from "../raidCounts";
+import { raidCalendarLink, type CalendarRaid } from "../calendar";
 
 const CHARACTER_SORTS = [{ value: "name", label: "sortName" }, { value: "level", label: "sortLevel" }] as const;
 const STANDING_SORTS = [{ value: "pr", label: "sortPr" }, { value: "ep", label: "sortEp" }, { value: "name", label: "sortName" }] as const;
@@ -96,12 +97,20 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
   const officerTools = (id: string) => officerSession && signable(id) ? <OfficerRaid lang={lang} session={officerSession} raidId={id} /> : null;
   // The next raid is drawn in full above; the Upcoming list holds the others only (UX audit 6 Dec: it was listed twice).
   const later = standings.raids.filter((raid) => raid.id !== next?.id);
+  // "Add to calendar" opens a filled-in event the member saves themselves (audit 3 Dec: raid night view).
+  const whenLine = (raid: Omit<CalendarRaid, "guildName" | "discordLink">, note: string | undefined) => {
+    const url = raidCalendarLink({ ...raid, guildName: standings.guildName, discordLink: note ? discordEventLink(note) : null }, lang);
+    return <View style={common.titleRow}>
+      <Text style={[common.muted, { flex: 1 }]}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
+      {url ? <Pressable onPress={() => void Linking.openURL(url).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "addCalendar")}: ${raid.title}`} hitSlop={8}><Text style={common.textButtonLabel}>{t(lang, "addCalendar")}</Text></Pressable> : null}
+    </View>;
+  };
   return <>
     {focusRaidId ? <View style={[common.hero, { borderColor: colors.gold }]} accessibilityLiveRegion="polite">
       <Text style={common.label}>{t(lang, "raidFromAlert")}</Text>
       {!focused ? <Text style={common.muted}>{t(lang, "raidGone")}</Text> : <>
         <Text style={common.heroTitle}>{focused.title}</Text>
-        <Text style={common.muted}>{formatWhen(focused.at, lang)}{focused.core ? ` · ${focused.core}` : ""}</Text>
+        {whenLine(focused, focused.note)}
         {focused.signups ? <Text style={common.muted}>{countsLine(countSignups(focused.signups), lang)}</Text> : null}
         {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} /> : null}
         {offerRaidId === focused.id ? offer : null}
@@ -113,7 +122,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
       <Text style={common.label}>{t(lang, "nextRaid")}</Text>
       {!next ? <Text style={common.muted}>{t(lang, "noNextRaid")}</Text> : <>
         <Text style={common.heroTitle}>{next.title}</Text>
-        <Text style={common.muted}>{formatWhen(next.scheduledAt, lang)}{next.core ? ` · ${next.core}` : ""}</Text>
+        {whenLine({ title: next.title, at: next.scheduledAt, core: next.core }, standings.raids.find((raid) => raid.id === next.id)?.note)}
         <Text style={common.body}>{countsLine(countPlayers(next.players, next.maybe), lang)}</Text>
         {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
@@ -131,7 +140,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
             <Text style={[common.body, { flex: 1 }]}>{raid.title}</Text>
             {link ? <Pressable onPress={() => void Linking.openURL(link).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "openDiscord")}: ${raid.title}`} hitSlop={8}><Text style={common.textButtonLabel}>{t(lang, "openDiscord")}</Text></Pressable> : null}
           </View>
-          <Text style={common.muted}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
+          {whenLine(raid, raid.note)}
           {raid.signups ? <Text style={common.muted}>{countsLine(countSignups(raid.signups), lang)}</Text> : null}
           {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} /> : null}
           {offerRaidId === raid.id && raid.id !== focused?.id ? offer : null}

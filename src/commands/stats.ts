@@ -179,6 +179,7 @@ export function weeklyReportEmbeds(report: WeeklyReport, lang: Lang = "en", lead
     if (leaderboardUrl) dungeons.setURL(leaderboardUrl).addFields({ name: "​", value: t(lang, "weekly.leaderboard", { url: leaderboardUrl }) });
     embeds.push(dungeons);
   }
+  if (report.dailyRun) main.addFields({ name: lang === "fr" ? "🎲 Donjon du jour" : "🎲 Daily Dungeon Run", value: lang === "fr" ? `${report.dailyRun.name} : ${report.dailyRun.total} points en ${report.dailyRun.runs} jour${report.dailyRun.runs > 1 ? "s" : ""}` : `${report.dailyRun.name}: ${report.dailyRun.total} points over ${report.dailyRun.runs} day${report.dailyRun.runs > 1 ? "s" : ""}` });
   if (report.guild.raids === 0 && d.runs === 0 && report.guild.lootCount === 0) main.addFields({ name: "\u200b", value: t(lang, "weekly.nothing") });
   return embeds;
 }

@@ -146,11 +146,15 @@ export async function submitDailyRun(database: Db, discordUserId: string, body: 
   return { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) };
 }
 
-/** The week's winner for the weekly recap card: the highest total of finished runs on the Dungeon days in [from, to). */
+/**
+ * The week's winner for the weekly recap card: the highest total of finished runs on the Dungeon days that start at or after
+ * `from`'s day and close by `to` (for the Tuesday 15:00 UTC report: Tuesday's Dungeon day to Monday's, all closed by then).
+ */
 export async function dailyRunWeekWinner(database: Pick<PrismaClient, "dailyDungeonRun">, guildId: string, from: Date, to: Date): Promise<{ name: string; total: number; runs: number } | null> {
   if (!dailyRunEnabled()) return null;
   const days: string[] = [];
-  for (let at = dayKey(from); Date.parse(`${at}T00:00:00Z`) < to.getTime() && days.length < 14; at = new Date(Date.parse(`${at}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)) days.push(at);
+  const first = dayKey(from);
+  for (let at = previousDay(dayKey(to)); at >= first && days.length < 14; at = previousDay(at)) days.push(at);
   if (!days.length) return null;
   const rows = await database.dailyDungeonRun.findMany({ where: { guildId, day: { in: days }, finished: true }, take: 10_000, select: { memberId: true, score: true, finishedAt: true, member: { select: NAME_SELECT } } });
   const totals = new Map<string, { name: string; total: number; runs: number; last: number }>();

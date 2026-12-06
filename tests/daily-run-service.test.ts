@@ -129,6 +129,10 @@ describe("Daily Dungeon Run service", () => {
     expect(answer.week.map((row) => [row.name, row.total, row.runs])).toEqual([["Lebowski", 7000, 2], ["Ana", 5000, 1]]);
     expect(await dailyRunWeekWinner(db as never, "g1", new Date("2026-12-01T10:00:00Z"), new Date("2026-12-08T10:00:00Z"))).toEqual({ name: "Lebowski", total: 7000, runs: 2 });
     expect(await dailyRunWeekWinner(db as never, "g1", new Date("2026-11-01T10:00:00Z"), new Date("2026-11-08T10:00:00Z"))).toBeNull();
+    // The weekly report's window (Tuesday 15:00 to Tuesday 15:00 UTC) counts Tuesday's Dungeon day to Monday's, never the new day.
+    db.rows.push({ id: "m2new", guildId: "g1", memberId: "m2", day: "2026-12-08", engineVersion: 1, picks: [0], finished: true, won: true, rooms: 5, hero: "mage", score: 9000, rounds: 20, startedAt: NOW, finishedAt: NOW });
+    expect(await dailyRunWeekWinner(db as never, "g1", new Date("2026-12-01T15:00:00Z"), new Date("2026-12-08T15:00:00Z"))).toEqual({ name: "Lebowski", total: 7000, runs: 2 });
+    expect(await dailyRunWeekWinner(db as never, "g1", new Date("2026-12-08T15:00:00Z"), new Date("2026-12-15T15:00:00Z"))).toEqual({ name: "Ana", total: 9000, runs: 1 });
   });
 
   it("is off with DAILY_RUN=off", async () => {

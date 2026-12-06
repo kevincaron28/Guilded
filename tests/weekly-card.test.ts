@@ -69,6 +69,17 @@ describe("weekly report text that stays", () => {
     expect(JSON.stringify(weeklyReportEmbeds(report, "en"))).not.toContain("World PvP");
   });
 
+  it("names the week's Daily Dungeon Run winner on the card and in the text, only when somebody played", () => {
+    expect(JSON.stringify(weeklyReportCard(report, "en"))).not.toContain("Daily Dungeon Run");
+    const played = { ...report, dailyRun: { name: "Ysa", total: 31250, runs: 6 } } as unknown as WeeklyReport;
+    const row = weeklyReportCard(played, "en").rows?.find((r) => r.name === "Ysa");
+    expect(row).toEqual({ name: "Ysa", sub: "Daily Dungeon Run · 6 days", right: "31,250 pts", rightTone: "gold" });
+    expect(weeklyReportCard(played, "fr").rows?.find((r) => r.name === "Ysa")?.sub).toBe("Donjon du jour · 6 jours");
+    expect(JSON.stringify(weeklyReportEmbeds(played, "en"))).toContain("Ysa: 31250 points over 6 days");
+    expect(JSON.stringify(weeklyReportEmbeds({ ...played, dailyRun: { name: "Ysa", total: 4000, runs: 1 } } as unknown as WeeklyReport, "fr"))).toContain("Ysa : 4000 points en 1 jour");
+    expect(JSON.stringify(weeklyReportEmbeds(report, "en"))).not.toContain("Daily Dungeon Run");
+  });
+
   it("keeps EP, loot and GP as text under the card, and posts no card for an empty week", () => {
     const full = { ...report, guild: { ...report.guild, coreId: undefined, topAttendance: [{ name: "Brenna", raids: 3 }], topLoot: [] } } as unknown as WeeklyReport;
     const extra = weeklyCardExtra(full, "en", weeklyReportEmbeds(full, "en")) as { card?: unknown; cardOnly?: { embeds: { fields?: { name: string }[] }[] } };

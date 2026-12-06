@@ -73,7 +73,7 @@ C_AuctionHouse = {
   GetNumItemSearchResults = function(key) return #(GEAR[key.itemID] or {}) end,
   GetItemSearchResultInfo = function(key, i)
     local g = GEAR[key.itemID][i]
-    return { itemKey = key, buyoutAmount = g[1], quantity = 1, auctionID = g[2], containsOwnerItem = g[3] or false, itemLink = g[4] or ("|Hitem:" .. key.itemID .. "::::::::60:::::|h") }
+    return { itemKey = key, buyoutAmount = g[1], quantity = g[5] or 1, auctionID = g[2], containsOwnerItem = g[3] or false, itemLink = g[4] or ("|Hitem:" .. key.itemID .. "::::::::60:::::|h") }
   end,
   QueryOwnedAuctions = function() OWNED_QUERIED = true end,
   GetNumOwnedAuctions = function() return #OWNED end,
@@ -400,9 +400,11 @@ describe("Guilded Market", () => {
     const bear = "|Hitem:15012:::::::1001::60:::::|h";
     const monkey = "|Hitem:15012:::::::1002::60:::::|h";
     run(`BAGS[0][1] = {15012, 1, false, "${bear}"}`);
-    run(`GEAR[15012] = { {15000, 7, false, "${monkey}"}, {19000, 8, false, "${bear}"} }`);
+    // Forever reports a count of like listings as the quantity of a gear piece: one buy is still one item for the buyout.
+    run(`GEAR[15012] = { {15000, 7, false, "${monkey}"}, {19000, 8, false, "${bear}", 37} }`);
     run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); serve()`);
     expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,19000,match");
+    expect(run(`return NS.auctionIndex[8].qty .. "," .. NS.auctionIndex[8].price`)).toBe("1,19000");
     run(`NS.nextAction()`);
     expect(run(`return CALLS[1][1] .. "," .. CALLS[1][4] .. "," .. CALLS[1][6]`)).toBe("PostItem,3,19000");
   });

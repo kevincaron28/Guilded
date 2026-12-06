@@ -68,7 +68,11 @@ local function readItems(itemKey, rows)
   for i = 1, AH.GetNumItemSearchResults(itemKey) or 0 do
     local r = AH.GetItemSearchResultInfo(itemKey, i)
     if type(r) == "table" and r.buyoutAmount and r.buyoutAmount > 0 then
-      local qty = r.quantity or 1
+      -- On WoW Forever an item that does not stack (gear, recipes) reports how many such listings
+      -- there are as its quantity, while one buy gets one item for the whole buyout (seen in game:
+      -- "x37" for 29s 98c bought one recipe for 29s 98c). Only a stacking item's buyout is shared.
+      local _, _, _, stack = ns.itemInfo(itemKey.itemID)
+      local qty = ((stack or 1) > 1) and (r.quantity or 1) or 1
       rows[#rows + 1] = { price = math.floor(r.buyoutAmount / qty + 0.5), total = r.buyoutAmount, qty = qty, auctionID = r.auctionID, mine = r.containsOwnerItem and true or false, link = r.itemLink, variant = ns.variant(r.itemLink) }
       ns.auctionIndex[r.auctionID] = { id = itemKey.itemID, qty = qty, price = r.buyoutAmount }
     end

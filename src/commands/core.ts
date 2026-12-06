@@ -96,7 +96,7 @@ export const coreCommand = new SlashCommandBuilder()
     .addBooleanOption((o) => o.setName("remove").setDescription("Take the role off instead")))
   .addSubcommand((sub) => sub.setName("sheet").setDescription("Keep a Google Sheet filled with core rosters, attendance, loot and kills (Officers).")
     .addStringOption((o) => o.setName("action").setDescription("What to do").setRequired(true).addChoices(
-      { name: "Link a sheet", value: "link" }, { name: "Sync now", value: "sync" }, { name: "Status", value: "status" }, { name: "Unlink", value: "unlink" }))
+      { name: "Create a new sheet", value: "create" }, { name: "Link a sheet", value: "link" }, { name: "Sync now", value: "sync" }, { name: "Status", value: "status" }, { name: "Unlink", value: "unlink" }))
     .addStringOption((o) => o.setName("url").setDescription("The sheet's link (to link)").setMaxLength(300)))
   .addSubcommand((sub) => sub.setName("delete").setDescription("Delete a core, its channels and role (Raid Leaders). Raid records and signups are kept.")
     .setDescriptionLocalizations({ fr: "Supprimer un core, ses salons et son rôle (RL). Les raids et inscriptions sont conservés." })

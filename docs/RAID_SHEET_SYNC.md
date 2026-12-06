@@ -24,6 +24,27 @@ Live since 6 December 2026: Google Cloud project `learned-hour-516917-s4`, servi
 `guilded-sheets@learned-hour-516917-s4.iam.gserviceaccount.com`, key at `/etc/guilded/guilded-sheets.json` (bot restarted
 17:39 UTC on 777d5d8a).
 
+## One-click "Create my sheet" (optional, owner setup)
+
+`/core sheet action:create` gives the officer a "Create my sheet" button. It opens Google sign-in asking only for
+`drive.file` (the bot sees only files it creates, never the rest of their Drive), builds a copy of the template in the
+officer's own Drive, shares it with the service account as Editor without an email, links it to the server and runs the
+first sync. No link code is needed: the sheet is created for that server. The button lasts 30 minutes. Service accounts
+have no Drive storage of their own, which is why the sheet is made with the officer's sign-in.
+
+One-time setup in the same Google Cloud project (`learned-hour-516917-s4`):
+
+1. APIs & Services > Library: enable the **Google Drive API** (the Sheets API is already on).
+2. OAuth consent screen: User type **External**, app name "Guilded", support email, scope
+   `https://www.googleapis.com/auth/drive.file`, then **Publish app** (In production). `drive.file` is a non-sensitive
+   scope, so no Google review is needed; until it is published only listed test users can sign in.
+3. Credentials > Create credentials > OAuth client ID > **Web application**, authorized redirect URI
+   `https://guildedwow.com/auth/google-sheet/callback`.
+4. On the bot server add `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` to `.env.local` (with `PUBLIC_SITE_URL`
+   and `WEB_SESSION_SECRET`, already set) and restart. The website Worker must be deployed with the `google-sheet` routes.
+
+Without these settings `action:create` explains the manual copy below.
+
 ## Linking a sheet (officers)
 
 1. Make your own copy of the template: <https://docs.google.com/spreadsheets/d/1AFfdBTrmZbgiiNTS6_EQ8z0xsNb8KzjT0y8qWzT2MeE/copy>

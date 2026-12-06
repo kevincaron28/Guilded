@@ -9,6 +9,7 @@ import { professionCommand, executeProfession } from "./profession.js";
 import { configCommand, executeConfig } from "./settings.js";
 import { raidCommand, executeRaid } from "./raid.js";
 import { executeRaidTemplate, raidTemplateCommand } from "./raid-template.js";
+import { executeOfficerPanel, officerPanelCommand } from "./officer-panel.js";
 import { worldBuffCommand, executeWorldBuff } from "./world-buffs.js";
 import { dniCommand, executeDni } from "./do-not-invite.js";
 import { importCommand, executeImport } from "./import.js";
@@ -186,20 +187,22 @@ const officer = new MergedCommand("officer", "Officers: characters, roster, bank
     ...picks(dungeonOfficerCommand, executeDungeonOfficer, same(["goal", "announce"]))
   ] },
   { command: characterCommand, handler: executeCharacter, as: "character", only: CHARACTER_OFFICER },
-  { group: "bank", description: "Guild bank requests, stock minimums and switches", picks: picks(bankCommand, executeBank, {
+  { group: "bank", description: "Guild bank requests, minimums, switches", picks: picks(bankCommand, executeBank, {
     list: ["list", "Open requests"], handle: ["handle", "Handle a request"], stock: ["stock", "Stock minimums"], settings: ["settings", "Bank switches"],
     "hide-donor": ["hide-donor", "Hide a donor"], "show-donor": ["show-donor", "Show a donor"], "hidden-donors": ["hidden-donors", "Hidden donors"]
   }) },
   { group: "reports", description: "Inactive, guild health, reminders, recaps", picks: [
-    { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Not seen in game lately (report only)" },
-    { command: guildHealthCommand, handler: executeGuildHealth, as: "guild", description: "Class mix, retention and what needs attention" },
-    ...picks(gameRemindersCommand, executeGameReminders, { list: "games", remind: ["remind", "Remind one member to pick a game"], auto: ["auto-remind", "Automatic game reminders on or off"] }),
+    { command: inactiveCommand, handler: executeInactive, as: "inactive", description: "Not seen in game lately" },
+    { command: guildHealthCommand, handler: executeGuildHealth, as: "guild", description: "Class mix, retention, alerts" },
+    ...picks(gameRemindersCommand, executeGameReminders, { list: "games", remind: ["remind", "Remind one member to pick a game"], auto: ["auto-remind", "Automatic game reminders"] }),
     { command: statsPostsCommand, handler: executeStats, as: "posts" }
   ] },
   { command: exportCommand, handler: executeExport, as: "export" },
   { command: statsFeedCommand, handler: executeStatsFeed, as: "stats" },
   { command: rosterCommand, handler: executeRoster, as: "roster" },
-  { command: promotionCommand, handler: executePromotion, as: "promotion" }
+  { command: promotionCommand, handler: executePromotion, as: "promotion" },
+  // One message with buttons for the officer lists (6 December 2026).
+  { command: officerPanelCommand, handler: executeOfficerPanel, as: "panel" }
 ]).setDescriptionLocalizations({ fr: "Officiers : personnages, effectif, banque, donjons, rapports et exports." });
 
 const mod = new MergedCommand("mod", "Officers: moderation, applications, answers, web, recruiting.", [

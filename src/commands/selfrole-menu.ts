@@ -3,6 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
+  PermissionFlagsBits,
   RoleSelectMenuBuilder,
   StringSelectMenuBuilder,
   type ButtonInteraction,
@@ -14,6 +15,7 @@ import {
   type StringSelectMenuInteraction
 } from "discord.js";
 import { hasPermission } from "../permissions.js";
+import { applyOnboarding, guildedPrompts, onboardingAvailable, type SlotChoice } from "../services/discord-onboarding.js";
 import { selfRoleProblem } from "../services/selfrole.js";
 import { classColor } from "../services/score-card.js";
 import { localClassName } from "../services/character-display.js";
@@ -31,6 +33,9 @@ export const SELF_MENU_PREFIX = "selfmenu:";
 const CLASS_MENU = `${SELF_MENU_PREFIX}class`;
 const RAID_MENU = `${SELF_MENU_PREFIX}raid`;
 const EDIT_BUTTON = `${SELF_MENU_PREFIX}edit`;
+const ONBOARD_BUTTON = `${SELF_MENU_PREFIX}onboard`;
+const ONBOARD_ADD = `${SELF_MENU_PREFIX}onboard-add:`;
+const ONBOARD_REMOVE = `${SELF_MENU_PREFIX}onboard-remove`;
 const SLOT_PICK = `${SELF_MENU_PREFIX}slot:`;
 const ROLE_PICK = `${SELF_MENU_PREFIX}role:`;
 
@@ -65,7 +70,17 @@ const COPY = {
     created: "Created:",
     used: "Using existing:",
     left: "Left out (unsafe, above my role, or could not be created):",
-    noRoles: "No role could be used or created. Check that I have Manage Roles."
+    noRoles: "No role could be used or created. Check that I have Manage Roles.",
+    onboard: "Discord onboarding (officers)",
+    onboardOfficers: "Only officers with Manage Server can change the server's onboarding.",
+    onboardNone: "This server does not have Discord's Community feature, so it has no onboarding.",
+    onboardAsk: "Add this panel's class and raid role choices as two questions in Discord's server onboarding? New members pick them while joining and get the same roles. Only these two questions change: your other questions, channels and the on/off switch stay as they are.",
+    onboardAdd: "Add the questions",
+    onboardRemove: "Remove them",
+    onboardAdded: "Done: the two questions are in your server onboarding. If onboarding is off, switch it on in Server Settings > Onboarding.",
+    onboardRemoved: "Done: the two questions are removed from your server onboarding.",
+    onboardRefused: "Discord refused the change. I need Manage Server and Manage Roles, and Discord's own onboarding requirements must be met (Server Settings > Onboarding).",
+    onboardNoRoles: "This panel has no usable role to offer."
   },
   fr: {
     intro: "Choisis ta classe et ton rôle de raid ci-dessous. Choisis à nouveau pour changer; vide un menu pour retirer le rôle.",
@@ -85,7 +100,17 @@ const COPY = {
     created: "Créés :",
     used: "Existants utilisés :",
     left: "Laissés de côté (risqués, au-dessus de mon rôle ou impossibles à créer) :",
-    noRoles: "Aucun rôle n'a pu être utilisé ni créé. Vérifie que j'ai la permission Gérer les rôles."
+    noRoles: "Aucun rôle n'a pu être utilisé ni créé. Vérifie que j'ai la permission Gérer les rôles.",
+    onboard: "Accueil Discord (officiers)",
+    onboardOfficers: "Seuls les officiers avec « Gérer le serveur » peuvent changer l'accueil du serveur.",
+    onboardNone: "Ce serveur n'a pas la fonction Communauté de Discord, donc pas d'accueil.",
+    onboardAsk: "Ajouter les choix de classe et de rôle de raid de ce panneau comme deux questions dans l'accueil du serveur Discord? Les nouveaux membres les choisissent en arrivant et reçoivent les mêmes rôles. Seules ces deux questions changent : tes autres questions, salons et l'interrupteur restent tels quels.",
+    onboardAdd: "Ajouter les questions",
+    onboardRemove: "Les retirer",
+    onboardAdded: "C'est fait : les deux questions sont dans l'accueil de ton serveur. Si l'accueil est désactivé, active-le dans Paramètres du serveur > Accueil.",
+    onboardRemoved: "C'est fait : les deux questions sont retirées de l'accueil de ton serveur.",
+    onboardRefused: "Discord a refusé le changement. Il me faut « Gérer le serveur » et « Gérer les rôles », et les exigences de l'accueil Discord doivent être remplies (Paramètres du serveur > Accueil).",
+    onboardNoRoles: "Ce panneau n'a aucun rôle utilisable à offrir."
   }
 } satisfies Record<Lang, Record<string, string>>;
 
@@ -94,7 +119,7 @@ const roleSafe = (role: Role, guild: Guild, botTop: number) =>
   !selfRoleProblem({ id: role.id, name: role.name, managed: role.managed, permissions: role.permissions.bitfield }, guild.id) && role.position < botTop;
 
 /** The panel's three rows for a slot -> role id map; slots without a role are left out of their menu. */
-export function panelComponents(roles: Map<string, string>, lang: Lang) {
+export function panelComponents(roles: Map<string, string>, lang: Lang, onboarding = false) {
   const copy = COPY[lang];
   const menu = (id: string, placeholder: string, slots: Slot[], max: number) => {
     const options = slots.filter(slot => roles.has(slot.key)).map(slot => ({ label: slotName(slot, lang), value: `${slot.key}:${roles.get(slot.key)}` }));
@@ -104,7 +129,9 @@ export function panelComponents(roles: Map<string, string>, lang: Lang) {
   return [
     menu(CLASS_MENU, copy.classMenu, CLASS_SLOTS, 1),
     menu(RAID_MENU, copy.raidMenu, RAID_SLOTS, RAID_MAX),
-    new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(EDIT_BUTTON).setLabel(copy.edit).setStyle(ButtonStyle.Secondary))
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(EDIT_BUTTON).setLabel(copy.edit).setStyle(ButtonStyle.Secondary),
+      ...(onboarding ? [new ButtonBuilder().setCustomId(ONBOARD_BUTTON).setLabel(copy.onboard).setStyle(ButtonStyle.Secondary)] : []))
   ].filter(row => row !== null);
 }
 
@@ -148,7 +175,7 @@ export async function postClassRolePanel(interaction: ChatInputCommandInteractio
     await interaction.editReply({ content: copy.noRoles });
     return;
   }
-  await interaction.editReply({ content: `**${title}**\n${copy.intro}`, components: panelComponents(roles, lang), allowedMentions: { parse: [] } });
+  await interaction.editReply({ content: `**${title}**\n${copy.intro}`, components: panelComponents(roles, lang, onboardingAvailable(guild)), allowedMentions: { parse: [] } });
   const summary = [copy.posted, created.length ? `${copy.created} ${created.join(", ")}` : "", used.length ? `${copy.used} ${used.join(", ")}` : "", left.length ? `${copy.left} ${left.join(", ")}` : ""].filter(Boolean);
   await interaction.followUp({ content: summary.join("\n"), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
@@ -219,12 +246,52 @@ export async function handleSelfMenuRole(interaction: RoleSelectMenuInteraction,
   if (!panel || !slot) return void await interaction.update({ content: copy.gone, components: [] });
   const roles = panelRoles(panel);
   roles.set(slot.key, role.id);
-  await panel.edit({ components: panelComponents(roles, lang) });
+  await panel.edit({ components: panelComponents(roles, lang, onboardingAvailable(guild)) });
   await interaction.update({ content: `${copy.saved} **${role.name}** (${slotName(slot, lang)}).`, components: [], allowedMentions: { parse: [] } });
+}
+
+/** "Discord onboarding": an officer with Manage Server is asked once, then the two questions are added or removed. */
+export async function handleSelfMenuOnboard(interaction: ButtonInteraction, lang: Lang): Promise<void> {
+  const copy = COPY[lang];
+  if (!interaction.guild || !isOfficer(interaction) || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return void await interaction.reply({ content: copy.onboardOfficers, flags: MessageFlags.Ephemeral });
+  if (!onboardingAvailable(interaction.guild)) return void await interaction.reply({ content: copy.onboardNone, flags: MessageFlags.Ephemeral });
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(`${ONBOARD_ADD}${interaction.message.id}`).setLabel(copy.onboardAdd).setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(ONBOARD_REMOVE).setLabel(copy.onboardRemove).setStyle(ButtonStyle.Secondary));
+  await interaction.reply({ content: copy.onboardAsk, components: [row], flags: MessageFlags.Ephemeral });
+}
+
+const ONBOARD_REASON = "Guilded class and raid role onboarding";
+const ONBOARD_ANSWER = { added: "onboardAdded", removed: "onboardRemoved", refused: "onboardRefused", unavailable: "onboardNone" } as const;
+
+export async function handleSelfMenuOnboardApply(interaction: ButtonInteraction, lang: Lang): Promise<void> {
+  const copy = COPY[lang];
+  const guild = interaction.guild;
+  // Checked again: the confirmation message could be clicked long after, by someone whose roles changed.
+  if (!guild || !isOfficer(interaction) || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return void await interaction.reply({ content: copy.onboardOfficers, flags: MessageFlags.Ephemeral });
+  await interaction.deferUpdate();
+  const finish = (content: string) => interaction.editReply({ content, components: [] });
+  if (interaction.customId === ONBOARD_REMOVE) {
+    return void await finish(copy[ONBOARD_ANSWER[await applyOnboarding(guild, [], ONBOARD_REASON)]]);
+  }
+  const messageId = interaction.customId.slice(ONBOARD_ADD.length);
+  const panel = messageId && interaction.channel && "messages" in interaction.channel ? await interaction.channel.messages.fetch(messageId).catch(() => null) : null;
+  if (!panel) return void await finish(copy.gone);
+  const [all, me] = await Promise.all([guild.roles.fetch(undefined, { force: true }), guild.members.fetchMe({ force: true })]);
+  const roles = panelRoles(panel);
+  const usable = (slots: Slot[]): SlotChoice[] => slots.flatMap(slot => {
+    const role = all.get(roles.get(slot.key) ?? "");
+    return role && roleSafe(role, guild, me.roles.highest.position) ? [{ key: slot.key, label: slotName(slot, lang), roleId: role.id }] : [];
+  });
+  const prompts = guildedPrompts(usable(CLASS_SLOTS), usable(RAID_SLOTS), lang);
+  if (!prompts.length) return void await finish(copy.onboardNoRoles);
+  await finish(copy[ONBOARD_ANSWER[await applyOnboarding(guild, prompts, ONBOARD_REASON)]]);
 }
 
 export async function handleSelfMenu(interaction: ButtonInteraction | StringSelectMenuInteraction | RoleSelectMenuInteraction, lang: Lang): Promise<void> {
   if (interaction.isButton() && interaction.customId === EDIT_BUTTON) return handleSelfMenuEdit(interaction, lang);
+  if (interaction.isButton() && interaction.customId === ONBOARD_BUTTON) return handleSelfMenuOnboard(interaction, lang);
+  if (interaction.isButton() && (interaction.customId === ONBOARD_REMOVE || interaction.customId.startsWith(ONBOARD_ADD))) return handleSelfMenuOnboardApply(interaction, lang);
   if (interaction.isStringSelectMenu() && (interaction.customId === CLASS_MENU || interaction.customId === RAID_MENU)) return handleSelfMenuPick(interaction, lang);
   if (interaction.isStringSelectMenu() && interaction.customId.startsWith(SLOT_PICK)) return handleSelfMenuSlot(interaction, lang);
   if (interaction.isRoleSelectMenu() && interaction.customId.startsWith(ROLE_PICK)) return handleSelfMenuRole(interaction, lang);

@@ -5,7 +5,11 @@ import { classColor, classMix, fetchBoards, shortBracket, fetchPublicGuild, type
 import { useCachedResource } from "./useCachedResource";
 import { useBack } from "./useBack";
 import { classLabel, roleLabel, shownEdition, type Lang } from "./i18n";
-import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, SegmentedTabs, colors, usePullToRefresh } from "./ui";
+import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, Screen, SegmentedTabs, colors, usePullToRefresh } from "./ui";
+import { CharacterPage } from "./me/CharacterPage";
+
+/** A character tapped on a public board: its public page (UX audit 6 Dec, finding 12). */
+export interface PickedCharacter { name: string; className: string | null; level: number | null }
 
 const words = {
   title: { en: "Leaderboards", fr: "Classements" },
@@ -55,6 +59,7 @@ export function SeasonPicker({ lang, seasons, value, onChange }: { lang: Lang; s
 export function PublicBoards({ origin, lang, header, onPull }: { origin: string; lang: Lang; header?: ReactNode; onPull?: () => Promise<unknown> }) {
   const [bracket, setBracket] = useState(0);
   const [slug, setSlug] = useState<string | null>(null);
+  const [picked, setPicked] = useState<PickedCharacter | null>(null);
   const [season, setSeason] = useState<string | undefined>(undefined);
   // The server answers the current season for no (or an unknown) id; the last good board of each season is kept for offline.
   const feed = useCachedResource<Boards>(cacheKey("boards", origin, lang, season ?? "current"), () => fetchBoards(origin, lang, season), isBoards);
@@ -63,6 +68,7 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
   const refreshControl = usePullToRefresh(async () => { await Promise.all([feed.reload(), onPull?.()]); });
   // Android Back from a guild page returns to the boards.
   useBack(slug !== null, () => setSlug(null));
+  if (picked) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={origin} name={picked.name} className={picked.className} level={picked.level} onBack={() => setPicked(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
   if (slug) return <PublicGuildView origin={origin} lang={lang} slug={slug} onBack={() => setSlug(null)} />;
   const current: BoardBracket | undefined = boards?.brackets[Math.min(bracket, (boards?.brackets.length ?? 1) - 1)];
   return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
@@ -82,7 +88,8 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
         <Text style={styles.label}>{w("characters", lang).toUpperCase()}</Text>
         <Card style={styles.card}>{current.characters.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.characters.map((c) => <Row key={`${c.rank}-${c.name}`}
           leading={<><Place origin={origin} rank={c.rank} />{classIconFile(c.className) ? <Image source={{ uri: web(origin, classIconFile(c.className)!) }} style={styles.classIcon} accessible={false} /> : null}</>}
-          name={c.name} nameColor={classColor(c.className)} sub={[classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, shownEdition(c.realm)].filter(Boolean).join(" · ")} score={c.points} />)}</Card>
+          name={c.name} nameColor={classColor(c.className)} sub={[classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, shownEdition(c.realm)].filter(Boolean).join(" · ")} score={c.points}
+          trailing={<Glyph name="next" />} onPress={() => setPicked({ name: c.name, className: c.className, level: null })} />)}</Card>
         <Text style={styles.label}>{w("guilds", lang).toUpperCase()}</Text>
         <Card style={styles.card}>{current.guilds.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.guilds.map((g) => <Row key={g.id}
           leading={<Place origin={origin} rank={g.rank} />} name={g.name} score={g.points} trailing={g.slug ? <Glyph name="next" /> : undefined}

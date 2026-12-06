@@ -32,7 +32,8 @@ const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 type Numbers = { standing: DungeonStanding | null; duels: DuelRecord | null };
 const isNumbers = (data: unknown): data is Numbers => typeof data === "object" && data !== null && "standing" in data && "duels" in data;
 
-export function CharacterPage({ lang, origin, name, className, level, onBack }: { lang: Lang; origin: string; name: string; className: string | null; level: number | null; onBack: () => void }) {
+/** `backLabel`: the back button's words when the page is opened from somewhere else than My characters (a public board). */
+export function CharacterPage({ lang, origin, name, className, level, onBack, backLabel }: { lang: Lang; origin: string; name: string; className: string | null; level: number | null; onBack: () => void; backLabel?: string }) {
   useBack(true, onBack);
   const feed = useCachedResource<Numbers>(cacheKey("character", origin, lang, name.toLowerCase()), async () => {
     const [standing, duels] = await Promise.all([fetchStanding(origin, name, lang), fetchDuelRecord(origin, name, lang)]);
@@ -41,8 +42,8 @@ export function CharacterPage({ lang, origin, name, className, level, onBack }: 
   useOnPull(feed.reload);
   const data = feed.data;
   return <>
-    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={w("back", lang)} style={[common.textButton, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
-      <Glyph name="back" /><Text style={common.textButtonLabel}>{w("back", lang)}</Text>
+    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel ?? w("back", lang)} style={[common.textButton, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
+      <Glyph name="back" /><Text style={common.textButtonLabel}>{backLabel ?? w("back", lang)}</Text>
     </Pressable>
     <ClassName name={name} className={className} style={{ fontSize: 26, fontWeight: "700" }} />
     <Text style={common.muted}>{[classLabel(className, lang), level ? `${t(lang, "level")} ${level}` : null, data?.standing?.season].filter(Boolean).join(" · ")}</Text>

@@ -68,15 +68,37 @@ end
 
 function ns.now() return (GetServerTime and GetServerTime()) or time() end
 
+local function usable(v) return type(v) == "string" and v ~= "" and not secret(v) end
+-- WoW Forever characters have a first and a last name ("Lebowski Holyroller"): UnitName gives the
+-- last name second, and alts often share the first, so the key holds both, as TSM's does.
 function ns.playerName()
-  local name = UnitName and UnitName("player")
-  if secret(name) or type(name) ~= "string" then return "Unknown" end
-  return name
+  if not UnitName then return "Unknown" end
+  local first, last = UnitName("player")
+  if not usable(first) then return "Unknown" end
+  if usable(last) then return first .. " " .. last end
+  return first
 end
+-- Forever's realm label can come back blank: then the last one seen, else the realm the known
+-- characters (imported from TSM) use.
 function ns.realmName()
   local realm = GetRealmName and GetRealmName()
-  if secret(realm) or type(realm) ~= "string" or realm == "" then return "Unknown" end
-  return realm
+  if not usable(realm) and GetNormalizedRealmName then realm = GetNormalizedRealmName() end
+  local db = GuildedMarketDB
+  local settings = type(db) == "table" and type(db.settings) == "table" and db.settings or nil
+  if usable(realm) then
+    if settings and settings.realm ~= realm then settings.realm = realm end
+    return realm
+  end
+  if settings and usable(settings.realm) then return settings.realm end
+  local count, top, best = {}, 0, nil
+  for _, c in pairs(type(db) == "table" and type(db.chars) == "table" and db.chars or {}) do
+    local r = type(c) == "table" and c.realm
+    if usable(r) and r ~= "Unknown" then
+      count[r] = (count[r] or 0) + 1
+      if count[r] > top then top, best = count[r], r end
+    end
+  end
+  return best or "Unknown"
 end
 function ns.faction()
   local faction = UnitFactionGroup and UnitFactionGroup("player")
@@ -362,8 +384,29 @@ SlashCmdList.GUILDEDMARKET = function(input)
   end
 end
 
+-- Data saved before the realm was known (" - Unknown") moves to the real realm.
+function ns.fixUnknownRealm()
+  local db = ns.db()
+  local realm = ns.realmName()
+  if realm == "Unknown" then return end
+  for _, list in ipairs({ db.chars, db.gold }) do
+    for key in pairs(list) do
+      if type(key) == "string" and key:sub(-10) == " - Unknown" then list[key] = nil end
+    end
+  end
+  for key, house in pairs(db.realms) do
+    local faction = type(key) == "string" and key:match("^Unknown %- (.+)$")
+    if faction then
+      local real = realm .. " - " .. faction
+      if type(db.realms[real]) ~= "table" then db.realms[real] = house end
+      db.realms[key] = nil
+    end
+  end
+end
+
 ns.on("PLAYER_LOGIN", function()
   ns.db()
+  ns.fixUnknownRealm()
   local c = ns.char()
   c.name, c.realm, c.faction = ns.playerName(), ns.realmName(), ns.faction()
   local _, class = UnitClass("player")

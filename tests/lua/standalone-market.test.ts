@@ -274,6 +274,25 @@ describe("Guilded Market", () => {
     expect(run(`return tostring(GuildedMarketDB.items["i:777"])`)).toBe("nil");
   });
 
+  it("keys Forever characters by first and last name, and copes with a blank realm", () => {
+    setup();
+    // Saved by 0.1.0 with a blank realm and the first name only.
+    run(`GuildedMarketDB.chars["Lebowski - Unknown"] = { name = "Lebowski", realm = "Unknown", bags = {}, bank = {}, mail = {}, auctions = {} }`);
+    run(`GuildedMarketDB.gold["Lebowski - Unknown"] = { { 1, 2 } }; GuildedMarketDB.realms["Unknown - Horde"] = { prices = { [2589] = { min = 5 } } }`);
+    run(`GuildedMarketDB.chars["Lebowski Banker - PvP"] = { name = "Lebowski Banker", realm = "PvP", bags = {}, bank = {}, mail = {}, auctions = {} }`);
+    run(`function UnitName() return "Lebowski", "Holyroller" end; function GetRealmName() return "" end; GuildedMarketDB.settings.realm = nil; GuildedMarketDB.chars["Tester - TestRealm"] = nil`);
+    expect(run(`return NS.charKey()`)).toBe("Lebowski Holyroller - PvP");
+    run(`fire_event("PLAYER_LOGIN"); NS.runTimers()`);
+    expect(run(`return tostring(GuildedMarketDB.chars["Lebowski - Unknown"]) .. "," .. tostring(GuildedMarketDB.gold["Lebowski - Unknown"]) .. "," .. tostring(GuildedMarketDB.realms["Unknown - Horde"])`)).toBe("nil,nil,nil");
+    expect(run(`return GuildedMarketDB.chars["Lebowski Holyroller - PvP"].name`)).toBe("Lebowski Holyroller");
+    expect(run(`return GuildedMarketDB.realms["PvP - Horde"].prices[2589].min`)).toBe("5");
+    // A realm the game does name is remembered for the logins where it is blank.
+    run(`function GetRealmName() return "Forever" end`);
+    expect(run(`return NS.realmName()`)).toBe("Forever");
+    run(`function GetRealmName() return "" end`);
+    expect(run(`return NS.realmName()`)).toBe("Forever");
+  });
+
   it("uses Auctionator's price until the house is scanned", () => {
     setup();
     run(`Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(caller, id) assert(caller == "Guilded Market"); return id == 2589 and 120 or nil end } } }`);

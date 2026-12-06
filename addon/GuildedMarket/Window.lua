@@ -44,6 +44,8 @@ local function flatButton(parent, text, w, h, onClick)
   setBackdrop(b, { 0.11, 0.12, 0.16, 1 }, { 0.35, 0.33, 0.28 })
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   b.text:SetPoint("CENTER")
+  b.text:SetWidth(w - 12)
+  b.text:SetWordWrap(false)
   b.text:SetText(text)
   b:SetScript("OnEnter", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(color(GOLD, 0.9)) end end)
   b:SetScript("OnLeave", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(0.35, 0.33, 0.28, 1) end end)
@@ -153,6 +155,11 @@ function ns.drawList()
       r.name:SetPoint("LEFT", d.indent or 28, 0)
       r.name:SetText(d.name or "")
       r.a:SetText(d.a or "")
+      -- The name stops before the first number column (the ledger's "96 @ 1s 8c" is wide).
+      local left = d.indent or 28
+      local aWidth = (d.a and d.a ~= "" and r.a.GetStringWidth) and r.a:GetStringWidth() or 0
+      if type(aWidth) ~= "number" then aWidth = 0 end
+      r.name:SetWidth(math.max(60, math.min(260, (WIDTH - 20 - 214 - aWidth) - left - 8)))
       r.b:SetText(d.b or "")
       r.c:SetText(d.c or "")
       local alpha = d.dim and 0.45 or 1
@@ -223,7 +230,9 @@ end
 local function actionLabel(row)
   if not row then return nil end
   if row.state == "busy" then return L("Waiting for the auction house...") end
-  local name = ns.itemName(row.id)
+  -- Short enough that the price always shows on the button.
+  local name = ns.itemName(row.id) or "?"
+  if #name > 26 then name = name:sub(1, 24) .. "..." end
   if row.kind == "post" then return string.format(L("Post %d %s at %s"), row.qty or 1, name, ns.money(row.price, true)) end
   if row.kind == "cancel" then return string.format(L("Cancel %d %s"), row.qty or 1, name) end
   if row.state == "confirm" then return string.format(L("Confirm: %d for %s"), row.qty or 1, ns.money(row.confirmTotal or row.total or 0, true)) end

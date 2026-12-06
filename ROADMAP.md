@@ -26,7 +26,7 @@ Checked against main (ad265508) and the live services on 6 December 2026. The op
 - Phone app (worker phone-polish, started 6 Dec): a guildmate's walkthrough, `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`, layout/grouping/scrolling/art polish, and a recommended 5-minute daily game (Guilded Clash reuse or new) for Kevin to pick. Also still missing from the 3 Dec mobile audit: a Home "today" card, the raid recap after the night, reset/lockout countdowns, French by phone language, assetlinks, add to calendar, two-guild sign-in, supporter removes ads in the app, signed over-the-air updates, one eas-cli version.
 - Supporter removes ads in Goblin Ledger, Cardstead and kcaron.top (`docs/plans/SUPPORTER_REMOVES_ADS.md`); a real Ko-fi payment webhook in the bot.
 - Website: drop the "Direct .exe (unsigned)" button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
-- Goblin Ledger: the daily digest edits or replaces yesterday's Discord post (asked 4 Dec, not built); signed update bundles (Q1).
+- Goblin Ledger: signed update bundles (Q1).
 - Cardstead: Android push (Firebase); retailer back-in-stock email parsing (needs the drops@ mailbox).
 - Larger, deliberately later: companion delta updates (T2), moving a character to another server (T8C), officer panel, Discord native onboarding, raid templates and temporary raid roles, splitting large files.
 
@@ -80,8 +80,8 @@ Checked against main (ad265508) and the live services on 6 December 2026. The op
 | Missing prices recovered, every item every hour, the collector never stalls (2–3 Dec) | Done as far as code can: gap recovery (#81), stall alert (#79), heartbeat (#92), rescale (#85), outside monitor (#1412). |
 | Every price shown as Goblin Ledger data, no TSM credits (2 Dec) | Done (#80, #81). |
 | Web app audit and polish, 1.2.0, Play production (30 Nov – 5 Dec) | Done; production access applied 5 Dec, Google answers in about a week. |
-| The daily digest replaces yesterday's post (4 Dec) | **Not done**: queued above. |
-| One gold-making category in the Québec Gold Discord (26 Nov) | No record; check the server. |
+| The daily digest replaces yesterday's post (4 Dec) | Cancelled by Kevin (6 Dec): a new post each day stays. |
+| One gold-making category in the Québec Gold Discord (26 Nov) | Done (Kevin, 6 Dec). |
 | **kcaron.top and art** | |
 | Total redesign of kcaron.top, one page per product with screenshots and guides (27 Nov) | Done (kcaron #5, #11–#13); Goblin Ledger lives at kcaron.top/goblin-ledger, not a domain of its own. 12 of 14 guide screenshots owed. |
 | Art, graphics and emojis; Québec Gold server emojis (WoW, Trailer Park Boys, Tarantino, Québec cult classics) (24 Nov) | Partly: 23 Québec Gold emojis uploaded 24 Nov, emblems and app icons done (#1293, #1295, #1303); no record of the Trailer Park Boys or Tarantino sets. |

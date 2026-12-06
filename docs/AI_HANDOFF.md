@@ -51,7 +51,6 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
 5. After the raid freeze: signing enforcement, faster companion rollback, saved file off the main thread, addon backup pruning, compat limits guard, companion cleanup, automatic rollback in `update.sh`, retire the typed sign-in code.
 6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps (done, #101-#103); Android push (Firebase).
-7. Goblin Ledger: the daily digest edits or replaces yesterday's Discord post (owner, 4 Dec; not built).
 8. Supporter removes ads in the phone app, Goblin Ledger, Cardstead and kcaron.top (`docs/plans/SUPPORTER_REMOVES_ADS.md`); a real Ko-fi webhook in the bot.
 9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
 

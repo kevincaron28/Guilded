@@ -3141,6 +3141,10 @@ local addonName, ns = ...
 local view = {}
 ns.guildPanel = view
 
+-- The game's own side tabs of the guild window. WoW Forever also shows GuildPreferredPlaySettingsTab under Info: left out,
+-- the Guilded tab was docked at its exact place and drawn under it (seen in game, 6 December 2026).
+view.TAB_NAMES = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
+
 function view.attach()
   if view.tab or (InCombatLockdown and InCombatLockdown()) then return end
   local host = CommunitiesFrame or GuildFrame
@@ -3157,7 +3161,7 @@ function view.attach()
   })
   view.tab = tab
   view.place = nativeUI.keepDocked(tab, host, {
-    names = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab" }, trustNames = true, spacing = 20,
+    names = view.TAB_NAMES, trustNames = true, spacing = 20,
     fallback = function(t) t:SetPoint("BOTTOMLEFT", host, "BOTTOMRIGHT", 0, 16) end,
   })
   tab:Show()

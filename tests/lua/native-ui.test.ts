@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { newLuaSession, type LuaSession } from "./harness.js";
 
@@ -65,6 +66,22 @@ describe("side tabs docked under the game's own tabs", () => {
     expect(s.run("return TAB.w .. 'x' .. TAB.h")).toBe("32x32");
     s.run("TAB.scripts.OnClick(TAB)");
     expect(s.run("return tostring(CLICKED)")).toBe("true");
+  });
+
+  it("docks the guild tab under WoW Forever's fifth guild tab (Preferred play), not on top of it", () => {
+    // Seen in game 6 Dec 2026: GuildPreferredPlaySettingsTab sits under Info (Benefits hidden) and covered the Guilded tab.
+    const minimap = readFileSync(new URL("../../addon/Guilded/Modules/Minimap.lua", import.meta.url), "utf8");
+    const names = /view.TAB_NAMES = ({[^}]*})/.exec(minimap)?.[1];
+    expect(names).toContain("GuildPreferredPlaySettingsTab");
+    const s = native();
+    s.run(`
+      HOST = rectFrame(0, 400, 500, 0)
+      HOST.ChatTab = rectFrame(400, 432, 460, 428); HOST.RosterTab = rectFrame(400, 432, 408, 376)
+      HOST.GuildBenefitsTab = rectFrame(400, 432, 356, 324, false); HOST.GuildInfoTab = rectFrame(400, 432, 356, 324)
+      HOST.GuildPreferredPlaySettingsTab = rectFrame(400, 432, 304, 272)
+      TAB = NS.nativeUI.sideTab(HOST, { title = "Guilded" })
+      NS.nativeUI.dock(TAB, HOST, { names = ${names}, trustNames = true, spacing = 20 })`);
+    expect(s.run("return tostring(TAB.points[1][2] == HOST.GuildPreferredPlaySettingsTab) .. ' ' .. TAB.points[1][5]")).toBe("true -20");
   });
 
   it("finds unnamed side tabs by their place on the window's right edge, and docks under the lowest", () => {

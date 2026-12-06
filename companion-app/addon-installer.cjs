@@ -276,9 +276,11 @@ async function installAddon({ addon, companionVersion, wowRunning = false, force
       // GitHub's SHA256SUMS is not signed: used only while signatures are not required.
       if (!unsignedSourceAllowed(siteReleases, signature)) {
         // The signed list names the releases the website still offers; an older companion may no longer be in it.
-        throw new Error(check?.status === "valid"
-          ? `The signed release list has no addon for version ${companionVersion}. Update the companion, then try again. Nothing was installed.`
-          : "The addon release is not signed. Nothing was installed.");
+        throw new Error(!siteReleases
+          ? "The release list on the Guilded website could not be read. Try again later. Nothing was installed."
+          : check?.status === "valid"
+            ? `The signed release list has no addon for version ${companionVersion}. Update the companion, then try again. Nothing was installed.`
+            : "The addon release is not signed. Nothing was installed.");
       }
       if (trusted && check?.status === "valid") report(`addon release: ${assets.zipName} is not in the signed list; GitHub's unsigned checksum is used`);
       const sums = (await fetchBuffer(assets.sums, fetchImpl, 1024 * 1024)).toString("utf8");

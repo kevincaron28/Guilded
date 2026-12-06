@@ -68,6 +68,15 @@ This only works if every release carries an asset with that exact name. `scripts
 
 After step 2 of "What each release must do" (the new `companionDirect` and `addonZips` checksums are in `site/releases.json`), run `npm run release:sign` and commit the file with the pointer change. It signs only those fields, checks the result against the keys in `release-keys.cjs` and exits 1 if the key is not listed there. `npm run release:verify-signature` checks the file (add `-- --require` to fail on a missing signature); `scripts/verify-release-artifacts.mjs` and `tests/companion-release-signature.test.ts` fail on a wrong one. Any later edit of a checksum needs `release:sign` again.
 
+### Enforcement is on since 9.5.15
+
+Owner OK on 6 December 2026: companions built from 9.5.15 on have `REQUIRE_RELEASE_SIGNATURE = true` (`SIGNATURES_REQUIRED_SINCE = "9.5.15"` in `release-keys.cjs`). Companions 9.5.12-9.5.14 still accept unsigned releases; the update from them to 9.5.15 is checked the old way. From then on, for every release:
+
+- `addonZips` lists **Guilded, GuildedDungeons and GuildedDuels** zips of the new version. A companion updates each of the three that is installed and takes its checksum only from the signed list; a missing Duels entry means a member's Guilded Duels never updates.
+- Keep the entries of every version from 9.5.15 on that members may still run, the Store version above all (the Store lags the direct download). Only the checksums are needed: the zip itself can come from GitHub's release when the website no longer has it. Removing an entry leaves those companions unable to install their addon.
+- `npm run release:verify-signature` exits 1 when one of those zips is missing (`missingAddonZips` in `scripts/release-sign.mjs`), and `tests/companion-release-signature.test.ts` fails on the committed file.
+- A release the website cannot serve signed (no key, wrong key, unreadable feed) is never installed: the companion keeps running its current version and shows the download page, so a mistake cannot stop a companion, only its update.
+
 ### Turning enforcement on
 
 After at least one release with your key in `release-keys.cjs` has reached most members and every `site/releases.json` since then is signed: either add `"requireSignature": true` to the `guilded` block of releases.json (takes effect at the next update check, no release needed), or set `REQUIRE_RELEASE_SIGNATURE = true` in `release-keys.cjs` for the next build. Companions older than the key-carrying release never check signatures.

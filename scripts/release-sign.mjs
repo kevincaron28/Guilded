@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const signature = require("../companion-app/release-signature.cjs");
-const { RELEASE_PUBLIC_KEYS } = require("../companion-app/release-keys.cjs");
+const { RELEASE_PUBLIC_KEYS, SIGNATURES_REQUIRED_SINCE } = require("../companion-app/release-keys.cjs");
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const KEY_FILE = "guilded-release-ed25519.pem";
 
@@ -72,6 +72,25 @@ export function unlistedAddonVersions(guilded) {
   return [...new Set(wanted)].filter((version) => !names.includes(`Guilded-v${version}-forever.zip`));
 }
 
+/**
+ * The addon zips a signature-requiring companion (SIGNATURES_REQUIRED_SINCE or later) of the direct download or Store version
+ * would look for and the feed does not list: Guilded, Guilded Dungeons and Guilded Duels, all three, since the companion updates
+ * each one that is installed. Empty when nothing is missing.
+ */
+export function missingAddonZips(guilded, since = SIGNATURES_REQUIRED_SINCE) {
+  const parts = (value) => (/^(\d+)\.(\d+)\.(\d+)/.exec(String(value ?? "")) ?? []).slice(1, 4).map(Number);
+  const atLeast = (value) => {
+    const a = parts(value), b = parts(since);
+    if (a.length < 3 || b.length < 3) return false;
+    for (let index = 0; index < 3; index++) if (a[index] !== b[index]) return a[index] > b[index];
+    return true;
+  };
+  const names = Object.keys(guilded?.addonZips ?? {});
+  const versions = [guilded?.companionDirect?.version, guilded?.microsoftStore?.version].filter(atLeast).map((value) => parts(value).join("."));
+  return [...new Set(versions)].flatMap((version) => ["Guilded", "GuildedDungeons", "GuildedDuels"].map((addon) => `${addon}-v${version}-forever.zip`))
+    .filter((name) => !names.includes(name));
+}
+
 export function verify(file, { requireValid = false, keys = RELEASE_PUBLIC_KEYS } = {}) {
   const { feed } = readFeed(file);
   const result = signature.verifyRelease(feed.guilded, keys);
@@ -103,6 +122,11 @@ function main(args) {
     console.log(`${file}: signature ${result.status}${result.keyId ? ` (key ${result.keyId})` : ""}.`);
     const unlisted = unlistedAddonVersions(readFeed(file).feed.guilded);
     if (unlisted.length) console.log(`Warning: addonZips has no zip for ${unlisted.join(", ")}. Add those entries and sign again before signatures are required.`);
+    const missing = missingAddonZips(readFeed(file).feed.guilded);
+    if (missing.length) {
+      console.error(`addonZips lacks ${missing.join(", ")}: companions that require signatures could not install those addons. Add them and sign again.`);
+      return 1;
+    }
     return result.ok ? 0 : 1;
   }
   console.error("Usage: node scripts/release-sign.mjs keygen --out <folder> | sign [--key <pem>] [--file <json>] | verify [--file <json>] [--require]");

@@ -3,13 +3,19 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { checkInstalledAddon } from "../companion/addon-install.mjs";
 import { createEngine } from "../companion/engine.mjs";
 import { linkSteps, linkSummary } from "../companion/link-everything.mjs";
 import { autoStep, linkWizard } from "../companion/link-wizard.mjs";
 import { companionProblems } from "../companion/problems.mjs";
 import { syncStatus } from "../companion/sync-status.mjs";
+
+// These tests cover the unsigned path (unsigned feeds, GitHub checksums) that companions built before 9.5.15 take, so the build
+// switch is off here; tests/companion-release-signature.test.ts covers the 9.5.15 build, which requires signatures.
+const releaseKeys = createRequire(import.meta.url)("../companion-app/release-keys.cjs") as { REQUIRE_RELEASE_SIGNATURE: boolean };
+beforeAll(() => { releaseKeys.REQUIRE_RELEASE_SIGNATURE = false; });
+afterAll(() => { releaseKeys.REQUIRE_RELEASE_SIGNATURE = true; });
 
 // 9.1.3: what real tests of 9.1.2 on two PCs (one French client) found.
 const require = createRequire(import.meta.url);

@@ -114,7 +114,7 @@ the decisions in its own chat.
 | Microsoft Store | Submission 28 (9.5.10.0) in certification. 9.5.14.0 package built (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73...), not submitted. Partner Center stopped at the Microsoft sign-in in Chrome. |
 | Phone app | **0.9.0 passed Google review and is live on production** (EAS build 9ac9d7ca-c463-4ab9-be17-4d3f092da407, bump #1462). The Play tab (#1473) is merged and ships with the next phone build. |
 | Cardstead | **4.9.0** (versionCode 40900) on Play **internal testing only** (Android "Remove ads" purchase, #104). Production rollout owed. |
-| Goblin Ledger | **1.4.0** (versionCode 10400) on Play **internal testing only** (remove ads, signed update files, #93). GitHub latest is still v1.2.0: the public v1.4.0 tag is owed (it publishes a public GitHub release and `update.json` for sideload users). Production rollout owed. Play production access applied 5 Dec 07:23 Eastern; Google answers by email in about 7 days. |
+| Goblin Ledger | **1.4.0** (10400): Goblin Ledger went public on 6 Dec: Play production access approved, 1.4.0 (10400) sent for production review (full rollout, 178 countries plus rest of world, managed publishing off, so it goes live when Google approves); the public `v1.4.0` tag is pushed. Name kept as Goblin Ledger by Kevin's choice although Play has Utilia's "Goblin Ledger - WoW AH Tracker" (com.utilia.wow_ah); fallback names researched: Coinmonger, Goldwyrm, Goblin Bourse. Roadmap: an in-game addon replacing TSM (Trading-Wow `docs/plans/ADDON_TSM_REPLACEMENT.md`). |
 | `remove_ads` Play products | **Active** at CA$3.99 one-time in Cardstead and Goblin Ledger, with English and French names. On-phone purchase checks owed. Merchant account set up; Kevin owes a payout bank method and the 15% service fee enrollment. |
 | Ko-fi | Verification token set on the bot; https://guildedwow.com/api/v1/kofi-webhook answers 401 to a wrong token. `KCARON_SUPPORTER_SECRET` on kcaron.top still owed. |
 | Season 2 | Activated 5 Dec: Season 1 ends and Season 2 starts **9 Dec 2026 23:00 UTC** (15:00 Pacific), evidence current-v1, scoring v2 (2% per level) with boss scoring, 33 targets from Season 1 times. Undo before then: `/guilded-season cancel`. |
@@ -515,11 +515,8 @@ signing key in `Desktop\pokeflip-signing`. Pages commands run only from `Desktop
 
 ### 5.5 Other projects
 
-16. **Goblin Ledger:** production access answer (about 12 Dec), then publish to production (decision: 1.2.0 without ads
-    unless the ad gates are done; the closed track has 1.3.0). Keep 12+ testers opted in until then. November monthly
+16. **Goblin Ledger:** Goblin Ledger went public on 6 Dec: Play production access approved, 1.4.0 (10400) sent for production review (full rollout, 178 countries plus rest of world, managed publishing off, so it goes live when Google approves); the public `v1.4.0` tag is pushed. Name kept as Goblin Ledger by Kevin's choice although Play has Utilia's "Goblin Ledger - WoW AH Tracker" (com.utilia.wow_ah); fallback names researched: Coinmonger, Goldwyrm, Goblin Bourse. Roadmap: an in-game addon replacing TSM (Trading-Wow `docs/plans/ADDON_TSM_REPLACEMENT.md`). After it is live: link it in AdMob, check the purchase on a phone. November monthly
     recap needs a manual "Post recap" run (house 113, monthly, 2026-11): it posts to Discord, so Kevin says when.
-    1.4.0 (10400) is on internal testing only. Owed: production rollout, the public `v1.4.0` tag (it publishes a public
-    GitHub release and `update.json` for sideload users, so only with Kevin's OK), on-phone purchase check.
 17. **Cardstead:** 4.9.0 (40900) on internal testing only; production rollout and on-phone purchase check owed. Left: Android push (Firebase), retailer back-in-stock email
     parsing (needs the drops@ mailbox), Resend sign-up and SMTP, `CARDSTEAD_URL` secrets, Supabase Site URL, Play
     Console privacy/deletion URLs, eBay production keys and the Amazon Associates tag on Pages, migration 011.
@@ -560,13 +557,13 @@ rotation, AHledger permission, Oracle idle-reclaim).
 | AdSense | Request reviews (guildedwow.com about 12 Dec after the sitemap resubmission; kcaron.top in a few days); facts for PiedMarinFishing #4, La-Moucherie #8, amelie-site #6. |
 | Google certified consent message | AdMob/AdSense consent (decided 3 Dec). |
 | Phone game | Answered 6 Dec (survivors-like, Play tab). Open: community points for streaks; build the guild member list or not. |
-| Play rollouts | OK for production rollouts of Cardstead 4.9.0 and Goblin Ledger 1.4.0, and for the public Goblin Ledger `v1.4.0` tag. |
+| Play rollouts | OK for the production rollout of Cardstead 4.9.0 (Goblin Ledger 1.4.0 is done, 6 Dec). |
 | Backups | A second offline copy of `recovery.private.pem` (backup recovery key, `Documents\guilded-backup-keys`). |
 | Discord | Item preview webhooks per server; Manage Nicknames in two servers; `/setup start` in K Caron Projects. |
 | Cloudflare | Confirm Workers Paid (memory says bought 3 Dec; ROADMAP still asks). |
 | Payments mailbox | A mailbox address for the Play trader profile before March 2027 (keep ads only with it). |
 | Cardstead | Resend sign-up (then mail.kcaron.top DNS; Kevin pastes the key in Supabase SMTP), `CARDSTEAD_URL` in the Supabase function secrets and the checker's `checker.env`, Supabase Site URL, Play Console privacy/deletion URLs, eBay production keys and Amazon Associates tag on Pages, the drops@ mailbox, migration 011. |
-| Goblin Ledger | November recap post (when), production publish after Google answers. |
+| Goblin Ledger | November recap post (when). |
 | Owner dashboard | Set the password. |
 | Screenshots | 12 of 14 kcaron.top guide screenshots. |
 | Second trusted person | Name one (audit decision); `docs/IF_KEV_IS_AWAY.md` is written for them. |

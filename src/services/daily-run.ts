@@ -1,9 +1,9 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { ENGINE_VERSION, ROOMS, dailySeed, dayKey, nextDayAt, previousDay, replay, scoreOf } from "./daily-run-engine.js";
+import { ENGINE_VERSION, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, type HeroId, type RunLog } from "./daily-run-engine.js";
 
 // Daily Dungeon Run on the bot (docs/plans/DAILY_DUNGEON_RUN.md section 6): today's seed, the member's stored run, streak and the
-// guild's boards (GET /api/v1/me/daily-run), and a run's picks (POST). The bot never trusts a score: it replays the picks with
-// the shared engine. The caller (companion-api.ts) has already turned the phone's credential into a Discord user id.
+// guild's boards (GET /api/v1/me/daily-run), and a run's log (POST). The bot never trusts a score: it replays the log with the
+// shared engine (engine version 2: moves, picks and the reroll; rounds = seconds survived, rooms = monsters slain, won = boss down). The caller (companion-api.ts) has already turned the phone's credential into a Discord user id.
 
 const GUILD_ID = /^\d{5,30}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,8 +18,12 @@ export const dailyRunEnabled = (env: NodeJS.ProcessEnv = process.env): boolean =
 
 type Db = Pick<PrismaClient, "member" | "dailyDungeonRun">;
 
-export interface DailyRunMine { day: string; picks: number[]; finished: boolean; won: boolean; rooms: number; hero: string | null; score: number }
-export interface DailyRunBoardRow { name: string; score: number; won: boolean; rooms: number; hero: string | null; me: boolean }
+export interface DailyRunMine {
+  day: string; picks: number[]; finished: boolean; won: boolean; rooms: number; hero: string | null; score: number;
+  /** Engine version 2: the stored log, for a resume on a phone that lost its own copy; seconds survived and monsters slain. */
+  log: string | null; seconds: number; kills: number;
+}
+export interface DailyRunBoardRow { name: string; score: number; won: boolean; rooms: number; hero: string | null; me: boolean; seconds: number; kills: number }
 export interface DailyRunWeekRow { name: string; total: number; runs: number; me: boolean }
 export interface DailyRunAnswer {
   enabled: boolean;
@@ -71,8 +75,9 @@ function openDay(day: string, now: Date, existing: { finished: boolean } | null)
   return day === previousDay(today) && !!existing && !existing.finished && now.getTime() < nextDayAt(day) + DAILY_RUN_GRACE_MS;
 }
 
-const mineOf = (row: { day: string; picks: number[]; finished: boolean; won: boolean; rooms: number; hero: string | null; score: number }): DailyRunMine =>
-  ({ day: row.day, picks: row.picks, finished: row.finished, won: row.won, rooms: row.rooms, hero: row.hero, score: row.score });
+type StoredRun = { day: string; picks: number[]; log: string | null; finished: boolean; won: boolean; rooms: number; rounds: number; hero: string | null; score: number };
+const mineOf = (row: StoredRun): DailyRunMine =>
+  ({ day: row.day, picks: row.picks, finished: row.finished, won: row.won, rooms: row.rooms, hero: row.hero, score: row.score, log: row.log, seconds: row.rounds, kills: row.rooms });
 
 export async function dailyRunFor(database: Db, discordUserId: string, guildDiscordId: unknown, allows: (id: string) => boolean = () => true, now = new Date()): Promise<DailyRunAnswer> {
   const day = dayKey(now);
@@ -92,14 +97,14 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
     database.dailyDungeonRun.findMany({ where: { memberId: member.id, finished: true }, orderBy: { day: "desc" }, take: STREAK_ROWS, select: { day: true } }),
     database.dailyDungeonRun.findMany({
       where: { guildId: member.guildId, day, finished: true }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: BOARD_ROWS,
-      select: { memberId: true, score: true, won: true, rooms: true, hero: true, member: { select: NAME_SELECT } }
+      select: { memberId: true, score: true, won: true, rooms: true, rounds: true, hero: true, member: { select: NAME_SELECT } }
     }),
     database.dailyDungeonRun.findMany({ where: { guildId: member.guildId, day: { in: weekDays }, finished: true }, take: 5_000, select: { memberId: true, score: true, member: { select: NAME_SELECT } } })
   ]);
   // Yesterday's run still open within the grace comes first: the phone finishes it before today's.
   answer.me = yesterday && openDay(yesterday.day, now, yesterday) ? mineOf(yesterday) : mine ? mineOf(mine) : null;
   answer.streak = streakOf(finishedDays.map((row) => row.day), day);
-  answer.board = today.map((row) => ({ name: memberName(row.member), score: row.score, won: row.won, rooms: row.rooms, hero: row.hero, me: row.memberId === member.id }));
+  answer.board = today.map((row) => ({ name: memberName(row.member), score: row.score, won: row.won, rooms: row.rooms, hero: row.hero, me: row.memberId === member.id, seconds: row.rounds, kills: row.rooms }));
   const totals = new Map<string, DailyRunWeekRow>();
   for (const row of week) {
     const entry = totals.get(row.memberId) ?? { name: memberName(row.member), total: 0, runs: 0, me: row.memberId === member.id };
@@ -110,32 +115,49 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
   return answer;
 }
 
-/** Store a run's picks: the first submission of the day starts it, later ones must extend it, the last one scores it. */
+/** True when `next` continues `stored`: the same hero, the same moves with only the last run of a direction made longer, then more. */
+export function extendsLog(stored: RunLog, next: RunLog): boolean {
+  if (stored.hero !== next.hero || next.moves.length < stored.moves.length) return false;
+  for (let i = 0; i < stored.moves.length; i++) {
+    const last = i === stored.moves.length - 1;
+    if (last ? next.moves[i]! < stored.moves[i]! : next.moves[i] !== stored.moves[i]) return false;
+  }
+  if (next.picks.length < stored.picks.length || stored.picks.some((value, index) => next.picks[index] !== value)) return false;
+  return stored.rerolls.every((value, index) => next.rerolls[index] === value);
+}
+
+const emptyLog = (hero: HeroId): RunLog => ({ hero, moves: [], picks: [], rerolls: [] });
+
+/**
+ * Start, checkpoint or finish today's run. The first submission of the day claims it with a hero; later ones must extend the
+ * stored log (a checkpoint), and the last one (final: true, or a log whose replay has ended) scores it. A run given up with
+ * final: true scores what it has, without the bonus for being alive at the end.
+ */
 export async function submitDailyRun(database: Db, discordUserId: string, body: Record<string, unknown>, allows: (id: string) => boolean = () => true, now = new Date()): Promise<DailyRunSubmit> {
   if (!dailyRunEnabled()) return { status: "gone", message: "The Daily Dungeon Run is off on this server." };
-  const { guild, day, engineVersion, picks } = body;
-  if (typeof day !== "string" || !DAY.test(day) || !Array.isArray(picks) || picks.length < 1 || picks.length > ROOMS
-    || !picks.every((value) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 2)) {
-    return { status: "invalid", message: "That run is not valid." };
-  }
+  const { guild, day, engineVersion, hero, log: text, final } = body;
+  if (typeof day !== "string" || !DAY.test(day)) return { status: "invalid", message: "That run is not valid." };
   const member = await memberOf(database, discordUserId, guild, allows);
   if (!member) return { status: "gone", message: "You are not a member of that guild." };
   if (engineVersion !== ENGINE_VERSION) return { status: "version", message: "Update the Guilded app to play today's run." };
-  const list = picks as number[];
+  if (typeof hero !== "string" || !heroDef(hero)) return { status: "invalid", message: "That run is not valid." };
+  if (text !== undefined && (typeof text !== "string" || text.length > MAX_LOG_BYTES)) return { status: "invalid", message: "That run is not valid." };
+  const log = text === undefined ? emptyLog(hero as HeroId) : decodeLog(text);
+  if (!log || log.hero !== hero) return { status: "invalid", message: "That run is not valid." };
   const existing = await database.dailyDungeonRun.findUnique({ where: { memberId_day: { memberId: member.id, day } } });
   if (!openDay(day, now, existing)) return { status: "closed", message: "That Dungeon day is over." };
   if (existing && existing.engineVersion !== ENGINE_VERSION) return { status: "version", message: "This run was started with another version of the game." };
   if (existing) {
-    const extends_ = existing.picks.length <= list.length && existing.picks.every((value, index) => list[index] === value);
-    const same = existing.picks.length === list.length && extends_;
+    const stored = decodeLog(existing.log) ?? emptyLog((existing.hero ?? hero) as HeroId);
+    const same = existing.log === encodeLog(log);
     if (existing.finished) return same ? { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) } : { status: "conflict", message: "Today's run is already over." };
-    if (!extends_) return { status: "conflict", message: "Today's run was started with other choices." };
+    if (!extendsLog(stored, log)) return { status: "conflict", message: "Today's run was started with other moves or choices." };
   }
-  const run = replay(dailySeed(day), list);
+  const run = replay(dailySeed(day), log);
   if (!run) return { status: "invalid", message: "That run is not valid." };
-  const finished = run.phase === "done";
+  const finished = run.phase === "done" || final === true;
   const data = {
-    picks: list, finished, won: run.won, rooms: run.cleared, hero: run.hero, score: finished ? scoreOf(run) : 0, rounds: run.rounds,
+    log: encodeLog(run.log), finished, won: run.bossDown, rooms: run.kills, hero: run.hero, score: finished ? scoreOf(run) : 0, rounds: secondsOf(run),
     finishedAt: finished ? now : null
   };
   await database.dailyDungeonRun.upsert({
@@ -144,6 +166,28 @@ export async function submitDailyRun(database: Db, discordUserId: string, body: 
     update: data
   });
   return { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) };
+}
+
+/**
+ * Hourly: runs not finished by the end of their day plus the grace are scored as they stand, as a death at the last checkpoint
+ * (closing the app does not dodge a bad run). Returns how many were scored.
+ */
+export async function scoreAbandonedDailyRuns(database: Pick<PrismaClient, "dailyDungeonRun">, now = new Date()): Promise<number> {
+  if (!dailyRunEnabled()) return 0;
+  const today = dayKey(now);
+  const rows = await database.dailyDungeonRun.findMany({ where: { finished: false, engineVersion: ENGINE_VERSION, day: { lt: today } }, take: 500, select: { id: true, day: true, log: true } });
+  let scored = 0;
+  for (const row of rows) {
+    if (now.getTime() < nextDayAt(row.day) + DAILY_RUN_GRACE_MS) continue;
+    const log = decodeLog(row.log);
+    const run = log ? replay(dailySeed(row.day), log) : null;
+    await database.dailyDungeonRun.update({
+      where: { id: row.id },
+      data: run ? { finished: true, finishedAt: now, score: scoreOf(run), won: run.bossDown, rooms: run.kills, rounds: secondsOf(run) } : { finished: true, finishedAt: now, score: 0 }
+    });
+    scored++;
+  }
+  return scored;
 }
 
 /**

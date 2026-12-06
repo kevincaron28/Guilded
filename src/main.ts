@@ -118,6 +118,7 @@ import { executeCraft } from "./commands/craft.js";
 import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/craft-offers.js";
 import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
 import { runSetupReminders } from "./services/setup-welcome.js";
+import { scoreAbandonedDailyRuns } from "./services/daily-run.js";
 import { announceVersionUpdates } from "./services/version-announce.js";
 import { startLineMemory } from "./services/line-memory.js";
 import { announceAvailableUpdate } from "./services/update-check.js";
@@ -754,6 +755,8 @@ client.once(Events.ClientReady, (readyClient) => {
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
     // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
     jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
+    // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.
+    jobs.push(scoreAbandonedDailyRuns(prisma).catch(reportJobError("Daily Dungeon Run scoring")));
     await Promise.all(jobs);
   });
   const runHourly = () => void hourly().catch(reportJobError("Hourly jobs"));

@@ -4783,6 +4783,8 @@ model DailyDungeonRun {
   day           String
   engineVersion Int
   picks         Int[]     @default([])
+  /// Engine version 2: the encoded run log ("2.<hero>.<moves>.<picks>.<reroll>"), replayed by the bot for the score.
+  log           String?
   finished      Boolean   @default(false)
   won           Boolean   @default(false)
   rooms         Int       @default(0)

@@ -1,116 +1,181 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  BLESSINGS, CARDS, ENEMIES, ENGINE_VERSION, HEROES, ROOMS, createRun, dailySeed, dayKey, enemyDef, fxText, nextDayAt, pick, previousDay, replay, scoreOf
+  BOSSES, ENGINE_VERSION, END_AT, HEROES, MAX_SLOTS, MONSTERS, PASSIVES, WEAPONS, choose, createRun, dailySeed, dayKey, decodeLog, encodeLog,
+  isqrt, nextDayAt, offersFor, previousDay, replay, reroll, scoreOf, sprites, step, type HeroId, type RunState
 } from "../src/services/daily-run-engine.js";
 
 const source = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 
-describe("Daily Dungeon Run engine", () => {
+/** A deterministic test player: circles the arena, turning every second, and takes card (level % 3). */
+function play(seed: number, hero: HeroId, until = END_AT, turn = 30, pick = (run: RunState) => run.level % run.offers.length): RunState {
+  const run = createRun(seed, hero);
+  let n = 0;
+  while (run.phase !== "done" && run.tick < until) {
+    if (run.phase === "levelup") choose(run, pick(run));
+    else step(run, 1 + ((idx(n++, turn)) & 15));
+  }
+  return run;
+}
+const idx = (n: number, turn: number) => (n - (n % turn)) / turn * 5;
+
+describe("Daily Dungeon Run engine v2", () => {
   it("is copied byte for byte into the phone app", () => {
     expect(source("mobile/src/play/engine.ts")).toBe(source("src/services/daily-run-engine.ts"));
   });
 
-  it("has no imports, clock or Math.random, so the bot and the phone replay the same run", () => {
-    const code = source("src/services/daily-run-engine.ts").split("\n").filter((line) => !line.trimStart().startsWith("//")).join("\n");
+  it("has no imports, clock, Math call other than Math.imul, or decimal number", () => {
+    const code = source("src/services/daily-run-engine.ts").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
+      .replace(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g, '""');
     expect(code).not.toMatch(/^import /m);
-    expect(code).not.toMatch(/Math\.random|Date\.now|new Date\(\)/);
+    expect(code).not.toMatch(/Math\.(?!imul\b)\w+/);
+    expect(code).not.toMatch(/Date\.now|new Date\(\)|performance\./);
+    expect(code).not.toMatch(/\b\d+\.\d+/);
+    expect(code).not.toMatch(/\*\*|parseFloat|toFixed/);
   });
 
-  it("changes day at 10:00 UTC", () => {
+  it("changes day at 10:00 UTC and gives every day its own seed", () => {
     expect(dayKey(new Date("2026-12-07T09:59:59Z"))).toBe("2026-12-06");
     expect(dayKey(new Date("2026-12-07T10:00:00Z"))).toBe("2026-12-07");
-    expect(dayKey(new Date("2026-12-08T03:00:00Z"))).toBe("2026-12-07");
     expect(new Date(nextDayAt("2026-12-07")).toISOString()).toBe("2026-12-08T10:00:00.000Z");
-    expect(previousDay("2026-12-01")).toBe("2026-11-30");
     expect(previousDay("2027-01-01")).toBe("2026-12-31");
+    expect(dailySeed("2026-12-07")).not.toBe(dailySeed("2026-12-08"));
   });
 
-  it("gives every day its own seed and the same five rooms to everyone", () => {
-    expect(dailySeed("2026-12-07")).toBe(dailySeed("2026-12-07"));
-    expect(dailySeed("2026-12-07")).not.toBe(dailySeed("2026-12-08"));
-    for (let d = 1; d <= 28; d++) {
-      const run = createRun(dailySeed(`2027-02-${String(d).padStart(2, "0")}`));
-      expect(run.rooms).toHaveLength(ROOMS);
-      expect(new Set(run.rooms).size).toBe(ROOMS);
-      const tiers = run.rooms.map((id) => enemyDef(id)!.tier);
-      expect(tiers[0]).toBe(1);
-      expect([1, 2]).toContain(tiers[1]);
-      expect(tiers[2]).toBe(2);
-      expect(tiers[3]).toBe(3);
-      expect(tiers[4]).toBe(4);
-      expect(createRun(dailySeed(`2027-02-${String(d).padStart(2, "0")}`)).rooms).toEqual(run.rooms);
+  it("takes integer square roots", () => {
+    for (const n of [0, 1, 2, 3, 4, 15, 16, 17, 99, 100, 1_000_000, 1_310_720_000, 2_147_483_647]) {
+      const r = isqrt(n);
+      expect(r * r).toBeLessThanOrEqual(n);
+      expect((r + 1) * (r + 1)).toBeGreaterThan(n);
     }
   });
 
-  it("replays the same picks to the same run, step by step or at once", () => {
+  it("gives everyone the same arena, boss and waves on a day", () => {
+    const seed = dailySeed("2026-12-10");
+    const a = createRun(seed, "warrior"), b = createRun(seed, "rogue");
+    expect(b.obstacles).toEqual(a.obstacles);
+    expect(b.waves).toEqual(a.waves);
+    expect(b.boss).toBe(a.boss);
+    const bosses = new Set<string>();
+    for (let d = 1; d <= 28; d++) bosses.add(createRun(dailySeed(`2027-02-${String(d).padStart(2, "0")}`), "mage").boss);
+    expect(bosses.size).toBeGreaterThan(2);
+    // the middle, where the hero starts, is always open
+    expect(a.blocked[12 * 25 + 12]).toBe(0);
+  });
+
+  it("replays a log to the same state and score, step by step or at once", () => {
     const seed = dailySeed("2026-12-07");
-    let run = createRun(seed);
-    const picks = [1, 2, 0, 1, 2];
-    for (const index of picks) { if (run.phase === "done") break; run = pick(run, index); }
-    const again = replay(seed, run.picks)!;
+    const run = play(seed, "rogue", 90 * 30);
+    const again = replay(seed, decodeLog(encodeLog(run.log))!)!;
     expect(again).toEqual(run);
     expect(scoreOf(again)).toBe(scoreOf(run));
+    expect(run.level).toBeGreaterThan(1);
+    expect(run.kills).toBeGreaterThan(0);
+  });
+
+  it("shows two players who move differently the same offers at every level they both reach", () => {
+    const seed = dailySeed("2026-12-08");
+    const seen = (turn: number) => {
+      const offers: string[] = [];
+      play(seed, "mage", 120 * 30, turn, (run) => { offers[run.level] = JSON.stringify(run.offers); return 0; });
+      return offers;
+    };
+    const a = seen(20), b = seen(45);
+    let compared = 0;
+    for (let level = 2; level < Math.min(a.length, b.length); level++) if (a[level] && b[level]) { expect(a[level]).toBe(b[level]); compared++; }
+    expect(compared).toBeGreaterThan(2);
+  });
+
+  it("never offers more than six weapons or a level past five", () => {
+    const run = createRun(dailySeed("2026-12-09"), "warrior");
+    for (const w of WEAPONS.slice(1, MAX_SLOTS)) run.weapons.push({ id: w.id, level: 5, cd: 0, awake: false });
+    run.weapons[0]!.level = 5;
+    for (let level = 2; level < 40; level++) {
+      for (const offer of offersFor(run, level, 0)) expect(offer.kind).toBe("passive");
+    }
+  });
+
+  it("awakens a weapon at level five with its paired passive", () => {
+    const run = createRun(dailySeed("2026-12-09"), "warrior");
+    run.weapons[0]!.level = 4;
+    run.passives.push({ id: "whetstone", level: 1 });
+    run.phase = "levelup";
+    run.offers = [{ kind: "weapon", id: "cleave", level: 5 }];
+    choose(run, 0);
+    expect(run.weapons[0]).toMatchObject({ level: 5, awake: true });
+  });
+
+  it("allows one reroll and records it in the log", () => {
+    const seed = dailySeed("2026-12-11");
+    const run = createRun(seed, "mage");
+    let rerolled = false;
+    while (run.phase !== "done" && run.tick < 120 * 30) {
+      if (run.phase === "levelup") {
+        if (!rerolled) { reroll(run); rerolled = true; expect(() => reroll(run)).toThrow(); }
+        choose(run, 0);
+      } else step(run, 1 + ((run.tick >> 4) & 15));
+    }
+    expect(run.log.rerolls).toHaveLength(1);
+    expect(replay(seed, decodeLog(encodeLog(run.log))!)).toEqual(run);
+  });
+
+  it("refuses a log it cannot play", () => {
+    const seed = dailySeed("2026-12-07");
+    const run = play(seed, "warrior", 60 * 30);
+    const log = run.log;
+    expect(replay(seed, { ...log, picks: [...log.picks, 0, 0, 0] })).toBeNull(); // picks left over
+    if (log.picks.length) expect(replay(seed, { ...log, picks: log.picks.slice(0, -1).concat(7) })).toBeNull(); // no such card
+    expect(replay(seed, { ...log, moves: [...log.moves, 0, END_AT] })).toBeNull(); // past 6:00
+    expect(replay(seed, { ...log, rerolls: [0, 1] })).toBeNull();
+    expect(decodeLog("1.w.A1..")).toBeNull();
+    expect(decodeLog("2.x.A1..")).toBeNull();
+    expect(decodeLog("2.w.A0..")).toBeNull();
+    expect(decodeLog("2.w.Z1..")).toBeNull();
+    expect(decodeLog(42)).toBeNull();
+    expect(decodeLog("2.w." + "B1".repeat(40_000) + "..")).toBeNull(); // over 64 KB
+    expect(decodeLog("2.r.A5B1z.012.1")).toEqual({ hero: "rogue", moves: [0, 5, 1, 71], picks: [0, 1, 2], rerolls: [1] });
+  });
+
+  it("ends a run that stands still early, and scores time, kills, elites and the boss", () => {
+    const seed = dailySeed("2026-12-12");
+    const still = createRun(seed, "mage");
+    while (still.phase === "play" || still.phase === "levelup") { if (still.phase === "levelup") choose(still, 0); else step(still, 0); }
+    expect(still.alive).toBe(false);
+    expect(still.tick).toBeLessThan(180 * 30);
+    expect(scoreOf(still)).toBe(10 * Math.floor(still.tick / 30) + 5 * still.kills + 100 * still.elites);
+    const won = { ...still, phase: "done" as const, alive: true, bossDown: true, bossTick: 300 * 30, tick: 300 * 30, kills: 400, elites: 3 };
+    expect(scoreOf(won)).toBe(3000 + 2000 + 300 + 3000 + 600 + 1000);
   });
 
   it("keeps a known run stable (raise ENGINE_VERSION when this has to change)", () => {
-    expect(ENGINE_VERSION).toBe(1);
-    const run = replay(dailySeed("2026-12-07"), [0, 0, 0, 0, 0])!;
-    expect(run.rooms).toEqual(["cinder_imp", "rust_golem", "ash_cultist", "storm_harpy", "old_grimjaw"]);
-    expect({ won: run.won, cleared: run.cleared, rounds: run.rounds, score: scoreOf(run) }).toEqual({ won: false, cleared: 4, rounds: 49, score: 4185 });
+    expect(ENGINE_VERSION).toBe(2);
+    const run = play(dailySeed("2026-12-07"), "warrior", 120 * 30);
+    expect({ tick: run.tick, level: run.level, kills: run.kills, hp: run.hp, score: scoreOf(run) }).toEqual({ tick: 3600, level: 9, kills: 141, hp: 124, score: 1905 });
   });
 
-  it("refuses invalid picks and picks after the end", () => {
-    const seed = dailySeed("2026-12-07");
-    expect(replay(seed, [3])).toBeNull();
-    expect(replay(seed, [-1])).toBeNull();
-    expect(replay(seed, [0.5])).toBeNull();
-    const done = replay(seed, [0, 0, 0, 0, 0])!;
-    expect(done.phase).toBe("done");
-    expect(replay(seed, [...done.picks, 0])).toBeNull();
-    expect(() => pick(done, 0)).toThrow();
+  it("replays a full run quickly", () => {
+    const seed = dailySeed("2026-12-13");
+    const run = play(seed, "rogue");
+    const log = decodeLog(encodeLog(run.log))!;
+    const began = performance.now();
+    replay(seed, log);
+    expect(performance.now() - began).toBeLessThan(1500); // generous for CI; the sim measures the real figure
+    expect(encodeLog(run.log).length).toBeLessThan(16_000);
   });
 
-  it("offers three heroes, then three rewards without a blessing already owned", () => {
-    for (let d = 1; d <= 20; d++) {
-      let run = createRun(dailySeed(`2027-03-${String(d).padStart(2, "0")}`));
-      expect(run.offers.map((offer) => offer.kind)).toEqual(["hero", "hero", "hero"]);
-      run = pick(run, d % 3);
-      while (run.phase === "reward") {
-        expect(run.offers).toHaveLength(3);
-        const kinds = run.offers.map((offer) => offer.kind);
-        expect(kinds).toEqual(run.cleared % 2 === 1 ? ["card", "card", "card"] : ["card", "blessing", "blessing"]);
-        for (const offer of run.offers) if (offer.kind === "blessing") expect(run.blessings).not.toContain(offer.id);
-        for (const offer of run.offers) if (offer.kind === "card") expect(["any", run.hero]).toContain(CARDS.find((card) => card.id === offer.id)!.cls);
-        run = pick(run, (d + run.cleared) % 3);
-      }
-      expect(run.phase).toBe("done");
-      expect(run.fights.length).toBe(Math.min(ROOMS, run.cleared + (run.won ? 0 : 1)));
-    }
-  });
-
-  it("scores a won run above any lost run", () => {
-    let won = null, lost = null;
-    for (let d = 0; d < 60 && (!won || !lost); d++) {
-      const seed = dailySeed(`2027-04-${String((d % 28) + 1).padStart(2, "0")}-${d}`);
-      for (let h = 0; h < 3; h++) for (let p = 0; p < 9; p++) {
-        const run = replay(seed, [h, p % 3, Math.floor(p / 3), p % 3, (p + 1) % 3]);
-        if (run?.phase !== "done") continue;
-        if (run.won) won = run; else lost = run;
-      }
-    }
-    expect(won && lost).toBeTruthy();
-    expect(scoreOf(won!)).toBeGreaterThan(7000);
-    expect(scoreOf(lost!)).toBeLessThan(5500);
+  it("draws every sprite inside the arena", () => {
+    const run = play(dailySeed("2026-12-14"), "mage", 90 * 30);
+    const list = sprites(run);
+    expect(list.some((s) => s.k === "hero:mage")).toBe(true);
+    expect(list.filter((s) => s.k.startsWith("m:")).length).toBe(run.monsters.length);
   });
 
   it("names everything in English and French with unique ids", () => {
-    for (const list of [HEROES, CARDS, BLESSINGS, ENEMIES] as { id: string; name: { en: string; fr: string } }[][]) {
+    for (const list of [HEROES, WEAPONS, PASSIVES, MONSTERS, BOSSES] as { id: string; name: { en: string; fr: string } }[][]) {
       expect(new Set(list.map((item) => item.id)).size).toBe(list.length);
       for (const item of list) { expect(item.name.en.length).toBeGreaterThan(1); expect(item.name.fr.length).toBeGreaterThan(1); }
     }
-    for (const card of CARDS) { expect(fxText(card.fx, "en")).toMatch(/\.$/); expect(fxText(card.fx, "fr")).toMatch(/\.$/); }
-    for (const blessing of BLESSINGS) { expect(blessing.text.en).toBeTruthy(); expect(blessing.text.fr).toBeTruthy(); }
-    for (const hero of HEROES) for (const id of hero.deck) expect(CARDS.some((card) => card.id === id && card.starter)).toBe(true);
+    for (const w of WEAPONS) expect(PASSIVES.some((p) => p.id === w.pair)).toBe(true);
+    expect(new Set(WEAPONS.map((w) => w.pair)).size).toBe(WEAPONS.length);
   });
 });

@@ -78,10 +78,12 @@ function ga.earned()
         for index = 1, math.min(total, 500) do
           scanned = scanned + 1
           if scanned > MAX_SCAN then ga.truncated = (ga.truncated or 0) + 1; return out end
-          local id, name, points, done, month, day, year, description = call(GetAchievementInfo, category, index)
+          local id, name, points, done, month, day, year, description, _, _, _, _, earnedByMe = call(GetAchievementInfo, category, index)
           if done == true and not seen[id or 0] then
             local e = entry(id, name, points, month, day, year, description, categoryName)
-            if e then seen[e.id] = true; out[#out + 1] = e end
+            -- (9.6.1) An account-wide achievement shows as done on every character of the account; the 13th value says whether this
+            -- character earned it. Only a client that says false makes it "another character's" (older clients return nothing there).
+            if e then e.otherCharacter = earnedByMe == false; seen[e.id] = true; out[#out + 1] = e end
           end
         end
       end
@@ -100,7 +102,11 @@ function ga.scan()
   local first = not c.achBaselined
   local fresh = {}
   for _, e in ipairs(list) do if not c.done["ach:" .. e.id] then fresh[#fresh + 1] = e end end
-  for i, e in ipairs(fresh) do record(e, first or i < #fresh) end
+  -- The one offered for guild chat is the newest this character earned itself: an achievement another character of the account
+  -- earned (account-wide) is recorded silently, or every alt's next login offered the main's latest as "<alt> earned ...".
+  local offer
+  for i = #fresh, 1, -1 do if not fresh[i].otherCharacter then offer = i break end end
+  for i, e in ipairs(fresh) do record(e, first or i ~= offer) end
   -- Only a scan that actually read the list counts as the baseline (a client that answered nothing is tried again next login).
   if #list > 0 or type((call(GetCategoryList))) == "table" then c.achBaselined = true end
   return #fresh
@@ -113,7 +119,7 @@ function ga.onEarned(id, alreadyEarned)
   if not id then return false end
   local category = call(GetAchievementCategory, id)
   if category == SKIP_CATEGORY then return false end
-  local rid, name, points, done, month, day, year, description = call(GetAchievementInfo, id)
+  local rid, name, points, done, month, day, year, description, _, _, _, _, earnedByMe = call(GetAchievementInfo, id)
   if rid ~= id then return false end
   local e = entry(id, name, points, month, day, year, description, category and call(GetCategoryInfo, category) or nil)
   if not e then return false end
@@ -121,7 +127,7 @@ function ga.onEarned(id, alreadyEarned)
   if not c or c.done["ach:" .. e.id] then return false end
   -- Just earned: the game's date is today; account-wide repeats (alreadyEarned) are recorded without a line in chat.
   if done ~= true or not e.at then e.at = nil end
-  return record(e, alreadyEarned == true or not c.achBaselined)
+  return record(e, alreadyEarned == true or earnedByMe == false or not c.achBaselined)
 end
 
 local frame = CreateFrame("Frame")

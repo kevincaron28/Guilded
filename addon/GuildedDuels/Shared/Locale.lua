@@ -758,6 +758,7 @@ local DE = {
   ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "W\195\164hle links ein Rezept oder tippe oben, was du brauchst. Der Stern merkt es in den Favoriten.",
   ["... and %d more. Type a name to narrow."] = "... und %d weitere. Tippe einen Namen zum Eingrenzen.",
   -- First-run setup (20 Nov 2026)
+  ["It is large; paste it into a text file, not a chat window."] = "Er ist gro\195\159: f\195\188ge ihn in eine Textdatei ein, nicht in ein Chatfenster.",
   -- Promotion alts (20 Nov 2026)
   -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Setze den Rang Alt in der Gildenliste: Rechtsklick auf den Namen, dann den Rang Alt w\195\164hlen.",
@@ -1288,6 +1289,7 @@ local ES = {
   ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Elige una receta a la izquierda o escribe arriba lo que necesitas. La estrella la guarda en favoritos.",
   ["... and %d more. Type a name to narrow."] = "... y %d m\195\161s. Escribe un nombre para acotar.",
   -- First-run setup (20 Nov 2026)
+  ["It is large; paste it into a text file, not a chat window."] = "Es grande: p\195\169galo en un archivo de texto, no en una ventana de chat.",
   -- Promotion alts (20 Nov 2026)
   -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Pasa a Alt desde la lista de la hermandad: clic derecho en el nombre y elige el rango Alt.",
@@ -1694,6 +1696,7 @@ FR["Copy name"] = "Copier le nom"
 FR["Open guild roster"] = "Ouvrir la liste de la guilde"
 FR["An alt rank is in the way. Promote from the guild roster."] = "Un rang d'alt bloque le chemin. Promeus depuis la liste de la guilde."
 -- 9.4 chat lines that were English only (dungeon, raid and window prompts).
+FR["It is large; paste it into a text file, not a chat window."] = "Il est volumineux : colle-le dans un fichier texte, pas dans le chat."
 -- Promotion alts (20 Nov 2026)
 FR["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Passe au rang Alt depuis la liste de guilde : clic droit sur le nom, puis choisis le rang Alt."
 -- Crafting UI polish (20 Nov 2026)
@@ -1761,3 +1764,4 @@ FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le s
 FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."
 FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
 -- (9.5.16) This character left the guild (Core.lua noteGuildLeft).
+-- (9.5.16) Restore box: codes are read over several frames, and no code longer than a safe paste is handed out (Backup.lua).

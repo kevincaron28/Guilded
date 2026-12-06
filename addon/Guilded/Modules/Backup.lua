@@ -49,6 +49,50 @@ local PER_PC_SETTINGS = {
 local module = {}
 ns.backup = module
 module.maxChars = MAX_CHARS -- (a field so a test need not build four million characters)
+-- The longest code /guilded backup hands out and the restore box takes (pasted in game without a hang, 6 Dec 2026).
+local PASTE_LIMIT = 100000
+module.pasteLimit = PASTE_LIMIT
+
+-- ---------------------------------------------------------------------
+-- Work spread over frames
+-- (6 Dec 2026, seen in game) A 1.6 MB code pasted into /guilded restore froze WoW Forever until the client was killed. A
+-- second test the same day showed the game itself hangs while it takes in a paste of a few hundred thousand characters,
+-- before any addon code runs, even with the edit box limited to 64 bytes. So no code longer than PASTE_LIMIT is ever handed
+-- out: /guilded backup sends a bigger guild to the companion's Backups (copies of the saved file, with Restore) instead.
+-- Reading a code still runs in a coroutine that yields to the game every few milliseconds; outside a coroutine (tests,
+-- small codes) the same functions run straight through.
+-- ---------------------------------------------------------------------
+local FRAME_BUDGET_MS = 8
+local asyncOn, sliceStart = false, 0
+local function clock() return debugprofilestop and debugprofilestop() or (os and os.clock and os.clock() * 1000) or 0 end
+-- Gives the frame back to the game when this slice of work has used its budget (only inside module.runAsync).
+local function tick()
+  if asyncOn and clock() - sliceStart >= FRAME_BUDGET_MS then coroutine.yield() end
+end
+module.tick = tick
+-- Runs fn() over several frames; done(result, err) is called once at the end. One job at a time.
+function module.runAsync(fn, done)
+  if module.busy then return false end
+  module.busy = true
+  local co = coroutine.create(fn)
+  local function finish(a, b)
+    module.busy = false
+    done(a, b)
+  end
+  local step
+  step = function()
+    while true do
+      asyncOn, sliceStart = true, clock()
+      local ok, a, b = coroutine.resume(co)
+      asyncOn = false
+      if not ok then return finish(nil, L("The backup could not be read: ") .. tostring(a)) end
+      if coroutine.status(co) == "dead" then return finish(a, b) end
+      if C_Timer and C_Timer.After then return C_Timer.After(0, step) end
+    end
+  end
+  step()
+  return true
+end
 
 -- ---------------------------------------------------------------------
 -- base64 (RFC 4648)
@@ -172,7 +216,8 @@ local function decode(text)
   end
   readValue = function(depth)
     nodes = nodes + 1
-    if nodes > 500000 then fail("too much data") end
+    if nodes > 2000000 then fail("too much data") end
+    if nodes % 512 == 0 then tick() end
     skip()
     local c = string.sub(text, pos, pos)
     if c == '"' then return readString()
@@ -199,7 +244,10 @@ module.decode = decode
 
 local function checksum(text)
   local h = 5381
-  for i = 1, #text do h = (h * 33 + string.byte(text, i)) % 4294967296 end
+  for i = 1, #text do
+    h = (h * 33 + string.byte(text, i)) % 4294967296
+    if i % 16384 == 0 then tick() end
+  end
   -- Hex by hand: string.format("%x") is picky about large numbers on some Lua builds.
   local hex = ""
   for _ = 1, 8 do
@@ -233,7 +281,25 @@ function module.build()
   if #code > module.maxChars then
     return nil, L("This guild's saved data is too large for a backup code. Copy the SavedVariables/Guilded.lua file instead.")
   end
+  -- A longer code would hang the game when it is pasted back (6 Dec 2026).
+  if #code > module.pasteLimit then
+    return nil, string.format(L("This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."), #code)
+  end
   return code
+end
+
+-- base64 in slices (a multiple of 4 characters), so a long code yields between them.
+local B64_SLICE = 65536
+local function decodeBody(body)
+  if #body % 4 ~= 0 then return nil end
+  local parts = {}
+  for i = 1, #body, B64_SLICE do
+    local part = b64decode(string.sub(body, i, i + B64_SLICE - 1))
+    if not part then return nil end
+    parts[#parts + 1] = part
+    tick()
+  end
+  return table.concat(parts)
 end
 
 -- Reads and checks a code without changing anything.
@@ -242,12 +308,15 @@ function module.inspect(code)
   if type(code) ~= "string" then return nil, "Paste the backup code first." end
   code = string.gsub(code, "%s", "")
   if #code > module.maxChars then return nil, "That is too large to be a backup." end
+  if #code > module.pasteLimit then return nil, L("This code is too long to restore in the game: use the companion's Backups instead.") end
   local sum, body = string.match(code, "^" .. FORMAT .. ":(%x+):(.+)$")
   if not sum then return nil, "That is not a Guilded backup code (it should start with " .. FORMAT .. ":)." end
-  local payload = b64decode(body)
+  local payload = decodeBody(body)
   if not payload then return nil, "The backup code is damaged (bad characters). Copy the whole code again." end
   if checksum(payload) ~= sum then return nil, "The backup code is damaged (checksum does not match). Copy the whole code again." end
-  local ok, parsed = pcall(decode, payload)
+  -- (Lua 5.1 cannot yield through pcall: inside runAsync a parse error ends the coroutine and runAsync reports it.)
+  local ok, parsed
+  if asyncOn then ok, parsed = true, decode(payload) else ok, parsed = pcall(decode, payload) end
   if not ok or type(parsed) ~= "table" or type(parsed.data) ~= "table" then return nil, "The backup could not be read: " .. tostring(parsed) end
   -- Realm aliases require an explicit local mapping on Forever. Same names
   -- are not evidence that two guilds or editions share a ledger.
@@ -279,8 +348,9 @@ end
 
 -- Replaces the guild's saved data with the backup. The data that was there
 -- is kept once, so /guilded restore undo can put it back.
-function module.restore(code)
-  local info, err = module.inspect(code)
+function module.restore(code, checked)
+  local info, err = checked, nil
+  if not info then info, err = module.inspect(code) end
   if not info then return nil, err end
   local db = activeDb()
   local before = {}
@@ -353,6 +423,37 @@ local function ensureFrame()
   box:SetFontObject(ChatFontNormal or GameFontNormal)
   box:SetScript("OnEscapePressed", function() frame:Hide() end)
   frame.box = box
+  -- Restore box, the community way to take a long paste (semlar on WoWInterface, "EditBox and long strings"; WeakAuras-style
+  -- importers): the box itself holds 1 byte, so the game never lays out the pasted text (the slow part), and every
+  -- character of the paste reaches OnChar in the same frame. They are kept in a table and joined on the next frame.
+  local pasteParts, pasteCount, pasteAt, pasteStart = {}, 0, nil, 0
+  local function pasteDone(self)
+    self:SetScript("OnUpdate", nil)
+    pasteAt = nil
+    frame.pasted = string.gsub(table.concat(pasteParts, "", 1, math.min(pasteCount, module.pasteLimit + 1)), "%s", "")
+    module.lastPasteMs = debugprofilestop and math.floor(debugprofilestop() - pasteStart) or nil
+    if ns.logDiagnostic then ns.logDiagnostic("PASTE", string.format("restore box: %d characters in %s ms", pasteCount, tostring(module.lastPasteMs))) end
+    pasteParts, pasteCount = {}, 0
+    previewed = nil
+    self:SetText("")
+    local n = #frame.pasted
+    frame.note:SetText(n > module.pasteLimit and L("This code is too long to restore in the game: use the companion's Backups instead.")
+      or string.format(L("Pasted: %d characters. Press Restore."), n))
+  end
+  box:SetScript("OnChar", function(self, char)
+    if not frame.restore:IsShown() then return end
+    local now = GetTime and GetTime() or 0
+    if pasteAt ~= now then
+      pasteParts, pasteCount, pasteAt = {}, 0, now
+      pasteStart = debugprofilestop and debugprofilestop() or 0
+      self:SetScript("OnUpdate", pasteDone)
+    end
+    -- Past the limit the characters are only counted: the code will be refused, so they are not kept.
+    pasteCount = pasteCount + 1
+    if pasteCount <= module.pasteLimit + 1 then pasteParts[pasteCount] = char end
+  end)
+  frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  frame.note:SetPoint("TOP", box, "BOTTOM", 0, -6)
   local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   close:SetSize(90, 22)
   close:SetPoint("BOTTOMRIGHT", -12, 10)
@@ -363,26 +464,31 @@ local function ensureFrame()
   restore:SetPoint("BOTTOMLEFT", 12, 10)
   restore:SetText(L("Restore"))
   restore:SetScript("OnClick", function()
-    local code = frame.box:GetText() or ""
-    local info, err = module.inspect(code)
-    if not info then ns.message(err) return end
+    local code = frame.pasted or frame.box:GetText() or ""
+    if module.busy then ns.message(L("Still reading the backup code, please wait.")) return end
     local scope = (activeDb().guildKey or "") .. "|" .. ns.util.gameEdition()
-    if not previewed or previewed.code ~= code or previewed.scope ~= scope then
-      previewed = { code = code, scope = scope }
+    if previewed and previewed.code == code and previewed.scope == scope then
+      local checked = previewed.info
+      previewed = nil
+      local done, problem = module.restore(code, checked)
+      if done then
+        ns.message(L("Backup restored. /reload now so everything uses it. The old data is kept for 7 days for /guilded restore undo (/guilded restore forget removes it now)."))
+        frame:Hide()
+      else
+        ns.message(problem)
+      end
+      return
+    end
+    frame.note:SetText(L("Reading the backup code..."))
+    module.runAsync(function() return module.inspect(code) end, function(info, err)
+      frame.note:SetText("")
+      if not info then ns.message(err) return end
+      previewed = { code = code, scope = scope, info = info }
       ns.message(string.format(L("Backup from %s by %s: %d raid(s), %d ledger entries, %d known members. Press Restore again to replace your saved data (undo: /guilded restore undo)."),
         info.parsed.at ~= "" and info.parsed.at or "?", info.parsed.by ~= "" and info.parsed.by or "?", info.raids, info.ledger, info.members))
       local text = "Local guild: %d core(s), %d roster entries. Restore replaces this PC's copy; it does not merge officers' records."
       ns.message(string.format(ns.L and ns.L(text) or text, info.cores, info.coreMembers))
-      return
-    end
-    previewed = nil
-    local done, problem = module.restore(code)
-    if done then
-      ns.message(L("Backup restored. /reload now so everything uses it. The old data is kept for 7 days for /guilded restore undo (/guilded restore forget removes it now)."))
-      frame:Hide()
-    else
-      ns.message(problem)
-    end
+    end)
   end)
   frame.restore = restore
   return frame
@@ -391,7 +497,10 @@ end
 local function openBox(title, text, showRestore)
   local f = ensureFrame()
   f.title:SetText(title)
+  f.pasted = nil
+  if f.box.SetMaxBytes then f.box:SetMaxBytes(showRestore and 1 or 0) end
   f.box:SetText(text or "")
+  f.note:SetText("")
   if showRestore then f.restore:Show() else f.restore:Hide() end
   previewed = nil
   f:Show()
@@ -404,8 +513,7 @@ ns.commandHandlers["backup"] = function()
   if ns.moduleActive and not ns.moduleActive("backup") then return end
   local code, err = module.build()
   if not code then ns.message(err) return end
-  ns.message(string.format(L("Backup code: %d characters. Copy it from the box (Ctrl+C) and keep it somewhere safe.%s"), #code,
-    #code > 200000 and (" " .. L("It is large; paste it into a text file, not a chat window.")) or ""))
+  ns.message(string.format(L("Backup code: %d characters. Copy it from the box (Ctrl+C) and keep it somewhere safe.%s"), #code, ""))
   ns.lastBackupCode = code
   local scopeNote = "This code excludes per-character imported loot history. Back up the character's SavedVariables/Guilded.lua file separately."
   ns.message(ns.L and ns.L(scopeNote) or scopeNote)

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { insideRepo, sign, unlistedAddonVersions, verify } from "../scripts/release-sign.mjs";
+import { insideRepo, missingAddonZips, sign, unlistedAddonVersions, verify } from "../scripts/release-sign.mjs";
 
 // Signed releases (companion-app/release-signature.cjs, scripts/release-sign.mjs, 9.5.12).
 const require = createRequire(import.meta.url);
@@ -171,7 +171,8 @@ describe("signatures required, end to end", () => {
       expect(updates.inspectPending({ pending: { ...pending, signed: true }, current: "9.5.0", directory: dir, requireSigned: true })).toMatchObject({ action: "install" });
       expect(updates.inspectPending({ pending, current: "9.5.0", directory: dir, requireSigned: true })).toEqual({ action: "clear", reason: "unsigned" });
       expect(updates.signatureRequired(found)).toBe(true);
-      expect(updates.signatureRequired(null)).toBe(false);
+      expect(updates.signatureRequired(null)).toBe(true); // this build requires signatures (9.6.0)
+      expect(updates.signatureRequired(null, { keys, require: false })).toBe(false);
       // Enforcement off: the same download installs as before.
       expect(updates.inspectPending({ pending, current: "9.5.0", directory: dir })).toMatchObject({ action: "install" });
     } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -201,10 +202,37 @@ describe("signatures required, end to end", () => {
     expect(unlistedAddonVersions({ ...listed, microsoftStore: { version: "9.5.9" } })).toEqual(["9.5.9"]);
   });
 
-  it("keeps the build switch off", () => {
-    expect(releaseKeys.REQUIRE_RELEASE_SIGNATURE).toBe(false);
-    expect(signature.buildRequiresSignature()).toBe(false);
-    expect(signature.buildRequiresSignature({ keys: releaseKeys.RELEASE_PUBLIC_KEYS, require: true })).toBe(true);
+  it("has the build switch on (9.6.0) with the owner key listed", () => {
+    expect(releaseKeys.REQUIRE_RELEASE_SIGNATURE).toBe(true);
+    expect(releaseKeys.SIGNATURES_REQUIRED_SINCE).toBe("9.6.0");
+    expect(releaseKeys.RELEASE_PUBLIC_KEYS.map((key: { id: string }) => key.id)).toContain("78a54941ce4398df");
+    expect(signature.buildRequiresSignature()).toBe(true);
+    expect(signature.buildRequiresSignature({ keys: [], require: true })).toBe(false);
+  });
+
+  it("names every addon zip a signature-requiring companion needs and the feed lacks", () => {
+    const zips = (version: string) => Object.fromEntries(["Guilded", "GuildedDungeons", "GuildedDuels"].map((addon) => [`${addon}-v${version}-forever.zip`, "a"]));
+    expect(missingAddonZips({ companionDirect: { version: "9.5.14" }, addonZips: {} })).toEqual([]);
+    expect(missingAddonZips({ companionDirect: { version: "9.6.0" }, addonZips: zips("9.6.0") })).toEqual([]);
+    expect(missingAddonZips({ companionDirect: { version: "9.6.0" }, addonZips: { "Guilded-v9.6.0-forever.zip": "a" } }))
+      .toEqual(["GuildedDungeons-v9.6.0-forever.zip", "GuildedDuels-v9.6.0-forever.zip"]);
+    expect(missingAddonZips({ companionDirect: { version: "9.6.1" }, microsoftStore: { version: "9.6.0.0" }, addonZips: zips("9.6.1") }))
+      .toEqual(["Guilded-v9.6.0-forever.zip", "GuildedDungeons-v9.6.0-forever.zip", "GuildedDuels-v9.6.0-forever.zip"]);
+  });
+
+  it("site/releases.json lists every addon zip the companions that require signatures may install", () => {
+    const feed = JSON.parse(readFileSync(join(process.cwd(), "site", "releases.json"), "utf8")).guilded;
+    expect(missingAddonZips(feed)).toEqual([]);
+  });
+
+  it("an addon install with the website unreachable says so and installs nothing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "guilded-sig-offline-"));
+    try {
+      const addon = { folder: join(dir, "Interface", "AddOns", "Guilded"), expected: "forever", status: "not-installed", extras: [] };
+      const fetchImpl = async () => { throw new Error("offline"); };
+      await expect(installer.installAddon({ addon, companionVersion: "9.6.0", fetchImpl, signature: { keys: releaseKeys.RELEASE_PUBLIC_KEYS, require: true } }))
+        .rejects.toThrow(/could not be read/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

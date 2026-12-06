@@ -9,7 +9,7 @@ import { SCORE_END, SCORE_START, standaloneDungeonsInstalled, writeDeviceReceipt
 import { tocFiles } from "../scripts/build-dungeons-addon.mjs";
 import { newLuaSession } from "./lua/harness.js";
 
-// (9.5.15) The companion half: an unsigned PC with Guilded Dungeons asks for its public score and hands it to the addon in Accepted.lua.
+// (9.6.0) The companion half: an unsigned PC with Guilded Dungeons asks for its public score and hands it to the addon in Accepted.lua.
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });

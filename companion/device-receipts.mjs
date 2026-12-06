@@ -168,7 +168,7 @@ async function writeAtomic(path, text) {
 }
 
 /**
- * (9.5.15) Guilded Dungeons' public score board for an unsigned PC, in Accepted.lua between two marker lines, as the signed personal upload
+ * (9.6.0) Guilded Dungeons' public score board for an unsigned PC, in Accepted.lua between two marker lines, as the signed personal upload
  * writes it (personal-runs-content.mjs). The bot answers it to an upload that set includeScore; a write without a fresh answer (the
  * heartbeat, the first write after a start) keeps the block already on disk. The addon keeps it only for the character and realm it names.
  */
@@ -184,7 +184,7 @@ export function publicScoreBlock(answer, current) {
   return start >= 0 && end > start ? `${current.slice(start, end + SCORE_END.length)}\n` : "";
 }
 
-/** (9.5.15) Whether this PC has Guilded Dungeons installed beside the WoW folder the companion watches (it reads the public score). */
+/** (9.6.0) Whether this PC has Guilded Dungeons installed beside the WoW folder the companion watches (it reads the public score). */
 export function standaloneDungeonsInstalled(config) {
   const path = resolveStandingsPath(config);
   return !!path && existsSync(join(dirname(dirname(path)), "GuildedDungeons"));

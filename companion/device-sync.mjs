@@ -169,7 +169,7 @@ export async function registerDevice(config, signal) {
 /** One unsigned upload. The answer says where the data went (or why it waits). */
 export async function uploadAsDevice(config, full, signal, options = {}) {
   const sent = deviceUploadBody(full, { server: options.runsOnly ? undefined : config.deviceServer, acknowledged: options.acknowledged, runsOnly: options.runsOnly, groupRelay: options.groupRelay, carry: options.carry, carryAcknowledged: options.carryAcknowledged, memberLanes: options.memberLanes,
-    // (9.5.15) Guilded Dungeons shows the public score: ask for it (an older bot ignores the field and answers none).
+    // (9.6.0) Guilded Dungeons shows the public score: ask for it (an older bot ignores the field and answers none).
     includeScore: !options.runsOnly && standaloneDungeonsInstalled(config) });
   const { response, body } = await requestJson(new URL("/api/v1/device/uploads", base(config)), {
     method: "POST",

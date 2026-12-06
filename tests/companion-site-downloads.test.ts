@@ -4,7 +4,13 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+
+// These tests cover the unsigned path (unsigned feeds, GitHub checksums) that companions built before 9.6.0 take, so the build
+// switch is off here; tests/companion-release-signature.test.ts covers the 9.6.0 build, which requires signatures.
+const releaseKeys = createRequire(import.meta.url)("../companion-app/release-keys.cjs") as { REQUIRE_RELEASE_SIGNATURE: boolean };
+beforeAll(() => { releaseKeys.REQUIRE_RELEASE_SIGNATURE = false; });
+afterAll(() => { releaseKeys.REQUIRE_RELEASE_SIGNATURE = true; });
 
 // Roadmap "Companion updates itself from the website too" (8 November 2026: GitHub release downloads
 // timed out for hours). The update check, the installer download and the addon download use the

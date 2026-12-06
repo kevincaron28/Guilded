@@ -1241,7 +1241,7 @@ async function applyZeroSetup(fields) {
 }
 /**
  * One automatic setup try (zero-setup companion, docs/ZERO_SETUP_COMPANION.md). No sign-in is ever needed.
- * Since 9.5.15 the device key comes first and is saved at once: the companion is ready as soon as it has one,
+ * Since 9.6.0 the device key comes first and is saved at once: the companion is ready as soon as it has one,
  * and the WoW folder (which a new member may not have yet, before the first login and /reload) is looked for after.
  * @returns {Promise<"ready" | "unsupported" | "skipped" | "busy">} throws when Guilded could not be reached.
  */

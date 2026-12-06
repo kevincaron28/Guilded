@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.6.1 — 6 December 2026
+
+Fixes from the in-game tests of 6 December. Release notes: docs/V9_6_1_RELEASE_NOTES.md. In-game checks: docs/V9_6_1_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- Pasting a large backup code into /guilded restore no longer freezes the game: the box takes the paste without laying out the text, and the code is read a slice per frame. /guilded backup refuses codes over 100,000 characters and points to the companion's Backups (Restore) or the SavedVariables file (#1487).
+- The Share bar's waiting lines are kept per character for 3 days and offered again after /reload or login, and its dragged position stays (#1487).
+- A WoW Forever /gquit reaches the guild log: the game says "<name> has left the guild." for your own leave (#1486).
+- An alt is no longer offered another character's account-wide achievement in the Share bar (#1486).
+
+Companion: version only.
+
+Bot, website and phone (already live): Daily Dungeon Run v2, its engine and run logs (#1478, migration 20270410090000_daily_run_log); raid sheet link codes and one server per sheet (#1479, migration 20270411090000_sheet_link_unique); one-click Create my sheet with Google sign-in (#1482, #1485, #1488, #1490); the Guilded web app (#1489). Phone 0.10.0 with the Daily Dungeon Run game (#1480) is in Google Play review.
+
 ## 9.6.0 — 6 December 2026
 
 Signed releases required, a scrolling To invite window and Guilded in the game's own windows. Release notes: docs/V9_6_0_RELEASE_NOTES.md. In-game checks: docs/V9_6_0_RELEASE_ACCEPTANCE.md.

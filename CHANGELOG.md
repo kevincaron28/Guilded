@@ -6,7 +6,7 @@ Signed releases required, a scrolling To invite window and Guilded in the game's
 
 Addon:
 - Guilded tab on the guild and Social windows, "Guilded:" lines in a player's menu, a gear check button, Guild crafters and Share my recipes under the profession windows (#1416, #1424); the guild tab docks under WoW Forever's Preferred play tab (#1463).
-- The officer To invite window scrolls through every waiting name: a search box, the mouse wheel and the scrollbar, a fixed set of rows, a height that fits the screen (#1467).
+- The officer To invite window scrolls through every waiting name: a search box, the mouse wheel and the scrollbar, a fixed set of rows, a height that fits the screen, above the action bars (#1467, #1474).
 - A character that leaves the guild (/gquit or removed) is recorded as left: dropped from the roster copy and the PC's character list, a leave in the guild events feed, a quit in the guild log; joining again undoes it (#1469).
 - Guilded Dungeons and Guilded Duels: the companion guide in game and the duel challenge for a Duels-only PC (#1415).
 

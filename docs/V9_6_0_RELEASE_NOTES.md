@@ -10,7 +10,7 @@ Guilded:
 
 - Guilded inside the game's own windows: a Guilded tab on the guild window and on the Social window, "Guilded:" lines in a player's right-click menu, a gear check button on the character window, and Guild crafters and Share my recipes buttons under the profession windows (#1416, #1424).
 - The guild window's Guilded tab docks under WoW Forever's fifth guild tab (Preferred play) instead of hiding under it (#1463; seen in game on 6 December).
-- The officer To invite window scrolls: one list with a search box, the mouse wheel and the scrollbar, a fixed set of rows reused as it scrolls, and a height that fits the screen. A 400-member guild can reach every waiting name (#1467).
+- The officer To invite window scrolls: one list with a search box, the mouse wheel and the scrollbar, a fixed set of rows reused as it scrolls, and a height that fits the screen. A 400-member guild can reach every waiting name, and the window sits above the action bars (#1467, #1474; seen in game on 6 December with 400 test names).
 
 - A character that leaves the guild (/gquit or removed) is recorded as left: the roster copy and this PC's character list drop it, the guild events feed keeps a leave and a /gquit is a quit in the guild log; joining again undoes it (#1469).
 

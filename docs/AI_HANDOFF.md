@@ -1,5 +1,7 @@
 # AI handoff: ideas → research → ready for Claude
 
+> **New session? Start with [GUILDED_PROJECT_HANDOFF.md](GUILDED_PROJECT_HANDOFF.md)** (products, owner rules, recipes, open work, owner steps, gotchas), then work from "Ready for Claude" below.
+
 One shared document between Kevin (owner), Grok Bot (research, analysis, design, website/worker, marketing, security, testing) and Claude Code (main coder for the addon, companion apps, mobile app and bot).
 
 **How it works**
@@ -31,29 +33,34 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
-**Running now**
-- phone-polish (6 Dec): done, #1432-#1446 merged. Waits for Kevin's game pick (three options in the #1432 audit doc).
-- hardening-night (6 Dec): #1447-#1455 merged with switches off; #1458 (split companion-api.ts) open, fixing `tests/standalone-companion.test.ts`.
-- supporter-ads-night (6 Dec): done (#104, #93, #14, Ko-fi #1440 live). later-features (6 Dec): #1456, #1457, #1459, #1460 open and held until after raid night.
-- Kept idle: queue-bot, queue-site, queue-phone, queue-addon-native, standalone-companion, queue-cardstead (done).
+**State, 6 December 2026 (evening)**
+- Bot live 412aa3b3 (6 Dec, 9.6.0 plus raid sheet sync #1475, off until `GOOGLE_SERVICE_ACCOUNT_FILE` is set; `--auto-rollback`; live = main): #1456 raid templates, #1457 officer panel, #1459 Discord onboarding, #1460 character transfer are live. #1458 (split large files) merged.
+- Not deployed yet: migration `20270408120000_daily_dungeon_run` (#1466); it deploys with 9.6.0.
+- 9.6.0 (renamed from 9.5.15 by Kevin; bump #1472 merged, signature enforcement on): published 6 Dec (GitHub v9.6.0, tag bbcd9686; installer server + R2; website #1476; CurseForge 10084008/10084009/10084010 in review; Store 9.6.0.0 built, submit after Submission 28).
+- Phone app 0.9.0 passed Google review and is live on production (#1432-#1446, #1396 help channel). Play tab with Alerts moved into Me as Notifications merged (#1473), ships with the next phone build.
+- Cardstead 4.9.0 (40900) and Goblin Ledger 1.4.0 (10400) on Play internal testing only. `remove_ads` active at CA$3.99 one-time in both, English and French names. Merchant account set up.
+- Ko-fi verification token set on the bot; https://guildedwow.com/api/v1/kofi-webhook answers 401 to a wrong token.
+
+**Daily Dungeon Run** (Kevin's game pick, 6 Dec: a survivors-like, original). Merged: #1465, #1466, #1470 (v1 engine, routes, weekly line), #1471 (v2 design; plan in `docs/plans/DAILY_DUNGEON_RUN.md` section 8), #1473 (Play tab). #1468 closed. Next, in order: engine v2 (with its sim), bot v2, the phone game, release.
 
 **Still open**
 - AdSense: guildedwow.com fixed (#1425 live) and kcaron.top (kcaron #13). Kevin requests review: guildedwow.com about a week after 5 Dec, once its sitemap is resubmitted in Search Console; kcaron.top a few days after its deploy. Open, waiting for Kevin to confirm the facts: PiedMarinFishing #4 (contact info@piedmarinfishing.com, article accuracy), La-Moucherie #8 (the "Shop opening March 1st" date, a contact email or not, check the Vercel preview), amelie-site #6 (real About facts about Amélie, publish a phone number or address or not). Review for each a few days after it deploys. Handover note: `adsense-content-handover.md` in the shared notes.
-- Companion first run (#1426 merged, not released): no sign-in needed to finish setup, a visible reason and Try again on network waits. Ships with the next companion release (9.5.15).
+- Companion first run (#1426 merged, not released): no sign-in needed to finish setup, a visible reason and Try again on network waits. Ships with 9.6.0.
+- Play apps: production rollouts of Cardstead 4.9.0 and Goblin Ledger 1.4.0; Goblin Ledger's public v1.4.0 tag (a `v*` tag publishes a public GitHub release and update.json for sideload users); on-phone `remove_ads` purchase checks. Kevin: a payout bank method and the 15% service fee enrollment.
 - Goblin Ledger: Play production access applied 5 December 07:23 (Eastern); Google answers by email in about 7 days. Then publish to production (decision 22: 1.2.0 without ads unless the ad gates are done; the closed track has 1.3.0). Keep 12+ testers opted in until the answer.
 - Goblin Ledger: the November monthly recap needs a manual "Post recap" run (house 113, monthly, 2026-11). It posts to Discord, so Kevin says when.
 - Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
-- Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace).
-- Release signing: turn enforcement on and cover installer and addon zips (after the raid launch freeze).
-- Addon polish #1416 + #1424 (merged, not released; #1424 draws the guild-window tab ourselves; the Social tab is confirmed in game): the guild-window tab, Social-window tab (SocialUIFrame), character-window gear button and full-name Armory link were fixed after the first in-game check; recheck them in game, plus the profession buttons and #1417 (Dungeons-only public score, steps in the PR), before the 9.5.15 addon/companion release. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
+- Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace). `docs/RAID_LAUNCH_CHECKLIST_2026-12-09.md` steps 1-2 are done (Season 2 activated 5 Dec).
+- Release signing: enforcement is on from 9.6.0 (#1472). Left: cover the installer and addon zips themselves.
+- 9.6.0 in-game check (6 Dec) passed: the To invite window scrolls with 400 names, search works and it sits above the action bars (#1474); the guild tab opens Guild overview (#1463); profession buttons OK. Owed: #1469 leave detection needs a real `/gquit`; the Dungeons-only score (#1417) needs a second PC. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
 - In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
 - Cardstead: cardstead.kcaron.top is live on Cloudflare Pages; pokeflip-studio #99 merged, #100 (remaining old addresses) merging. Left: set CARDSTEAD_URL in the Supabase function secrets and the shop checker's checker.env, Supabase Site URL to the new address, Play Console privacy/deletion URLs, Resend (Kevin signs up, then the mail.kcaron.top domain and DNS; Kevin pastes the key into Supabase SMTP), eBay keys on Pages before an Android build.
 
 **Code queue (verified against main 5 Dec; full list in ROADMAP "Start here — 5 December 2026")**
 1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
-5. After the raid freeze: built and merged with switches off (#1447-#1454). After raid night: turn signature enforcement on, deploy with `--auto-rollback`, merge #1456 then #1457, #1459, #1460 (rebase each), deploy.
+5. Hardening #1447-#1454 merged; #1456, #1457, #1459, #1460 merged and live (412aa3b3); signature enforcement on in 9.6.0; deploys use `--auto-rollback`.
 6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps (done, #101-#103); Android push (Firebase).
-8. Supporter removes ads: done everywhere, Ko-fi webhook live (#1440). Kevin: `KOFI_VERIFICATION_TOKEN`, the Ko-fi webhook URL, `KCARON_SUPPORTER_SECRET`, the `remove_ads` Play products.
+8. Supporter removes ads: done everywhere; Ko-fi token set and webhook answering (#1440); `remove_ads` products active. Kevin: `KCARON_SUPPORTER_SECRET` on kcaron.top.
 9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
 
 **Release follow-ups**
@@ -62,7 +69,7 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 - Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).
 
 **Later**
-- Phone app: #1396 reaches players with the next Play build (Play update session kept open). Doc sizes (CLAUDE.md is long).
+- Doc sizes (CLAUDE.md is long).
 - Other projects with kept sessions: Cardstead, kcaron.top, Guilded Duels, Guilded Clash (on hold until the phone app ships).
 
 ## In progress

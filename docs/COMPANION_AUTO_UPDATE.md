@@ -90,3 +90,12 @@ Add the new public key to `RELEASE_PUBLIC_KEYS` beside the old one, ship that co
 ## Getting existing 8.4.6 direct installs onto auto-updates
 
 8.4.6 and earlier only update when the member presses "Update now". They need one last manual update to the first release that contains this updater; from then on it is automatic.
+
+## Delta downloads (T2, off)
+
+`companion-app/delta-update.cjs`, switch `DELTA_DOWNLOADS = false`. When on, the background download of an update starts from the installer kept from the running version (`update-rollback.cjs`, the same file a rollback uses) and fetches only the parts that changed, by HTTP `Range` from the website's copy, then checks the rebuilt file against the same size and SHA-256 a full download must match. Those values are the signed ones, so signature enforcement is unchanged. Anything unexpected (no kept installer, no chunk list, a server that ignores `Range`, a part that does not match its checksum, more than 60% changed, more than 400 ranges) falls back to the full download, and `startup.log` says why.
+
+- **What a release must publish:** `node scripts/installer-chunks.mjs Guilded.Companion.Setup.X.Y.Z.exe [--compare <previous installer>]` writes `site/downloads/Guilded.Companion.Setup.X.Y.Z.exe.chunks.json` (about 110 KB: a SHA-256 and a size per part, content-defined parts of about 64 KB). Commit it with the release pointer change; the site build publishes it under `/downloads/`. The list is not signed: a wrong list can only make the final check fail.
+- **Measured** on four real installers (about 123 MB each): 9.1.5 to 9.3.6 would download 4.4 MB (4%), but 9.3.6 to 9.4.7 and 9.4.7 to 9.5.14 would download 88% and 91%. The installer is one solid compressed stream, so a change near its start shifts everything after it. Until `electron-builder` packs it for differential updates (not changed here: it changes the release artifact), the delta only helps when little changed early in the stream, and the 60% rule then makes it a full download. Check `--compare` before turning the switch on.
+- **Addons:** the addon zips are about 0.6 MB, so they are not delta-downloaded.
+- Chunking the kept installer reads about 123 MB and takes a few seconds, in 512 KB slices that yield to the window.

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fetch, SheetsClient } from "../src/services/google-sheets.js";
 import {
-  createLinkedSheet, createRequestFrom, googleAuthorizeUrl, googleOAuthConfig, readSheetTicket, resetTemplateCache, sheetCreateUrl, sheetTicket,
+  createLinkedSheet, createRequestFrom, plainRequest, googleAuthorizeUrl, googleOAuthConfig, readSheetTicket, resetTemplateCache, sheetCreateUrl, sheetTicket,
   SHEET_CREATE_COOKIE
 } from "../src/services/sheet-create.js";
 import { createSheetCreateWeb } from "../src/services/sheet-create-web.js";
@@ -74,6 +74,13 @@ describe("createRequestFrom", () => {
     expect(sheet).not.toHaveProperty("developerMetadata");
     expect(body.namedRanges).toEqual(TEMPLATE.namedRanges);
     expect(body).not.toHaveProperty("spreadsheetId");
+  });
+});
+
+describe("plainRequest", () => {
+  it("drops charts, bands, filters, conditional formats, named ranges and the theme, and keeps the cells", () => {
+    const full = { properties: { title: "T", spreadsheetTheme: {}, locale: "en_US" }, namedRanges: [{}], sheets: [{ properties: { title: "A" }, data: [{ rowData: [] }], merges: [{}], charts: [{}], bandedRanges: [{}], basicFilter: {}, conditionalFormats: [{}] }] };
+    expect(plainRequest(full)).toEqual({ properties: { title: "T", locale: "en_US" }, sheets: [{ properties: { title: "A" }, data: [{ rowData: [] }], merges: [{}] }] });
   });
 });
 

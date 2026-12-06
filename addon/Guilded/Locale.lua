@@ -3270,6 +3270,9 @@ local DE = {
   ["invited %s"] = "eingeladen %s",
   ["Invite again"] = "Erneut einladen",
   ["Show handled (%d)"] = "Erledigte zeigen (%d)",
+  ["Search names"] = "Namen suchen",
+  ["No name matches the search."] = "Kein Name passt zur Suche.",
+  ["%d found"] = "%d gefunden",
   ["Hide handled (%d)"] = "Erledigte ausblenden (%d)",
   -- To invite window: copied vs invited, per-officer marks (9.3)
   ["copied %s, waiting"] = "kopiert %s, wartend",
@@ -5894,6 +5897,9 @@ local ES = {
   ["invited %s"] = "invitado %s",
   ["Invite again"] = "Invitar de nuevo",
   ["Show handled (%d)"] = "Mostrar gestionados (%d)",
+  ["Search names"] = "Buscar nombres",
+  ["No name matches the search."] = "Ning\195\186n nombre coincide con la b\195\186squeda.",
+  ["%d found"] = "%d encontrados",
   ["Hide handled (%d)"] = "Ocultar gestionados (%d)",
   -- To invite window: copied vs invited, per-officer marks (9.3)
   ["copied %s, waiting"] = "copiado %s, en espera",
@@ -7656,6 +7662,9 @@ FR["Invited, waiting for them to accept (%d)"] = "Invit\195\169s, en attente de 
 FR["invited %s"] = "invit\195\169 %s"
 FR["Invite again"] = "R\195\169inviter"
 FR["Show handled (%d)"] = "Afficher les trait\195\169s (%d)"
+FR["Search names"] = "Chercher un nom"
+FR["No name matches the search."] = "Aucun nom ne correspond \195\160 ta recherche."
+FR["%d found"] = "%d trouv\195\169s"
 FR["Hide handled (%d)"] = "Masquer les trait\195\169s (%d)"
 -- To invite window: copied vs invited, per-officer marks (9.3)
 FR["copied %s, waiting"] = "copi\195\169 %s, en attente"

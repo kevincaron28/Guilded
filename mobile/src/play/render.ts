@@ -1,0 +1,434 @@
+// Draws one frame of a run with react-native-skia: the floor and walls, decals, pillars and graves, every sprite from one
+// texture atlas, the effects, the particles, the torch light and the screen-space bars. Called on the JS thread each frame to
+// record a picture that the Canvas shows (docs/plans/DAILY_DUNGEON_RUN.md, section 7b).
+import {
+  BlendMode, BlurStyle, FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, TileMode,
+  type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRSXform, type SkRect, type SkShader
+} from "@shopify/react-native-skia";
+import { ATLAS, PX } from "./atlas";
+import { ARENA_UNITS, BOSSES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
+import type { Fx } from "./fx";
+import type { Session } from "./session";
+import { STICK_RADIUS, type StickState } from "./stick";
+
+export interface Images { atlas: SkImage; floor: SkImage; wall: SkImage }
+export interface View { width: number; height: number; top: number; bottom: number }
+
+/** World units visible across the screen's width. */
+export const VIEW_UNITS = 400;
+const AREA_PCT = (run: RunState) => 100 + 10 * (run.passives.find((p) => p.id === "grave_dust")?.level ?? 0);
+
+// ---- lazily made Skia objects (Skia is ready only once the module loaded, on the web after LoadSkiaWeb) ----
+
+let made: ReturnType<typeof make> | null = null;
+function make() {
+  const paint = (f?: (p: SkPaint) => void) => { const p = Skia.Paint(); p.setAntiAlias(true); f?.(p); return p; };
+  const rects = new Map<string, SkRect>();
+  for (const [k, [x, y, w, h]] of Object.entries(ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  return {
+    rects,
+    plain: paint(),
+    add: paint((p) => p.setBlendMode(BlendMode.Plus)),
+    fill: paint(),
+    stroke: paint((p) => { p.setStyle(PaintStyle.Stroke); p.setStrokeCap(StrokeCap.Round); }),
+    glowStroke: paint((p) => { p.setStyle(PaintStyle.Stroke); p.setStrokeCap(StrokeCap.Round); p.setBlendMode(BlendMode.Plus); p.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 4, true)); }),
+    erase: paint((p) => p.setBlendMode(BlendMode.DstOut)),
+    glow: paint((p) => p.setBlendMode(BlendMode.Plus)),
+    shader: paint(),
+    sampling: { filter: FilterMode.Linear, mipmap: MipmapMode.None } as const,
+    shaders: new Map<string, SkShader>()
+  };
+}
+const c4 = (r: number, g: number, b: number, a: number): SkColor => Float32Array.of(r, g, b, a);
+const col = (hex: string, a = 1): SkColor => { const v = Skia.Color(hex); v[3] = a; return v; };
+
+/** A sprite batch: one drawAtlas call. */
+class Batch {
+  srcs: SkRect[] = [];
+  dsts: SkRSXform[] = [];
+  colors: SkColor[] = [];
+  constructor(private readonly rects: Map<string, SkRect>) {}
+  /** Draw sprite `key` centred at (x, y) world units, `scale` times its atlas size (atlas size = PX px per unit), rotated `a`. */
+  put(key: string, x: number, y: number, scale = 1, a = 0, color?: SkColor, anchorY = 0.5): boolean {
+    const r = this.rects.get(key);
+    const e = ATLAS[key];
+    if (!r || !e) return false;
+    const s = scale / PX, w = e[2], h = e[3];
+    const sc = s * Math.cos(a), ss = s * Math.sin(a);
+    this.srcs.push(r);
+    this.dsts.push(Skia.RSXform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
+    if (color) this.colors.push(color);
+    return true;
+  }
+  /** Fit sprite `key` to `units` wide. */
+  fit(key: string, x: number, y: number, units: number, a = 0, color?: SkColor, anchorY = 0.5): boolean {
+    const e = ATLAS[key];
+    if (!e) return false;
+    return this.put(key, x, y, (units * PX) / e[2], a, color, anchorY);
+  }
+  draw(canvas: SkCanvas, image: SkImage, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
+    if (!this.srcs.length) return;
+    if (this.colors.length === this.srcs.length) canvas.drawAtlas(image, this.srcs, this.dsts, paint, mode ?? BlendMode.Modulate, this.colors, sampling);
+    else canvas.drawAtlas(image, this.srcs, this.dsts, paint, undefined, undefined, sampling);
+  }
+}
+
+/** The arena's decoration, placed once per run (drawing only, any random is fine). */
+export interface Decor { decals: { key: string; x: number; y: number; s: number; a: number }[] }
+export function decorFor(run: RunState): Decor {
+  let s = run.seed ^ 0x9e3779b9;
+  const r = () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) | 0; return ((s >>> 0) % 100000) / 100000; };
+  const kinds = run.arena === "flooded" ? ["puddle", "moss", "rubble", "crack", "skull"] : run.arena === "ossuary" ? ["bones", "skull", "crack", "bones", "candles"] : ["crack", "rubble", "skull", "moss", "candles"];
+  const decals: Decor["decals"] = [];
+  for (let i = 0; i < 90; i++) {
+    const x = 40 + r() * (ARENA_UNITS - 80), y = 40 + r() * (ARENA_UNITS - 80);
+    const cx = Math.floor((x * SUB) / 1024), cy = Math.floor((y * SUB) / 1024);
+    if (run.blocked[cy * 25 + cx]) continue;
+    decals.push({ key: `decal:${kinds[Math.floor(r() * kinds.length)]!}`, x, y, s: 0.7 + r() * 0.7, a: (r() - 0.5) * 1.2 });
+  }
+  return { decals };
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const frameOf = (t: number, fps: number, n: number, offset = 0) => Math.floor(t * fps + offset) % n;
+
+export interface FrameInput {
+  images: Images; session: Session; fx: Fx; decor: Decor; view: View; stick: StickState; now: number; lowEnd: boolean;
+}
+
+export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
+  const k = (made ??= make());
+  const { images, session, fx, decor, view, stick, now, lowEnd } = input;
+  const run = session.run, alpha = session.alpha, t = now / 1000;
+  const zoom = view.width / VIEW_UNITS;
+  const halfW = view.width / 2 / zoom, halfH = view.height / 2 / zoom;
+  // camera, clamped so a little wall shows at the edges
+  const camX = Math.min(Math.max(fx.camX, halfW - 70), ARENA_UNITS - halfW + 70);
+  const camY = Math.min(Math.max(fx.camY, halfH - 110), ARENA_UNITS - halfH + 70);
+  const [sx, sy] = fx.shake(now);
+  const left = camX - halfW - 80, right = camX + halfW + 80, top = camY - halfH - 120, bottom = camY + halfH + 80;
+  const lantern = run.weapons.find((w) => w.id === "lantern");
+  const heroX = lerp(session.prevX, run.x, alpha) / SUB, heroY = lerp(session.prevY, run.y, alpha) / SUB;
+  const onScreen = (x: number, y: number, pad = 0) => x > left - pad && x < right + pad && y > top - pad && y < bottom + pad;
+
+  canvas.clear(c4(0.03, 0.03, 0.05, 1));
+  canvas.save();
+  canvas.translate(view.width / 2 + sx, view.height / 2 + sy);
+  canvas.scale(zoom, zoom);
+  canvas.translate(-camX, -camY);
+
+  // ---- floor and walls ----
+  const tileShader = (key: string, image: SkImage, scale: number) => {
+    let sh = k.shaders.get(key);
+    if (!sh) { sh = image.makeShaderOptions(TileMode.Repeat, TileMode.Repeat, FilterMode.Linear, MipmapMode.None, Skia.Matrix().scale(scale, scale)); k.shaders.set(key, sh); }
+    return sh;
+  };
+  k.shader.setShader(tileShader(`wall:${run.arena}`, images.wall, 1));
+  k.shader.setAlphaf(1);
+  canvas.drawRect(Skia.XYWHRect(-200, -260, ARENA_UNITS + 400, ARENA_UNITS + 460), k.shader);
+  k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 1.1));
+  canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
+  // the top wall's face and soft shadows along every wall
+  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp));
+  canvas.drawRect(Skia.XYWHRect(-200, -70, ARENA_UNITS + 400, 100), k.fill);
+  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(0, 40), [c4(0, 0, 0, 0.55), c4(0, 0, 0, 0)], null, TileMode.Clamp));
+  canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, 40), k.fill);
+  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(30, 0), [c4(0, 0, 0, 0.5), c4(0, 0, 0, 0)], null, TileMode.Clamp));
+  canvas.drawRect(Skia.XYWHRect(0, 0, 30, ARENA_UNITS), k.fill);
+  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(ARENA_UNITS, 0), Skia.Point(ARENA_UNITS - 30, 0), [c4(0, 0, 0, 0.5), c4(0, 0, 0, 0)], null, TileMode.Clamp));
+  canvas.drawRect(Skia.XYWHRect(ARENA_UNITS - 30, 0, 30, ARENA_UNITS), k.fill);
+  k.fill.setShader(null);
+  k.fill.setColor(c4(0, 0, 0, 0.45));
+  canvas.drawRect(Skia.XYWHRect(-200, ARENA_UNITS, ARENA_UNITS + 400, 4), k.fill);
+
+  // ---- ground: decals, slowing hazards, ground shots, warnings, auras ----
+  const ground = new Batch(k.rects);
+  for (const d of decor.decals) if (onScreen(d.x, d.y, 60)) ground.put(d.key, d.x, d.y, d.s, d.a);
+  ground.draw(canvas, images.atlas, k.plain, k.sampling);
+
+  // ---- light: the floor goes dark outside the torches and the hero's own light (units are drawn after, so they stay readable) ----
+  const flicker = lowEnd ? 1 : 0.94 + 0.06 * Math.sin(t * 13) * Math.sin(t * 7.3);
+  const dark = run.arena === "flooded" ? 0.85 : run.arena === "ossuary" ? 0.78 : 0.82;
+  const lights: [number, number, number][] = [];
+  for (const tc of run.torches) lights.push([tc.x / SUB, tc.y / SUB, (tc.r / SUB) * 1.15 * flicker]);
+  lights.push([heroX, heroY, 230 + (lantern ? 70 : 0)]);
+  for (const s of run.shots) if (!s.ground && WEAPONS[s.w]!.id === "ember_bolt") lights.push([s.x / SUB, s.y / SUB, 80]);
+  for (const h of run.hazards) if (h.k === "fire" || h.k === "hex") lights.push([h.x / SUB, h.y / SUB, 70]);
+  const enraged = run.tick >= 300 * STEPS_PER_SECOND;
+  const darkness = (amount: number) => {
+    canvas.saveLayer();
+    k.fill.setShader(null);
+    k.fill.setColor(enraged ? c4(0.08, 0.01, 0.02, amount) : c4(0.02, 0.02, 0.06, amount));
+    canvas.drawRect(Skia.XYWHRect(left - 300, top - 300, right - left + 600, bottom - top + 600), k.fill);
+    for (const [x, y, r] of lights) {
+      if (!onScreen(x, y, r)) continue;
+      k.erase.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(x, y), r, [c4(0, 0, 0, 1), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.4, 1], TileMode.Clamp));
+      canvas.drawCircle(x, y, r, k.erase);
+    }
+    canvas.restore();
+  };
+  darkness(dark);
+  // warm pools of light on the floor
+  for (const tc of run.torches) {
+    const x = tc.x / SUB, y = tc.y / SUB, r = (tc.r / SUB) * 0.9 * flicker;
+    if (!onScreen(x, y, r)) continue;
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(x, y), r, [c4(1, 0.55, 0.2, 0.22), c4(1, 0.45, 0.15, 0.08), c4(1, 0.4, 0.1, 0)], [0, 0.5, 1], TileMode.Clamp));
+    canvas.drawCircle(x, y, r, k.glow);
+  }
+  k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(heroX, heroY), 200, [c4(0.55, 0.6, 0.8, 0.1), c4(0.5, 0.55, 0.8, 0)], null, TileMode.Clamp));
+  canvas.drawCircle(heroX, heroY, 200, k.glow);
+  k.glow.setShader(null);
+
+
+  const groundFx = new Batch(k.rects);
+  for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
+  for (const s of run.shots) if (s.ground) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
+  groundFx.draw(canvas, images.atlas, k.plain, k.sampling);
+
+  // lantern aura and the engine's pulses, swings and warnings
+  if (lantern) {
+    const r = (weaponStats("lantern", lantern.level, lantern.awake).area * AREA_PCT(run)) / 100;
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(heroX, heroY), r, [c4(1, 0.8, 0.35, 0), c4(1, 0.75, 0.3, 0.10 + 0.04 * Math.sin(t * 5)), c4(1, 0.6, 0.2, 0)], [0, 0.85, 1], TileMode.Clamp));
+    canvas.drawCircle(heroX, heroY, r, k.glow);
+    k.glow.setShader(null);
+  }
+  for (const e of run.effects) {
+    const x = e.x / SUB, y = e.y / SUB, r = e.r / SUB;
+    if (e.k === "warn") {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 18);
+      k.fill.setColor(c4(0.9, 0.12, 0.08, 0.16 + 0.12 * pulse));
+      canvas.drawCircle(x, y, r, k.fill);
+      k.stroke.setColor(c4(1, 0.3, 0.2, 0.6 + 0.3 * pulse)); k.stroke.setStrokeWidth(3);
+      canvas.drawCircle(x, y, r * (1 - (e.ttl % 15) / 30), k.stroke);
+      canvas.drawCircle(x, y, r, k.stroke);
+    } else if (e.k === "ring") {
+      k.stroke.setColor(c4(1, 0.55, 0.25, (e.ttl / 10) * 0.8)); k.stroke.setStrokeWidth(6);
+      canvas.drawCircle(x, y, r * (1.1 - e.ttl / 40), k.stroke);
+    } else if (e.k === "pulse") {
+      k.glowStroke.setColor(c4(1, 0.85, 0.45, (e.ttl / 6) * 0.7)); k.glowStroke.setStrokeWidth(5);
+      canvas.drawCircle(x, y, r * (1 - e.ttl / 24), k.glowStroke);
+    }
+  }
+
+  // ---- shadows ----
+  const shadows = new Batch(k.rects);
+  for (const m of run.monsters) {
+    const x = m.x / SUB, y = m.y / SUB, r = m.r / SUB;
+    if (onScreen(x, y, r * 3)) shadows.fit("fx:shadow", x, y + r * 0.7, r * 2.4);
+  }
+  shadows.fit("fx:shadow", heroX, heroY + 10, 30);
+  for (const s of run.shards) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y)) shadows.fit("fx:shadow", x, y + 6, 12); }
+  shadows.draw(canvas, images.atlas, k.plain, k.sampling);
+
+  // ---- y-sorted: pillars, graves, shards, monsters, the hero, torch sconces ----
+  type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean };
+  const items: Item[] = [];
+  for (const o of run.obstacles) {
+    const x = (o.x + o.w / 2) / SUB, w = o.w / SUB, yb = (o.y + o.h) / SUB;
+    if (!onScreen(x, yb, w * 1.5)) continue;
+    // the art's box is 1.4 times as tall as wide; its footprint is the bottom square
+    items.push({ y: yb - 2, key: `env:${o.k}:${run.arena}`, x, dy: yb - (w * 1.4) / 2 + (o.k === "pillar" ? 4 : 2), units: o.k === "pillar" ? w * 1.04 : w * 1.1, anchor: 0.5, a: 0, flash: false });
+  }
+  run.shards.forEach((s, i) => {
+    const x = s.x / SUB, y = s.y / SUB;
+    if (!onScreen(x, y)) return;
+    const key = s.v >= 20 ? "shard:large" : s.v >= 2 ? "shard:medium" : "shard:small";
+    items.push({ y, key, x, dy: y - 6 - 3 * Math.sin(t * 4 + i * 1.7), units: (ATLAS[key]![2] / PX), anchor: 0.5, a: 0, flash: false });
+  });
+  const boss = BOSSES.find((b) => b.id === run.boss)!;
+  for (const m of run.monsters) {
+    const prev = session.prevMonsters.get(m.id);
+    const x = (prev ? lerp(prev[0]!, m.x, alpha) : m.x) / SUB, y = (prev ? lerp(prev[1]!, m.y, alpha) : m.y) / SUB;
+    const r = m.r / SUB;
+    if (!onScreen(x, y, r * 3)) continue;
+    const side = m.vx < 0 ? "l" : "r";
+    const id = m.boss ? boss.id : MONSTERS[m.k]!.id;
+    const fr = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37);
+    const key = `${m.boss ? "boss" : "m"}:${id}:${side}${fr}`;
+    const units = ATLAS[key] ? ATLAS[key]![2] / PX : r * 4;
+    const hop = m.boss ? 0 : Math.abs(Math.sin(t * 9 + m.id)) * 1.5;
+    items.push({ y, key, x, dy: y - r * 0.25 - hop, units: units * (m.elite ? 1.1 : 1), anchor: 0.5, a: 0, flash: (fx.flashes.get(m.id) ?? 0) > now });
+  }
+  {
+    const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
+    const fr = run.moving ? frameOf(t, 9, 4) : 0;
+    const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
+    items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 10 + breathe, units: 52, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
+  }
+  items.sort((a, b) => a.y - b.y);
+  const bodies = new Batch(k.rects), flashes = new Batch(k.rects);
+  const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
+  for (const it of items) {
+    bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
+    if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.key.startsWith("hero") ? red : white, it.anchor);
+  }
+  bodies.draw(canvas, images.atlas, k.plain, k.sampling);
+  flashes.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.SrcIn);
+
+  // elite and boss health under them
+  for (const m of run.monsters) {
+    if (!m.elite || m.boss) continue;
+    const x = m.x / SUB, y = m.y / SUB + m.r / SUB + 8;
+    if (!onScreen(x, y)) continue;
+    bar(canvas, k.fill, x - 24, y, 48, 5, m.hp / m.maxHp, c4(0.9, 0.3, 0.25, 1));
+  }
+
+  // ---- in the air: shots, hazards, orbit shards, swings, chains ----
+  const air = new Batch(k.rects);
+  for (const s of run.shots) {
+    if (s.ground) continue;
+    const x = (s.x + s.vx * alpha) / SUB, y = (s.y + s.vy * alpha) / SUB;
+    if (!onScreen(x, y, 40)) continue;
+    const id = WEAPONS[s.w]!.id;
+    const a = Math.atan2(s.vy, s.vx) + (id === "chain_spark" ? t * 10 : 0);
+    air.fit(`shot:${id}`, x, y, Math.max(26, (s.r / SUB) * (id === "bone_spear" ? 3 : 2.6)), a);
+  }
+  for (const h of run.hazards) {
+    if (h.slow) continue;
+    const x = (h.x + h.vx * alpha) / SUB, y = (h.y + h.vy * alpha) / SUB;
+    if (!onScreen(x, y, 60)) continue;
+    const a = h.vx || h.vy ? Math.atan2(h.vy, h.vx) : t * 3;
+    if (h.delay > 0) continue;
+    air.fit(`hz:${h.k}`, x, y, Math.max(24, (h.r / SUB) * 2.4), a);
+  }
+  const orbit = run.weapons.find((w) => w.id === "frost_orbit");
+  if (orbit) {
+    const st = weaponStats("frost_orbit", orbit.level, orbit.awake);
+    const radius = (st.area * AREA_PCT(run)) / 100;
+    const tick = run.tick + alpha;
+    for (let i = 0; i < st.count; i++) {
+      const a = ((tick * 2 + (64 * i) / st.count) / 64) * Math.PI * 2;
+      air.fit("shot:frost_orbit", heroX + Math.cos(a) * radius, heroY + Math.sin(a) * radius, 30, a * 2);
+    }
+  }
+  air.draw(canvas, images.atlas, k.plain, k.sampling);
+
+  const swings = new Batch(k.rects);
+  for (const e of run.effects) {
+    if (e.k === "swing") {
+      const r = e.r / SUB, life = e.ttl / 8;
+      const color = c4(0.75, 0.88, 1, Math.min(1, life * 1.4));
+      if (e.d < 0) for (let q = 0; q < 4; q++) swings.fit("fx:arc", heroX, heroY, r * 2, q * Math.PI / 2 + (1 - life) * 2, color);
+      else swings.fit("fx:arc", heroX + Math.cos((e.d / 64) * Math.PI * 2) * r * 0.45, heroY + Math.sin((e.d / 64) * Math.PI * 2) * r * 0.45, r * 1.9 * (1.1 - life * 0.25), (e.d / 64) * Math.PI * 2 + Math.PI / 2, color);
+    } else if (e.k === "chest" || e.k === "levelup") {
+      swings.fit("fx:dot", e.x / SUB, e.y / SUB, 80 + (30 - e.ttl) * 4, 0, c4(1, 0.85, 0.4, e.ttl / 30));
+    }
+  }
+  swings.draw(canvas, images.atlas, k.add, k.sampling, BlendMode.Modulate);
+  for (const e of run.effects) {
+    if (e.k !== "chain" || !e.pts) continue;
+    const path = Skia.PathBuilder.Make();
+    for (let i = 0; i < e.pts.length; i += 2) {
+      const x = e.pts[i]! / SUB, y = e.pts[i + 1]! / SUB;
+      if (i === 0) path.moveTo(heroX, heroY);
+      else {
+        const px = e.pts[i - 2]! / SUB, py = e.pts[i - 1]! / SUB;
+        for (let j = 1; j <= 3; j++) path.lineTo(lerp(px, x, j / 4) + (Math.random() - 0.5) * 14, lerp(py, y, j / 4) + (Math.random() - 0.5) * 14);
+        path.lineTo(x, y);
+      }
+    }
+    k.glowStroke.setColor(c4(0.5, 0.75, 1, e.ttl / 6)); k.glowStroke.setStrokeWidth(9);
+    const built = path.detach();
+    canvas.drawPath(built, k.glowStroke);
+    k.stroke.setColor(c4(1, 1, 1, e.ttl / 6)); k.stroke.setStrokeWidth(2.5);
+    canvas.drawPath(built, k.stroke);
+  }
+
+  // ---- particles ----
+  const pAdd = new Batch(k.rects), pNorm = new Batch(k.rects);
+  for (const p of fx.particles) {
+    if (!onScreen(p.x, p.y, 40)) continue;
+    const life = p.life / p.max, size = p.size * (1 + p.grow * (1 - life));
+    const a = p.align ? Math.atan2(p.vy, p.vx) : p.rot;
+    const c = p.color;
+    const color = c4(c[0], c[1], c[2], c[3] * Math.min(1, life * 1.6));
+    (p.additive ? pAdd : pNorm).fit(p.sprite, p.x, p.y, size, a, color);
+  }
+  pNorm.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.Modulate);
+  pAdd.draw(canvas, images.atlas, k.add, k.sampling, BlendMode.Modulate);
+
+  // ---- light over everything, lighter: monsters in the dark stay readable ----
+  darkness(0.32);
+
+  // warm torch glow and the torches themselves
+  const torches = new Batch(k.rects);
+  for (const tc of run.torches) {
+    const x = tc.x / SUB, y = tc.y / SUB;
+    if (!onScreen(x, y, 200)) continue;
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(x, y), 110 * flicker, [c4(1, 0.6, 0.25, 0.28), c4(1, 0.5, 0.2, 0)], null, TileMode.Clamp));
+    canvas.drawCircle(x, y, 110 * flicker, k.glow);
+    torches.fit("env:sconce", x, y + 6, 26);
+    torches.fit(`env:flame${frameOf(t, 10, 4, x)}`, x, y - 6, 26);
+  }
+  k.glow.setShader(null);
+  torches.draw(canvas, images.atlas, k.plain, k.sampling);
+
+  // ---- damage numbers, above the light ----
+  const nums = new Batch(k.rects);
+  for (const f of fx.floaters) {
+    if (!onScreen(f.x, f.y)) continue;
+    const life = f.life / f.max, pop = life > 0.8 ? 1 + (life - 0.8) * 2.5 : 1;
+    const text = String(f.value), h = (f.big ? 15 : 11) * pop, w = h * 0.62;
+    const c = f.color, color = c4(c[0], c[1], c[2], Math.min(1, life * 2.2));
+    for (let i = 0; i < text.length; i++) nums.fit(`digit:${text[i]!}`, f.x + (i - (text.length - 1) / 2) * w, f.y, h, 0, color);
+  }
+  nums.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.Modulate);
+
+  // the hero's health just under the hero
+  bar(canvas, k.fill, heroX - 22, heroY + 20, 44, 5, run.hp / run.maxHp, run.hp / run.maxHp < 0.3 ? c4(1, 0.25 + 0.2 * Math.sin(t * 12), 0.2, 1) : c4(0.45, 0.85, 0.4, 1));
+  canvas.restore();
+
+  // ---- screen space ----
+  if (fx.hurt > 0.01) {
+    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.75, [c4(0.8, 0, 0, 0), c4(0.8, 0.05, 0.02, 0.55 * fx.hurt)], [0.55, 1], TileMode.Clamp));
+    canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.fill);
+    k.fill.setShader(null);
+  }
+  if (run.hp / run.maxHp < 0.3 && run.phase === "play") {
+    const beat = 0.5 + 0.5 * Math.sin(t * 7);
+    k.fill.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.8, [c4(0.6, 0, 0, 0), c4(0.6, 0, 0, 0.25 * beat)], [0.6, 1], TileMode.Clamp));
+    canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.fill);
+    k.fill.setShader(null);
+  }
+  if (fx.glow > 0.01) {
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(view.width / 2, view.height / 2), Math.max(view.width, view.height) * 0.7, [c4(1, 0.8, 0.3, 0), c4(1, 0.75, 0.3, 0.35 * fx.glow)], [0.5, 1], TileMode.Clamp));
+    canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.glow);
+    k.glow.setShader(null);
+  }
+  // experience along the top edge
+  const xp = run.xpNext > 0 ? Math.min(1, run.xp / run.xpNext) : 0;
+  k.fill.setColor(c4(0, 0, 0, 0.55));
+  canvas.drawRect(Skia.XYWHRect(0, view.top, view.width, 6), k.fill);
+  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(view.width, 0), [col("#4aa8ff"), col("#9be7ff")], null, TileMode.Clamp));
+  canvas.drawRect(Skia.XYWHRect(0, view.top, view.width * xp, 6), k.fill);
+  k.fill.setShader(null);
+  // the boss's health across the top, under the timer
+  const bossM = run.monsters.find((m) => m.boss);
+  if (bossM) {
+    const w = view.width - 48, y = view.top + 58;
+    bar(canvas, k.fill, 24, y, w, 10, bossM.hp / bossM.maxHp, c4(0.85, 0.15, 0.2, 1), true);
+  }
+  // the stick where the finger is
+  if (stick.active) {
+    k.fill.setColor(c4(1, 1, 1, 0.08));
+    canvas.drawCircle(stick.baseX, stick.baseY, STICK_RADIUS, k.fill);
+    k.stroke.setColor(c4(1, 1, 1, 0.22)); k.stroke.setStrokeWidth(2);
+    canvas.drawCircle(stick.baseX, stick.baseY, STICK_RADIUS, k.stroke);
+    const dx = stick.x - stick.baseX, dy = stick.y - stick.baseY, d = Math.hypot(dx, dy), m = Math.min(1, STICK_RADIUS / Math.max(1, d));
+    k.fill.setColor(c4(0.84, 0.68, 0.34, 0.55));
+    canvas.drawCircle(stick.baseX + dx * m, stick.baseY + dy * m, 24, k.fill);
+  }
+}
+
+function bar(canvas: SkCanvas, paint: SkPaint, x: number, y: number, w: number, h: number, value: number, color: SkColor, frame = false): void {
+  paint.setShader(null);
+  paint.setColor(c4(0, 0, 0, 0.65));
+  canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x - 1, y - 1, w + 2, h + 2), h / 2 + 1, h / 2 + 1), paint);
+  paint.setColor(color);
+  const v = Math.max(0, Math.min(1, value));
+  if (v > 0) canvas.drawRRect(Skia.RRectXY(Skia.XYWHRect(x, y, w * v, h), h / 2, h / 2), paint);
+  if (frame) {
+    paint.setColor(c4(1, 1, 1, 0.18));
+    canvas.drawRect(Skia.XYWHRect(x + h / 2, y + 1, Math.max(0, w * v - h), h * 0.3), paint);
+  }
+}

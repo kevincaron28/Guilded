@@ -12,3 +12,6 @@ GoogleService-Info.plist
 credentials.json
 *.apk
 *.aab
+
+# CanvasKit for the Expo web preview of the Play tab (src/play/skiaReady.web.ts)
+public/canvaskit.wasm

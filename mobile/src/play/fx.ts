@@ -1,0 +1,232 @@
+// The run's juice: particles, damage numbers, hit flashes, screen shake, the hurt and level-up glows and the camera. All of it
+// is drawing only, in floating point and in engine units (1 unit = 16 sub-units); the rules never read it.
+import { SUB, type RunState } from "./engine";
+import type { StepEvent } from "./events";
+
+export type Rgba = [number, number, number, number];
+
+export interface Particle {
+  /** Atlas sprite: fx:dot, fx:spark, fx:star, fx:puff, fx:ring. */
+  sprite: string;
+  x: number; y: number; vx: number; vy: number;
+  /** Upward pull (negative) or gravity (positive), units / s². */
+  ay: number;
+  drag: number;
+  life: number; max: number;
+  size: number; grow: number;
+  rot: number; spin: number;
+  color: Rgba;
+  additive: boolean;
+  /** Spark sprites point along their motion. */
+  align: boolean;
+}
+
+export interface Floater { x: number; y: number; vy: number; value: number; life: number; max: number; big: boolean; color: Rgba }
+
+/** Death puff colours by monster (and "boss"). */
+const BLOOD: Record<string, Rgba> = {
+  crypt_rat: [0.55, 0.5, 0.48, 1], cinder_imp: [1, 0.55, 0.2, 1], bog_lurker: [0.45, 0.7, 0.3, 1], bone_archer: [0.9, 0.88, 0.8, 1],
+  grave_hound: [0.4, 0.95, 0.55, 1], ash_cultist: [0.55, 0.52, 0.5, 1], rust_golem: [0.8, 0.45, 0.2, 1], storm_harpy: [0.6, 0.6, 1, 1],
+  barrow_knight: [0.45, 1, 0.9, 1], ogre_brute: [0.6, 0.7, 0.4, 1], mire_hag: [0.7, 1, 0.35, 1], spiderling: [0.75, 0.25, 0.45, 1],
+  bat: [0.45, 0.35, 0.6, 1], boss: [1, 0.8, 0.4, 1]
+};
+
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+export class Fx {
+  particles: Particle[] = [];
+  floaters: Floater[] = [];
+  /** Monster id -> real time (ms) its white hit flash ends. */
+  flashes = new Map<number, number>();
+  heroFlashUntil = 0;
+  /** 0-1: screen shake strength, falls by 1.8 a second. */
+  trauma = 0;
+  /** 0-1: the red edge after a hit. */
+  hurt = 0;
+  /** 0-1: the gold glow after a level-up. */
+  glow = 0;
+  /** Real time the boss banner was raised (0: none). */
+  bossAt = 0;
+  camX: number; camY: number;
+  lowEnd = false;
+  private lastHitSound = 0;
+  private shardNote = 0;
+  private dustDebt = 0;
+
+  constructor(run: RunState) {
+    this.camX = run.x / SUB; this.camY = run.y / SUB;
+  }
+
+  get cap(): number { return this.lowEnd ? 140 : 420; }
+
+  /** Sounds and haptics the events asked for this frame (the screen plays them). */
+  react(events: StepEvent[], run: RunState, now: number, cue: (name: string) => void): void {
+    let kills = 0;
+    for (const e of events) {
+      switch (e.k) {
+        case "hit": {
+          this.flashes.set(e.id, now + 90);
+          if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
+          this.burst(e.x / SUB, e.y / SUB, 2, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [80, 160], life: [0.12, 0.22], size: [6, 10], additive: true, align: true });
+          if (now - this.lastHitSound > 70) { cue("hit"); this.lastHitSound = now; }
+          break;
+        }
+        case "kill": {
+          kills++;
+          const c = BLOOD[e.monster] ?? [0.8, 0.8, 0.8, 1];
+          const big = e.boss ? 4 : e.elite ? 2.2 : Math.max(0.8, e.size / 12);
+          this.burst(e.x / SUB, e.y / SUB, Math.round(3 * big), { sprite: "fx:puff", color: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 0.75], speed: [20, 60 * big], life: [0.35, 0.6], size: [10 * big, 18 * big], grow: 1.6, drag: 3 });
+          this.burst(e.x / SUB, e.y / SUB, Math.round(6 * big), { sprite: "fx:spark", color: c, speed: [120, 260 * Math.sqrt(big)], life: [0.2, 0.45], size: [8, 14], additive: true, align: true, drag: 2 });
+          this.burst(e.x / SUB, e.y / SUB, 1, { sprite: "fx:dot", color: [0.6, 0.85, 1, 0.8], speed: [5, 15], life: [0.7, 0.9], size: [10, 14], additive: true, ay: -90 });
+          if (e.elite || e.boss) {
+            this.ring(e.x / SUB, e.y / SUB, e.boss ? 260 : 140, [1, 0.85, 0.5, 0.9], 0.5);
+            this.burst(e.x / SUB, e.y / SUB, e.boss ? 60 : 26, { sprite: "fx:star", color: [1, 0.85, 0.4, 1], speed: [120, e.boss ? 520 : 320], life: [0.4, 0.9], size: [8, 16], additive: true, drag: 1.6, spin: 6 });
+            this.trauma = Math.min(1, this.trauma + (e.boss ? 0.9 : 0.45));
+            cue(e.boss ? "bossdown" : "elite");
+          }
+          break;
+        }
+        case "hurt":
+          this.trauma = Math.min(1, this.trauma + 0.28 + Math.min(0.4, e.amount / 50));
+          this.hurt = 1; this.heroFlashUntil = now + 140;
+          this.burst(run.x / SUB, run.y / SUB - 8, 6, { sprite: "fx:spark", color: [1, 0.35, 0.3, 1], speed: [80, 180], life: [0.15, 0.3], size: [8, 12], additive: true, align: true });
+          cue("hurt");
+          break;
+        case "heal":
+          if (e.amount >= 5) {
+            this.burst(run.x / SUB, run.y / SUB, 10, { sprite: "fx:star", color: [0.5, 1, 0.55, 1], speed: [20, 60], life: [0.5, 0.9], size: [6, 10], additive: true, ay: -120, spin: 4 });
+            cue("heal");
+          }
+          break;
+        case "shard":
+          this.burst(run.x / SUB, run.y / SUB - 6, 2 * Math.min(4, e.count), { sprite: "fx:star", color: [0.7, 0.9, 1, 1], speed: [30, 80], life: [0.25, 0.4], size: [5, 8], additive: true, ay: -60, spin: 5 });
+          cue(`shard${this.shardNote++ % 3}`);
+          break;
+        case "levelup":
+          this.glow = 1;
+          this.ring(run.x / SUB, run.y / SUB, 160, [1, 0.85, 0.45, 1], 0.55);
+          this.burst(run.x / SUB, run.y / SUB, 30, { sprite: "fx:star", color: [1, 0.85, 0.4, 1], speed: [40, 120], life: [0.6, 1.1], size: [6, 12], additive: true, ay: -200, spin: 5, drag: 1 });
+          cue("levelup");
+          break;
+        case "boss":
+          this.bossAt = now; this.trauma = Math.min(1, this.trauma + 0.6);
+          cue("horn");
+          break;
+        case "chest":
+          cue("chest");
+          break;
+        case "end":
+          break;
+      }
+    }
+    if (kills >= 1) cue("kill");
+  }
+
+  /** Advance by dt seconds and follow the hero (world units). */
+  update(dt: number, heroX: number, heroY: number, face: number, moving: boolean): void {
+    this.trauma = Math.max(0, this.trauma - dt * 1.8);
+    this.hurt = Math.max(0, this.hurt - dt * 2.2);
+    this.glow = Math.max(0, this.glow - dt * 1.4);
+    // the camera leads a little in the direction of travel and eases after the hero
+    const lead = moving ? 36 : 0, a = (face / 64) * Math.PI * 2;
+    const tx = heroX + Math.cos(a) * lead, ty = heroY + Math.sin(a) * lead;
+    const k = 1 - Math.exp(-dt * 6);
+    this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
+    const ps = this.particles;
+    let j = 0;
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i]!;
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      const drag = Math.exp(-p.drag * dt);
+      p.vx *= drag; p.vy = p.vy * drag + p.ay * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.rot += p.spin * dt;
+      ps[j++] = p;
+    }
+    ps.length = j;
+    const fs = this.floaters;
+    j = 0;
+    for (let i = 0; i < fs.length; i++) {
+      const f = fs[i]!;
+      f.life -= dt;
+      if (f.life <= 0) continue;
+      f.y += f.vy * dt; f.vy *= Math.exp(-4 * dt);
+      fs[j++] = f;
+    }
+    fs.length = j;
+  }
+
+  /** Dust in the air near the camera and embers rising from the torches on screen. */
+  ambient(dt: number, run: RunState, halfW: number, halfH: number): void {
+    const rate = this.lowEnd ? 2 : 7;
+    this.dustDebt += dt * rate;
+    while (this.dustDebt >= 1) {
+      this.dustDebt--;
+      const life = rand(3, 5);
+      this.add({ sprite: "fx:dot", x: this.camX + rand(-halfW, halfW), y: this.camY + rand(-halfH, halfH), vx: rand(-6, 6), vy: rand(-10, -2), ay: 0, drag: 0, life, max: life,
+        size: rand(3, 6), grow: 0, rot: 0, spin: 0, color: [1, 0.9, 0.7, 0.35], additive: true, align: false });
+    }
+    if (this.lowEnd) return;
+    for (const tc of run.torches) {
+      const x = tc.x / SUB, y = tc.y / SUB;
+      if (Math.abs(x - this.camX) > halfW + 40 || Math.abs(y - this.camY) > halfH + 60) continue;
+      if (Math.random() < dt * 4) {
+        const life = rand(0.6, 1.2);
+        this.add({ sprite: "fx:spark", x: x + rand(-4, 4), y: y - 12, vx: rand(-12, 12), vy: rand(-60, -35), ay: -10, drag: 0.5, life, max: life,
+          size: rand(4, 6), grow: -0.5, rot: 0, spin: 0, color: [1, 0.6, 0.2, 1], additive: true, align: true });
+      }
+    }
+  }
+
+  /** Screen shake offset in points for this moment. */
+  shake(now: number): [number, number] {
+    const t = this.trauma * this.trauma * 14;
+    if (t < 0.05) return [0, 0];
+    return [Math.sin(now * 0.071) * t + Math.sin(now * 0.153) * t * 0.5, Math.cos(now * 0.083) * t + Math.sin(now * 0.131) * t * 0.5];
+  }
+
+  floater(x: number, y: number, value: number, big: boolean): void {
+    if (this.floaters.length >= (this.lowEnd ? 16 : 40)) this.floaters.shift();
+    this.floaters.push({ x, y, vy: -70, value: Math.round(value), life: 0.7, max: 0.7, big, color: big ? [1, 0.85, 0.35, 1] : [1, 1, 1, 1] });
+  }
+
+  ring(x: number, y: number, size: number, color: Rgba, life: number): void {
+    this.add({ sprite: "fx:ring", x, y, vx: 0, vy: 0, ay: 0, drag: 0, life, max: life, size: size * 0.2, grow: 5, rot: 0, spin: 0, color, additive: true, align: false });
+  }
+
+  burst(x: number, y: number, count: number, o: {
+    sprite: string; color: Rgba; speed: [number, number]; life: [number, number]; size: [number, number];
+    additive?: boolean; align?: boolean; drag?: number; ay?: number; grow?: number; spin?: number;
+  }): void {
+    if (this.lowEnd) count = Math.ceil(count / 3);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, s = rand(o.speed[0], o.speed[1]), life = rand(o.life[0], o.life[1]);
+      this.add({
+        sprite: o.sprite, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, ay: o.ay ?? 0, drag: o.drag ?? 0, life, max: life,
+        size: rand(o.size[0], o.size[1]), grow: o.grow ?? 0, rot: a, spin: o.spin ? rand(-o.spin, o.spin) : 0, color: o.color,
+        additive: o.additive ?? false, align: o.align ?? false
+      });
+    }
+  }
+
+  private add(p: Particle): void {
+    if (this.particles.length >= this.cap) this.particles.splice(0, this.particles.length - this.cap + 1);
+    this.particles.push(p);
+  }
+}
+
+/**
+ * Frame time watch: below about 45 frames a second for 3 seconds, the game turns on its low-end mode (fewer particles, no light
+ * flicker), and keeps it for the run.
+ */
+export class FrameWatch {
+  private slowFor = 0;
+  low = false;
+  tick(dt: number): boolean {
+    if (this.low) return true;
+    if (dt > 1 / 45 && dt < 0.25) this.slowFor += dt; else this.slowFor = Math.max(0, this.slowFor - dt * 0.5);
+    if (this.slowFor >= 3) this.low = true;
+    return this.low;
+  }
+}

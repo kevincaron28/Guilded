@@ -118,7 +118,7 @@ import { concedeMatch, getMatch, isAiLevel, isClassKey, listMatches, parseIntent
 import { announceOrderChanges, postCraftRequest } from "./commands/craft-board.js";
 import { webAuthConfig } from "./services/web-auth.js";
 import { prismaWebStore } from "./services/web-store.js";
-import { prismaSupporterStore } from "./services/supporters.js";
+import { prismaSupporterStore, supporterStatusFor } from "./services/supporters.js";
 import { createSupporterWeb } from "./services/supporter-web.js";
 import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
@@ -1030,7 +1030,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isMeCrafting = request.method === "GET" && url.pathname === "/api/v1/me/crafting";
       const isMeCraftRequest = request.method === "POST" && url.pathname === "/api/v1/me/craft-request";
       const isMeCraftCancel = request.method === "POST" && url.pathname === "/api/v1/me/craft-request/cancel";
-      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel;
+      // Phone app: whether the signed-in member is a supporter, so the app shows them no ad (docs/plans/SUPPORTER_REMOVES_ADS.md).
+      const isMeSupporter = request.method === "GET" && url.pathname === "/api/v1/me/supporter";
+      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1429,6 +1431,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           }
           return;
         }
+        if (isMeSupporter) { privateJson(response, await supporterStatusFor(prismaSupporterStore(prisma), discordUserId, new Date())); return; }
         if (isMeGuildFeed) { privateJson(response, await guildFeedFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
         if (isMeSignup) {
           if (!allowCompanionRevocation(`raid-signup:${discordUserId}`)) { json(response, 429, { error: "Too many changes. Wait a minute and try again." }); return; }

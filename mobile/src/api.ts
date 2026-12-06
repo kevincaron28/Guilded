@@ -4,6 +4,7 @@
 import { parseGuildMap, type GuildMap } from "./guildMap";
 import { parseAlbum, type Album } from "./album";
 import { parseSignupRows, type RaidSignupRow } from "./raidCounts";
+import { parseSupporterMark, type SupporterMark } from "./ads/policy";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -575,6 +576,14 @@ export class GuildedClient {
     return { enabled: row?.enabled === true, helpCalls: row?.helpCalls !== false, raidSpots: row?.raidSpots !== false, newRaids: row?.newRaids !== false, raidNudges: row?.raidNudges !== false,
       // True only when the bot knows about the channel and this phone enrolled before it had one.
       needsHelpChannel: row?.enabled === true && row.helpChannel === false };
+  }
+
+  /** Whether this member is a supporter (no ads). null: the server does not offer the route yet, so nothing changes. */
+  async supporter(): Promise<SupporterMark | null> {
+    const { status, body } = await this.call("/api/v1/me/supporter");
+    if (status === 404 || status === 405) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, "The supporter mark could not be checked."), status);
+    return parseSupporterMark(body);
   }
 
   async deviceStatus(guildDiscordId: string): Promise<boolean> {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterKey } from "../../companion/character-identity.mjs";
 import { displayCharacterName } from "./character-display.js";
@@ -12,7 +13,8 @@ import { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
 //   * columns are found by their header text, anywhere in a tab's first 15 rows; a missing tab or column is skipped;
 //   * rows are matched by their key columns (e.g. Character Name + Raid Core); unknown rows are added below the table;
 //   * only the columns listed here are written; Notes, Strategy Notes and every other column are never touched;
-//   * a cell holding a formula is never overwritten, and a value the bot does not know (null) leaves the cell as it is;
+//   * a cell holding a formula is never overwritten, and a value the bot does not know (null) leaves the cell as it is
+//     (the template's Attendance % and Active Flag columns and the attendance summary are formulas: the sheet computes them);
 //   * no row is ever deleted or cleared (a roster row the bot no longer has gets Active Flag 0);
 //   * only cells whose value changed are written, so a quiet sync makes no edit in the sheet's history.
 
@@ -38,12 +40,31 @@ export interface TablePlan { writes: CellWrite[]; added: number; updated: number
 const HEADER_ROWS = 15;
 export const SYNC_EVERY_MS = 15 * 60_000;
 
+/** The empty template officers copy (File > Make a copy), shared read-only with anyone who has the link. */
+export const SHEET_TEMPLATE_ID = "1AFfdBTrmZbgiiNTS6_EQ8z0xsNb8KzjT0y8qWzT2MeE";
+export const SHEET_TEMPLATE_COPY_URL = `https://docs.google.com/spreadsheets/d/${SHEET_TEMPLATE_ID}/copy`;
+
+/**
+ * The code an officer types into a sheet to prove their server may link it (6 December 2026). Anyone who knows a sheet's
+ * address could otherwise point their own server at it and have the bot write their guild into someone else's sheet: the
+ * bot can edit every sheet shared with it. The code is fixed per server and sheet, so typing it in proves edit access.
+ */
+export function sheetLinkCode(guildId: string, spreadsheetId: string): string {
+  return `GUILDED-${createHash("sha256").update(`sheet-link|${guildId}|${spreadsheetId}`).digest("hex").slice(0, 8).toUpperCase()}`;
+}
+
+/** True when the code is in any cell of the first 40 rows of any tab. */
+export async function sheetHasCode(client: SheetsClient, spreadsheetId: string, code: string): Promise<boolean> {
+  const { tabs } = await client.tabs(spreadsheetId);
+  const grids = await client.read(spreadsheetId, tabs.map((tab) => a1(tab, "A1:Z40")));
+  return grids.some((grid) => grid.some((row) => row.some((cell) => String(cell ?? "").toUpperCase().includes(code))));
+}
+
 export const TABLES = {
   roster: { tab: "Roster & Gear", anchor: "Character Name", keys: ["Character Name", "Raid Core"],
     columns: ["Roster Status", "Class", "Spec", "Role", "Armor Type", "Equipped iLvl", "Enchants & Gems", "Consumables Ready", "Attunement / Vault", "Attendance %", "Active Flag"],
     stale: { "Active Flag": 0 } },
   attendance: { tab: "Attendance & Bench", anchor: "Raid Date", keys: ["Raid Date", "Raid Core", "Character Name"], columns: ["Role", "Attendance Status", "Notes"] },
-  attendanceSummary: { tab: "Attendance & Bench", anchor: "Bench Count", keys: ["Character Name", "Raid Core"], columns: ["Attendance %", "Bench Count"] },
   loot: { tab: "Loot & Wishlist", anchor: "Item Name", keys: ["Date", "Item Name", "Character Name"], columns: ["Raid Core", "Boss", "Priority/Status"] },
   bosses: { tab: "Boss Progression", anchor: "Boss Name", keys: ["Raid Core", "Raid Instance", "Boss Name"], columns: ["Status", "Kills", "First Kill Date"] },
   teams: { tab: "Teams & Config", anchor: "Core Name", keys: ["Core Name"], columns: ["Target Size", "Raid Days", "Status"] }
@@ -104,7 +125,8 @@ export function planTable(grid: unknown[][], data: TableData): TablePlan {
   let last = found.headerRow;
   for (let row = found.headerRow + 1; row < grid.length; row += 1) {
     let used = false;
-    for (let col = found.from; col <= found.to; col += 1) if (comparable(cell(row, col)) !== "") used = true;
+    // A row of formulas only (the template fills its formula columns down to row 100) is still an empty row.
+    for (let col = found.from; col <= found.to; col += 1) if (!isFormula(cell(row, col)) && comparable(cell(row, col)) !== "") used = true;
     if (!used) continue;
     last = row;
     const key = keyCols.map((col) => comparable(cell(row, col))).join("\u0001");
@@ -112,10 +134,11 @@ export function planTable(grid: unknown[][], data: TableData): TablePlan {
   }
 
   const writes: CellWrite[] = [];
-  const write = (row: number, name: string, value: SheetValue | undefined, isNew: boolean): boolean => {
+  const write = (row: number, name: string, value: SheetValue | undefined): boolean => {
     const col = found.columns.get(header(name));
     if (col === undefined || value === null || value === undefined) return false;
-    const current = isNew ? undefined : cell(row, col);
+    // A new row lands on a row that may already hold the template's formulas: those stay too.
+    const current = cell(row, col);
     if (isFormula(current)) return false;
     const target = typeof value === "object" ? value.value : value;
     if (typeof value === "object" && comparable(current) !== "") return false;
@@ -136,11 +159,11 @@ export function planTable(grid: unknown[][], data: TableData): TablePlan {
     const at = existing.get(key);
     if (at === undefined) {
       last += 1;
-      for (const name of [...spec.keys, ...spec.columns]) write(last, name, data_[name], true);
+      for (const name of [...spec.keys, ...spec.columns]) write(last, name, data_[name]);
       added += 1;
     } else {
       let changed = false;
-      for (const name of spec.columns) changed = write(at, name, data_[name], false) || changed;
+      for (const name of spec.columns) changed = write(at, name, data_[name]) || changed;
       if (changed) updated += 1;
     }
   }
@@ -148,7 +171,7 @@ export function planTable(grid: unknown[][], data: TableData): TablePlan {
     for (const [key, row] of existing) {
       if (seen.has(key)) continue;
       let changed = false;
-      for (const [name, value] of Object.entries(spec.stale)) changed = write(row, name, value, false) || changed;
+      for (const [name, value] of Object.entries(spec.stale)) changed = write(row, name, value) || changed;
       if (changed) updated += 1;
     }
   }
@@ -252,7 +275,6 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
   };
 
   const roster: SheetRow[] = [];
-  const summary: SheetRow[] = [];
   for (const s of spots) {
     if (!s.character) continue;
     const snapshot = latest.get(s.character.id);
@@ -273,11 +295,6 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
       "Attunement / Vault": attune ? (attune.every(Boolean) ? "Complete" : "In Progress") : null,
       "Attendance %": stats.total ? percent(stats.attended, stats.total) : null,
       "Active Flag": s.spot.bench ? 0 : 1
-    });
-    summary.push({
-      "Character Name": name(s.character), "Raid Core": s.core.name,
-      "Attendance %": stats.total ? percent(stats.attended, stats.total) : null,
-      "Bench Count": stats.total ? stats.benched : null
     });
   }
 
@@ -369,7 +386,6 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
   return [
     { spec: TABLES.roster, rows: roster },
     { spec: TABLES.attendance, rows: attendance },
-    { spec: TABLES.attendanceSummary, rows: summary },
     { spec: TABLES.loot, rows: lootRows },
     { spec: TABLES.bosses, rows: bossRows },
     { spec: TABLES.teams, rows: teams }

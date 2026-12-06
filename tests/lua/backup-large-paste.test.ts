@@ -68,11 +68,20 @@ describe("restore of a large backup code", () => {
       .toMatch(/^nil\|This guild's backup code would be \d+ characters, too long to paste back into the game .*Backups of your addon data/);
     // A long code that reached the box anyway is refused before it is read.
     expect(s.run(`local info, err = NS.backup.inspect(CODE); return tostring(info) .. "|" .. err`)).toContain("use the companion's Backups");
-    // The restore box takes at most the limit (plus one byte, so an over-long paste is seen and refused).
+    // The restore box holds 1 byte; the paste is collected from OnChar in one frame and joined on the next.
     s.run(`NS.commandHandlers["restore"]({})
-      for _, f in ipairs(FRAMES) do if f.scripts.OnTextChanged then BOX = f end end
+      for _, f in ipairs(FRAMES) do if f.scripts.OnChar then BOX = f end end
       BOX.SetMaxBytes = function(self, n) self.maxBytes = n end
+      BOX.SetText = function(self, t) self.text = t end
+      BOX.GetText = function(self) return self.text end
       NS.commandHandlers["restore"]({})`);
-    expect(s.run(`return tostring(BOX.maxBytes)`)).toBe("100001");
+    expect(s.run(`return tostring(BOX.maxBytes)`)).toBe("1");
+    s.run(`NS.backup.pasteLimit = 4000000; SMALL = CODE:sub(1, 3000)
+      for i = 1, #SMALL do BOX.scripts.OnChar(BOX, SMALL:sub(i, i)) end
+      BOX.scripts.OnUpdate(BOX)`);
+    expect(s.run(`return tostring(BOX.scripts.OnUpdate) .. ":" .. tostring(BOX.text)`)).toBe("nil:");
+    // An over-long paste keeps only limit + 1 characters, and that code is refused before it is read.
+    s.run(`NS.backup.pasteLimit = 100; for i = 1, 500 do BOX.scripts.OnChar(BOX, "A") end; BOX.scripts.OnUpdate(BOX)`);
+    expect(s.run(`return tostring(BOX.scripts.OnUpdate)`)).toBe("nil");
   }, 60000);
 });

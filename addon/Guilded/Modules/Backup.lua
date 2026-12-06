@@ -423,13 +423,34 @@ local function ensureFrame()
   box:SetFontObject(ChatFontNormal or GameFontNormal)
   box:SetScript("OnEscapePressed", function() frame:Hide() end)
   frame.box = box
-  -- The restore box shows how much was pasted. It holds at most module.pasteLimit + 1 bytes (see PASTE_LIMIT).
-  box:SetScript("OnTextChanged", function(self)
-    if not frame.restore or not frame.restore:IsShown() then return end
-    local n = #(self:GetText() or "")
-    if n == 0 then return end
+  -- Restore box, the community way to take a long paste (semlar on WoWInterface, "EditBox and long strings"; WeakAuras-style
+  -- importers): the box itself holds 1 byte, so the game never lays out the pasted text (the slow part), and every
+  -- character of the paste reaches OnChar in the same frame. They are kept in a table and joined on the next frame.
+  local pasteParts, pasteCount, pasteAt, pasteStart = {}, 0, nil, 0
+  local function pasteDone(self)
+    self:SetScript("OnUpdate", nil)
+    pasteAt = nil
+    frame.pasted = string.gsub(table.concat(pasteParts, "", 1, math.min(pasteCount, module.pasteLimit + 1)), "%s", "")
+    module.lastPasteMs = debugprofilestop and math.floor(debugprofilestop() - pasteStart) or nil
+    if ns.logDiagnostic then ns.logDiagnostic("PASTE", string.format("restore box: %d characters in %s ms", pasteCount, tostring(module.lastPasteMs))) end
+    pasteParts, pasteCount = {}, 0
+    previewed = nil
+    self:SetText("")
+    local n = #frame.pasted
     frame.note:SetText(n > module.pasteLimit and L("This code is too long to restore in the game: use the companion's Backups instead.")
       or string.format(L("Pasted: %d characters. Press Restore."), n))
+  end
+  box:SetScript("OnChar", function(self, char)
+    if not frame.restore:IsShown() then return end
+    local now = GetTime and GetTime() or 0
+    if pasteAt ~= now then
+      pasteParts, pasteCount, pasteAt = {}, 0, now
+      pasteStart = debugprofilestop and debugprofilestop() or 0
+      self:SetScript("OnUpdate", pasteDone)
+    end
+    -- Past the limit the characters are only counted: the code will be refused, so they are not kept.
+    pasteCount = pasteCount + 1
+    if pasteCount <= module.pasteLimit + 1 then pasteParts[pasteCount] = char end
   end)
   frame.note = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   frame.note:SetPoint("TOP", box, "BOTTOM", 0, -6)
@@ -443,7 +464,7 @@ local function ensureFrame()
   restore:SetPoint("BOTTOMLEFT", 12, 10)
   restore:SetText(L("Restore"))
   restore:SetScript("OnClick", function()
-    local code = frame.box:GetText() or ""
+    local code = frame.pasted or frame.box:GetText() or ""
     if module.busy then ns.message(L("Still reading the backup code, please wait.")) return end
     local scope = (activeDb().guildKey or "") .. "|" .. ns.util.gameEdition()
     if previewed and previewed.code == code and previewed.scope == scope then
@@ -476,7 +497,8 @@ end
 local function openBox(title, text, showRestore)
   local f = ensureFrame()
   f.title:SetText(title)
-  if f.box.SetMaxBytes then f.box:SetMaxBytes(showRestore and (module.pasteLimit + 1) or 0) end
+  f.pasted = nil
+  if f.box.SetMaxBytes then f.box:SetMaxBytes(showRestore and 1 or 0) end
   f.box:SetText(text or "")
   f.note:SetText("")
   if showRestore then f.restore:Show() else f.restore:Hide() end

@@ -111,7 +111,9 @@
           "group-relay.mjs",
           "carry.mjs",
           "carry-content.mjs",
-          "main-status.mjs"
+          "main-status.mjs",
+          "off-thread.mjs",
+          "parse-worker.mjs"
         ]
       },
       {

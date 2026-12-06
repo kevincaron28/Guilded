@@ -7,6 +7,7 @@ import { credentialHeaders, jsonBody, requestJson } from "./request.mjs";
 import { personalRunCounts } from "./run-report.mjs";
 import { UPLOAD_TIMEOUT_MS, retryAfterOf } from "./retry.mjs";
 import { foldKnownRefs } from "./known-runs.mjs";
+import { parseOffThread } from "./off-thread.mjs";
 export { acceptedToLua, personalPayload, personalPayloadFrom, personalResultMessage, readPersonalRuns } from "./personal-runs-content.mjs";
 
 // Personal mode (7.0): a companion linked to a website account ("Public dungeon leaderboards
@@ -54,7 +55,7 @@ export async function uploadPersonalRuns(config, signal, onEvidence = () => {}) 
     try { return await readSavedText(path); }
     catch (error) { if (error.code === "ENOENT") return null; throw error; }
   }))];
-  const { character, characters, runs: finished } = personalPayloadFrom(texts, config.realm);
+  const { character, characters, runs: finished } = await parseOffThread("personal", [texts, config.realm], () => personalPayloadFrom(texts, config.realm));
   const revision = createHash("sha256").update(JSON.stringify(texts)).digest("hex");
   // A read time is not a save time. File timestamps remain unknown if unavailable.
   const after = await Promise.all([chosen, ...others].map(stamp));

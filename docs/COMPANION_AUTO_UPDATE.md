@@ -68,6 +68,13 @@ After step 2 of "What each release must do" (the new `companionDirect` and `addo
 
 After at least one release with your key in `release-keys.cjs` has reached most members and every `site/releases.json` since then is signed: either add `"requireSignature": true` to the `guilded` block of releases.json (takes effect at the next update check, no release needed), or set `REQUIRE_RELEASE_SIGNATURE = true` in `release-keys.cjs` for the next build. Companions older than the key-carrying release never check signatures.
 
+Before it is turned on:
+
+- **Keep older addon zips listed.** The addon installer fetches the zips of the companion's own version, and the Store version lags the direct download. `addonZips` must keep the entries of every version members may still run (at least the Store version), or those companions answer "The signed release list has no addon for version X". `npm run release:verify-signature` warns about this. Edit the list, then sign again.
+- **The feed switch is not a defence against a taken-over feed** (whoever controls releases.json can leave `requireSignature` out). Only the build switch `REQUIRE_RELEASE_SIGNATURE` protects against that.
+
+With enforcement on, an installer downloaded earlier without a valid signature is dropped and fetched again from the signed release (at the next check, start or quit it is not run).
+
 ### Key rotation
 
 Add the new public key to `RELEASE_PUBLIC_KEYS` beside the old one, ship that companion, then sign with the new key. Remove the old key a few releases later.

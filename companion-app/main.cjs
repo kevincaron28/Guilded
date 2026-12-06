@@ -328,6 +328,9 @@ registerIpc("open-store-listing", () => shell.openExternal(updates.STORE_LISTING
 
 // Silent updates for the direct-download build (8.5). The decision lives in update-check.cjs.
 const updateDirectory = () => path.join(app.getPath("userData"), "updates");
+// Signed releases: when the build (release-keys.cjs) or the last feed read requires signatures, an installer downloaded
+// without one is not installed.
+const signatureRequired = () => updates.signatureRequired(latestRelease);
 const autoUpdateDecision = () => updates.decideAutoUpdate({ store: STORE_INSTALL, packaged: app.isPackaged, platform: process.platform, enabled: config.autoUpdate !== false, current: app.getVersion(), latest: latestRelease, pending: config.pendingUpdate, deviceKey: config.deviceSecret || require("node:os").hostname() });
 // What the window says about an update that is not going smoothly (update-check.cjs updateNotice): a failed download, checksum
 // or install with the time of the next try, or a checked installer waiting for WoW to close. Cleared by the next good step.
@@ -339,9 +342,16 @@ const updateNotice = () => {
 const autoUpdateOn = () => !["store", "unpackaged", "disabled"].includes(autoUpdateDecision().reason);
 let staging = false;
 let installerHandedOff = false; // the update installer, or data removal, already owns this exit
+// A download made before signatures were required is dropped and fetched again from the signed release.
+async function withoutUnsignedDownload(decision) {
+  if (decision.action !== "staged" || !signatureRequired() || config.pendingUpdate?.signed === true) return decision;
+  forgetPendingUpdate(config.pendingUpdate?.file);
+  await saveConfig();
+  return autoUpdateDecision();
+}
 async function stageUpdate() {
   if (staging || installing) return;
-  const decision = autoUpdateDecision();
+  const decision = await withoutUnsignedDownload(autoUpdateDecision());
   if (decision.action !== "download") return;
   if (rollback.isBanned(trialDir(), decision.update.version)) { updateLine(`download of ${decision.update.version} not started: it failed to run here and was rolled back`); return; }
   if (idleUpdate.inBackoff(config.updateFailure, decision.update.version, Date.now())) { updateLine(`download of ${decision.update.version} not started: its install failed before; next try after ${config.updateFailure.nextAt}`); return; }
@@ -355,7 +365,7 @@ async function stageUpdate() {
     updateLine(`download of ${version} started`);
     // Size and SHA-256 are checked against the release before the file is kept (update-check.cjs).
     await updates.downloadInstaller(installer, target);
-    config.pendingUpdate = { version, file: target, sha256: installer.sha256, attempts: 0, downloadedAt: new Date().toISOString() };
+    config.pendingUpdate = { version, file: target, sha256: installer.sha256, attempts: 0, downloadedAt: new Date().toISOString(), ...(decision.update.signature === "valid" ? { signed: true } : {}) };
     updateTrouble = null;
     await saveConfig();
     updateLine(`download of ${version} finished and checked; it installs when the companion is idle, or at the next quit or start`);
@@ -388,6 +398,7 @@ const idleInstaller = idleUpdate.createIdleInstaller({
   checkDisk: () => checkDisk(),
   writeMarker: (version) => { try { fs.writeFileSync(idleUpdateMarkerFile(), JSON.stringify({ at: new Date().toISOString(), version })); } catch { /* the window may show once */ } },
   clearMarker: () => { try { fs.rmSync(idleUpdateMarkerFile(), { force: true }); } catch { /* none */ } },
+  requireSigned: () => signatureRequired(),
   beginTrial: (verdict) => beginUpdateTrial(verdict.version, verdict.file, config.pendingUpdate?.sha256),
   abortTrial: () => abortUpdateTrial(),
   spawn,
@@ -442,7 +453,7 @@ async function startupUpdateStep() {
   }
   if (config.updateFailure && !updates.isNewer(config.updateFailure.version, current)) config.updateFailure = undefined;
   if (config.pendingUpdate && rollback.isBanned(trialDir(), config.pendingUpdate.version)) forgetPendingUpdate(config.pendingUpdate.file);
-  const verdict = updates.inspectPending({ pending: config.pendingUpdate, current, directory: updateDirectory() });
+  const verdict = updates.inspectPending({ pending: config.pendingUpdate, current, directory: updateDirectory(), requireSigned: signatureRequired() });
   updateLine(`start: running ${current}, downloaded update ${verdict.action}${verdict.reason ? ` (${verdict.reason})` : ""}, auto update ${config.autoUpdate === false ? "off" : "on"}`);
   if (verdict.action === "clear") forgetPendingUpdate(config.pendingUpdate?.file);
   if (verdict.action !== "install" || config.autoUpdate === false) { await saveConfig(); return false; }
@@ -467,7 +478,7 @@ async function startupUpdateStep() {
 app.on("will-quit", () => {
   try { rollback.cleanQuit({ dir: trialDir(), current: app.getVersion() }); } catch { /* none */ }
   if (installerHandedOff || STORE_INSTALL || !app.isPackaged || config.autoUpdate === false) return;
-  const verdict = updates.inspectPending({ pending: config.pendingUpdate, current: app.getVersion(), directory: updateDirectory() });
+  const verdict = updates.inspectPending({ pending: config.pendingUpdate, current: app.getVersion(), directory: updateDirectory(), requireSigned: signatureRequired() });
   if (verdict.action === "install" && checkDisk().ok) {
     beginUpdateTrial(verdict.version, verdict.file, config.pendingUpdate?.sha256);
     if (updates.launchInstallerOnExit(verdict.file)) installerHandedOff = true; else abortUpdateTrial();
@@ -1127,7 +1138,7 @@ registerIpc("install-update", async () => {
   let handedOff = false;
   try {
     // Already downloaded and checked in the background: install it now, no second download.
-    const staged = app.isPackaged ? updates.inspectPending({ pending: config.pendingUpdate, current: app.getVersion(), directory: updateDirectory() }) : { action: "none" };
+    const staged = app.isPackaged ? updates.inspectPending({ pending: config.pendingUpdate, current: app.getVersion(), directory: updateDirectory(), requireSigned: signatureRequired() }) : { action: "none" };
     if (staged.action === "install") {
       const disk = checkDisk();
       if (!disk.ok) return { ok: false, message: lowDiskMessage(disk) };

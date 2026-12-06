@@ -117,6 +117,7 @@ function hashFileAsync(file, fsImpl = fs) {
  *   updates (update-check.cjs), now(), eligible() (packaged direct build), currentVersion, directory,
  *   getConfig(), saveConfig(), window() -> { visible, minimized, minimizedAt }, wowRunning(), syncBusy(),
  *   checkDisk() -> { ok, freeMb, neededMb, drive }, writeMarker(version), clearMarker(), spawn, log(text),
+ *   requireSigned() (optional; true when only a signed download may be installed),
  *   hashFile(file) (optional, async), fsImpl (optional)
  */
 function createIdleInstaller(deps) {
@@ -140,7 +141,7 @@ function createIdleInstaller(deps) {
     const config = deps.getConfig();
     const fsImpl = deps.fsImpl ?? fs;
     // Shape, version, location and attempts first; the file's checksum is checked here, once, without blocking.
-    const verdict = deps.updates.inspectPending({ pending: config.pendingUpdate, current: typeof deps.currentVersion === "function" ? deps.currentVersion() : deps.currentVersion, directory: typeof deps.directory === "function" ? deps.directory() : deps.directory, hash: () => config.pendingUpdate?.sha256 });
+    const verdict = deps.updates.inspectPending({ pending: config.pendingUpdate, current: typeof deps.currentVersion === "function" ? deps.currentVersion() : deps.currentVersion, directory: typeof deps.directory === "function" ? deps.directory() : deps.directory, hash: () => config.pendingUpdate?.sha256, requireSigned: deps.requireSigned?.() === true });
     if (verdict.action !== "install") return verdict;
     let stat;
     try { stat = fsImpl.statSync(verdict.file); } catch { return { action: "clear", reason: "missing" }; }

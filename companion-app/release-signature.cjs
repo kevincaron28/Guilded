@@ -86,6 +86,11 @@ function checkRelease(guilded, { keys = require("./release-keys.cjs").RELEASE_PU
     : { accept: true, status: result.status, enforced: false, note: `${why}: accepted (signatures are not required yet)` };
 }
 
+/** Whether this build's own switch requires signatures (no feed needed): used for files downloaded earlier. */
+function buildRequiresSignature(options = {}) {
+  return enforced(null, { keys: options.keys ?? require("./release-keys.cjs").RELEASE_PUBLIC_KEYS, require: options.require ?? require("./release-keys.cjs").REQUIRE_RELEASE_SIGNATURE });
+}
+
 /** A release from somewhere with no signature at all (GitHub's own checksums): accepted only while signatures are not required. */
 function unsignedSourceAllowed(guilded = null, options = {}) {
   const keys = options.keys ?? require("./release-keys.cjs").RELEASE_PUBLIC_KEYS;
@@ -93,4 +98,4 @@ function unsignedSourceAllowed(guilded = null, options = {}) {
   return !enforced(guilded, { keys, require: required });
 }
 
-module.exports = { DOMAIN, keyIdOf, publicKeyObject, signedMessage, signRelease, verifyRelease, enforced, checkRelease, unsignedSourceAllowed };
+module.exports = { DOMAIN, keyIdOf, publicKeyObject, signedMessage, signRelease, verifyRelease, enforced, checkRelease, unsignedSourceAllowed, buildRequiresSignature };

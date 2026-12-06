@@ -62,6 +62,16 @@ export function sign(file, keyPath) {
   return { ...made, check: signature.verifyRelease(feed.guilded, RELEASE_PUBLIC_KEYS).status };
 }
 
+/**
+ * Versions members may still run (the Store version lags the direct download) whose addon zips the feed does not list.
+ * With signatures required, those companions could not install their addon.
+ */
+export function unlistedAddonVersions(guilded) {
+  const names = Object.keys(guilded?.addonZips ?? {});
+  const wanted = [guilded?.companionDirect?.version, guilded?.microsoftStore?.version].filter((version) => typeof version === "string");
+  return [...new Set(wanted)].filter((version) => !names.includes(`Guilded-v${version}-forever.zip`));
+}
+
 export function verify(file, { requireValid = false, keys = RELEASE_PUBLIC_KEYS } = {}) {
   const { feed } = readFeed(file);
   const result = signature.verifyRelease(feed.guilded, keys);
@@ -91,6 +101,8 @@ function main(args) {
   if (command === "verify") {
     const result = verify(file, { requireValid: args.includes("--require") });
     console.log(`${file}: signature ${result.status}${result.keyId ? ` (key ${result.keyId})` : ""}.`);
+    const unlisted = unlistedAddonVersions(readFeed(file).feed.guilded);
+    if (unlisted.length) console.log(`Warning: addonZips has no zip for ${unlisted.join(", ")}. Add those entries and sign again before signatures are required.`);
     return result.ok ? 0 : 1;
   }
   console.error("Usage: node scripts/release-sign.mjs keygen --out <folder> | sign [--key <pem>] [--file <json>] | verify [--file <json>] [--require]");

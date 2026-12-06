@@ -40,7 +40,7 @@ function isNewer(candidate, current) {
 // The update to suggest, or null. `latest` is { version, url } from GitHub (or null).
 function pickUpdate(current, latest) {
   let best = null;
-  if (latest && isNewer(latest.version, current)) best = { version: parseVersion(latest.version).join("."), url: latest.url, ...(latest.installer ? { installer: latest.installer } : {}), ...(latest.rolloutPercent !== undefined ? { rolloutPercent: latest.rolloutPercent } : {}) };
+  if (latest && isNewer(latest.version, current)) best = { version: parseVersion(latest.version).join("."), url: latest.url, ...(latest.installer ? { installer: latest.installer } : {}), ...(latest.signature === "valid" ? { signature: "valid" } : {}), ...(latest.rolloutPercent !== undefined ? { rolloutPercent: latest.rolloutPercent } : {}) };
   return best;
 }
 
@@ -81,6 +81,8 @@ function siteRelease(guilded) {
 // signature, or a missing one once signatures are required, leaves the website's installer out; GitHub's own checksum (unsigned)
 // is then used only while signatures are not required, otherwise the release is shown without an installer (download page only).
 // `signature` (tests) replaces the build's keys and switch: { keys, require }.
+// The result says `signatureRequired: true` when the build or the feed requires signatures, so a download made earlier without
+// one is not installed (inspectPending requireSigned).
 async function fetchLatestRelease(fetchImpl = globalThis.fetch, report = () => {}, signature = undefined) {
   const { checkRelease, unsignedSourceAllowed } = require("./release-signature.cjs");
   const feed = await fetchSiteReleases(fetchImpl, report);
@@ -89,17 +91,24 @@ async function fetchLatestRelease(fetchImpl = globalThis.fetch, report = () => {
   // (signatureNote, written to startup.log by main.cjs), so the result and its reasons stay as they were for an unsigned feed.
   if (check?.note && !check.accept) report(`website feed: ${check.note}`);
   const fromSite = check?.accept ? siteRelease(feed) : null;
-  if (fromSite) return { ...fromSite, source: "website", ...(check.status === "valid" ? { signature: "valid" } : check.note ? { signatureNote: check.note } : {}) };
+  const required = !unsignedSourceAllowed(feed, signature);
+  const flag = required ? { signatureRequired: true } : {};
+  if (fromSite) return { ...fromSite, source: "website", ...(check.status === "valid" ? { signature: "valid" } : check.note ? { signatureNote: check.note } : {}), ...flag };
   if (feed && check?.accept) report("the website feed has no usable installer (version or checksum missing)");
   const fromGithub = await fetchGithubRelease(fetchImpl, report);
   if (!fromGithub) return null;
-  if (fromGithub.installer && !unsignedSourceAllowed(feed, signature)) {
+  if (fromGithub.installer && required) {
     report("GitHub's installer is not signed: refused (signatures are required)");
     const rest = { ...fromGithub };
     delete rest.installer;
-    return { ...rest, source: "github" };
+    return { ...rest, source: "github", ...flag };
   }
-  return { ...fromGithub, source: "github" };
+  return { ...fromGithub, source: "github", ...flag };
+}
+
+/** True when only a signed download may be installed: the last feed read said so, or this build's switch does. */
+function signatureRequired(latest = null, options = undefined) {
+  return latest?.signatureRequired === true || require("./release-signature.cjs").buildRequiresSignature(options);
 }
 
 // The latest stable GitHub release, or null when GitHub is unreachable or answers oddly.
@@ -246,7 +255,9 @@ function hashFileSync(file, fs = require("node:fs")) {
 // What to do with an installer downloaded earlier: "none" (nothing staged), "clear" (stale, damaged, tampered
 // with or tried too often: forget it) or "install" (still newer than this build and matching its checksum).
 // `hash` (optional) replaces the synchronous checksum so a caller can check the file without blocking.
-function inspectPending({ pending, current, directory, fs = require("node:fs"), path = require("node:path"), hash = (file) => hashFileSync(file, fs) }) {
+// `requireSigned`: signatures are required, so an installer whose release was not signed when it was downloaded is dropped
+// (pending.signed is written by stageUpdate); it is fetched again from the signed feed.
+function inspectPending({ pending, current, directory, fs = require("node:fs"), path = require("node:path"), hash = (file) => hashFileSync(file, fs), requireSigned = false }) {
   if (!pending) return { action: "none" };
   const shape = typeof pending.version === "string" && typeof pending.file === "string" && /^[0-9a-f]{64}$/.test(String(pending.sha256));
   if (!shape) return { action: "clear", reason: "invalid" };
@@ -254,6 +265,7 @@ function inspectPending({ pending, current, directory, fs = require("node:fs"), 
   const file = path.resolve(pending.file);
   if (path.dirname(file) !== path.resolve(directory) || !STAGED_NAME.test(path.basename(file))) return { action: "clear", reason: "location" };
   if ((pending.attempts ?? 0) >= MAX_INSTALL_ATTEMPTS) return { action: "clear", reason: "attempts" };
+  if (requireSigned && pending.signed !== true) return { action: "clear", reason: "unsigned" };
   try {
     if (hash(file) !== pending.sha256) return { action: "clear", reason: "checksum" };
   } catch { return { action: "clear", reason: "missing" }; }
@@ -339,4 +351,4 @@ function updateNotice({ rolledBack = null, trouble = null, failure = null, pendi
   return null;
 }
 
-module.exports = { rolloutPercent, rolloutBucket, inRollout, updateNotice, versionStatus, STORE_LISTING, parseVersion, isNewer, pickUpdate, fetchLatestRelease, fetchGithubRelease, fetchSiteReleases, siteRelease, installerSources, SITE, SITE_RELEASES, SITE_DOWNLOADS, installerFrom, downloadInstaller, launchInstaller, isStoreInstall, decideAutoUpdate, hashFileSync, inspectPending, launchInstallerOnExit, describeDecision, RELEASES_PAGE, DIRECT_DOWNLOAD_URL, CHECK_INTERVAL_MS };
+module.exports = { signatureRequired, rolloutPercent, rolloutBucket, inRollout, updateNotice, versionStatus, STORE_LISTING, parseVersion, isNewer, pickUpdate, fetchLatestRelease, fetchGithubRelease, fetchSiteReleases, siteRelease, installerSources, SITE, SITE_RELEASES, SITE_DOWNLOADS, installerFrom, downloadInstaller, launchInstaller, isStoreInstall, decideAutoUpdate, hashFileSync, inspectPending, launchInstallerOnExit, describeDecision, RELEASES_PAGE, DIRECT_DOWNLOAD_URL, CHECK_INTERVAL_MS };

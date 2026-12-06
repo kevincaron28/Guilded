@@ -814,10 +814,13 @@ export function guildRankFields(...sources) {
   return {};
 }
 
-// One character as the bot's addonCharacterSchema expects it.
+// One character as the bot's addonCharacterSchema expects it. (9.5.16) A character the addon saw leave this guild (its roster
+// entry says inGuild = false, addon Core.lua noteGuildLeft) carries no rank and is marked leftGuild: an unsigned upload no longer
+// reports it as this guild's, and the bot never reads a stale rank from it. Older bots ignore the extra field.
 function exportCharacter(entry, realm, roster) {
+  const left = roster?.[String(entry.name)]?.inGuild === false;
   return {
-    ...guildRankFields(roster?.[String(entry.name)], entry),
+    ...(left ? { leftGuild: true } : guildRankFields(roster?.[String(entry.name)], entry)),
     ...editionMetadata(entry),
     name: String(entry.name),
     ...(characterId(entry.id) ? { id: characterId(entry.id) } : {}),

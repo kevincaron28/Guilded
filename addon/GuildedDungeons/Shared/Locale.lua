@@ -2205,3 +2205,4 @@ FR["Or download it from the website"] = "Ou t\195\169l\195\169charge-le sur le s
 FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tes donjons peuvent compter dans les classements Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gdungeons companion."
 FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
 FR["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "Comment obtenir le Guild Sync Companion gratuit, qui envoie tes donjons aux classements Guilded."
+-- (9.5.16) This character left the guild (Core.lua noteGuildLeft).

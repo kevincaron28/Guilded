@@ -83,6 +83,19 @@ function guildLog.read()
   return added
 end
 
+-- (9.5.16) This character's own quit, from the game's "you are no longer a member" line (Core.lua): once outside the guild the
+-- game shows this character no guild log at all, so the quit the others see in theirs is written here the same way.
+function guildLog.noteSelf(kind, name, at)
+  local s = state()
+  if not (s and TYPES[kind] and type(name) == "string" and name ~= "") then return false end
+  local event = { type = kind, p1 = name, at = tonumber(at) or clock() }
+  for j = #s.events, math.max(1, #s.events - 300), -1 do
+    if same(s.events[j], event) then return false end
+  end
+  table.insert(s.events, event)
+  return true
+end
+
 function guildLog.query()
   if type(QueryGuildEventLog) == "function" then pcall(QueryGuildEventLog) end
 end

@@ -38,9 +38,13 @@ const label = (value, max) => typeof value === "string" && value.trim() ? value.
 export function deviceUploadBody(full, options = {}) {
   const seen = new Set();
   const characters = [];
+  const departed = [];
   for (const entry of [full?.character, ...(Array.isArray(full?.alts) ? full.alts : [])]) {
     const name = label(entry?.name, 40);
     if (!name || name.includes("|") || seen.has(name.toLowerCase())) continue;
+    // (9.5.16) A character the addon saw leave this guild is not reported as one of its members. What it did while still in the
+    // guild (runs, duels) is matched below on the full list, so nothing it played before leaving is dropped.
+    if (entry?.leftGuild === true) { seen.add(name.toLowerCase()); departed.push({ name, ...(characterId(entry.id) ? { id: characterId(entry.id) } : {}) }); continue; }
     seen.add(name.toLowerCase());
     const level = Number(entry.level);
     characters.push({
@@ -60,7 +64,7 @@ export function deviceUploadBody(full, options = {}) {
   // companion that agrees (docs/plans/RUN_TRUST_2026-11-10.md). Until then they wait on the bot, not as "received".
   const acknowledged = options.acknowledged instanceof Set ? options.acknowledged : new Set();
   const played = (run) => Array.isArray(run.players) && run.players.some(player => typeof player?.character === "string"
-    && characters.some(own => sameCharacter(own.name, player.character, own.id, player.id)));
+    && [...characters, ...departed].some(own => sameCharacter(own.name, player.character, own.id, player.id)));
   const heard = (run) => Array.isArray(run.reporterNames) && Array.isArray(run.players) && run.players.some(player => typeof player?.character === "string"
     && run.reporterNames.some(name => typeof name === "string" && foreverSameName(name, player.character)));
   const dungeonRuns = (Array.isArray(full?.dungeonRuns) ? full.dungeonRuns : []).filter(run => run && run.state === "COMPLETED" && !leaveOut(run, { enabled: options.groupRelay === true, acknowledged }) && (played(run) || heard(run)))

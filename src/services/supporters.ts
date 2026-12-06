@@ -75,10 +75,8 @@ export function prismaSupporterStore(database: Pick<PrismaClient, "supporter">):
 }
 
 /**
- * Placeholder for a future payment webhook (not wired to any route yet: there is no payment account). When the owner picks a provider
- * (Ko-fi first, docs/plans/SUPPORTER_REMOVES_ADS.md), its webhook handler verifies the provider's own token, finds the Discord account
- * the supporter gave (Ko-fi lets the buyer leave a message; the supporter page asks for the Discord name), and calls this. Monthly
- * support passes the paid-through date as `until`; a one-time tip gives a fixed period. Only the provider's reference is stored.
+ * Marks a payer as a supporter; called by a payment webhook after it checked the provider's own token (Ko-fi:
+ * services/kofi-webhook.ts). `until` is the paid-through date. Only the provider's reference is stored.
  */
 export interface SupporterPayment { discordUserId: string; provider: Exclude<SupporterSource, "owner" | "code">; reference: string; until: Date | null }
 export async function recordSupporterPayment(store: SupporterStore, payment: SupporterPayment): Promise<void> {

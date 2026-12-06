@@ -120,6 +120,8 @@ import { announceOrderChanges, postCraftRequest } from "./commands/craft-board.j
 import { webAuthConfig } from "./services/web-auth.js";
 import { prismaWebStore } from "./services/web-store.js";
 import { prismaSupporterStore, supporterStatusFor } from "./services/supporters.js";
+import { KOFI_MAX_BODY, KOFI_PATH } from "./services/kofi-webhook.js";
+import { createKofiWebhook } from "./services/kofi-webhook-live.js";
 import { createSupporterWeb } from "./services/supporter-web.js";
 import { supporterCodeTools } from "./services/supporter-codes-live.js";
 import { postWebApplication } from "./services/recruitment-discord.js";
@@ -952,6 +954,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const autoApplyImport = (input: Omit<AutoApplyInput, "client">) => autoApplyImportWith({ ...input, client });
   const retryApplyLater = (input: Omit<Parameters<typeof retryApplyLaterWith>[0], "client">) => retryApplyLaterWith({ ...input, client });
   const site = createSiteApp(client);
+  const kofiWebhook = createKofiWebhook(client, prisma);
   const databaseAnswers = createDatabaseCheck(() => prisma.$queryRaw`SELECT 1`);
   const apiErrors = createErrorReportService(prisma);
   const reportApiFailure = createApiFailureReporter((error, route) => apiErrors.report(client ?? null, error, { source: "Companion API", operation: route }));
@@ -990,6 +993,22 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       if (page) {
         response.writeHead(page.status, page.headers);
         response.end(request.method === "HEAD" ? undefined : page.body);
+        return;
+      }
+      // Ko-fi payments (services/kofi-webhook.ts): checked by Ko-fi's verification token; wrong tokens share the lockout.
+      if (request.method === "POST" && url.pathname === KOFI_PATH) {
+        const address = clientAddress(request);
+        if (isLockedOut(address)) { json(response, 429, { error: "Too many failed attempts. Try again in a few minutes." }); return; }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of request) {
+          size += Buffer.byteLength(chunk);
+          if (size > KOFI_MAX_BODY) throw new BodyTooLargeError("Request body is too large.");
+          chunks.push(Buffer.from(chunk));
+        }
+        const answer = await kofiWebhook(Buffer.concat(chunks).toString("utf8"));
+        if (answer.badToken) recordFailure(address);
+        json(response, answer.status, answer.body);
         return;
       }
       // 8.5 track G: the Google Sheets feed. The key is in the address (IMPORTDATA cannot send headers); it is never logged

@@ -99,6 +99,8 @@ const apiMethods = new Map([
   ["/api/v1/device/uploads", ["POST"]],
   ["/api/v1/device/claim", ["POST"]],
   ["/api/v1/public-runs", ["POST"]],
+  // Ko-fi payments (src/services/kofi-webhook.ts): the bot checks Ko-fi's verification token.
+  ["/api/v1/kofi-webhook", ["POST"]],
   ["/api/v1/standings", ["GET"]],
   // 8.5: the Google Sheets statistics feed (IMPORTDATA); the key travels in the query and is checked by the bot.
   ["/api/v1/stats-feed", ["GET"]],

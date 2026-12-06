@@ -11,9 +11,9 @@ describe("the ad banner (0.8.0)", () => {
     expect(bannerAllowed({ ...open, tab: "guild", guildOpen: true })).toBe(true);
     // Sign-in, pairing and "sign in again" live on the Guild tab while no guild is open.
     expect(bannerAllowed({ ...open, tab: "guild", guildOpen: false })).toBe(false);
-    // Me holds settings, the privacy policy, Delete my data and Report a problem; Alerts holds reminder settings.
+    // Me holds settings, notifications, the privacy policy, Delete my data and Report a problem; Play is a game steered by touch.
     expect(bannerAllowed({ ...open, tab: "me" })).toBe(false);
-    expect(bannerAllowed({ ...open, tab: "alerts" })).toBe(false);
+    expect(bannerAllowed({ ...open, tab: "play" })).toBe(false);
     expect(bannerAllowed({ ...open, sessions: 1 })).toBe(false);
     expect(bannerAllowed({ ...open, intro: true })).toBe(false);
   });

@@ -16,27 +16,27 @@ import { Intro } from "./src/Intro";
 import { markIntroSeen, readIntroSeen } from "./src/introSeen";
 import { readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
-import { AlertsTab } from "./src/alerts/AlertsTab";
 import { GuildTab } from "./src/guild/GuildTab";
 import { MeTab } from "./src/me/MeTab";
+import { PlayTab } from "./src/play/PlayTab";
 import { NewsScreen } from "./src/NewsScreen";
 import { StatsTab } from "./src/stats/StatsTab";
 import { t, type CopyKey } from "./src/i18n";
 import { useGuild } from "./src/useGuild";
 import { colors } from "./src/ui";
 
-// Five tabs (docs/plans/APP_REDESIGN.md, slice 3): Guild, Stats, Me, Alerts, News. Stats and News are public;
-// Guild is the sign-in when signed out, and Me and Alerts show a sign-in card. The sample guild covers every tab.
+// Five tabs (owner, 6 December 2026): Guild, Stats, Play, News, Me. Stats, Play and News work signed out; Guild is the
+// sign-in when signed out, and Me shows a sign-in card. Alerts moved into Me as Notifications. The sample guild covers every tab.
 const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN;
-type Tab = "guild" | "stats" | "me" | "alerts" | "news";
+type Tab = "guild" | "stats" | "play" | "news" | "me";
 // Painted tab icons (mobile/assets/tabs, 96 x 96 with transparency); the active one is tinted gold, the others muted.
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 export const TAB_ICONS: Record<Tab, ImageSourcePropType> = {
   guild: require("./assets/tabs/tab-guild.png"), stats: require("./assets/tabs/tab-stats.png"), me: require("./assets/tabs/tab-me.png"),
-  alerts: require("./assets/tabs/tab-alerts.png"), news: require("./assets/tabs/tab-news.png")
+  play: require("./assets/tabs/tab-play.png"), news: require("./assets/tabs/tab-news.png")
 };
 const TABS: { tab: Tab; label: CopyKey }[] = [
-  { tab: "guild", label: "tabGuild" }, { tab: "stats", label: "tabStats" }, { tab: "me", label: "tabMe" }, { tab: "alerts", label: "alerts" }, { tab: "news", label: "tabNews" }
+  { tab: "guild", label: "tabGuild" }, { tab: "stats", label: "tabStats" }, { tab: "play", label: "tabPlay" }, { tab: "news", label: "tabNews" }, { tab: "me", label: "tabMe" }
 ];
 
 export default function App() {
@@ -66,6 +66,8 @@ function GuildedApp() {
   const insets = useSafeAreaInsets();
   // Which part of the Guild tab a link asked for; `n` makes the same link work twice.
   const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string } | null>(null);
+  // A link or push for the alerts opens Me > Notifications; `n` makes the same link work twice.
+  const [notifications, setNotifications] = useState(0);
   // Android Back: from any other tab it goes to the home tab, and only from there leaves the app.
   useBack(backTarget(tab, home) !== null, () => setChosen(null));
   useEffect(() => { setReportScreen(tab); }, [tab]);
@@ -89,7 +91,7 @@ function GuildedApp() {
   }, [guild.ready, guild.signedIn]);
   const finishIntro = () => { setIntro("done"); void markIntroSeen(); };
 
-  // App links and tapped push notifications open the Alerts tab (raid reminders) or the Guild tab.
+  // App links and tapped push notifications open Me > Notifications (raid reminders) or the Guild tab.
   useEffect(() => {
     let active = true;
     const accept = (route: MobileRoute | null) => {
@@ -99,6 +101,7 @@ function GuildedApp() {
       if (route.guildDiscordId && g.session?.guildDiscordId !== route.guildDiscordId && g.others.some((other) => other.guildDiscordId === route.guildDiscordId)) void g.switchGuild(route.guildDiscordId);
       const target = routeTarget(route);
       setChosen(target.tab);
+      if (target.notifications) setNotifications((n) => n + 1);
       if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId } : {}) }));
     };
     void Linking.getInitialURL().then((url) => { if (url) accept(mobileRoute(url)); }).catch(() => {});
@@ -149,8 +152,8 @@ function GuildedApp() {
         {!guild.ready ? <ActivityIndicator color={colors.gold} style={{ marginTop: 32 }} />
           : tab === "guild" ? <GuildTab guild={guild} defaultOrigin={WEB_ORIGIN} focus={guildPart} />
           : tab === "stats" ? <StatsTab origin={WEB_ORIGIN} lang={lang} />
-          : tab === "me" ? <MeTab guild={guild} onSignIn={() => setChosen("guild")} />
-          : tab === "alerts" ? <AlertsTab guild={guild} onSignIn={() => setChosen("guild")} />
+          : tab === "play" ? <PlayTab lang={lang} />
+          : tab === "me" ? <MeTab guild={guild} onSignIn={() => setChosen("guild")} notifications={notifications} />
           : <NewsScreen origin={WEB_ORIGIN} lang={lang} />}
       </View>
       {guild.ready ? <AdBanner tab={tab} guildOpen={Boolean(guild.preview || (guild.session && !guild.session.personal))} intro={false} origin={WEB_ORIGIN} supporter={supporter} /> : null}

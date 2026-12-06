@@ -102,10 +102,10 @@ describe("card art and panels", () => {
 
 describe("mobile art", () => {
   it("has the five tab icons and the sign-in picture, and the app uses them", () => {
-    for (const tab of ["guild", "stats", "me", "alerts", "news"]) expect(existsSync(`mobile/assets/tabs/tab-${tab}.png`), tab).toBe(true);
+    for (const tab of ["guild", "stats", "play", "news", "me", "alerts"]) expect(existsSync(`mobile/assets/tabs/tab-${tab}.png`), tab).toBe(true);
     expect(existsSync("mobile/assets/signin-hero.webp")).toBe(true);
     const app = readFileSync("mobile/App.tsx", "utf8");
-    for (const tab of ["guild", "stats", "me", "alerts", "news"]) expect(app).toContain(`./assets/tabs/tab-${tab}.png`);
+    for (const tab of ["guild", "stats", "play", "news", "me"]) expect(app).toContain(`./assets/tabs/tab-${tab}.png`);
     expect(readFileSync("mobile/src/ui/SignInCard.tsx", "utf8")).toContain("signin-hero.webp");
   });
 });

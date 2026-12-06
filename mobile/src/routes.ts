@@ -29,15 +29,16 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }
 
-export type TabName = "guild" | "stats" | "me" | "alerts" | "news";
+export type TabName = "guild" | "stats" | "play" | "news" | "me";
 export type GuildPart = "roster" | "map" | "raids";
 /**
- * Where a destination lands: the tab, and for the Guild tab which part. Wishlist lives in Me; raids open on the Raids part, and a raid
+ * Where a destination lands: the tab, and for the Guild tab which part. Wishlist and Notifications live in Me; raids open on the Raids part, and a raid
  * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
  */
-export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPart; raidId?: string } {
+export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPart; raidId?: string; notifications?: true } {
   switch (route.section) {
-    case "alerts": return { tab: "alerts" };
+    // Alerts moved into Me as Notifications (owner, 6 December 2026); old /app/alerts links still land there.
+    case "alerts": return { tab: "me", notifications: true };
     case "wishlist": return { tab: "me" };
     case "raids": return { tab: "guild", part: "raids", ...(route.raidId ? { raidId: route.raidId } : {}) };
     case "map": return { tab: "guild", part: "map" };

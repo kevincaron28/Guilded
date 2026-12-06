@@ -19,6 +19,7 @@ import { openRating, shareApp } from "../review";
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "../ads/consent";
 import { FeedbackScreen, HelpScreen, PrivacyScreen } from "./InfoScreens";
 import * as clashEntry from "../clash/entry";
+import { AlertsTab } from "../alerts/AlertsTab";
 
 const linkRow = { flexDirection: "row", alignItems: "center", gap: 8 } as const;
 const settingRow = { alignSelf: "stretch", justifyContent: "space-between", borderBottomWidth: 1, borderColor: colors.line } as const;
@@ -28,14 +29,17 @@ const settingRow = { alignSelf: "stretch", justifyContent: "space-between", bord
 // nor its card art; the flag is checked here as well. tests/mobile-release.test.ts guards both.
 const clashParts: typeof clashEntry | null = process.env.EXPO_PUBLIC_GUILDED_CLASH === "1" && typeof clashEntry.ClashHome === "function" ? clashEntry : null;
 
-/** Me tab: my characters, badges (album), wishlist, language and sign-out. Sign-out lives only here. */
-export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => void }) {
+/** Me tab: my characters, badges (album), wishlist, notifications, settings and sign-out. Sign-out lives only here. */
+export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildState; onSignIn: () => void; notifications?: number }) {
   const { lang, session, preview, snapshot } = guild;
   const [clash, setClash] = useState(false);
   // 0.6.0: one of my characters' page (ranks, runs, duels) shown in place of the Me list; Android Back and its link return.
   const [page, setPage] = useState<MeCharacter | null>(null);
   // 0.7.0: Help & FAQ, the privacy policy and Report a problem open over the Me tab (Settings).
   const [info, setInfo] = useState<Info | null>(null);
+  // A link or push for the alerts (App.tsx counts them) opens Notifications.
+  useEffect(() => { if (notifications > 0) setInfo("notifications"); }, [notifications]);
+  if (info === "notifications") return <NotificationsPage guild={guild} onSignIn={onSignIn} onBack={() => setInfo(null)} />;
   // UX audit 6 Dec (finding 9): Settings is its own page behind one row, and its pages go back to it.
   if (info === "privacy") return <PrivacyScreen lang={lang} onBack={() => setInfo("settings")} />;
   if (info === "help") return <HelpScreen lang={lang} onBack={() => setInfo("settings")} />;
@@ -47,6 +51,7 @@ export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => 
   if (!guild.signedIn) return <Screen>
     <SignInCard lang={lang} onSignIn={onSignIn} />
     {clashParts ? <clashParts.ClashTeaser lang={lang} onOpen={() => setClash(true)} /> : null}
+    <NotificationsRow lang={lang} onOpen={() => setInfo("notifications")} />
     <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
   </Screen>;
   if (page && session && !preview) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={session.apiOrigin} name={page.name} className={page.className} level={page.level} onBack={() => setPage(null)} /></Screen>;
@@ -77,19 +82,35 @@ export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => 
           onChange={(next) => guild.setSnapshot((current) => current ? { ...current, manage: next } : current)} />
         <Text style={common.muted}>{t(lang, "mapShareHere")}</Text>
       </> : null}
+      <NotificationsRow lang={lang} onOpen={() => setInfo("notifications")} />
       <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
       <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{preview ? t(lang, "closeSample") : t(lang, "signOut")}</Text></Pressable>
     </Screen>
   </KeyboardAvoidingView>;
 }
 
-type Info = "privacy" | "help" | "feedback" | "settings";
+type Info = "privacy" | "help" | "feedback" | "settings" | "notifications";
 
 /** The one Settings row on the Me list. */
 function SettingsRow({ lang, onOpen }: { lang: GuildState["lang"]; onOpen: () => void }) {
-  return <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t(lang, "settings")} style={[common.textButton, linkRow, settingRow, { marginTop: 18 }]}>
+  return <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t(lang, "settings")} style={[common.textButton, linkRow, settingRow]}>
     <Text style={common.textButtonLabel}>{t(lang, "settings")}</Text><Glyph name="next" />
   </Pressable>;
+}
+
+/** Notifications (the Alerts tab until 6 December 2026, owner): raid reminders and push alerts, just above Settings. */
+function NotificationsRow({ lang, onOpen }: { lang: GuildState["lang"]; onOpen: () => void }) {
+  return <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t(lang, "notifications")} style={[common.textButton, linkRow, settingRow, { marginTop: 18 }]}>
+    <Text style={common.textButtonLabel}>{t(lang, "notifications")}</Text><Glyph name="next" />
+  </Pressable>;
+}
+
+/** The Notifications page over the Me tab; Android Back and its link return to Me. */
+function NotificationsPage({ guild, onSignIn, onBack }: { guild: GuildState; onSignIn: () => void; onBack: () => void }) {
+  useBack(true, onBack);
+  return <AlertsTab guild={guild} onSignIn={onSignIn} header={<Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t(guild.lang, "back")} style={[common.textButton, linkRow]}>
+    <Glyph name="back" /><Text style={common.textButtonLabel}>{t(guild.lang, "back")}</Text>
+  </Pressable>} />;
 }
 
 /** Settings on its own page: language, help, privacy, report, rate, share, ad choices, Delete my data. Android Back returns to Me. */

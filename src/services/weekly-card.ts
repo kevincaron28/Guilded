@@ -29,6 +29,7 @@ export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: st
   if (report.raiderOfWeek) rows.push({ name: report.raiderOfWeek.name, sub: t("Raider of the week", "Raider de la semaine"), right: `${report.raiderOfWeek.ep} ${t("raid pts", "pts de raid")}`, rightTone: "gold" });
   if (report.dungeonHero) rows.push({ name: report.dungeonHero.name, sub: t("Dungeon hero", "Héros des donjons"), right: `${dungeonShare(report.dungeonHero.points)} pts`, rightTone: "green" });
   if (d.marathon) rows.push({ name: d.marathon.name, sub: t("Dungeon marathon", "Marathon de donjons"), right: `×${d.marathon.runs}`, rightTone: "green" });
+  if (report.dailyRun) rows.push({ name: report.dailyRun.name, sub: `${t("Daily Dungeon Run", "Donjon du jour")} · ${plural(lang, report.dailyRun.runs, ["day", "days"], ["jour", "jours"])}`, right: `${report.dailyRun.total.toLocaleString(fr ? "fr-CA" : "en-US")} pts`, rightTone: "gold" });
   for (const core of report.cores.slice(0, Math.max(0, 6 - rows.length)))
     rows.push({ name: core.name, sub: coreLine(core, lang), right: core.attendancePct === null ? undefined : `${core.attendancePct} %` });
   // A quiet week (no raid, few names) would leave most of the card empty: the week before is the next useful fact.

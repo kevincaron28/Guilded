@@ -1,0 +1,422 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
+
+// Guilded Market against a mocked modern auction house (C_AuctionHouse), bags and mailbox.
+let s: LuaSession;
+afterEach(() => s?.close());
+
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
+
+const MOCKS = String.raw`
+TEST_ADDON_NAME = "GuildedMarket"
+function hooksecurefunc(a, b, c)
+  if type(a) == "table" then
+    local orig = a[b]
+    a[b] = function(...) local r = { orig(...) }; c(...); return unpack(r) end
+  else
+    local orig = _G[a]
+    _G[a] = function(...) local r = { orig(...) }; b(...); return unpack(r) end
+  end
+end
+function UnitFactionGroup() return "Horde" end
+function InCombatLockdown() return false end
+GOLD_NOW = 50000
+function GetMoney() return GOLD_NOW end
+-- Items: id -> { name, quality, stack, sell }
+ITEMS = {
+  [2589] = { "Linen Cloth", 1, 200, 13 },
+  [2592] = { "Wool Cloth", 1, 200, 33 },
+  [15012] = { "Lupine Cuffs", 2, 1, 120 },
+  [4306] = { "Silk Cloth", 1, 200, 150 },
+}
+C_Item = {
+  GetItemInfo = function(id)
+    local i = ITEMS[id]; if not i then return nil end
+    return i[1], "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. i[1] .. "]|h|r", i[2], 1, 1, "Trade Goods", "Cloth", i[3], "", 134000 + id, i[4]
+  end,
+  GetItemInfoInstant = function(name) for id, i in pairs(ITEMS) do if i[1] == name then return id end end end,
+}
+Enum = { ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }, AuctionHouseSortOrder = { Price = 0 }, BagIndex = { Backpack = 0 } }
+NUM_BAG_SLOTS = 4
+-- Bags: BAGS[bag][slot] = { itemID, stackCount, isBound, hyperlink }
+BAGS = { [0] = {}, [1] = {}, [2] = {}, [3] = {}, [4] = {} }
+C_Container = {
+  GetContainerNumSlots = function(bag) return BAGS[bag] and 16 or 0 end,
+  GetContainerItemInfo = function(bag, slot)
+    local b = BAGS[bag] and BAGS[bag][slot]
+    if not b then return nil end
+    return { itemID = b[1], stackCount = b[2], isBound = b[3] or false, hyperlink = b[4] or ("|Hitem:" .. b[1] .. "::::::::60:::::|h") }
+  end,
+  GetContainerNumFreeSlots = function() return FREE_SLOTS or 10 end,
+}
+ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
+-- The auction house. LISTINGS[id] = { { price, qty, auctionID, mineQty }, ... } (commodities)
+-- GEAR[id] = { { buyout, auctionID, mine, link }, ... }
+LISTINGS, GEAR, OWNED, QUERIES, CALLS = {}, {}, {}, {}, {}
+C_AuctionHouse = {
+  IsThrottledMessageSystemReady = function() return true end,
+  GetItemCommodityStatus = function(id) return (ITEMS[id] and ITEMS[id][3] > 1) and 2 or 1 end,
+  MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
+  SendSearchQuery = function(key) QUERIES[#QUERIES + 1] = { kind = "search", key = key } end,
+  SendBrowseQuery = function(q) QUERIES[#QUERIES + 1] = { kind = "browse", q = q } end,
+  GetBrowseResults = function()
+    local out = {}
+    local name = LAST_BROWSE
+    for id, i in pairs(ITEMS) do if i[1] == name and GEAR[id] then out[#out + 1] = { itemKey = { itemID = id, itemLevel = 25, itemSuffix = 0 } } end end
+    return out
+  end,
+  GetNumCommoditySearchResults = function(id) return #(LISTINGS[id] or {}) end,
+  GetCommoditySearchResultInfo = function(id, i)
+    local l = LISTINGS[id][i]
+    return { itemID = id, unitPrice = l[1], quantity = l[2], auctionID = l[3], numOwnerItems = l[4] or 0, containsOwnerItem = (l[4] or 0) > 0 }
+  end,
+  GetNumItemSearchResults = function(key) return #(GEAR[key.itemID] or {}) end,
+  GetItemSearchResultInfo = function(key, i)
+    local g = GEAR[key.itemID][i]
+    return { itemKey = key, buyoutAmount = g[1], quantity = 1, auctionID = g[2], containsOwnerItem = g[3] or false, itemLink = g[4] or ("|Hitem:" .. key.itemID .. "::::::::60:::::|h") }
+  end,
+  QueryOwnedAuctions = function() OWNED_QUERIED = true end,
+  GetNumOwnedAuctions = function() return #OWNED end,
+  GetOwnedAuctionInfo = function(i) return OWNED[i] end,
+  PostCommodity = function(loc, duration, qty, price) CALLS[#CALLS + 1] = { "PostCommodity", loc.bag, loc.slot, duration, qty, price } end,
+  PostItem = function(loc, duration, qty, bid, buyout) CALLS[#CALLS + 1] = { "PostItem", loc.bag, loc.slot, duration, qty, buyout } end,
+  CancelAuction = function(id) CALLS[#CALLS + 1] = { "CancelAuction", id } end,
+  StartCommoditiesPurchase = function(id, qty) CALLS[#CALLS + 1] = { "Start", id, qty } end,
+  ConfirmCommoditiesPurchase = function(id, qty) CALLS[#CALLS + 1] = { "Confirm", id, qty } end,
+  CancelCommoditiesPurchase = function() CALLS[#CALLS + 1] = { "CancelPurchase" } end,
+  PlaceBid = function(id, amount) CALLS[#CALLS + 1] = { "PlaceBid", id, amount } end,
+  ReplicateItems = function() CALLS[#CALLS + 1] = { "Replicate" } end,
+  GetNumReplicateItems = function() return #REPLICATE end,
+  GetReplicateItemInfo = function(i)
+    local r = REPLICATE[i + 1]
+    return "x", 1, r[2], 1, true, 1, 0, 0, 0, r[3], 0, false, nil, "Seller", "Seller", 0, r[1], true
+  end,
+}
+REPLICATE = {}
+-- Answers every query the addon sent, as the server would.
+function serve()
+  for _ = 1, 50 do
+    NS.pumpSearches()
+    local q = table.remove(QUERIES, 1)
+    if not q then
+      NS.runTimers()
+      NS.pumpSearches()
+      q = table.remove(QUERIES, 1)
+      if not q then return end
+    end
+    if q.kind == "browse" then
+      LAST_BROWSE = q.q.searchString
+      fire_event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    elseif ITEMS[q.key.itemID][3] > 1 then
+      fire_event("COMMODITY_SEARCH_RESULTS_UPDATED", q.key.itemID)
+    else
+      fire_event("ITEM_SEARCH_RESULTS_UPDATED", q.key)
+    end
+  end
+end
+function rows() return NS.scan.rows end
+`;
+
+function setup() {
+  s = newLuaSession();
+  s.run(`NS = {}; GuildedMarketDB = nil; ${MOCKS}`);
+  for (const file of FILES) {
+    s.run(`__SRC = nil`);
+    s.run(`loadaddon("GuildedMarket", [====[${addonSource(`../GuildedMarket/${file}`)}]====], NS)`);
+  }
+  s.run(`fire_event("PLAYER_LOGIN"); NS.runTimers()`);
+}
+const run = (code: string) => s.run(code);
+
+describe("Guilded Market", () => {
+  it("loads on its own and formats and reads money", () => {
+    setup();
+    expect(run(`return tostring(GuildedDB)`)).toBe("nil");
+    expect(run(`return NS.money(1234567, true)`)).toBe("123g 45s 67c");
+    expect(run(`return NS.money(5, true)`)).toBe("5c");
+    expect(run(`return NS.parseMoney("1g 20s")`)).toBe("12000");
+    expect(run(`return NS.parseMoney("45s3c")`)).toBe("4503");
+    expect(run(`return tostring(NS.parseMoney("abc"))`)).toBe("nil");
+    expect(run(`return tostring(SlashCmdList.GUILDEDMARKET ~= nil)`)).toBe("true");
+    run(`SlashCmdList.GUILDEDMARKET("rule flip cap 30")`);
+    expect(run(`return GuildedMarketDB.rules.Flip.cap`)).toBe("30");
+    run(`SlashCmdList.GUILDEDMARKET("rule Flip floorMarket 90")`);
+    expect(run(`return GuildedMarketDB.rules.Flip.floorMarket`)).toBe("0.9");
+    run(`SlashCmdList.GUILDEDMARKET("rule Gear duration 8")`);
+    expect(run(`return GuildedMarketDB.rules.Gear.duration`)).toBe("2");
+  });
+
+  it("values a scan by its cheap end, ignoring a lone bargain and overpriced walls", () => {
+    setup();
+    const v = Number(run(`return NS.scanValue({ {price=10,qty=1}, {price=100,qty=50}, {price=105,qty=50}, {price=900,qty=500} })`));
+    expect(v).toBeGreaterThanOrEqual(100);
+    expect(v).toBeLessThanOrEqual(105);
+    expect(run(`return tostring(NS.scanValue({}))`)).toBe("nil");
+    // A huge stack is one step, not one per unit.
+    expect(run(`return NS.scanValue({ {price=50,qty=1000000} })`)).toBe("50");
+  });
+
+  it("moves the market value like a 14 day average across days", () => {
+    setup();
+    run(`NS.recordScan(2589, {{price=100,qty=10}}, 1800000000)`);
+    expect(run(`return NS.market(2589)`)).toBe("100");
+    run(`NS.recordScan(2589, {{price=200,qty=10}}, 1800000000 + 3600)`);
+    expect(run(`return NS.market(2589)`)).toBe("200");
+    run(`NS.recordScan(2589, {{price=400,qty=10}}, 1800000000 + 86400)`);
+    const m = Number(run(`return NS.market(2589)`));
+    expect(m).toBeGreaterThan(220);
+    expect(m).toBeLessThan(240);
+    run(`NS.markMissing({}, 1800000000 + 90000)`);
+    expect(run(`return tostring(NS.minBuyout(2589))`)).toBe("nil");
+    expect(run(`return tostring(NS.market(2589) > 0)`)).toBe("true");
+  });
+
+  it("never posts below the vendor floor and never undercuts", () => {
+    setup();
+    // Silk Cloth sells to a merchant for 1s 50c: the floor is 150/0.95 + 30 = 188.
+    expect(run(`return NS.vendorFloor(4306)`)).toBe("188");
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    run(`p = NS.rulePrices(4306, GuildedMarketDB.rules.Flip)`);
+    expect(run(`return p.floor`)).toBe("850");
+    expect(run(`return p.normal`)).toBe("1150");
+    expect(run(`return p.max`)).toBe("3000");
+    expect(run(`return p.buy`)).toBe("750");
+    expect(run(`local price, why = NS.postPrice(p, 900); return price .. why`)).toBe("900match");
+    expect(run(`local price, why = NS.postPrice(p, 800); return tostring(price) .. why`)).toBe("nilbelowfloor");
+    expect(run(`local price, why = NS.postPrice(p, nil); return price .. why`)).toBe("1150alone");
+    expect(run(`local price, why = NS.postPrice(p, 5000); return price .. why`)).toBe("3000abovemax");
+    expect(run(`local price = NS.postPrice(p, 5000, {above="normal"}); return price`)).toBe("1150");
+    // With nothing known but the vendor price, the floor is still the vendor floor.
+    expect(run(`return NS.rulePrices(2592, GuildedMarketDB.rules.Flip).floor`)).toBe(String(Math.round(33 / 0.95 + 33 * 0.2)));
+  });
+
+  it("imports TSM groups, rules, history, gold and alts, once", () => {
+    setup();
+    run(String.raw`TradeSkillMasterDB = {
+      ["p@Default@userData@items"] = { ["i:2589"] = "A" },
+      ["p@Flipping@userData@items"] = { ["i:2589"] = "Forever Flipping` + "`" + String.raw`2 - Crates", ["i:2592"] = "Forever Flipping` + "`" + String.raw`2 - Crates", ["i:15012::1:12760"] = "Forever Flipping` + "`" + String.raw`6 - Gear" },
+      ["p@Flipping@userData@groups"] = {
+        ["Forever Flipping"] = { Auctioning = { "Best Flip" }, Shopping = { "Best Shopping" } },
+        ["Forever Flipping` + "`" + String.raw`2 - Crates"] = { Auctioning = { "Best Flip" }, Shopping = { "Best Shopping" } },
+        ["Forever Flipping` + "`" + String.raw`6 - Gear"] = { Auctioning = { "Best Gear" }, Shopping = { "Best Shopping" } },
+      },
+      ["p@Flipping@userData@operations"] = {
+        Auctioning = {
+          ["Best Flip"] = { duration = 2, postCap = "20", aboveMax = "maxPrice", cancelRepostThreshold = "1g",
+            minPrice = "max(115% costbasis / 0.95, 85% safemarket, vendorfloor)",
+            normalPrice = "max(135% costbasis / 0.95, 115% first(DBMarket, DBRegionMarketAvg), 125% vendorfloor)",
+            maxPrice = "max(200% costbasis / 0.95, 300% first(DBMarket, DBRegionMarketAvg), 200% vendorfloor)" },
+          ["Best Gear"] = { duration = 3, postCap = "2", aboveMax = "maxPrice", cancelRepostThreshold = "1g",
+            minPrice = "max(125% costbasis / 0.95, 85% safemarket, first(VendorSell / 0.95 + 60% VendorSell, 0c))",
+            normalPrice = "max(160% costbasis / 0.95, 120% first(DBMarket, DBRegionMarketAvg), first(VendorSell / 0.95 + 120% VendorSell, 0c))",
+            maxPrice = "max(250% costbasis / 0.95, 300% first(DBMarket, DBRegionMarketAvg), first(300% VendorSell, 0c))" },
+        },
+        Shopping = { ["Best Shopping"] = { maxPrice = "max(first(95% VendorSell, 0c), ifgte(DBRegionSaleRate, 0.1, ifgte(DBRegionSoldPerDay, 0.5, 75% safemarket, 0c), 0c))" } },
+      },
+      ["r@PvP@internalData@csvSales"] = "itemString,stackSize,quantity,price,otherPlayer,player,time,source\ni:2589,2,2,150,Multiple Buyers,Lebowski Banker,1794486211,Auction\ni:2592,1,1,400,Bob,Lebowski Banker,1794486300,Auction",
+      ["r@PvP@internalData@csvBuys"] = "itemString,stackSize,quantity,price,otherPlayer,player,time,source\ni:2589,5,10,50,Amy,Lebowski Banker,1794400000,Auction\ni:2901,1,1,10,Merchant,Lebowski Smokes,1794514193,Vendor",
+      ["r@PvP@internalData@csvExpired"] = "itemString,stackSize,quantity,player,time\ni:2589,1,1,Lebowski Banker,1794456182",
+      ["r@PvP@internalData@csvCancelled"] = "itemString,stackSize,quantity,player,time\n",
+      ["s@Lebowski Banker - Horde - PvP@internalData@goldLog"] = "minute,copper\n29908101,0\n29908103,10000\n29912686,20000",
+      ["s@Lebowski Banker - Horde - PvP@internalData@money"] = 777,
+      ["s@Lebowski Banker - Horde - PvP@internalData@bagQuantity"] = { ["i:2589"] = 40 },
+      ["s@Lebowski Banker - Horde - PvP@internalData@bankQuantity"] = { ["i:2589"] = 60 },
+    }`);
+    run(`r = NS.importTSM()`);
+    expect(run(`return r.profile`)).toBe("Flipping");
+    expect(run(`return r.items`)).toBe("3");
+    expect(run(`return GuildedMarketDB.items["i:15012"]`)).toContain("6 - Gear");
+    expect(run(`local g = GuildedMarketDB.groups[GuildedMarketDB.items["i:2589"]]; return g.rule`)).toBe("Best Flip");
+    run(`f = GuildedMarketDB.rules["Best Flip"]`);
+    expect(run(`return string.format("%g,%g,%g,%g,%g,%g,%g,%g,%g", f.duration, f.cap, f.floorCost, f.floorMarket, f.normalMarket, f.maxMarket, f.buyMarket, f.buyVendor, f.repostGain)`))
+      .toBe("2,20,1.15,0.85,1.15,3,0.75,0.95,10000");
+    expect(run(`return GuildedMarketDB.rules["Best Gear"].cap .. "," .. GuildedMarketDB.rules["Best Gear"].duration`)).toBe("2,3");
+    expect(run(`return #GuildedMarketDB.ledger.sales .. "," .. #GuildedMarketDB.ledger.buys .. "," .. #GuildedMarketDB.ledger.expired`)).toBe("2,2,1");
+    expect(run(`return GuildedMarketDB.ledger.sales[1].c`)).toBe("Lebowski Banker - PvP");
+    expect(run(`return #GuildedMarketDB.gold["Lebowski Banker - PvP"]`)).toBe("2");
+    expect(run(`return (NS.holdings(2589))`)).toBe("100");
+    // A second import adds nothing new and does not double the alts.
+    run(`r2 = NS.importTSM()`);
+    expect(run(`return r2.sales .. "," .. r2.buys`)).toBe("0,0");
+    expect(run(`return #GuildedMarketDB.ledger.sales`)).toBe("2");
+    expect(run(`return (NS.holdings(2589))`)).toBe("100");
+    // Resale: 10 linen bought at 50c, 2 sold at 1s 50c: 2*150*0.95 - 2*50 = 185.
+    run(`res = NS.resale(nil)`);
+    expect(run(`for _, r in ipairs(res) do if r.id == 2589 then return r.profit end end`)).toBe("185");
+    // Cost basis: the newest buys covering what is held (100 held, 10 bought at 50c).
+    expect(run(`return NS.costBasis(2589)`)).toBe("50");
+  });
+
+  it("explains how to import when TSM is not loaded", () => {
+    setup();
+    run(`TradeSkillMasterDB = nil; NS.importTSM()`);
+    expect(s.chat().join("\n")).toContain("Enable TradeSkillMaster");
+  });
+
+  it("post scan matches the lowest price, respects the post cap and posts on click", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"; GuildedMarketDB.items["i:2592"] = "Cloth"; GuildedMarketDB.items["i:4306"] = "Cloth"`);
+    run(`NS.recordScan(2589, {{price=100,qty=100}}); NS.recordScan(2592, {{price=1000,qty=100}}); NS.recordScan(4306, {{price=1000,qty=100}})`);
+    run(`BAGS[0][1] = {2589, 20}; BAGS[0][2] = {2589, 15}; BAGS[1][1] = {2592, 5}; BAGS[1][2] = {4306, 10}; BAGS[2][1] = {4306, 3, true}`);
+    // Linen: others at 95 (>= floor 85): match. Wool: cheapest 700 under floor 850: kept. Silk: nobody: usual price.
+    run(`LISTINGS[2589] = { {95, 30, 11}, {120, 10, 12} }; LISTINGS[2592] = { {700, 5, 21} }; LISTINGS[4306] = {}`);
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`return NS.scan.searched .. "/" .. NS.scan.total`)).toBe("3/3");
+    expect(run(`for _, r in ipairs(rows()) do if r.id == 2589 then return r.state .. "," .. r.price .. "," .. r.qty .. "," .. r.reason end end`)).toBe("todo,95,20,match");
+    expect(run(`for _, r in ipairs(rows()) do if r.id == 2592 then return r.state .. "," .. r.reason end end`)).toBe("skip,belowfloor");
+    // Bound silk is not posted: 10 of 13 are free.
+    expect(run(`for _, r in ipairs(rows()) do if r.id == 4306 then return r.state .. "," .. r.price .. "," .. r.qty .. "," .. r.reason end end`)).toBe("todo,1150,10,alone");
+    run(`NS.nextAction()`);
+    expect(run(`local c = CALLS[1]; return table.concat({c[1], c[4], c[5], c[6]}, ",")`)).toMatch(/^PostCommodity,2,(20|10),(95|1150)$/);
+    expect(run(`return NS.currentRow().state`)).toBe("busy");
+    run(`NS.nextAction()`);
+    expect(run(`return #CALLS`)).toBe("1");
+    run(`fire_event("AUCTION_HOUSE_AUCTION_CREATED", 1)`);
+    run(`NS.nextAction(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 2)`);
+    expect(run(`return #CALLS`)).toBe("2");
+    expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
+  });
+
+  it("post cap counts what is already on the auction house", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"`);
+    run(`NS.recordScan(2589, {{price=100,qty=100}}); BAGS[0][1] = {2589, 50}`);
+    run(`OWNED = { { auctionID = 5, itemKey = { itemID = 2589 }, status = 0, quantity = 15, buyoutAmount = 95 } }`);
+    run(`LISTINGS[2589] = { {95, 15, 5, 15} }`);
+    run(`fire_event("AUCTION_HOUSE_SHOW"); fire_event("OWNED_AUCTIONS_UPDATED"); NS.startPost(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    // Only my own listing at 95: nobody else sells it, usual price; 20 - 15 = 5 more.
+    expect(run(`local r = rows()[1]; return r.qty .. "," .. r.reason`)).toBe("5,alone");
+  });
+
+  it("cancel scan cancels undercut and newer equal listings, keeps below-floor ones", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; for _, id in ipairs({2589, 2592, 4306}) do GuildedMarketDB.items["i:" .. id] = "Cloth"; NS.recordScan(id, {{price=1000,qty=100}}) end`);
+    run(`OWNED = {
+      { auctionID = 100, itemKey = { itemID = 2589 }, status = 0, quantity = 10, buyoutAmount = 1000 },
+      { auctionID = 200, itemKey = { itemID = 2592 }, status = 0, quantity = 10, buyoutAmount = 1000 },
+      { auctionID = 300, itemKey = { itemID = 4306 }, status = 0, quantity = 10, buyoutAmount = 1000 },
+    }`);
+    run(`LISTINGS[2589] = { {950, 5, 101}, {1000, 10, 100, 10} }`); // undercut, still above floor 850
+    run(`LISTINGS[2592] = { {1000, 10, 200, 10}, {1000, 3, 250} }`); // newer listing at my price
+    run(`LISTINGS[4306] = { {500, 50, 301}, {1000, 10, 300, 10} }`); // under my floor: keep
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startCancel(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    expect(run(`for _, r in ipairs(rows()) do if r.id == 2589 then return r.state .. "," .. r.reason end end`)).toBe("todo,undercut");
+    expect(run(`for _, r in ipairs(rows()) do if r.id == 2592 then return r.state .. "," .. r.reason end end`)).toBe("todo,newer");
+    expect(run(`for _, r in ipairs(rows()) do if r.id == 4306 then return r.state .. "," .. r.reason end end`)).toBe("skip,belowfloor");
+    run(`NS.nextAction()`);
+    expect(run(`return CALLS[1][1]`)).toBe("CancelAuction");
+    run(`fire_event("AUCTION_CANCELED", CALLS[1][2])`);
+    expect(run(`return #GuildedMarketDB.ledger.cancelled`)).toBe("1");
+  });
+
+  it("cancels to raise the price when it can go up by the repost gain", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"; NS.recordScan(2589, {{price=100000,qty=100}})`);
+    run(`OWNED = { { auctionID = 1, itemKey = { itemID = 2589 }, status = 0, quantity = 5, buyoutAmount = 90000 } }`);
+    run(`LISTINGS[2589] = { {90000, 5, 1, 5}, {120000, 5, 2} }`);
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startCancel(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason .. "," .. r.newPrice`)).toBe("todo,raise,120000");
+  });
+
+  it("buy scan buys a commodity in two clicks and records it; a price jump skips", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:4306"] = "Cloth"; NS.recordScan(4306, {{price=1000,qty=100}})`);
+    run(`LISTINGS[4306] = { {600, 10, 1}, {700, 5, 2}, {760, 5, 3}, {900, 50, 4} }`); // buy price 750
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startBuy(); serve()`);
+    expect(run(`local r = rows()[1]; return r.qty .. "," .. r.price .. "," .. r.total`)).toBe("15,633,9500");
+    run(`NS.nextAction()`);
+    expect(run(`return CALLS[1][1] .. CALLS[1][3]`)).toBe("Start15");
+    run(`fire_event("COMMODITY_PRICE_UPDATED", 640, 9600)`);
+    expect(run(`return NS.currentRow().state`)).toBe("confirm");
+    run(`NS.nextAction()`);
+    expect(run(`return CALLS[2][1]`)).toBe("Confirm");
+    run(`fire_event("COMMODITY_PURCHASE_SUCCEEDED")`);
+    expect(run(`local b = GuildedMarketDB.ledger.buys[1]; return b.i .. "," .. b.q .. "," .. b.p`)).toBe("4306,15,640");
+    // Again, but the price moved above the buy limit before the confirm.
+    run(`NS.startBuy(); serve(); NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 800, 12000)`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,pricemoved");
+    expect(run(`return CALLS[#CALLS][1]`)).toBe("CancelPurchase");
+  });
+
+  it("gear is searched by browse then item search and priced per variant", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Gear = { rule = "Gear" }; GuildedMarketDB.items["i:15012"] = "Gear"; NS.recordScan(15012, {{price=20000,qty=10}})`);
+    const bear = "|Hitem:15012:::::::1001::60:::::|h";
+    const monkey = "|Hitem:15012:::::::1002::60:::::|h";
+    run(`BAGS[0][1] = {15012, 1, false, "${bear}"}`);
+    run(`GEAR[15012] = { {15000, 7, false, "${monkey}"}, {19000, 8, false, "${bear}"} }`);
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,19000,match");
+    run(`NS.nextAction()`);
+    expect(run(`return CALLS[1][1] .. "," .. CALLS[1][4] .. "," .. CALLS[1][6]`)).toBe("PostItem,3,19000");
+  });
+
+  it("open all collects sale gold, records the sale and expired items, skips cash on delivery", () => {
+    setup();
+    run(`AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"; AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
+      MAILS = {
+        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, cod = 0, items = {}, invoice = { "seller", "Silk Cloth", "Bob", 10000, 10000, 0, 500, 0, 0, 10 } },
+        { sender = "Amy", subject = "Pay me", money = 0, cod = 500, items = { {2589, 1} } },
+        { sender = "Auction House", subject = "Auction expired: Linen Cloth", money = 0, cod = 0, items = { {2589, 20} } },
+      }
+      function GetInboxNumItems() return #MAILS end
+      function GetInboxHeaderInfo(i) local m = MAILS[i]; if not m then return end; local n = 0; for _ in pairs(m.items) do n = n + 1 end
+        return nil, nil, m.sender, m.subject, m.money, m.cod, 3, n, false, false, false, false, false end
+      function GetInboxInvoiceInfo(i) local m = MAILS[i]; if m and m.invoice then return unpack(m.invoice) end end
+      function GetInboxItem(i, j) local m = MAILS[i]; local it = m and m.items[j]; if it then return ITEMS[it[1]][1], it[1], 1, it[2] end end
+      function TakeInboxMoney(i) MAILS[i].money = 0 end
+      function TakeInboxItem(i, j) table.remove(MAILS[i].items, j) end
+      ATTACHMENTS_MAX_RECEIVE = 16`);
+    // Re-load the ledger so its hooks wrap these mail functions, as in the game where they exist at load.
+    run(`loadaddon("GuildedMarket", [====[${addonSource("../GuildedMarket/Ledger.lua")}]====], NS)`);
+    run(`NS.openAll(); for _ = 1, 20 do NS.runTimers() end`);
+    expect(run(`local s = GuildedMarketDB.ledger.sales[1]; return s.i .. "," .. s.q .. "," .. s.p .. "," .. s.o`)).toBe("4306,10,1000,Bob");
+    expect(run(`return #GuildedMarketDB.ledger.expired`)).toBe("1");
+    expect(run(`return MAILS[2].cod .. "," .. #MAILS[2].items`)).toBe("500,1");
+    expect(s.chat().join("\n")).toMatch(/Mail collected: .* from 1 sales, 1 items, 1 expired/);
+  });
+
+  it("the whole house scan is read in slices and finds vendor deals", () => {
+    setup();
+    run(`REPLICATE = {}
+      for i = 1, 4000 do REPLICATE[i] = { 2589, 20, 2000 } end
+      REPLICATE[4001] = { 4306, 5, 500 }
+      fire_event("AUCTION_HOUSE_SHOW")`);
+    expect(run(`return tostring(NS.startFullScan())`)).toBe("true");
+    run(`fire_event("REPLICATE_ITEM_LIST_UPDATE")`);
+    run(`for _ = 1, 3 do NS.fullScanStep() end`);
+    expect(run(`return tostring(NS.fullScanState ~= nil)`)).toBe("true");
+    run(`for _ = 1, 10 do NS.fullScanStep() end`);
+    expect(run(`return tostring(NS.fullScanState)`)).toBe("nil");
+    expect(run(`return NS.minBuyout(2589)`)).toBe("100");
+    // Silk at 100c each, a merchant pays 150c.
+    expect(run(`return NS.vendorDeals[4306]`)).toBe("100");
+    expect(run(`return tostring(NS.vendorDeals[2589])`)).toBe("nil");
+    expect(run(`return tostring(NS.startFullScan())`)).toBe("false");
+  });
+
+  it("records gold per hour and adds up every character", () => {
+    setup();
+    run(`NS.recordGold("A - R", 100, 1800000000); NS.recordGold("A - R", 200, 1800000000 + 60); NS.recordGold("A - R", 300, 1800000000 + 7200)`);
+    expect(run(`return #GuildedMarketDB.gold["A - R"]`)).toBe("2");
+    run(`NS.recordGold("B - R", 1000, 1800000000 - 86400 * 3)`);
+    // Now: A has 200 (the 300 is later), B 1000, and the logged in character 50000.
+    expect(run(`local h = NS.goldHistory(2); return h[2]`)).toBe("51200");
+  });
+
+  it("builds the window, its tabs and the tooltip lines without errors", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"; NS.recordScan(2589, {{price=100,qty=10}})`);
+    run(`NS.toggleWindow(); for _, v in ipairs({"post","cancel","buy","vendor","ledger","groups"}) do NS.selectView(v) end`);
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.redraw(); NS.runTimers()`);
+    expect(run(`local n = 0; for _, l in ipairs(NS.tooltipLines(2589)) do n = n + 1 end; return n`)).toBe("4");
+    expect(run(`return NS.tooltipLines(2589)[4][2]`)).toBe("Cloth");
+  });
+
+  it("speaks French on a French client", () => {
+    setup();
+    run(`GetLocale = function() return "frFR" end`);
+    expect(run(`return NS.L("Open all")`)).toBe("Tout ouvrir");
+    expect(run(`return NS.L("not translated")`)).toBe("not translated");
+  });
+});

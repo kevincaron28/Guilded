@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Guilded Market
+## Notes: A lean auction house helper for WoW Forever: post, cancel, buy and vendor scans, open all mail, and a resale ledger across your characters.
+## Notes-frFR: Assistant d'hôtel des ventes pour WoW Forever : analyses de vente, d'annulation, d'achat et marchand, ouverture du courrier et registre de revente sur tous tes personnages.
+## Author: Kevin Caron
+## Version: 0.1.0
+## Category: Auction
+## IconTexture: Interface\AddOns\GuildedMarket\Media\Logo
+## X-License: PolyForm-Noncommercial-1.0.0
+## OptionalDeps: TradeSkillMaster
+## SavedVariables: GuildedMarketDB
+
+Locale.lua
+Core.lua
+Prices.lua
+Inventory.lua
+Ledger.lua
+Import.lua
+Auction.lua
+Tooltip.lua
+Window.lua

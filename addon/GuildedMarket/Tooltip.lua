@@ -1,0 +1,59 @@
+-- Tooltip: market value, the lowest listing, vendor price, cost and how many your characters hold.
+-- Nothing is added in combat (tooltips in combat are where blocked-action errors come from).
+local _, ns = ...
+local L = ns.L
+
+function ns.tooltipLines(id)
+  id = ns.itemID(id)
+  if not id then return {} end
+  local lines = {}
+  local e = ns.priceEntry(id)
+  if e and (e.m or e.min) then
+    lines[#lines + 1] = { L("Market"), ns.money(e.m or e.min) }
+    if e.min then lines[#lines + 1] = { L("Lowest listed"), ns.money(e.min) .. "  |cff808080" .. ns.ago(e.seen) .. "|r" } end
+  end
+  local cost = ns.costBasis(id)
+  if cost then lines[#lines + 1] = { L("Your cost"), ns.money(cost) } end
+  local sell = ns.vendorSell(id)
+  if sell and sell > 0 then lines[#lines + 1] = { L("Vendor"), ns.money(sell) } end
+  local total, by = ns.holdings(id)
+  if total > 0 then
+    local parts = {}
+    local keys = {}
+    for key in pairs(by) do keys[#keys + 1] = key end
+    table.sort(keys, function(a, b)
+      local ta, tb = 0, 0
+      for _, n in pairs(by[a]) do ta = ta + n end
+      for _, n in pairs(by[b]) do tb = tb + n end
+      return ta > tb
+    end)
+    for i, key in ipairs(keys) do
+      if i > 4 then parts[#parts + 1] = "..."; break end
+      local n = 0
+      for _, v in pairs(by[key]) do n = n + v end
+      parts[#parts + 1] = (key:match("^(.-) %- ") or key) .. " " .. n
+    end
+    lines[#lines + 1] = { string.format(L("You have %d"), total), table.concat(parts, ", ") }
+  end
+  local group = ns.groupOf(id)
+  if group then lines[#lines + 1] = { L("Group"), (group:gsub("`", " > ")) } end
+  return lines
+end
+
+local function decorate(tooltip, id)
+  if ns.inCombat() or not id or ns.secret(id) then return end
+  if ns.db().settings.tooltip == false then return end
+  local lines = ns.tooltipLines(id)
+  if #lines == 0 then return end
+  tooltip:AddLine("|cffd4b038Guilded Market|r")
+  for _, line in ipairs(lines) do tooltip:AddDoubleLine(line[1], line[2], 0.8, 0.8, 0.8, 1, 1, 1) end
+end
+
+if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+  TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
+    if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+    local id = type(data) == "table" and data.id
+    local ok, err = pcall(decorate, tooltip, id)
+    if not ok then ns.debug("tooltip", err) end
+  end)
+end

@@ -27,12 +27,13 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 5 December 2026 (21:15 UTC, verified against main) by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+Updated 6 December 2026 (verified against main; every owner request since 24 Nov is in ROADMAP "Owner requests, 24 November – 6 December 2026") by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
 **Running now**
-_No worker is mid-task. Kept idle: queue-bot, queue-site, queue-phone, queue-addon-native, standalone-companion, queue-cardstead (done)._
+- phone-polish (6 Dec): guildmate walkthrough of the phone app, `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`, polish PRs, and 2-3 options for a 5-minute daily game. Kevin picks the game before it is built; Play upload needs his OK.
+- Kept idle: queue-bot, queue-site, queue-phone, queue-addon-native, standalone-companion, queue-cardstead (done).
 
 **Still open**
 - AdSense: guildedwow.com fixed (#1425 live) and kcaron.top (kcaron #13). Kevin requests review: guildedwow.com about a week after 5 Dec, once its sitemap is resubmitted in Search Console; kcaron.top a few days after its deploy. Open, waiting for Kevin to confirm the facts: PiedMarinFishing #4 (contact info@piedmarinfishing.com, article accuracy), La-Moucherie #8 (the "Shop opening March 1st" date, a contact email or not, check the Vercel preview), amelie-site #6 (real About facts about Amélie, publish a phone number or address or not). Review for each a few days after it deploys. Handover note: `adsense-content-handover.md` in the shared notes.
@@ -49,7 +50,10 @@ _No worker is mid-task. Kept idle: queue-bot, queue-site, queue-phone, queue-add
 **Code queue (verified against main 5 Dec; full list in ROADMAP "Start here — 5 December 2026")**
 1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
 5. After the raid freeze: signing enforcement, faster companion rollback, saved file off the main thread, addon backup pruning, compat limits guard, companion cleanup, automatic rollback in `update.sh`, retire the typed sign-in code.
-6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps.
+6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps (done, #101-#103); Android push (Firebase).
+7. Goblin Ledger: the daily digest edits or replaces yesterday's Discord post (owner, 4 Dec; not built).
+8. Supporter removes ads in the phone app, Goblin Ledger, Cardstead and kcaron.top (`docs/plans/SUPPORTER_REMOVES_ADS.md`); a real Ko-fi webhook in the bot.
+9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
 
 **Release follow-ups**
 - Store: submit the newest package, 9.5.14.0 (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73), once Submission 28 clears certification. Partner Center stopped at the Microsoft sign-in in Chrome: Kevin signs in first.

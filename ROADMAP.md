@@ -9,9 +9,87 @@ WoW Forever (level cap 60) launched 4 November 2026; its first raids open 9 Dece
 Guilded supports WoW Forever only (the other editions were removed 7 November) and PoE2 is hidden ([WoW Forever only](docs/FOREVER_ONLY_FOCUS.md)).
 Release history: [CHANGELOG.md](CHANGELOG.md). Older roadmap text, including every finished
 request list: [roadmap history](docs/archive/ROADMAP-history.md).
-Latest (5 December 2026): 9.5.14 is published on GitHub, the website and the bot; CurseForge in review. See "Start here — 5 December 2026".
+Latest (6 December 2026): 9.5.14 is published on GitHub, the website and the bot; CurseForge in review; 9.5.15 (addon + companion) is merged and waits for the in-game recheck. See "Start here — 6 December 2026".
 
-## Start here — 5 December 2026
+## Start here — 6 December 2026
+
+Checked against main (ad265508) and the live services on 6 December 2026. The open code work is queued in [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) "Ready for Claude". Every owner request from 24 November to 6 December, in every project, is in the table under "Owner requests, 24 November – 6 December 2026" below.
+
+**Live:** bot c920011b on A1 (5 Dec 20:58 UTC); main adds only docs, CI actions, build-only devDependencies and Electron 45.5 for the companion, so no deploy is owed. GitHub latest v9.5.14; CurseForge 9.5.14 in review; Store Submission 28 certifying, 9.5.14.0 built. guildedwow.com, kcaron.top, cardstead.kcaron.top, kcaron.top/goblin-ledger and dashboard.kcaron.top answer.
+
+**Merged, not released (next: 9.5.15, addon + companion):** native WoW UI polish (#1416, #1424: Guilded tabs on the guild, Social and character windows, full-name Armory link), standalone companion sync (#1415), Dungeons-only public score (#1417), companion first run that never waits on a sign-in (#1426), Electron 45.5 (#1343). Release after the in-game recheck (guild-window tab, profession buttons, #1417) and Kevin's OK.
+
+**Done since 24 November (verified in code):** Québécois voice (#1284), off-site encrypted backups with nightly heartbeat (#1285, #1362, #1397, #1406), Oracle Pay As You Go and the A1 move (#1384), Season 2 activated (starts 9 Dec 23:00 UTC, 2%/level, #1379), Android app on Google Play (#1306, ads #1329, supporter removes ads on the website #1376, gift codes #1376), raid kill proof and approvals (#1332), roster/bank/auction guards (#1355), foreign-roster guard and clean-up (#1393), guild bank donation opt-out (#1327), Alt rank in Ready to promote and Raider/core roles (#1336, #1338), PvP, milestones and duels from a PC with no sign-in (#1352, #1372), installers pruned to the last 3 on every release, signed releases (#1375, enforcement still off), gated deploy with dump and watchdog (#1397), outside uptime monitor and Goblin heartbeat (#1349, #1412), self-role menus (#1410), ops runbook `docs/IF_KEV_IS_AWAY.md` (#1411), Guilded Duels (#1331), French in tu (#1398), leaderboard and website audit fixes (#1353, #1367, #1373, #1392, #1395, #1409), the 5 December queue (#1418 bot hardening, #1419 sitemap/badge/HSTS, #1420 board polish, #1421 data growth, #1422 phone), AdSense content for guildedwow.com (#1425) and kcaron.top (kcaron #13).
+
+**Not done in code (queued, none blocks 9 December):**
+- After the raid freeze: release-signature enforcement (installer and addon zips too), faster companion rollback, saved file parsed off the main thread, old addon backup folders pruned, compat guard for limits and enums, companion cleanup (duplicate Store import, dead `addonDownloadUrl`, `X-Curse-Project-ID`), automatic rollback in `update.sh`, retire the typed sign-in code.
+- Phone app (worker phone-polish, started 6 Dec): a guildmate's walkthrough, `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`, layout/grouping/scrolling/art polish, and a recommended 5-minute daily game (Guilded Clash reuse or new) for Kevin to pick. Also still missing from the 3 Dec mobile audit: a Home "today" card, the raid recap after the night, reset/lockout countdowns, French by phone language, assetlinks, add to calendar, two-guild sign-in, supporter removes ads in the app, signed over-the-air updates, one eas-cli version.
+- Supporter removes ads in Goblin Ledger, Cardstead and kcaron.top (`docs/plans/SUPPORTER_REMOVES_ADS.md`); a real Ko-fi payment webhook in the bot.
+- Website: drop the "Direct .exe (unsigned)" button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
+- Goblin Ledger: the daily digest edits or replaces yesterday's Discord post (asked 4 Dec, not built); signed update bundles (Q1).
+- Cardstead: Android push (Firebase); retailer back-in-stock email parsing (needs the drops@ mailbox).
+- Larger, deliberately later: companion delta updates (T2), moving a character to another server (T8C), officer panel, Discord native onboarding, raid templates and temporary raid roles, splitting large files.
+
+**Needs Kevin (sign-ins, keys, decisions):** Store 9.5.14.0 once Submission 28 clears (Partner Center sign-in); AdSense reviews (guildedwow.com about 12 Dec after resubmitting its sitemap, kcaron.top in a few days); facts for PiedMarinFishing #4, La-Moucherie #8 and amelie-site #6; the phone game pick; `recovery.private.pem` second copy; item preview webhooks per server; Manage Nicknames in two servers and `/setup start` in K Caron Projects; Workers Paid confirmation; Google certified consent message; Play trader status; Cardstead: Resend sign-up, `CARDSTEAD_URL` secrets, Supabase Site URL, Play Console URLs, eBay production keys and the Amazon Associates tag on Pages, the drops@ mailbox, migration 011; Goblin Ledger: November recap post, production publish after Google answers (~12 Dec); dashboard password; 12 of 14 guide screenshots; which Desktop folders to delete (old release and Store folders).
+
+**Needs a real client or real players:** raid boss detection and approvals on 9 December (scheduled tasks ready), Blackmaw Hold and Shaper's Terrace map ids (week one of Season 2), the 9.5.15 in-game recheck, a real `/gpromote` paste, invite copy box, two-player tests, battleground board with real matches, in-game checks for 9.5.9 to 9.5.14.
+
+## Owner requests, 24 November – 6 December 2026 (every project, checked 6 December against each repo's main)
+
+| Request | Where it is |
+|---|---|
+| **Guilded** | |
+| Finish everything, roadmap complete (24 Nov, 4–5 Dec) | This section and "Start here — 6 December". |
+| Guilded phone app: tester update and upgrade ideas, published on Play, ads, AdMob consent | Done: on Play (#1306), 0.8.0 with AdMob and consent (#1329), raid alerts (#1377), help channel (#1396, reaches players with the next Play build). Kevin: Google certified consent message, trader status. |
+| Phone app as a guildmate would use it: missing features, grouping, scrolling, polish, art; a 5-minute game for mornings and raid breaks, maybe a card game (6 Dec) | In progress: worker phone-polish (audit doc, polish PRs, game options). Kevin picks the game. |
+| Website app links go to the Store, no direct download (26 Nov) | Partly: Android goes to Google Play, Windows is Store-first. The unsigned .exe button and GitHub zips are still on the download page. |
+| Cloudflare Workers at 88% (25 Nov) | Done: companion poll backoff (#1300), static pages (#1335). Kevin confirms Workers Paid. |
+| Guild bank donations can stay anonymous (30 Nov) | Done (#1327). |
+| New members in the Alt rank, raider and core roles, officers in Discord (2 Dec) | Done (#1336, #1338). |
+| PvP kills and deaths on leaderboards, every module syncs (3 Dec) | Done (#1348, #1350–#1352, `docs/plans/E2E_SYNC_CHECK_2026-12-03.md`). The battleground board needs real matches. |
+| Full audit of every project with competitor research (2–3 Dec) | Mostly done (#1392–#1426 and the Goblin/Cardstead fixes). Left: the after-freeze list above. |
+| Review the Guilded app: missing features (3–4 Dec) | Partly: raid push, pull-to-refresh, help channel, role counts built; the rest is in the phone list above. |
+| Delete old installers, keep the last 3, automatic (3 Dec) | Done on the server every release; R2 was pruned by hand on 5 Dec. |
+| PCs without a Discord sign-in count PvP and milestones (4 Dec) | Done (#1372). |
+| Small X to close ads (4 Dec) | Decided: no X; supporters remove ads. Done on guildedwow.com (#1376); not yet in the phone app, Goblin Ledger, Cardstead, kcaron.top. |
+| Supporter codes for guildmates and raffles (4 Dec) | Done: gift codes (#1376). |
+| Is dungeon scoring the best it can be (4 Dec) | Done: 2%/level and endgame targets (#1379); week-one check of boss lists. |
+| Move the bot to the A1 server (4 Dec) | Done (#1384). Delete the old VM after 11 Dec. |
+| Releases 9.5.12, 9.5.13, 9.5.14 (4–5 Dec) | Published. Store 9.5.14.0 waits on Submission 28. |
+| Duels addon on CurseForge (4 Dec) | Done (project 1849264). |
+| Foreign roster rows, deploy and clean (5 Dec) | Done (#1393, 159 rows removed with CSV backups). |
+| Season 2 and every audit item overnight (5 Dec) | Season 2 activated; the 5 Dec queue merged (#1418–#1422). |
+| In-game test and native WoW UI polish (5 Dec) | Merged (#1416, #1424), Social tab checked in game; recheck and release as 9.5.15. |
+| AdSense "low value content" on guildedwow.com and the other sites (5 Dec) | Content live on guildedwow.com and kcaron.top; three client sites wait for Kevin's facts; Kevin requests the reviews. |
+| Companion first sign-in friction (5 Dec) | Done (#1426), ships with 9.5.15. |
+| Owner dashboard online with email and password, revenue updating, plan limits (4–5 Dec) | Done: dashboard.kcaron.top (separate repo `Desktop\owner-dashboard`). Kevin sets the password. |
+| PDF reports (guild feedback, production, ASO score) applied to the other apps (27 Nov) | Partly: listing, feedback and testing fixes made in the phone app, Goblin Ledger and Cardstead; each PDF recommendation is not ticked off one by one. |
+| **Cardstead** | |
+| Total redesign around portfolio and price check, a page with every series and price (24 Nov) | Done (pokeflip #67, sets and prices pages). |
+| Accurate prices and retail drops, big-chain scrapers, Amazon associate links (24 Nov) | Partly: Shopify shop checker every 2 minutes, Drops page, associate tag in code. Amazon, Pokémon Center, Walmart and Best Buy are not scraped on purpose (bot walls, terms; `docs/CANADA-STOCK-ALERTS.md`). Kevin: Associates application and tag. |
+| Best stock alerts, a dedicated email (24 Nov) | Partly: Discord #coming-drops, web push price alerts. Left: drops@ mailbox and email parsing, Android push. |
+| Drop the scanner and collection (25 Nov) | Done (#67). |
+| eBay live prices, eBay not working (25–26 Nov) | Code done (#68, #71); needs eBay production keys on Pages. |
+| More pack and item pictures (26 Nov) | Done (#72). |
+| Value for every card, Watchlist, set completion (26 Nov) | Done (#75). |
+| Cardstead Discord and logos (25 Nov) | Done (#65, #66, #69, #70). |
+| Move to cardstead.kcaron.top, price alert setting, Resend (27 Nov, 5 Dec) | Move and alerts done (#91, #93, #99, #100); Resend and secrets are Kevin's. |
+| **Goblin Ledger** | |
+| Daily, weekly and monthly recaps with Bloomberg-style charts, English names with links, Play link, less crowded (26–27 Nov) | Done in code (#63, #65, #68, #75, #92); links turn on with the repo variables; November monthly recap needs a manual post. |
+| Self-rebalancing indexes rebuilt from day one (26 Nov) | Done (#66, #67). |
+| Missing prices recovered, every item every hour, the collector never stalls (2–3 Dec) | Done as far as code can: gap recovery (#81), stall alert (#79), heartbeat (#92), rescale (#85), outside monitor (#1412). |
+| Every price shown as Goblin Ledger data, no TSM credits (2 Dec) | Done (#80, #81). |
+| Web app audit and polish, 1.2.0, Play production (30 Nov – 5 Dec) | Done; production access applied 5 Dec, Google answers in about a week. |
+| The daily digest replaces yesterday's post (4 Dec) | **Not done**: queued above. |
+| One gold-making category in the Québec Gold Discord (26 Nov) | No record; check the server. |
+| **kcaron.top and art** | |
+| Total redesign of kcaron.top, one page per product with screenshots and guides (27 Nov) | Done (kcaron #5, #11–#13); Goblin Ledger lives at kcaron.top/goblin-ledger, not a domain of its own. 12 of 14 guide screenshots owed. |
+| Art, graphics and emojis; Québec Gold server emojis (WoW, Trailer Park Boys, Tarantino, Québec cult classics) (24 Nov) | Partly: 23 Québec Gold emojis uploaded 24 Nov, emblems and app icons done (#1293, #1295, #1303); no record of the Trailer Park Boys or Tarantino sets. |
+| **Other** | |
+| TSM flipping setup in a new profile (26 Nov) | Done in game on 26 Nov (Flipping profile); nothing in git. |
+| Clean the Desktop of unused files (2 Dec) | Not done: old release and Store folders are still there; needs Kevin's OK on what to delete. |
+
+## Historical: Start here — 5 December 2026 (superseded by 6 December above)
 
 Checked against the code on main (be2dd286) and the live services on 5 December 2026, not from notes. Every item of the older "Start here" lists, "Carried over" and the 2–3 December audits was checked. The open code work is queued in [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) "Ready for Claude".
 

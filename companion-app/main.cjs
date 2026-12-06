@@ -342,15 +342,16 @@ const updateNotice = () => {
 const autoUpdateOn = () => !["store", "unpackaged", "disabled"].includes(autoUpdateDecision().reason);
 let staging = false;
 let installerHandedOff = false; // the update installer, or data removal, already owns this exit
+// A download made before signatures were required is dropped and fetched again from the signed release.
+async function withoutUnsignedDownload(decision) {
+  if (decision.action !== "staged" || !signatureRequired() || config.pendingUpdate?.signed === true) return decision;
+  forgetPendingUpdate(config.pendingUpdate?.file);
+  await saveConfig();
+  return autoUpdateDecision();
+}
 async function stageUpdate() {
   if (staging || installing) return;
-  let decision = autoUpdateDecision();
-  // A download made before signatures were required is dropped and fetched again from the signed release.
-  if (decision.action === "staged" && signatureRequired() && config.pendingUpdate?.signed !== true) {
-    forgetPendingUpdate(config.pendingUpdate?.file);
-    await saveConfig();
-    decision = autoUpdateDecision();
-  }
+  const decision = await withoutUnsignedDownload(autoUpdateDecision());
   if (decision.action !== "download") return;
   if (rollback.isBanned(trialDir(), decision.update.version)) { updateLine(`download of ${decision.update.version} not started: it failed to run here and was rolled back`); return; }
   if (idleUpdate.inBackoff(config.updateFailure, decision.update.version, Date.now())) { updateLine(`download of ${decision.update.version} not started: its install failed before; next try after ${config.updateFailure.nextAt}`); return; }

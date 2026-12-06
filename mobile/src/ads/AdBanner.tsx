@@ -6,6 +6,7 @@ import { countSession } from "../review";
 import { prepareAds, type AdsReady } from "./consent";
 import { adsNativePresent, loadAds } from "./native";
 import { BANNER_GAP, BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
+export { useSupporter } from "./useSupporter";
 
 // The one banner (policy.ts), Google's standard 320x50 BANNER, between the screen and the tab bar, BANNER_GAP above the tabs.
 // The slot is exactly the ad's height: no border, padding or background of its own. Before consent it takes no space; while an ad loads it
@@ -27,7 +28,8 @@ function remoteSwitch(origin: string): Promise<boolean> {
   return remote;
 }
 
-export function AdBanner({ tab, guildOpen, intro, origin }: { tab: AdTab; guildOpen: boolean; intro: boolean; origin: string }) {
+/** `supporter`: the signed-in member supports Guilded, so no banner at all (owner, 4 December 2026: never a close X, supporters remove ads). */
+export function AdBanner({ tab, guildOpen, intro, origin, supporter = false }: { tab: AdTab; guildOpen: boolean; intro: boolean; origin: string; supporter?: boolean }) {
   const nativeReady = adsNativePresent();
   const configOn = adsConfigOn(Constants.expoConfig?.extra);
   const [sessions, setSessions] = useState(0);
@@ -44,7 +46,7 @@ export function AdBanner({ tab, guildOpen, intro, origin }: { tab: AdTab; guildO
     return () => { active = false; };
   }, [nativeReady, configOn, origin]);
 
-  const allowed = bannerAllowed({ tab, guildOpen, intro, sessions, nativeReady, configOn, remoteOn });
+  const allowed = bannerAllowed({ tab, guildOpen, intro, sessions, nativeReady, configOn, remoteOn, supporter });
   // Consent is asked the first time a screen may hold the banner, never earlier.
   useEffect(() => {
     if (!allowed || ready) return;

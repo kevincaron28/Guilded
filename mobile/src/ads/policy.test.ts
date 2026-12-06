@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ADMOB_BANNER_UNIT, BANNER_HEIGHT, BANNER_RESERVE, TEST_BANNER_UNIT, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, personalizedAllowed, requestPersonalized, TAG_UNDER_AGE_OF_CONSENT, type BannerState } from "./policy";
+import { ADMOB_BANNER_UNIT, BANNER_HEIGHT, BANNER_RESERVE, TEST_BANNER_UNIT, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, personalizedAllowed, requestPersonalized, TAG_UNDER_AGE_OF_CONSENT, parseSupporterMark, supporterActive, type BannerState } from "./policy";
 
 const open: BannerState = { tab: "stats", guildOpen: false, intro: false, sessions: 2, nativeReady: true, configOn: true, remoteOn: true };
 
@@ -82,5 +82,24 @@ describe("the ad banner (0.8.0)", () => {
     expect(slot).not.toMatch(/padding|border|backgroundColor|position/);
     expect(BANNER_HEIGHT).toBe(50);
     expect(BANNER_RESERVE).toBe(BANNER_HEIGHT);
+  });
+});
+
+describe("supporters see no ads", () => {
+  const NOW = Date.parse("2026-12-06T12:00:00Z");
+  it("hides the banner for an active supporter, never by a close button", () => {
+    expect(bannerAllowed({ ...open, supporter: true })).toBe(false);
+    expect(bannerAllowed({ ...open, supporter: false })).toBe(true);
+  });
+  it("reads the bot's answer and keeps it only while it lasts", () => {
+    const forever = parseSupporterMark({ supporter: true, until: null });
+    expect(supporterActive(forever, NOW)).toBe(true);
+    const later = parseSupporterMark({ supporter: true, until: "2026-12-10T00:00:00Z" });
+    expect(supporterActive(later, NOW)).toBe(true);
+    expect(supporterActive(later, Date.parse("2026-12-11T00:00:00Z"))).toBe(false);
+    expect(supporterActive(parseSupporterMark({ supporter: false, until: null }), NOW)).toBe(false);
+    expect(parseSupporterMark(null)).toEqual({ supporter: false, until: null });
+    expect(parseSupporterMark({ supporter: "yes" }).supporter).toBe(false);
+    expect(supporterActive(null, NOW)).toBe(false);
   });
 });

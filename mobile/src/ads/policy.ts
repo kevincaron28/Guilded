@@ -49,11 +49,13 @@ export interface BannerState {
   configOn: boolean;
   /** The website's switch: false only when releases.json says "off". */
   remoteOn: boolean;
+  /** The signed-in member is a supporter (GET /api/v1/me/supporter): supporters see no ad, never a close button. */
+  supporter?: boolean;
 }
 
 /** Whether this screen may hold the banner at all. */
 export function bannerAllowed(state: BannerState): boolean {
-  if (!state.nativeReady || !state.configOn || !state.remoteOn) return false;
+  if (!state.nativeReady || !state.configOn || !state.remoteOn || state.supporter) return false;
   if (state.intro || state.sessions < ADS_FROM_SESSION) return false;
   if (state.tab === "stats" || state.tab === "news") return true;
   return state.tab === "guild" && state.guildOpen;
@@ -91,4 +93,20 @@ export const TAG_UNDER_AGE_OF_CONSENT = true;
 /** Whether a request may ask for personalised ads: never while every request is tagged under the age of consent. */
 export function requestPersonalized(state: { status: string | null | undefined; selectPersonalisedAds: boolean | null | undefined }): boolean {
   return !TAG_UNDER_AGE_OF_CONSENT && personalizedAllowed(state);
+}
+
+export interface SupporterMark { supporter: boolean; until: string | null }
+
+/** Whether a kept supporter answer still removes ads now: an end date in the past ends it even before the next check. */
+export function supporterActive(mark: SupporterMark | null, now: number): boolean {
+  if (!mark?.supporter) return false;
+  if (!mark.until) return true;
+  const end = Date.parse(mark.until);
+  return Number.isFinite(end) && end > now;
+}
+
+/** The server's answer, read defensively: anything unexpected means "not a supporter". */
+export function parseSupporterMark(body: unknown): SupporterMark {
+  const row = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
+  return { supporter: row.supporter === true, until: typeof row.until === "string" ? row.until : null };
 }

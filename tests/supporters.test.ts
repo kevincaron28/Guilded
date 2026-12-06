@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createWebApp, type WebResponse } from "../src/services/web-app.js";
 import { hashToken, SESSION_COOKIE, sign } from "../src/services/web-auth.js";
-import { NO_ADS_COOKIE, noAdsCookie, noAdsUntil, recordSupporterPayment, type SupporterRow, type SupporterStore } from "../src/services/supporters.js";
+import { NO_ADS_COOKIE, noAdsCookie, noAdsUntil, recordSupporterPayment, supporterStatusFor, type SupporterRow, type SupporterStore } from "../src/services/supporters.js";
 import { supporterAction, ownerConsoleCommand } from "../src/commands/owner-console.js";
 import { NO_ADS_COOKIE as WORKER_COOKIE, withAds } from "../worker/ads.mjs";
 import { CONSENT_SCRIPT } from "../worker/consent-script.mjs";
@@ -143,5 +143,20 @@ describe("the supporter page and owner command", () => {
     await recordSupporterPayment(store, { discordUserId: USER, provider: "kofi", reference: "txn-1", until: null });
     expect(store.rows.get(USER)).toMatchObject({ source: "kofi", reference: "txn-1" });
     await expect(recordSupporterPayment(store, { discordUserId: "x", provider: "kofi", reference: "r", until: null })).rejects.toThrow();
+  });
+});
+
+describe("phone app supporter status", () => {
+  it("says only whether the member's own support is active and until when", async () => {
+    const store = memorySupporters();
+    expect(await supporterStatusFor(store, USER, NOW)).toEqual({ supporter: false, until: null });
+    await store.upsert({ discordUserId: USER, source: "code", reference: "secret-ref", note: "raffle", until: new Date(NOW.getTime() + 10 * DAY) });
+    const answer = await supporterStatusFor(store, USER, NOW);
+    expect(answer).toEqual({ supporter: true, until: new Date(NOW.getTime() + 10 * DAY).toISOString() });
+    expect(JSON.stringify(answer)).not.toContain("secret-ref");
+    await store.upsert({ discordUserId: USER, source: "owner", until: null });
+    expect(await supporterStatusFor(store, USER, NOW)).toEqual({ supporter: true, until: null });
+    await store.upsert({ discordUserId: USER, source: "code", until: new Date(NOW.getTime() - DAY) });
+    expect(await supporterStatusFor(store, USER, NOW)).toEqual({ supporter: false, until: null });
   });
 });

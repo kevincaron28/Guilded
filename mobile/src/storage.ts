@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { getRandomBytesAsync } from "expo-crypto";
 import { ApiError, apiOrigin, parseGrant, type Grant } from "./api";
 import { phoneLang } from "./phoneLang";
+import { parseSupporterMark, type SupporterMark } from "./ads/policy";
 
 export interface Session extends Grant {
   apiOrigin: string;
@@ -16,6 +17,7 @@ const LANG = "guilded.mobile.lang";
 const REMINDERS = "guilded.mobile.reminders";
 const REMINDER_OFFER = "guilded.mobile.reminderoffer";
 const APK_CACHE = "guilded.mobile.apkupdate";
+const SUPPORTER = "guilded.mobile.supporter";
 let sessionEpoch = 0;
 let sessionWrites: Promise<unknown> = Promise.resolve();
 
@@ -94,6 +96,8 @@ export async function clearSession(): Promise<void> {
   const operation = sessionWrites.catch(() => {}).then(async () => {
     try { await deleteKey(SESSION); }
     catch { await writeKey(SESSION, "null"); }
+    // The supporter mark belongs to the account that signed out.
+    try { await deleteKey(SUPPORTER); } catch { /* it is checked again at the next sign-in */ }
   });
   sessionWrites = operation;
   await operation;
@@ -192,4 +196,13 @@ export async function readApkCache(): Promise<string | null> {
 
 export async function writeApkCache(value: string): Promise<void> {
   try { await writeKey(APK_CACHE, value); } catch { /* the next launch checks again */ }
+}
+
+/** The last supporter answer, kept so a supporter sees no ad while offline. */
+export async function readSupporter(): Promise<SupporterMark | null> {
+  try { const raw = await readKey(SUPPORTER); return raw ? parseSupporterMark(JSON.parse(raw)) : null; } catch { return null; }
+}
+
+export async function saveSupporter(mark: SupporterMark): Promise<void> {
+  try { await writeKey(SUPPORTER, JSON.stringify(mark)); } catch { /* checked again at the next launch */ }
 }

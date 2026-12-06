@@ -25,6 +25,16 @@ export interface SupporterStore {
 
 export const isActiveSupporter = (row: Pick<SupporterRow, "until"> | null, now: Date) => Boolean(row && (!row.until || row.until > now));
 
+/**
+ * The phone app's answer (GET /api/v1/me/supporter): only whether this member's own support is active and until when. The
+ * source, reference and note stay on the server.
+ */
+export async function supporterStatusFor(store: Pick<SupporterStore, "get">, discordUserId: string, now: Date): Promise<{ supporter: boolean; until: string | null }> {
+  const row = await store.get(discordUserId);
+  const active = isActiveSupporter(row, now);
+  return { supporter: active, until: active && row?.until ? row.until.toISOString() : null };
+}
+
 /** When the no-ads cookie should end for this supporter, or null when they are not (or no longer) a supporter. */
 export function noAdsUntil(row: Pick<SupporterRow, "until"> | null, now: Date): Date | null {
   if (!isActiveSupporter(row, now)) return null;

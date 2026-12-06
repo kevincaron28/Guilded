@@ -13,12 +13,16 @@ The bot writes as a Google **service account**. Without one the feature is off a
 3. APIs & Services > Credentials > Create credentials > **Service account**. Any name ("guilded-sheets"); no roles needed.
 4. Open the new service account > Keys > Add key > Create new key > **JSON**. A file downloads. This file is a password:
    never commit it, never paste it in Discord.
-5. Copy it to the bot server, readable only by the bot's user:
-   `scp key.json ubuntu@<bot server>:/home/ubuntu/guilded-sheets.json` then `chmod 600 /home/ubuntu/guilded-sheets.json`.
-6. Add to the bot's `.env.local`: `GOOGLE_SERVICE_ACCOUNT_FILE=/home/ubuntu/guilded-sheets.json`, deploy (the migration
-   `20270409090000_sheet_link` adds the `SheetLink` table) and restart.
-7. The service account's address (`...@....iam.gserviceaccount.com`) is what officers share their sheet with.
-   `/core sheet action:status` shows it.
+5. Copy it to the bot server, outside `/opt/guilded` (the updater replaces that folder), owned by the bot's user
+   (`guilded`) and readable only by it: `/etc/guilded/guilded-sheets.json`, `sudo chown guilded /etc/guilded/guilded-sheets.json`,
+   `sudo chmod 600 /etc/guilded/guilded-sheets.json`.
+6. Add to the bot's `.env.local`: `GOOGLE_SERVICE_ACCOUNT_FILE=/etc/guilded/guilded-sheets.json`, deploy (the migrations
+   `20270409090000_sheet_link` and `20270411090000_sheet_link_unique`) and restart.
+7. The service account's address is what officers share their sheet with. `/core sheet action:status` shows it.
+
+Live since 6 December 2026: Google Cloud project `learned-hour-516917-s4`, service account
+`guilded-sheets@learned-hour-516917-s4.iam.gserviceaccount.com`, key at `/etc/guilded/guilded-sheets.json` (bot restarted
+17:39 UTC on 777d5d8a).
 
 ## Linking a sheet (officers)
 

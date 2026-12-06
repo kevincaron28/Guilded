@@ -5,5 +5,6 @@ import { rmSync } from "node:fs";
 // scripts/build-site.mjs into the same folder at the same time (their writes raced).
 export default function setup() {
   rmSync("dist/site", { recursive: true, force: true });
-  execFileSync(process.execPath, ["scripts/build-site.mjs"], { stdio: "pipe" });
+  // The iPhone web app (an Expo export, about 20 s) is left out: no site test reads it.
+  execFileSync(process.execPath, ["scripts/build-site.mjs"], { stdio: "pipe", env: { ...process.env, GUILDED_WEBAPP: "0" } });
 }

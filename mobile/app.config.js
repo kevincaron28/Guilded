@@ -25,6 +25,9 @@ module.exports = ({ config }) => {
     android: { ...config.android, ...(googleServicesFile ? { googleServicesFile } : {}) },
     plugins: [...(config.plugins || []), './plugins/with-optional-portrait'],
     extra: { ...config.extra, ...(projectId ? { eas: { projectId } } : {}) },
+    // The iPhone web app (scripts/build-web.mjs) is served under guildedwow.com/webapp/: the export sets the base path.
+    web: { ...config.web, name: 'Guilded', shortName: 'Guilded', themeColor: '#0b0c0b', backgroundColor: '#0b0c0b', favicon: './assets/icon.png' },
+    ...(process.env.GUILDED_WEB_BASE_URL ? { experiments: { ...config.experiments, baseUrl: process.env.GUILDED_WEB_BASE_URL } } : {}),
     updates: {
       ...config.updates,
       enabled: Boolean(projectId),

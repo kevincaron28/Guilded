@@ -10,7 +10,7 @@
 
 {{PLAY_BADGE}}
 
-L’application mobile gratuite de Guilded : consultez le roster de raid de votre guilde, les réserves, la liste de souhaits de butin et les classements, et recevez des rappels de raid. Installez-la à partir de Google Play, ouvrez **Guilded** et connectez-vous avec Discord. L’iPhone n’est pas encore pris en charge.
+L’application mobile gratuite de Guilded : consultez le roster de raid de votre guilde, les réserves, la liste de souhaits de butin et les classements, et recevez des rappels de raid. Installez-la à partir de Google Play, ouvrez **Guilded** et connectez-vous avec Discord. Sur iPhone, ouvrez [guildedwow.com/webapp/](/webapp/) dans Safari, touchez **Partager**, puis **Sur l’écran d’accueil**. L’application web pour iPhone offre tout, sauf les notifications.
 
 Si vous avez installé une ancienne application Guilded à partir de ce site, **désinstallez-la d’abord**, puis installez-la à partir de Google Play.
 

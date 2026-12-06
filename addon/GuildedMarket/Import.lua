@@ -91,6 +91,9 @@ end
 
 local function rowKey(kind, r) return table.concat({ kind, tostring(r.i or r.n), tostring(r.q), tostring(r.p or ""), tostring(r.c), tostring(r.t) }, "|") end
 
+local FLIPPED = "Flipped, not in a TSM group"
+ns.FLIPPED_GROUP = FLIPPED
+
 function ns.importTSM(profileName, tsm)
   tsm = tsm or TradeSkillMasterDB
   if type(tsm) ~= "table" then
@@ -130,12 +133,36 @@ function ns.importTSM(profileName, tsm)
       result.groups = result.groups + 1
     end
   end
+  local function addItem(key, path)
+    if db.items[key] == nil then result.items = result.items + 1 end
+    db.items[key] = path
+    if not db.groups[path] then db.groups[path] = { rule = "Flip" }; result.groups = result.groups + 1 end
+  end
   for itemString, path in pairs(tsm["p@" .. profile .. "@userData@items"] or {}) do
     local key = ns.itemKey(itemString)
-    if key and type(path) == "string" and path ~= "" then
-      db.items[key] = path
-      if not db.groups[path] then db.groups[path] = { rule = "Flip" } end
-      result.items = result.items + 1
+    if key and type(path) == "string" and path ~= "" then addItem(key, path) end
+  end
+  -- Items only another TSM profile groups: into the same group here, or the group with the same
+  -- number under the same parent ("Forever Flipping`1 - ..."), or their own group.
+  local function sameGroup(path)
+    if groups[path] then return path end
+    local parent, num = path:match("^(.*)`(%d+) %- ")
+    if parent then
+      for here in pairs(groups) do
+        if type(here) == "string" and here:match("^(.*)`(%d+) %- ") == parent and select(2, here:match("^(.*)`(%d+) %- ")) == num then return here end
+      end
+    end
+    return path
+  end
+  for _, other in ipairs(list) do
+    if other.name ~= profile then
+      for itemString, path in pairs(tsm["p@" .. other.name .. "@userData@items"] or {}) do
+        local key = ns.itemKey(itemString)
+        if key and type(path) == "string" and path ~= "" and not db.items[key] then
+          addItem(key, sameGroup(path))
+          result.extra = (result.extra or 0) + 1
+        end
+      end
     end
   end
 
@@ -184,6 +211,32 @@ function ns.importTSM(profileName, tsm)
     table.sort(all, function(a, b) return (a.t or 0) < (b.t or 0) end)
   end
 
+  -- Items bought and sold again (a flip) that no group holds: one group, so post and cancel scans see them.
+  -- Their rule: the non-gear rule most groups use.
+  local function flipRule()
+    local count, top, best = {}, 0, "Flip"
+    for _, g in pairs(db.groups) do
+      local r = g.rule
+      if r and not r:lower():find("gear") then
+        count[r] = (count[r] or 0) + 1
+        if count[r] > top then top, best = count[r], r end
+      end
+    end
+    return best
+  end
+  local bought, sold = {}, {}
+  for _, r in ipairs(db.ledger.buys) do bought[r.i] = true end
+  for _, r in ipairs(db.ledger.sales) do sold[r.i] = true end
+  for id in pairs(bought) do
+    local key = "i:" .. id
+    if sold[id] and not db.items[key] then
+      if not db.groups[FLIPPED] then db.groups[FLIPPED] = { rule = flipRule() }; result.groups = result.groups + 1 end
+      db.items[key] = FLIPPED
+      result.items = result.items + 1
+      result.flipped = (result.flipped or 0) + 1
+    end
+  end
+
   -- Characters: gold logs, money and what each one holds (replaced, not added, on a new import).
   local touched = {}
   for key, value in pairs(tsm) do
@@ -215,6 +268,19 @@ function ns.importTSM(profileName, tsm)
   db.settings.importedTSM = ns.now()
   ns.tell(string.format(L("Imported from TSM profile %s: %d groups, %d items, %d rules, %d sales, %d buys, %d expired, %d cancelled."),
     profile, result.groups, result.items, result.rules, result.sales, result.buys, result.expired, result.cancelled))
+  if (result.flipped or 0) > 0 then
+    ns.tell(string.format(L("%d items you bought and sold again were in no group: they are in \"%s\"."), result.flipped, FLIPPED))
+  end
   if ns.refresh then ns.refresh() end
   return result
 end
+
+-- Set up like TSM out of the box: the first login with TradeSkillMaster enabled imports everything once.
+ns.on("PLAYER_LOGIN", function()
+  ns.after(3, function()
+    local db = ns.db()
+    if not db.settings.importedTSM and type(TradeSkillMasterDB) == "table" and #ns.tsmProfiles(TradeSkillMasterDB) > 0 then
+      ns.importTSM()
+    end
+  end)
+end)

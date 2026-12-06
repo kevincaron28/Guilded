@@ -108,8 +108,16 @@ function ns.markMissing(seenIDs, when)
 end
 
 function ns.priceEntry(id) return ns.house().prices[ns.itemID(id) or 0] end
-function ns.market(id) local e = ns.priceEntry(id); return e and (e.m or e.min) end
-function ns.historical(id) local e = ns.priceEntry(id); return e and (e.h or e.m or e.min) end
+-- Until this house is scanned, Auctionator's last seen price stands in when Auctionator is loaded.
+function ns.auctionatorPrice(id)
+  local api = type(Auctionator) == "table" and type(Auctionator.API) == "table" and Auctionator.API.v1
+  if type(api) ~= "table" or type(api.GetAuctionPriceByItemID) ~= "function" then return nil end
+  local ok, price = pcall(api.GetAuctionPriceByItemID, "Guilded Market", ns.itemID(id) or 0)
+  if ok and type(price) == "number" and price > 0 then return price end
+  return nil
+end
+function ns.market(id) local e = ns.priceEntry(id); return (e and (e.m or e.min)) or ns.auctionatorPrice(id) end
+function ns.historical(id) local e = ns.priceEntry(id); return (e and (e.h or e.m or e.min)) or ns.auctionatorPrice(id) end
 function ns.minBuyout(id) local e = ns.priceEntry(id); return e and e.min end
 -- The cautious market value: the lower of the recent and long averages.
 function ns.safeMarket(id)

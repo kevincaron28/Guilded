@@ -247,6 +247,43 @@ describe("Guilded Market", () => {
     expect(run(`return NS.costBasis(2589)`)).toBe("50");
   });
 
+  it("fills groups from other TSM profiles and flipped items, and imports by itself at the first login", () => {
+    setup();
+    const G = "Forever Flipping`";
+    run(`TradeSkillMasterDB = {
+      ["p@Flipping@userData@items"] = { ["i:2589"] = "${G}1 - Scarce & Forever Mats", ["i:2592"] = "${G}1 - Scarce & Forever Mats", ["i:15012"] = "${G}6 - Gear" },
+      ["p@Flipping@userData@groups"] = { ["${G}1 - Scarce & Forever Mats"] = { Auctioning = { "Best Flip" } }, ["${G}6 - Gear"] = { Auctioning = { "Best Gear" } } },
+      ["p@Flipping@userData@operations"] = { Auctioning = { ["Best Flip"] = { duration = 2, postCap = "20" }, ["Best Gear"] = { duration = 3, postCap = "2" } } },
+      ["p@Default@userData@items"] = { ["i:2589"] = "A", ["i:4306"] = "${G}1 - Scarce & Custom Mats", ["i:777"] = "Old stuff" },
+      ["r@PvP@internalData@csvBuys"] = "itemString,stackSize,quantity,price,otherPlayer,player,time,source\\ni:9001,1,5,100,Amy,Lebowski Banker,1794400000,Auction\\ni:9002,1,1,100,Amy,Lebowski Banker,1794400000,Auction",
+      ["r@PvP@internalData@csvSales"] = "itemString,stackSize,quantity,price,otherPlayer,player,time,source\\ni:9001,1,5,300,Bob,Lebowski Banker,1794486300,Auction",
+    }`);
+    // Nothing imported yet: the next login does it once, by itself.
+    run(`fire_event("PLAYER_LOGIN"); NS.runTimers()`);
+    expect(run(`return tostring(GuildedMarketDB.settings.importedTSM ~= nil)`)).toBe("true");
+    // Another profile's item joins the group with the same number; one with no match keeps its own group.
+    expect(run(`return GuildedMarketDB.items["i:4306"]`)).toBe(`${G}1 - Scarce & Forever Mats`);
+    expect(run(`return GuildedMarketDB.items["i:777"] .. "," .. GuildedMarketDB.groups["Old stuff"].rule`)).toBe("Old stuff,Flip");
+    expect(run(`return GuildedMarketDB.items["i:2589"]`)).toBe(`${G}1 - Scarce & Forever Mats`);
+    // Bought and sold again but in no group: the flipped group with the flip rule. Only bought: left alone.
+    expect(run(`return GuildedMarketDB.items["i:9001"] .. "," .. GuildedMarketDB.groups[GuildedMarketDB.items["i:9001"]].rule`)).toBe("Flipped, not in a TSM group,Best Flip");
+    expect(run(`return tostring(GuildedMarketDB.items["i:9002"])`)).toBe("nil");
+    expect(s.chat().join("\n")).toContain("1 items you bought and sold again");
+    // A later login does not import again.
+    run(`GuildedMarketDB.items["i:777"] = nil; fire_event("PLAYER_LOGIN"); NS.runTimers()`);
+    expect(run(`return tostring(GuildedMarketDB.items["i:777"])`)).toBe("nil");
+  });
+
+  it("uses Auctionator's price until the house is scanned", () => {
+    setup();
+    run(`Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(caller, id) assert(caller == "Guilded Market"); return id == 2589 and 120 or nil end } } }`);
+    expect(run(`return NS.market(2589) .. "," .. tostring(NS.market(2592))`)).toBe("120,nil");
+    run(`NS.recordScan(2589, {{price=100,qty=100}})`);
+    expect(run(`return NS.market(2589)`)).toBe("100");
+    run(`Auctionator.API.v1.GetAuctionPriceByItemID = function() error("broken") end`);
+    expect(run(`return tostring(NS.market(2592))`)).toBe("nil");
+  });
+
   it("explains how to import when TSM is not loaded", () => {
     setup();
     run(`TradeSkillMasterDB = nil; NS.importTSM()`);

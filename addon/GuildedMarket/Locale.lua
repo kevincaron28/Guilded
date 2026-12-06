@@ -4,6 +4,7 @@ local FR = {
   ["   %d days: %s"] = "   %d jours : %s",
   ["%d days ago"] = "il y a %d jours",
   ["%d h ago"] = "il y a %d h",
+  ["%d items you bought and sold again were in no group: they are in \"%s\"."] = "%d objets achet\195\169s puis revendus n'\195\169taient dans aucun groupe : ils sont dans \194\171 %s \194\187.",
   ["%d min ago"] = "il y a %d min",
   ["%d to do, %d done, %d kept, %d failed."] = "%d \195\160 faire, %d faits, %d gard\195\169s, %d en \195\169chec.",
   ["%s scan"] = "Analyse : %s",

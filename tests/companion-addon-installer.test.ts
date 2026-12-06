@@ -134,6 +134,43 @@ describe("addon install: files on disk", () => {
   });
 });
 
+describe("addon install: old copies in Guilded backups (switch off)", () => {
+  const stamps = ["2026-10-01T10-00-00Z", "2026-10-02T10-00-00Z", "2026-10-03T10-00-00Z", "2026-10-04T10-00-00Z", "2026-10-05T10-00-00Z"];
+  const seeded = () => {
+    const target = addOns();
+    const backups = join(target, "..", "Guilded backups");
+    for (const name of [...stamps.map((at) => `Guilded-${at}`), "GuildedDungeons-2026-10-01T10-00-00Z", "Guilded-my own copy"]) mkdirSync(join(backups, name), { recursive: true });
+    writeFileSync(join(backups, "Guilded-2026-09-01T10-00-00Z"), "a file, not a folder the companion made");
+    mkdirSync(join(target, "Guilded"), { recursive: true });
+    return { target, backups };
+  };
+  const install = (target: string, extra: object = {}) => installer.installAddonFiles({ addOnsFolder: target, files: installer.readZip(goodZip()), now: new Date("2026-11-06T14:20:03Z"), ...extra });
+
+  it("keeps every copy while the switch is off", () => {
+    const { target, backups } = seeded();
+    expect(installer.PRUNE_ADDON_BACKUPS).toBe(false);
+    install(target);
+    expect(readdirSync(backups)).toHaveLength(9);
+  });
+
+  it("keeps the newest three copies of the installed addon and touches nothing else", () => {
+    const { target, backups } = seeded();
+    const saved = join(target, "..", "..", "WTF", "Account", "A", "SavedVariables");
+    mkdirSync(saved, { recursive: true });
+    writeFileSync(join(saved, "Guilded.lua"), "GuildedDB = {}");
+    install(target, { prune: true });
+    expect(readdirSync(backups).sort()).toEqual([
+      "Guilded-2026-09-01T10-00-00Z",
+      "Guilded-2026-10-04T10-00-00Z",
+      "Guilded-2026-10-05T10-00-00Z",
+      "Guilded-2026-11-06T14-20-03Z",
+      "Guilded-my own copy",
+      "GuildedDungeons-2026-10-01T10-00-00Z"
+    ]);
+    expect(readFileSync(join(saved, "Guilded.lua"), "utf8")).toBe("GuildedDB = {}");
+  });
+});
+
 describe("addon install: whole flow", () => {
   const data = goodZip();
   const fetchFrom = (files: Record<string, Buffer | string>) => async (url: string) => {

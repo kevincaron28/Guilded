@@ -1,10 +1,11 @@
-import { MessageFlags, type ChatInputCommandInteraction, type GuildMember } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, type ChatInputCommandInteraction, type GuildMember } from "discord.js";
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { sheetsClientFromEnv, spreadsheetIdFrom, type SheetsClient } from "../services/google-sheets.js";
+import { googleOAuthConfig, sheetCreateUrl, sheetTicket } from "../services/sheet-create.js";
 import { SHEET_TEMPLATE_COPY_URL, sheetHasCode, sheetLinkCode, syncGuildSheet } from "../services/sheet-sync.js";
 
-// /core sheet action:<link|sync|status|unlink> [url]: the Google Sheet the bot keeps filled for this guild's raid cores
+// /core sheet action:<create|link|sync|status|unlink> [url]: the Google Sheet the bot keeps filled for this guild's raid cores
 // (services/sheet-sync.ts, docs/RAID_SHEET_SYNC.md). Officers only; every answer is private.
 
 const relative = (date: Date | null | undefined, now: Date) => {
@@ -23,6 +24,29 @@ export async function executeCoreSheet(interaction: ChatInputCommandInteraction,
   }
   const action = interaction.options.getString("action", true);
   const now = new Date();
+
+  if (action === "create") {
+    // One click: a private button opens Google's sign-in; the sheet is made in the officer's own Drive (sheet-create.ts).
+    const google = googleOAuthConfig(process.env);
+    if (!google) {
+      await interaction.reply({ content: `Creating a sheet is not set up on this bot yet. Make your own copy of the template instead: ${SHEET_TEMPLATE_COPY_URL}\nThen share it with **${client.email}** as an editor and run \`/core sheet action:link\`.`, flags: MessageFlags.Ephemeral });
+      return;
+    }
+    const linked = await prisma.sheetLink.findUnique({ where: { guildId } });
+    const ticket = sheetTicket(google, { guildId, userId: interaction.user.id, title: interaction.guild?.name ?? "Raid Cores" }, now);
+    const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Create my sheet").setURL(sheetCreateUrl(google, ticket));
+    await interaction.reply({
+      content: [
+        "Sign in with Google and the bot makes your raid sheet in **your own Drive**, from the Guilded template, then fills it every 15 minutes. "
+        + "Guilded only gets access to the sheet it creates, nothing else in your Drive. The button works for 30 minutes and only for this server.",
+        linked ? `This server already has **${linked.title ?? "a sheet"}** linked: the new sheet replaces it (the old one is not changed).` : ""
+      ].filter(Boolean).join("\n"),
+      components: [new ActionRowBuilder<ButtonBuilder>().addComponents(button)],
+      flags: MessageFlags.Ephemeral
+    });
+    return;
+  }
+
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   if (action === "link") {

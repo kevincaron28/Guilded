@@ -26,6 +26,8 @@ export interface SheetsClient {
   read(spreadsheetId: string, ranges: string[]): Promise<unknown[][][]>;
   /** Writes cells as if typed (dates and percentages are parsed by the sheet). */
   write(spreadsheetId: string, data: { range: string; values: unknown[][] }[]): Promise<void>;
+  /** The whole spreadsheet with its cells, formats and rules (the template a new sheet is built from). */
+  spreadsheet(spreadsheetId: string): Promise<unknown>;
 }
 
 export function parseServiceAccount(text: string): ServiceAccount {
@@ -112,6 +114,9 @@ export function createSheetsClient(account: ServiceAccount, fetcher: Fetch = fet
       for (const range of ranges) query.append("ranges", range);
       const body = await call(`${API}/${encodeURIComponent(spreadsheetId)}/values:batchGet?${query}`, "read the sheet") as { valueRanges?: { values?: unknown[][] }[] };
       return ranges.map((_, index) => body.valueRanges?.[index]?.values ?? []);
+    },
+    async spreadsheet(spreadsheetId) {
+      return call(`${API}/${encodeURIComponent(spreadsheetId)}?includeGridData=true`, "read the template");
     },
     async write(spreadsheetId, data) {
       if (data.length === 0) return;

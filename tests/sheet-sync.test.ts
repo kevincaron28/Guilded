@@ -137,7 +137,8 @@ describe("writeSheet", () => {
       email: "bot@example.com",
       tabs: async () => ({ title: "Raid Cores", tabs: ["Roster & Gear", "Dashboard"] }),
       read: async (_, ranges) => ranges.map(() => [ROSTER_HEADER]),
-      write: async (_, data) => { writes.push(data); }
+      write: async (_, data) => { writes.push(data); },
+      spreadsheet: async () => ({})
     };
     const result = await writeSheet(client, "id", [
       { spec: TABLES.roster, rows: [{ "Character Name": "Vexia", "Raid Core": "10-Man Core" }] },
@@ -210,7 +211,7 @@ describe("sheet link code", () => {
     expect(sheetLinkCode("g2", "sheet1")).not.toBe(code);
     const client = (cells: unknown[][][]): SheetsClient => ({
       email: "bot@example.com", tabs: async () => ({ title: "Raid Cores", tabs: ["Dashboard", "Teams & Config"] }),
-      read: async () => cells, write: async () => {}
+      read: async () => cells, write: async () => {}, spreadsheet: async () => ({})
     });
     expect(await sheetHasCode(client([[["x"]], [["", "Guilded link code"], ["", code.toLowerCase()]]]), "sheet1", code)).toBe(true);
     expect(await sheetHasCode(client([[["x"]], [["GUILDED-00000000"]]]), "sheet1", code)).toBe(false);

@@ -63,8 +63,13 @@ these repos and have no accounts: no supporter option planned; rules 1 to 4 stil
     answer for a wrong code and a used one.
   - The supporter mark is per Discord account, so it covers the website now and the phone app and companion when they read it
     (phone: later step 2 below; the phone app has no Redeem box yet).
-- `recordSupporterPayment()` in `src/services/supporters.ts` is the placeholder a future payment webhook calls. It is
-  not wired to any route.
+- **Ko-fi webhook** (6 December 2026, `src/services/kofi-webhook.ts`): `POST /api/v1/kofi-webhook` (through the Worker),
+  accepted only with Ko-fi's verification token (`KOFI_VERIFICATION_TOKEN`). A tip of 3 or more (CAD, USD, EUR, GBP) marks
+  the Discord account for 12 months from the payment; a monthly payment for 35 days. The account comes from a linked
+  Discord on Ko-fi, or the username or user ID in the message. It never shortens an existing mark, and a Ko-fi retry
+  changes nothing. Each payment posts a notice in the error channel (only if administrators alone can read it); unmatched
+  ones are added by hand. `KOFI_FORWARD_URL` passes each verified payment on, because Ko-fi allows one webhook address.
+  A refund does not remove the mark by itself.
 - `/delete-my-data` (`/character privacy action:delete`) also removes the supporter mark; the privacy page names the cookie.
 
 Limits: the cookie is per browser, so a supporter signs in once on each browser; after a removal, ads come back on the
@@ -72,13 +77,9 @@ next signed-in page view or within 30 days.
 
 ## Later steps (not built)
 
-1. **Ko-fi webhook** (Guilded): a bot route behind the Worker that checks Ko-fi's verification token (a new secret,
-   owner-provided, kept in `.env.local` and the server only), reads the Discord name from the message, and calls
-   `recordSupporterPayment` (12 months per tip, or the subscription period). Unmatched names go to the owner's error
-   channel for a manual `/guilded-console supporter add`.
-2. **Guilded phone app**: the supporter read and `bannerAllowed()` check; a "Remove ads" row in Me > Settings that opens
+1. **Guilded phone app**: the supporter read and `bannerAllowed()` check; a "Remove ads" row in Me > Settings that opens
    the supporter page in the browser only if Play policy allows it, otherwise Play Billing.
-3. **Goblin Ledger and Cardstead**: Play Billing product, "Remove ads" / "Restore purchase" in Settings, banner hidden
+2. **Goblin Ledger and Cardstead**: Play Billing product, "Remove ads" / "Restore purchase" in Settings, banner hidden
    while the purchase is active.
 
 ## Owner-only steps
@@ -93,8 +94,11 @@ next signed-in page view or within 30 days.
 - **AdSense** (guildedwow.com, kcaron.top): set Auto ads to the lowest ad load, turn vignette ads off, or create one
   display ad unit if you prefer exactly one manual banner (it needs a slot id from AdSense, then a small code change).
 - **AdMob**: publish the consent messages for each app (already owed), keep your phone as a test device.
-- **Marking supporters** until a webhook exists: when a Ko-fi tip arrives, run
-  `/guilded-console supporter action:add user:<member> days:365 note:<Ko-fi date>` in the console server.
+- **Ko-fi webhook**, once: in Ko-fi > Settings > API, copy the Verification Token into the bot server's `.env.local` as
+  `KOFI_VERIFICATION_TOKEN`, add `KOFI_FORWARD_URL=https://dashboard.kcaron.top/webhooks/kofi` (so the owner dashboard
+  keeps receiving payments), set `ERROR_LOG_CHANNEL_ID` to a channel only administrators can read, deploy the bot and the
+  Worker, then change the webhook URL on Ko-fi to `https://guildedwow.com/api/v1/kofi-webhook` and send a test from
+  Ko-fi. Until then, mark supporters with `/guilded-console supporter action:add user:<member> days:365`.
 - **Gift codes**: optionally set `SUPPORTER_CODE_SECRET` (32+ random characters) in the bot's `.env.local` before making
   the first codes; without it codes use `WEB_SESSION_SECRET`. Never change the secret while unused codes are out.
 - **Deploy** (coordinator): bot (migration + command registration) and the Worker/site (the cookie check, footer link,

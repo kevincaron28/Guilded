@@ -3,7 +3,7 @@
 <h2>How to become a supporter</h2>
 <ol>
 <li>Leave a tip on <a href="https://ko-fi.com/wowguilded">Guilded's Ko-fi page</a>. A tip of CA$3 or more removes ads for 12 months; a monthly tip keeps them off while it lasts.</li>
-<li>In the Ko-fi message, write your Discord name so we can find your account.</li>
+<li>In the Ko-fi message, write <strong>Discord: yourusername</strong> (your Discord username, not your display name, or your user ID) so we can find your account.</li>
 <li>Once you are marked as a supporter (usually within a few days), <a href="/auth/login?return=/me/">sign in with Discord</a> on this website. Ads stop in that browser. Sign in once in each browser you use.</li>
 </ol>
 <h2>Good to know</h2>

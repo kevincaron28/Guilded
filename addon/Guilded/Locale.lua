@@ -3899,6 +3899,12 @@ local DE = {
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Deine Dungeonl\195\164ufe k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Ranglisten z\195\164hlen: tippe /gdungeons companion.",
   ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Deine Duelle k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Duellranglisten z\195\164hlen: tippe /gduels companion.",
   ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "So bekommst du den kostenlosen Guild Sync Companion, der deine Dungeonl\195\164ufe an die Guilded-Ranglisten sendet.",
+  ["The backup could not be read: "] = "Die Sicherung konnte nicht gelesen werden: ",
+  ["Pasted: %d characters. Press Restore."] = "Eingef\195\188gt: %d Zeichen. Dr\195\188cke Wiederherstellen.",
+  ["Still reading the backup code, please wait."] = "Der Sicherungscode wird noch gelesen, bitte warte kurz.",
+  ["Reading the backup code..."] = "Sicherungscode wird gelesen...",
+  ["This code is too long to restore in the game: use the companion's Backups instead."] = "Dieser Code ist zu lang, um ihn im Spiel wiederherzustellen: Nutze stattdessen die Sicherungen des Companions.",
+  ["This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."] = "Der Sicherungscode dieser Gilde h\195\164tte %d Zeichen, zu lang, um ihn wieder ins Spiel einzuf\195\188gen (WoW friert ein). Nutze den Guild Sync Companion: Sicherungen deiner Addon-Daten, dann Wiederherstellen. Oder kopiere WTF\\Account\\<Konto>\\SavedVariables\\Guilded.lua.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -6527,6 +6533,12 @@ local ES = {
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tus mazmorras pueden contar en las clasificaciones de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gdungeons companion.",
   ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tus duelos pueden contar en las clasificaciones de duelos de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gduels companion.",
   ["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "C\195\179mo conseguir el Guild Sync Companion gratuito, que env\195\173a tus mazmorras a las clasificaciones de Guilded.",
+  ["The backup could not be read: "] = "No se pudo leer la copia: ",
+  ["Pasted: %d characters. Press Restore."] = "Pegado: %d caracteres. Pulsa Restaurar.",
+  ["Still reading the backup code, please wait."] = "Todav\195\173a se est\195\161 leyendo el c\195\179digo de copia, espera un momento.",
+  ["Reading the backup code..."] = "Leyendo el c\195\179digo de copia...",
+  ["This code is too long to restore in the game: use the companion's Backups instead."] = "Este c\195\179digo es demasiado largo para restaurarlo en el juego: usa las Copias del compa\195\177ero.",
+  ["This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."] = "El c\195\179digo de copia de esta hermandad tendr\195\173a %d caracteres, demasiado largo para pegarlo en el juego (WoW se congela). Usa el Guild Sync Companion: Copias de tus datos del addon y luego Restaurar. O copia WTF\\Account\\<cuenta>\\SavedVariables\\Guilded.lua.",
 }
 -- END ES
 
@@ -8085,3 +8097,10 @@ FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Co
 FR["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "Comment obtenir le Guild Sync Companion gratuit, qui envoie tes donjons aux classements Guilded."
 -- (9.5.16) This character left the guild (Core.lua noteGuildLeft).
 FR["You are no longer in %s: Guilded marked %s as out of the guild."] = "Tu ne fais plus partie de %s : Guilded a not\195\169 que %s a quitt\195\169 la guilde."
+-- (9.5.16) Restore box: codes are read over several frames, and no code longer than a safe paste is handed out (Backup.lua).
+FR["The backup could not be read: "] = "La sauvegarde n'a pas pu \195\170tre lue : "
+FR["Pasted: %d characters. Press Restore."] = "Coll\195\169 : %d caract\195\168res. Appuie sur Restaurer."
+FR["Still reading the backup code, please wait."] = "Lecture du code de sauvegarde en cours, patiente un peu."
+FR["Reading the backup code..."] = "Lecture du code de sauvegarde..."
+FR["This code is too long to restore in the game: use the companion's Backups instead."] = "Ce code est trop long pour \195\170tre restaur\195\169 dans le jeu : utilise plut\195\180t les Sauvegardes du compagnon."
+FR["This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."] = "Le code de sauvegarde de cette guilde ferait %d caract\195\168res, trop long pour \195\170tre recoll\195\169 dans le jeu (WoW fige). Utilise le Guild Sync Companion : Sauvegardes de tes donn\195\169es d'addon, puis Restaurer. Ou copie WTF\\Account\\<compte>\\SavedVariables\\Guilded.lua."

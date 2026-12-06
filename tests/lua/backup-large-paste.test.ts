@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
+import { newLuaSession, type LuaSession } from "./harness.js";
 
 // 6 Dec 2026, seen in game: a 1.6 MB /guilded backup code pasted into /guilded restore froze WoW Forever until the client
-// was killed. The restore box now holds only a few bytes (the paste is collected from OnChar), and the code is read in a
-// coroutine that gives each frame back to the game after a few milliseconds.
+// was killed, and a second test showed the game hangs while it takes in the paste, before addon code runs. So no code
+// longer than a safe paste is handed out (the companion's Backups take bigger guilds), and a code is read in a coroutine
+// that gives each frame back to the game after a few milliseconds.
 let session: LuaSession | undefined;
 afterEach(() => { session?.close(); session = undefined; });
 
@@ -33,7 +34,7 @@ function withBackup(): LuaSession {
 describe("restore of a large backup code", () => {
   it("reads the code over many frames and gives the same answer as a straight read", () => {
     const s = withBackup();
-    expect(Number(s.run(`CODE = NS.backup.build(); return #CODE`))).toBeGreaterThan(200000);
+    expect(Number(s.run(`NS.backup.pasteLimit = 4000000; CODE = NS.backup.build(); return #CODE`))).toBeGreaterThan(200000);
     s.run(`RESULT = nil; STARTED = NS.backup.runAsync(function() return NS.backup.inspect(CODE) end, function(info, err) RESULT = { info = info, err = err } end)`);
     // Nothing is decided inside the click: the work waits for the next frames.
     expect(s.run(`return tostring(STARTED) .. ":" .. tostring(RESULT) .. ":" .. tostring(NS.backup.busy)`)).toBe("true:nil:true");
@@ -49,7 +50,7 @@ describe("restore of a large backup code", () => {
 
   it("a damaged code ends the read with a message instead of an error", () => {
     const s = withBackup();
-    s.run(`CODE = NS.backup.build()
+    s.run(`NS.backup.pasteLimit = 4000000; CODE = NS.backup.build()
       local sum, body = CODE:match("^QGBKP1:(%x+):(.+)$")
       local payload = NS.backup.b64decode(body):sub(1, -3)
       local h = 5381; for i = 1, #payload do h = (h * 33 + payload:byte(i)) % 4294967296 end
@@ -60,21 +61,18 @@ describe("restore of a large backup code", () => {
     expect(s.run(`return tostring(NS.backup.busy)`)).toBe("false");
   }, 60000);
 
-  it("the restore box keeps only a few bytes and collects the paste from OnChar", () => {
+  it("never hands out a code too long to paste back, and points to the companion instead", () => {
     const s = withBackup();
-    s.run(`CODE = NS.backup.build(); DB.roster = {}; NS.commandHandlers["restore"]({})`);
-    // The harness frame does not keep text or byte limits: give the box (the frame with OnChar) real ones.
-    s.run(`for _, f in ipairs(FRAMES) do if f.scripts.OnChar then BOX = f end end
+    s.run(`NS.backup.pasteLimit = 4000000; CODE = NS.backup.build(); NS.backup.pasteLimit = 100000`);
+    expect(s.run(`local code, err = NS.backup.build(); return tostring(code) .. "|" .. err`))
+      .toMatch(/^nil\|This guild's backup code would be \d+ characters, too long to paste back into the game .*Backups of your addon data/);
+    // A long code that reached the box anyway is refused before it is read.
+    expect(s.run(`local info, err = NS.backup.inspect(CODE); return tostring(info) .. "|" .. err`)).toContain("use the companion's Backups");
+    // The restore box takes at most the limit (plus one byte, so an over-long paste is seen and refused).
+    s.run(`NS.commandHandlers["restore"]({})
+      for _, f in ipairs(FRAMES) do if f.scripts.OnTextChanged then BOX = f end end
       BOX.SetMaxBytes = function(self, n) self.maxBytes = n end
-      BOX.SetText = function(self, t) self.text = t end
-      BOX.GetText = function(self) return self.text end
       NS.commandHandlers["restore"]({})`);
-    expect(s.run(`return tostring(BOX.maxBytes)`)).toBe("64");
-    // A paste: every character arrives in the same frame (same GetTime()).
-    s.run(`for i = 1, #CODE, 4096 do local part = CODE:sub(i, i + 4095); for j = 1, #part do BOX.scripts.OnChar(BOX, part:sub(j, j)) end end
-      BOX.scripts.OnUpdate(BOX)`);
-    expect(s.run(`return tostring(BOX.text) .. ":" .. tostring(BOX.scripts.OnUpdate)`)).toBe(":nil");
-    // The Restore click reads what was collected, not the (nearly empty) box.
-    expect(addonSource("Modules/Backup.lua")).toContain("frame.pasted or frame.box:GetText()");
+    expect(s.run(`return tostring(BOX.maxBytes)`)).toBe("100001");
   }, 60000);
 });

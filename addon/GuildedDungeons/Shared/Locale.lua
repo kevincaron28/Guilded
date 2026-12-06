@@ -977,6 +977,7 @@ local DE = {
   ["Not in a tracked dungeon run."] = "Du bist in keinem verfolgten Dungeon-Lauf.",
   ["Only the group leader or an officer can do that."] = "Das kann nur der Gruppenleiter oder ein Offizier tun.",
   -- First-run setup (20 Nov 2026)
+  ["It is large; paste it into a text file, not a chat window."] = "Er ist gro\195\159: f\195\188ge ihn in eine Textdatei ein, nicht in ein Chatfenster.",
   -- Promotion alts (20 Nov 2026)
   -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Setze den Rang Alt in der Gildenliste: Rechtsklick auf den Namen, dann den Rang Alt w\195\164hlen.",
@@ -1655,6 +1656,7 @@ local ES = {
   ["Not in a tracked dungeon run."] = "No est\195\161s en una mazmorra registrada.",
   ["Only the group leader or an officer can do that."] = "Solo el l\195\173der del grupo o un oficial puede hacer eso.",
   -- First-run setup (20 Nov 2026)
+  ["It is large; paste it into a text file, not a chat window."] = "Es grande: p\195\169galo en un archivo de texto, no en una ventana de chat.",
   -- Promotion alts (20 Nov 2026)
   -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Pasa a Alt desde la lista de la hermandad: clic derecho en el nombre y elige el rango Alt.",
@@ -2139,6 +2141,7 @@ FR["Dungeon detected: %s. The timer starts on the first pull (or /guilded dungeo
 FR["Guilded recovered a dungeon run (%s) from a guildmate's copy: its final boss was killed; it uploads with your next sync."] = "Guilded a r\195\169cup\195\169r\195\169 un donjon (%s) depuis la copie d'un membre de la guilde : son boss final est mort ; il sera envoy\195\169 \195\160 ta prochaine synchro."
 FR["Not in a tracked dungeon run."] = "Tu n'es pas dans un donjon suivi."
 FR["Only the group leader or an officer can do that."] = "Seul le chef du groupe ou un officier peut faire \195\167a."
+FR["It is large; paste it into a text file, not a chat window."] = "Il est volumineux : colle-le dans un fichier texte, pas dans le chat."
 -- Promotion alts (20 Nov 2026)
 FR["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Passe au rang Alt depuis la liste de guilde : clic droit sur le nom, puis choisis le rang Alt."
 -- Crafting UI polish (20 Nov 2026)
@@ -2206,4 +2209,4 @@ FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Com
 FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
 FR["How to get the free Guild Sync Companion, which sends your runs to the Guilded leaderboards."] = "Comment obtenir le Guild Sync Companion gratuit, qui envoie tes donjons aux classements Guilded."
 -- (9.5.16) This character left the guild (Core.lua noteGuildLeft).
--- (9.5.16) Restore box: the paste is collected outside the edit box and read over several frames (Backup.lua).
+-- (9.5.16) Restore box: codes are read over several frames, and no code longer than a safe paste is handed out (Backup.lua).

@@ -29,6 +29,12 @@ function withQueue(officer = true): LuaSession {
       for _, f in ipairs(FRAMES) do if rawget(f, "inviteLine") then t[#t + 1] = f end end
       return t
     end
+    -- The Invite buttons on a row (a name is set), in list order: the rows reuse a fixed pool of slots.
+    function LIVE()
+      local t = {}
+      for _, f in ipairs(INVITES()) do if f.inviteLine() then t[#t + 1] = f end end
+      return t
+    end
     -- Spy: an Invite click must never touch the game chat box.
     function ChatFrame_OpenChat(line) OPENED[#OPENED + 1] = line end
     local make = CreateFrame
@@ -80,14 +86,14 @@ describe("InviteQueue.lua", () => {
   });
   // The Invite buttons, in row order (every frame that has an inviteLine; hidden rows have none).
   const lines = (lua: LuaSession) => lua.run(String.raw`local t = {} for _, f in ipairs(INVITES()) do if f.inviteLine() then t[#t + 1] = f.inviteLine() end end return table.concat(t, "|")`);
-  const click = (lua: LuaSession, index: number) => lua.run(String.raw`local f = INVITES()[${index}] f.scripts.OnClick(f)`);
+  const click = (lua: LuaSession, index: number) => lua.run(String.raw`local f = LIVE()[${index}] f.scripts.OnClick(f)`);
 
   it("makes each row a plain button that holds /ginvite with the full two-word name, never the invite API", () => {
     const s = withQueue();
     s.run("NS.inviteQueue.open()");
     expect(lines(s)).toBe("/ginvite Amy Archer|/ginvite Bob Brewer");
-    expect(s.run(String.raw`local n, bad = 0, 0 for _, f in ipairs(INVITES()) do n = n + 1 if f.template ~= "UIPanelButtonTemplate" or rawget(f, "attrs") then bad = bad + 1 end end return n .. ":" .. bad`)).toBe("26:0");
-    expect(s.run(String.raw`local t = {} for _, f in ipairs(INVITES()) do t[#t + 1] = tostring(f.inviteName()) end return table.concat(t, "|", 1, 2)`)).toBe("Amy Archer|Bob Brewer");
+    expect(s.run(String.raw`local n, bad = 0, 0 for _, f in ipairs(INVITES()) do n = n + 1 if f.template ~= "UIPanelButtonTemplate" or rawget(f, "attrs") then bad = bad + 1 end end return n .. ":" .. bad`)).toBe("15:0"); // a fixed pool of row slots (the lines that fit, plus one)
+    expect(s.run(String.raw`local t = {} for _, f in ipairs(LIVE()) do t[#t + 1] = tostring(f.inviteName()) end return table.concat(t, "|", 1, 2)`)).toBe("Amy Archer|Bob Brewer");
     // Nothing is shown or sent until the officer clicks.
     expect(s.run("return #COPIED .. #OPENED")).toBe("00");
     expect(s.run("return #SENT")).toBe("0");
@@ -303,7 +309,6 @@ describe("InviteQueue.lua", () => {
     s.run(String.raw`GuildedInvites.names[1].at = "2026-11-12T10:00:00Z"`); // she left and posted again
     expect(labels(s)).toBe("todo:Amy Archer=nil");
     // Another guild's member: handled for that post, a todo again after a newer post.
-    click(s, 1);
     say(s, "Amy Archer is already in a guild.");
     expect(labels(s)).toBe("handled:Amy Archer=inguild");
     s.run("CLOCKS = CLOCKS + 200");
@@ -367,7 +372,7 @@ describe("InviteQueue.lua", () => {
     expect(s.run("return #COPIED")).toBe("1");
     s.run("CLOCKS = CLOCKS + 60; NS.inviteQueue.refresh()");
     expect(lines(s)).toBe("/ginvite Bob Brewer|/ginvite Amy Archer");
-    click(s, 11); // the Invite again button on the invited row (after the ten to-invite rows)
+    click(s, 2); // the Invite again button on the invited row (Bob to invite, then Amy)
     expect(s.run("return COPIED[#COPIED]")).toBe("/ginvite Amy Archer");
     expect(lines(s)).toBe("/ginvite Bob Brewer"); // marked again: waiting afresh
     s.run("CLOCKS = CLOCKS + NS.inviteQueue.PENDING_SECONDS + 1; NS.inviteQueue.refresh()");
@@ -387,7 +392,7 @@ describe("InviteQueue.lua", () => {
     say(s, "Amy Archer declines your guild invitation.");
     expect(shown(s)).toContain("Amy Archer  |cff8c96a3declined|r");
     expect(lines(s)).toBe("/ginvite Bob Brewer|/ginvite Amy Archer"); // Invite again at once
-    click(s, 11);
+    click(s, 2);
     expect(s.run("return tostring(NS.inviteQueue.sections().invited[1].state)")).toBe("nil"); // a new click starts over
     say(s, "The guild invitation to Amy Archer has expired.");
     expect(s.run("local sec = NS.inviteQueue.sections() return #sec.todo .. ':' .. #sec.invited")).toBe("2:0");
@@ -425,27 +430,54 @@ describe("InviteQueue.lua", () => {
     expect(s.run("return CHAT[1]")).toContain("2 waiting for a guild invite");
   });
 
-  it("shows +N more on every section that overflows, and never grows past the screen", () => {
+  it("scrolls a 400-name list through a fixed pool of rows, with the mouse wheel, a search box and a height that fits the screen", () => {
+    // Owner report (6 Dec 2026): in a 400-member guild the window was crowded and could not show the rest of the names.
     const s = withQueue();
-    s.run(String.raw`ROSTER = {}; local t = {} for i = 1, 24 do t[i] = { name = "First" .. string.char(96 + (i % 26) + 1) .. " Last" .. string.char(96 + ((i * 7) % 26) + 1) .. i, at = "t" .. i } end GuildedInvites.names = t
-      for i = 1, 12 do DB.inviteSent = DB.inviteSent or {} DB.inviteSent[NS.inviteQueue.foldKey(t[i].name)] = CLOCKS - 70 end
-      for i = 13, 24 do DB.inviteState = DB.inviteState or {} DB.inviteState[NS.inviteQueue.foldKey(t[i].name)] = nil end
-      for i = 21, 24 do DB.inviteSent[NS.inviteQueue.foldKey(t[i].name)] = CLOCKS - 10; DB.inviteState = DB.inviteState or {}; DB.inviteState[NS.inviteQueue.foldKey(t[i].name)] = { state = "inguild", at = CLOCKS - 5 } end`);
-    s.run("NS.inviteQueue.showHandled = true; NS.inviteQueue.open()");
-    const sections = s.run(String.raw`local sec = NS.inviteQueue.sections() return #sec.todo .. ":" .. #sec.invited .. ":" .. #sec.handled`);
-    expect(sections).toBe("8:12:4");
-    // 8 to invite (under the cap of 10), 12 invited (cap 8), 4 handled: only the invited overflow here.
-    expect(shown(s)).toContain("+4 more");
-    s.run(String.raw`DB.inviteSent = {}; DB.inviteState = {}; for i = 1, 24 do DB.inviteSent[NS.inviteQueue.foldKey(GuildedInvites.names[i].name)] = nil end
-      for i = 1, 24 do GuildedInvites.names[i].at = "t" .. i end; NS.inviteQueue.refresh()`);
-    expect(s.run(String.raw`return #NS.inviteQueue.sections().todo`)).toBe("24");
-    expect(shown(s)).toContain("+14 more"); // 24 to invite, 10 shown
-    // A short screen cuts the rows (6 at least) and the window height stays on screen.
-    s.run(String.raw`UIParent = { GetHeight = function() return 400 end }; HEIGHTS = {}
-      for _, f in ipairs(FRAMES) do if rawget(f, "template") == "BasicFrameTemplateWithInset" then f.SetHeight = function(self, h) HEIGHTS[#HEIGHTS + 1] = h end end end
-      NS.inviteQueue.refresh()`);
-    expect(shown(s)).toContain("+18 more");
-    expect(s.run("return HEIGHTS[#HEIGHTS] <= 400 * 0.95 and 'fits' or HEIGHTS[#HEIGHTS]")).toBe("fits");
+    s.run(String.raw`ROSTER = {}; local t = {} for i = 1, 400 do t[i] = { name = string.format("Name%03d Last", i), at = "t" .. i } end GuildedInvites.names = t`);
+    s.run(String.raw`HEIGHTS = {}; local make = CreateFrame
+      CreateFrame = function(kind, name, parent, template)
+        local f = make(kind, name, parent, template)
+        if template == "BasicFrameTemplateWithInset" then f.SetSize = function(self, w, h) HEIGHTS[#HEIGHTS + 1] = h end end
+        if template == "UIPanelScrollFrameTemplate" then SCROLL = f; f.SetVerticalScroll = function(self, v) SCROLLED = v end end
+        if kind == "EditBox" then SEARCH = f end
+        return f
+      end`);
+    s.run("NS.inviteQueue.open()");
+    expect(s.run(String.raw`return #NS.inviteQueue.sections().todo`)).toBe("400");
+    // A fixed pool: one Invite button per slot, never one per name.
+    const slots = Number(s.run("return #INVITES()"));
+    expect(slots).toBeGreaterThan(5);
+    expect(slots).toBeLessThan(25);
+    expect(s.run("return LIVE()[1].inviteLine()")).toBe("/ginvite Name001 Last");
+    expect(shown(s)).toContain("To invite now (400)");
+    expect(shown(s)).not.toContain("more"); // no "+N more": every name can be reached
+    // The mouse wheel: down three lines a notch, never past the end, back up to the top.
+    s.run("SCROLL.scripts.OnMouseWheel(SCROLL, -1)");
+    expect(s.run("return NS.inviteQueue.offset")).toBe("3");
+    expect(s.run("return LIVE()[1].inviteLine()")).toBe("/ginvite Name003 Last"); // line 4 = the third name (line 1 is the head)
+    expect(s.run("return SCROLLED")).toBe(String(3 * 28));
+    s.run("NS.inviteQueue.scroll(1000)"); // far past the end
+    const visible = Number(s.run("return NS.inviteQueue.visibleLines()"));
+    expect(s.run("return NS.inviteQueue.offset")).toBe(String(401 - visible)); // 401 lines: the head and 400 names
+    expect(s.run(String.raw`local t = LIVE() return t[#t].inviteLine()`)).toBe("/ginvite Name400 Last");
+    // Dragging the scrollbar moves the rows too.
+    s.run("SCROLL.scripts.OnVerticalScroll(SCROLL, 28 * 100)");
+    expect(s.run("return LIVE()[1].inviteLine()")).toBe("/ginvite Name100 Last");
+    s.run("NS.inviteQueue.scroll(-1000); SCROLL.scripts.OnMouseWheel(SCROLL, 1)"); // far past the top
+    expect(s.run("return NS.inviteQueue.offset")).toBe("0");
+    // The search keeps the names that contain the text and starts at the top; clearing it brings every name back.
+    s.run(String.raw`SEARCH.GetText = function() return "name25" end; SEARCH.scripts.OnTextChanged(SEARCH)`);
+    expect(s.run(String.raw`local t = {} for _, f in ipairs(LIVE()) do t[#t + 1] = f.inviteName() end return table.concat(t, "|")`))
+      .toBe("Name250 Last|Name251 Last|Name252 Last|Name253 Last|Name254 Last|Name255 Last|Name256 Last|Name257 Last|Name258 Last|Name259 Last");
+    expect(shown(s)).toContain("10 found");
+    s.run(String.raw`SEARCH.GetText = function() return "nobody" end; SEARCH.scripts.OnTextChanged(SEARCH)`);
+    expect(shown(s)).toContain("No name matches the search.");
+    expect(s.run("return #LIVE()")).toBe("0");
+    s.run(String.raw`SEARCH.GetText = function() return "" end; SEARCH.scripts.OnTextChanged(SEARCH)`);
+    expect(s.run("return LIVE()[1].inviteLine()")).toBe("/ginvite Name001 Last");
+    // At most 560 high and never more than 85% of a short screen.
+    expect(Number(s.run("return HEIGHTS[#HEIGHTS]"))).toBeLessThanOrEqual(560);
+    expect(s.run(String.raw`UIParent = { GetHeight = function() return 400 end } return NS.inviteQueue.windowHeight() <= 400 * 0.85 and "fits" or "no"`)).toBe("fits");
   });
 
   it("says plainly that the marks stay on this computer", () => {
@@ -505,7 +537,7 @@ describe("InviteQueue.lua", () => {
 
 // 9.3.1: marks survive a slow /reload; the copy box and the list age.
 describe("InviteQueue.lua: after a slow reload", () => {
-  const click = (lua: LuaSession, index: number) => lua.run(String.raw`local f = INVITES()[${index}] f.scripts.OnClick(f)`);
+  const click = (lua: LuaSession, index: number) => lua.run(String.raw`local f = LIVE()[${index}] f.scripts.OnClick(f)`);
   it("keeps a sent invitation as waiting for 30 minutes, so a three-minute /reload cannot make an officer invite twice", () => {
     const s = withQueue();
     s.run("NS.inviteQueue.open()");
@@ -538,7 +570,7 @@ describe("InviteQueue.lua: capture of the game's reply (9.3.2)", () => {
   const kept = (s: LuaSession) => s.run(String.raw`local t = {} for _, r in ipairs(DB.inviteReplies or {}) do t[#t + 1] = r.text end return table.concat(t, ";")`);
   it("never logs online/offline lines, and never writes a diagnostic (no red chat line) for an invite reply", () => {
     const s = setup();
-    s.run(String.raw`local f = INVITES()[1] f.scripts.OnClick(f)`);
+    s.run(String.raw`local f = LIVE()[1] f.scripts.OnClick(f)`);
     fire(s, "CHAT_MSG_SYSTEM", "Assabim Lepoq has gone offline.");
     fire(s, "CHAT_MSG_SYSTEM", "|Hplayer:Rosenoire Blackrose|h[Rosenoire Blackrose]|h has come online.");
     fire(s, "CHAT_MSG_SYSTEM", "Amy Archer has gone offline."); // even the invited name
@@ -551,7 +583,7 @@ describe("InviteQueue.lua: capture of the game's reply (9.3.2)", () => {
   it("ignores unrelated system lines, and lines before a click or after ten seconds", () => {
     const s = setup();
     fire(s, "CHAT_MSG_SYSTEM", "Amy Archer is busy.");
-    s.run(String.raw`local f = INVITES()[1] f.scripts.OnClick(f)`);
+    s.run(String.raw`local f = LIVE()[1] f.scripts.OnClick(f)`);
     fire(s, "CHAT_MSG_SYSTEM", "Someone else entirely.");
     s.run("CLOCK = 200");
     fire(s, "CHAT_MSG_SYSTEM", "Amy Archer is late.");
@@ -568,12 +600,12 @@ describe("InviteQueue.lua: capture of the game's reply (9.3.2)", () => {
     for (const [g, fmt, text, , state] of outcomes) {
       const fr = setup();
       fr.run(`_G.${g} = ${JSON.stringify(fmt)}`);
-      fr.run(String.raw`local f = INVITES()[1] f.scripts.OnClick(f)`);
+      fr.run(String.raw`local f = LIVE()[1] f.scripts.OnClick(f)`);
       expect(fr.run(`return tostring(NS.inviteQueue.onSystemMessage(${JSON.stringify(text)}))`)).toBe("true");
       expect(fr.run(`return DB.inviteState["amy archer"].state`)).toBe(state);
     }
     const en = setup();
-    en.run(String.raw`local f = INVITES()[1] f.scripts.OnClick(f)`);
+    en.run(String.raw`local f = LIVE()[1] f.scripts.OnClick(f)`);
     for (const [text, state] of [["Amy Archer is ignoring you.", "ignored"], ["Amy Archer declines your guild invitation.", "declined"], ["Amy Archer has already been invited to a guild.", "already"], ["Your guild is full.", "full"]]) {
       expect(en.run(`return tostring(NS.inviteQueue.onSystemMessage(${JSON.stringify(text)}))`)).toBe("true");
       expect(en.run(`return DB.inviteState["amy archer"].state`)).toBe(state);
@@ -582,9 +614,8 @@ describe("InviteQueue.lua: capture of the game's reply (9.3.2)", () => {
   it("shows one reminder line for several waiting invites, repeats it only for new names, and Next walks through the names", () => {
     const s = setup();
     s.run(String.raw`CHAT = {}; NEXTS = {}; NS.showCopyText = function(text, title, anchor, onNext) COPIED[#COPIED + 1] = text; NEXTS[#NEXTS + 1] = onNext end`);
-    s.run(String.raw`local f = INVITES()[1] f.scripts.OnClick(f)`);
-    s.run(String.raw`local f = INVITES()[2] f.scripts.OnClick(f)`);
-    expect(s.run("return #CHAT")).toBe("1"); // two clicks, one line
+    s.run(String.raw`local f = LIVE()[1] f.scripts.OnClick(f)`);
+    expect(s.run("return #CHAT")).toBe("1"); // one line for the list, not one per click
     expect(s.run("return CHAT[1]")).toContain("invites waiting");
     expect(s.run("return type(NEXTS[1])")).toBe("function"); // other names wait: Next is offered
     s.run(String.raw`CHAT = {}; COPIED = {}; NEXTS[1]()`);

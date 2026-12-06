@@ -414,8 +414,6 @@ local STATE_TEXT = {
   notfound = "not found: check the spelling", inguild = "already in a guild", already = "already invited",
   declined = "declined", joined = "joined", ignored = "ignoring you", full = "guild is full"
 }
-local MAX_TODO, MAX_INVITED, MAX_HANDLED = 10, 8, 8
-local ROW_HEIGHT = 26
 -- (9.3.5) Age, invites sent and status in a dim tail: "4d old, 2 sent, asked to confirm". Empty when nothing is known.
 local function detailText(item)
   local parts = {}
@@ -454,23 +452,148 @@ function module.text()
 end
 
 local window
-local pools = { todo = {}, invited = {}, handled = {} }
+-- (9.5.15) One scrolling list with a fixed pool of rows, reused as the list scrolls: a 400-member guild can have hundreds of
+-- waiting names, and the old window drew 26 fixed rows with "+N more" and no way to reach the rest (owner report, 6 Dec 2026).
+local slots = {}
 module.showHandled = false
+module.filter = ""
+module.offset = 0 -- the first list line shown (0 = the top)
+local LINE = 28 -- one list line: readable spacing between the rows and their 22 px buttons
+local WHEEL_LINES = 3
+local drawing = false -- our own SetVerticalScroll is not a drag of the scrollbar
 
-local function place(region, y)
-  region:ClearAllPoints(); region:SetPoint("TOPLEFT", 18, y)
+local function lower(text) return string.lower(tostring(text or "")) end
+local function matches(item)
+  local wanted = module.filter
+  if type(wanted) ~= "string" or wanted == "" then return true end
+  return string.find(lower(item.name), lower(wanted), 1, true) ~= nil
 end
+
+-- What the list shows, one entry per line: section heads, rows, the handled toggle and short notes. The search keeps only
+-- the rows whose name contains it; the section counts stay the full counts.
+function module.entries(sections)
+  local out = {}
+  local function add(entry) out[#out + 1] = entry end
+  local function rows(group, list)
+    local n = 0
+    for _, item in ipairs(list) do
+      if matches(item) then add({ kind = "row", group = group, item = item }); n = n + 1 end
+    end
+    return n
+  end
+  local nothing = L("No name matches the search.")
+  add({ kind = "head", text = string.format(L("To invite now (%d)"), #sections.todo) })
+  if #sections.todo == 0 then add({ kind = "note", text = L("Nobody to invite right now.") })
+  elseif rows("todo", sections.todo) == 0 then add({ kind = "note", text = nothing }) end
+  if #sections.invited > 0 then
+    add({ kind = "head", dim = true, text = string.format(L("Invited, waiting for them to accept (%d)"), #sections.invited) })
+    if rows("invited", sections.invited) == 0 then add({ kind = "note", text = nothing }) end
+  end
+  if #sections.handled > 0 then
+    add({ kind = "toggle", text = string.format(L(module.showHandled and "Hide handled (%d)" or "Show handled (%d)"), #sections.handled) })
+    if module.showHandled and rows("handled", sections.handled) == 0 then add({ kind = "note", text = nothing }) end
+  end
+  return out
+end
+
+local function screenHeight()
+  local screen = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+  if type(screen) ~= "number" or screen < 300 then screen = 768 end
+  return screen
+end
+-- The window's height: at most 560, and never more than 85% of the screen, so it always fits.
+function module.windowHeight()
+  return math.floor(math.min(560, screenHeight() * 0.85))
+end
+local TOP, BOTTOM = 92, 56 -- the list sits between the search box and the help lines
+function module.visibleLines(height)
+  return math.max(4, math.floor(((height or module.windowHeight()) - TOP - BOTTOM) / LINE))
+end
+
+local function clampOffset(total)
+  local most = math.max(0, total - (window and window.visible or module.visibleLines()))
+  local offset = math.floor(tonumber(module.offset) or 0)
+  module.offset = math.max(0, math.min(most, offset))
+  return module.offset
+end
+
+local function rowNote(item, group)
+  if group ~= "invited" then return rowText(item) end
+  local note
+  if item.state == "declined" then note = L("declined")
+  elseif item.copied then note = string.format(L("copied %s, waiting"), agoText(item.sent or 0))
+  else note = string.format(L("invited %s"), agoText(item.sent or 0)) end
+  return item.name .. "  |cff8c96a3" .. note .. "|r" .. detailText(item)
+end
+
+-- Draws the lines from module.offset into the row pool. Every slot is placed at its line inside the scroll child, so the
+-- scroll frame clips what is out of view and its scrollbar matches the whole list.
+local function drawLines(entries)
+  local total = #entries
+  local first = clampOffset(total)
+  if window.child and window.child.SetHeight then window.child:SetHeight(math.max(LINE, total * LINE)) end
+  for i, slot in ipairs(slots) do
+    local index = first + i
+    local entry = entries[index]
+    local y = -(index - 1) * LINE
+    slot.item, slot.entry = nil, entry
+    slot.label:ClearAllPoints(); slot.label:SetPoint("TOPLEFT", window.child, "TOPLEFT", 6, y - 6)
+    slot.button:Hide(); slot.button.setInvite(nil); slot.remove:Hide(); slot.toggle:Hide()
+    if slot.highlight then slot.highlight:Hide() end
+    if not entry then
+      slot.label:SetText(""); slot.label:Hide()
+    elseif entry.kind == "head" or entry.kind == "note" then
+      slot.label:SetText(entry.text); slot.label:Show()
+      if entry.kind == "head" and not entry.dim then slot.label:SetTextColor(1, 0.82, 0)
+      else slot.label:SetTextColor(0.65, 0.7, 0.76) end
+    elseif entry.kind == "toggle" then
+      slot.label:SetText(""); slot.label:Hide()
+      slot.toggle:ClearAllPoints(); slot.toggle:SetPoint("TOPLEFT", window.child, "TOPLEFT", 2, y - 3)
+      slot.toggle:SetText(entry.text); slot.toggle:Show()
+    else
+      local item, group = entry.item, entry.group
+      slot.item = item
+      slot.label:SetText(rowNote(item, group)); slot.label:Show()
+      if group == "todo" then slot.label:SetTextColor(1, 1, 1) else slot.label:SetTextColor(0.65, 0.7, 0.76) end
+      local function at(region, x) region:ClearAllPoints(); region:SetPoint("TOPLEFT", window.child, "TOPLEFT", x, y - 3) end
+      -- (9.3.5) A small Remove sits beside every row that is not handled: the bot closes the request.
+      if group == "invited" and not item.again then
+        at(slot.remove, 334); slot.remove:Show()
+      elseif group ~= "handled" and item.state ~= "notfound" then
+        at(slot.button, 248); slot.button:SetText(L(group == "invited" and "Invite again" or "Invite"))
+        slot.button.setInvite(item.name); slot.button:Show()
+        at(slot.remove, 334); slot.remove:Show()
+      elseif group ~= "handled" then
+        at(slot.remove, 334); slot.remove:Show()
+      end
+      if slot.highlight and group == "todo" and module.selected and key(item.name) == module.selected then
+        slot.highlight:ClearAllPoints(); slot.highlight:SetPoint("TOPLEFT", window.child, "TOPLEFT", 0, y - 1); slot.highlight:Show()
+      end
+    end
+  end
+  if window.scroll and window.scroll.SetVerticalScroll then
+    drawing = true
+    pcall(window.scroll.SetVerticalScroll, window.scroll, first * LINE)
+    drawing = false
+  end
+  if window.count then
+    local rows = 0
+    for _, entry in ipairs(entries) do if entry.kind == "row" then rows = rows + 1 end end
+    local searching = type(module.filter) == "string" and module.filter ~= ""
+    window.count:SetText(searching and string.format(L("%d found"), rows) or "")
+  end
+end
+
 -- The window shows only what needs action: "To invite now (N)" first, then the dimmer pending invitations, then a
--- small toggle for the handled names. The first name still to invite is highlighted and named in the header.
+-- small toggle for the handled names. The first name still to invite is highlighted.
 local function refreshNow()
   if not window then return end
   local sections, err = module.sections()
   if not sections then window.status:SetText(tostring(err)); return end
-  local todo, invited, handled = sections.todo, sections.invited, sections.handled
+  local todo = sections.todo
   local first
   for _, item in ipairs(todo) do if item.state ~= "notfound" then first = item; break end end
   module.selected = first and key(first.name) or nil
-  -- No row is highlighted and no copy box is shown until Invite is clicked, so the line says what to do, in order.
   do
     local fetched = type(_G.GuildedInvites) == "table" and _G.GuildedInvites.fetchedAt
     local whenText = ns.util and ns.util.whenText
@@ -483,95 +606,37 @@ local function refreshNow()
   -- (9.4) Officers only: a waiting name on the do-not-invite list is named in red above the rows.
   if #flagged > 0 then hintText = "|cffff4040" .. L("On the do-not-invite list") .. ": " .. table.concat(flagged, ", ", 1, math.min(#flagged, 3)) .. "|r" .. string.char(10) .. hintText end
   window.status:SetText(hintText)
-  local y = -70
-  -- The window never grows past the screen: the rows that fit are shared out todo first, then invited, then handled.
-  local screen = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-  if type(screen) ~= "number" or screen < 300 then screen = 768 end
-  local budget = math.max(6, math.floor((screen * 0.9 - 230) / ROW_HEIGHT))
-  local limits = {}
-  limits.todo = math.min(MAX_TODO, budget); budget = budget - math.min(#todo, limits.todo)
-  limits.invited = math.min(MAX_INVITED, math.max(budget, 0)); budget = budget - math.min(#invited, limits.invited)
-  limits.handled = module.showHandled and math.min(MAX_HANDLED, math.max(budget, 0)) or 0
-  local function fill(group, list, max, show)
-    local pool = pools[group]
-    for i = 1, #pool do
-      local row, item = pool[i], list[i]
-      if item and i <= max and show then
-        place(row.label, y - 4); row.label:Show()
-        row.item = item
-        if group == "invited" then
-          local note
-          if item.state == "declined" then note = L("declined")
-          elseif item.copied then note = string.format(L("copied %s, waiting"), agoText(item.sent or 0))
-          else note = string.format(L("invited %s"), agoText(item.sent or 0)) end
-          row.label:SetText(item.name .. "  |cff8c96a3" .. note .. "|r" .. detailText(item))
-        else
-          row.label:SetText(rowText(item))
-        end
-        if group == "invited" or group == "handled" then row.label:SetTextColor(0.65, 0.7, 0.76) else row.label:SetTextColor(1, 1, 1) end
-        -- (9.3.5) A small Remove sits beside every row that is not handled: the bot closes the request.
-        if group == "invited" and not item.again then
-          row.button:Hide(); row.button.setInvite(nil)
-          row.remove:ClearAllPoints(); row.remove:SetPoint("TOPLEFT", 355, y); row.remove:Show()
-        elseif group ~= "handled" and item.state ~= "notfound" then
-          row.button:ClearAllPoints(); row.button:SetPoint("TOPLEFT", 270, y); row.button:Show(); row.button.setInvite(item.name)
-          row.remove:ClearAllPoints(); row.remove:SetPoint("TOPLEFT", 355, y); row.remove:Show()
-        elseif group ~= "handled" then
-          row.button:Hide(); row.button.setInvite(nil)
-          row.remove:ClearAllPoints(); row.remove:SetPoint("TOPLEFT", 355, y); row.remove:Show()
-        else
-          row.button:Hide(); row.button.setInvite(nil); row.remove:Hide()
-        end
-        if row.highlight then
-          if group == "todo" and first and item == first then
-            row.highlight:ClearAllPoints(); row.highlight:SetPoint("TOPLEFT", 12, y + 2); row.highlight:Show()
-          else row.highlight:Hide() end
-        end
-        y = y - ROW_HEIGHT
-      else
-        row.item = nil; row.label:Hide(); row.button:Hide(); row.button.setInvite(nil); row.remove:Hide()
-        if row.highlight then row.highlight:Hide() end
-      end
-    end
-  end
-  -- To invite now
-  place(window.todoHead, y); window.todoHead:SetText(string.format(L("To invite now (%d)"), #todo)); y = y - 22
-  if #todo == 0 then
-    place(window.empty, y); window.empty:SetText(L("Nobody to invite right now.")); y = y - 24
-  else window.empty:SetText("") end
-  fill("todo", todo, limits.todo, true)
-  place(window.todoMore, y); window.todoMore:SetText(#todo > limits.todo and string.format(L("+%d more"), #todo - limits.todo) or "")
-  if #todo > limits.todo then y = y - 18 end
-  -- Invited, waiting for them to accept
-  if #invited > 0 then
-    y = y - 8
-    place(window.invitedHead, y); window.invitedHead:SetText(string.format(L("Invited, waiting for them to accept (%d)"), #invited)); y = y - 22
-  else window.invitedHead:SetText("") end
-  fill("invited", invited, limits.invited, true)
-  place(window.invitedMore, y); window.invitedMore:SetText(#invited > limits.invited and string.format(L("+%d more"), #invited - limits.invited) or "")
-  if #invited > limits.invited then y = y - 18 end
-  -- Handled: already in another guild, or declined
-  if #handled > 0 then
-    y = y - 8
-    window.handledToggle:ClearAllPoints(); window.handledToggle:SetPoint("TOPLEFT", 14, y)
-    window.handledToggle:SetText(string.format(L(module.showHandled and "Hide handled (%d)" or "Show handled (%d)"), #handled))
-    window.handledToggle:Show(); y = y - 28
-  else window.handledToggle:Hide() end
-  fill("handled", handled, limits.handled, module.showHandled and #handled > 0)
-  place(window.handledMore, y); window.handledMore:SetText(module.showHandled and #handled > limits.handled and string.format(L("+%d more"), #handled - limits.handled) or "")
-  if module.showHandled and #handled > limits.handled then y = y - 18 end
   -- The marks are per officer: say so plainly (nothing is shared between officers' computers).
-  place(window.help, y - 6); window.help:SetText(L("Marks stay on this computer: another officer may invite the same names.")); y = y - 24
-  -- When the companion last wrote the list: inside the window, under the help line, wherever that ends up.
-  place(window.listAge, y)
-  if window.listAge:GetText() ~= "" then y = y - 18 end
-  if window.SetHeight then window:SetHeight(math.min(screen * 0.95, math.max(160, -y + 24))) end
+  window.help:SetText(L("Marks stay on this computer: another officer may invite the same names."))
+  window.sections = sections
+  window.entries = module.entries(sections)
+  drawLines(window.entries)
+end
+-- Scrolling and searching redraw from the sections the last refresh read: no rebuild of the whole list per wheel notch.
+local function redraw()
+  if not window then return end
+  if not window.sections then refreshNow(); return end
+  window.entries = module.entries(window.sections)
+  drawLines(window.entries)
 end
 
 -- Rows and labels change together, out of combat (kept from the secure-button days; plain buttons would allow more).
 function module.refresh()
   if not window then return end
   if ns.util and ns.util.afterCombat then ns.util.afterCombat("inviteQueue.refresh", refreshNow, true) else refreshNow() end
+end
+
+-- Scrolls by whole lines (the mouse wheel: 3 lines a notch, up is a positive delta) and redraws the rows.
+function module.scroll(lines)
+  if not window then return end
+  module.offset = (tonumber(module.offset) or 0) + (tonumber(lines) or 0)
+  redraw()
+end
+-- The search box: rows whose name contains the text; a new search starts at the top.
+function module.search(text)
+  module.filter = type(text) == "string" and text or ""
+  module.offset = 0
+  redraw()
 end
 
 local build
@@ -585,34 +650,71 @@ end
 function build()
   if window then window:Show(); module.refresh(); return end
   local f = CreateFrame("Frame", "GuildedInviteQueuePanel", UIParent, "BasicFrameTemplateWithInset")
-  window = f; f:SetSize(420, 420); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+  local height = module.windowHeight()
+  window = f; f:SetSize(440, height); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   if f.TitleText then f.TitleText:SetText(L("To invite")) end
   if UISpecialFrames then table.insert(UISpecialFrames, "GuildedInviteQueuePanel") end
-  local function text(y, font)
+  local function text(font)
     local t = f:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
-    t:SetPoint("TOPLEFT", 18, y); t:SetWidth(380); t:SetJustifyH("LEFT"); return t
+    t:SetWidth(400); t:SetJustifyH("LEFT"); return t
   end
-  f.status = text(-30)
+  f.status = text(); f.status:SetPoint("TOPLEFT", 18, -30)
+  -- Search: the list keeps only the names that contain the text.
+  local search = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+  search:SetSize(180, 20); search:SetPoint("TOPLEFT", 24, -64); search:SetAutoFocus(false)
+  if search.SetMaxLetters then search:SetMaxLetters(48) end
+  local placeholder = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  placeholder:SetPoint("LEFT", search, "LEFT", 4, 0); placeholder:SetText(L("Search names"))
+  search:SetScript("OnTextChanged", function(self)
+    local typed = self.GetText and self:GetText() or ""
+    if type(typed) ~= "string" then typed = "" end
+    if typed == "" then placeholder:Show() else placeholder:Hide() end
+    module.search(typed)
+  end)
+  search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  f.search, f.placeholder = search, placeholder
+  f.count = text("GameFontDisableSmall"); f.count:SetWidth(180); f.count:SetPoint("LEFT", search, "RIGHT", 12, 0)
+  -- The list: a scroll frame whose child is as tall as the whole list; a fixed pool of rows is placed at the lines in view.
+  local scroll = CreateFrame("ScrollFrame", "GuildedInviteQueueScroll", f, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 12, -TOP); scroll:SetPoint("BOTTOMRIGHT", -32, BOTTOM)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(396, LINE); scroll:SetScrollChild(child)
+  f.scroll, f.child = scroll, child
+  f.visible = module.visibleLines(height)
+  if scroll.EnableMouseWheel then scroll:EnableMouseWheel(true) end
+  scroll:SetScript("OnMouseWheel", function(_, delta) module.scroll(-(tonumber(delta) or 0) * WHEEL_LINES) end)
+  -- Dragging the scrollbar: the rows follow it, whole lines at a time.
+  scroll:SetScript("OnVerticalScroll", function(self, value)
+    local at = tonumber(value)
+    if drawing or not at then return end
+    local line = math.floor(at / LINE + 0.5)
+    if line ~= module.offset then module.offset = line; redraw() end
+    local bar = rawget(self, "ScrollBar") or self.ScrollBar
+    if type(bar) == "table" and type(bar.SetValue) == "function" then pcall(bar.SetValue, bar, at) end
+  end)
+  -- The game recomputes the range a frame after the list's height changes: keep the rows' place, do not jump.
+  if scroll.HookScript then
+    pcall(scroll.HookScript, scroll, "OnScrollRangeChanged", function(self)
+      drawing = true
+      pcall(self.SetVerticalScroll, self, (tonumber(module.offset) or 0) * LINE)
+      drawing = false
+    end)
+  end
+  f.help = text("GameFontDisableSmall"); f.help:SetPoint("BOTTOMLEFT", 18, 34)
   -- When the companion last wrote the waiting names, so an old list is not mistaken for a complete one.
-  f.listAge = text(-92, "GameFontDisableSmall") -- placed under the help line by refreshNow
-  f.todoHead = text(-70, "GameFontNormal")
-  f.empty = text(-92)
-  f.todoMore = text(-92)
-  f.invitedHead = text(-92, "GameFontDisableSmall")
-  f.invitedMore = text(-92)
-  f.handledMore = text(-92)
-  f.help = text(-92, "GameFontDisableSmall")
-  f.handledToggle = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  f.handledToggle:SetSize(190, 22)
-  f.handledToggle:SetScript("OnClick", function() module.showHandled = not module.showHandled; refreshNow() end)
-  local function makeRow(group, index, buttonText)
-    local highlight = f:CreateTexture(nil, "BACKGROUND")
+  f.listAge = text("GameFontDisableSmall"); f.listAge:SetPoint("BOTTOMLEFT", 18, 16)
+  local function toggleHandled() module.showHandled = not module.showHandled; redraw() end
+  -- One more slot than the lines in view, so a half-scrolled line is never empty.
+  for index = 1, f.visible + 1 do
+    local highlight = child:CreateTexture(nil, "BACKGROUND")
     if highlight.SetColorTexture then highlight:SetColorTexture(1, 0.82, 0, 0.18) end
-    highlight:SetSize(396, 24); highlight:Hide()
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 18, -92); label:SetWidth(250); label:SetJustifyH("LEFT")
-    local button = ns.util.inviteButton(f, "guild", buttonText, 82, 22, function(name, shown, line, direct)
+    highlight:SetSize(392, LINE - 2); highlight:Hide()
+    local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetWidth(238); label:SetJustifyH("LEFT"); if label.SetWordWrap then label:SetWordWrap(false) end
+    local slot = { label = label, highlight = highlight }
+    local button = ns.util.inviteButton(child, "guild", L("Invite"), 82, 22, function(name, shown, line, direct)
       -- (9.5.1) direct: the game took the invite from the click itself, so there is no line to copy; its own answer
       -- (invited, already in a guild, unknown name) arrives in chat and is read as before.
       if direct then
@@ -625,19 +727,16 @@ function build()
     end)
     button.quiet = true -- one chat reminder for the whole list (module.hint), not a line per click
     button.copyNext = function(name) return module.nextCallback(name) end
-    button:SetPoint("TOPLEFT", 270, -92)
     button.copyAnchor = function() return window end -- the copy box opens below this window, not on top of the rows
-    local remove = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    remove:SetSize(62, 22); remove:SetText(L("Remove")); remove:SetPoint("TOPLEFT", 355, -92); remove:Hide()
-    remove:SetScript("OnClick", function()
-      local item = pools[group][index] and pools[group][index].item
-      if item then module.remove(item.name) end
-    end)
-    pools[group][index] = { label = label, button = button, remove = remove, highlight = highlight }
+    button:Hide()
+    local remove = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+    remove:SetSize(62, 22); remove:SetText(L("Remove")); remove:Hide()
+    remove:SetScript("OnClick", function() if slot.item then module.remove(slot.item.name) end end)
+    local toggle = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+    toggle:SetSize(190, 22); toggle:SetScript("OnClick", toggleHandled); toggle:Hide()
+    slot.button, slot.remove, slot.toggle = button, remove, toggle
+    slots[index] = slot
   end
-  for i = 1, MAX_TODO do makeRow("todo", i, L("Invite")) end
-  for i = 1, MAX_INVITED do makeRow("invited", i, L("Invite again")) end
-  for i = 1, MAX_HANDLED do makeRow("handled", i, L("Invite")) end
   f:SetScript("OnShow", function() module.refresh() end)
   -- A light ticker while the window is shown (OnUpdate does not run on a hidden frame): an invitation moves from "invited" to
   -- "to invite now" when it expires, without a click or a game message.

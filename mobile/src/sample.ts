@@ -1,4 +1,13 @@
 import type { Feed } from "./feed";
+import type { Lang } from "./i18n";
+
+const TEAM_NAMES_FR: Record<string, string> = { Thursday: "Jeudi", Sunday: "Dimanche" };
+
+/** A sample payload with its made-up raid team names in the app's language (UX audit 6 Dec, finding 15). */
+export function localSample<T>(body: T, lang: Lang): T {
+  if (lang !== "fr") return body;
+  return JSON.parse(JSON.stringify(body).replace(/"(Thursday|Sunday)"/g, (_, name: string) => `"${TEAM_NAMES_FR[name]}"`)) as T;
+}
 // Fictional guild used by "Look at a sample guild". It is not a Discord account and it
 // never leaves the phone. The same parsers that read the live API read this payload.
 

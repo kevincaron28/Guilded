@@ -8,7 +8,7 @@ import { t, type Lang } from "./i18n";
 import { PushSetupError, pushToken, syncRaidReminders, type ReminderSync } from "./notify";
 import { offersReminders, planReminders, soonRaids } from "./reminders";
 import { parseSignupAnswer, parseSignups, signable, type Choice, type MySignup, type RaidRoleName } from "./signups";
-import { sampleHubBody, sampleManageBody, sampleStandingsBody } from "./sample";
+import { localSample, sampleHubBody, sampleManageBody, sampleStandingsBody } from "./sample";
 import { phoneLang } from "./phoneLang";
 import { clearSession, onSessionCleared, readLang, readOrigin, readReminderOffered, readReminders, readSession, renewSession, saveLang, saveReminderOffered, saveReminders, type Session } from "./storage";
 
@@ -43,8 +43,9 @@ export async function readGuildSnapshot(guildDiscordId: string, now = Date.now()
   return { hub: hub?.data ?? null, manage: manage?.data ?? null, standings: standings?.data ?? null, errors: {}, savedAt: Math.max(...saved.map((entry) => entry.savedAt)), stale: true };
 }
 
-export function sampleSnapshot(): Snapshot {
-  return { hub: parseHub(sampleHubBody), manage: parseManage(sampleManageBody), standings: parseStandings(sampleStandingsBody), errors: {} };
+/** The sample guild, its made-up raid team names in the app's language (UX audit 6 Dec, finding 15). */
+export function sampleSnapshot(lang: Lang = "en"): Snapshot {
+  return { hub: parseHub(localSample(sampleHubBody, lang)), manage: parseManage(localSample(sampleManageBody, lang)), standings: parseStandings(localSample(sampleStandingsBody, lang)), errors: {} };
 }
 
 export function useGuild(defaultOrigin: string) {
@@ -221,7 +222,9 @@ export function useGuild(defaultOrigin: string) {
     setReminderSync(null);
     setRemindersOn(true);
   };
-  const startPreview = () => { setPreview(true); setSnapshot(sampleSnapshot()); };
+  const startPreview = () => { setPreview(true); setSnapshot(sampleSnapshot(lang)); };
+  // A language change in the sample redraws it with that language's team names.
+  useEffect(() => { if (preview) setSnapshot(sampleSnapshot(lang)); }, [lang, preview]);
   const togglePush = async () => {
     if (!session || session.personal || preview || pushBusy) return;
     setPushBusy(true); setPushNotice(null); setPushNeedsSettings(false);

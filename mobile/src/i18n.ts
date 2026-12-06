@@ -42,7 +42,7 @@ const copy = {
   noRank: { en: "No guild rank recorded yet", fr: "Aucun rang de guilde enregistré" },
   level: { en: "Level", fr: "Niveau" },
   otherServer: { en: "Other server", fr: "Autre serveur" },
-  battleNet: { en: "Battle.net", fr: "Battle.net" },
+  battleNet: { en: "Battle.net", fr: "Compte Battle.net" },
   reservesIntro: { en: "Soft reserves are kept in the game addon: your raid leader opens the list with /guilded reserve. While it is open you can ask for a reserve here, in Discord or in game.", fr: "Les soft reserves sont gardées dans l'addon : ton responsable de raid ouvre la liste avec /guilded reserve. Tant qu'elle est ouverte, tu peux demander une réserve ici, sur Discord ou en jeu." },
   reserveItem: { en: "Item name or Wowhead link", fr: "Nom de l'objet ou lien Wowhead" },
   reserveSend: { en: "Reserve", fr: "Réserver" },

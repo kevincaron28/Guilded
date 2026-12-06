@@ -93,3 +93,40 @@ If the owner prefers something with no card rules at all, C is the cheap first s
 2. **Tab bar** (finding 11): replace Alerts with Play and move Alerts into Me as Notifications? Yes / keep five tabs as today.
 3. **Community points for the daily streak**: on (a small fixed amount per 7-day streak) or off.
 4. **Member list** (missing feature 1): build it next (it shows every member's last seen to signed-in guildmates only).
+
+## Roadmap phone items (owner, 6 December night: "make sure all roadmap items are completed")
+
+The phone items of `docs/plans/AUDIT_2026-12-03_MOBILE.md`, one small PR each, with tests. All app parts are JavaScript only
+(they reach 0.8.0 phones with an over-the-air update, owner's OK); none bumps the version.
+
+| Item | State |
+|---|---|
+| Home "today" card (tonight's raid and my answer, next reset, open help calls) | #1437, at the top of Guild > Raids (the Guild tab opens there since #1433); the help line opens the Map. No bot change. |
+| Raid recap after the night (kills, attendance, loot) | #1438: new member route `GET /api/v1/me/raid-recap` (bot deploy + Worker redeploy), "Last raid" card for 48 h. The per-night EP/GP change is not in it (needs the EP ledger; later). |
+| Weekly reset and raid unlock countdowns | #1435: "This week" card on the News tab, no sign-in; Tuesday 15:00 UTC (Europe-zone phones: Wednesday 04:00 UTC) and the raid unlock from `raids.json`. |
+| Add a raid to the phone calendar | #1436: "Add to calendar" on every raid, a filled-in Google Calendar event link; no native module, no calendar permission. |
+| Supporter removes ads | #1434: new member route `GET /api/v1/me/supporter` (the #1376 mark, active and until when only), the banner hides while it lasts. Never a close X. Bot deploy + Worker redeploy. |
+| French by default on French phones | Already on main: `mobile/src/phoneLang.ts`, `readLang` falls back to the phone's language. |
+| Pin one eas-cli version | Already on main: `eas-cli@27.11.0` in `package.json` scripts, `mobile-store-build.yml` and `mobile-update.yml`. |
+| Android assetlinks | **Needs Kevin.** `scripts/mobile-associations.mjs` writes `/.well-known/assetlinks.json` for `top.kcaron.guilded` at site build time, but only from `MOBILE_ANDROID_SHA256_FINGERPRINTS`, which is not in the repo (it must not be guessed). Steps: Play Console > Guilded > Test and release > App integrity > App signing: copy the **app signing key** SHA-256 (and the upload key's, if direct APK installs should verify too); set them comma-separated as `MOBILE_ANDROID_SHA256_FINGERPRINTS` in the website build's environment; rebuild the site; check `https://guildedwow.com/.well-known/assetlinks.json`. |
+| Signed over-the-air updates | **Needs Kevin.** Expo's end-to-end code signing for EAS Update needs a paid EAS plan (Production or Enterprise), a code-signing certificate and key (private key kept outside the repo, certificate in `mobile/` with `updates.codeSigningCertificate` and `codeSigningMetadata` in `app.json`), and a **new store build**: phones only check signatures from the build that carries the certificate. Decide the plan first; then the code side is a small PR plus the store build. |
+| Two guilds and switching | **Not built; design below.** |
+
+### Two guilds and switching (design, not built)
+
+Today the app keeps one `Session` (`mobile/src/storage.ts`, key `guilded.mobile.session`): one companion credential issued
+for one server at sign-in, and every route is called with that server's id. Switching therefore touches more than a picker:
+
+1. **Storage**: a list of sessions (one per server, each with its own credential) plus the current one; `clearSession` signs
+   out of the current server only; a one-time move of the old single key into the list.
+2. **Sign-in**: "Add a server" runs the same Discord sign-in and appends a session; the server picker on the website already
+   lists the member's servers.
+3. **Pushes and reminders**: the device is registered per server (`device()` takes the server id), so each session registers
+   and unregisters on its own; raid reminders are scheduled per server and tagged, so a switch does not cancel the other
+   server's reminders; a tapped push names its server and switches to it first.
+4. **Caches**: cached guild data keyed by server id (most keys already include the origin; add the server).
+5. **UI**: the guild name in the Guild header becomes a switcher (two or more sessions only), with Add a server and Sign out
+   of this server.
+
+About two to three days with tests and a phone check of pushes. It changes stored data on the phone and push registration, so
+it should be its own PR, tried on a real phone before an over-the-air update.

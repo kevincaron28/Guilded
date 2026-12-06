@@ -704,7 +704,7 @@ export function createEngine(initialConfig, hooks = {}) {
       state.device = summary;
       // (9.1.3) The bot's receipts for the runs this upload carried go to the addon, which marks them synced at the next load.
       // (2 December 2026) The duel challenge goes to the addon too, so the duels it records next carry the proof the bot asks for.
-      // (9.5.15) The public score of an unsigned PC goes to Guilded Dungeons' Accepted.lua (asked for only when that addon is installed).
+      // (9.6.0) The public score of an unsigned PC goes to Guilded Dungeons' Accepted.lua (asked for only when that addon is installed).
       const hasScore = body && Object.hasOwn(body, "publicScore");
       if ((summary?.status === "synced" || body.runReceipts || body.duelChallenge || hasScore) && (body.runReceipts || body.reported || body.duelChallenge || hasScore)) {
         try { await fileLock(() => writeDeviceReceipts(current, { ...(body.runReceipts ?? {}), reported: body.reported, duelChallenge: body.duelChallenge, ...(hasScore ? { publicScore: body.publicScore } : {}) }, controller.signal)); heartbeat.wrote(); }

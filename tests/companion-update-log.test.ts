@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// These tests cover the unsigned path (unsigned feeds, GitHub checksums) that companions built before 9.5.15 take, so the build
-// switch is off here; tests/companion-release-signature.test.ts covers the 9.5.15 build, which requires signatures.
+// These tests cover the unsigned path (unsigned feeds, GitHub checksums) that companions built before 9.6.0 take, so the build
+// switch is off here; tests/companion-release-signature.test.ts covers the 9.6.0 build, which requires signatures.
 const releaseKeys = createRequire(import.meta.url)("../companion-app/release-keys.cjs") as { REQUIRE_RELEASE_SIGNATURE: boolean };
 beforeAll(() => { releaseKeys.REQUIRE_RELEASE_SIGNATURE = false; });
 afterAll(() => { releaseKeys.REQUIRE_RELEASE_SIGNATURE = true; });

@@ -3,7 +3,7 @@ import { DEVICE_PROOF_NOTE, handleDeviceUpload, ingestOwnDeviceRuns, mergeRunRec
 import { agrees, PublicUploadError, type PublicRunStore, type RunSummary, type StoredRun } from "../src/services/public-runs.js";
 import { NO_PREV, issueChallenge } from "../src/services/run-challenge.js";
 
-// (9.5.15) A PC with Guilded Dungeons alone and the zero-setup companion (no Discord sign-in): its own runs reach the public boards
+// (9.6.0) A PC with Guilded Dungeons alone and the zero-setup companion (no Discord sign-in): its own runs reach the public boards
 // as a signed personal companion's do, after the device's proof, and the bot answers its public score.
 
 const NOW = new Date("2026-12-05T20:00:00Z");

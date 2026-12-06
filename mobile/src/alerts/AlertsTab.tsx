@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Linking, Pressable, Switch, Text, View } from "react-native";
 import { t, type CopyKey } from "../i18n";
 import { SignInAgain } from "../guild/SignInAgain";
@@ -23,7 +24,37 @@ export function AlertsTab({ guild, onSignIn }: { guild: GuildState; onSignIn: ()
     <SignInAgain guild={guild} onDone={onSignIn} />
   </Screen>;
   if (!guild.hasGuild) return <Screen><SignInCard lang={lang} onSignIn={onSignIn} /></Screen>;
+  return <AlertsBody guild={guild} />;
+}
+
+/**
+ * UX audit 6 Dec (finding 10): one decision first. "Turn on alerts" switches push on (and the on-device reminders, its
+ * fallback); the reminder card and the push switches sit under "Choose which", open by default only once something is on.
+ */
+function AlertsBody({ guild }: { guild: GuildState }) {
+  const { lang } = guild;
+  const canPush = !guild.preview && Boolean(guild.session) && !guild.session?.personal;
+  const allOn = guild.remindersOn && (guild.remoteOn || !canPush);
+  const [open, setOpen] = useState<boolean | null>(null);
+  const showDetails = open ?? (guild.remindersOn || guild.remoteOn);
+  const turnOn = () => {
+    if (!guild.remindersOn) guild.setRemindersOn(true);
+    if (canPush && !guild.remoteOn) void guild.togglePush();
+  };
   return <Screen onRefresh={guild.refresh}>
+    <Card>
+      <Text style={common.heroTitle}>{t(lang, "alertsOneTitle")}</Text>
+      {allOn ? <Text style={[common.body, { color: colors.green }]}>✓ {t(lang, "alertsOn")}</Text> : <>
+        <Text style={common.muted}>{t(lang, "alertsOneBody")}</Text>
+        <Pressable onPress={turnOn} disabled={guild.pushBusy} accessibilityRole="button" accessibilityState={{ disabled: guild.pushBusy }} style={common.primary}>
+          <Text style={common.primaryText}>{t(lang, "alertsTurnOn")}</Text>
+        </Pressable>
+      </>}
+    </Card>
+    <Pressable onPress={() => setOpen(!showDetails)} accessibilityRole="button" accessibilityState={{ expanded: showDetails }} style={[common.textButton, { flexDirection: "row", alignItems: "center", justifyContent: "space-between", alignSelf: "stretch", marginTop: 12 }]}>
+      <Text style={common.textButtonLabel}>{t(lang, "alertsChoose")}</Text><Text style={common.textButtonLabel}>{showDetails ? "−" : "+"}</Text>
+    </Pressable>
+    {showDetails ? <>
     <Alerts lang={lang} preview={guild.preview} remindersOn={guild.remindersOn} remoteOn={guild.remoteOn} setRemindersOn={guild.setRemindersOn}
       planned={guild.planned} imminent={guild.imminent} sync={guild.reminderSync} />
     <Card>
@@ -45,5 +76,6 @@ export function AlertsTab({ guild, onSignIn }: { guild: GuildState; onSignIn: ()
         <Text style={common.secondaryText}>{t(lang, "openSettings")}</Text>
       </Pressable> : null}
     </Card>
+    </> : null}
   </Screen>;
 }

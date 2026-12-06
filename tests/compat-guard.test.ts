@@ -105,8 +105,8 @@ function walk(schema: ZodType, path: string, out: Limits): void {
 }
 
 const byteLimit = (name: string): Rule => {
-  const found = new RegExp(`const ${name} = ([0-9_]+);`).exec(readFileSync(new URL("../src/companion-api.ts", import.meta.url), "utf8"));
-  if (!found) throw new Error(`${name} is no longer a constant in src/companion-api.ts: point this guard at its new place.`);
+  const found = new RegExp(`const ${name} = ([0-9_]+);`).exec(readFileSync(new URL("../src/companion-api-guard.ts", import.meta.url), "utf8"));
+  if (!found) throw new Error(`${name} is no longer a constant in src/companion-api-guard.ts: point this guard at its new place.`);
   return { type: "bytes", max: Number(found[1]!.replace(/_/g, "")) };
 };
 

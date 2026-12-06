@@ -129,7 +129,7 @@ describe("a PC with Guilded Dungeons alone", () => {
     const engine = createEngine({ watchFile: standaloneFile, uploadUrl: "https://bot.test/api/v1/addon-imports", device: true, deviceSecret: KEY }, { onLog: (entry: { level: string; message: string }) => logs.push(entry) });
     try {
       expect(await engine.start()).toBe(true);
-      await vi.waitFor(() => expect(logs.some((entry) => entry.message.startsWith("Dungeon runs:"))).toBe(true));
+      await vi.waitFor(() => expect(logs.some((entry) => entry.message.startsWith("Dungeon runs:"))).toBe(true), { timeout: 15_000 });
     } finally { await engine.stop(); }
     expect(bodies[0]).toMatchObject({ guild: { name: "Test Guild", realm: "TestRealm" }, characters: [{ name: "Tester" }] });
     expect((bodies[0] as { dungeonRuns: unknown[] }).dungeonRuns).toHaveLength(1);

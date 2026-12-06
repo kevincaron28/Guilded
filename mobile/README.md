@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **0.8.0**
+Android and iOS share this Expo SDK 58 project. Mobile version **0.9.0**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -23,7 +23,15 @@ bot, addon and Windows companion version). Store identifiers are
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
 
-**Audit follow-up** (3 December audit; JavaScript only, **not published yet**: it can reach 0.8.0 as an update):
+**0.9.0** (6 December 2026, owner OK "ship the phone app update to Google Play now"; a store build, so a new runtime version):
+everything below that was waiting for 0.8.0 as an update ships in one Play release instead: the audit follow-up (two Android
+channels, pull-to-refresh, tappable rows), role counts on every raid and ads tagged under the age of consent, supporters see no
+ad banner (`GET /api/v1/me/supporter`; the app sells nothing and links to no payment page), weekly reset and raid unlock
+countdowns, add a raid to the phone's calendar, the Today card and the raid recap on Guild > Raids, and the UX audit polish
+(#1441-#1446: French, calmer header, tap a character on the public boards, Me settings on their own page, two guild servers,
+one Turn on alerts button). No native module changed since 0.8.0. After this build, over-the-air updates target 0.9.0 only.
+
+**Audit follow-up** (3 December audit; JavaScript only; shipped in the 0.9.0 store build):
 
 - **Two Android channels**: "Raids & reminders" (`raids`, unchanged id) and the louder "Calls for help" (`help`). The app says
   `helpChannel: true` when it registers for push; the bot (migration `20270404090000_mobile_help_channel`, deploy it first or after,

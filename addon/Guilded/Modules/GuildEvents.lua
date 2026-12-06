@@ -111,6 +111,16 @@ function events.onSnapshot(old, new, now)
   trim(s.list, now)
 end
 
+-- (9.5.16) This character left the guild (Core.lua noteGuildLeft): the roster no longer shows the guild, so no snapshot diff
+-- can say it. Kept in the list like any leave, whether or not the feed's chat lines are on; Core prints its own line.
+function events.noteSelfLeft(name, at)
+  local s = type(name) == "string" and store()
+  if not s then return end
+  at = tonumber(at) or clock()
+  s.list[#s.list + 1] = { kind = "leave", name = name, at = at }
+  trim(s.list, at)
+end
+
 -- The recent events as text, newest first.
 function events.text()
   local s = store()

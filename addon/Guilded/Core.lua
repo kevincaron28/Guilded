@@ -2768,6 +2768,107 @@ do
   end
 end
 
+-- (9.5.16) This character left the guild the loaded data belongs to (/gquit, or removed by an officer). Without a guild the
+-- game gives no roster and no guild log, and resolveGuildData keeps the last guild's data loaded (nothing to swap to), so the
+-- saved file kept this character as an in-guild member, online in the roster copy, with its old rank, for every upload after
+-- (9.3.6 two-PC test: Frosted Bud after /gquit). Concluded only when the game says "no guild" twice, LEFT_CHECK_SECONDS apart
+-- (IsInGuild can be false for a moment at login), and only for a character the loaded data knew as a member. Then: the roster
+-- entry says left, the roster copy no longer lists it, it leaves this guild's list of characters on this PC, and the guild
+-- events feed (and, after the game's own "you are no longer a member" line, the guild log) records it. Joining again undoes it:
+-- the next roster scan marks the entry in the guild again and the character is noted again.
+local LEFT_CHECK_SECONDS = { 30, 60 }
+local LEFT_AFTER_MESSAGE_SECONDS = { 3, 10 }
+local leftCheckPending, leftHint
+local function inNoGuild()
+  if type(IsInGuild) ~= "function" then return false end
+  local okIn, inGuild = pcall(IsInGuild)
+  if not okIn or isSecret(inGuild) or inGuild then return false end
+  if type(GetGuildInfo) == "function" then
+    local okName, guildName = pcall(GetGuildInfo, "player")
+    if not okName or isSecret(guildName) or (type(guildName) == "string" and guildName ~= "") then return false end
+  end
+  return true
+end
+
+local function noteGuildLeft()
+  if not db or type(db.guildKey) ~= "string" or not inNoGuild() then return nil end
+  local me = playerName()
+  if type(me) ~= "string" or me == "Unknown" then return nil end
+  local bare = ns.util.bareName(me) or me
+  if type(db.roster) ~= "table" then db.roster = {} end
+  local entry = db.roster[me]
+  local snap = db.guildSnapshot
+  local listed = type(snap) == "table" and type(snap.members) == "table" and snap.members[me] ~= nil
+  local mine = {}
+  for key, info in pairs(type(db.myCharacters) == "table" and db.myCharacters or {}) do
+    if type(info) == "table" and info.name == bare then mine[#mine + 1] = key end
+  end
+  if not ((type(entry) == "table" and entry.inGuild ~= false) or listed or #mine > 0) then return nil end
+  local stamp = now()
+  if type(entry) == "table" then
+    entry.inGuild, entry.leftAt = false, stamp
+  else
+    db.roster[me] = { firstSeen = stamp, inGuild = false, leftAt = stamp }
+  end
+  -- The roster copy keeps its reading time: the bot applies it only while no newer roster is stored, and then (complete) it
+  -- correctly says this character is gone.
+  if listed then
+    snap.members[me] = nil
+    if tonumber(snap.count) and snap.count > 0 then snap.count = snap.count - 1 end
+  end
+  for _, key in ipairs(mine) do db.myCharacters[key] = nil end
+  local at = (GetServerTime and GetServerTime()) or time()
+  if ns.guildEvents and ns.guildEvents.noteSelfLeft then pcall(ns.guildEvents.noteSelfLeft, me, at) end
+  if leftHint == "quit" and ns.guildLog and ns.guildLog.noteSelf then pcall(ns.guildLog.noteSelf, "quit", me, at) end
+  leftHint = nil
+  local guild = string.match(db.guildKey, "^(.*)%-[^%-]*$") or db.guildKey
+  message(string.format(L("You are no longer in %s: Guilded marked %s as out of the guild."), guild, ns.displayName and ns.displayName(me) or me))
+  return "left"
+end
+ns.noteGuildLeft = noteGuildLeft
+
+local function checkGuildLeftSoon(delays)
+  if leftCheckPending or not db or type(db.guildKey) ~= "string" or not (C_Timer and C_Timer.After) then return end
+  delays = delays or LEFT_CHECK_SECONDS
+  leftCheckPending = true
+  local stillOut = 0
+  for i, delay in ipairs(delays) do
+    C_Timer.After(delay, function()
+      if inNoGuild() then stillOut = stillOut + 1 end
+      if i == #delays then
+        leftCheckPending = false
+        if stillOut == #delays then pcall(noteGuildLeft) end
+      end
+    end)
+  end
+end
+ns.checkGuildLeftSoon = checkGuildLeftSoon
+
+-- The game's own line for this character quitting ("You are no longer a member of %s.") or being removed: checked sooner, and a
+-- quit is also written to the guild log the way the game words it for the others.
+local function systemPattern(template)
+  if type(template) ~= "string" or template == "" then return nil end
+  local escaped = string.gsub(template, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+  return "^" .. string.gsub(escaped, "%%%%s", ".+") .. "$"
+end
+function ns.onGuildSystemMessage(text)
+  if type(text) ~= "string" or isSecret(text) then return nil end
+  local kind
+  local quit, kicked = systemPattern(rawget(_G, "ERR_GUILD_QUIT_S")), systemPattern(rawget(_G, "ERR_GUILD_REMOVE_SELF"))
+  if quit and string.find(text, quit) then kind = "quit" elseif kicked and string.find(text, kicked) then kind = "remove" end
+  if not kind then return nil end
+  leftHint = kind
+  checkGuildLeftSoon(LEFT_AFTER_MESSAGE_SECONDS)
+  return kind
+end
+do
+  local systemFrame = CreateFrame("Frame")
+  pcall(systemFrame.RegisterEvent, systemFrame, "CHAT_MSG_SYSTEM")
+  systemFrame:SetScript("OnEvent", function(_, event, text)
+    if event == "CHAT_MSG_SYSTEM" then pcall(ns.onGuildSystemMessage, text) end
+  end)
+end
+
 -- Joining a guild mid-session: GetGuildInfo stays empty for a few seconds after
 -- PLAYER_GUILD_UPDATE, and no roster update may follow until the guild window is opened, so
 -- the guild was only picked up after a /reload. Try again now and a few times after.
@@ -2835,6 +2936,8 @@ local function onEvent(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" then
     -- On Forever the home realm can arrive after the guild name: retry for a bit.
     if ns.util.isForever() then resolveGuildSoon() else resolveGuildData() end
+    -- (9.5.16) Logged in (or reloaded) without a guild while the loaded data is a guild's: this character may have left it.
+    if inNoGuild() then checkGuildLeftSoon() end
     db.character = collectCharacter()
     noteMyCharacter(db.character)
     maybeAutoSync(AUTO_SYNC_DEBOUNCE_SECONDS)
@@ -2864,6 +2967,7 @@ local function onEvent(_, event, ...)
   elseif event == "PLAYER_GUILD_UPDATE" then
     ledgerRoster = nil
     resolveGuildSoon()
+    if inNoGuild() then checkGuildLeftSoon() end
   elseif event == "GUILD_ROSTER_UPDATE" then
     ledgerRoster = nil
     -- (9.1.7) The full scan below walks the whole roster; a burst of updates runs it once (owner log: 95 ms).

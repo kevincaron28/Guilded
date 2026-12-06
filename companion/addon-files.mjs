@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { readSavedText } from "./saved-file.mjs";
 import { parseAddonExportDatabase, parseAddonExportText, readDatabase } from "./lua-export-content.mjs";
 import { parkedGuildDatabases } from "./parked-runs.mjs";
+import { parseOffThread } from "./off-thread.mjs";
 
 // One PC can have Guilded, Guilded Dungeons (the standalone dungeon addon) or both (9.3.0). The guild upload and the
 // zero-setup device upload read whichever saved files exist beside the chosen one:
@@ -218,7 +219,10 @@ export function parseSavedFiles({ guilded = null, standalone = null, standaloneA
 
 /** Reads and parses the saved file(s) beside `watchFile`; a plain Guilded.lua behaves as it always did. */
 export async function readSavedExport(watchFile, realm, options = {}) {
-  if (!isAddonSavedFile(watchFile)) return { full: parseAddonExportText(await readSavedText(watchFile), realm), source: "guilded", noGuildKey: false, parked: [] };
+  if (!isAddonSavedFile(watchFile)) {
+    const text = await readSavedText(watchFile);
+    return { full: await parseOffThread("addonExport", [text, realm], () => parseAddonExportText(text, realm)), source: "guilded", noGuildKey: false, parked: [] };
+  }
   const pair = savedFilePair(watchFile);
   const [guilded, standalone, duels] = await Promise.all([readIfPresent(pair.guilded), readIfPresent(pair.standalone), readIfPresent(pair.duels)]);
   if (!guilded && !standalone && !duels) {
@@ -226,8 +230,9 @@ export async function readSavedExport(watchFile, realm, options = {}) {
     error.code = "ENOENT";
     throw error;
   }
-  return parseSavedFiles({ guilded: guilded?.text ?? null, standalone: standalone?.text ?? null, standaloneAt: standalone?.at ?? 0,
-    duels: duels?.text ?? null, duelsAt: duels?.at ?? 0 }, realm, options);
+  const files = { guilded: guilded?.text ?? null, standalone: standalone?.text ?? null, standaloneAt: standalone?.at ?? 0,
+    duels: duels?.text ?? null, duelsAt: duels?.at ?? 0 };
+  return parseOffThread("savedFiles", [files, realm, options], () => parseSavedFiles(files, realm, options));
 }
 
 /** The saved-file paths worth watching and stamping: the chosen one first, then its neighbour from the other addon. */
@@ -249,11 +254,17 @@ export async function readSavedIdentity(watchFile) {
   const pair = isAddonSavedFile(watchFile) ? savedFilePair(watchFile) : { guilded: watchFile, standalone: null, duels: null };
   const [guilded, standalone, duels] = await Promise.all([readIfPresent(pair.guilded), pair.standalone ? readIfPresent(pair.standalone) : null, pair.duels ? readIfPresent(pair.duels) : null]);
   if (!guilded && !standalone && !duels) { const error = new Error(`ENOENT: no such file or directory, open '${watchFile}'`); error.code = "ENOENT"; throw error; }
+  const texts = { guilded: guilded?.text ?? null, standalone: standalone?.text ?? null, duels: duels?.text ?? null };
+  return parseOffThread("identity", [texts], () => savedIdentityFrom(texts));
+}
+
+/** The identity of the saved files' texts (null for a file that is not there). */
+export function savedIdentityFrom({ guilded = null, standalone = null, duels = null }) {
   const sources = [];
-  if (guilded && hasGuildedDatabase(guilded.text)) sources.push(readDatabase(guilded.text, "GuildedDB"));
-  if (standalone && hasStandaloneDatabase(standalone.text)) sources.push(readDatabase(standalone.text, "GuildedDungeonsDB"));
-  if (duels && hasDuelsDatabase(duels.text)) sources.push(readDatabase(duels.text, "GuildedDuelsDB"));
-  if (!sources.length) readDatabase(guilded?.text ?? "", "GuildedDB"); // throws the usual "GuildedDB was not found" error
+  if (guilded && hasGuildedDatabase(guilded)) sources.push(readDatabase(guilded, "GuildedDB"));
+  if (standalone && hasStandaloneDatabase(standalone)) sources.push(readDatabase(standalone, "GuildedDungeonsDB"));
+  if (duels && hasDuelsDatabase(duels)) sources.push(readDatabase(duels, "GuildedDuelsDB"));
+  if (!sources.length) readDatabase(guilded ?? "", "GuildedDB"); // throws the usual "GuildedDB was not found" error
   const character = sources.find((database) => database.character?.name)?.character ?? null;
   const entries = sources.flatMap((database) => [database.character, ...(Array.isArray(database.alts) ? database.alts : []), ...Object.values(database.myCharacters ?? {})]);
   return { character, entries };

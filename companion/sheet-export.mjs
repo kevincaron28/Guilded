@@ -1,4 +1,5 @@
 import { readDatabase } from "./lua-export-content.mjs";
+import { parseOffThread } from "./off-thread.mjs";
 
 // "Export to spreadsheet": CSV files from the addon's SavedVariables (Guilded.lua), the same
 // five tables as /guilded sheet in game (Core.lua's sheetBuilders), one file per table.
@@ -152,4 +153,9 @@ export function sheetFiles(savedVariablesText, options = {}) {
   const date = new Date(now * 1000).toISOString().slice(0, 10);
   const tables = sheetTables(db, now);
   return SHEET_TABLES.map((name) => ({ name: `guilded-${name}-${date}.csv`, table: name, rows: tables[name].length - 1, text: toCsv(tables[name]) }));
+}
+
+/** sheetFiles on the parser thread (off-thread.mjs): what the companion window calls. */
+export function sheetFilesOffThread(savedVariablesText) {
+  return parseOffThread("sheets", [savedVariablesText], () => sheetFiles(savedVariablesText));
 }

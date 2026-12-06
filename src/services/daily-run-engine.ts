@@ -1,11 +1,11 @@
-// Daily Dungeon Run engine, version 2: a survivors-like (docs/plans/DAILY_DUNGEON_RUN.md sections 1 to 5).
+// Daily Dungeon Run engine, version 3: a survivors-like (docs/plans/DAILY_DUNGEON_RUN.md sections 1 to 5).
 // Pure and deterministic: a fixed step of 1/30 s, integers only (positions in 1/16 units, directions from a 64-entry sine table,
 // distances compared squared, square roots by integer Newton), the random numbers (mulberry32) live in the run state, and nothing
 // reads a clock, Math.random or a float function. A run is fully described by { seed, hero, moves, picks, rerolls }.
 // This file has no imports on purpose: mobile/src/play/engine.ts is a byte-identical copy (tests/daily-run-engine.test.ts).
 // Change both together, and raise ENGINE_VERSION whenever a change can alter the result of the same log.
 
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 /** A Dungeon day starts at 10:00 UTC (5:00 in Montréal in winter), so a morning and that evening's raid are the same day. */
 export const DAY_START_UTC_HOUR = 10;
 export const STEPS_PER_SECOND = 30;
@@ -20,7 +20,7 @@ export const MAX_MONSTERS = 180;
 export const MAX_SHOTS = 150;
 export const MAX_SHARDS = 120;
 export const MAX_HAZARDS = 120;
-export const MAX_SLOTS = 6;
+export const MAX_SLOTS = 4;
 export const MAX_LEVEL = 5;
 /** A log is refused above this size (the bot's POST limit). */
 export const MAX_LOG_BYTES = 64 * 1024;
@@ -145,14 +145,14 @@ export const WEAPONS: WeaponDef[] = [
 ];
 
 export const PASSIVES: PassiveDef[] = [
-  { id: "whetstone", name: t("Whetstone", "Pierre à aiguiser"), text: t("+10% damage", "+10 % de dégâts") },
-  { id: "hourglass", name: t("Hourglass", "Sablier"), text: t("-8% cooldown", "-8 % de temps de recharge") },
-  { id: "swift_boots", name: t("Swift Boots", "Bottes véloces"), text: t("+8% speed", "+8 % de vitesse") },
+  { id: "whetstone", name: t("Whetstone", "Pierre à aiguiser"), text: t("+15% damage", "+15 % de dégâts") },
+  { id: "hourglass", name: t("Hourglass", "Sablier"), text: t("-10% cooldown", "-10 % de temps de recharge") },
+  { id: "swift_boots", name: t("Swift Boots", "Bottes véloces"), text: t("+10% speed", "+10 % de vitesse") },
   { id: "heart_charm", name: t("Heart Charm", "Charme du cœur"), text: t("+20 max Health, slow regeneration", "+20 de Santé max, régénération lente") },
   { id: "iron_skin", name: t("Iron Skin", "Peau de fer"), text: t("+1 armour", "+1 d'armure") },
   { id: "lodestone", name: t("Lodestone", "Magnétite"), text: t("+25% pickup range", "+25 % de portée de ramassage") },
-  { id: "grave_dust", name: t("Grave Dust", "Poussière de tombe"), text: t("+10% area", "+10 % de zone") },
-  { id: "lucky_coin", name: t("Lucky Coin", "Pièce porte-bonheur"), text: t("+3% chance to hit twice", "+3 % de chances de frapper deux fois") }
+  { id: "grave_dust", name: t("Grave Dust", "Poussière de tombe"), text: t("+15% area", "+15 % de zone") },
+  { id: "lucky_coin", name: t("Lucky Coin", "Pièce porte-bonheur"), text: t("+4% chance to hit twice", "+4 % de chances de frapper deux fois") }
 ];
 
 export const MONSTERS: MonsterDef[] = [
@@ -217,7 +217,8 @@ export function weaponStats(id: WeaponId, level: number, awake: boolean): Weapon
 
 // ---- run state ----
 
-export type Offer = { kind: "weapon"; id: WeaponId; level: number } | { kind: "passive"; id: PassiveId; level: number };
+/** A card: the level it brings the weapon or relic to. A rare card (engine 3) skips a level: +2, or a new item at level 2. */
+export type Offer = { kind: "weapon"; id: WeaponId; level: number; rare?: boolean } | { kind: "passive"; id: PassiveId; level: number; rare?: boolean };
 export interface OwnedWeapon { id: WeaponId; level: number; cd: number; awake: boolean }
 export interface OwnedPassive { id: PassiveId; level: number }
 export interface Monster {
@@ -365,24 +366,30 @@ export function createRun(seed: number, hero: HeroId): RunState {
   return run;
 }
 
-/** Experience from level n to n + 1: level 2 needs 5, then 6 more per level. */
-export const xpFor = (level: number): number => 5 + 6 * (level - 1);
+/**
+ * Experience from level n to n + 1 (engine 3): 2 for the first card (about 12 s in), then n * n + 7n - 6 (12, 24, 38, 54, 72, ...),
+ * so a good run sees about 11 card screens before the boss instead of 18: fewer, bigger choices (section 5c).
+ */
+export const xpFor = (level: number): number => (level <= 1 ? 2 : level * level + 7 * level - 6);
 
 // ---- stats from the hero and passives ----
 
+/** What one level of each relic adds (engine 3), for the cards: percent, or Health / armour points. */
+export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
-const dmgPct = (run: RunState) => 100 + 10 * passiveLevel(run, "whetstone");
-const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - 8 * passiveLevel(run, "hourglass"));
-const areaPct = (run: RunState) => 100 + 10 * passiveLevel(run, "grave_dust");
-const critPct = (run: RunState) => heroOf(run).crit + 3 * passiveLevel(run, "lucky_coin");
-const armour = (run: RunState) => heroOf(run).armour + passiveLevel(run, "iron_skin");
+const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone");
+const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass"));
+const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust");
+const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin");
+const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin");
 /** Hero speed in sub-units per step. */
-const heroSpeed = (run: RunState) => idiv(120 * SUB * heroOf(run).speed * (100 + 8 * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
-const pickup = (run: RunState) => idiv(100 * SUB * (100 + 25 * passiveLevel(run, "lodestone")), 100);
+const heroSpeed = (run: RunState) => idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
+const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone * passiveLevel(run, "lodestone")), 100);
 
 // ---- offers ----
 
+export const RARE_PCT = 20;
 const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
 
 /** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
@@ -401,6 +408,11 @@ export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives">, 
       if (owned ? owned.level < MAX_LEVEL : run.passives.length < MAX_SLOTS) offers.push({ kind: "passive", id: entry.id as PassiveId, level: owned ? owned.level + 1 : 1 });
     }
     if (offers.length === 3) break;
+  }
+  // rare cards: about one card in five skips a level (drawn after the shuffle, from the same stream, so the offer stays a pure
+  // function of seed, level, reroll and what you hold)
+  for (const offer of offers) {
+    if (below(rng, 100) < RARE_PCT && offer.level < MAX_LEVEL) { offer.level++; offer.rare = true; }
   }
   return offers;
 }
@@ -426,11 +438,12 @@ function awaken(run: RunState): void {
 function grant(run: RunState, offer: Offer): void {
   if (offer.kind === "weapon") {
     const owned = run.weapons.find((w) => w.id === offer.id);
-    if (owned) owned.level++; else run.weapons.push({ id: offer.id, level: 1, cd: 10, awake: false });
+    if (owned) owned.level = offer.level; else run.weapons.push({ id: offer.id, level: offer.level, cd: 10, awake: false });
   } else {
     const owned = run.passives.find((p) => p.id === offer.id);
-    if (owned) owned.level++; else run.passives.push({ id: offer.id, level: 1 });
-    if (offer.id === "heart_charm") { run.maxHp += 20; heal(run, 20); }
+    const gained = offer.level - (owned ? owned.level : 0);
+    if (owned) owned.level = offer.level; else run.passives.push({ id: offer.id, level: offer.level });
+    if (offer.id === "heart_charm") { run.maxHp += PASSIVE_STEP.heart_charm * gained; heal(run, PASSIVE_STEP.heart_charm * gained); }
   }
   awaken(run);
 }
@@ -516,7 +529,14 @@ function openChest(run: RunState, m: Monster): void {
   const items: Offer[] = [];
   for (const w of run.weapons) if (w.level < MAX_LEVEL) items.push({ kind: "weapon", id: w.id, level: w.level + 1 });
   for (const p of run.passives) if (p.level < MAX_LEVEL) items.push({ kind: "passive", id: p.id, level: p.level + 1 });
-  if (items.length) grant(run, items[below(rng, items.length)]!);
+  // engine 3: a chest raises two different things you hold by a level each, with no card screen (one of them twice when it is
+  // the only thing that can still grow)
+  if (items.length) {
+    const first = items.splice(below(rng, items.length), 1)[0]!;
+    grant(run, first);
+    const second = items.length ? items[below(rng, items.length)]! : first.level < MAX_LEVEL ? { ...first, level: first.level + 1 } : null;
+    if (second) grant(run, second);
+  }
   heal(run, 30);
   run.effects.push({ k: "chest", x: m.x, y: m.y, r: 0, d: 0, ttl: 30 });
 }
@@ -984,16 +1004,16 @@ export function bestWeapon(run: RunState): WeaponId | null {
 const HERO_CODE: Record<HeroId, string> = { warrior: "w", mage: "m", rogue: "r" };
 const HERO_OF_CODE: Record<string, HeroId> = { w: "warrior", m: "mage", r: "rogue" };
 
-/** "2.<hero>.<moves>.<picks>.<rerolls>": moves as a direction letter (A still, B-Q) and a base-36 step count, picks as digits. */
+/** "3.<hero>.<moves>.<picks>.<rerolls>": moves as a direction letter (A still, B-Q) and a base-36 step count, picks as digits. */
 export function encodeLog(log: RunLog): string {
   let moves = "";
   for (let i = 0; i < log.moves.length; i += 2) moves += String.fromCharCode(65 + log.moves[i]!) + log.moves[i + 1]!.toString(36);
   return `${ENGINE_VERSION}.${HERO_CODE[log.hero]}.${moves}.${log.picks.join("")}.${log.rerolls.join(",")}`;
 }
 
-const LOG_SHAPE = /^2\.([wmr])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
+const LOG_SHAPE = /^3\.([wmr])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
 
-/** The log of an encoded string, or null when it is not a well-formed version 2 log. */
+/** The log of an encoded string, or null when it is not a well-formed version 3 log. */
 export function decodeLog(text: unknown): RunLog | null {
   if (typeof text !== "string" || text.length > MAX_LOG_BYTES) return null;
   const match = LOG_SHAPE.exec(text);

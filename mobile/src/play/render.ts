@@ -395,13 +395,24 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     canvas.drawRect(Skia.XYWHRect(0, 0, view.width, view.height), k.glow);
     k.glow.setShader(null);
   }
-  // experience along the top edge
+  // experience along the top edge: eased, with a bright tip, and a shimmer once the next card is close
   const xp = run.xpNext > 0 ? Math.min(1, run.xp / run.xpNext) : 0;
-  k.fill.setColor(c4(0, 0, 0, 0.55));
-  canvas.drawRect(Skia.XYWHRect(0, view.top, view.width, 6), k.fill);
+  if (xp < fx.xpShown - 0.02) fx.xpShown = 0; // a level-up empties it
+  fx.xpShown += (xp - fx.xpShown) * 0.2;
+  const xpW = view.width * fx.xpShown, xpH = 7;
+  k.fill.setColor(c4(0, 0, 0, 0.6));
+  canvas.drawRect(Skia.XYWHRect(0, view.top, view.width, xpH), k.fill);
   k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(view.width, 0), [col("#4aa8ff"), col("#9be7ff")], null, TileMode.Clamp));
-  canvas.drawRect(Skia.XYWHRect(0, view.top, view.width * xp, 6), k.fill);
+  canvas.drawRect(Skia.XYWHRect(0, view.top, xpW, xpH), k.fill);
   k.fill.setShader(null);
+  if (xpW > 2) {
+    k.glow.setColor(c4(0.85, 0.97, 1, 0.9));
+    canvas.drawCircle(xpW, view.top + xpH / 2, 4.5, k.glow);
+  }
+  if (fx.xpShown > 0.85 && run.phase === "play") {
+    k.glow.setColor(c4(0.7, 0.92, 1, 0.18 + 0.14 * Math.sin(t * 9)));
+    canvas.drawRect(Skia.XYWHRect(0, view.top, xpW, xpH), k.glow);
+  }
   // the boss's health across the top, under the timer
   const bossM = run.monsters.find((m) => m.boss);
   if (bossM) {

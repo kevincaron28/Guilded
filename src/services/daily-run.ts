@@ -3,7 +3,7 @@ import { ENGINE_VERSION, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog,
 
 // Daily Dungeon Run on the bot (docs/plans/DAILY_DUNGEON_RUN.md section 6): today's seed, the member's stored run, streak and the
 // guild's boards (GET /api/v1/me/daily-run), and a run's log (POST). The bot never trusts a score: it replays the log with the
-// shared engine (engine version 2: moves, picks and the reroll; rounds = seconds survived, rooms = monsters slain, won = boss down). The caller (companion-api.ts) has already turned the phone's credential into a Discord user id.
+// shared engine (ENGINE_VERSION, 3 since the pacing rework: moves, picks and the reroll; rounds = seconds survived, rooms = monsters slain, won = boss down). The caller (companion-api.ts) has already turned the phone's credential into a Discord user id.
 
 const GUILD_ID = /^\d{5,30}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

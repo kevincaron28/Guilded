@@ -4,6 +4,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem
 
 import { ENGINE_VERSION, dailySeed, decodeLog, replay, STICK_DIRECTIONS } from "./engine";
 import { doorState, parseDaily } from "./daily";
+import { cardChanges, heldOf, raised } from "./cards";
 import { snapshot, eventsOf } from "./events";
 import { parseSavedRun } from "./save";
 import { CHECKPOINT_STEPS, STEP_MS, Session } from "./session";
@@ -104,7 +105,7 @@ describe("the daily door", () => {
     const longer = session.log;
     expect(replay(dailySeed("2026-12-06"), decodeLog(longer)!)).not.toBeNull();
     // the phone's copy is ahead of the bot's checkpoint: the phone's copy wins
-    const server = { ...mine, finished: false, hero: "warrior", log: "2.w.." };
+    const server = { ...mine, finished: false, hero: "warrior", log: "3.w.." };
     expect(doorState(parseDaily(body({ me: server })), { day: "2026-12-06", log: longer, hero: "warrior" })).toEqual({ kind: "resume", day: "2026-12-06", log: longer, hero: "warrior" });
     // another day's local copy is ignored
     expect(doorState(parseDaily(body()), { day: "2026-12-05", log: longer, hero: "warrior" })).toEqual({ kind: "start" });
@@ -113,10 +114,25 @@ describe("the daily door", () => {
 
 describe("the saved run", () => {
   it("keeps a well-formed copy and drops anything else", () => {
-    const row = { mode: "daily", guild: "1", day: "2026-12-06", seed: 5, hero: "mage", log: "2.m..", savedAt: 1 };
+    const row = { mode: "daily", guild: "1", day: "2026-12-06", seed: 5, hero: "mage", log: "3.m..", savedAt: 1 };
     expect(parseSavedRun(JSON.stringify(row))).toEqual(row);
     expect(parseSavedRun(JSON.stringify({ ...row, mode: "ranked" }))).toBeNull();
     expect(parseSavedRun("{not json")).toBeNull();
     expect(parseSavedRun(null)).toBeNull();
+  });
+});
+
+describe("level-up cards (engine 3)", () => {
+  const held = { weapons: [{ id: "ember_bolt", level: 2 }], passives: [{ id: "whetstone", level: 1 }] };
+  it("shows what a weapon card changes in numbers, and a relic's total", () => {
+    expect(cardChanges({ kind: "weapon", id: "ember_bolt", level: 3 }, held, "en")).toEqual(["Damage 21 → 24", "Every 0.7s → 0.67s", "Pierce 0 → 1"]);
+    expect(cardChanges({ kind: "weapon", id: "ember_bolt", level: 4, rare: true }, held, "fr")[0]).toBe("Dégâts 21 → 28");
+    expect(cardChanges({ kind: "weapon", id: "cleave", level: 1 }, held, "en")).toEqual([]);
+    expect(cardChanges({ kind: "passive", id: "whetstone", level: 2 }, held, "en")).toEqual(["+15% → +30% damage"]);
+    expect(cardChanges({ kind: "passive", id: "hourglass", level: 2, rare: true }, held, "fr")).toEqual(["-20 % de recharge"]);
+  });
+  it("lists what an elite's chest raised", () => {
+    const before = heldOf({ weapons: [{ id: "cleave", level: 2 }], passives: [{ id: "iron_skin", level: 1 }] });
+    expect(raised(before, { weapons: [{ id: "cleave", level: 3 }], passives: [{ id: "iron_skin", level: 2 }] })).toEqual([{ id: "cleave", level: 3 }, { id: "iron_skin", level: 2 }]);
   });
 });

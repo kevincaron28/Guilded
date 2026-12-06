@@ -89,7 +89,7 @@ describe("Daily Dungeon Run service", () => {
     const db = fakeDb();
     const body = (log?: string, extra: Record<string, unknown> = {}) => ({ guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, hero: "rogue", ...(log ? { log } : {}), ...extra });
     expect((await submitDailyRun(db as never, "u1", body(), () => true, NOW)).status).toBe("ok");
-    expect(db.rows[0]).toMatchObject({ log: "2.r...", finished: false, score: 0, hero: "rogue", engineVersion: 2 });
+    expect(db.rows[0]).toMatchObject({ log: "3.r...", finished: false, score: 0, hero: "rogue", engineVersion: 3 });
     const done = playUntil(DAY, "rogue");
     const half = playUntil(DAY, "rogue", 60 * 30);
     expect((await submitDailyRun(db as never, "u1", body(half), () => true, NOW)).status).toBe("ok");
@@ -126,7 +126,7 @@ describe("Daily Dungeon Run service", () => {
     expect((await send("u2", { hero: "bard" })).status).toBe("invalid");
     expect((await send("u2", { log: "nonsense" })).status).toBe("invalid");
     expect((await send("u2", { log: a, hero: "warrior" })).status).toBe("invalid");
-    expect((await send("u2", { log: "2.m.B1." + "0".repeat(5) + "." })).status).toBe("invalid");
+    expect((await send("u2", { log: "3.m.B1." + "0".repeat(5) + "." })).status).toBe("invalid");
     expect((await send("u2", { day: "2026-12-05" })).status).toBe("closed");
     expect((await send("u9", {})).status).toBe("gone");
   });

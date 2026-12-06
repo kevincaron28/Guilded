@@ -20,6 +20,7 @@ import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
 import { clock, w } from "./words";
 import { ICONS } from "./art";
+import { cardChanges, heldOf, raised } from "./cards";
 import { TITLE_FONT } from "./font";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -31,6 +32,9 @@ const WALLS: Record<string, number> = { crypt: require("../../assets/play/wall-c
 
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
+
+/** Cards ignore taps this long after they appear. */
+const CARD_GUARD_MS = 350;
 
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
@@ -56,6 +60,10 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [hud, setHud] = useState({ seconds: secondsOf(session.run), kills: session.run.kills, level: session.run.level, boss: session.run.bossSpawned && !session.run.bossDown });
   const [banner, setBanner] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  // what an elite's chest raised, shown for a moment under the timer (engine 3 chests raise two things, with no card screen)
+  const [chestGain, setChestGain] = useState<{ id: string; level: number }[] | null>(null);
+  // cards ignore taps for a moment after they appear, so a thumb still steering cannot pick one by accident
+  const cardsAt = useRef(0);
   const [soundOn, setSoundOn] = useState(true);
   const [result, setResult] = useState<RunResult | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "offline" | "refused">("idle");
@@ -113,7 +121,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   useEffect(() => { if (session.run.tick === 0 && !session.run.log.picks.length) checkpoint(); }, [session, checkpoint]);
 
   // a resumed run that stopped on the cards shows them at once
-  useEffect(() => { if (session.run.phase === "levelup") { setOffers(session.run.offers); setPhase("levelup"); } else if (session.run.phase === "done") finish(false); }, [session, setPhase, finish]);
+  useEffect(() => { if (session.run.phase === "levelup") { setOffers(session.run.offers); cardsAt.current = Date.now(); setPhase("levelup"); } else if (session.run.phase === "done") finish(false); }, [session, setPhase, finish]);
 
   // ---- 3, 2, 1 ----
   useEffect(() => {
@@ -154,19 +162,25 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
         const dir = directionOf(stick.current);
         if (dir && hint.current) { hint.current = false; setShowHint(false); }
+        const held = heldOf(run);
         const out = session.advance(dt * 1000 * slowMo.current, dir);
         if (out.events.length) fx.react(out.events, run, now, (cue) => sound.play(cue));
         for (const e of out.events) {
           if (e.k === "boss") { setBanner(w(lang, "bossArrives", { name: bossName })); setTimeout(() => setBanner(null), 2600); }
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
           if (e.k === "kill" && (e.elite || e.boss)) slowMo.current = e.boss ? 0.1 : 0.35;
+          if (e.k === "chest") {
+            const gains = raised(held, run);
+            if (gains.length) { setChestGain(gains); setTimeout(() => setChestGain(null), 2800); }
+          }
         }
         const phase = run.phase as string;
         if (out.checkpoint && phase === "play") checkpoint();
         if (phase === "levelup") {
           checkpoint();
           setOffers(run.offers);
-          sound.play("whoosh");
+          cardsAt.current = Date.now();
+          sound.play(run.offers.some((o) => o.rare) ? "chest" : "whoosh");
           setPhase("levelup");
         } else if (phase === "done") finish(false);
       }
@@ -201,12 +215,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const resume = () => { sound.play("tap"); setPhase("countdown"); };
   const pick = (index: number) => {
     if (uiRef.current !== "levelup" || session.run.phase !== "levelup") return;
+    if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
     sound.play("pick");
     session.choose(index);
     saveLocal();
     slowMo.current = 0.15;
     stick.current = idleStick();
-    if (session.run.phase === "levelup") { setOffers(session.run.offers); sound.play("whoosh"); }
+    if (session.run.phase === "levelup") { setOffers(session.run.offers); cardsAt.current = Date.now(); sound.play("whoosh"); }
     else setPhase("play");
   };
   const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); };
@@ -246,6 +261,16 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.bannerText}>{banner}</Text>
     </Animated.View> : null}
 
+    {chestGain && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + 92 }]} pointerEvents="none">
+      <Text style={styles.chestTitle}>{w(lang, "chestOpened")}</Text>
+      <View style={styles.chestRow}>
+        {chestGain.map((g) => <View key={g.id} style={styles.chestItem}>
+          <Image source={ICONS[g.id]} style={styles.chestIcon} />
+          <Text style={styles.chestLevel}>{w(lang, "levelN", { n: g.level })}</Text>
+        </View>)}
+      </View>
+    </Animated.View> : null}
+
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
       <Animated.Text key={count} entering={ZoomIn.springify().damping(9)} exiting={ZoomOut.duration(180)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
     </View> : null}
@@ -253,6 +278,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {ui === "levelup" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, { paddingBottom: insets.bottom + 24 }]}>
       <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.levelTitle}>{w(lang, "levelUp", { n: run.level })}</Animated.Text>
       <Text style={styles.chooseOne}>{w(lang, "chooseOne")}</Text>
+      <Loadout run={run} />
       <View style={styles.cards}>
         {offers.map((offer, i) => <OfferCard key={`${run.level}-${run.rerolled ? "r" : ""}-${i}`} lang={lang} offer={offer} index={i} onPick={() => pick(i)} owned={run} />)}
       </View>
@@ -285,30 +311,51 @@ function MenuButton({ label, onPress, primary, danger }: { label: string; onPres
   </Pressable>;
 }
 
-function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: { weapons: { id: string; level: number }[]; passives: { id: string }[] } }) {
+/** What the hero holds, as small icons with their level, so a card is judged against the build at a glance. */
+function Loadout({ run }: { run: { weapons: { id: string; level: number; awake: boolean }[]; passives: { id: string; level: number }[] } }) {
+  const slots = [...run.weapons.map((x) => ({ ...x, weapon: true })), ...run.passives.map((x) => ({ ...x, weapon: false, awake: false }))];
+  if (!slots.length) return null;
+  return <View style={styles.loadout}>
+    {slots.map((x) => <View key={x.id} style={[styles.slot, x.weapon ? styles.slotWeapon : null, x.awake && styles.slotAwake]}>
+      <Image source={ICONS[x.id]} style={styles.slotIcon} />
+      <Text style={styles.slotLevel}>{x.awake ? "★" : x.level}</Text>
+    </View>)}
+  </View>;
+}
+
+function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: { weapons: { id: string; level: number }[]; passives: { id: string; level: number }[] } }) {
   const weapon = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id)! : null;
   const passive = offer.kind === "passive" ? PASSIVES.find((x) => x.id === offer.id)! : null;
   // a weapon at level 5 awakens once its relic is held (the engine's awaken rule)
   const awakens = weapon ? offer.level === 5 && owned.passives.some((p) => p.id === weapon.pair)
-    : owned.weapons.some((x) => x.level === 5 && WEAPONS.find((d) => d.id === x.id)?.pair === offer.id) && offer.level === 1;
+    : owned.weapons.some((x) => x.level === 5 && WEAPONS.find((d) => d.id === x.id)?.pair === offer.id) && !owned.passives.some((p) => p.id === offer.id);
   const awakened = weapon ?? (awakens ? WEAPONS.find((d) => d.pair === offer.id) ?? null : null);
   const name = weapon ? (awakens ? weapon.awakened[lang] : weapon.name[lang]) : passive!.name[lang];
   const text = weapon ? weapon.text[lang] : passive!.text[lang];
-  const isNew = offer.level === 1;
+  const isNew = !(weapon ? owned.weapons.some((x) => x.id === offer.id) : owned.passives.some((p) => p.id === offer.id));
+  const changes = cardChanges(offer, owned, lang);
+  const rare = offer.rare === true;
   const pair = weapon ? PASSIVES.find((p) => p.id === weapon.pair) : WEAPONS.find((x) => x.pair === offer.id);
   const pairOwned = pair ? owned.weapons.some((x) => x.id === pair.id) : false;
   return <Animated.View entering={FadeInDown.springify().damping(14).delay(60 + index * 90)}>
-    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>
+    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, rare && styles.cardRare, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>
       <Image source={ICONS[offer.id]} style={styles.cardIcon} />
       <View style={{ flex: 1 }}>
         <View style={styles.cardHead}>
           <Text style={styles.cardKind}>{weapon ? w(lang, "weapon") : w(lang, "relic")}</Text>
-          <Text style={[styles.cardBadge, isNew && styles.cardBadgeNew, awakens && styles.cardBadgeAwake]}>{awakens ? w(lang, "awakens") : isNew ? w(lang, "newItem") : w(lang, "levelN", { n: offer.level })}</Text>
+          <View style={styles.badges}>
+            {rare && !awakens ? <Text style={[styles.cardBadge, styles.cardBadgeRare]}>{w(lang, "rare")}</Text> : null}
+            <Text style={[styles.cardBadge, isNew && styles.cardBadgeNew, awakens && styles.cardBadgeAwake]}>{awakens ? w(lang, "awakens") : isNew ? (offer.level > 1 ? w(lang, "newAtLevel", { n: offer.level }) : w(lang, "newItem")) : w(lang, "levelN", { n: offer.level })}</Text>
+          </View>
         </View>
         <Text style={styles.cardName} numberOfLines={1}>{name}</Text>
-        <Text style={styles.cardText} numberOfLines={2}>{awakens && !weapon && awakened ? `${text} · ${awakened.awakened[lang]}` : text}</Text>
+        {changes.length && !awakens ? <Text style={styles.cardChange} numberOfLines={2}>{changes.join("  ·  ")}</Text>
+          : <Text style={styles.cardText} numberOfLines={2}>{awakens && !weapon && awakened ? `${text} · ${awakened.awakened[lang]}` : text}</Text>}
         {pair && !awakens ? <Text style={[styles.cardPair, pairOwned && { color: colors.gold }]} numberOfLines={1}>{w(lang, "pairs", { name: pair.name[lang] })}</Text> : null}
-        {!awakens && weapon ? <View style={styles.pips}>{[1, 2, 3, 4, 5].map((n) => <View key={n} style={[styles.pip, n <= offer.level && styles.pipOn]} />)}</View> : null}
+        {!awakens ? <View style={styles.pips}>{[1, 2, 3, 4, 5].map((n) => {
+          const had = weapon ? owned.weapons.find((x) => x.id === offer.id)?.level ?? 0 : owned.passives.find((p) => p.id === offer.id)?.level ?? 0;
+          return <View key={n} style={[styles.pip, n <= had && styles.pipOn, n > had && n <= offer.level && (rare ? styles.pipRare : styles.pipNext)]} />;
+        })}</View> : null}
       </View>
     </Pressable>
   </Animated.View>;
@@ -338,12 +385,16 @@ const styles = StyleSheet.create({
   chooseOne: { color: colors.muted, fontSize: 14, textAlign: "center", marginBottom: 14, marginTop: 2 },
   cards: { gap: 10 },
   card: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: "#16130d", borderWidth: 1.5, borderColor: "#5a4a28", borderRadius: 16, padding: 12, minHeight: 96 },
+  cardRare: { borderColor: "#b48cff", backgroundColor: "#1a1326", shadowColor: "#b48cff", shadowOpacity: 0.5, shadowRadius: 12, elevation: 6 },
   cardAwaken: { borderColor: "#ffcf5a", backgroundColor: "#241a08", shadowColor: "#ffcf5a", shadowOpacity: 0.6, shadowRadius: 14, elevation: 8 },
   cardPressed: { transform: [{ scale: 0.97 }], borderColor: colors.gold },
   cardIcon: { width: 64, height: 64 },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardKind: { color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" },
   cardBadge: { color: colors.gold, fontSize: 11, fontWeight: "800", borderWidth: 1, borderColor: "#5a4a28", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
+  badges: { flexDirection: "row", gap: 6 },
+  cardBadgeRare: { color: "#fff", backgroundColor: "#7a4fd6", borderColor: "#b48cff" },
+  cardChange: { color: "#f3e7d0", fontSize: 13, lineHeight: 18, marginTop: 2, fontWeight: "700", fontVariant: ["tabular-nums"] },
   cardBadgeNew: { color: colors.ink, backgroundColor: "#9fbd83", borderColor: "#9fbd83" },
   cardBadgeAwake: { color: colors.ink, backgroundColor: "#ffcf5a", borderColor: "#ffcf5a" },
   cardName: { color: "#fff6e0", fontSize: 18, fontWeight: "800", marginTop: 2, fontFamily: TITLE_FONT },
@@ -352,6 +403,20 @@ const styles = StyleSheet.create({
   pips: { flexDirection: "row", gap: 4, marginTop: 6 },
   pip: { width: 14, height: 4, borderRadius: 2, backgroundColor: "#3a3224" },
   pipOn: { backgroundColor: colors.gold },
+  pipNext: { backgroundColor: "#f6e2a8" },
+  pipRare: { backgroundColor: "#c9a8ff" },
+  loadout: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginBottom: 12 },
+  slot: { width: 38, height: 38, borderRadius: 9, borderWidth: 1, borderColor: "#3a3224", backgroundColor: "#0f0d09", alignItems: "center", justifyContent: "center" },
+  slotWeapon: { borderColor: "#5a4a28" },
+  slotAwake: { borderColor: "#ffcf5a", backgroundColor: "#241a08" },
+  slotIcon: { width: 28, height: 28 },
+  slotLevel: { position: "absolute", right: 2, bottom: 0, color: colors.gold, fontSize: 10, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
+  chest: { position: "absolute", alignSelf: "center", alignItems: "center", backgroundColor: "rgba(20,14,4,0.82)", borderColor: "#ffcf5a", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
+  chestTitle: { color: "#ffcf5a", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase" },
+  chestRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  chestItem: { alignItems: "center" },
+  chestIcon: { width: 34, height: 34 },
+  chestLevel: { color: "#f3e7d0", fontSize: 11, fontWeight: "800" },
   reroll: { alignSelf: "center", marginTop: 14, paddingHorizontal: 20, minHeight: 44, justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: "#5a4a28" },
   rerollText: { color: colors.gold, fontWeight: "700" },
   pausedTitle: { color: colors.gold, fontSize: 36, fontWeight: "900", fontFamily: TITLE_FONT, marginBottom: 20 },

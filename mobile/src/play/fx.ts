@@ -45,6 +45,8 @@ export class Fx {
   hurt = 0;
   /** 0-1: the gold glow after a level-up. */
   glow = 0;
+  /** The experience bar as drawn: eases toward the real value, so a shard fills it smoothly. */
+  xpShown = 0;
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
   camX: number; camY: number;

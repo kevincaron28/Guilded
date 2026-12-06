@@ -11,7 +11,7 @@ vi.mock("./api", async (importOriginal) => {
   const original = await importOriginal<typeof import("./api")>();
   return { ...original, GuildedClient: class { renew(next: string) { return fixture.renew(next); } logout() { return Promise.resolve(); } } };
 });
-import { clearSession, readSession, renewSession, saveSession, type Session } from "./storage";
+import { clearSession, readOtherSessions, readSession, renewSession, saveOtherSessions, saveSession, type Session } from "./storage";
 const session: Session = { apiOrigin: "https://guilded.kcaron.top", companionCredential: "a".repeat(43), guildDiscordId: "123456", guildName: "Northwind", gameEdition: "retail", personal: false };
 beforeEach(async () => { fixture.failDelete = false; fixture.renew.mockReset(); await clearSession(); fixture.bag.clear(); });
 describe("mobile credential persistence", () => {
@@ -55,5 +55,26 @@ describe("mobile credential persistence", () => {
     expect((await readSession())?.companionCredential).toBe(session.companionCredential);
     await renewSession(kept);
     expect(fixture.renew).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("other guild servers on this phone", () => {
+  it("keeps the waiting servers apart from the current one, and through a sign-out of the current one", async () => {
+    const other: Session = { ...session, guildDiscordId: "654321", guildName: "Southwind", companionCredential: "b".repeat(43) };
+    expect(await readOtherSessions()).toEqual([]);
+    await saveSession(session);
+    await saveOtherSessions([other]);
+    expect(await readOtherSessions()).toEqual([other]);
+    await clearSession();
+    expect(await readSession()).toBeNull();
+    expect(await readOtherSessions()).toEqual([other]);
+    await saveOtherSessions([]);
+    expect(await readOtherSessions()).toEqual([]);
+  });
+  it("drops an unreadable entry instead of the whole list", async () => {
+    fixture.bag.set("guilded.mobile.othersessions", JSON.stringify([{ nope: true }, { ...session, guildDiscordId: "999999" }]));
+    expect((await readOtherSessions()).map((row) => row.guildDiscordId)).toEqual(["999999"]);
+    fixture.bag.set("guilded.mobile.othersessions", "not json");
+    expect(await readOtherSessions()).toEqual([]);
   });
 });

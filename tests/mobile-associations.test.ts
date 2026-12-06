@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import worker from "../worker/index.mjs";
-import { writeMobileAssociations } from "../scripts/mobile-associations.mjs";
+import { PLAY_APP_SIGNING_SHA256, withPlaySigning, writeMobileAssociations } from "../scripts/mobile-associations.mjs";
 
 describe("mobile app links on the website", () => {
   it("never invents association identities and removes stale output", () => {
@@ -21,6 +21,18 @@ describe("mobile app links on the website", () => {
       writeMobileAssociations(out, {});
       expect(existsSync(join(out, ".well-known/assetlinks.json"))).toBe(false);
       expect(existsSync(join(out, ".well-known/apple-app-site-association"))).toBe(false);
+    } finally { rmSync(out, { recursive: true, force: true }); }
+  });
+
+  it("publishes the Play App Signing fingerprint by default, and a set variable wins (6 December 2026)", () => {
+    const out = mkdtempSync(join(tmpdir(), "guilded-associations-"));
+    try {
+      expect(writeMobileAssociations(out, withPlaySigning({}))).toEqual({ android: true, ios: false });
+      const android = JSON.parse(readFileSync(join(out, ".well-known/assetlinks.json"), "utf8"));
+      expect(android[0].target).toEqual({ namespace: "android_app", package_name: "top.kcaron.guilded", sha256_cert_fingerprints: [PLAY_APP_SIGNING_SHA256] });
+      const other = Array(32).fill("AB").join(":");
+      expect(withPlaySigning({ MOBILE_ANDROID_SHA256_FINGERPRINTS: other }).MOBILE_ANDROID_SHA256_FINGERPRINTS).toBe(other);
+      expect(readFileSync("scripts/build-site.mjs", "utf8")).toContain("writeMobileAssociations(out, withPlaySigning(process.env))");
     } finally { rmSync(out, { recursive: true, force: true }); }
   });
 

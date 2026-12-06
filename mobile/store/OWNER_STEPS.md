@@ -66,6 +66,9 @@ fingerprint. That fingerprint does not exist until step 11.
    (the owner signs in to Cloudflare), then the site and its Worker are redeployed.
 3. Check that `https://guildedwow.com/.well-known/assetlinks.json` answers with that fingerprint.
 
+Done 6 December 2026: the fingerprint is in `scripts/mobile-associations.mjs` (`PLAY_APP_SIGNING_SHA256`) and the
+site build publishes it, so steps 1-2 need no Cloudflare variable. Only step 3 remains after the site deploys.
+
 It must be the real fingerprint from Play. A made-up or upload-key value makes Android refuse the links. It is public
 information, not a secret. Until this is done a link opens the browser instead of the app, which is harmless and does
 not matter for the closed test.

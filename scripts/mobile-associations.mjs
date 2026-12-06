@@ -1,6 +1,18 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+/**
+ * The Play App Signing certificate of top.kcaron.guilded (Play Console > Test and release > Setup > App signing, the
+ * Digital Asset Links snippet Play gives, read 6 December 2026). Public, not a secret. The website build uses it when
+ * MOBILE_ANDROID_SHA256_FINGERPRINTS is not set, so app links work without a Cloudflare build variable.
+ */
+export const PLAY_APP_SIGNING_SHA256 = "51:BE:30:DD:09:6D:56:BB:64:96:43:1E:D3:27:E3:B6:FB:1E:BD:67:EA:8C:06:EA:EF:F1:19:B4:89:6F:3C:2C";
+
+/** The build environment with the Play signing fingerprint as the default; a set variable (even a longer list) wins. */
+export function withPlaySigning(env = process.env) {
+  return { ...env, MOBILE_ANDROID_SHA256_FINGERPRINTS: (env.MOBILE_ANDROID_SHA256_FINGERPRINTS || "").trim() || PLAY_APP_SIGNING_SHA256 };
+}
+
 /** Only publish verified public signing identities supplied by the release owner. */
 export function writeMobileAssociations(out, env = process.env) {
   const fingerprints = (env.MOBILE_ANDROID_SHA256_FINGERPRINTS || "").split(",").map(value => value.trim()).filter(Boolean);

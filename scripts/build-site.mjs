@@ -8,7 +8,7 @@ import { EDITION_SECTIONS, editionHref, editionMenu, editionSection, editionSwit
 import { WOW_EDITIONS, editionCards, editionHubs, editionPages } from "../site/editions.mjs";
 import { GUIDE_REDIRECTS } from "../site/static-redirects.mjs";
 import { keepPage, stripPoe, withoutPoe } from "../site/focus.mjs";
-import { writeMobileAssociations } from "./mobile-associations.mjs";
+import { withPlaySigning, writeMobileAssociations } from "./mobile-associations.mjs";
 import { deepenShallowClone } from "./git-history.mjs";
 import { buildDungeonThumbs } from "./dungeon-thumbs.mjs";
 import { rootAssets } from "./root-assets.mjs";
@@ -40,7 +40,7 @@ const guideDescriptions = {
 };
 const sources = new Set(guides.map(name => `docs/${name}.md`));
 const out = "dist/site";
-writeMobileAssociations(out);
+writeMobileAssociations(out, withPlaySigning(process.env));
 mkdirSync(`${out}/docs`, { recursive: true });
 // The creator's static JSON-LD remains allowed without enabling arbitrary inline scripts.
 const structuredData = [...readFileSync("site/creator/index.html", "utf8").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];

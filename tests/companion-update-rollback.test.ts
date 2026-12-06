@@ -134,3 +134,46 @@ describe("9.4 T2: update rollback", () => {
     expect(status.needsYou).toMatchObject({ id: "update-rolled-back", text: ["Update to {0} failed; back on {1}", "9.4.2", "9.4.1"] });
   });
 });
+
+describe("faster rollback (switch off by default)", () => {
+  it("is off, so a trial behaves as before", () => {
+    const { dir } = scene();
+    expect(rb.FAST_ROLLBACK).toBe(false);
+    launch(dir);
+    expect(rb.relaunchAfterFailedStart({ dir, current: "9.4.2" })).toBe(false);
+  });
+
+  it("relaunches after a failed start and rolls back after two of them", () => {
+    const { dir } = scene();
+    const failing = () => rb.relaunchAfterFailedStart({ dir, current: "9.4.2", enabled: true });
+    for (let i = 0; i < rb.FAST_MAX_FAILED_LAUNCHES; i++) {
+      expect(launch(dir, { fast: true }).result.action).toBe("watch");
+      expect(failing()).toBe(true);
+    }
+    const { result, spawned } = launch(dir, { fast: true });
+    expect(result.action).toBe("rollback");
+    expect(spawned).toHaveLength(1);
+    // The trial is gone: the restored version never relaunches itself in a loop.
+    expect(failing()).toBe(false);
+  });
+
+  it("stops relaunching when there is no previous installer to go back to", () => {
+    const { dir } = scene({ kept: false });
+    for (let i = 0; i < rb.FAST_MAX_FAILED_LAUNCHES; i++) launch(dir, { fast: true });
+    expect(launch(dir, { fast: true }).result.action).toBe("drop");
+    expect(rb.relaunchAfterFailedStart({ dir, current: "9.4.2", enabled: true })).toBe(false);
+  });
+
+  it("never relaunches without a trial of the running version", () => {
+    const { dir } = scene();
+    launch(dir);
+    expect(rb.relaunchAfterFailedStart({ dir, current: "9.4.1", enabled: true })).toBe(false);
+  });
+
+  it("is wired in the entry point and the start-up error path", () => {
+    expect(readFileSync("companion-app/entry.cjs", "utf8")).toContain("relaunchAfterFailedStart");
+    const main = readFileSync("companion-app/main.cjs", "utf8");
+    expect(main).toContain("rollback.relaunchAfterFailedStart");
+    expect(main).toMatch(/createTray\(\);\s+startupDone = true;/);
+  });
+});

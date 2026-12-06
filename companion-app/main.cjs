@@ -445,7 +445,7 @@ async function startupUpdateStep() {
     pushLog({ time: new Date().toISOString(), level: "warn", message: E("Update to {0} failed; back on {1}", rolledBackNotice.failed, rolledBackNotice.back) });
   }
   // A new version counts as healthy after it ran ten minutes (update-rollback.cjs); its installer is then kept for a rollback.
-  const healthy = setTimeout(() => { try { rollback.markHealthy({ dir: trialDir(), current }); } catch { /* none */ } }, rollback.HEALTHY_MS);
+  const healthy = setTimeout(() => { try { if (!rollback.FAST_ROLLBACK || startupDone) rollback.markHealthy({ dir: trialDir(), current }); } catch { /* none */ } }, rollback.HEALTHY_MS);
   healthy.unref?.();
   if (previous && updates.isNewer(current, previous)) {
     pushLog({ time: new Date().toISOString(), level: "info", message: E("Guilded Companion updated to {0}.", current) });
@@ -943,7 +943,20 @@ app.on("second-instance", (event, argv) => {
 // A startup failure must be loud: otherwise the process lives on with no
 // window and no tray, holding the single-instance lock, so every later launch
 // quits silently and the installer reports the app as "already running".
+// True once start-up reached the window and tray.
+let startupDone = false;
 function failStartup(error) {
+  // An update's trial (FAST_ROLLBACK): restart at once instead of showing the box, so the previous version can come back.
+  if (!startupDone) {
+    try {
+      if (rollback.relaunchAfterFailedStart({ dir: app.getPath("userData"), current: app.getVersion() })) {
+        pushLog({ time: new Date().toISOString(), level: "error", message: E("Update failed: {0}", error instanceof Error ? error.message : String(error)) });
+        app.relaunch();
+        app.exit(1);
+        return;
+      }
+    } catch { /* show the box below */ }
+  }
   dialog.showErrorBox(T("Guilded Companion could not start"), T("{0}\n\nReinstall Guilded Companion. If this keeps happening, send this message to your guild's officers.", error?.stack ?? error));
   app.exit(1);
 }
@@ -992,6 +1005,7 @@ app.whenReady().then(async () => {
     pushLog({ time: new Date().toISOString(), level: "info", message: E("Ready: {0} connection(s), signed in: {1}, restarted after an update: {2}.", configLoadModule().configSummary(config).connections, configLoadModule().configSummary(config).signedIn ? "yes" : "no", require("./run-log.cjs").restartedText(restartedQuietly, STORE_INSTALL)) });
     createWindow();
     createTray();
+    startupDone = true;
   } catch (error) {
     failStartup(error);
     return;

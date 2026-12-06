@@ -1,151 +1,210 @@
 # Daily Dungeon Run (phone app game)
 
 Owner pick, 6 December 2026: option B of [PHONE_APP_UX_AUDIT_2026-12-06.md](PHONE_APP_UX_AUDIT_2026-12-06.md), "The 5-minute game".
-A small dungeon to play in the morning or between raid pulls, the same for every member each day, with a streak and a guild board.
+A small dungeon to play in the morning or between raid pulls. It is the same for every member each day and has a streak and a guild board.
 
-Guilded Clash stays as it is. Daily Dungeon Run is a separate, much smaller game: it shares no rules with Clash, only the app's
-look and the sign-in.
+**Design version 2 (6 December 2026, owner).** The game is a survivors-like (the genre of Vampire Survivors). You steer one
+hero, the hero attacks on their own, waves of monsters swarm in, and you pick up experience and choose upgrades. The owner pointed
+at a popular game of that genre as the model for the feel. We take the genre and its feel, not that game. Everything is our own:
+the name, heroes, monsters, weapons, maps, art and sounds. Nothing is copied from it (no assets, names or levels), and nothing comes
+from Blizzard's games (no names, art or logos).
+
+Version 1 was a card game with fights that played themselves. Its engine, table and routes are merged (#1465, #1466) but were never
+deployed; its phone screens (#1468) are not merged. Version 2 replaces the engine and the screens. It keeps the day, the seed, the
+streak, the boards, the table (one more column) and the weekly report line (#1470). Section 9 lists what changes in each piece.
+
+Guilded Clash stays as it is and shares nothing with this game but the app's look and the sign-in.
 
 ## 1. The game in one paragraph
 
-You pick a hero, then walk through five rooms. Every fight plays itself: each round your hero plays the next card of their deck,
-then the enemy acts. After rooms 1 to 4 you choose 1 of 3 rewards: a new card for the deck or a blessing (a lasting bonus). Room 5
-holds the boss. Health carries from room to room, so a greedy pick early can cost the boss fight. A run takes 4 to 6 minutes with
-the fights shown round by round (a Faster switch halves that). Everyone in every guild gets the same dungeon each day; the first
-finished run of the day counts, later runs are free practice.
+Pick one of three heroes and enter the day's crypt: one closed arena, a few screens wide. Drag anywhere on the screen to steer;
+your hero attacks by themselves with their starting weapon. Monsters come in waves from the arena's edges, faster and tougher each
+minute. Slain monsters drop experience shards. Every level-up pauses the game and offers 3 cards: a new weapon, a new passive, or a
+level for one you have. A weapon at its top level that you also hold its paired passive becomes an awakened weapon. At 4:00 the
+day's boss enters. Killing it ends the run in victory; dying ends it early. A run takes about 5 minutes. Everyone in every guild gets
+the same crypt, the same waves and the same upgrade offers each day. The first run of the day counts; later runs are free practice.
 
 ## 2. Rules
 
-- **Day.** A Dungeon day starts at 10:00 UTC (5:00 in Montréal in winter), so a morning and the raid night that follows are the same
-  day. The day's key is the UTC date of (now - 10 h), for example `2026-12-07`.
-- **Seed.** `seed = fnv1a32("guilded-daily-run:" + day)`. It is the same for every guild, so guilds can compare, and the app can
-  compute it offline. The board is per guild.
-- **Heroes** (the first pick, always the same three):
+- **Day.** Unchanged from version 1. A Dungeon day starts at 10:00 UTC (5:00 in Montréal in winter), so a morning and the raid
+  night that follows are the same day. The day's key is the UTC date of (now - 10 h).
+- **Seed.** `seed = fnv1a32("guilded-daily-run:" + day)`, the same for every guild. Three random streams are derived from it, so
+  that how you move never changes what the day offers:
+  - the **map** stream: which of the arenas, pillar and grave positions, torch light;
+  - the **wave** stream: the spawn schedule (second, monster kind, count, which edge gate), drawn before the run starts;
+  - the **offer** stream: the level-up offers, drawn per level from `(seed, level)`; cards you cannot take (an item at its top
+    level, or a seventh weapon) are skipped in a fixed order.
+- **Arena.** 1,600 × 1,600 units (about 4 × 3 phone screens), closed by walls, with pillars and graves to steer around. The camera
+  follows the hero.
+- **Heroes:**
 
-  | Hero | Health | Starting deck |
-  |---|---|---|
-  | Warrior | 70 | Strike, Strike, Raise Shield |
-  | Mage | 46 | Firebolt, Frost Ward, Kindle |
-  | Rogue | 52 | Quick Cut, Quick Cut, Venom Dart |
+  | Hero | Health | Speed | Starts with | Gift |
+  |---|---|---|---|---|
+  | Warrior | 120 | 100% | Cleave (an arc in front, wide, slow) | 2 armour (each hit costs 2 less) |
+  | Mage | 80 | 105% | Ember Bolt (homes on the nearest monster) | Spells come 10% faster |
+  | Rogue | 95 | 115% | Throwing Knives (fly where you move, pierce one) | 10% chance to hit twice |
 
-- **Fight.** Up to 20 rounds. A round is: your turn (your Block from last round fades, poison on you ticks, you play the next card
-  of your deck, the deck cycles), then the enemy's turn (the same three steps with the enemy's move list, which also cycles). From
-  round 10 the enemy is Enraged: +2 damage per hit for every round past 9. If round 20 ends with both standing, the hero falls.
-- **Effects.** Damage (Block absorbs it first; Strength adds to every hit; Weak takes a quarter off every hit), Block, Heal (never
-  over max Health), Poison (stacks; at the start of the poisoned side's turn it deals its stacks and loses one), Strength, Weak (for
-  a number of the target's turns), Stun (the target skips its next action; bosses ignore Stun), self-damage.
-- **Between rooms.** After every won fight the hero heals 10% of max Health (rounded down), then picks a reward.
-- **Rewards.** After rooms 1 and 3: three cards. After rooms 2 and 4: one card and two blessings. Cards come from the
-  hero's class pool and the neutral pool; a blessing you own is never offered again. A new card goes to the end of the deck.
-- **Rooms.** Room 1 from tier 1, room 2 from tiers 1-2, room 3 from tier 2, room 4 from tier 3, room 5 is one of the bosses. All
-  drawn from the day's seed when the run starts, so the whole guild meets the same five enemies.
-- **End.** The run ends when the hero falls or the boss falls.
+- **Waves.** Every 30 seconds a new wave mix starts, and a short swarm event comes every minute (a ring of bats, a row of
+  skeletons). At most 180 monsters are alive at once; a spawn beyond that is skipped. Monsters touch for damage with a half-second
+  cooldown per monster.
+- **Experience.** Shards come in three sizes. More than 120 shards on the ground merge into the oldest one. Each level needs a
+  little more than the one before: level 2 needs 5, then +6 per level, so levels 15 to 20 come near the boss.
+- **Level-up.** The game pauses and shows 3 cards. You get one reroll per run. With every weapon and passive slot full at its top
+  level, a level-up heals 20 Health instead.
+- **Slots.** Up to 6 weapons and 6 passives. Weapons have 5 levels, passives 5.
+- **Boss.** At 4:00 the boss enters from the north gate and the small waves thin out. From 5:00 the boss is enraged (+10% damage
+  every 15 s). The run ends at 6:00 at the latest.
+- **End.** The hero dies, the boss dies, or 6:00 passes (counted as a survival, not a victory).
+- **Pause.** The game pauses when you tap Pause, when the app leaves the screen (a raid pull, a call, the lock screen) and at every
+  level-up. Coming back shows a 3-second countdown.
 
-## 3. Pools
+## 3. Pools (original names)
 
-Original names only; nothing taken from Blizzard's games (no names, art or logos). The look is "WoW-flavoured" through the
-classes (warrior, mage, rogue), the dungeon mood and the painted style, not through borrowed content.
+**Weapons** (8; the first three are the heroes' starting weapons; any hero can find any weapon):
 
-**Cards** (starters first; the exact numbers live in `src/services/daily-run-engine.ts`):
+| Weapon | What it does | Awakens with | Awakened |
+|---|---|---|---|
+| Cleave | A wide arc in front | Whetstone | Reaper's Crescent (a full circle) |
+| Ember Bolt | A homing bolt at the nearest monster | Hourglass | Phoenix Volley (a burst of 8 bolts) |
+| Throwing Knives | Knives in the moving direction, pierce | Swift Boots | Storm of Steel (three fans) |
+| Frost Orbit | Ice shards circle the hero | Heart Charm | Winter's Crown (a wide, slowing ring) |
+| Lantern of Dawn | Burns the monsters close by | Iron Skin | Sun Shrine (a big ring that also heals) |
+| Chain Spark | Lightning that jumps between monsters | Lodestone | Thunder Choir (jumps 12 times) |
+| Bone Spear | A slow spear that pierces everything | Grave Dust | Ossuary Lance (returns to the hero) |
+| Caltrops | Spikes left on the ground behind you | Lucky Coin | Iron Garden (a field of spikes) |
 
-- Warrior: Strike, Raise Shield, Cleaving Blow, Shield Slam, Battle Shout, Iron Wall, Rending Cut, Finishing Blow, Second Breath.
-- Mage: Firebolt, Frost Ward, Kindle, Sunburst, Rime Ring, Arcane Volley, Hex of the Toad, Glacier Skin, Starfall.
-- Rogue: Quick Cut, Venom Dart, Twin Fangs, Shadow Step, Nerve Strike, Blade Flurry, Opening Gambit, Dirty Trick, Ghost Veil, Nightshade Vial.
-- Neutral: Healing Draught, Whetstone, Torch, Buckler, Throwing Axe, Bandage Wrap, Smoke Bomb, War Horn.
+**Passives** (8): Whetstone (+10% damage a level), Hourglass (-8% cooldown), Swift Boots (+8% speed), Heart Charm (+20 max
+Health, slow regeneration), Iron Skin (+1 armour), Lodestone (+25% pickup range), Grave Dust (+10% area), Lucky Coin (+1 to the
+chance on offers and crits).
 
-**Blessings** (12): Ember Heart (+1 Strength each fight), Stoneskin (start each fight with 8 Block), Second Wind (heal 25% after a
-won fight instead of 10%), Vigor (+14 max Health, healed now), Venom Edge (every damage card also adds 1 Poison), Thorns (an enemy
-move that hits you costs it 3 Health), Leech (heal a quarter of the damage you deal), Quickened (your first card of each fight is played twice), Last Stand
-(once per run, a lethal blow leaves you at 1 Health), Bulwark (your Block cards give 3 more), Hunter's Mark (your first hit of each
-fight deals double), Iron Will (you ignore Weak and heal 3 at the start of each fight).
+**Monsters** (the version 1 cast, original, now as swarm monsters; tier = which minute they appear from):
+- tier 1: Crypt Rats, Cinder Imps, Bog Lurkers;
+- tier 2: Bone Archers (stop and shoot), Grave Hounds (charge), Ash Cultists;
+- tier 3: Rust Golems (slow and heavy), Storm Harpies (fast), Barrow Knights;
+- elites: Ogre Brute, Mire Hag. They come at 1:30, 2:30 and 3:30, and drop a chest that levels a random owned item.
 
-Enemy Health and hits are scaled per tier by `TIER_HP_PCT` and `TIER_DMG_PCT` in the engine, the balance knobs.
-
-**Enemies** (tier 1): Crypt Rats, Bog Lurker, Bandit Cutthroat, Cinder Imp, Thornback Boar. (Tier 2): Bone Archer, Ash Cultist,
-Mire Hag, Grave Hound, Rust Golem. (Tier 3): Barrow Knight, Venomweaver, Storm Harpy, Ogre Brute.
-**Bosses**: The Ember Abbot, Mother Ysolde of the Webs, The Drowned Warden, Old Grimjaw the Bog King, Countess Vael of the Iron Crypt.
+**Bosses** (one per day, from the seed), each with two attacks and a pattern you can read:
+- The Ember Abbot: fire rings;
+- Mother Ysolde of the Webs: webs that slow, spiderlings;
+- The Drowned Warden: a tide wave across the arena;
+- Old Grimjaw the Bog King: leaps and leaves bog puddles;
+- Countess Vael of the Iron Crypt: dashes and calls bats.
 
 ## 4. Score
 
-- 1,000 per room cleared (the boss counts as room 5) and 2,000 more for the boss.
-- A won run adds 20 per Health left and 25 per round under 60 rounds in total.
-- A lost run adds partial credit for the fight it fell in: 5 per percent of that enemy's Health taken.
-- Ties: the earlier finish ranks first.
+- 10 per second survived (at most 3,600 at 6:00);
+- 5 per monster slain, 100 per elite;
+- 3,000 for killing the boss, plus 10 per second left before 6:00 when it falls;
+- 1,000 for being alive at the end (boss down or 6:00 reached);
+- ties: the earlier finish ranks first.
 
-A perfect day is around 9,000.
+A strong day is around 10,000 to 12,000. The balance sim (section 8) sets the targets: a bot that only runs from the nearest monster
+should usually die between 2:30 and 4:00, and a good scripted bot should beat the boss on most days.
 
-## 5. Determinism and what a run stores
+## 5. Determinism, anti-cheat and what a run stores
 
-The engine is pure TypeScript with no imports: integers only, mulberry32 random numbers kept in the run state, no clock and no
-`Math.random`. A run is fully described by `{ seed, picks }`, where `picks` is the list of chosen indexes (hero first, then one per
-reward). Replaying the picks gives the same fights, events and score on the bot and in the app.
+The rules engine (`daily-run-engine.ts`, engine version 2) is pure TypeScript with no imports:
+- **Fixed step.** It advances in steps of 1/30 s. The phone draws at the display rate (60 or 120 Hz) and smooths positions between
+  steps. A frame never changes the rules.
+- **Integers only.** Positions are in 1/16 units. Directions come from a 64-entry integer sine table, and distances are compared
+  squared (no `Math.sqrt`, no `Math.sin`, no floats). The same steps give the same numbers in Hermes (phone) and Node (bot).
+- **mulberry32 streams** live in the run state. No clock and no `Math.random`.
+- **Input is the whole run.** Per step, the stick is one of 17 values: still, or one of 16 directions (the phone rounds the drag
+  angle). The run log is `{ hero, moves, picks, rerolls }`, where `moves` is run-length encoded ("direction, steps" pairs) and
+  `picks` holds the card chosen at each level-up. A 5-minute run is about 9,000 steps and usually 500 to 2,000 runs of the same
+  direction, so 2 to 6 KB.
+- **The bot replays the log.** It recomputes the whole run and stores the score it gets, never one the phone sends. A forged score
+  cannot work. A player with a bot that steers well could still play perfectly, which is accepted: there are no prizes (no gold,
+  no EP/GP, nothing to buy), only the boards and a weekly line.
+- **One engine, two copies.** The bot keeps `src/services/daily-run-engine.ts`, the phone a byte-identical copy at
+  `mobile/src/play/engine.ts`, and a test fails if they differ. The renderer only reads the engine's state.
+- **Replay cost on the bot.** At most 10,800 steps (6:00), with at most 180 monsters, 150 projectiles and 120 shards. Collisions go
+  through a 64-unit grid. The target is under 150 ms per replay on the A1 server, measured by the sim script before PR 2. Only the
+  final POST replays the whole log, and a member can send at most 10 POSTs a minute (the existing companion limiter). If a replay is
+  ever slower, it moves to a worker thread.
 
-- The bot keeps one file, `src/services/daily-run-engine.ts`. The app keeps a byte-identical copy at `mobile/src/play/engine.ts`;
-  `tests/daily-run-engine.test.ts` fails when the two differ.
-- `ENGINE_VERSION` is part of both. The bot refuses a scored run from another engine version (the app then offers practice and asks
-  for the app update), so a balance change can never re-score a run in progress.
-- **Survives the app being closed.** The app saves `{ day, seed, picks }` after every pick, and the bot keeps the same prefix
-  (below). Reopening replays the picks and returns to the same room; the fight that was playing restarts its animation from the
-  start, with the same outcome.
-- **Once a day.** The first `POST` of the day stores the picks; every later `POST` must extend the stored picks (a different hero
-  or reward for an earlier room is refused). When the replay ends, the run is finished and scored, and the day is closed for that
-  member. Practice runs are never sent.
-- **What the bot stores** (table `DailyDungeonRun`): guild, member, day, engine version, picks, finished, won, rooms cleared, hero,
-  score, total rounds, started and finished times. One row per member and day. Nothing else: no device data.
-- The game is deterministic and every choice is visible, so a determined player could search all paths on a computer. There are no
-  prizes (no gold, no EP/GP, nothing to buy), only the board and a line on the weekly recap, so that is accepted, as in other daily
-  roguelites.
+**Once a day, and surviving a closed app.**
+- **Start.** The first POST of the day `{ day, engineVersion, hero }` claims the scored run. From then on that day's score is this
+  run.
+- **Checkpoints.** Every 30 seconds of play, and when the app leaves the screen, the phone sends the log so far. The bot stores it
+  only if it extends the stored log (the prefix rule of version 1, on the encoded moves and picks).
+- **Resume.** The phone also saves the log after every level-up and on pause. Reopening replays the log (a fraction of a second)
+  and resumes paused, with the countdown. A phone that lost its storage resumes from the bot's copy.
+- **Abandoned run.** A run not finished by the end of its day (plus the 2-hour grace of version 1) is scored by the bot as it
+  stands, as a death at the last checkpoint. Closing the app does not dodge a bad run.
+- **Practice runs** use a random seed and are never sent.
 
-## 5b. Balance (engine version 1)
-
-`npm run daily-run:sim -- --days 300`, 6 December 2026:
-
-| Picker | Warrior | Mage | Rogue | Best hero of the day |
-|---|---|---|---|---|
-| Random rewards: win | 16% | 16% | 15% | |
-| Best path: win | 65% | 74% | 63% | 89% |
-| Total rounds (best path) | 33 | 28 | 29 | |
-
-A random picker reaches room 4 on average and usually falls to the boss; a perfect player wins about 9 days in 10. Real players
-should land between the two. Most-picked blessings in the best runs: Thorns, Venom Edge, Vigor, Quickened. A run is about 30
-rounds, about 100 fight lines; at 1.6 s a line plus the picks, that is 4 to 5 minutes.
+**What the bot stores** (table `DailyDungeonRun`, one row per member and day): guild, member, day, engine version, hero, the run
+log (new `log` text column; `picks` stays for version 1 rows), finished, won (boss down), score, seconds survived (the `rounds`
+column), kills (the `rooms` column now counts kills; version 1 rows keep rooms cleared), started and finished times. Nothing
+else: no device data.
 
 ## 6. The bot's role
 
-Routes, under the phone app's companion sign-in (credential -> Discord user), guild chosen by `?guild=` like the raid recap:
+Same routes as version 1, under the phone app's companion sign-in, with the guild chosen by `?guild=`:
 
-- `GET /api/v1/me/daily-run?guild=ID`: `{ enabled, day, seed, engineVersion, nextDayAt, me, streak, board, week }`.
-  `me` is my stored run of the day (picks, finished, score...), `streak` is `{ current, best }` (consecutive days with a finished run,
-  counting today or yesterday), `board` is today's finished runs in my guild (top 25 plus me), `week` the last 7 days' totals.
-- `POST /api/v1/me/daily-run` `{ guild, day, engineVersion, picks }`: checks the day (today, or yesterday for a run started yesterday
-  and still open, until 2 hours after the change of day), the engine version and the prefix rule, replays, stores, and answers
-  like the GET.
-- The Worker allow-lists both paths.
-- `DAILY_RUN=off` in the bot's environment hides the game (GET answers `enabled: false`, POST 404). Default on.
-- **Weekly recap.** The guild's weekly report card gets one more line when anyone played that week: the member with the highest
-  total of the week's scores ("Daily Dungeon Run: Name, 5 runs, 31,250 points"). It is built inside a try/catch, so a failure only
-  drops the line.
+- `GET /api/v1/me/daily-run?guild=ID`. Unchanged shape: `{ enabled, member, day, seed, engineVersion, nextDayAt, me, streak, board, week }`.
+  `me` adds `log` (for a resume) and `seconds`/`kills`; board rows add `seconds` and `kills`.
+- `POST /api/v1/me/daily-run`, with body `{ guild, day, engineVersion: 2, hero, log?, final? }`. It checks the day (today, or
+  yesterday's open run within the grace), the engine version, the prefix rule and the size (at most 64 KB), replays, and answers
+  like the GET. `final: true`, or a log whose replay has ended, finishes the run.
+- A run from engine version 1 gets `409 version`. Version 1 never reached a phone, so no member sees this.
+- `DAILY_RUN=off` hides the game, as before. The default is on.
+- **Weekly report** (#1470): unchanged. The member with the highest total of the week's scores gets a line on the weekly card and
+  in the text.
+- **Housekeeping:** the scorer for abandoned runs runs with the existing hourly job.
 
-Community points for streaks are an owner decision, not built.
+Community points for streaks are an owner decision and are not built.
 
-## 7. The app
+## 7. The phone app
 
-- **Door.** Until the coordinator decides on the Play tab (audit finding 11), a "Daily Dungeon Run" row on the Guild tab's Today
-  card opens the game: "Today's dungeon is open", "Streak 4 days", or "Done today: 7,420 points".
-- **Screens.** One screen with steps: the day's five rooms and my streak (start), the hero pick, the fight (enemy painting, two
-  Health bars, the round lines appearing one by one, Faster and Skip), the reward pick (three cards side by side), the result
-  (score, rooms, the guild board, Practice). Signed out, the game is playable as practice with the board hidden.
-- **Art.** Room, boss, hero and reward pictures are generated in code (SVG layers rendered by `sharp`, like the first Clash
-  scenes), kept in `mobile/assets/play/`, original and text-free. Painted versions can replace them later under the same names.
-- English and French, like the rest of the app.
+- **Where.** In the Play tab, the third of the bottom tabs (owner decision, 6 December 2026): Guild, Stats, Play, News, Me, with
+  Alerts moved into Me as "Notifications". The tab opens on today's door: the day's crypt and boss, my streak, Start or Resume, the
+  guild board, and Practice.
+- **Controls.** Drag anywhere to steer. A floating stick appears where the finger lands, and lifting the finger stops the hero. The
+  Pause button sits at the top right; level-up cards are large buttons near the bottom of the screen, in thumb reach.
+- **Look.** A top-down view of a torch-lit crypt. Sprites come from one texture atlas (heroes, monsters, shards, projectiles) drawn
+  in a single pass; the hit flashes and damage numbers are kept small for clarity. The art is original, generated in code first
+  (SVG layers rendered by `sharp` into an atlas, as in version 1). Painted sprites can replace it later under the same names.
+- **Sounds.** Short original effects (hit, shard, level-up, boss horn), made by a script (`mobile/scripts/gen-play-sfx.mjs`,
+  synthesized WAV), played with `expo-audio`. They are muted when the phone is on silent, with a switch in the pause menu.
+  Haptics are light on level-up and on a hit taken.
+- **Result.** Score, time, kills, boss down or not, the best weapon, today's guild board, the week, and Practice.
+- English and French. Signed out, or in the sample guild, the game plays as practice and the board is hidden.
+
+## 7b. Renderer: react-native-skia (chosen)
+
+It must be smooth on mid-range Android phones (the Play Store audience): about 200 moving sprites at 60 frames a second.
+
+| | react-native-skia + Reanimated | A canvas game loop in Expo |
+|---|---|---|
+| How it draws | Skia on the GPU (the engine Chrome and Flutter use), sprites from an atlas in one `drawAtlas` call | Either `expo-gl` + `expo-2d-context` (a 2D canvas on WebGL), or an HTML `<canvas>` inside `react-native-webview` |
+| Frame timing | Drawn on the UI thread from Reanimated shared values, so a busy JS thread does not stutter the picture | expo-2d-context: every draw call crosses from JS, too slow for 200 sprites. WebView: a second JS engine, with touch and pause crossing the bridge |
+| Shared engine | The engine runs in the app's own JS (Hermes) and is the same file the bot replays | WebView: the engine is bundled again into the page, a second copy to keep identical |
+| Web preview | CanvasKit (WebAssembly) in the browser, so the Expo web preview used for testing still works | WebView has no web build; expo-2d-context is unmaintained |
+| Cost | Two native modules (`@shopify/react-native-skia`, `react-native-reanimated`), about +5 MB to the APK, and a new store build (not an over-the-air update) | Also a native module (WebView), also a new store build |
+
+**Choice: react-native-skia with Reanimated.** It is the only option that draws a few hundred sprites in one GPU call with the frame
+loop off the JS thread, and it keeps one engine file for phone and bot. Expo supports both libraries (`npx expo install` picks the
+versions that match SDK 58). The loop:
+- JS runs the engine at 30 steps a second with an accumulator on `requestAnimationFrame` (Hermes handles 180 monsters in well under
+  a millisecond a step);
+- after each step, JS writes a packed `Float32Array` of sprite positions and frames into a shared value;
+- the Skia `Atlas` on the UI thread interpolates between the last two steps every frame.
+
+A low-end safeguard: below about 45 frames a second for 3 seconds, the game drops hit particles and the light flicker.
 
 ## 8. Build order (pull requests)
 
-1. This doc, the engine, its tests and `npm run daily-run:sim` (a balance report: win rate per hero over 2,000 days with random and
-   greedy pickers).
-2. The table, migration, the two routes, the Worker allow-list.
-3. The app screens and the Today card door.
-4. The weekly recap line.
+0. **Play tab** (its own small PR, before the game): bottom tabs Guild (opens on Raids), Stats, Play, News, Me; Alerts moves into
+   Me as Notifications; French labels. Play shows the door with practice until the game lands.
+1. **This doc.**
+2. **Engine version 2:** the fixed-step engine and its tests (the same log gives the same score; the two copies are identical; the
+   offers don't depend on movement). `npm run daily-run:sim` plays scripted bots (still, runner, kiter, greedy picker) over 300 days
+   and reports survival time, boss kill rate per hero, and the replay time per run.
+3. **Bot version 2:** migration (`log` column), replay on POST, checkpoints, the abandoned-run scorer, and `me.log` for resume.
+4. **Phone game:** Skia + Reanimated + expo-audio, the atlas and sound scripts, the joystick, the renderer, pause on background,
+   level-up cards, the result and the boards. This replaces #1468, which will be closed. It needs a new store build.
+5. **Weekly report line:** #1470, retargeted to `main`. It does not depend on the engine version.
 
-The bot parts are additive (a new table, two new routes, one guarded line), off with `DAILY_RUN=off`. Deploy after the raid launch
-of 9 December.
+The bot parts stay additive and off with `DAILY_RUN=off`. Nothing bot-side deploys before 10 December (raid night is 9 December).

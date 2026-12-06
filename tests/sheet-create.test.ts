@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Fetch, SheetsClient } from "../src/services/google-sheets.js";
 import {
-  createLinkedSheet, createRequestFrom, plainRequest, googleAuthorizeUrl, googleOAuthConfig, readSheetTicket, resetTemplateCache, sheetCreateUrl, sheetTicket,
+  createLinkedSheet, createRequestFrom, creatableRules, plainRequest, googleAuthorizeUrl, googleOAuthConfig, readSheetTicket, resetTemplateCache, sheetCreateUrl, sheetTicket,
   SHEET_CREATE_COOKIE
 } from "../src/services/sheet-create.js";
 import { createSheetCreateWeb } from "../src/services/sheet-create-web.js";
@@ -74,6 +74,22 @@ describe("createRequestFrom", () => {
     expect(sheet).not.toHaveProperty("developerMetadata");
     expect(body.namedRanges).toEqual(TEMPLATE.namedRanges);
     expect(body).not.toHaveProperty("spreadsheetId");
+  });
+});
+
+describe("creatableRules", () => {
+  const rule = (type: string, value: string) => ({ ranges: [{ sheetId: 1 }], booleanRule: { condition: { type, values: [{ userEnteredValue: value }] }, format: { backgroundColor: { red: 1 } } } });
+  it("turns a text 'is equal to' into TEXT_EQ, drops other number rules with text, keeps the rest", () => {
+    const out = creatableRules([rule("NUMBER_EQ", "Covered"), rule("NUMBER_NOT_EQ", "Bench"), rule("NUMBER_GREATER", "High"), rule("NUMBER_GREATER", "80"),
+      rule("NUMBER_EQ", "=$B$1"), rule("TEXT_CONTAINS", "x"), { ranges: [], gradientRule: {} }]);
+    expect(out.map((r) => (r as { booleanRule?: { condition: { type: string } } }).booleanRule?.condition.type ?? "gradient"))
+      .toEqual(["TEXT_EQ", "TEXT_NOT_EQ", "NUMBER_GREATER", "NUMBER_EQ", "TEXT_CONTAINS", "gradient"]);
+    expect((out[0] as { booleanRule: { format: unknown } }).booleanRule.format).toEqual({ backgroundColor: { red: 1 } });
+  });
+  it("is used by createRequestFrom", () => {
+    const req = createRequestFrom({ properties: {}, sheets: [{ properties: { title: "A" }, conditionalFormats: [rule("NUMBER_EQ", "Covered")] }] }, "T");
+    expect(JSON.stringify(req)).toContain("TEXT_EQ");
+    expect(JSON.stringify(req)).not.toContain("NUMBER_EQ");
   });
 });
 

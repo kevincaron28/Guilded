@@ -451,6 +451,9 @@ describe("Guilded Market", () => {
     expect(run(`return NS.vendorDeals[4306]`)).toBe("100");
     expect(run(`return tostring(NS.vendorDeals[2589])`)).toBe("nil");
     expect(run(`return tostring(NS.startFullScan())`)).toBe("false");
+    // After a /reload (deals forgotten, scan still fresh) the vendor scan rebuilds them from saved prices.
+    run(`NS.vendorDeals = nil; NS.startVendor()`);
+    expect(run(`return NS.vendorDeals[4306] .. "," .. NS.scan.kind .. "," .. NS.scan.total`)).toBe("100,vendor,1");
   });
 
   it("records gold per hour and adds up every character", () => {

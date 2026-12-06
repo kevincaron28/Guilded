@@ -385,9 +385,17 @@ function ns.startVendor()
     ns.startFullScan(function() ns.startVendor() end)
     return
   end
+  -- After a /reload the deals of this session's full scan are gone: rebuild them from the saved lowest prices.
+  if not ns.vendorDeals then
+    ns.vendorDeals = {}
+    for id, e in pairs(ns.house().prices) do
+      local sell = ns.vendorSell(id)
+      if type(e) == "table" and e.min and sell > 0 and e.min < sell then ns.vendorDeals[id] = e.min end
+    end
+  end
   local scan = newScan("vendor")
   local ids = {}
-  for id in pairs(ns.vendorDeals or {}) do ids[#ids + 1] = id end
+  for id in pairs(ns.vendorDeals) do ids[#ids + 1] = id end
   table.sort(ids)
   searchAll(scan, ids, function(id, rows)
     local sell = ns.vendorSell(id)

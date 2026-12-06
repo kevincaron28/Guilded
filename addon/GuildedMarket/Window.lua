@@ -122,9 +122,10 @@ local function buildList(parent)
     r:SetScript("OnClick", function(self, button)
       local d = self.data
       if not d then return end
-      if button == "RightButton" and d.onRightClick then d.onRightClick(d)
-      elseif d.onClick then d.onClick(d)
-      elseif d.link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(d.link) end
+      local link = d.link or (d.id and select(2, ns.itemInfo(d.id)))
+      if button == "LeftButton" and link and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(link)
+      elseif button == "RightButton" and d.onRightClick then d.onRightClick(d)
+      elseif d.onClick then d.onClick(d) end
     end)
     r:SetScript("OnReceiveDrag", function() if ns.dropItem then ns.dropItem() end end)
     l.rows[i] = r
@@ -204,6 +205,7 @@ end
 
 local function rowFor(r)
   local d = { id = r.id, link = r.link, name = qualityName(r.id, r.name), dim = r.state == "skip" or r.state == "done", mark = r == ns.currentRow() }
+  d.onClick = function() ns.pickRow(r); ns.refresh() end
   local reason = r.reason and L(REASONS[r.reason] or r.reason) or ""
   if r.kind == "post" then
     d.a = r.qty and ("x" .. r.qty) or ""
@@ -297,6 +299,44 @@ local function matches(id, name)
   return n:find(ledgerFilter:lower(), 1, true) ~= nil
 end
 
+-- What a flipper wants to know about one item, on hover in the resale view.
+local function resaleHint(r)
+  local lines = {}
+  local market = ns.market(r.id)
+  if r.unitCost and r.avgSell then
+    local margin = math.floor(r.avgSell * ns.CUT - r.unitCost + 0.5)
+    local pct = r.unitCost > 0 and math.floor(100 * margin / r.unitCost + 0.5) or 0
+    lines[#lines + 1] = string.format(L("Margin per item: %s (%d%%) after the house's cut."), (margin >= 0 and "" or "-") .. ns.money(math.abs(margin)), pct)
+  end
+  local listed = r.soldQty + r.expired + r.cancelled
+  if listed > 0 then
+    lines[#lines + 1] = string.format(L("Sell-through: %d%% (%d sold, %d expired, %d cancelled)."), math.floor(100 * r.soldQty / listed + 0.5), r.soldQty, r.expired, r.cancelled)
+  end
+  if (r.stock or 0) > 0 then
+    lines[#lines + 1] = string.format(L("In stock on your characters: %d"), r.stock) .. (market and string.format(L(", worth %s at market."), ns.money(market * r.stock)) or ".")
+  end
+  if market then lines[#lines + 1] = string.format(L("Market now: %s."), ns.money(market)) end
+  lines[#lines + 1] = string.format(L("Last buy or sale: %s."), ns.ago(r.last))
+  return table.concat(lines, "\n")
+end
+
+-- Everything the characters hold, at market value.
+function ns.stockValue()
+  local seen, total = {}, 0
+  for _, c in pairs(ns.db().chars) do
+    for _, where in ipairs({ "bags", "bank", "mail", "auctions" }) do
+      for id in pairs(type(c[where]) == "table" and c[where] or {}) do
+        if not seen[id] then
+          seen[id] = true
+          local m = ns.market(id)
+          if m then total = total + m * (ns.holdings(id)) end
+        end
+      end
+    end
+  end
+  return math.floor(total + 0.5)
+end
+
 local function drawLedger()
   data = {}
   local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
@@ -311,7 +351,7 @@ local function drawLedger()
           a = r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or "-",
           b = r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or "-",
           c = (r.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(r.profit) .. "|r",
-          hint = string.format(L("In stock: %d. Expired %d, cancelled %d. Last: %s."), r.stock or 0, r.expired, r.cancelled, ns.ago(r.last)),
+          hint = resaleHint(r),
         }
       end
     end
@@ -350,6 +390,11 @@ local function drawLedger()
     local first = history[1]
     footer.status:SetText(string.format(L("All characters: %s"), ns.money(ns.totalGold())) .. (first and string.format(L("   %d days: %s"), days, ns.money(ns.totalGold() - first)) or ""))
     for _, c in ipairs(chars) do data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. c[1] .. "|r", c = ns.money(c[2]) } end
+    local stock = ns.stockValue()
+    if stock > 0 then
+      table.insert(data, 1, { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Gold + stock at market") .. "|r", c = "|cffd4b038" .. ns.money(ns.totalGold() + stock) .. "|r",
+        hint = string.format(L("Gold %s, items on all your characters %s at today's market."), ns.money(ns.totalGold()), ns.money(stock)) })
+    end
     list.emptyText = L("Gold is recorded as you play each character.")
   end
 end
@@ -501,14 +546,20 @@ end
 local function build()
   window = CreateFrame("Frame", "GuildedMarketWindow", UIParent, "BackdropTemplate")
   window:SetSize(WIDTH, HEIGHT)
-  window:SetPoint("CENTER")
+  local saved = ns.db().settings.pos
+  if type(saved) == "table" and saved[1] then window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4]) else window:SetPoint("CENTER") end
   window:SetFrameStrata("HIGH")
   window:SetClampedToScreen(true)
   window:SetMovable(true)
   window:EnableMouse(true)
   window:RegisterForDrag("LeftButton")
-  window:SetScript("OnDragStart", function(self) if not self.docked then self:StartMoving() end end)
-  window:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+  window:SetScript("OnDragStart", function(self) self:StartMoving() end)
+  window:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    -- Remembered at the auction house (where TSM or another addon may cover the default spot) and away from it.
+    local point, _, rel, x, y = self:GetPoint(1)
+    if type(x) == "number" then ns.db().settings[ns.ahOpen and "posAH" or "pos"] = { point, rel, x, y } end
+  end)
   setBackdrop(window)
   if UISpecialFrames then table.insert(UISpecialFrames, "GuildedMarketWindow") end
 
@@ -651,10 +702,18 @@ end
 function ns.showDocked()
   if ns.inCombat() then return end
   if not window then build() end
-  if AuctionHouseFrame then
-    window:ClearAllPoints()
+  local saved = ns.db().settings.posAH
+  window:ClearAllPoints()
+  if type(saved) == "table" and saved[1] then
+    window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+    window.docked = true
+  elseif AuctionHouseFrame and AuctionHouseFrame:IsShown() then
     window:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, 0)
     window:SetHeight(math.max(HEIGHT, AuctionHouseFrame:GetHeight() or HEIGHT))
+    window.docked = true
+  else
+    -- Another addon replaced the auction house window: stand at the left edge until dragged.
+    window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -80)
     window.docked = true
   end
   if view == "ledger" or view == "groups" then view = "post" end
@@ -668,7 +727,8 @@ function ns.hideDocked()
     window.docked = false
     window:Hide()
     window:ClearAllPoints()
-    window:SetPoint("CENTER")
+    local saved = ns.db().settings.pos
+    if type(saved) == "table" and saved[1] then window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4]) else window:SetPoint("CENTER") end
     window:SetHeight(HEIGHT)
   end
 end
@@ -710,3 +770,13 @@ ns.on("MAIL_SHOW", function()
   mailButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   ns.refreshMail()
 end)
+
+-- Key binding (Options > Keybindings > AddOns > Guilded Market): one key press does the next
+-- post, buy or cancel, like the big button. A key press counts as a click for the auction house.
+BINDING_HEADER_GUILDEDMARKET = "Guilded Market"
+BINDING_NAME_GUILDEDMARKET_NEXT = L("Do the next post, buy or cancel")
+function GuildedMarket_Next()
+  if not ns.ahOpen then return end
+  ns.nextAction()
+  ns.refresh()
+end

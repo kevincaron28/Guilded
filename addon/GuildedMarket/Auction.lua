@@ -446,6 +446,8 @@ local function current()
   for _, row in ipairs(scan.rows) do
     if row.state == "busy" or row.state == "confirm" then return row end
   end
+  local picked = scan.picked
+  if picked and picked.state == "todo" then return picked end
   for _, row in ipairs(scan.rows) do
     if row.state == "todo" then return row end
   end
@@ -453,11 +455,42 @@ local function current()
 end
 ns.currentRow = current
 
+-- A click on a row makes it the next one the big button does (a kept row comes back).
+function ns.pickRow(row)
+  local scan = ns.scan
+  if not scan or not row then return end
+  for _, r in ipairs(scan.rows) do
+    if r.state == "busy" or r.state == "confirm" then return end
+  end
+  if row.state == "skip" and row.reason == "skipped" then row.state, row.reason = "todo", nil end
+  if row.state ~= "todo" then return end
+  scan.picked = row
+  changed()
+end
+
+-- One chat line when the last row of a finished scan is done.
+local VERB = { post = "Posted %d auctions worth %s.", cancel = "Cancelled %d auctions.", buy = "Bought %d listings for %s, expected profit %s.", vendor = "Bought %d listings for %s, expected profit %s." }
+local function summarize(scan)
+  if not scan or not scan.finished or scan.summarized then return end
+  local n, value, profit = 0, 0, 0
+  for _, r in ipairs(scan.rows) do
+    if r.state == "todo" or r.state == "busy" or r.state == "confirm" then return end
+    if r.state == "done" then
+      n = n + 1
+      value = value + (r.total or (r.price or 0) * (r.qty or 1))
+      profit = profit + (r.profit or 0)
+    end
+  end
+  if n == 0 then return end
+  scan.summarized = true
+  ns.tell(string.format(L(VERB[scan.kind] or VERB.buy), n, ns.money(value, true), ns.money(profit, true)))
+end
+
 local function done(row, state, reason)
   row.state = state
   if reason then row.reason = reason end
   row.busySince = nil
-  if ns.scan then sortRows(ns.scan) end
+  if ns.scan then sortRows(ns.scan); summarize(ns.scan) end
   changed()
 end
 

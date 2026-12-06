@@ -8,7 +8,7 @@ const version = toc.match(/^## Version:\s*(\S+)/m)?.[1];
 if (!version || /## (?:RequiredDeps|Dependencies):/i.test(toc)) throw new Error("Market must have a version and no required addon dependency.");
 const luaFiles = toc.split(/\r?\n/).map(s => s.trim()).filter(s => s.endsWith(".lua"));
 const files = {};
-for (const file of ["GuildedMarket.toc", ...luaFiles, "README.md", "LICENSE.txt"]) {
+for (const file of ["GuildedMarket.toc", ...luaFiles, "Bindings.xml", "README.md", "LICENSE.txt"]) {
   const source = readFileSync(`${root}/${file}`, "utf8");
   // The game shows raw bytes as garbage: Lua and Markdown stay ASCII (accents as \195\169-style escapes).
   if (!file.endsWith(".toc") && /[^\x09\x0A\x0D\x20-\x7E]/.test(source)) throw new Error(`Non-ASCII or control characters in ${file}`);

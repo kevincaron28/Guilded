@@ -333,6 +333,24 @@ describe("Guilded Market", () => {
     expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
   });
 
+  it("a clicked row goes next, the key binding acts like the button, and a finished run is summed up", () => {
+    setup();
+    run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"; GuildedMarketDB.items["i:4306"] = "Cloth"`);
+    run(`NS.recordScan(2589, {{price=100,qty=100}}); NS.recordScan(4306, {{price=1000,qty=100}})`);
+    run(`BAGS[0][1] = {2589, 20}; BAGS[0][2] = {4306, 10}`);
+    run(`LISTINGS[2589] = { {95, 30, 11} }; LISTINGS[4306] = {}`);
+    run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()`);
+    run(`for _, r in ipairs(rows()) do if r.id == 4306 then silk = r end end; NS.pickRow(silk)`);
+    expect(run(`return NS.currentRow().id`)).toBe("4306");
+    run(`GuildedMarket_Next()`);
+    expect(run(`return CALLS[1][1] .. "," .. CALLS[1][6]`)).toBe("PostCommodity,1150");
+    // While one waits for the house, another row cannot be picked.
+    run(`for _, r in ipairs(rows()) do if r.id == 2589 then linen = r end end; NS.pickRow(linen)`);
+    expect(run(`return NS.currentRow().id`)).toBe("4306");
+    run(`fire_event("AUCTION_HOUSE_AUCTION_CREATED", 1); GuildedMarket_Next(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 2)`);
+    expect(s.chat().join("\n")).toContain("Posted 2 auctions worth");
+  });
+
   it("post cap counts what is already on the auction house", () => {
     setup();
     run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"`);
@@ -469,6 +487,7 @@ describe("Guilded Market", () => {
     setup();
     run(`GuildedMarketDB.groups.Cloth = { rule = "Flip" }; GuildedMarketDB.items["i:2589"] = "Cloth"; NS.recordScan(2589, {{price=100,qty=10}})`);
     run(`NS.toggleWindow(); for _, v in ipairs({"post","cancel","buy","vendor","ledger","groups"}) do NS.selectView(v) end`);
+    expect(run(`return tostring(NS.stockValue() >= 0)`)).toBe("true");
     run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.redraw(); NS.runTimers()`);
     expect(run(`local n = 0; for _, l in ipairs(NS.tooltipLines(2589)) do n = n + 1 end; return n`)).toBe("4");
     expect(run(`return NS.tooltipLines(2589)[4][2]`)).toBe("Cloth");

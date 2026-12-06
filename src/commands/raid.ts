@@ -29,6 +29,7 @@ import { BRAND } from "../brand.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { SIGNUP_CHARACTER_SELECT, loadClassEmojis, cleanCharacterName, displayCharacterName } from "../services/character-display.js";
 import { signupLayout } from "../services/signup-layout.js";
+import { syncRaidTempRole } from "../services/raid-temp-role.js";
 import { dpsKind, signupSpec, specsForRole } from "../services/dps-kind.js";
 import { signupClassOf, signupDpsKind } from "../services/raid.js";
 import { CLASS_NAMES_FR } from "../permissions.js";
@@ -277,6 +278,8 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
         eventUrl: event?.discordId && /^\d{15,22}$/.test(event.discordId) ? `https://discord.com/events/${discordGuild.id}/${event.discordId}` : null
       }, signupButtons(raid.id, raid.status, lang, signupExtrasOf(settings))));
     failedSignupSyncs.get(guildId)?.delete(raidId);
+    // The temporary raid role follows the same sign-ups; a failure never blocks the post.
+    await syncRaidTempRole(discordGuild, prisma, raidId).catch((error: unknown) => console.warn("Temporary raid role failed", error));
   } catch (error) {
     if (!failedSignupSyncs.has(guildId)) failedSignupSyncs.set(guildId, new Set());
     failedSignupSyncs.get(guildId)!.add(raidId);
@@ -822,10 +825,11 @@ export async function handleRaidClassSelect(interaction: StringSelectMenuInterac
 // raid role menu. The role is remembered for the next raids and, when the member is down for this raid, moves their
 // signup to that role (with the same caps, waitlist and core priority as the role buttons).
 export const RAID_PREF_PREFIX = "raidpref:";
-async function classRolePanel(raidId: string, guildId: string, memberId: string, lang: Lang): Promise<{ content: string; components: ActionRowBuilder<StringSelectMenuBuilder>[] }> {
+async function classRolePanel(raidId: string, guildId: string, memberId: string, lang: Lang): Promise<{ content: string; components: ActionRowBuilder<StringSelectMenuBuilder | ButtonBuilder>[] }> {
   const signup = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } },
     select: { status: true, role: true, characterId: true, character: { select: { memberId: true, name: true, displayName: true, className: true } } } });
-  const member = await prisma.member.findFirst({ where: { id: memberId, guildId }, select: { signupClass: true,
+  const settings = await guildService.getSettings(guildId);
+  const member = await prisma.member.findFirst({ where: { id: memberId, guildId }, select: { signupClass: true, raidTempRoleOff: true,
     characters: { orderBy: [{ isMain: "desc" }, { createdAt: "asc" }], take: 1, select: { name: true, displayName: true, className: true } } } });
   const own = signup?.character?.memberId === memberId ? signup.character : member?.characters[0] ?? null;
   const className = own?.className ?? member?.signupClass ?? null;
@@ -839,10 +843,30 @@ async function classRolePanel(raidId: string, guildId: string, memberId: string,
   rows.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
     .setCustomId(`${RAID_PREF_PREFIX}${raidId}:role`).setPlaceholder(t(lang, "signup.rolePrompt"))
     .addOptions(rolesForClass(className).map(role => ({ label: t(lang, `role.${role}` as const), value: role, default: current === role })))));
+  const buttons: ActionRowBuilder<ButtonBuilder>[] = settings?.raidTempRoles === false ? [] : [new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder()
+    .setCustomId(`${RAID_PREF_PREFIX}${raidId}:temprole`).setStyle(ButtonStyle.Secondary)
+    .setLabel(t(lang, member?.raidTempRoleOff ? "button.tempRoleOff" : "button.tempRoleOn")))];
   const content = own
     ? t(lang, "reply.roleIntro", { character: displayCharacterName(own), className: classLabel(own.className) })
     : t(lang, "reply.classRoleIntro");
-  return { content, components: rows };
+  return { content, components: [...rows, ...buttons] };
+}
+
+// The member's own switch for temporary raid roles, on the Class & role panel. Their current roles follow at once.
+export async function handleRaidTempRoleButton(interaction: ButtonInteraction): Promise<void> {
+  const [raidId, kind] = interaction.customId.slice(RAID_PREF_PREFIX.length).split(":");
+  if (!interaction.guild || !raidId || kind !== "temprole") return;
+  await interaction.deferUpdate();
+  const guild = await guildService.ensureGuild(interaction.guild.id, interaction.guild.name);
+  const member = await guildService.ensureMember(guild.id, interaction.user.id,
+    (interaction.member as GuildMember | null)?.displayName ?? interaction.user.username);
+  const lang = asLang((await guildService.getSettings(guild.id))?.language);
+  const off = !(await prisma.member.findFirst({ where: { id: member.id, guildId: guild.id }, select: { raidTempRoleOff: true } }))?.raidTempRoleOff;
+  await prisma.member.updateMany({ where: { id: member.id, guildId: guild.id }, data: { raidTempRoleOff: off } });
+  const panel = await classRolePanel(raidId, guild.id, member.id, lang);
+  await interaction.editReply({ content: t(lang, off ? "reply.tempRoleOff" : "reply.tempRoleOn"), components: panel.components });
+  const raids = await prisma.raid.findMany({ where: { guildId: guild.id, status: { in: ["PLANNED", "ACTIVE"] }, signups: { some: { memberId: member.id, status: "SIGNED_UP" } } }, select: { id: true }, take: 20 });
+  for (const raid of raids) await syncRaidTempRole(interaction.guild, prisma, raid.id);
 }
 
 export async function handleRaidPrefSelect(interaction: StringSelectMenuInteraction): Promise<void> {

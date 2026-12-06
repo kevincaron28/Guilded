@@ -152,6 +152,30 @@ describe("/me/companion", () => {
     expect((await request("POST", "/me/companion", form, body("111"))).status).toBe(410);
   });
 
+  it("keeps the deprecated typed code working for clients with no local port, and counts each use", async () => {
+    // The phone app and the command-line companion start a sign-in with no port: the code must keep working for them.
+    const { signIn, request, signedIn } = setup();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const connect = async (loopback?: number) => {
+      const started = signIn.start(loopback ? { loopback } : {})!;
+      const target = `/me/companion?request=${started.requestId}`;
+      const { cookie } = await signedIn(target);
+      const page = await request("GET", target, { cookie });
+      const csrf = /name="csrf" value="([^"]+)"/.exec(page.body)![1]!;
+      const done = await request("POST", "/me/companion", { cookie, origin: SITE, "content-type": "application/x-www-form-urlencoded" },
+        new URLSearchParams({ csrf, request: started.requestId, choice: "111", code: started.confirm }).toString());
+      expect(done.status).toBe(200);
+      return started;
+    };
+    try {
+      await connect(50123);
+      expect(log).not.toHaveBeenCalled();
+      const typed = await connect();
+      expect(log.mock.calls).toEqual([["Companion sign-in approved with a typed code (deprecated)."]]);
+      expect(String(log.mock.calls[0])).not.toContain(typed.confirm);
+    } finally { log.mockRestore(); }
+  });
+
   it("lists the servers that know the saved file's guild first and keeps the others under Other choices", async () => {
     const servers = [{ discordId: "111", wowGuildId: "g1", name: "Wrong Server" }, { discordId: "222", wowGuildId: "g2", name: "Quebec Gold" }];
     const { signIn, request, signedIn, issued } = setup(servers, async () => {}, async (server, key) => key === "Quebec Gold" && server.wowGuildId === "g2");

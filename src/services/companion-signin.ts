@@ -16,7 +16,13 @@ import type { WebAccountView } from "./web-store.js";
 //   browser there with a one-time proof, and the poll only answers with that proof, so a request
 //   started on another PC never gets the credential (nothing to type, and nothing is issued
 //   before the proof arrives);
-// - otherwise (the command-line companion) the member types the short code it shows.
+// - otherwise the member types the short code the companion shows.
+//
+// DEPRECATED: the typed code. A page that asks for a code can be phished (someone sends their own link and code), so
+// it is to go. It cannot yet: the phone app (mobile/src/api.ts starts a sign-in with no port; 0.8.0 is on Google Play),
+// the command-line companion and the Windows app when its local port does not open all depend on it. Retiring it needs
+// those to return the proof another way (the phone: an app link), then N-2 releases before this path is removed.
+// Each typed-code approval is logged, so its use can be counted first. Add no new caller.
 
 export const SIGN_IN_LIFETIME_MS = 20 * 60_000;
 const MAX_PENDING = 2_000;
@@ -266,6 +272,8 @@ export function companionSignInRoute(deps: SignInPageDeps): WebRoute {
       const grant = await issue();
       if (!grant) return notAvailable();
       if (!deps.signIn.approve(requestId, grant)) return expired();
+      // Counts the deprecated path (no account, code or request in the line).
+      console.log("Companion sign-in approved with a typed code (deprecated).");
       return kit.page(200, title, connected, { noindex: true });
       } finally { deps.signIn.endApproval(requestId); }
     }

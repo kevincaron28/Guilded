@@ -4805,7 +4805,8 @@ model DailyDungeonRun {
 model SheetLink {
   id            String    @id @default(cuid())
   guildId       String    @unique
-  spreadsheetId String
+  // One server per sheet: a second server cannot link (and overwrite) a sheet another server already uses.
+  spreadsheetId String    @unique
   title         String?
   linkedBy      String
   linkedAt      DateTime  @default(now())

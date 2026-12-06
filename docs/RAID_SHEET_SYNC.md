@@ -22,12 +22,36 @@ The bot writes as a Google **service account**. Without one the feature is off a
 
 ## Linking a sheet (officers)
 
-1. In the sheet: Share > add the bot's service account address as **Editor**.
-2. In Discord: `/core sheet action:link url:<the sheet's link>`. The first sync runs at once and says how many rows it added.
-3. `/core sheet action:sync` syncs now, `action:status` shows the last sync and any error, `action:unlink` stops the bot
+1. Make your own copy of the template: <https://docs.google.com/spreadsheets/d/1AFfdBTrmZbgiiNTS6_EQ8z0xsNb8KzjT0y8qWzT2MeE/copy>
+   (Google asks "Make a copy"; the copy is yours, in your Drive). The template has the formulas and Dashboard, no data.
+2. In your copy: Share > add the bot's service account address as **Editor** (`/core sheet action:status` shows it).
+3. In Discord: `/core sheet action:link url:<your copy's link>`. The bot answers with a code like `GUILDED-1A2B3C4D`.
+4. Type that code into any cell near the top of the sheet (the template has a "Guilded link code" cell on Teams & Config,
+   Q4), then run the same command again. The first sync runs at once and says how many rows it added. The code can be
+   deleted afterwards.
+5. `/core sheet action:sync` syncs now, `action:status` shows the last sync and any error, `action:unlink` stops the bot
    writing (nothing in the sheet is changed or deleted).
 
-One sheet per in-game guild. Officers, Guild Masters and Administrators only.
+One sheet per in-game guild, and one server per sheet. Officers, Guild Masters and Administrators only.
+
+### Why the code
+
+The bot can edit every sheet shared with it. Without a check, an officer of another server who knew a sheet's address
+could link it and the bot would write their guild into someone else's sheet. So:
+
+- a sheet already linked by one server is refused for every other server (also enforced by a unique index), and
+- a new link needs the server's own code typed into the sheet, which only someone who can edit that sheet can do.
+  The code is fixed for a server and a sheet (`sheetLinkCode` in `src/services/sheet-sync.ts`).
+
+Links made before this check (Kevin's Raid Cores sheet, 6 December 2026) keep working.
+
+## The template
+
+`Guilded Raid Cores (template)` in the owner's Drive (id `1AFfdBTrmZbgiiNTS6_EQ8z0xsNb8KzjT0y8qWzT2MeE`), shared
+read-only with anyone who has the link. It is the Raid Cores layout with the sample rows removed: the formula columns
+(Roster Attendance % and Active Flag, the Attendance role lookup and summary, the Dashboard) stay, and the Dashboard's
+"Boss Progression by Core" names now follow Teams & Config. Edit it in place to change what new guilds start from;
+existing copies do not change.
 
 ## What the bot writes
 
@@ -39,7 +63,6 @@ command's answer.
 | --- | --- | --- |
 | Roster & Gear | Character Name + Raid Core | Roster Status, Class, Spec, Role, Armor Type, Equipped iLvl, Enchants & Gems, Consumables Ready, Attunement / Vault, Attendance %, Active Flag |
 | Attendance & Bench (left table) | Raid Date + Raid Core + Character Name | Role, Attendance Status, Notes (only when the raid leader wrote one) |
-| Attendance & Bench (right table, "Bench Count") | Character Name + Raid Core | Attendance %, Bench Count |
 | Loot & Wishlist | Date + Item Name + Character Name | Raid Core, Boss, Priority/Status (Awarded, or the wishlist priority) |
 | Boss Progression | Raid Core + Raid Instance + Boss Name | Status (Killed; "Not Started" only into an empty cell), Kills, First Kill Date |
 | Teams & Config | Core Name | Target Size, Raid Days, Status ("Active" only into an empty cell; Archived) |
@@ -47,7 +70,9 @@ command's answer.
 Rules that keep the sheet yours:
 
 - Every other column (Notes, Strategy Notes, Tier Token, Lockout, Best Pull %, Upgrade Track, Raid Leader, ...) is never written.
-- A cell with a formula is never overwritten. The Dashboard tab is not touched.
+- A cell with a formula is never overwritten. The Dashboard tab is not touched. In the template, Attendance %, Active Flag,
+  the attendance Role and the attendance summary (Attendance %, Bench Count) are formulas, so the sheet computes them from
+  what the bot writes. A row holding only formulas counts as empty, so new rows fill it.
 - A value the bot does not know leaves the cell as it is (e.g. item level for a raider without the companion).
 - Rows are never deleted. A roster row the bot no longer has (left the core, or typed by hand) gets Active Flag 0.
 - Only changed cells are written, so a quiet sync leaves no edit in the sheet's history.

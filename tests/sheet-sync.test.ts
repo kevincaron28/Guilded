@@ -1,7 +1,7 @@
 import { generateKeyPairSync, createVerify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createSheetsClient, signedAssertion, spreadsheetIdFrom, type Fetch, type SheetsClient } from "../src/services/google-sheets.js";
-import { columnName, comparable, dayIn, loadSheetTables, planTable, sheetRole, TABLES, writeSheet, type TableData } from "../src/services/sheet-sync.js";
+import { columnName, comparable, dayIn, loadSheetTables, planTable, sheetHasCode, sheetLinkCode, sheetRole, TABLES, writeSheet, type TableData } from "../src/services/sheet-sync.js";
 
 const ROSTER_HEADER = ["Character Name", "Raid Core", "Roster Status", "Class", "Spec", "Role", "Armor Type", "Tier Token", "Equipped iLvl",
   "Enchants & Gems", "Consumables Ready", "Attunement / Vault", "Attendance %", "Notes", "Active Flag"];
@@ -49,6 +49,14 @@ describe("planTable", () => {
     expect(plan.writes[0]?.value).toBe("'=HYPERLINK(\"x\")");
   });
 
+  it("treats a row of formulas only as empty, so new rows land right under the data", () => {
+    const sheet = [ROSTER_HEADER, ["Kaelthas", "10-Man Core", ...Array(10).fill(""), "=IF(A2=\"\",\"\",1)", "", "=IF(A2=\"\",\"\",1)"],
+      ["", "", ...Array(10).fill(""), "=IF(A3=\"\",\"\",1)", "", "=IF(A3=\"\",\"\",1)"]];
+    const plan = planTable(sheet, table([{ "Character Name": "Vexia", "Raid Core": "10-Man Core", "Attendance %": "50.0%", "Active Flag": 1 }]));
+    // Row 3 (index 2) is used; its formula cells are kept.
+    expect(plan.writes).toEqual([{ row: 2, col: 0, value: "Vexia" }, { row: 2, col: 1, value: "10-Man Core" }]);
+  });
+
   it("finds two tables side by side on one tab, and skips a table whose key column is missing", () => {
     const sheet = [
       ["Raid Date", "Raid Core", "Character Name", "Role", "Attendance Status", "Lockout", "Notes", "", "Character Name", "Raid Core", "Attendance %", "Bench Count"],
@@ -61,9 +69,6 @@ describe("planTable", () => {
     expect(log.writes).toContainEqual({ row: 1, col: 4, value: "Present" });
     expect(log.writes).toContainEqual({ row: 2, col: 0, value: "2026-12-08" });
     expect(log.writes.every((w) => w.col <= 6)).toBe(true);
-    const summary = planTable(sheet, { spec: TABLES.attendanceSummary, rows: [{ "Character Name": "Borin", "Raid Core": "10-Man Core", "Attendance %": "50.0%", "Bench Count": 2 }] });
-    // Attendance % holds a formula; only Bench Count changes, in the right-hand table.
-    expect(summary.writes).toEqual([{ row: 1, col: 11, value: 2 }]);
     expect(planTable([["Character Name", "Notes"]], { spec: TABLES.roster, rows: [] }).skipped).toMatch(/Raid Core/);
     expect(planTable([], { spec: TABLES.roster, rows: [] }).skipped).toMatch(/no "Character Name" header/);
   });
@@ -183,7 +188,6 @@ describe("loadSheetTables", () => {
       // Vexia has no core character set: their main is used. Benched counts as attended, absent does not.
       expect.objectContaining({ "Character Name": "Vexia", "Roster Status": "Bench", Role: "Ranged DPS", "Equipped iLvl": null, "Attendance %": "50.0%", "Active Flag": 0 })
     ]);
-    expect(rows("attendanceSummary")).toContainEqual(expect.objectContaining({ "Character Name": "Vexia", "Bench Count": 1 }));
     // A raid at 20:00 Toronto time is on that day, not the next UTC day.
     expect(rows("attendance")).toContainEqual(expect.objectContaining({ "Raid Date": "2026-12-09", "Character Name": "Kaelthas", "Attendance Status": "Present" }));
     expect(rows("loot")).toEqual([
@@ -195,5 +199,20 @@ describe("loadSheetTables", () => {
     expect(bosses).toContainEqual(expect.objectContaining({ "Raid Instance": "Barrow Deeps", "Boss Name": "Chillhowl", Status: "Killed", Kills: 2, "First Kill Date": "2026-12-09" }));
     expect(bosses).toContainEqual(expect.objectContaining({ "Boss Name": "Amethrax", Status: { value: "Not Started", ifEmpty: true }, Kills: 0 }));
     expect(rows("teams")).toEqual([{ "Core Name": "10-Man Core", "Target Size": 10, "Raid Days": "mardi 20h", Status: { value: "Active", ifEmpty: true } }]);
+  });
+});
+
+describe("sheet link code", () => {
+  it("is fixed per server and sheet, and found anywhere near the top of any tab", async () => {
+    const code = sheetLinkCode("g1", "sheet1");
+    expect(code).toMatch(/^GUILDED-[0-9A-F]{8}$/);
+    expect(sheetLinkCode("g1", "sheet1")).toBe(code);
+    expect(sheetLinkCode("g2", "sheet1")).not.toBe(code);
+    const client = (cells: unknown[][][]): SheetsClient => ({
+      email: "bot@example.com", tabs: async () => ({ title: "Raid Cores", tabs: ["Dashboard", "Teams & Config"] }),
+      read: async () => cells, write: async () => {}
+    });
+    expect(await sheetHasCode(client([[["x"]], [["", "Guilded link code"], ["", code.toLowerCase()]]]), "sheet1", code)).toBe(true);
+    expect(await sheetHasCode(client([[["x"]], [["GUILDED-00000000"]]]), "sheet1", code)).toBe(false);
   });
 });

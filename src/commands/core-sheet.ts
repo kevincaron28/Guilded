@@ -2,7 +2,7 @@ import { MessageFlags, type ChatInputCommandInteraction, type GuildMember } from
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { sheetsClientFromEnv, spreadsheetIdFrom, type SheetsClient } from "../services/google-sheets.js";
-import { syncGuildSheet } from "../services/sheet-sync.js";
+import { SHEET_TEMPLATE_COPY_URL, sheetHasCode, sheetLinkCode, syncGuildSheet } from "../services/sheet-sync.js";
 
 // /core sheet action:<link|sync|status|unlink> [url]: the Google Sheet the bot keeps filled for this guild's raid cores
 // (services/sheet-sync.ts, docs/RAID_SHEET_SYNC.md). Officers only; every answer is private.
@@ -29,7 +29,13 @@ export async function executeCoreSheet(interaction: ChatInputCommandInteraction,
     const input = interaction.options.getString("url") ?? "";
     const spreadsheetId = spreadsheetIdFrom(input);
     if (!spreadsheetId) {
-      await interaction.editReply(`Give the sheet's link in \`url\`. First share the sheet with **${client.email}** as an editor.`);
+      await interaction.editReply(`Give the sheet's link in \`url\`. No sheet yet? Make your own copy of the template: ${SHEET_TEMPLATE_COPY_URL}\nThen share your copy with **${client.email}** as an editor.`);
+      return;
+    }
+    // One server per sheet: another server's sheet is never written, whoever shared it with the bot.
+    const holder = await prisma.sheetLink.findUnique({ where: { spreadsheetId } });
+    if (holder && holder.guildId !== guildId) {
+      await interaction.editReply(`That sheet is already linked to another server, so this server can't use it. Make your own copy of the template: ${SHEET_TEMPLATE_COPY_URL}`);
       return;
     }
     let title: string;
@@ -39,21 +45,35 @@ export async function executeCoreSheet(interaction: ChatInputCommandInteraction,
       await interaction.editReply(`${error instanceof Error ? error.message : String(error)}\nShare it with **${client.email}** as an editor, then run this again.`);
       return;
     }
-    await prisma.sheetLink.upsert({
-      where: { guildId },
-      create: { guildId, spreadsheetId, title, linkedBy: interaction.user.id },
-      update: { spreadsheetId, title, linkedBy: interaction.user.id, linkedAt: now, syncedAt: null, lastResult: null, error: null, errorAt: null }
-    });
+    // Proof that whoever links the sheet can edit it: a code only this server gets, typed into the sheet.
+    if (!holder) {
+      const code = sheetLinkCode(guildId, spreadsheetId);
+      if (!await sheetHasCode(client, spreadsheetId, code)) {
+        await interaction.editReply(`To prove this sheet is yours, type **${code}** into any cell near the top of **${title}** (the template has a "Guilded link code" cell on Teams & Config), then run this same command again. You can delete the code afterwards.`);
+        return;
+      }
+    }
+    try {
+      await prisma.sheetLink.upsert({
+        where: { guildId },
+        create: { guildId, spreadsheetId, title, linkedBy: interaction.user.id },
+        update: { spreadsheetId, title, linkedBy: interaction.user.id, linkedAt: now, syncedAt: null, lastResult: null, error: null, errorAt: null }
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "P2002") throw error;
+      await interaction.editReply(`That sheet is already linked to another server, so this server can't use it. Make your own copy of the template: ${SHEET_TEMPLATE_COPY_URL}`);
+      return;
+    }
     const result = await syncGuildSheet(prisma, client, guildId, now).catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
     await interaction.editReply(result instanceof Error
       ? `Linked **${title}**, but the first sync failed: ${result.message}`
-      : `Linked **${title}**. First sync: ${result?.added ?? 0} rows added, ${result?.updated ?? 0} updated. The bot updates it every 15 minutes and never touches Notes columns.${result?.skipped.length ? `\nSkipped: ${result.skipped.join("; ")}.` : ""}`);
+      : `Linked **${title}**. First sync: ${result?.added ?? 0} rows added, ${result?.updated ?? 0} updated. The bot updates it every 15 minutes and never touches Notes columns or formulas.${result?.skipped.length ? `\nSkipped: ${result.skipped.join("; ")}.` : ""}`);
     return;
   }
 
   const link = await prisma.sheetLink.findUnique({ where: { guildId } });
   if (!link) {
-    await interaction.editReply(`No sheet is linked. Share your sheet with **${client.email}** as an editor, then run \`/core sheet action:link url:<the sheet's link>\`.`);
+    await interaction.editReply(`No sheet is linked. Make your own copy of the template (${SHEET_TEMPLATE_COPY_URL}), share it with **${client.email}** as an editor, then run \`/core sheet action:link url:<your copy's link>\`.`);
     return;
   }
   if (action === "unlink") {

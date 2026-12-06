@@ -261,8 +261,9 @@ Version 1 files now in `main`, all to be **replaced** (not kept beside version 2
    - Update `docs/PRIVACY.md`: the daily log and score go to the bot and are shown to the guild; practice stays on the phone. Then
      run `node mobile/scripts/gen-privacy.mjs`.
 5. **Release.**
-   - Bot: deploy no earlier than 10 December (raid night is 9 December), with the Worker redeployed for nothing new (the route
-     is already allow-listed).
+   - Bot: deploy no earlier than 10 December (raid night is 9 December).
+   - Worker: redeploy `worker/index.mjs` if that has not happened since #1466, which added the `/api/v1/me/daily-run`
+     allow-list.
    - Phone: a store build of the app, which bumps the phone version only, not the product version.
 
 ### 8c. Open questions (owner)

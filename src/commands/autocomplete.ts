@@ -30,6 +30,7 @@ import { communityChoices } from "../services/community-choices.js";
 import { worldBuffDropChoices } from "./world-buffs.js";
 import { dniChoices } from "./do-not-invite.js";
 import { raidPresetChoices } from "../services/raid-presets.js";
+import { listTemplates } from "../services/raid-templates.js";
 import { reserveItemSuggestions } from "../services/reserve-requests.js";
 import { bankDonorOptionChoices, bankItemChoices } from "./bank.js";
 
@@ -69,6 +70,16 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
     } else if (command === "raid" && focused.name === "season") {
       const seasons = await prisma.raidSeason.findMany({ where: { guildId: guild.id, name: { contains: query, mode: "insensitive" } }, orderBy: { startsAt: "desc" }, take: 25 });
       choices = seasons.map((season) => ({ name: `${season.name} (${season.endsAt ? "past" : "current"})`.slice(0, 100), value: season.id }));
+    } else if (command === "raidtemplate") {
+      // Raid Leaders only (the command checks again); a member who was shown it sees no list.
+      if (interaction.member && hasPermission(interaction.member as GuildMember, "raidLeader")) {
+        if (focused.name === "name") choices = (await listTemplates(prisma, guild.id)).filter((row) => row.nameKey.includes(query.toLowerCase()))
+          .map((row) => ({ name: `${row.name} · ${row.title}`.slice(0, 100), value: row.name }));
+        else if (focused.name === "time") choices = timeSuggestions(query, timeZone, language);
+        else if (focused.name === "preset") choices = raidPresetChoices(query);
+        else if (focused.name === "core") choices = await coreChoices(prisma, guild.id, query);
+        else if (focused.name === "raid") choices = await raidChoices(prisma, { guildId: guild.id, query, statuses: ["PLANNED", "ACTIVE", "COMPLETED", "CANCELLED"], timeZone, language });
+      }
     } else if (command === "poll" && focused.name === "poll") {
       // Officers pick from the open polls instead of typing an id.
       const polls = interaction.member && hasPermission(interaction.member as GuildMember, "officer")

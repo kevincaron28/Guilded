@@ -186,6 +186,7 @@ model Guild {
   imports             AddonImport[]
   heldEntries         AddonHeldEntry[]
   settings            GuildSettings?
+  raidTemplates RaidTemplate[]
   raids               Raid[]
   worldBuffDrops      WorldBuffDrop[]
   doNotInvites        DoNotInvite[]
@@ -492,6 +493,8 @@ model Member {
   // The class picked on a raid sign-up by a member with no saved character (never a Character row: it has no name or
   // realm). Used only for their sign-ups while they have none.
   signupClass String?
+  // This member does not want the temporary raid roles.
+  raidTempRoleOff Boolean @default(false)
   // The raid role (tank, healer, DPS) last picked on a raid sign-up by a member with no saved character; with a
   // character it is kept on Character.raidRole. The default for their next sign-up (Maybe, Class & role).
   signupRole RaidRole?
@@ -973,6 +976,8 @@ model GuildSettings {
   raidNudge                Boolean   @default(true)
   // The Remind me button on raid sign-up posts (a private message before the start). Officers turn it off.
   raidRemindMe             Boolean   @default(true)
+  // Temporary Discord role for the players signed up to a raid, removed when it ends. Officers: /raidtemplate roles.
+  raidTempRoles            Boolean   @default(true)
   // The Class & role button on raid sign-up posts. Officers turn it off.
   raidClassRole            Boolean   @default(true)
   // Extra EP proposed when every planned boss of a raid dies.
@@ -1353,6 +1358,9 @@ model Raid {
   attendance      RaidAttendance[]
   notes           RaidNote[]
   reminderSentAt  DateTime?
+  // The temporary role of this raid (services/raid-temp-role.ts) and who was given it. Both cleared when it is deleted.
+  tempRoleId      String?
+  tempRoleUserIds String[]         @default([])
   // Weekly raids: ending one creates the next, seven days on.
   repeatWeekly    Boolean          @default(false)
   // Original core/date/time identity; retained when cancelled or moved so it never respawns.
@@ -1362,6 +1370,34 @@ model Raid {
   @@index([guildId, scheduledAt])
   @@index([guildId, status])
   @@index([publicPug, status, scheduledAt])
+}
+
+// A saved raid setup (/raidtemplate): posting from it creates an ordinary raid.
+model RaidTemplate {
+  id           String   @id @default(cuid())
+  guildId      String
+  name         String
+  // The name in lower case: one template per name and server.
+  nameKey      String
+  title        String
+  description  String?
+  // When it usually runs, as an officer would type it ("friday 20:00").
+  time         String?
+  coreId       String?
+  tankLimit    Int?
+  healerLimit  Int?
+  dpsLimit     Int?
+  meleeLimit   Int?
+  rangedLimit  Int?
+  bosses       String[] @default([])
+  closeHours   Int?
+  repeatWeekly Boolean  @default(false)
+  createdBy    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  guild        Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, nameKey])
 }
 
 model RaidSignup {

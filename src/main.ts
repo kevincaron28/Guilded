@@ -56,7 +56,7 @@ import { commands } from "./commands/index.js";
 import { legacyView, resolveCommand } from "./commands/router.js";
 import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
-import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
+import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
@@ -165,6 +165,7 @@ import { CONSOLE_PREFIX } from "./services/owner-console-model.js";
 import { updateCommunityLeaderboard } from "./services/community-leaderboard.js";
 import { cleanupPastRaidPosts } from "./services/raid-post-cleanup.js";
 import { cleanupRaidAlerts } from "./services/raid-alert-cleanup.js";
+import { sweepRaidTempRoles } from "./services/raid-temp-role.js";
 import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
 import { armoryClientFromEnv } from "./services/blizzard-armory.js";
@@ -656,6 +657,11 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => {
     void weeklyRollRun().catch(reportJobError("Weekly raid roll-over"));
   }, 15 * 60 * 1000);
+  // Temporary raid roles: removed once a raid is over, given a week before the next ones.
+  const tempRoleRun = noOverlap(() => sweepRaidTempRoles(readyClient, prisma, (id) => hostedPilot.allows(id)));
+  setInterval(() => {
+    void tempRoleRun().catch(reportJobError("Temporary raid roles"));
+  }, 5 * 60 * 1000);
   // Loot auctions close by themselves when their time is up.
   setInterval(() => {
     void auctionCloseRun().catch(reportJobError("Auction auto-close"));
@@ -1215,6 +1221,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     } catch (error) {
       reportInteractionError("Raid signup button", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not update your signup.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith(RAID_PREF_PREFIX)) {
+    try {
+      await handleRaidTempRoleButton(interaction);
+    } catch (error) {
+      reportInteractionError("Temporary raid role switch", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not change your raid role setting.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

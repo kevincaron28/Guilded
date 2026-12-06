@@ -44,6 +44,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
       "Raid Leader tools are under `/lead`. Discord shows it to people with Manage Events: give the Raid Leader role that permission, or allow the role on `/lead` in Server Settings → Integrations → Guilded",
       "`/lead create` (times like `friday 8pm`) · `/lead edit` · `/lead start` · `/lead end` (shows the EP to approve)",
       "`/lead attendance` · `/lead boss` · `/lead note` · `/lead award-ep` · `/lead readiness-raid` — who's ready for tonight",
+      "`/raid template save` · `/raid template post` — save a raid setup and post it again in one command; signed-up players get a temporary raid role (officers: `/raid template roles`)",
       "`/lead season` · `/lead history` — attendance over a season · `/lead wcl-report url:` — a Warcraft Logs report",
       "`/core setup` — guided raid core and raid nights (`Tuesday 8pm; Thursday 8pm`); change or pause in `/core edit` → 📅 · members join with the roster's Apply button",
       "`/team create` · `/team schedule` · `/team lineup` — weekly dungeon/PvP teams"
@@ -52,6 +53,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
       "Les outils des chefs de raid sont sous `/lead`. Discord le montre à qui a « Gérer les événements » : donne cette permission au rôle Chef de raid, ou autorise le rôle sur `/lead` dans Paramètres du serveur → Intégrations → Guilded",
       "`/lead create` (heures comme `vendredi 20h`) · `/lead edit` · `/lead start` · `/lead end` (propose les EP à approuver)",
       "`/lead attendance` · `/lead boss` · `/lead note` · `/lead award-ep` · `/lead readiness-raid` — qui est prêt pour ce soir",
+      "`/raid template save` · `/raid template post` — enregistre un raid et republie-le d'une seule commande; les inscrits reçoivent un rôle de raid temporaire (officiers : `/raid template roles`)",
       "`/lead season` · `/lead history` — présences sur une saison · `/lead wcl-report url:` — un rapport Warcraft Logs",
       "`/core setup` — noyau de raid guidé et soirées (`mardi 20h; jeudi 20h`) ; ajuste ou arrête dans `/core edit` → 📅 · les membres postulent avec le bouton du roster",
       "`/team create` · `/team schedule` · `/team lineup` — cores de donjon/JcJ"

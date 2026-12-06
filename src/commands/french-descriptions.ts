@@ -2,6 +2,19 @@
 // Keyed by the English description, so one translation serves every place that text appears.
 // Tu register, Quebec voice. Each text stays within Discord's 100-character limit.
 export const FR_DESCRIPTIONS: Record<string, string> = {
+  "Post a raid from a saved template.": "Publier un raid à partir d'un modèle enregistré.",
+  "When, if not the template's usual time": "Quand, si ce n'est pas l'heure habituelle du modèle",
+  "Save a raid setup as a template (same name: update it).": "Enregistrer un raid comme modèle (même nom : le mettre à jour).",
+  "Template name": "Nom du modèle",
+  "Copy this raid's setup": "Copier la configuration de ce raid",
+  "Raid title": "Titre du raid",
+  "Usual time, e.g. friday 8pm": "Heure habituelle, ex. vendredi 20h",
+  "Sign-up message": "Message d'inscription",
+  "Raid size preset": "Format de raid prédéfini",
+  "Raid core": "Core de raid",
+  "The saved raid templates.": "Les modèles de raid enregistrés.",
+  "Delete a template.": "Supprimer un modèle.",
+  "Officers: temporary roles for signed-up players.": "Officiers : rôles temporaires pour les inscrits.",
   "Guilded setup: guilds, imports, participation, tags, reset.": "Guilded : guildes, imports, participation, étiquettes, réinitialisation.",
   "Only show the setup checklist": "Afficher seulement la liste de configuration",
   "Fake raid for testing (officers). Test data is separate and removable.": "Faux raid pour tester (officiers). Les données de test sont séparées et supprimables.",

@@ -34,6 +34,7 @@
       "update-check.cjs",
       "idle-update.cjs",
       "update-rollback.cjs",
+      "delta-update.cjs",
       "autostart.cjs",
       "i18n.cjs",
       "locales/**",

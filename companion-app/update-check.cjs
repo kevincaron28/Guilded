@@ -153,9 +153,20 @@ function installerSources(installer) {
 
 // Downloads the installer to `target`, refusing a wrong size or checksum (the file is then removed).
 // A source that fails (unreachable, wrong bytes) hands over to the next one; the last error is reported.
-async function downloadInstaller(installer, target, { fetchImpl = globalThis.fetch, fs = require("node:fs"), onProgress = () => {} } = {}) {
+// Delta download (delta-update.cjs, off until DELTA_DOWNLOADS is true): with `previous` (the kept installer of the running
+// version) only the parts that changed are fetched from the website and checked against the same size and SHA-256; any
+// problem falls back to the full download below. `delta` overrides the switch (tests); `report` hears why a delta was not used.
+async function downloadInstaller(installer, target, { fetchImpl = globalThis.fetch, fs = require("node:fs"), onProgress = () => {}, previous = null, delta = undefined, report = () => {} } = {}) {
   const sources = installerSources(installer);
   if (!sources.length || !/^[0-9a-f]{64}$/.test(String(installer?.sha256 ?? ""))) throw new Error("This update has no checked installer.");
+  const deltaUpdate = require("./delta-update.cjs");
+  if (previous && (delta ?? deltaUpdate.DELTA_DOWNLOADS) && sources[0].startsWith(SITE_DOWNLOADS)) {
+    try {
+      const result = await deltaUpdate.deltaDownload({ installer, previous, url: sources[0], listUrl: `${SITE_DOWNLOADS}${deltaUpdate.listName(installer.name)}`, target, fetchImpl, fs, onProgress });
+      report(`delta download: ${Math.round(result.downloaded / 1e6)} of ${Math.round(result.size / 1e6)} MB fetched`);
+      return target;
+    } catch (error) { report(`delta download not used (${error instanceof Error ? error.message : error}); downloading the whole installer`); }
+  }
   let failure = null;
   for (const url of sources) {
     try {

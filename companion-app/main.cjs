@@ -341,6 +341,8 @@ async function withoutUnsignedDownload(decision) {
   await saveConfig();
   return autoUpdateDecision();
 }
+// The installer kept from this version's own healthy run (update-rollback.cjs): the base of a delta download.
+const keptInstallerOfThisVersion = () => { try { const kept = rollback.readKept(trialDir()); return kept && kept.version === app.getVersion() ? kept.file : null; } catch { return null; } };
 async function stageUpdate() {
   if (staging || installing) return;
   const decision = await withoutUnsignedDownload(autoUpdateDecision());
@@ -356,7 +358,7 @@ async function stageUpdate() {
     const target = path.join(updateDirectory(), installer.name);
     updateLine(`download of ${version} started`);
     // Size and SHA-256 are checked against the release before the file is kept (update-check.cjs).
-    await updates.downloadInstaller(installer, target);
+    await updates.downloadInstaller(installer, target, { previous: keptInstallerOfThisVersion(), report: updateLine });
     config.pendingUpdate = { version, file: target, sha256: installer.sha256, attempts: 0, downloadedAt: new Date().toISOString(), ...(decision.update.signature === "valid" ? { signed: true } : {}) };
     updateTrouble = null;
     await saveConfig();

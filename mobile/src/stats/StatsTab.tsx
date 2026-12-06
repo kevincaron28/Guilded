@@ -3,9 +3,10 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Vi
 import { getJsonBounded, parseSummary, type Summary } from "../api";
 import { cacheKey } from "../cache";
 import { classLabel, t, type Lang } from "../i18n";
-import { PublicBoards, SeasonPicker } from "../PublicBoards";
+import { PublicBoards, SeasonPicker, type PickedCharacter } from "../PublicBoards";
+import { CharacterPage } from "../me/CharacterPage";
 import { classColor, fetchDuels, type Duels } from "../publicApi";
-import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, SegmentedTabs, StatTile, colors, usePullToRefresh } from "../ui";
+import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, Screen, SegmentedTabs, StatTile, colors, usePullToRefresh } from "../ui";
 import { useBack } from "../useBack";
 import { RaidsBoard } from "./RaidsBoard";
 import { useCachedResource } from "../useCachedResource";
@@ -57,9 +58,11 @@ const isDuelsState = (data: unknown): data is DuelsState => typeof data === "obj
 /** The duel ladder, by season. Before it opens (the server answers 404) a note explains when. */
 function DuelsBoard({ origin, lang }: { origin: string; lang: Lang }) {
   const [season, setSeason] = useState<string | undefined>(undefined);
+  const [picked, setPicked] = useState<PickedCharacter | null>(null);
   const feed = useCachedResource<DuelsState>(cacheKey("duels", origin, lang, season ?? "current"), async () => ({ duels: await fetchDuels(origin, lang, season) }), isDuelsState);
   const duels = feed.data?.duels ?? null;
   const refreshControl = usePullToRefresh(feed.reload);
+  if (picked) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={origin} name={picked.name} className={picked.className} level={picked.level} onBack={() => setPicked(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
   return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
     <Text style={styles.kicker}>{(duels?.seasons.find((s) => s.id === duels.season)?.label ?? "GUILDED").toUpperCase()}</Text>
     <Text style={styles.bigTitle}>{w("duelTitle", lang)}</Text>
@@ -74,7 +77,8 @@ function DuelsBoard({ origin, lang }: { origin: string; lang: Lang }) {
         {duels.players.length === 0 ? <EmptyState art="duel" message={w("duelNone", lang)} /> : duels.players.slice(0, 50).map((p) => <Row key={`${p.name}-${p.realm ?? ""}`}
           leading={<RankNumber rank={p.rank ?? 0} />}
           name={p.name} nameColor={classColor(p.className)}
-          sub={[classLabel(p.className, lang), p.level ? `${t(lang, "level")} ${p.level}` : null, p.guild, `${w("record", lang)} ${p.wins}-${p.losses}`, p.ranked ? null : w("placement", lang)].filter(Boolean).join(" · ")} score={p.rating} />)}
+          sub={[classLabel(p.className, lang), p.level ? `${t(lang, "level")} ${p.level}` : null, p.guild, `${w("record", lang)} ${p.wins}-${p.losses}`, p.ranked ? null : w("placement", lang)].filter(Boolean).join(" · ")} score={p.rating}
+          trailing={<Glyph name="next" />} onPress={() => setPicked({ name: p.name, className: p.className, level: p.level })} />)}
       </Card>}
     {/* World PvP and the per-duel stats have no public JSON yet: the website pages show them. */}
     <WebLink url={`${origin}/leaderboards/duels/?lang=${lang}`} label={w("duelPage", lang)} />

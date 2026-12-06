@@ -7,6 +7,7 @@ import { runCoreWizard } from "./core-wizard.js";
 import { runCoreEditor } from "./core-editor.js";
 import { describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
 import { executeCoreItems } from "./core-items.js";
+import { executeCoreSheet } from "./core-sheet.js";
 import { coreSpotLabel, createRaidCoreService, ensureCoreDiscord, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
 import { setCoreOfficer } from "../services/core-officers.js";
@@ -93,6 +94,10 @@ export const coreCommand = new SlashCommandBuilder()
     .addStringOption(coreOption)
     .addUserOption((o) => o.setName("player").setDescription("Discord member").setRequired(true))
     .addBooleanOption((o) => o.setName("remove").setDescription("Take the role off instead")))
+  .addSubcommand((sub) => sub.setName("sheet").setDescription("Keep a Google Sheet filled with core rosters, attendance, loot and kills (Officers).")
+    .addStringOption((o) => o.setName("action").setDescription("What to do").setRequired(true).addChoices(
+      { name: "Link a sheet", value: "link" }, { name: "Sync now", value: "sync" }, { name: "Status", value: "status" }, { name: "Unlink", value: "unlink" }))
+    .addStringOption((o) => o.setName("url").setDescription("The sheet's link (to link)").setMaxLength(300)))
   .addSubcommand((sub) => sub.setName("delete").setDescription("Delete a core, its channels and role (Raid Leaders). Raid records and signups are kept.")
     .setDescriptionLocalizations({ fr: "Supprimer un core, ses salons et son rôle (RL). Les raids et inscriptions sont conservés." })
     .addStringOption(coreOption));
@@ -132,6 +137,10 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     const remove = interaction.options.getBoolean("remove") ?? false;
     const lang = (await guildService.getSettings(guildId))?.language === "fr" ? "fr" : "en";
     await interaction.editReply({ content: await setCoreOfficer(interaction.guild, prisma, core, target.id, !remove, interaction.user.id, lang) });
+    return;
+  }
+  if (subcommand === "sheet") {
+    await executeCoreSheet(interaction, guildId);
     return;
   }
   if (subcommand === "items") {

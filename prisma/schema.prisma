@@ -131,6 +131,7 @@ enum ApplicationStatus {
 }
 
 model Guild {
+  sheetLink SheetLink?
   armoryGuild ArmoryGuild?
   armoryRoster ArmoryRosterEntry[]
   companionDevices CompanionDevice[]
@@ -4795,4 +4796,20 @@ model DailyDungeonRun {
 
   @@unique([memberId, day])
   @@index([guildId, day])
+}
+
+// Raid sheet sync (services/sheet-sync.ts, 6 December 2026): the Google Sheet an officer linked with /core sheet. The bot writes
+// it every 15 minutes with its Google service account; error is Google's last refusal (cleared by the next good sync).
+model SheetLink {
+  id            String    @id @default(cuid())
+  guildId       String    @unique
+  spreadsheetId String
+  title         String?
+  linkedBy      String
+  linkedAt      DateTime  @default(now())
+  syncedAt      DateTime?
+  lastResult    String?
+  error         String?
+  errorAt       DateTime?
+  guild         Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
 }

@@ -640,6 +640,14 @@ export class GuildedClient {
     return body;
   }
 
+  /** The last finished raid of one server, for the recap card (parseRaidRecap). Null when this server does not offer it yet (404/405). */
+  async raidRecap(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/raid-recap?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 404 || status === 405) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, "The raid recap could not be loaded."), status);
+    return body;
+  }
+
   /** Officers and raid leaders: one raid's sign-ups by role and who has not answered (parseOfficerRoster). 403 for everyone else. */
   async raidRoster(guildDiscordId: string, raidId: string): Promise<unknown> {
     const { status, body } = await this.call(`/api/v1/mobile/raid-roster?guild=${encodeURIComponent(guildDiscordId)}&raid=${encodeURIComponent(raidId)}`);

@@ -14,6 +14,7 @@ import { MapScreen } from "./MapScreen";
 import { SignIn } from "./SignIn";
 import { SignInAgain } from "./SignInAgain";
 import { TodayCard } from "./TodayCard";
+import { RecapCard } from "./RecapCard";
 
 type Section = "roster" | "activity" | "crafting" | "map" | "raids";
 
@@ -70,6 +71,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
       : <><TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
+      <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
       <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid } : {})} /></>) : null}

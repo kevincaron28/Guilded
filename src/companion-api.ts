@@ -33,6 +33,7 @@ import { companionMe } from "./services/companion-me.js";
 import { albumFor } from "./services/companion-album.js";
 import { makeMainFor, mePromotionFor, meCharactersFor, unlinkFor } from "./services/me-api.js";
 import { mySignupsFor, signUpFor } from "./services/mobile-raid-signup.js";
+import { raidRecapFor } from "./services/mobile-raid-recap.js";
 import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
@@ -1022,6 +1023,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       // Phone app 0.5.1: the member's own answer on each upcoming raid, and sign up / maybe / can't come (services/mobile-raid-signup.ts).
       const isMeSignups = request.method === "GET" && url.pathname === "/api/v1/me/raid-signups";
       const isMeSignup = request.method === "POST" && url.pathname === "/api/v1/me/raid-signup";
+      // Phone app: the last finished raid of the member's server, for the recap card (services/mobile-raid-recap.ts).
+      const isMeRaidRecap = request.method === "GET" && url.pathname === "/api/v1/me/raid-recap";
       // Phone app: ask for or take back a soft reserve (services/mobile-reserve.ts).
       const isMeReserve = request.method === "POST" && url.pathname === "/api/v1/me/reserve";
       // Phone app 0.6.0: the guild activity feed of the member's own guild (services/mobile-guild-feed.ts).
@@ -1032,7 +1035,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isMeCraftCancel = request.method === "POST" && url.pathname === "/api/v1/me/craft-request/cancel";
       // Phone app: whether the signed-in member is a supporter, so the app shows them no ad (docs/plans/SUPPORTER_REMOVES_ADS.md).
       const isMeSupporter = request.method === "GET" && url.pathname === "/api/v1/me/supporter";
-      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter;
+      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1382,6 +1385,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (isMeCharacters) { privateJson(response, await meCharactersFor(prisma, discordUserId)); return; }
         if (isMePromotion) { privateJson(response, await mePromotionFor(prisma, discordUserId, (id) => hostedPilot.allows(id))); return; }
         if (isMeSignups) { privateJson(response, await mySignupsFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeRaidRecap) { privateJson(response, await raidRecapFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
         if (isMeCrafting) { privateJson(response, await craftingFor(prisma, discordUserId, url.searchParams.get("guild"), url.searchParams.get("q"), (id) => hostedPilot.allows(id))); return; }
         if (isMeCraftCancel) {
           if (!allowCompanionRevocation(`craft-cancel:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }

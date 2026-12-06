@@ -23,8 +23,9 @@ const API = `
     return #ACH[id], done, #ACH[id] - done
   end
   function GetAchievementInfo(a, b)
-    if b then local r = ACH[a][b]; return r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8] end
-    for cat, list in pairs(ACH) do for _, r in ipairs(list) do if r[1] == a then return r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8] end end end
+    -- r[9], when set, is the 13th value (wasEarnedByMe); nil like an older client otherwise.
+    if b then local r = ACH[a][b]; return r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], 0, 0, "", false, r[9] end
+    for cat, list in pairs(ACH) do for _, r in ipairs(list) do if r[1] == a then return r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], 0, 0, "", false, r[9] end end end
   end
   function GetAchievementCategory(id) for cat, list in pairs(ACH) do for _, r in ipairs(list) do if r[1] == id then return cat end end end end
 `;
@@ -75,6 +76,25 @@ describe("Forever achievements as milestones", () => {
     s!.run(`NS.milestones.share(); NS.milestones.share()`);
     expect(out()).toBe("GUILD:Kev earned the achievement Journeyman Alchemist!");
     expect(s!.run(`return tostring(DB.milestones.chars["Kev-Realm"].done["ach:102"] ~= nil)`)).toBe("true");
+  });
+
+  it("never offers an account-wide achievement another character of the account earned", () => {
+    setup();
+    s!.run(`NS.gameAchievements.scan()`);
+    // The main earned "Experienced Paladin" (account-wide, so done here too, but not by this character); this one earned Cat Form before it.
+    s!.run(`ACH[15577][2] = { 102, "Cat Form", 5, true, 11, 7, 26, "Now earned.", true }; ACH[15587][2] = { 202, "Experienced Paladin", 10, true, 11, 8, 26, "Level 10.", false }`);
+    expect(s!.run(`return tostring(NS.gameAchievements.scan())`)).toBe("2");
+    s!.run(`NS.milestones.share(); NS.milestones.share()`);
+    expect(out()).toBe("GUILD:Kev earned the achievement Cat Form!");
+    expect(s!.run(`return tostring(DB.milestones.chars["Kev-Realm"].done["ach:202"] ~= nil)`)).toBe("true"); // still recorded
+    // Only another character's: nothing is offered.
+    s!.run(`CHAT_OUT = {}; ACH[15587][3] = { 203, "Experienced Priest", 10, true, 11, 9, 26, "Level 10.", false }`);
+    expect(s!.run(`return tostring(NS.gameAchievements.scan())`)).toBe("1");
+    s!.run(`NS.milestones.share()`);
+    expect(out()).toBe("");
+    // ACHIEVEMENT_EARNED for another character's account-wide one stays silent too.
+    s!.run(`ACH[15587][4] = { 204, "Experienced Mage", 10, true, 11, 10, 26, "Level 10.", false }; NS.gameAchievements.onEarned(204, false); NS.milestones.share()`);
+    expect(out()).toBe("");
   });
 
   it("records ACHIEVEMENT_EARNED at once and announces it, but not a repeat or a hidden category", () => {

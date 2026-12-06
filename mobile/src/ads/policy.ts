@@ -2,15 +2,15 @@
 // for tests; AdBanner.tsx and consent.ts do the native work.
 //
 // - One standard 320x50 banner (BannerAdSize.BANNER, owner 4 December 2026: smaller than the adaptive one) at the bottom of the browsing tabs: Stats, News, and Guild once a guild (or the sample
-//   guild) is open. Never on the first launch, the walkthrough, sign-in or pairing, Me (settings, privacy policy, delete
-//   my data, report a problem) or Alerts.
+//   guild) is open. Never on the first launch, the walkthrough, sign-in or pairing, Me (settings, notifications, privacy
+//   policy, delete my data, report a problem) or Play (a game steered by touch: no banner next to the thumbs).
 // - Google's UMP consent runs before the first ad request. Every request is tagged under the age of consent and is
 //   non-personalized (TAG_UNDER_AGE_OF_CONSENT below).
 // - OTA safety: binaries before 0.8.0 have no ads native module. The banner needs the module, the build's switch
 //   (app.json extra.ads.android) and the website's switch (releases.json mobile.ads.android, "off" stops it), so an
 //   update published with `eas update` can never call into a module that is not there.
 
-export type AdTab = "guild" | "stats" | "me" | "alerts" | "news";
+export type AdTab = "guild" | "stats" | "play" | "news" | "me";
 
 /** AdMob ids. Public, not secrets. */
 export const ADMOB_APP_ID = "ca-app-pub-6948243189424271~3260674766";

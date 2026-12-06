@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 5 December / décembre 2026.
+Last updated / Dernière mise à jour : 6 December / décembre 2026.
 
 ## English
 
@@ -222,7 +222,7 @@ version 0.8.0 (see "Phone app" below).
 
 **Phone app (Android, from version 0.8.0).** One Google AdMob banner appears at the bottom of the Stats and News tabs
 and of the Guild tab once a guild is open, from the second time you open the app. There is none on the walkthrough,
-sign-in or pairing, the Me tab (settings, this policy, Delete my data, Report a problem) or the Alerts tab.
+sign-in or pairing, the Me tab (notifications, settings, this policy, Delete my data, Report a problem) or the Play tab.
 
 - **Consent first.** Where the law asks for it (for example in the European Economic Area and the United Kingdom),
   Google's consent form appears before any ad is requested, and **Me > Settings > Ad privacy choices** lets you change
@@ -517,8 +517,8 @@ mobile » plus bas).
 
 **Application mobile (Android, à partir de la version 0.8.0).** Une bannière Google AdMob paraît au bas des onglets
 Stats et Nouvelles, et de l'onglet Guilde quand une guilde est ouverte, à partir de la deuxième ouverture de l'appli.
-Aucune sur la visite guidée, la connexion ou le jumelage, l'onglet Moi (réglages, cette politique, Supprimer mes
-données, Signaler un problème) ni l'onglet Alertes.
+Aucune sur la visite guidée, la connexion ou le jumelage, l'onglet Moi (notifications, réglages, cette politique, Supprimer mes
+données, Signaler un problème) ni l'onglet Jouer.
 
 - **Le consentement d'abord.** Là où la loi l'exige (par exemple dans l'Espace économique européen et au Royaume-Uni),
   le formulaire de consentement de Google paraît avant toute demande de publicité, et **Moi > Réglages > Choix de

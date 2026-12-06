@@ -16,10 +16,10 @@ const en: HelpTopic[] = [
     { q: "My character is missing.", a: "Send your character's full name to the Guilded bot in a Discord message, or sign the Windows companion in. Then pull down on **Me**." },
     { q: "How do I delete my data?", a: "**Me** > **Settings** > **Delete my data**. It erases your account, characters, badges, wishlist and map positions on the server and signs this phone out; the confirmation says what stays in guild histories." }
   ] },
-  { id: "alerts", title: "Alerts and reminders", items: [
-    { q: "How do raid reminders work?", a: "In **Alerts**, turn on **Remind me before each raid**: the phone reminds you a day, two hours and an hour before each raid it can see. A raid you answered **Can't come** gets none." },
+  { id: "alerts", title: "Notifications and reminders", items: [
+    { q: "How do raid reminders work?", a: "In **Me** > **Notifications**, turn on **Remind me before each raid**: the phone reminds you a day, two hours and an hour before each raid it can see. A raid you answered **Can't come** gets none." },
     { q: "What does push add?", a: "With **Push alerts for raids** on, your guild server tells you about raid changes and cancellations even when the app is closed, plus a guildmate's call for help and a raid spot opening up for you (each has its own switch)." },
-    { q: "I get no notification.", a: "Allow notifications for Guilded in the phone's settings (Alerts has a button for it), and keep battery saving from closing the app. Open the app now and then so the raid list stays current." }
+    { q: "I get no notification.", a: "Allow notifications for Guilded in the phone's settings (Notifications has a button for it), and keep battery saving from closing the app. Open the app now and then so the raid list stays current." }
   ] },
   { id: "raids", title: "Raids and crafting", items: [
     { q: "How do I sign up for a raid?", a: "**Guild** > **Raids**: pick your role, then **I'm in**, **Maybe** or **Can't come**. It is the same sign-up as the post in Discord, with the same rules and deadline." },
@@ -46,10 +46,10 @@ const fr: HelpTopic[] = [
     { q: "Mon personnage n'apparaît pas.", a: "Envoie le nom complet de ton personnage au bot Guilded dans un message Discord, ou connecte le compagnon Windows. Ensuite, tire vers le bas dans **Moi**." },
     { q: "Comment je supprime mes données?", a: "**Moi** > **Réglages** > **Supprimer mes données**. Ça supprime ton compte, tes personnages, tes badges, ta liste de souhaits et tes positions sur le serveur, et déconnecte ce téléphone; la confirmation dit ce qui reste dans l'historique des guildes." }
   ] },
-  { id: "alerts", title: "Alertes et rappels", items: [
-    { q: "Comment marchent les rappels de raid?", a: "Dans **Alertes**, active **Me rappeler avant chaque raid** : le téléphone te le rappelle un jour, deux heures et une heure avant chaque raid qu'il voit. Un raid où tu as répondu **Je ne peux pas** n'en a pas." },
+  { id: "alerts", title: "Notifications et rappels", items: [
+    { q: "Comment marchent les rappels de raid?", a: "Dans **Moi** > **Notifications**, active **Me rappeler avant chaque raid** : le téléphone te le rappelle un jour, deux heures et une heure avant chaque raid qu'il voit. Un raid où tu as répondu **Je ne peux pas** n'en a pas." },
     { q: "Qu'est-ce que le push ajoute?", a: "Avec **Alertes push pour les raids**, ton serveur de guilde te prévient des changements et des annulations même appli fermée, en plus d'un appel à l'aide d'un membre et d'une place de raid qui se libère pour toi (chacun a son interrupteur)." },
-    { q: "Je ne reçois aucune notification.", a: "Permets les notifications pour Guilded dans les réglages du téléphone (Alertes a un bouton pour ça), et empêche l'économiseur de pile de fermer l'appli. Ouvre l'appli de temps en temps pour garder la liste des raids à jour." }
+    { q: "Je ne reçois aucune notification.", a: "Permets les notifications pour Guilded dans les réglages du téléphone (Notifications a un bouton pour ça), et empêche l'économiseur de pile de fermer l'appli. Ouvre l'appli de temps en temps pour garder la liste des raids à jour." }
   ] },
   { id: "raids", title: "Raids et artisanat", items: [
     { q: "Comment je m'inscris à un raid?", a: "**Guilde** > **Raids** : choisis ton rôle, puis **J'y vais**, **Peut-être** ou **Je ne peux pas**. C'est la même inscription que la publication dans Discord, avec les mêmes règles et la même date limite." },

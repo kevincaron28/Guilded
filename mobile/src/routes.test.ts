@@ -22,11 +22,11 @@ describe("mobile destinations", () => {
 });
 
 describe("where a destination lands", () => {
-  it("opens raids on the Raids part, wishlist in Me and alerts in Alerts", async () => {
+  it("opens raids on the Raids part, wishlist in Me and alerts in Me > Notifications", async () => {
     const { routeTarget } = await import("./routes");
     expect(routeTarget({ section: "raids" })).toEqual({ tab: "guild", part: "raids" });
     expect(routeTarget({ section: "wishlist" })).toEqual({ tab: "me" });
-    expect(routeTarget({ section: "alerts" })).toEqual({ tab: "alerts" });
+    expect(routeTarget({ section: "alerts" })).toEqual({ tab: "me", notifications: true });
     expect(routeTarget({ section: "reserves" })).toEqual({ tab: "guild", part: "roster" });
   });
   it("sends Android Back to the home tab, and leaves the app from there", async () => {

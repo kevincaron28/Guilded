@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Linking, Pressable, Switch, Text, View } from "react-native";
 import { t, type CopyKey } from "../i18n";
 import { SignInAgain } from "../guild/SignInAgain";
@@ -8,30 +8,31 @@ import { common } from "../ui/common";
 import { Alerts } from "./AlertsList";
 import type { PushKinds } from "../api";
 
-// Alerts tab: on-device raid reminders, then push from the guild server (src/services/mobile-alerts.ts, mobile-notices.ts).
+// Me > Notifications (the Alerts tab until 6 December 2026): on-device raid reminders, then push from the guild server (src/services/mobile-alerts.ts, mobile-notices.ts).
 // 0.6.0: help calls and raid spots are sent, each with its own switch. Raid alerts (December 2026): a new raid, and the one
 // "not answered" push a day before (which also covers an officer's reminder from the app). All on by default.
 const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [
   { key: "newRaids", label: "pushNewRaid" }, { key: "raidNudges", label: "pushNudge" }, { key: "helpCalls", label: "pushHelp" }, { key: "raidSpots", label: "pushRaid" }
 ];
 
-export function AlertsTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => void }) {
+export function AlertsTab({ guild, onSignIn, header = null }: { guild: GuildState; onSignIn: () => void; header?: ReactNode }) {
   const { lang } = guild;
   // A personal sign-in (public leaderboards and badges only) has no guild, so no raids to remind about.
   if (guild.session?.personal && !guild.preview) return <Screen>
+    {header}
     <Text style={common.title}>{t(lang, "personalTitle")}</Text>
     <Text style={common.intro}>{t(lang, "personalBody")}</Text>
     <SignInAgain guild={guild} onDone={onSignIn} />
   </Screen>;
-  if (!guild.hasGuild) return <Screen><SignInCard lang={lang} onSignIn={onSignIn} /></Screen>;
-  return <AlertsBody guild={guild} />;
+  if (!guild.hasGuild) return <Screen>{header}<SignInCard lang={lang} onSignIn={onSignIn} /></Screen>;
+  return <AlertsBody guild={guild} header={header} />;
 }
 
 /**
  * UX audit 6 Dec (finding 10): one decision first. "Turn on alerts" switches push on (and the on-device reminders, its
  * fallback); the reminder card and the push switches sit under "Choose which", open by default only once something is on.
  */
-function AlertsBody({ guild }: { guild: GuildState }) {
+function AlertsBody({ guild, header }: { guild: GuildState; header: ReactNode }) {
   const { lang } = guild;
   const canPush = !guild.preview && Boolean(guild.session) && !guild.session?.personal;
   const allOn = guild.remindersOn && (guild.remoteOn || !canPush);
@@ -42,6 +43,7 @@ function AlertsBody({ guild }: { guild: GuildState }) {
     if (canPush && !guild.remoteOn) void guild.togglePush();
   };
   return <Screen onRefresh={guild.refresh}>
+    {header}
     <Card>
       <Text style={common.heroTitle}>{t(lang, "alertsOneTitle")}</Text>
       {allOn ? <Text style={[common.body, { color: colors.green }]}>✓ {t(lang, "alertsOn")}</Text> : <>

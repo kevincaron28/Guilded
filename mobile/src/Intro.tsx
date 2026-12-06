@@ -15,7 +15,7 @@ import { Language } from "./guild/SignIn";
 const HERO = require("../assets/signin-hero.webp") as number;
 const ICONS = {
   guild: require("../assets/tabs/tab-guild.png") as number, stats: require("../assets/tabs/tab-stats.png") as number, me: require("../assets/tabs/tab-me.png") as number,
-  alerts: require("../assets/tabs/tab-alerts.png") as number, news: require("../assets/tabs/tab-news.png") as number
+  alerts: require("../assets/tabs/tab-alerts.png") as number, play: require("../assets/tabs/tab-play.png") as number, news: require("../assets/tabs/tab-news.png") as number
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -24,15 +24,15 @@ const words = {
   tabsBody: { en: "Everything is one tap away at the bottom of the screen.", fr: "Tout est à un toucher, en bas de l'écran." },
   guild: { en: "Guild: raid sign-up, loot reserves, map, crafting and activity", fr: "Guilde : inscription aux raids, réserves de butin, carte, artisanat et activité" },
   stats: { en: "Stats: dungeon, duel and raid leaderboards", fr: "Stats : classements des donjons, des duels et des raids" },
-  me: { en: "Me: your characters, badges, help and settings", fr: "Moi : tes personnages, tes badges, l'aide et les réglages" },
-  alerts: { en: "Alerts: raid reminders and push alerts", fr: "Alertes : rappels de raid et alertes push" },
+  play: { en: "Play: the Daily Dungeon Run, a new 5-minute crypt every day", fr: "Jouer : le Donjon du jour, une nouvelle crypte de 5 minutes chaque jour" },
+  me: { en: "Me: your characters, badges, notifications, help and settings", fr: "Moi : tes personnages, tes badges, les notifications, l'aide et les réglages" },
   news: { en: "News: World of Warcraft headlines", fr: "Nouvelles : les manchettes de World of Warcraft" },
   pairTitle: { en: "Sign in with Discord", fr: "Connecte-toi avec Discord" },
   pairBody: { en: "Use the same Discord account as the Windows companion. Three steps, about a minute:", fr: "Prends le même compte Discord que le compagnon Windows. Trois étapes, environ une minute :" },
   pair1: { en: "Open the Guild tab and press Sign in with Discord. A short code appears on this phone.", fr: "Ouvre l'onglet Guilde et touche Connexion avec Discord. Un court code s'affiche sur ce téléphone." },
   pairCode: { en: "The code looks like this", fr: "Le code ressemble à ça" },
   lastTitle: { en: "Reminders, then look around", fr: "Les rappels, puis fais le tour" },
-  lastBody: { en: "Once signed in, turn on raid reminders in Alerts: the phone reminds you a day, two hours and an hour before each raid. Not ready to sign in? The sample guild fills every screen with made-up names and changes nothing.", fr: "Une fois connecté, active les rappels de raid dans Alertes : le téléphone te les rappelle un jour, deux heures et une heure avant chaque raid. Pas prêt à te connecter? La guilde d'exemple remplit chaque écran avec des noms inventés et ne change rien." },
+  lastBody: { en: "Once signed in, turn on raid reminders in Me > Notifications: the phone reminds you a day, two hours and an hour before each raid. Not ready to sign in? The sample guild fills every screen with made-up names and changes nothing.", fr: "Une fois connecté, active les rappels de raid dans Moi > Notifications : le téléphone te les rappelle un jour, deux heures et une heure avant chaque raid. Pas prêt à te connecter? La guilde d'exemple remplit chaque écran avec des noms inventés et ne change rien." },
   help: { en: "Questions later? Me > Settings > Help & FAQ.", fr: "Des questions plus tard? Moi > Réglages > Aide et FAQ." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
@@ -70,7 +70,7 @@ export function Intro({ lang, setLang, onDone, onSample }: { lang: Lang; setLang
       </>)}
       {step(1, w("tabsTitle", lang), <>
         <Text style={common.intro}>{w("tabsBody", lang)}</Text>
-        {(["guild", "stats", "me", "alerts", "news"] as const).map((tab) => <View key={tab} style={styles.tabRow}>
+        {(["guild", "stats", "play", "news", "me"] as const).map((tab) => <View key={tab} style={styles.tabRow}>
           <Image source={ICONS[tab]} style={styles.tabIcon} accessible={false} />
           <Text style={[common.body, { flex: 1 }]}>{w(tab, lang)}</Text>
         </View>)}

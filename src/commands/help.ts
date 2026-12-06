@@ -67,6 +67,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
     en: [
       "`/setup start` — guided setup and checklist · `/config` — every setting (`/config craft`: the craft board) · `/setup guild` — in-game guilds",
       "Members don't see `/officer`, `/lead`, `/organize`, `/mod`, `/setup` or `/config`. An Officer without Manage Server doesn't either: allow the Officer role on them in Server Settings → Integrations → Guilded",
+      "`/officer panel post:True` — one message with buttons for promotions, do-not-invite, bank, raid kills, sync health and held runs",
       "`/officer character link` — link a reported character to its owner · `/officer character unclaimed` · `/officer roster gaps`",
       "`/officer reports inactive` · `/officer reports guild` · `/officer bank handle` · `/officer dungeon` · `/officer export table:` (CSV)",
       "`/setup import upload` · `/setup import held` (addon data) · `/setup testraid start` · `/setup system status`",
@@ -78,6 +79,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
     fr: [
       "`/setup start` — configuration guidée · `/config` — tous les réglages (`/config craft` : l'artisanat) · `/setup guild` — guildes en jeu",
       "Les membres ne voient pas `/officer`, `/lead`, `/organize`, `/mod`, `/setup` ni `/config`. Officier sans « Gérer le serveur » non plus : autorise le rôle dans Paramètres → Intégrations → Guilded",
+      "`/officer panel post:True` — un message avec des boutons pour promotions, ne pas inviter, banque, victoires de raid, santé de la synchro et runs retenues",
       "`/officer character link` — lier un personnage signalé à son propriétaire · `/officer character unclaimed` · `/officer roster gaps`",
       "`/officer reports inactive` · `/officer reports guild` · `/officer bank handle` · `/officer dungeon` · `/officer export table:` (CSV)",
       "`/setup import upload` · `/setup import held` (données de l'addon) · `/setup testraid start` · `/setup system status`",

@@ -59,6 +59,7 @@ import { isExpiredInteraction, replyWithCommandError } from "./commands/context.
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
+import { handleOfficerPanelButton, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { OFFICER_PREFIX } from "./services/officer-buttons.js";
 import { executeLoot } from "./commands/loot.js";
 import { executeEpgp } from "./commands/epgp.js";
@@ -1201,6 +1202,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       if (interaction.replied || interaction.deferred) void interaction.editReply({ content, components: [] }).catch(() => undefined);
       else void interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     });
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith(OFFICER_PANEL_PREFIX)) {
+    try {
+      await handleOfficerPanelButton(interaction);
+    } catch (error) {
+      reportInteractionError("Officer panel", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not open that list.");
+      if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
     return;
   }
   if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(OFFICER_PREFIX)) {

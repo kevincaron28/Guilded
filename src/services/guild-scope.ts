@@ -52,6 +52,8 @@ export async function entityGuildScope(database: PrismaClient, discordId: string
   const [prefix, first, second, third] = customId.split(":");
   let row: { guildId: string } | null = null;
   if (prefix === "bgui" && first) return loadGuildScope(database, first, discordId);
+  // The officer panel pins its buttons to the in-game guild it was posted for.
+  if (prefix === "opanel" && first) return loadGuildScope(database, first, discordId);
   if (prefix === "raidsignup" && first) row = await database.raid.findUnique({ where: { id: first }, select: { guildId: true } });
   if (prefix === "epaward" && second) row = await database.raid.findUnique({ where: { id: second }, select: { guildId: true } });
   if (prefix === "dgrp" && first) row = await database.dungeonGroup.findUnique({ where: { id: first }, select: { guildId: true } });

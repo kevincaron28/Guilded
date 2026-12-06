@@ -99,7 +99,19 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
   const pickedMate = map.mates.find((m) => key(m) === picked);
   const pickedPin = map.calls.find((c) => pinKey(c) === picked);
 
+  // UX audit 6 Dec: a call for help happening now is the reason to open the map, so it comes first (a tapped help push lands here).
+  const callsCard = <Card>
+    <Text style={styles.subheading}>{w("calls", lang)}</Text>
+    {map.calls.length ? map.calls.map((pin) => <Row key={pinKey(pin)}
+      {...(pin.continentId !== null && pin.cx !== null ? { onPress: () => { setContinent(pin.continentId); setPicked(pinKey(pin)); } } : {})}
+      name={`${pin.name}${pin.mine ? ` (${w("you", lang)})` : ""} · ${[pin.zone, pin.subzone].filter(Boolean).join(", ")}`}
+      sub={pin.attackers.length ? `${w("attackers", lang)}: ${attackersLine(pin)}` : null}
+      trailing={<Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)
+      : <EmptyState message={w("noCalls", lang)} />}
+  </Card>;
+  const callNow = map.calls.some((pin) => pin.active);
   return <View style={{ gap: 12 }}>
+    {map.enabled && callNow ? callsCard : null}
     <Card>
       <Text style={styles.heading}>{w("title", lang)}</Text>
       <Text style={styles.muted}>{session ? w("intro", lang) : w("sample", lang)}</Text>
@@ -133,15 +145,7 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
         <Text style={styles.small}>{w("heat", lang)} {map.days} {w("days", lang)}.</Text>
       </Card>}
 
-      <Card>
-        <Text style={styles.subheading}>{w("calls", lang)}</Text>
-        {map.calls.length ? map.calls.map((pin) => <Row key={pinKey(pin)}
-          {...(pin.continentId !== null && pin.cx !== null ? { onPress: () => { setContinent(pin.continentId); setPicked(pinKey(pin)); } } : {})}
-          name={`${pin.name}${pin.mine ? ` (${w("you", lang)})` : ""} · ${[pin.zone, pin.subzone].filter(Boolean).join(", ")}`}
-          sub={pin.attackers.length ? `${w("attackers", lang)}: ${attackersLine(pin)}` : null}
-          trailing={<Text style={pin.active ? styles.badge : styles.muted}>{pin.active ? w("active", lang) : `${timeAgo(pin.calledAt, now, lang)}${pin.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)
-          : <EmptyState message={w("noCalls", lang)} />}
-      </Card>
+      {callNow ? null : callsCard}
 
       <Card>
         <Text style={styles.subheading}>{w("mates", lang)}</Text>

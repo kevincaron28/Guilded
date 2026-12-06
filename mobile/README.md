@@ -15,8 +15,8 @@ bot, addon and Windows companion version). Store identifiers are
 
 **Five tabs** (redesign slice 3, `docs/plans/APP_REDESIGN.md`):
 
-- **Guild**: sign-in when signed out; then Roster (characters, reserves), Map
-  and Raids. The app opens here when signed in.
+- **Guild**: sign-in when signed out; then Raids (the part it opens on), Loot (reserves, my characters and raid teams), Map,
+  Crafting and Activity, on one line. The app opens here when signed in (UX audit, `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`).
 - **Stats**: this week's summary (`GET /leaderboards/summary.json`) and the
   public leaderboards (Dungeons, Duels, Raids). Public; the app opens here when signed out.
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.

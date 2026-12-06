@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "./cache";
-import { classColor, classMix, fetchBoards, fetchPublicGuild, type BoardBracket, type Boards, type PublicGuild } from "./publicApi";
+import { classColor, classMix, fetchBoards, shortBracket, fetchPublicGuild, type BoardBracket, type Boards, type PublicGuild } from "./publicApi";
 import { useCachedResource } from "./useCachedResource";
 import { useBack } from "./useBack";
 import { classLabel, roleLabel, shownEdition, type Lang } from "./i18n";
-import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, colors, usePullToRefresh } from "./ui";
+import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, SegmentedTabs, colors, usePullToRefresh } from "./ui";
 
 const words = {
   title: { en: "Leaderboards", fr: "Classements" },
@@ -67,14 +67,17 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
   const current: BoardBracket | undefined = boards?.brackets[Math.min(bracket, (boards?.brackets.length ?? 1) - 1)];
   return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
     {header}
+    {/* UX audit 6 Dec: the Dungeons picker above already names the page and the summary card the season, so the big
+        "Season 1 / Leaderboards" heading went; the painted banner and one line stay, and the board starts a screen higher. */}
     <Image source={{ uri: web(origin, "header-players-800.webp") }} style={styles.banner} accessible={false} />
-    <Text style={styles.kicker}>{(boards?.season || "GUILDED").toUpperCase()}</Text>
-    <Text style={styles.title}>{w("title", lang)}</Text>
-    <Text style={styles.intro}>{w("intro", lang)}</Text>
+    <Text style={styles.intro} accessibilityRole="header" accessibilityLabel={`${w("title", lang)}. ${w("intro", lang)}`}>{w("intro", lang)}</Text>
     {boards ? <SeasonPicker lang={lang} seasons={boards.seasons} value={season ?? boards.seasonId} onChange={(id) => { setSeason(id === boards.seasons[0]?.id ? undefined : id); setBracket(0); }} /> : null}
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
     {!boards && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} style={styles.card} /> : !boards ? <ActivityIndicator color={colors.gold} /> : <>
-      {boards.brackets.length > 1 && <View style={styles.tabs}>{boards.brackets.map((b, i) => <Pressable key={b.key} onPress={() => setBracket(i)} style={[styles.chip, i === bracket && styles.chipOn]} accessibilityRole="button" accessibilityLabel={b.name} accessibilityState={{ selected: i === bracket }}><Text style={[styles.chipText, i === bracket && styles.chipTextOn]}>{b.name}</Text></Pressable>)}</View>}
+      {/* Up to four level ranges fit one line of equal segments; more wrap as chips. */}
+      {boards.brackets.length > 1 && (boards.brackets.length <= 4
+        ? <View style={styles.bracketBar}><SegmentedTabs fill options={boards.brackets.map((b, i) => ({ value: i, label: shortBracket(b.name) }))} value={bracket} onChange={setBracket} /></View>
+        : <View style={styles.tabs}>{boards.brackets.map((b, i) => <Pressable key={b.key} onPress={() => setBracket(i)} style={[styles.chip, i === bracket && styles.chipOn]} accessibilityRole="button" accessibilityLabel={b.name} accessibilityState={{ selected: i === bracket }}><Text style={[styles.chipText, i === bracket && styles.chipTextOn]}>{b.name}</Text></Pressable>)}</View>)}
       {current && <>
         <Text style={styles.label}>{w("characters", lang).toUpperCase()}</Text>
         <Card style={styles.card}>{current.characters.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.characters.map((c) => <Row key={`${c.rank}-${c.name}`}
@@ -129,6 +132,7 @@ const styles = StyleSheet.create({
   link: { color: colors.gold, fontSize: 14, paddingVertical: 12 }, back: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 }, chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" }, chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipText: { color: colors.muted, fontSize: 12 }, chipTextOn: { color: colors.ink, fontWeight: "700" },
+  bracketBar: { marginVertical: 8 },
   coreName: { color: colors.text, fontSize: 17, fontWeight: "700" },
   mixRow: { flexDirection: "row", alignItems: "center", paddingVertical: 5, gap: 10 }, mixName: { width: 90, fontSize: 12 }, barTrack: { flex: 1, height: 8, backgroundColor: colors.line, borderRadius: 4 }, bar: { height: 8, borderRadius: 4 }, mixCount: { color: colors.muted, width: 24, textAlign: "right", fontSize: 12 }
 });

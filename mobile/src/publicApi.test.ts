@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, getJsonBounded } from "./api";
-import { fetchBoards, fetchDuels, parseBoards, parseDuels, parseSeasons } from "./publicApi";
+import { fetchBoards, fetchDuels, parseBoards, parseDuels, parseSeasons, shortBracket } from "./publicApi";
 
 afterEach(() => (vi.unstubAllGlobals(), vi.useRealTimers()));
 const answer = (body: unknown, status = 200) => vi.fn().mockImplementation(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
@@ -56,5 +56,14 @@ describe("bounded public requests", () => {
     const pending = expect(getJsonBounded("https://x/y.json")).rejects.toThrow(/timed out/);
     await vi.advanceTimersByTimeAsync(15_001);
     await pending;
+  });
+});
+
+describe("shortBracket", () => {
+  it("keeps the level range for the one-line picker", () => {
+    expect(shortBracket("Levels 15–29")).toBe("15–29");
+    expect(shortBracket("Niveaux 45–59")).toBe("45–59");
+    expect(shortBracket("Level 60")).toBe("60");
+    expect(shortBracket("Endgame")).toBe("Endgame");
   });
 });

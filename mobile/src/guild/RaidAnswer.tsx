@@ -6,8 +6,9 @@ import { t, roleLabel, type Lang } from "../i18n";
 import { closed, type Choice, type MySignup, type RaidRoleName } from "../signups";
 import { common } from "../ui/common";
 
-const chip = { paddingHorizontal: 12 } as const;
-const wrap = { flexWrap: "wrap" } as const;
+// UX audit 6 Dec: each row of three is one line of equal buttons (they wrapped to a third line on a 375 px phone).
+const chip = { paddingHorizontal: 4, flex: 1 } as const;
+const wrap = { flexWrap: "nowrap" } as const;
 const ROLES: RaidRoleName[] = ["TANK", "HEALER", "DPS"];
 const CHOICES: { choice: Choice; label: "signupYes" | "signupMaybe" | "signupNo" }[] = [
   { choice: "YES", label: "signupYes" }, { choice: "MAYBE", label: "signupMaybe" }, { choice: "NO", label: "signupNo" }

@@ -18,6 +18,8 @@ const REMINDERS = "guilded.mobile.reminders";
 const REMINDER_OFFER = "guilded.mobile.reminderoffer";
 const APK_CACHE = "guilded.mobile.apkupdate";
 const SUPPORTER = "guilded.mobile.supporter";
+// The other guild servers signed in on this phone (guilds.ts); the current one stays under SESSION.
+const OTHER_SESSIONS = "guilded.mobile.othersessions";
 let sessionEpoch = 0;
 let sessionWrites: Promise<unknown> = Promise.resolve();
 
@@ -60,11 +62,8 @@ async function deleteKey(key: string): Promise<void> {
   await SecureStore.deleteItemAsync(key);
 }
 
-export async function readSession(): Promise<Session | null> {
+function parseStoredSession(parsed: unknown): Session | null {
   try {
-    const raw = await readKey(SESSION);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
     const row = parsed as { apiOrigin?: unknown; pendingCredential?: unknown; renewedAt?: unknown };
     const grant = parseGrant(parsed);
@@ -75,6 +74,31 @@ export async function readSession(): Promise<Session | null> {
   } catch {
     return null;
   }
+}
+
+export async function readSession(): Promise<Session | null> {
+  try {
+    const raw = await readKey(SESSION);
+    return raw ? parseStoredSession(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The other guild servers signed in on this phone, newest first (empty when there are none or the copy is unreadable). */
+export async function readOtherSessions(): Promise<Session[]> {
+  try {
+    const raw = await readKey(OTHER_SESSIONS);
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.flatMap((row) => { const parsed = parseStoredSession(row); return parsed ? [parsed] : []; }) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveOtherSessions(sessions: Session[]): Promise<void> {
+  if (sessions.length === 0) { try { await deleteKey(OTHER_SESSIONS); } catch { await writeKey(OTHER_SESSIONS, "[]"); } return; }
+  await writeKey(OTHER_SESSIONS, JSON.stringify(sessions));
 }
 
 export async function saveSession(session: Session): Promise<void> {

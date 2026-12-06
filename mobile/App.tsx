@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View, type ImageSourcePropType } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import Constants from "expo-constants";
@@ -52,12 +52,15 @@ export default function App() {
 
 function GuildedApp() {
   const guild = useGuild(WEB_ORIGIN);
+  // The newest guild state, for the push and link handler registered once.
+  const guildRef = useRef(guild);
+  guildRef.current = guild;
   // Supporters see no ad (the website's supporter mark, read with the phone's sign-in; kept for offline use).
   const supporter = useSupporter(guild.preview ? null : guild.session);
   const [newApk, setNewApk] = useState<ApkRelease | null>(null);
   const [chosen, setChosen] = useState<Tab | null>(null);
-  // Opens on Guild when signed in (or in the sample), on Stats otherwise.
-  const home: Tab = guild.signedIn ? "guild" : "stats";
+  // Opens on Guild when signed in (or in the sample), or while adding a second server (its sign-in sits there); on Stats otherwise.
+  const home: Tab = guild.signedIn || guild.others.length > 0 ? "guild" : "stats";
   const tab: Tab = chosen ?? home;
   const { lang } = guild;
   const insets = useSafeAreaInsets();
@@ -91,6 +94,9 @@ function GuildedApp() {
     let active = true;
     const accept = (route: MobileRoute | null) => {
       if (!active || !route) return;
+      // A push or link for another signed-in server switches to it first (guilds.ts).
+      const g = guildRef.current;
+      if (route.guildDiscordId && g.session?.guildDiscordId !== route.guildDiscordId && g.others.some((other) => other.guildDiscordId === route.guildDiscordId)) void g.switchGuild(route.guildDiscordId);
       const target = routeTarget(route);
       setChosen(target.tab);
       if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId } : {}) }));

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { shownEdition, t } from "../i18n";
 import type { GuildState } from "../useGuild";
 import type { GuildPart } from "../routes";
@@ -13,6 +13,7 @@ import { FeedScreen } from "./FeedScreen";
 import { MapScreen } from "./MapScreen";
 import { SignIn } from "./SignIn";
 import { SignInAgain } from "./SignInAgain";
+import { guildLabel } from "../guilds";
 import { TodayCard } from "./TodayCard";
 import { RecapCard } from "./RecapCard";
 
@@ -35,8 +36,18 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const { lang, session, preview, snapshot } = guild;
 
   if (!session && !preview) {
-    return <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={defaultOrigin}
-      onSession={guild.setSession} onPreview={guild.startPreview} />;
+    const signIn = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={defaultOrigin}
+      onSession={guild.acceptSession} onPreview={guild.startPreview} />;
+    // Adding a server (or signed out of one): the servers still signed in are one tap away.
+    if (guild.others.length === 0) return signIn;
+    return <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 24, paddingTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
+        {guild.others.map((other) => <Pressable key={other.guildDiscordId} onPress={() => void guild.switchGuild(other.guildDiscordId)} accessibilityRole="button" style={common.textButton}>
+          <Text style={common.textButtonLabel}>‹ {t(lang, "backToServer", { name: guildLabel(other) })}</Text>
+        </Pressable>)}
+      </View>
+      {signIn}
+    </View>;
   }
   if (session?.personal && !preview) {
     return <Screen>
@@ -55,6 +66,16 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       <Text style={common.kicker}>{t(lang, "guildKicker")}</Text>
       <Text style={common.title}>{guild.guildName || "Guild"}</Text>
       <Text style={common.muted}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ")}</Text>
+      {/* Two guild servers (guilds.ts): switch to another one signed in on this phone, or add one. */}
+      {!preview && session ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
+        {guild.others.map((other) => <Pressable key={other.guildDiscordId} onPress={() => void guild.switchGuild(other.guildDiscordId)} disabled={guild.loading}
+          accessibilityRole="button" accessibilityLabel={t(lang, "switchServer", { name: guildLabel(other) })} style={common.textButton}>
+          <Text style={common.textButtonLabel}>⇄ {guildLabel(other)}</Text>
+        </Pressable>)}
+        <Pressable onPress={() => void guild.addGuild()} accessibilityRole="button" style={common.textButton}>
+          <Text style={common.textButtonLabel}>+ {t(lang, "addServer")}</Text>
+        </Pressable>
+      </View> : null}
     </View>
     {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
     <SegmentedTabs fill options={(["raids", "roster", "map", "crafting", "activity"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />

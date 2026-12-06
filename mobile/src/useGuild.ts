@@ -10,7 +10,8 @@ import { offersReminders, planReminders, soonRaids } from "./reminders";
 import { parseSignupAnswer, parseSignups, signable, type Choice, type MySignup, type RaidRoleName } from "./signups";
 import { sampleHubBody, sampleManageBody, sampleStandingsBody } from "./sample";
 import { phoneLang } from "./phoneLang";
-import { clearSession, onSessionCleared, readLang, readOrigin, readReminderOffered, readReminders, readSession, renewSession, saveLang, saveReminderOffered, saveReminders, type Session } from "./storage";
+import { clearSession, onSessionCleared, readLang, readOrigin, readOtherSessions, readReminderOffered, readReminders, readSession, renewSession, saveLang, saveOtherSessions, saveReminderOffered, saveReminders, saveSession, type Session } from "./storage";
+import { parkSession, sameGuild, takeSession } from "./guilds";
 
 // The signed-in guild, shared by every tab (moved out of the old GuildScreen for the five-tab shell).
 // Storage keys and the session format are unchanged.
@@ -51,6 +52,8 @@ export function useGuild(defaultOrigin: string) {
   const [lang, setLangState] = useState<Lang>(phoneLang);
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  // The other guild servers signed in on this phone (guilds.ts), newest first.
+  const [others, setOthers] = useState<Session[]>([]);
   const [preview, setPreview] = useState(false);
   const [originDraft, setOriginDraft] = useState(defaultOrigin);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -73,7 +76,8 @@ export function useGuild(defaultOrigin: string) {
   const sessionRef = useRef<Session | null>(null);
   const previewRef = useRef(false);
   previewRef.current = preview;
-  const inFlight = useRef(false);
+  // The server a load is running for: a load of another server (after a switch) may start meanwhile.
+  const inFlight = useRef<string | null>(null);
   // Counts the member's own push switches, so a background re-registration never undoes one made meanwhile.
   const pushChanges = useRef(0);
   sessionRef.current = session;
@@ -81,12 +85,13 @@ export function useGuild(defaultOrigin: string) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [stored, language, reminders, savedOrigin, offered] = await Promise.all([readSession(), readLang(), readReminders(), readOrigin(), readReminderOffered()]);
+      const [stored, language, reminders, savedOrigin, offered, parked] = await Promise.all([readSession(), readLang(), readReminders(), readOrigin(), readReminderOffered(), readOtherSessions()]);
       if (!active) return;
       reminderOffered.current = offered;
       setLangState(language);
       setRemindersState(reminders);
       if (savedOrigin) setOriginDraft(savedOrigin);
+      setOthers(stored ? parked.filter((other) => !sameGuild(other, stored)) : parked);
       setSession(stored);
       setReady(true);
     })();
@@ -97,14 +102,17 @@ export function useGuild(defaultOrigin: string) {
   useEffect(() => onSessionCleared(() => { if (!previewRef.current) { setSession(null); setSnapshot(null); setAnswers({}); setRemoteOn(false); } }), []);
 
   const load = useCallback(async (original: Session) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (inFlight.current === original.guildDiscordId) return;
+    inFlight.current = original.guildDiscordId;
+    // After a switch to another server, this load's answers are dropped.
+    const stillCurrent = () => sessionRef.current?.guildDiscordId === original.guildDiscordId;
     setLoading(true);
     try {
     // Renewal is housekeeping: only a revoked credential (401) stops here; other failures must not hide guild data.
     let current = original;
     try { current = await renewSession(original); }
-    catch (renewError) { if (!(renewError instanceof ApiError) || renewError.status === 401) { await clearSession(); void clearGuildCaches(); setSession(null); setSnapshot(null); setRemoteOn(false); setLoading(false); return; } }
+    catch (renewError) { if (!stillCurrent()) return; if (!(renewError instanceof ApiError) || renewError.status === 401) { await clearSession(); void clearGuildCaches(); setSession(null); setSnapshot(null); setRemoteOn(false); setLoading(false); return; } }
+    if (!stillCurrent()) return;
     if (current !== original) setSession(current);
     const client = new GuildedClient(current.apiOrigin, current.companionCredential);
     const [hub, manage, standings] = await Promise.allSettled([
@@ -112,6 +120,7 @@ export function useGuild(defaultOrigin: string) {
       client.manage(current.guildDiscordId),
       client.standings(current.guildDiscordId)
     ]);
+    if (!stillCurrent()) return;
     // A view that failed to refresh keeps its saved copy (shown with "last updated"); only a view with nothing saved shows the error.
     const previous = snapshotRef.current;
     const errors: Snapshot["errors"] = {};
@@ -130,6 +139,7 @@ export function useGuild(defaultOrigin: string) {
     }
     const pushAtStart = pushChanges.current;
     void client.deviceState(current.guildDiscordId).then(async (state) => {
+      if (!stillCurrent()) return;
       setRemoteOn(state.enabled);
       setPushKinds({ helpCalls: state.helpCalls, raidSpots: state.raidSpots, newRaids: state.newRaids, raidNudges: state.raidNudges });
       // Push was turned on before calls for help had their own channel: register again, without any prompt.
@@ -138,7 +148,7 @@ export function useGuild(defaultOrigin: string) {
       if (pushChanges.current === pushAtStart) await client.device(current.guildDiscordId, true, lang, token);
     }).catch(() => {});
     // A server without the route (older bot) leaves the buttons off; a failed read keeps the answers already shown.
-    void client.mySignups(current.guildDiscordId).then((body) => { setAnswers(parseSignups(body)); setAnswersRead(true); }).catch(() => {});
+    void client.mySignups(current.guildDiscordId).then((body) => { if (!stillCurrent()) return; setAnswers(parseSignups(body)); setAnswersRead(true); }).catch(() => {});
     const now = Date.now();
     if (hub.status === "fulfilled") void writeCache(guildCacheKey(current.guildDiscordId, "hub"), hub.value, now);
     // 0.7.0: the guild refreshed fine; review.ts allows the review sheet once, from the third session, never in the first minute.
@@ -155,7 +165,7 @@ export function useGuild(defaultOrigin: string) {
       stale: fellBack
     });
     setLoading(false);
-    } finally { inFlight.current = false; setLoading(false); }
+    } finally { if (inFlight.current === original.guildDiscordId) { inFlight.current = null; setLoading(false); } }
   }, [lang]);
 
   // Back in the app: refresh the guild (also renews the credential and re-checks push).
@@ -253,6 +263,49 @@ export function useGuild(defaultOrigin: string) {
   };
   const refresh = async () => { if (!preview && session && !session.personal) await load(session); };
 
+  /** Clears what belongs to the server on screen, before another one is shown. */
+  const resetGuildView = () => {
+    setSnapshot(null);
+    setAnswers({});
+    setAnswersRead(false);
+    setReminderOffer(null);
+    setRemoteOn(false);
+    setPushNotice(null);
+    setPushNeedsSettings(false);
+  };
+  const keepOthers = (next: Session[]) => { setOthers(next); void saveOtherSessions(next); };
+
+  /** Shows another signed-in server. Its own sign-in is kept; the one on screen waits in the list. */
+  const switchGuild = async (guildDiscordId: string) => {
+    if (preview || loading) return;
+    const { chosen, rest } = takeSession(others, guildDiscordId);
+    if (!chosen) return;
+    // The stored copy holds a renewal finished since the last render.
+    const current = (await readSession()) ?? session;
+    const next = parkSession(rest, current && !current.personal ? current : null);
+    await saveSession(chosen);
+    keepOthers(next);
+    resetGuildView();
+    setSession(chosen);
+  };
+
+  /** "Add a server": the server on screen waits in the list and the sign-in screen opens for the next one. */
+  const addGuild = async () => {
+    if (preview || !session || session.personal) return;
+    const current = (await readSession()) ?? session;
+    keepOthers(parkSession(others, current));
+    resetGuildView();
+    // Only this phone's copy is set aside; the server keeps the sign-in, so switching back needs no new sign-in.
+    await clearSession();
+    setSession(null);
+  };
+
+  /** A finished sign-in: if that server was waiting in the list, its older copy goes. */
+  const acceptSession = (next: Session) => {
+    if (others.some((other) => sameGuild(other, next))) keepOthers(others.filter((other) => !sameGuild(other, next)));
+    setSession(next);
+  };
+
   const leave = async () => {
     if (session && !preview) await new GuildedClient(session.apiOrigin, session.companionCredential).logout(session.guildDiscordId);
     if (!preview) {
@@ -262,11 +315,10 @@ export function useGuild(defaultOrigin: string) {
     }
     setPreview(false);
     setSession(null);
-    setSnapshot(null);
-    setAnswers({});
-    setReminderOffer(null);
-    setRemoteOn(false);
-    setPushNotice(null);
+    resetGuildView();
+    // Signed out of this server only: another signed-in server takes its place.
+    const [next, ...rest] = preview ? [] : others;
+    if (next) { await saveSession(next); keepOthers(rest); setSession(next); }
   };
 
   /**
@@ -298,6 +350,7 @@ export function useGuild(defaultOrigin: string) {
 
   return {
     lang, setLang, ready, session, setSession, preview, startPreview, leave, deleteMyData, refresh,
+    others, switchGuild, addGuild, acceptSession,
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
     remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,

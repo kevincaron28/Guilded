@@ -32,7 +32,9 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
 **Running now**
-- phone-polish (6 Dec): guildmate walkthrough of the phone app, `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`, polish PRs, and 2-3 options for a 5-minute daily game. Kevin picks the game before it is built; Play upload needs his OK.
+- phone-polish (6 Dec): audit #1432, polish #1433 and supporter banner #1434 merged (bot route live 8560754c); #1435-#1437 in review; then raid recap, French by phone language, assetlinks, two-guild sign-in, signed OTA, one eas-cli. Kevin picks the game before it is built; Play upload needs his OK.
+- hardening-night (6 Dec): the 8 after-freeze items built on branches; PRs open after its checks. Merge with switches off; turn enforcement on only after raid night.
+- supporter-ads-night (6 Dec): pokeflip #104, Trading-Wow #93 (also signed updates), kcaron #14 merged; the bot's Ko-fi webhook still to come.
 - Kept idle: queue-bot, queue-site, queue-phone, queue-addon-native, standalone-companion, queue-cardstead (done).
 
 **Still open**
@@ -51,7 +53,7 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
 5. After the raid freeze: signing enforcement, faster companion rollback, saved file off the main thread, addon backup pruning, compat limits guard, companion cleanup, automatic rollback in `update.sh`, retire the typed sign-in code.
 6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps (done, #101-#103); Android push (Firebase).
-8. Supporter removes ads in the phone app, Goblin Ledger, Cardstead and kcaron.top (`docs/plans/SUPPORTER_REMOVES_ADS.md`); a real Ko-fi webhook in the bot.
+8. Supporter removes ads: phone app (#1434), Cardstead (#104), Goblin Ledger (#93), kcaron.top (#14) merged 6 Dec. Left: the bot's real Ko-fi webhook; Kevin creates the `remove_ads` Play products and the `KCARON_SUPPORTER_SECRET`.
 9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
 
 **Release follow-ups**

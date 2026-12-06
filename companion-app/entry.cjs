@@ -4,7 +4,22 @@
 // (companion-app/update-rollback.cjs): a freshly updated version that keeps failing to run puts the previous one back
 // before anything else loads, so even a crash while main.cjs loads is caught.
 if (process.argv.includes("--self-test")) require("./selftest.cjs").run(require("electron").app);
-else if (!rolledBack()) require("./main.cjs");
+else if (!rolledBack()) startMain();
+
+// A main.cjs that throws while loading would leave the app dead until the member opens it again. During an update's trial
+// (and only with update-rollback.cjs FAST_ROLLBACK on) it restarts at once, so the previous version comes back in seconds.
+function startMain() {
+  try { require("./main.cjs"); }
+  catch (error) {
+    let relaunch = false;
+    try {
+      const { app } = require("electron");
+      relaunch = require("./update-rollback.cjs").relaunchAfterFailedStart({ dir: app.getPath("userData"), current: app.getVersion() });
+      if (relaunch) { app.relaunch(); app.exit(1); }
+    } catch { relaunch = false; }
+    if (!relaunch) throw error;
+  }
+}
 
 function rolledBack() {
   try {

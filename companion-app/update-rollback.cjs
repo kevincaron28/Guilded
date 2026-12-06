@@ -13,6 +13,11 @@
 //   installer (checked against its SHA-256) is started and the failed version is banned until a newer one appears.
 // Settings, the Discord link and the WoW data folders are never touched: only the program files are reinstalled.
 // Microsoft Store installs are skipped (the Store updates them), and so is every unpackaged run.
+//
+// Faster rollback (FAST_ROLLBACK, off until after the 9 December 2026 raid launch): during a trial, a start that fails
+// before the window and tray are up relaunches the app at once instead of waiting for the member to open it again, the
+// previous version comes back after FAST_MAX_FAILED_LAUNCHES failed starts, and a run only counts as healthy once the
+// start-up finished. The switch is read from the build doing the guarding, which is the new (updated) version.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -22,6 +27,8 @@ const RESULT_FILE = "update-rolledback.json";
 const KEPT_FILE = "kept.json";
 const MAX_FAILED_LAUNCHES = 3;
 const HEALTHY_MS = 10 * 60 * 1000;
+const FAST_ROLLBACK = false;
+const FAST_MAX_FAILED_LAUNCHES = 2;
 const TRIAL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const INSTALLER_ARGS = ["/S", "--updated", "--force-run"];
 
@@ -157,11 +164,22 @@ function takeResult({ dir, current, fsImpl = fs }) {
  * spawn(file, args, options), hashFile(file) (sync), notify(failed, back), log(text) }.
  * @returns {{ action: "none"|"watch"|"rollback"|"drop"|"failed", trial?: object, reason?: string }}
  */
+/**
+ * A start failed before the app was ready (it threw while loading, or start-up reported an error). True when the app should
+ * relaunch at once: only with the switch on and while a trial of this version is running. Every relaunch is counted by
+ * guard(), which rolls back or drops the trial after FAST_MAX_FAILED_LAUNCHES, so this cannot loop for ever.
+ */
+function relaunchAfterFailedStart({ dir, current, enabled = FAST_ROLLBACK, fsImpl = fs }) {
+  if (!enabled) return false;
+  const trial = readTrial(dir, fsImpl);
+  return !!trial && trial.to === current && trial.launches > 0;
+}
+
 function guard(env) {
   const fsImpl = env.fsImpl ?? fs;
   if (env.store || !env.packaged) return { action: "none", reason: "not-direct" };
   const trial = noteLaunch({ dir: env.dir, current: env.current, now: env.now, fsImpl });
-  const verdict = decide(trial);
+  const verdict = decide(trial, (env.fast ?? FAST_ROLLBACK) ? { max: FAST_MAX_FAILED_LAUNCHES } : undefined);
   if (verdict.action === "drop") { abortTrial(env.dir, fsImpl); env.log?.(`rollback: ${trial.to} failed ${trial.launches - 1} launches but there is no previous installer`); return { ...verdict, trial }; }
   if (verdict.action !== "rollback") return { ...verdict, trial };
   const kept = readKept(env.dir, fsImpl);
@@ -186,4 +204,4 @@ function guard(env) {
   }
 }
 
-module.exports = { guard, beginTrial, abortTrial, readTrial, noteLaunch, decide, cleanQuit, markHealthy, protectsFile, isBanned, takeResult, readKept, keepDir, MAX_FAILED_LAUNCHES, HEALTHY_MS, TRIAL_FILE, BAN_FILE, RESULT_FILE };
+module.exports = { guard, beginTrial, abortTrial, readTrial, noteLaunch, decide, cleanQuit, markHealthy, protectsFile, isBanned, takeResult, readKept, keepDir, relaunchAfterFailedStart, MAX_FAILED_LAUNCHES, FAST_MAX_FAILED_LAUNCHES, FAST_ROLLBACK, HEALTHY_MS, TRIAL_FILE, BAN_FILE, RESULT_FILE };

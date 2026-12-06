@@ -238,6 +238,7 @@ model Guild {
   recruitmentListings RecruitmentListing[]
   ladderSnapshots   LadderSnapshot[]
   @@unique([discordId, scopeKey])
+  dailyDungeonRuns  DailyDungeonRun[]
 }
 
 // The guild's public web page at /g/<slug>/ (docs/GUILD_PAGES_DESIGN.md). Nothing is public until
@@ -559,6 +560,7 @@ model Member {
   poeMapVisits        PoeMapVisit[]
   linkNotice          MemberLinkNotice?
   deviceClaimOffers   DeviceClaimOffer[]
+  dailyDungeonRuns    DailyDungeonRun[]
   // The member pressed "Don't send these" on a one-click claim DM (device-claim-offer.ts).
   claimDmOff          Boolean  @default(false)
 
@@ -4768,4 +4770,29 @@ model CharacterTransfer {
   @@index([characterId, status])
   @@index([requesterDiscordId, status])
   @@index([status, expiresAt])
+}
+
+/// Daily Dungeon Run (docs/plans/DAILY_DUNGEON_RUN.md): a member's scored run of one Dungeon day. `picks` replays the run with
+/// src/services/daily-run-engine.ts and the day's seed, so the bot re-scores it; a later submission must extend the stored picks.
+model DailyDungeonRun {
+  id            String    @id @default(cuid())
+  guildId       String
+  memberId      String
+  /// The Dungeon day, "YYYY-MM-DD" (it starts at 10:00 UTC).
+  day           String
+  engineVersion Int
+  picks         Int[]     @default([])
+  finished      Boolean   @default(false)
+  won           Boolean   @default(false)
+  rooms         Int       @default(0)
+  hero          String?
+  score         Int       @default(0)
+  rounds        Int       @default(0)
+  startedAt     DateTime  @default(now())
+  finishedAt    DateTime?
+  guild         Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  member        Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, day])
+  @@index([guildId, day])
 }

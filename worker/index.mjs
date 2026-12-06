@@ -140,6 +140,8 @@ const apiMethods = new Map([
   ["/api/v1/me/guild-feed", ["GET"]],
   // Phone app: am I a supporter (supporters see no ad banner in the app either).
   ["/api/v1/me/supporter", ["GET"]],
+  // Phone app: the Daily Dungeon Run (today's seed, my run and the guild's boards; a run's picks).
+  ["/api/v1/me/daily-run", ["GET", "POST"]],
   // Phone app 0.6.0: who in my guild can craft an item, my open requests, and a new craft request.
   ["/api/v1/me/crafting", ["GET"]],
   ["/api/v1/me/craft-request", ["POST"]],

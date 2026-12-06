@@ -209,6 +209,8 @@ import { warnDoNotInvite } from "./services/do-not-invite.js";
 import { DNI_PREFIX, handleDniButton } from "./services/do-not-invite-flow.js";
 import { handleStarReaction } from "./services/starboard.js";
 import { logMessageDelete, logMessageEdit } from "./services/message-log.js";
+import { sheetsClientFromEnv } from "./services/google-sheets.js";
+import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
 
 // GuildMembers is a privileged intent: it must also be enabled for this bot
 // application under "Server Members Intent" in the Discord Developer Portal,
@@ -454,6 +456,20 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void postAllWeeklyPromotions(prisma, readyClient.guilds.cache.values(), reportJobError("Weekly promotions")), 60 * 60_000);
   // 9.0, on by default: at most one weekly guild bank summary per server, only when the bank moved.
   setInterval(() => void postAllWeeklyGuildBanks(prisma, readyClient.guilds.cache.values(), reportJobError("Weekly guild bank")), 60 * 60_000);
+  // 6 Dec 2026: linked raid sheets (/core sheet) are written every 15 minutes; off until GOOGLE_SERVICE_ACCOUNT_FILE is set.
+  // A sheet Google refuses keeps its error for /core sheet status; it is logged here, not posted to the error channel.
+  let sheetsRunning = false;
+  const sheets = async () => {
+    if (sheetsRunning) return;
+    sheetsRunning = true;
+    try {
+      const client = sheetsClientFromEnv();
+      if (client) await syncAllSheets(prisma, client, new Date(), (error) => console.warn("Raid sheet sync:", error instanceof Error ? error.message : error));
+    } catch (error) {
+      console.warn("Raid sheet sync skipped:", error instanceof Error ? error.message : error);
+    } finally { sheetsRunning = false; }
+  };
+  setInterval(() => void sheets(), SYNC_EVERY_MS).unref?.();
   // 21 Nov 2026, on by default: a thank-you card in the WoW chat channel for new guild bank donors (bank-donations.ts).
   setInterval(() => void sweepBankDonations(prisma, readyClient.guilds.cache, reportJobError("Guild bank donor cards")).catch(reportJobError("Guild bank donor cards")), 5 * 60_000);
   // Officer member-trend card: once a week after the weekly report, officer log channel only, on by default.

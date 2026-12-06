@@ -421,6 +421,8 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Apply the changes (default: preview only)": "Appliquer les changements (par défaut : aperçu seulement)",
   "Check this guild's dungeon runs on the public leaderboards (always on).": "Vérifier les runs de donjon de cette guilde dans les classements publics (toujours actif).",
   "Raid cores: named rosters whose members get priority at that core's raid signups.": "Noyaux de raid : effectifs nommés dont les membres ont priorité aux inscriptions du noyau.",
+  "Keep a Google Sheet filled with core rosters, attendance, loot and kills (Officers).": "Garder une feuille Google à jour : effectifs, présences, butin et boss des noyaux (officiers).",
+  "The sheet's link (to link)": "Le lien de la feuille (pour la lier)",
   "Guided: name a raid core, pick its players from menus, choose its rules (Raid Leaders). Start here.": "Guidé : nomme un noyau, choisis ses joueurs et ses règles dans des menus (chefs de raid).",
   "Change a core by clicking: add or move players, roles, the bench, remove, rename (Raid Leaders).": "Modifier un noyau en cliquant : joueurs, rôles, banc, retrait, nom (chefs de raid).",
   "Raid core (start typing its name)": "Noyau de raid (commence à écrire son nom)",

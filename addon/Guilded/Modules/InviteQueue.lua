@@ -505,7 +505,7 @@ end
 function module.windowHeight()
   return math.floor(math.min(560, screenHeight() * 0.85))
 end
-local TOP, BOTTOM = 92, 56 -- the list sits between the search box and the help lines
+local TOP, BOTTOM = 92, 70 -- the list sits between the search box and the help lines (two lines of help, one of list age)
 function module.visibleLines(height)
   return math.max(4, math.floor(((height or module.windowHeight()) - TOP - BOTTOM) / LINE))
 end
@@ -652,6 +652,8 @@ function build()
   local f = CreateFrame("Frame", "GuildedInviteQueuePanel", UIParent, "BasicFrameTemplateWithInset")
   local height = module.windowHeight()
   window = f; f:SetSize(440, height); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+  -- Above the action bars: in game they covered the window's lower right corner (6 December 2026), as the other Guilded windows.
+  if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end; if f.SetToplevel then f:SetToplevel(true) end
   f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
   if f.TitleText then f.TitleText:SetText(L("To invite")) end
   if UISpecialFrames then table.insert(UISpecialFrames, "GuildedInviteQueuePanel") end
@@ -702,9 +704,11 @@ function build()
       drawing = false
     end)
   end
-  f.help = text("GameFontDisableSmall"); f.help:SetPoint("BOTTOMLEFT", 18, 34)
+  -- The help wraps inside the window and the footer has room for two lines of it: FR, DE and ES run longer than English.
+  f.help = text("GameFontDisableSmall"); f.help:SetPoint("BOTTOMLEFT", 18, 32); f.help:SetWidth(404); f.help:SetJustifyH("LEFT")
+  if f.help.SetWordWrap then f.help:SetWordWrap(true) end
   -- When the companion last wrote the waiting names, so an old list is not mistaken for a complete one.
-  f.listAge = text("GameFontDisableSmall"); f.listAge:SetPoint("BOTTOMLEFT", 18, 16)
+  f.listAge = text("GameFontDisableSmall"); f.listAge:SetPoint("BOTTOMLEFT", 18, 14); f.listAge:SetWidth(404); f.listAge:SetJustifyH("LEFT")
   local function toggleHandled() module.showHandled = not module.showHandled; redraw() end
   -- One more slot than the lines in view, so a half-scrolled line is never empty.
   for index = 1, f.visible + 1 do

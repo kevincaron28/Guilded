@@ -129,10 +129,11 @@ function GuildedApp() {
         <Pressable onPress={() => setChosen(null)} accessibilityRole="button" accessibilityLabel={`Guilded, ${t(lang, "goHome")}`} hitSlop={{ top: 8, bottom: 8, left: 8, right: 16 }} style={styles.brandButton}>
           <Text style={styles.brand} maxFontSizeMultiplier={1.3}>GUILDED</Text>
         </Pressable>
-        <View style={styles.status}>
-          <View style={[styles.dot, { backgroundColor: guild.loading ? colors.gold : guild.signedIn ? colors.green : colors.line }]} />
-          <Text style={styles.statusText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{guild.preview ? t(lang, "sampleBanner").split(".")[0] : guild.guildName ?? "World of Warcraft"}</Text>
-        </View>
+        {/* Signed out there is nothing to report, so the bar stays empty (UX audit 6 Dec, finding 14). */}
+        {guild.preview || guild.signedIn ? <View style={styles.status}>
+          <View style={[styles.dot, { backgroundColor: guild.loading ? colors.gold : guild.preview ? colors.gold : colors.green }]} />
+          <Text style={styles.statusText} numberOfLines={1} maxFontSizeMultiplier={1.3}>{guild.preview ? t(lang, "sampleBanner").split(".")[0] : guild.guildName ?? ""}</Text>
+        </View> : null}
       </View>
       {newApk ? <Pressable accessibilityRole="link" accessibilityLabel={lang === "fr" ? `Nouvelle version ${newApk.version} disponible. Télécharger` : `New version ${newApk.version} available. Download`}
         onPress={() => { void Linking.openURL(newApk.url).catch(() => {}); }} style={styles.update}>

@@ -50,7 +50,6 @@ export function MeTab({ guild, onSignIn }: { guild: GuildState; onSignIn: () => 
   const characters = hub?.characters ?? [];
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <Screen onRefresh={guild.refresh}>
-      {preview ? <Text style={common.banner}>{t(lang, "sampleBanner")}</Text> : null}
       {session && !preview ? <>
         <MyCharacters lang={lang} session={session} onOpen={setPage} />
         <PromotionCard lang={lang} session={session} />

@@ -24,7 +24,6 @@ export function AlertsTab({ guild, onSignIn }: { guild: GuildState; onSignIn: ()
   </Screen>;
   if (!guild.hasGuild) return <Screen><SignInCard lang={lang} onSignIn={onSignIn} /></Screen>;
   return <Screen onRefresh={guild.refresh}>
-    {guild.preview ? <Text style={common.banner}>{t(lang, "sampleBanner")}</Text> : null}
     <Alerts lang={lang} preview={guild.preview} remindersOn={guild.remindersOn} remoteOn={guild.remoteOn} setRemindersOn={guild.setRemindersOn}
       planned={guild.planned} imminent={guild.imminent} sync={guild.reminderSync} />
     <Card>

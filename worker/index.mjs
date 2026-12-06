@@ -130,6 +130,7 @@ const apiMethods = new Map([
   ["/api/v1/me/characters/unlink", ["POST"]],
   ["/api/v1/me/promotion", ["GET"]],
   ["/api/v1/me/raid-signups", ["GET"]],
+  ["/api/v1/me/raid-recap", ["GET"]],
   ["/api/v1/me/raid-signup", ["POST"]],
   // Phone app: ask for or take back a soft reserve on the loot keeper's open list.
   ["/api/v1/me/reserve", ["POST"]],

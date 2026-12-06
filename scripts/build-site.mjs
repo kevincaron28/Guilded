@@ -278,4 +278,17 @@ const lastmodOf = (sourceFile) => { const day = (sourceFile && existsSync(source
 const sourceOfUrl = (path) => path === "/" ? "site/index.html" : pageSources.get(path.split("?")[0].replace(/^\/fr(?=\/)/, "")) ?? (/^\/docs\/[A-Za-z0-9_-]+$/.test(path) ? `docs/${path.slice(6)}.md` : null);
 writeFileSync(`${out}/creator/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://kcaron.top/</loc><lastmod>${lastmodOf("site/creator/index.html")}</lastmod></url><url><loc>https://kcaron.top/?lang=fr</loc><lastmod>${lastmodOf("site/creator/index.html")}</lastmod></url></urlset>\n`);
 writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${publicUrls.map(path => `<url><loc>${escape(origin + path)}</loc><lastmod>${lastmodOf(sourceOfUrl(path))}</lastmod></url>`).join('')}</urlset>\n`);
+// The iPhone web app (guildedwow.com/webapp/, mobile/scripts/build-web.mjs). Built when the phone app's dependencies are
+// installed; Cloudflare's build (WORKERS_CI) installs them first. GUILDED_WEBAPP=0 skips it. It never fails the site
+// build: the website deploys without the web app and says so in the log.
+if (process.env.GUILDED_WEBAPP !== "0") {
+  try {
+    const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+    if (!existsSync("mobile/node_modules/expo") && process.env.WORKERS_CI) execFileSync(npm, ["ci", "--no-audit", "--no-fund"], { cwd: "mobile", stdio: "inherit", shell: process.platform === "win32" });
+    if (existsSync("mobile/node_modules/expo")) execFileSync(process.execPath, ["scripts/build-web.mjs", `../${out}/webapp`], { cwd: "mobile", stdio: "inherit" });
+    else console.log("iPhone web app skipped: run npm install in mobile/ to include it.");
+  } catch (error) {
+    console.warn(`iPhone web app NOT built, the site deploys without it: ${error.message}`);
+  }
+}
 console.log(`Built ${out}: landing page, ${pages.length} feature/community pages and ${sources.size} guides. No deployment performed.`);

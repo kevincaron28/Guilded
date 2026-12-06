@@ -10,7 +10,7 @@
 
 {{PLAY_BADGE}}
 
-The free Guilded phone app: check your guild's raid roster, reserves, loot wishlist and standings, and get raid reminders. Install it from Google Play, open **Guilded** and sign in with Discord. iPhone is not available yet.
+The free Guilded phone app: check your guild's raid roster, reserves, loot wishlist and standings, and get raid reminders. Install it from Google Play, open **Guilded** and sign in with Discord. On iPhone, open [guildedwow.com/webapp/](/webapp/) in Safari, tap **Share**, then **Add to Home Screen**. The iPhone web app has everything except notifications.
 
 If you installed an older Guilded app from this website, **uninstall it first**, then install from Google Play.
 

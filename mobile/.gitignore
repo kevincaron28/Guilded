@@ -15,3 +15,4 @@ credentials.json
 
 # CanvasKit for the Expo web preview of the Play tab (src/play/skiaReady.web.ts)
 public/canvaskit.wasm
+dist-web/

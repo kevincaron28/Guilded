@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { ENGINE_VERSION, dailySeed, replay, scoreOf } from "../src/services/daily-run-engine.js";
+import { ENGINE_VERSION, dailySeed } from "../src/services/daily-run-engine.js";
 import { dailyRunFor, dailyRunWeekWinner, streakOf, submitDailyRun } from "../src/services/daily-run.js";
 
 interface Row { id: string; guildId: string; memberId: string; day: string; engineVersion: number; picks: number[]; finished: boolean; won: boolean; rooms: number; hero: string | null; score: number; rounds: number; startedAt: Date; finishedAt: Date | null }
@@ -54,7 +54,6 @@ function fakeDb() {
 // 2026-12-07 15:00 UTC is Dungeon day 2026-12-07.
 const NOW = new Date("2026-12-07T15:00:00Z");
 const DAY = "2026-12-07";
-const full = replay(dailySeed(DAY), [0, 0, 0, 0, 0])!.picks;
 
 afterEach(() => { delete process.env["DAILY_RUN"]; });
 
@@ -72,50 +71,14 @@ describe("Daily Dungeon Run service", () => {
     expect((await dailyRunFor(db as never, "u1", GUILD, () => false, NOW)).member).toBe(false);
   });
 
-  it("stores the picks as the run goes, scores it at the end and closes the day", async () => {
+  it("answers every submission \"version\" until the bot v2 routes store engine v2 logs", async () => {
     const db = fakeDb();
-    const first = await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [0] }, () => true, NOW);
-    expect(first.status).toBe("ok");
-    expect(db.rows[0]).toMatchObject({ picks: [0], finished: false, score: 0, hero: "warrior" });
-    const done = await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: full }, () => true, NOW);
-    expect(done.status).toBe("ok");
-    const expected = scoreOf(replay(dailySeed(DAY), full)!);
-    expect(db.rows[0]).toMatchObject({ finished: true, score: expected });
-    if (done.status === "ok") {
-      expect(done.answer.me).toMatchObject({ finished: true, score: expected });
-      expect(done.answer.board).toEqual([{ name: "Lebowski", score: expected, won: false, rooms: 4, hero: "warrior", me: true }]);
-      expect(done.answer.streak).toEqual({ current: 1, best: 1 });
-    }
-    // The same final picks again are fine (a retry); anything else is refused.
-    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: full }, () => true, NOW)).status).toBe("ok");
-    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [1] }, () => true, NOW)).status).toBe("conflict");
-  });
-
-  it("refuses a different earlier choice, a wrong version, a closed day and bad picks", async () => {
-    const db = fakeDb();
-    await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [0, 1] }, () => true, NOW);
-    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [1, 1, 0] }, () => true, NOW)).status).toBe("conflict");
-    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION + 1, picks: [0, 1, 0] }, () => true, NOW)).status).toBe("version");
-    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: "2026-12-05", engineVersion: ENGINE_VERSION, picks: [0] }, () => true, NOW)).status).toBe("closed");
-    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [3] }, () => true, NOW)).status).toBe("invalid");
-    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [] }, () => true, NOW)).status).toBe("invalid");
-    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [0, 0, 0, 0, 0, 0] }, () => true, NOW)).status).toBe("invalid");
-    expect((await submitDailyRun(db as never, "u9", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [0] }, () => true, NOW)).status).toBe("gone");
-  });
-
-  it("lets yesterday's open run finish for two hours after the change of day, not a new one", async () => {
-    const db = fakeDb();
-    const evening = new Date("2026-12-08T09:30:00Z"); // still 2026-12-07
-    await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [0] }, () => true, evening);
-    const after = new Date("2026-12-08T11:00:00Z"); // 2026-12-08, within the grace
-    const answer = await dailyRunFor(db as never, "u1", GUILD, () => true, after);
-    expect(answer.day).toBe("2026-12-08");
-    expect(answer.me?.day).toBe(DAY);
-    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: full }, () => true, after)).status).toBe("ok");
-    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, picks: [0] }, () => true, after)).status).toBe("closed");
-    const late = new Date("2026-12-08T12:30:00Z");
-    await submitDailyRun(db as never, "u2", { guild: GUILD, day: "2026-12-08", engineVersion: ENGINE_VERSION, picks: [0] }, () => true, late);
-    expect(db.rows.find((row) => row.memberId === "m2")?.day).toBe("2026-12-08");
+    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, log: "2.w.A1.." }, () => true, NOW)).status).toBe("version");
+    expect((await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: 1, picks: [0] }, () => true, NOW)).status).toBe("version");
+    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: "2026-12-05", engineVersion: ENGINE_VERSION }, () => true, NOW)).status).toBe("closed");
+    expect((await submitDailyRun(db as never, "u2", { guild: GUILD, day: "today", engineVersion: ENGINE_VERSION }, () => true, NOW)).status).toBe("invalid");
+    expect((await submitDailyRun(db as never, "u9", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION }, () => true, NOW)).status).toBe("gone");
+    expect(db.rows).toHaveLength(0);
   });
 
   it("keeps the boards inside the member's guild and adds up the week", async () => {

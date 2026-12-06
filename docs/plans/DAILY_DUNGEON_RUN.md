@@ -40,9 +40,9 @@ the same crypt, the same waves and the same upgrade offers each day. The first r
 
   | Hero | Health | Speed | Starts with | Gift |
   |---|---|---|---|---|
-  | Warrior | 120 | 100% | Cleave (an arc in front, wide, slow) | 2 armour (each hit costs 2 less) |
-  | Mage | 80 | 105% | Ember Bolt (homes on the nearest monster) | Spells come 10% faster |
-  | Rogue | 95 | 115% | Throwing Knives (fly where you move, pierce one) | 10% chance to hit twice |
+  | Warrior | 140 | 100% | Cleave (a wide arc toward the nearest monster) | 2 armour (each hit costs 2 less) |
+  | Mage | 100 | 105% | Ember Bolt (flies at the nearest monster) | Spells come 10% faster |
+  | Rogue | 115 | 115% | Throwing Knives (thrown at the nearest monster, pierce one) | 10% chance to hit twice |
 
 - **Waves.** Every 30 seconds a new wave mix starts, and a short swarm event comes every minute (a ring of bats, a row of
   skeletons). At most 180 monsters are alive at once; a spawn beyond that is skipped. Monsters touch for damage with a half-second
@@ -64,24 +64,24 @@ the same crypt, the same waves and the same upgrade offers each day. The first r
 
 | Weapon | What it does | Awakens with | Awakened |
 |---|---|---|---|
-| Cleave | A wide arc in front | Whetstone | Reaper's Crescent (a full circle) |
+| Cleave | A wide arc toward the nearest monster (in front when none is close) | Whetstone | Reaper's Crescent (a full circle) |
 | Ember Bolt | A homing bolt at the nearest monster | Hourglass | Phoenix Volley (a burst of 8 bolts) |
-| Throwing Knives | Knives in the moving direction, pierce | Swift Boots | Storm of Steel (three fans) |
+| Throwing Knives | Knives at the nearest monster (where you move when none is close), pierce | Swift Boots | Storm of Steel (three fans) |
 | Frost Orbit | Ice shards circle the hero | Heart Charm | Winter's Crown (a wide, slowing ring) |
 | Lantern of Dawn | Burns the monsters close by | Iron Skin | Sun Shrine (a big ring that also heals) |
 | Chain Spark | Lightning that jumps between monsters | Lodestone | Thunder Choir (jumps 12 times) |
 | Bone Spear | A slow spear that pierces everything | Grave Dust | Ossuary Lance (returns to the hero) |
-| Caltrops | Spikes left on the ground behind you | Lucky Coin | Iron Garden (a field of spikes) |
+| Caltrops | Spikes dropped where you stand | Lucky Coin | Iron Garden (a field of spikes) |
 
 **Passives** (8): Whetstone (+10% damage a level), Hourglass (-8% cooldown), Swift Boots (+8% speed), Heart Charm (+20 max
-Health, slow regeneration), Iron Skin (+1 armour), Lodestone (+25% pickup range), Grave Dust (+10% area), Lucky Coin (+1 to the
-chance on offers and crits).
+Health, slow regeneration), Iron Skin (+1 armour), Lodestone (+25% pickup range), Grave Dust (+10% area), Lucky Coin (+3% chance
+to hit twice).
 
 **Monsters** (the version 1 cast, original, now as swarm monsters; tier = which minute they appear from):
 - tier 1: Crypt Rats, Cinder Imps, Bog Lurkers;
 - tier 2: Bone Archers (stop and shoot), Grave Hounds (charge), Ash Cultists;
 - tier 3: Rust Golems (slow and heavy), Storm Harpies (fast), Barrow Knights;
-- elites: Ogre Brute, Mire Hag. They come at 1:30, 2:30 and 3:30, and drop a chest that levels a random owned item.
+- elites: Ogre Brute, Mire Hag. They come at 1:30, 2:30 and 3:30, and drop a chest that levels a random owned item and heals 30.
 
 **Bosses** (one per day, from the seed), each with two attacks and a pattern you can read:
 - The Ember Abbot: fire rings;
@@ -98,7 +98,7 @@ chance on offers and crits).
 - 1,000 for being alive at the end (boss down or 6:00 reached);
 - ties: the earlier finish ranks first.
 
-A strong day is around 10,000 to 12,000. The balance sim (section 8) sets the targets: a bot that only runs from the nearest monster
+A strong day is around 8,000 to 10,000 (section 5b). The balance sim (section 8) sets the targets: a bot that only runs from the nearest monster
 should usually die between 2:30 and 4:00, and a good scripted bot should beat the boss on most days.
 
 ## 5. Determinism, anti-cheat and what a run stores
@@ -138,6 +138,36 @@ The rules engine (`daily-run-engine.ts`, engine version 2) is pure TypeScript wi
 log (new `log` text column; `picks` stays for version 1 rows), finished, won (boss down), score, seconds survived (the `rounds`
 column), kills (the `rooms` column now counts kills; version 1 rows keep rooms cleared), started and finished times. Nothing
 else: no device data.
+
+## 5b. Balance (engine version 2, sim of 6 December 2026)
+
+`npm run daily-run:sim -- --days 300` plays 300 days with every hero and four scripted players: **still** (never moves),
+**runner** (runs from the nearest monster, takes the first card, never goes for shards), **kiter** (steers away from the crowd and
+the boss's attacks, picks up shards when it is safe, takes the first card) and **greedy** (the kiter, choosing cards well: few
+weapons, levelled, then their paired passives).
+
+| Player | Hero | Median time | Died before 2:30 | Died 2:30-4:00 | Boss down | Avg score | Avg level |
+|---|---|---|---|---|---|---|---|
+| runner | Warrior / Mage / Rogue | 2:11 / 1:44 / 2:11 | 70% / 85% / 70% | 21% / 8% / 19% | 2% / 4% / 4% | 2,423 / 1,953 / 2,587 | 9.7 / 6.1 / 9.4 |
+| kiter | Warrior / Mage / Rogue | 4:45 / 3:29 / 4:21 | 1% / 21% / 3% | 17% / 35% / 34% | 40% / 31% / 32% | 7,218 / 5,374 / 6,266 | 19.5 / 14.0 / 17.1 |
+| greedy | Warrior / Mage / Rogue | 4:41 / 4:28 / 4:36 | 2% / 7% / 2% | 13% / 18% / 18% | 48% / 67% / 55% | 7,663 / 8,063 / 7,840 | 19.3 / 17.3 / 19.0 |
+
+- A good player beats the boss on about half the days or more (the greedy bot: 48-67%), and reaches level 17-19 by then.
+- The runner dies earlier than the 2:30-4:00 target (median 1:44-2:11): it never picks up shards, so it stays near level 6-10.
+  A person who walks over shards plays like the kiter. Easing the early game further made the good bot win almost always.
+- Most deaths come from Bone Archers' arrows and the elites, which a person can step around; the bots dodge poorly.
+- A strong day scores about 8,000 to 10,000 (the boss falls near 4:40 with 400-500 monsters slain).
+- **Replay** of a whole log in Node on the development machine: median 50 ms, worst 188 ms over 180 full runs. The worst case is
+  over the 150 ms target, so bot v2 measures the replay on the A1 server and moves it to a worker thread if needed (section 5).
+- **Log size:** median 5.0 KB, largest 8.9 KB (the kiter turns often; a person's drag changes direction less).
+
+Changes the sim asked for, against the first version of this design:
+- Cleave and Throwing Knives aim at the nearest monster within 250 units (where the hero faces when none is close). Thrown where
+  you move, the Rogue killed 2 monsters a run while running away, which is most of the game.
+- Lucky Coin is +3% chance to hit twice a level; it does not change the offers, so that the offers never depend on play.
+- Hero Health 140 / 100 / 115; elite chests also heal 30; bosses have 2,400 to 2,800 Health; monsters gain 12% Health a minute.
+- Swarm density: 1 to 3 monsters every 2 seconds in the first 2 minutes, up to about 9 by 5:30, a quarter of that once the boss
+  is in. Pickup range 100 units (+25% a Lodestone level).
 
 ## 6. The bot's role
 
@@ -206,8 +236,9 @@ This section is the hand-over: a new agent can continue from this doc alone. Sta
 | #1466 | `DailyDungeonRun` table (migration `20270408120000_daily_dungeon_run`), `GET/POST /api/v1/me/daily-run`, Worker allow-list, Delete my data | Merged, never deployed. Kept and extended by 8b step 3. |
 | #1468 | Version 1 phone screens | Closed without merging (does not match version 2). |
 | #1470 | The week's winner on the weekly report card and text (`dailyRunWeekWinner`, Tuesday's to Monday's Dungeon day) | Merged. Works unchanged with version 2. |
-| #1471 | This doc, version 2 | Open, to be merged. |
-| #1473 | Play tab: Guild, Stats, Play, News, Me; Alerts moved into Me > Notifications; Play shows a "coming in the next app update" card (`mobile/src/play/PlayTab.tsx`) | Open. |
+| #1471 | This doc, version 2 | Merged. |
+| #1473 | Play tab: Guild, Stats, Play, News, Me; Alerts moved into Me > Notifications; Play shows a "coming in the next app update" card (`mobile/src/play/PlayTab.tsx`) | Merged. |
+| (this PR) | Engine version 2 (`daily-run-engine.ts` and its phone copy), the v2 sim and section 5b; `POST /api/v1/me/daily-run` answers `409 version` until bot v2 | Open. |
 
 Version 1 files now in `main`, all to be **replaced** (not kept beside version 2):
 - `src/services/daily-run-engine.ts` and its byte-identical copy `mobile/src/play/engine.ts`;
@@ -219,8 +250,8 @@ Version 1 files now in `main`, all to be **replaced** (not kept beside version 2
 
 ### 8b. What is left, in order (one PR each, each with tests and CLAUDE.md's four checks)
 
-1. **Merge #1471 and #1473.**
-2. **Engine version 2.** Replace both engine copies with the fixed-step survivors engine of sections 2 to 5, with
+1. **Merge #1471 and #1473.** Done.
+2. **Engine version 2.** Done (see 8a and section 5b). Replace both engine copies with the fixed-step survivors engine of sections 2 to 5, with
    `ENGINE_VERSION = 2`.
    - Suggested API: `createRun(seed, hero)`, `step(run, stick)`, `choose(run, index)`, `reroll(run)`, `encodeLog`/`decodeLog`,
      `replay(seed, log)` (returns null on an invalid log), `scoreOf`, plus sprite lists for the renderer.

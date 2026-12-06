@@ -1,5 +1,5 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { ENGINE_VERSION, ROOMS, dailySeed, dayKey, nextDayAt, previousDay, replay, scoreOf } from "./daily-run-engine.js";
+import { ENGINE_VERSION, dailySeed, dayKey, nextDayAt, previousDay } from "./daily-run-engine.js";
 
 // Daily Dungeon Run on the bot (docs/plans/DAILY_DUNGEON_RUN.md section 6): today's seed, the member's stored run, streak and the
 // guild's boards (GET /api/v1/me/daily-run), and a run's picks (POST). The bot never trusts a score: it replays the picks with
@@ -110,40 +110,20 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
   return answer;
 }
 
-/** Store a run's picks: the first submission of the day starts it, later ones must extend it, the last one scores it. */
+/**
+ * A run submission. Engine version 2 (the survivors game) sends a movement log that only the bot v2 routes can store and replay
+ * (docs/plans/DAILY_DUNGEON_RUN.md section 8b step 3); until they ship, every submission is answered "version". No phone has
+ * ever sent a run (version 1 never reached one), so nobody sees this answer.
+ */
 export async function submitDailyRun(database: Db, discordUserId: string, body: Record<string, unknown>, allows: (id: string) => boolean = () => true, now = new Date()): Promise<DailyRunSubmit> {
   if (!dailyRunEnabled()) return { status: "gone", message: "The Daily Dungeon Run is off on this server." };
-  const { guild, day, engineVersion, picks } = body;
-  if (typeof day !== "string" || !DAY.test(day) || !Array.isArray(picks) || picks.length < 1 || picks.length > ROOMS
-    || !picks.every((value) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 2)) {
-    return { status: "invalid", message: "That run is not valid." };
-  }
+  const { guild, day } = body;
+  if (typeof day !== "string" || !DAY.test(day)) return { status: "invalid", message: "That run is not valid." };
   const member = await memberOf(database, discordUserId, guild, allows);
   if (!member) return { status: "gone", message: "You are not a member of that guild." };
-  if (engineVersion !== ENGINE_VERSION) return { status: "version", message: "Update the Guilded app to play today's run." };
-  const list = picks as number[];
   const existing = await database.dailyDungeonRun.findUnique({ where: { memberId_day: { memberId: member.id, day } } });
   if (!openDay(day, now, existing)) return { status: "closed", message: "That Dungeon day is over." };
-  if (existing && existing.engineVersion !== ENGINE_VERSION) return { status: "version", message: "This run was started with another version of the game." };
-  if (existing) {
-    const extends_ = existing.picks.length <= list.length && existing.picks.every((value, index) => list[index] === value);
-    const same = existing.picks.length === list.length && extends_;
-    if (existing.finished) return same ? { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) } : { status: "conflict", message: "Today's run is already over." };
-    if (!extends_) return { status: "conflict", message: "Today's run was started with other choices." };
-  }
-  const run = replay(dailySeed(day), list);
-  if (!run) return { status: "invalid", message: "That run is not valid." };
-  const finished = run.phase === "done";
-  const data = {
-    picks: list, finished, won: run.won, rooms: run.cleared, hero: run.hero, score: finished ? scoreOf(run) : 0, rounds: run.rounds,
-    finishedAt: finished ? now : null
-  };
-  await database.dailyDungeonRun.upsert({
-    where: { memberId_day: { memberId: member.id, day } },
-    create: { guildId: member.guildId, memberId: member.id, day, engineVersion: ENGINE_VERSION, startedAt: now, ...data },
-    update: data
-  });
-  return { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) };
+  return { status: "version", message: "Update the Guilded app to play today's run." };
 }
 
 /**

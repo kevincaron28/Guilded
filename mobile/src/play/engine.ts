@@ -1,142 +1,73 @@
-// Daily Dungeon Run engine (docs/plans/DAILY_DUNGEON_RUN.md). Pure and deterministic: integers only, the random numbers
-// (mulberry32) live in the run state, nothing reads a clock or Math.random, and a run is fully described by { seed, picks }.
+// Daily Dungeon Run engine, version 2: a survivors-like (docs/plans/DAILY_DUNGEON_RUN.md sections 1 to 5).
+// Pure and deterministic: a fixed step of 1/30 s, integers only (positions in 1/16 units, directions from a 64-entry sine table,
+// distances compared squared, square roots by integer Newton), the random numbers (mulberry32) live in the run state, and nothing
+// reads a clock, Math.random or a float function. A run is fully described by { seed, hero, moves, picks, rerolls }.
 // This file has no imports on purpose: mobile/src/play/engine.ts is a byte-identical copy (tests/daily-run-engine.test.ts).
-// Change both together, and raise ENGINE_VERSION whenever a change can alter the result of the same picks.
+// Change both together, and raise ENGINE_VERSION whenever a change can alter the result of the same log.
 
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 /** A Dungeon day starts at 10:00 UTC (5:00 in Montréal in winter), so a morning and that evening's raid are the same day. */
 export const DAY_START_UTC_HOUR = 10;
-export const ROOMS = 5;
-export const MAX_ROUNDS = 20;
-/** From this round the enemy hits harder: +2 per hit for every round past ENRAGE_ROUND - 1. */
-export const ENRAGE_ROUND = 10;
-/** Balance knobs per enemy tier (index 1-4, boss = 4), in percent of the listed Health and of every listed hit. */
-export const TIER_HP_PCT = [0, 60, 65, 50, 42];
-export const TIER_DMG_PCT = [0, 65, 70, 60, 48];
+export const STEPS_PER_SECOND = 30;
+/** Sub-units per arena unit: every position and speed in the state is in 1/16 units. */
+export const SUB = 16;
+export const ARENA_UNITS = 1600;
+export const ARENA = ARENA_UNITS * SUB;
+export const BOSS_AT = 240 * STEPS_PER_SECOND;
+export const ENRAGE_AT = 300 * STEPS_PER_SECOND;
+export const END_AT = 360 * STEPS_PER_SECOND;
+export const MAX_MONSTERS = 180;
+export const MAX_SHOTS = 150;
+export const MAX_SHARDS = 120;
+export const MAX_HAZARDS = 120;
+export const MAX_SLOTS = 6;
+export const MAX_LEVEL = 5;
+/** A log is refused above this size (the bot's POST limit). */
+export const MAX_LOG_BYTES = 64 * 1024;
+
+/** sin(i * 2pi / 64) * 1024. Index 0 points east, 16 south (y grows downwards), 32 west, 48 north. */
+export const SIN: readonly number[] = [
+  0, 100, 200, 297, 392, 483, 569, 650, 724, 792, 851, 903, 946, 980, 1004, 1019, 1024, 1019, 1004, 980, 946, 903, 851, 792, 724, 650,
+  569, 483, 392, 297, 200, 100, 0, -100, -200, -297, -392, -483, -569, -650, -724, -792, -851, -903, -946, -980, -1004, -1019, -1024,
+  -1019, -1004, -980, -946, -903, -851, -792, -724, -650, -569, -483, -392, -297, -200, -100
+];
+export const COS = (i: number): number => SIN[(i + 16) & 63]!;
+export const SINE = (i: number): number => SIN[i & 63]!;
 
 export type Lang = "en" | "fr";
 export type Text = { en: string; fr: string };
-export type HeroId = "warrior" | "mage" | "rogue";
-
-/** One effect. dmg, poison, weak and stun aim at the other side; block, heal, str and self at the side that acts. */
-export type Fx =
-  | { k: "dmg"; n: number; hits?: number; opener?: number; belowHalf?: number }
-  | { k: "block"; n: number }
-  | { k: "heal"; n: number }
-  | { k: "poison"; n: number }
-  | { k: "str"; n: number }
-  | { k: "weak"; n: number }
-  | { k: "stun" }
-  | { k: "self"; n: number };
-
-export interface CardDef { id: string; name: Text; cls: HeroId | "any"; starter?: boolean; fx: Fx[] }
-export interface BlessingDef { id: string; name: Text; text: Text }
-export interface MoveDef { name: Text; fx: Fx[] }
-export interface EnemyDef { id: string; name: Text; tier: 1 | 2 | 3 | 4; hp: number; moves: MoveDef[] }
-export interface HeroDef { id: HeroId; name: Text; hp: number; deck: string[] }
-
 const t = (en: string, fr: string): Text => ({ en, fr });
 
-export const HEROES: HeroDef[] = [
-  { id: "warrior", name: t("Warrior", "Guerrier"), hp: 70, deck: ["strike", "strike", "raise_shield"] },
-  { id: "mage", name: t("Mage", "Mage"), hp: 46, deck: ["firebolt", "frost_ward", "kindle"] },
-  { id: "rogue", name: t("Rogue", "Voleur"), hp: 52, deck: ["quick_cut", "quick_cut", "venom_dart"] }
-];
+// ---- integer helpers (no Math.*) ----
 
-export const CARDS: CardDef[] = [
-  // Warrior
-  { id: "strike", name: t("Strike", "Frappe"), cls: "warrior", starter: true, fx: [{ k: "dmg", n: 7 }] },
-  { id: "raise_shield", name: t("Raise Shield", "Bouclier levé"), cls: "warrior", starter: true, fx: [{ k: "block", n: 7 }] },
-  { id: "cleaving_blow", name: t("Cleaving Blow", "Coup fendant"), cls: "warrior", fx: [{ k: "dmg", n: 11 }] },
-  { id: "shield_slam", name: t("Shield Slam", "Coup de bouclier"), cls: "warrior", fx: [{ k: "dmg", n: 6 }, { k: "block", n: 6 }] },
-  { id: "battle_shout", name: t("Battle Shout", "Cri de guerre"), cls: "warrior", fx: [{ k: "str", n: 2 }, { k: "block", n: 3 }] },
-  { id: "iron_wall", name: t("Iron Wall", "Mur de fer"), cls: "warrior", fx: [{ k: "block", n: 14 }] },
-  { id: "rending_cut", name: t("Rending Cut", "Entaille"), cls: "warrior", fx: [{ k: "dmg", n: 5 }, { k: "poison", n: 3 }] },
-  { id: "finishing_blow", name: t("Finishing Blow", "Coup de grâce"), cls: "warrior", fx: [{ k: "dmg", n: 7, belowHalf: 8 }] },
-  { id: "second_breath", name: t("Second Breath", "Second souffle"), cls: "warrior", fx: [{ k: "heal", n: 10 }] },
-  // Mage
-  { id: "firebolt", name: t("Firebolt", "Trait de feu"), cls: "mage", starter: true, fx: [{ k: "dmg", n: 8 }] },
-  { id: "frost_ward", name: t("Frost Ward", "Garde de givre"), cls: "mage", starter: true, fx: [{ k: "block", n: 6 }] },
-  { id: "kindle", name: t("Kindle", "Étincelle"), cls: "mage", starter: true, fx: [{ k: "dmg", n: 3 }, { k: "poison", n: 3 }] },
-  { id: "sunburst", name: t("Sunburst", "Éclat solaire"), cls: "mage", fx: [{ k: "dmg", n: 14 }] },
-  { id: "rime_ring", name: t("Rime Ring", "Anneau de givre"), cls: "mage", fx: [{ k: "dmg", n: 5 }, { k: "stun" }] },
-  { id: "arcane_volley", name: t("Arcane Volley", "Salve arcanique"), cls: "mage", fx: [{ k: "dmg", n: 3, hits: 3 }] },
-  { id: "hex_of_the_toad", name: t("Hex of the Toad", "Maléfice du crapaud"), cls: "mage", fx: [{ k: "weak", n: 3 }, { k: "stun" }] },
-  { id: "glacier_skin", name: t("Glacier Skin", "Peau de glacier"), cls: "mage", fx: [{ k: "block", n: 12 }, { k: "weak", n: 2 }] },
-  { id: "starfall", name: t("Starfall", "Pluie d'étoiles"), cls: "mage", fx: [{ k: "dmg", n: 20 }, { k: "self", n: 4 }] },
-  // Rogue
-  { id: "quick_cut", name: t("Quick Cut", "Taillade"), cls: "rogue", starter: true, fx: [{ k: "dmg", n: 5 }] },
-  { id: "venom_dart", name: t("Venom Dart", "Dard venimeux"), cls: "rogue", starter: true, fx: [{ k: "dmg", n: 2 }, { k: "poison", n: 3 }] },
-  { id: "twin_fangs", name: t("Twin Fangs", "Crocs jumeaux"), cls: "rogue", fx: [{ k: "dmg", n: 6, hits: 2 }] },
-  { id: "shadow_step", name: t("Shadow Step", "Pas de l'ombre"), cls: "rogue", fx: [{ k: "block", n: 9 }] },
-  { id: "nerve_strike", name: t("Nerve Strike", "Coup aux nerfs"), cls: "rogue", fx: [{ k: "dmg", n: 6 }, { k: "stun" }] },
-  { id: "blade_flurry", name: t("Blade Flurry", "Tourbillon de lames"), cls: "rogue", fx: [{ k: "dmg", n: 2, hits: 5 }] },
-  { id: "opening_gambit", name: t("Opening Gambit", "Coup d'ouverture"), cls: "rogue", fx: [{ k: "dmg", n: 5, opener: 14 }] },
-  { id: "dirty_trick", name: t("Dirty Trick", "Coup bas"), cls: "rogue", fx: [{ k: "dmg", n: 5 }, { k: "weak", n: 2 }] },
-  { id: "ghost_veil", name: t("Ghost Veil", "Voile spectral"), cls: "rogue", fx: [{ k: "block", n: 6 }, { k: "heal", n: 4 }] },
-  { id: "nightshade_vial", name: t("Nightshade Vial", "Fiole de belladone"), cls: "rogue", fx: [{ k: "poison", n: 7 }] },
-  // Neutral
-  { id: "healing_draught", name: t("Healing Draught", "Potion de soins"), cls: "any", fx: [{ k: "heal", n: 12 }] },
-  { id: "whetstone", name: t("Whetstone", "Pierre à aiguiser"), cls: "any", fx: [{ k: "str", n: 1 }, { k: "dmg", n: 4 }] },
-  { id: "torch", name: t("Torch", "Torche"), cls: "any", fx: [{ k: "dmg", n: 3 }, { k: "poison", n: 2 }] },
-  { id: "buckler", name: t("Buckler", "Rondache"), cls: "any", fx: [{ k: "block", n: 8 }] },
-  { id: "throwing_axe", name: t("Throwing Axe", "Hache de lancer"), cls: "any", fx: [{ k: "dmg", n: 8 }] },
-  { id: "bandage_wrap", name: t("Bandage Wrap", "Bandage"), cls: "any", fx: [{ k: "heal", n: 6 }, { k: "block", n: 4 }] },
-  { id: "smoke_bomb", name: t("Smoke Bomb", "Bombe fumigène"), cls: "any", fx: [{ k: "block", n: 5 }, { k: "weak", n: 2 }] },
-  { id: "war_horn", name: t("War Horn", "Cor de guerre"), cls: "any", fx: [{ k: "str", n: 2 }] }
-];
-
-export const BLESSINGS: BlessingDef[] = [
-  { id: "ember_heart", name: t("Ember Heart", "Cœur de braise"), text: t("Start every fight with 1 Strength.", "Commence chaque combat avec 1 Force.") },
-  { id: "stoneskin", name: t("Stoneskin", "Peau de pierre"), text: t("Start every fight with 8 Block.", "Commence chaque combat avec 8 Armure.") },
-  { id: "second_wind", name: t("Second Wind", "Second vent"), text: t("After a won fight, heal 25% instead of 10%.", "Après un combat gagné, soigne 25 % au lieu de 10 %.") },
-  { id: "vigor", name: t("Vigor", "Vigueur"), text: t("+14 max Health, healed now.", "+14 Vie max, soignée tout de suite.") },
-  { id: "venom_edge", name: t("Venom Edge", "Lame venimeuse"), text: t("Every damage card also adds 1 Poison.", "Chaque carte de dégâts ajoute aussi 1 Poison.") },
-  { id: "thorns", name: t("Thorns", "Épines"), text: t("When an enemy's move hits you, it takes 3 damage.", "Quand l'attaque d'un ennemi te touche, il subit 3 dégâts.") },
-  { id: "leech", name: t("Leech", "Sangsue"), text: t("Heal a quarter of the damage you deal.", "Soigne le quart des dégâts que tu infliges.") },
-  { id: "quickened", name: t("Quickened", "Célérité"), text: t("Your first card of every fight is played twice.", "Ta première carte de chaque combat est jouée deux fois.") },
-  { id: "last_stand", name: t("Last Stand", "Dernier rempart"), text: t("Once per run, a lethal blow leaves you at 1 Health.", "Une fois par partie, un coup fatal te laisse à 1 Vie.") },
-  { id: "bulwark", name: t("Bulwark", "Rempart"), text: t("Your Block cards give 3 more Block.", "Tes cartes d'Armure donnent 3 Armure de plus.") },
-  { id: "hunters_mark", name: t("Hunter's Mark", "Marque du chasseur"), text: t("Your first hit of every fight deals double.", "Ton premier coup de chaque combat inflige le double.") },
-  { id: "iron_will", name: t("Iron Will", "Volonté de fer"), text: t("Ignore Weak; heal 3 at the start of every fight.", "Ignore Faiblesse ; soigne 3 au début de chaque combat.") }
-];
-
-const m = (en: string, fr: string, ...fx: Fx[]): MoveDef => ({ name: t(en, fr), fx });
-
-export const ENEMIES: EnemyDef[] = [
-  // Tier 1
-  { id: "crypt_rats", name: t("Crypt Rats", "Rats de crypte"), tier: 1, hp: 26, moves: [m("Gnaw", "Rongement", { k: "dmg", n: 2, hits: 2 }), m("Swarm", "Nuée", { k: "dmg", n: 5 }), m("Skitter", "Détalade", { k: "block", n: 4 }, { k: "dmg", n: 2 })] },
-  { id: "bog_lurker", name: t("Bog Lurker", "Rôdeur des tourbières"), tier: 1, hp: 30, moves: [m("Lash", "Fouet", { k: "dmg", n: 5 }), m("Submerge", "Plongée", { k: "block", n: 8 }), m("Bog Spit", "Crachat de vase", { k: "dmg", n: 2 }, { k: "poison", n: 2 })] },
-  { id: "bandit_cutthroat", name: t("Bandit Cutthroat", "Bandit égorgeur"), tier: 1, hp: 26, moves: [m("Slash", "Entaille", { k: "dmg", n: 6 }), m("Dirty Kick", "Coup de pied vicieux", { k: "dmg", n: 3 }, { k: "weak", n: 1 }), m("Slash", "Entaille", { k: "dmg", n: 6 }), m("Catch Breath", "Reprendre son souffle", { k: "block", n: 5 })] },
-  { id: "cinder_imp", name: t("Cinder Imp", "Diablotin des cendres"), tier: 1, hp: 22, moves: [m("Spark", "Étincelle", { k: "dmg", n: 4 }), m("Cackle", "Ricanement", { k: "str", n: 1 }), m("Scorch", "Brûlure", { k: "dmg", n: 3 }, { k: "poison", n: 1 })] },
-  { id: "thornback_boar", name: t("Thornback Boar", "Sanglier épineux"), tier: 1, hp: 32, moves: [m("Gore", "Coup de défense", { k: "dmg", n: 7 }), m("Snort", "Ébrouement", { k: "str", n: 1 }, { k: "block", n: 3 }), m("Trample", "Piétinement", { k: "dmg", n: 4 })] },
-  // Tier 2
-  { id: "bone_archer", name: t("Bone Archer", "Archer d'os"), tier: 2, hp: 38, moves: [m("Volley", "Volée", { k: "dmg", n: 3, hits: 2 }), m("Aimed Shot", "Tir visé", { k: "dmg", n: 9 }), m("Step Back", "Pas en arrière", { k: "block", n: 6 })] },
-  { id: "ash_cultist", name: t("Ash Cultist", "Cultiste des cendres"), tier: 2, hp: 40, moves: [m("Ember Rite", "Rite de braise", { k: "str", n: 2 }), m("Ash Bolt", "Trait de cendre", { k: "dmg", n: 7 }), m("Ash Bolt", "Trait de cendre", { k: "dmg", n: 7 }), m("Dark Mending", "Soin sombre", { k: "heal", n: 6 })] },
-  { id: "mire_hag", name: t("Mire Hag", "Sorcière du marais"), tier: 2, hp: 42, moves: [m("Curse", "Malédiction", { k: "weak", n: 2 }, { k: "dmg", n: 3 }), m("Hex", "Maléfice", { k: "poison", n: 4 }), m("Claw", "Griffe", { k: "dmg", n: 7 })] },
-  { id: "grave_hound", name: t("Grave Hound", "Molosse des tombes"), tier: 2, hp: 36, moves: [m("Bite", "Morsure", { k: "dmg", n: 6 }), m("Maul", "Déchiquetage", { k: "dmg", n: 3, hits: 3 }), m("Howl", "Hurlement", { k: "str", n: 2 })] },
-  { id: "rust_golem", name: t("Rust Golem", "Golem de rouille"), tier: 2, hp: 54, moves: [m("Slam", "Écrasement", { k: "dmg", n: 9 }), m("Harden", "Durcissement", { k: "block", n: 10 }), m("Grind", "Broyage", { k: "dmg", n: 5 })] },
-  // Tier 3
-  { id: "barrow_knight", name: t("Barrow Knight", "Chevalier du tertre"), tier: 3, hp: 62, moves: [m("Cleave", "Fendoir", { k: "dmg", n: 10 }), m("Shield Up", "Bouclier en place", { k: "block", n: 12 }), m("Crushing Strike", "Frappe écrasante", { k: "dmg", n: 6 }, { k: "weak", n: 1 })] },
-  { id: "venomweaver", name: t("Venomweaver", "Tisse-venin"), tier: 3, hp: 54, moves: [m("Venom Bite", "Morsure venimeuse", { k: "dmg", n: 5 }, { k: "poison", n: 3 }), m("Cocoon", "Cocon", { k: "weak", n: 2 }, { k: "block", n: 6 }), m("Fangs", "Crochets", { k: "dmg", n: 4, hits: 2 })] },
-  { id: "storm_harpy", name: t("Storm Harpy", "Harpie des tempêtes"), tier: 3, hp: 50, moves: [m("Talons", "Serres", { k: "dmg", n: 4, hits: 3 }), m("Gale", "Bourrasque", { k: "weak", n: 2 }), m("Dive", "Piqué", { k: "dmg", n: 11 })] },
-  { id: "ogre_brute", name: t("Ogre Brute", "Brute ogre"), tier: 3, hp: 72, moves: [m("Club", "Gourdin", { k: "dmg", n: 12 }), m("Roar", "Rugissement", { k: "str", n: 3 }), m("Belly Laugh", "Gros rire", { k: "heal", n: 6 })] },
-  // Bosses
-  { id: "ember_abbot", name: t("The Ember Abbot", "L'Abbé des braises"), tier: 4, hp: 120, moves: [m("Sermon of Flame", "Sermon de flammes", { k: "dmg", n: 6, hits: 2 }), m("Ash Blessing", "Bénédiction de cendre", { k: "heal", n: 10 }, { k: "str", n: 2 }), m("Pyre", "Bûcher", { k: "dmg", n: 14 }, { k: "poison", n: 2 }), m("Kindling Prayer", "Prière du petit bois", { k: "block", n: 15 })] },
-  { id: "mother_ysolde", name: t("Mother Ysolde of the Webs", "Mère Ysolde des Toiles"), tier: 4, hp: 100, moves: [m("Silk Snare", "Lacet de soie", { k: "weak", n: 2 }, { k: "stun" }), m("Brood Bite", "Morsure de la couvée", { k: "dmg", n: 6 }, { k: "poison", n: 4 }), m("Many Legs", "Mille pattes", { k: "dmg", n: 3, hits: 4 }), m("Molt", "Mue", { k: "block", n: 12 }, { k: "heal", n: 6 })] },
-  { id: "drowned_warden", name: t("The Drowned Warden", "Le Gardien noyé"), tier: 4, hp: 145, moves: [m("Tide Strike", "Frappe de marée", { k: "dmg", n: 13 }), m("Undertow", "Ressac", { k: "weak", n: 2 }, { k: "dmg", n: 5 }), m("Barnacle Hide", "Peau de bernacles", { k: "block", n: 16 }), m("Chains of the Deep", "Chaînes des abysses", { k: "dmg", n: 4, hits: 3 })] },
-  { id: "old_grimjaw", name: t("Old Grimjaw, the Bog King", "Vieux Grimjaw, roi des tourbières"), tier: 4, hp: 115, moves: [m("Swamp Stomp", "Piétinement du marais", { k: "dmg", n: 15 }), m("Gulp", "Gloups", { k: "heal", n: 10 }), m("Bog Belch", "Rot de tourbe", { k: "poison", n: 5 }, { k: "dmg", n: 3 }), m("Wallow", "Vautrage", { k: "block", n: 10 }, { k: "str", n: 2 })] },
-  { id: "countess_vael", name: t("Countess Vael of the Iron Crypt", "Comtesse Vael de la Crypte de fer"), tier: 4, hp: 115, moves: [m("Iron Kiss", "Baiser de fer", { k: "dmg", n: 9 }, { k: "heal", n: 5 }), m("Rusted Blades", "Lames rouillées", { k: "dmg", n: 4, hits: 3 }), m("Crypt Command", "Ordre de la crypte", { k: "str", n: 3 }, { k: "block", n: 8 }), m("Crimson Toll", "Glas pourpre", { k: "dmg", n: 16 })] }
-];
-
-const CARD_BY_ID = new Map(CARDS.map((card) => [card.id, card]));
-const BLESSING_BY_ID = new Map(BLESSINGS.map((blessing) => [blessing.id, blessing]));
-const ENEMY_BY_ID = new Map(ENEMIES.map((enemy) => [enemy.id, enemy]));
-const HERO_BY_ID = new Map(HEROES.map((hero) => [hero.id, hero]));
-export const cardDef = (id: string): CardDef | undefined => CARD_BY_ID.get(id);
-export const blessingDef = (id: string): BlessingDef | undefined => BLESSING_BY_ID.get(id);
-export const enemyDef = (id: string): EnemyDef | undefined => ENEMY_BY_ID.get(id);
-export const heroDef = (id: string): HeroDef | undefined => HERO_BY_ID.get(id as HeroId);
+/** a / b rounded toward zero, exact for safe integers. */
+export const idiv = (a: number, b: number): number => (a - (a % b)) / b;
+const imin = (a: number, b: number): number => (a < b ? a : b);
+const imax = (a: number, b: number): number => (a > b ? a : b);
+const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+/** Largest integer whose square is at most n. */
+export function isqrt(n: number): number {
+  if (n <= 0) return 0;
+  let x = 1;
+  while (x * x < n) x *= 2;
+  for (;;) {
+    const y = idiv(x + idiv(n, x), 2);
+    if (y >= x) break;
+    x = y;
+  }
+  while (x * x > n) x--;
+  return x;
+}
+/** The 64-step direction closest to (dx, dy), by the largest dot product. */
+export function dirOf(dx: number, dy: number): number {
+  let best = 0, top = -1;
+  if (dx === 0 && dy === 0) return 0;
+  for (let i = 0; i < 64; i++) {
+    const dot = dx * COS(i) + dy * SINE(i);
+    if (dot > top) { top = dot; best = i; }
+  }
+  return best;
+}
 
 // ---- days and seeds ----
 
@@ -160,287 +91,976 @@ export function fnv1a32(text: string): number {
 /** The same seed for every guild on a day. */
 export const dailySeed = (day: string): number => fnv1a32(`guilded-daily-run:${day}`);
 
-// ---- random numbers (mulberry32, state kept in the run) ----
+// ---- random numbers (mulberry32) ----
 
-function rngNext(run: { rng: number }): number {
-  run.rng = (run.rng + 0x6d2b79f5) >>> 0;
-  let x = run.rng;
+interface Rng { s: number }
+function next(rng: Rng): number {
+  rng.s = (rng.s + 0x6d2b79f5) >>> 0;
+  let x = rng.s;
   x = Math.imul(x ^ (x >>> 15), x | 1);
   x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
   return (x ^ (x >>> 14)) >>> 0;
 }
-const rngInt = (run: { rng: number }, n: number): number => rngNext(run) % n;
-function takeRandom<T>(run: { rng: number }, list: T[]): T { return list.splice(rngInt(run, list.length), 1)[0]!; }
+const below = (rng: Rng, n: number): number => next(rng) % n;
+/** A stream derived from the day's seed: "map", "wave", "offer", "chest" and "fx" never share numbers. */
+const stream = (seed: number, salt: number, a = 0, b = 0): Rng =>
+  ({ s: (seed ^ Math.imul(salt + 1, 0x9e3779b1) ^ Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) >>> 0 });
+const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5;
+
+// ---- content ----
+
+export type HeroId = "warrior" | "mage" | "rogue";
+export type WeaponId = "cleave" | "ember_bolt" | "knives" | "frost_orbit" | "lantern" | "chain_spark" | "bone_spear" | "caltrops";
+export type PassiveId = "whetstone" | "hourglass" | "swift_boots" | "heart_charm" | "iron_skin" | "lodestone" | "grave_dust" | "lucky_coin";
+export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael";
+
+export interface HeroDef { id: HeroId; name: Text; hp: number; speed: number; weapon: WeaponId; armour: number; haste: number; crit: number; gift: Text }
+export interface WeaponDef { id: WeaponId; name: Text; awakened: Text; pair: PassiveId; text: Text }
+export interface PassiveDef { id: PassiveId; name: Text; text: Text }
+export interface MonsterDef {
+  id: string; name: Text; tier: 0 | 1 | 2 | 3 | 4; hp: number; speed: number; dmg: number; radius: number; xp: number;
+  /** Bone Archers and the Mire Hag stop at this distance (units) and shoot. */
+  range?: number; shot?: number;
+  /** Steps between two aims: a high value makes a charger that overshoots. */
+  aim?: number;
+}
+export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats";
+export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId] }
+
+export const HEROES: HeroDef[] = [
+  { id: "warrior", name: t("Warrior", "Guerrier"), hp: 140, speed: 100, weapon: "cleave", armour: 2, haste: 0, crit: 0, gift: t("2 armour: each hit costs 2 less", "2 d'armure : chaque coup coûte 2 de moins") },
+  { id: "mage", name: t("Mage", "Mage"), hp: 100, speed: 105, weapon: "ember_bolt", armour: 0, haste: 10, crit: 0, gift: t("Spells come 10% faster", "Les sorts reviennent 10 % plus vite") },
+  { id: "rogue", name: t("Rogue", "Voleur"), hp: 115, speed: 115, weapon: "knives", armour: 0, haste: 0, crit: 10, gift: t("10% chance to hit twice", "10 % de chances de frapper deux fois") }
+];
+
+export const WEAPONS: WeaponDef[] = [
+  { id: "cleave", name: t("Cleave", "Fendoir"), awakened: t("Reaper's Crescent", "Croissant du faucheur"), pair: "whetstone", text: t("A wide arc in front", "Un large arc devant soi") },
+  { id: "ember_bolt", name: t("Ember Bolt", "Trait de braise"), awakened: t("Phoenix Volley", "Salve du phénix"), pair: "hourglass", text: t("A bolt at the nearest monster", "Un trait vers le monstre le plus proche") },
+  { id: "knives", name: t("Throwing Knives", "Couteaux de lancer"), awakened: t("Storm of Steel", "Tempête d'acier"), pair: "swift_boots", text: t("Knives where you move, they pierce", "Des couteaux là où tu vas, qui transpercent") },
+  { id: "frost_orbit", name: t("Frost Orbit", "Orbite de givre"), awakened: t("Winter's Crown", "Couronne d'hiver"), pair: "heart_charm", text: t("Ice shards circle you", "Des éclats de glace tournent autour de toi") },
+  { id: "lantern", name: t("Lantern of Dawn", "Lanterne de l'aube"), awakened: t("Sun Shrine", "Autel du soleil"), pair: "iron_skin", text: t("Burns the monsters close by", "Brûle les monstres proches") },
+  { id: "chain_spark", name: t("Chain Spark", "Étincelle en chaîne"), awakened: t("Thunder Choir", "Chœur du tonnerre"), pair: "lodestone", text: t("Lightning that jumps between monsters", "Un éclair qui saute d'un monstre à l'autre") },
+  { id: "bone_spear", name: t("Bone Spear", "Lance d'os"), awakened: t("Ossuary Lance", "Lance de l'ossuaire"), pair: "grave_dust", text: t("A slow spear that pierces everything", "Une lance lente qui transperce tout") },
+  { id: "caltrops", name: t("Caltrops", "Chausse-trappes"), awakened: t("Iron Garden", "Jardin de fer"), pair: "lucky_coin", text: t("Spikes left behind you", "Des pointes laissées derrière toi") }
+];
+
+export const PASSIVES: PassiveDef[] = [
+  { id: "whetstone", name: t("Whetstone", "Pierre à aiguiser"), text: t("+10% damage", "+10 % de dégâts") },
+  { id: "hourglass", name: t("Hourglass", "Sablier"), text: t("-8% cooldown", "-8 % de temps de recharge") },
+  { id: "swift_boots", name: t("Swift Boots", "Bottes véloces"), text: t("+8% speed", "+8 % de vitesse") },
+  { id: "heart_charm", name: t("Heart Charm", "Charme du cœur"), text: t("+20 max Health, slow regeneration", "+20 de Santé max, régénération lente") },
+  { id: "iron_skin", name: t("Iron Skin", "Peau de fer"), text: t("+1 armour", "+1 d'armure") },
+  { id: "lodestone", name: t("Lodestone", "Magnétite"), text: t("+25% pickup range", "+25 % de portée de ramassage") },
+  { id: "grave_dust", name: t("Grave Dust", "Poussière de tombe"), text: t("+10% area", "+10 % de zone") },
+  { id: "lucky_coin", name: t("Lucky Coin", "Pièce porte-bonheur"), text: t("+3% chance to hit twice", "+3 % de chances de frapper deux fois") }
+];
+
+export const MONSTERS: MonsterDef[] = [
+  { id: "crypt_rat", name: t("Crypt Rat", "Rat de crypte"), tier: 1, hp: 10, speed: 70, dmg: 4, radius: 10, xp: 1 },
+  { id: "cinder_imp", name: t("Cinder Imp", "Diablotin de cendre"), tier: 1, hp: 14, speed: 85, dmg: 5, radius: 10, xp: 1 },
+  { id: "bog_lurker", name: t("Bog Lurker", "Rôdeur des tourbières"), tier: 1, hp: 26, speed: 50, dmg: 6, radius: 14, xp: 1 },
+  { id: "bone_archer", name: t("Bone Archer", "Archer d'os"), tier: 2, hp: 22, speed: 60, dmg: 5, radius: 11, xp: 3, range: 260, shot: 4 },
+  { id: "grave_hound", name: t("Grave Hound", "Molosse des tombes"), tier: 2, hp: 28, speed: 125, dmg: 6, radius: 12, xp: 3, aim: 30 },
+  { id: "ash_cultist", name: t("Ash Cultist", "Cultiste de cendre"), tier: 2, hp: 36, speed: 70, dmg: 8, radius: 12, xp: 3 },
+  { id: "rust_golem", name: t("Rust Golem", "Golem de rouille"), tier: 3, hp: 70, speed: 45, dmg: 10, radius: 20, xp: 5 },
+  { id: "storm_harpy", name: t("Storm Harpy", "Harpie de l'orage"), tier: 3, hp: 26, speed: 135, dmg: 7, radius: 12, xp: 4, aim: 12 },
+  { id: "barrow_knight", name: t("Barrow Knight", "Chevalier des tertres"), tier: 3, hp: 48, speed: 75, dmg: 8, radius: 15, xp: 5 },
+  { id: "ogre_brute", name: t("Ogre Brute", "Ogre brutal"), tier: 4, hp: 500, speed: 50, dmg: 15, radius: 28, xp: 25 },
+  { id: "mire_hag", name: t("Mire Hag", "Sorcière du marais"), tier: 4, hp: 450, speed: 55, dmg: 12, radius: 24, xp: 25, range: 300, shot: 9 },
+  { id: "spiderling", name: t("Spiderling", "Araignée"), tier: 0, hp: 8, speed: 110, dmg: 4, radius: 8, xp: 1 },
+  { id: "bat", name: t("Bat", "Chauve-souris"), tier: 0, hp: 8, speed: 120, dmg: 4, radius: 8, xp: 1, aim: 10 }
+];
+
+export const BOSSES: BossDef[] = [
+  { id: "ember_abbot", name: t("The Ember Abbot", "L'Abbé des braises"), hp: 2600, speed: 55, dmg: 24, radius: 40, attacks: ["fire_ring", "imps"] },
+  { id: "mother_ysolde", name: t("Mother Ysolde of the Webs", "Mère Ysolde des toiles"), hp: 2500, speed: 60, dmg: 22, radius: 40, attacks: ["webs", "spiderlings"] },
+  { id: "drowned_warden", name: t("The Drowned Warden", "Le Gardien noyé"), hp: 2700, speed: 50, dmg: 26, radius: 42, attacks: ["tide", "whirlpool"] },
+  { id: "old_grimjaw", name: t("Old Grimjaw the Bog King", "Vieux Grimjaw, roi des tourbières"), hp: 2800, speed: 50, dmg: 28, radius: 44, attacks: ["leap", "bog"] },
+  { id: "countess_vael", name: t("Countess Vael of the Iron Crypt", "Comtesse Vael de la crypte de fer"), hp: 2400, speed: 65, dmg: 22, radius: 38, attacks: ["dash", "bats"] }
+];
+
+export const ARENAS: { id: string; name: Text }[] = [
+  { id: "crypt", name: t("The Sunken Crypt", "La crypte engloutie") },
+  { id: "ossuary", name: t("The Ossuary Halls", "Les salles de l'ossuaire") },
+  { id: "flooded", name: t("The Flooded Vault", "Le caveau inondé") }
+];
+
+const WEAPON_INDEX = new Map(WEAPONS.map((w, i) => [w.id, i]));
+const MONSTER_INDEX = new Map(MONSTERS.map((m, i) => [m.id, i]));
+export const heroDef = (id: string): HeroDef | undefined => HEROES.find((hero) => hero.id === id);
+export const weaponDef = (id: string): WeaponDef | undefined => WEAPONS.find((weapon) => weapon.id === id);
+export const passiveDef = (id: string): PassiveDef | undefined => PASSIVES.find((passive) => passive.id === id);
+
+/** One weapon's numbers at a level (1-5), or awakened. Distances in units, times in steps. */
+export interface WeaponStats { dmg: number; cd: number; count: number; area: number; pierce: number; speed: number; life: number }
+const L = (values: number[], level: number): number => values[level - 1]!;
+export function weaponStats(id: WeaponId, level: number, awake: boolean): WeaponStats {
+  switch (id) {
+    case "cleave": return awake ? { dmg: 40, cd: 30, count: 1, area: 140, pierce: 0, speed: 0, life: 0 }
+      : { dmg: L([20, 25, 30, 36, 44], level), cd: L([30, 29, 28, 26, 24], level), count: 1, area: L([110, 115, 120, 130, 140], level), pierce: 0, speed: 0, life: 0 };
+    case "ember_bolt": return awake ? { dmg: 26, cd: 30, count: 8, area: 9, pierce: 0, speed: 300, life: 60 }
+      : { dmg: L([18, 21, 24, 28, 32], level), cd: L([22, 21, 20, 19, 17], level), count: L([1, 2, 2, 3, 3], level), area: 8, pierce: L([0, 0, 1, 1, 2], level), speed: 300, life: 60 };
+    case "knives": return awake ? { dmg: 18, cd: 18, count: 3, area: 7, pierce: 2, speed: 400, life: 36 }
+      : { dmg: L([11, 13, 15, 18, 22], level), cd: L([18, 17, 16, 15, 14], level), count: L([2, 2, 3, 3, 4], level), area: 7, pierce: L([1, 1, 2, 2, 3], level), speed: 400, life: 36 };
+    case "frost_orbit": return awake ? { dmg: 20, cd: 15, count: 6, area: 110, pierce: 0, speed: 0, life: 0 }
+      : { dmg: L([8, 10, 12, 14, 17], level), cd: 15, count: L([2, 2, 3, 3, 4], level), area: L([70, 70, 75, 80, 85], level), pierce: 0, speed: 0, life: 0 };
+    case "lantern": return awake ? { dmg: 14, cd: 20, count: 1, area: 130, pierce: 0, speed: 0, life: 0 }
+      : { dmg: L([5, 6, 8, 10, 12], level), cd: 20, count: 1, area: L([60, 65, 70, 80, 90], level), pierce: 0, speed: 0, life: 0 };
+    case "chain_spark": return awake ? { dmg: 34, cd: 40, count: 12, area: 130, pierce: 0, speed: 0, life: 0 }
+      : { dmg: L([16, 19, 22, 26, 30], level), cd: L([60, 56, 52, 48, 44], level), count: L([2, 3, 3, 4, 5], level), area: 120, pierce: 0, speed: 0, life: 0 };
+    case "bone_spear": return awake ? { dmg: 60, cd: 55, count: 2, area: 14, pierce: 999, speed: 180, life: 90 }
+      : { dmg: L([24, 30, 36, 44, 52], level), cd: L([75, 70, 65, 60, 55], level), count: L([1, 1, 1, 2, 2], level), area: 12, pierce: 999, speed: 180, life: 75 };
+    case "caltrops": return awake ? { dmg: 16, cd: 40, count: 4, area: 40, pierce: 0, speed: 0, life: 150 }
+      : { dmg: L([6, 8, 10, 12, 14], level), cd: L([60, 55, 50, 45, 40], level), count: 1, area: L([24, 26, 28, 30, 32], level), pierce: 0, speed: 0, life: 120 };
+  }
+}
 
 // ---- run state ----
 
-export type Offer = { kind: "hero"; id: HeroId } | { kind: "card"; id: string } | { kind: "blessing"; id: string };
-
-export interface FightEvent {
-  /** Round number, from 1. */
-  r: number;
-  side: "hero" | "foe";
-  kind: "card" | "move" | "poison" | "stunned" | "laststand" | "thorns";
-  /** Card id for a hero card, the move's English name for an enemy move. */
-  ref: string;
-  /** Damage this action took off the other side's Health and Block (Poison: off the poisoned side). */
-  dealt: number;
-  block: number;
-  healed: number;
-  hero: number;
-  heroBlock: number;
-  foe: number;
-  foeBlock: number;
+export type Offer = { kind: "weapon"; id: WeaponId; level: number } | { kind: "passive"; id: PassiveId; level: number };
+export interface OwnedWeapon { id: WeaponId; level: number; cd: number; awake: boolean }
+export interface OwnedPassive { id: PassiveId; level: number }
+export interface Monster {
+  id: number; k: number; x: number; y: number; vx: number; vy: number; hp: number; maxHp: number; dmg: number; spd: number; r: number;
+  /** Next step this monster may hurt the hero by touch. */
+  touch: number;
+  /** Per weapon (WEAPONS index): next step it may be hurt again by a lingering weapon (orbit, lantern, caltrops). */
+  hitAt: number[];
+  slowUntil: number; shotAt: number; elite: boolean; boss: boolean; dead: boolean;
+  /** Boss only: the attack being wound up, its target and when it lands. */
+  act: number; actAt: number; tx: number; ty: number;
 }
-
-export interface FightLog { room: number; enemy: string; won: boolean; rounds: number; heroStart: number; heroMax: number; foeMax: number; events: FightEvent[] }
+export interface Shot { w: number; x: number; y: number; vx: number; vy: number; r: number; dmg: number; pierce: number; life: number; age: number; hit: number[]; ground: boolean; ret: boolean }
+export type HazardKind = "arrow" | "hex" | "fire" | "web" | "tide" | "water" | "slam" | "puddle";
+export interface Hazard { k: HazardKind; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; slow: number; delay: number }
+export interface Shard { x: number; y: number; v: number; pull: boolean }
+/** Short-lived drawing hints for the renderer; the rules never read them. */
+export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "chest" | "heal" | "levelup"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
+export interface SpawnEvent { t: number; m: number; n: number; g: number; o: number; p: "gate" | "ring" | "row" }
+export interface Obstacle { x: number; y: number; w: number; h: number; k: "pillar" | "grave" }
+export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[] }
 
 export interface RunState {
   v: number;
   seed: number;
-  rng: number;
-  rooms: string[];
-  phase: "hero" | "reward" | "done";
-  hero: HeroId | null;
-  maxHp: number;
-  hp: number;
-  deck: string[];
-  blessings: string[];
-  cleared: number;
-  won: boolean;
-  lastStandUsed: boolean;
-  rounds: number;
+  hero: HeroId;
+  arena: string;
+  boss: BossId;
+  obstacles: Obstacle[];
+  /** 25 x 25 cells of 64 units: 1 where an obstacle stands. */
+  blocked: number[];
+  torches: { x: number; y: number; r: number }[];
+  waves: SpawnEvent[];
+  wave: number;
+  tick: number;
+  phase: "play" | "levelup" | "done";
+  x: number; y: number; face: number; moving: boolean;
+  /** Percent the hero is slowed by a web or a puddle (from the last step). */
+  slow: number;
+  hp: number; maxHp: number; regen: number;
+  level: number; xp: number; xpNext: number;
+  weapons: OwnedWeapon[];
+  passives: OwnedPassive[];
   offers: Offer[];
-  picks: number[];
-  fights: FightLog[];
-  /** Percent of the last enemy's Health taken, for a lost run's partial score. */
-  lastFoePct: number;
+  rerollsLeft: number;
+  rerolled: boolean;
+  monsters: Monster[];
+  shots: Shot[];
+  hazards: Hazard[];
+  shards: Shard[];
+  effects: Effect[];
+  nextId: number;
+  fx: number;
+  chests: number;
+  kills: number;
+  elites: number;
+  bossSpawned: boolean;
+  bossDown: boolean;
+  bossTick: number;
+  alive: boolean;
+  won: boolean;
+  /** Who landed the killing blow, for the result screen. */
+  killedBy: string;
+  /** Damage dealt per weapon (WEAPONS index), for "best weapon". */
+  dealt: number[];
+  log: RunLog;
 }
 
-const HERO_OFFERS: Offer[] = HEROES.map((hero) => ({ kind: "hero", id: hero.id }));
+const CELL_SHIFT = 10; // 64 units * 16 = 1024 sub-units
+const CELLS = 25;
+const HERO_R = 12 * SUB;
+const SHARD_R = 16 * SUB;
 
-export function createRun(seed: number): RunState {
+function buildMap(seed: number): Pick<RunState, "arena" | "boss" | "obstacles" | "blocked" | "torches"> {
+  const rng = stream(seed, MAP);
+  const arena = ARENAS[below(rng, ARENAS.length)]!.id;
+  const boss = BOSSES[below(rng, BOSSES.length)]!.id;
+  const blocked = new Array<number>(CELLS * CELLS).fill(0);
+  const obstacles: Obstacle[] = [];
+  const free = (cx: number, cy: number, w: number, h: number) => {
+    for (let x = cx - 1; x <= cx + w; x++) for (let y = cy - 1; y <= cy + h; y++) if (blocked[y * CELLS + x]) return false;
+    // keep the middle (the hero's start) and two cells along every wall open
+    for (let x = cx; x < cx + w; x++) for (let y = cy; y < cy + h; y++) if (x >= 10 && x <= 14 && y >= 10 && y <= 14) return false;
+    return cx >= 2 && cy >= 2 && cx + w <= CELLS - 2 && cy + h <= CELLS - 2;
+  };
+  const place = (k: Obstacle["k"], size: number, count: number) => {
+    for (let n = 0, tries = 0; n < count && tries < 200; tries++) {
+      const cx = 2 + below(rng, CELLS - 4), cy = 2 + below(rng, CELLS - 4);
+      if (!free(cx, cy, size, size)) continue;
+      for (let x = cx; x < cx + size; x++) for (let y = cy; y < cy + size; y++) blocked[y * CELLS + x] = 1;
+      obstacles.push({ x: (cx << CELL_SHIFT), y: (cy << CELL_SHIFT), w: size << CELL_SHIFT, h: size << CELL_SHIFT, k });
+      n++;
+    }
+  };
+  place("pillar", 2, 6);
+  place("grave", 1, 8);
+  const torches: RunState["torches"] = [];
+  for (let i = 0; i < 8; i++) {
+    const side = i & 3, along = (200 + below(rng, ARENA_UNITS - 400)) * SUB;
+    const x = side === 0 ? along : side === 1 ? ARENA - 8 * SUB : side === 2 ? along : 8 * SUB;
+    const y = side === 0 ? 8 * SUB : side === 1 ? along : side === 2 ? ARENA - 8 * SUB : along;
+    torches.push({ x, y, r: (160 + below(rng, 80)) * SUB });
+  }
+  return { arena, boss, obstacles, blocked, torches };
+}
+
+/** The day's spawn schedule, drawn before the run starts (the wave stream): how you move never changes it. */
+function buildWaves(seed: number): SpawnEvent[] {
+  const rng = stream(seed, WAVE);
+  const tiers = [1, 2, 3].map((tier) => MONSTERS.map((m, i) => ({ m, i })).filter((e) => e.m.tier === tier).map((e) => e.i));
+  const events: SpawnEvent[] = [];
+  for (let block = 0; block < 12; block++) {
+    const minute = block >> 1;
+    const pool = [...tiers[0]!, ...(minute >= 1 ? tiers[1]! : []), ...(minute >= 2 ? tiers[2]! : []), ...(minute >= 2 ? tiers[1]! : [])];
+    const fresh = minute >= 2 ? tiers[2]! : minute >= 1 ? tiers[1]! : tiers[0]!;
+    const mix = [pool[below(rng, pool.length)]!, fresh[below(rng, fresh.length)]!];
+    for (let k = 0; k < 15; k++) {
+      const at = block * 900 + k * 60 + 15;
+      let n = 1 + (block < 4 ? block >> 1 : idiv(4 * block, 5) - 1) + (k & 1);
+      if (at >= BOSS_AT) n = imax(2, n >> 2);
+      events.push({ t: at, m: mix[k % 2]!, n, g: below(rng, 4), o: 150 + below(rng, 700), p: "gate" });
+    }
+    if (block % 2 === 1 && block < 8) {
+      const ring = (block >> 1) % 2 === 0;
+      const m = ring ? MONSTER_INDEX.get("crypt_rat")! : MONSTER_INDEX.get(minute >= 2 ? "barrow_knight" : "ash_cultist")!;
+      events.push({ t: block * 900 + 450, m, n: ring ? 16 + 4 * minute : 12 + 2 * minute, g: below(rng, 4), o: 500, p: ring ? "ring" : "row" });
+    }
+  }
+  const elites = [MONSTER_INDEX.get("ogre_brute")!, MONSTER_INDEX.get("mire_hag")!];
+  for (const second of [90, 150, 210]) events.push({ t: second * 30, m: elites[below(rng, 2)]!, n: 1, g: below(rng, 4), o: 300 + below(rng, 400), p: "gate" });
+  return events.sort((a, b) => a.t - b.t || a.m - b.m);
+}
+
+export function createRun(seed: number, hero: HeroId): RunState {
+  const def = heroDef(hero);
+  if (!def) throw new Error("No such hero.");
   const run: RunState = {
-    v: ENGINE_VERSION, seed: seed >>> 0, rng: seed >>> 0, rooms: [], phase: "hero", hero: null, maxHp: 0, hp: 0, deck: [], blessings: [],
-    cleared: 0, won: false, lastStandUsed: false, rounds: 0, offers: HERO_OFFERS.map((offer) => ({ ...offer })), picks: [], fights: [], lastFoePct: 0
+    v: ENGINE_VERSION, seed: seed >>> 0, hero, ...buildMap(seed >>> 0), waves: buildWaves(seed >>> 0), wave: 0, tick: 0, phase: "play",
+    x: ARENA >> 1, y: ARENA >> 1, face: 0, moving: false, slow: 0, hp: def.hp, maxHp: def.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
+    weapons: [{ id: def.weapon, level: 1, cd: 15, awake: false }], passives: [], offers: [], rerollsLeft: 1, rerolled: false,
+    monsters: [], shots: [], hazards: [], shards: [], effects: [], nextId: 1, fx: stream(seed >>> 0, FX).s, chests: 0, kills: 0, elites: 0,
+    bossSpawned: false, bossDown: false, bossTick: 0, alive: true, won: false, killedBy: "", dealt: WEAPONS.map(() => 0),
+    log: { hero, moves: [], picks: [], rerolls: [] }
   };
-  const ids = (tier: number) => ENEMIES.filter((enemy) => enemy.tier === tier).map((enemy) => enemy.id);
-  const t1 = ids(1), t2 = ids(2);
-  const room1 = takeRandom(run, t1);
-  const room2 = takeRandom(run, [...t1, ...t2]);
-  const room3 = takeRandom(run, t2.filter((id) => id !== room2));
-  run.rooms = [room1, room2, room3, takeRandom(run, ids(3)), takeRandom(run, ids(4))];
   return run;
 }
 
-const clone = (run: RunState): RunState => JSON.parse(JSON.stringify(run)) as RunState;
+/** Experience from level n to n + 1: level 2 needs 5, then 6 more per level. */
+export const xpFor = (level: number): number => 5 + 6 * (level - 1);
 
-/** Choose offer `index` (hero first, then a reward after each won room); the next fight plays itself. Throws on an invalid pick. */
-export function pick(previous: RunState, index: number): RunState {
-  if (previous.phase === "done") throw new Error("The run is over.");
-  if (!Number.isInteger(index) || index < 0 || index >= previous.offers.length) throw new Error("No such choice.");
-  const run = clone(previous);
-  const offer = run.offers[index]!;
-  run.picks.push(index);
-  if (offer.kind === "hero") {
-    const hero = HERO_BY_ID.get(offer.id)!;
-    run.hero = hero.id; run.maxHp = hero.hp; run.hp = hero.hp; run.deck = [...hero.deck];
-  } else if (offer.kind === "card") {
-    run.deck.push(offer.id);
+// ---- stats from the hero and passives ----
+
+const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
+const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
+const dmgPct = (run: RunState) => 100 + 10 * passiveLevel(run, "whetstone");
+const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - 8 * passiveLevel(run, "hourglass"));
+const areaPct = (run: RunState) => 100 + 10 * passiveLevel(run, "grave_dust");
+const critPct = (run: RunState) => heroOf(run).crit + 3 * passiveLevel(run, "lucky_coin");
+const armour = (run: RunState) => heroOf(run).armour + passiveLevel(run, "iron_skin");
+/** Hero speed in sub-units per step. */
+const heroSpeed = (run: RunState) => idiv(120 * SUB * heroOf(run).speed * (100 + 8 * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
+const pickup = (run: RunState) => idiv(100 * SUB * (100 + 25 * passiveLevel(run, "lodestone")), 100);
+
+// ---- offers ----
+
+const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
+
+/** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
+export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives">, level: number, reroll: number): Offer[] {
+  const rng = stream(run.seed, OFFER, level, reroll);
+  const order = POOL.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = below(rng, i + 1); const tmp = order[i]!; order[i] = order[j]!; order[j] = tmp; }
+  const offers: Offer[] = [];
+  for (const i of order) {
+    const entry = POOL[i]!;
+    if (entry.kind === "weapon") {
+      const owned = run.weapons.find((w) => w.id === entry.id);
+      if (owned ? owned.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS) offers.push({ kind: "weapon", id: entry.id as WeaponId, level: owned ? owned.level + 1 : 1 });
+    } else {
+      const owned = run.passives.find((p) => p.id === entry.id);
+      if (owned ? owned.level < MAX_LEVEL : run.passives.length < MAX_SLOTS) offers.push({ kind: "passive", id: entry.id as PassiveId, level: owned ? owned.level + 1 : 1 });
+    }
+    if (offers.length === 3) break;
+  }
+  return offers;
+}
+
+function heal(run: RunState, n: number): void { run.hp = imin(run.maxHp, run.hp + n); }
+
+function checkLevel(run: RunState): void {
+  while (run.phase === "play" && run.xp >= run.xpNext) {
+    run.xp -= run.xpNext;
+    run.level++;
+    run.xpNext = xpFor(run.level);
+    run.rerolled = false;
+    run.offers = offersFor(run, run.level, 0);
+    if (run.offers.length) { run.phase = "levelup"; run.effects.push({ k: "levelup", x: run.x, y: run.y, r: 0, d: 0, ttl: 20 }); }
+    else heal(run, 20);
+  }
+}
+
+function awaken(run: RunState): void {
+  for (const w of run.weapons) if (!w.awake && w.level === MAX_LEVEL && passiveLevel(run, weaponDef(w.id)!.pair) > 0) w.awake = true;
+}
+
+function grant(run: RunState, offer: Offer): void {
+  if (offer.kind === "weapon") {
+    const owned = run.weapons.find((w) => w.id === offer.id);
+    if (owned) owned.level++; else run.weapons.push({ id: offer.id, level: 1, cd: 10, awake: false });
   } else {
-    run.blessings.push(offer.id);
-    if (offer.id === "vigor") { run.maxHp += 14; run.hp += 14; }
+    const owned = run.passives.find((p) => p.id === offer.id);
+    if (owned) owned.level++; else run.passives.push({ id: offer.id, level: 1 });
+    if (offer.id === "heart_charm") { run.maxHp += 20; heal(run, 20); }
   }
+  awaken(run);
+}
+
+/** Take level-up card `index` (0-2). Throws when there is no such choice. */
+export function choose(run: RunState, index: number): RunState {
+  if (run.phase !== "levelup") throw new Error("No level-up to choose from.");
+  if (!Number.isInteger(index) || index < 0 || index >= run.offers.length) throw new Error("No such choice.");
+  grant(run, run.offers[index]!);
+  run.log.picks.push(index);
   run.offers = [];
-  fightNextRoom(run);
+  run.phase = "play";
+  checkLevel(run);
   return run;
 }
 
-/** Replay picks from a seed; null when a pick is not valid. */
-export function replay(seed: number, picks: readonly number[]): RunState | null {
-  let run = createRun(seed);
-  for (const index of picks) {
-    if (run.phase === "done") return null;
-    try { run = pick(run, index); } catch { return null; }
+/** Use the run's one reroll on the current level-up. Throws when it is spent. */
+export function reroll(run: RunState): RunState {
+  if (run.phase !== "levelup" || run.rerollsLeft < 1) throw new Error("No reroll left.");
+  run.rerollsLeft--;
+  run.rerolled = true;
+  run.log.rerolls.push(run.log.picks.length);
+  const fresh = offersFor(run, run.level, 1);
+  if (fresh.length) run.offers = fresh;
+  return run;
+}
+
+// ---- spatial grid (scratch, rebuilt every step; never part of the state) ----
+
+const gridHead = new Int32Array(CELLS * CELLS);
+let gridNext = new Int32Array(256);
+const cellOf = (v: number) => clamp(v >> CELL_SHIFT, 0, CELLS - 1);
+function buildGrid(monsters: Monster[]): void {
+  gridHead.fill(-1);
+  if (gridNext.length < monsters.length) gridNext = new Int32Array(monsters.length * 2);
+  for (let i = 0; i < monsters.length; i++) {
+    const c = cellOf(monsters[i]!.y) * CELLS + cellOf(monsters[i]!.x);
+    gridNext[i] = gridHead[c]!;
+    gridHead[c] = i;
   }
-  return run;
+}
+/** Calls fn for every live monster whose cell is within `reach` sub-units of (x, y); stops when fn returns true. */
+function near(monsters: Monster[], x: number, y: number, reach: number, fn: (m: Monster) => boolean | void): void {
+  const x0 = cellOf(x - reach), x1 = cellOf(x + reach), y0 = cellOf(y - reach), y1 = cellOf(y + reach);
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+    for (let i = gridHead[cy * CELLS + cx]!; i >= 0; i = gridNext[i]!) {
+      const m = monsters[i]!;
+      if (!m.dead && fn(m) === true) return;
+    }
+  }
+}
+const BIGGEST = 48 * SUB;
+
+const isBlocked = (run: RunState, x: number, y: number) =>
+  x < 0 || y < 0 || x >= ARENA || y >= ARENA || run.blocked[(y >> CELL_SHIFT) * CELLS + (x >> CELL_SHIFT)] === 1;
+
+// ---- combat ----
+
+function hit(run: RunState, m: Monster, base: number, w: number): void {
+  if (m.dead) return;
+  let dmg = idiv(base * dmgPct(run), 100);
+  const crit = critPct(run);
+  if (crit > 0) { const rng = { s: run.fx }; if (below(rng, 100) < crit) dmg *= 2; run.fx = rng.s; }
+  m.hp -= dmg;
+  run.dealt[w] = run.dealt[w]! + dmg;
+  if (m.hp <= 0) kill(run, m);
 }
 
-export function scoreOf(run: RunState): number {
-  if (run.won) return run.cleared * 1000 + 2000 + run.hp * 20 + Math.max(0, 60 - run.rounds) * 25;
-  return run.cleared * 1000 + (run.phase === "done" ? run.lastFoePct * 5 : 0);
+function kill(run: RunState, m: Monster): void {
+  m.dead = true;
+  if (m.boss) { run.bossDown = true; run.bossTick = run.tick; return; }
+  if (m.elite) {
+    run.elites++;
+    openChest(run, m);
+  } else run.kills++;
+  const v = MONSTERS[m.k]!.xp;
+  if (run.shards.length >= MAX_SHARDS) run.shards[0]!.v += v;
+  else run.shards.push({ x: m.x, y: m.y, v, pull: false });
 }
 
-// ---- fights ----
+function openChest(run: RunState, m: Monster): void {
+  const rng = stream(run.seed, CHEST, run.chests++);
+  const items: Offer[] = [];
+  for (const w of run.weapons) if (w.level < MAX_LEVEL) items.push({ kind: "weapon", id: w.id, level: w.level + 1 });
+  for (const p of run.passives) if (p.level < MAX_LEVEL) items.push({ kind: "passive", id: p.id, level: p.level + 1 });
+  if (items.length) grant(run, items[below(rng, items.length)]!);
+  heal(run, 30);
+  run.effects.push({ k: "chest", x: m.x, y: m.y, r: 0, d: 0, ttl: 30 });
+}
 
-interface Fighter { hp: number; max: number; block: number; str: number; poison: number; weak: number; stun: boolean; boss: boolean }
+function hurtHero(run: RunState, dmg: number, by: string): void {
+  if (dmg <= 0 || run.phase === "done") return;
+  run.hp -= imax(1, dmg - armour(run));
+  if (run.hp <= 0) { run.hp = 0; run.killedBy = by; }
+}
 
-function fightNextRoom(run: RunState): void {
-  const room = run.cleared;
-  const enemy = ENEMY_BY_ID.get(run.rooms[room]!)!;
-  const has = (id: string) => run.blessings.includes(id);
-  const hero: Fighter = { hp: run.hp, max: run.maxHp, block: has("stoneskin") ? 8 : 0, str: has("ember_heart") ? 1 : 0, poison: 0, weak: 0, stun: false, boss: false };
-  const foeHp = Math.floor(enemy.hp * TIER_HP_PCT[enemy.tier]! / 100);
-  const foe: Fighter = { hp: foeHp, max: foeHp, block: 0, str: 0, poison: 0, weak: 0, stun: false, boss: enemy.tier === 4 };
-  if (has("iron_will")) hero.hp = Math.min(hero.max, hero.hp + 3);
-  const log: FightLog = { room: room + 1, enemy: enemy.id, won: false, rounds: 0, heroStart: hero.hp, heroMax: hero.max, foeMax: foe.max, events: [] };
-  const moveOffset = rngInt(run, enemy.moves.length);
-  let cursor = 0;
-  let firstHit = has("hunters_mark");
-  let round = 0;
-  const snap = (r: number, side: FightEvent["side"], kind: FightEvent["kind"], ref: string, dealt = 0, block = 0, healed = 0) =>
-    log.events.push({ r, side, kind, ref, dealt, block, healed, hero: hero.hp, heroBlock: hero.block, foe: foe.hp, foeBlock: foe.block });
-  const heroDown = () => {
-    if (hero.hp > 0) return false;
-    if (has("last_stand") && !run.lastStandUsed) { run.lastStandUsed = true; hero.hp = 1; snap(round, "hero", "laststand", "last_stand"); return false; }
-    return true;
-  };
+function addShot(run: RunState, w: number, x: number, y: number, dir: number, s: WeaponStats, dmg: number, extra: Partial<Shot> = {}): void {
+  if (run.shots.length >= MAX_SHOTS) return;
+  const speed = idiv(s.speed * SUB, STEPS_PER_SECOND);
+  run.shots.push({
+    w, x, y, vx: (COS(dir) * speed) >> 10, vy: (SINE(dir) * speed) >> 10, r: idiv(s.area * SUB * areaPct(run), 100), dmg, pierce: s.pierce,
+    life: s.life, age: 0, hit: [], ground: false, ret: false, ...extra
+  });
+}
 
-  /** Apply one action's effects; returns what it did. */
-  const act = (side: "hero" | "foe", fx: Fx[], opener: boolean) => {
-    const self = side === "hero" ? hero : foe;
-    const other = side === "hero" ? foe : hero;
-    let dealt = 0, block = 0, healed = 0, thorns = 0, damaging = false;
-    for (const effect of fx) {
-      if (other.hp <= 0 || self.hp <= 0) break;
-      switch (effect.k) {
-        case "dmg": {
-          damaging = true;
-          let base = effect.n + (opener && effect.opener ? effect.opener : 0) + (effect.belowHalf && other.hp * 2 < other.max ? effect.belowHalf : 0);
-          if (side === "foe") base = Math.max(1, Math.floor(base * TIER_DMG_PCT[enemy.tier]! / 100));
-          if (side === "foe" && round >= ENRAGE_ROUND) base += 2 * (round - ENRAGE_ROUND + 1);
-          for (let i = 0; i < (effect.hits ?? 1) && other.hp > 0; i++) {
-            let amount = base + self.str;
-            if (self.weak > 0 && !(side === "hero" && has("iron_will"))) amount = Math.floor(amount * 3 / 4);
-            if (side === "hero" && firstHit) { amount *= 2; firstHit = false; }
-            amount = Math.max(0, amount);
-            const absorbed = Math.min(other.block, amount);
-            other.block -= absorbed;
-            const through = amount - absorbed;
-            other.hp -= through;
-            dealt += amount;
-            if (side === "hero" && has("leech") && through > 0) { const gain = Math.min(hero.max - hero.hp, Math.floor(through / 4)); hero.hp += gain; healed += gain; }
-            if (side === "foe") heroDown();
-          }
-          break;
+/** Up to n nearest live monsters, nearest first. */
+function nearest(run: RunState, x: number, y: number, n: number, maxD2: number): Monster[] {
+  const out: Monster[] = [];
+  const taken = new Set<number>();
+  for (let k = 0; k < n; k++) {
+    let best: Monster | null = null, bestD = maxD2;
+    for (const m of run.monsters) {
+      if (m.dead || taken.has(m.id)) continue;
+      const dx = m.x - x, dy = m.y - y, d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    if (!best) break;
+    taken.add(best.id);
+    out.push(best);
+  }
+  return out;
+}
+
+/** Where the hero swings and throws: at the nearest monster within 250 units, else where they face. */
+function aimOf(run: RunState): number {
+  const m = nearest(run, run.x, run.y, 1, (250 * SUB) * (250 * SUB))[0];
+  return m ? dirOf(m.x - run.x, m.y - run.y) : run.face;
+}
+
+function fireWeapons(run: RunState): void {
+  const cdScale = cdPct(run), area = areaPct(run);
+  for (const owned of run.weapons) {
+    const w = WEAPON_INDEX.get(owned.id)!;
+    const s = weaponStats(owned.id, owned.level, owned.awake);
+    const radius = idiv(s.area * SUB * area, 100);
+    if (owned.id === "frost_orbit") { orbit(run, owned, w, s, radius); continue; }
+    if (owned.cd > 0) { owned.cd--; continue; }
+    const cd = imax(6, idiv(s.cd * cdScale, 100));
+    switch (owned.id) {
+      case "cleave": {
+        const aim = aimOf(run), fx = COS(aim), fy = SINE(aim), r2 = radius * radius;
+        near(run.monsters, run.x, run.y, radius + BIGGEST, (m) => {
+          const dx = m.x - run.x, dy = m.y - run.y, d2 = dx * dx + dy * dy, reach = radius + m.r;
+          if (d2 > reach * reach && d2 > r2) return;
+          if (!owned.awake) { const dot = dx * fx + dy * fy; if (dot < 0 || 4 * dot * dot < d2 * 1024 * 1024) return; }
+          hit(run, m, s.dmg, w);
+        });
+        run.effects.push({ k: "swing", x: run.x, y: run.y, r: radius, d: owned.awake ? -1 : aim, ttl: 8 });
+        break;
+      }
+      case "ember_bolt": {
+        const targets = nearest(run, run.x, run.y, s.count, (600 * SUB) * (600 * SUB));
+        if (!targets.length) continue;
+        for (let i = 0; i < s.count; i++) {
+          const m = targets[i % targets.length]!;
+          addShot(run, w, run.x, run.y, (dirOf(m.x - run.x, m.y - run.y) + (i >= targets.length ? 2 * (i - targets.length + 1) : 0)) & 63, s, s.dmg);
         }
-        case "block": { const n = effect.n + (side === "hero" && has("bulwark") ? 3 : 0); self.block += n; block += n; break; }
-        case "heal": { const gain = Math.min(self.max - self.hp, effect.n); self.hp += gain; healed += gain; break; }
-        case "poison": other.poison += effect.n; break;
-        case "str": self.str += effect.n; break;
-        case "weak": if (!(side === "foe" && has("iron_will"))) other.weak += effect.n; break;
-        case "stun": if (!other.boss) other.stun = true; break;
-        case "self": self.hp = Math.max(1, self.hp - effect.n); break;
+        break;
+      }
+      case "knives": {
+        const fans = owned.awake ? [0, 21, 43] : [0], aim = aimOf(run);
+        for (const fan of fans) for (let i = 0; i < s.count; i++) {
+          const spread = i === 0 ? 0 : (i & 1 ? -2 : 2) * ((i + 1) >> 1);
+          addShot(run, w, run.x, run.y, (aim + fan + spread) & 63, s, s.dmg);
+        }
+        break;
+      }
+      case "lantern": {
+        const r2 = radius * radius;
+        let touched = 0;
+        near(run.monsters, run.x, run.y, radius + BIGGEST, (m) => {
+          const dx = m.x - run.x, dy = m.y - run.y, reach = radius + m.r;
+          if (dx * dx + dy * dy > reach * reach && dx * dx + dy * dy > r2) return;
+          hit(run, m, s.dmg, w); touched++;
+        });
+        if (owned.awake && touched) heal(run, 1);
+        run.effects.push({ k: "pulse", x: run.x, y: run.y, r: radius, d: 0, ttl: 6 });
+        break;
+      }
+      case "chain_spark": {
+        const first = nearest(run, run.x, run.y, 1, (300 * SUB) * (300 * SUB))[0];
+        if (!first) continue;
+        const pts = [run.x, run.y];
+        const seen = new Set<number>();
+        let at: Monster | undefined = first;
+        for (let j = 0; at && j <= s.count; j++) {
+          seen.add(at.id);
+          pts.push(at.x, at.y);
+          hit(run, at, s.dmg, w);
+          const from: Monster = at;
+          at = undefined;
+          let bestD = radius * radius;
+          near(run.monsters, from.x, from.y, radius, (m) => {
+            if (seen.has(m.id)) return;
+            const dx = m.x - from.x, dy = m.y - from.y, d = dx * dx + dy * dy;
+            if (d < bestD) { bestD = d; at = m; }
+          });
+        }
+        run.effects.push({ k: "chain", x: run.x, y: run.y, r: 0, d: 0, ttl: 6, pts });
+        break;
+      }
+      case "bone_spear": {
+        for (let i = 0; i < s.count; i++) addShot(run, w, run.x, run.y, (run.face + 32 * i) & 63, s, s.dmg, { ret: owned.awake });
+        break;
+      }
+      case "caltrops": {
+        const spots = owned.awake ? [[-60, -60], [60, -60], [-60, 60], [60, 60]] : [[0, 0]];
+        for (const [ox, oy] of spots) {
+          addShot(run, w, clamp(run.x + ox! * SUB, 0, ARENA - 1), clamp(run.y + oy! * SUB, 0, ARENA - 1), 0, s, s.dmg, { ground: true, vx: 0, vy: 0 });
+        }
+        break;
       }
     }
-    if (side === "hero" && damaging && has("venom_edge") && foe.hp > 0) foe.poison += 1;
-    if (side === "foe" && damaging && dealt > 0 && has("thorns")) { foe.hp -= 3; thorns = 3; }
-    return { dealt, block, healed, thorns };
-  };
-
-  /** Start of a side's turn: its Block fades (not in round 1) and its Poison ticks. Returns false when that side fell. */
-  const startTurn = (side: "hero" | "foe"): boolean => {
-    const self = side === "hero" ? hero : foe;
-    if (round > 1) self.block = 0;
-    if (self.poison > 0) {
-      const amount = self.poison;
-      self.hp -= amount; self.poison -= 1;
-      snap(round, side, "poison", "poison", amount);
-      if (side === "hero") return !heroDown();
-      return self.hp > 0;
-    }
-    return true;
-  };
-
-  let result: "won" | "lost" | null = null;
-  for (round = 1; round <= MAX_ROUNDS && !result; round++) {
-    // Hero turn
-    if (!startTurn("hero")) { result = "lost"; break; }
-    if (hero.stun) { hero.stun = false; snap(round, "hero", "stunned", ""); }
-    else {
-      const plays = round === 1 && has("quickened") ? 2 : 1;
-      const cardId = run.deck[cursor % run.deck.length]!;
-      cursor++;
-      for (let i = 0; i < plays && foe.hp > 0 && hero.hp > 0; i++) {
-        const done = act("hero", CARD_BY_ID.get(cardId)!.fx, round === 1);
-        snap(round, "hero", "card", cardId, done.dealt, done.block, done.healed);
-      }
-    }
-    if (hero.weak > 0) hero.weak--;
-    if (foe.hp <= 0) { result = "won"; break; }
-    // Enemy turn
-    if (!startTurn("foe")) { result = "won"; break; }
-    if (foe.stun) { foe.stun = false; snap(round, "foe", "stunned", ""); }
-    else {
-      const move = enemy.moves[(moveOffset + round - 1) % enemy.moves.length]!;
-      const done = act("foe", move.fx, false);
-      snap(round, "foe", "move", move.name.en, done.dealt, done.block, done.healed);
-      if (done.thorns > 0) snap(round, "hero", "thorns", "thorns", done.thorns);
-    }
-    if (foe.weak > 0) foe.weak--;
-    if (foe.hp <= 0) { result = "won"; break; }
-    if (hero.hp <= 0) { result = "lost"; break; }
+    owned.cd = cd;
   }
-  const rounds = Math.min(round, MAX_ROUNDS);
-  log.rounds = rounds;
-  run.rounds += rounds;
-  if (result !== "won") {
-    log.won = false;
-    run.fights.push(log);
-    run.hp = Math.max(0, hero.hp);
-    run.phase = "done";
-    run.won = false;
-    run.lastFoePct = Math.max(0, Math.min(100, Math.floor((foe.max - Math.max(0, foe.hp)) * 100 / foe.max)));
+}
+
+function orbit(run: RunState, owned: OwnedWeapon, w: number, s: WeaponStats, radius: number): void {
+  const shard = idiv(14 * SUB * areaPct(run), 100);
+  for (let k = 0; k < s.count; k++) {
+    const a = (run.tick * 2 + idiv(64 * k, s.count)) & 63;
+    const ox = run.x + ((COS(a) * radius) >> 10), oy = run.y + ((SINE(a) * radius) >> 10);
+    near(run.monsters, ox, oy, shard + BIGGEST, (m) => {
+      if (run.tick < m.hitAt[w]!) return;
+      const dx = m.x - ox, dy = m.y - oy, reach = shard + m.r;
+      if (dx * dx + dy * dy > reach * reach) return;
+      m.hitAt[w] = run.tick + s.cd;
+      if (owned.awake) m.slowUntil = run.tick + 60;
+      hit(run, m, s.dmg, w);
+    });
+  }
+}
+
+function moveShots(run: RunState): void {
+  for (const shot of run.shots) {
+    shot.age++;
+    if (shot.ground) {
+      if (shot.age % 10 !== 0) continue;
+      near(run.monsters, shot.x, shot.y, shot.r + BIGGEST, (m) => {
+        const dx = m.x - shot.x, dy = m.y - shot.y, reach = shot.r + m.r;
+        if (dx * dx + dy * dy <= reach * reach) hit(run, m, shot.dmg, shot.w);
+      });
+      continue;
+    }
+    if (shot.ret && shot.age === shot.life >> 1) { shot.vx = -shot.vx; shot.vy = -shot.vy; shot.hit = []; }
+    shot.x += shot.vx; shot.y += shot.vy;
+    if (shot.x < 0 || shot.y < 0 || shot.x >= ARENA || shot.y >= ARENA) { shot.age = shot.life; continue; }
+    near(run.monsters, shot.x, shot.y, shot.r + BIGGEST, (m) => {
+      if (shot.pierce < 0 || shot.hit.includes(m.id)) return;
+      const dx = m.x - shot.x, dy = m.y - shot.y, reach = shot.r + m.r;
+      if (dx * dx + dy * dy > reach * reach) return;
+      shot.hit.push(m.id);
+      hit(run, m, shot.dmg, shot.w);
+      shot.pierce--;
+      return shot.pierce < 0;
+    });
+  }
+  run.shots = run.shots.filter((shot) => shot.age < shot.life && shot.pierce >= 0);
+}
+
+// ---- monsters ----
+
+function spawnMonster(run: RunState, k: number, x: number, y: number): Monster | null {
+  if (run.monsters.length >= MAX_MONSTERS) return null;
+  const def = MONSTERS[k]!;
+  const minute = idiv(run.tick, 1800);
+  const hp = idiv(def.hp * (100 + 12 * minute), 100);
+  const m: Monster = {
+    id: run.nextId++, k, x: clamp(x, def.radius * SUB, ARENA - def.radius * SUB), y: clamp(y, def.radius * SUB, ARENA - def.radius * SUB), vx: 0, vy: 0,
+    hp, maxHp: hp, dmg: def.dmg + (minute >> 1), spd: idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND), r: def.radius * SUB,
+    touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: run.tick + 45, elite: def.tier === 4, boss: false, dead: false, act: 0, actAt: 0, tx: 0, ty: 0
+  };
+  run.monsters.push(m);
+  return m;
+}
+
+function gatePoint(g: number, along: number): [number, number] {
+  const a = along * SUB, edge = 24 * SUB;
+  return g === 0 ? [a, edge] : g === 1 ? [ARENA - edge, a] : g === 2 ? [a, ARENA - edge] : [edge, a];
+}
+
+function spawnWaves(run: RunState): void {
+  while (run.wave < run.waves.length && run.waves[run.wave]!.t <= run.tick) {
+    const e = run.waves[run.wave++]!;
+    if (e.p === "ring") {
+      for (let i = 0; i < e.n; i++) {
+        const a = idiv(64 * i, e.n);
+        spawnMonster(run, e.m, run.x + ((COS(a) * 320 * SUB) >> 10), run.y + ((SINE(a) * 320 * SUB) >> 10));
+      }
+    } else if (e.p === "row") {
+      for (let i = 0; i < e.n; i++) {
+        const [x, y] = gatePoint(e.g, 100 + idiv(1400 * i, imax(1, e.n - 1)));
+        spawnMonster(run, e.m, x, y);
+      }
+    } else {
+      for (let i = 0; i < e.n; i++) {
+        const [x, y] = gatePoint(e.g, clamp(e.o + 24 * (i - (e.n >> 1)), 60, ARENA_UNITS - 60));
+        spawnMonster(run, e.m, x, y);
+      }
+    }
+  }
+}
+
+function moveMonsters(run: RunState): void {
+  for (const m of run.monsters) {
+    if (m.dead) continue;
+    if (m.boss) { bossAct(run, m); if (m.act === 4 && run.tick < m.actAt) { stepMonster(run, m); continue; } }
+    const def = MONSTERS[m.k];
+    const dx = run.x - m.x, dy = run.y - m.y;
+    const aimEvery = m.boss ? 6 : def!.aim ?? 6;
+    if ((m.id + run.tick) % aimEvery === 0 || (m.vx === 0 && m.vy === 0)) {
+      const d = imax(1, isqrt(dx * dx + dy * dy));
+      let spd = m.spd;
+      if (run.tick < m.slowUntil) spd >>= 1;
+      if (!m.boss && run.tick >= ENRAGE_AT) spd = idiv(spd * 115, 100);
+      const range = !m.boss && def!.range ? def!.range * SUB : 0;
+      if (range && d < range) { m.vx = 0; m.vy = 0; }
+      else { m.vx = idiv(dx * spd, d); m.vy = idiv(dy * spd, d); }
+    }
+    if (!m.boss && def!.range && run.tick >= m.shotAt) {
+      const d2 = dx * dx + dy * dy, range = (def!.range + 40) * SUB;
+      if (d2 < range * range) {
+        m.shotAt = run.tick + (m.elite ? 75 : 120);
+        hazard(run, m.elite ? "hex" : "arrow", m.x, m.y, dirOf(dx, dy), m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
+      }
+    }
+    stepMonster(run, m);
+  }
+}
+
+function stepMonster(run: RunState, m: Monster): void {
+  const nx = m.x + m.vx, ny = m.y + m.vy;
+  if (m.boss || !isBlocked(run, nx, ny)) { m.x = nx; m.y = ny; }
+  else if (!isBlocked(run, nx, m.y)) m.x = nx;
+  else if (!isBlocked(run, m.x, ny)) m.y = ny;
+  else { m.x += m.vy; m.y -= m.vx; } // walk along the obstacle
+  m.x = clamp(m.x, m.r, ARENA - m.r); m.y = clamp(m.y, m.r, ARENA - m.r);
+}
+
+/** Light pushing apart of monsters that share a grid cell, so the swarm reads as a crowd instead of one blob. */
+function separate(run: RunState): void {
+  for (let c = 0; c < CELLS * CELLS; c++) {
+    let a = gridHead[c]!, count = 0;
+    while (a >= 0 && count < 6) {
+      const ma = run.monsters[a]!;
+      let b = gridNext[a]!, inner = 0;
+      while (b >= 0 && inner < 6) {
+        const mb = run.monsters[b]!;
+        const dx = mb.x - ma.x, dy = mb.y - ma.y, reach = ma.r + mb.r;
+        if (dx * dx + dy * dy < reach * reach && !ma.boss && !mb.boss) {
+          const px = dx > 0 ? 8 : dx < 0 ? -8 : (ma.id & 1 ? 8 : -8), py = dy > 0 ? 8 : dy < 0 ? -8 : 0;
+          ma.x -= px; ma.y -= py; mb.x += px; mb.y += py;
+        }
+        b = gridNext[b]!; inner++;
+      }
+      a = gridNext[a]!; count++;
+    }
+  }
+}
+
+function touchHero(run: RunState): void {
+  const enrage = run.tick >= ENRAGE_AT ? 100 + 10 * (1 + idiv(run.tick - ENRAGE_AT, 450)) : 100;
+  near(run.monsters, run.x, run.y, HERO_R + BIGGEST + 16 * SUB, (m) => {
+    if (run.tick < m.touch) return;
+    const dx = m.x - run.x, dy = m.y - run.y, reach = HERO_R + m.r;
+    if (dx * dx + dy * dy > reach * reach) return;
+    m.touch = run.tick + 30;
+    hurtHero(run, m.boss ? idiv(m.dmg * enrage, 100) : m.dmg, m.boss ? run.boss : MONSTERS[m.k]!.id);
+  });
+}
+
+// ---- boss ----
+
+function hazard(run: RunState, k: HazardKind, x: number, y: number, dir: number, speed: number, r: number, dmg: number, life: number, slow = 0, delay = 0): void {
+  if (run.hazards.length >= MAX_HAZARDS) return;
+  const v = idiv(speed * SUB, STEPS_PER_SECOND);
+  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg, life, slow, delay });
+}
+
+function spawnBoss(run: RunState): void {
+  const def = BOSSES.find((b) => b.id === run.boss)!;
+  const m: Monster = {
+    id: run.nextId++, k: -1, x: ARENA >> 1, y: 60 * SUB, vx: 0, vy: 0, hp: def.hp, maxHp: def.hp, dmg: def.dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
+    r: def.radius * SUB, touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: 0, elite: false, boss: true, dead: false, act: 0, actAt: run.tick + 90, tx: 0, ty: 0
+  };
+  run.monsters.push(m);
+  run.bossSpawned = true;
+  run.effects.push({ k: "warn", x: m.x, y: m.y, r: m.r, d: 0, ttl: 45 });
+}
+
+/** act: 0 idle, 1 first attack winding up, 2 second attack winding up, 4 dashing. Attacks alternate every 4 seconds. */
+function bossAct(run: RunState, m: Monster): void {
+  const def = BOSSES.find((b) => b.id === run.boss)!;
+  if (m.act === 4) { if (run.tick >= m.actAt) { m.act = 0; m.vx = 0; m.vy = 0; m.actAt = run.tick + 90; } return; }
+  if (run.tick < m.actAt) return;
+  if (m.act === 0) {
+    m.act = (idiv(run.tick, 120) & 1) + 1;
+    m.tx = run.x; m.ty = run.y;
+    m.actAt = run.tick + 30;
+    run.effects.push({ k: "warn", x: m.act === 1 && def.attacks[0] === "leap" ? m.tx : m.x, y: m.act === 1 && def.attacks[0] === "leap" ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
     return;
   }
-  log.won = true;
-  run.fights.push(log);
-  run.cleared++;
-  run.hp = Math.max(1, hero.hp);
-  if (run.cleared >= ROOMS) { run.phase = "done"; run.won = true; return; }
-  run.hp = Math.min(run.maxHp, run.hp + Math.floor(run.maxHp * (has("second_wind") ? 25 : 10) / 100));
-  run.offers = makeOffers(run);
-  run.phase = "reward";
-}
-
-function makeOffers(run: RunState): Offer[] {
-  const cardCount = run.cleared % 2 === 1 ? 3 : 1;
-  const cards = CARDS.filter((card) => !card.starter && (card.cls === run.hero || card.cls === "any")).map((card) => card.id);
-  const blessings = BLESSINGS.filter((blessing) => !run.blessings.includes(blessing.id)).map((blessing) => blessing.id);
-  const offers: Offer[] = [];
-  for (let i = 0; i < cardCount && cards.length; i++) offers.push({ kind: "card", id: takeRandom(run, cards) });
-  for (let i = 0; i < 3 - cardCount && blessings.length; i++) offers.push({ kind: "blessing", id: takeRandom(run, blessings) });
-  // Every blessing owned: more cards fill the row. Cards first, then blessings, for a steady layout.
-  while (offers.length < 3 && cards.length) offers.push({ kind: "card", id: takeRandom(run, cards) });
-  return [...offers.filter((offer) => offer.kind === "card"), ...offers.filter((offer) => offer.kind === "blessing")];
-}
-
-// ---- words ----
-
-const FX_WORDS: Record<Lang, Record<Fx["k"], (fx: Fx) => string>> = {
-  en: {
-    dmg: (fx) => { const d = fx as Extract<Fx, { k: "dmg" }>; return `Deal ${d.n} damage${d.hits && d.hits > 1 ? ` ${d.hits} times` : ""}${d.opener ? ` (+${d.opener} as the first card of a fight)` : ""}${d.belowHalf ? ` (+${d.belowHalf} if the enemy is below half Health)` : ""}.`; },
-    block: (fx) => `Gain ${(fx as { n: number }).n} Block.`,
-    heal: (fx) => `Heal ${(fx as { n: number }).n}.`,
-    poison: (fx) => `Add ${(fx as { n: number }).n} Poison.`,
-    str: (fx) => `Gain ${(fx as { n: number }).n} Strength.`,
-    weak: (fx) => `Weaken for ${(fx as { n: number }).n} turn${(fx as { n: number }).n > 1 ? "s" : ""}.`,
-    stun: () => "Stun (bosses resist).",
-    self: (fx) => `Lose ${(fx as { n: number }).n} Health.`
-  },
-  fr: {
-    dmg: (fx) => { const d = fx as Extract<Fx, { k: "dmg" }>; return `Inflige ${d.n} dégâts${d.hits && d.hits > 1 ? ` ${d.hits} fois` : ""}${d.opener ? ` (+${d.opener} en première carte du combat)` : ""}${d.belowHalf ? ` (+${d.belowHalf} si l'ennemi est sous la moitié de sa Vie)` : ""}.`; },
-    block: (fx) => `Gagne ${(fx as { n: number }).n} Armure.`,
-    heal: (fx) => `Soigne ${(fx as { n: number }).n}.`,
-    poison: (fx) => `Ajoute ${(fx as { n: number }).n} Poison.`,
-    str: (fx) => `Gagne ${(fx as { n: number }).n} Force.`,
-    weak: (fx) => `Affaiblit pendant ${(fx as { n: number }).n} tour${(fx as { n: number }).n > 1 ? "s" : ""}.`,
-    stun: () => "Étourdit (les boss résistent).",
-    self: (fx) => `Perds ${(fx as { n: number }).n} Vie.`
+  const attack = def.attacks[m.act - 1]!;
+  m.act = 0;
+  m.actAt = run.tick + 120;
+  const fx = { s: run.fx };
+  switch (attack) {
+    case "fire_ring": for (let i = 0; i < 16; i++) hazard(run, "fire", m.x, m.y, i * 4 + (idiv(run.tick, 120) & 3), 150, 10, 14, 120); break;
+    case "whirlpool": for (let i = 0; i < 12; i++) hazard(run, "water", m.x, m.y, (i * 16 + idiv(run.tick, 30)) & 63, 110, 14, 16, 150); break;
+    case "imps": for (let i = 0; i < 6; i++) spawnMonster(run, MONSTER_INDEX.get("cinder_imp")!, m.x + ((COS(i * 10) * 80 * SUB) >> 10), m.y + ((SINE(i * 10) * 80 * SUB) >> 10)); break;
+    case "spiderlings": for (let i = 0; i < 8; i++) spawnMonster(run, MONSTER_INDEX.get("spiderling")!, m.x + ((COS(i * 8) * 60 * SUB) >> 10), m.y + ((SINE(i * 8) * 60 * SUB) >> 10)); break;
+    case "bats": for (let i = 0; i < 10; i++) spawnMonster(run, MONSTER_INDEX.get("bat")!, run.x + ((COS(i * 6 + 3) * 260 * SUB) >> 10), run.y + ((SINE(i * 6 + 3) * 260 * SUB) >> 10)); break;
+    case "webs":
+      for (let i = 0; i < 3; i++) if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "web", x: m.tx + (i - 1) * 90 * SUB, y: m.ty + ((i & 1) * 60 - 30) * SUB, vx: 0, vy: 0, r: 60 * SUB, dmg: 0, life: 240, slow: 50, delay: 0 });
+      break;
+    case "bog":
+      for (let i = 0; i < 4; i++) if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "puddle", x: m.tx + ((COS(i * 16 + 8) * 120 * SUB) >> 10), y: m.ty + ((SINE(i * 16 + 8) * 120 * SUB) >> 10), vx: 0, vy: 0, r: 70 * SUB, dmg: 0, life: 180, slow: 40, delay: 0 });
+      break;
+    case "tide": {
+      const gap = 150 + below(fx, ARENA_UNITS - 300);
+      for (let x = 20; x < ARENA_UNITS; x += 40) if (x < gap - 90 || x > gap + 90) hazard(run, "tide", x * SUB, 20 * SUB, 16, 160, 20, 20, 300);
+      break;
+    }
+    case "leap": {
+      m.x = clamp(m.tx, m.r, ARENA - m.r); m.y = clamp(m.ty, m.r, ARENA - m.r);
+      const dx = run.x - m.x, dy = run.y - m.y, reach = 90 * SUB;
+      if (dx * dx + dy * dy < reach * reach) { hurtHero(run, m.dmg, run.boss); }
+      if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "puddle", x: m.x, y: m.y, vx: 0, vy: 0, r: 70 * SUB, dmg: 0, life: 180, slow: 40, delay: 0 });
+      run.effects.push({ k: "ring", x: m.x, y: m.y, r: reach, d: 0, ttl: 10 });
+      break;
+    }
+    case "dash": {
+      const dx = m.tx - m.x, dy = m.ty - m.y, d = imax(1, isqrt(dx * dx + dy * dy)), v = idiv(450 * SUB, STEPS_PER_SECOND);
+      m.vx = idiv(dx * v, d); m.vy = idiv(dy * v, d);
+      m.act = 4; m.actAt = run.tick + imin(24, imax(4, idiv(d, v) + 4));
+      break;
+    }
   }
-};
+  run.fx = fx.s;
+}
 
-/** A card's rules text in the app language. */
-export function fxText(fx: Fx[], lang: Lang): string {
-  return fx.map((effect) => FX_WORDS[lang][effect.k](effect)).join(" ");
+function moveHazards(run: RunState): void {
+  let slow = 0;
+  for (const h of run.hazards) {
+    h.life--;
+    h.x += h.vx; h.y += h.vy;
+    const dx = h.x - run.x, dy = h.y - run.y, reach = h.r + HERO_R;
+    if (dx * dx + dy * dy > reach * reach) continue;
+    if (h.slow) { slow = imax(slow, h.slow); continue; }
+    hurtHero(run, h.dmg, h.k === "arrow" ? "bone_archer" : h.k === "hex" ? "mire_hag" : run.boss);
+    h.life = 0;
+  }
+  run.hazards = run.hazards.filter((h) => h.life > 0 && h.x > -h.r && h.y > -h.r && h.x < ARENA + h.r && h.y < ARENA + h.r);
+  run.slow = slow;
+}
+
+// ---- hero and shards ----
+
+function moveHero(run: RunState, stick: number): void {
+  run.moving = stick > 0;
+  if (!stick) return;
+  run.face = ((stick - 1) * 4) & 63;
+  let spd = heroSpeed(run);
+  if (run.slow) spd = idiv(spd * (100 - run.slow), 100);
+  const nx = clamp(run.x + ((COS(run.face) * spd) >> 10), HERO_R, ARENA - HERO_R);
+  const ny = clamp(run.y + ((SINE(run.face) * spd) >> 10), HERO_R, ARENA - HERO_R);
+  const clear = (x: number, y: number) => !isBlocked(run, x - HERO_R, y - HERO_R) && !isBlocked(run, x + HERO_R, y - HERO_R) && !isBlocked(run, x - HERO_R, y + HERO_R) && !isBlocked(run, x + HERO_R, y + HERO_R);
+  if (clear(nx, run.y)) run.x = nx;
+  if (clear(run.x, ny)) run.y = ny;
+}
+
+function collectShards(run: RunState): void {
+  const range = pickup(run), r2 = range * range, grab = SHARD_R + HERO_R, pull = idiv(360 * SUB, STEPS_PER_SECOND);
+  for (const s of run.shards) {
+    const dx = run.x - s.x, dy = run.y - s.y, d2 = dx * dx + dy * dy;
+    if (d2 <= grab * grab) { run.xp += s.v; s.v = 0; continue; }
+    if (!s.pull && d2 <= r2) s.pull = true;
+    if (s.pull) { const d = imax(1, isqrt(d2)); s.x += idiv(dx * pull, d); s.y += idiv(dy * pull, d); }
+  }
+  run.shards = run.shards.filter((s) => s.v > 0);
+}
+
+function regenerate(run: RunState): void {
+  const level = passiveLevel(run, "heart_charm");
+  if (!level) return;
+  run.regen += level;
+  if (run.regen >= 120) { run.regen -= 120; heal(run, 1); }
+}
+
+// ---- the step ----
+
+/** Directions on the stick: 0 still, 1-16 one of 16 directions clockwise from east. */
+export const STICK_DIRECTIONS = 16;
+
+/** Advance the run by one step of 1/30 s with the stick at `stick`. Throws when the run is waiting for a level-up choice or over. */
+export function step(run: RunState, stick: number): RunState {
+  if (run.phase !== "play") throw new Error(run.phase === "levelup" ? "Choose a card first." : "The run is over.");
+  if (!Number.isInteger(stick) || stick < 0 || stick > STICK_DIRECTIONS) throw new Error("No such direction.");
+  const moves = run.log.moves;
+  if (moves.length && moves[moves.length - 2] === stick) moves[moves.length - 1]!++;
+  else moves.push(stick, 1);
+
+  moveHero(run, stick);
+  regenerate(run);
+  spawnWaves(run);
+  if (!run.bossSpawned && run.tick >= BOSS_AT) spawnBoss(run);
+  moveMonsters(run);
+  buildGrid(run.monsters);
+  separate(run);
+  fireWeapons(run);
+  moveShots(run);
+  touchHero(run);
+  moveHazards(run);
+  run.monsters = run.monsters.filter((m) => !m.dead);
+  collectShards(run);
+  for (const e of run.effects) e.ttl--;
+  run.effects = run.effects.filter((e) => e.ttl > 0);
+  run.tick++;
+
+  if (run.hp <= 0) { run.alive = false; run.phase = "done"; }
+  else if (run.bossDown) { run.won = true; run.phase = "done"; }
+  else if (run.tick >= END_AT) run.phase = "done";
+  else checkLevel(run);
+  return run;
+}
+
+// ---- score ----
+
+export const secondsOf = (run: Pick<RunState, "tick">): number => idiv(imin(run.tick, END_AT), STEPS_PER_SECOND);
+
+/**
+ * 10 per second survived, 5 per monster, 100 per elite, 3,000 for the boss plus 10 per second left before 6:00 when it fell,
+ * and 1,000 for being alive at the end. A run still going scores what it has so far, without the end bonus.
+ */
+export function scoreOf(run: RunState): number {
+  let score = 10 * secondsOf(run) + 5 * run.kills + 100 * run.elites;
+  if (run.bossDown) score += 3000 + 10 * idiv(END_AT - run.bossTick, STEPS_PER_SECOND);
+  if (run.phase === "done" && run.alive) score += 1000;
+  return score;
+}
+
+/** The weapon that dealt the most damage, for the result screen. */
+export function bestWeapon(run: RunState): WeaponId | null {
+  let best = -1, top = 0;
+  run.dealt.forEach((d, i) => { if (d > top) { top = d; best = i; } });
+  return best >= 0 ? WEAPONS[best]!.id : null;
+}
+
+// ---- the log ----
+
+const HERO_CODE: Record<HeroId, string> = { warrior: "w", mage: "m", rogue: "r" };
+const HERO_OF_CODE: Record<string, HeroId> = { w: "warrior", m: "mage", r: "rogue" };
+
+/** "2.<hero>.<moves>.<picks>.<rerolls>": moves as a direction letter (A still, B-Q) and a base-36 step count, picks as digits. */
+export function encodeLog(log: RunLog): string {
+  let moves = "";
+  for (let i = 0; i < log.moves.length; i += 2) moves += String.fromCharCode(65 + log.moves[i]!) + log.moves[i + 1]!.toString(36);
+  return `${ENGINE_VERSION}.${HERO_CODE[log.hero]}.${moves}.${log.picks.join("")}.${log.rerolls.join(",")}`;
+}
+
+const LOG_SHAPE = /^2\.([wmr])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
+
+/** The log of an encoded string, or null when it is not a well-formed version 2 log. */
+export function decodeLog(text: unknown): RunLog | null {
+  if (typeof text !== "string" || text.length > MAX_LOG_BYTES) return null;
+  const match = LOG_SHAPE.exec(text);
+  if (!match) return null;
+  const moves: number[] = [];
+  const pairs = /([A-Q])([0-9a-z]{1,4})/g;
+  for (let m = pairs.exec(match[2]!); m; m = pairs.exec(match[2]!)) {
+    const count = parseInt(m[2]!, 36);
+    if (!(count > 0) || count > END_AT) return null;
+    moves.push(m[1]!.charCodeAt(0) - 65, count);
+  }
+  return { hero: HERO_OF_CODE[match[1]!]!, moves, picks: match[3]!.split("").map(Number), rerolls: match[4] ? [Number(match[4])] : [] };
+}
+
+/** Step count of a log. */
+export const stepsOf = (log: RunLog): number => { let n = 0; for (let i = 1; i < log.moves.length; i += 2) n += log.moves[i]!; return n; };
+
+/**
+ * Replay a log from the day's seed: the bot's only way to a score. Null when the log is not a run this engine can play
+ * (a move after the end or during a level-up without a pick, a pick that does not exist, a reroll out of place, or picks left over).
+ */
+export function replay(seed: number, log: RunLog): RunState | null {
+  if (!heroDef(log.hero) || stepsOf(log) > END_AT || log.rerolls.length > 1) return null;
+  const run = createRun(seed, log.hero);
+  let pick = 0;
+  const choosePending = (): boolean => {
+    while (run.phase === "levelup") {
+      if (pick >= log.picks.length) return false;
+      if (log.rerolls.length && log.rerolls[0] === pick && !run.rerolled) reroll(run);
+      try { choose(run, log.picks[pick++]!); } catch { return false; }
+    }
+    return true;
+  };
+  try {
+    for (let i = 0; i < log.moves.length; i += 2) {
+      const stick = log.moves[i]!, count = log.moves[i + 1]!;
+      if (stick < 0 || stick > STICK_DIRECTIONS || !(count > 0)) return null;
+      for (let n = 0; n < count; n++) {
+        if (!choosePending()) return null;
+        if (run.phase !== "play") return null;
+        step(run, stick);
+      }
+    }
+    // a log may end on a level-up with its pick (or without one: a checkpoint taken while the cards are shown)
+    while (run.phase === "levelup" && pick < log.picks.length) {
+      if (log.rerolls.length && log.rerolls[0] === pick && !run.rerolled) reroll(run);
+      choose(run, log.picks[pick++]!);
+    }
+  } catch { return null; }
+  if (pick !== log.picks.length) return null;
+  if (log.rerolls.length && run.log.rerolls[0] !== log.rerolls[0]) return null;
+  return run;
+}
+
+// ---- for the renderer ----
+
+export interface Sprite { k: string; x: number; y: number; r: number; d: number; hp?: number | undefined }
+
+/** Everything to draw this step, in sub-units, in drawing order (ground, shards, monsters, hero, shots, hazards). */
+export function sprites(run: RunState): Sprite[] {
+  const out: Sprite[] = [];
+  for (const h of run.hazards) if (h.slow) out.push({ k: `hz:${h.k}`, x: h.x, y: h.y, r: h.r, d: 0 });
+  for (const s of run.shots) if (s.ground) out.push({ k: `shot:${WEAPONS[s.w]!.id}`, x: s.x, y: s.y, r: s.r, d: 0 });
+  for (const s of run.shards) out.push({ k: s.v >= 20 ? "shard:large" : s.v >= 2 ? "shard:medium" : "shard:small", x: s.x, y: s.y, r: SHARD_R >> 1, d: 0 });
+  for (const m of run.monsters) out.push({ k: m.boss ? `boss:${run.boss}` : `m:${MONSTERS[m.k]!.id}`, x: m.x, y: m.y, r: m.r, d: dirOf(m.vx, m.vy), hp: m.boss || m.elite ? idiv(100 * m.hp, m.maxHp) : undefined });
+  out.push({ k: `hero:${run.hero}`, x: run.x, y: run.y, r: HERO_R, d: run.face });
+  for (const s of run.shots) if (!s.ground) out.push({ k: `shot:${WEAPONS[s.w]!.id}`, x: s.x, y: s.y, r: s.r, d: dirOf(s.vx, s.vy) });
+  for (const h of run.hazards) if (!h.slow) out.push({ k: `hz:${h.k}`, x: h.x, y: h.y, r: h.r, d: dirOf(h.vx, h.vy) });
+  return out;
 }

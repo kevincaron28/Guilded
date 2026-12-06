@@ -55,28 +55,6 @@ const minorNewer = (a, b) => {
   return !!left && !!right && (left[0] > right[0] || left[0] === right[0] && left[1] > right[1]);
 };
 
-const ADDON_PAGE = "https://www.curseforge.com/wow/addons/guilded";
-/**
- * Where "Get the addon" goes: the Forever zip of this very release (the addon and the companion
- * share one version), served by the website, or the CurseForge page for any other edition or an
- * unreadable version. The website keeps only the newest release's zips: when it does not have
- * this one, the companion opens addonDownloadMirror (GitHub) instead (main.cjs open-addon-download).
- * @param {string | null | undefined} edition @param {string | null | undefined} version
- */
-export function addonDownloadUrl(edition, version) {
-  const parts = versionParts(version);
-  if (edition !== "forever" || !parts) return ADDON_PAGE;
-  return `https://guilded.kcaron.top/downloads/Guilded-v${parts.join(".")}-forever.zip`;
-}
-
-/** The same zip on the GitHub release, or the CurseForge page. Deliberate second source: only used when the website lacks this exact version. */
-export function addonDownloadMirror(edition, version) {
-  const parts = versionParts(version);
-  if (edition !== "forever" || !parts) return ADDON_PAGE;
-  const tag = parts.join(".");
-  return `https://github.com/kevincaron28/Guilded/releases/download/v${tag}/Guilded-v${tag}-forever.zip`;
-}
-
 /** True when Windows' task list (tasklist /FO CSV /NH) shows a World of Warcraft game client. */
 export function wowRunningFrom(tasklist) {
   for (const line of String(tasklist ?? "").split(/\r?\n/)) {

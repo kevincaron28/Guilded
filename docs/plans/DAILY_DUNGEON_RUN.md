@@ -238,7 +238,8 @@ This section is the hand-over: a new agent can continue from this doc alone. Sta
 | #1470 | The week's winner on the weekly report card and text (`dailyRunWeekWinner`, Tuesday's to Monday's Dungeon day) | Merged. Works unchanged with version 2. |
 | #1471 | This doc, version 2 | Merged. |
 | #1473 | Play tab: Guild, Stats, Play, News, Me; Alerts moved into Me > Notifications; Play shows a "coming in the next app update" card (`mobile/src/play/PlayTab.tsx`) | Merged. |
-| (this PR) | Engine version 2 (`daily-run-engine.ts` and its phone copy), the v2 sim and section 5b; `POST /api/v1/me/daily-run` answers `409 version` until bot v2 | Open. |
+| #1478 | Engine version 2 (`daily-run-engine.ts` and its phone copy), the v2 sim and section 5b; `POST /api/v1/me/daily-run` answers `409 version` until bot v2 | Open. |
+| (this PR) | Bot version 2: migration `20270410090000_daily_run_log` (`log TEXT`), `POST` takes `{ guild, day, engineVersion: 2, hero, log?, final? }` with the prefix rule (`extendsLog`) and a replay, `GET` adds `me.log`, `seconds`, `kills`, abandoned runs scored by the hourly job (`scoreAbandonedDailyRuns`) | Open. Not deployed: deploy after 9 December and time a replay on the A1 server. |
 
 Version 1 files now in `main`, all to be **replaced** (not kept beside version 2):
 - `src/services/daily-run-engine.ts` and its byte-identical copy `mobile/src/play/engine.ts`;
@@ -265,7 +266,7 @@ Version 1 files now in `main`, all to be **replaced** (not kept beside version 2
      - survival time and boss kill rate per hero;
      - the replay time per run.
    - Tune the numbers until the targets of section 4 hold, and write the results into a new section 5b.
-3. **Bot version 2.**
+3. **Bot version 2.** Done in code (see 8a); deploy and the A1 replay timing are part of step 5.
    - Hand-written migration adding `log TEXT` to `DailyDungeonRun`.
    - `POST` takes `{ guild, day, engineVersion: 2, hero, log?, final? }`. It checks: the size (at most 64 KB), the prefix rule on
      the decoded log, and replays. Version 1 bodies get `409 version`.

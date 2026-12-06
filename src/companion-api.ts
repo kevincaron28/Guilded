@@ -34,6 +34,7 @@ import { albumFor } from "./services/companion-album.js";
 import { makeMainFor, mePromotionFor, meCharactersFor, unlinkFor } from "./services/me-api.js";
 import { mySignupsFor, signUpFor } from "./services/mobile-raid-signup.js";
 import { raidRecapFor } from "./services/mobile-raid-recap.js";
+import { dailyRunFor, submitDailyRun } from "./services/daily-run.js";
 import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
@@ -780,7 +781,10 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isMeCraftCancel = request.method === "POST" && url.pathname === "/api/v1/me/craft-request/cancel";
       // Phone app: whether the signed-in member is a supporter, so the app shows them no ad (docs/plans/SUPPORTER_REMOVES_ADS.md).
       const isMeSupporter = request.method === "GET" && url.pathname === "/api/v1/me/supporter";
-      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter;
+      // Phone app: the Daily Dungeon Run (today's seed, my run, streak and the guild's boards; a run's picks), docs/plans/DAILY_DUNGEON_RUN.md.
+      const isMeDailyRun = request.method === "GET" && url.pathname === "/api/v1/me/daily-run";
+      const isMeDailyRunSubmit = request.method === "POST" && url.pathname === "/api/v1/me/daily-run";
+      const isMeApi = isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1181,6 +1185,17 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           return;
         }
         if (isMeSupporter) { privateJson(response, await supporterStatusFor(prismaSupporterStore(prisma), discordUserId, new Date())); return; }
+        if (isMeDailyRun) { privateJson(response, await dailyRunFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeDailyRunSubmit) {
+          if (!allowCompanionRevocation(`daily-run:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
+          const body = await readBody(request).catch(() => null) as Record<string, unknown> | null;
+          if (!body || typeof body !== "object") { json(response, 400, { error: "A JSON body is required." }); return; }
+          const outcome = await submitDailyRun(prisma, discordUserId, body, (id) => hostedPilot.allows(id));
+          if (outcome.status === "ok") { privateJson(response, outcome.answer); return; }
+          const code = { invalid: 400, gone: 404, version: 409, closed: 409, conflict: 409 }[outcome.status];
+          json(response, code, { error: outcome.message, reason: outcome.status });
+          return;
+        }
         if (isMeGuildFeed) { privateJson(response, await guildFeedFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
         if (isMeSignup) {
           if (!allowCompanionRevocation(`raid-signup:${discordUserId}`)) { json(response, 429, { error: "Too many changes. Wait a minute and try again." }); return; }

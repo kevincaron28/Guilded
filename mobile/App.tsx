@@ -152,7 +152,7 @@ function GuildedApp() {
         {!guild.ready ? <ActivityIndicator color={colors.gold} style={{ marginTop: 32 }} />
           : tab === "guild" ? <GuildTab guild={guild} defaultOrigin={WEB_ORIGIN} focus={guildPart} />
           : tab === "stats" ? <StatsTab origin={WEB_ORIGIN} lang={lang} />
-          : tab === "play" ? <PlayTab lang={lang} />
+          : tab === "play" ? <PlayTab lang={lang} guild={guild} />
           : tab === "me" ? <MeTab guild={guild} onSignIn={() => setChosen("guild")} notifications={notifications} />
           : <NewsScreen origin={WEB_ORIGIN} lang={lang} />}
       </View>

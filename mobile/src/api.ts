@@ -12,6 +12,11 @@ export class ApiError extends Error {
   }
 }
 
+/** A refused Daily Dungeon Run submission: reason is the bot's (invalid, gone, version, closed, conflict) or "error". */
+export class DailyRunRefused extends ApiError {
+  constructor(message: string, status: number, readonly reason: string) { super(message, status); }
+}
+
 /** The raid's sign-up deadline has passed (the server's 409 with `closed`). */
 export class SignupClosedError extends ApiError {
   constructor(readonly closesAt: string | null) { super("Signups are closed for this raid.", 409); }
@@ -705,6 +710,22 @@ export class GuildedClient {
     if (status === 404 || status === 405) throw new ApiError("This Guilded address does not publish the guild activity yet.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "The guild activity could not be loaded."), status);
     return body;
+  }
+
+  /** The Daily Dungeon Run (src/play/daily.ts parses it): today's seed, my run, the streak and the guild boards. */
+  async dailyRun(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/daily-run?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 404 || status === 405) throw new ApiError("This Guilded address does not run the Daily Dungeon Run yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "Today's run could not be loaded."), status);
+    return body;
+  }
+
+  /** Start, checkpoint or finish today's run. The answer is the same shape as dailyRun's; a refusal carries its reason. */
+  async submitDailyRun(payload: { guild: string; day: string; engineVersion: number; hero: string; log?: string; final?: boolean }): Promise<unknown> {
+    const { status, body } = await this.call("/api/v1/me/daily-run", { method: "POST", body: payload });
+    if (status === 200) return body;
+    const reason = str(record(body)?.reason) ?? (status === 404 || status === 405 ? "gone" : "error");
+    throw new DailyRunRefused(messageOf(body, "Today's run could not be saved."), status, reason);
   }
 
   /** What I still need to be promoted, per server. */

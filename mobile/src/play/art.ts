@@ -1,0 +1,19 @@
+// Card icons and portraits made by mobile/scripts/gen-play-art.mjs (original art, drawn in code).
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
+export const ICONS: Record<string, number> = {
+  cleave: require("../../assets/play/icons/cleave.png"), ember_bolt: require("../../assets/play/icons/ember_bolt.png"),
+  knives: require("../../assets/play/icons/knives.png"), frost_orbit: require("../../assets/play/icons/frost_orbit.png"),
+  lantern: require("../../assets/play/icons/lantern.png"), chain_spark: require("../../assets/play/icons/chain_spark.png"),
+  bone_spear: require("../../assets/play/icons/bone_spear.png"), caltrops: require("../../assets/play/icons/caltrops.png"),
+  whetstone: require("../../assets/play/icons/whetstone.png"), hourglass: require("../../assets/play/icons/hourglass.png"),
+  swift_boots: require("../../assets/play/icons/swift_boots.png"), heart_charm: require("../../assets/play/icons/heart_charm.png"),
+  iron_skin: require("../../assets/play/icons/iron_skin.png"), lodestone: require("../../assets/play/icons/lodestone.png"),
+  grave_dust: require("../../assets/play/icons/grave_dust.png"), lucky_coin: require("../../assets/play/icons/lucky_coin.png")
+};
+export const PORTRAITS: Record<string, number> = {
+  warrior: require("../../assets/play/portraits/warrior.png"), mage: require("../../assets/play/portraits/mage.png"),
+  rogue: require("../../assets/play/portraits/rogue.png"), ember_abbot: require("../../assets/play/portraits/ember_abbot.png"),
+  mother_ysolde: require("../../assets/play/portraits/mother_ysolde.png"), drowned_warden: require("../../assets/play/portraits/drowned_warden.png"),
+  old_grimjaw: require("../../assets/play/portraits/old_grimjaw.png"), countess_vael: require("../../assets/play/portraits/countess_vael.png")
+};
+/* eslint-enable @typescript-eslint/no-require-imports */

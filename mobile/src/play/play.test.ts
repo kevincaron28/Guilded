@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
+
+import { ENGINE_VERSION, dailySeed, decodeLog, replay, STICK_DIRECTIONS } from "./engine";
+import { doorState, parseDaily } from "./daily";
+import { snapshot, eventsOf } from "./events";
+import { parseSavedRun } from "./save";
+import { CHECKPOINT_STEPS, STEP_MS, Session } from "./session";
+import { DEAD_ZONE, STICK_RADIUS, directionOf, idleStick, moveStick, pressStick, stickOf } from "./stick";
+
+describe("the floating stick", () => {
+  it("gives 0 inside the dead zone and 16 directions clockwise from east", () => {
+    expect(STICK_DIRECTIONS).toBe(16);
+    expect(stickOf(DEAD_ZONE - 1, 0)).toBe(0);
+    expect(stickOf(NaN, 3)).toBe(0);
+    expect(stickOf(40, 0)).toBe(1); // east
+    expect(stickOf(0, 40)).toBe(5); // south (screen y grows down)
+    expect(stickOf(-40, 0)).toBe(9); // west
+    expect(stickOf(0, -40)).toBe(13); // north
+    expect(stickOf(40, 40)).toBe(3); // south-east
+  });
+
+  it("drags the base along on a long swipe and reads idle when not pressed", () => {
+    expect(directionOf(idleStick())).toBe(0);
+    const pressed = pressStick(100, 100);
+    expect(directionOf(pressed)).toBe(0);
+    const far = moveStick(pressed, 300, 100);
+    expect(far.baseX).toBeCloseTo(300 - STICK_RADIUS);
+    expect(far.baseY).toBe(100);
+    expect(directionOf(far)).toBe(1);
+    expect(moveStick(idleStick(), 10, 10).active).toBe(false);
+  });
+});
+
+describe("a session on the phone", () => {
+  it("turns real time into engine steps, never more than 4 per frame, and checkpoints every 30 seconds", () => {
+    const session = new Session({ mode: "practice", seed: 1234, day: null, hero: "warrior" });
+    expect(session.advance(STEP_MS * 2.5, 1).steps).toBe(2);
+    expect(session.alpha).toBeGreaterThan(0.4);
+    expect(session.advance(10_000, 1).steps).toBeLessThanOrEqual(4);
+    let checkpoint = false;
+    let guard = 0;
+    while (!checkpoint && guard++ < CHECKPOINT_STEPS * 2) {
+      if (session.run.phase === "levelup") session.choose(0);
+      checkpoint = session.advance(STEP_MS, (guard % 16) + 1).checkpoint;
+    }
+    expect(checkpoint).toBe(true);
+  });
+
+  it("resumes from its own log at the same place", () => {
+    const seed = dailySeed("2026-12-06");
+    const first = new Session({ mode: "daily", seed, day: "2026-12-06", hero: "rogue" });
+    for (let i = 0; i < 600; i++) {
+      if (first.run.phase === "levelup") first.choose(1);
+      first.advance(STEP_MS, (i >> 4) % 17);
+    }
+    const resumed = new Session({ mode: "daily", seed, day: "2026-12-06", hero: "rogue", log: first.log });
+    expect(resumed.run.tick).toBe(first.run.tick);
+    expect(resumed.run.x).toBe(first.run.x);
+    expect(resumed.run.kills).toBe(first.run.kills);
+    expect(() => new Session({ mode: "daily", seed, day: "2026-12-06", hero: "mage", log: first.log })).toThrow();
+  });
+
+  it("reports kills, shards and level-ups as step events", () => {
+    const session = new Session({ mode: "practice", seed: 99, day: null, hero: "mage" });
+    const kinds = new Set<string>();
+    for (let i = 0; i < 30 * 60 && session.run.phase !== "done"; i++) {
+      if (session.run.phase === "levelup") session.choose(0);
+      for (const e of session.advance(STEP_MS, ((i / 45) | 0) % 16 + 1).events) kinds.add(e.k);
+    }
+    expect(kinds.has("kill")).toBe(true);
+    expect(kinds.has("hit")).toBe(true);
+    expect(kinds.has("levelup")).toBe(true);
+    const before = snapshot(session.run);
+    expect(eventsOf(before, session.run)).toEqual([]);
+  });
+});
+
+describe("the daily door", () => {
+  const body = (extra: Record<string, unknown> = {}) => ({
+    enabled: true, member: true, day: "2026-12-06", seed: dailySeed("2026-12-06"), engineVersion: ENGINE_VERSION, nextDayAt: "2026-12-07T10:00:00.000Z",
+    me: null, streak: { current: 2, best: 5 }, board: [{ name: "Aria", score: 900, won: true, hero: "mage", me: false, seconds: 360, kills: 410 }, null], week: [], ...extra
+  });
+
+  it("reads the bot's answer defensively", () => {
+    expect(parseDaily(null)).toBeNull();
+    expect(parseDaily({ day: "bad", seed: 1 })).toBeNull();
+    const view = parseDaily(body())!;
+    expect(view.board).toHaveLength(1);
+    expect(view.streak).toEqual({ current: 2, best: 5 });
+  });
+
+  it("offers practice, start, resume or done", () => {
+    expect(doorState(null, null)).toEqual({ kind: "practice", why: "offline" });
+    expect(doorState(parseDaily(body({ member: false })), null)).toEqual({ kind: "practice", why: "notMember" });
+    expect(doorState(parseDaily(body({ engineVersion: 1 })), null)).toEqual({ kind: "practice", why: "version" });
+    expect(doorState(parseDaily(body()), null)).toEqual({ kind: "start" });
+    const mine = { day: "2026-12-06", finished: true, won: false, hero: "mage", score: 300, log: null, seconds: 200, kills: 90 };
+    expect(doorState(parseDaily(body({ me: mine })), null).kind).toBe("done");
+
+    const session = new Session({ mode: "daily", seed: dailySeed("2026-12-06"), day: "2026-12-06", hero: "warrior" });
+    for (let i = 0; i < 200; i++) session.advance(STEP_MS, 3);
+    const longer = session.log;
+    expect(replay(dailySeed("2026-12-06"), decodeLog(longer)!)).not.toBeNull();
+    // the phone's copy is ahead of the bot's checkpoint: the phone's copy wins
+    const server = { ...mine, finished: false, hero: "warrior", log: "2.w.." };
+    expect(doorState(parseDaily(body({ me: server })), { day: "2026-12-06", log: longer, hero: "warrior" })).toEqual({ kind: "resume", day: "2026-12-06", log: longer, hero: "warrior" });
+    // another day's local copy is ignored
+    expect(doorState(parseDaily(body()), { day: "2026-12-05", log: longer, hero: "warrior" })).toEqual({ kind: "start" });
+  });
+});
+
+describe("the saved run", () => {
+  it("keeps a well-formed copy and drops anything else", () => {
+    const row = { mode: "daily", guild: "1", day: "2026-12-06", seed: 5, hero: "mage", log: "2.m..", savedAt: 1 };
+    expect(parseSavedRun(JSON.stringify(row))).toEqual(row);
+    expect(parseSavedRun(JSON.stringify({ ...row, mode: "ranked" }))).toBeNull();
+    expect(parseSavedRun("{not json")).toBeNull();
+    expect(parseSavedRun(null)).toBeNull();
+  });
+});

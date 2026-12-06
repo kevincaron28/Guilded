@@ -220,6 +220,8 @@ version 0.8.0 (see "Phone app" below).
   personal information on guildedwow.com and kcaron.top is **Kevin Caron**; reach them through the private
   request route described under Contact below.
 
+**Daily Dungeon Run (phone app, from version 0.10.0).** When you play your guild's daily run, the app sends the bot your hero, the run's move-and-pick log (the direction of your stick and the cards you chose, no location or device data) every 30 seconds and at the end, so the bot can replay it and score it. Your server's board and the weekly report then show your name (your main character's), score, time, kills and whether you beat the boss. The run is kept with your other guild records and removed by Delete my data. Practice runs and the sound setting stay on the phone and are never sent.
+
 **Phone app (Android, from version 0.8.0).** One Google AdMob banner appears at the bottom of the Stats and News tabs
 and of the Guild tab once a guild is open, from the second time you open the app. There is none on the walkthrough,
 sign-in or pairing, the Me tab (notifications, settings, this policy, Delete my data, Report a problem) or the Play tab.
@@ -514,6 +516,8 @@ mobile » plus bas).
 - **Loi 25 du Québec et LPRPDE :** la publicité personnalisée repose sur votre consentement. La personne responsable
   de la protection des renseignements personnels sur guildedwow.com et kcaron.top est **Kevin Caron**; joignez-la par
   la voie de demande privée décrite sous Contact ci-dessous.
+
+**Donjon du jour (appli mobile, à partir de la version 0.10.0).** Quand vous jouez le donjon du jour de votre guilde, l'appli envoie au bot votre héros et le journal de la partie (la direction de votre joystick et les cartes choisies, sans position ni donnée de l'appareil) toutes les 30 secondes et à la fin, pour que le bot la rejoue et la note. Le classement de votre serveur et le rapport de la semaine montrent ensuite votre nom (celui de votre personnage principal), votre score, votre temps, vos victimes et si vous avez vaincu le boss. La partie est gardée avec vos autres données de guilde et effacée par Supprimer mes données. Les parties d'entraînement et le réglage du son restent sur le téléphone et ne sont jamais envoyés.
 
 **Application mobile (Android, à partir de la version 0.8.0).** Une bannière Google AdMob paraît au bas des onglets
 Stats et Nouvelles, et de l'onglet Guilde quand une guilde est ouverte, à partir de la deuxième ouverture de l'appli.

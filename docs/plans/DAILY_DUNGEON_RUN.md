@@ -238,8 +238,9 @@ This section is the hand-over: a new agent can continue from this doc alone. Sta
 | #1470 | The week's winner on the weekly report card and text (`dailyRunWeekWinner`, Tuesday's to Monday's Dungeon day) | Merged. Works unchanged with version 2. |
 | #1471 | This doc, version 2 | Merged. |
 | #1473 | Play tab: Guild, Stats, Play, News, Me; Alerts moved into Me > Notifications; Play shows a "coming in the next app update" card (`mobile/src/play/PlayTab.tsx`) | Merged. |
-| #1478 | Engine version 2 (`daily-run-engine.ts` and its phone copy), the v2 sim and section 5b; `POST /api/v1/me/daily-run` answers `409 version` until bot v2 | Open. |
-| (this PR) | Bot version 2: migration `20270410090000_daily_run_log` (`log TEXT`), `POST` takes `{ guild, day, engineVersion: 2, hero, log?, final? }` with the prefix rule (`extendsLog`) and a replay, `GET` adds `me.log`, `seconds`, `kills`, abandoned runs scored by the hourly job (`scoreAbandonedDailyRuns`) | Open. Not deployed: deploy after 9 December and time a replay on the A1 server. |
+| #1478 | Engine version 2 (`daily-run-engine.ts` and its phone copy), the v2 sim and section 5b, and bot version 2 (below) | Merged and deployed 6 December 2026 (owner's "merge and update everything so we are live"; bot live on 777d5d8a). |
+| (phone PR) | Phone game, step 4: Skia renderer (`render.ts`, `fx.ts`), original atlas and sounds (`gen-play-art.mjs`, `gen-play-sfx.mjs`), floating stick, session loop, checkpoints and resume (`session.ts`, `save.ts`, `daily.ts`), level-up cards, result screen, Play tab door, privacy text; phone 0.10.0 | Open. Needs a store build (new native libraries). |
+| (in #1478) | Bot version 2: migration `20270410090000_daily_run_log` (`log TEXT`), `POST` takes `{ guild, day, engineVersion: 2, hero, log?, final? }` with the prefix rule (`extendsLog`) and a replay, `GET` adds `me.log`, `seconds`, `kills`, abandoned runs scored by the hourly job (`scoreAbandonedDailyRuns`) | Open. Not deployed: deploy after 9 December and time a replay on the A1 server. |
 
 Version 1 files now in `main`, all to be **replaced** (not kept beside version 2):
 - `src/services/daily-run-engine.ts` and its byte-identical copy `mobile/src/play/engine.ts`;
@@ -274,7 +275,8 @@ Version 1 files now in `main`, all to be **replaced** (not kept beside version 2
    - Score abandoned runs in the existing hourly job.
    - Keep `DAILY_RUN=off`. Measure the replay time on the A1 server before turning it on; move to a worker thread if it is over
      150 ms.
-4. **Phone game.**
+4. **Phone game.** Done in code (see 8a); the store build is part of step 5. Preview it on the web: `CI=1 npx expo start --web` in
+   `mobile/` after copying `node_modules/canvaskit-wasm/bin/full/canvaskit.wasm` to `mobile/public/` (gitignored).
    - Native libraries: `npx expo install @shopify/react-native-skia react-native-reanimated expo-audio`. Check that they match
      Expo SDK 58 and React Native 0.88; this needs a **new store build**.
    - Asset scripts:
@@ -293,7 +295,7 @@ Version 1 files now in `main`, all to be **replaced** (not kept beside version 2
    - Update `docs/PRIVACY.md`: the daily log and score go to the bot and are shown to the guild; practice stays on the phone. Then
      run `node mobile/scripts/gen-privacy.mjs`.
 5. **Release.**
-   - Bot: deploy no earlier than 10 December (raid night is 9 December).
+   - Bot: done 6 December 2026 (owner overrode the 10 December hold). `DAILY_RUN` is on unless set to `off`; still time a replay on the A1 server.
    - Worker: redeploy `worker/index.mjs` if that has not happened since #1466, which added the `/api/v1/me/daily-run`
      allow-list.
    - Phone: a store build of the app, which bumps the phone version only, not the product version.

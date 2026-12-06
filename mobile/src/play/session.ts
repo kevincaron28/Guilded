@@ -1,0 +1,84 @@
+// One run on the phone: the engine at 30 steps a second behind a time accumulator, the positions of the step before (so the
+// picture can be drawn between two steps at 60 frames a second or more), the step events and when to save a checkpoint.
+import {
+  STEPS_PER_SECOND, choose, createRun, decodeLog, encodeLog, replay, reroll, step, type HeroId, type RunState
+} from "./engine";
+import { eventsOf, snapshot, type StepEvent } from "./events";
+
+export type Mode = "daily" | "practice";
+export const STEP_MS = 1000 / STEPS_PER_SECOND;
+/** Steps between two checkpoints: every 30 seconds of play. */
+export const CHECKPOINT_STEPS = 30 * STEPS_PER_SECOND;
+/** At most this many steps per frame: a long stall (a phone call, a slow frame) never fast-forwards the fight. */
+const MAX_CATCH_UP = 4;
+
+export interface SessionInit { mode: Mode; seed: number; day: string | null; hero: HeroId; log?: string | null }
+
+export interface Advance { steps: number; events: StepEvent[]; checkpoint: boolean }
+
+export class Session {
+  readonly mode: Mode;
+  readonly seed: number;
+  readonly day: string | null;
+  run: RunState;
+  /** Real milliseconds not yet turned into steps. */
+  private acc = 0;
+  /** Where the hero and each monster stood before the last step. */
+  prevX: number; prevY: number;
+  prevMonsters = new Map<number, number[]>();
+  private savedTick: number;
+
+  constructor(init: SessionInit) {
+    this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
+    if (init.log) {
+      const log = decodeLog(init.log);
+      const run = log && log.hero === init.hero ? replay(this.seed, log) : null;
+      if (!run) throw new Error("That saved run can no longer be played.");
+      this.run = run;
+    } else this.run = createRun(this.seed, init.hero);
+    this.prevX = this.run.x; this.prevY = this.run.y;
+    this.savedTick = this.run.tick;
+  }
+
+  get playing(): boolean { return this.run.phase === "play"; }
+
+  /** Run the steps that `ms` real milliseconds hold with the stick at `stick` (0-16). */
+  advance(ms: number, stick: number): Advance {
+    const out: Advance = { steps: 0, events: [], checkpoint: false };
+    if (this.run.phase !== "play") { this.acc = 0; return out; }
+    this.acc = Math.min(this.acc + Math.max(0, ms), STEP_MS * MAX_CATCH_UP);
+    while (this.acc >= STEP_MS && this.run.phase === "play") {
+      this.acc -= STEP_MS;
+      this.remember();
+      const before = snapshot(this.run);
+      step(this.run, stick);
+      out.steps++;
+      for (const e of eventsOf(before, this.run)) out.events.push(e);
+      if (this.run.tick - this.savedTick >= CHECKPOINT_STEPS || this.run.phase !== "play") out.checkpoint = true;
+    }
+    if (this.run.phase !== "play") this.acc = 0;
+    return out;
+  }
+
+  /** 0 to 1: how far the picture is between the step before and the current one. */
+  get alpha(): number { return this.run.phase === "play" ? Math.min(1, this.acc / STEP_MS) : 1; }
+
+  /** The run was saved here: the next checkpoint is 30 seconds of play away. */
+  saved(): void { this.savedTick = this.run.tick; }
+
+  choose(index: number): void { choose(this.run, index); this.prevX = this.run.x; this.prevY = this.run.y; this.prevMonsters.clear(); }
+
+  reroll(): void { reroll(this.run); }
+
+  get log(): string { return encodeLog(this.run.log); }
+
+  private remember(): void {
+    this.prevX = this.run.x; this.prevY = this.run.y;
+    const map = this.prevMonsters;
+    map.clear();
+    for (const m of this.run.monsters) map.set(m.id, [m.x, m.y]);
+  }
+}
+
+/** A random practice seed (practice never reaches the bot). */
+export const practiceSeed = (): number => (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;

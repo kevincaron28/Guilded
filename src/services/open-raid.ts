@@ -3,6 +3,9 @@ import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { cleanCharacterName } from "./character-display.js";
 import { openSpots } from "./signup-embed.js";
+import { weekStart } from "./dungeon-rules.js";
+import { recordCommunityPoint } from "./community-badges.js";
+import { retryTransientTransaction, SHORT_TRANSACTION } from "./transaction-retry.js";
 
 // Open raids (December 2026, Kevin: "raids that have no core but we want members to still be able to raid and sign up").
 //
@@ -27,7 +30,14 @@ export function lootLabel(lang: Lang, method: string | null | undefined): string
 }
 
 /** Community points for showing up to a guild raid, and the leader's bonus on top (only when the leader showed up too). */
-export const OPEN_RAID_POINTS = { present: 10, leaderBonus: 10 } as const;
+export const OPEN_RAID_POINTS = { present: 15, leaderBonus: 15 } as const;
+// Anti-farming guards (coordinator review, 7 Dec 2026: "open a raid, mark friends present, end it at once"):
+/** A raid gives no points unless it ran at least this long (started to ended). */
+export const RAID_POINTS_MIN_MINUTES = 60;
+/** Raid points (attendance and leader bonus together) one member can earn per raid week (Tuesday 15:00 UTC reset). */
+export const RAID_POINTS_WEEK_CAP = 45;
+/** A raid gives no points (and no leader bonus) unless at least this many members showed up. */
+export const RAID_POINTS_MIN_PRESENT = 5;
 /** How many planned open raids one member may have posted at a time (Raid Leaders and officers have no limit). */
 export const OPEN_RAIDS_PER_MEMBER = 2;
 /** The leader's pre-raid message goes out this long before the start. */
@@ -151,7 +161,9 @@ export interface RaidPointsInput {
   raidId: string;
   title: string;
   leaderMemberId: string | null;
-  attendance: { memberId: string; status: string }[];
+  /** Open (member-run) raids count only verified attendance: voice records and the addon's kill roster, never hand-typed ones. */
+  verifiedOnly?: boolean;
+  attendance: { memberId: string; status: string; notes?: string | null }[];
   signups: { memberId: string; status: string; characterName: string | null }[];
   /** Guild member names (lowercase) in the raid group at each boss kill made while the raid ran. */
   killRosters: string[][];
@@ -160,7 +172,8 @@ export interface RaidPointsInput {
 
 /** Who gets raid points: { userId (Discord), amount, reference, reason }. Pure, so it can be tested without a database. */
 export function raidPointAwards(input: RaidPointsInput): { userId: string; amount: number; reference: string; reason: string }[] {
-  const present = new Set(input.attendance.filter(row => SHOWED_UP.has(row.status)).map(row => row.memberId));
+  const counted = (row: { notes?: string | null }) => !input.verifiedOnly || (row.notes ?? "").startsWith("voice:");
+  const present = new Set(input.attendance.filter(row => SHOWED_UP.has(row.status) && counted(row)).map(row => row.memberId));
   // An explicit Absent wins over a kill roster (an officer's correction).
   const absent = new Set(input.attendance.filter(row => row.status === "ABSENT").map(row => row.memberId));
   const inKills = new Set(input.killRosters.flat().map(baseName));
@@ -169,31 +182,43 @@ export function raidPointAwards(input: RaidPointsInput): { userId: string; amoun
     if (inKills.has(baseName(signup.characterName))) present.add(signup.memberId);
   }
   const awards: { userId: string; amount: number; reference: string; reason: string }[] = [];
+  if ([...present].filter(memberId => input.members.has(memberId)).length < RAID_POINTS_MIN_PRESENT) return awards;
   for (const memberId of present) {
     const userId = input.members.get(memberId);
     if (!userId) continue;
     awards.push({ userId, amount: OPEN_RAID_POINTS.present, reference: `raid:${input.raidId}:${userId}`, reason: `Raid: ${input.title}`.slice(0, 200) });
     if (memberId === input.leaderMemberId) {
-      awards.push({ userId, amount: OPEN_RAID_POINTS.leaderBonus, reference: `raidlead:${input.raidId}`, reason: `Raid leader: ${input.title}`.slice(0, 200) });
+      awards.push({ userId, amount: OPEN_RAID_POINTS.leaderBonus, reference: `raidlead:${input.raidId}:${userId}`, reason: `Raid leader: ${input.title}`.slice(0, 200) });
     }
   }
   return awards;
 }
 
-type PointsDb = Pick<PrismaClient, "raid" | "communitySeason" | "communityPoint" | "raidKill" | "member" | "$transaction">;
+type PointsDb = Pick<PrismaClient, "raid" | "communitySeason" | "raidKill" | "member" | "$transaction">;
+
+/** The award a ledger row belongs to: "raid:<raid>:<user>" or "raidlead:<raid>:<user>", without a "#n" correction suffix. */
+const awardKey = (reference: string) => reference.split("#")[0] ?? reference;
 
 /**
- * Gives (or corrects) the community points of an ended raid. Safe to call again: each award has a fixed reference, a member who
- * no longer counts loses theirs, and a raid that is not completed, a test raid or a server with no active community season does
- * nothing. Returns how many members have raid points now (null when nothing was done).
+ * Gives (or corrects) the community points of an ended raid. Safe to call again. The ledger is append-only: a member who no
+ * longer counts gets a REVERSAL row ("<key>#<n>"), never a deleted row, because the points may already be spent; a member who
+ * counts again gets a new AWARD row. It writes through recordCommunityPoint under the community lock, so milestone badges
+ * follow and a wallet spend cannot race it. A raid that is not completed, a test raid or a server with no active community
+ * season does nothing. Guards against farming: a raid shorter than RAID_POINTS_MIN_MINUTES or with fewer than
+ * RAID_POINTS_MIN_PRESENT members gives nothing, open raids count only verified attendance, and a member earns at most
+ * RAID_POINTS_WEEK_CAP raid points per raid week. Returns how many members hold raid points from it (null when nothing was done).
  */
-export async function raidCommunityPoints(database: PointsDb, raidId: string, actorId: string): Promise<{ members: number; leader: boolean } | null> {
+export async function raidCommunityPoints(database: PointsDb, raidId: string, actorId: string): Promise<{ members: number; leader: boolean; tooShort: boolean } | null> {
   const raid = await database.raid.findUnique({ where: { id: raidId }, select: {
     id: true, guildId: true, title: true, status: true, isTest: true, startedAt: true, endedAt: true, scheduledAt: true, leaderMemberId: true,
-    attendance: { select: { memberId: true, status: true } },
+    open: true,
+    attendance: { select: { memberId: true, status: true, notes: true } },
     signups: { select: { memberId: true, status: true, characterName: true } }
   } });
   if (!raid || raid.isTest || raid.status !== "COMPLETED") return null;
+  // Too short a raid (or one never started) gives nothing: ending a raid right after starting it is not raiding.
+  const ranMs = raid.startedAt && raid.endedAt ? raid.endedAt.getTime() - raid.startedAt.getTime() : 0;
+  const tooShort = ranMs < RAID_POINTS_MIN_MINUTES * 60_000;
   const season = await database.communitySeason.findFirst({ where: { guildId: raid.guildId, game: "DISCORD", status: "ACTIVE" }, orderBy: { createdAt: "desc" }, select: { id: true } });
   if (!season) return null;
   const from = new Date((raid.startedAt ?? raid.scheduledAt).getTime() - 30 * 60_000);
@@ -202,19 +227,55 @@ export async function raidCommunityPoints(database: PointsDb, raidId: string, ac
   const memberIds = [...new Set([...raid.attendance.map(row => row.memberId), ...raid.signups.map(row => row.memberId)])];
   const members = new Map((await database.member.findMany({ where: { id: { in: memberIds }, isTest: false }, select: { id: true, discordUserId: true } }))
     .map(member => [member.id, member.discordUserId]));
-  const awards = raidPointAwards({ raidId: raid.id, title: raid.title, leaderMemberId: raid.leaderMemberId, attendance: raid.attendance, signups: raid.signups, killRosters: kills.map(kill => kill.members), members });
-  const keep = new Set(awards.map(award => award.reference));
-  await database.$transaction(async tx => {
-    const existing = await tx.communityPoint.findMany({ where: { seasonId: season.id, OR: [{ reference: { startsWith: `raid:${raid.id}:` } }, { reference: `raidlead:${raid.id}` }] }, select: { id: true, reference: true } });
-    const stale = existing.filter(row => !keep.has(row.reference)).map(row => row.id);
-    if (stale.length) await tx.communityPoint.deleteMany({ where: { id: { in: stale } } });
-    const have = new Set(existing.map(row => row.reference));
-    const fresh = awards.filter(award => !have.has(award.reference));
-    if (fresh.length) {
-      await tx.communityPoint.createMany({ data: fresh.map(award => ({ seasonId: season.id, userId: award.userId, amount: award.amount, kind: "AWARD", reference: award.reference, reason: award.reason, actorId })), skipDuplicates: true });
+  const wanted = tooShort ? [] : raidPointAwards({ raidId: raid.id, title: raid.title, leaderMemberId: raid.leaderMemberId, verifiedOnly: raid.open,
+    attendance: raid.attendance, signups: raid.signups, killRosters: kills.map(kill => kill.members), members });
+  const held = new Map<string, number>();
+  await retryTransientTransaction(() => database.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`community:${raid.guildId}`}, 0))`;
+    held.clear();
+    const mine = await tx.communityPoint.findMany({ where: { seasonId: season.id, OR: [{ reference: { startsWith: `raid:${raid.id}:` } }, { reference: { startsWith: `raidlead:${raid.id}:` } }] },
+      orderBy: { createdAt: "asc" }, select: { id: true, reference: true, userId: true, amount: true, createdAt: true } });
+    const rows = new Map<string, { userId: string; net: number; count: number; reason: string }>();
+    for (const row of mine) {
+      const key = awardKey(row.reference);
+      const entry = rows.get(key) ?? { userId: row.userId, net: 0, count: 0, reason: "" };
+      entry.net += row.amount; entry.count += 1; rows.set(key, entry);
     }
-  });
-  return { members: awards.filter(award => award.reference.startsWith("raid:")).length, leader: awards.some(award => award.reference.startsWith("raidlead:")) };
+    // The weekly cap counts the member's raid points of other raids this raid week (by when this raid ended) that were given
+    // before this raid's first points, so re-running an older raid never takes back what a later raid already counted.
+    const week = weekStart(raid.endedAt ?? new Date());
+    const users = [...new Set(wanted.map(award => award.userId))];
+    const before = mine[0]?.createdAt;
+    const others = users.length ? await tx.communityPoint.findMany({ where: { seasonId: season.id, userId: { in: users }, createdAt: { gte: week, ...(before ? { lt: before } : {}) },
+      OR: [{ reference: { startsWith: "raid:" } }, { reference: { startsWith: "raidlead:" } }], NOT: { id: { in: mine.map(row => row.id) } } }, select: { userId: true, amount: true } }) : [];
+    const used = new Map<string, number>();
+    for (const row of others) used.set(row.userId, (used.get(row.userId) ?? 0) + row.amount);
+    const target = new Map<string, { userId: string; amount: number; reason: string }>();
+    for (const award of wanted) {
+      const room = Math.max(0, RAID_POINTS_WEEK_CAP - (used.get(award.userId) ?? 0));
+      const amount = Math.min(award.amount, room);
+      used.set(award.userId, (used.get(award.userId) ?? 0) + amount);
+      target.set(award.reference, { userId: award.userId, amount, reason: award.reason });
+    }
+    const now = new Date();
+    for (const key of new Set([...rows.keys(), ...target.keys()])) {
+      const have = rows.get(key);
+      const want = target.get(key);
+      const net = have?.net ?? 0;
+      const amount = want?.amount ?? 0;
+      if (amount > 0) held.set(key, amount);
+      if (net === amount) continue;
+      const reference = have ? `${key}#${have.count}` : key;
+      const userId = want?.userId ?? have!.userId;
+      if (amount > net) {
+        await recordCommunityPoint(tx, { seasonId: season.id, userId, amount: amount - net, kind: "AWARD", reference, reason: want?.reason ?? `Raid: ${raid.title}`.slice(0, 200), actorId, createdAt: now });
+      } else {
+        await recordCommunityPoint(tx, { seasonId: season.id, userId, amount: amount - net, kind: "REVERSAL", reference, reason: `Raid points corrected: ${raid.title}`.slice(0, 200), actorId, createdAt: now });
+      }
+    }
+  }, { ...SHORT_TRANSACTION, timeout: 20_000 }));
+  const keys = [...held.keys()];
+  return { members: keys.filter(key => key.startsWith("raid:")).length, leader: keys.some(key => key.startsWith("raidlead:")), tooShort };
 }
 
 // ---- The leader's pre-raid message -----------------------------------------------------------------------------------------

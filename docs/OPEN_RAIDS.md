@@ -27,12 +27,25 @@ bonus for the leader.
 
 ## Community points
 
-When a raid ends (any guild raid, open or core, via `/lead end` or the Leader panel), everyone who showed up gets **10 community
-points**, and the leader **10 more** if they showed up. "Showed up" means an attendance record (Present, Late or Benched: voice
+When a raid ends (any guild raid, open or core, via `/lead end` or the Leader panel), everyone who showed up gets **15 community
+points**, and the leader **15 more** if they showed up. "Showed up" means an attendance record (Present, Late or Benched: voice
 attendance, the panel, `/lead attendance`) or a signed-up character named in the addon's boss-kill roster while the raid ran.
-An explicit Absent wins over the kill roster. A correction after the end (attendance changed) corrects the points: each award has a
-fixed reference (`raid:<raidId>:<userId>`, `raidlead:<raidId>`), so running it again never doubles anything. Nothing is given
-without an active community season on the server. Values: `OPEN_RAID_POINTS` in `src/services/open-raid.ts`.
+An explicit Absent wins over the kill roster.
+
+Guards against farming (a member opening a raid, marking friends present and ending it at once):
+
+- the raid must have run at least **60 minutes** (started to ended), or nobody gets points;
+- at least **5 members** must have shown up, or nobody gets points (so no leader bonus either);
+- on open (member-run) raids only **verified** attendance counts: voice attendance and the addon's boss-kill rosters, never a
+  hand-marked Present;
+- a member earns at most **45 raid points per raid week** (Tuesday 15:00 UTC reset), leader bonus included.
+
+Points are written through `recordCommunityPoint` under the community lock, so milestone badges follow. The ledger is
+append-only: a correction after the end (attendance changed) writes a REVERSAL row (`<key>#<n>`), never deletes, because the
+points may already be spent; running it again never doubles anything. Keys: `raid:<raidId>:<userId>` and
+`raidlead:<raidId>:<userId>`. Nothing is given without an active community season on the server. Values: `OPEN_RAID_POINTS`,
+`RAID_POINTS_MIN_MINUTES`, `RAID_POINTS_MIN_PRESENT` and `RAID_POINTS_WEEK_CAP` in `src/services/open-raid.ts` (recommended by the
+community points balance review, 7 Dec 2026; the owner can change them).
 
 ## Where it lives
 

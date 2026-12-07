@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  OPEN_RAID_LOOT, OPEN_RAID_POINTS, inviteLines, leaderBriefText, lootLabel, missingRolesText, raidPointAwards, runLeaderPrompts, runsOpenRaid,
+  OPEN_RAID_LOOT, OPEN_RAID_POINTS, RAID_POINTS_MIN_MINUTES, RAID_POINTS_WEEK_CAP, inviteLines, raidCommunityPoints, leaderBriefText, lootLabel, missingRolesText, raidPointAwards, runLeaderPrompts, runsOpenRaid,
   stepDown, volunteerToLead
 } from "../src/services/open-raid.js";
 import { buildSignupEmbed } from "../src/services/signup-embed.js";
@@ -115,35 +115,135 @@ describe("the leader's brief", () => {
 });
 
 describe("raid community points", () => {
-  const members = new Map([["m1", "u1"], ["m2", "u2"], ["m3", "u3"], ["m4", "u4"]]);
+  const members = new Map([["m1", "u1"], ["m2", "u2"], ["m3", "u3"], ["m4", "u4"], ["m5", "u5"], ["m6", "u6"], ["m7", "u7"]]);
   const base = { raidId: "r1", title: "Barrow", leaderMemberId: "m1", members };
+  const present = (...ids: string[]) => ids.map(memberId => ({ memberId, status: "PRESENT" }));
 
   it("gives everyone who showed up points and the leader a bonus", () => {
     const awards = raidPointAwards({ ...base,
-      attendance: [{ memberId: "m1", status: "PRESENT" }, { memberId: "m2", status: "LATE" }, { memberId: "m3", status: "ABSENT" }],
+      attendance: [...present("m1"), { memberId: "m2", status: "LATE" }, { memberId: "m3", status: "ABSENT" }, ...present("m4", "m5", "m6")],
       signups: [], killRosters: [] });
-    expect(awards).toEqual([
+    expect(awards.slice(0, 3)).toEqual([
       { userId: "u1", amount: OPEN_RAID_POINTS.present, reference: "raid:r1:u1", reason: "Raid: Barrow" },
-      { userId: "u1", amount: OPEN_RAID_POINTS.leaderBonus, reference: "raidlead:r1", reason: "Raid leader: Barrow" },
+      { userId: "u1", amount: OPEN_RAID_POINTS.leaderBonus, reference: "raidlead:r1:u1", reason: "Raid leader: Barrow" },
       { userId: "u2", amount: OPEN_RAID_POINTS.present, reference: "raid:r1:u2", reason: "Raid: Barrow" }
     ]);
+    expect(awards.map(award => award.userId)).not.toContain("u3");
   });
 
   it("counts a signed-up character named in a boss kill roster, unless marked absent", () => {
     const awards = raidPointAwards({ ...base, leaderMemberId: null,
-      attendance: [{ memberId: "m3", status: "ABSENT" }],
+      attendance: [{ memberId: "m3", status: "ABSENT" }, ...present("m5", "m6", "m7")],
       signups: [
         { memberId: "m2", status: "SIGNED_UP", characterName: "Mirelle" },
         { memberId: "m3", status: "SIGNED_UP", characterName: "Thrak" },
-        { memberId: "m4", status: "CANCELLED", characterName: "Ana" }
+        { memberId: "m4", status: "CANCELLED", characterName: "Ana" },
+        { memberId: "m1", status: "SIGNED_UP", characterName: "Kael" }
       ],
-      killRosters: [["mirelle-forever", "thrak", "ana"]] });
-    expect(awards.map(award => award.userId)).toEqual(["u2"]);
+      killRosters: [["mirelle-forever", "thrak", "ana", "kael"]] });
+    expect(awards.map(award => award.userId).sort()).toEqual(["u1", "u2", "u5", "u6", "u7"]);
   });
 
   it("gives no leader bonus to a leader who did not show up", () => {
-    const awards = raidPointAwards({ ...base, attendance: [{ memberId: "m2", status: "PRESENT" }], signups: [], killRosters: [] });
+    const awards = raidPointAwards({ ...base, attendance: present("m2", "m3", "m4", "m5", "m6"), signups: [], killRosters: [] });
     expect(awards.some(award => award.reference.startsWith("raidlead:"))).toBe(false);
+  });
+
+  it("gives nothing, leader bonus included, when fewer than 5 members showed up", () => {
+    expect(raidPointAwards({ ...base, attendance: present("m1", "m2", "m3", "m4"), signups: [], killRosters: [] })).toEqual([]);
+  });
+
+  it("counts only voice attendance on an open raid", () => {
+    const voice = (memberId: string) => ({ memberId, status: "PRESENT", notes: "voice:42m" });
+    const awards = raidPointAwards({ ...base, verifiedOnly: true, attendance: [voice("m1"), voice("m2"), voice("m3"), voice("m4"), ...present("m5", "m6")], signups: [], killRosters: [] });
+    expect(awards).toEqual([]);
+    const enough = raidPointAwards({ ...base, verifiedOnly: true, attendance: [voice("m1"), voice("m2"), voice("m3"), voice("m4"), voice("m5"), ...present("m6")], signups: [], killRosters: [] });
+    expect(enough.map(award => award.userId)).toEqual(["u1", "u1", "u2", "u3", "u4", "u5"]);
+  });
+});
+
+type Point = { id: string; seasonId: string; userId: string; amount: number; kind: string; reference: string; reason: string; actorId: string; createdAt: Date };
+type PointWhere = { userId?: { in: string[] }; createdAt?: { gte?: Date; lt?: Date }; NOT?: { id: { in: string[] } }; OR?: { reference: string | { startsWith: string } }[] };
+
+function pointsDb(raid: Record<string, unknown>, ledger: Point[] = []) {
+  const matches = (row: Point, where: PointWhere) =>
+    (!where.userId || where.userId.in.includes(row.userId))
+    && (!where.createdAt?.gte || row.createdAt >= where.createdAt.gte)
+    && (!where.createdAt?.lt || row.createdAt < where.createdAt.lt)
+    && (!where.NOT || !where.NOT.id.in.includes(row.id))
+    && (!where.OR || where.OR.some(({ reference }) => typeof reference === "string" ? row.reference === reference : row.reference.startsWith(reference.startsWith)));
+  const tx = {
+    $executeRaw: vi.fn(async () => 0),
+    communityPoint: {
+      findMany: vi.fn(async ({ where }: { where: PointWhere }) => ledger.filter(row => matches(row, where))),
+      create: vi.fn(async ({ data }: { data: Omit<Point, "id"> }) => {
+        if (ledger.some(row => row.reference === data.reference)) throw new Error("duplicate reference");
+        const row = { ...data, id: `p${ledger.length + 1}` };
+        ledger.push(row);
+        return row;
+      })
+    },
+    communityBadgeConfig: { findUnique: vi.fn(async () => null) }
+  };
+  const ids = [...new Set([...(raid["attendance"] as { memberId: string }[]).map(row => row.memberId)])];
+  return {
+    ledger, tx,
+    raid: { findUnique: vi.fn(async () => raid) },
+    communitySeason: { findFirst: vi.fn(async () => ({ id: "s1" })) },
+    raidKill: { findMany: vi.fn(async () => []) },
+    member: { findMany: vi.fn(async () => ids.map(id => ({ id, discordUserId: id.replace("m", "u") }))) },
+    $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx))
+  };
+}
+
+describe("raid community points in the ledger", () => {
+  const started = new Date("2026-12-09T23:00:00Z");
+  const ended = new Date("2026-12-10T01:30:00Z");
+  const raid = (attendance: { memberId: string; status: string; notes?: string }[], over: Record<string, unknown> = {}) => ({
+    id: "r1", guildId: "g1", title: "Barrow", status: "COMPLETED", isTest: false, startedAt: started, endedAt: ended, scheduledAt: started,
+    leaderMemberId: "m1", open: false, attendance, signups: [], ...over
+  });
+  const present = (...ids: string[]) => ids.map(memberId => ({ memberId, status: "PRESENT" }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const run = (db: ReturnType<typeof pointsDb>) => raidCommunityPoints(db as any, "r1", "officer");
+
+  it("awards under the community lock and never doubles on a second run", async () => {
+    const db = pointsDb(raid(present("m1", "m2", "m3", "m4", "m5")));
+    expect(await run(db)).toEqual({ members: 5, leader: true, tooShort: false });
+    expect(db.tx.$executeRaw).toHaveBeenCalled();
+    expect(db.ledger).toHaveLength(6);
+    await run(db);
+    expect(db.ledger).toHaveLength(6);
+  });
+
+  it("writes a reversal instead of deleting when a member no longer counts, and a new award when they count again", async () => {
+    const attendance = present("m1", "m2", "m3", "m4", "m5", "m6");
+    const row = raid(attendance);
+    const db = pointsDb(row);
+    await run(db);
+    attendance[5] = { memberId: "m6", status: "ABSENT" };
+    await run(db);
+    const m6 = db.ledger.filter(point => point.userId === "u6");
+    expect(m6.map(point => [point.kind, point.amount, point.reference])).toEqual([["AWARD", 15, "raid:r1:u6"], ["REVERSAL", -15, "raid:r1:u6#1"]]);
+    attendance[5] = { memberId: "m6", status: "PRESENT" };
+    await run(db);
+    expect(db.ledger.filter(point => point.userId === "u6").map(point => point.reference)).toEqual(["raid:r1:u6", "raid:r1:u6#1", "raid:r1:u6#2"]);
+    expect(db.ledger.filter(point => point.userId === "u6").reduce((sum, point) => sum + point.amount, 0)).toBe(15);
+  });
+
+  it("gives nothing for a raid shorter than an hour", async () => {
+    const db = pointsDb(raid(present("m1", "m2", "m3", "m4", "m5"), { endedAt: new Date(started.getTime() + (RAID_POINTS_MIN_MINUTES - 1) * 60_000) }));
+    expect(await run(db)).toEqual({ members: 0, leader: false, tooShort: true });
+    expect(db.ledger).toHaveLength(0);
+  });
+
+  it("stops at the weekly cap, leader bonus included", async () => {
+    const earlier = (n: number): Point => ({ id: `old${n}`, seasonId: "s1", userId: "u1", amount: 15, kind: "AWARD", reference: `raid:old${n}:u1`, reason: "Raid", actorId: "x", createdAt: new Date("2026-12-09T16:00:00Z") });
+    const db = pointsDb(raid(present("m1", "m2", "m3", "m4", "m5")), [earlier(1), earlier(2)]);
+    await run(db);
+    const u1 = db.ledger.filter(point => point.userId === "u1").reduce((sum, point) => sum + point.amount, 0);
+    expect(u1).toBe(RAID_POINTS_WEEK_CAP);
+    expect(db.ledger.some(point => point.reference === "raidlead:r1:u1")).toBe(false);
   });
 });
 

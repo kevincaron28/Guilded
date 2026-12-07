@@ -10,7 +10,7 @@ import { createRaidService } from "../services/raid.js";
 import { cleanCharacterName } from "../services/character-display.js";
 import { voiceAttendancePlan, nameList } from "../services/voice-attendance.js";
 import {
-  DEFAULT_OPEN_RAID_LOOT, OPEN_RAIDS_PER_MEMBER, briefSignups, isOpenRaidLoot, leadResultText, leaderBriefText, lootLabel, missingRolesText,
+  DEFAULT_OPEN_RAID_LOOT, OPEN_RAIDS_PER_MEMBER, RAID_POINTS_MIN_MINUTES, briefSignups, isOpenRaidLoot, leadResultText, leaderBriefText, lootLabel, missingRolesText,
   raidCommunityPoints, runsOpenRaid, stepDown, volunteerToLead
 } from "../services/open-raid.js";
 import { guildService } from "./context.js";
@@ -188,7 +188,7 @@ export async function handleLeaderPanelButton(interaction: ButtonInteraction): P
   await raidService.end(raidId, guild.id);
   await syncSignupEmbed(interaction.guild, guild.id, raidId);
   const points = await raidCommunityPoints(prisma, raidId, interaction.user.id);
-  await say(points
+  await say(points?.tooShort ? t(lang, "openRaid.panel.endedShort", { minutes: RAID_POINTS_MIN_MINUTES }) : points
     ? t(lang, "openRaid.panel.ended", { count: points.members, leader: points.leader && raid.leaderMemberId === member.id ? t(lang, "openRaid.panel.endedLeader") : "" })
     : t(lang, "openRaid.panel.endedNoSeason"), "COMPLETED");
 }

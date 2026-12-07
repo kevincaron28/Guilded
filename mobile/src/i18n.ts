@@ -144,6 +144,10 @@ const copy = {
   settingsGeneral: { en: "General", fr: "Général" },
   settingsHelp: { en: "Help & feedback", fr: "Aide et avis" },
   settingsPrivacy: { en: "Privacy & data", fr: "Confidentialité et données" },
+  // Settings tab labels (7 Dec 2026): short, so three fit one line on a phone in French too.
+  settingsTabGeneral: { en: "General", fr: "Général" },
+  settingsTabHelp: { en: "Help", fr: "Aide" },
+  settingsTabPrivacy: { en: "Privacy & data", fr: "Confidentialité" },
   removeAdsTitle: { en: "Remove ads", fr: "Retirer les publicités" },
   removeAdsIntro: { en: "Pay once on Google Play to remove the ad banner on every phone with this Google account. Every feature stays free.", fr: "Payez une seule fois sur Google Play pour retirer la bannière sur chaque téléphone de ce compte Google. Toutes les fonctions restent gratuites." },
   removeAdsBuy: { en: "Remove ads · {price}", fr: "Retirer les publicités · {price}" },

@@ -91,6 +91,30 @@ ${eye(65, 36, 2.2, o.eye)}
 ${wing(1)}`];
   }
 
+  // ---------- drakes: the roost's whelps and its two dragons (long neck, snout, horns, a tail and bat wings) ----------
+  function drake(f, o) {
+    const w = f ? -10 : 6;
+    const [d, body] = lin([[0, o.body[0]], [1, o.body[1]]]);
+    const wing = (back) => {
+      const dx = back ? -8 : 0, tone = back ? o.wing[1] : o.wing[0];
+      return `<path d="M${52 + dx} 48 L${30 + dx} ${8 + w} L${40 + dx} ${26 + w} L${50 + dx} ${12 + w} L${56 + dx} ${30 + w} L${70 + dx} ${18 + w} L${62 + dx} 50 Z" fill="${tone}" ${ol(2)}/>
+<path d="M${52 + dx} 48 L${30 + dx} ${8 + w} M${52 + dx} 48 L${50 + dx} ${12 + w} M${54 + dx} 48 L${70 + dx} ${18 + w}" stroke="${INK}" stroke-width="1.6" fill="none" opacity="0.7"/>`;
+    };
+    return [d, `${wing(true)}
+<path d="M30 58 Q14 ${60 + w / 3} 6 ${72 + w / 3} Q18 ${66 + w / 3} 32 66 Z" fill="${o.body[1]}" ${ol(2)}/>
+<path d="M38 66 l-3 12 M54 68 l3 11" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M38 66 l-3 12 M54 68 l3 11" stroke="${o.body[1]}" stroke-width="2.6" stroke-linecap="round"/>
+<ellipse cx="46" cy="58" rx="22" ry="13" fill="${body}" ${ol()}/>
+<path d="M32 64 Q46 72 62 62" stroke="${o.belly}" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M58 54 Q64 40 72 32 L78 36 Q70 46 66 58 Z" fill="${body}" ${ol(2)}/>
+<path d="M66 30 Q76 22 94 30 L92 37 Q80 40 70 40 Z" fill="${o.body[0]}" ${ol(2)}/>
+<path d="M70 28 l-10 -12 13 7 M76 26 l-4 -13 9 10" fill="${o.horns}" ${ol(1.6)}/>
+<path d="M28 50 l4 -6 3 6 4 -7 3 7 4 -6 3 6" fill="${o.horns}" ${ol(1.4)}/>
+<path d="M82 37 l2 3 2 -3 2 3" stroke="#e8e0cc" stroke-width="1.3" fill="none"/>
+${eye(80, 30, 2.4, o.eye)}
+${o.breath ? `<circle cx="96" cy="34" r="3" fill="${o.breath}" opacity="0.8"/>` : ""}
+${wing(false)}`];
+  }
+
   // ---------- big ones: golems, giants, hulks ----------
   function hulk(f, o) {
     const k = f ? 3 : -3;
@@ -181,6 +205,7 @@ ${o.legs === 8 ? "" : `<path d="M40 52 Q56 46 72 52 M42 58 Q56 54 70 58" stroke=
     ember_wraith: (f) => spirit(f, { body: ["#ff9a3a", "#8a1a0a"], glow: "#ff6a1a", eye: "#fff3a0" }),
     molten_giant: (f) => hulk(f, { body: ["#4a3a3a", "#1a1010"], eye: "#ffd24a", glow: "#ff7a1a", mark: `<path d="M30 42 l10 6 6 -4 10 8 8 -4 M34 60 l10 -6 10 6" stroke="#ff8a2a" stroke-width="3" fill="none"/>` }),
     blight_gargoyle: (f) => flier(f, { body: ["#6a7a5a", "#2a3424"], wing: "#3a4a32", eye: "#c8ff4a", horns: true, wide: true }),
+    roost_whelp: (f) => drake(f, { body: ["#5a3a34", "#1e1214"], wing: ["#a0402a", "#5a2014"], belly: "#c8885a", horns: "#e8d8b8", eye: "#ffd24a" }),
     plaguebearer: (f) => folk(f, { body: ["#6a6a4a", "#2a2a1a"], skin: "#a8b48a", head: "sack", cloth: "#8a7a5a", eye: "#c8ff4a", weapon: "censer", fat: true, robe: true }),
     stitched_brute: (f) => hulk(f, { body: ["#b4b8a8", "#6a7064"], eye: "#c8ff4a", mark: `<path d="M34 40 l30 20 M36 46 l4 -4 M44 52 l4 -4 M52 58 l4 -4" stroke="#3a2a2a" stroke-width="2" fill="none"/><path d="M60 40 v24" stroke="#3a2a2a" stroke-width="2" stroke-dasharray="3 3"/>` })
   };
@@ -188,11 +213,14 @@ ${o.legs === 8 ? "" : `<path d="M40 52 Q56 46 72 52 M42 58 Q56 54 70 58" stroke=
     meadow_wolf: 11, candle_digger: 10, candle_tosser: 10, bristle_boar: 13, thicket_bear: 18, digger_overseer: 24, harvest_crow: 8, kerchief_thug: 11, kerchief_slinger: 11,
     straw_sentry: 13, harvest_golem: 20, reaper_construct: 26, gloam_ghoul: 11, night_howler: 15, gloam_widow: 13, hollow_wraith: 24, bloodgnat: 8, mirejaw: 14, fen_hexer: 11,
     moss_hulk: 28, dune_stinger: 11, sand_reaver: 12, dust_devil: 12, sun_zealot: 11, sandstone_colossus: 29, rime_wolf: 11, frost_wisp: 9, rime_trapper: 12, rime_brute: 19,
-    frost_giant: 30, magma_hound: 12, ember_wraith: 13, molten_giant: 30, blight_gargoyle: 13, plaguebearer: 12, stitched_brute: 30
+    frost_giant: 30, magma_hound: 12, ember_wraith: 13, molten_giant: 30, blight_gargoyle: 13, plaguebearer: 12, stitched_brute: 30, roost_whelp: 10
   };
 
   // ---------- the eleven named foes with their own picture ----------
   const BOSSES = {
+    // the roost's two dragons (raid, co-op only)
+    obsidra: [(f) => drake(f, { body: ["#34303e", "#0c0a12"], wing: ["#6a1e18", "#3a0e0c"], belly: "#8a5a4a", horns: "#d8ccb4", eye: "#ff7a1a", breath: "#ff7a1a" }), 52],
+    chromara: [(f) => drake(f, { body: ["#a04a9a", "#2a4a9a"], wing: ["#2a9a5a", "#c8a02a"], belly: "#e8d0f0", horns: "#f0e8d8", eye: "#ffe04a", breath: "#7aff8a" }), 44],
     old_bristleback: [(f) => quad(f, { body: ["#6a4a3a", "#2e1e16"], tail: "thin", spikes: "#e8dcc0", tusks: true, scar: true, eye: "#ff3a1a", thick: true, teeth: true, glow: "#ff6a3a" }), 40],
     foreman_grisk: [(f) => folk(f, { body: ["#6a4a2a", "#2a1a0a"], skin: "#7a6250", head: "mole", eye: "#ffe08a", weapon: "pick", belt: "#c9a24c",
       extraHead: `<path d="M38 22 Q54 6 70 22" fill="#c9a24c" ${ol(2)}/>${[44, 54, 64].map((x) => `<rect x="${x - 3}" y="4" width="6" height="10" rx="1" fill="#efe4c8" ${ol(1.2)}/><path d="M${x} 4 q-3 -6 0 -9 q3 3 0 9" fill="#ffd24a"/>`).join("")}` }), 38],

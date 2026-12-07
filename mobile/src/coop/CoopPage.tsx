@@ -223,9 +223,9 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
       </Pressable>
     </View> : null}
     {host && !everyoneHeroic ? <Text style={cs.small}>{cw(lang, "heroicNeeds")}</Text> : null}
-    {[...DUNGEONS, ...RAID_BOSSES].map(({ zone, stage }, i) => {
+    {[...DUNGEONS, ...RAID_BOSSES].map(({ zone, stage }) => {
       const ok = open(stage.level), on = room.dungeon === stage.id;
-      return <View key={stage.id}>{i === DUNGEONS.length ? <>
+      return <View key={stage.id}>{stage.kind === "raid" && zone.stages[0] === stage ? <>
         <Text style={cs.section}>{cw(lang, "raid").toUpperCase()} · {zone.name[lang]}</Text>
         {ZONE_BANNER[zone.id] ? <Image source={ZONE_BANNER[zone.id]!} style={st.raidBanner} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
         <Text style={cs.small}>{zone.blurb[lang]}</Text>
@@ -234,7 +234,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
         style={[cs.stage, { marginTop: 8 }, on && { borderColor: colors.gold, backgroundColor: "#2a1f08" }, !ok && { opacity: 0.4 }]}>
         <Image source={portraitOf(stage.boss ?? "")} style={cs.stageBoss} />
         <View style={{ flex: 1 }}>
-          <Text style={cs.stageKind}>{stage.kind === "raid" ? `${cw(lang, "raidBoss", { n: i - DUNGEONS.length + 1 }).toUpperCase()}` : zone.name[lang].toUpperCase()} · {cw(lang, "level", { n: room.heroic ? 62 : stage.level })}</Text>
+          <Text style={cs.stageKind}>{stage.kind === "raid" ? `${cw(lang, "raidBoss", { n: zone.stages.indexOf(stage) + 1 }).toUpperCase()}` : zone.name[lang].toUpperCase()} · {cw(lang, "level", { n: room.heroic ? 62 : stage.level })}</Text>
           <Text style={cs.stageName}>{stage.name[lang]}</Text>
           {!ok ? <Text style={cs.small}>{cw(lang, "tooHigh", { n: stage.level, name: lowest.name })}</Text> : null}
         </View>

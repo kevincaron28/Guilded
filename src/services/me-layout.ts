@@ -4,7 +4,9 @@ import { escapeHtml, link } from "./web-layout.js";
 // Grouping layer for /me/. Each section keeps producing its own HTML; this file only decides
 // where it goes (a group), how it is wrapped, and draws the group navigation. The page is
 // server-rendered under a strict CSP (no scripts), so the navigation is plain anchors and the
-// "current group" highlight uses :target in CSS.
+// "current group" highlight uses :target in CSS. Since 7 Dec 2026 (owner: less scrolling) the groups are real
+// tabs: only the chosen group shows (the first one with no #anchor, or the group holding the #anchor), so the
+// page is one group long instead of all four. A browser without :has() shows every group, as before.
 
 export const ME_GROUPS = ["overview", "play", "guild", "account"] as const;
 export type MeGroup = typeof ME_GROUPS[number];
@@ -93,19 +95,34 @@ export function renderGroups(ctx: WebContext, sections: RenderedSection[], own: 
       + (officer.length ? `<details class="me-officer"><summary>${t("Officer tools", "Outils d'officier")}</summary>${officer.map(wrap).join("")}</details>` : "")
       + `</section>`;
   }).join("");
-  return `<style>${ME_STYLE}</style>${tabs}${quickLinks}${panels}`;
+  return `<style>${ME_STYLE}${tabStyle(groups)}</style>${tabs}${quickLinks}<div class="me-panels">${panels}</div>`;
 }
 
-// 44px+ targets, no horizontal scroll; the sticky bar scrolls its own overflow if a language runs long.
+// 44px+ targets, no horizontal scroll; the tab bar scrolls its own overflow if a language runs long. A tab keeps the bar in
+// view (scroll-margin-top) below the site header, so switching tabs does not jump past it.
 const ME_STYLE = `html{scroll-behavior:smooth;scroll-padding-top:64px}
-.me-tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:0 0 12px}
+.me-tabs{display:flex;gap:6px;overflow-x:auto;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:0 0 12px}
 .me-tabs a,.me-quick a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;text-decoration:none;white-space:nowrap}
 .me-tabs a{color:var(--text)}.me-quick a.button{background:var(--panel);color:var(--gold);border-color:var(--gold)}
-body:has(#overview:target) .me-tabs a[href="#overview"],body:has(#play:target) .me-tabs a[href="#play"],body:has(#guild:target) .me-tabs a[href="#guild"],body:has(#account:target) .me-tabs a[href="#account"],body:not(:has(.me-group:target)) .me-tabs a:first-child{background:var(--gold);color:#111312;border-color:var(--gold)}
 .me-quick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
-.me-group{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 16px 12px;margin:0 0 20px}
-.me-group:target{border-color:var(--gold)}
+.me-group{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 16px 12px;margin:0 0 20px;scroll-margin-top:150px}
 .me-summary{margin-top:-6px}
 .me-sec{border-top:1px solid var(--line);margin-top:12px}.me-sec h3{margin-top:14px}
 .me-fold>summary,.me-officer>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gold)}
-.me-sec img{max-width:100%;height:auto}.me-group{overflow-wrap:anywhere}`;
+.me-sec img{max-width:100%;height:auto}.me-group{overflow-wrap:anywhere}
+.me-chars{list-style:none;margin:8px 0;padding:0}.me-chars li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 8px}
+.me-char-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.me-chars .pill{font-size:.8em;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:0 8px}
+.me-char-links{margin-top:4px}.me-char-links .link,.me-char-links a{min-height:32px}`;
+
+/**
+ * One tab at a time. The current group is the :target group, the group that holds the :target (a section anchor
+ * such as #supporter after a form), or the first group when the address has no anchor of the page.
+ */
+function tabStyle(groups: readonly MeGroup[]): string {
+  if (!groups.length) return "";
+  const on = "{background:var(--gold);color:#111312;border-color:var(--gold)}";
+  const none = "body:not(:has(.me-group:target,.me-group :target))";
+  const active = groups.map(group => `body:has(#${group}:target,#${group} :target) .me-tabs a[href="#${group}"]`).join(",");
+  return `\n${active},${none} .me-tabs a:first-child${on}`
+    + `\n@supports selector(:has(*)){.me-panels>.me-group{display:none}.me-panels>.me-group:target,.me-panels>.me-group:has(:target),${none} .me-panels>.me-group:first-child{display:block}}`;
+}

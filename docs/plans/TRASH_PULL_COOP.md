@@ -34,10 +34,32 @@ talents). Built on 7 December 2026 after the campaign (docs/plans/TRASH_PULL_CAM
   of the party; nothing is stored.
 - Next: account progression (unlocks, Hall, Heat; Kevin 7 Dec), then raid bosses.
 
-## The raid: The Hollow Crown (level 60, 3 to 5 heroes)
+## The raids (level 60, 3 to 5 heroes)
 
-Four bosses, picked from the co-op lobby once every hero is level 55 or more: Gatewarden Vorn, Matron Vexis, Sireth of
-the Drowned Choir and King Malcor the Hollow. Each fight is 75 seconds of trash, then the boss, 7 minutes in all.
+Three raids at launch (Kevin, 7 December 2026), four bosses each, picked from the co-op lobby once every hero is level 55
+or more. Each fight is 75 seconds of trash, then the boss, 7 minutes in all.
+
+1. **The Searing Depths** (fire lord under the volcano): Cindermaw the Houndlord, Baron Smolder, Steward Ashveil,
+   Pyrrhos, Lord of Cinders.
+2. **Obsidra's Roost** (black dragon's lair): Whelpmaster Grubb, Overseer Vrakk, Chromara the Many-Scaled, Obsidra,
+   Broodmother of the Roost. Adds the `roost_whelp` monster and two drake sprites (`drake()` in
+   mobile/scripts/play-art-campaign.mjs).
+3. **The Hollow Crown** (undead court): Gatewarden Vorn, Matron Vexis, Sireth of the Drowned Choir, King Malcor the
+   Hollow.
+
+### Raid nods (Kevin: "WoW Forever references that are recognizable but won't get the app pulled")
+
+The line we keep: no real Blizzard names (bosses, zones, dungeons, raids, races, factions, items), no Blizzard art, music,
+logos, fonts or sound, no exact quotes. What we use instead is homage: the raid archetypes everyone knows, the fights'
+famous moves and the jokes players tell about them, all in our own words.
+
+- Searing Depths: the steward who gives up and takes you to his master, the lord woken "TOO SOON", the baron who makes
+  you a bomb you must carry away from the group, hound packs, molten giants, "bring fire resistance".
+- Obsidra's Roost: the egg room and "Many whelps! Handle THAT!" (a player meme, not a game line), a suppression hall of
+  traps and levers, a dragon whose breath changes colour, the three-phase broodmother who "takes a DEEP breath".
+- Hollow Crown: a gate guard, a spider matron, a drowned choir and the hollow king, the undead-court finale.
+
+Real names stay "ask Kevin first" (rule from 6 December). The store listing never names WoW content.
 
 - **Phases.** A raid boss (`BossDef.phases`) uses up to three attacks for each third of its Health, so the fight changes
   twice. The daily crypt's bosses keep alternating their two attacks (golden check unchanged).
@@ -47,6 +69,8 @@ the Drowned Choir and King Malcor the Hollow. Each fight is 75 seconds of trash,
   hero). The lobby needs at least 3 heroes for the raid.
 - **Rewards.** 3 drops at item level 66 (45% blue, 55% purple), 2.2 times a stage's experience, and the account's renown
   and embers.
-- **Sim** (`npx tsx scripts/trash-pull-coop-sim.ts --raid`, scripted bots in blue and purple gear): 5 bots win 50-67% of
-  each boss. Humans who spread out and dodge the marked blasts should do better.
+- **Sim** (`npx tsx scripts/trash-pull-coop-sim.ts --raid`, `ONLY=<raid id>` for one raid; scripted bots in blue and
+  purple gear): 5 bots win about 17-83% of each boss (6 runs each, 7 December); bots never spread out, so `spread` and
+  `leap` hit them hardest. Humans who spread out and dodge the marked blasts should do better. The new raids' bosses
+  each have a gap closer (`leap` or `dash`): without one, kiting bots never reach a boss that only throws shots.
 - **Art:** the raid bosses use monster pictures drawn bigger, like the campaign's named foes, until the generated-art pass.

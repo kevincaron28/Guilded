@@ -59,7 +59,9 @@ export const CAMPAIGN_MONSTERS: M[] = [
   // Blightmarch (with the crypt's rats, archers, knights and bats)
   mon("blight_gargoyle", "Blight Gargoyle", "Gargouille de la rouille", 3, 45, 130, 8, 13, { aim: 12 }),
   mon("plaguebearer", "Plaguebearer", "Porte-peste", 2, 30, 60, 6, 12, ranged(6, "hex", 250)),
-  mon("stitched_brute", "Stitched Brute", "Brute recousue", 4, 650, 46, 17, 30)
+  mon("stitched_brute", "Stitched Brute", "Brute recousue", 4, 650, 46, 17, 30),
+  // Obsidra's Roost (raid)
+  mon("roost_whelp", "Roost Whelp", "Dragonnet du perchoir", 1, 10, 118, 5, 10, { aim: 14 })
 ];
 
 // ---- bosses: each stage's named foe, the zone's great foe and the dungeon's last boss ----
@@ -129,7 +131,26 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("rotmother", "Rotmother", "Mère-Pourriture", 3000, 50, 28, 34, ["bog", "nova"], { shot: "hex" }),
   named("stitched_colossus", "The Stitched Colossus", "Le Colosse recousu", 3600, 46, 31, 46, ["leap", "summon"], { adds: "plaguebearer" }),
   named("archlich_morvane", "Archlich Morvane", "Archiliche Morvane", 4000, 55, 32, 38, ["nova", "barrage"], { shot: "hex" }),
-  // the raid (co-op, level 60): attacks change with each third of their Health
+  // the raids (co-op, level 60): attacks change with each third of their Health
+  // The Searing Depths
+  named("cindermaw", "Cindermaw the Houndlord", "Gueule-Cendre, seigneur des molosses", 6000, 70, 26, 40, ["summon", "dash"],
+    { adds: "magma_hound", shot: "fire", phases: [["summon", "dash"], ["summon", "dash", "meteor"], ["spread", "summon", "dash"]] }),
+  named("baron_smolder", "Baron Smolder", "Baron Fumerolle", 5500, 55, 24, 36, ["leap", "nova"],
+    { shot: "fire", phases: [["leap", "nova"], ["spread", "leap", "nova"], ["spread", "meteor", "leap"]] }),
+  named("steward_ashveil", "Steward Ashveil", "Intendant Voile-de-cendre", 5500, 50, 22, 34, ["summon", "leap"],
+    { adds: "ash_cultist", shot: "fire", phases: [["summon", "leap"], ["summon", "spikes", "leap"], ["nova", "summon", "leap"]] }),
+  named("pyrrhos", "Pyrrhos, Lord of Cinders", "Pyrrhos, seigneur des braises", 7500, 40, 24, 50, ["fire_ring", "leap"],
+    { adds: "ember_wraith", shot: "fire", phases: [["fire_ring", "leap"], ["summon", "fire_ring", "leap"], ["meteor", "spread", "leap"]] }),
+  // Obsidra's Roost
+  named("whelpmaster_grubb", "Whelpmaster Grubb", "Grubb, maître des dragonnets", 5500, 75, 30, 32, ["summon", "dash"],
+    { adds: "roost_whelp", phases: [["summon", "dash"], ["summon", "leap", "dash"], ["summon", "spread", "meteor"]] }),
+  named("overseer_vrakk", "Overseer Vrakk", "Surveillant Vrakk", 6000, 55, 27, 38, ["spikes", "leap"],
+    { adds: "barrow_knight", shot: "arrow", phases: [["spikes", "leap"], ["spikes", "summon", "leap"], ["spread", "spikes", "leap"]] }),
+  named("chromara", "Chromara the Many-Scaled", "Chromara aux mille écailles", 6000, 58, 22, 44, ["nova", "barrage"],
+    { shot: "hex", phases: [["nova", "barrage"], ["nova", "barrage", "leap"], ["spread", "nova", "leap"]] }),
+  named("obsidra", "Obsidra, Broodmother of the Roost", "Obsidra, mère de la couvée", 8500, 60, 25, 52, ["dash", "leap"],
+    { adds: "roost_whelp", shot: "fire", phases: [["dash", "leap"], ["meteor", "summon", "barrage"], ["fire_ring", "spread", "summon"]] }),
+  // The Hollow Crown
   named("gatewarden_vorn", "Gatewarden Vorn", "Vorn, gardien de la porte", 9000, 48, 34, 48, ["summon", "leap"],
     { adds: "barrow_knight", phases: [["summon", "leap"], ["summon", "meteor", "leap"], ["spread", "meteor", "summon"]] }),
   named("matron_vexis", "Matron Vexis", "Matrone Vexis", 11500, 62, 32, 44, ["webs", "spiderlings"],
@@ -162,7 +183,10 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   gristle: { sprite: "gloam_ghoul", scale: 2.7 }, plaguewing: { sprite: "blight_gargoyle", scale: 2.2 }, deacon_vile: { sprite: "plaguebearer", scale: 2.4 },
   the_ossified: { sprite: "barrow_knight", scale: 2.0 }, rotmother: { sprite: "stitched_brute", scale: 1.15 },
   gatewarden_vorn: { sprite: "stitched_brute", scale: 1.7 }, matron_vexis: { sprite: "gloam_widow", scale: 4.4 },
-  sireth: { sprite: "fen_hexer", scale: 3.6 }, king_malcor: { sprite: "hollow_wraith", scale: 2.1 }
+  sireth: { sprite: "fen_hexer", scale: 3.6 }, king_malcor: { sprite: "hollow_wraith", scale: 2.1 },
+  cindermaw: { sprite: "magma_hound", scale: 3.0 }, baron_smolder: { sprite: "ember_wraith", scale: 2.8 },
+  steward_ashveil: { sprite: "ash_cultist", scale: 2.8 }, pyrrhos: { sprite: "molten_giant", scale: 1.7 },
+  whelpmaster_grubb: { sprite: "candle_digger", scale: 3.2 }, overseer_vrakk: { sprite: "barrow_knight", scale: 2.5 }
 };
 
 // ---- arenas (floors, walls, stones and light: mobile/scripts/gen-play-art.mjs and render.ts) ----
@@ -338,9 +362,30 @@ export const stageById = (id: string): { zone: ZoneDef; stage: StageDef; index: 
   return null;
 };
 
-// ---- the raid (co-op only, level 60): four bosses, short trash then a long fight with three phases ----
+// ---- the raids (co-op only, level 60): three raids of four bosses, short trash then a long fight with three phases ----
+// Each raid is an homage to a kind of raid that WoW Forever players know (docs/plans/TRASH_PULL_CAMPAIGN.md, "Raid nods"):
+// the fire lord under the mountain, the black dragon's lair, the undead court. Names, words and art are our own; the nods
+// are the archetypes, the fights' famous moves and the jokes players tell about them.
 
 export const RAIDS: ZoneDef[] = [
+  zone("searingdepths", t("The Searing Depths", "Les Profondeurs ardentes"),
+    t("Under the volcano lies a lake of fire, and a lord who should have slept another thousand years. His steward is about to wake him early. Bring four friends, and fire resistance.", "Sous le volcan dort un lac de feu, et un seigneur qui devait dormir mille ans de plus. Son intendant va le réveiller trop tôt. Amène quatre amis, et de la résistance au feu."),
+    [60, 60], "cinder", "cinder", t("The Searing Depths", "Les Profondeurs ardentes"), "#ff7a2a",
+    { 1: ["cinder_imp", "magma_hound"], 2: ["ember_wraith", "ash_cultist"], 3: ["rust_golem"], elite: ["molten_giant"] }, [
+      ["raid", "cindermaw", t("Cindermaw the Houndlord", "Gueule-Cendre, seigneur des molosses"), t("His hounds come in pairs and never stop coming. He howls, everyone panics. Burn the master.", "Ses molosses viennent par paires et n'arrêtent jamais. Il hurle, tout le monde panique. Brûle le maître.")],
+      ["raid", "baron_smolder", t("Baron Smolder", "Baron Fumerolle"), t("When the baron sets you ticking, run away from your friends. Everyone knows someone who didn't.", "Quand le baron te fait tic-tac, éloigne-toi de tes amis. Tout le monde connaît quelqu'un qui ne l'a pas fait.")],
+      ["raid", "steward_ashveil", t("Steward Ashveil", "Intendant Voile-de-cendre"), t("The fire lord's steward hides behind his priests. Beat him and he gives up, then takes you to his master.", "L'intendant du seigneur du feu se cache derrière ses prêtres. Bats-le et il se rend, puis il t'emmène voir son maître.")],
+      ["raid", "pyrrhos", t("Pyrrhos, Lord of Cinders", "Pyrrhos, seigneur des braises"), t("Woken too soon, and he is NOT happy about it. When he sinks into the lava, his sons rise. Stay out of the fire.", "Réveillé trop tôt, et il n'est PAS content. Quand il plonge dans la lave, ses fils se lèvent. Ne reste pas dans le feu.")]
+    ]),
+  zone("obsidraroost", t("Obsidra's Roost", "Le perchoir d'Obsidra"),
+    t("A black dragon nests at the top of the mountain with her keepers, her guards and far too many whelps. Bring four friends, and somebody watch the eggs.", "Une dragonne noire niche au sommet de la montagne avec ses gardiens, ses gardes et beaucoup trop de dragonnets. Amène quatre amis, et que quelqu'un surveille les œufs."),
+    [60, 60], "ossuary", "ossuary", t("Obsidra's Roost", "Le perchoir d'Obsidra"), "#e0503a",
+    { 1: ["roost_whelp", "cinder_imp"], 2: ["ash_cultist", "storm_harpy"], 3: ["barrow_knight"], elite: ["ogre_brute"] }, [
+      ["raid", "whelpmaster_grubb", t("Whelpmaster Grubb", "Grubb, maître des dragonnets"), t("Grubb cracks every egg in the hatchery at once. Many whelps. Handle it.", "Grubb casse tous les œufs du couvoir d'un coup. Beaucoup de dragonnets. Débrouille-toi.")],
+      ["raid", "overseer_vrakk", t("Overseer Vrakk", "Surveillant Vrakk"), t("The suppression hall is all traps and alarms. Someone stop pulling the levers, please.", "La salle de suppression n'est que pièges et alarmes. Que quelqu'un arrête de tirer les leviers, s'il vous plaît.")],
+      ["raid", "chromara", t("Chromara the Many-Scaled", "Chromara aux mille écailles"), t("Her breath changes every time: fire, frost, poison. Nobody brought the right potion. Heal harder.", "Son souffle change à chaque fois : feu, givre, poison. Personne n'a la bonne potion. Soigne plus fort.")],
+      ["raid", "obsidra", t("Obsidra, Broodmother of the Roost", "Obsidra, mère de la couvée"), t("On the ground, then in the air raining fire, then down for the last stand. When she takes a deep breath, MOVE.", "Au sol, puis dans les airs à cracher le feu, puis au sol pour la fin. Quand elle prend une grande inspiration, BOUGE.")]
+    ]),
   zone("hollowcrown", t("The Hollow Crown", "La Couronne creuse"),
     t("The last king of the blighted land never died. His court waits for him in a spire of ash. Bring four friends.", "Le dernier roi de la terre rouillée n'est jamais mort. Sa cour l'attend dans une flèche de cendre. Amène quatre amis."),
     [60, 60], "blight", "cinder", t("The Hollow Crown", "La Couronne creuse"), "#c06bff",

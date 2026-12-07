@@ -18,6 +18,9 @@ import { Wishlist } from "./Wishlist";
 import { DEFAULT_WEB_ORIGIN, DELETE_INFO_URL } from "../links";
 import { openRating, shareApp } from "../review";
 import { adPrivacyOptionsRequired, showAdPrivacyOptions } from "../ads/consent";
+import { supporterActive } from "../ads/policy";
+import { buyRemoveAds, restoreRemoveAds, useRemoveAds } from "../ads/removeAds";
+import { readSupporter } from "../storage";
 import { FeedbackScreen, HelpScreen, PrivacyScreen } from "./InfoScreens";
 import * as clashEntry from "../clash/entry";
 import { AlertsTab } from "../alerts/AlertsTab";
@@ -154,6 +157,7 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
     <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "language")}</Text>
     <Language lang={lang} setLang={guild.setLang} />
     {row(t(lang, "notifications"), () => onOpen("notifications"))}
+    <RemoveAds lang={lang} signedIn={Boolean(guild.session) && !guild.preview} />
     {section("settingsHelp")}
     {row(t(lang, "helpFaq"), () => onOpen("help"))}
     {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
@@ -163,6 +167,40 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
     {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
     {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}
     <DeleteMyData guild={guild} />
+  </>;
+}
+
+/**
+ * "Remove ads" (7 December 2026): a one-time Google Play purchase (ads/removeAds.ts). Shown only once Google Play offers
+ * the product or this account owns it, so iOS, the web app and a phone without Play Billing see nothing. A member who
+ * still has a supporter mark from before (Ko-fi or a gift code) is thanked instead of offered the purchase.
+ */
+function RemoveAds({ lang, signedIn }: { lang: GuildState["lang"]; signedIn: boolean }) {
+  const ads = useRemoveAds();
+  const [supporter, setSupporter] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!signedIn) { setSupporter(false); return; }
+    void readSupporter().then((mark) => { if (active) setSupporter(supporterActive(mark, Date.now())); });
+    return () => { active = false; };
+  }, [signedIn]);
+  if (!ads.owned && !ads.price) return null;
+  const note = ads.note === "pending" ? "removeAdsPending" : ads.note === "failed" ? "removeAdsFailed" : ads.note === "nothingToRestore" ? "removeAdsNothing" : null;
+  return <>
+    <Text style={[common.label, { marginTop: 26 }]} accessibilityRole="header">{t(lang, "removeAdsTitle").toUpperCase()}</Text>
+    {ads.owned ? <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsOwned")}</Text>
+      : supporter ? <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsSupporter")}</Text>
+      : <>
+        <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "removeAdsIntro")}</Text>
+        <Pressable onPress={() => void buyRemoveAds()} disabled={ads.busy} accessibilityRole="button" accessibilityState={{ disabled: ads.busy, busy: ads.busy }}
+          accessibilityLabel={t(lang, "removeAdsBuy", { price: ads.price ?? "" })} style={[common.primary, { marginTop: 12 }, ads.busy && common.disabled]}>
+          <Text style={common.primaryText}>{t(lang, "removeAdsBuy", { price: ads.price ?? "" })}</Text>
+        </Pressable>
+        <Pressable onPress={() => void restoreRemoveAds()} disabled={ads.busy} accessibilityRole="button" accessibilityLabel={t(lang, "removeAdsRestore")} style={[common.textButton, linkRow, settingRow]}>
+          <Text style={common.textButtonLabel}>{t(lang, "removeAdsRestore")}</Text><Glyph name="next" />
+        </Pressable>
+      </>}
+    {note && !ads.owned ? <Text style={[common.muted, { marginTop: 8 }]} accessibilityLiveRegion="polite">{t(lang, note)}</Text> : null}
   </>;
 }
 

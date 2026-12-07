@@ -1,9 +1,7 @@
 import type { Client } from "discord.js";
-import type { PrismaClient } from "../generated/prisma/client.js";
 import { config } from "../config.js";
 import { diagnosticTarget } from "./diagnostic-target.js";
 import { forwardTo, handleKofi, type KofiAnswer } from "./kofi-webhook.js";
-import { prismaSupporterStore } from "./supporters.js";
 
 // How many servers a username is looked for in; the support community comes first.
 const SEARCHED_GUILDS = 25;
@@ -21,10 +19,9 @@ async function findUser(client: Client | undefined, username: string): Promise<s
   return null;
 }
 
-export function createKofiWebhook(client: Client | undefined, prisma: PrismaClient): (body: string) => Promise<KofiAnswer> {
-  const supporters = prismaSupporterStore(prisma);
+export function createKofiWebhook(client: Client | undefined): (body: string) => Promise<KofiAnswer> {
   return (body) => handleKofi(body, {
-    token: config.KOFI_VERIFICATION_TOKEN, supporters,
+    token: config.KOFI_VERIFICATION_TOKEN,
     findUser: (username) => findUser(client, username),
     // The error channel, and only while nobody but administrators can read it (it names who paid).
     tellOwner: async (message) => {

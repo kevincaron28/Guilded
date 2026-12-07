@@ -213,9 +213,10 @@ version 0.8.0 (see "Phone app" below).
 - **Supporters:** a supporter's Discord ID is kept with a supporter mark (and, for a payment, the payment service's
   reference, never card details). When a supporter signs in, the website sets a `__Host-guilded_noads` cookie that
   only says "show no ads"; signing out removes it. Deleting your data removes the mark. See [Remove ads](https://guildedwow.com/supporter/).
-- **Ko-fi payments:** Ko-fi tells Guilded about each payment. The bot reads the Discord name or ID given to Ko-fi to find
-  the supporter's account, and posts a notice only administrators can read, with the amount, the Ko-fi name, the message
-  and the transaction number. Your email address is not read or kept by Guilded.
+- **Ko-fi tips:** since 7 December 2026 a Ko-fi tip is a thank-you only and no longer removes ads. Ko-fi tells Guilded
+  about each payment. The bot reads the Discord name or ID given to Ko-fi, and posts a thank-you notice only administrators
+  can read, with the amount, the Ko-fi name, the message and the transaction number; nothing is stored. Your email address
+  is not read or kept by Guilded.
 - **Quebec Law 25 and PIPEDA:** personalised advertising is opt-in. The person responsible for the protection of
   personal information on guildedwow.com and kcaron.top is **Kevin Caron**; reach them through the private
   request route described under Contact below.
@@ -241,6 +242,9 @@ sign-in or pairing, the Me tab (notifications, settings, this policy, Delete my 
   You can reset or delete the advertising ID in Android's settings.
 - **What Guilded does not do.** Guilded sends Google nothing about your account, guild or characters, and **Delete my
   data** does not delete what Google holds.
+- **Remove ads (from version 0.12.0).** **Me > Settings > Remove ads** is a one-time Google Play purchase. Google Play
+  handles the payment; the app only asks Google Play whether your Google account owns it, and keeps that answer on the
+  phone so an offline start shows no ad. Nothing about the purchase is sent to Guilded.
 
 ### Retention
 
@@ -510,9 +514,10 @@ mobile » plus bas).
   pour un paiement, la référence du service de paiement, jamais de données de carte). À la connexion, le site place un
   témoin `__Host-guilded_noads` qui dit seulement « aucune publicité »; la déconnexion le retire. Supprimer vos données
   retire la marque. Voyez [Retirer les publicités](https://guildedwow.com/fr/supporter/).
-- **Paiements Ko-fi :** Ko-fi signale chaque paiement à Guilded. Le robot lit le nom ou l'identifiant Discord donné à
-  Ko-fi pour trouver le compte, et publie un avis que seuls les administrateurs peuvent lire, avec le montant, le nom Ko-fi,
-  le message et le numéro de transaction. Guilded ne lit ni ne conserve votre adresse courriel.
+- **Pourboires Ko-fi :** depuis le 7 décembre 2026, un pourboire Ko-fi est un simple merci et ne retire plus les
+  publicités. Ko-fi signale chaque paiement à Guilded. Le robot lit le nom ou l'identifiant Discord donné à Ko-fi, et
+  publie un avis de remerciement que seuls les administrateurs peuvent lire, avec le montant, le nom Ko-fi, le message et
+  le numéro de transaction; rien n'est conservé. Guilded ne lit ni ne conserve votre adresse courriel.
 - **Loi 25 du Québec et LPRPDE :** la publicité personnalisée repose sur votre consentement. La personne responsable
   de la protection des renseignements personnels sur guildedwow.com et kcaron.top est **Kevin Caron**; joignez-la par
   la voie de demande privée décrite sous Contact ci-dessous.
@@ -541,6 +546,10 @@ données, Signaler un problème) ni l'onglet Jouer.
   Vous pouvez réinitialiser ou supprimer l'identifiant publicitaire dans les réglages d'Android.
 - **Ce que Guilded ne fait pas.** Guilded n'envoie à Google rien sur votre compte, votre guilde ou vos personnages, et
   **Supprimer mes données** n'efface pas ce que Google détient.
+- **Retirer les publicités (à partir de la version 0.12.0).** **Moi > Réglages > Retirer les publicités** est un achat
+  unique sur Google Play. Google Play s'occupe du paiement; l'appli demande seulement à Google Play si votre compte Google
+  le possède, et garde cette réponse sur le téléphone pour qu'un démarrage hors ligne n'affiche aucune publicité. Rien de
+  l'achat n'est envoyé à Guilded.
 
 ### Durées de conservation
 

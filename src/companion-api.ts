@@ -689,7 +689,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const autoApplyImport = (input: Omit<AutoApplyInput, "client">) => autoApplyImportWith({ ...input, client });
   const retryApplyLater = (input: Omit<Parameters<typeof retryApplyLaterWith>[0], "client">) => retryApplyLaterWith({ ...input, client });
   const site = createSiteApp(client);
-  const kofiWebhook = createKofiWebhook(client, prisma);
+  const kofiWebhook = createKofiWebhook(client);
   const databaseAnswers = createDatabaseCheck(() => prisma.$queryRaw`SELECT 1`);
   const apiErrors = createErrorReportService(prisma);
   const reportApiFailure = createApiFailureReporter((error, route) => apiErrors.report(client ?? null, error, { source: "Companion API", operation: route }));

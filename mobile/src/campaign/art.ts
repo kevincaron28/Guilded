@@ -78,10 +78,10 @@ export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
   obsidraroost: require("../../assets/play/banners/obsidraroost.jpg")
 };
 export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
-  brightvale: require("../../assets/play/floor-vale.png"), harrowfields: require("../../assets/play/floor-fields.png"),
-  gloamwood: require("../../assets/play/floor-gloam.png"), mirefen: require("../../assets/play/floor-fen.png"),
-  sunscar: require("../../assets/play/floor-dunes.png"), frosthollow: require("../../assets/play/floor-frost.png"),
-  cinderdeep: require("../../assets/play/floor-cinder.png"), blightmarch: require("../../assets/play/floor-blight.png")
+  brightvale: require("../../assets/play/floor-vale.jpg"), harrowfields: require("../../assets/play/floor-fields.jpg"),
+  gloamwood: require("../../assets/play/floor-gloam.jpg"), mirefen: require("../../assets/play/floor-fen.jpg"),
+  sunscar: require("../../assets/play/floor-dunes.jpg"), frosthollow: require("../../assets/play/floor-frost.jpg"),
+  cinderdeep: require("../../assets/play/floor-cinder.jpg"), blightmarch: require("../../assets/play/floor-blight.jpg")
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

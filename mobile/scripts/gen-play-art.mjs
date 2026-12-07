@@ -52,6 +52,23 @@ function paintedFrame(kind, id, f, frames) {
   const [sx, sy, rot] = step;
   return ["", `<g transform="translate(50 97) rotate(${rot}) scale(${sx} ${sy}) translate(-50 -97)"><image href="data:image/png;base64,${b64}" x="4" y="5" width="92" height="92" preserveAspectRatio="xMidYMax meet"/></g>`];
 }
+/** A painted still (assets/play/painted/<name>.png) filling a 100 x (100*aspect) box, feet on the bottom edge; null when missing. */
+function paintedStill(name, aspect = 1, shadow = false) {
+  const file = join(PAINTED_DIR, `${name}.png`);
+  if (!paintedCache.has(file)) paintedCache.set(file, existsSync(file) ? readFileSync(file).toString("base64") : null);
+  const b64 = paintedCache.get(file);
+  if (!b64) return null;
+  const h = 100 * aspect;
+  const sh = shadow ? `<ellipse cx="50" cy="${h - 22}" rx="42" ry="14" fill="#000" opacity="0.4"/>` : "";
+  return ["", `${sh}<image href="data:image/png;base64,${b64}" x="2" y="2" width="96" height="${h - 4}" preserveAspectRatio="xMidYMax meet"/>`];
+}
+/** A painted tile (floor or wall) when one exists: resized to size x size, already seamless, saved as JPEG. */
+async function paintedTile(name, size, out) {
+  const file = join(PAINTED_DIR, `${name}.png`);
+  if (!existsSync(file)) return false;
+  await sharp(file).resize(size, size).jpeg({ quality: 84, mozjpeg: true }).toFile(out);
+  return true;
+}
 const flipX = (body, on) => (on ? `<g transform="translate(100 0) scale(-1 1)">${body}</g>` : body);
 /** Little eye: white with a pupil, or a glowing slit. */
 const eye = (x, y, r, glow) =>
@@ -757,7 +774,7 @@ for (const [id, fn] of Object.entries(MONSTERS)) for (let f = 0; f < 2; f++) for
 for (const [id, [fn, r]] of Object.entries(BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
   const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); add(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
 }
-for (const k of ["small", "medium", "large"]) add(`shard:${k}`, shard(k), k === "large" ? 30 : k === "medium" ? 24 : 18);
+for (const k of ["small", "medium", "large"]) add(`shard:${k}`, paintedStill(`shard-${k}`) ?? shard(k), k === "large" ? 30 : k === "medium" ? 24 : 18);
 for (const [id, fn] of Object.entries(SHOTS)) add(`shot:${id}`, fn(), id === "lantern" ? 128 : id === "caltrops" ? 64 : 48);
 for (const [id, fn] of Object.entries(HAZARDS)) add(`hz:${id}`, fn(), ["web", "puddle", "slam"].includes(id) ? 128 : 40);
 add("fx:shadow", shadow(), 32);
@@ -768,10 +785,10 @@ add("fx:puff", puff(), 40);
 add("fx:ring", ringFx(), 64);
 add("fx:arc", arc(), 96);
 add("fx:bolt", bolt(), 64);
-for (const a of ARENA_IDS) { add(`env:pillar:${a}`, pillar(a), 128, 1.4); add(`env:grave:${a}`, grave(a), 64, 1.4); }
+for (const a of ARENA_IDS) { add(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? pillar(a), 128, 1.4); add(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? grave(a), 64, 1.4); }
 add("env:sconce", sconce(), 32);
 for (let f = 0; f < 4; f++) add(`env:flame${f}`, flame(f), 32);
-for (const k of ["bones", "skull", "crack", "moss", "candles", "puddle", "rubble"]) add(`decal:${k}`, decal(k), k === "crack" || k === "moss" || k === "puddle" ? 72 : 36);
+for (const k of ["bones", "skull", "crack", "moss", "candles", "puddle", "rubble"]) add(`decal:${k}`, paintedStill(`decal-${k}`) ?? decal(k), k === "crack" || k === "moss" || k === "puddle" ? 72 : 36);
 for (const ch of "0123456789") add(`digit:${ch}`, digit(ch), 16);
 
 // shelf packing, tallest first
@@ -789,10 +806,18 @@ const layers = await Promise.all(sprites.map(async (s) => ({ input: await sharp(
 await sharp({ create: { width: WIDTH, height: HEIGHT, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers).png({ compressionLevel: 9, palette: false }).toFile(join(OUT, "atlas.png"));
 
 for (const a of ARENA_IDS) {
-  await sharp(Buffer.from(floorTile(a))).png().toFile(join(OUT, `floor-${a}.png`));
-  await sharp(Buffer.from(wallTile(a))).png().toFile(join(OUT, `wall-${a}.png`));
+  if (!(await paintedTile(`floor-${a}`, 512, join(OUT, `floor-${a}.jpg`)))) await sharp(Buffer.from(floorTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `floor-${a}.jpg`));
+  if (!(await paintedTile(`wall-${a}`, 256, join(OUT, `wall-${a}.jpg`)))) await sharp(Buffer.from(wallTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `wall-${a}.jpg`));
 }
-for (const [id, fn] of Object.entries(ICONS)) { const [d, b] = fn(); await sharp(Buffer.from(svg(160, 160, d, b))).png().toFile(join(OUT, "icons", `${id}.png`)); }
+for (const [id, fn] of Object.entries(ICONS)) {
+  const pic = join(PAINTED_DIR, `icon-${id}.png`);
+  if (existsSync(pic)) {
+    const b64 = readFileSync(pic).toString("base64");
+    const body = `<defs><clipPath id="c"><rect x="5" y="5" width="90" height="90" rx="16"/></clipPath></defs><g clip-path="url(#c)"><image href="data:image/png;base64,${b64}" x="5" y="5" width="90" height="90" preserveAspectRatio="xMidYMid slice"/></g><rect x="5" y="5" width="90" height="90" rx="16" fill="none" stroke="#000" stroke-width="4" opacity="0.6"/><rect x="4" y="4" width="92" height="92" rx="18" fill="none" stroke="#d5ad57" stroke-width="3"/>`;
+    await sharp(Buffer.from(svg(160, 160, "", body))).png().toFile(join(OUT, "icons", `${id}.png`));
+    continue;
+  }
+  const [d, b] = fn(); await sharp(Buffer.from(svg(160, 160, d, b))).png().toFile(join(OUT, "icons", `${id}.png`)); }
 // portraits: the idle frame on a dark round plate (hero picker, boss card)
 for (const [id, fn, kind] of [...Object.entries(HEROES).map(([id, fn]) => [id, fn, "hero"]), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn, "boss"]), ["ogre_brute", ogre_brute, "m"], ["mire_hag", mire_hag, "m"]]) {
   const [d, b] = paintedFrame(kind, id, 0, 2) ?? fn(0);
@@ -830,8 +855,8 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
   for (const [id, [fn, r]] of Object.entries(C.BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
     const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); put(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
   }
-  for (const a of C.ARENA_IDS) { put(`env:pillar:${a}`, C.pillar(a), 128, 1.4); put(`env:grave:${a}`, C.grave(a), 64, 1.4); }
-  for (const [k, fn] of Object.entries(C.DECALS)) put(`decal:${k}`, fn(), C.BIG_DECALS.includes(k) ? 72 : 36);
+  for (const a of C.ARENA_IDS) { put(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? C.pillar(a), 128, 1.4); put(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? C.grave(a), 64, 1.4); }
+  for (const [k, fn] of Object.entries(C.DECALS)) put(`decal:${k}`, paintedStill(`decal-${k}`) ?? fn(), C.BIG_DECALS.includes(k) ? 72 : 36);
   list.sort((a, b) => b.h - a.h || b.w - a.w);
   const W2 = 4096;
   let px = 0, py = 0, sh = 0;
@@ -843,8 +868,8 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
   const layers2 = await Promise.all(list.map(async (s) => ({ input: await sharp(Buffer.from(s.svg)).png().toBuffer(), left: s.x, top: s.y })));
   await sharp({ create: { width: W2, height: H2, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(layers2).png({ compressionLevel: 9, palette: false }).toFile(join(OUT, "atlas-campaign.png"));
   for (const a of C.ARENA_IDS) {
-    await sharp(Buffer.from(C.floorTile(a))).png().toFile(join(OUT, `floor-${a}.png`));
-    await sharp(Buffer.from(C.wallTile(a))).png().toFile(join(OUT, `wall-${a}.png`));
+    if (!(await paintedTile(`floor-${a}`, 512, join(OUT, `floor-${a}.jpg`)))) await sharp(Buffer.from(C.floorTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `floor-${a}.jpg`));
+    if (!(await paintedTile(`wall-${a}`, 256, join(OUT, `wall-${a}.jpg`)))) await sharp(Buffer.from(C.wallTile(a))).jpeg({ quality: 88 }).toFile(join(OUT, `wall-${a}.jpg`));
   }
   // portraits for the named foes with their own picture and the zones' big monsters (stage cards and the road)
   const plates = [...Object.entries(C.BOSSES).map(([id, [fn]]) => [id, fn, "boss"]), ...Object.entries(C.MONSTERS).map(([id, fn]) => [id, fn, "m"])];

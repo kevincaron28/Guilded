@@ -22,7 +22,7 @@ import { ROLE_COLOR, ROLE_MARK, playableCharacters, type PlayAs } from "./heroes
 import { parseMeCharacters } from "../me/meData";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
-const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.png"), ossuary: require("../../assets/play/floor-ossuary.png"), flooded: require("../../assets/play/floor-flooded.png") };
+const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg") };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {

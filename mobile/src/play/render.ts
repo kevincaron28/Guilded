@@ -191,10 +191,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (!sh) { sh = image.makeShaderOptions(TileMode.Repeat, TileMode.Repeat, FilterMode.Linear, MipmapMode.None, Skia.Matrix().scale(scale, scale)); k.shaders.set(key, sh); }
     return sh;
   };
-  k.shader.setShader(tileShader(`wall:${run.arena}`, images.wall, 1));
+  k.shader.setShader(tileShader(`wall:${run.arena}`, images.wall, 0.5));
   k.shader.setAlphaf(1);
   canvas.drawRect(Skia.XYWHRect(-200, -260, ARENA_UNITS + 400, ARENA_UNITS + 460), k.shader);
-  k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 1.1));
+  k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 0.55));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
   // the top wall's face and soft shadows along every wall
   k.fill.setShader(once(k, "wall1", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp)));

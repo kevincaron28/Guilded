@@ -30,7 +30,16 @@ type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "sig
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
-const FLOOR = require("../../assets/play/floor-crypt.png");
+const FLOOR = require("../../assets/play/floor-crypt.jpg");
+// Painted textures for the menus (same hand-painted style as the game): carved slate behind every page, leather on buttons.
+const SLATE = require("../../assets/play/ui-slate.jpg");
+const LEATHER = require("../../assets/play/ui-leather.jpg");
+const MENU_ART = {
+  world: require("../../assets/play/banners/hollowcrown.jpg"),
+  campaign: require("../../assets/play/banners/brightvale.jpg"),
+  coop: require("../../assets/play/banners/gloamwood.jpg"),
+  settings: require("../../assets/play/banners/cinderdeep.jpg")
+};
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export function GameApp({ origin }: { origin: string }) {
@@ -65,13 +74,13 @@ export function GameApp({ origin }: { origin: string }) {
   else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} />;
 
   return (
-    <View style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+    <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
       {page !== "home" && page !== "campaign" && page !== "coop" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
-    </View>
+    </ImageBackground>
   );
 }
 
@@ -115,22 +124,25 @@ function Home({ lang, world, reload, go }: { lang: "en" | "fr"; world: WorldView
     </Animated.View>
 
     <Animated.View entering={FadeInDown.delay(160).springify().damping(16)}>
-      <MenuButton title={g(lang, "world")} sub={leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub")} onPress={() => go("world")} />
-      <MenuButton title={g(lang, "campaign")} sub={g(lang, "campaignSub")} onPress={() => go("campaign")} />
-      <MenuButton title={g(lang, "coop")} sub={g(lang, "coopSub")} onPress={() => go("coop")} />
-      <MenuButton title={g(lang, "settings")} sub={`${g(lang, "language")} · ${g(lang, "guild")}`} onPress={() => go("settings")} />
+      <MenuButton art={MENU_ART.world} title={g(lang, "world")} sub={leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub")} onPress={() => go("world")} />
+      <MenuButton art={MENU_ART.campaign} title={g(lang, "campaign")} sub={g(lang, "campaignSub")} onPress={() => go("campaign")} />
+      <MenuButton art={MENU_ART.coop} title={g(lang, "coop")} sub={g(lang, "coopSub")} onPress={() => go("coop")} />
+      <MenuButton art={MENU_ART.settings} title={g(lang, "settings")} sub={`${g(lang, "language")} · ${g(lang, "guild")}`} onPress={() => go("settings")} />
     </Animated.View>
   </Screen>;
 }
 
-function MenuButton({ title, sub, onPress, soon }: { title: string; sub: string; onPress?: () => void; soon?: string }) {
+function MenuButton({ title, sub, onPress, soon, art }: { title: string; sub: string; onPress?: () => void; soon?: string; art?: number }) {
   return <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityState={{ disabled: !onPress }}
-    style={({ pressed }) => [styles.menu, !onPress && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+    style={({ pressed }) => [!onPress && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+    <ImageBackground source={LEATHER} resizeMode="cover" style={styles.menu} imageStyle={styles.menuLeather}>
+    {art ? <Image source={art} style={styles.menuArt} resizeMode="cover" /> : null}
     <View style={{ flex: 1 }}>
       <Text style={styles.menuTitle}>{title}</Text>
       <Text style={styles.menuSub} numberOfLines={1}>{sub}</Text>
     </View>
     {soon ? <Text style={styles.soon}>{soon}</Text> : <Text style={styles.chevron}>›</Text>}
+    </ImageBackground>
   </Pressable>;
 }
 
@@ -199,6 +211,9 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
 const styles = StyleSheet.create({
   creditHead: { color: colors.gold, fontWeight: "800", marginBottom: 4 },
   frame: { flex: 1, backgroundColor: "#0d0814" },
+  slate: { opacity: 0.55 },
+  menuLeather: { borderRadius: 14, opacity: 0.9 },
+  menuArt: { width: 64, height: 48, borderRadius: 8, borderWidth: 1, borderColor: "#c9a24c" },
   back: { paddingHorizontal: 16, paddingVertical: 10 },
   backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },
   logoWrap: { alignItems: "center", marginTop: 8, marginBottom: 6 },
@@ -214,9 +229,9 @@ const styles = StyleSheet.create({
   bossImg: { width: 96, height: 96 },
   enter: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
   enterText: { color: colors.ink, fontWeight: "900", fontSize: 16, fontFamily: TITLE_FONT },
-  menu: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", backgroundColor: "#1a1124", paddingVertical: 14, paddingHorizontal: 16 },
-  menuTitle: { color: "#f3e9ff", fontSize: 17, fontWeight: "800", fontFamily: TITLE_FONT },
-  menuSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  menu: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: "#8a6a32", backgroundColor: "#1a1124", paddingVertical: 12, paddingHorizontal: 12, overflow: "hidden" },
+  menuTitle: { color: "#ffe9b8", textShadowColor: "#000", textShadowRadius: 3, fontSize: 17, fontWeight: "800", fontFamily: TITLE_FONT },
+  menuSub: { color: "#d8c8b0", fontSize: 12, marginTop: 2 },
   soon: { color: "#b89be0", fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
   chevron: { color: colors.gold, fontSize: 26, fontWeight: "300" },
   pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginBottom: 6 },

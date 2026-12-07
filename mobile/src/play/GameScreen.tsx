@@ -28,26 +28,26 @@ import { TITLE_FONT } from "./font";
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
 const FLOORS: Record<string, number> = {
-  crypt: require("../../assets/play/floor-crypt.png"), ossuary: require("../../assets/play/floor-ossuary.png"), flooded: require("../../assets/play/floor-flooded.png"),
-  vale: require("../../assets/play/floor-vale.png"),
-  fields: require("../../assets/play/floor-fields.png"),
-  gloam: require("../../assets/play/floor-gloam.png"),
-  fen: require("../../assets/play/floor-fen.png"),
-  dunes: require("../../assets/play/floor-dunes.png"),
-  frost: require("../../assets/play/floor-frost.png"),
-  cinder: require("../../assets/play/floor-cinder.png"),
-  blight: require("../../assets/play/floor-blight.png")
+  crypt: require("../../assets/play/floor-crypt.jpg"), ossuary: require("../../assets/play/floor-ossuary.jpg"), flooded: require("../../assets/play/floor-flooded.jpg"),
+  vale: require("../../assets/play/floor-vale.jpg"),
+  fields: require("../../assets/play/floor-fields.jpg"),
+  gloam: require("../../assets/play/floor-gloam.jpg"),
+  fen: require("../../assets/play/floor-fen.jpg"),
+  dunes: require("../../assets/play/floor-dunes.jpg"),
+  frost: require("../../assets/play/floor-frost.jpg"),
+  cinder: require("../../assets/play/floor-cinder.jpg"),
+  blight: require("../../assets/play/floor-blight.jpg")
 };
 const WALLS: Record<string, number> = {
-  crypt: require("../../assets/play/wall-crypt.png"), ossuary: require("../../assets/play/wall-ossuary.png"), flooded: require("../../assets/play/wall-flooded.png"),
-  vale: require("../../assets/play/wall-vale.png"),
-  fields: require("../../assets/play/wall-fields.png"),
-  gloam: require("../../assets/play/wall-gloam.png"),
-  fen: require("../../assets/play/wall-fen.png"),
-  dunes: require("../../assets/play/wall-dunes.png"),
-  frost: require("../../assets/play/wall-frost.png"),
-  cinder: require("../../assets/play/wall-cinder.png"),
-  blight: require("../../assets/play/wall-blight.png")
+  crypt: require("../../assets/play/wall-crypt.jpg"), ossuary: require("../../assets/play/wall-ossuary.jpg"), flooded: require("../../assets/play/wall-flooded.jpg"),
+  vale: require("../../assets/play/wall-vale.jpg"),
+  fields: require("../../assets/play/wall-fields.jpg"),
+  gloam: require("../../assets/play/wall-gloam.jpg"),
+  fen: require("../../assets/play/wall-fen.jpg"),
+  dunes: require("../../assets/play/wall-dunes.jpg"),
+  frost: require("../../assets/play/wall-frost.jpg"),
+  cinder: require("../../assets/play/wall-cinder.jpg"),
+  blight: require("../../assets/play/wall-blight.jpg")
 };
 /** The campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
 const CAMPAIGN_ATLAS_PNG = require("../../assets/play/atlas-campaign.png") as number;

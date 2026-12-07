@@ -3,6 +3,7 @@ import { hashCompanionSecret } from "./character-pairing.js";
 import type { WebRoute } from "./web-app.js";
 import { escapeHtml, link } from "./web-layout.js";
 import type { WebAccountView } from "./web-store.js";
+import { switchAccountHint } from "./web-auth.js";
 
 // The companion asks for a
 // sign-in request, opens /me/companion?request=… in a browser, and asks again every few seconds.
@@ -329,6 +330,10 @@ export function companionSignInRoute(deps: SignInPageDeps): WebRoute {
     const device = defaultDeviceName(ctx.request.headers["user-agent"], lang);
     const body = `<style>.choice{display:block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0;color:var(--text);font-size:16px}.choice input{width:auto}</style>`
       + `<p class="eyebrow">${t("Guilded companion", "Compagnon Guilded")}</p><h1>${title}</h1>`
+      // The website session may belong to another Discord account than the one this person means to connect.
+      + `<p>${t("Connecting as", "Connexion en tant que")} <strong>${escapeHtml(ctx.account.displayName ?? ctx.account.username)}</strong>${ctx.account.displayName && ctx.account.displayName !== ctx.account.username ? ` (@${escapeHtml(ctx.account.username)})` : ""}. ${switchAccountHint(t, escapeHtml(returnsProof
+        ? link("/me/companion", lang, { request: requestId, switch: "1" })
+        : link("/auth/login", lang, { return: `/me/companion?request=${encodeURIComponent(requestId)}&lang=${lang}`, switch: "1" })))}</p>`
       + (needsCode
         ? `<p>${t("Type the code your companion shows. It proves this sign-in is yours.", "Tapez le code affiché par votre compagnon. Il prouve que cette connexion est la vôtre.")}</p>`
           + `<p class="notice">${t("Only continue if it is the same code, on your own companion. If someone sent you this link, close the page.", "Continuez seulement si c'est le même code, sur votre propre compagnon. Si quelqu'un vous a envoyé ce lien, fermez la page.")}</p>`

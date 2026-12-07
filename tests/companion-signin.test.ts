@@ -113,6 +113,21 @@ describe("/me/companion", () => {
     expect((await request("GET", `/me/companion?request=${typed.requestId}&switch=1`, { cookie })).status).toBe(200);
   });
 
+  it("names the Discord account on the connect page, with a link to use a different one", async () => {
+    const { signIn, request, signedIn } = setup();
+    const started = signIn.start({ loopback: 50123 })!;
+    const { cookie } = await signedIn(`/me/companion?request=${encodeURIComponent(started.requestId)}&lang=en`);
+    const page = await request("GET", `/me/companion?request=${started.requestId}`, { cookie });
+    expect(page.status).toBe(200);
+    expect(page.body).toContain("Connecting as");
+    expect(page.body).toContain("Use a different Discord account");
+    expect(page.body).toContain(`switch=1`);
+    // A typed-code request links to the sign-in itself, which comes back to the same request.
+    const typed = signIn.start()!;
+    const typedPage = await request("GET", `/me/companion?request=${typed.requestId}`, { cookie });
+    expect(typedPage.body).toMatch(/href="\/auth\/login\?[^"]*switch=1/);
+  });
+
   it("asks for Discord sign-in, then returns to the same request", async () => {
     const { signIn, request, signedIn } = setup();
     const started = signIn.start()!;

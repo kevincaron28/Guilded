@@ -15,6 +15,8 @@ import { useBack } from "../useBack";
 import { useGuild } from "../useGuild";
 import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
+import { CampaignPage } from "../campaign/CampaignPage";
+import { CoopPage } from "../coop/CoopPage";
 import { fetchWorld, type WorldView } from "./world";
 import { g } from "./words";
 
@@ -22,7 +24,7 @@ import { g } from "./words";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "world" | "settings" | "signIn";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -44,6 +46,8 @@ export function GameApp({ origin }: { origin: string }) {
 
   let body;
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
+  else if (page === "campaign") body = <CampaignPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "coop") body = <CoopPage lang={lang} onExit={() => setPage("home")} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
@@ -53,7 +57,7 @@ export function GameApp({ origin }: { origin: string }) {
   return (
     <View style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {page !== "home" && page !== "campaign" && page !== "coop" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
@@ -102,8 +106,8 @@ function Home({ lang, world, reload, go }: { lang: "en" | "fr"; world: WorldView
 
     <Animated.View entering={FadeInDown.delay(160).springify().damping(16)}>
       <MenuButton title={g(lang, "world")} sub={leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub")} onPress={() => go("world")} />
-      <MenuButton title={g(lang, "campaign")} sub={g(lang, "campaignSub")} soon={g(lang, "soon")} />
-      <MenuButton title={g(lang, "coop")} sub={g(lang, "coopSub")} soon={g(lang, "soon")} />
+      <MenuButton title={g(lang, "campaign")} sub={g(lang, "campaignSub")} onPress={() => go("campaign")} />
+      <MenuButton title={g(lang, "coop")} sub={g(lang, "coopSub")} onPress={() => go("coop")} />
       <MenuButton title={g(lang, "settings")} sub={`${g(lang, "language")} · ${g(lang, "guild")}`} onPress={() => go("settings")} />
     </Animated.View>
   </Screen>;

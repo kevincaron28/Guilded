@@ -67,8 +67,16 @@ const YELLS: Record<BossId, Record<Moment, { en: string; fr: string }>> = {
   }
 };
 
+/** Campaign foes' own lines (filled by src/campaign/yells.ts); a foe with none uses the generic lines below. */
+export const EXTRA_YELLS: Record<string, Partial<Record<Moment, { en: string; fr: string }>>> = {};
+const GENERIC: Record<Moment, { en: string; fr: string }> = {
+  arrive: { en: "You should not have come here!", fr: "Tu n'aurais pas dû venir ici !" },
+  half: { en: "Is that all you have?", fr: "C'est tout ce que tu as ?" },
+  enrage: { en: "Enough! Now you die!", fr: "Assez ! Maintenant, tu meurs !" },
+  fall: { en: "This... isn't... over...", fr: "Ce... n'est... pas fini..." }
+};
 export function yell(boss: BossId, moment: Moment, lang: Lang): string {
-  return YELLS[boss][moment][lang];
+  return ((YELLS as Record<string, Record<Moment, { en: string; fr: string }>>)[boss]?.[moment] ?? EXTRA_YELLS[boss]?.[moment] ?? GENERIC[moment])[lang];
 }
 
 /** Score as loot, the MMO way: 1 point is 1 silver, shown "75g 30s". Only a way of showing the score. */

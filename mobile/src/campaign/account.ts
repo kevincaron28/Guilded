@@ -1,0 +1,188 @@
+// Trash Pull's account progression (Kevin, 7 December 2026: "Unlocks + Hall + Heat"), shared by every hero:
+// - Renown: an account level fed by every campaign and co-op run, win or lose. Levels unlock cards for the level-up pool,
+//   Hall upgrades and the Heat pacts.
+// - Embers: earned by every run (more for wins and Heat). They buy small permanent upgrades in the Hall, refundable for free
+//   at any time, like a mirror you can rearrange.
+// - Heat: pacts that make runs harder for more renown, embers, experience and gold, for players who outgrow a zone.
+// None of it ever touches the daily crypt: that board stays equal for everyone (only runs with mods read it).
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { RunMods, SpawnEvent } from "../play/engine";
+
+export interface Account {
+  v: 1;
+  renown: number;
+  embers: number;
+  /** Hall upgrade ranks bought. */
+  hall: Record<string, number>;
+  /** Heat pact ranks chosen for the next runs. */
+  heat: Record<string, number>;
+  /** The highest Heat each stage was won at. */
+  bestHeat: Record<string, number>;
+}
+
+export const newAccount = (): Account => ({ v: 1, renown: 0, embers: 0, hall: {}, heat: {}, bestHeat: {} });
+
+// ---- renown ----
+
+export const MAX_RENOWN = 40;
+/** Renown needed to go from level `level` to the next. */
+export const renownToLevel = (level: number): number => 400 + 160 * level;
+export function renownLevel(total: number): { level: number; into: number; need: number } {
+  let level = 1, left = Math.max(0, Math.floor(total));
+  while (level < MAX_RENOWN && left >= renownToLevel(level)) { left -= renownToLevel(level); level++; }
+  return { level, into: left, need: level >= MAX_RENOWN ? 0 : renownToLevel(level) };
+}
+
+// ---- unlocks ----
+
+export type UnlockKind = "card" | "hall" | "heat" | "title";
+export interface Unlock { level: number; kind: UnlockKind; id: string }
+
+/** Cards that start locked, by the renown level that opens them (the rest are open from the start). */
+const CARD_UNLOCKS: [number, string][] = [
+  [2, "lodestone"], [3, "chain_spark"], [5, "grave_dust"], [7, "bone_spear"], [9, "lucky_coin"], [11, "caltrops"], [13, "iron_skin"]
+];
+/** Hall upgrades: the renown level that opens each, its ranks, the stat per rank and the price of rank 1 (rank n costs n times it). */
+export interface HallDef { id: string; level: number; ranks: number; per: number; cost: number; stat: "hp" | "dmg" | "haste" | "crit" | "speed" | "pickup" | "area" | "regen" | "xp" | "gold" | "reroll" }
+export const HALL: HallDef[] = [
+  { id: "vigor", level: 1, ranks: 5, per: 4, cost: 20, stat: "hp" },
+  { id: "might", level: 1, ranks: 5, per: 3, cost: 25, stat: "dmg" },
+  { id: "insight", level: 2, ranks: 5, per: 5, cost: 20, stat: "xp" },
+  { id: "greed", level: 4, ranks: 5, per: 6, cost: 15, stat: "gold" },
+  { id: "celerity", level: 4, ranks: 5, per: 2, cost: 30, stat: "haste" },
+  { id: "keen_eye", level: 6, ranks: 5, per: 2, cost: 30, stat: "crit" },
+  { id: "fleet", level: 8, ranks: 3, per: 3, cost: 30, stat: "speed" },
+  { id: "reach", level: 10, ranks: 3, per: 10, cost: 25, stat: "pickup" },
+  { id: "mending", level: 12, ranks: 3, per: 4, cost: 35, stat: "regen" },
+  { id: "breadth", level: 15, ranks: 3, per: 5, cost: 40, stat: "area" },
+  { id: "second_look", level: 18, ranks: 2, per: 1, cost: 120, stat: "reroll" }
+];
+/** Heat pacts: ranks, what one rank does, and the renown level that opens Heat. */
+export interface PactDef { id: string; ranks: number }
+export const PACTS: PactDef[] = [
+  { id: "hordes", ranks: 3 }, { id: "hardened", ranks: 3 }, { id: "fury", ranks: 3 }, { id: "hasted", ranks: 2 }, { id: "tyrant", ranks: 2 }, { id: "frail", ranks: 2 }
+];
+export const HEAT_LEVEL = 6;
+export const MAX_HEAT = PACTS.reduce((n, p) => n + p.ranks, 0);
+/** Titles shown beside your name in a party, by renown level. */
+export const TITLES: [number, string][] = [[5, "trash_panda"], [10, "puller"], [15, "tank_and_spank"], [20, "wipe_survivor"], [25, "raid_ready"], [30, "pack_leader"], [35, "legend"], [40, "trash_king"]];
+
+export const UNLOCKS: Unlock[] = [
+  ...CARD_UNLOCKS.map(([level, id]): Unlock => ({ level, kind: "card", id })),
+  ...HALL.filter((h) => h.level > 1).map((h): Unlock => ({ level: h.level, kind: "hall", id: h.id })),
+  { level: HEAT_LEVEL, kind: "heat" as const, id: "heat" },
+  ...TITLES.map(([level, id]): Unlock => ({ level, kind: "title", id }))
+].sort((a, b) => a.level - b.level);
+
+export const lockedCards = (level: number): string[] => CARD_UNLOCKS.filter(([at]) => at > level).map(([, id]) => id);
+export const unlocksBetween = (from: number, to: number): Unlock[] => UNLOCKS.filter((u) => u.level > from && u.level <= to);
+export const titleOf = (level: number): string | null => [...TITLES].reverse().find(([at]) => at <= level)?.[1] ?? null;
+
+// ---- the Hall ----
+
+export const hallRank = (a: Account, id: string): number => a.hall[id] ?? 0;
+export const hallPrice = (def: HallDef, rank: number): number => def.cost * rank;
+/** Embers spent in the Hall (what a refund gives back). */
+export const hallSpent = (a: Account): number => HALL.reduce((n, d) => { let s = 0; for (let r = 1; r <= hallRank(a, d.id); r++) s += hallPrice(d, r); return n + s; }, 0);
+
+export function buyHall(a: Account, id: string): boolean {
+  const def = HALL.find((d) => d.id === id);
+  if (!def || renownLevel(a.renown).level < def.level) return false;
+  const rank = hallRank(a, id);
+  if (rank >= def.ranks) return false;
+  const price = hallPrice(def, rank + 1);
+  if (a.embers < price) return false;
+  a.embers -= price;
+  a.hall[id] = rank + 1;
+  return true;
+}
+/** Every ember back, every rank cleared (free, any time). */
+export function refundHall(a: Account): number { const back = hallSpent(a); a.embers += back; a.hall = {}; return back; }
+
+export interface HallBonus { hp: number; dmg: number; haste: number; crit: number; speed: number; pickup: number; area: number; regen: number; xp: number; gold: number; reroll: number }
+export function hallBonus(hall: Record<string, number>): HallBonus {
+  const b: HallBonus = { hp: 0, dmg: 0, haste: 0, crit: 0, speed: 0, pickup: 0, area: 0, regen: 0, xp: 0, gold: 0, reroll: 0 };
+  for (const d of HALL) b[d.stat] += d.per * Math.max(0, Math.min(d.ranks, Math.floor(hall[d.id] ?? 0)));
+  return b;
+}
+
+// ---- Heat ----
+
+export const heatOf = (heat: Record<string, number>): number => PACTS.reduce((n, p) => n + Math.max(0, Math.min(p.ranks, Math.floor(heat[p.id] ?? 0))), 0);
+export const pactRank = (heat: Record<string, number>, id: string): number => { const p = PACTS.find((x) => x.id === id); return p ? Math.max(0, Math.min(p.ranks, Math.floor(heat[id] ?? 0))) : 0; };
+export function setPact(a: Account, id: string, rank: number): void {
+  const p = PACTS.find((x) => x.id === id);
+  if (!p || renownLevel(a.renown).level < HEAT_LEVEL) return;
+  a.heat[id] = Math.max(0, Math.min(p.ranks, Math.floor(rank)));
+}
+
+/**
+ * A stage's mods with the account on top: the Hall's bonuses for the hero (health as a share of the class's), the cards still
+ * locked, and the Heat pacts on the monsters.
+ */
+export function withAccount(mods: RunMods, classHp: number, hall: Record<string, number>, renown: number, heat: Record<string, number>): RunMods {
+  const b = hallBonus(hall);
+  const r = (id: string) => pactRank(heat, id);
+  const locked = lockedCards(renownLevel(renown).level);
+  return {
+    ...mods,
+    hp: mods.hp + Math.round((classHp * b.hp) / 100) - Math.round(((classHp + mods.hp) * 15 * r("frail")) / 100),
+    dmg: mods.dmg + b.dmg, haste: mods.haste + b.haste, crit: mods.crit + b.crit, speed: mods.speed + b.speed,
+    pickup: mods.pickup + b.pickup, area: mods.area + b.area, regen: mods.regen + b.regen,
+    foeHp: Math.round(mods.foeHp * (1 + 0.12 * r("hardened"))), foeDmg: Math.round(mods.foeDmg * (1 + 0.1 * r("fury"))),
+    foeSpeed: Math.round(mods.foeSpeed * (1 + 0.05 * r("hasted"))),
+    bossHp: Math.round(mods.bossHp * (1 + 0.12 * r("hardened") + 0.25 * r("tyrant"))), bossDmg: Math.round(mods.bossDmg * (1 + 0.1 * r("fury"))),
+    ...(locked.length ? { locked } : {})
+  };
+}
+/** More monsters for the Hordes pact (15% a rank). */
+export function heatWaves(waves: SpawnEvent[], heat: Record<string, number>): SpawnEvent[] {
+  const k = 1 + 0.15 * pactRank(heat, "hordes");
+  return k === 1 ? waves : waves.map((e) => (e.n > 1 || e.p === "ring" ? { ...e, n: Math.max(1, Math.round(e.n * k)) } : e));
+}
+
+// ---- after a run ----
+
+export interface AccountGain { renown: number; embers: number; levelBefore: number; levelAfter: number; unlocked: Unlock[]; heat: number; bestHeat: boolean }
+
+/** Renown and embers for a finished campaign or co-op run (wins count most; a loss still moves you on). */
+export function grantRun(a: Account, run: { kills: number; elites: number }, stage: { id: string; level: number; kind: string }, won: boolean, heat: number): AccountGain {
+  const kind = stage.kind === "dungeon" ? 1.6 : stage.kind === "zone" ? 1.3 : stage.kind === "elite" ? 1.15 : 1;
+  const heatK = 1 + 0.1 * heat;
+  const renown = Math.round((run.kills * 0.6 + run.elites * 25 + (won ? 120 + stage.level * 4 : 40) * kind) * heatK);
+  const embers = Math.round((4 + run.kills / 30 + run.elites * 2 + (won ? 10 + stage.level / 3 : 0) * kind) * heatK);
+  const levelBefore = renownLevel(a.renown).level;
+  a.renown += renown; a.embers += embers;
+  const levelAfter = renownLevel(a.renown).level;
+  const bestHeat = won && heat > (a.bestHeat[stage.id] ?? 0);
+  if (bestHeat) a.bestHeat[stage.id] = heat;
+  return { renown, embers, levelBefore, levelAfter, unlocked: unlocksBetween(levelBefore, levelAfter), heat, bestHeat };
+}
+/** Heat's share of experience and gold: +5% a point. */
+export const heatRewardPct = (heat: number): number => 5 * heat;
+
+// ---- saving ----
+
+const KEY = "trashpull.account.v1";
+const counts = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  if (v && typeof v === "object") for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (typeof n === "number" && Number.isFinite(n) && /^[a-z_0-9-]{1,24}$/.test(k)) out[k] = Math.max(0, Math.floor(n));
+  return out;
+};
+export function parseAccount(text: string | null): Account {
+  try {
+    const raw = JSON.parse(text ?? "null") as Partial<Account> | null;
+    if (!raw || raw.v !== 1) return newAccount();
+    const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat) };
+  } catch { return newAccount(); }
+}
+export async function readAccount(): Promise<Account> { try { return parseAccount(await AsyncStorage.getItem(KEY)); } catch { return newAccount(); } }
+export async function writeAccount(a: Account): Promise<void> { try { await AsyncStorage.setItem(KEY, JSON.stringify(a)); } catch { /* a full disk loses only this */ } }
+
+/** What a co-op partner's phone needs to build my hero the same way: my Hall ranks and renown (the relay passes it on). */
+export interface SeatAccount { hall: Record<string, number>; renown: number }
+export const seatAccountOf = (raw: unknown): SeatAccount => {
+  const r = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  return { hall: counts(r["hall"]), renown: typeof r["renown"] === "number" && Number.isFinite(r["renown"]) ? Math.max(0, Math.floor(r["renown"])) : 0 };
+};

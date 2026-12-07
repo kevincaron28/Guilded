@@ -1,0 +1,443 @@
+// Trash Pull's campaign: the hero roster (one hero per class), the road of eight zones, a zone's nine stages, the stage card,
+// the run itself (the same game screen as the daily crypt) with the campaign's own result (stars, experience, gold, loot), and
+// the character sheet (gear, bags, the blacksmith, the vendor and talents).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
+import type { Lang } from "../i18n";
+import { colors } from "../ui";
+import { useBack } from "../useBack";
+import { BOSSES, HEROES, type HeroId, type RunState } from "../play/engine";
+import { PORTRAITS } from "../play/art";
+import { TITLE_FONT } from "../play/font";
+import { ROLE_COLOR, ROLE_MARK } from "../play/heroes";
+import { loadGame } from "../play/skiaReady";
+import type { GameScreen } from "../play/GameScreen";
+import type { SessionInit } from "../play/session";
+import { clock } from "../play/words";
+import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
+import { ensureCampaignVisuals } from "./visuals";
+import { CharacterSheet } from "./CharacterSheet";
+import { Money, ItemLine } from "./bits";
+import { ZONE_ART, portraitOf } from "./art";
+import {
+  HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
+  type CampaignSave, type Reward, type StageResult
+} from "./progress";
+import { readCampaign, writeCampaign } from "./save";
+import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
+import { HallPage, RenownBar, UnlockRow } from "./HallPage";
+import { hw } from "./hallWords";
+import { c } from "./words";
+
+type Page = "heroes" | "map" | "zone" | "character" | "hall";
+export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
+
+export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
+  const [save, setSave] = useState<CampaignSave | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [, bump] = useState(0);
+  const [page, setPage] = useState<Page>("heroes");
+  const [zoneId, setZoneId] = useState<string>(ZONES[0]!.id);
+  const [heroic, setHeroic] = useState(false);
+  const [stageCard, setStageCard] = useState<string | null>(null);
+  const [game, setGame] = useState<{ init: SessionInit; key: number; stageId: string; heroic: boolean; title: string } | null>(null);
+  const [finished, setFinished] = useState<Finished | null>(null);
+  const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
+
+  useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
+  useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => { if (live) { setSave(s); if (s.heroes[s.hero]) setPage("map"); } }); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
+
+  const changed = useCallback(() => { if (save) { void writeCampaign(save); bump((n) => n + 1); } }, [save]);
+
+  const accountChanged = () => { if (account) { void writeAccount(account); bump((n) => n + 1); } };
+
+  useBack(page !== "heroes" && page !== "map" || stageCard !== null, () => {
+    if (stageCard) setStageCard(null);
+    else if (page === "zone" || page === "character" || page === "hall") setPage("map");
+  });
+
+  if (!save || !account) return <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
+  const hero = save.hero;
+  const h = save.heroes[hero];
+
+  const startStage = (stageId: string, hard: boolean) => {
+    const found = stageById(stageId);
+    if (!found) return;
+    const hs = heroSave(save, hero);
+    const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
+    const run = stageRun(hero, hs, stageId, seed, hard, account);
+    const p = heroPower(hero, hs);
+    setStageCard(null);
+    setFinished(null);
+    setGame({ key: Date.now(), stageId, heroic: hard, title: found.stage.name[lang], init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
+  };
+
+  const onFinish = (run: RunState, gaveUp: boolean) => {
+    if (!game) return;
+    const found = stageById(game.stageId)!;
+    const levelBefore = heroSave(save, hero).level;
+    const result = gaveUp ? { won: false, stars: 0, timeLeft: 0 } : judge(run, found.stage);
+    const r = reward(save, hero, game.stageId, run, result, game.heroic);
+    // the account: renown and embers for every run; the Hall's and Heat's share of experience and gold
+    const heat = heatOf(account.heat);
+    const gain = grantRun(account, run, found.stage, result.won, heat);
+    const hb = hallBonus(account.hall);
+    const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
+    if (extraXp) { r.levels += gainXp(heroSave(save, hero), extraXp); r.xp += extraXp; }
+    if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
+    changed(); void writeAccount(account);
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain });
+  };
+
+  const closeGame = () => { setGame(null); setFinished(null); };
+
+  let body;
+  if (page === "heroes" || !h) {
+    body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }} onExit={onExit} />;
+  } else if (page === "hall") {
+    body = <HallPage lang={lang} account={account} changed={accountChanged} onBack={() => setPage("map")} />;
+  } else if (page === "character") {
+    body = <CharacterSheet lang={lang} save={save} hero={hero} changed={changed} onBack={() => setPage("map")} />;
+  } else if (page === "zone") {
+    const zone = ZONES.find((z) => z.id === zoneId)!;
+    body = <ZonePage lang={lang} save={save} hero={hero} zone={zone} heroic={heroic} onBack={() => setPage("map")} onStage={setStageCard} />;
+  } else {
+    body = <RoadPage lang={lang} save={save} account={account} onHall={() => setPage("hall")} hero={hero} heroic={heroic} setHeroic={setHeroic} onZone={(id) => { setZoneId(id); setPage("zone"); }}
+      onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} />;
+  }
+
+  return <View style={{ flex: 1 }}>
+    {body}
+    {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic)} /> : null}
+    <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
+      {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
+        onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} /> : null}
+      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished}
+        onRetry={() => { const id = finished.stageId, hard = finished.heroic; closeGame(); setTimeout(() => startStage(id, hard), 60); }}
+        onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
+        onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
+    </Modal>
+  </View>;
+}
+
+// ---- the hero roster ----
+
+function HeroRoster({ lang, save, onPick, onExit }: { lang: Lang; save: CampaignSave; onPick: (hero: HeroId) => void; onExit: () => void }) {
+  return <ScrollView contentContainerStyle={styles.page}>
+    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
+    <Text style={styles.title}>{c(lang, "chooseHero")}</Text>
+    <Text style={styles.muted}>{c(lang, "chooseHeroSub")}</Text>
+    <View style={styles.grid}>
+      {HEROES.map((def, i) => {
+        const h = save.heroes[def.id];
+        return <Animated.View key={def.id} entering={FadeInDown.delay(i * 40).springify().damping(16)} style={styles.gridCell}>
+          <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, save.hero === def.id && h && { borderColor: def.color }, pressed && styles.pressed]}>
+            <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
+            <Text style={[styles.heroName, { color: def.color }]}>{def.name[lang]}</Text>
+            <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
+            <Text style={styles.small}>{h ? c(lang, "levelShort", { n: h.level }) : c(lang, "notStarted")}</Text>
+          </Pressable>
+        </Animated.View>;
+      })}
+    </View>
+    <View style={styles.goldRow}><Money copper={save.gold} /></View>
+  </ScrollView>;
+}
+
+// ---- the road: every zone ----
+
+function HeroBar({ lang, save, hero, onCharacter, onHeroes }: { lang: Lang; save: CampaignSave; hero: HeroId; onCharacter: () => void; onHeroes: () => void }) {
+  const h = heroSave(save, hero);
+  const def = HEROES.find((x) => x.id === hero)!;
+  const need = xpToLevel(h.level);
+  return <View style={styles.heroBar}>
+    <Pressable onPress={onHeroes} accessibilityRole="button" accessibilityLabel={c(lang, "chooseHero")}>
+      <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.ringImg} /></View>
+    </Pressable>
+    <Pressable onPress={onCharacter} style={{ flex: 1 }} accessibilityRole="button">
+      <Text style={[styles.heroBarName, { color: def.color }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}</Text>
+      <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
+      <Text style={styles.xpText}>{h.level >= MAX_HERO_LEVEL ? c(lang, "maxLevel") : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</Text>
+    </Pressable>
+    <Pressable onPress={onCharacter} style={styles.sheetBtn} accessibilityRole="button"><Text style={styles.sheetBtnText}>{c(lang, "character")}</Text><Money copper={save.gold} small /></Pressable>
+  </View>;
+}
+
+function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage }: {
+  lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
+}) {
+  const h = heroSave(save, hero);
+  const next = nextStage(h, heroic);
+  const canHeroic = heroicOpen(h);
+  return <ScrollView contentContainerStyle={styles.page}>
+    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
+    <HeroBar lang={lang} save={save} hero={hero} onCharacter={onCharacter} onHeroes={onHeroes} />
+    <RenownBar lang={lang} account={account} onOpen={onHall} />
+    <View style={styles.modeRow}>
+      {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
+        style={[styles.modeBtn, heroic === hard && styles.modeOn, hard && !canHeroic && { opacity: 0.45 }]}>
+        <Text style={[styles.modeText, heroic === hard && { color: colors.ink }]}>{hard ? `${c(lang, "heroic")}${canHeroic ? "" : " 🔒"}` : c(lang, "normal")}</Text>
+      </Pressable>)}
+    </View>
+    {heroic && canHeroic ? <Text style={styles.muted}>{c(lang, "heroicNote")}</Text> : null}
+    {!canHeroic && heroic ? <Text style={styles.muted}>{c(lang, "heroicLocked")}</Text> : null}
+    {next ? <Animated.View entering={FadeInDown.springify().damping(15)}>
+      <Pressable onPress={() => onStage(next.id)} style={({ pressed }) => [styles.continue, pressed && styles.pressed]} accessibilityRole="button">
+        <Text style={styles.continueText}>▶ {c(lang, "continue", { stage: next.name[lang] })}</Text>
+      </Pressable>
+    </Animated.View> : <Text style={[styles.muted, { marginTop: 10 }]}>{c(lang, "allClear")}</Text>}
+    <Text style={styles.section}>{c(lang, "map").toUpperCase()}</Text>
+    {ZONES.map((zone, i) => {
+      const open = zoneOpen(h, zone, heroic);
+      const stars = zoneStars(h, zone, heroic);
+      const art = ZONE_ART[zone.id];
+      const prev = ZONES[i - 1];
+      return <Animated.View key={zone.id} entering={FadeInDown.delay(60 + i * 50).springify().damping(16)}>
+        {i > 0 ? <View style={[styles.road, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
+        <Pressable onPress={() => open && onZone(zone.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
+          style={({ pressed }) => [styles.zoneCard, { borderColor: open ? zone.color : "#3a3446" }, pressed && styles.pressed]}>
+          {art ? <Image source={art} style={[StyleSheet.absoluteFill, styles.zoneArt, !open && { opacity: 0.18 }]} resizeMode="repeat" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.16 }]} />}
+          <View style={styles.zoneShade} />
+          <View style={styles.zoneRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.zoneLevels, { color: zone.color }]}>{c(lang, "levels", { a: heroic ? HEROIC_LEVEL - 2 : zone.levels[0], b: heroic ? HEROIC_LEVEL : zone.levels[1] })}</Text>
+              <Text style={styles.zoneName}>{zone.name[lang]}</Text>
+              <Text style={styles.zoneBlurb} numberOfLines={2}>{open ? zone.blurb[lang] : c(lang, "lockedZone", { dungeon: prev?.dungeon[lang] ?? "" })}</Text>
+            </View>
+            <View style={{ alignItems: "flex-end", gap: 4 }}>
+              {open ? <Text style={styles.zoneStars}>★ {stars}/27</Text> : <Text style={styles.lock}>🔒</Text>}
+              {open ? <View style={styles.zoneBar}><View style={[styles.zoneBarFill, { width: `${Math.round((100 * zone.stages.filter((s) => (heroic ? h.heroic : h.stars)[s.id]).length) / 9)}%`, backgroundColor: zone.color }]} /></View> : null}
+            </View>
+          </View>
+        </Pressable>
+      </Animated.View>;
+    })}
+  </ScrollView>;
+}
+
+// ---- a zone's stages ----
+
+const KIND_MARK: Record<StageDef["kind"], string> = { hunt: "⚔", hold: "⛨", elite: "☠", zone: "♛", dungeon: "⚑", raid: "♚" };
+
+function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: Lang; save: CampaignSave; hero: HeroId; zone: ZoneDef; heroic: boolean; onBack: () => void; onStage: (id: string) => void }) {
+  const h = heroSave(save, hero);
+  const stars = heroic ? h.heroic : h.stars;
+  const art = ZONE_ART[zone.id];
+  return <ScrollView contentContainerStyle={[styles.page, { paddingTop: 0, paddingHorizontal: 0 }]}>
+    <View style={styles.zoneHead}>
+      {art ? <Image source={art} style={StyleSheet.absoluteFill} resizeMode="repeat" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.25 }]} />}
+      <View style={styles.zoneHeadShade} />
+      <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" style={{ padding: 16 }}><Text style={styles.back}>‹ {c(lang, "map")}</Text></Pressable>
+      <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+        <Text style={[styles.zoneLevels, { color: zone.color }]}>{heroic ? c(lang, "heroic") : c(lang, "levels", { a: zone.levels[0], b: zone.levels[1] })}</Text>
+        <Text style={[styles.title, { marginTop: 2 }]}>{zone.name[lang]}</Text>
+        <Text style={styles.zoneBlurb}>{zone.blurb[lang]}</Text>
+      </View>
+    </View>
+    <View style={{ paddingHorizontal: 16 }}>
+      {zone.stages.map((stage, i) => {
+        const open = stageOpen(h, stage.id, heroic);
+        const got = stars[stage.id] ?? 0;
+        const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : null;
+        const big = stage.kind === "zone" || stage.kind === "dungeon";
+        const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
+        return <Animated.View key={stage.id} entering={FadeInDown.delay(i * 45).springify().damping(16)}>
+          {i > 0 ? <View style={[styles.path, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
+          <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
+            style={({ pressed }) => [styles.stage, big && { borderColor: zone.color, backgroundColor: "#1d1428" }, !open && { opacity: 0.45 }, pressed && styles.pressed]}>
+            <View style={[styles.node, { borderColor: open ? zone.color : "#5a5068" }, got > 0 && { backgroundColor: zone.color }]}>
+              <Text style={[styles.nodeText, got > 0 && { color: colors.ink }]}>{open ? KIND_MARK[stage.kind] : "🔒"}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.stageKind}>{c(lang, `kind_${stage.kind}`).toUpperCase()} · {c(lang, "levelShort", { n: heroic ? HEROIC_LEVEL : stage.level })}</Text>
+              <Text style={[styles.stageName, big && { fontSize: 18 }]}>{stage.name[lang]}</Text>
+              {boss ? <Text style={styles.small} numberOfLines={1}>{boss.name[lang]}</Text> : null}
+            </View>
+            {portrait ? <Image source={portrait} style={big ? styles.stageBossBig : styles.stageBoss} /> : null}
+            <Text style={styles.stageStars}>{"★".repeat(got)}<Text style={{ color: "#4a4256" }}>{"★".repeat(3 - got)}</Text></Text>
+          </Pressable>
+        </Animated.View>;
+      })}
+    </View>
+  </ScrollView>;
+}
+
+// ---- the stage card (before a run) ----
+
+function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { lang: Lang; save: CampaignSave; hero: HeroId; stageId: string; heroic: boolean; onClose: () => void; onStart: () => void }) {
+  const found = stageById(stageId)!;
+  const { zone, stage } = found;
+  const h = heroSave(save, hero);
+  const level = heroic ? HEROIC_LEVEL : stage.level;
+  const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : null;
+  const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
+  const gap = level - h.level;
+  const goal = stage.kind === "hold" ? c(lang, "goal_hold", { time: clock(stage.length) })
+    : stage.kind === "hunt" ? c(lang, "goal_hunt", { boss: boss?.name[lang] ?? "", time: clock(stage.bossAt) })
+      : c(lang, "goal_boss", { boss: boss?.name[lang] ?? "", time: clock(stage.bossAt), end: clock(stage.length) });
+  return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <View style={styles.scrim}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.card, { borderColor: zone.color }]}>
+        <View onStartShouldSetResponder={() => true}>
+          <Text style={[styles.zoneLevels, { color: zone.color }]}>{zone.name[lang]} · {c(lang, `kind_${stage.kind}`)}{heroic ? ` · ${c(lang, "heroic")}` : ""}</Text>
+          <Text style={styles.cardTitle}>{stage.name[lang]}</Text>
+          {portrait ? <Animated.Image entering={FadeIn.delay(150)} source={portrait} style={styles.cardBoss} /> : null}
+          <Text style={styles.story}>{stage.story[lang]}</Text>
+          <View style={styles.goal}><Text style={styles.goalText}>{goal}</Text></View>
+          <Text style={styles.rules}>{c(lang, "starRules")}</Text>
+          <Text style={[styles.small, { marginTop: 8 }]}>{c(lang, "recommended", { n: level })}</Text>
+          {gap >= 3 ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "tooLow", { n: gap })}</Text> : null}
+          <Pressable onPress={onStart} style={({ pressed }) => [styles.startBtn, pressed && styles.pressed]} accessibilityRole="button">
+            <Text style={styles.startText}>{c(lang, "start")}</Text>
+          </Pressable>
+        </View>
+      </Animated.View>
+    </View>
+  </Modal>;
+}
+
+// ---- the result ----
+
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly }: {
+  lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
+  /** Co-op: one button, with this label, that calls onDone. */
+  doneOnly?: string;
+}) {
+  const { result, reward: r, gaveUp } = finished;
+  const found = stageById(finished.stageId)!;
+  const h = heroSave(save, hero);
+  const nextId = useMemo(() => {
+    if (doneOnly) return null;
+    const stages = ZONES.flatMap((z) => z.stages);
+    const i = stages.findIndex((s) => s.id === finished.stageId);
+    const n = stages[i + 1];
+    return n && stageOpen(h, n.id, finished.heroic) ? n.id : null;
+  }, [finished, h, doneOnly]);
+  const title = result.won ? c(lang, "victory") : gaveUp ? c(lang, "gaveUp") : c(lang, "defeat");
+  const tone = result.won ? "#ffd36a" : "#e0624f";
+  return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
+    <ScrollView contentContainerStyle={styles.resultPage}>
+      <Animated.Text entering={ZoomIn.springify().damping(9)} style={[styles.resultTitle, { color: tone }]}>{title}</Animated.Text>
+      <Text style={styles.resultStage}>{found.stage.name[lang]}</Text>
+      {result.won ? <View style={styles.starRow}>
+        {[1, 2, 3].map((n) => <Animated.Text key={n} entering={ZoomIn.delay(250 + n * 260).springify().damping(7)} style={[styles.bigStar, n > result.stars && { color: "#3a3446" }]}>★</Animated.Text>)}
+      </View> : null}
+      {r.firstClear ? <Animated.Text entering={FadeInUp.delay(1100)} style={styles.firstClear}>{c(lang, "firstClear")}</Animated.Text> : null}
+      <Animated.View entering={FadeInUp.delay(900)} style={styles.rewardBox}>
+        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><Text style={styles.rewardXp}>+{r.xp.toLocaleString()}</Text></View>
+        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "gold")}</Text><Money copper={r.gold} /></View>
+        {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(1300).springify().damping(8)} style={styles.levelBadge}>
+          <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>
+          {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
+        </Animated.View> : null}
+      </Animated.View>
+      {finished.account ? <Animated.View entering={FadeInUp.delay(1200)} style={styles.rewardBox}>
+        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
+          <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
+        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
+        {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
+        {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
+        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(1700 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
+      </Animated.View> : null}
+      {result.won ? <Animated.View entering={FadeInUp.delay(1500)} style={styles.rewardBox}>
+        <Text style={styles.rewardLabel}>{c(lang, "loot").toUpperCase()}</Text>
+        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={ZoomIn.delay(1700 + i * 350).springify().damping(10)}><ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
+          : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
+        {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
+      </Animated.View> : null}
+      {doneOnly ? <View style={{ gap: 10, marginTop: 18 }}>
+        <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
+      </View> : <View style={{ gap: 10, marginTop: 18 }}>
+        {result.won && nextId ? <Pressable onPress={() => onNext(nextId)} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{c(lang, "next")}</Text></Pressable> : null}
+        <Pressable onPress={onRetry} style={result.won && nextId ? styles.ghostBtn : styles.startBtn} accessibilityRole="button"><Text style={result.won && nextId ? styles.ghostText : styles.startText}>{c(lang, "retry")}</Text></Pressable>
+        <Pressable onPress={onDone} style={styles.ghostBtn} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "toMap")}</Text></Pressable>
+      </View>}
+    </ScrollView>
+  </Animated.View>;
+}
+
+export const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  page: { padding: 16, paddingBottom: 48 },
+  back: { color: colors.gold, fontSize: 16, fontWeight: "700", marginBottom: 8 },
+  title: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT },
+  muted: { color: colors.muted, fontSize: 13, marginTop: 4 },
+  small: { color: colors.muted, fontSize: 12 },
+  pressed: { transform: [{ scale: 0.98 }] },
+  grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, marginHorizontal: -5 },
+  gridCell: { width: "33.33%", padding: 5 },
+  heroCard: { alignItems: "center", borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, backgroundColor: "#170f20" },
+  heroImg: { width: 64, height: 64 },
+  heroName: { fontWeight: "800", fontSize: 14, marginTop: 2 },
+  role: { fontSize: 12 },
+  goldRow: { alignItems: "center", marginTop: 16 },
+  heroBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#170f20", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 10 },
+  ring: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, overflow: "hidden", backgroundColor: "#0b0810" },
+  ringImg: { width: 52, height: 52 },
+  heroBarName: { fontWeight: "800", fontSize: 15 },
+  xpTrack: { height: 8, borderRadius: 4, backgroundColor: "#2a2236", marginTop: 6, overflow: "hidden", borderWidth: 1, borderColor: "#46385a" },
+  xpFill: { height: 8, backgroundColor: "#8a5cf0" },
+  xpText: { color: colors.muted, fontSize: 11, marginTop: 3, fontVariant: ["tabular-nums"] },
+  sheetBtn: { alignItems: "center", borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 8, gap: 2 },
+  sheetBtnText: { color: colors.gold, fontWeight: "800", fontSize: 12 },
+  modeRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  modeBtn: { flex: 1, borderWidth: 1, borderColor: "#5a4a28", borderRadius: 10, paddingVertical: 8, alignItems: "center" },
+  modeOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  modeText: { color: colors.gold, fontWeight: "800" },
+  continue: { marginTop: 12, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 14, shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
+  continueText: { color: colors.ink, fontWeight: "900", fontSize: 15, fontFamily: TITLE_FONT },
+  section: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800", marginTop: 20, marginBottom: 6 },
+  road: { width: 4, height: 16, alignSelf: "center", borderRadius: 2 },
+  zoneCard: { borderRadius: 16, borderWidth: 1.5, overflow: "hidden", padding: 14, backgroundColor: "#120c1a", minHeight: 96 },
+  zoneArt: { opacity: 0.55 },
+  zoneShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.45)" },
+  zoneRow: { flexDirection: "row", gap: 10 },
+  zoneLevels: { fontSize: 11, fontWeight: "800", letterSpacing: 1 },
+  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2 },
+  zoneBlurb: { color: "#d8cce6", fontSize: 12, marginTop: 4 },
+  zoneStars: { color: "#ffd36a", fontWeight: "800" },
+  zoneBar: { width: 70, height: 5, borderRadius: 3, backgroundColor: "#2a2236", overflow: "hidden" },
+  zoneBarFill: { height: 5 },
+  lock: { fontSize: 22 },
+  zoneHead: { minHeight: 200, justifyContent: "space-between", overflow: "hidden", marginBottom: 12 },
+  zoneHeadShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.5)" },
+  path: { width: 3, height: 12, marginLeft: 31, borderRadius: 2 },
+  stage: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: "#33284a", backgroundColor: "#160f1f", padding: 10 },
+  node: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0e0914" },
+  nodeText: { color: "#fff6e0", fontSize: 16, fontWeight: "900" },
+  stageKind: { color: colors.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 1 },
+  stageBoss: { width: 40, height: 40 },
+  stageBossBig: { width: 56, height: 56 },
+  stageStars: { color: "#ffd36a", fontSize: 13, letterSpacing: 1 },
+  scrim: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", padding: 18 },
+  card: { backgroundColor: "#150e1d", borderRadius: 18, borderWidth: 1.5, padding: 18 },
+  cardTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 4 },
+  cardBoss: { width: 130, height: 130, alignSelf: "center", marginVertical: 8 },
+  story: { color: "#e0d4ee", fontSize: 14, lineHeight: 20, fontStyle: "italic", marginTop: 6 },
+  goal: { marginTop: 12, borderRadius: 10, backgroundColor: "#22182e", padding: 10, borderLeftWidth: 3, borderLeftColor: colors.gold },
+  goalText: { color: "#fff6e0", fontWeight: "700" },
+  rules: { color: "#ffd36a", fontSize: 11, marginTop: 8 },
+  startBtn: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  startText: { color: colors.ink, fontWeight: "900", fontSize: 17, fontFamily: TITLE_FONT },
+  ghostBtn: { borderWidth: 1, borderColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
+  ghostText: { color: colors.gold, fontWeight: "800", fontSize: 15 },
+  resultWrap: { backgroundColor: "rgba(6,4,10,0.88)" },
+  resultPage: { padding: 22, paddingTop: 70, paddingBottom: 60 },
+  resultTitle: { fontSize: 52, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 16 },
+  resultStage: { color: "#e0d4ee", textAlign: "center", fontSize: 16, marginTop: 2 },
+  starRow: { flexDirection: "row", justifyContent: "center", gap: 10, marginTop: 10 },
+  bigStar: { color: "#ffd36a", fontSize: 54, textShadowColor: "#ffb400", textShadowRadius: 18 },
+  firstClear: { color: "#9fe0a0", textAlign: "center", fontWeight: "900", letterSpacing: 2, marginTop: 4 },
+  rewardBox: { marginTop: 16, backgroundColor: "#160f1f", borderRadius: 14, borderWidth: 1, borderColor: "#3a2c4c", padding: 14, gap: 8 },
+  rewardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rewardLabel: { color: colors.muted, fontWeight: "800", fontSize: 12, letterSpacing: 1 },
+  rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },
+  levelBadge: { alignItems: "center", backgroundColor: "#2a1f08", borderRadius: 10, borderWidth: 1, borderColor: colors.gold, padding: 10 },
+  renownGain: { color: "#ffb46a", fontWeight: "900", fontSize: 14 },
+  renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center" },
+  levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", fontFamily: TITLE_FONT }
+});

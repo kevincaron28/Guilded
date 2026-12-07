@@ -114,7 +114,7 @@ export type HeroId = "warrior" | "paladin" | "hunter" | "rogue" | "priest" | "sh
 export type Role = "tank" | "healer" | "damage";
 export type WeaponId = "cleave" | "ember_bolt" | "knives" | "frost_orbit" | "lantern" | "chain_spark" | "bone_spear" | "caltrops";
 export type PassiveId = "whetstone" | "hourglass" | "swift_boots" | "heart_charm" | "iron_skin" | "lodestone" | "grave_dust" | "lucky_coin";
-export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael";
+export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael" | (string & { readonly campaign?: true });
 
 /**
  * A hero class (engine 3: nine, so a member plays their own character's class). `regen` is Health regained per minute;
@@ -133,9 +133,23 @@ export interface MonsterDef {
   range?: number; shot?: number;
   /** Steps between two aims: a high value makes a charger that overshoots. */
   aim?: number;
+  /** Campaign only (Trash Pull's zones): never drawn into the daily crypt. */
+  zone?: boolean;
+  /** What a ranged campaign monster shoots (default: arrow, or a hex for an elite). */
+  bolt?: HazardKind;
 }
-export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats";
-export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId] }
+export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats"
+  // campaign bosses only: their adds, a slow ring of their own shot, marked blasts around you, a cross of their shot
+  | "summon" | "nova" | "barrage" | "spikes"
+  // raid bosses only: one huge marked blast at a hero, and a marked blast under every hero at once (spread out!)
+  | "meteor" | "spread";
+export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId];
+  /** Campaign only: never the daily crypt's boss. */
+  zone?: boolean;
+  /** The monster a "summon" brings (MONSTERS id) and the shot of "nova" and "spikes". */
+  adds?: string; shot?: HazardKind;
+  /** Raid bosses: up to three attacks for each third of their Health (above 2/3, above 1/3, the last third), in turn. */
+  phases?: AttackId[][] }
 
 export const HEROES: HeroDef[] = [
   { id: "warrior", name: t("Warrior", "Guerrier"), role: "tank", color: "#c69b6d", hp: 140, speed: 100, weapon: "cleave", armour: 2, haste: 0, crit: 0, regen: 0, sig: 0, gift: t("2 armour: each hit costs 2 less", "2 d'armure : chaque coup coûte 2 de moins") },
@@ -195,11 +209,15 @@ export const BOSSES: BossDef[] = [
   { id: "countess_vael", name: t("Countess Vael of the Iron Crypt", "Comtesse Vael de la crypte de fer"), hp: 2400, speed: 65, dmg: 22, radius: 38, attacks: ["dash", "bats"] }
 ];
 
-export const ARENAS: { id: string; name: Text }[] = [
+export const ARENAS: { id: string; name: Text; zone?: boolean }[] = [
   { id: "crypt", name: t("The Sunken Crypt", "La crypte engloutie") },
   { id: "ossuary", name: t("The Ossuary Halls", "Les salles de l'ossuaire") },
   { id: "flooded", name: t("The Flooded Vault", "Le caveau inondé") }
 ];
+
+/** The daily crypt draws only from these (campaign arenas and bosses are appended to the lists above). */
+const DAILY_ARENAS = ARENAS.filter((a) => !a.zone);
+const DAILY_BOSSES = BOSSES.filter((b) => !b.zone);
 
 const WEAPON_INDEX = new Map(WEAPONS.map((w, i) => [w.id, i]));
 const MONSTER_INDEX = new Map(MONSTERS.map((m, i) => [m.id, i]));
@@ -257,8 +275,23 @@ export interface SpawnEvent { t: number; m: number; n: number; g: number; o: num
 export interface Obstacle { x: number; y: number; w: number; h: number; k: "pillar" | "grave" }
 export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[] }
 
+/**
+ * Trash Pull's campaign (never the daily crypt, whose runs have no mods): the hero's bonuses from level, gear and talents, and
+ * the stage's monsters as percents of their base. All integers; 0 / 100 change nothing.
+ */
+export interface RunMods {
+  hp: number; dmg: number; haste: number; crit: number; armour: number; regen: number; speed: number; area: number; pickup: number;
+  foeHp: number; foeDmg: number; foeSpeed: number; bossHp: number; bossDmg: number;
+  /** Steps until the boss comes and until the stage ends (enrage one minute before the end). */
+  bossAt: number; endAt: number;
+  /** Cards the account has not unlocked yet (Trash Pull's renown): never offered as a new card; one already held still levels. */
+  locked?: string[];
+}
+
 export interface RunState {
   v: number;
+  /** Campaign runs only (absent from daily runs). */
+  mods?: RunMods;
   seed: number;
   hero: HeroId;
   arena: string;
@@ -310,8 +343,8 @@ const SHARD_R = 16 * SUB;
 
 function buildMap(seed: number): Pick<RunState, "arena" | "boss" | "obstacles" | "blocked" | "torches"> {
   const rng = stream(seed, MAP);
-  const arena = ARENAS[below(rng, ARENAS.length)]!.id;
-  const boss = BOSSES[below(rng, BOSSES.length)]!.id;
+  const arena = DAILY_ARENAS[below(rng, DAILY_ARENAS.length)]!.id;
+  const boss = DAILY_BOSSES[below(rng, DAILY_BOSSES.length)]!.id;
   const blocked = new Array<number>(CELLS * CELLS).fill(0);
   const obstacles: Obstacle[] = [];
   const free = (cx: number, cy: number, w: number, h: number) => {
@@ -344,7 +377,7 @@ function buildMap(seed: number): Pick<RunState, "arena" | "boss" | "obstacles" |
 /** The day's spawn schedule, drawn before the run starts (the wave stream): how you move never changes it. */
 function buildWaves(seed: number): SpawnEvent[] {
   const rng = stream(seed, WAVE);
-  const tiers = [1, 2, 3].map((tier) => MONSTERS.map((m, i) => ({ m, i })).filter((e) => e.m.tier === tier).map((e) => e.i));
+  const tiers = [1, 2, 3].map((tier) => MONSTERS.map((m, i) => ({ m, i })).filter((e) => e.m.tier === tier && !e.m.zone).map((e) => e.i));
   const events: SpawnEvent[] = [];
   for (let block = 0; block < 12; block++) {
     const minute = block >> 1;
@@ -383,6 +416,34 @@ export function createRun(seed: number, hero: HeroId): RunState {
 }
 
 /**
+ * A campaign stage's run (Trash Pull): the seed still lays out the arena's stones and the cards, but the stage chooses the
+ * arena, the boss, the spawn schedule and the mods. Never scored on a board: only the daily crypt is replayed by the bot.
+ */
+export function createStageRun(seed: number, hero: HeroId, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods }): RunState {
+  const run = createRun(seed, hero);
+  run.arena = stage.arena;
+  run.boss = stage.boss;
+  run.waves = [...stage.waves].sort((a, b) => a.t - b.t || a.m - b.m);
+  run.mods = { ...stage.mods };
+  run.maxHp += stage.mods.hp;
+  run.hp = run.maxHp;
+  return run;
+}
+
+/**
+ * Add Trash Pull's campaign monsters, bosses and arenas (each marked `zone`, so the daily crypt never draws them; the daily
+ * lists above are fixed at load). Ids already known are skipped, so calling it twice changes nothing.
+ */
+export function addCampaignContent(content: { monsters: MonsterDef[]; bosses: BossDef[]; arenas: { id: string; name: Text }[] }): void {
+  for (const m of content.monsters) if (!MONSTER_INDEX.has(m.id)) { MONSTER_INDEX.set(m.id, MONSTERS.length); MONSTERS.push({ ...m, zone: true }); }
+  for (const b of content.bosses) if (!BOSSES.some((x) => x.id === b.id)) BOSSES.push({ ...b, zone: true });
+  for (const a of content.arenas) if (!ARENAS.some((x) => x.id === a.id)) ARENAS.push({ ...a, zone: true });
+}
+
+/** The monster list's index of a monster id (for building a spawn schedule). */
+export const monsterIndex = (id: string): number => { const i = MONSTER_INDEX.get(id); if (i === undefined) throw new Error(`No such monster: ${id}`); return i; };
+
+/**
  * Experience from level n to n + 1 (engine 3): 2 for the first card (about 12 s in), then n * n + 7n - 6 (12, 24, 38, 54, 72, ...),
  * so a good run sees about 11 card screens before the boss instead of 18: fewer, bigger choices (section 5c).
  */
@@ -394,14 +455,21 @@ export const xpFor = (level: number): number => (level <= 1 ? 2 : level * level 
 export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
-const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone");
-const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass"));
-const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust");
-const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin");
-const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin");
+const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0);
+const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0));
+const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust") + (run.mods ? run.mods.area : 0);
+const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin") + (run.mods ? run.mods.crit : 0);
+const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0);
 /** Hero speed in sub-units per step. */
-const heroSpeed = (run: RunState) => idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
-const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone * passiveLevel(run, "lodestone")), 100);
+const heroSpeed = (run: RunState) => {
+  const base = idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
+  return run.mods ? idiv(base * (100 + run.mods.speed), 100) : base;
+};
+const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone * passiveLevel(run, "lodestone") + (run.mods ? run.mods.pickup : 0)), 100);
+/** When the boss comes, when the run ends and when the monsters enrage (the daily crypt: 4:00, 6:00, 5:00). */
+const bossAtOf = (run: RunState) => (run.mods ? run.mods.bossAt : BOSS_AT);
+const endAtOf = (run: RunState) => (run.mods ? run.mods.endAt : END_AT);
+const enrageAtOf = (run: RunState) => (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : ENRAGE_AT);
 
 // ---- offers ----
 
@@ -409,7 +477,8 @@ export const RARE_PCT = 20;
 const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
 
 /** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
-export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives">, level: number, reroll: number): Offer[] {
+export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { mods?: Pick<RunMods, "locked"> | undefined }, level: number, reroll: number): Offer[] {
+  const locked = run.mods?.locked;
   const rng = stream(run.seed, OFFER, level, reroll);
   const order = POOL.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = below(rng, i + 1); const tmp = order[i]!; order[i] = order[j]!; order[j] = tmp; }
@@ -418,10 +487,10 @@ export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives">, 
     const entry = POOL[i]!;
     if (entry.kind === "weapon") {
       const owned = run.weapons.find((w) => w.id === entry.id);
-      if (owned ? owned.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS) offers.push({ kind: "weapon", id: entry.id as WeaponId, level: owned ? owned.level + 1 : 1 });
+      if (owned ? owned.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS && !locked?.includes(entry.id)) offers.push({ kind: "weapon", id: entry.id as WeaponId, level: owned ? owned.level + 1 : 1 });
     } else {
       const owned = run.passives.find((p) => p.id === entry.id);
-      if (owned ? owned.level < MAX_LEVEL : run.passives.length < MAX_SLOTS) offers.push({ kind: "passive", id: entry.id as PassiveId, level: owned ? owned.level + 1 : 1 });
+      if (owned ? owned.level < MAX_LEVEL : run.passives.length < MAX_SLOTS && !locked?.includes(entry.id)) offers.push({ kind: "passive", id: entry.id as PassiveId, level: owned ? owned.level + 1 : 1 });
     }
     if (offers.length === 3) break;
   }
@@ -734,10 +803,11 @@ function spawnMonster(run: RunState, k: number, x: number, y: number): Monster |
   if (run.monsters.length >= MAX_MONSTERS) return null;
   const def = MONSTERS[k]!;
   const minute = idiv(run.tick, 1800);
-  const hp = idiv(def.hp * (100 + 12 * minute), 100);
+  let hp = idiv(def.hp * (100 + 12 * minute), 100), dmg = def.dmg + (minute >> 1), spd = idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND);
+  if (run.mods) { hp = imax(1, idiv(hp * run.mods.foeHp, 100)); dmg = imax(1, idiv(dmg * run.mods.foeDmg, 100)); spd = idiv(spd * run.mods.foeSpeed, 100); }
   const m: Monster = {
     id: run.nextId++, k, x: clamp(x, def.radius * SUB, ARENA - def.radius * SUB), y: clamp(y, def.radius * SUB, ARENA - def.radius * SUB), vx: 0, vy: 0,
-    hp, maxHp: hp, dmg: def.dmg + (minute >> 1), spd: idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND), r: def.radius * SUB,
+    hp, maxHp: hp, dmg, spd, r: def.radius * SUB,
     touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: run.tick + 45, elite: def.tier === 4, boss: false, dead: false, act: 0, actAt: 0, tx: 0, ty: 0
   };
   run.monsters.push(m);
@@ -771,18 +841,37 @@ function spawnWaves(run: RunState): void {
   }
 }
 
+// ---- co-op hooks (set only while a party steps, see stepParty; a solo run never sets them) ----
+
+/** The live heroes' positions (x, y pairs) monsters may chase. */
+let partyTargets: number[] | null = null;
+/** Hurt every live hero within reach of (x, y) (a boss's leap). */
+let partyHurt: ((x: number, y: number, reach: number, dmg: number, by: string) => void) | null = null;
+let aimX = 0, aimY = 0;
+/** Where monster m goes: the hero in a solo run, the nearest live hero in a party. Sets aimX and aimY. */
+function aimAt(run: RunState, m: Monster): void {
+  if (!partyTargets) { aimX = run.x; aimY = run.y; return; }
+  let best = 0, bestD = -1;
+  for (let i = 0; i < partyTargets.length; i += 2) {
+    const dx = partyTargets[i]! - m.x, dy = partyTargets[i + 1]! - m.y, d = dx * dx + dy * dy;
+    if (bestD < 0 || d < bestD) { bestD = d; best = i; }
+  }
+  aimX = partyTargets[best]!; aimY = partyTargets[best + 1]!;
+}
+
 function moveMonsters(run: RunState): void {
   for (const m of run.monsters) {
     if (m.dead) continue;
     if (m.boss) { bossAct(run, m); if (m.act === 4 && run.tick < m.actAt) { stepMonster(run, m); continue; } }
     const def = MONSTERS[m.k];
-    const dx = run.x - m.x, dy = run.y - m.y;
+    aimAt(run, m);
+    const dx = aimX - m.x, dy = aimY - m.y;
     const aimEvery = m.boss ? 6 : def!.aim ?? 6;
     if ((m.id + run.tick) % aimEvery === 0 || (m.vx === 0 && m.vy === 0)) {
       const d = imax(1, isqrt(dx * dx + dy * dy));
       let spd = m.spd;
       if (run.tick < m.slowUntil) spd >>= 1;
-      if (!m.boss && run.tick >= ENRAGE_AT) spd = idiv(spd * 115, 100);
+      if (!m.boss && run.tick >= enrageAtOf(run)) spd = idiv(spd * 115, 100);
       const range = !m.boss && def!.range ? def!.range * SUB : 0;
       if (range && d < range) { m.vx = 0; m.vy = 0; }
       else { m.vx = idiv(dx * spd, d); m.vy = idiv(dy * spd, d); }
@@ -791,7 +880,7 @@ function moveMonsters(run: RunState): void {
       const d2 = dx * dx + dy * dy, range = (def!.range + 40) * SUB;
       if (d2 < range * range) {
         m.shotAt = run.tick + (m.elite ? 75 : 120);
-        hazard(run, m.elite ? "hex" : "arrow", m.x, m.y, dirOf(dx, dy), m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
+        hazard(run, def!.bolt ?? (m.elite ? "hex" : "arrow"), m.x, m.y, dirOf(dx, dy), m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
       }
     }
     stepMonster(run, m);
@@ -829,7 +918,8 @@ function separate(run: RunState): void {
 }
 
 function touchHero(run: RunState): void {
-  const enrage = run.tick >= ENRAGE_AT ? 100 + 10 * (1 + idiv(run.tick - ENRAGE_AT, 450)) : 100;
+  const enrageAt = enrageAtOf(run);
+  const enrage = run.tick >= enrageAt ? 100 + 10 * (1 + idiv(run.tick - enrageAt, 450)) : 100;
   near(run.monsters, run.x, run.y, HERO_R + BIGGEST + 16 * SUB, (m) => {
     if (run.tick < m.touch) return;
     const dx = m.x - run.x, dy = m.y - run.y, reach = HERO_R + m.r;
@@ -844,13 +934,14 @@ function touchHero(run: RunState): void {
 function hazard(run: RunState, k: HazardKind, x: number, y: number, dir: number, speed: number, r: number, dmg: number, life: number, slow = 0, delay = 0): void {
   if (run.hazards.length >= MAX_HAZARDS) return;
   const v = idiv(speed * SUB, STEPS_PER_SECOND);
-  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg, life, slow, delay });
+  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg: run.mods ? imax(1, idiv(dmg * run.mods.foeDmg, 100)) : dmg, life, slow, delay });
 }
 
 function spawnBoss(run: RunState): void {
   const def = BOSSES.find((b) => b.id === run.boss)!;
+  const hp = run.mods ? idiv(def.hp * run.mods.bossHp, 100) : def.hp, dmg = run.mods ? imax(1, idiv(def.dmg * run.mods.bossDmg, 100)) : def.dmg;
   const m: Monster = {
-    id: run.nextId++, k: -1, x: ARENA >> 1, y: 60 * SUB, vx: 0, vy: 0, hp: def.hp, maxHp: def.hp, dmg: def.dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
+    id: run.nextId++, k: -1, x: ARENA >> 1, y: 60 * SUB, vx: 0, vy: 0, hp, maxHp: hp, dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
     r: def.radius * SUB, touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: 0, elite: false, boss: true, dead: false, act: 0, actAt: run.tick + 90, tx: 0, ty: 0
   };
   run.monsters.push(m);
@@ -863,14 +954,18 @@ function bossAct(run: RunState, m: Monster): void {
   const def = BOSSES.find((b) => b.id === run.boss)!;
   if (m.act === 4) { if (run.tick >= m.actAt) { m.act = 0; m.vx = 0; m.vy = 0; m.actAt = run.tick + 90; } return; }
   if (run.tick < m.actAt) return;
+  // a raid boss's attacks change with each third of its Health; every other boss alternates its two
+  const list = def.phases ? (def.phases[m.hp * 3 > m.maxHp * 2 ? 0 : m.hp * 3 > m.maxHp ? 1 : 2] ?? def.attacks) : def.attacks;
   if (m.act === 0) {
-    m.act = (idiv(run.tick, 120) & 1) + 1;
-    m.tx = run.x; m.ty = run.y;
+    m.act = def.phases ? (idiv(run.tick, 120) % imin(3, list.length)) + 1 : (idiv(run.tick, 120) & 1) + 1;
+    aimAt(run, m);
+    m.tx = aimX; m.ty = aimY;
     m.actAt = run.tick + 30;
-    run.effects.push({ k: "warn", x: m.act === 1 && def.attacks[0] === "leap" ? m.tx : m.x, y: m.act === 1 && def.attacks[0] === "leap" ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
+    const leaps = list[m.act - 1] === "leap" || list[m.act - 1] === "meteor";
+    run.effects.push({ k: "warn", x: leaps ? m.tx : m.x, y: leaps ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
     return;
   }
-  const attack = def.attacks[m.act - 1]!;
+  const attack = list[(m.act - 1) % list.length]!;
   m.act = 0;
   m.actAt = run.tick + 120;
   const fx = { s: run.fx };
@@ -879,7 +974,7 @@ function bossAct(run: RunState, m: Monster): void {
     case "whirlpool": for (let i = 0; i < 12; i++) hazard(run, "water", m.x, m.y, (i * 16 + idiv(run.tick, 30)) & 63, 110, 14, 16, 150); break;
     case "imps": for (let i = 0; i < 6; i++) spawnMonster(run, MONSTER_INDEX.get("cinder_imp")!, m.x + ((COS(i * 10) * 80 * SUB) >> 10), m.y + ((SINE(i * 10) * 80 * SUB) >> 10)); break;
     case "spiderlings": for (let i = 0; i < 8; i++) spawnMonster(run, MONSTER_INDEX.get("spiderling")!, m.x + ((COS(i * 8) * 60 * SUB) >> 10), m.y + ((SINE(i * 8) * 60 * SUB) >> 10)); break;
-    case "bats": for (let i = 0; i < 10; i++) spawnMonster(run, MONSTER_INDEX.get("bat")!, run.x + ((COS(i * 6 + 3) * 260 * SUB) >> 10), run.y + ((SINE(i * 6 + 3) * 260 * SUB) >> 10)); break;
+    case "bats": aimAt(run, m); for (let i = 0; i < 10; i++) spawnMonster(run, MONSTER_INDEX.get("bat")!, aimX + ((COS(i * 6 + 3) * 260 * SUB) >> 10), aimY + ((SINE(i * 6 + 3) * 260 * SUB) >> 10)); break;
     case "webs":
       for (let i = 0; i < 3; i++) if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "web", x: m.tx + (i - 1) * 90 * SUB, y: m.ty + ((i & 1) * 60 - 30) * SUB, vx: 0, vy: 0, r: 60 * SUB, dmg: 0, life: 240, slow: 50, delay: 0 });
       break;
@@ -893,8 +988,9 @@ function bossAct(run: RunState, m: Monster): void {
     }
     case "leap": {
       m.x = clamp(m.tx, m.r, ARENA - m.r); m.y = clamp(m.ty, m.r, ARENA - m.r);
-      const dx = run.x - m.x, dy = run.y - m.y, reach = 90 * SUB;
-      if (dx * dx + dy * dy < reach * reach) { hurtHero(run, m.dmg, run.boss); }
+      const reach = 90 * SUB;
+      if (partyHurt) partyHurt(m.x, m.y, reach, m.dmg, run.boss);
+      else { const dx = run.x - m.x, dy = run.y - m.y; if (dx * dx + dy * dy < reach * reach) hurtHero(run, m.dmg, run.boss); }
       if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "puddle", x: m.x, y: m.y, vx: 0, vy: 0, r: 70 * SUB, dmg: 0, life: 180, slow: 40, delay: 0 });
       run.effects.push({ k: "ring", x: m.x, y: m.y, r: reach, d: 0, ttl: 10 });
       break;
@@ -905,6 +1001,34 @@ function bossAct(run: RunState, m: Monster): void {
       m.act = 4; m.actAt = run.tick + imin(24, imax(4, idiv(d, v) + 4));
       break;
     }
+    case "summon": {
+      const k = MONSTER_INDEX.get(def.adds ?? "crypt_rat") ?? 0;
+      const n = MONSTERS[k]!.range ? 3 : 6; // archers and hexers come three at a time
+      for (let i = 0; i < n; i++) spawnMonster(run, k, m.x + ((COS(i * 10 + 5) * 90 * SUB) >> 10), m.y + ((SINE(i * 10 + 5) * 90 * SUB) >> 10));
+      break;
+    }
+    case "nova": for (let i = 0; i < 20; i++) hazard(run, def.shot ?? "fire", m.x, m.y, (i * 16 + idiv(run.tick, 60)) & 63, 95, 12, 15, 200); break;
+    case "barrage":
+      for (let i = 0; i < 4; i++) {
+        const x = i === 0 ? m.tx : m.tx + ((COS(i * 16 + below(fx, 16)) * 140 * SUB) >> 10), y = i === 0 ? m.ty : m.ty + ((SINE(i * 16 + below(fx, 16)) * 140 * SUB) >> 10);
+        if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x, y, vx: 0, vy: 0, r: 56 * SUB, dmg: idiv(m.dmg, 2), life: 46, slow: 0, delay: 45 });
+        run.effects.push({ k: "warn", x, y, r: 56 * SUB, d: 0, ttl: 45 });
+      }
+      break;
+    case "spikes": for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) hazard(run, def.shot ?? "arrow", m.x, m.y, (i * 16 + idiv(run.tick, 120) * 8 + j - 1) & 63, 190 + 30 * j, 10, 14, 150); break;
+    case "meteor":
+      if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x: m.tx, y: m.ty, vx: 0, vy: 0, r: 110 * SUB, dmg: m.dmg * 2, life: 66, slow: 0, delay: 65 });
+      run.effects.push({ k: "warn", x: m.tx, y: m.ty, r: 110 * SUB, d: 0, ttl: 65 });
+      break;
+    case "spread": {
+      // a blast under every hero: heroes standing together take each other's blast too
+      const spots = partyTargets ?? [run.x, run.y];
+      for (let i = 0; i + 1 < spots.length; i += 2) {
+        if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x: spots[i]!, y: spots[i + 1]!, vx: 0, vy: 0, r: 64 * SUB, dmg: idiv(m.dmg * 3, 4), life: 56, slow: 0, delay: 55 });
+        run.effects.push({ k: "warn", x: spots[i]!, y: spots[i + 1]!, r: 64 * SUB, d: 0, ttl: 55 });
+      }
+      break;
+    }
   }
   run.fx = fx.s;
 }
@@ -913,6 +1037,7 @@ function moveHazards(run: RunState): void {
   let slow = 0;
   for (const h of run.hazards) {
     h.life--;
+    if (h.delay > 0) { h.delay--; continue; } // a marked blast (campaign bosses): harmless until it lands
     h.x += h.vx; h.y += h.vy;
     const dx = h.x - run.x, dy = h.y - run.y, reach = h.r + HERO_R;
     if (dx * dx + dy * dy > reach * reach) continue;
@@ -952,7 +1077,7 @@ function collectShards(run: RunState): void {
 
 function regenerate(run: RunState): void {
   // Heart Charm: 1 Health every 120 steps a level (15 a minute); a class's regen: n Health a minute (n / 15 of a Heart Charm level)
-  const level = 8 * passiveLevel(run, "heart_charm") + idiv(8 * heroOf(run).regen, 15);
+  const level = 8 * passiveLevel(run, "heart_charm") + idiv(8 * heroOf(run).regen, 15) + (run.mods ? idiv(8 * run.mods.regen, 15) : 0);
   if (!level) return;
   run.regen += level;
   if (run.regen >= 960) { run.regen -= 960; heal(run, 1); }
@@ -974,7 +1099,7 @@ export function step(run: RunState, stick: number): RunState {
   moveHero(run, stick);
   regenerate(run);
   spawnWaves(run);
-  if (!run.bossSpawned && run.tick >= BOSS_AT) spawnBoss(run);
+  if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
   moveMonsters(run);
   buildGrid(run.monsters);
   separate(run);
@@ -990,9 +1115,189 @@ export function step(run: RunState, stick: number): RunState {
 
   if (run.hp <= 0) { run.alive = false; run.phase = "done"; }
   else if (run.bossDown) { run.won = true; run.phase = "done"; }
-  else if (run.tick >= END_AT) run.phase = "done";
+  else if (run.tick >= endAtOf(run)) run.phase = "done";
   else checkLevel(run);
   return run;
+}
+
+// ---- co-op: a party of heroes in one run (Trash Pull's co-op dungeons) ----
+//
+// Every player's phone steps the same party with the same inputs (a relay stamps each step's sticks and card picks), so the
+// world stays in lockstep without sending the state. The world (monsters, hazards, shards, the boss) is one RunState; each
+// hero's own fields live in a PartyMember and are swapped into the RunState while that hero acts, so a hero's weapons, cards,
+// Health and gear use the same code as a solo run. The solo step above never sets the party hooks: the daily crypt is unchanged.
+
+/** The RunState fields that belong to one hero. */
+const HERO_FIELDS = ["hero", "x", "y", "face", "moving", "slow", "hp", "maxHp", "regen", "level", "xp", "xpNext", "weapons", "passives", "offers",
+  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods"] as const;
+type HeroFields = Pick<RunState, (typeof HERO_FIELDS)[number]>;
+export interface PartyMember extends HeroFields {
+  name: string;
+  /** Level-ups still to choose a card for (the first one's cards are in `offers`). */
+  pending: number;
+  /** Cards taken so far (seeds the next offers). */
+  picks: number;
+  /** A downed hero is raised by a partner standing next to them for 3 seconds. */
+  downAt: number; raise: number;
+  kills: number;
+}
+export interface PartyRun { run: RunState; members: PartyMember[]; /** The world's mods (monster scaling). */ world: RunMods }
+/** One step's input from one player: the stick (0-16), and a card to take (0-2) or -1. */
+export interface PartyInput { stick: number; pick: number }
+
+const RAISE_STEPS = 3 * STEPS_PER_SECOND;
+const RAISE_R = 48 * SUB;
+
+function swapIn(run: RunState, m: PartyMember): void { const r = run as unknown as Record<string, unknown>, src = m as unknown as Record<string, unknown>; for (const k of HERO_FIELDS) r[k] = src[k]; }
+function swapOut(run: RunState, m: PartyMember): void { const r = run as unknown as Record<string, unknown>, dst = m as unknown as Record<string, unknown>; for (const k of HERO_FIELDS) dst[k] = r[k]; }
+
+/** A member's next cards: the run's seed salted by their seat, so two partners with the same class see different cards. */
+function memberOffers(run: RunState, m: PartyMember, seat: number): Offer[] {
+  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives, mods: m.mods }, m.level - m.pending + 1, m.picks & 1);
+}
+
+/**
+ * A party run: the stage's arena, boss, waves and the world's mods (monster scaling for the party's size); each member brings
+ * their hero and their own mods (gear and talents). Heroes start in a small circle in the middle.
+ */
+export function createPartyRun(seed: number, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods },
+  players: { name: string; hero: HeroId; mods?: RunMods }[]): PartyRun {
+  if (!players.length || players.length > 5) throw new Error("A party is 1 to 5 heroes.");
+  const run = createStageRun(seed, players[0]!.hero, stage);
+  const members = players.map((p, i): PartyMember => {
+    const solo = createRun(seed, p.hero);
+    const mods = p.mods ? { ...p.mods } : { ...stage.mods };
+    const a = idiv(64 * i, players.length);
+    const m: PartyMember = {
+      hero: p.hero, x: (ARENA >> 1) + (players.length > 1 ? (COS(a) * 40 * SUB) >> 10 : 0), y: (ARENA >> 1) + (players.length > 1 ? (SINE(a) * 40 * SUB) >> 10 : 0),
+      face: 0, moving: false, slow: 0, hp: solo.maxHp + mods.hp, maxHp: solo.maxHp + mods.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
+      weapons: solo.weapons, passives: [], offers: [], rerollsLeft: solo.rerollsLeft, rerolled: false, alive: true, killedBy: "", dealt: solo.dealt, shots: [], mods,
+      name: p.name.slice(0, 24), pending: 0, picks: 0, downAt: 0, raise: 0, kills: 0
+    };
+    return m;
+  });
+  swapIn(run, members[0]!);
+  run.mods = { ...stage.mods };
+  return { run, members, world: { ...stage.mods } };
+}
+
+/** The run as member i sees it (their hero's fields swapped in): for drawing their screen and for a bot player's choices. */
+export function viewAs(party: PartyRun, i: number): RunState {
+  swapIn(party.run, party.members[i]!);
+  return party.run;
+}
+
+/** Step a party once. `inputs[i]` is member i's input for this step (a missing one is a still stick and no pick). */
+export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): PartyRun {
+  const { run, members, world } = party;
+  if (run.phase === "done") throw new Error("The run is over.");
+  // cards picked this step (a pick for cards not on screen is ignored, as a late tap would be)
+  members.forEach((m, i) => {
+    const pick = inputs[i]?.pick ?? -1;
+    if (pick < 0 || !m.offers.length || pick >= m.offers.length) return;
+    swapIn(run, m);
+    grant(run, run.offers[pick]!);
+    swapOut(run, m);
+    m.picks++; m.pending--;
+    m.offers = m.pending > 0 ? memberOffers(run, m, i) : [];
+  });
+  // heroes move and mend
+  members.forEach((m, i) => {
+    if (!m.alive) return;
+    const stick = inputs[i]?.stick ?? 0;
+    swapIn(run, m); moveHero(run, Number.isInteger(stick) && stick >= 0 && stick <= STICK_DIRECTIONS ? stick : 0); regenerate(run); swapOut(run, m);
+  });
+  const live = members.filter((m) => m.alive);
+  // the world: waves (rings around the party's middle), the boss, the monsters chasing the nearest hero
+  run.mods = world;
+  run.x = idiv(live.reduce((n, m) => n + m.x, 0), imax(1, live.length));
+  run.y = idiv(live.reduce((n, m) => n + m.y, 0), imax(1, live.length));
+  partyTargets = live.flatMap((m) => [m.x, m.y]);
+  partyHurt = (x, y, reach, dmg, by) => {
+    for (const m of members) {
+      if (!m.alive) continue;
+      const dx = m.x - x, dy = m.y - y;
+      if (dx * dx + dy * dy < reach * reach) { swapIn(run, m); hurtHero(run, dmg, by); swapOut(run, m); }
+    }
+  };
+  try {
+    spawnWaves(run);
+    if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
+    moveMonsters(run);
+    buildGrid(run.monsters);
+    separate(run);
+    // each hero fights: weapons, shots, monsters' touch
+    for (const m of members) {
+      if (!m.alive) continue;
+      const kills = run.kills + run.elites;
+      swapIn(run, m); fireWeapons(run); moveShots(run); touchHero(run); swapOut(run, m);
+      m.kills += run.kills + run.elites - kills;
+    }
+    // hazards fly once, then hit whoever they reach
+    for (const h of run.hazards) { h.life--; if (h.delay > 0) { h.delay--; continue; } h.x += h.vx; h.y += h.vy; }
+    for (const m of members) {
+      if (!m.alive) continue;
+      let slow = 0;
+      for (const h of run.hazards) {
+        if (h.life <= 0 || h.delay > 0) continue;
+        const dx = h.x - m.x, dy = h.y - m.y, reach = h.r + HERO_R;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        if (h.slow) { slow = imax(slow, h.slow); continue; }
+        swapIn(run, m); hurtHero(run, h.dmg, h.k === "arrow" ? "bone_archer" : h.k === "hex" ? "mire_hag" : run.boss); swapOut(run, m);
+        h.life = 0;
+      }
+      m.slow = slow;
+    }
+    run.hazards = run.hazards.filter((h) => h.life > 0 && h.x > -h.r && h.y > -h.r && h.x < ARENA + h.r && h.y < ARENA + h.r);
+  } finally {
+    partyTargets = null; partyHurt = null;
+  }
+  run.monsters = run.monsters.filter((m) => !m.dead);
+  // shards: whoever touches one, the whole party gains its experience (an MMO group's shared kills)
+  let gained = 0;
+  for (const m of members) {
+    if (!m.alive) continue;
+    swapIn(run, m);
+    const range = pickup(run), r2 = range * range, grab = SHARD_R + HERO_R, pull = idiv(360 * SUB, STEPS_PER_SECOND);
+    for (const sh of run.shards) {
+      if (sh.v <= 0) continue;
+      const dx = m.x - sh.x, dy = m.y - sh.y, d2 = dx * dx + dy * dy;
+      if (d2 <= grab * grab) { gained += sh.v; sh.v = 0; continue; }
+      if (!sh.pull && d2 <= r2) sh.pull = true;
+      if (sh.pull) { const d = imax(1, isqrt(d2)); sh.x += idiv(dx * pull, d); sh.y += idiv(dy * pull, d); }
+    }
+  }
+  run.shards = run.shards.filter((sh) => sh.v > 0);
+  members.forEach((m, i) => {
+    if (gained) m.xp += gained;
+    let levels = 0;
+    while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = xpFor(m.level); levels++; }
+    if (!levels) return;
+    run.effects.push({ k: "levelup", x: m.x, y: m.y, r: 0, d: 0, ttl: 20 });
+    const had = m.pending;
+    m.pending += levels;
+    if (!had) {
+      m.offers = memberOffers(run, m, i);
+      if (!m.offers.length) { m.pending = 0; m.hp = imin(m.maxHp, m.hp + 20 * levels); }
+    }
+  });
+  // the fallen, and partners raising them
+  for (const m of members) if (m.alive && m.hp <= 0) { m.alive = false; m.downAt = run.tick; m.raise = 0; m.shots = []; }
+  for (const m of members) {
+    if (m.alive) continue;
+    const helped = members.some((o) => o.alive && (o.x - m.x) * (o.x - m.x) + (o.y - m.y) * (o.y - m.y) <= RAISE_R * RAISE_R);
+    m.raise = helped ? m.raise + 1 : imax(0, m.raise - 2);
+    if (m.raise >= RAISE_STEPS) { m.alive = true; m.hp = imax(1, idiv(m.maxHp * 40, 100)); m.killedBy = ""; m.raise = 0; run.effects.push({ k: "heal", x: m.x, y: m.y, r: 0, d: 0, ttl: 30 }); }
+  }
+  for (const e of run.effects) e.ttl--;
+  run.effects = run.effects.filter((e) => e.ttl > 0);
+  run.tick++;
+  const anyAlive = members.some((m) => m.alive);
+  run.alive = anyAlive;
+  if (!anyAlive) run.phase = "done";
+  else if (run.bossDown) { run.won = true; run.phase = "done"; }
+  else if (run.tick >= endAtOf(run)) run.phase = "done";
+  return party;
 }
 
 // ---- score ----

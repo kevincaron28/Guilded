@@ -1,0 +1,69 @@
+// Portraits for the campaign (original art drawn in code by mobile/scripts/gen-play-art.mjs): the named foes with their own
+// picture and every zone monster. A named foe drawn with a monster's picture (content.ts LOOKS) shows that monster's portrait.
+// ZONE_ART holds painted zone banners when there are some; without one the road shows the zone's own ground.
+import type { ImageSourcePropType } from "react-native";
+import { PORTRAITS } from "../play/art";
+import { LOOKS } from "./content";
+
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
+const CAMPAIGN_PORTRAITS: Record<string, number> = {
+  old_bristleback: require("../../assets/play/portraits/old_bristleback.png"),
+  foreman_grisk: require("../../assets/play/portraits/foreman_grisk.png"),
+  harvest_reaper: require("../../assets/play/portraits/harvest_reaper.png"),
+  captain_saltbeard: require("../../assets/play/portraits/captain_saltbeard.png"),
+  queen_sekhra: require("../../assets/play/portraits/queen_sekhra.png"),
+  the_sand_king: require("../../assets/play/portraits/the_sand_king.png"),
+  hrimgar: require("../../assets/play/portraits/hrimgar.png"),
+  ilsabet: require("../../assets/play/portraits/ilsabet.png"),
+  forgemaster_kragg: require("../../assets/play/portraits/forgemaster_kragg.png"),
+  stitched_colossus: require("../../assets/play/portraits/stitched_colossus.png"),
+  archlich_morvane: require("../../assets/play/portraits/archlich_morvane.png"),
+  meadow_wolf: require("../../assets/play/portraits/meadow_wolf.png"),
+  candle_digger: require("../../assets/play/portraits/candle_digger.png"),
+  candle_tosser: require("../../assets/play/portraits/candle_tosser.png"),
+  bristle_boar: require("../../assets/play/portraits/bristle_boar.png"),
+  thicket_bear: require("../../assets/play/portraits/thicket_bear.png"),
+  digger_overseer: require("../../assets/play/portraits/digger_overseer.png"),
+  harvest_crow: require("../../assets/play/portraits/harvest_crow.png"),
+  kerchief_thug: require("../../assets/play/portraits/kerchief_thug.png"),
+  kerchief_slinger: require("../../assets/play/portraits/kerchief_slinger.png"),
+  straw_sentry: require("../../assets/play/portraits/straw_sentry.png"),
+  harvest_golem: require("../../assets/play/portraits/harvest_golem.png"),
+  reaper_construct: require("../../assets/play/portraits/reaper_construct.png"),
+  gloam_ghoul: require("../../assets/play/portraits/gloam_ghoul.png"),
+  night_howler: require("../../assets/play/portraits/night_howler.png"),
+  gloam_widow: require("../../assets/play/portraits/gloam_widow.png"),
+  hollow_wraith: require("../../assets/play/portraits/hollow_wraith.png"),
+  bloodgnat: require("../../assets/play/portraits/bloodgnat.png"),
+  mirejaw: require("../../assets/play/portraits/mirejaw.png"),
+  fen_hexer: require("../../assets/play/portraits/fen_hexer.png"),
+  moss_hulk: require("../../assets/play/portraits/moss_hulk.png"),
+  dune_stinger: require("../../assets/play/portraits/dune_stinger.png"),
+  sand_reaver: require("../../assets/play/portraits/sand_reaver.png"),
+  dust_devil: require("../../assets/play/portraits/dust_devil.png"),
+  sun_zealot: require("../../assets/play/portraits/sun_zealot.png"),
+  sandstone_colossus: require("../../assets/play/portraits/sandstone_colossus.png"),
+  rime_wolf: require("../../assets/play/portraits/rime_wolf.png"),
+  frost_wisp: require("../../assets/play/portraits/frost_wisp.png"),
+  rime_trapper: require("../../assets/play/portraits/rime_trapper.png"),
+  rime_brute: require("../../assets/play/portraits/rime_brute.png"),
+  frost_giant: require("../../assets/play/portraits/frost_giant.png"),
+  magma_hound: require("../../assets/play/portraits/magma_hound.png"),
+  ember_wraith: require("../../assets/play/portraits/ember_wraith.png"),
+  molten_giant: require("../../assets/play/portraits/molten_giant.png"),
+  blight_gargoyle: require("../../assets/play/portraits/blight_gargoyle.png"),
+  plaguebearer: require("../../assets/play/portraits/plaguebearer.png"),
+  stitched_brute: require("../../assets/play/portraits/stitched_brute.png")
+};
+export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
+  brightvale: require("../../assets/play/floor-vale.png"), harrowfields: require("../../assets/play/floor-fields.png"),
+  gloamwood: require("../../assets/play/floor-gloam.png"), mirefen: require("../../assets/play/floor-fen.png"),
+  sunscar: require("../../assets/play/floor-dunes.png"), frosthollow: require("../../assets/play/floor-frost.png"),
+  cinderdeep: require("../../assets/play/floor-cinder.png"), blightmarch: require("../../assets/play/floor-blight.png")
+};
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+/** A foe's portrait: its own, or the portrait of the monster it is drawn with. */
+export function portraitOf(id: string): number | undefined {
+  return CAMPAIGN_PORTRAITS[id] ?? PORTRAITS[id] ?? (LOOKS[id] ? CAMPAIGN_PORTRAITS[LOOKS[id]!.sprite] ?? PORTRAITS[LOOKS[id]!.sprite] : undefined);
+}

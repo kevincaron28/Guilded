@@ -6,7 +6,7 @@ import {
 import { eventsOf, snapshot, type StepEvent } from "./events";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
-export type Mode = "daily" | "practice";
+export type Mode = "daily" | "practice" | "campaign" | "coop";
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
 /** Steps between two checkpoints: every 30 seconds of play. */
 export const CHECKPOINT_STEPS = 30 * STEPS_PER_SECOND;
@@ -17,6 +17,20 @@ export interface SessionInit {
   mode: Mode; seed: number; day: string | null; hero: HeroId; log?: string | null;
   /** Daily runs: guildmates' finished runs of the same day, replayed beside mine (ghosts.ts). */
   ghosts?: GhostSource[];
+  /** Campaign stages (Trash Pull): the run made by the campaign (never saved or sent), and two talents the session applies. */
+  run?: RunState;
+  /** Once a stage, rise again with 40% Health. */
+  secondWind?: boolean;
+  /** Elite chests heal 30 more. */
+  chestHeal?: boolean;
+}
+
+/** A co-op partner as the screen draws them (coop/session.ts fills these; solo runs have none). */
+export interface Partner {
+  name: string; hero: HeroId; x: number; y: number; px: number; py: number; face: number; moving: boolean;
+  hp: number; maxHp: number; alive: boolean; shots: RunState["shots"]; weapons: RunState["weapons"];
+  /** 0 to 1 while a partner stands by them (a fallen hero being raised). */
+  raise: number;
 }
 
 export interface Advance { steps: number; events: StepEvent[]; checkpoint: boolean }
@@ -27,16 +41,24 @@ export class Session {
   readonly day: string | null;
   run: RunState;
   /** Real milliseconds not yet turned into steps. */
-  private acc = 0;
+  protected acc = 0;
   /** Where the hero and each monster stood before the last step. */
   prevX: number; prevY: number;
   prevMonsters = new Map<number, number[]>();
   private savedTick: number;
   readonly ghosts: Ghost[];
+  private secondWind: boolean;
+  private readonly chestHeal: boolean;
+  /** The hero rose again this run (the Second Wind talent). */
+  revived = false;
+  /** Co-op partners, drawn beside my hero (none in a solo run). */
+  partners: Partner[] = [];
 
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
-    if (init.log) {
+    this.secondWind = !!init.secondWind; this.chestHeal = !!init.chestHeal;
+    if (init.run) this.run = init.run;
+    else if (init.log) {
       const log = decodeLog(init.log);
       const run = log && log.hero === init.hero ? replay(this.seed, log) : null;
       if (!run) throw new Error("That saved run can no longer be played.");
@@ -59,8 +81,16 @@ export class Session {
       this.acc -= STEP_MS;
       this.remember();
       const before = snapshot(this.run);
+      const elites = this.run.elites;
       step(this.run, stick);
       out.steps++;
+      if (this.chestHeal && this.run.elites > elites && this.run.alive) this.run.hp = Math.min(this.run.maxHp, this.run.hp + 30);
+      if ((this.run.phase as RunState["phase"]) === "done" && !this.run.alive && this.secondWind) {
+        // Second Wind: back on your feet with 40% Health, once
+        this.secondWind = false; this.revived = true;
+        this.run.alive = true; this.run.hp = Math.max(1, Math.round(this.run.maxHp * 0.4)); this.run.phase = "play"; this.run.killedBy = "";
+        this.run.effects.push({ k: "heal", x: this.run.x, y: this.run.y, r: 0, d: 0, ttl: 30 }, { k: "levelup", x: this.run.x, y: this.run.y, r: 0, d: 0, ttl: 20 });
+      }
       for (const e of eventsOf(before, this.run)) out.events.push(e);
       if (this.run.tick - this.savedTick >= CHECKPOINT_STEPS || this.run.phase !== "play") out.checkpoint = true;
     }
@@ -81,7 +111,7 @@ export class Session {
 
   get log(): string { return encodeLog(this.run.log); }
 
-  private remember(): void {
+  protected remember(): void {
     this.prevX = this.run.x; this.prevY = this.run.y;
     const map = this.prevMonsters;
     map.clear();

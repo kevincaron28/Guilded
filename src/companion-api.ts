@@ -54,6 +54,9 @@ import { applyGuildMapUpload, guildMapFor, parseGuildMapUpload, setMapSharing } 
 import { liveNewsFeed } from "./services/news-feed.js";
 import { updateProfessionDirectory } from "./services/profession-directory.js";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
+import { CoopRelay } from "./services/coop-relay.js";
+import { acceptWebSocket } from "./services/ws-lite.js";
 import { createHash } from "node:crypto";
 import { config } from "./config.js";
 import { createDevicePages, prismaDeviceStore } from "./services/companion-devices.js";
@@ -2053,6 +2056,18 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       console.error(`Companion API request failed: ${route}`, error);
       json(response, error instanceof ZodError || error instanceof SyntaxError ? 400 : 503, { error: "Request could not be processed. Check the export or ask an officer to inspect the server log." });
     }
+  });
+  // Trash Pull co-op (services/coop-relay.ts): the one WebSocket path; any other upgrade is refused.
+  const COOP_PATH = "/api/v1/coop/ws";
+  const coop = new CoopRelay();
+  setInterval(() => coop.tick(), 66).unref();
+  server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+    if (new URL(request.url ?? "/", "http://localhost").pathname !== COOP_PATH) { socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"); return; }
+    const peer = acceptWebSocket(request, socket, head);
+    if (!peer) return;
+    const io = coop.connect({ send: (text) => peer.send(text), close: (code, reason) => peer.close(code, reason) });
+    peer.onMessage = io.message;
+    peer.onClose = io.closed;
   });
   server.listen(config.COMPANION_API_PORT, config.COMPANION_API_HOST, () => {
     console.info(`Companion API listening on http://${config.COMPANION_API_HOST}:${config.COMPANION_API_PORT}`);

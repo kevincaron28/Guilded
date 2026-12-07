@@ -1,0 +1,355 @@
+// Trash Pull's campaign progress: one hero per class (each its own level, gear, talents and cleared stages, like an MMO's alts),
+// gold shared by every hero, and the rules that turn a stage and a hero into a run (the engine's RunMods), and a finished run
+// into experience, gold and loot. Plain data, saved as JSON (save.ts).
+import { HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
+import { ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
+import { MAX_FORGE, SLOTS, forgePrice, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
+import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
+import { hallBonus, heatWaves, withAccount, type Account } from "./account";
+
+export const MAX_HERO_LEVEL = 60;
+export const BAG_SIZE = 40;
+/** Heroic stages: every zone again at level 60, harder, with better loot (open once the last dungeon falls). */
+export const HEROIC_LEVEL = 62;
+
+export interface HeroSave {
+  level: number; xp: number;
+  gear: Partial<Record<Slot, Item>>;
+  talents: Ranks;
+  /** Best stars per stage id (0-3), normal and heroic. */
+  stars: Record<string, number>;
+  heroic: Record<string, number>;
+  /** Stage wins and losses, for the character sheet. */
+  wins: number; losses: number;
+}
+export interface CampaignSave {
+  v: 1;
+  gold: number;
+  bag: Item[];
+  heroes: Partial<Record<HeroId, HeroSave>>;
+  /** The hero last played. */
+  hero: HeroId;
+}
+
+export const newHero = (hero: HeroId): HeroSave => {
+  const rng = lootRng(0x7a11 + hero.length * 31 + hero.charCodeAt(0));
+  // a starting weapon and chest, plain white, as in any MMO's first minutes
+  return { level: 1, xp: 0, gear: { weapon: makeItem("weapon", 1, 3, -1, rng), chest: makeItem("chest", 1, 3, -1, rng) }, talents: {}, stars: {}, heroic: {}, wins: 0, losses: 0 };
+};
+export const newSave = (): CampaignSave => ({ v: 1, gold: 0, bag: [], heroes: {}, hero: "warrior" });
+
+/** The save's hero for a class, created at level 1 when first played. */
+export function heroSave(save: CampaignSave, hero: HeroId): HeroSave {
+  let h = save.heroes[hero];
+  if (!h) { h = newHero(hero); save.heroes[hero] = h; }
+  return h;
+}
+
+/** Check a parsed save and keep only what makes sense (a damaged save starts over rather than crash the game). */
+export function parseSave(text: string | null): CampaignSave {
+  if (!text) return newSave();
+  try {
+    const raw = JSON.parse(text) as Partial<CampaignSave>;
+    if (raw.v !== 1 || typeof raw.gold !== "number" || !Array.isArray(raw.bag) || typeof raw.heroes !== "object" || !raw.heroes) return newSave();
+    const save: CampaignSave = { v: 1, gold: Math.max(0, Math.floor(raw.gold)), bag: raw.bag.filter(isItem).slice(0, BAG_SIZE), heroes: {}, hero: heroDef(String(raw.hero)) ? raw.hero as HeroId : "warrior" };
+    for (const h of HEROES) {
+      const r = (raw.heroes as Record<string, Partial<HeroSave>>)[h.id];
+      if (!r || typeof r.level !== "number") continue;
+      const gear: Partial<Record<Slot, Item>> = {};
+      for (const slot of SLOTS) { const it = r.gear?.[slot]; if (isItem(it) && it.slot === slot) gear[slot] = it; }
+      save.heroes[h.id] = {
+        level: clampInt(r.level, 1, MAX_HERO_LEVEL), xp: clampInt(r.xp ?? 0, 0, 1e9), gear, talents: numbers(r.talents), stars: numbers(r.stars), heroic: numbers(r.heroic),
+        wins: clampInt(r.wins ?? 0, 0, 1e9), losses: clampInt(r.losses ?? 0, 0, 1e9)
+      };
+    }
+    for (const it of save.bag) seenUid(it.uid);
+    for (const h of Object.values(save.heroes)) for (const it of Object.values(h.gear)) if (it) seenUid(it.uid);
+    return save;
+  } catch { return newSave(); }
+}
+const clampInt = (n: unknown, lo: number, hi: number) => (typeof n === "number" && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.floor(n))) : lo);
+const numbers = (o: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (typeof v === "number" && Number.isFinite(v)) out[k] = Math.floor(v);
+  return out;
+};
+function isItem(x: unknown): x is Item {
+  const it = x as Item;
+  return !!it && typeof it === "object" && typeof it.uid === "number" && SLOTS.includes(it.slot) && typeof it.ilvl === "number" && [0, 1, 2, 3, 4].includes(it.quality) && typeof it.stats === "object";
+}
+
+// ---- levels ----
+
+/** Experience from level n to n + 1: 400 at level 1, about 40,000 at level 59. */
+export const xpToLevel = (level: number): number => Math.round(300 + 80 * level + 9 * level * level);
+
+/** Add experience; returns how many levels were gained. Level 60 keeps no experience. */
+export function gainXp(h: HeroSave, xp: number): number {
+  let gained = 0;
+  h.xp += Math.max(0, Math.round(xp));
+  while (h.level < MAX_HERO_LEVEL && h.xp >= xpToLevel(h.level)) { h.xp -= xpToLevel(h.level); h.level++; gained++; }
+  if (h.level >= MAX_HERO_LEVEL) h.xp = 0;
+  return gained;
+}
+
+// ---- unlocks ----
+
+/** A stage opens when the one before it was won; a zone's first stage when the zone before ended (its dungeon won). */
+export function stageOpen(h: HeroSave, stageId: string, heroic = false): boolean {
+  const found = stageById(stageId);
+  if (!found) return false;
+  const stars = heroic ? h.heroic : h.stars;
+  if (heroic && !heroicOpen(h)) return false;
+  if (found.index > 0) return (stars[found.zone.stages[found.index - 1]!.id] ?? 0) > 0;
+  const z = ZONES.indexOf(found.zone);
+  return z === 0 || (stars[ZONES[z - 1]!.stages[ZONES[z - 1]!.stages.length - 1]!.id] ?? 0) > 0;
+}
+/** Heroic opens for a hero at level 60 once the last dungeon (Blightmarch's) is won. */
+export const heroicOpen = (h: HeroSave): boolean => h.level >= MAX_HERO_LEVEL && (h.stars[ZONES[ZONES.length - 1]!.stages[8]!.id] ?? 0) > 0;
+export const zoneOpen = (h: HeroSave, zone: ZoneDef, heroic = false): boolean => stageOpen(h, zone.stages[0]!.id, heroic);
+export const zoneStars = (h: HeroSave, zone: ZoneDef, heroic = false): number => zone.stages.reduce((n, s) => n + ((heroic ? h.heroic : h.stars)[s.id] ?? 0), 0);
+/** The next stage to play: the first open stage not yet won. */
+export function nextStage(h: HeroSave, heroic = false): StageDef | null {
+  for (const z of ZONES) for (const s of z.stages) if (stageOpen(h, s.id, heroic) && !((heroic ? h.heroic : h.stars)[s.id])) return s;
+  return null;
+}
+
+// ---- power: gear and talents into the engine's mods ----
+
+export interface Power { dmg: number; hp: number; haste: number; crit: number; armour: number; regen: number; speed: number; area: number; pickup: number; xp: number; gold: number; luck: number;
+  secondWind: boolean; opening: boolean; rerolls: number; chestHeal: boolean; stats: Record<Stat, number> }
+
+/** Gear stats count for less as the hero outlevels them (rating / (level + 10)), so old gear gets replaced. */
+export function heroPower(hero: HeroId, h: HeroSave): Power {
+  const stats: Record<Stat, number> = { power: 0, stamina: 0, haste: 0, crit: 0, armor: 0, spirit: 0, swiftness: 0 };
+  for (const it of Object.values(h.gear)) if (it) for (const [k, v] of Object.entries(itemStats(it))) stats[k as Stat] += v ?? 0;
+  const c = h.level + 10;
+  const tal = talentTotals(hero, h.talents);
+  return {
+    dmg: Math.round((stats.power * 9) / c) + tal.dmg,
+    hp: Math.round((stats.stamina * 11) / c) + tal.hp,
+    haste: Math.min(30, Math.round((stats.haste * 6) / c) + tal.haste),
+    crit: Math.min(35, Math.round((stats.crit * 5) / c) + tal.crit),
+    armour: Math.min(5, Math.round((stats.armor * 1.5) / c)) + tal.armor,
+    regen: Math.round((stats.spirit * 12) / c) + tal.regen,
+    speed: Math.min(25, Math.round((stats.swiftness * 5) / c) + tal.speed),
+    area: tal.area, pickup: tal.pickup, xp: tal.xp, gold: tal.gold, luck: tal.luck,
+    secondWind: tal.second_wind > 0, opening: tal.opening > 0, rerolls: tal.reroll, chestHeal: tal.chest_heal > 0, stats
+  };
+}
+
+/** How hard a kind of stage is (percent of the daily crypt's monsters before levels and expected gear). */
+const DIFFICULTY: Record<StageKind, number> = { hunt: 64, hold: 80, elite: 76, zone: 82, dungeon: 88, raid: 90 };
+/** The named foe's Health as a share of the stage's monsters' scale (a hunt's foe comes with fewer cards in hand). */
+const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.7, zone: 0.68, dungeon: 0.82, raid: 1.9 };
+/** The named foe's damage as a share (a zone's great foe hits hard enough already). */
+const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.9, zone: 0.82, dungeon: 0.95, raid: 0.9 };
+/** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
+const EXPECTED_GEAR = 1.25;
+
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean): RunMods {
+  const p = heroPower(hero, h);
+  const zoneIndex = ZONES.findIndex((z) => z.stages.includes(stage));
+  const stageLevel = heroic ? HEROIC_LEVEL : stage.level;
+  // the first zone teaches the game: much easier, getting harder stage by stage, and the second zone a little easier
+  const step = Number(stage.id.split("-")[1]);
+  const firstSteps = zoneIndex === 0 ? 0.62 + 0.03 * step : zoneIndex === 1 ? 0.88 + 0.012 * step : 1;
+  const diff = (DIFFICULTY[stage.kind] / 100) * firstSteps * (heroic ? 1.3 : 1);
+  // a level gap: 5% a level either way, at most ten levels
+  const gap = Math.max(-10, Math.min(10, stageLevel - h.level));
+  const levelK = Math.pow(1.05, gap);
+  const growth = 1 + Math.min(0.25, zoneIndex * 0.035); // later zones bring meaner monsters, with gear to match
+  const foe = Math.round(100 * diff * levelK * EXPECTED_GEAR * growth);
+  return {
+    hp: Math.round((heroDef(hero)!.hp * p.hp) / 100), dmg: p.dmg, haste: p.haste, crit: p.crit, armour: p.armour, regen: p.regen, speed: p.speed, area: p.area, pickup: p.pickup,
+    foeHp: foe, foeDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth), foeSpeed: 100 + Math.min(14, zoneIndex * 2) + (heroic ? 5 : 0),
+    bossHp: Math.round(foe * BOSS_SHARE[stage.kind]), bossDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth * BOSS_HIT[stage.kind]),
+    bossAt: stage.kind === "hold" ? 1_000_000 : stage.bossAt * STEPS_PER_SECOND, endAt: stage.length * STEPS_PER_SECOND
+  };
+}
+
+// ---- the spawn schedule ----
+
+function rngFor(seed: number) { return lootRng(seed ^ 0x5a17); }
+
+/** A stage's waves, like the daily crypt's: fodder first, fighters from the first minute, heavies from the second, elites. */
+export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean): SpawnEvent[] {
+  const rng = rngFor(seed);
+  const pick = <T,>(a: T[]): T => a[Math.floor(rng() * a.length)]!;
+  const tier = (n: 1 | 2 | 3) => zone.pool[n].map(monsterIndex);
+  const [t1, t2, t3] = [tier(1), tier(2), tier(3)];
+  const zoneIndex = ZONES.indexOf(zone);
+  const step = Number(stage.id.split("-")[1]);
+  const density = (stage.kind === "hold" ? 1.5 : stage.kind === "dungeon" ? 1.15 : 1) * (zoneIndex === 0 ? 0.75 + 0.05 * step : 1) * (heroic ? 1.15 : 1);
+  const end = stage.length * STEPS_PER_SECOND, bossAt = stage.kind === "hold" ? end : stage.bossAt * STEPS_PER_SECOND;
+  const events: SpawnEvent[] = [];
+  const blocks = Math.ceil(stage.length / 30);
+  for (let block = 0; block < blocks; block++) {
+    const minute = block >> 1;
+    const pool = [...t1, ...(minute >= 1 ? t2 : []), ...(minute >= 2 && t3.length ? t3 : []), ...(minute >= 2 ? t2 : [])];
+    const fresh = minute >= 2 && t3.length ? t3 : minute >= 1 ? t2 : t1;
+    const mix = [pick(pool), pick(fresh)];
+    for (let k = 0; k < 15; k++) {
+      const at = block * 900 + k * 60 + 15;
+      if (at >= end) break;
+      let n = 1 + (block < 4 ? block >> 1 : Math.floor((4 * block) / 5) - 1) + (k & 1);
+      n = Math.max(1, Math.round(n * density));
+      if (at >= bossAt) n = Math.max(2, n >> 2);
+      events.push({ t: at, m: mix[k % 2]!, n, g: Math.floor(rng() * 4), o: 150 + Math.floor(rng() * 700), p: "gate" });
+    }
+    if (block % 2 === 1) {
+      const ring = (block >> 1) % 2 === 0;
+      events.push({ t: block * 900 + 450, m: ring ? pick(t1) : pick(t2.length ? t2 : t1), n: Math.round((ring ? 14 + 4 * minute : 10 + 2 * minute) * density), g: Math.floor(rng() * 4), o: 500, p: ring ? "ring" : "row" });
+    }
+  }
+  // elites: none in the first three stages of the first zone; then one a stage, two in elite and boss stages, three in dungeons
+  const eliteCount = zoneIndex === 0 && step <= 3 ? 0 : stage.kind === "dungeon" ? 3 : stage.kind === "hunt" || stage.kind === "hold" ? 1 : 2;
+  const elites = zone.pool.elite.map(monsterIndex);
+  for (let i = 0; i < eliteCount; i++) {
+    const second = Math.round((stage.length * (i + 1)) / (eliteCount + 1.5));
+    events.push({ t: second * 30, m: pick(elites), n: 1, g: Math.floor(rng() * 4), o: 300 + Math.floor(rng() * 400), p: "gate" });
+  }
+  return events.sort((a, b) => a.t - b.t || a.m - b.m);
+}
+
+/** A run of a stage for a hero. */
+export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
+  ensureCampaignContent();
+  const found = stageById(stageId);
+  if (!found) throw new Error("No such stage.");
+  const { zone, stage } = found;
+  const base = stageMods(hero, h, stage, heroic);
+  const heat = account?.heat ?? {};
+  const run = createStageRun(seed, hero, {
+    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic), heat),
+    mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base
+  });
+  const p = heroPower(hero, h);
+  run.rerollsLeft += p.rerolls + (account ? hallBonus(account.hall).reroll : 0);
+  if (p.opening && run.weapons[0]) run.weapons[0].level = 2;
+  return run;
+}
+
+// ---- the result ----
+
+export interface StageResult { won: boolean; stars: number; timeLeft: number }
+
+/** Won: the boss fell (hunt, elite, zone, dungeon) or the hero lived to the end (hold). Stars: 1 won, 2 with half Health or
+ * more left, 3 also with the boss down within 60 s of coming (a hold: with three quarters of Health left). */
+export function judge(run: RunState, stage: StageDef): StageResult {
+  const won = stage.kind === "hold" ? run.alive && run.phase === "done" : run.bossDown && run.alive;
+  if (!won) return { won: false, stars: 0, timeLeft: 0 };
+  const half = run.hp * 2 >= run.maxHp;
+  const quick = stage.kind === "hold" ? run.hp * 4 >= run.maxHp * 3 : run.bossTick - (stage.bossAt * STEPS_PER_SECOND) <= 60 * STEPS_PER_SECOND;
+  return { won: true, stars: 1 + (half ? 1 : 0) + (half && quick ? 1 : 0), timeLeft: Math.max(0, stage.length * STEPS_PER_SECOND - run.tick) };
+}
+
+export interface Reward { xp: number; gold: number; items: Item[]; levels: number; firstClear: boolean; bagFull: boolean }
+
+const KIND_XP: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 1.15, zone: 1.3, dungeon: 1.6, raid: 2.2 };
+/** Loot quality chances by stage kind (grey, white, green, blue, purple, in percent). */
+const QUALITY_ODDS: Record<StageKind, number[]> = {
+  hunt: [20, 30, 42, 7.5, 0.5], hold: [20, 30, 42, 7.5, 0.5], elite: [5, 20, 55, 18, 2], zone: [0, 0, 55, 40, 5], dungeon: [0, 0, 0, 82, 18], raid: [0, 0, 0, 45, 55]
+};
+
+/** Experience, gold and loot for a finished stage; applied to the save (stars, level, bag). */
+export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: RunState, result: StageResult, heroic = false): Reward {
+  const found = stageById(stageId)!;
+  const { zone, stage } = found;
+  const h = heroSave(save, hero);
+  const p = heroPower(hero, h);
+  const stars = heroic ? h.heroic : h.stars;
+  const firstClear = result.won && !stars[stage.id];
+  const level = heroic ? HEROIC_LEVEL : stage.level;
+  // experience: most of a level for a first clear on level, a quarter on a repeat, a tenth on a loss; little when outlevelled
+  const grey = h.level - level >= 6 ? 0.2 : h.level - level >= 3 ? 0.6 : 1;
+  // a first clear of every stage of a zone is worth about the zone's span of levels (the rest comes from repeats and kills)
+  const span = (zone.levels[1] - zone.levels[0]) / zone.stages.length;
+  const base = xpToLevel(Math.max(1, Math.min(MAX_HERO_LEVEL - 1, level))) * span * 0.6 * KIND_XP[stage.kind];
+  const share = !result.won ? 0.08 : firstClear ? 1 : 0.25;
+  const xp = Math.round(base * share * grey * (1 + p.xp / 100) * (1 + 0.1 * (result.stars - 1)) + (run.kills * xpToLevel(level) * span) / 2500);
+  // gold: copper from every kill, more from elites and the boss
+  const gold = Math.round(((run.kills * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1));
+  const items: Item[] = [];
+  let bagFull = false;
+  if (result.won) {
+    const rng = lootRng((run.seed ^ (run.tick * 2654435761)) >>> 0);
+    const drops = stage.kind === "raid" ? 3 : stage.kind === "dungeon" ? 2 : firstClear || stage.kind !== "hunt" && stage.kind !== "hold" ? 1 : rng() < 0.45 ? 1 : 0;
+    for (let i = 0; i < drops; i++) {
+      const odds = QUALITY_ODDS[stage.kind].slice();
+      // luck and heroic move chances from the low qualities to the high ones
+      const shift = p.luck + (heroic ? 25 : 0) + (result.stars - 1) * 3;
+      for (let q = 0; q < 4 && shift > 0; q++) { const moved = Math.min(odds[q]!, (odds[q]! * shift) / 100); odds[q]! -= moved; odds[q + 1]! += moved; }
+      let roll = rng() * 100, quality: Quality = 0;
+      for (let q = 0; q < 5; q++) { roll -= odds[q]!; if (roll <= 0) { quality = q as Quality; break; } quality = q as Quality; }
+      const slot = SLOTS[Math.floor(rng() * SLOTS.length)]!;
+      const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : stage.kind === "raid" ? 6 : 0);
+      const item = makeItem(slot, quality, ilvl, ZONES.indexOf(zone), rng);
+      if (save.bag.length >= BAG_SIZE) { bagFull = true; save.gold += sellPrice(item); } else save.bag.push(item);
+      items.push(item);
+    }
+  }
+  // apply
+  if (result.won) { stars[stage.id] = Math.max(stars[stage.id] ?? 0, result.stars); h.wins++; } else h.losses++;
+  const levels = gainXp(h, xp);
+  save.gold += gold;
+  save.hero = hero;
+  return { xp, gold, items, levels, firstClear, bagFull };
+}
+
+// ---- gear changes ----
+
+/** Wear an item from the bag (what was worn goes to the bag). */
+export function equip(save: CampaignSave, hero: HeroId, uid: number): void {
+  const i = save.bag.findIndex((it) => it.uid === uid);
+  if (i < 0) return;
+  const h = heroSave(save, hero);
+  const item = save.bag[i]!;
+  const old = h.gear[item.slot];
+  save.bag.splice(i, 1);
+  if (old) save.bag.push(old);
+  h.gear[item.slot] = item;
+}
+
+/** Sell an item from the bag to the vendor. */
+export function sell(save: CampaignSave, uid: number): number {
+  const i = save.bag.findIndex((it) => it.uid === uid);
+  if (i < 0) return 0;
+  const price = sellPrice(save.bag[i]!);
+  save.bag.splice(i, 1);
+  save.gold += price;
+  return price;
+}
+/** Sell every grey item in the bag; returns the copper gained. */
+export function sellGreys(save: CampaignSave): number {
+  let n = 0;
+  for (const it of save.bag.filter((x) => x.quality === 0)) n += sell(save, it.uid);
+  return n;
+}
+/** The blacksmith improves a worn or carried item by one item level, for gold. False when it cannot. */
+export function forge(save: CampaignSave, hero: HeroId, uid: number): boolean {
+  const h = heroSave(save, hero);
+  const item = save.bag.find((it) => it.uid === uid) ?? Object.values(h.gear).find((it) => it?.uid === uid);
+  if (!item || (item.forged ?? 0) >= MAX_FORGE) return false;
+  const price = forgePrice(item);
+  if (save.gold < price) return false;
+  save.gold -= price;
+  item.forged = (item.forged ?? 0) + 1;
+  return true;
+}
+/** Spend one talent point. */
+export function learn(save: CampaignSave, hero: HeroId, talentId: string): boolean {
+  const h = heroSave(save, hero);
+  if (!canLearn(hero, h.level, h.talents, talentId)) return false;
+  h.talents[talentId] = (h.talents[talentId] ?? 0) + 1;
+  return true;
+}
+/** Take every talent point back, for gold. */
+export function resetTalents(save: CampaignSave, hero: HeroId): boolean {
+  const h = heroSave(save, hero);
+  const price = resetPrice(h.level);
+  if (!Object.keys(h.talents).length || save.gold < price) return false;
+  save.gold -= price;
+  h.talents = {};
+  return true;
+}

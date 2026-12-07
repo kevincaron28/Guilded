@@ -26,6 +26,21 @@ describe("external uptime check", () => {
     expect(goblinProblem(withRun(hoursAgo(4)), now)).toBe("no collector run for 4 hours");
   });
 
+  it("judges a recap backlog like Trading-Wow's watchdog, not by recaps.ok", () => {
+    const prices = hoursAgo(1);
+    const withRecaps = (recaps: object) => JSON.stringify({ v: 1, prices, indexes: { ok: prices, failedRuns: 0 }, recaps });
+    // 7 Dec 2026 15:30 UTC: a backlog still being built after a refresh, ok 5 hours behind, progress every run.
+    expect(goblinProblem(withRecaps({ ok: hoursAgo(6), failedRuns: 0, pending: 4, oldestDue: hoursAgo(6), ran: prices }), now)).toBeNull();
+    expect(goblinProblem(withRecaps({ ok: hoursAgo(6), failedRuns: 2, pending: 4, oldestDue: hoursAgo(6), ran: prices }), now))
+      .toBe("recaps made no progress 2 runs in a row (4 houses pending)");
+    expect(goblinProblem(withRecaps({ ok: hoursAgo(60), failedRuns: 0, pending: 3, oldestDue: hoursAgo(50), ran: prices }), now))
+      .toBe("recaps backlog: 3 houses pending, the oldest due 49 hours ago");
+    expect(goblinProblem(withRecaps({ ok: hoursAgo(5), failedRuns: 0, pending: 0, oldestDue: null, ran: hoursAgo(5) }), now))
+      .toBe("recaps have not run for 4 hours");
+    // Before 3 Dec 2026 (no `ran`): the old rule.
+    expect(goblinProblem(withRecaps({ ok: hoursAgo(5), failedRuns: 0 }), now)).toBe("recaps are behind the prices");
+  });
+
   it("keeps checking every 10 minutes and stops at the first failure that survives three tries", async () => {
     let clock = now, visits = 0;
     const fetch = async () => {

@@ -16,6 +16,8 @@ export const MAX_PRICE_AGE_HOURS = 12;
 /** The same rule as Trading-Wow's collector/extras-status.ts. */
 export const MAX_FAILED_RUNS = 2;
 export const MAX_EXTRAS_BEHIND_HOURS = 2;
+/** Recaps work through a backlog a few houses a run (Trading-Wow, since 3 Dec 2026): alert when one is due this long. */
+export const MAX_RECAP_BACKLOG_HOURS = 48;
 /** The off-site backup runs once a night, so 30 hours means a night was missed. */
 export const MAX_BACKUP_AGE_HOURS = 30;
 /** The collector's heartbeat (`run`, Trading-Wow audit S4): its timer starts a run every hour, so 3 hours means it stopped. */
@@ -53,11 +55,24 @@ export function goblinProblem(body, now = Date.now()) {
   }
   const age =(now / 1000 - status.prices) / 3600;
   if (age > MAX_PRICE_AGE_HOURS) problems.push(`prices are ${Math.round(age)} hours old`);
-  for (const name of ["indexes", "recaps"]) {
-    const step = status[name];
-    if (!step) problems.push(`${name} missing`);
-    else if (step.failedRuns >= MAX_FAILED_RUNS) problems.push(`${name} failed ${step.failedRuns} runs in a row`);
-    else if (status.prices - step.ok > MAX_EXTRAS_BEHIND_HOURS * 3600) problems.push(`${name} are behind the prices`);
+  const behind = (t) => status.prices - t > MAX_EXTRAS_BEHIND_HOURS * 3600;
+  const ix = status.indexes;
+  if (!ix) problems.push("indexes missing");
+  else if (ix.failedRuns >= MAX_FAILED_RUNS) problems.push(`indexes failed ${ix.failedRuns} runs in a row`);
+  else if (behind(ix.ok)) problems.push("indexes are behind the prices");
+  const r = status.recaps;
+  if (!r) problems.push("recaps missing");
+  else if (r.ran === undefined) {
+    // status.json from before 3 Dec 2026 (no backlog fields): the old rule.
+    if (r.failedRuns >= MAX_FAILED_RUNS) problems.push(`recaps failed ${r.failedRuns} runs in a row`);
+    else if (behind(r.ok)) problems.push("recaps are behind the prices");
+  } else {
+    // Since 3 Dec 2026 `recaps.ok` moves only when the whole backlog is built, which takes several hourly runs after a
+    // Blizzard refresh: the same rule as Trading-Wow's collector/extras-status.ts `extrasProblem`.
+    const hours = (t) => Math.round((status.prices - t) / 3600);
+    if (r.failedRuns >= MAX_FAILED_RUNS) problems.push(`recaps made no progress ${r.failedRuns} runs in a row (${r.pending ?? "?"} houses pending)`);
+    else if (r.pending && Number.isFinite(r.oldestDue) && status.prices - r.oldestDue > MAX_RECAP_BACKLOG_HOURS * 3600) problems.push(`recaps backlog: ${r.pending} houses pending, the oldest due ${hours(r.oldestDue)} hours ago`);
+    else if (behind(r.ran)) problems.push(`recaps have not run for ${hours(r.ran)} hours`);
   }
   return problems.length ? problems.join(", ") : null;
 }

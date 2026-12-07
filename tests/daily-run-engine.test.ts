@@ -21,7 +21,7 @@ const idx = (n: number, turn: number) => (n - (n % turn)) / turn * 5;
 
 describe("Daily Dungeon Run engine v3", () => {
   it("is copied byte for byte into the phone app", () => {
-    expect(source("mobile/src/play/engine.ts")).toBe(source("src/services/daily-run-engine.ts"));
+    expect(source("mobile/src/play/engine.ts"), "run npm run daily-run:sync").toBe(source("src/services/daily-run-engine.ts"));
   });
 
   it("has no imports, clock, Math call other than Math.imul, or decimal number", () => {

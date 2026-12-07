@@ -3,8 +3,32 @@
 // Expo evaluates this dynamic config as CommonJS.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { existsSync } = require('node:fs');
-module.exports = ({ config }) => {
-  const projectId = process.env.EAS_PROJECT_ID || config.extra?.eas?.projectId;
+// APP_VARIANT=game builds the standalone Daily Dungeon Run game from this same code (docs/plans/DAILY_DUNGEON_RUN.md
+// section 9): its own name, store id and Expo project, no Guilded links or push. Name chosen by the owner on 7 December 2026:
+// "Trash Pull" (store title "Trash Pull: Raid Night Time Killer"). The package id is permanent once uploaded to Play.
+const GAME = { name: 'Trash Pull', slug: 'trash-pull', package: 'top.kcaron.trashpull' };
+module.exports = ({ config }) => (process.env.APP_VARIANT === 'game' ? gameVariant(guildedConfig({ ...config, extra: { ...config.extra, eas: undefined } }, process.env.EAS_GAME_PROJECT_ID || '')) : guildedConfig(config));
+
+function gameVariant(config) {
+  // Guilded's web links and app domains stay with Guilded.
+  const android = { ...config.android };
+  delete android.intentFilters;
+  const ios = { ...config.ios };
+  delete ios.associatedDomains;
+  return {
+    ...config,
+    name: GAME.name,
+    slug: GAME.slug,
+    android: { ...android, package: GAME.package, googleServicesFile: undefined },
+    ios: { ...ios, bundleIdentifier: GAME.package },
+    web: { ...config.web, name: GAME.name, shortName: GAME.name },
+    extra: { ...config.extra, variant: 'game' },
+  };
+}
+
+function guildedConfig(config, gameProjectId) {
+  // The game never borrows Guilded's Expo project: its updates and builds would reach Guilded's players.
+  const projectId = gameProjectId !== undefined ? gameProjectId : (process.env.EAS_PROJECT_ID || config.extra?.eas?.projectId);
   if (projectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) {
     throw new Error('EAS_PROJECT_ID must be the existing Expo project UUID.');
   }
@@ -34,4 +58,4 @@ module.exports = ({ config }) => {
       ...(projectId ? { url: `https://u.expo.dev/${projectId}` } : {}),
     },
   };
-};
+}

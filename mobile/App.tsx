@@ -11,10 +11,13 @@ import { doubleBackToExit, setBackFallback, useBack } from "./src/useBack";
 import { countSession } from "./src/review";
 import { ErrorBoundary } from "./src/ErrorBoundary";
 import { AdBanner, useSupporter } from "./src/ads/AdBanner";
+import { adsConfigOn } from "./src/ads/policy";
+import { playStore } from "./src/ads/billing";
+import { startRemoveAds, useRemoveAds } from "./src/ads/removeAds";
 import { setReportScreen } from "./src/crashReport";
 import { Intro } from "./src/Intro";
 import { markIntroSeen, readIntroSeen } from "./src/introSeen";
-import { readApkCache, writeApkCache } from "./src/storage";
+import { noAdsMemory, readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
 import { LATE_ACTION } from "./src/notify";
@@ -60,7 +63,10 @@ function GuildedApp() {
   const guildRef = useRef(guild);
   guildRef.current = guild;
   // Supporters see no ad (the website's supporter mark, read with the phone's sign-in; kept for offline use).
+  // ... or this Google account bought "Remove ads" on Google Play (7 December 2026; asked once per launch, kept for offline use).
   const supporter = useSupporter(guild.preview ? null : guild.session);
+  const removeAds = useRemoveAds();
+  useEffect(() => { if (adsConfigOn(Constants.expoConfig?.extra)) void startRemoveAds(playStore(), noAdsMemory); }, []);
   const [newApk, setNewApk] = useState<ApkRelease | null>(null);
   const [chosen, setChosen] = useState<Tab | null>(null);
   // Opens on Guild when signed in (or in the sample), or while adding a second server (its sign-in sits there); on Stats otherwise.
@@ -161,7 +167,7 @@ function GuildedApp() {
           : tab === "me" ? <MeTab guild={guild} onSignIn={() => setChosen("guild")} notifications={notifications} />
           : <NewsScreen origin={WEB_ORIGIN} lang={lang} />}
       </View>
-      {guild.ready ? <AdBanner tab={tab} guildOpen={Boolean(guild.preview || (guild.session && !guild.session.personal))} intro={false} origin={WEB_ORIGIN} supporter={supporter} /> : null}
+      {guild.ready ? <AdBanner tab={tab} guildOpen={Boolean(guild.preview || (guild.session && !guild.session.personal))} intro={false} origin={WEB_ORIGIN} supporter={supporter || removeAds.owned} /> : null}
       <View style={[styles.nav,{ paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
         {TABS.map((item) => {
           const on = tab === item.tab;

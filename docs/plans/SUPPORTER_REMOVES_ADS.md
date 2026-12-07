@@ -1,5 +1,16 @@
 # Supporters remove ads (plan, 4 December 2026)
 
+> **Changed 7 December 2026 (owner):** Ko-fi is for tips only. A Ko-fi tip or monthly payment no longer removes ads or
+> gives any perk (`src/services/kofi-webhook.ts` now only posts a thank-you notice). Ad-free in the Android apps is a
+> one-time Google Play product `remove_ads`, CA$3.99, in all three apps (GoldCandle, Cardstead, and the Guilded phone app
+> from 0.12.0: `mobile/src/ads/removeAds.ts`, `billing.android.ts`, expo-iap). Supporter marks already given (Ko-fi, gift
+> codes, `/guilded-console supporter`) keep working until their end date. Gift codes stay. The rows below about Ko-fi
+> removing ads are history.
+>
+> Owner steps for the Guilded app: upload a 0.12.0 bundle with billing to a testing track, then Play Console > Monetize
+> with Play > Products > One-time products: ID `remove_ads`, name "Remove ads" / "Retirer les publicités", CA$3.99,
+> activate; add a licence tester and test buy, restore after reinstall, and a refund.
+
 Owner decision, 4 December 2026: **no close X on ads**. A custom close button over or beside an ad breaks the AdSense and
 AdMob rules (it changes how the ad behaves and causes accidental clicks), can get the shared ad account limited, and lowers
 revenue. Instead each app keeps **one discreet banner**, and **supporters turn ads off**.

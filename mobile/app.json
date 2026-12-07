@@ -130,6 +130,14 @@
             }
           ]
         }
+      ],
+      [
+        "expo-iap",
+        {
+          "android": {
+            "store": "play"
+          }
+        }
       ]
     ],
     "scheme": "guilded",

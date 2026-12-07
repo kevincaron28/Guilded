@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import worker from "../worker/index.mjs";
-import { discordHint, forwardTo, handleKofi, KOFI_PATH, paidUntil, type KofiDeps, type KofiPayment } from "../src/services/kofi-webhook.js";
+import { discordHint, forwardTo, handleKofi, KOFI_PATH, type KofiDeps, type KofiPayment } from "../src/services/kofi-webhook.js";
 import type { SupporterRow, SupporterStore } from "../src/services/supporters.js";
 
 const NOW = new Date("2026-12-06T12:00:00Z");
@@ -25,7 +25,7 @@ const form = (payment: object) => new URLSearchParams({ data: JSON.stringify(pay
 function setup(extra: Partial<KofiDeps> = {}) {
   const supporters = memorySupporters();
   const notices: string[] = [];
-  const deps: KofiDeps = { token: TOKEN, supporters, findUser: async name => name === "kim_wow" ? USER : null, tellOwner: async text => { notices.push(text); }, now: () => NOW, told: new Set(), ...extra };
+  const deps: KofiDeps = { token: TOKEN, findUser: async name => name === "kim_wow" ? USER : null, tellOwner: async text => { notices.push(text); }, told: new Set(), ...extra };
   return { supporters, notices, deps };
 }
 
@@ -40,44 +40,27 @@ describe("Ko-fi webhook", () => {
     expect(wrong.supporters.rows.size + wrong.notices.length + off.supporters.rows.size).toBe(0);
   });
 
-  it("marks the member for 12 months, tells the owner once, and a retry changes nothing", async () => {
+  it("is a tip only: nobody is marked, the owner is thanked once with the named Discord account", async () => {
     const { supporters, notices, deps } = setup();
     expect((await handleKofi(form(tip({ email: "kim@example.com" } as object)), deps)).status).toBe(200);
-    const row = supporters.rows.get(USER)!;
-    expect(row).toMatchObject({ source: "kofi", reference: "txn-1", until: new Date(NOW.getTime() + 365 * DAY) });
-    await handleKofi(form(tip()), { ...deps, now: () => new Date(NOW.getTime() + DAY) });
-    expect(supporters.rows.get(USER)).toBe(row);
+    await handleKofi(form(tip()), deps);
+    expect(supporters.rows.size).toBe(0);
     expect(notices).toHaveLength(1);
     expect(notices[0]).toContain(`<@${USER}>`);
+    expect(notices[0]).toContain("nobody was marked");
     expect(notices[0]).not.toContain("example.com");
     expect(notices[0]).not.toContain(TOKEN);
   });
 
-  it("never shortens a longer or lifetime mark", async () => {
-    const { supporters, deps } = setup();
-    await supporters.upsert({ discordUserId: USER, source: "owner", until: null, addedBy: "owner" });
-    await handleKofi(form(tip()), deps);
-    expect(supporters.rows.get(USER)).toMatchObject({ source: "owner", until: null });
-  });
-
-  it("gives a monthly payment its month and some grace, and moves it forward each month", async () => {
-    const { supporters, deps } = setup();
-    const monthly = (id: string, at: Date) => form(tip({ kofi_transaction_id: id, type: "Subscription", is_subscription_payment: true, timestamp: at.toISOString() }));
-    await handleKofi(monthly("m1", NOW), deps);
-    expect(supporters.rows.get(USER)!.until).toEqual(new Date(NOW.getTime() + 35 * DAY));
-    const next = new Date(NOW.getTime() + 30 * DAY);
-    await handleKofi(monthly("m2", next), { ...deps, now: () => next });
-    expect(supporters.rows.get(USER)!.until).toEqual(new Date(next.getTime() + 35 * DAY));
-  });
-
-  it("marks nobody for a small tip, a shop order or an unknown name, and says so", async () => {
-    for (const payment of [tip({ amount: "2.00" }), tip({ currency: "JPY", amount: "100" }), tip({ type: "Shop Order" }), tip({ message: "keep it up!" }), tip({ message: "Discord: stranger" })]) {
-      const { supporters, notices, deps } = setup();
-      expect((await handleKofi(form(payment), deps)).status).toBe(200);
-      expect(supporters.rows.size).toBe(0);
-      expect(notices[0]).toContain("nobody was marked");
-    }
-    expect(paidUntil(tip({ timestamp: "2030-01-01T00:00:00Z" }), NOW)).toEqual(new Date(NOW.getTime() + 365 * DAY));
+  it("marks nobody for a monthly payment or a big tip, and keeps an existing mark as it was", async () => {
+    const { supporters, notices, deps } = setup();
+    await supporters.upsert({ discordUserId: USER, source: "kofi", reference: "old", until: new Date(NOW.getTime() + 100 * DAY), addedBy: null });
+    await handleKofi(form(tip({ kofi_transaction_id: "m1", type: "Subscription", is_subscription_payment: true })), deps);
+    await handleKofi(form(tip({ kofi_transaction_id: "big", amount: "50.00" })), deps);
+    await handleKofi(form(tip({ kofi_transaction_id: "anon", message: "keep it up!" })), deps);
+    expect([...supporters.rows.values()]).toEqual([expect.objectContaining({ reference: "old", until: new Date(NOW.getTime() + 100 * DAY) })]);
+    expect(notices).toHaveLength(3);
+    expect(notices[2]).toContain("Discord: not named.");
   });
 
   it("reads the Discord account from what the payer gave", () => {
@@ -99,7 +82,7 @@ describe("Ko-fi webhook", () => {
     expect(sent).toEqual([body]);
     const down = setup({ forward: forwardTo("https://dashboard.example/webhooks/kofi", (async () => new Response("no", { status: 500 })) as typeof fetch) });
     expect((await handleKofi(body, down.deps)).status).toBe(502);
-    expect(down.supporters.rows.has(USER)).toBe(true);
+    expect(down.supporters.rows.size).toBe(0);
   });
 
   it("is forwarded to the bot by the website Worker, POST only", async () => {

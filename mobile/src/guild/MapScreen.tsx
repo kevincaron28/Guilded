@@ -1,17 +1,30 @@
 import { errorText } from "../errors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View, type LayoutChangeEvent } from "react-native";
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Switch, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { ApiError, GuildedClient } from "../api";
 import {
-  HEAT_COLS, HEAT_ROWS, attackersLine, classColor, continentTabs, heatLevel, sampleGuildMap, timeAgo,
-  type GuildMap, type HelpPin, type MapMate
+  HEAT_COLS, HEAT_ROWS, attackersLine, classColor, continentTabs, heatLevel, onPicture, sampleGuildMap, timeAgo, zoneLabels,
+  type GuildMap, type HelpPin, type MapContinent, type MapMate
 } from "../guildMap";
+import { MAP_CONTINENTS } from "../mapGeo";
 import { classLabel, type Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
 import { Card, EmptyState, RetryCard, Row, SegmentedTabs, colors as theme, useOnPull } from "../ui";
 
-// Track M items 3 and 4: guildmate dots, the last-seen heat map and help pins on one plain grid.
-// The map art is our own: a grid with zone names placed where the guild has been. No game map images.
+// Track M items 3 and 4: guildmate dots, the last-seen heat map and help pins on the continent map.
+// Owner decision (7 December 2026, "Real game map (like the website)"): Kalimdor and the Eastern Kingdoms are drawn on the
+// same in-game map pictures as the website PvP map (site/images/pvp-map/*-game.webp, docs/plans/PVP_ZONE_MAP_2026-11-14.md),
+// and every dot is placed through its zone's rectangle read from the game client, so it lands where the in-game world map
+// shows it. Zone names are our own text over the picture. A map with no picture keeps the plain grid.
+
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
+const PICTURES: Record<"kalimdor" | "eastern", number> = {
+  kalimdor: require("../../assets/map/kalimdor.webp") as number,
+  eastern: require("../../assets/map/eastern.webp") as number
+};
+/* eslint-enable @typescript-eslint/no-require-imports */
+/** How far a tap on the map zooms in. */
+const ZOOM = 2.5;
 
 const colors = { ...theme, grid: "#20231e" };
 const words = {
@@ -37,7 +50,9 @@ const words = {
   cancel: { en: "Cancel", fr: "Annuler" },
   noPlace: { en: "not on a map", fr: "hors carte" },
   failed: { en: "The guild map is unavailable right now.", fr: "La carte de la guilde est indisponible pour le moment." },
-  sample: { en: "Sample map with made-up zones. Sign in to see your guild.", fr: "Carte d'exemple aux zones inventées. Connecte-toi pour voir ta guilde." }
+  sample: { en: "Sample map with made-up guildmates. Sign in to see your guild.", fr: "Carte d'exemple avec des membres inventés. Connecte-toi pour voir ta guilde." },
+  zoomIn: { en: "Tap the map to zoom in there.", fr: "Touche la carte pour zoomer à cet endroit." },
+  zoomOut: { en: "Tap the map again to zoom out.", fr: "Touche encore la carte pour dézoomer." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 
@@ -69,12 +84,11 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
   useEffect(() => { void load(); return () => { latest.current++; }; }, [load, attempt, reloadKey]);
   useOnPull(load);
 
-  const tabs = useMemo(() => map ? continentTabs(map) : [], [map]);
+  const tabs = useMemo(() => map ? continentTabs(map, lang) : [], [map, lang]);
   const shown = continent !== null && tabs.some((tab) => tab.id === continent) ? continent : tabs[0]?.id ?? null;
   const heat = map?.continents.find((c) => c.id === shown) ?? null;
   const dots = map?.mates.filter((m) => m.continentId === shown && m.cx !== null && m.cy !== null) ?? [];
   const pins = map?.calls.filter((c) => c.continentId === shown && c.cx !== null && c.cy !== null) ?? [];
-  const height = Math.round(width * HEAT_ROWS / HEAT_COLS);
 
   const changeSharing = (share: boolean) => {
     if (!map) return;
@@ -120,25 +134,10 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
       {tabs.length > 1 && shown !== null ? <SegmentedTabs options={tabs.map((tab) => ({ value: tab.id, label: tab.name }))} value={shown} onChange={(id) => { setContinent(id); setPicked(null); }} /> : null}
       {shown === null ? <EmptyState art="runs" boxed message={w("empty", lang)} /> : <Card>
         {tabs.length === 1 ? <Text style={styles.subheading}>{tabs[0]!.name}</Text> : null}
-        <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} style={[styles.canvas, { height: height || 200 }]}
-          accessibilityLabel={`${heat?.name ?? ""}: ${dots.length} ${w("mates", lang)}, ${pins.length} ${w("calls", lang)}`}>
-          {width > 0 ? <>
-            {Array.from({ length: HEAT_COLS / 4 - 1 }, (_, i) => <View key={`v${i}`} style={[styles.gridLine, { left: (i + 1) * width / 6, top: 0, bottom: 0, width: 1 }]} />)}
-            {Array.from({ length: HEAT_ROWS / 4 - 1 }, (_, i) => <View key={`h${i}`} style={[styles.gridLine, { top: (i + 1) * height / 4, left: 0, right: 0, height: 1 }]} />)}
-            {heat?.cells.map(([col, row, count]) => <View key={`c${col}-${row}`} pointerEvents="none" style={{
-              position: "absolute", left: col * width / HEAT_COLS, top: row * height / HEAT_ROWS, width: width / HEAT_COLS + 0.5, height: height / HEAT_ROWS + 0.5,
-              backgroundColor: colors.gold, opacity: 0.12 + 0.55 * heatLevel(count, heat.max)
-            }} />)}
-            {heat?.zones.slice(0, 14).map((zone) => <Text key={zone.zone} pointerEvents="none" numberOfLines={1} style={[styles.zoneLabel, {
-              left: Math.max(0, Math.min(width - 96, zone.cx * width - 48)), top: Math.max(0, Math.min(height - 16, zone.cy * height + 6))
-            }]}>{zone.zone}</Text>)}
-            {dots.map((mate) => <Pressable key={key(mate)} onPress={() => setPicked(key(mate))} hitSlop={16} accessibilityLabel={`${mate.name}, ${mate.zone}`}
-              style={[styles.dot, { left: mate.cx! * width - 6, top: mate.cy! * height - 6, backgroundColor: classColor(mate.className) }, mate.mine && styles.dotMine, picked === key(mate) && styles.dotPicked]} />)}
-            {pins.map((pin) => <Pressable key={pinKey(pin)} onPress={() => setPicked(pinKey(pin))} hitSlop={16} accessibilityLabel={`${w("calls", lang)}: ${pin.name}, ${pin.zone}`}
-              style={[styles.pin, { left: pin.cx! * width - 9, top: pin.cy! * height - 9 }, !pin.active && styles.pinOld]}>
-              <Text style={styles.pinText}>!</Text>
-            </Pressable>)}
-          </> : null}
+        <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
+          {shown !== null && MAP_CONTINENTS[shown]
+            ? <PictureMap continentId={shown} width={width} heat={heat} dots={dots} pins={pins} picked={picked} onPick={setPicked} lang={lang} />
+            : <GridMap width={width} heat={heat} dots={dots} pins={pins} picked={picked} onPick={setPicked} lang={lang} />}
         </View>
         {pickedMate ? <Text style={styles.picked}>{mateLine(pickedMate, lang, now)}</Text> : null}
         {pickedPin ? <Text style={styles.picked}>{pinLine(pickedPin, lang, now)}</Text> : null}
@@ -169,6 +168,104 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
   </View>;
 }
 
+interface CanvasProps { width: number; heat: MapContinent | null; dots: MapMate[]; pins: HelpPin[]; picked: string | null; onPick: (key: string) => void; lang: Lang }
+
+/** A continent on its in-game map picture (2:3 portrait). A tap zooms in around that spot; a second tap zooms out. */
+function PictureMap({ continentId, width, heat, dots, pins, picked, onPick, lang }: CanvasProps & { continentId: number }) {
+  const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => { setZoom(null); }, [continentId]);
+  const geo = MAP_CONTINENTS[continentId]!;
+  const height = Math.round(width * 1.5);
+  const scale = zoom ? ZOOM : 1;
+  const innerW = width * scale, innerH = height * scale;
+  // Keep the zoomed picture filling the frame: the tapped spot goes to the middle where it can.
+  const left = zoom ? Math.min(0, Math.max(width - innerW, width / 2 - zoom.x * innerW)) : 0;
+  const top = zoom ? Math.min(0, Math.max(height - innerH, height / 2 - zoom.y * innerH)) : 0;
+  const tap = (e: GestureResponderEvent) => {
+    if (zoom) { setZoom(null); return; }
+    setZoom({ x: e.nativeEvent.locationX / width, y: e.nativeEvent.locationY / height });
+  };
+  const labels = useMemo(() => zoneLabels(continentId, lang), [continentId, lang]);
+  // A zone where the guild was seen gets a brighter name (the server names zones in the uploader's game language).
+  const busy = new Set<string | number>([...(heat?.zones.map((z) => z.zone) ?? []), ...dots.map((m) => m.mapId)]);
+  const [vx, vy, vw, vh] = geo.view;
+  const point = (cx: number, cy: number) => onPicture(continentId, cx, cy);
+  if (width <= 0) return <View style={[styles.canvas, { height: 300 }]} />;
+  return <View style={[styles.canvas, styles.pictureCanvas, { height }]}
+    accessibilityLabel={`${dots.length} ${w("mates", lang)}, ${pins.length} ${w("calls", lang)}`}>
+    <Pressable onPress={tap} style={{ position: "absolute", left, top, width: innerW, height: innerH }}>
+      <Image source={PICTURES[geo.key]} style={{ position: "absolute", left: 0, top: 0, width: innerW, height: innerH }} resizeMode="stretch" />
+      {heat?.cells.map(([col, row, count]) => {
+        // Heat cells are a 24 x 16 grid over the whole continent map; the picture shows part of it.
+        const x0 = (col / HEAT_COLS - vx) / vw, y0 = (row / HEAT_ROWS - vy) / vh;
+        // A soft round glow per cell, so the terrain under it stays readable.
+        const cw = innerW / (HEAT_COLS * vw), ch = innerH / (HEAT_ROWS * vh), d = Math.max(cw, ch) * 1.3;
+        return <View key={`c${col}-${row}`} pointerEvents="none" style={{
+          position: "absolute", left: x0 * innerW + cw / 2 - d / 2, top: y0 * innerH + ch / 2 - d / 2, width: d, height: d, borderRadius: d / 2,
+          backgroundColor: colors.gold, opacity: 0.1 + 0.3 * heatLevel(count, heat.max)
+        }} />;
+      })}
+      {labels.map((label) => {
+        // Our own zone names, sized to fit the zone (two lines when that reads better); a city only when zoomed in; a zone too small for its name stays unlabelled.
+        if (label.city && !zoom) return null;
+        const fit = mapLabelFit(label.name, label.pw * innerW, zoom ? 15 : 11);
+        if (!fit) return null;
+        return <Text key={label.id} pointerEvents="none" numberOfLines={fit.lines.length} style={[styles.mapLabel, (busy.has(label.name) || busy.has(label.id)) && styles.mapLabelBusy, label.city && styles.mapLabelCity, {
+          fontSize: fit.size, lineHeight: fit.size * 1.15, width: fit.width, left: label.px * innerW - fit.width / 2, top: label.py * innerH - fit.size * 0.6 * fit.lines.length
+        }]}>{fit.lines.join("\n")}</Text>;
+      })}
+      {dots.map((mate) => { const p = point(mate.cx!, mate.cy!); return p ? <Pressable key={key(mate)} onPress={() => onPick(key(mate))} hitSlop={16} accessibilityLabel={`${mate.name}, ${mate.zone}`}
+        style={[styles.dot, { left: p.px * innerW - 6, top: p.py * innerH - 6, backgroundColor: classColor(mate.className) }, mate.mine && styles.dotMine, picked === key(mate) && styles.dotPicked]} /> : null; })}
+      {pins.map((pin) => { const p = point(pin.cx!, pin.cy!); return p ? <Pressable key={pinKey(pin)} onPress={() => onPick(pinKey(pin))} hitSlop={16} accessibilityLabel={`${w("calls", lang)}: ${pin.name}, ${pin.zone}`}
+        style={[styles.pin, { left: p.px * innerW - 9, top: p.py * innerH - 9 }, !pin.active && styles.pinOld]}>
+        <Text style={styles.pinText}>!</Text>
+      </Pressable> : null; })}
+    </Pressable>
+    <Text pointerEvents="none" style={styles.zoomHint}>{zoom ? w("zoomOut", lang) : w("zoomIn", lang)}</Text>
+  </View>;
+}
+
+/** A zone name's font size and lines to fit a zone this many pixels wide, or null when even the smallest size does not fit. */
+export function mapLabelFit(name: string, boxWidth: number, maxSize: number): { lines: string[]; size: number; width: number } | null {
+  const CHAR = 0.56, MIN = 8;
+  const sizeFor = (lines: string[]) => Math.min(maxSize, (boxWidth * 0.95) / (Math.max(...lines.map((l) => l.length)) * CHAR));
+  let lines = [name], size = sizeFor(lines);
+  if (size < 10 && name.includes(" ")) {
+    const words = name.split(" ");
+    let best = lines;
+    for (let i = 1; i < words.length; i++) {
+      const two = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
+      if (Math.max(...two.map((l) => l.length)) < Math.max(...best.map((l) => l.length))) best = two;
+    }
+    if (sizeFor(best) > size) { lines = best; size = sizeFor(best); }
+  }
+  return size < MIN ? null : { lines, size, width: Math.max(...lines.map((l) => l.length)) * CHAR * size + 6 };
+}
+
+/** A continent without a picture (an unknown map id): the plain grid, with zone names where the guild has been. */
+function GridMap({ width, heat, dots, pins, picked, onPick, lang }: CanvasProps) {
+  const height = Math.round(width * HEAT_ROWS / HEAT_COLS);
+  return <View style={[styles.canvas, { height: height || 200 }]} accessibilityLabel={`${heat?.name ?? ""}: ${dots.length} ${w("mates", lang)}, ${pins.length} ${w("calls", lang)}`}>
+    {width > 0 ? <>
+      {Array.from({ length: HEAT_COLS / 4 - 1 }, (_, i) => <View key={`v${i}`} style={[styles.gridLine, { left: (i + 1) * width / 6, top: 0, bottom: 0, width: 1 }]} />)}
+      {Array.from({ length: HEAT_ROWS / 4 - 1 }, (_, i) => <View key={`h${i}`} style={[styles.gridLine, { top: (i + 1) * height / 4, left: 0, right: 0, height: 1 }]} />)}
+      {heat?.cells.map(([col, row, count]) => <View key={`c${col}-${row}`} pointerEvents="none" style={{
+        position: "absolute", left: col * width / HEAT_COLS, top: row * height / HEAT_ROWS, width: width / HEAT_COLS + 0.5, height: height / HEAT_ROWS + 0.5,
+        backgroundColor: colors.gold, opacity: 0.12 + 0.55 * heatLevel(count, heat.max)
+      }} />)}
+      {heat?.zones.slice(0, 14).map((zone) => <Text key={zone.zone} pointerEvents="none" numberOfLines={1} style={[styles.zoneLabel, {
+        left: Math.max(0, Math.min(width - 96, zone.cx * width - 48)), top: Math.max(0, Math.min(height - 16, zone.cy * height + 6))
+      }]}>{zone.zone}</Text>)}
+      {dots.map((mate) => <Pressable key={key(mate)} onPress={() => onPick(key(mate))} hitSlop={16} accessibilityLabel={`${mate.name}, ${mate.zone}`}
+        style={[styles.dot, { left: mate.cx! * width - 6, top: mate.cy! * height - 6, backgroundColor: classColor(mate.className) }, mate.mine && styles.dotMine, picked === key(mate) && styles.dotPicked]} />)}
+      {pins.map((pin) => <Pressable key={pinKey(pin)} onPress={() => onPick(pinKey(pin))} hitSlop={16} accessibilityLabel={`${w("calls", lang)}: ${pin.name}, ${pin.zone}`}
+        style={[styles.pin, { left: pin.cx! * width - 9, top: pin.cy! * height - 9 }, !pin.active && styles.pinOld]}>
+        <Text style={styles.pinText}>!</Text>
+      </Pressable>)}
+    </> : null}
+  </View>;
+}
+
 const key = (mate: MapMate) => `m:${mate.character}`;
 const pinKey = (pin: HelpPin) => `p:${pin.character}:${pin.calledAt}`;
 function mateLine(mate: MapMate, lang: Lang, now: number): string {
@@ -188,6 +285,11 @@ const styles = StyleSheet.create({
   canvas: { width: "100%", backgroundColor: "#0f110e", borderColor: colors.line, borderWidth: 1, borderRadius: 6, overflow: "hidden" },
   gridLine: { position: "absolute", backgroundColor: colors.grid },
   zoneLabel: { position: "absolute", width: 96, textAlign: "center", color: colors.muted, fontSize: 12 },
+  pictureCanvas: { backgroundColor: "#13202a" },
+  mapLabel: { position: "absolute", textAlign: "center", color: "#f6efdc", fontWeight: "700", textShadowColor: "#000", textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  mapLabelBusy: { color: "#ffe7a6" },
+  mapLabelCity: { color: "#ffe7a6", fontWeight: "800" },
+  zoomHint: { position: "absolute", left: 8, bottom: 6, color: "#f6efdc", fontSize: 11, backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
   dot: { position: "absolute", width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: "#000" },
   dotMine: { borderColor: colors.text, borderWidth: 2 },
   dotPicked: { transform: [{ scale: 1.5 }] },

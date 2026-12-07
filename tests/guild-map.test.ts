@@ -126,8 +126,9 @@ describe("guild map upload", () => {
 });
 
 describe("guild map view", () => {
-  const row = (memberId: string, character: string, iso: string, cx = 0.5, cy = 0.5, zone = "Elwynn Forest"): SightingRow => ({
-    memberId, character, mapId: 1429, zone, x: 0.3, y: 0.3, continentId: 1415, continent: "Eastern Kingdoms", cx, cy, seenAt: new Date(iso)
+  // mapId 9001 is no zone the bot knows, so the addon's continent point (cx, cy) is used as sent; a known zone is placed from x, y.
+  const row = (memberId: string, character: string, iso: string, cx = 0.5, cy = 0.5, zone = "Elwynn Forest", mapId = 9001): SightingRow => ({
+    memberId, character, mapId, zone, x: 0.3, y: 0.3, continentId: 1415, continent: "Eastern Kingdoms", cx, cy, seenAt: new Date(iso)
   });
 
   it("shows the latest sighting per character, newest first", () => {

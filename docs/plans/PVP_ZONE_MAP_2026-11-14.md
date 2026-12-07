@@ -33,7 +33,9 @@ A script would need one self-hosted file and `script-src 'self'` on this page on
 
 ## Later (not built)
 
-The same map for dungeon entrances and for where guild members are.
+The same map for dungeon entrances.
+
+Where guild members are: done in the phone app's guild map (7 December 2026, owner decision "Real game map (like the website)"). It bundles the same two pictures (`mobile/assets/map/`) and a generated copy of the zone rectangles and names (`mobile/src/mapGeo.ts`, written by `npx tsx scripts/gen-mobile-map.ts`; `tests/mobile-map-geo.test.ts` fails when it is out of date). Dots, help pins and heat in a known zone are placed from the zone position through the zone's rectangle, on the phone and in the bot's heat map, so they match the in-game world map even when the addon sent no continent point. A tap zooms in 2.5x around that spot.
 
 ## Credit
 

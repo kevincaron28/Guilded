@@ -19,7 +19,7 @@ import { ZONES, stageById, type StageDef, type ZoneDef } from "./content";
 import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
 import { Money, ItemLine } from "./bits";
-import { ZONE_ART, portraitOf } from "./art";
+import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
 import {
   HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
   type CampaignSave, type Reward, type StageResult
@@ -192,14 +192,14 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     {ZONES.map((zone, i) => {
       const open = zoneOpen(h, zone, heroic);
       const stars = zoneStars(h, zone, heroic);
-      const art = ZONE_ART[zone.id];
+      const banner = ZONE_BANNER[zone.id], art = banner ?? ZONE_ART[zone.id];
       const prev = ZONES[i - 1];
       return <Animated.View key={zone.id} entering={FadeInDown.delay(60 + i * 50).springify().damping(16)}>
         {i > 0 ? <View style={[styles.road, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
         <Pressable onPress={() => open && onZone(zone.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
-          style={({ pressed }) => [styles.zoneCard, { borderColor: open ? zone.color : "#3a3446" }, pressed && styles.pressed]}>
-          {art ? <Image source={art} style={[StyleSheet.absoluteFill, styles.zoneArt, !open && { opacity: 0.18 }]} resizeMode="repeat" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.16 }]} />}
-          <View style={styles.zoneShade} />
+          style={({ pressed }) => [styles.zoneCard, banner ? styles.zoneCardBanner : null, { borderColor: open ? zone.color : "#3a3446" }, pressed && styles.pressed]}>
+          {art ? <Image source={art} style={[StyleSheet.absoluteFill, banner ? styles.zoneBanner : styles.zoneArt, !open && { opacity: 0.18 }]} resizeMode={banner ? "cover" : "repeat"} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.16 }]} />}
+          <View style={[styles.zoneShade, banner && open ? styles.zoneShadeLight : null]} />
           <View style={styles.zoneRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.zoneLevels, { color: zone.color }]}>{c(lang, "levels", { a: heroic ? HEROIC_LEVEL - 2 : zone.levels[0], b: heroic ? HEROIC_LEVEL : zone.levels[1] })}</Text>
@@ -224,10 +224,10 @@ const KIND_MARK: Record<StageDef["kind"], string> = { hunt: "⚔", hold: "⛨", 
 function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: Lang; save: CampaignSave; hero: HeroId; zone: ZoneDef; heroic: boolean; onBack: () => void; onStage: (id: string) => void }) {
   const h = heroSave(save, hero);
   const stars = heroic ? h.heroic : h.stars;
-  const art = ZONE_ART[zone.id];
+  const banner = ZONE_BANNER[zone.id], art = banner ?? ZONE_ART[zone.id];
   return <ScrollView contentContainerStyle={[styles.page, { paddingTop: 0, paddingHorizontal: 0 }]}>
     <View style={styles.zoneHead}>
-      {art ? <Image source={art} style={StyleSheet.absoluteFill} resizeMode="repeat" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.25 }]} />}
+      {art ? <Image source={art} style={StyleSheet.absoluteFill} resizeMode={banner ? "cover" : "repeat"} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: zone.color, opacity: 0.25 }]} />}
       <View style={styles.zoneHeadShade} />
       <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" style={{ padding: 16 }}><Text style={styles.back}>‹ {c(lang, "map")}</Text></Pressable>
       <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
@@ -393,11 +393,14 @@ export const styles = StyleSheet.create({
   road: { width: 4, height: 16, alignSelf: "center", borderRadius: 2 },
   zoneCard: { borderRadius: 16, borderWidth: 1.5, overflow: "hidden", padding: 14, backgroundColor: "#120c1a", minHeight: 96 },
   zoneArt: { opacity: 0.55 },
+  zoneBanner: { opacity: 1 },
+  zoneCardBanner: { minHeight: 132, justifyContent: "flex-end" },
+  zoneShadeLight: { backgroundColor: "rgba(8,5,12,0.3)" },
   zoneShade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(8,5,12,0.45)" },
   zoneRow: { flexDirection: "row", gap: 10 },
-  zoneLevels: { fontSize: 11, fontWeight: "800", letterSpacing: 1 },
-  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2 },
-  zoneBlurb: { color: "#d8cce6", fontSize: 12, marginTop: 4 },
+  zoneLevels: { fontSize: 11, fontWeight: "800", letterSpacing: 1, textShadowColor: "#000", textShadowRadius: 5 },
+  zoneName: { color: "#fff6e0", fontSize: 21, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  zoneBlurb: { color: "#ece4f4", fontSize: 12, marginTop: 4, textShadowColor: "#000", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   zoneStars: { color: "#ffd36a", fontWeight: "800" },
   zoneBar: { width: 70, height: 5, borderRadius: 3, backgroundColor: "#2a2236", overflow: "hidden" },
   zoneBarFill: { height: 5 },

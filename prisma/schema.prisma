@@ -1386,6 +1386,9 @@ model Raid {
   leader          Member?          @relation("RaidLeader", fields: [leaderMemberId], references: [id], onDelete: SetNull)
   // When the leader's pre-raid message (missing roles, invite lines) went out, once per raid.
   leaderPromptAt  DateTime?
+  // The raid's own voice channel (open raids, 7 Dec 2026, services/open-raid-voice.ts): made 2 hours before the start with the
+  // sign-up channel's audience, deleted once empty after the raid (at the latest 2 hours after it).
+  tempVoiceChannelId String?
 
   @@index([guildId, scheduledAt])
   @@index([guildId, status])

@@ -684,6 +684,65 @@ export class GuildedClient {
     return body;
   }
 
+  /** The guild's member list (December 2026). 404/405 from an older server: not offered yet. */
+  async guildRoster(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/guild-roster?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 405) throw new ApiError("This Guilded address does not publish the member list yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "The member list could not be loaded."), status);
+    return body;
+  }
+
+  /** The guild bank, read-only (contents and my requests); `{ off: true }` when officers turned member search off. */
+  async guildBank(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/guild-bank?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 405) throw new ApiError("This Guilded address does not publish the guild bank yet.", status);
+    if (status !== 200) throw new ApiError(messageOf(body, "The guild bank could not be loaded."), status);
+    return body;
+  }
+
+  /** Ask the officers for an item from the guild bank (as /bank request). */
+  async bankRequest(guildDiscordId: string, item: string, quantity: number, note?: string): Promise<void> {
+    const { status, body } = await this.call("/api/v1/me/bank-request", { method: "POST", body: { guildDiscordId, item, quantity, ...(note ? { note } : {}) } });
+    if (status !== 200) throw new ApiError(messageOf(body, "That request was not sent."), status);
+  }
+
+  /** Loot on raid night: tonight's drops, who wishlisted them, and my wishlist. Null from an older server. */
+  async raidLoot(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/me/raid-loot?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status === 405) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, "Tonight's loot could not be loaded."), status);
+    return body;
+  }
+
+  /** Officers and raid leaders: the server's raid templates. */
+  async raidTemplates(guildDiscordId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/mobile/raid-templates?guild=${encodeURIComponent(guildDiscordId)}`);
+    if (status !== 200) throw new ApiError(messageOf(body, "The raid templates could not be loaded."), status);
+    return body;
+  }
+
+  /** Officers and raid leaders: post a raid from a template (time typed as in Discord, or the template's own). */
+  async createRaid(guildDiscordId: string, template: string, time?: string): Promise<{ id: string; title: string; at: string }> {
+    const { status, body } = await this.call("/api/v1/mobile/raid-create", { method: "POST", body: { guildDiscordId, template, ...(time ? { time } : {}) } });
+    if (status !== 200) throw new ApiError(messageOf(body, "The raid was not posted."), status);
+    const raid = record(record(body)?.raid);
+    return { id: str(raid?.id) ?? "", title: str(raid?.title) ?? template, at: str(raid?.at) ?? "" };
+  }
+
+  /** Officers and raid leaders: one raid's sign-ups with their attendance. */
+  async attendance(guildDiscordId: string, raidId: string): Promise<unknown> {
+    const { status, body } = await this.call(`/api/v1/mobile/raid-attendance?guild=${encodeURIComponent(guildDiscordId)}&raid=${encodeURIComponent(raidId)}`);
+    if (status !== 200) throw new ApiError(messageOf(body, "The attendance could not be loaded."), status);
+    return body;
+  }
+
+  /** Officers and raid leaders: start a planned raid, or mark one player's attendance. Answers the refreshed sheet. */
+  async manageRaid(guildDiscordId: string, raidId: string, change: { start: true } | { memberId: string; status: string }): Promise<unknown> {
+    const { status, body } = await this.call("/api/v1/mobile/raid-attendance", { method: "POST", body: { guildDiscordId, raidId, ...change } });
+    if (status !== 200) throw new ApiError(messageOf(body, "That change was not saved."), status);
+    return body;
+  }
+
   /** Ask for a soft reserve on the open list, or take one back. The loot keeper's game applies it at the next /reload. */
   async reserve(guildDiscordId: string, characterId: string, item: string, remove: boolean): Promise<ReserveAnswer> {
     const { status, body } = await this.call("/api/v1/me/reserve", { method: "POST", body: { guildDiscordId, characterId, item, remove } });

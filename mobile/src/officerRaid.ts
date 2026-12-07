@@ -56,3 +56,40 @@ export function parseOfficerRoster(body: unknown): OfficerRoster | null {
 
 /** "3/4" with a cap, "3" without one. */
 export const seats = (taken: number, limit: number | null): string => limit ? `${taken}/${limit}` : String(taken);
+
+// ----- officer tools (December 2026): post a raid from a template, start it, take attendance -----
+
+export interface RaidTemplateRow { id: string; name: string; title: string; time: string | null; weekly: boolean }
+export type AttendanceMark = "PRESENT" | "LATE" | "BENCHED" | "ABSENT";
+export const ATTENDANCE_MARKS: AttendanceMark[] = ["PRESENT", "LATE", "BENCHED", "ABSENT"];
+export interface AttendancePlayer { memberId: string; name: string; role: "TANK" | "HEALER" | "DPS" | null; signup: string | null; late: boolean; attendance: AttendanceMark | null }
+export interface AttendanceSheet { raid: { id: string; title: string; status: string; at: string }; players: AttendancePlayer[] }
+
+const rec = (v: unknown): Record<string, unknown> | null => v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
+const text = (v: unknown, max = 80): string | null => typeof v === "string" && v ? v.slice(0, max) : null;
+
+export function parseTemplates(body: unknown): RaidTemplateRow[] {
+  const list = rec(body)?.templates;
+  return Array.isArray(list) ? list.flatMap((raw) => {
+    const t = rec(raw);
+    const id = text(t?.id, 40), name = text(t?.name), title = text(t?.title);
+    return t && id && name && title ? [{ id, name, title, time: text(t.time, 60), weekly: t.weekly === true }] : [];
+  }) : [];
+}
+
+export function parseAttendance(body: unknown): AttendanceSheet | null {
+  const data = rec(body);
+  const raid = rec(data?.raid);
+  if (!data || !raid || !text(raid.id, 40) || !text(raid.title)) return null;
+  const roles = ["TANK", "HEALER", "DPS"];
+  return {
+    raid: { id: text(raid.id, 40)!, title: text(raid.title)!, status: text(raid.status, 20) ?? "PLANNED", at: text(raid.at, 40) ?? "" },
+    players: (Array.isArray(data.players) ? data.players : []).flatMap((raw) => {
+      const p = rec(raw);
+      const memberId = text(p?.memberId, 40), name = text(p?.name, 60);
+      if (!p || !memberId || !name) return [];
+      return [{ memberId, name, role: roles.includes(p.role as string) ? p.role as AttendancePlayer["role"] : null, signup: text(p.signup, 20), late: p.late === true,
+        attendance: ATTENDANCE_MARKS.includes(p.attendance as AttendanceMark) ? p.attendance as AttendanceMark : null }];
+    })
+  };
+}

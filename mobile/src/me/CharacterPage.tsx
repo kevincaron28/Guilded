@@ -25,7 +25,9 @@ const words = {
   rankLabel: { en: "rank", fr: "rang" },
   best: { en: "best streak", fr: "meilleure série" },
   badges: { en: "Badges are shared by all your characters: see the album below My characters.", fr: "Les badges sont communs à tous tes personnages : vois l'album sous Mes personnages." },
-  failed: { en: "This character's numbers are unavailable right now.", fr: "Les chiffres de ce personnage sont indisponibles pour le moment." }
+  failed: { en: "This character's numbers are unavailable right now.", fr: "Les chiffres de ce personnage sont indisponibles pour le moment." },
+  follow: { en: "☆ Follow", fr: "☆ Suivre" },
+  following: { en: "★ Following", fr: "★ Suivi" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 
@@ -33,7 +35,11 @@ type Numbers = { standing: DungeonStanding | null; duels: DuelRecord | null };
 const isNumbers = (data: unknown): data is Numbers => typeof data === "object" && data !== null && "standing" in data && "duels" in data;
 
 /** `backLabel`: the back button's words when the page is opened from somewhere else than My characters (a public board). */
-export function CharacterPage({ lang, origin, name, className, level, onBack, backLabel }: { lang: Lang; origin: string; name: string; className: string | null; level: number | null; onBack: () => void; backLabel?: string }) {
+export function CharacterPage({ lang, origin, name, className, level, onBack, backLabel, favourite }: {
+  lang: Lang; origin: string; name: string; className: string | null; level: number | null; onBack: () => void; backLabel?: string;
+  /** Follow this character (favourites, kept on this phone): the star button under the name. */
+  favourite?: { on: boolean; toggle: () => void };
+}) {
   useBack(true, onBack);
   const feed = useCachedResource<Numbers>(cacheKey("character", origin, lang, name.toLowerCase()), async () => {
     const [standing, duels] = await Promise.all([fetchStanding(origin, name, lang), fetchDuelRecord(origin, name, lang)]);
@@ -45,7 +51,12 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
     <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backLabel ?? w("back", lang)} style={[common.textButton, { flexDirection: "row", alignItems: "center", gap: 8 }]}>
       <Glyph name="back" /><Text style={common.textButtonLabel}>{backLabel ?? w("back", lang)}</Text>
     </Pressable>
-    <ClassName name={name} className={className} style={{ fontSize: 26, fontWeight: "700" }} />
+    <View style={common.titleRow}>
+      <ClassName name={name} className={className} style={{ fontSize: 26, fontWeight: "700", flexShrink: 1 }} />
+      {favourite ? <Pressable onPress={favourite.toggle} accessibilityRole="button" accessibilityState={{ selected: favourite.on }} hitSlop={8} style={[common.lang, favourite.on && common.langOn]}>
+        <Text style={[common.langText, favourite.on && common.langTextOn]}>{w(favourite.on ? "following" : "follow", lang)}</Text>
+      </Pressable> : null}
+    </View>
     <Text style={common.muted}>{[classLabel(className, lang), level ? `${t(lang, "level")} ${level}` : null, data?.standing?.season].filter(Boolean).join(" · ")}</Text>
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
     {!data && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />
@@ -81,7 +92,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
             <StatTile value={data.duels.bestStreak} label={w("best", lang)} />
           </View>
         </Card>}
-        <Text style={common.muted}>{w("badges", lang)}</Text>
+        {backLabel ? null : <Text style={common.muted}>{w("badges", lang)}</Text>}
       </>}
   </>;
 }

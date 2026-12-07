@@ -16,8 +16,14 @@ import { SignInAgain } from "./SignInAgain";
 import { guildLabel } from "../guilds";
 import { TodayCard } from "./TodayCard";
 import { RecapCard } from "./RecapCard";
+import { MembersScreen } from "./MembersScreen";
+import { BankScreen } from "./BankScreen";
+import { LootTonight } from "./LootTonight";
+import { OfficerTools } from "./OfficerTools";
 
-type Section = "roster" | "activity" | "crafting" | "map" | "raids";
+type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" | "bank";
+/** The parts behind "More" (December 2026: Members and Bank joined, so the bar keeps five equal segments). */
+const MORE: Section[] = ["crafting", "bank", "activity"];
 
 /**
  * Guild tab: Raids | Loot (reserves, then my characters and raid teams) | Map | Crafting | Activity. Signed out, it is the sign-in screen.
@@ -90,21 +96,27 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       </View> : null}
     </View>
     {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
-    <SegmentedTabs fill options={(["raids", "roster", "map", "crafting", "activity"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
+    <SegmentedTabs fill options={(["raids", "members", "roster", "map", "more"] as const).map((value) => ({ value, label: t(lang, value) }))}
+      value={MORE.includes(section) ? "more" : section as "raids" | "members" | "roster" | "map"} onChange={(next) => pick(next === "more" ? (MORE.includes(section) ? section : "crafting") : next)} />
+    {MORE.includes(section) ? <SegmentedTabs options={MORE.map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} /> : null}
     {guild.loading && !snapshot ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} /> : null}
     {section === "roster" ? <>
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
+        <LootTonight lang={lang} session={preview ? null : session} />
         <Reserves lang={lang} hub={hub} session={preview ? null : session} onChanged={() => void guild.refresh()} />
         <Text style={common.label}>{t(lang, "yourCharacters").toUpperCase()}</Text>
         <Characters lang={lang} hub={hub} />
       </>}
     </> : null}
+    {section === "members" ? <MembersScreen lang={lang} session={preview ? null : session} origin={session?.apiOrigin ?? defaultOrigin} /> : null}
+    {section === "bank" ? <BankScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
       : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}<TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
       <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
+      {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
       <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid, onLate: guild.markLate } : {})} /></>) : null}

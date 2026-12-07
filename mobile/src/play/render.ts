@@ -273,7 +273,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const hop = m.boss ? 0 : Math.abs(Math.sin(t * 9 + m.id)) * 1.5;
     const hitNow = (fx.flashes.get(m.id) ?? 0) > now;
     // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
-    items.push({ y, key, x, dy: y - r * 0.25 - hop, units: units * (m.elite ? 1.1 : 1) * (hitNow ? 1.12 : 1), anchor: 0.5, a: 0, flash: hitNow });
+    // the boss crashes down from above when it arrives (0.7 s, eased), landing big and settling to size
+    const enter = m.boss && fx.bossAt ? Math.min(1, (now - fx.bossAt) / 700) : 1;
+    const drop = enter < 1 ? (1 - enter) * (1 - enter) * 140 : 0;
+    const grow = enter < 1 ? 1 + 0.35 * Math.sin(enter * Math.PI) : 1;
+    items.push({ y, key, x, dy: y - r * 0.25 - hop - drop, units: units * (m.elite ? 1.1 : 1) * (hitNow ? 1.12 : 1) * grow, anchor: 0.5, a: 0, flash: hitNow || (enter < 1 && enter > 0.85) });
   }
   {
     const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";

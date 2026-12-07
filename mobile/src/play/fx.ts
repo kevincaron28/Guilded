@@ -115,7 +115,7 @@ export class Fx {
           break;
         case "boss":
           this.bossAt = now; this.trauma = Math.min(1, this.trauma + 0.6);
-          cue("horn");
+          cue("horn"); cue("boss");
           break;
         case "chest":
           cue("chest");

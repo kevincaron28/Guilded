@@ -1,5 +1,5 @@
 // Sounds and haptics of the run. Short effects play from small pools of expo-audio players so a burst of hits never cuts
-// itself off; the ambient loop runs under the fight. Silent mode on the phone silences them (playsInSilentMode: false), and
+// itself off; the music (menu theme, dungeon loop, boss theme) runs under the fight. Silent mode on the phone silences them (playsInSilentMode: false), and
 // the pause menu has its own switch. Haptics: light on a hit taken, success on a level-up, heavy when the boss arrives.
 import { Platform } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
@@ -12,19 +12,55 @@ const FILES: Record<string, number> = {
   levelup: require("../../assets/play/sfx/levelup.wav"), pick: require("../../assets/play/sfx/pick.wav"), tap: require("../../assets/play/sfx/tap.wav"),
   whoosh: require("../../assets/play/sfx/whoosh.wav"), horn: require("../../assets/play/sfx/horn.wav"), chest: require("../../assets/play/sfx/chest.wav"),
   victory: require("../../assets/play/sfx/victory.wav"), defeat: require("../../assets/play/sfx/defeat.wav"), beep: require("../../assets/play/sfx/beep.wav"),
-  go: require("../../assets/play/sfx/go.wav"), ambient: require("../../assets/play/sfx/ambient.wav")
+  go: require("../../assets/play/sfx/go.wav"),
+  // Kenney "RPG Audio" (CC0): foley layered over the generated cues
+  slice: require("../../assets/play/sfx/k-slice.mp3"), slice2: require("../../assets/play/sfx/k-slice2.mp3"), chop: require("../../assets/play/sfx/k-chop.mp3"),
+  draw: require("../../assets/play/sfx/k-draw.mp3"), coins: require("../../assets/play/sfx/k-coins.mp3"), latch: require("../../assets/play/sfx/k-latch.mp3"),
+  click: require("../../assets/play/sfx/k-click.mp3"), leather: require("../../assets/play/sfx/k-leather.mp3"),
+  // "Can't Stop Winning" by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0: the first 24 s as the victory fanfare
+  fanfare: require("../../assets/play/music/victory.mp3")
 };
+/** Music, by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0, credited in Settings > Credits. Mono 64 kbps cuts. */
+export const TRACKS = {
+  menu: require("../../assets/play/music/menu.mp3"), dungeon: require("../../assets/play/music/dungeon.mp3"), boss: require("../../assets/play/music/boss.mp3")
+} as Record<"menu" | "dungeon" | "boss", number>;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /** Cue names the game uses that map to another file or to a haptic only. */
 const ALIAS: Record<string, string> = { elite: "chest", bossdown: "victory", heal: "pick" };
-const VOLUME: Record<string, number> = { hit: 0.35, kill: 0.45, shard0: 0.3, shard1: 0.3, shard2: 0.3, tap: 0.6, whoosh: 0.5, ambient: 0.45, hurt: 0.8 };
-const POOL: Record<string, number> = { hit: 3, kill: 3, shard0: 2, shard1: 2, shard2: 2 };
+/** Extra files played with a cue: the foley on top of the generated tone. A hit alternates between two slices. */
+const LAYER: Record<string, string[]> = { kill: ["chop"], whoosh: ["draw"], chest: ["latch", "coins"], tap: ["click"], pick: ["leather"], victory: ["fanfare"] };
+const VOLUME: Record<string, number> = { hit: 0.2, slice: 0.45, slice2: 0.45, kill: 0.35, chop: 0.55, shard0: 0.3, shard1: 0.3, shard2: 0.3, tap: 0.4, click: 0.5,
+  whoosh: 0.3, draw: 0.6, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7 };
+const POOL: Record<string, number> = { hit: 3, slice: 2, slice2: 2, kill: 3, chop: 2, shard0: 2, shard1: 2, shard2: 2 };
+const MUSIC_VOLUME = 0.4;
+
+/** One music player for the whole app: the menu theme, the dungeon loop and the boss fight hand over to each other. */
+class Music {
+  private player: AudioPlayer | null = null;
+  private track: keyof typeof TRACKS | null = null;
+  play(track: keyof typeof TRACKS | null): void {
+    if (track === this.track) { try { if (track) this.player?.play(); } catch { /* no sound */ } return; }
+    try { this.player?.remove(); } catch { /* gone */ }
+    this.player = null; this.track = track;
+    if (!track) return;
+    try {
+      const p = createAudioPlayer(TRACKS[track]); p.loop = true; p.volume = MUSIC_VOLUME; p.play();
+      this.player = p;
+    } catch { this.player = null; }
+  }
+  /** The track to fall back to when a fight ends (Trash Pull's menu theme; none in the Guilded app). */
+  idle: keyof typeof TRACKS | null = null;
+  pause(): void { try { this.player?.pause(); } catch { /* no sound */ } }
+  get current(): keyof typeof TRACKS | null { return this.track; }
+}
+export const music = new Music();
 
 export class Sound {
   private pools = new Map<string, { players: AudioPlayer[]; next: number }>();
-  private ambient: AudioPlayer | null = null;
   on = true;
+  private fight: "dungeon" | "boss" = "dungeon";
+  private slices = 0;
   private ready = false;
 
   async start(on: boolean): Promise<void> {
@@ -34,32 +70,43 @@ export class Sound {
     } catch { /* the defaults are fine */ }
     try {
       for (const [name, file] of Object.entries(FILES)) {
-        if (name === "ambient") continue;
         const players: AudioPlayer[] = [];
         for (let i = 0; i < (POOL[name] ?? 1); i++) { const p = createAudioPlayer(file); p.volume = VOLUME[name] ?? 0.8; players.push(p); }
         this.pools.set(name, { players, next: 0 });
       }
-      this.ambient = createAudioPlayer(FILES.ambient!);
-      this.ambient.loop = true;
-      this.ambient.volume = VOLUME.ambient!;
       this.ready = true;
     } catch { this.ready = false; }
   }
 
   setOn(on: boolean): void {
     this.on = on;
-    if (!on) this.ambient?.pause(); else this.music(true);
+    if (!on) music.pause(); else this.music(true);
   }
 
+  /** The fight's music: the dungeon loop, or the boss theme once the boss is up. */
   music(play: boolean): void {
-    if (!this.ready || !this.ambient) return;
-    try { if (play && this.on) this.ambient.play(); else this.ambient.pause(); } catch { /* no sound */ }
+    if (!this.ready) return;
+    if (play && this.on) music.play(this.fight); else music.pause();
+  }
+
+  /** The boss arrived: switch to the boss theme. */
+  bossFight(): void {
+    this.fight = "boss";
+    if (this.on && this.ready && music.current) music.play("boss");
   }
 
   play(cue: string): void {
     this.haptic(cue);
     if (!this.on || !this.ready) return;
-    const pool = this.pools.get(ALIAS[cue] ?? cue);
+    if (cue === "boss") { this.bossFight(); return; }
+    const name = ALIAS[cue] ?? cue;
+    this.fire(name);
+    if (name === "hit") this.fire(this.slices++ % 2 ? "slice2" : "slice");
+    for (const extra of LAYER[name] ?? []) this.fire(extra);
+  }
+
+  private fire(name: string): void {
+    const pool = this.pools.get(name);
     if (!pool) return;
     const player = pool.players[pool.next]!;
     pool.next = (pool.next + 1) % pool.players.length;
@@ -78,7 +125,7 @@ export class Sound {
 
   stop(): void {
     for (const pool of this.pools.values()) for (const p of pool.players) { try { p.remove(); } catch { /* gone */ } }
-    try { this.ambient?.remove(); } catch { /* gone */ }
-    this.pools.clear(); this.ambient = null; this.ready = false;
+    music.play(this.on ? music.idle : null);
+    this.pools.clear(); this.ready = false;
   }
 }

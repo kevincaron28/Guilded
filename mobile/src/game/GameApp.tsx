@@ -4,6 +4,8 @@ import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
+import { music } from "../play/sound";
+import { readSoundOn, writeSoundOn } from "../play/save";
 import { ARENAS, BOSSES, createRun, dailySeed, dayKey, nextDayAt } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
@@ -38,6 +40,14 @@ export function GameApp({ origin }: { origin: string }) {
   const [world, setWorld] = useState<WorldView | null | undefined>(undefined);
   const { lang } = guild;
   useBack(page !== "home", () => setPage(page === "signIn" ? "settings" : "home"));
+
+  // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
+  useEffect(() => {
+    music.idle = "menu";
+    let live = true;
+    void readSoundOn().then((on) => { if (live && on && !music.current) music.play("menu"); });
+    return () => { live = false; music.idle = null; music.play(null); };
+  }, []);
 
   const loadWorld = useCallback(async () => { setWorld(await fetchWorld(origin)); }, [origin]);
   useEffect(() => { void loadWorld(); }, [loadWorld]);
@@ -147,9 +157,19 @@ function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldVie
   </Screen>;
 }
 
+/** The four tracks from Jonathan Shaw's "RPG Orchestral Essentials" (CC-BY 3.0: the credit must name each one). */
+const MUSIC_CREDITS = ["A Dream of First Flight", "Heated Lands", "Showdown of Misdeeds", "Can't Stop Winning"];
+
 function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild>; openSignIn: () => void }) {
   const { lang } = guild;
   const linked = guild.session && !guild.preview ? (guild.guildName ?? guild.session.guildName ?? "") : null;
+  const [soundOn, setSoundOn] = useState(true);
+  useEffect(() => { void readSoundOn().then(setSoundOn); }, []);
+  const setSound = (value: string) => {
+    const on = value === "on";
+    setSoundOn(on); void writeSoundOn(on);
+    music.play(on ? "menu" : null);
+  };
   return <Screen>
     <Text style={styles.pageTitle}>{g(lang, "settings")}</Text>
     <Text style={common.label}>{g(lang, "language").toUpperCase()}</Text>
@@ -161,6 +181,15 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
         ? <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "signOut")}</Text></Pressable>
         : <Pressable onPress={openSignIn} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "signIn")}</Text></Pressable>}
     </Card>
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
+    <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>
+    <Card>
+      <Text style={styles.creditHead}>{g(lang, "creditsMusic")}</Text>
+      {MUSIC_CREDITS.map((title) => <Text key={title} style={common.muted}>"{title}" Composed by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0</Text>)}
+      <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsSfx")}</Text>
+      <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsArt")}</Text>
+    </Card>
     <Pressable onPress={() => void Linking.openURL(TRASH_PULL_PRIVACY_URL).catch(() => {})} accessibilityRole="link" style={[common.textButton, { marginTop: 18 }]}>
       <Text style={styles.link}>{g(lang, "privacy")}</Text>
     </Pressable>
@@ -168,6 +197,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
 }
 
 const styles = StyleSheet.create({
+  creditHead: { color: colors.gold, fontWeight: "800", marginBottom: 4 },
   frame: { flex: 1, backgroundColor: "#0d0814" },
   back: { paddingHorizontal: 16, paddingVertical: 10 },
   backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },

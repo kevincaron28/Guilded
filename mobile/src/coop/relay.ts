@@ -4,7 +4,8 @@ import { DEFAULT_WEB_ORIGIN } from "../links";
 import type { HeroId } from "../play/engine";
 import type { HeroSave } from "../campaign/progress";
 
-export const RELAY_URL = `${DEFAULT_WEB_ORIGIN.replace(/^http/, "ws")}/api/v1/coop/ws`;
+/** The relay; EXPO_PUBLIC_COOP_RELAY points a development build at a local one. */
+export const RELAY_URL = process.env.EXPO_PUBLIC_COOP_RELAY || `${DEFAULT_WEB_ORIGIN.replace(/^http/, "ws")}/api/v1/coop/ws`;
 
 export interface RoomMember { name: string; hero: HeroId; save: HeroSave; ready: boolean; online: boolean }
 export interface RoomView {

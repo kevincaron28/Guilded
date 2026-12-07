@@ -277,11 +277,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     const fr = run.moving ? frameOf(t, 9, 4) : 0;
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
-    items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 10 + breathe, units: 52, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
+    // co-op: my fallen hero lies faded until a partner raises them
+    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 10 + breathe, units: 52, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
   }
   const ghosts = new Batch(k.rects);
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
   const partnerAt = (p: Session["partners"][number]) => [lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB] as const;
+  if (session.partners.length && !run.alive) ghosts.fit(`hero:${run.hero}:r0`, heroX, heroY - 2, 48, Math.PI / 2);
   for (const p of session.partners) {
     const [px, py] = partnerAt(p);
     if (!onScreen(px, py, 60)) continue;

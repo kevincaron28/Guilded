@@ -15,7 +15,7 @@ A third check, the **watchdog**, runs on the bot server itself and watches the m
 | Job | Fails when |
 |---|---|
 | `guilded` | `https://guildedwow.com/health` or the website pages do not answer as expected |
-| `goblin` | Goblin Ledger's [status.json](https://raw.githubusercontent.com/kevincaron28/Trading-Wow/data/status.json) cannot be read, its prices are over 12 hours old, or its indexes or recaps have stalled |
+| `goblin` | Goblin Ledger's [status.json](https://raw.githubusercontent.com/kevincaron28/Trading-Wow/data/status.json) cannot be read, its prices are over 12 hours old, or its indexes have stalled, or its recaps made no progress 2 runs in a row, have a recap due for 48 hours or have not run for 2 hours (the Trading-Wow watchdog's rule; a backlog that recaps work through over a few runs is normal) |
 
 The workflow asks to run every 15 minutes, but GitHub starts scheduled runs far less often here (1 to 3 a day in late
 November 2026). So each run keeps checking every 10 minutes for 5.5 hours. **There can still be hours with no check**

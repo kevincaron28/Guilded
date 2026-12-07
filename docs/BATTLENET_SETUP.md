@@ -17,6 +17,9 @@ use the bot's own data and nothing else changes.
 > (the slug keeps its accent; `quebec-gold` is a different guild). The bot reads each server's guild roster with the same
 > client-credentials app, see `docs/ARMORY_SYNC.md`. Member character discovery stays removed.
 
+> **Update, 7 December 2026: Battle.net sign-in.** Members can sign in to their Guilded account with Battle.net
+> (`BATTLENET_SIGNIN=on`, redirect URL `<site>/auth/battlenet/callback`). See `docs/LINKED_SIGN_INS.md`.
+
 ## Configuration
 
 Set these two values in the bot service's protected environment (names are read in `src/config.ts`):

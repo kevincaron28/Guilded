@@ -81,6 +81,8 @@ export interface LayoutInput {
   jsonLd?: unknown;
   lang: Lang; title: string; description?: string; path: string; body: string; noindex?: boolean;
   account: { username: string; displayName: string | null } | null; csrf: string | null; signInOn: boolean;
+  /** Battle.net or email sign-in is on: the header link says "Sign in" (it opens the chooser). */
+  signInAny?: boolean;
 }
 
 export function layout(input: LayoutInput): string {
@@ -92,7 +94,7 @@ export function layout(input: LayoutInput): string {
       `<a href="${link("/me/", input.lang)}">${t("My page", "Ma page")}</a>`,
       `<form class="inline" method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${escapeHtml(input.csrf ?? "")}"><button class="link" type="submit">${t("Sign out", "Déconnexion")}</button></form>`]
     // A page that already offers the sign-in button does not repeat it under the page.
-    : input.signInOn && !input.body.includes('href="/auth/login') ? [`<a href="${escapeHtml(link("/auth/login", input.lang, { return: link(input.path, input.lang, input.languageParams) }))}">${t("Sign in with Discord", "Connexion avec Discord")}</a>`] : [];
+    : input.signInOn && !input.body.includes('href="/auth/login') ? [`<a href="${escapeHtml(link("/auth/login", input.lang, { return: link(input.path, input.lang, input.languageParams) }))}">${input.signInAny ? t("Sign in", "Connexion") : t("Sign in with Discord", "Connexion avec Discord")}</a>`] : [];
   const here = link(input.path, input.lang, input.languageParams);
   const languages = input.lang === "fr" ? { en: link(input.path, other, input.languageParams), fr: here } : { en: here, fr: link(input.path, other, input.languageParams) };
   const description = escapeHtml((input.description ?? input.title).slice(0, 160));

@@ -45,6 +45,7 @@ Everything else is there when you need it.
 | `/loot` `bid` `history` `reserves` | Bid on an auction; loot history; soft reserves | Everyone |
 | `/craft` `request` `list` `who` `mine` `done` `release` `cancel` | Ask crafters for an item; claim a request with the **I'll craft it** button on its post, then mark it done | Everyone |
 | `/craft` `offer` `offers` `withdraw` `notify` `top` `history` | Offer your recipes, get pinged for requests, see the top crafters | Everyone |
+| `/craft market` `price` `alert` `alerts` `ledger` `remove` | WoW Forever auction house prices, price alerts by DM and your private trading page, from [GoldCandle](https://kcaron.top/goldcandle/) (also an [Android app](https://play.google.com/store/apps/details?id=top.kcaron.goldline)) | Everyone |
 | `/bank` `search` `request` `mine` `cancel` | See what the guild bank holds; ask it for an item | Everyone |
 | `/apply` | Apply to a raid core | Everyone |
 | `/tag` `show` `list` | Post a saved text (raid rules, consumables) | Everyone |

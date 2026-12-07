@@ -2,7 +2,7 @@ import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } f
 import { prisma } from "../database.js";
 import { asLang } from "../i18n.js";
 import {
-  GOLDCANDLE_APP, MAX_ALERTS, REALMS, REGIONS, STALE_AFTER_S, formatGold, goldCandleData, houseLabel, houseOf, parseGold, realmsOf, resolveItem, searchItems,
+  GOLDCANDLE_APP, GOLDCANDLE_PLAY, MAX_ALERTS, REALMS, REGIONS, STALE_AFTER_S, formatGold, goldCandleData, houseLabel, houseOf, parseGold, realmsOf, resolveItem, searchItems,
   type Faction, type Region
 } from "../services/goldcandle-prices.js";
 import { ledgerLink } from "../services/market-ledger.js";
@@ -121,7 +121,7 @@ export async function executeGoldCandle(interaction: ChatInputCommandInteraction
       }
     }
     const link = `${GOLDCANDLE_APP}?house=${REGIONS.indexOf(reg) * 1000 + houseOf(reg, realmKey, "alliance")!}&item=${picked.id}`;
-    await interaction.editReply(`**${itemName}**\n${lines.join("\n")}\n${link}`);
+    await interaction.editReply(`**${itemName}**\n${lines.join("\n")}\n${link}\n${say("Android app", "Appli Android")}: <${GOLDCANDLE_PLAY}>`);
     return;
   }
 

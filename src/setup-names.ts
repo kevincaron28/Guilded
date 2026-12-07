@@ -101,7 +101,7 @@ const TEXT: Record<Lang, Record<ChannelField, { name: string; topic: string }>> 
     applicationChannelId: { name: "raid-applications", topic: "New recruitment applications (officers only): decide on each card, or use /mod application list|view|approve|reject|trial" },
     guideChannelId: { name: `${BRAND.channelPrefix}-guide`, topic: "How Guilded works, and what's new when it updates" },
     inviteChannelId: { name: "guild-invites", topic: "Want in the guild? Write your full in-game character name here (first and last name, for example Lebowski Holyroller). An officer will invite you in game, and the bot adds a ✅ when it is done." },
-    goldCandleChannelId: { name: "goldcandle-market", topic: "GoldCandle: daily, weekly and monthly WoW Forever auction house recaps. Prices and alerts: /craft market. App: https://kcaron.top/goldcandle/" }
+    goldCandleChannelId: { name: "goldcandle-market", topic: "GoldCandle: daily, weekly and monthly WoW Forever auction house recaps. Prices and alerts: /craft market. App: https://kcaron.top/goldcandle/ · Android: https://play.google.com/store/apps/details?id=top.kcaron.goldline" }
   },
   fr: {
     pugChannelId: { name: "raids-ouverts", topic: "Places de raid des autres guildes Guilded. Rejoins le Discord hôte et utilise son inscription. /raid pug board" },
@@ -125,7 +125,7 @@ const TEXT: Record<Lang, Record<ChannelField, { name: string; topic: string }>> 
     applicationChannelId: { name: "candidatures-raid", topic: "Nouvelles candidatures de recrutement (officiers seulement) : décide sur chaque carte, ou utilise /mod application list|view|approve|reject|trial" },
     guideChannelId: { name: `${BRAND.channelPrefix}-guide`, topic: "Commence ici : utiliser Guilded, installer l’addon WoW et connecter le compagnon" },
     inviteChannelId: { name: "invitation-guilde", topic: "Envie de joindre la guilde ? Écris ici le nom complet de ton personnage en jeu (prénom et nom, par exemple Lebowski Holyroller). Un officier t'invitera en jeu et le bot ajoute un ✅ quand c’est fait." },
-    goldCandleChannelId: { name: "goldcandle-marché", topic: "GoldCandle : récaps quotidiens, hebdos et mensuels des prix de l'HV de WoW Forever. Prix et alertes : /craft market. Appli : https://kcaron.top/fr/goldcandle/" }
+    goldCandleChannelId: { name: "goldcandle-marché", topic: "GoldCandle : récaps quotidiens, hebdos et mensuels des prix de l'HV de WoW Forever. Prix et alertes : /craft market. Appli : https://kcaron.top/fr/goldcandle/ · Android : https://play.google.com/store/apps/details?id=top.kcaron.goldline" }
   }
 };
 

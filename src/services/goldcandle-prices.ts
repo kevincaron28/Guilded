@@ -10,6 +10,8 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 
 export const GOLDCANDLE_DATA = (process.env["GOLDCANDLE_DATA_URL"] ?? "https://data.kcaron.top/").replace(/\/?$/, "/");
 export const GOLDCANDLE_APP = "https://kcaron.top/goldcandle/app/";
+// The Android app's Google Play listing (live since 1.4.1; the tester page is no longer linked).
+export const GOLDCANDLE_PLAY = "https://play.google.com/store/apps/details?id=top.kcaron.goldline";
 
 export type Region = "us" | "eu" | "kr" | "tw";
 export type Faction = "alliance" | "horde" | "blackwater";

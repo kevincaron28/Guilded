@@ -5,7 +5,7 @@
 // as a short embed with the GoldCandle name and icon. Read only, public files, no key; nothing is posted until an officer
 // picks the channel. Recaps exist for the US houses only (GoldCandle builds no EU/KR/TW recaps yet). The owner's own server keeps its webhook post (Trading-Wow recap-post.yml) as well.
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { GOLDCANDLE_APP, REGIONS, houseLabel, type GoldCandleData, type Region } from "./goldcandle-prices.js";
+import { GOLDCANDLE_APP, GOLDCANDLE_PLAY, REGIONS, houseLabel, type GoldCandleData, type Region } from "./goldcandle-prices.js";
 
 export type RecapKind = "daily" | "weekly" | "monthly";
 export const RECAP_KINDS: readonly RecapKind[] = ["daily", "weekly", "monthly"];
@@ -46,13 +46,13 @@ const TEXT = {
   en: {
     daily: "Daily recap", weekly: "Weekly recap", monthly: "Monthly recap", index: "GoldCandle 100", sector: "Biggest sector move",
     raid: "Raid consumables", volume: "Gold traded", perDay: "/day", risers: "Biggest risers", fallers: "Biggest fallers",
-    open: "Open GoldCandle", alerts: "Prices and alerts here: `/craft market`",
+    open: "Open GoldCandle", android: "Android app", alerts: "Prices and alerts here: `/craft market`",
     footer: "GoldCandle · WoW Forever auction house prices · not financial advice",
   },
   fr: {
     daily: "Récap du jour", weekly: "Récap de la semaine", monthly: "Récap du mois", index: "GoldCandle 100", sector: "Secteur le plus actif",
     raid: "Consommables de raid", volume: "Or échangé", perDay: "/j", risers: "Plus fortes hausses", fallers: "Plus fortes baisses",
-    open: "Ouvrir GoldCandle", alerts: "Prix et alertes ici : `/craft market`",
+    open: "Ouvrir GoldCandle", android: "Appli Android", alerts: "Prix et alertes ici : `/craft market`",
     footer: "GoldCandle · Prix de l'hôtel des ventes de WoW Forever · pas un conseil financier",
   },
 } as const;
@@ -104,7 +104,7 @@ export function recapEmbed(r: Recap, region: Region, lang: "en" | "fr", itemName
     author: { name: "GoldCandle", icon_url: GOLDCANDLE_ICON, url: app },
     title: `${T[r.kind]} · ${periodLabel(r, lang)} · ${houseLabel(region, r.house, lang)}`.slice(0, 256),
     url: app,
-    description: `[${T.open}](${app}) · ${T.alerts}`,
+    description: `[${T.open}](${app}) · [${T.android}](${GOLDCANDLE_PLAY}) · ${T.alerts}`,
     color,
     fields: fields.slice(0, 25),
     footer: { text: T.footer, icon_url: GOLDCANDLE_ICON },

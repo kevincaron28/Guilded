@@ -40,6 +40,7 @@ import { bankCommand, executeBank } from "./bank.js";
 import { testRaidCommand, executeTestRaid } from "./testraid.js";
 import { craftCommand, executeCraft } from "./craft.js";
 import { executeGoldCandle, goldCandleCommand } from "./goldcandle.js";
+import { executeStream, streamCommand } from "./streams.js";
 import { setupCommand, executeSetup } from "./setup.js";
 import { uninstallCommand, resetCommand, executeSetupReset, executeUninstall } from "./uninstall.js";
 import { executeGuildPage, guildPageCommand } from "./guild-page.js";
@@ -232,7 +233,9 @@ const report = new MergedCommand("report", "Report a bug; guild activity and bot
 const community = new MergedCommand("community", "Gaming nights, lotteries, challenges, seasons and Discord games.", [
   { command: lotteryCommand, handler: executeCommunity, as: "lottery", except: LOTTERY_ORGANIZER },
   { command: gamingCommand, handler: executeCommunity, as: "gaming", except: GAMING_ORGANIZER },
-  { command: challengeCommand, handler: executeCommunity, as: "challenge", except: CHALLENGE_ORGANIZER }
+  { command: challengeCommand, handler: executeCommunity, as: "challenge", except: CHALLENGE_ORGANIZER },
+  // Go-live announcements (7 December 2026): under /community because the top level is full; officers pass member:.
+  { command: streamCommand, handler: executeStream, as: "stream" }
 ], { command: communityCommand, handler: executeCommunity, except: COMMUNITY_ORGANIZER });
 
 const organize = new MergedCommand("organize", "Organizers: community seasons, activities, honors and polls.", [

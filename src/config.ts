@@ -65,6 +65,14 @@ const environmentSchema = z.object({
   // Warcraft Logs API v2 client (https://www.warcraftlogs.com/api/clients). Optional: /raid wcl stays off without it.
   WCL_CLIENT_ID: blankAsUndefined(z.string().min(1).optional()),
   WCL_CLIENT_SECRET: blankAsUndefined(z.string().min(1).optional()),
+  // Go-live announcements (/setup Streams, 7 December 2026). Each platform is optional and free: a Twitch app
+  // (https://dev.twitch.tv/console/apps), a Kick app (https://kick.com/settings/developer) and a YouTube Data API key.
+  // A platform without its keys is not checked and members cannot add it.
+  TWITCH_CLIENT_ID: blankAsUndefined(z.string().min(1).optional()),
+  TWITCH_CLIENT_SECRET: blankAsUndefined(z.string().min(1).optional()),
+  KICK_CLIENT_ID: blankAsUndefined(z.string().min(1).optional()),
+  KICK_CLIENT_SECRET: blankAsUndefined(z.string().min(1).optional()),
+  YOUTUBE_API_KEY: blankAsUndefined(z.string().min(1).optional()),
   // Site used when /raid wcl gets a bare report code instead of a full link.
   // The site bare report codes belong to: WoW Forever has its own.
   WCL_BASE_URL: z.string().url().default("https://forever.warcraftlogs.com"),

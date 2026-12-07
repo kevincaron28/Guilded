@@ -2,6 +2,13 @@
 // Keyed by the English description, so one translation serves every place that text appears.
 // Tu register, Quebec voice. Each text stays within Discord's 100-character limit.
 export const FR_DESCRIPTIONS: Record<string, string> = {
+  "Go-live announcements for your Twitch, Kick or YouTube channel.": "Annonces de direct pour ta chaîne Twitch, Kick ou YouTube.",
+  "Announce my stream when I go live.": "Annoncer mon stream quand je passe en direct.",
+  "Channel link or Twitch name": "Lien de la chaîne ou nom Twitch",
+  "Officers: someone else's stream": "Officiers : le stream de quelqu'un d'autre",
+  "Stop announcing a stream.": "Arrêter d'annoncer un stream.",
+  "Channel link or name (empty: all of them)": "Lien ou nom de la chaîne (vide : toutes)",
+  "Streams this server announces.": "Les streams que ce serveur annonce.",
   "GoldCandle auction prices and price alerts.": "Prix de l'hôtel des ventes GoldCandle et alertes de prix.",
   "An item's price on each auction house.": "Le prix d'un objet dans chaque hôtel des ventes.",
   "DM me when the lowest buyout crosses a price.": "M'écrire quand le plus bas prix d'achat passe un seuil.",

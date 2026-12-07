@@ -76,8 +76,8 @@ function renderAdvanced() {
   $('storeUpdate').hidden = !storePackage;
   $('btnStore').hidden = !storePackage;
   $('autoUpdateRow').hidden = storePackage;
-  // The Store build already has its own button for this.
-  $('btnCheckUpdates').hidden = storePackage;
+  // Store build too (9.6.2): it asks the Store at once and says when the Store has not released the newest version yet.
+  $('btnCheckUpdates').hidden = false;
   renderAccounts();
   const problems = snapshot.problems || [];
   $('noProblems').hidden = problems.length > 0;
@@ -163,7 +163,7 @@ async function checkUpdates() {
   if (button.disabled) return;
   button.disabled = true;
   $('btnUpdateNow').hidden = true;
-  result.textContent = T('Checking, and downloading a new version if there is one…');
+  result.textContent = storePackage ? T('Asking Microsoft Store…') : T('Checking, and downloading a new version if there is one…');
   try {
     const answer = await api.checkUpdates();
     result.textContent = M(answer.message);

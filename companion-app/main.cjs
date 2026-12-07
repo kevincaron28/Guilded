@@ -297,11 +297,25 @@ async function checkForUpdate() {
 // "Check for updates now" (Advanced and the tray, 9.5.11): a raid-night fix can be pulled instead of waited for. It looks
 // at once (and downloads in the background when automatic updates are on); installing stays the member's own click.
 let checkingNow = false;
-registerIpc("check-updates", async () => {
-  if (STORE_PACKAGE) {
+// Store build (9.6.2): ask the Store now (it installs at once when it has the update, even while WoW runs), and read
+// the release feed only to say which version is out when the Store has not released it yet. Nothing is downloaded
+// from the website. Members reported "an older version" and an Update that did nothing: that was the Store's review delay.
+async function storeCheckNow() {
+  if (checkingNow) return { ok: false, message: T("Already checking for updates.") };
+  checkingNow = true;
+  try {
+    const [{ decision, check }, found] = await Promise.all([maybeStoreUpdate({ manual: true }), fetchLatest().catch(() => null)]);
+    const answer = storeUpdatesModule().storeCheckAnswer({ check, decision, current: app.getVersion(), latest: found?.version ?? latestRelease?.version ?? null, isNewer: updates.isNewer });
+    if (answer.kind === "installing") return { ok: true, message: T("Installing version {0} from Microsoft Store. The companion closes and restarts by itself.", answer.version) };
+    if (answer.kind === "up-to-date") return { ok: true, message: T("You have the newest version ({0}).", app.getVersion()) };
+    if (answer.kind === "store-behind") return { ok: true, message: T("Version {0} is out. Microsoft Store has not released it yet (Microsoft reviews each version first, which can take a few days). The companion installs it by itself as soon as the Store has it.", answer.version) };
+    // The Store has an update the companion could not install itself, or the Store could not be asked: its page has Update.
     await shell.openExternal(updates.STORE_LISTING);
-    return { ok: true, message: T("Microsoft Store opened at Guilded Companion. Choose Update there (or Get updates in the Library).") };
-  }
+    return { ok: answer.kind === "store-update", message: T("Microsoft Store opened at Guilded Companion. Choose Update there (or Get updates in the Library).") };
+  } finally { checkingNow = false; }
+}
+registerIpc("check-updates", async () => {
+  if (STORE_INSTALL) return storeCheckNow();
   if (checkingNow || installing) return { ok: false, message: T("The update is already downloading.") };
   checkingNow = true;
   try {
@@ -516,22 +530,26 @@ function wowIsRunning() {
     // A failed or timed-out list counts as running.
     (error, stdout) => resolve(!!error || storeUpdatesModule().wowRunningFrom(stdout))));
 }
-async function maybeStoreUpdate() {
-  const decision = storeUpdatesModule().decideStoreCheck({ store: STORE_PACKAGE, platform: process.platform, enabled: config.autoUpdate !== false,
-    wowRunning: process.platform === "win32" && STORE_PACKAGE ? await wowIsRunning() : false,
-    lastCheckAt: config.storeUpdateCheckedAt, lastFailedAt: config.storeUpdateFailedAt, busy: storeUpdateBusy });
-  if (decision.action !== "check") return decision;
+// `manual` ("Check for updates now", 9.6.2): checks at once and installs even while WoW runs. Returns the decision
+// and, when the Store was asked, its answer. STORE_INSTALL (not only process.windowsStore): a Store install that
+// Electron did not flag would otherwise get neither the Store updates nor the direct-download ones.
+async function maybeStoreUpdate({ manual = false } = {}) {
+  const decision = storeUpdatesModule().decideStoreCheck({ store: STORE_INSTALL, platform: process.platform, enabled: config.autoUpdate !== false,
+    wowRunning: process.platform === "win32" && STORE_INSTALL && !manual ? await wowIsRunning() : false,
+    lastCheckAt: config.storeUpdateCheckedAt, lastFailedAt: config.storeUpdateFailedAt, busy: storeUpdateBusy, manual });
+  if (decision.action !== "check") return { decision, check: null };
   storeUpdateBusy = true;
   const now = new Date().toISOString();
   try {
     const check = await storeUpdatesModule().runScript(spawn, storeUpdatesModule().checkScript(), { timeoutMs: 2 * 60 * 1000 });
     config.storeUpdateCheckedAt = now;
     if (!check.ok) config.storeUpdateFailedAt = now;
-    const next = storeUpdatesModule().decideStoreInstall(check, { windowVisible: !!win && win.isVisible(), wowRunning: await wowIsRunning() });
+    const next = storeUpdatesModule().decideStoreInstall(check, { windowVisible: !!win && win.isVisible(), wowRunning: manual ? false : await wowIsRunning(), manual });
     storePromptPending = next.reason === "prompt-needs-window";
+    if (!check.ok || check.updates > 0 || manual) updateLine(`store check${manual ? " (asked)" : ""}: ${check.ok ? `${check.updates} update(s)${check.version ? `, ${check.version}` : ""}, silent ${check.silentPresent ? "present" : "absent"}${check.canSilent === false ? " but not allowed by the Store" : ""}` : `failed: ${String(check.error || "unknown")}`}; decision ${next.action} (${next.reason})`);
     if (next.action === "button" && check.ok && check.updates > 0) storePageUpdate = { version: check.version || "", url: STORE_UPDATES };
     if (next.action === "button" && !check.ok) pushLog({ time: now, level: "info", message: E("Microsoft Store update check unavailable: {0}", String(check.error || "unknown")) });
-    if (next.action !== "install") return next;
+    if (next.action !== "install") return { decision: next, check };
     pushLog({ time: now, level: "info", message: E("Installing Guilded Companion {0} from Microsoft Store. The companion restarts by itself.", check.version || "") });
     fs.writeFileSync(restartMarkerFile(), JSON.stringify({ at: new Date().toISOString(), version: check.version || null }));
     await saveConfig();
@@ -541,11 +559,11 @@ async function maybeStoreUpdate() {
     fs.rmSync(restartMarkerFile(), { force: true });
     if (!result.ok) { config.storeUpdateFailedAt = new Date().toISOString(); storePageUpdate = { version: check.version || "", url: STORE_UPDATES }; }
     pushLog({ time: new Date().toISOString(), level: result.ok ? "info" : "warn", message: result.ok ? E("Microsoft Store update finished.") : E("Microsoft Store update did not finish ({0}). Choose Open Microsoft Store in Advanced.", String(result.state || result.error || "unknown")) });
-    return next;
+    return { decision: result.ok ? next : { action: "button", reason: "install-failed" }, check };
   } catch (error) {
     config.storeUpdateFailedAt = now;
     pushLog({ time: now, level: "warn", message: E("Microsoft Store update check unavailable: {0}", error instanceof Error ? error.message : String(error)) });
-    return { action: "button", reason: "error" };
+    return { decision: { action: "button", reason: "error" }, check: null };
   } finally {
     storeUpdateBusy = false;
     await saveConfig().catch(() => {});
@@ -1033,7 +1051,7 @@ app.whenReady().then(async () => {
   setInterval(() => void installWhenIdle().catch((error) => updateLine(`install when idle failed: ${error instanceof Error ? error.message : String(error)}`)), 10 * 60 * 1000).unref?.();
   // Store build (F5): look for a Store update a few minutes after start, then every 30 minutes;
   // store-update.cjs keeps it to once every 6 hours and never while WoW runs.
-  if (STORE_PACKAGE) {
+  if (STORE_INSTALL) {
     setTimeout(() => void maybeStoreUpdate(), 3 * 60 * 1000);
     setInterval(() => void maybeStoreUpdate(), 30 * 60 * 1000);
   }
@@ -1133,7 +1151,7 @@ registerIpc("set-auto-update", async (_event, on) => {
   await saveConfig();
   if (on) void checkForUpdate();
   // Store build: turning it back on looks for a Store update now (still never while WoW runs).
-  if (on && STORE_PACKAGE) { config.storeUpdateCheckedAt = undefined; void maybeStoreUpdate(); }
+  if (on && STORE_INSTALL) { config.storeUpdateCheckedAt = undefined; void maybeStoreUpdate(); }
   return on;
 });
 registerIpc("install-update", async () => {

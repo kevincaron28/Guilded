@@ -271,14 +271,20 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const look = m.boss && !hasSprite(key) ? BOSS_LOOKS[id] : undefined;
     if (look) { key = `m:${look.sprite}:${side}${fr}`; units = hasSprite(key) ? unitsOf(key) * look.scale : r * 4; }
     const hop = m.boss ? 0 : Math.abs(Math.sin(t * 9 + m.id)) * 1.5;
-    items.push({ y, key, x, dy: y - r * 0.25 - hop, units: units * (m.elite ? 1.1 : 1), anchor: 0.5, a: 0, flash: (fx.flashes.get(m.id) ?? 0) > now });
+    const hitNow = (fx.flashes.get(m.id) ?? 0) > now;
+    // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
+    // the boss crashes down from above when it arrives (0.7 s, eased), landing big and settling to size
+    const enter = m.boss && fx.bossAt ? Math.min(1, (now - fx.bossAt) / 700) : 1;
+    const drop = enter < 1 ? (1 - enter) * (1 - enter) * 140 : 0;
+    const grow = enter < 1 ? 1 + 0.35 * Math.sin(enter * Math.PI) : 1;
+    items.push({ y, key, x, dy: y - r * 0.25 - hop - drop, units: units * (m.elite ? 1.1 : 1) * (hitNow ? 1.12 : 1) * grow, anchor: 0.5, a: 0, flash: hitNow || (enter < 1 && enter > 0.85) });
   }
   {
     const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     const fr = run.moving ? frameOf(t, 9, 4) : 0;
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
     // co-op: my fallen hero lies faded until a partner raises them
-    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 10 + breathe, units: 52, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
+    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 12 + breathe, units: 60, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
   }
   const ghosts = new Batch(k.rects);
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
@@ -291,7 +297,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(px, py + 8), 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null, TileMode.Clamp));
     canvas.drawCircle(px, py + 8, 26, k.glow);
     const side = Math.cos((p.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
-    if (p.alive) items.push({ y: py, key: `hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`, x: px, dy: py - 10, units: 50, anchor: 0.5, a: 0, flash: false });
+    if (p.alive) items.push({ y: py, key: `hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`, x: px, dy: py - 12, units: 58, anchor: 0.5, a: 0, flash: false });
     else ghosts.fit(`hero:${p.hero}:${side}0`, px, py - 2, 46, Math.PI / 2);
   }
   k.glow.setShader(null);

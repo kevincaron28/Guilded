@@ -85,6 +85,9 @@ const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" 
 /** Cards ignore taps this long after they appear. */
 const CARD_GUARD_MS = 350;
 
+/** CC-BY 3.0 credit for the fight music (each track named); sound effects by Kenney (CC0). */
+const MUSIC_CREDIT = "Music: \"Heated Lands\", \"Showdown of Misdeeds\" and \"Can't Stop Winning\" composed by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0. Sound effects: Kenney (www.kenney.nl), CC0.";
+
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
 export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, makeSession }: {
@@ -421,6 +424,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         <MenuButton label={w(lang, "keepPlaying")} primary onPress={() => setPhase("paused")} />
         <MenuButton label={w(lang, "giveUp")} onPress={giveUp} danger />
       </View>}
+      {ui === "paused" ? <Text style={styles.credit}>{MUSIC_CREDIT}</Text> : null}
     </Animated.View> : null}
 
     {ui === "result" && result ? <ResultView lang={lang} result={result} board={board} saveState={saveState} onRetry={() => void sendEnd()}
@@ -655,6 +659,7 @@ const styles = StyleSheet.create({
   chestLevel: { color: "#f3e7d0", fontSize: 11, fontWeight: "800" },
   reroll: { alignSelf: "center", marginTop: 14, paddingHorizontal: 20, minHeight: 44, justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: "#5a4a28" },
   rerollText: { color: colors.gold, fontWeight: "700" },
+  credit: { color: "#9a8fae", fontSize: 10, textAlign: "center", marginTop: 18, paddingHorizontal: 24 },
   pausedTitle: { color: colors.gold, fontSize: 36, fontWeight: "900", fontFamily: TITLE_FONT, marginBottom: 20 },
   menu: { width: "100%", maxWidth: 320, gap: 12 },
   menuBtn: { minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: "#5a4a28", alignItems: "center", justifyContent: "center", backgroundColor: "#16130d" },

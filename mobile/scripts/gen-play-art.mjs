@@ -5,7 +5,7 @@
 // Run from the repo root after a change: node mobile/scripts/gen-play-art.mjs
 // Writes mobile/assets/play/atlas.png, mobile/assets/play/floor-<arena>.png, mobile/assets/play/icons/*.png,
 // mobile/assets/play/portraits/*.png and mobile/src/play/atlas.ts (the rectangles).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +39,19 @@ function rad(stops, cx = 0.5, cy = 0.5, r = 0.5, fx = cx, fy = cy) {
 const svg = (w, h, defs, body, vb = "0 0 100 100") =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}"><defs>${defs}</defs>${body}</svg>`;
 const ol = (w = 2.6) => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+// Painted sprites (assets/play/painted/<kind>-<id>.png, transparent, facing right): when one exists it replaces the drawn
+// sprite under the same names. One picture makes every frame: a step is a small squash and tilt around the feet.
+const PAINTED_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "play", "painted");
+const paintedCache = new Map();
+function paintedFrame(kind, id, f, frames) {
+  const file = join(PAINTED_DIR, `${kind}-${id}.png`);
+  if (!paintedCache.has(file)) paintedCache.set(file, existsSync(file) ? readFileSync(file).toString("base64") : null);
+  const b64 = paintedCache.get(file);
+  if (!b64) return null;
+  const step = frames === 4 ? [[1, 1, 0], [1.03, 0.96, -2], [1, 1.01, 0], [1.03, 0.96, 2]][f] : [[1, 1, 0], [1.04, 0.95, -3]][f];
+  const [sx, sy, rot] = step;
+  return ["", `<g transform="translate(50 97) rotate(${rot}) scale(${sx} ${sy}) translate(-50 -97)"><image href="data:image/png;base64,${b64}" x="4" y="5" width="92" height="92" preserveAspectRatio="xMidYMax meet"/></g>`];
+}
 const flipX = (body, on) => (on ? `<g transform="translate(100 0) scale(-1 1)">${body}</g>` : body);
 /** Little eye: white with a pupil, or a glowing slit. */
 const eye = (x, y, r, glow) =>
@@ -736,13 +749,13 @@ const add = (name, [defs, body], units, aspect = 1) => {
 };
 
 for (const [id, fn] of Object.entries(HEROES)) for (let f = 0; f < 4; f++) for (const side of ["r", "l"]) {
-  const [d, b] = fn(f); add(`hero:${id}:${side}${f}`, [d, flipX(b, side === "l")], 52);
+  const [d, b] = paintedFrame("hero", id, f, 4) ?? fn(f); add(`hero:${id}:${side}${f}`, [d, flipX(b, side === "l")], 52);
 }
 for (const [id, fn] of Object.entries(MONSTERS)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
-  const [d, b] = fn(f); add(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(RADIUS[id] * (RADIUS[id] >= 24 ? 3.6 : 4.2)));
+  const [d, b] = paintedFrame("m", id, f, 2) ?? fn(f); add(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(RADIUS[id] * (RADIUS[id] >= 24 ? 3.6 : 4.2)));
 }
 for (const [id, [fn, r]] of Object.entries(BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
-  const [d, b] = fn(f); add(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
+  const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); add(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
 }
 for (const k of ["small", "medium", "large"]) add(`shard:${k}`, shard(k), k === "large" ? 30 : k === "medium" ? 24 : 18);
 for (const [id, fn] of Object.entries(SHOTS)) add(`shot:${id}`, fn(), id === "lantern" ? 128 : id === "caltrops" ? 64 : 48);
@@ -781,8 +794,8 @@ for (const a of ARENA_IDS) {
 }
 for (const [id, fn] of Object.entries(ICONS)) { const [d, b] = fn(); await sharp(Buffer.from(svg(160, 160, d, b))).png().toFile(join(OUT, "icons", `${id}.png`)); }
 // portraits: the idle frame on a dark round plate (hero picker, boss card)
-for (const [id, fn] of [...Object.entries(HEROES), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn]), ["ogre_brute", ogre_brute], ["mire_hag", mire_hag]]) {
-  const [d, b] = fn(0);
+for (const [id, fn, kind] of [...Object.entries(HEROES).map(([id, fn]) => [id, fn, "hero"]), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn, "boss"]), ["ogre_brute", ogre_brute, "m"], ["mire_hag", mire_hag, "m"]]) {
+  const [d, b] = paintedFrame(kind, id, 0, 2) ?? fn(0);
   const [d2, plate] = rad([[0, "#3a3020"], [0.7, "#17130c"], [1, "#0b0a08"]], 0.5, 0.45, 0.6);
   await sharp(Buffer.from(svg(256, 256, d + d2, `<circle cx="50" cy="50" r="48" fill="${plate}" stroke="#d5ad57" stroke-width="2.4"/><g transform="translate(8 6) scale(0.84)">${b}</g>`))).png().toFile(join(OUT, "portraits", `${id}.png`));
 }
@@ -812,10 +825,10 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     list.push({ name, svg: svg(w, h, defs, body, `0 0 100 ${100 * aspect}`), w, h });
   };
   for (const [id, fn] of Object.entries(C.MONSTERS)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
-    const [d, b] = fn(f); put(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2)));
+    const [d, b] = paintedFrame("m", id, f, 2) ?? fn(f); put(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2)));
   }
   for (const [id, [fn, r]] of Object.entries(C.BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
-    const [d, b] = fn(f); put(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
+    const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); put(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
   }
   for (const a of C.ARENA_IDS) { put(`env:pillar:${a}`, C.pillar(a), 128, 1.4); put(`env:grave:${a}`, C.grave(a), 64, 1.4); }
   for (const [k, fn] of Object.entries(C.DECALS)) put(`decal:${k}`, fn(), C.BIG_DECALS.includes(k) ? 72 : 36);
@@ -834,9 +847,9 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     await sharp(Buffer.from(C.wallTile(a))).png().toFile(join(OUT, `wall-${a}.png`));
   }
   // portraits for the named foes with their own picture and the zones' big monsters (stage cards and the road)
-  const plates = [...Object.entries(C.BOSSES).map(([id, [fn]]) => [id, fn]), ...Object.entries(C.MONSTERS)];
-  for (const [id, fn] of plates) {
-    const [d, b] = fn(0);
+  const plates = [...Object.entries(C.BOSSES).map(([id, [fn]]) => [id, fn, "boss"]), ...Object.entries(C.MONSTERS).map(([id, fn]) => [id, fn, "m"])];
+  for (const [id, fn, kind] of plates) {
+    const [d, b] = paintedFrame(kind, id, 0, 2) ?? fn(0);
     const [d2, plate] = rad([[0, "#3a3020"], [0.7, "#17130c"], [1, "#0b0a08"]], 0.5, 0.45, 0.6);
     await sharp(Buffer.from(svg(256, 256, d + d2, `<circle cx="50" cy="50" r="48" fill="${plate}" stroke="#d5ad57" stroke-width="2.4"/><g transform="translate(8 6) scale(0.84)">${b}</g>`))).png().toFile(join(OUT, "portraits", `${id}.png`));
   }

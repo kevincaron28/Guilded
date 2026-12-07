@@ -48,7 +48,7 @@ const environmentSchema = z.object({
   BATTLENET_CLIENT_ID: blankAsUndefined(z.string().min(1).optional()),
   BATTLENET_CLIENT_SECRET: blankAsUndefined(z.string().min(1).optional()),
   // Linked sign-ins (docs/LINKED_SIGN_INS.md). "on" adds "Sign in with Battle.net" (register <site>/auth/battlenet/callback on the
-  // Blizzard client first). RESEND_API_KEY + SIGNIN_EMAIL_FROM ("Guilded <signin@your-domain>") add email sign-in links. Unset: off.
+  // Blizzard client first). RESEND_API_KEY + SIGNIN_EMAIL_FROM ("Guilded <signin@mail.guildedwow.com>") add email sign-in links. Unset: off.
   BATTLENET_SIGNIN: blankAsUndefined(z.enum(["on", "off"]).optional()),
   RESEND_API_KEY: blankAsUndefined(z.string().min(8).optional()),
   SIGNIN_EMAIL_FROM: blankAsUndefined(z.string().min(3).max(200).optional()),

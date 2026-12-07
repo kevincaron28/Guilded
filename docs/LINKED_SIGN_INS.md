@@ -54,11 +54,13 @@ as owner-proven links (`linkEvidence`, docs/plans/BATTLENET_FOREVER_PROFILES.md 
 
 ## Turning it on
 
-1. Battle.net: on https://develop.battle.net/access/clients, open the existing Guilded client and add the redirect
-   URL `<PUBLIC_SITE_URL>/auth/battlenet/callback` (for example `https://guildedwow.com/auth/battlenet/callback`).
-   Then set `BATTLENET_SIGNIN=on` in `/opt/guilded/.env.local` (the client id and secret are already there).
-2. Email: a Resend account with the sending domain verified (DNS records in Cloudflare), then set
-   `RESEND_API_KEY` and `SIGNIN_EMAIL_FROM="Guilded <signin@guildedwow.com>"`.
+1. Battle.net (done 7 Dec 2026): the "Guilded Companion" client (5f17ee31…) on https://develop.battle.net/access/clients
+   lists `https://guildedwow.com/auth/battlenet/callback` and `https://guilded.kcaron.top/auth/battlenet/callback`.
+   Check that the bot's `BATTLENET_CLIENT_ID` is that client, then set `BATTLENET_SIGNIN=on` in `/opt/guilded/.env.local`.
+2. Email (domain added 7 Dec 2026): Resend, free plan, domain `mail.guildedwow.com` in the "kevincaron28" team (GitHub
+   sign-in), DNS records (DKIM TXT `resend._domainkey.mail`, CNAMEs `rsend.mail` and `send.mail`) in Cloudflare.
+   Make a sending-only API key for that domain when deploying, then set `RESEND_API_KEY` and
+   `SIGNIN_EMAIL_FROM="Guilded <signin@mail.guildedwow.com>"`.
 3. Deploy the bot (migration `20270414100000_linked_signins`, additive) and the Worker (auto on merge).
 
 Either method can be on alone. Unset means off.

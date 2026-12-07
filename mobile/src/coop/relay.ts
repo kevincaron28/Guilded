@@ -10,9 +10,9 @@ export const RELAY_URL = process.env.EXPO_PUBLIC_COOP_RELAY || `${DEFAULT_WEB_OR
 export interface RoomMember { name: string; hero: HeroId; save: HeroSave; ready: boolean; online: boolean }
 export interface RoomView {
   code: string; seat: number; token: string; host: number; phase: "lobby" | "run" | "over";
-  dungeon: string; heroic: boolean; members: RoomMember[];
+  dungeon: string; heroic: boolean; heat?: Record<string, number>; members: RoomMember[];
 }
-export interface StartView { seed: number; dungeon: string; heroic: boolean; in: number; seats: { name: string; hero: HeroId; save: HeroSave }[] }
+export interface StartView { seed: number; dungeon: string; heroic: boolean; heat?: Record<string, number>; in: number; seats: { name: string; hero: HeroId; save: HeroSave }[] }
 export type LinkState = "connecting" | "open" | "lost" | "closed";
 export type RelayError = "bad" | "busy" | "no-room" | "full" | "started" | "not-ready" | "no-dungeon" | "offline";
 
@@ -44,10 +44,10 @@ export class CoopLink {
   /** Re-render on any change (room, start, error, state); returns the unsubscribe. */
   watch(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
 
-  create(name: string, hero: HeroId, save: HeroSave, dungeon: string): void { this.ask({ t: "create", name, hero, save, dungeon }); }
+  create(name: string, hero: HeroId, save: HeroSave, dungeon: string, heat: Record<string, number> = {}): void { this.ask({ t: "create", name, hero, save, dungeon, heat }); }
   join(code: string, name: string, hero: HeroId, save: HeroSave): void { this.ask({ t: "join", code: code.trim().toUpperCase(), name, hero, save }); }
   hero(hero: HeroId, save: HeroSave): void { this.send({ t: "hero", hero, save }); }
-  set(dungeon: string, heroic: boolean): void { this.send({ t: "set", dungeon, heroic }); }
+  set(dungeon: string, heroic: boolean, heat?: Record<string, number>): void { this.send(heat ? { t: "set", dungeon, heroic, heat } : { t: "set", dungeon, heroic }); }
   ready(on: boolean): void { this.send({ t: "ready", on }); }
   begin(): void { this.send({ t: "start" }); }
   input(stick: number, pick = -1): void { this.send(pick >= 0 ? { t: "in", s: stick, p: pick } : { t: "in", s: stick }); }

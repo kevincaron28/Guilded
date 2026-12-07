@@ -35,6 +35,7 @@ const W = {
   leave: { en: "Leave the party", fr: "Quitter le groupe" },
   back: { en: "‹ Trash Pull", fr: "‹ Trash Pull" },
   toParty: { en: "Back to the party", fr: "Retour au groupe" },
+  heatFromHall: { en: "set in your Hall", fr: "réglée dans ton Hall" },
   scaled: { en: "Monsters get tougher with each hero in the party.", fr: "Les monstres sont plus coriaces pour chaque héros du groupe." },
   err_bad: { en: "Something in that request was refused.", fr: "Quelque chose dans cette demande a été refusé." },
   err_busy: { en: "The co-op server is full right now. Try again in a minute.", fr: "Le serveur coop est plein. Réessaie dans une minute." },

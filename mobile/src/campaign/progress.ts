@@ -5,6 +5,7 @@ import { HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type H
 import { ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
 import { MAX_FORGE, SLOTS, forgePrice, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
+import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 
 export const MAX_HERO_LEVEL = 60;
 export const BAG_SIZE = 40;
@@ -212,16 +213,19 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
 }
 
 /** A run of a stage for a hero. */
-export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false): RunState {
+export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: number, heroic = false, account?: Pick<Account, "hall" | "renown" | "heat">): RunState {
   ensureCampaignContent();
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
+  const base = stageMods(hero, h, stage, heroic);
+  const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
-    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: stageWaves(zone, stage, seed, heroic), mods: stageMods(hero, h, stage, heroic)
+    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic), heat),
+    mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base
   });
   const p = heroPower(hero, h);
-  run.rerollsLeft += p.rerolls;
+  run.rerollsLeft += p.rerolls + (account ? hallBonus(account.hall).reroll : 0);
   if (p.opening && run.weapons[0]) run.weapons[0].level = 2;
   return run;
 }

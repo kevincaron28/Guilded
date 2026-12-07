@@ -24,11 +24,13 @@ interface Seat {
 interface Room {
   code: string; seats: Seat[]; host: number; phase: "lobby" | "run";
   dungeon: string; heroic: boolean; seed: number;
+  /** Heat pacts the leader chose (id to rank): every phone applies them the same way. */
+  heat: Record<string, number>;
   /** Every step's inputs so far, per seat: stick * 4 + pick + 1 (pick -1 to 2). */
   steps: number[][]; startAt: number; touched: number;
 }
 /** A phone's message, unchecked: every field is read through str()/int() or a type test. */
-interface ClientMsg { t?: unknown; name?: unknown; hero?: unknown; save?: unknown; code?: unknown; token?: unknown; dungeon?: unknown; heroic?: unknown; on?: unknown; s?: unknown; p?: unknown }
+interface ClientMsg { t?: unknown; name?: unknown; hero?: unknown; save?: unknown; code?: unknown; token?: unknown; dungeon?: unknown; heroic?: unknown; on?: unknown; s?: unknown; p?: unknown; heat?: unknown }
 interface ConnState { room: Room | null; seat: number; count: number; windowAt: number }
 
 export interface RelayOptions { now?: () => number; maxRooms?: number; random?: () => number }
@@ -37,6 +39,14 @@ export interface RelayOptions { now?: () => number; maxRooms?: number; random?: 
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "");
 const int = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : fallback;
+
+/** Heat pacts as the relay keeps them: at most 8 short ids, ranks 0 to 5. */
+function heatOf(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object") return out;
+  for (const [k, n] of Object.entries(v as Record<string, unknown>).slice(0, 8)) if (/^[a-z_]{1,16}$/.test(k)) out[k] = int(n, 0, 5, 0);
+  return out;
+}
 
 export class CoopRelay {
   private rooms = new Map<string, Room>();
@@ -126,6 +136,7 @@ export class CoopRelay {
         if (!room || room.phase !== "lobby" || state.seat !== room.host) return;
         if (typeof msg.dungeon === "string" && /^[a-z]{2,20}-\d{1,2}$/.test(msg.dungeon)) room.dungeon = msg.dungeon;
         if (typeof msg.heroic === "boolean") room.heroic = msg.heroic;
+        if (msg.heat !== undefined) room.heat = heatOf(msg.heat);
         for (const s of room.seats) s.ready = false;
         return this.lobby(room);
       case "start": {
@@ -155,7 +166,7 @@ export class CoopRelay {
     if (!name || !hero) { this.error(conn, "bad"); return; }
     let code: string;
     do { code = Array.from({ length: 5 }, () => CODE_LETTERS[Math.floor(this.random() * CODE_LETTERS.length)]).join(""); } while (this.rooms.has(code));
-    const room: Room = { code, seats: [], host: 0, phase: "lobby", dungeon: str(msg.dungeon, 24), heroic: msg.heroic === true, seed: 0, steps: [], startAt: 0, touched: this.now() };
+    const room: Room = { code, seats: [], host: 0, phase: "lobby", dungeon: str(msg.dungeon, 24), heroic: msg.heroic === true, heat: heatOf(msg.heat), seed: 0, steps: [], startAt: 0, touched: this.now() };
     this.rooms.set(code, room);
     this.seat(conn, state, room, name, hero);
   }
@@ -214,14 +225,14 @@ export class CoopRelay {
   }
 
   private startMessage(room: Room): Record<string, unknown> {
-    return { t: "start", seed: room.seed, dungeon: room.dungeon, heroic: room.heroic, in: Math.max(0, room.startAt - this.now()),
+    return { t: "start", seed: room.seed, dungeon: room.dungeon, heroic: room.heroic, heat: room.heat, in: Math.max(0, room.startAt - this.now()),
       seats: room.seats.map((s) => ({ name: s.name, hero: s.hero, save: s.save })) };
   }
 
   private lobby(room: Room): void {
     const members = room.seats.map((s) => ({ name: s.name, hero: s.hero, save: s.save, ready: s.ready, online: !!s.conn }));
     room.seats.forEach((s, i) => s.conn?.send(JSON.stringify({ t: "room", code: room.code, seat: i, token: s.token, host: room.host,
-      phase: room.phase, dungeon: room.dungeon, heroic: room.heroic, members })));
+      phase: room.phase, dungeon: room.dungeon, heroic: room.heroic, heat: room.heat, members })));
   }
 
   /** The run ended on every phone: the party is back in its lobby for another (phones that left lose their seat). */

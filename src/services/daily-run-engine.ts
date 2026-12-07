@@ -280,6 +280,8 @@ export interface RunMods {
   foeHp: number; foeDmg: number; foeSpeed: number; bossHp: number; bossDmg: number;
   /** Steps until the boss comes and until the stage ends (enrage one minute before the end). */
   bossAt: number; endAt: number;
+  /** Cards the account has not unlocked yet (Trash Pull's renown): never offered as a new card; one already held still levels. */
+  locked?: string[];
 }
 
 export interface RunState {
@@ -471,7 +473,8 @@ export const RARE_PCT = 20;
 const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
 
 /** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
-export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives">, level: number, reroll: number): Offer[] {
+export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { mods?: Pick<RunMods, "locked"> | undefined }, level: number, reroll: number): Offer[] {
+  const locked = run.mods?.locked;
   const rng = stream(run.seed, OFFER, level, reroll);
   const order = POOL.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = below(rng, i + 1); const tmp = order[i]!; order[i] = order[j]!; order[j] = tmp; }
@@ -480,10 +483,10 @@ export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives">, 
     const entry = POOL[i]!;
     if (entry.kind === "weapon") {
       const owned = run.weapons.find((w) => w.id === entry.id);
-      if (owned ? owned.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS) offers.push({ kind: "weapon", id: entry.id as WeaponId, level: owned ? owned.level + 1 : 1 });
+      if (owned ? owned.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS && !locked?.includes(entry.id)) offers.push({ kind: "weapon", id: entry.id as WeaponId, level: owned ? owned.level + 1 : 1 });
     } else {
       const owned = run.passives.find((p) => p.id === entry.id);
-      if (owned ? owned.level < MAX_LEVEL : run.passives.length < MAX_SLOTS) offers.push({ kind: "passive", id: entry.id as PassiveId, level: owned ? owned.level + 1 : 1 });
+      if (owned ? owned.level < MAX_LEVEL : run.passives.length < MAX_SLOTS && !locked?.includes(entry.id)) offers.push({ kind: "passive", id: entry.id as PassiveId, level: owned ? owned.level + 1 : 1 });
     }
     if (offers.length === 3) break;
   }
@@ -1130,7 +1133,7 @@ function swapOut(run: RunState, m: PartyMember): void { const r = run as unknown
 
 /** A member's next cards: the run's seed salted by their seat, so two partners with the same class see different cards. */
 function memberOffers(run: RunState, m: PartyMember, seat: number): Offer[] {
-  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives }, m.level - m.pending + 1, m.picks & 1);
+  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives, mods: m.mods }, m.level - m.pending + 1, m.picks & 1);
 }
 
 /**

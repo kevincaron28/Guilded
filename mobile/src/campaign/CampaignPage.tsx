@@ -21,17 +21,21 @@ import { CharacterSheet } from "./CharacterSheet";
 import { Money, ItemLine } from "./bits";
 import { ZONE_ART, portraitOf } from "./art";
 import {
-  HEROIC_LEVEL, MAX_HERO_LEVEL, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
+  HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
+import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
+import { HallPage, RenownBar, UnlockRow } from "./HallPage";
+import { hw } from "./hallWords";
 import { c } from "./words";
 
-type Page = "heroes" | "map" | "zone" | "character";
-export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number }
+type Page = "heroes" | "map" | "zone" | "character" | "hall";
+export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
 
 export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
   const [, bump] = useState(0);
   const [page, setPage] = useState<Page>("heroes");
   const [zoneId, setZoneId] = useState<string>(ZONES[0]!.id);
@@ -41,17 +45,20 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
 
+  useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
   useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => { if (live) { setSave(s); if (s.heroes[s.hero]) setPage("map"); } }); return () => { live = false; }; }, []);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
 
   const changed = useCallback(() => { if (save) { void writeCampaign(save); bump((n) => n + 1); } }, [save]);
 
+  const accountChanged = () => { if (account) { void writeAccount(account); bump((n) => n + 1); } };
+
   useBack(page !== "heroes" && page !== "map" || stageCard !== null, () => {
     if (stageCard) setStageCard(null);
-    else if (page === "zone" || page === "character") setPage("map");
+    else if (page === "zone" || page === "character" || page === "hall") setPage("map");
   });
 
-  if (!save) return <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
+  if (!save || !account) return <View style={styles.center}><ActivityIndicator color={colors.gold} /></View>;
   const hero = save.hero;
   const h = save.heroes[hero];
 
@@ -60,7 +67,7 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
     if (!found) return;
     const hs = heroSave(save, hero);
     const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
-    const run = stageRun(hero, hs, stageId, seed, hard);
+    const run = stageRun(hero, hs, stageId, seed, hard, account);
     const p = heroPower(hero, hs);
     setStageCard(null);
     setFinished(null);
@@ -73,8 +80,15 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
     const levelBefore = heroSave(save, hero).level;
     const result = gaveUp ? { won: false, stars: 0, timeLeft: 0 } : judge(run, found.stage);
     const r = reward(save, hero, game.stageId, run, result, game.heroic);
-    changed();
-    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore });
+    // the account: renown and embers for every run; the Hall's and Heat's share of experience and gold
+    const heat = heatOf(account.heat);
+    const gain = grantRun(account, run, found.stage, result.won, heat);
+    const hb = hallBonus(account.hall);
+    const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
+    if (extraXp) { r.levels += gainXp(heroSave(save, hero), extraXp); r.xp += extraXp; }
+    if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
+    changed(); void writeAccount(account);
+    setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain });
   };
 
   const closeGame = () => { setGame(null); setFinished(null); };
@@ -82,13 +96,15 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
   let body;
   if (page === "heroes" || !h) {
     body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }} onExit={onExit} />;
+  } else if (page === "hall") {
+    body = <HallPage lang={lang} account={account} changed={accountChanged} onBack={() => setPage("map")} />;
   } else if (page === "character") {
     body = <CharacterSheet lang={lang} save={save} hero={hero} changed={changed} onBack={() => setPage("map")} />;
   } else if (page === "zone") {
     const zone = ZONES.find((z) => z.id === zoneId)!;
     body = <ZonePage lang={lang} save={save} hero={hero} zone={zone} heroic={heroic} onBack={() => setPage("map")} onStage={setStageCard} />;
   } else {
-    body = <RoadPage lang={lang} save={save} hero={hero} heroic={heroic} setHeroic={setHeroic} onZone={(id) => { setZoneId(id); setPage("zone"); }}
+    body = <RoadPage lang={lang} save={save} account={account} onHall={() => setPage("hall")} hero={hero} heroic={heroic} setHeroic={setHeroic} onZone={(id) => { setZoneId(id); setPage("zone"); }}
       onHeroes={() => setPage("heroes")} onCharacter={() => setPage("character")} onExit={onExit} onStage={setStageCard} />;
   }
 
@@ -149,8 +165,8 @@ function HeroBar({ lang, save, hero, onCharacter, onHeroes }: { lang: Lang; save
   </View>;
 }
 
-function RoadPage({ lang, save, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage }: {
-  lang: Lang; save: CampaignSave; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
+function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone, onHeroes, onCharacter, onExit, onStage }: {
+  lang: Lang; save: CampaignSave; account: Account; onHall: () => void; hero: HeroId; heroic: boolean; setHeroic: (v: boolean) => void; onZone: (id: string) => void; onHeroes: () => void; onCharacter: () => void; onExit: () => void; onStage: (id: string) => void;
 }) {
   const h = heroSave(save, hero);
   const next = nextStage(h, heroic);
@@ -158,6 +174,7 @@ function RoadPage({ lang, save, hero, heroic, setHeroic, onZone, onHeroes, onCha
   return <ScrollView contentContainerStyle={styles.page}>
     <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
     <HeroBar lang={lang} save={save} hero={hero} onCharacter={onCharacter} onHeroes={onHeroes} />
+    <RenownBar lang={lang} account={account} onOpen={onHall} />
     <View style={styles.modeRow}>
       {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
         style={[styles.modeBtn, heroic === hard && styles.modeOn, hard && !canHeroic && { opacity: 0.45 }]}>
@@ -317,6 +334,14 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
           {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
         </Animated.View> : null}
       </Animated.View>
+      {finished.account ? <Animated.View entering={FadeInUp.delay(1200)} style={styles.rewardBox}>
+        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
+          <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
+        {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
+        {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
+        {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
+        {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(1700 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
+      </Animated.View> : null}
       {result.won ? <Animated.View entering={FadeInUp.delay(1500)} style={styles.rewardBox}>
         <Text style={styles.rewardLabel}>{c(lang, "loot").toUpperCase()}</Text>
         {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={ZoomIn.delay(1700 + i * 350).springify().damping(10)}><ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
@@ -412,5 +437,7 @@ export const styles = StyleSheet.create({
   rewardLabel: { color: colors.muted, fontWeight: "800", fontSize: 12, letterSpacing: 1 },
   rewardXp: { color: "#b48cff", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },
   levelBadge: { alignItems: "center", backgroundColor: "#2a1f08", borderRadius: 10, borderWidth: 1, borderColor: colors.gold, padding: 10 },
+  renownGain: { color: "#ffb46a", fontWeight: "900", fontSize: 14 },
+  renownUp: { color: "#ffcf8a", fontSize: 22, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center" },
   levelBadgeText: { color: "#ffd36a", fontSize: 24, fontWeight: "900", fontFamily: TITLE_FONT }
 });

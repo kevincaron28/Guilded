@@ -56,3 +56,19 @@ Health). Heroic: every stage again at level 62 once a hero is 60 and the Ashen N
 - Co-op dungeons (phase 4), then raid bosses (phase 5), per the owner's order.
 - Possible later: painted zone banners and boss portraits (ChatGPT or Gemini, all original), the campaign save on the
   server, per-zone sprite sheets for low-memory phones.
+
+## Account progression (Kevin, 7 December 2026: "Unlocks + Hall + Heat")
+
+`mobile/src/campaign/account.ts`, shown in the Hall (`HallPage.tsx`, the renown bar on the road). Shared by every hero,
+fed by campaign and co-op runs, win or lose. The daily crypt never reads any of it (its runs have no mods), so its board
+stays equal.
+
+- **Renown** (levels 1 to 40, 400 + 160 per level): kills, elites and the stage, more for wins and Heat. One class's
+  campaign reaches about renown 20; the whole cap takes about 350 runs.
+- **Unlocks:** seven cards start locked and open at renown 2 to 13 (`RunMods.locked`: never offered as a new card, a held
+  one still levels), Hall upgrades open from 2 to 18, Heat at 6, and titles every 5 levels.
+- **Hall:** 11 upgrades (Health, damage, experience, gold, cooldowns, crit, speed, pickup, regeneration, area, rerolls)
+  bought with embers, rank n costing n times the first. About 3,200 embers fill it (about 100 runs). Refunds are free.
+- **Heat:** six pacts (more monsters, monster Health, damage, speed, boss Health, your Health), 15 points in all. Each
+  point gives +10% renown and embers and +5% experience and gold; the best Heat per stage is kept. In co-op the leader's
+  Heat applies to the party, and each hero brings their own Hall.

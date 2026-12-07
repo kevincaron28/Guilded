@@ -18,7 +18,9 @@ import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
 import { portraitOf } from "../campaign/art";
 import { ResultOverlay, styles as cs, type Finished } from "../campaign/CampaignPage";
-import { heroSave, heroicOpen, judge, parseSave, reward, type CampaignSave, type HeroSave } from "../campaign/progress";
+import { gainXp, heroSave, heroicOpen, judge, parseSave, reward, type CampaignSave, type HeroSave } from "../campaign/progress";
+import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, seatAccountOf, writeAccount, type Account } from "../campaign/account";
+import { hw } from "../campaign/hallWords";
 import { readCampaign, writeCampaign } from "../campaign/save";
 import { DUNGEONS, MAX_PARTY, type Seat } from "./party";
 import { CoopLink, type RoomView } from "./relay";
@@ -40,6 +42,7 @@ export const dungeonOpenFor = (level: number, members: { save: { level: number }
 
 export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [link, setLink] = useState<CoopLink | null>(null);
@@ -52,6 +55,7 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
     ensureCampaignContent(); ensureCampaignVisuals();
     let live = true;
     void readCampaign().then((s) => { if (live) setSave(s); });
+    void readAccount().then((a) => { if (live) setAccount(a); });
     void AsyncStorage.getItem(NAME_KEY).then((n) => { if (live && n) setName(n); }).catch(() => {});
     void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {});
     return () => { live = false; };
@@ -62,19 +66,21 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const room = link?.room ?? null;
   useBack(!!room, () => { link?.leave(); });
 
-  if (!save) return <View style={cs.center}><ActivityIndicator color={colors.gold} /></View>;
+  if (!save || !account) return <View style={cs.center}><ActivityIndicator color={colors.gold} /></View>;
   const heroes = HEROES.filter((h) => save.heroes[h.id]);
   const hero = save.heroes[save.hero] ? save.hero : heroes[0]?.id;
 
   const connect = (): CoopLink => { if (link && link.state !== "closed") return link; const l = new CoopLink(); setLink(l); return l; };
   const myName = () => { const n = name.trim() || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
-  const create = () => { if (!hero) return; connect().create(myName(), hero, heroSave(save, hero), DUNGEONS[0]!.stage.id); };
-  const join = () => { if (!hero || code.trim().length !== 5) return; connect().join(code, myName(), hero, heroSave(save, hero)); };
-  const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, heroSave(save, id)); };
+  // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown } }) as HeroSave;
+  const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat); };
+  const join = () => { if (!hero || code.trim().length !== 5) return; connect().join(code, myName(), hero, sent(hero)); };
+  const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, sent(id)); };
 
   const start = link?.start ?? null;
   const running = !!(link && room && start && !finished);
-  const seats: Seat[] = start ? start.seats.map((s) => ({ name: s.name, hero: s.hero, save: seatSave(s.hero, s.save) })) : [];
+  const seats: Seat[] = start ? start.seats.map((s) => ({ name: s.name, hero: s.hero, save: seatSave(s.hero, s.save), account: seatAccountOf((s.save as unknown as Record<string, unknown>)["account"]) })) : [];
 
   const onFinish = (run: RunState, gaveUp: boolean) => {
     if (!link || !room || !start || !hero) return;
@@ -93,8 +99,15 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
     const r = h.level + LEVEL_REACH >= found.stage.level ? reward(save, myHero, start.dungeon, mine, result, start.heroic)
       : { xp: 0, gold: 0, items: [], levels: 0, firstClear: false, bagFull: false };
     h.stars = stars; h.heroic = heroicStars; // co-op clears never unlock campaign stages
-    void writeCampaign(save);
-    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore });
+    // the account: renown and embers; the Hall's and the party's Heat share of experience and gold
+    const heat = heatOf(start.heat ?? {});
+    const gain = grantRun(account, run, found.stage, won, heat);
+    const hb = hallBonus(account.hall);
+    const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
+    if (extraXp) { r.levels += gainXp(h, extraXp); r.xp += extraXp; }
+    if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
+    void writeCampaign(save); void writeAccount(account);
+    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain });
   };
   const backToParty = () => { setFinished(null); link?.again(); runKey.current++; };
 
@@ -124,7 +137,7 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
       <Status lang={lang} link={link} />
     </ScrollView>;
   } else {
-    body = <Lobby lang={lang} link={link!} room={room} save={save} hero={hero} onPickHero={pickHero} />;
+    body = <Lobby lang={lang} link={link!} room={room} save={save} hero={hero} onPickHero={pickHero} heat={account.heat} />;
   }
 
   return <View style={{ flex: 1 }}>
@@ -162,7 +175,7 @@ function HeroPicker({ lang, save, hero, onPick }: { lang: Lang; save: CampaignSa
   </ScrollView>;
 }
 
-function Lobby({ lang, link, room, save, hero, onPickHero }: { lang: Lang; link: CoopLink; room: RoomView; save: CampaignSave; hero: HeroId; onPickHero: (id: HeroId) => void }) {
+function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang; link: CoopLink; room: RoomView; save: CampaignSave; hero: HeroId; onPickHero: (id: HeroId) => void; heat: Record<string, number> }) {
   const host = room.seat === room.host;
   const me = room.members[room.seat];
   const members = useMemo(() => room.members.map((m) => ({ ...m, save: seatSave(m.hero, m.save) })), [room.members]);
@@ -198,15 +211,15 @@ function Lobby({ lang, link, room, save, hero, onPickHero }: { lang: Lang; link:
     <HeroPicker lang={lang} save={save} hero={hero} onPick={onPickHero} />
     <Text style={cs.section}>{cw(lang, "dungeon").toUpperCase()}</Text>
     {host ? <View style={cs.modeRow}>
-      <Pressable onPress={() => link.set(room.dungeon, false)} style={[cs.modeBtn, !room.heroic && cs.modeOn]} accessibilityRole="button"><Text style={[cs.modeText, !room.heroic && { color: colors.ink }]}>{cw(lang, "normal")}</Text></Pressable>
-      <Pressable onPress={() => everyoneHeroic && link.set(room.dungeon, true)} disabled={!everyoneHeroic} style={[cs.modeBtn, room.heroic && cs.modeOn, !everyoneHeroic && { opacity: 0.4 }]} accessibilityRole="button">
+      <Pressable onPress={() => link.set(room.dungeon, false, heat)} style={[cs.modeBtn, !room.heroic && cs.modeOn]} accessibilityRole="button"><Text style={[cs.modeText, !room.heroic && { color: colors.ink }]}>{cw(lang, "normal")}</Text></Pressable>
+      <Pressable onPress={() => everyoneHeroic && link.set(room.dungeon, true, heat)} disabled={!everyoneHeroic} style={[cs.modeBtn, room.heroic && cs.modeOn, !everyoneHeroic && { opacity: 0.4 }]} accessibilityRole="button">
         <Text style={[cs.modeText, room.heroic && { color: colors.ink }]}>{cw(lang, "heroic")}</Text>
       </Pressable>
     </View> : null}
     {host && !everyoneHeroic ? <Text style={cs.small}>{cw(lang, "heroicNeeds")}</Text> : null}
     {DUNGEONS.map(({ zone, stage }) => {
       const ok = open(stage.level), on = room.dungeon === stage.id;
-      return <Pressable key={stage.id} onPress={() => host && ok && link.set(stage.id, room.heroic)} disabled={!host || !ok} accessibilityRole="button"
+      return <Pressable key={stage.id} onPress={() => host && ok && link.set(stage.id, room.heroic, heat)} disabled={!host || !ok} accessibilityRole="button"
         style={[cs.stage, { marginTop: 8 }, on && { borderColor: colors.gold, backgroundColor: "#2a1f08" }, !ok && { opacity: 0.4 }]}>
         <Image source={portraitOf(stage.boss ?? "")} style={cs.stageBoss} />
         <View style={{ flex: 1 }}>
@@ -218,6 +231,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero }: { lang: Lang; link:
       </Pressable>;
     })}
     <Text style={[cs.small, { marginTop: 10 }]}>{cw(lang, "scaled")}</Text>
+    {heatOf(room.heat ?? {}) ? <Text style={st.heat}>🔥 {hw(lang, "heatTag", { n: heatOf(room.heat ?? {}) })}{host ? ` · ${cw(lang, "heatFromHall")}` : ""}</Text> : null}
     {host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
       <Text style={cs.startText}>{othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
     </Pressable> : <>
@@ -244,5 +258,6 @@ const st = StyleSheet.create({
   member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 8, marginTop: 6 },
   memberName: { fontWeight: "800", fontSize: 15 },
   readyMark: { fontWeight: "800", fontSize: 12 },
+  heat: { color: "#ff9a6a", fontWeight: "800", marginTop: 6 },
   check: { color: colors.gold, fontSize: 22, fontWeight: "900" }
 });

@@ -28,7 +28,7 @@ export class CoopSession extends Session {
 
   constructor(link: CoopLink, seats: Seat[], me: number) {
     const start = link.start!;
-    const party = partyRun(start.dungeon, seats, start.seed, start.heroic);
+    const party = partyRun(start.dungeon, seats, start.seed, start.heroic, start.heat ?? {});
     super({ mode: "coop", seed: start.seed, day: null, hero: seats[me]!.hero, run: viewAs(party, me) });
     this.party = party; this.me = me; this.link = link;
     this.refreshPartners();

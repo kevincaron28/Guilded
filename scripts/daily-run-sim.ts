@@ -1,4 +1,4 @@
-// Daily Dungeon Run balance report, engine version 2 (docs/plans/DAILY_DUNGEON_RUN.md section 5b). Plays many days with scripted
+// Daily Dungeon Run balance report (docs/plans/DAILY_DUNGEON_RUN.md sections 5b and 5c). Plays many days with scripted
 // players and reports survival time, boss kills and score per hero, and the time the bot needs to replay a run's log.
 // - still:  never moves, takes the first card;
 // - runner: runs from the nearest monster, takes the first card;
@@ -6,7 +6,7 @@
 // - greedy: the kiter, choosing cards well (its weapons first, then their paired passives).
 // Usage: npm run daily-run:sim [-- --days 300]
 import {
-  ARENA, END_AT, HEROES, SUB, WEAPONS, choose, createRun, dailySeed, dirOf, encodeLog, decodeLog, replay, scoreOf, secondsOf, step,
+  ARENA, END_AT, ENGINE_VERSION, HEROES, SUB, WEAPONS, choose, createRun, dailySeed, dirOf, encodeLog, decodeLog, replay, scoreOf, secondsOf, step,
   type HeroId, type Offer, type RunState
 } from "../src/services/daily-run-engine.js";
 
@@ -43,7 +43,8 @@ function kiter(run: RunState): number {
     fx += (dx / d) * weight * (reach / d); fy += (dy / d) * weight * (reach / d);
     if (d < 90 * SUB) close = true;
   };
-  const reach = run.hero === "warrior" ? 140 : 220; // the warrior stays within Cleave's reach
+  // close-range heroes (Cleave, the Lantern, the Frost Orbit) stay within their weapon's reach
+  const reach = ["cleave", "lantern", "frost_orbit"].includes(run.weapons[0]!.id) ? 140 : 220;
   for (const m of run.monsters) push(m.x, m.y, m.boss ? 6 : m.elite ? 3 : 1, (m.boss ? 320 : reach) * SUB);
   for (const h of run.hazards) push(h.x, h.y, h.slow ? 2 : 3, h.r + 120 * SUB);
   const cx = ARENA / 2 - run.x, cy = ARENA / 2 - run.y, cd = Math.sqrt(cx * cx + cy * cy) + 1;
@@ -92,9 +93,15 @@ const PLAYERS: Player[] = [
 ];
 
 const TRACE = process.argv.includes("--trace");
+/** --pace: when each card screen comes (seconds into the run), per player, to check the upgrade cadence (section 5c). */
+const PACE = process.argv.includes("--pace");
+const paceTicks = new Map<string, number[][]>();
 function play(seed: number, hero: HeroId, player: Player): RunState {
   const run = createRun(seed, hero);
+  const cards: number[] = [];
+  if (PACE) { const list = paceTicks.get(player.name) ?? []; list.push(cards); paceTicks.set(player.name, list); }
   while (run.phase !== "done") {
+    if (PACE && run.phase === "levelup") cards.push(run.tick / 30);
     if (TRACE && run.phase === "play" && run.tick % 450 === 0) console.log(`${player.name} ${hero} ${clock(run.tick / 30)} hp ${run.hp}/${run.maxHp} lvl ${run.level} kills ${run.kills} alive ${run.monsters.length} shards ${run.shards.length} weapons ${run.weapons.map((w) => w.id + w.level).join(" ")} passives ${run.passives.map((p) => p.id + p.level).join(" ")}`);
     if (run.phase === "levelup") choose(run, player.pick(run));
     else step(run, player.stick(run));
@@ -136,7 +143,7 @@ for (let d = 0; d < DAYS; d++) {
   }
 }
 
-console.log(`Daily Dungeon Run v2, ${DAYS} days, every hero, every player (run ends at ${clock(END_AT / 30)})\n`);
+console.log(`Daily Dungeon Run engine ${ENGINE_VERSION}, ${DAYS} days, every hero, every player (run ends at ${clock(END_AT / 30)})\n`);
 console.log("player  hero     median time  died before 2:30  2:30-4:00  boss down  alive at end  avg score  avg level  avg kills  top killers");
 for (const [key, t] of results) {
   const early = t.seconds.filter((s) => s < 150).length, mid = t.seconds.filter((s) => s >= 150 && s < 240).length;
@@ -146,4 +153,16 @@ for (const [key, t] of results) {
 if (replayMs.length) {
   console.log(`\nreplay of a full log: median ${median(replayMs).toFixed(1)} ms, worst ${Math.max(...replayMs).toFixed(1)} ms over ${replayMs.length} runs`);
   console.log(`log size: median ${median(logBytes)} bytes, largest ${Math.max(...logBytes)} bytes`);
+}
+if (PACE) {
+  console.log("\nCard screens (level-ups) by minute, average per run, and the median gap between two screens:");
+  for (const [name, runs] of paceTicks) {
+    const perMinute = [0, 0, 0, 0, 0, 0];
+    const gaps: number[] = [];
+    for (const list of runs) {
+      list.forEach((s, i) => { perMinute[Math.min(5, Math.floor(s / 60))]!++; if (i) gaps.push(s - list[i - 1]!); });
+    }
+    const firstFive = runs.map((list) => list.filter((s) => s < 60).length);
+    console.log(`${name.padEnd(7)} per minute ${perMinute.map((n) => (n / runs.length).toFixed(1)).join(" / ")}  total ${(runs.reduce((a, l) => a + l.length, 0) / runs.length).toFixed(1)}  median gap ${median(gaps).toFixed(1)} s  first card at ${median(runs.map((l) => l[0] ?? 0)).toFixed(1)} s  cards in minute 1 ${median(firstFive)}`);
+  }
 }

@@ -12,7 +12,11 @@ export const ICONS: Record<string, number> = {
 };
 export const PORTRAITS: Record<string, number> = {
   warrior: require("../../assets/play/portraits/warrior.png"), mage: require("../../assets/play/portraits/mage.png"),
-  rogue: require("../../assets/play/portraits/rogue.png"), ember_abbot: require("../../assets/play/portraits/ember_abbot.png"),
+  rogue: require("../../assets/play/portraits/rogue.png"),
+  paladin: require("../../assets/play/portraits/paladin.png"), hunter: require("../../assets/play/portraits/hunter.png"),
+  priest: require("../../assets/play/portraits/priest.png"), shaman: require("../../assets/play/portraits/shaman.png"),
+  warlock: require("../../assets/play/portraits/warlock.png"), druid: require("../../assets/play/portraits/druid.png"),
+  ogre_brute: require("../../assets/play/portraits/ogre_brute.png"), mire_hag: require("../../assets/play/portraits/mire_hag.png"), ember_abbot: require("../../assets/play/portraits/ember_abbot.png"),
   mother_ysolde: require("../../assets/play/portraits/mother_ysolde.png"), drowned_warden: require("../../assets/play/portraits/drowned_warden.png"),
   old_grimjaw: require("../../assets/play/portraits/old_grimjaw.png"), countess_vael: require("../../assets/play/portraits/countess_vael.png")
 };

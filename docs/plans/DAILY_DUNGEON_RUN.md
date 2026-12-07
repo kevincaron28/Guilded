@@ -33,7 +33,7 @@ the same crypt, the same waves and the same upgrade offers each day. The first r
   - the **map** stream: which of the arenas, pillar and grave positions, torch light;
   - the **wave** stream: the spawn schedule (second, monster kind, count, which edge gate), drawn before the run starts;
   - the **offer** stream: the level-up offers, drawn per level from `(seed, level)`; cards you cannot take (an item at its top
-    level, or a seventh weapon) are skipped in a fixed order.
+    level, or a fifth weapon) are skipped in a fixed order. Engine 3: about one card in five is **rare** and brings two levels.
 - **Arena.** 1,600 × 1,600 units (about 4 × 3 phone screens), closed by walls, with pillars and graves to steer around. The camera
   follows the hero.
 - **Heroes:**
@@ -47,11 +47,15 @@ the same crypt, the same waves and the same upgrade offers each day. The first r
 - **Waves.** Every 30 seconds a new wave mix starts, and a short swarm event comes every minute (a ring of bats, a row of
   skeletons). At most 180 monsters are alive at once; a spawn beyond that is skipped. Monsters touch for damage with a half-second
   cooldown per monster.
-- **Experience.** Shards come in three sizes. More than 120 shards on the ground merge into the oldest one. Each level needs a
-  little more than the one before: level 2 needs 5, then +6 per level, so levels 15 to 20 come near the boss.
+- **Experience (engine 3).** Shards come in three sizes. More than 120 shards on the ground merge into the oldest one. Level 2
+  needs 2 (the first card about 15 s in), then level n needs n² + 7n − 6 (12, 24, 38, 54, 72, ...), so a good run reaches level
+  11 to 12 near the boss with about 11 card screens (section 5c). Engine 2 had level 2 at 5, then +6 a level: 18 screens.
 - **Level-up.** The game pauses and shows 3 cards. You get one reroll per run. With every weapon and passive slot full at its top
-  level, a level-up heals 20 Health instead.
-- **Slots.** Up to 6 weapons and 6 passives. Weapons have 5 levels, passives 5.
+  level, a level-up heals 20 Health instead. About one card in five is rare (+2 levels, or a new item at level 2).
+- **Elite chests (engine 3).** An elite's chest raises two different things you hold by a level each, with no card screen, and
+  heals 30.
+- **Slots.** Up to 4 weapons and 4 relics (engine 2: 6 and 6). Weapons have 5 levels, relics 5. Relic levels are bigger in engine 3:
+  Whetstone +15% damage, Hourglass -10% cooldown, Swift Boots +10% speed, Grave Dust +15% area, Lucky Coin +4%.
 - **Boss.** At 4:00 the boss enters from the north gate and the small waves thin out. From 5:00 the boss is enraged (+10% damage
   every 15 s). The run ends at 6:00 at the latest.
 - **End.** The hero dies, the boss dies, or 6:00 passes (counted as a survival, not a victory).
@@ -168,6 +172,101 @@ Changes the sim asked for, against the first version of this design:
 - Hero Health 140 / 100 / 115; elite chests also heal 30; bosses have 2,400 to 2,800 Health; monsters gain 12% Health a minute.
 - Swarm density: 1 to 3 monsters every 2 seconds in the first 2 minutes, up to about 9 by 5:30, a quarter of that once the boss
   is in. Pickup range 100 units (+25% a Lodestone level).
+
+## 5c. Pacing, engine version 3 (owner feedback and sim of 6 December 2026)
+
+**Owner feedback (6 December 2026):** "the leveling up seems too fast, I spend more time looking at upgrades than playing."
+The engine 2 sim agreed: a good run (greedy bot) saw **17.6 card screens** in about 4:30, one every **11 s**, five a minute in
+minute 3. At 3 to 5 s a person spends on a screen, that is a quarter of the run on cards.
+
+**What similar games do** (design reading, not copied: we take pacing ideas, never names, art or numbers verbatim):
+
+| Game | Run | Level-ups | What stands out |
+|---|---|---|---|
+| Vampire Survivors | 30 min | Fast at first, then a growing curve; dozens a run | Weapon evolutions (a maxed weapon plus its paired passive), treasure chests that grant upgrades with a slot-machine reveal and no choice |
+| Brotato | 20 waves of 20-90 s | Level-ups are banked and chosen at the end of the wave, never mid-fight; quadratic curve ((level + 3)², [wiki](https://brotato.wiki.spellsandguns.com/Experience)) | Combat is never interrupted; the shop between waves is where all decisions happen |
+| 20 Minutes Till Dawn | 20 min | Roughly one a minute | Few, strong upgrades in branching trees; each pick changes how you play |
+| Halls of Torment | 30 min | Steady, then slower | Ability upgrades with rarity tiers; gear found in the run |
+
+Common lessons: the first upgrade comes almost at once (a hook in the first 15 s); after that the gap between screens grows to
+20-60 s; each pick is big enough to feel; chests give upgrades without a choice screen; a rarer, stronger card now and then is a
+small jackpot. A 5-minute phone run should therefore have about 10 screens, not 18.
+
+**Engine 3 changes (all in `daily-run-engine.ts`, both copies, `ENGINE_VERSION = 3`):**
+- the curve above: first card at 2 XP, then n² + 7n − 6;
+- rare cards: one in five, +2 levels (drawn from the offer stream after the shuffle, so offers still depend only on seed, level,
+  reroll and what you hold);
+- elite chests raise two things;
+- 4 weapon and 4 relic slots, so offers land on what you hold more often and builds reach their awakening;
+- relic levels about 1.5 times stronger (each pick matters more).
+
+**Phone (renderer only, the bot's rules unchanged):** each upgrade card shows its numbers (Damage 21 → 24, Every 0.7s → 0.67s,
++15% → +30% damage) instead of a sentence to read; a rare card has a violet frame and a "Rare +2" badge and plays the chest sound;
+pips show what you have and what the card adds; the card screen shows your build (weapons and relics with their level); cards
+ignore taps for 350 ms so a thumb still steering cannot pick by accident; a chest shows what it raised under the timer; the
+experience bar eases, has a bright tip and shimmers when the next card is close.
+
+**Sim** (`npm run daily-run:sim -- --days 300 --pace`), engine 3:
+
+| Player | Hero | Median time | Died before 2:30 | Boss down | Avg level | Card screens (engine 2 → 3) | Gap between screens |
+|---|---|---|---|---|---|---|---|
+| kiter | Warrior / Mage / Rogue | 4:38 / 3:07 / 4:16 | 1% / 20% / 7% | 25% / 28% / 32% | 11.8 / 9.1 / 10.9 | 16.2 → 9.6 | 11.8 s → 21.1 s |
+| greedy | Warrior / Mage / Rogue | 4:36 / 4:22 / 4:30 | 2% / 9% / 3% | 44% / 59% / 46% | 12.0 / 10.8 / 11.5 | 17.6 → 10.4 | 11.2 s → 20.5 s |
+
+- Screens per minute for a good run: 2.4 / 2.3 / 2.7 / 2.1 / 0.8 (engine 2: 2.5 / 3.8 / 4.9 / 4.2 / 1.9). The first card still comes
+  at about 16 s (engine 2: 24 s).
+- A good player still beats the boss on about half the days (44-59%, engine 2: 48-67%). The kiter, who takes the first card
+  without reading, falls a little more (25-32%, engine 2: 31-40%): choosing well matters more now, which is the point.
+- Replay: median 30 ms, worst 112 ms over 180 runs (under the 150 ms target). Log size: median 4.5 KB, largest 9.4 KB.
+
+**Release order.** The bot serves one engine version. Ship the phone build with engine 3 first; when Google Play has approved it
+(and the members have it), deploy the bot at the start of a Dungeon day (10:00 UTC), after the usual backup. Until then the new app
+sees engine 2 on the bot and offers practice; after it, the 0.10.0 app shows "Update the app to play today's run".
+
+## 5d. WoW feel, all original (owner decision, 6 December 2026)
+
+Kevin: "there is no recognisable thing from wow forever". He chose "WoW feel, all original (safe)": the game
+borrows the habits of an MMO, never Blizzard's names, art, music or logos. Real dungeon, boss, zone or race names
+and Horde/Alliance need his yes first. Everything ships with engine 3 (unreleased, PR #1492).
+
+**Nine classes with roles.** `HEROES` in the engine. `sig` is extra % damage with the class's own starting
+weapon, `regen` is Health per minute.
+
+| Class | Role | Health | Speed | Starts with | Armour | Haste | Crit | Regen | Sig |
+|---|---|---|---|---|---|---|---|---|---|
+| Warrior | tank | 140 | 100 | cleave | 2 | 0 | 0 | 0 | 0 |
+| Paladin | tank | 140 | 96 | lantern | 1 | 0 | 0 | 6 | 400 |
+| Hunter | damage | 130 | 110 | bone spear + caltrops | 1 | 35 | 5 | 0 | 150 |
+| Rogue | damage | 115 | 115 | knives | 0 | 0 | 10 | 0 | 0 |
+| Priest | healer | 110 | 102 | frost orbit | 0 | 5 | 0 | 12 | 300 |
+| Shaman | healer | 115 | 102 | chain spark | 1 | 0 | 0 | 6 | 120 |
+| Mage | damage | 100 | 105 | ember bolt | 0 | 10 | 0 | 0 | 0 |
+| Warlock | damage | 135 | 100 | caltrops | 0 | 20 | 0 | 10 | 360 |
+| Druid | healer | 120 | 108 | frost orbit | 1 | 0 | 0 | 8 | 260 |
+
+Sim, 300 days, every class (`npm run daily-run:sim -- --days 300 --pace`), average score by player model:
+greedy 6,173 (hunter) to 7,452 (mage), kiter 5,025 (mage) to 6,394 (priest). No class is more than ~20% from
+another for a skilled player. Pacing held: greedy 10.3 card screens a run, median gap 20.4 s, first card at
+21.8 s. Replay of a full log: median 32.5 ms, worst 119 ms; largest log 9.9 KB.
+
+**Play as your character.** The Play tab reads the member's linked characters (`/api/v1/me/characters`), maps
+the class name in English, French, German or Spanish (`mobile/src/play/heroes.ts`) and offers them as "Play as"
+chips, main first. Otherwise a 3x3 class grid with portraits, class colors and role marks.
+
+**MMO screen.** Player unit frame (class ring, portrait, level, Health numbers), target frame (nearest elite in
+gold, the boss in red with a skull), action bar with the weapons' cooldowns and an orange glow when awakened,
+loot quality colors on cards (green new, blue upgrade, purple rare, orange awakening), score shown as gold
+("75g 30s", 1 point = 1 silver), an easing XP bar.
+
+**Dungeon habits.** Raid-warning banners when an elite arrives ("Mire Hag approaches!", horn), at enrage and when
+the boss comes; original boss yells in red italics at arrival, half Health, enrage and death
+(`mobile/src/play/hud.ts`, English and French); loot beams on elite and boss kills.
+
+**Guildmates' ghosts.** The daily answer carries `ghosts`: up to 3 of today's best finished runs of the same
+engine version, not the member's own (name, class, log, score). The phone replays each log alongside the
+player's run (`mobile/src/play/ghosts.ts`, catches up at most 8 steps a frame), drawn translucent with a class
+halo and shown as party frames. Logs are deterministic, so a ghost moves exactly as the real run did. Added to
+`docs/PRIVACY.md`.
 
 ## 6. The bot's role
 

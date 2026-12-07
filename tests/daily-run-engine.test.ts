@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   BOSSES, ENGINE_VERSION, END_AT, HEROES, MAX_SLOTS, MONSTERS, PASSIVES, WEAPONS, choose, createRun, dailySeed, dayKey, decodeLog, encodeLog,
-  isqrt, nextDayAt, offersFor, previousDay, replay, reroll, scoreOf, sprites, step, type HeroId, type RunState
+  isqrt, nextDayAt, offersFor, xpFor, previousDay, replay, reroll, scoreOf, sprites, step, type HeroId, type RunState
 } from "../src/services/daily-run-engine.js";
 
 const source = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
@@ -19,7 +19,7 @@ function play(seed: number, hero: HeroId, until = END_AT, turn = 30, pick = (run
 }
 const idx = (n: number, turn: number) => (n - (n % turn)) / turn * 5;
 
-describe("Daily Dungeon Run engine v2", () => {
+describe("Daily Dungeon Run engine v3", () => {
   it("is copied byte for byte into the phone app", () => {
     expect(source("mobile/src/play/engine.ts")).toBe(source("src/services/daily-run-engine.ts"));
   });
@@ -86,13 +86,75 @@ describe("Daily Dungeon Run engine v2", () => {
     expect(compared).toBeGreaterThan(2);
   });
 
-  it("never offers more than six weapons or a level past five", () => {
+  it("never offers more than four weapons or a level past five", () => {
     const run = createRun(dailySeed("2026-12-09"), "warrior");
     for (const w of WEAPONS.slice(1, MAX_SLOTS)) run.weapons.push({ id: w.id, level: 5, cd: 0, awake: false });
     run.weapons[0]!.level = 5;
     for (let level = 2; level < 40; level++) {
       for (const offer of offersFor(run, level, 0)) expect(offer.kind).toBe("passive");
     }
+  });
+
+  it("paces level-ups: a quick first card, then fewer and bigger ones (engine 3)", () => {
+    expect([1, 2, 3, 4, 5, 6, 10].map(xpFor)).toEqual([2, 12, 24, 38, 54, 72, 164]);
+    let total = 0;
+    for (let level = 1; level <= 11; level++) total += xpFor(level);
+    expect(total).toBe(902); // level 12 at about 900 experience: a good run's 4 minutes (section 5c)
+  });
+
+  it("makes about one card in five rare: a level skipped, never past five", () => {
+    const run = createRun(dailySeed("2026-12-09"), "rogue");
+    run.weapons[0]!.level = 4;
+    let rare = 0, cards = 0;
+    for (let level = 2; level < 400; level++) {
+      for (const offer of offersFor(run, level, 0)) {
+        cards++;
+        expect(offer.level).toBeLessThanOrEqual(5);
+        if (offer.rare) {
+          rare++;
+          const owned = offer.kind === "weapon" ? run.weapons.find((w) => w.id === offer.id)?.level ?? 0 : 0;
+          expect(offer.level).toBe(owned + 2);
+        }
+      }
+    }
+    expect(rare / cards).toBeGreaterThan(0.12);
+    expect(rare / cards).toBeLessThan(0.25);
+    expect(offersFor(run, 7, 0)).toEqual(offersFor(run, 7, 0));
+  });
+
+  it("grants a rare card's two levels, Heart Charm's Health included", () => {
+    const run = createRun(dailySeed("2026-12-09"), "mage");
+    run.phase = "levelup";
+    run.offers = [{ kind: "passive", id: "heart_charm", level: 2, rare: true }];
+    choose(run, 0);
+    expect(run.passives).toEqual([{ id: "heart_charm", level: 2 }]);
+    expect(run.maxHp).toBe(140);
+  });
+
+  it("raises two things with an elite's chest, without a card screen", () => {
+    const run = createRun(dailySeed("2026-12-10"), "warrior");
+    run.passives.push({ id: "iron_skin", level: 1 });
+    run.weapons[0]!.cd = 0;
+    // an Ogre Brute with 1 Health right in front of the Cleave
+    const ogre = MONSTERS.findIndex((m) => m.id === "ogre_brute");
+    run.monsters.push({ id: 999, k: ogre, x: run.x + 40 * 16, y: run.y, vx: 0, vy: 0, hp: 1, maxHp: 500, dmg: 15, spd: 0, r: 28 * 16,
+      touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: 1e9, elite: true, boss: false, dead: false, act: 0, actAt: 0, tx: 0, ty: 0 });
+    step(run, 0);
+    expect(run.elites).toBe(1);
+    expect(run.weapons[0]!.level + run.passives[0]!.level).toBe(4);
+    expect(run.phase).toBe("play");
+  });
+
+  it("has nine classes that each round-trip through the log and replay (engine 3)", () => {
+    expect(HEROES.map((h) => h.id)).toEqual(["warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid"]);
+    const seed = dailySeed("2026-12-14");
+    for (const hero of HEROES) {
+      const run = play(seed, hero.id, 40 * 30);
+      const log = decodeLog(encodeLog(run.log))!;
+      expect(log.hero).toBe(hero.id);
+      expect(replay(seed, log)).toEqual(run);
+    }
+    expect(createRun(seed, "hunter").weapons.map((w) => w.id)).toEqual(["bone_spear", "caltrops"]);
   });
 
   it("awakens a weapon at level five with its paired passive", () => {
@@ -128,12 +190,12 @@ describe("Daily Dungeon Run engine v2", () => {
     expect(replay(seed, { ...log, moves: [...log.moves, 0, END_AT] })).toBeNull(); // past 6:00
     expect(replay(seed, { ...log, rerolls: [0, 1] })).toBeNull();
     expect(decodeLog("1.w.A1..")).toBeNull();
-    expect(decodeLog("2.x.A1..")).toBeNull();
-    expect(decodeLog("2.w.A0..")).toBeNull();
-    expect(decodeLog("2.w.Z1..")).toBeNull();
+    expect(decodeLog("3.x.A1..")).toBeNull();
+    expect(decodeLog("3.w.A0..")).toBeNull();
+    expect(decodeLog("3.w.Z1..")).toBeNull();
     expect(decodeLog(42)).toBeNull();
-    expect(decodeLog("2.w." + "B1".repeat(40_000) + "..")).toBeNull(); // over 64 KB
-    expect(decodeLog("2.r.A5B1z.012.1")).toEqual({ hero: "rogue", moves: [0, 5, 1, 71], picks: [0, 1, 2], rerolls: [1] });
+    expect(decodeLog("3.w." + "B1".repeat(40_000) + "..")).toBeNull(); // over 64 KB
+    expect(decodeLog("3.r.A5B1z.012.1")).toEqual({ hero: "rogue", moves: [0, 5, 1, 71], picks: [0, 1, 2], rerolls: [1] });
   });
 
   it("ends a run that stands still early, and scores time, kills, elites and the boss", () => {
@@ -148,9 +210,9 @@ describe("Daily Dungeon Run engine v2", () => {
   });
 
   it("keeps a known run stable (raise ENGINE_VERSION when this has to change)", () => {
-    expect(ENGINE_VERSION).toBe(2);
+    expect(ENGINE_VERSION).toBe(3);
     const run = play(dailySeed("2026-12-07"), "warrior", 120 * 30);
-    expect({ tick: run.tick, level: run.level, kills: run.kills, hp: run.hp, score: scoreOf(run) }).toEqual({ tick: 3600, level: 9, kills: 141, hp: 124, score: 1905 });
+    expect({ tick: run.tick, level: run.level, kills: run.kills, hp: run.hp, score: scoreOf(run) }).toEqual({ tick: 3600, level: 7, kills: 140, hp: 98, score: 1900 });
   });
 
   it("replays a full run quickly", () => {

@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
-import { ENGINE_VERSION, dailySeed, decodeLog, replay, STICK_DIRECTIONS } from "./engine";
+import { ENGINE_VERSION, HEROES, choose, createRun, dailySeed, decodeLog, encodeLog, replay, step, STICK_DIRECTIONS } from "./engine";
+import { ghostsFor } from "./ghosts";
+import { heroOfClass, playableCharacters } from "./heroes";
+import { asGold, cooldownLeft, targetOf, yell } from "./hud";
 import { doorState, parseDaily } from "./daily";
+import { cardChanges, heldOf, raised } from "./cards";
 import { snapshot, eventsOf } from "./events";
 import { parseSavedRun } from "./save";
 import { CHECKPOINT_STEPS, STEP_MS, Session } from "./session";
@@ -104,7 +108,7 @@ describe("the daily door", () => {
     const longer = session.log;
     expect(replay(dailySeed("2026-12-06"), decodeLog(longer)!)).not.toBeNull();
     // the phone's copy is ahead of the bot's checkpoint: the phone's copy wins
-    const server = { ...mine, finished: false, hero: "warrior", log: "2.w.." };
+    const server = { ...mine, finished: false, hero: "warrior", log: "3.w.." };
     expect(doorState(parseDaily(body({ me: server })), { day: "2026-12-06", log: longer, hero: "warrior" })).toEqual({ kind: "resume", day: "2026-12-06", log: longer, hero: "warrior" });
     // another day's local copy is ignored
     expect(doorState(parseDaily(body()), { day: "2026-12-05", log: longer, hero: "warrior" })).toEqual({ kind: "start" });
@@ -113,10 +117,72 @@ describe("the daily door", () => {
 
 describe("the saved run", () => {
   it("keeps a well-formed copy and drops anything else", () => {
-    const row = { mode: "daily", guild: "1", day: "2026-12-06", seed: 5, hero: "mage", log: "2.m..", savedAt: 1 };
+    const row = { mode: "daily", guild: "1", day: "2026-12-06", seed: 5, hero: "mage", log: "3.m..", savedAt: 1 };
     expect(parseSavedRun(JSON.stringify(row))).toEqual(row);
     expect(parseSavedRun(JSON.stringify({ ...row, mode: "ranked" }))).toBeNull();
     expect(parseSavedRun("{not json")).toBeNull();
     expect(parseSavedRun(null)).toBeNull();
+  });
+});
+
+describe("level-up cards (engine 3)", () => {
+  const held = { weapons: [{ id: "ember_bolt", level: 2 }], passives: [{ id: "whetstone", level: 1 }] };
+  it("shows what a weapon card changes in numbers, and a relic's total", () => {
+    expect(cardChanges({ kind: "weapon", id: "ember_bolt", level: 3 }, held, "en")).toEqual(["Damage 21 → 24", "Every 0.7s → 0.67s", "Pierce 0 → 1"]);
+    expect(cardChanges({ kind: "weapon", id: "ember_bolt", level: 4, rare: true }, held, "fr")[0]).toBe("Dégâts 21 → 28");
+    expect(cardChanges({ kind: "weapon", id: "cleave", level: 1 }, held, "en")).toEqual([]);
+    expect(cardChanges({ kind: "passive", id: "whetstone", level: 2 }, held, "en")).toEqual(["+15% → +30% damage"]);
+    expect(cardChanges({ kind: "passive", id: "hourglass", level: 2, rare: true }, held, "fr")).toEqual(["-20 % de recharge"]);
+  });
+  it("lists what an elite's chest raised", () => {
+    const before = heldOf({ weapons: [{ id: "cleave", level: 2 }], passives: [{ id: "iron_skin", level: 1 }] });
+    expect(raised(before, { weapons: [{ id: "cleave", level: 3 }], passives: [{ id: "iron_skin", level: 2 }] })).toEqual([{ id: "cleave", level: 3 }, { id: "iron_skin", level: 2 }]);
+  });
+});
+
+describe("guildmates' ghosts and classes (engine 3)", () => {
+  it("replays a guildmate's log step by step to the same run the bot scores", () => {
+    const seed = dailySeed("2026-12-08");
+    const run = createRun(seed, "hunter");
+    while (run.phase !== "done" && run.tick < 90 * 30) { if (run.phase === "levelup") choose(run, run.level % run.offers.length); else step(run, 1 + ((run.tick >> 5) & 15)); }
+    const log = encodeLog(run.log);
+    const [ghost] = ghostsFor(seed, [{ name: "Holyroller", hero: "hunter", log }]);
+    for (let tick = 0; tick <= run.tick + 30; tick += 7) ghost!.catchUp(tick);
+    expect(ghost!.run.tick).toBe(run.tick);
+    expect(ghost!.run.hp).toBe(replay(seed, decodeLog(log)!)!.hp);
+    expect(ghostsFor(seed, [{ name: "x", hero: "mage", log: "nonsense" }])).toEqual([]);
+  });
+
+  it("plays a member's own character as its class, in four languages", () => {
+    expect(heroOfClass("Démoniste")).toBe("warlock");
+    expect(heroOfClass("Paladin")).toBe("paladin");
+    expect(heroOfClass("Jäger")).toBe("hunter");
+    expect(heroOfClass("Death Knight")).toBeNull();
+    const list = playableCharacters([
+      { id: "1", name: "Alt", level: 20, className: "Mage", isMain: false },
+      { id: "2", name: "Lebowski", level: 60, className: "Warrior", isMain: true },
+      { id: "3", name: "Odd", level: 60, className: "Monk", isMain: false }
+    ]);
+    expect(list.map((c) => [c.name, c.hero])).toEqual([["Lebowski", "warrior"], ["Alt", "mage"]]);
+    expect(HEROES).toHaveLength(9);
+    expect(new Set(HEROES.map((h) => h.color)).size).toBe(9);
+  });
+
+  it("reads the bot's ghosts defensively", () => {
+    const seed = dailySeed("2026-12-06");
+    const run = createRun(seed, "mage");
+    for (let i = 0; i < 30; i++) step(run, 1);
+    const good = { name: "Ghosty", hero: "mage", log: encodeLog(run.log) };
+    const view = parseDaily({ day: "2026-12-06", seed, engineVersion: ENGINE_VERSION, ghosts: [good, { name: "Bad", hero: "rogue", log: good.log }, { hero: "mage" }] });
+    expect(view!.ghosts).toEqual([good]);
+    expect(parseDaily({ day: "2026-12-06", seed })!.ghosts).toEqual([]);
+  });
+
+  it("shows a boss frame, an elite frame, cooldowns and loot", () => {
+    const run = createRun(dailySeed("2026-12-06"), "warrior");
+    expect(targetOf(run, "en")).toBeNull();
+    expect(cooldownLeft(run, 0)).toBeGreaterThan(0);
+    expect(asGold(7530)).toBe("75g 30s");
+    expect(yell(run.boss, "arrive", "fr").length).toBeGreaterThan(5);
   });
 });

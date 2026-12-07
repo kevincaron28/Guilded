@@ -9,7 +9,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { BOSSES, ENGINE_VERSION, PASSIVES, WEAPONS, scoreOf, secondsOf, type HeroId, type Offer } from "./engine";
+import { BOSSES, ENGINE_VERSION, HEROES, MONSTERS, PASSIVES, WEAPONS, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
 import { Fx, FrameWatch } from "./fx";
 import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
@@ -19,7 +19,10 @@ import { readSoundOn, writeSavedRun, writeSoundOn, clearSavedRun } from "./save"
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
 import { clock, w } from "./words";
-import { ICONS } from "./art";
+import { ICONS, PORTRAITS } from "./art";
+import { cooldownLeft, targetOf, yell, type Target } from "./hud";
+import { QUALITY } from "./heroes";
+import { cardChanges, heldOf, raised } from "./cards";
 import { TITLE_FONT } from "./font";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -32,10 +35,32 @@ const WALLS: Record<string, number> = { crypt: require("../../assets/play/wall-c
 /** Send a checkpoint or the end to the bot; resolves with the bot's answer, or null when it could not be reached. */
 export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
 
+/** What the screen's frames and bars show, refreshed ten times a second from the run. */
+interface Hud {
+  party: { name: string; hero: HeroId; hp: number; maxHp: number; alive: boolean }[];
+  seconds: number; kills: number; level: number; hp: number; maxHp: number; target: Target | null;
+  bar: { id: string; level: number; awake: boolean; cd: number }[];
+}
+function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = []): Hud {
+  return {
+    party: ghosts.map((g) => ({ name: g.name, hero: g.hero, hp: g.run.hp, maxHp: g.run.maxHp, alive: g.alive })),
+    seconds: secondsOf(run), kills: run.kills, level: run.level, hp: run.hp, maxHp: run.maxHp, target: targetOf(run, lang),
+    bar: run.weapons.map((x, i) => ({ id: x.id, level: x.level, awake: x.awake, cd: Math.round(cooldownLeft(run, i) * 20) / 20 }))
+  };
+}
+const sameHud = (a: Hud, b: Hud) => a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive) && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
+  && a.target?.key === b.target?.key && Math.round((a.target?.pct ?? 0) * 100) === Math.round((b.target?.pct ?? 0) * 100)
+  && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake);
+
+/** Cards ignore taps this long after they appear. */
+const CARD_GUARD_MS = 350;
+
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
-export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest }: {
+export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName }: {
   lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; onScore: (score: number) => void; practiceBest: number;
+  /** The member's own character, when they play as one: shown on the unit frame. */
+  playerName?: string | null;
 }) {
   const insets = useSafeAreaInsets();
   const session = useMemo(() => new Session(init), [init]);
@@ -53,9 +78,17 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const uiRef = useRef<Ui>("countdown");
   const setPhase = useCallback((next: Ui) => { uiRef.current = next; setUi(next); }, []);
   const [count, setCount] = useState(3);
-  const [hud, setHud] = useState({ seconds: secondsOf(session.run), kills: session.run.kills, level: session.run.level, boss: session.run.bossSpawned && !session.run.bossDown });
+  const [hud, setHud] = useState<Hud>(() => hudOf(session.run, lang, session.ghosts));
+  // a boss's yell under the target frame, and what was already said (each line once a run)
+  const [yellLine, setYellLine] = useState<string | null>(null);
+  const said = useRef(new Set<string>());
+  const seenElites = useRef(new Set<number>());
   const [banner, setBanner] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  // what an elite's chest raised, shown for a moment under the timer (engine 3 chests raise two things, with no card screen)
+  const [chestGain, setChestGain] = useState<{ id: string; level: number }[] | null>(null);
+  // cards ignore taps for a moment after they appear, so a thumb still steering cannot pick one by accident
+  const cardsAt = useRef(0);
   const [soundOn, setSoundOn] = useState(true);
   const [result, setResult] = useState<RunResult | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "offline" | "refused">("idle");
@@ -113,7 +146,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   useEffect(() => { if (session.run.tick === 0 && !session.run.log.picks.length) checkpoint(); }, [session, checkpoint]);
 
   // a resumed run that stopped on the cards shows them at once
-  useEffect(() => { if (session.run.phase === "levelup") { setOffers(session.run.offers); setPhase("levelup"); } else if (session.run.phase === "done") finish(false); }, [session, setPhase, finish]);
+  useEffect(() => { if (session.run.phase === "levelup") { setOffers(session.run.offers); cardsAt.current = Date.now(); setPhase("levelup"); } else if (session.run.phase === "done") finish(false); }, [session, setPhase, finish]);
 
   // ---- 3, 2, 1 ----
   useEffect(() => {
@@ -154,29 +187,48 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
         const dir = directionOf(stick.current);
         if (dir && hint.current) { hint.current = false; setShowHint(false); }
+        const held = heldOf(run);
         const out = session.advance(dt * 1000 * slowMo.current, dir);
         if (out.events.length) fx.react(out.events, run, now, (cue) => sound.play(cue));
+        const say = (moment: "arrive" | "half" | "enrage" | "fall") => {
+          if (said.current.has(moment)) return;
+          said.current.add(moment);
+          setYellLine(`${bossName} ${w(lang, "yells")}: ${yell(run.boss, moment, lang)}`);
+          setTimeout(() => setYellLine(null), 4500);
+        };
+        const warn = (text: string) => { setBanner(text); setTimeout(() => setBanner(null), 2600); };
+        for (const m of run.monsters) {
+          if (m.elite && !seenElites.current.has(m.id)) { seenElites.current.add(m.id); warn(w(lang, "eliteComes", { name: MONSTERS[m.k]!.name[lang] })); sound.play("horn"); }
+          if (m.boss && m.hp * 2 < m.maxHp) say("half");
+        }
+        if (run.bossSpawned && !run.bossDown && run.tick >= 300 * 30 && !said.current.has("enrage")) { say("enrage"); warn(w(lang, "enrage")); }
         for (const e of out.events) {
-          if (e.k === "boss") { setBanner(w(lang, "bossArrives", { name: bossName })); setTimeout(() => setBanner(null), 2600); }
+          if (e.k === "boss") { warn(w(lang, "bossArrives", { name: bossName })); say("arrive"); }
+          if (e.k === "kill" && e.boss) say("fall");
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
           if (e.k === "kill" && (e.elite || e.boss)) slowMo.current = e.boss ? 0.1 : 0.35;
+          if (e.k === "chest") {
+            const gains = raised(held, run);
+            if (gains.length) { setChestGain(gains); setTimeout(() => setChestGain(null), 2800); }
+          }
         }
         const phase = run.phase as string;
         if (out.checkpoint && phase === "play") checkpoint();
         if (phase === "levelup") {
           checkpoint();
           setOffers(run.offers);
-          sound.play("whoosh");
+          cardsAt.current = Date.now();
+          sound.play(run.offers.some((o) => o.rare) ? "chest" : "whoosh");
           setPhase("levelup");
         } else if (phase === "done") finish(false);
       }
       const zoom = size.width / VIEW_UNITS;
       if (uiRef.current !== "result") fx.ambient(dt, run, size.width / 2 / zoom, size.height / 2 / zoom);
       fx.update(dt, (session.prevX + (run.x - session.prevX) * session.alpha) / 16, (session.prevY + (run.y - session.prevY) * session.alpha) / 16, run.face, run.moving && uiRef.current === "play");
-      if (now - lastHud.current > 200) {
+      if (now - lastHud.current > 100) {
         lastHud.current = now;
-        const next = { seconds: secondsOf(run), kills: run.kills, level: run.level, boss: run.bossSpawned && !run.bossDown };
-        setHud((h) => (h.seconds === next.seconds && h.kills === next.kills && h.level === next.level && h.boss === next.boss ? h : next));
+        const next = hudOf(run, lang, session.ghosts);
+        setHud((h) => (sameHud(h, next) ? h : next));
       }
       picture.value = createPicture((canvas) => drawFrame(canvas, {
         images, session, fx, decor, now, lowEnd, stick: uiRef.current === "play" ? stick.current : idleStick(),
@@ -201,12 +253,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const resume = () => { sound.play("tap"); setPhase("countdown"); };
   const pick = (index: number) => {
     if (uiRef.current !== "levelup" || session.run.phase !== "levelup") return;
+    if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
     sound.play("pick");
     session.choose(index);
     saveLocal();
     slowMo.current = 0.15;
     stick.current = idleStick();
-    if (session.run.phase === "levelup") { setOffers(session.run.offers); sound.play("whoosh"); }
+    if (session.run.phase === "levelup") { setOffers(session.run.offers); cardsAt.current = Date.now(); sound.play("whoosh"); }
     else setPhase("play");
   };
   const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); };
@@ -221,14 +274,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <View style={StyleSheet.absoluteFill} {...touch} />
     {!atlas || !floor || !wall ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
-    {/* top bar */}
+    {/* top bar: my unit frame, the clock, pause */}
     {ui !== "result" ? <View style={[styles.top, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
-      <View style={styles.topSide}>
-        <Text style={styles.kills}>☠ {hud.kills}</Text>
+      <View style={styles.topSide} pointerEvents="none">
+        <UnitFrame lang={lang} hero={run.hero} name={playerName ?? null} level={hud.level} hp={hud.hp} maxHp={hud.maxHp} />
       </View>
       <View style={styles.topMid} pointerEvents="none">
         <Text style={[styles.clock, hud.seconds >= 300 && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
-        <Text style={styles.levelTag}>{w(lang, "levelN", { n: hud.level })}</Text>
+        <Text style={styles.kills}>☠ {hud.kills}</Text>
       </View>
       <View style={[styles.topSide, { alignItems: "flex-end" }]}>
         <Pressable onPress={pause} accessibilityRole="button" accessibilityLabel={w(lang, "pause")} hitSlop={12} style={styles.pauseBtn}>
@@ -236,14 +289,31 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         </Pressable>
       </View>
     </View> : null}
-    {hud.boss && ui !== "result" ? <Text style={[styles.bossName, { top: insets.top + 74 }]} pointerEvents="none" numberOfLines={1}>{bossName}</Text> : null}
+    {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insets.top + 200 }]} pointerEvents="none">
+      {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
+    </View> : null}
+    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insets.top + 72 }]} pointerEvents="none">
+      <TargetFrame target={hud.target} lang={lang} />
+    </View> : null}
+    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insets.top + (hud.target ? 128 : 76) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insets.bottom + 10} /> : null}
 
     {showHint && ui === "play" ? <Animated.View entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, "drag")}</Text>
     </Animated.View> : null}
 
-    {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 130 }]} pointerEvents="none">
+    {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
       <Text style={styles.bannerText}>{banner}</Text>
+    </Animated.View> : null}
+
+    {chestGain && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + 170 }]} pointerEvents="none">
+      <Text style={styles.chestTitle}>{w(lang, "chestOpened")}</Text>
+      <View style={styles.chestRow}>
+        {chestGain.map((g) => <View key={g.id} style={styles.chestItem}>
+          <Image source={ICONS[g.id]} style={styles.chestIcon} />
+          <Text style={styles.chestLevel}>{w(lang, "levelN", { n: g.level })}</Text>
+        </View>)}
+      </View>
     </Animated.View> : null}
 
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
@@ -253,6 +323,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {ui === "levelup" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, { paddingBottom: insets.bottom + 24 }]}>
       <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.levelTitle}>{w(lang, "levelUp", { n: run.level })}</Animated.Text>
       <Text style={styles.chooseOne}>{w(lang, "chooseOne")}</Text>
+      <Loadout run={run} />
       <View style={styles.cards}>
         {offers.map((offer, i) => <OfferCard key={`${run.level}-${run.rerolled ? "r" : ""}-${i}`} lang={lang} offer={offer} index={i} onPick={() => pick(i)} owned={run} />)}
       </View>
@@ -285,30 +356,110 @@ function MenuButton({ label, onPress, primary, danger }: { label: string; onPres
   </Pressable>;
 }
 
-function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: { weapons: { id: string; level: number }[]; passives: { id: string }[] } }) {
+/** My unit frame, the MMO way: portrait in a class-coloured ring with the level, name, and a Health bar with numbers. */
+function UnitFrame({ lang, hero, name, level, hp, maxHp }: { lang: Lang; hero: HeroId; name: string | null; level: number; hp: number; maxHp: number }) {
+  const def = HEROES.find((h) => h.id === hero)!;
+  const pct = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
+  return <View style={styles.unit}>
+    <View style={[styles.unitRing, { borderColor: def.color }]}><Image source={PORTRAITS[hero]} style={styles.unitImg} /></View>
+    <View style={styles.unitLevel}><Text style={styles.unitLevelText}>{level}</Text></View>
+    <View style={styles.unitBody}>
+      <Text style={[styles.unitName, { color: def.color }]} numberOfLines={1}>{name ?? def.name[lang]}</Text>
+      <View style={styles.unitBar}>
+        <View style={[styles.unitFill, { width: `${pct * 100}%`, backgroundColor: pct < 0.3 ? "#e0402a" : "#3fbf3f" }]} />
+        <Text style={styles.unitBarText}>{hp} / {maxHp}</Text>
+      </View>
+    </View>
+  </View>;
+}
+
+/** A party frame: a guildmate's ghost, with their Health at this moment of their own run, and a skull once they fell. */
+function PartyFrame({ member }: { member: Hud["party"][number] }) {
+  const def = HEROES.find((h) => h.id === member.hero)!;
+  const pct = member.maxHp > 0 ? Math.max(0, member.hp / member.maxHp) : 0;
+  return <View style={[styles.partyRow, !member.alive && { opacity: 0.5 }]}>
+    <Image source={PORTRAITS[member.hero]} style={styles.partyImg} />
+    <View style={{ flex: 1 }}>
+      <Text style={[styles.partyName, { color: def.color }]} numberOfLines={1}>{member.alive ? member.name : `☠ ${member.name}`}</Text>
+      <View style={styles.partyBar}><View style={[styles.unitFill, { width: `${pct * 100}%`, backgroundColor: "#3fbf3f" }]} /></View>
+    </View>
+  </View>;
+}
+
+/** The target frame: the boss, or the nearest elite, with its Health; a gold frame for an elite, a skull for the boss. */
+function TargetFrame({ target, lang }: { target: Target; lang: Lang }) {
+  return <View style={[styles.target, target.boss ? styles.targetBoss : styles.targetElite]}>
+    <View style={styles.targetRing}>{PORTRAITS[target.portrait] ? <Image source={PORTRAITS[target.portrait]} style={styles.targetImg} /> : null}</View>
+    <View style={{ flex: 1 }}>
+      <View style={styles.targetHead}>
+        <Text style={styles.targetName} numberOfLines={1}>{target.name}</Text>
+        <Text style={styles.targetTag}>{target.boss ? "☠" : w(lang, "elite")}</Text>
+      </View>
+      <View style={styles.targetBar}>
+        <View style={[styles.targetFill, { width: `${target.pct * 100}%` }]} />
+        <Text style={styles.unitBarText}>{Math.ceil(target.pct * 100)}%</Text>
+      </View>
+    </View>
+  </View>;
+}
+
+/** The action bar: each weapon as a button with its cooldown sweeping down, its level, and a gold glow once awakened. */
+function ActionBar({ bar, bottom }: { bar: Hud["bar"]; bottom: number }) {
+  if (!bar.length) return null;
+  return <View style={[styles.actionBar, { bottom }]} pointerEvents="none">
+    {bar.map((x) => <View key={x.id} style={[styles.action, x.awake && styles.actionAwake]}>
+      <Image source={ICONS[x.id]} style={styles.actionIcon} />
+      <View style={[styles.actionCd, { height: `${x.cd * 100}%` }]} />
+      <Text style={styles.actionLevel}>{x.awake ? "★" : x.level}</Text>
+    </View>)}
+  </View>;
+}
+
+/** What the hero holds, as small icons with their level, so a card is judged against the build at a glance. */
+function Loadout({ run }: { run: { weapons: { id: string; level: number; awake: boolean }[]; passives: { id: string; level: number }[] } }) {
+  const slots = [...run.weapons.map((x) => ({ ...x, weapon: true })), ...run.passives.map((x) => ({ ...x, weapon: false, awake: false }))];
+  if (!slots.length) return null;
+  return <View style={styles.loadout}>
+    {slots.map((x) => <View key={x.id} style={[styles.slot, x.weapon ? styles.slotWeapon : null, x.awake && styles.slotAwake]}>
+      <Image source={ICONS[x.id]} style={styles.slotIcon} />
+      <Text style={styles.slotLevel}>{x.awake ? "★" : x.level}</Text>
+    </View>)}
+  </View>;
+}
+
+function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: { weapons: { id: string; level: number }[]; passives: { id: string; level: number }[] } }) {
   const weapon = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id)! : null;
   const passive = offer.kind === "passive" ? PASSIVES.find((x) => x.id === offer.id)! : null;
   // a weapon at level 5 awakens once its relic is held (the engine's awaken rule)
   const awakens = weapon ? offer.level === 5 && owned.passives.some((p) => p.id === weapon.pair)
-    : owned.weapons.some((x) => x.level === 5 && WEAPONS.find((d) => d.id === x.id)?.pair === offer.id) && offer.level === 1;
+    : owned.weapons.some((x) => x.level === 5 && WEAPONS.find((d) => d.id === x.id)?.pair === offer.id) && !owned.passives.some((p) => p.id === offer.id);
   const awakened = weapon ?? (awakens ? WEAPONS.find((d) => d.pair === offer.id) ?? null : null);
   const name = weapon ? (awakens ? weapon.awakened[lang] : weapon.name[lang]) : passive!.name[lang];
   const text = weapon ? weapon.text[lang] : passive!.text[lang];
-  const isNew = offer.level === 1;
+  const isNew = !(weapon ? owned.weapons.some((x) => x.id === offer.id) : owned.passives.some((p) => p.id === offer.id));
+  const changes = cardChanges(offer, owned, lang);
+  const rare = offer.rare === true;
   const pair = weapon ? PASSIVES.find((p) => p.id === weapon.pair) : WEAPONS.find((x) => x.pair === offer.id);
   const pairOwned = pair ? owned.weapons.some((x) => x.id === pair.id) : false;
   return <Animated.View entering={FadeInDown.springify().damping(14).delay(60 + index * 90)}>
-    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>
+    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, rare && styles.cardRare, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>
       <Image source={ICONS[offer.id]} style={styles.cardIcon} />
       <View style={{ flex: 1 }}>
         <View style={styles.cardHead}>
           <Text style={styles.cardKind}>{weapon ? w(lang, "weapon") : w(lang, "relic")}</Text>
-          <Text style={[styles.cardBadge, isNew && styles.cardBadgeNew, awakens && styles.cardBadgeAwake]}>{awakens ? w(lang, "awakens") : isNew ? w(lang, "newItem") : w(lang, "levelN", { n: offer.level })}</Text>
+          <View style={styles.badges}>
+            {rare && !awakens ? <Text style={[styles.cardBadge, styles.cardBadgeRare]}>{w(lang, "rare")}</Text> : null}
+            <Text style={[styles.cardBadge, isNew && styles.cardBadgeNew, awakens && styles.cardBadgeAwake]}>{awakens ? w(lang, "awakens") : isNew ? (offer.level > 1 ? w(lang, "newAtLevel", { n: offer.level }) : w(lang, "newItem")) : w(lang, "levelN", { n: offer.level })}</Text>
+          </View>
         </View>
-        <Text style={styles.cardName} numberOfLines={1}>{name}</Text>
-        <Text style={styles.cardText} numberOfLines={2}>{awakens && !weapon && awakened ? `${text} · ${awakened.awakened[lang]}` : text}</Text>
+        <Text style={[styles.cardName, { color: awakens ? QUALITY.legendary : rare ? QUALITY.epic : isNew ? QUALITY.uncommon : "#7fb8ff" }]} numberOfLines={1}>{name}</Text>
+        {changes.length && !awakens ? <Text style={styles.cardChange} numberOfLines={2}>{changes.join("  ·  ")}</Text>
+          : <Text style={styles.cardText} numberOfLines={2}>{awakens && !weapon && awakened ? `${text} · ${awakened.awakened[lang]}` : text}</Text>}
         {pair && !awakens ? <Text style={[styles.cardPair, pairOwned && { color: colors.gold }]} numberOfLines={1}>{w(lang, "pairs", { name: pair.name[lang] })}</Text> : null}
-        {!awakens && weapon ? <View style={styles.pips}>{[1, 2, 3, 4, 5].map((n) => <View key={n} style={[styles.pip, n <= offer.level && styles.pipOn]} />)}</View> : null}
+        {!awakens ? <View style={styles.pips}>{[1, 2, 3, 4, 5].map((n) => {
+          const had = weapon ? owned.weapons.find((x) => x.id === offer.id)?.level ?? 0 : owned.passives.find((p) => p.id === offer.id)?.level ?? 0;
+          return <View key={n} style={[styles.pip, n <= had && styles.pipOn, n > had && n <= offer.level && (rare ? styles.pipRare : styles.pipNext)]} />;
+        })}</View> : null}
       </View>
     </Pressable>
   </Animated.View>;
@@ -320,14 +471,45 @@ const styles = StyleSheet.create({
   loading: { color: colors.muted, fontSize: 14 },
   top: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 16 },
   topSide: { flex: 1 },
+  unit: { flexDirection: "row", alignItems: "center" },
+  unitRing: { width: 46, height: 46, borderRadius: 23, borderWidth: 2, backgroundColor: "#0b0a08", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  unitImg: { width: 52, height: 52 },
+  unitLevel: { position: "absolute", left: -2, bottom: -4, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: "#1a140a", borderWidth: 1.5, borderColor: colors.gold, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  unitLevelText: { color: colors.gold, fontSize: 11, fontWeight: "900", fontVariant: ["tabular-nums"] },
+  unitBody: { marginLeft: 6, flexShrink: 1, minWidth: 84 },
+  unitName: { fontSize: 13, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 4 },
+  unitBar: { height: 14, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.65)", borderWidth: 1, borderColor: "#3a3224", overflow: "hidden", justifyContent: "center", marginTop: 2, width: 96 },
+  unitFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
+  unitBarText: { color: "#fff", fontSize: 9.5, fontWeight: "800", textAlign: "center", textShadowColor: "#000", textShadowRadius: 3, fontVariant: ["tabular-nums"] },
+  party: { position: "absolute", left: 10, gap: 4, width: 104 },
+  partyRow: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 6, paddingVertical: 2, paddingHorizontal: 3 },
+  partyImg: { width: 20, height: 20 },
+  partyName: { fontSize: 10, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
+  partyBar: { height: 4, borderRadius: 2, backgroundColor: "rgba(0,0,0,0.7)", overflow: "hidden", marginTop: 1 },
+  targetWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  target: { flexDirection: "row", alignItems: "center", gap: 8, width: 230, paddingVertical: 5, paddingHorizontal: 7, borderRadius: 12, backgroundColor: "rgba(10,6,4,0.78)", borderWidth: 1.5 },
+  targetElite: { borderColor: "#d5ad57" },
+  targetBoss: { borderColor: "#e0402a" },
+  targetRing: { width: 38, height: 38, borderRadius: 19, overflow: "hidden", backgroundColor: "#0b0a08", alignItems: "center", justifyContent: "center" },
+  targetImg: { width: 44, height: 44 },
+  targetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  targetName: { color: "#ff8a6a", fontSize: 12.5, fontWeight: "900", flexShrink: 1, fontFamily: TITLE_FONT },
+  targetTag: { color: "#ffd24a", fontSize: 10, fontWeight: "900", marginLeft: 6, letterSpacing: 0.8, textTransform: "uppercase" },
+  targetBar: { height: 12, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.7)", overflow: "hidden", justifyContent: "center", marginTop: 3 },
+  targetFill: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: "#c42a1e" },
+  yell: { position: "absolute", left: 18, right: 18, textAlign: "center", color: "#ff5a3a", fontSize: 14, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 5, fontStyle: "italic" },
+  actionBar: { position: "absolute", alignSelf: "center", flexDirection: "row", gap: 6, padding: 5, borderRadius: 12, backgroundColor: "rgba(10,8,4,0.6)", borderWidth: 1, borderColor: "#3a3224" },
+  action: { width: 42, height: 42, borderRadius: 8, borderWidth: 1.5, borderColor: "#5a4a28", backgroundColor: "#0b0a08", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  actionAwake: { borderColor: "#ff8000", shadowColor: "#ff8000", shadowOpacity: 0.8, shadowRadius: 8, elevation: 6 },
+  actionIcon: { width: 36, height: 36 },
+  actionCd: { position: "absolute", left: 0, right: 0, top: 0, backgroundColor: "rgba(0,0,0,0.62)" },
+  actionLevel: { position: "absolute", right: 3, bottom: 1, color: "#fff", fontSize: 11, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
   topMid: { alignItems: "center" },
   clock: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"], textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   clockEnrage: { color: "#ff8a6a" },
-  levelTag: { color: colors.gold, fontSize: 12, fontWeight: "800", letterSpacing: 1.5, textShadowColor: "#000", textShadowRadius: 4 },
-  kills: { color: "#f3e7d0", fontSize: 16, fontWeight: "800", marginTop: 8, textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },
+  kills: { color: "#f3e7d0", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },
   pauseBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: "rgba(213,173,87,0.5)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   pauseBar: { width: 5, height: 16, borderRadius: 2, backgroundColor: colors.gold },
-  bossName: { position: "absolute", left: 24, right: 24, textAlign: "center", color: "#ffd6c8", fontSize: 13, fontWeight: "800", letterSpacing: 1, textShadowColor: "#000", textShadowRadius: 4, fontFamily: TITLE_FONT },
   hint: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 },
   hintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
   banner: { position: "absolute", left: 16, right: 16, alignItems: "center" },
@@ -338,12 +520,16 @@ const styles = StyleSheet.create({
   chooseOne: { color: colors.muted, fontSize: 14, textAlign: "center", marginBottom: 14, marginTop: 2 },
   cards: { gap: 10 },
   card: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: "#16130d", borderWidth: 1.5, borderColor: "#5a4a28", borderRadius: 16, padding: 12, minHeight: 96 },
+  cardRare: { borderColor: "#b48cff", backgroundColor: "#1a1326", shadowColor: "#b48cff", shadowOpacity: 0.5, shadowRadius: 12, elevation: 6 },
   cardAwaken: { borderColor: "#ffcf5a", backgroundColor: "#241a08", shadowColor: "#ffcf5a", shadowOpacity: 0.6, shadowRadius: 14, elevation: 8 },
   cardPressed: { transform: [{ scale: 0.97 }], borderColor: colors.gold },
   cardIcon: { width: 64, height: 64 },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardKind: { color: colors.muted, fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" },
   cardBadge: { color: colors.gold, fontSize: 11, fontWeight: "800", borderWidth: 1, borderColor: "#5a4a28", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
+  badges: { flexDirection: "row", gap: 6 },
+  cardBadgeRare: { color: "#fff", backgroundColor: "#7a4fd6", borderColor: "#b48cff" },
+  cardChange: { color: "#f3e7d0", fontSize: 13, lineHeight: 18, marginTop: 2, fontWeight: "700", fontVariant: ["tabular-nums"] },
   cardBadgeNew: { color: colors.ink, backgroundColor: "#9fbd83", borderColor: "#9fbd83" },
   cardBadgeAwake: { color: colors.ink, backgroundColor: "#ffcf5a", borderColor: "#ffcf5a" },
   cardName: { color: "#fff6e0", fontSize: 18, fontWeight: "800", marginTop: 2, fontFamily: TITLE_FONT },
@@ -352,6 +538,20 @@ const styles = StyleSheet.create({
   pips: { flexDirection: "row", gap: 4, marginTop: 6 },
   pip: { width: 14, height: 4, borderRadius: 2, backgroundColor: "#3a3224" },
   pipOn: { backgroundColor: colors.gold },
+  pipNext: { backgroundColor: "#f6e2a8" },
+  pipRare: { backgroundColor: "#c9a8ff" },
+  loadout: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginBottom: 12 },
+  slot: { width: 38, height: 38, borderRadius: 9, borderWidth: 1, borderColor: "#3a3224", backgroundColor: "#0f0d09", alignItems: "center", justifyContent: "center" },
+  slotWeapon: { borderColor: "#5a4a28" },
+  slotAwake: { borderColor: "#ffcf5a", backgroundColor: "#241a08" },
+  slotIcon: { width: 28, height: 28 },
+  slotLevel: { position: "absolute", right: 2, bottom: 0, color: colors.gold, fontSize: 10, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
+  chest: { position: "absolute", alignSelf: "center", alignItems: "center", backgroundColor: "rgba(20,14,4,0.82)", borderColor: "#ffcf5a", borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
+  chestTitle: { color: "#ffcf5a", fontSize: 13, fontWeight: "900", letterSpacing: 1.2, textTransform: "uppercase" },
+  chestRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  chestItem: { alignItems: "center" },
+  chestIcon: { width: 34, height: 34 },
+  chestLevel: { color: "#f3e7d0", fontSize: 11, fontWeight: "800" },
   reroll: { alignSelf: "center", marginTop: 14, paddingHorizontal: 20, minHeight: 44, justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: "#5a4a28" },
   rerollText: { color: colors.gold, fontWeight: "700" },
   pausedTitle: { color: colors.gold, fontSize: 36, fontWeight: "900", fontFamily: TITLE_FONT, marginBottom: 20 },

@@ -19,6 +19,7 @@ import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
 import { MeTab } from "./src/me/MeTab";
 import { PlayTab } from "./src/play/PlayTab";
+import { GameApp } from "./src/game/GameApp";
 import { NewsScreen } from "./src/NewsScreen";
 import { StatsTab } from "./src/stats/StatsTab";
 import { t, type CopyKey } from "./src/i18n";
@@ -28,6 +29,8 @@ import { colors } from "./src/ui";
 // Five tabs (owner, 6 December 2026): Guild, Stats, Play, News, Me. Stats, Play and News work signed out; Guild is the
 // sign-in when signed out, and Me shows a sign-in card. Alerts moved into Me as Notifications. The sample guild covers every tab.
 const WEB_ORIGIN = process.env.EXPO_PUBLIC_GUILDED_WEB_URL ?? DEFAULT_WEB_ORIGIN;
+// The standalone game is built from this same code with APP_VARIANT=game (app.config.js).
+const IS_GAME = Constants.expoConfig?.extra?.["variant"] === "game";
 type Tab = "guild" | "stats" | "play" | "news" | "me";
 // Painted tab icons (mobile/assets/tabs, 96 x 96 with transparency); the active one is tinted gold, the others muted.
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -47,7 +50,7 @@ export default function App() {
     void prepareLaunchUpdate().catch(() => "unavailable").finally(() => { if (active) setLaunched(true); });
     return () => { active = false; };
   }, []);
-  return <SafeAreaProvider><ErrorBoundary origin={WEB_ORIGIN}>{launched ? <GuildedApp /> : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></SafeAreaProvider>;
+  return <SafeAreaProvider><ErrorBoundary origin={WEB_ORIGIN}>{launched ? (IS_GAME ? <GameApp origin={WEB_ORIGIN} /> : <GuildedApp />) : <View style={styles.frame}><ActivityIndicator color={colors.gold} style={{ marginTop: 96 }} /></View>}</ErrorBoundary></SafeAreaProvider>;
 }
 
 function GuildedApp() {

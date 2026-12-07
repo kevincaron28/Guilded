@@ -420,3 +420,22 @@ Version 1 files now in `main`, all to be **replaced** (not kept beside version 2
   - Skia on the web loads CanvasKit (WebAssembly); the preview needs `LoadSkiaWeb` before the game screen renders.
 - Never start the bot itself from an agent session (CLAUDE.md); test the routes through `tests/daily-run-service.test.ts` fakes.
 - The engine must stay import-free and integer-only: the bot's replay is the only source of a score.
+
+## 9. The standalone game (owner, 7 December 2026)
+
+Kevin: the Daily Dungeon Run becomes a complete standalone game (campaign, co-op dungeons, co-op raid bosses), the same game
+as Guilded's Play tab, with shared scores. Plan and phases: https://claude.ai/artifact/JPBnRtYaxii4JwN91SEx2V (phase 1 shared
+engine, 2 app shell and shared scores, 3 campaign, 4 co-op dungeons over a lockstep relay on the bot server, 5 raid bosses,
+6 Play closed test once phase 4 is in).
+
+**One code base, two apps.** The standalone app is not a second project: `mobile/` builds it with `APP_VARIANT=game`
+(`mobile/app.config.js`): its own name, store id and Expo project (`EAS_GAME_PROJECT_ID`; it never falls back to Guilded's,
+whose over-the-air updates would otherwise reach Guilded's players), none of Guilded's web links. `App.tsx` shows
+`src/game/GameApp.tsx` instead of Guilded's tabs. The name "Dungeon Run" and id `top.kcaron.dungeonrun` are placeholders
+until the owner picks the name; nothing is uploaded under them.
+
+**One engine.** `src/services/daily-run-engine.ts` is the only source; `npm run daily-run:sync` copies it to
+`mobile/src/play/engine.ts` (`-- --check` fails on drift; tests check both ways).
+Preview the game variant on the web: `APP_VARIANT=game CI=1 npx expo start --web --port 8099 --clear` in `mobile/` (`--clear`
+because Metro caches the app config of the last variant). The bot keeps replaying every run with the
+original, for both apps. The engine stays outside `mobile/` because the bot's release package leaves `mobile/` out.

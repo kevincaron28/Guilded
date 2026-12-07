@@ -2,8 +2,9 @@
 // Pure and deterministic: a fixed step of 1/30 s, integers only (positions in 1/16 units, directions from a 64-entry sine table,
 // distances compared squared, square roots by integer Newton), the random numbers (mulberry32) live in the run state, and nothing
 // reads a clock, Math.random or a float function. A run is fully described by { seed, hero, moves, picks, rerolls }.
-// This file has no imports on purpose: mobile/src/play/engine.ts is a byte-identical copy (tests/daily-run-engine.test.ts).
-// Change both together, and raise ENGINE_VERSION whenever a change can alter the result of the same log.
+// This file has no imports on purpose: mobile/src/play/engine.ts is a byte-identical copy made by `npm run daily-run:sync`
+// (tests/daily-run-engine.test.ts checks it); edit only this file, then sync.
+// Raise ENGINE_VERSION whenever a change can alter the result of the same log.
 
 export const ENGINE_VERSION = 3;
 /** A Dungeon day starts at 10:00 UTC (5:00 in Montréal in winter), so a morning and that evening's raid are the same day. */

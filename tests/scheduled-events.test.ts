@@ -243,11 +243,22 @@ describe("event delivery repair and privacy", () => {
     const s = fixture();
     s.channel.permissionsFor = () => new PermissionsBitField(0n);
     s.overwrites.set("everyone", { id: "everyone", type: 0, allow: new PermissionsBitField(0n), deny: new PermissionsBitField(PermissionFlagsBits.ViewChannel) });
-    await expect(s.sync()).rejects.toMatchObject({ code: "event-private-venue" });
+    await expect(s.sync("community", "night")).rejects.toMatchObject({ code: "event-private-venue" });
     expect(s.guild.scheduledEvents.create).not.toHaveBeenCalled();
     s.channels.set("voice", { ...s.channel, id: "voice", type: ChannelType.GuildVoice });
     await s.sync();
     expect(s.guild.scheduledEvents.create).toHaveBeenCalledWith(expect.objectContaining({ entityType: Entity.Voice, channel: "voice" }));
+  });
+  it("lists a private raid server-wide when no voice channel has its audience, and moves it into the raid's own voice channel", async () => {
+    const s = fixture();
+    s.channel.permissionsFor = () => new PermissionsBitField(0n);
+    s.overwrites.set("everyone", { id: "everyone", type: 0, allow: new PermissionsBitField(0n), deny: new PermissionsBitField(PermissionFlagsBits.ViewChannel) });
+    await s.sync();
+    expect(s.guild.scheduledEvents.create).toHaveBeenCalledWith(expect.objectContaining({ entityType: Entity.External }));
+    s.channels.set("raid-voice", { ...s.channel, id: "raid-voice", parentId: "elsewhere", type: ChannelType.GuildVoice });
+    (s.raid as Record<string, unknown>)["tempVoiceChannelId"] = "raid-voice";
+    await s.sync();
+    expect(s.guild.scheduledEvents.edit).toHaveBeenCalledWith("event-1", expect.objectContaining({ entityType: Entity.Voice, channel: "raid-voice" }));
   });
   it("finds a voice channel with the same audience for a coreless raid, ignoring the bot's own overwrite and the category", async () => {
     const s = fixture();

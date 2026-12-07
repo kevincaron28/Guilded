@@ -22,6 +22,7 @@ import { ensureCoreDiscord } from "./services/raid-core.js";
 import { fillGuildWeeklyRaids } from "./services/core-weekly-raids.js";
 import { runRaidNudges } from "./services/raid-nudge.js";
 import { runLeaderPrompts } from "./services/open-raid.js";
+import { runOpenRaidVoice } from "./services/open-raid-voice.js";
 import { handleLeaderPanelButton, RAID_LEAD_PREFIX } from "./commands/raid-open.js";
 import { createRaidService } from "./services/raid.js";
 import { runAuctionAutoClose } from "./services/auction-close.js";
@@ -746,6 +747,8 @@ client.once(Events.ClientReady, (readyClient) => {
     await runRaidDmReminders(readyClient, prisma).catch(reportJobError("Raid Remind me messages"));
     // Open raids: the leader's message two hours before (missing roles, invite lines).
     await runLeaderPrompts(readyClient, prisma, pilotGuildScope).catch(reportJobError("Open raid leader messages"));
+    // Open raids: their own voice channel from 2 hours before, deleted once empty after the raid.
+    await runOpenRaidVoice(readyClient, prisma, pilotGuildScope).catch(reportJobError("Open raid voice channels"));
   });
   const raidNudgeRun = noOverlap(() => runRaidNudges(readyClient, prisma));
   const auctionCloseRun = noOverlap(() => runAuctionAutoClose(readyClient, prisma));

@@ -17,6 +17,8 @@ export interface EventSource {
   channelId: string | null; messageId: string | null;
   audienceChannelId: string | null; voiceChannelId: string | null; language: string;
   scopeChannelId?: string;
+  /** Raids only: with no voice channel of the same audience, the event is shown server-wide rather than not at all (owner, 7 Dec 2026). */
+  serverWideFallback?: boolean;
 }
 type Db = Pick<PrismaClient, "raid" | "communityActivity" | "guildSettings" | "discordEventLink" | "discordJob">;
 const key = (type: EventSourceType, id: string) => `scheduled-event:${type}:${id}`;
@@ -35,7 +37,8 @@ async function readSource(database: Db, guildId: string, type: EventSourceType, 
       state: raid.status === "CANCELLED" ? "cancelled" : raid.status === "COMPLETED" || now >= endsAt ? "completed" : raid.status === "ACTIVE" || now >= raid.scheduledAt ? "active" : "scheduled",
       channelId: raid.signupChannelId, messageId: raid.signupMessageId,
       audienceChannelId: raid.core?.chatChannelId ?? raid.signupChannelId ?? settings?.raidSignupChannelId ?? null,
-      voiceChannelId: raid.core?.voiceChannelId ?? null, language: settings?.language ?? "en" };
+      voiceChannelId: raid.core?.voiceChannelId ?? (raid.tempVoiceChannelId && raid.tempVoiceChannelId !== "pending" ? raid.tempVoiceChannelId : null), language: settings?.language ?? "en",
+      serverWideFallback: true };
   }
   const row = await database.communityActivity.findFirst({ where: { id, kind: "EVENT", season: { guildId } }, include: { season: true } });
   if (!row?.startsAt) return null;
@@ -61,7 +64,7 @@ export function publicEventAudience(channel: GuildChannel): boolean {
 
 // External events are visible server-wide. Private activities use an existing voice
 // channel with the same visibility; never broaden the audience to get a post through.
-export async function eventVenue(guild: Guild, audienceChannelId: string | null, voiceChannelId: string | null) {
+export async function eventVenue(guild: Guild, audienceChannelId: string | null, voiceChannelId: string | null, serverWideFallback = false) {
   if (!audienceChannelId) return fail("event-channel-missing");
   const source = await guild.channels.fetch(audienceChannelId);
   if (!source || source.isThread()) return fail("event-channel-missing");
@@ -82,6 +85,9 @@ export async function eventVenue(guild: Guild, audienceChannelId: string | null,
   const voice = voices.find(channel => channel.parentId === source.parentId && eventVisibility(channel) === visibility)
     ?? voices.find(channel => channel.parentId === source.parentId && eventVisibility(channel, bot) === loose)
     ?? voices.find(channel => eventVisibility(channel, bot) === loose);
+  // A raid (title and time only; signing up still needs the sign-up channel) may be listed server-wide rather than missing from
+  // the calendar: the owner asked for open raids in Discord events (7 Dec 2026). Community activities stay private.
+  if (!voice && serverWideFallback) return { entityType: GuildScheduledEventEntityType.External as const, entityMetadata: { location: "Guilded" } };
   if (!voice) return fail("event-private-venue");
   return { entityType: GuildScheduledEventEntityType.Voice as const, channel: voice.id };
 }
@@ -151,7 +157,7 @@ export async function syncScheduledEvent(guild: Guild, database: PrismaClient, g
         await guild.scheduledEvents.edit(event.id, { status: GuildScheduledEventStatus.Completed });
         event = null; // Moving an already-active native event requires a replacement.
       }
-      const venue = await eventVenue(guild, source.audienceChannelId, source.voiceChannelId);
+      const venue = await eventVenue(guild, source.audienceChannelId, source.voiceChannelId, source.serverWideFallback === true);
       if (venue.entityType === GuildScheduledEventEntityType.External) venue.entityMetadata.location = source.type === "raid" ? "World of Warcraft" : "Gaming / Jeux";
       const options: GuildScheduledEventCreateOptions = { ...venue, name: source.title.slice(0, 100), description: eventDescription(guild.id, guildId, source),
         scheduledStartTime: source.startsAt, scheduledEndTime: source.endsAt, privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly };

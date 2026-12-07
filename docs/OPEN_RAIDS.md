@@ -25,6 +25,18 @@ bonus for the leader.
   name a leader; the bot ignores a request older than a day.
 - **On the phone:** the raid card shows the loot method and the leader, and "👑 Lead this raid" / "Step down as leader".
 
+## Voice channel and Discord event
+
+- **Own voice channel:** two hours before an open raid starts, the bot makes a voice channel "🔊 <raid title>" next to the
+  sign-up channel, seen by the same members (only the sign-up channel's view rights are copied). After the raid (ended,
+  cancelled, or 4 hours after the start when nobody pressed End) it is deleted as soon as it is empty, and at the latest
+  2 hours after the raid. `Raid.tempVoiceChannelId` (migration `20270416090000_open_raid_voice`), `src/services/open-raid-voice.ts`,
+  run every 5 minutes with the raid reminders. Core raids keep their core's voice channel.
+- **Discord event:** a raid's event lives in its voice channel when one has the sign-up channel's audience (the core's, the
+  raid's own, or any matching one). Before the raid's own channel exists, a raid whose sign-up channel is private is listed
+  server-wide (title and time only) instead of failing with `event-private-venue`; the event moves into the voice channel
+  once it is made. Community activities never fall back to server-wide.
+
 ## Community points
 
 When a raid ends (any guild raid, open or core, via `/lead end` or the Leader panel), everyone who showed up gets **15 community

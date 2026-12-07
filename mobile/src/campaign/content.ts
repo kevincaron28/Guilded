@@ -128,7 +128,16 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("the_ossified", "The Ossified", "L'Ossifié", 2900, 50, 27, 32, ["summon", "barrage"], { adds: "bone_archer" }),
   named("rotmother", "Rotmother", "Mère-Pourriture", 3000, 50, 28, 34, ["bog", "nova"], { shot: "hex" }),
   named("stitched_colossus", "The Stitched Colossus", "Le Colosse recousu", 3600, 46, 31, 46, ["leap", "summon"], { adds: "plaguebearer" }),
-  named("archlich_morvane", "Archlich Morvane", "Archiliche Morvane", 4000, 55, 32, 38, ["nova", "barrage"], { shot: "hex" })
+  named("archlich_morvane", "Archlich Morvane", "Archiliche Morvane", 4000, 55, 32, 38, ["nova", "barrage"], { shot: "hex" }),
+  // the raid (co-op, level 60): attacks change with each third of their Health
+  named("gatewarden_vorn", "Gatewarden Vorn", "Vorn, gardien de la porte", 9000, 48, 34, 48, ["summon", "leap"],
+    { adds: "barrow_knight", phases: [["summon", "leap"], ["summon", "meteor", "leap"], ["spread", "meteor", "summon"]] }),
+  named("matron_vexis", "Matron Vexis", "Matrone Vexis", 11500, 62, 32, 44, ["webs", "spiderlings"],
+    { shot: "hex", phases: [["webs", "spiderlings"], ["spread", "webs", "spiderlings"], ["nova", "spread", "spiderlings"]] }),
+  named("sireth", "Sireth of the Drowned Choir", "Sireth du chœur noyé", 10000, 52, 33, 40, ["whirlpool", "tide"],
+    { shot: "water", phases: [["whirlpool", "tide"], ["spread", "tide", "bog"], ["whirlpool", "spread", "meteor"]] }),
+  named("king_malcor", "King Malcor the Hollow", "Le roi Malcor le Creux", 15000, 55, 36, 46, ["barrage", "summon"],
+    { adds: "ember_wraith", shot: "fire", phases: [["barrage", "summon"], ["fire_ring", "meteor", "summon"], ["nova", "spread", "dash"]] })
 ];
 
 /**
@@ -151,7 +160,9 @@ export const LOOKS: Record<string, { sprite: string; scale: number }> = {
   cinderpaw: { sprite: "magma_hound", scale: 2.3 }, brother_soot: { sprite: "ash_cultist", scale: 2.2 }, slagheart: { sprite: "rust_golem", scale: 1.8 },
   the_kindled: { sprite: "ember_wraith", scale: 2.3 }, ashmaw: { sprite: "molten_giant", scale: 1.2 },
   gristle: { sprite: "gloam_ghoul", scale: 2.7 }, plaguewing: { sprite: "blight_gargoyle", scale: 2.2 }, deacon_vile: { sprite: "plaguebearer", scale: 2.4 },
-  the_ossified: { sprite: "barrow_knight", scale: 2.0 }, rotmother: { sprite: "stitched_brute", scale: 1.15 }
+  the_ossified: { sprite: "barrow_knight", scale: 2.0 }, rotmother: { sprite: "stitched_brute", scale: 1.15 },
+  gatewarden_vorn: { sprite: "stitched_brute", scale: 1.7 }, matron_vexis: { sprite: "gloam_widow", scale: 4.4 },
+  sireth: { sprite: "fen_hexer", scale: 3.6 }, king_malcor: { sprite: "hollow_wraith", scale: 2.1 }
 };
 
 // ---- arenas (floors, walls, stones and light: mobile/scripts/gen-play-art.mjs and render.ts) ----
@@ -178,7 +189,7 @@ export function ensureCampaignContent(): void {
 // ---- zones and stages ----
 
 /** hunt: a named foe at the end; hold: survive to the end (no boss); elite: a tougher named foe; zone: the zone's great foe; dungeon: the last stage. */
-export type StageKind = "hunt" | "hold" | "elite" | "zone" | "dungeon";
+export type StageKind = "hunt" | "hold" | "elite" | "zone" | "dungeon" | "raid";
 
 export interface StageDef {
   id: string; kind: StageKind; name: Text; story: Text;
@@ -201,7 +212,7 @@ export interface ZoneDef {
   color: string;
 }
 
-const LENGTH: Record<StageKind, [number, number]> = { hunt: [120, 255], hold: [999, 180], elite: [150, 270], zone: [180, 300], dungeon: [210, 345] };
+const LENGTH: Record<StageKind, [number, number]> = { hunt: [120, 255], hold: [999, 180], elite: [150, 270], zone: [180, 300], dungeon: [210, 345], raid: [75, 420] };
 
 function zone(id: string, name: Text, blurb: Text, levels: [number, number], arena: string, dungeonArena: string, dungeon: Text, color: string,
   pool: ZoneDef["pool"], stages: [StageKind, string | undefined, Text, Text][]): ZoneDef {
@@ -323,6 +334,20 @@ export const ZONES: ZoneDef[] = [
 ];
 
 export const stageById = (id: string): { zone: ZoneDef; stage: StageDef; index: number } | null => {
-  for (const zone of ZONES) { const index = zone.stages.findIndex((s) => s.id === id); if (index >= 0) return { zone, stage: zone.stages[index]!, index }; }
+  for (const zone of [...ZONES, ...RAIDS]) { const index = zone.stages.findIndex((s) => s.id === id); if (index >= 0) return { zone, stage: zone.stages[index]!, index }; }
   return null;
 };
+
+// ---- the raid (co-op only, level 60): four bosses, short trash then a long fight with three phases ----
+
+export const RAIDS: ZoneDef[] = [
+  zone("hollowcrown", t("The Hollow Crown", "La Couronne creuse"),
+    t("The last king of the blighted land never died. His court waits for him in a spire of ash. Bring four friends.", "Le dernier roi de la terre rouillée n'est jamais mort. Sa cour l'attend dans une flèche de cendre. Amène quatre amis."),
+    [60, 60], "blight", "cinder", t("The Hollow Crown", "La Couronne creuse"), "#c06bff",
+    { 1: ["crypt_rat", "gloam_ghoul"], 2: ["plaguebearer", "blight_gargoyle"], 3: ["stitched_brute"], elite: ["stitched_brute"] }, [
+      ["raid", "gatewarden_vorn", t("Gatewarden Vorn", "Vorn, gardien de la porte"), t("The spire's gate is a man of stitched iron. He calls the barrow guard, and his fists fall like stars.", "La porte de la flèche est un homme de fer recousu. Il appelle la garde des tertres, et ses poings tombent comme des étoiles.")],
+      ["raid", "matron_vexis", t("Matron Vexis", "Matrone Vexis"), t("The court's spider queen weaves in the dark. When she marks you, step away from your friends.", "La reine-araignée de la cour tisse dans le noir. Quand elle te marque, éloigne-toi de tes amis.")],
+      ["raid", "sireth", t("The Drowned Choir", "Le chœur noyé"), t("Sireth sings the tide into the halls. Find the gap in the wave.", "Sireth chante la marée dans les salles. Trouve la brèche dans la vague.")],
+      ["raid", "king_malcor", t("King Malcor the Hollow", "Le roi Malcor le Creux"), t("The hollow king takes back his crown. Three phases, then fire everywhere.", "Le roi creux reprend sa couronne. Trois phases, puis le feu partout.")]
+    ])
+];

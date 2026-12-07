@@ -24,6 +24,7 @@ const C = {
   kind_elite: { en: "Elite", fr: "Élite" },
   kind_zone: { en: "Zone boss", fr: "Boss de zone" },
   kind_dungeon: { en: "Dungeon", fr: "Donjon" },
+  kind_raid: { en: "Raid", fr: "Raid" },
   goal_hunt: { en: "Defeat {boss}. It comes at {time}.", fr: "Vaincs {boss}. Il arrive à {time}." },
   goal_hold: { en: "Stay alive until {time}.", fr: "Reste en vie jusqu'à {time}." },
   goal_boss: { en: "Defeat {boss} before {end}. It comes at {time}.", fr: "Vaincs {boss} avant {end}. Il arrive à {time}." },

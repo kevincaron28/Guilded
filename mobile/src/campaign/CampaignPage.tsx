@@ -219,7 +219,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
 
 // ---- a zone's stages ----
 
-const KIND_MARK: Record<StageDef["kind"], string> = { hunt: "⚔", hold: "⛨", elite: "☠", zone: "♛", dungeon: "⚑" };
+const KIND_MARK: Record<StageDef["kind"], string> = { hunt: "⚔", hold: "⛨", elite: "☠", zone: "♛", dungeon: "⚑", raid: "♚" };
 
 function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: Lang; save: CampaignSave; hero: HeroId; zone: ZoneDef; heroic: boolean; onBack: () => void; onStage: (id: string) => void }) {
   const h = heroSave(save, hero);

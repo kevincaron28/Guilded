@@ -140,12 +140,16 @@ export interface MonsterDef {
 }
 export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats"
   // campaign bosses only: their adds, a slow ring of their own shot, marked blasts around you, a cross of their shot
-  | "summon" | "nova" | "barrage" | "spikes";
+  | "summon" | "nova" | "barrage" | "spikes"
+  // raid bosses only: one huge marked blast at a hero, and a marked blast under every hero at once (spread out!)
+  | "meteor" | "spread";
 export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId];
   /** Campaign only: never the daily crypt's boss. */
   zone?: boolean;
   /** The monster a "summon" brings (MONSTERS id) and the shot of "nova" and "spikes". */
-  adds?: string; shot?: HazardKind }
+  adds?: string; shot?: HazardKind;
+  /** Raid bosses: up to three attacks for each third of their Health (above 2/3, above 1/3, the last third), in turn. */
+  phases?: AttackId[][] }
 
 export const HEROES: HeroDef[] = [
   { id: "warrior", name: t("Warrior", "Guerrier"), role: "tank", color: "#c69b6d", hp: 140, speed: 100, weapon: "cleave", armour: 2, haste: 0, crit: 0, regen: 0, sig: 0, gift: t("2 armour: each hit costs 2 less", "2 d'armure : chaque coup coûte 2 de moins") },
@@ -950,15 +954,18 @@ function bossAct(run: RunState, m: Monster): void {
   const def = BOSSES.find((b) => b.id === run.boss)!;
   if (m.act === 4) { if (run.tick >= m.actAt) { m.act = 0; m.vx = 0; m.vy = 0; m.actAt = run.tick + 90; } return; }
   if (run.tick < m.actAt) return;
+  // a raid boss's attacks change with each third of its Health; every other boss alternates its two
+  const list = def.phases ? (def.phases[m.hp * 3 > m.maxHp * 2 ? 0 : m.hp * 3 > m.maxHp ? 1 : 2] ?? def.attacks) : def.attacks;
   if (m.act === 0) {
-    m.act = (idiv(run.tick, 120) & 1) + 1;
+    m.act = def.phases ? (idiv(run.tick, 120) % imin(3, list.length)) + 1 : (idiv(run.tick, 120) & 1) + 1;
     aimAt(run, m);
     m.tx = aimX; m.ty = aimY;
     m.actAt = run.tick + 30;
-    run.effects.push({ k: "warn", x: m.act === 1 && def.attacks[0] === "leap" ? m.tx : m.x, y: m.act === 1 && def.attacks[0] === "leap" ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
+    const leaps = list[m.act - 1] === "leap" || list[m.act - 1] === "meteor";
+    run.effects.push({ k: "warn", x: leaps ? m.tx : m.x, y: leaps ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
     return;
   }
-  const attack = def.attacks[m.act - 1]!;
+  const attack = list[(m.act - 1) % list.length]!;
   m.act = 0;
   m.actAt = run.tick + 120;
   const fx = { s: run.fx };
@@ -1009,6 +1016,19 @@ function bossAct(run: RunState, m: Monster): void {
       }
       break;
     case "spikes": for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) hazard(run, def.shot ?? "arrow", m.x, m.y, (i * 16 + idiv(run.tick, 120) * 8 + j - 1) & 63, 190 + 30 * j, 10, 14, 150); break;
+    case "meteor":
+      if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x: m.tx, y: m.ty, vx: 0, vy: 0, r: 110 * SUB, dmg: m.dmg * 2, life: 66, slow: 0, delay: 65 });
+      run.effects.push({ k: "warn", x: m.tx, y: m.ty, r: 110 * SUB, d: 0, ttl: 65 });
+      break;
+    case "spread": {
+      // a blast under every hero: heroes standing together take each other's blast too
+      const spots = partyTargets ?? [run.x, run.y];
+      for (let i = 0; i + 1 < spots.length; i += 2) {
+        if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x: spots[i]!, y: spots[i + 1]!, vx: 0, vy: 0, r: 64 * SUB, dmg: idiv(m.dmg * 3, 4), life: 56, slow: 0, delay: 55 });
+        run.effects.push({ k: "warn", x: spots[i]!, y: spots[i + 1]!, r: 64 * SUB, d: 0, ttl: 55 });
+      }
+      break;
+    }
   }
   run.fx = fx.s;
 }

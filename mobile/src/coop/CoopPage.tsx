@@ -22,12 +22,16 @@ import { gainXp, heroSave, heroicOpen, judge, parseSave, reward, type CampaignSa
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, seatAccountOf, writeAccount, type Account } from "../campaign/account";
 import { hw } from "../campaign/hallWords";
 import { readCampaign, writeCampaign } from "../campaign/save";
-import { DUNGEONS, MAX_PARTY, type Seat } from "./party";
+import { DUNGEONS, MAX_PARTY, RAID_BOSSES, type Seat } from "./party";
 import { CoopLink, type RoomView } from "./relay";
 import { CoopSession } from "./session";
 import { cw, type CoopWord } from "./words";
 
 const NAME_KEY = "trashpull.coop.name";
+/** Every party fight: the eight dungeons, then the raid's bosses. */
+const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
+/** The raid needs at least this many heroes. */
+export const RAID_MIN = 3;
 /** A hero more than this many levels under a dungeon cannot be taken there (no carrying a level 5 through a level 60 dungeon). */
 export const LEVEL_REACH = 5;
 
@@ -85,7 +89,7 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const onFinish = (run: RunState, gaveUp: boolean) => {
     if (!link || !room || !start || !hero) return;
     if (gaveUp) link.done();
-    const found = DUNGEONS.find((d) => d.stage.id === start.dungeon);
+    const found = FIGHTS.find((d) => d.stage.id === start.dungeon);
     if (!found) return;
     const me = room.seat, myHero = seats[me]?.hero ?? hero;
     const h = heroSave(save, myHero);
@@ -145,7 +149,7 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
     <Modal visible={running || !!finished} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {link && room && start && Game && seats.length ? <Game.screen key={`${start.seed}-${runKey.current}`} lang={lang} init={COOP_INIT} guild={null} submit={null} practiceBest={0}
         onExit={backToParty} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={onFinish}
-        heroLevel={seats[room.seat]?.save.level} title={DUNGEONS.find((d) => d.stage.id === start.dungeon)?.stage.name[lang]} playerName={seats[room.seat]?.name}
+        heroLevel={seats[room.seat]?.save.level} title={FIGHTS.find((d) => d.stage.id === start.dungeon)?.stage.name[lang]} playerName={seats[room.seat]?.name}
         makeSession={() => new CoopSession(link, seats, room.seat)} /> : null}
       {finished && hero ? <ResultOverlay lang={lang} save={save} hero={seats[room?.seat ?? 0]?.hero ?? hero} finished={finished} onRetry={backToParty} onNext={backToParty}
         onDone={backToParty} doneOnly={cw(lang, "toParty")} /> : null}
@@ -180,7 +184,9 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
   const me = room.members[room.seat];
   const members = useMemo(() => room.members.map((m) => ({ ...m, save: seatSave(m.hero, m.save) })), [room.members]);
   const everyoneHeroic = members.every((m) => heroicOpen(m.save));
-  const othersReady = room.members.every((m, i) => i === room.host || m.ready);
+  const raidPicked = RAID_BOSSES.some((b) => b.stage.id === room.dungeon);
+  const tooFew = raidPicked && room.members.length < RAID_MIN;
+  const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew;
   const open = (level: number) => dungeonOpenFor(level, members);
   const lowest = members.reduce((a, b) => (b.save.level < a.save.level ? b : a), members[0]!);
   return <ScrollView contentContainerStyle={cs.page}>
@@ -217,23 +223,27 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
       </Pressable>
     </View> : null}
     {host && !everyoneHeroic ? <Text style={cs.small}>{cw(lang, "heroicNeeds")}</Text> : null}
-    {DUNGEONS.map(({ zone, stage }) => {
+    {[...DUNGEONS, ...RAID_BOSSES].map(({ zone, stage }, i) => {
       const ok = open(stage.level), on = room.dungeon === stage.id;
-      return <Pressable key={stage.id} onPress={() => host && ok && link.set(stage.id, room.heroic, heat)} disabled={!host || !ok} accessibilityRole="button"
+      return <View key={stage.id}>{i === DUNGEONS.length ? <>
+        <Text style={cs.section}>{cw(lang, "raid").toUpperCase()} · {zone.name[lang]}</Text>
+        <Text style={cs.small}>{zone.blurb[lang]}</Text>
+        <Text style={[cs.small, { color: "#c06bff", marginTop: 4 }]}>{cw(lang, "raidRule", { n: RAID_MIN })}</Text>
+      </> : null}<Pressable onPress={() => host && ok && link.set(stage.id, room.heroic, heat)} disabled={!host || !ok} accessibilityRole="button"
         style={[cs.stage, { marginTop: 8 }, on && { borderColor: colors.gold, backgroundColor: "#2a1f08" }, !ok && { opacity: 0.4 }]}>
         <Image source={portraitOf(stage.boss ?? "")} style={cs.stageBoss} />
         <View style={{ flex: 1 }}>
-          <Text style={cs.stageKind}>{zone.name[lang].toUpperCase()} · {cw(lang, "level", { n: room.heroic ? 62 : stage.level })}</Text>
+          <Text style={cs.stageKind}>{stage.kind === "raid" ? `${cw(lang, "raidBoss", { n: i - DUNGEONS.length + 1 }).toUpperCase()}` : zone.name[lang].toUpperCase()} · {cw(lang, "level", { n: room.heroic ? 62 : stage.level })}</Text>
           <Text style={cs.stageName}>{stage.name[lang]}</Text>
           {!ok ? <Text style={cs.small}>{cw(lang, "tooHigh", { n: stage.level, name: lowest.name })}</Text> : null}
         </View>
         {on ? <Text style={st.check}>✓</Text> : null}
-      </Pressable>;
+      </Pressable></View>;
     })}
     <Text style={[cs.small, { marginTop: 10 }]}>{cw(lang, "scaled")}</Text>
     {heatOf(room.heat ?? {}) ? <Text style={st.heat}>🔥 {hw(lang, "heatTag", { n: heatOf(room.heat ?? {}) })}{host ? ` · ${cw(lang, "heatFromHall")}` : ""}</Text> : null}
     {host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
-      <Text style={cs.startText}>{othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
+      <Text style={cs.startText}>{tooFew ? cw(lang, "raidRule", { n: RAID_MIN }) : othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
     </Pressable> : <>
       <Pressable onPress={() => link.ready(!me?.ready)} style={me?.ready ? cs.ghostBtn : cs.startBtn} accessibilityRole="button">
         <Text style={me?.ready ? cs.ghostText : cs.startText}>{me?.ready ? cw(lang, "notReadyBtn") : cw(lang, "imReady")}</Text>

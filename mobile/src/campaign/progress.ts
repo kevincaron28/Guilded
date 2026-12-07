@@ -139,11 +139,11 @@ export function heroPower(hero: HeroId, h: HeroSave): Power {
 }
 
 /** How hard a kind of stage is (percent of the daily crypt's monsters before levels and expected gear). */
-const DIFFICULTY: Record<StageKind, number> = { hunt: 64, hold: 80, elite: 76, zone: 82, dungeon: 88 };
+const DIFFICULTY: Record<StageKind, number> = { hunt: 64, hold: 80, elite: 76, zone: 82, dungeon: 88, raid: 90 };
 /** The named foe's Health as a share of the stage's monsters' scale (a hunt's foe comes with fewer cards in hand). */
-const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.7, zone: 0.68, dungeon: 0.82 };
+const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.7, zone: 0.68, dungeon: 0.82, raid: 1.9 };
 /** The named foe's damage as a share (a zone's great foe hits hard enough already). */
-const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.9, zone: 0.82, dungeon: 0.95 };
+const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.9, zone: 0.82, dungeon: 0.95, raid: 0.9 };
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
 const EXPECTED_GEAR = 1.25;
 
@@ -246,10 +246,10 @@ export function judge(run: RunState, stage: StageDef): StageResult {
 
 export interface Reward { xp: number; gold: number; items: Item[]; levels: number; firstClear: boolean; bagFull: boolean }
 
-const KIND_XP: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 1.15, zone: 1.3, dungeon: 1.6 };
+const KIND_XP: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 1.15, zone: 1.3, dungeon: 1.6, raid: 2.2 };
 /** Loot quality chances by stage kind (grey, white, green, blue, purple, in percent). */
 const QUALITY_ODDS: Record<StageKind, number[]> = {
-  hunt: [20, 30, 42, 7.5, 0.5], hold: [20, 30, 42, 7.5, 0.5], elite: [5, 20, 55, 18, 2], zone: [0, 0, 55, 40, 5], dungeon: [0, 0, 0, 82, 18]
+  hunt: [20, 30, 42, 7.5, 0.5], hold: [20, 30, 42, 7.5, 0.5], elite: [5, 20, 55, 18, 2], zone: [0, 0, 55, 40, 5], dungeon: [0, 0, 0, 82, 18], raid: [0, 0, 0, 45, 55]
 };
 
 /** Experience, gold and loot for a finished stage; applied to the save (stars, level, bag). */
@@ -274,7 +274,7 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
   let bagFull = false;
   if (result.won) {
     const rng = lootRng((run.seed ^ (run.tick * 2654435761)) >>> 0);
-    const drops = stage.kind === "dungeon" ? 2 : firstClear || stage.kind !== "hunt" && stage.kind !== "hold" ? 1 : rng() < 0.45 ? 1 : 0;
+    const drops = stage.kind === "raid" ? 3 : stage.kind === "dungeon" ? 2 : firstClear || stage.kind !== "hunt" && stage.kind !== "hold" ? 1 : rng() < 0.45 ? 1 : 0;
     for (let i = 0; i < drops; i++) {
       const odds = QUALITY_ODDS[stage.kind].slice();
       // luck and heroic move chances from the low qualities to the high ones
@@ -283,7 +283,7 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
       let roll = rng() * 100, quality: Quality = 0;
       for (let q = 0; q < 5; q++) { roll -= odds[q]!; if (roll <= 0) { quality = q as Quality; break; } quality = q as Quality; }
       const slot = SLOTS[Math.floor(rng() * SLOTS.length)]!;
-      const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : 0);
+      const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : stage.kind === "raid" ? 6 : 0);
       const item = makeItem(slot, quality, ilvl, ZONES.indexOf(zone), rng);
       if (save.bag.length >= BAG_SIZE) { bagFull = true; save.gold += sellPrice(item); } else save.bag.push(item);
       items.push(item);

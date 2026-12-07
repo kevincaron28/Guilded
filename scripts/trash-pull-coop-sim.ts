@@ -1,24 +1,25 @@
 // Trash Pull co-op balance report (docs/plans/TRASH_PULL_COOP.md): parties of 1 to 5 scripted players run each campaign
 // dungeon at its level with the gear an on-level hero is expected to wear (all green). Reports the win rate per party size.
-// Usage: npx tsx scripts/trash-pull-coop-sim.ts [--runs 6]
+// Usage: npx tsx scripts/trash-pull-coop-sim.ts [--runs 6] [--raid] (raid: level 60 heroes in blue and purple gear)
 import { HEROES, stepParty, viewAs, type HeroId } from "../mobile/src/play/engine.js";
-import { DUNGEONS, partyRun, type Seat } from "../mobile/src/coop/party.js";
+import { DUNGEONS, RAID_BOSSES, partyRun, type Seat } from "../mobile/src/coop/party.js";
 import { newHero, type HeroSave } from "../mobile/src/campaign/progress.js";
 import { SLOTS, lootRng, makeItem } from "../mobile/src/campaign/gear.js";
 import { greedyPick, kiter } from "./trash-pull-bots.js";
 
 const runs = Number(process.argv[process.argv.indexOf("--runs") + 1]) || 6;
+const raid = process.argv.includes("--raid");
 
 function geared(hero: HeroId, level: number, seed: number): HeroSave {
   const h = newHero(hero);
   h.level = level;
   const rng = lootRng(seed);
-  SLOTS.forEach((slot, i) => { h.gear[slot] = makeItem(slot, i % 2 ? 3 : 2, level, 0, rng); });
+  SLOTS.forEach((slot, i) => { h.gear[slot] = raid ? makeItem(slot, i % 2 ? 4 : 3, level + 4, 7, rng) : makeItem(slot, i % 2 ? 3 : 2, level, 0, rng); });
   return h;
 }
 
 let seed = 1;
-for (const { zone, stage } of DUNGEONS) {
+for (const { zone, stage } of raid ? RAID_BOSSES : DUNGEONS) {
   const line: string[] = [];
   for (let size = 1; size <= 5; size++) {
     let wins = 0, time = 0, downs = 0;

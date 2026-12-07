@@ -2,7 +2,7 @@
 // Each player brings their own hero (level, gear, talents); the monsters are scaled for the party's average level and size.
 // The run itself is the engine's party run, stepped in lockstep on every phone (relay.ts brings the inputs).
 import { createPartyRun, type HeroId, type PartyRun, type RunMods, type SpawnEvent } from "../play/engine";
-import { ZONES, ensureCampaignContent, stageById, type StageDef, type ZoneDef } from "../campaign/content";
+import { RAIDS, ZONES, ensureCampaignContent, stageById, type StageDef, type ZoneDef } from "../campaign/content";
 import { heroPower, stageMods, stageWaves, type HeroSave } from "../campaign/progress";
 import { heatWaves, withAccount, type SeatAccount } from "../campaign/account";
 import { heroDef } from "../play/engine";
@@ -10,11 +10,16 @@ import { heroDef } from "../play/engine";
 export const MAX_PARTY = 5;
 /** The dungeons a party can run: each zone's last stage. */
 export const DUNGEONS: { zone: ZoneDef; stage: StageDef }[] = ZONES.map((zone) => ({ zone, stage: zone.stages[zone.stages.length - 1]! }));
+/** The raid's bosses (level 60, tuned for five). */
+export const RAID_BOSSES: { zone: ZoneDef; stage: StageDef }[] = RAIDS.flatMap((zone) => zone.stages.map((stage) => ({ zone, stage })));
 
 export interface Seat { name: string; hero: HeroId; save: HeroSave; /** Their account's Hall and renown (absent: none). */ account?: SeatAccount }
 
 /** How much tougher the world gets per extra hero: monsters' Health, the boss's Health and the number of monsters. */
 export const PARTY_SCALE = { foeHp: 0.65, bossHp: 0.9, count: 0.3 };
+/** The raid is tuned for five: a boss that needs everyone, and less trash per extra hero. */
+export const RAID_SCALE = { foeHp: 0.4, bossHp: 0.9, count: 0.15 };
+const scaleOf = (stage: StageDef) => (stage.kind === "raid" ? RAID_SCALE : PARTY_SCALE);
 
 /** The world's mods for a party: the monsters for the party's average level, made tougher for each extra hero. */
 export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean): RunMods {
@@ -24,14 +29,14 @@ export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean): Run
   const base = per[0]!;
   return {
     ...base,
-    foeHp: Math.round(avg("foeHp") * (1 + PARTY_SCALE.foeHp * extra)), foeDmg: avg("foeDmg"), foeSpeed: avg("foeSpeed"),
-    bossHp: Math.round(avg("bossHp") * (1 + PARTY_SCALE.bossHp * extra)), bossDmg: avg("bossDmg")
+    foeHp: Math.round(avg("foeHp") * (1 + scaleOf(stage).foeHp * extra)), foeDmg: avg("foeDmg"), foeSpeed: avg("foeSpeed"),
+    bossHp: Math.round(avg("bossHp") * (1 + scaleOf(stage).bossHp * extra)), bossDmg: avg("bossDmg")
   };
 }
 
 /** The spawn schedule: the dungeon's own, with more monsters for each extra hero. */
 export function partyWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean, size: number): SpawnEvent[] {
-  const k = 1 + PARTY_SCALE.count * (size - 1);
+  const k = 1 + scaleOf(stage).count * (size - 1);
   return stageWaves(zone, stage, seed, heroic).map((e) => (e.n > 1 || e.p === "ring" ? { ...e, n: Math.max(1, Math.round(e.n * k)) } : e));
 }
 
@@ -39,7 +44,7 @@ export function partyWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
 export function partyRun(dungeonStageId: string, seats: Seat[], seed: number, heroic = false, heat: Record<string, number> = {}): PartyRun {
   ensureCampaignContent();
   const found = stageById(dungeonStageId);
-  if (!found || found.stage.kind !== "dungeon") throw new Error("No such dungeon.");
+  if (!found || (found.stage.kind !== "dungeon" && found.stage.kind !== "raid")) throw new Error("No such dungeon.");
   const { zone, stage } = found;
   // the party's Heat on the world; each hero's own Hall and unlocked cards on their own mods
   const world = withAccount(partyWorld(stage, seats, heroic), 0, {}, 1_000_000, heat);

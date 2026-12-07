@@ -33,3 +33,20 @@ talents). Built on 7 December 2026 after the campaign (docs/plans/TRASH_PULL_CAM
 - Privacy page: co-op sends the relay your party name, hero and campaign hero (level, gear, talents) for the other phones
   of the party; nothing is stored.
 - Next: account progression (unlocks, Hall, Heat; Kevin 7 Dec), then raid bosses.
+
+## The raid: The Hollow Crown (level 60, 3 to 5 heroes)
+
+Four bosses, picked from the co-op lobby once every hero is level 55 or more: Gatewarden Vorn, Matron Vexis, Sireth of
+the Drowned Choir and King Malcor the Hollow. Each fight is 75 seconds of trash, then the boss, 7 minutes in all.
+
+- **Phases.** A raid boss (`BossDef.phases`) uses up to three attacks for each third of its Health, so the fight changes
+  twice. The daily crypt's bosses keep alternating their two attacks (golden check unchanged).
+- **Two raid attacks.** `meteor` is one huge marked blast at a hero. `spread` marks a blast under every hero at once, so
+  heroes standing together take each other's blast too.
+- **Scaling.** For five: +90% boss Health per extra hero, but less trash (+15% monsters, +40% monster Health per extra
+  hero). The lobby needs at least 3 heroes for the raid.
+- **Rewards.** 3 drops at item level 66 (45% blue, 55% purple), 2.2 times a stage's experience, and the account's renown
+  and embers.
+- **Sim** (`npx tsx scripts/trash-pull-coop-sim.ts --raid`, scripted bots in blue and purple gear): 5 bots win 50-67% of
+  each boss. Humans who spread out and dodge the marked blasts should do better.
+- **Art:** the raid bosses use monster pictures drawn bigger, like the campaign's named foes, until the generated-art pass.

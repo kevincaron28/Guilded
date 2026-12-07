@@ -67,3 +67,29 @@ describe("co-op party runs", () => {
     expect(viewAs(p, 0).hero).toBe("warrior");
   });
 });
+
+describe("the raid", () => {
+  it("has four bosses whose attacks change with each third of their Health", async () => {
+    const { RAID_BOSSES } = await import("./party");
+    const { BOSSES } = await import("../play/engine");
+    expect(RAID_BOSSES).toHaveLength(4);
+    for (const { stage } of RAID_BOSSES) {
+      const def = BOSSES.find((b) => b.id === stage.boss)!;
+      expect(def.phases).toHaveLength(3);
+      for (const list of def.phases!) expect(list.length).toBeLessThanOrEqual(3);
+    }
+  });
+  it("marks a blast under every hero for 'spread' (heroes standing together take each other's)", () => {
+    const p = partyRun("hollowcrown-2", seats(3, 60), 11);
+    let most = 0;
+    for (let t = 0; t < 75 * 30 + 900 && p.run.phase !== "done"; t++) {
+      for (const m of p.members) { m.hp = m.maxHp; m.alive = true; }
+      const boss = p.run.monsters.find((m) => m.boss);
+      if (boss) boss.hp = Math.min(boss.hp, Math.floor(boss.maxHp / 2)); // the middle third: spread, webs, spiderlings
+      const before = p.run.hazards.filter((h) => h.k === "slam").length;
+      stepParty(p, p.members.map((_, i) => ({ stick: (i * 5 + (t >> 6)) % 17, pick: 0 })));
+      most = Math.max(most, p.run.hazards.filter((h) => h.k === "slam").length - before);
+    }
+    expect(most).toBe(3);
+  });
+});

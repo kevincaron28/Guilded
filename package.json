@@ -90,7 +90,7 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.171.1"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.0",

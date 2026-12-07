@@ -29,11 +29,18 @@ _Empty._
 
 ## Ready for Claude
 
-Updated 6 December 2026 (verified against main; every owner request since 24 Nov is in ROADMAP "Owner requests, 24 November – 6 December 2026") by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab1; ROADMAP "Start here — 7 December 2026" has the day in full; every owner request since 24 Nov is in ROADMAP "Owner requests, 24 November – 6 December 2026") by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
 
-**State, 6 December 2026 (evening)**
+**State, 7 December 2026 (17:50 UTC)**
+- No pull request open. Bot live c9b3dab1 (17:32 UTC, dump `~/guilded-recovery/2026-12-07T17-31-39-769Z`); main is ahead only in `mobile/` (#1520). Live today: 9.6.2 bot with engine 3 and the co-op relay, GoldCandle in Discord (#1505), open raids (#1510, #1517), points rebalance (#1511, #1515), phone sign-in with a proof (#1513), linked sign-ins (#1514), Settings tabs (#1518), stream announcements (#1519, Québec Gold #streams-en-direct).
+- 9.6.1 and 9.6.2 published (GitHub v9.6.2 latest, tag 843c51c3). CurseForge 9.6.1 approved (pointers #1504); 9.6.2 files 10112559/10112560/10112561 in review.
+- Phone 0.11.0 live on Play; 0.12.0 (versionCode 24, Remove ads via Google Play, #1503/#1512/#1513) in production review.
+- Trash Pull: 0.2.0 in closed-test review (Alpha); #1516 (three raids) and #1520 (art, music, sound) merged; the 0.3.0 tester build waits for Kevin's OK.
+- Store: 9.6.0.0 (Submission 28) certifying; catalog serves 9.5.9.0.
+
+**State, 6 December 2026 (evening, superseded above)**
 - Bot live ad87a01c (6 Dec 19:36 UTC, 9.6.0 plus Daily Dungeon Run v2 #1478 and raid sheet sync #1475/#1479/#1482; `--auto-rollback`; live = main). Earlier: #1456 raid templates, #1457 officer panel, #1459 Discord onboarding, #1460 character transfer are live. #1458 (split large files) merged.
 - Not deployed yet: migration `20270408120000_daily_dungeon_run` (#1466); it deploys with 9.6.0.
 - 9.6.0 (renamed from 9.5.15 by Kevin; bump #1472 merged, signature enforcement on): published 6 Dec (GitHub v9.6.0, tag bbcd9686; installer server + R2; website #1476; CurseForge 10084008/10084009/10084010 in review; Store 9.6.0.0 built, submit after Submission 28).
@@ -43,9 +50,7 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 
 **Daily Dungeon Run** (Kevin's game pick, 6 Dec: a survivors-like, original). Merged: #1465, #1466, #1470 (v1 engine, routes, weekly line), #1471 (v2 design; plan in `docs/plans/DAILY_DUNGEON_RUN.md` section 8), #1473 (Play tab). #1468 closed. #1478 (engine v2 with its sim, bot v2) merged and live 6 Dec. Phone game (phone 0.10.0): #1480 merged; the store build (versionCode 20) passed internal testing and the production rollout is in Google review (6 Dec).
 
-**Next addon release (9.6.1):** two fixes from the 6 Dec in-game tests are merged and wait for it: a WoW Forever `/gquit` reaches the guild log (the game says "<name> has left the guild.") and the Share bar no longer offers an alt another character's account-wide achievement. Bump, publish and real-client recheck follow the usual release rules.
-
-**Bug: `/guilded restore` freezes the game with a large backup code** (Kevin's in-game test, 6 Dec). Pasting a backup code of about 1.6 MB into the restore box froze the client. Likely the decode or preview runs in one frame (`addon/Guilded/Modules/Backup.lua`, `ns.commandHandlers["restore"]`) and an EditBox that holds megabytes of text. Fix: decode and compare in slices across frames (as the dungeon tracker does since 9.5.13), show progress, and refuse with a clear line above a size limit rather than freeze; also check the backup side makes codes that big only when needed. Add a fengari test with a code of over 1 MB. Ships in the next addon release.
+**Shipped in 9.6.1 (7 Dec):** the `/gquit` guild log line, the account-wide achievement share fix and the large-backup restore freeze fix. Still owed: a real `/gquit` and the Dungeons-only score on a second PC.
 
 **Still open**
 - AdSense: guildedwow.com fixed (#1425 live) and kcaron.top (kcaron #13). Kevin requests review: guildedwow.com about a week after 5 Dec, once its sitemap is resubmitted in Search Console; kcaron.top a few days after its deploy. Open, waiting for Kevin to confirm the facts: PiedMarinFishing #4 (contact info@piedmarinfishing.com, article accuracy), La-Moucherie #8 (the "Shop opening March 1st" date, a contact email or not, check the Vercel preview), amelie-site #6 (real About facts about Amélie, publish a phone number or address or not). Review for each a few days after it deploys. Handover note: `adsense-content-handover.md` in the shared notes.
@@ -68,7 +73,11 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
 
 **Release follow-ups**
-- Store: submit the newest package, 9.5.14.0 (`Desktop\guilded-store-9.5.14`, sha256 c5ba2a73), once Submission 28 clears certification. Partner Center stopped at the Microsoft sign-in in Chrome: Kevin signs in first.
+- Store: 9.6.0.0 was submitted 6 Dec as Submission 28 and is still certifying. Once it passes, submit only the newest package (9.6.2.0 has the Store Check for updates fix, #1495; build it then). Partner Center needs Kevin's Microsoft sign-in.
+- CurseForge 9.6.2 (files 10112559/10112560/10112561): site pointer PR once approved, like #1504.
+- Build-tool audit advisories that failed `release:prepare`'s audit: fixed in #1521 (wrangler 4.171.1, `tar` 8 override for electron-builder, `cross-spawn` patched); 11 moderate companion-app advisories remain (glob/minimatch under electron-builder, fix only in a breaking downgrade).
+- Auto-confirm characters from Battle.net (`bnet-forever-profile` log line in `src/services/linked-signins.ts`): waits for real sign-ins to show whether Blizzard lists Forever characters.
+- Kevin's OK owed: delete the `.bak-dbrotate` copies on the server (old database password); Kick keys for stream posts; one real Battle.net and email-link sign-in; Trash Pull 0.3.0 tester build.
 - CurseForge pointer PRs after approval: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973, 9.5.14 files 10056949/10056950/10056953.
 - Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).
 
@@ -79,6 +88,12 @@ Updated 6 December 2026 (verified against main; every owner request since 24 Nov
 ## In progress
 
 _Empty. Format: item id, PR link, who._
+
+## Done 7 December 2026
+- Published 9.6.1 (bot 173f45fc, 00:3x UTC) and 9.6.2 (GitHub v9.6.2, about 13:40 UTC, site #1507). CurseForge 9.6.1 pointers #1504.
+- Bot deploys: a12acbc3 (15:06), 0daa3942 (15:54), 7b68d820 (16:25), 0251547d (16:36), c9b3dab1 (17:32), each with a dump in `~/guilded-recovery/`.
+- Merged: #1494-#1520 (Trash Pull phases 1-2, campaign, co-op, raids, art and music; phone 0.11.0 and 0.12.0; GoldCandle rename and Discord alerts; ad-free via Google Play; open raids; points rebalance; linked sign-ins; Settings tabs; stream announcements; 9.6.2 companion Store update fix).
+- Phone 0.11.0 live on Play; 0.12.0 in production review. Trash Pull 0.2.0 in closed-test review.
 
 ## Done 5 December 2026 (day)
 - Bot live c920011b (20:58 UTC, 13 s, no migration): #1424 guild tab, #1425 AdSense site content (articles, About, Contact, no ads or sitemap for thin pages), #1426 companion first run. Disk: 6 finished worktrees removed (7.8 GB free); 9.5.11-9.5.13 Store packages deleted (9.5.10 and 9.5.14 kept).

@@ -39,6 +39,7 @@ import { statsCommand, statsPostsCommand, executeStats } from "./stats.js";
 import { bankCommand, executeBank } from "./bank.js";
 import { testRaidCommand, executeTestRaid } from "./testraid.js";
 import { craftCommand, executeCraft } from "./craft.js";
+import { executeGoldCandle, goldCandleCommand } from "./goldcandle.js";
 import { setupCommand, executeSetup } from "./setup.js";
 import { uninstallCommand, resetCommand, executeSetupReset, executeUninstall } from "./uninstall.js";
 import { executeGuildPage, guildPageCommand } from "./guild-page.js";
@@ -166,7 +167,10 @@ const loot = new MergedCommand("loot", "Bid on loot, see loot history and soft r
 const dungeon = new MergedCommand("dungeon", "Dungeon challenge: leaderboard, records, groups and alerts.", [],
   { command: dungeonCommand, handler: executeDungeon });
 
-const craft = memberParent(craftCommand, executeCraft, Object.keys(CRAFT_OFFICER));
+// GoldCandle auction prices and alerts (7 December 2026): under /craft because the top level is full.
+const craft = memberParent(craftCommand, executeCraft, Object.keys(CRAFT_OFFICER), [
+  { group: "market", description: "GoldCandle auction prices and price alerts.", picks: picks(goldCandleCommand, executeGoldCandle, same(["price", "alert", "alerts", "remove"])) }
+]);
 const bank = memberParent(bankCommand, executeBank, BANK_OFFICER);
 const tag = memberParent(tagCommand, executeTag, ["set", "delete"]);
 const participation = memberParent(participationCommand, executeParticipation, PARTICIPATION_OFFICER);

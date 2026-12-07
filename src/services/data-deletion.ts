@@ -148,6 +148,7 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.publicProfileHidden.deleteMany({ where: { discordUserId } }); // the choice goes with the data (nothing of this person is left to hide)
     await tx.bankDonationHidden.deleteMany({ where: { discordUserId } }); // same: the officers' per-server hidden names stay
     await tx.supporter.deleteMany({ where: { discordUserId } }); // the no-ads supporter mark (the payment service keeps its own record)
+    await tx.goldCandleAlert.deleteMany({ where: { discordUserId } }); // GoldCandle price alerts (/craft market)
     await tx.supporterCode.updateMany({ where: { redeemedBy: discordUserId }, data: { redeemedBy: null } }); // used codes stay used, without the account
     const own = { memberId: { in: memberIds } };
     await tx.battlegroundReport.deleteMany({ where: own });

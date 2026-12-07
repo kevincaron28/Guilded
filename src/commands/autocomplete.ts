@@ -33,6 +33,7 @@ import { raidPresetChoices } from "../services/raid-presets.js";
 import { listTemplates } from "../services/raid-templates.js";
 import { reserveItemSuggestions } from "../services/reserve-requests.js";
 import { bankDonorOptionChoices, bankItemChoices } from "./bank.js";
+import { goldCandleChoices } from "./goldcandle.js";
 
 // Routes every autocomplete request (see setAutocomplete(true) on ID
 // options) to the right list. Must answer within 3 seconds, so any error
@@ -55,7 +56,9 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
     const timeZone = settings?.timezone ?? "America/Toronto";
     const language = settings?.language ?? "en";
 
-    if (["community", "lottery", "gaming", "challenge", "participation"].includes(command) && (focused.name === "season" || focused.name === "id" && command !== "participation")) {
+    if (command === "goldcandle") {
+      choices = await goldCandleChoices(interaction.user.id, focused.name, query, language === "fr" ? "fr" : "en");
+    } else if (["community", "lottery", "gaming", "challenge", "participation"].includes(command) && (focused.name === "season" || focused.name === "id" && command !== "participation")) {
       choices = await communityChoices(prisma, interaction.guild, guild.id, interaction.user.id, command, subcommand, focused.name, query, language === "fr" ? "fr" : "en");
     } else if (command === "poe" && focused.name === "league") {
       choices = await createPoeMappingService(prisma).leagueChoices(guild.id, query);

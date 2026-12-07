@@ -4816,3 +4816,33 @@ model SheetLink {
   errorAt       DateTime?
   guild         Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
 }
+
+// GoldCandle price alerts on Discord (7 December 2026): a member asks the bot to DM them when an item's price on a
+// WoW Forever auction house crosses a line (/craft market alert). Prices come from GoldCandle's public files
+// (src/services/goldcandle-prices.ts). Personal: keyed by the Discord account, removed by Delete my data.
+model GoldCandleAlert {
+  id            String    @id @default(cuid())
+  discordUserId String
+  // Server the alert was made in (for the language and so an uninstall can clean up); null if that server is gone.
+  guildId       String?
+  // "us", "eu", "kr" or "tw", and the house ID there (110-125).
+  region        String
+  house         Int
+  itemId        Int
+  itemName      String
+  // "market" or "min" (lowest buyout); "above" or "below".
+  field         String
+  op            String
+  // Copper. BigInt: prices of a million gold and more pass Int's limit.
+  price         BigInt
+  lang          String    @default("en")
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  firedAt       DateTime?
+  // The price seen when it fired, and whether the DM could be sent.
+  firedValue    BigInt?
+  delivered     Boolean?
+
+  @@index([discordUserId])
+  @@index([active])
+}

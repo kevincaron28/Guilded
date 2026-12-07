@@ -203,7 +203,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   const groundFx = new Batch(k.rects);
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
-  for (const s of run.shots) if (s.ground) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
+  for (const s of session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots) if (s.ground) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
   groundFx.draw(canvas, images, k.plain, k.sampling);
 
   // lantern aura and the engine's pulses, swings and warnings
@@ -279,8 +279,21 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
     items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 10 + breathe, units: 52, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
   }
-  // guildmates' ghosts: their own run of today, see-through, with a soft halo in their class colour
   const ghosts = new Batch(k.rects);
+  // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
+  const partnerAt = (p: Session["partners"][number]) => [lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB] as const;
+  for (const p of session.partners) {
+    const [px, py] = partnerAt(p);
+    if (!onScreen(px, py, 60)) continue;
+    const def = HEROES.find((h) => h.id === p.hero)!;
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(px, py + 8), 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null, TileMode.Clamp));
+    canvas.drawCircle(px, py + 8, 26, k.glow);
+    const side = Math.cos((p.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
+    if (p.alive) items.push({ y: py, key: `hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`, x: px, dy: py - 10, units: 50, anchor: 0.5, a: 0, flash: false });
+    else ghosts.fit(`hero:${p.hero}:${side}0`, px, py - 2, 46, Math.PI / 2);
+  }
+  k.glow.setShader(null);
+  // guildmates' ghosts: their own run of today, see-through, with a soft halo in their class colour
   for (const g of session.ghosts) {
     const gx = g.run.x / SUB, gy = g.run.y / SUB;
     if (!onScreen(gx, gy, 60) || !g.alive) continue;
@@ -313,7 +326,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- in the air: shots, hazards, orbit shards, swings, chains ----
   const air = new Batch(k.rects);
-  for (const s of run.shots) {
+  const allShots = session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots;
+  for (const s of allShots) {
     if (s.ground) continue;
     const x = (s.x + s.vx * alpha) / SUB, y = (s.y + s.vy * alpha) / SUB;
     if (!onScreen(x, y, 40)) continue;
@@ -346,8 +360,11 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (e.k === "swing") {
       const r = e.r / SUB, life = e.ttl / 8;
       const color = c4(0.75, 0.88, 1, Math.min(1, life * 1.4));
-      if (e.d < 0) for (let q = 0; q < 4; q++) swings.fit("fx:arc", heroX, heroY, r * 2, q * Math.PI / 2 + (1 - life) * 2, color);
-      else swings.fit("fx:arc", heroX + Math.cos((e.d / 64) * Math.PI * 2) * r * 0.45, heroY + Math.sin((e.d / 64) * Math.PI * 2) * r * 0.45, r * 1.9 * (1.1 - life * 0.25), (e.d / 64) * Math.PI * 2 + Math.PI / 2, color);
+      // a partner's swing is drawn where they stood (mine follows my hero between steps)
+      const far = session.partners.length > 0 && Math.abs(e.x / SUB - heroX) + Math.abs(e.y / SUB - heroY) > 24;
+      const sx0 = far ? e.x / SUB : heroX, sy0 = far ? e.y / SUB : heroY;
+      if (e.d < 0) for (let q = 0; q < 4; q++) swings.fit("fx:arc", sx0, sy0, r * 2, q * Math.PI / 2 + (1 - life) * 2, color);
+      else swings.fit("fx:arc", sx0 + Math.cos((e.d / 64) * Math.PI * 2) * r * 0.45, sy0 + Math.sin((e.d / 64) * Math.PI * 2) * r * 0.45, r * 1.9 * (1.1 - life * 0.25), (e.d / 64) * Math.PI * 2 + Math.PI / 2, color);
     } else if (e.k === "chest" || e.k === "levelup") {
       swings.fit("fx:dot", e.x / SUB, e.y / SUB, 80 + (30 - e.ttl) * 4, 0, c4(1, 0.85, 0.4, e.ttl / 30));
     }
@@ -426,6 +443,12 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
   nums.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
 
+  for (const p of session.partners) {
+    const [px, py] = partnerAt(p);
+    if (!onScreen(px, py, 40)) continue;
+    if (p.alive) bar(canvas, k.fill, px - 20, py + 20, 40, 4, p.hp / p.maxHp, c4(0.4, 0.75, 0.95, 1));
+    else if (p.raise > 0) bar(canvas, k.fill, px - 20, py + 16, 40, 5, p.raise, c4(1, 0.85, 0.4, 1));
+  }
   // the hero's health just under the hero
   bar(canvas, k.fill, heroX - 22, heroY + 20, 44, 5, run.hp / run.maxHp, run.hp / run.maxHp < 0.3 ? c4(1, 0.25 + 0.2 * Math.sin(t * 12), 0.2, 1) : c4(0.45, 0.85, 0.4, 1));
   canvas.restore();

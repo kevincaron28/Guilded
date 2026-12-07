@@ -586,3 +586,24 @@ describe("canonical host (guildedwow.com move)", () => {
     expect((await worker.fetch(new Request("https://kcaron.top/"), on)).status).not.toBe(301);
   });
 });
+
+describe("Trash Pull co-op socket", () => {
+  it("hands a WebSocket upgrade to the bot with the origin credential, and refuses plain requests", async () => {
+    const upstream = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response("relayed"));
+    vi.stubGlobal("fetch", upstream);
+    const plain = await worker.fetch(new Request("https://guildedwow.com/api/v1/coop/ws"), env);
+    expect(plain.status).toBe(426);
+    expect(upstream).not.toHaveBeenCalled();
+    const answer = await worker.fetch(new Request("https://guildedwow.com/api/v1/coop/ws", { headers: {
+      upgrade: "websocket", "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==", "sec-websocket-version": "13", cookie: "secret=1", "cf-connecting-ip": "203.0.113.9"
+    } }), { ...env, GUILDED_ORIGIN_TOKEN: "proxy-configured" });
+    expect(await answer.text()).toBe("relayed");
+    const [url, init] = upstream.mock.calls[0]!;
+    expect(url).toMatch(/\/api\/v1\/coop\/ws$/);
+    const headers = init.headers as Headers;
+    expect(headers.get("upgrade")).toBe("websocket");
+    expect(headers.get("x-guilded-origin")).toBe("proxy-configured");
+    expect(headers.get("x-guilded-client-ip")).toBe("203.0.113.9");
+    expect(headers.has("cookie")).toBe(false);
+  });
+});

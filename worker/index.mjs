@@ -423,7 +423,35 @@ export default {
   }
 };
 
+// Trash Pull co-op (src/services/coop-relay.ts): one WebSocket path, handed to the bot untouched (Cloudflare carries the
+// socket; the 101 answer must not be rebuilt, so this runs before the page wrappers below). Guilded host only.
+const COOP_SOCKET = "/api/v1/coop/ws";
+async function coopSocket(request, env) {
+  if (request.method !== "GET" || (request.headers.get("upgrade") ?? "").toLowerCase() !== "websocket") return failure(426, "This address takes a WebSocket only.");
+  if (env.API_WRITES) {
+    try {
+      if (!(await env.API_WRITES.limit({ key: request.headers.get("cf-connecting-ip") || "unknown" })).success) return failure(429, "Too many requests. Try again shortly.");
+    } catch { return failure(503, "Request protection is temporarily unavailable. Try again shortly."); }
+  }
+  const headers = new Headers();
+  for (const name of ["upgrade", "sec-websocket-key", "sec-websocket-version"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  if (env.GUILDED_ORIGIN_TOKEN) headers.set("x-guilded-origin", env.GUILDED_ORIGIN_TOKEN);
+  const clientIp = request.headers.get("cf-connecting-ip");
+  if (clientIp) headers.set("x-guilded-client-ip", clientIp);
+  const target = new URL(botOrigins(env)[0]);
+  target.pathname = COOP_SOCKET;
+  try {
+    return await fetch(target.href, { headers });
+  } catch {
+    return failure(503, "The guild bot is temporarily unavailable. Try again shortly.");
+  }
+}
+
 async function handle(request, env, ctx) {
+    if (new URL(request.url).pathname === COOP_SOCKET && !["kcaron.top", "www.kcaron.top"].includes(new URL(request.url).hostname)) return coopSocket(request, env);
     if (request.method === "OPTIONS" && mobileDevCors(request)) {
       return withSecurityHeaders(request, new Response(null, { status: 204, headers: { ...mobileDevCors(request), "cache-control": "no-store" } }));
     }

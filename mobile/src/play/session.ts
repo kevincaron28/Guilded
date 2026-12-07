@@ -6,7 +6,7 @@ import {
 import { eventsOf, snapshot, type StepEvent } from "./events";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
-export type Mode = "daily" | "practice" | "campaign";
+export type Mode = "daily" | "practice" | "campaign" | "coop";
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
 /** Steps between two checkpoints: every 30 seconds of play. */
 export const CHECKPOINT_STEPS = 30 * STEPS_PER_SECOND;
@@ -25,6 +25,14 @@ export interface SessionInit {
   chestHeal?: boolean;
 }
 
+/** A co-op partner as the screen draws them (coop/session.ts fills these; solo runs have none). */
+export interface Partner {
+  name: string; hero: HeroId; x: number; y: number; px: number; py: number; face: number; moving: boolean;
+  hp: number; maxHp: number; alive: boolean; shots: RunState["shots"]; weapons: RunState["weapons"];
+  /** 0 to 1 while a partner stands by them (a fallen hero being raised). */
+  raise: number;
+}
+
 export interface Advance { steps: number; events: StepEvent[]; checkpoint: boolean }
 
 export class Session {
@@ -33,7 +41,7 @@ export class Session {
   readonly day: string | null;
   run: RunState;
   /** Real milliseconds not yet turned into steps. */
-  private acc = 0;
+  protected acc = 0;
   /** Where the hero and each monster stood before the last step. */
   prevX: number; prevY: number;
   prevMonsters = new Map<number, number[]>();
@@ -43,6 +51,8 @@ export class Session {
   private readonly chestHeal: boolean;
   /** The hero rose again this run (the Second Wind talent). */
   revived = false;
+  /** Co-op partners, drawn beside my hero (none in a solo run). */
+  partners: Partner[] = [];
 
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
@@ -101,7 +111,7 @@ export class Session {
 
   get log(): string { return encodeLog(this.run.log); }
 
-  private remember(): void {
+  protected remember(): void {
     this.prevX = this.run.x; this.prevY = this.run.y;
     const map = this.prevMonsters;
     map.clear();

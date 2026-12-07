@@ -28,7 +28,7 @@ import { readCampaign, writeCampaign } from "./save";
 import { c } from "./words";
 
 type Page = "heroes" | "map" | "zone" | "character";
-interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number }
+export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number }
 
 export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
@@ -284,18 +284,21 @@ function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { la
 
 // ---- the result ----
 
-function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
+  /** Co-op: one button, with this label, that calls onDone. */
+  doneOnly?: string;
 }) {
   const { result, reward: r, gaveUp } = finished;
   const found = stageById(finished.stageId)!;
   const h = heroSave(save, hero);
   const nextId = useMemo(() => {
+    if (doneOnly) return null;
     const stages = ZONES.flatMap((z) => z.stages);
     const i = stages.findIndex((s) => s.id === finished.stageId);
     const n = stages[i + 1];
     return n && stageOpen(h, n.id, finished.heroic) ? n.id : null;
-  }, [finished, h]);
+  }, [finished, h, doneOnly]);
   const title = result.won ? c(lang, "victory") : gaveUp ? c(lang, "gaveUp") : c(lang, "defeat");
   const tone = result.won ? "#ffd36a" : "#e0624f";
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
@@ -320,11 +323,13 @@ function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone }: 
           : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
         {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
       </Animated.View> : null}
-      <View style={{ gap: 10, marginTop: 18 }}>
+      {doneOnly ? <View style={{ gap: 10, marginTop: 18 }}>
+        <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
+      </View> : <View style={{ gap: 10, marginTop: 18 }}>
         {result.won && nextId ? <Pressable onPress={() => onNext(nextId)} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{c(lang, "next")}</Text></Pressable> : null}
         <Pressable onPress={onRetry} style={result.won && nextId ? styles.ghostBtn : styles.startBtn} accessibilityRole="button"><Text style={result.won && nextId ? styles.ghostText : styles.startText}>{c(lang, "retry")}</Text></Pressable>
         <Pressable onPress={onDone} style={styles.ghostBtn} accessibilityRole="button"><Text style={styles.ghostText}>{c(lang, "toMap")}</Text></Pressable>
-      </View>
+      </View>}
     </ScrollView>
   </Animated.View>;
 }

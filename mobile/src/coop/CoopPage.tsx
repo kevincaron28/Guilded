@@ -1,0 +1,248 @@
+// Trash Pull's co-op dungeons: pick a campaign hero, make a party (a five-letter code) or join one, the leader picks one of the
+// eight dungeons, everyone says ready, and the run plays on every phone at once (coop/session.ts). Each hero's experience,
+// gold and loot go to their own campaign save; a co-op clear does not unlock campaign zones.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { Lang } from "../i18n";
+import { colors } from "../ui";
+import { useBack } from "../useBack";
+import { HEROES, type HeroId, type RunState } from "../play/engine";
+import { PORTRAITS } from "../play/art";
+import { TITLE_FONT } from "../play/font";
+import { loadGame } from "../play/skiaReady";
+import type { GameScreen } from "../play/GameScreen";
+import type { SessionInit } from "../play/session";
+import { ensureCampaignContent } from "../campaign/content";
+import { ensureCampaignVisuals } from "../campaign/visuals";
+import { portraitOf } from "../campaign/art";
+import { ResultOverlay, styles as cs, type Finished } from "../campaign/CampaignPage";
+import { heroSave, heroicOpen, judge, parseSave, reward, type CampaignSave, type HeroSave } from "../campaign/progress";
+import { readCampaign, writeCampaign } from "../campaign/save";
+import { DUNGEONS, MAX_PARTY, type Seat } from "./party";
+import { CoopLink, type RoomView } from "./relay";
+import { CoopSession } from "./session";
+import { cw, type CoopWord } from "./words";
+
+const NAME_KEY = "trashpull.coop.name";
+/** A hero more than this many levels under a dungeon cannot be taken there (no carrying a level 5 through a level 60 dungeon). */
+export const LEVEL_REACH = 5;
+
+/** A partner's hero as the relay brought it, read through the campaign's own save checks. */
+export function seatSave(hero: HeroId, save: unknown): HeroSave {
+  return heroSave(parseSave(JSON.stringify({ v: 1, gold: 0, bag: [], hero, heroes: { [hero]: save } })), hero);
+}
+
+/** The dungeons every member can enter: none more than LEVEL_REACH over the lowest hero. */
+export const dungeonOpenFor = (level: number, members: { save: { level: number } }[]): boolean =>
+  members.every((m) => m.save.level + LEVEL_REACH >= level);
+
+export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
+  const [save, setSave] = useState<CampaignSave | null>(null);
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [link, setLink] = useState<CoopLink | null>(null);
+  const [, bump] = useState(0);
+  const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
+  const [finished, setFinished] = useState<Finished | null>(null);
+  const runKey = useRef(0);
+
+  useEffect(() => {
+    ensureCampaignContent(); ensureCampaignVisuals();
+    let live = true;
+    void readCampaign().then((s) => { if (live) setSave(s); });
+    void AsyncStorage.getItem(NAME_KEY).then((n) => { if (live && n) setName(n); }).catch(() => {});
+    void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  useEffect(() => (link ? link.watch(() => bump((n) => n + 1)) : undefined), [link]);
+  useEffect(() => () => link?.close(), [link]);
+
+  const room = link?.room ?? null;
+  useBack(!!room, () => { link?.leave(); });
+
+  if (!save) return <View style={cs.center}><ActivityIndicator color={colors.gold} /></View>;
+  const heroes = HEROES.filter((h) => save.heroes[h.id]);
+  const hero = save.heroes[save.hero] ? save.hero : heroes[0]?.id;
+
+  const connect = (): CoopLink => { if (link && link.state !== "closed") return link; const l = new CoopLink(); setLink(l); return l; };
+  const myName = () => { const n = name.trim() || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
+  const create = () => { if (!hero) return; connect().create(myName(), hero, heroSave(save, hero), DUNGEONS[0]!.stage.id); };
+  const join = () => { if (!hero || code.trim().length !== 5) return; connect().join(code, myName(), hero, heroSave(save, hero)); };
+  const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, heroSave(save, id)); };
+
+  const start = link?.start ?? null;
+  const running = !!(link && room && start && !finished);
+  const seats: Seat[] = start ? start.seats.map((s) => ({ name: s.name, hero: s.hero, save: seatSave(s.hero, s.save) })) : [];
+
+  const onFinish = (run: RunState, gaveUp: boolean) => {
+    if (!link || !room || !start || !hero) return;
+    if (gaveUp) link.done();
+    const found = DUNGEONS.find((d) => d.stage.id === start.dungeon);
+    if (!found) return;
+    const me = room.seat, myHero = seats[me]?.hero ?? hero;
+    const h = heroSave(save, myHero);
+    const levelBefore = h.level;
+    // the party won if the boss fell, even with my hero down at the end; my stars from my own Health
+    const won = !gaveUp && run.bossDown;
+    const result = won ? judge({ ...run, alive: true, hp: run.alive ? run.hp : 0 }, found.stage) : { won: false, stars: 0, timeLeft: 0 };
+    const stars = { ...h.stars }, heroicStars = { ...h.heroic };
+    // my own loot roll, not my partners'
+    const mine = { ...run, seed: (run.seed ^ Math.imul(me + 1, 0x9e3779b1)) >>> 0 };
+    const r = h.level + LEVEL_REACH >= found.stage.level ? reward(save, myHero, start.dungeon, mine, result, start.heroic)
+      : { xp: 0, gold: 0, items: [], levels: 0, firstClear: false, bagFull: false };
+    h.stars = stars; h.heroic = heroicStars; // co-op clears never unlock campaign stages
+    void writeCampaign(save);
+    setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore });
+  };
+  const backToParty = () => { setFinished(null); link?.again(); runKey.current++; };
+
+  let body;
+  if (!heroes.length || !hero) {
+    body = <View style={cs.page}>
+      <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>{cw(lang, "back")}</Text></Pressable>
+      <Text style={cs.title}>{cw(lang, "title")}</Text>
+      <Text style={[cs.muted, { marginTop: 12 }]}>{cw(lang, "noHero")}</Text>
+    </View>;
+  } else if (!room) {
+    body = <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
+      <Pressable onPress={() => { link?.close(); setLink(null); onExit(); }} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>{cw(lang, "back")}</Text></Pressable>
+      <Text style={cs.title}>{cw(lang, "title")}</Text>
+      <Text style={cs.muted}>{cw(lang, "sub")}</Text>
+      <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
+      <HeroPicker lang={lang} save={save} hero={hero} onPick={pickHero} />
+      <Text style={cs.section}>{cw(lang, "yourName").toUpperCase()}</Text>
+      <TextInput value={name} onChangeText={(t) => setName(t.slice(0, 24))} placeholder={HEROES.find((h) => h.id === hero)!.name[lang]} placeholderTextColor="#6d6380" style={st.input} maxLength={24} />
+      <Pressable onPress={create} style={cs.startBtn} accessibilityRole="button"><Text style={cs.startText}>{cw(lang, "create")}</Text></Pressable>
+      <Text style={cs.section}>{cw(lang, "joinTitle").toUpperCase()}</Text>
+      <View style={st.joinRow}>
+        <TextInput value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5))} placeholder={cw(lang, "codeHint")} placeholderTextColor="#6d6380"
+          autoCapitalize="characters" autoCorrect={false} style={[st.input, st.codeInput]} maxLength={5} onSubmitEditing={join} />
+        <Pressable onPress={join} disabled={code.length !== 5} style={[cs.ghostBtn, st.joinBtn, code.length !== 5 && { opacity: 0.4 }]} accessibilityRole="button"><Text style={cs.ghostText}>{cw(lang, "join")}</Text></Pressable>
+      </View>
+      <Status lang={lang} link={link} />
+    </ScrollView>;
+  } else {
+    body = <Lobby lang={lang} link={link!} room={room} save={save} hero={hero} onPickHero={pickHero} />;
+  }
+
+  return <View style={{ flex: 1 }}>
+    {body}
+    <Modal visible={running || !!finished} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
+      {link && room && start && Game && seats.length ? <Game.screen key={`${start.seed}-${runKey.current}`} lang={lang} init={COOP_INIT} guild={null} submit={null} practiceBest={0}
+        onExit={backToParty} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={onFinish}
+        heroLevel={seats[room.seat]?.save.level} title={DUNGEONS.find((d) => d.stage.id === start.dungeon)?.stage.name[lang]} playerName={seats[room.seat]?.name}
+        makeSession={() => new CoopSession(link, seats, room.seat)} /> : null}
+      {finished && hero ? <ResultOverlay lang={lang} save={save} hero={seats[room?.seat ?? 0]?.hero ?? hero} finished={finished} onRetry={backToParty} onNext={backToParty}
+        onDone={backToParty} doneOnly={cw(lang, "toParty")} /> : null}
+    </Modal>
+  </View>;
+}
+
+/** GameScreen needs an init; co-op makes its own session, so this one is never used to build a run. */
+const COOP_INIT: SessionInit = { mode: "coop", seed: 1, day: null, hero: "warrior" };
+
+function Status({ lang, link }: { lang: Lang; link: CoopLink | null }) {
+  if (!link) return null;
+  if (link.error) return <Text style={st.error}>{cw(lang, `err_${link.error}` as CoopWord)}</Text>;
+  if (link.state === "connecting") return <Text style={cs.muted}>{cw(lang, "connecting")}</Text>;
+  if (link.state === "lost") return <Text style={st.error}>{cw(lang, "lost")}</Text>;
+  return null;
+}
+
+function HeroPicker({ lang, save, hero, onPick }: { lang: Lang; save: CampaignSave; hero: HeroId; onPick: (id: HeroId) => void }) {
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+    {HEROES.filter((d) => save.heroes[d.id]).map((d) => <Pressable key={d.id} onPress={() => onPick(d.id)} accessibilityRole="button"
+      style={[st.heroChip, { borderColor: d.id === hero ? d.color : "#33284a" }]}>
+      <Image source={PORTRAITS[d.id]} style={st.chipImg} />
+      <Text style={[st.chipName, { color: d.color }]}>{d.name[lang]}</Text>
+      <Text style={cs.small}>{cw(lang, "level", { n: save.heroes[d.id]!.level })}</Text>
+    </Pressable>)}
+  </ScrollView>;
+}
+
+function Lobby({ lang, link, room, save, hero, onPickHero }: { lang: Lang; link: CoopLink; room: RoomView; save: CampaignSave; hero: HeroId; onPickHero: (id: HeroId) => void }) {
+  const host = room.seat === room.host;
+  const me = room.members[room.seat];
+  const members = useMemo(() => room.members.map((m) => ({ ...m, save: seatSave(m.hero, m.save) })), [room.members]);
+  const everyoneHeroic = members.every((m) => heroicOpen(m.save));
+  const othersReady = room.members.every((m, i) => i === room.host || m.ready);
+  const open = (level: number) => dungeonOpenFor(level, members);
+  const lowest = members.reduce((a, b) => (b.save.level < a.save.level ? b : a), members[0]!);
+  return <ScrollView contentContainerStyle={cs.page}>
+    <Pressable onPress={() => link.leave()} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>‹ {cw(lang, "leave")}</Text></Pressable>
+    <Animated.View entering={FadeIn} style={st.codeBox}>
+      <Text style={cs.small}>{cw(lang, "code").toUpperCase()}</Text>
+      <Text style={st.code} selectable>{room.code}</Text>
+      <Pressable onPress={() => void Share.share({ message: cw(lang, "shareText", { code: room.code }) }).catch(() => {})} style={st.share} accessibilityRole="button">
+        <Text style={cs.ghostText}>{cw(lang, "shareCode")}</Text>
+      </Pressable>
+    </Animated.View>
+    <Status lang={lang} link={link} />
+    <Text style={cs.section}>{`${cw(lang, "party").toUpperCase()} ${room.members.length}/${MAX_PARTY}`}</Text>
+    {members.map((m, i) => {
+      const def = HEROES.find((h) => h.id === m.hero)!;
+      return <Animated.View key={`${m.name}-${i}`} entering={FadeInDown.delay(i * 50)} style={[st.member, !m.online && { opacity: 0.5 }]}>
+        <View style={[cs.ring, { borderColor: def.color, width: 44, height: 44 }]}><Image source={PORTRAITS[m.hero]} style={{ width: 44, height: 44 }} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={[st.memberName, { color: def.color }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
+          <Text style={cs.small}>{def.name[lang]} · {cw(lang, "level", { n: m.save.level })}{i === room.host ? ` · ${cw(lang, "leader")}` : ""}</Text>
+        </View>
+        <Text style={[st.readyMark, { color: !m.online ? colors.muted : i === room.host || m.ready ? "#7fd67f" : "#d9a441" }]}>
+          {!m.online ? cw(lang, "away") : i === room.host ? cw(lang, "leader") : m.ready ? cw(lang, "ready") : cw(lang, "notReady")}
+        </Text>
+      </Animated.View>;
+    })}
+    <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
+    <HeroPicker lang={lang} save={save} hero={hero} onPick={onPickHero} />
+    <Text style={cs.section}>{cw(lang, "dungeon").toUpperCase()}</Text>
+    {host ? <View style={cs.modeRow}>
+      <Pressable onPress={() => link.set(room.dungeon, false)} style={[cs.modeBtn, !room.heroic && cs.modeOn]} accessibilityRole="button"><Text style={[cs.modeText, !room.heroic && { color: colors.ink }]}>{cw(lang, "normal")}</Text></Pressable>
+      <Pressable onPress={() => everyoneHeroic && link.set(room.dungeon, true)} disabled={!everyoneHeroic} style={[cs.modeBtn, room.heroic && cs.modeOn, !everyoneHeroic && { opacity: 0.4 }]} accessibilityRole="button">
+        <Text style={[cs.modeText, room.heroic && { color: colors.ink }]}>{cw(lang, "heroic")}</Text>
+      </Pressable>
+    </View> : null}
+    {host && !everyoneHeroic ? <Text style={cs.small}>{cw(lang, "heroicNeeds")}</Text> : null}
+    {DUNGEONS.map(({ zone, stage }) => {
+      const ok = open(stage.level), on = room.dungeon === stage.id;
+      return <Pressable key={stage.id} onPress={() => host && ok && link.set(stage.id, room.heroic)} disabled={!host || !ok} accessibilityRole="button"
+        style={[cs.stage, { marginTop: 8 }, on && { borderColor: colors.gold, backgroundColor: "#2a1f08" }, !ok && { opacity: 0.4 }]}>
+        <Image source={portraitOf(stage.boss ?? "")} style={cs.stageBoss} />
+        <View style={{ flex: 1 }}>
+          <Text style={cs.stageKind}>{zone.name[lang].toUpperCase()} · {cw(lang, "level", { n: room.heroic ? 62 : stage.level })}</Text>
+          <Text style={cs.stageName}>{stage.name[lang]}</Text>
+          {!ok ? <Text style={cs.small}>{cw(lang, "tooHigh", { n: stage.level, name: lowest.name })}</Text> : null}
+        </View>
+        {on ? <Text style={st.check}>✓</Text> : null}
+      </Pressable>;
+    })}
+    <Text style={[cs.small, { marginTop: 10 }]}>{cw(lang, "scaled")}</Text>
+    {host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
+      <Text style={cs.startText}>{othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
+    </Pressable> : <>
+      <Pressable onPress={() => link.ready(!me?.ready)} style={me?.ready ? cs.ghostBtn : cs.startBtn} accessibilityRole="button">
+        <Text style={me?.ready ? cs.ghostText : cs.startText}>{me?.ready ? cw(lang, "notReadyBtn") : cw(lang, "imReady")}</Text>
+      </Pressable>
+      <Text style={[cs.small, { marginTop: 8, textAlign: "center" }]}>{cw(lang, "hostPicks")}</Text>
+    </>}
+  </ScrollView>;
+}
+
+const st = StyleSheet.create({
+  input: { marginTop: 4, backgroundColor: "#170f20", borderWidth: 1, borderColor: "#3a2c4c", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: "#fff6e0", fontSize: 16 },
+  joinRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  codeInput: { flex: 1, letterSpacing: 6, fontWeight: "900", fontSize: 20, textAlign: "center" },
+  joinBtn: { paddingHorizontal: 18, marginTop: 4 },
+  error: { color: "#e0624f", marginTop: 10, fontSize: 13 },
+  heroChip: { alignItems: "center", borderWidth: 1.5, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: "#170f20", minWidth: 84 },
+  chipImg: { width: 44, height: 44 },
+  chipName: { fontWeight: "800", fontSize: 12 },
+  codeBox: { alignItems: "center", backgroundColor: "#170f20", borderRadius: 16, borderWidth: 1.5, borderColor: colors.gold, padding: 14, marginTop: 4 },
+  code: { color: "#ffd36a", fontSize: 44, fontWeight: "900", letterSpacing: 10, fontFamily: TITLE_FONT },
+  share: { marginTop: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6 },
+  member: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 8, marginTop: 6 },
+  memberName: { fontWeight: "800", fontSize: 15 },
+  readyMark: { fontWeight: "800", fontSize: 12 },
+  check: { color: colors.gold, fontSize: 22, fontWeight: "900" }
+});

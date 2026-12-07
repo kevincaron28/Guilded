@@ -59,27 +59,35 @@ export type Submit = (log: string, final: boolean) => Promise<DailyView | null>;
 
 /** What the screen's frames and bars show, refreshed ten times a second from the run. */
 interface Hud {
-  party: { name: string; hero: HeroId; hp: number; maxHp: number; alive: boolean }[];
+  party: { name: string; hero: HeroId; hp: number; maxHp: number; alive: boolean; raise?: number }[];
+  /** Co-op: my hero fell and waits for a partner to raise them. */
+  down?: boolean;
   seconds: number; kills: number; level: number; hp: number; maxHp: number; target: Target | null;
   bar: { id: string; level: number; awake: boolean; cd: number }[];
 }
-function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = []): Hud {
+function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = [], partners: Session["partners"] = []): Hud {
   return {
-    party: ghosts.map((g) => ({ name: g.name, hero: g.hero, hp: g.run.hp, maxHp: g.run.maxHp, alive: g.alive })),
+    party: partners.length ? partners.map((p) => ({ name: p.name, hero: p.hero, hp: p.hp, maxHp: p.maxHp, alive: p.alive, raise: p.raise }))
+      : ghosts.map((g) => ({ name: g.name, hero: g.hero, hp: g.run.hp, maxHp: g.run.maxHp, alive: g.alive })),
+    down: partners.length ? !run.alive : false,
     seconds: secondsOf(run), kills: run.kills, level: run.level, hp: run.hp, maxHp: run.maxHp, target: targetOf(run, lang),
     bar: run.weapons.map((x, i) => ({ id: x.id, level: x.level, awake: x.awake, cd: Math.round(cooldownLeft(run, i) * 20) / 20 }))
   };
 }
-const sameHud = (a: Hud, b: Hud) => a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive) && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
+const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive && p.raise === b.party[i]?.raise) && a.down === b.down && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
   && a.target?.key === b.target?.key && Math.round((a.target?.pct ?? 0) * 100) === Math.round((b.target?.pct ?? 0) * 100)
   && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake);
+
+/** A co-op session's cards (coop/session.ts): on screen while the fight goes on, picked through the relay. */
+interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number }
+const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" ? (session as unknown as CoopCards) : null);
 
 /** Cards ignore taps this long after they appear. */
 const CARD_GUARD_MS = 350;
 
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
-export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title }: {
+export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, makeSession }: {
   lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; onScore: (score: number) => void; practiceBest: number;
   /** The member's own character, when they play as one: shown on the unit frame. */
   playerName?: string | null;
@@ -87,9 +95,15 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   onFinish?: (run: RunState, gaveUp: boolean) => void;
   /** Campaign stages: the hero's level on the unit frame (instead of the run's card level) and the stage's name at the start. */
   heroLevel?: number; title?: string;
+  /** Co-op: the party session stepped by the relay (coop/session.ts) instead of a solo one. */
+  makeSession?: () => Session;
 }) {
   const insets = useSafeAreaInsets();
-  const session = useMemo(() => new Session(init), [init]);
+  // one session per screen: makeSession is read once
+  const session = useMemo(() => (makeSession ? makeSession() : new Session(init)), [init]);
+  const coop = coopOf(session);
+  const [coopCards, setCoopCards] = useState<{ key: string; offers: Offer[] } | null>(null);
+  const [coopWaiting, setCoopWaiting] = useState(false);
   const fx = useMemo(() => new Fx(session.run), [session]);
   const decor = useMemo(() => decorFor(session.run), [session]);
   const sound = useMemo(() => new Sound(), []);
@@ -105,7 +119,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const uiRef = useRef<Ui>("countdown");
   const setPhase = useCallback((next: Ui) => { uiRef.current = next; setUi(next); }, []);
   const [count, setCount] = useState(3);
-  const [hud, setHud] = useState<Hud>(() => hudOf(session.run, lang, session.ghosts));
+  const [hud, setHud] = useState<Hud>(() => hudOf(session.run, lang, session.ghosts, session.partners));
   // a boss's yell under the target frame, and what was already said (each line once a run)
   const [yellLine, setYellLine] = useState<string | null>(null);
   const said = useRef(new Set<string>());
@@ -124,6 +138,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const hint = useRef(session.run.tick === 0);
   const [showHint, setShowHint] = useState(session.run.tick === 0);
   const ended = useRef(false);
+  const coopKey = useRef("");
+  const coopWaitRef = useRef(false);
   const lastHud = useRef(0);
 
   const bossName = BOSSES.find((b) => b.id === session.run.boss)!.name[lang];
@@ -132,7 +148,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   // ---- saving ----
   const saveLocal = useCallback(() => {
-    if (session.mode === "campaign") return;
+    if (session.mode === "campaign" || session.mode === "coop") return;
     void writeSavedRun({ mode: session.mode, guild, day: session.day, seed: session.seed, hero: session.run.hero, log: session.log, savedAt: Date.now() });
     session.saved();
   }, [session, guild]);
@@ -142,6 +158,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   }, [saveLocal, submit, session]);
 
   const sendEnd = useCallback(async () => {
+    if (session.mode === "coop") return;
     if (!submit || session.mode !== "daily") { await clearSavedRun(session.mode); return; }
     setSaveState("saving");
     try {
@@ -197,10 +214,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // ---- pause when the app goes to the background ----
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (state !== "active" && uiRef.current === "play") { checkpoint(); sound.music(false); setPhase("paused"); }
+      // a co-op run goes on without me (my hero stands still): nothing to pause
+      if (state !== "active" && uiRef.current === "play" && session.mode !== "coop") { checkpoint(); sound.music(false); setPhase("paused"); }
     });
     return () => sub.remove();
-  }, [checkpoint, sound, setPhase]);
+  }, [checkpoint, sound, setPhase, session]);
 
   // ---- the frame loop ----
   useEffect(() => {
@@ -214,12 +232,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       const lowEnd = watch.tick(dt);
       fx.lowEnd = lowEnd;
       const run = session.run;
-      if (uiRef.current === "play" && run.phase === "play") {
+      const stepping = coop ? uiRef.current !== "result" && run.phase === "play" : uiRef.current === "play" && run.phase === "play";
+      if (stepping) {
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
-        const dir = directionOf(stick.current);
+        const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
         if (dir && hint.current) { hint.current = false; setShowHint(false); }
         const held = heldOf(run);
-        const out = session.advance(dt * 1000 * slowMo.current, dir);
+        // co-op never slows time: every phone must keep the relay's pace
+        const out = session.advance(dt * 1000 * (coop ? 1 : slowMo.current), dir);
         if (out.events.length) fx.react(out.events, run, now, (cue) => sound.play(cue));
         const say = (moment: "arrive" | "half" | "enrage" | "fall") => {
           if (said.current.has(moment)) return;
@@ -244,6 +264,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           }
         }
         const phase = run.phase as string;
+        if (coop) {
+          const key = coop.offersKey;
+          if (key && coopKey.current !== key) { coopKey.current = key; setCoopCards({ key, offers: coop.offers.slice() }); sound.play(coop.offers.some((o) => o.rare) ? "chest" : "whoosh"); }
+          else if (!key && coopKey.current) { coopKey.current = ""; setCoopCards(null); }
+          if (coop.waitingPick !== coopWaitRef.current) { coopWaitRef.current = coop.waitingPick; setCoopWaiting(coop.waitingPick); }
+        }
         if (out.checkpoint && phase === "play") checkpoint();
         if (phase === "levelup") {
           checkpoint();
@@ -258,7 +284,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       fx.update(dt, (session.prevX + (run.x - session.prevX) * session.alpha) / 16, (session.prevY + (run.y - session.prevY) * session.alpha) / 16, run.face, run.moving && uiRef.current === "play");
       if (now - lastHud.current > 100) {
         lastHud.current = now;
-        const next = hudOf(run, lang, session.ghosts);
+        const next = hudOf(run, lang, session.ghosts, session.partners);
         setHud((h) => (sameHud(h, next) ? h : next));
       }
       picture.value = createPicture((canvas) => drawFrame(canvas, {
@@ -268,7 +294,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt]);
+  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop]);
 
   // ---- touch: a floating stick anywhere on the screen ----
   const touch = {
@@ -282,6 +308,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   const pause = () => { if (uiRef.current !== "play") return; sound.play("tap"); checkpoint(); sound.music(false); stick.current = idleStick(); setPhase("paused"); };
   const resume = () => { sound.play("tap"); setPhase("countdown"); };
+  const coopPick = (index: number) => {
+    if (!coop || coop.waitingPick) return;
+    if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
+    sound.play("pick");
+    session.choose(index);
+    setCoopWaiting(true); coopWaitRef.current = true;
+  };
   const pick = (index: number) => {
     if (uiRef.current !== "levelup" || session.run.phase !== "levelup") return;
     if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
@@ -347,6 +380,18 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       </View>
     </Animated.View> : null}
 
+    {coop && hud.down && ui !== "result" ? <View style={[styles.downWrap, { top: insets.top + 240 }]} pointerEvents="none">
+      <Text style={styles.downTitle}>{w(lang, "coopDown")}</Text>
+      <Text style={styles.downText}>{w(lang, "coopDownHint")}</Text>
+    </View> : null}
+    {coop && coopCards && !hud.down && ui !== "result" ? <Animated.View key={coopCards.key} entering={FadeInDown.springify().damping(14)} exiting={FadeOut.duration(150)}
+      style={[styles.coopTray, { bottom: insets.bottom + 70 }]} onLayout={() => { cardsAt.current = Date.now(); }}>
+      <Text style={styles.coopTrayTitle}>{coopWaiting ? w(lang, "coopPicked") : w(lang, "coopPick")}</Text>
+      <View style={styles.coopCards}>
+        {coopCards.offers.map((offer, i) => <CoopCard key={i} lang={lang} offer={offer} disabled={coopWaiting} onPick={() => coopPick(i)} />)}
+      </View>
+    </Animated.View> : null}
+
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
       {title ? <Animated.Text entering={FadeIn.duration(300)} style={styles.stageTitle}>{title}</Animated.Text> : null}
       <Animated.Text key={count} entering={ZoomIn.springify().damping(9)} exiting={ZoomOut.duration(180)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
@@ -365,13 +410,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     </Animated.View> : null}
 
     {ui === "paused" || ui === "confirm" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, styles.center]}>
-      <Text style={styles.pausedTitle}>{w(lang, "paused")}</Text>
+      <Text style={styles.pausedTitle}>{session.mode === "coop" ? w(lang, "coopMenu") : w(lang, "paused")}</Text>
       {ui === "paused" ? <View style={styles.menu}>
         <MenuButton label={w(lang, "resumeRun")} primary onPress={resume} />
         <MenuButton label={soundOn ? w(lang, "soundOn") : w(lang, "soundOff")} onPress={toggleSound} />
-        <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : w(lang, "quitPractice")} onPress={() => (session.mode === "daily" ? setPhase("confirm") : giveUp())} />
+        <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : w(lang, "quitPractice")}
+          onPress={() => (session.mode === "daily" || session.mode === "coop" ? setPhase("confirm") : giveUp())} />
       </View> : <View style={styles.menu}>
-        <Text style={styles.confirm}>{w(lang, "giveUpDaily")}</Text>
+        <Text style={styles.confirm}>{session.mode === "coop" ? w(lang, "coopLeaveSure") : w(lang, "giveUpDaily")}</Text>
         <MenuButton label={w(lang, "keepPlaying")} primary onPress={() => setPhase("paused")} />
         <MenuButton label={w(lang, "giveUp")} onPress={giveUp} danger />
       </View>}
@@ -380,6 +426,17 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     {ui === "result" && result ? <ResultView lang={lang} result={result} board={board} saveState={saveState} onRetry={() => void sendEnd()}
       onDone={() => { sound.play("tap"); onExit(); }} onAgain={() => { sound.play("tap"); onPracticeAgain(); }} insetTop={insets.top} insetBottom={insets.bottom} engineVersion={ENGINE_VERSION} /> : null}
   </View>;
+}
+
+/** A co-op card: small, at the bottom, while the fight goes on. */
+function CoopCard({ lang, offer, disabled, onPick }: { lang: Lang; offer: Offer; disabled: boolean; onPick: () => void }) {
+  const def = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id) : PASSIVES.find((x) => x.id === offer.id);
+  return <Pressable onPress={onPick} disabled={disabled} accessibilityRole="button" accessibilityLabel={def?.name[lang] ?? offer.id}
+    style={({ pressed }) => [styles.coopCard, offer.rare && styles.coopCardRare, disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }] }]}>
+    <Image source={ICONS[offer.id]} style={styles.coopCardIcon} />
+    <Text style={styles.coopCardName} numberOfLines={2}>{def?.name[lang] ?? offer.id}</Text>
+    <Text style={styles.coopCardLevel}>{offer.level > 1 ? w(lang, "levelN", { n: offer.level }) : w(lang, "newCard")}</Text>
+  </Pressable>;
 }
 
 function MenuButton({ label, onPress, primary, danger }: { label: string; onPress: () => void; primary?: boolean; danger?: boolean }) {
@@ -499,6 +556,17 @@ function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: O
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#07080c" },
+  downWrap: { position: "absolute", left: 30, right: 30, alignItems: "center", backgroundColor: "rgba(10,8,14,0.78)", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: "#5a2a2a" },
+  downTitle: { fontFamily: TITLE_FONT, color: "#e0624f", fontSize: 26 },
+  downText: { color: "#e8e1d0", fontSize: 13, textAlign: "center", marginTop: 4 },
+  coopTray: { position: "absolute", left: 10, right: 10, alignItems: "center" },
+  coopTrayTitle: { color: "#ffd36a", fontSize: 13, fontWeight: "800", marginBottom: 6, textShadowColor: "#000", textShadowRadius: 4 },
+  coopCards: { flexDirection: "row", gap: 8 },
+  coopCard: { flex: 1, maxWidth: 120, alignItems: "center", backgroundColor: "rgba(20,17,26,0.92)", borderRadius: 10, borderWidth: 1.5, borderColor: "#8a7444", paddingVertical: 8, paddingHorizontal: 6 },
+  coopCardRare: { borderColor: "#a86bff", backgroundColor: "rgba(36,22,54,0.94)" },
+  coopCardIcon: { width: 40, height: 40 },
+  coopCardName: { color: "#f3ead6", fontSize: 12, fontWeight: "700", textAlign: "center", marginTop: 4 },
+  coopCardLevel: { color: "#c9b98f", fontSize: 11, marginTop: 2 },
   center: { alignItems: "center", justifyContent: "center" },
   loading: { color: colors.muted, fontSize: 14 },
   top: { position: "absolute", left: 0, right: 0, top: 0, flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 16 },

@@ -176,7 +176,7 @@ describe("board", () => {
     expect(card.ladder?.columns.map(c => c.label)).toEqual(["Kills", "Def.", "Helped", "Deaths", "K/D"]);
     expect(card.ladder?.boards[0]?.rows[0]).toMatchObject({ rank: 1, name: "Walter Sobchak", values: ["5", "3", "0", "0", "5.0"] });
     expect(worldPvpCard(data, "fr", new Map(), NOW).ladder?.columns.map(c => c.label)).toEqual(["Vict.", "Déf.", "Aide", "Morts", "V/M"]);
-    expect(worldPvpCard(data, "fr", new Map(), NOW).title).toBe("JcJ en monde ouvert");
+    expect(worldPvpCard(data, "fr", new Map(), NOW).title).toBe("PvP en monde ouvert");
   });
   it("breaks a tie on kills, defends and calls answered with fewer deaths, then the name; a player with deaths alone is listed last", () => {
     const tied = worldPvpStandings([

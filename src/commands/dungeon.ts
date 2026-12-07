@@ -199,7 +199,7 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
     if (seasonId && !season) throw new Error("That season does not belong to this guild.");
     const metric = interaction.options.getString("metric");
     // Retired choice (old clients may still send it): community points are the merged board.
-    if (metric === "participation") { await interaction.reply({ content: lang === "fr" ? "Les points de communauté (Discord, donjons et JcJ ensemble) sont dans `/community leaderboard`." : "Community points (Discord, dungeons and PvP together) are on `/community leaderboard`.", flags: MessageFlags.Ephemeral }); return; }
+    if (metric === "participation") { await interaction.reply({ content: lang === "fr" ? "Les points de communauté (Discord, donjons et PvP ensemble) sont dans `/community leaderboard`." : "Community points (Discord, dungeons and PvP together) are on `/community leaderboard`.", flags: MessageFlags.Ephemeral }); return; }
     if (metric === "rating" && period === "all") throw new Error(lang === "fr" ? "La cote se consulte par semaine ou par saison." : "Rating is weekly or per season; choose another period.");
     // Weekly rating: the active season's runs since the weekly reset, with the season's rules.
     if (period === "week" && season && hasDungeonRating(season.ratingRules)) {

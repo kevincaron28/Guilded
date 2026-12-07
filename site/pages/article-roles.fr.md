@@ -1,8 +1,8 @@
 <p class="eyebrow">ARTICLE · DONJONS · ENVIRON 7 MINUTES</p>
 
-# Tank, soigneur, DPS : vos premiers groupes de donjon dans WoW Forever
+# Tank, heal, DPS : vos premiers groupes de donjon dans WoW Forever
 
-Un groupe de donjon de cinq joueurs dans WoW Forever compte **un tank, un soigneur et trois dégâts (DPS)**. Chaque groupe
+Un groupe de donjon de cinq joueurs dans WoW Forever compte **un tank, un heal et trois DPS**. Chaque groupe
 réussit ou échoue selon que ces cinq personnes comprennent leur travail et celui des autres. Ce guide s’adresse aux
 joueurs qui ont monté seuls et s’apprêtent à joindre leurs premiers groupes, ou qui veulent essayer un nouveau rôle.
 
@@ -11,11 +11,11 @@ joueurs qui ont monté seuls et s’apprêtent à joindre leurs premiers groupes
 | Rôle | Classes |
 | --- | --- |
 | Tank | Guerrier, Druide (forme d’ours), Paladin |
-| Soigneur | Prêtre, Druide, Chaman, Paladin |
+| Heal | Prêtre, Druide, Chaman, Paladin |
 | Dégâts | Toutes les classes : le Voleur, le Mage, le Démoniste et le Chasseur ne font que des dégâts |
 
 Les hybrides (Druide, Paladin, Chaman, et Prêtre avec ses talents d’ombre) peuvent changer de rôle avec un autre arbre
-de talents et un autre équipement. Cette souplesse est précieuse : un groupe de guilde qui manque de soigneur à 21 h est
+de talents et un autre équipement. Cette souplesse est précieuse : un groupe de guilde qui manque de heal à 21 h est
 souvent sauvé par un druide qui avait gardé un équipement de soin à la banque.
 
 ## Le tank : donner le rythme
@@ -23,7 +23,7 @@ souvent sauvé par un druide qui avait gardé un équipement de soin à la banqu
 Le tank retient l’attention des ennemis (la « menace ») pour qu’ils frappent le seul joueur conçu pour l’encaisser. Un
 bon tank :
 
-- **Tire un groupe d’ennemis à la fois** et attend que le soigneur ait du mana avant le suivant.
+- **Tire un groupe d’ennemis à la fois** et attend que le heal ait du mana avant le suivant.
 - **Marque les cibles.** Un crâne sur le premier ennemi à tuer, une croix sur le deuxième, une lune pour le contrôle des
   foules.
 - **Détourne les ennemis du groupe**, pour que les attaques de zone et les souffles ne touchent que le tank.
@@ -32,15 +32,15 @@ bon tank :
 À bas niveau, le plus difficile du tank est de retenir plusieurs ennemis à la fois. Utilisez vos capacités de menace de
 zone, puis passez d’une cible à l’autre pour que chacune reste sur vous.
 
-## Le soigneur : surveiller tout le combat
+## Le heal : surveiller tout le combat
 
-Le soigneur garde tout le monde en vie, surtout le tank. Un bon soigneur :
+Le heal garde tout le monde en vie, surtout le tank. Un bon heal :
 
 - **Gère son mana sur tout le tir**, pas seulement sur les prochaines secondes. Soigner en excès un tank à pleine vie
   vide vite la barre.
 - **Dit quand son mana est bas.** « Je bois » dans la discussion est le mot le plus utile du jeu.
 - **Se place là où il voit le tank** et hors de portée du prochain groupe d’ennemis.
-- **Décide qui sauver.** Si un DPS tire la menace et meurt, ce n’est pas toujours la faute du soigneur, et sauver le
+- **Décide qui sauver.** Si un DPS tire la menace et meurt, ce n’est pas toujours la faute du heal, et sauver le
   tank passe en premier.
 
 ## Les dégâts : tuer la bonne cible, avec soin
@@ -68,7 +68,7 @@ Trois DPS apportent la plus grande partie des dégâts du groupe. Un bon DPS :
 ## Quand ça tourne mal
 
 Les défaites arrivent, surtout dans les nouveaux donjons. Après l’une d’elles, parlez de ce qui n’a pas marché, pas de
-qui : « on a tiré deux groupes » est utile, « le soigneur est mauvais » ne l’est pas. Si le groupe échoue toujours sur le
+qui : « on a tiré deux groupes » est utile, « le heal est mauvais » ne l’est pas. Si le groupe échoue toujours sur le
 même boss après trois essais, il est normal d’arrêter et de revenir avec un autre plan.
 
 ## S’exercer à un nouveau rôle

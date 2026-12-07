@@ -69,7 +69,7 @@ export async function handleDungeonGuideButton(interaction: ButtonInteraction): 
   const fr = lang === "fr";
   await interaction.reply({ flags: MessageFlags.Ephemeral, content: fr ? "Quel type de groupe cherches-tu ?" : "What kind of group are you looking for?",
     components: [new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(DUNGEON_GUIDE_KIND_ID)
-      .setPlaceholder(fr ? "Donjon, champ de bataille, arène ou JcJ en monde ouvert" : "Dungeon, battleground, arena or world PvP")
+      .setPlaceholder(fr ? "Donjon, champ de bataille, arène ou PvP en monde ouvert" : "Dungeon, battleground, arena or world PvP")
       .addOptions(offeredActivities(true).map(id => ({ label: activityLabel(id, lang), value: id, emoji: FINDER_ACTIVITIES[id].emoji, description: fr ? FINDER_ACTIVITIES[id].hintFr : FINDER_ACTIVITIES[id].hintEn }))))] });
 }
 
@@ -81,7 +81,7 @@ export async function handleDungeonGuideSelect(interaction: StringSelectMenuInte
   const lang = asLang(settings?.language);
   const activity = activityFromId(interaction.values[0]);
   if (activity !== "DUNGEON" && !finderIsMerged(settings)) {
-    await interaction.reply({ content: lang === "fr" ? "Les groupes JcJ se publient dans leur salon dédié." : "Post PvP groups in the PvP groups channel.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: lang === "fr" ? "Les groupes PvP se publient dans leur salon dédié." : "Post PvP groups in the PvP groups channel.", flags: MessageFlags.Ephemeral });
     return;
   }
   await interaction.showModal(dungeonGroupModal(lang, activity));
@@ -160,7 +160,7 @@ export async function handleDungeonGuideModal(interaction: ModalSubmitInteractio
   if (isPvpKind(kind)) {
     const open = await prisma.dungeonGroup.count({ where: { guildId: record.id, kind: { in: ["PVP", "WORLDPVP"] }, leaderId: member.id, status: { in: ["OPEN", "STARTED"] } } });
     if (open >= PVP_OPEN_PER_LEADER) {
-      throw new Error(lang === "fr" ? `Tu as déjà ${open} groupes JcJ ouverts : fermes-en un avant d'en créer un autre.` : `You already have ${open} open PvP groups: close one before starting another.`);
+      throw new Error(lang === "fr" ? `Tu as déjà ${open} groupes PvP ouverts : fermes-en un avant d'en créer un autre.` : `You already have ${open} open PvP groups: close one before starting another.`);
     }
   }
   const title = interaction.fields.getTextInputValue("title").trim();
@@ -183,7 +183,7 @@ export async function handleDungeonGuideModal(interaction: ModalSubmitInteractio
 
 const ROLE_LABELS: Record<Lang, Record<RaidRole, string>> = {
   en: { TANK: "🛡️ Tank", HEALER: "💚 Healer", DPS: "⚔️ DPS" },
-  fr: { TANK: "🛡️ Tank", HEALER: "💚 Soigneur", DPS: "⚔️ DPS" }
+  fr: { TANK: "🛡️ Tank", HEALER: "💚 Heal", DPS: "⚔️ DPS" }
 };
 
 async function groupLang(guildId: string): Promise<Lang> {

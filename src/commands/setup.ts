@@ -504,7 +504,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
 
   if (step === BG_SETUP_STEP) {
     const fr = lang === "fr";
-    embed.setTitle(fr ? "JcJ — module facultatif" : "Battlegrounds — optional module").setDescription(fr
+    embed.setTitle(fr ? "PvP — module facultatif" : "Battlegrounds — optional module").setDescription(fr
       ? "Installer/réparer crée uniquement les salons manquants et actualise les panneaux statiques. Les salons existants gardent leurs accès et leur historique. Sans Gérer les salons, choisis les salons ci-dessous. Aucun enregistrement, consentement, classement ou envoi automatique activé."
       : "Install/repair creates only missing channels and updates static panels. Existing channels retain access and history. Without Manage Channels, select the existing channels below. No capture, consent, ranking or automatic posting is enabled.");
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -642,7 +642,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("whos-keep", T("Keep it"), ButtonStyle.Secondary))
       : new ActionRowBuilder<ButtonBuilder>().addComponents(
         button("restart", T("Go through setup again")),
-        button("bg-open", lang === "fr" ? "JcJ (facultatif)" : "Battlegrounds (optional)"),
+        button("bg-open", lang === "fr" ? "PvP (facultatif)" : "Battlegrounds (optional)"),
         button("close", T("Close"), ButtonStyle.Primary),
         button("retire", T("Retire an old channel"), ButtonStyle.Secondary, Boolean(plan) || retiring.has(guildId)),
         ...(hasWhosWhoPost(settings) ? [button("whos-ask", T("Old Who's who post"), ButtonStyle.Secondary)] : [])

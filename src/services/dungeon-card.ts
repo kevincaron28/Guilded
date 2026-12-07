@@ -77,7 +77,7 @@ export function partyRoles(details: Pick<Detail, "role" | "class">[]): (ReturnTy
 /** Localized role name: never the raw "HEALER"/"TANK" the addon sends. */
 export function roleName(role: string | undefined, lang: Lang): string | undefined {
   const r = normalRole(role);
-  return r === "TANK" ? "Tank" : r === "HEALER" ? (lang === "fr" ? "Soigneur" : "Healer") : r === "DPS" ? "DPS" : undefined;
+  return r === "TANK" ? "Tank" : r === "HEALER" ? (lang === "fr" ? "Heal" : "Healer") : r === "DPS" ? "DPS" : undefined;
 }
 export function className(raw: string | undefined, lang: Lang): string | undefined {
   const canonical = canonicalClass(raw);

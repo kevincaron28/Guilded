@@ -193,7 +193,7 @@ local FR = {
   ["No dungeon scores yet: complete a dungeon with Guilded running."] = "Pas encore de scores de donjon : termine un donjon avec Guilded actif.",
   ["Other"] = "Autre",
   ["Post"] = "Publier",
-  ["PvP"] = "JcJ",
+  ["PvP"] = "PvP",
   ["Save alerts"] = "Enregistrer",
   ["World"] = "Monde",
   ["any"] = "tous",
@@ -1452,7 +1452,7 @@ FR["Season: %s"] = "Saison : %s"
 
 -- 7.3: Raid page notes, templates and the attendance report (/guilded raids report).
 FR["TANK"] = "Tank"
-FR["HEALER"] = "Soigneur"
+FR["HEALER"] = "Heal"
 FR["DAMAGER"] = "DPS"
 -- 7.5.0: launch-week officer tools (guild log, recruiting, guild bank, pug check, imports, speed recorder).
 FR["Joins, leaves and rank changes in your chat, and a list of the recent ones."] = "Arriv\195\169es, d\195\169parts et changements de rang dans ton clavardage, et une liste des plus r\195\169cents."

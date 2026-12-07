@@ -28,7 +28,7 @@ describe("world PvP recap card", () => {
   it("leaves out categories nobody won, and speaks French", () => {
     const card = worldPvpRecapCard({ ...recap, defender: null, helper: null, quickest: null }, "fr");
     expect(card.rows).toHaveLength(1);
-    expect(card.title).toBe("JcJ en monde ouvert, semaine dernière");
+    expect(card.title).toBe("PvP en monde ouvert, semaine dernière");
     expect(card.footer).toContain("aucun point");
     expect(card.footer).not.toContain("guildedwow.com");
     expect(card.rows![0]!.name).toBe("Meilleur tueur : Aldric");

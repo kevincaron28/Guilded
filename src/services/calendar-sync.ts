@@ -157,7 +157,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       signups: {
         where: { status: { not: "CANCELLED" } }, orderBy: { signedUpAt: "asc" }, take: 40,
         select: {
-          role: true, status: true, signedUpAt: true, characterName: true, memberId: true,
+          role: true, status: true, signedUpAt: true, characterName: true, memberId: true, spec: true,
           character: { select: { name: true, className: true } },
           member: { select: { characters: { where: { isMain: true }, take: 1, select: { name: true, className: true } } } }
         }

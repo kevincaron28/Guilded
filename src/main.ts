@@ -1097,7 +1097,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       await handleBattlegroundComponent(interaction);
     } catch (error) {
       reportInteractionError("Battleground interaction", interaction, error);
-      const content = error instanceof Error && error.message.length < 250 ? error.message : "Could not update BG / Impossible de modifier le groupe JcJ.";
+      const content = error instanceof Error && error.message.length < 250 ? error.message : "Could not update BG / Impossible de modifier le groupe PvP.";
       if (interaction.deferred || interaction.replied) await interaction.editReply({ content }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

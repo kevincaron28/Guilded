@@ -21,7 +21,7 @@ export function worldPvpRecapCard(recap: WeekRecap, lang: Lang): ScoreCard {
   if (recap.helper) rows.push({ name: labelled(t("Most calls answered", "Plus d'appels répondus"), recap.helper.name, lang), right: `${recap.helper.helped}`, rightTone: "gold" });
   if (recap.quickest) rows.push({ name: labelled(t("Quickest all clear", "Alerte levée la plus rapide"), recap.quickest.character, lang), sub: plain(recap.quickest.zone), right: duration(recap.quickest.seconds), rightTone: "gold" });
   return {
-    eyebrow: `${t("World PvP", "JcJ en monde ouvert")}`, title: t("World PvP, last week", "JcJ en monde ouvert, semaine dernière"),
+    eyebrow: `${t("World PvP", "PvP en monde ouvert")}`, title: t("World PvP, last week", "PvP en monde ouvert, semaine dernière"),
     subtitle: t("Week summary", "Bilan de la semaine"),
     backdrop: { kind: "board", key: "world-pvp-recap", fallbackKey: "world-pvp" },
     stats: [

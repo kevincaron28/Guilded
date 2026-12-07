@@ -31,12 +31,18 @@ const officer = { permissions: { has: () => true } };
 describe("class and raid role menus (audit 3 Dec, item 7)", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it("keeps a server's older French Soigneur role instead of creating Heal", async () => {
+    const { guild } = fakeGuild([safe("heal", "Soigneur")]);
+    const interaction = { deferReply: vi.fn(), editReply: vi.fn(), followUp: vi.fn() };
+    await postClassRolePanel(interaction as never, guild as never, "Classes", "fr");
+    expect(guild.roles.create).not.toHaveBeenCalledWith(expect.objectContaining({ name: "Heal" }));
+  });
   it("finds roles by English or French name, creates the missing ones and posts two menus", async () => {
     const { guild } = fakeGuild([safe("war", "Guerrier"), safe("tank", "tank"), safe("mod", "Mods", 20)]);
     const interaction = { deferReply: vi.fn(), editReply: vi.fn(), followUp: vi.fn() };
     await postClassRolePanel(interaction as never, guild as never, "Classes", "fr");
     expect(guild.roles.create).toHaveBeenCalledTimes(CLASS_SLOTS.length + RAID_SLOTS.length - 2);
-    expect(guild.roles.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Soigneur", permissions: [], mentionable: false }));
+    expect(guild.roles.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Heal", permissions: [], mentionable: false }));
     expect(guild.roles.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Démoniste", colors: { primaryColor: 0x9482c9 } }));
     const panel = interaction.editReply.mock.calls[0]![0];
     expect(panel.content).toContain("**Classes**");

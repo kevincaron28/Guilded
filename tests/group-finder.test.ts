@@ -52,6 +52,6 @@ describe("where groups are posted", () => {
   });
   it("tells members the guide covers PvP in both languages", () => {
     expect(dungeonSignupGuideText("en")).toMatch(/battleground, arena or world PvP/);
-    expect(dungeonSignupGuideText("fr")).toMatch(/champ de bataille, arène ou JcJ/);
+    expect(dungeonSignupGuideText("fr")).toMatch(/champ de bataille, arène ou PvP/);
   });
 });

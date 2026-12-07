@@ -69,6 +69,12 @@ describe("RaidSignup.lua counts", () => {
     expect(text).toBe("1 T · 2 H · 2 D · 1 tentative · 1 waitlisted|Shaman 2 · Druid 1 · Priest 1 · Warrior 1");
   });
 
+  it("splits DPS into melee and ranged from the bot's sixth value, else the class (Shamans and Druids stay unknown)", () => {
+    const s = withSignup(`GuildedRaids[1].signups[4][6] = "M"; table.insert(GuildedRaids[1].signups, { "Mo", "D", "MAGE", "S", ${NOW - 100} })`);
+    const text = s.run(`local e = NS.raidSignup.events()[1]; return NS.raidSignup.countText(e.counts)`);
+    expect(text).toBe("1 T · 2 H · 3 D (1 melee, 1 ranged) · 1 tentative · 1 waitlisted");
+  });
+
   it("lists only bot raids, not Discord scheduled events", () => {
     const s = withSignup();
     expect(s.run(`return #NS.raidSignup.events()`)).toBe("1");

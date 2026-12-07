@@ -26,7 +26,7 @@ describe("setup checklist", () => {
     const en = formatChecks(setupChecks({ ...done, worldPvpPanelMissing: true }));
     expect(en).toContain("➖ World PvP panel");
     expect(en).toContain("No PvP ladder channel");
-    expect(formatChecks(setupChecks({ ...done, worldPvpPanelMissing: true }, "fr"))).toContain("Panneau JcJ en monde ouvert");
+    expect(formatChecks(setupChecks({ ...done, worldPvpPanelMissing: true }, "fr"))).toContain("Panneau PvP en monde ouvert");
     expect(setupComplete(setupChecks({ ...done, worldPvpPanelMissing: true }))).toBe(true);
   });
 

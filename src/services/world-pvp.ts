@@ -153,12 +153,12 @@ export async function loadWorldPvpData(db: Pick<PrismaClient, "worldPvpWeek" | "
 export function worldPvpCard(data: WorldPvpData, lang: Lang, classes: ClassBook = new Map(), updatedAt = new Date(), timeZone?: string): ScoreCard {
   const fr = lang === "fr";
   return {
-    eyebrow: `Guilded · ${fr ? "JcJ" : "PvP"}`, title: fr ? "JcJ en monde ouvert" : "World PvP",
+    eyebrow: `Guilded · ${fr ? "PvP" : "PvP"}`, title: fr ? "PvP en monde ouvert" : "World PvP",
     subtitle: data.season ? `${officialSeasonName(data.season.number, lang)} · ${fr ? "cette semaine" : "this week"}` : fr ? "Cette semaine · reset du mardi" : "This week · Tuesday reset",
     backdrop: { kind: "board", key: "world-pvp" },
     stats: [], footer: reportedFooter(lang),
     ladder: {
-      meta: ladderMeta(lang, updatedAt, null, timeZone), empty: fr ? "Aucune activité JcJ en monde ouvert cette semaine." : "No open-world PvP this week yet.",
+      meta: ladderMeta(lang, updatedAt, null, timeZone), empty: fr ? "Aucune activité PvP en monde ouvert cette semaine." : "No open-world PvP this week yet.",
       columns: [{ label: fr ? "Vict." : "Kills", width: 52, primary: true }, { label: fr ? "Déf." : "Def.", width: 46 }, { label: fr ? "Aide" : "Helped", width: 52 },
         { label: fr ? "Morts" : "Deaths", width: 56 }, { label: fr ? "V/M" : "K/D", width: 44 }],
       boards: [{ rows: data.standings.slice(0, CARD_TOP).map((player, index) => ({ rank: index + 1, name: player.name, color: classColor(classOf(classes, player.name)),
@@ -173,7 +173,7 @@ export function worldPvpEmbed(data: WorldPvpData, lang: Lang, image?: string): E
   const name = (value: string) => escapeMarkdown(value).slice(0, 32);
   const embed = new EmbedBuilder().setColor(0xb91c1c).setTitle(t("⚔️ World PvP this week", "⚔️ JcJ en monde ouvert cette semaine"));
   if (!data.standings.length) {
-    embed.setDescription(t("No open-world PvP yet this week. Kills, defends and calls answered come from members' Guilded addon.", "Aucune activité JcJ en monde ouvert cette semaine. Les victoires, défenses et appels viennent de l'addon Guilded des membres."));
+    embed.setDescription(t("No open-world PvP yet this week. Kills, defends and calls answered come from members' Guilded addon.", "Aucune activité PvP en monde ouvert cette semaine. Les victoires, défenses et appels viennent de l'addon Guilded des membres."));
   } else {
     embed.setDescription(t("Open-world kills, defends and calls answered this week. Resets Tuesday.", "Victoires, défenses et appels répondus en monde ouvert cette semaine. Remise à zéro le mardi."));
     if (!image) {

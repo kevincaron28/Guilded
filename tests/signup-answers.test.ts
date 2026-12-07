@@ -161,7 +161,7 @@ describe("Discord signups on their way to the addon", () => {
     expect(rows).toEqual([
       { name: "Ann", role: "T", class: "DEATHKNIGHT", status: "S", at: Math.floor(T("2026-11-10T10:00:00Z").getTime() / 1000) },
       { name: "Bea", role: "H", class: "PRIEST", status: "M", at: Math.floor(T("2026-11-10T10:05:00Z").getTime() / 1000) },
-      { name: "Cy", role: "D", class: "ROGUE", status: "W", at: Math.floor(T("2026-11-10T10:06:00Z").getTime() / 1000) }
+      { name: "Cy", role: "D", class: "ROGUE", status: "W", at: Math.floor(T("2026-11-10T10:06:00Z").getTime() / 1000), kind: "M" }
     ]);
   });
 
@@ -180,10 +180,12 @@ describe("Discord signups on their way to the addon", () => {
     const base = { updatedAt: "2026-11-10T00:00:00Z", baseGp: 0, standings: [], nextRaid: null };
     const signups = [{ name: 'An"n', role: "T", class: "DEATHKNIGHT", status: "S", at: 1790000000 }, { name: "Bea", role: "H", class: "PRIEST", status: "M", at: 1790000100 }];
     const lua = standingsToLua({ ...base, raids: [{ id: "r1", title: "MC", at: "2026-11-12T02:00:00.000Z", core: null, note: "", signups }] });
-    expect(lua).toContain('note = "", signups = { { "An\\"n", "T", "DEATHKNIGHT", "S", 1790000000 }, { "Bea", "H", "PRIEST", "M", 1790000100 } } },');
+    expect(lua).toContain('note = "", signups = { { "An\\"n", "T", "DEATHKNIGHT", "S", 1790000000, "" }, { "Bea", "H", "PRIEST", "M", 1790000100, "" } } },');
     expect(standingsToLua({ ...base, raids: [{ id: "r2", title: "MC", at: "2026-11-12T02:00:00.000Z", core: null, note: "" }] })).not.toContain("signups");
     // Bad values are replaced, not written through.
-    expect(raidSignupsToLua([{ name: "X", role: "Z", class: "bad;class", status: "?", at: "soon" }])).toBe(', signups = { { "X", "D", "", "S", 0 } }');
+    expect(raidSignupsToLua([{ name: "X", role: "Z", class: "bad;class", status: "?", at: "soon" }])).toBe(', signups = { { "X", "D", "", "S", 0, "" } }');
+    // Melee or ranged DPS rides as a sixth value an older addon ignores.
+    expect(raidSignupsToLua([{ name: "Mo", role: "D", class: "MAGE", status: "S", at: 1, kind: "R" }])).toBe(', signups = { { "Mo", "D", "MAGE", "S", 1, "R" } }');
     expect(raidSignupsToLua([{ role: "T" }, null])).toBe("");
   });
 });

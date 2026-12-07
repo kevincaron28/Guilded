@@ -31,9 +31,9 @@ export function validateBattlegroundSlots(plan: BattlegroundPlan, slots: { tanks
   const policy = battlegroundQueuePolicy(plan);
   const total = counts.reduce((a, b) => a + b, 0);
   if (counts.some(n => !Number.isInteger(n) || n < 0) || total < 2 || total > (policy?.partyLimit ?? 5)) {
-    throw new Error("Invalid BG party size / Taille du groupe JcJ invalide.");
+    throw new Error("Invalid BG party size / Taille du groupe PvP invalide.");
   }
-  if (policy?.healerRequired && slots.healers < 1) throw new Error("Blitz duo needs a healer / Le duo Blitz exige un soigneur.");
+  if (policy?.healerRequired && slots.healers < 1) throw new Error("Blitz duo needs a healer / Le duo Blitz exige un heal.");
 }
 
 export function assertBattlegroundCharacter(plan: BattlegroundPlan, character: { gameEdition: string; level: number | null }) {
@@ -46,14 +46,14 @@ export function assertBattlegroundStart(plan: BattlegroundPlan, lineup: { role: 
   const policy = battlegroundQueuePolicy(plan);
   if (!policy) throw new Error("Planning only: queue rules await verification / Planification : règles de file à vérifier.");
   if (!lineup.length || lineup.length > policy.partyLimit || (lineup.length > 1 && !lineup.some(p => p.role === "HEALER"))) {
-    throw new Error("Blitz requires solo or duo with a healer / Blitz exige solo ou duo avec soigneur.");
+    throw new Error("Blitz requires solo or duo with a healer / Blitz exige solo ou duo avec heal.");
   }
 }
 
 export function battlegroundDescription(plan: BattlegroundPlan, fr: boolean) {
   const policy = battlegroundQueuePolicy(plan);
   return `${plan.edition} · ${plan.mode} · ${plan.map} · ${plan.minLevel}–${plan.maxLevel} · ${plan.faction}\n`
-    + (policy ? (fr ? "File : solo ou duo avec soigneur. Vérifie ton admissibilité en jeu." : "Queue: solo or duo with a healer. Check eligibility in game.")
+    + (policy ? (fr ? "File : solo ou duo avec heal. Vérifie ton admissibilité en jeu." : "Queue: solo or duo with a healer. Check eligibility in game.")
       : (fr ? "Planification seulement — règles de file non vérifiées; démarrage bloqué." : "Planning only — queue rules unverified; starting is blocked."))
     + "\n" + (fr ? "Faction et royaume normal à confirmer en jeu. Aucune capture ni statistique activée." : "Confirm faction and normal realm in game. Capture and statistics are off.");
 }

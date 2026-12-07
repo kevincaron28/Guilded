@@ -36,7 +36,7 @@ export function pvpBracket(min: number | null, max: number | null, lang: Lang): 
 export const pvpExpiresAt = (createdAt: Date) => new Date(createdAt.getTime() + OPEN_GROUP_HOURS * 3_600_000);
 
 const statusText = (status: PvpPostData["status"], fr: boolean) => status === "OPEN" ? (fr ? "Ouvert" : "Open") : status === "STARTED" ? (fr ? "Démarré" : "Started") : (fr ? "Fermé" : "Closed");
-const roleName = (role: RaidRole, fr: boolean) => role === "TANK" ? "Tank" : role === "HEALER" ? (fr ? "Soigneur" : "Healer") : "DPS";
+const roleName = (role: RaidRole, fr: boolean) => role === "TANK" ? "Tank" : role === "HEALER" ? (fr ? "Heal" : "Healer") : "DPS";
 
 /** "Nov 17, 2026, 10:05 AM EST": the expiry in the guild's own time zone, with the zone named so nobody reads it as UTC. */
 function expiryText(date: Date, lang: Lang, timeZone: string | undefined): string {
@@ -56,14 +56,14 @@ export function pvpGroupCard(data: PvpPostData, lang: Lang): ScoreCard {
   const fr = lang === "fr", t = (en: string, french: string) => fr ? french : en;
   const seed = [...data.id].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) | 0, 7);
   return {
-    eyebrow: `${fr ? (data.activityFr ?? "Groupe JcJ") : (data.activityEn ?? "PvP group")}`,
+    eyebrow: `${fr ? (data.activityFr ?? "Groupe PvP") : (data.activityEn ?? "PvP group")}`,
     title: pvpTitle(data.title, fr),
     subtitle: `${pvpBracket(data.minLevel, data.maxLevel, lang)} · ${statusText(data.status, fr)}`,
     stats: [
       { label: t("Players", "Joueurs"), value: `${data.members.length}/${data.size}`, accent: data.members.length >= data.size ? "green" : "gold",
         note: data.waiting.length ? t(`${data.waiting.length} in the queue`, `${data.waiting.length} en attente`) : undefined },
       { label: t("Roles", "Rôles"), value: (["TANK", "HEALER", "DPS"] as const).map(role => `${role === "TANK" ? "T" : role === "HEALER" ? "H" : "D"}${data.members.filter(m => m.role === role).length}`).join("  "),
-        note: t("Tank / Healer / DPS", "Tank / Soigneur / DPS") },
+        note: t("Tank / Healer / DPS", "Tank / Heal / DPS") },
       { label: t("Open until", "Ouvert jusqu'à"), value: expiryText(pvpExpiresAt(data.createdAt), lang, data.timeZone), note: t("24 h after posting", "24 h après la publication") }
     ],
     rowsLabel: t(`In the group · ${data.members.length}/${data.size}`, `Dans le groupe · ${data.members.length}/${data.size}`),

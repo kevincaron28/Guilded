@@ -40,7 +40,7 @@ describe("raid group composition", () => {
   });
   it("reads as roles and classes in both languages", () => {
     expect(rolesText(COMP, "en")).toBe("2 tanks, 3 healers, 5 damage");
-    expect(rolesText({ classes: {}, roles: { TANK: 1, HEALER: 1 } }, "fr")).toBe("1 tank, 1 soigneur");
+    expect(rolesText({ classes: {}, roles: { TANK: 1, HEALER: 1 } }, "fr")).toBe("1 tank, 1 heal");
     expect(classesText(COMP, "en")).toBe("Mage 5, Priest 3, Warrior 2");
     expect(classesText(COMP, "fr")).toBe("Mage 5, Prêtre 3, Guerrier 2");
     expect(rolesText(null, "en")).toBeNull();

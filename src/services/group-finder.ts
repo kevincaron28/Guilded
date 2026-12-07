@@ -9,10 +9,10 @@ export type FinderActivity = "DUNGEON" | "BATTLEGROUND" | "ARENA" | "WORLDPVP";
 export interface ActivityInfo { id: FinderActivity; kind: GroupKind; /** Stored on the group (kind PVP only). */ activity: "battleground" | "arena" | null; emoji: string; size: number; en: string; fr: string; hintEn: string; hintFr: string }
 
 export const FINDER_ACTIVITIES: Record<FinderActivity, ActivityInfo> = {
-  DUNGEON: { id: "DUNGEON", kind: "DUNGEON", activity: null, emoji: "🏰", size: 5, en: "Dungeon", fr: "Donjon", hintEn: "Tank, healer and 3 DPS", hintFr: "Tank, soigneur et 3 DPS" },
+  DUNGEON: { id: "DUNGEON", kind: "DUNGEON", activity: null, emoji: "🏰", size: 5, en: "Dungeon", fr: "Donjon", hintEn: "Tank, healer and 3 DPS", hintFr: "Tank, heal et 3 DPS" },
   BATTLEGROUND: { id: "BATTLEGROUND", kind: "PVP", activity: "battleground", emoji: "⚔️", size: 10, en: "Battleground", fr: "Champ de bataille", hintEn: "Any role, up to 40 players", hintFr: "Tout rôle, jusqu'à 40 joueurs" },
   ARENA: { id: "ARENA", kind: "PVP", activity: "arena", emoji: "🥊", size: 5, en: "Arena", fr: "Arène", hintEn: "Any role, 2 to 40 players (default 5)", hintFr: "Tout rôle, 2 à 40 joueurs (5 par défaut)" },
-  WORLDPVP: { id: "WORLDPVP", kind: "WORLDPVP", activity: null, emoji: "🏴", size: 20, en: "World PvP", fr: "JcJ en monde ouvert", hintEn: "Any role, up to 40 players", hintFr: "Tout rôle, jusqu'à 40 joueurs" }
+  WORLDPVP: { id: "WORLDPVP", kind: "WORLDPVP", activity: null, emoji: "🏴", size: 20, en: "World PvP", fr: "PvP en monde ouvert", hintEn: "Any role, up to 40 players", hintFr: "Tout rôle, jusqu'à 40 joueurs" }
 };
 export const FINDER_ORDER: readonly FinderActivity[] = ["DUNGEON", "BATTLEGROUND", "ARENA", "WORLDPVP"];
 

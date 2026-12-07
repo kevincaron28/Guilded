@@ -117,7 +117,7 @@ export function duelResultCard(duel: DuelCardInput, lang: Lang, classes: ClassBo
     const moved = (value: number, score: number) => `${change(value)} → ${showRating(score)}`;
     const change = (value: number) => r.rated ? showChange(value) : "0";
     return {
-      eyebrow: `Guilded · ${t("PvP", "JcJ")}`, title: t("Duel result", "Résultat du duel"),
+      eyebrow: `Guilded · ${t("PvP", "PvP")}`, title: t("Duel result", "Résultat du duel"),
       subtitle: koText(duel, fr),
       backdrop: { kind: "board", key: "duel" },
       stats: [
@@ -138,7 +138,7 @@ export function duelResultCard(duel: DuelCardInput, lang: Lang, classes: ClassBo
     };
   }
   return {
-    eyebrow: `Guilded · ${t("PvP", "JcJ")}`, title: t("Duel result", "Résultat du duel"),
+    eyebrow: `Guilded · ${t("PvP", "PvP")}`, title: t("Duel result", "Résultat du duel"),
     subtitle: koText(duel, fr),
     backdrop: { kind: "board", key: "duel" },
     stats: [
@@ -166,7 +166,7 @@ export function duelSummaryCard(duels: readonly DuelCardInput[], lang: Lang, cla
   const fr = lang === "fr", t = (en: string, french: string) => fr ? french : en;
   const shown = duels.slice(0, SUMMARY_ROWS);
   return {
-    eyebrow: `Guilded · ${t("PvP", "JcJ")}`, title: cheerLine(lang, "duelSummaryTitle", duels.map(duel => duelKey(duel)).join("|")),
+    eyebrow: `Guilded · ${t("PvP", "PvP")}`, title: cheerLine(lang, "duelSummaryTitle", duels.map(duel => duelKey(duel)).join("|")),
     subtitle: t(plural(lang, duels.length + omitted, ["more duel counted", "more duels counted"], ["", ""]), plural(lang, duels.length + omitted, ["", ""], ["autre duel compté", "autres duels comptés"])),
     backdrop: { kind: "board", key: "duel" },
     stats: [{ label: t("Duels", "Duels"), value: String(duels.length + omitted), accent: "gold" }, ...(duels.some(duel => duel.rating) ? [] : [{ label: t("Points", "Points"), value: String(omittedPoints + duels.reduce((sum, duel) => sum + duel.points, 0)) }])],

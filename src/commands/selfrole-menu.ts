@@ -39,11 +39,12 @@ const ONBOARD_REMOVE = `${SELF_MENU_PREFIX}onboard-remove`;
 const SLOT_PICK = `${SELF_MENU_PREFIX}slot:`;
 const ROLE_PICK = `${SELF_MENU_PREFIX}role:`;
 
-type Slot = { key: string; kind: "class" | "raid"; en: string; fr: string; color?: string };
+type Slot = { key: string; kind: "class" | "raid"; en: string; fr: string; color?: string; aliases?: string[] };
 export const CLASS_SLOTS: Slot[] = FOREVER_CLASSES.map(name => ({ key: name.toLowerCase(), kind: "class", en: name, fr: localClassName(name, "fr"), color: classColor(name) }));
 export const RAID_SLOTS: Slot[] = [
   { key: "tank", kind: "raid", en: "Tank", fr: "Tank" },
-  { key: "healer", kind: "raid", en: "Healer", fr: "Soigneur" },
+  // French players say "Heal" (owner, 7 Dec 2026); a server that already has the older "Soigneur" role keeps it.
+  { key: "healer", kind: "raid", en: "Healer", fr: "Heal", aliases: ["Soigneur", "Heals"] },
   { key: "dps", kind: "raid", en: "DPS", fr: "DPS" }
 ];
 const ALL_SLOTS = [...CLASS_SLOTS, ...RAID_SLOTS];
@@ -161,7 +162,7 @@ export async function postClassRolePanel(interaction: ChatInputCommandInteractio
   const roles = new Map<string, string>();
   const created: string[] = [], used: string[] = [], left: string[] = [];
   for (const slot of ALL_SLOTS) {
-    const names = [slot.en, slot.fr].map(name => name.toLowerCase());
+    const names = [slot.en, slot.fr, ...(slot.aliases ?? [])].map(name => name.toLowerCase());
     const found = existing.find(role => names.includes(role.name.toLowerCase()));
     if (found) {
       if (roleSafe(found, guild, botTop)) { roles.set(slot.key, found.id); used.push(found.name); } else left.push(found.name);

@@ -32,7 +32,7 @@ export function teamRosterEmbed(core: Team, fr: boolean) {
       core.archived ? t("Archived", "Archivé") : `${core.weeklySchedule ?? t("Schedule paused", "Horaire en pause")} (${core.timezone})`,
       `${core.durationMinutes} min · ${core.tanks} 🛡️ / ${core.healers} 💚 / ${core.dps} ⚔️`,
       t("Manage: /team member · /team schedule · /team sessions", "Gérer : /team member · /team schedule · /team sessions")].join("\n"));
-  for (const [role, label] of [["TANK", "🛡️ Tank"], ["HEALER", t("💚 Healer", "💚 Soigneur")], ["DPS", "⚔️ DPS"]] as const) {
+  for (const [role, label] of [["TANK", "🛡️ Tank"], ["HEALER", t("💚 Healer", "💚 Heal")], ["DPS", "⚔️ DPS"]] as const) {
     const names = core.members.filter(m => m.role === role && !m.bench).map(m => `${clean(m.member.displayName)} · ${clean(m.character ? displayCharacterName(m.character) : "?")}`);
     embed.addFields({ name: label, value: names.join("\n").slice(0, 850) || "—", inline: true });
   }
@@ -70,7 +70,7 @@ export function teamSessionButtons(session: Pick<Session, "id" | "status" | "end
   const t = (en: string, french: string) => teamText(fr, en, french);
   return [new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder().setCustomId(`${TEAM_BUTTON_PREFIX}${session.id}:TANK`).setLabel(t("Tank", "Tank")).setEmoji("🛡️").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(`${TEAM_BUTTON_PREFIX}${session.id}:HEALER`).setLabel(t("Healer", "Soigneur")).setEmoji("💚").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`${TEAM_BUTTON_PREFIX}${session.id}:HEALER`).setLabel(t("Healer", "Heal")).setEmoji("💚").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`${TEAM_BUTTON_PREFIX}${session.id}:DPS`).setLabel("DPS").setEmoji("⚔️").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(`${TEAM_BUTTON_PREFIX}${session.id}:TENTATIVE`).setLabel(t("Tentative", "Incertain")).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(`${TEAM_BUTTON_PREFIX}${session.id}:ABSENT`).setLabel(t("Absent", "Absent")).setStyle(ButtonStyle.Danger)

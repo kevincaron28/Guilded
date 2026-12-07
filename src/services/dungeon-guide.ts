@@ -19,8 +19,8 @@ export const LFG_ROLE_NAMES: Record<GroupKind, string> = {
 
 export function dungeonSignupGuideText(lang: Lang): string {
   return (lang === "fr" ? [
-    "**Recherche de groupe : donjons et JcJ (PvP)**", "• Appuie sur le bouton ci-dessous, choisis l'activité (donjon, champ de bataille, arène ou JcJ en monde ouvert), puis précise l'heure et ce que tu cherches.",
-    "• Donjon : 1 tank, 1 soigneur et 3 DPS. JcJ : tout rôle, de 2 à 40 joueurs. Les joueurs en trop vont en file d'attente.",
+    "**Recherche de groupe : donjons et PvP (PvP)**", "• Appuie sur le bouton ci-dessous, choisis l'activité (donjon, champ de bataille, arène ou PvP en monde ouvert), puis précise l'heure et ce que tu cherches.",
+    "• Donjon : 1 tank, 1 heal et 3 DPS. PvP : tout rôle, de 2 à 40 joueurs. Les joueurs en trop vont en file d'attente.",
     "• Un salon vocal privé est créé au départ et supprimé quand il reste vide. Un groupe ouvert expire après 24 h.",
     "• Utilise le salon leveling pour les annonces de leveling. 🔔 Mes alertes de groupe te prévient des groupes qui te conviennent.",
     "• `/dungeon rules` explique la cote par personnage et les points de communauté par compte, avec les bonus et limites configurés."
@@ -61,7 +61,7 @@ function isDungeonGuide(message: Message): boolean {
 export function isCurrentGuide(message: Message): boolean {
   const ids = componentIds(message);
   // 9.1: the text names PvP once the guide is the merged one, so a guide pinned before it is refreshed.
-  return ids.includes(DUNGEON_GUIDE_CREATE_ID) && ids.includes(DUNGEON_GUIDE_ALERTS_ID) && !ids.includes(DUNGEON_GUIDE_KIND_ID) && /PvP|JcJ/.test(message.content ?? "");
+  return ids.includes(DUNGEON_GUIDE_CREATE_ID) && ids.includes(DUNGEON_GUIDE_ALERTS_ID) && !ids.includes(DUNGEON_GUIDE_KIND_ID) && /PvP|PvP/.test(message.content ?? "");
 }
 
 export async function hasDungeonSignupGuide(channel: GuildTextBasedChannel): Promise<boolean> {

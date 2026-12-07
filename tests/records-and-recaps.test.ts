@@ -138,7 +138,7 @@ describe("daily recap", () => {
   });
   it("builds a card and a readable embed, in French too", async () => {
     const card = dailyRecapCard(sample, "fr", "Les Braves");
-    expect(card.recap?.sections.map(section => section.title)).toEqual(["Course au 60 · niveaux", "Donjons · records", "JcJ"]);
+    expect(card.recap?.sections.map(section => section.title)).toEqual(["Course au 60 · niveaux", "Donjons · records", "PvP"]);
     expect(card.stats).toHaveLength(4);
     // 9.3: the day picks one of three approved paintings (dawn, day, night); the same day always picks the same one.
     const keys = new Set(["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"].map(day => dailyRecapCard({ ...sample, day }, "en", "G").backdrop?.key));

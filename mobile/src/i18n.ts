@@ -85,8 +85,9 @@ const copy = {
   maybe: { en: "Maybe", fr: "Peut-être" },
   countSigned: { en: "Signed up {count}", fr: "Inscrits {count}" },
   countTanks: { en: "Tanks {count}", fr: "Tanks {count}" },
-  countHealers: { en: "Healers {count}", fr: "Soigneurs {count}" },
+  countHealers: { en: "Healers {count}", fr: "Heals {count}" },
   countDps: { en: "DPS {count}", fr: "DPS {count}" },
+  countDpsSplit: { en: "DPS {count} ({melee} melee, {ranged} ranged)", fr: "DPS {count} ({melee} melee, {ranged} range)" },
   countMaybe: { en: "Maybe {count}", fr: "Peut-être {count}" },
   countWaitlist: { en: "Waitlist {count}", fr: "Liste d'attente {count}" },
   standings: { en: "Standings", fr: "Classement" },
@@ -352,7 +353,7 @@ export function specClassLabel(spec: string | null | undefined, className: strin
 
 export function roleLabel(role: string, lang: Lang): string {
   if (role === "TANK") return "Tank";
-  if (role === "HEALER") return lang === "fr" ? "Soigneur" : "Healer";
+  if (role === "HEALER") return lang === "fr" ? "Heal" : "Healer";
   if (role === "DPS") return "DPS";
   return role;
 }

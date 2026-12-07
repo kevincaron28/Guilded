@@ -52,6 +52,14 @@ describe("/me/ grouping", () => {
     expect(body.match(/<h2 id="[a-z]+-title">/g)).toHaveLength(4);
   });
 
+  it("shows one group at a time as tabs, with every group shown where :has() is missing", async () => {
+    const body = (await page(sections)).body;
+    expect(body).toContain('<div class="me-panels"><section class="me-group" id="overview"');
+    expect(body).toContain("@supports selector(:has(*)){.me-panels>.me-group{display:none}");
+    expect(body).toContain(".me-panels>.me-group:has(:target)");
+    expect(body).toContain('body:has(#account:target,#account :target) .me-tabs a[href="#account"]');
+  });
+
   it("folds long sections, tucks officer tools into a details block and drops empty sections", async () => {
     const body = (await page(sections)).body;
     expect(body).toMatch(/<h3>Your player profile<\/h3><details class="me-fold"><summary>Privacy and details<\/summary><p>Long privacy text/);

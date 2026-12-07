@@ -199,7 +199,7 @@ export function createWebApp(deps: WebAppDeps) {
     if (path === "/me/card" && request.method === "POST") return saveCard(ctx, kit);
     if (path === "/me/card/delete" && request.method === "POST") {
       await deps.store.deleteCard(ctx.account!.id);
-      return kit.redirect(link("/me/", ctx.lang, { done: "card-deleted" }));
+      return kit.redirect(link("/me/", ctx.lang, { done: "card-deleted" }) + "#guild");
     }
     for (const route of deps.routes ?? []) {
       const answer = await route(ctx, kit);
@@ -323,7 +323,7 @@ export function createWebApp(deps: WebAppDeps) {
           throw new RecruitmentError(t("The guild cannot receive applications right now. Try again later or contact them on Discord.", "La guilde ne peut pas recevoir de candidature pour l'instant. Réessayez plus tard ou contactez-la sur Discord."));
         }
         await deps.store.setApplicationMessage(created.id, posted.channelId, posted.messageId);
-        return kit.redirect(link("/me/", lang, { done: "applied" }));
+        return kit.redirect(link("/me/", lang, { done: "applied" }) + "#guild");
       } catch (caught) {
         if (!(caught instanceof RecruitmentError)) throw caught;
         error = caught.message;
@@ -437,7 +437,7 @@ export function createWebApp(deps: WebAppDeps) {
       cardSaves.set(ctx.account!.id, [...recent, ctx.now.getTime()]);
       if (cardSaves.size > 5_000) cardSaves.delete(cardSaves.keys().next().value!);
       await deps.store.saveCard(ctx.account!.id, fields, new Date(ctx.now.getTime() + LIMITS.cardDays * 86_400_000));
-      return kit.redirect(link("/me/", ctx.lang, { done: "card-saved" }));
+      return kit.redirect(link("/me/", ctx.lang, { done: "card-saved" }) + "#guild");
     } catch (caught) {
       if (!(caught instanceof RecruitmentError)) throw caught;
       return mePage(ctx, kit, caught.message);

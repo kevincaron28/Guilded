@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, Pressable, Text, View } from "react-native";
 import { classLabel, specClassLabel, t } from "../i18n";
 import type { GuildState } from "../useGuild";
-import { Card, ClassName, EmptyState, Glyph, Screen, SignInCard, colors, shownName } from "../ui";
+import { Card, ClassName, EmptyState, Glyph, Screen, SegmentedTabs, SignInCard, colors, shownName } from "../ui";
 import { common } from "../ui/common";
 import { useBack } from "../useBack";
 
@@ -149,26 +149,34 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
   const row = (label: string, onPress: () => void, external = false) => <Pressable key={label} onPress={onPress} accessibilityRole={external ? "link" : "button"} accessibilityLabel={label} style={[common.textButton, linkRow, settingRow]}>
     <Text style={common.textButtonLabel}>{label}</Text>{external ? <Glyph name="external" /> : <Glyph name="next" />}
   </Pressable>;
-  // 7 Dec 2026 (owner): settings in three groups with a heading each, instead of one list.
-  const section = (key: "settingsGeneral" | "settingsHelp" | "settingsPrivacy") => <Text style={[common.label, { marginTop: 26 }]} accessibilityRole="header">{t(lang, key).toUpperCase()}</Text>;
+  // 7 Dec 2026 (owner): settings in three groups. Later the same day (owner: still a lot of scrolling) the groups
+  // became tabs, like the website's My Guilded page: one group on screen at a time, General first.
+  const [tab, setTab] = useState<SettingsTab>("settingsGeneral");
+  const tabs = SETTINGS_TABS.map((key) => ({ value: key, label: t(lang, TAB_LABEL[key]) }));
   return <>
     <Text style={common.title}>{t(lang, "settings")}</Text>
-    {section("settingsGeneral")}
-    <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "language")}</Text>
-    <Language lang={lang} setLang={guild.setLang} />
-    {row(t(lang, "notifications"), () => onOpen("notifications"))}
-    <RemoveAds lang={lang} signedIn={Boolean(guild.session) && !guild.preview} />
-    {section("settingsHelp")}
-    {row(t(lang, "helpFaq"), () => onOpen("help"))}
-    {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
-    {row(t(lang, "rateApp"), () => void openRating(), true)}
-    {row(t(lang, "shareApp"), () => void shareApp(lang))}
-    {section("settingsPrivacy")}
-    {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
-    {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}
-    <DeleteMyData guild={guild} />
+    <View style={{ marginTop: 12, marginBottom: 8 }}><SegmentedTabs fill options={tabs} value={tab} onChange={setTab} /></View>
+    {tab === "settingsGeneral" ? <>
+      <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "language")}</Text>
+      <Language lang={lang} setLang={guild.setLang} />
+      {row(t(lang, "notifications"), () => onOpen("notifications"))}
+      <RemoveAds lang={lang} signedIn={Boolean(guild.session) && !guild.preview} />
+    </> : tab === "settingsHelp" ? <>
+      {row(t(lang, "helpFaq"), () => onOpen("help"))}
+      {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
+      {row(t(lang, "rateApp"), () => void openRating(), true)}
+      {row(t(lang, "shareApp"), () => void shareApp(lang))}
+    </> : <>
+      {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
+      {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}
+      <DeleteMyData guild={guild} />
+    </>}
   </>;
 }
+
+const SETTINGS_TABS = ["settingsGeneral", "settingsHelp", "settingsPrivacy"] as const;
+type SettingsTab = typeof SETTINGS_TABS[number];
+const TAB_LABEL = { settingsGeneral: "settingsTabGeneral", settingsHelp: "settingsTabHelp", settingsPrivacy: "settingsTabPrivacy" } as const;
 
 /**
  * "Remove ads" (7 December 2026): a one-time Google Play purchase (ads/removeAds.ts). Shown only once Google Play offers

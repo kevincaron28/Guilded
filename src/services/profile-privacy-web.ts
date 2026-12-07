@@ -12,7 +12,7 @@ export function createPrivacyWeb(db: Db): { route: WebRoute; meSection: (ctx: We
   const route: WebRoute = async (ctx, kit) => {
     if (ctx.request.path !== "/me/privacy" || ctx.request.method !== "POST" || !ctx.account) return null;
     await setProfileHidden(db, ctx.account.discordUserId, ctx.form?.get("hidden") === "1");
-    return kit.redirect(link("/me/", ctx.lang, { done: "privacy" }));
+    return kit.redirect(link("/me/", ctx.lang, { done: "privacy" }) + "#account");
   };
   async function meSection(ctx: WebContext): Promise<string> {
     if (!ctx.account) return "";

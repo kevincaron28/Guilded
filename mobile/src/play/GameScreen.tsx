@@ -1,7 +1,7 @@
 // The run itself, full screen: the Skia canvas drawn every frame, the floating stick, the timer and kills, the boss banner, the
 // level-up cards, the pause menu, the 3-2-1 and the result. The engine runs on the JS thread at 30 steps a second; the picture
 // is recorded each frame between the last two steps (src/play/render.ts) and shown by the Canvas on the UI thread.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { Canvas, Picture, createPicture, useImage, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
@@ -122,7 +122,10 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const uiRef = useRef<Ui>("countdown");
   const setPhase = useCallback((next: Ui) => { uiRef.current = next; setUi(next); }, []);
   const [count, setCount] = useState(3);
-  const [hud, setHud] = useState<Hud>(() => hudOf(session.run, lang, session.ghosts, session.partners));
+  // The HUD (unit frame, clock, target, party, action bar) re-renders on its own from this store, ten times a second, so the
+  // whole game screen is not re-rendered while the frame loop runs (that cost a dropped frame every tenth of a second).
+  const hudStore = useMemo(() => new HudStore(hudOf(session.run, lang, session.ghosts, session.partners)), [session, lang]);
+  const [down, setDown] = useState(false);
   // a boss's yell under the target frame, and what was already said (each line once a run)
   const [yellLine, setYellLine] = useState<string | null>(null);
   const said = useRef(new Set<string>());
@@ -144,6 +147,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const coopKey = useRef("");
   const coopWaitRef = useRef(false);
   const lastHud = useRef(0);
+  const downRef = useRef(false);
 
   const bossName = BOSSES.find((b) => b.id === session.run.boss)!.name[lang];
   // the daily crypt enrages at 5:00; a campaign stage one minute before its end
@@ -228,6 +232,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     if (!atlas || !floor || !wall || !size.width || (session.run.mods && !atlas2)) return;
     const images: Images = { atlas, atlas2, floor, wall };
     let raf = 0, last = 0;
+    const pictures: SkPicture[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
@@ -288,16 +293,22 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       if (now - lastHud.current > 100) {
         lastHud.current = now;
         const next = hudOf(run, lang, session.ghosts, session.partners);
-        setHud((h) => (sameHud(h, next) ? h : next));
+        if (!sameHud(hudStore.get(), next)) hudStore.set(next);
+        if (!!next.down !== downRef.current) { downRef.current = !!next.down; setDown(!!next.down); }
       }
-      picture.value = createPicture((canvas) => drawFrame(canvas, {
+      const pic = createPicture((canvas) => drawFrame(canvas, {
         images, session, fx, decor, now, lowEnd, stick: uiRef.current === "play" ? stick.current : idleStick(),
         view: { width: size.width, height: size.height, top: insets.top, bottom: insets.bottom }
       }));
+      picture.value = pic;
+      // free each recorded frame's native memory a few frames after it was shown (the garbage collector cannot see its size,
+      // so 60 pictures a second piled up until a long pause)
+      pictures.push(pic);
+      if (pictures.length > 4) { try { pictures.shift()!.dispose(); } catch { /* already gone */ } }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop]);
+  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore]);
 
   // ---- touch: a floating stick anywhere on the screen ----
   const touch = {
@@ -341,29 +352,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <View style={StyleSheet.absoluteFill} {...touch} />
     {!atlas || !floor || !wall || (session.run.mods && !atlas2) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
-    {/* top bar: my unit frame, the clock, pause */}
-    {ui !== "result" ? <View style={[styles.top, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
-      <View style={styles.topSide} pointerEvents="none">
-        <UnitFrame lang={lang} hero={run.hero} name={playerName ?? null} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
-      </View>
-      <View style={styles.topMid} pointerEvents="none">
-        <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
-        <Text style={styles.kills}>☠ {hud.kills}</Text>
-      </View>
-      <View style={[styles.topSide, { alignItems: "flex-end" }]}>
-        <Pressable onPress={pause} accessibilityRole="button" accessibilityLabel={w(lang, "pause")} hitSlop={12} style={styles.pauseBtn}>
-          <View style={styles.pauseBar} /><View style={styles.pauseBar} />
-        </Pressable>
-      </View>
-    </View> : null}
-    {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insets.top + 200 }]} pointerEvents="none">
-      {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
-    </View> : null}
-    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insets.top + 72 }]} pointerEvents="none">
-      <TargetFrame target={hud.target} lang={lang} />
-    </View> : null}
-    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insets.top + (hud.target ? 128 : 76) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
-    {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insets.bottom + 10} /> : null}
+    <HudLayer store={hudStore} lang={lang} hero={run.hero} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
+      ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} />
 
     {showHint && ui === "play" ? <Animated.View entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, "drag")}</Text>
@@ -383,11 +373,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       </View>
     </Animated.View> : null}
 
-    {coop && hud.down && ui !== "result" ? <View style={[styles.downWrap, { top: insets.top + 240 }]} pointerEvents="none">
+    {coop && down && ui !== "result" ? <View style={[styles.downWrap, { top: insets.top + 240 }]} pointerEvents="none">
       <Text style={styles.downTitle}>{w(lang, "coopDown")}</Text>
       <Text style={styles.downText}>{w(lang, "coopDownHint")}</Text>
     </View> : null}
-    {coop && coopCards && !hud.down && ui !== "result" ? <Animated.View key={coopCards.key} entering={FadeInDown.springify().damping(14)} exiting={FadeOut.duration(150)}
+    {coop && coopCards && !down && ui !== "result" ? <Animated.View key={coopCards.key} entering={FadeInDown.springify().damping(14)} exiting={FadeOut.duration(150)}
       style={[styles.coopTray, { bottom: insets.bottom + 70 }]} onLayout={() => { cardsAt.current = Date.now(); }}>
       <Text style={styles.coopTrayTitle}>{coopWaiting ? w(lang, "coopPicked") : w(lang, "coopPick")}</Text>
       <View style={styles.coopCards}>
@@ -433,6 +423,48 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 }
 
 /** A co-op card: small, at the bottom, while the fight goes on. */
+/** A tiny store for the HUD: the frame loop sets it, only HudLayer re-renders. */
+class HudStore {
+  private listeners = new Set<() => void>();
+  constructor(private value: Hud) {}
+  get = (): Hud => this.value;
+  set(value: Hud): void { this.value = value; for (const l of this.listeners) l(); }
+  subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+}
+
+const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom }: {
+  store: HudStore; lang: Lang; hero: HeroId; playerName: string | null; heroLevel?: number; enrageAt: number; ui: Ui; yellLine: string | null;
+  pause: () => void; insetTop: number; insetBottom: number;
+}) {
+  const hud = useSyncExternalStore(store.subscribe, store.get);
+  const run = { hero };
+  return <>
+    {/* top bar: my unit frame, the clock, pause */}
+    {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + 12 }]} pointerEvents="box-none">
+      <View style={styles.topSide} pointerEvents="none">
+        <UnitFrame lang={lang} hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
+      </View>
+      <View style={styles.topMid} pointerEvents="none">
+        <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
+        <Text style={styles.kills}>☠ {hud.kills}</Text>
+      </View>
+      <View style={[styles.topSide, { alignItems: "flex-end" }]}>
+        <Pressable onPress={pause} accessibilityRole="button" accessibilityLabel={w(lang, "pause")} hitSlop={12} style={styles.pauseBtn}>
+          <View style={styles.pauseBar} /><View style={styles.pauseBar} />
+        </Pressable>
+      </View>
+    </View> : null}
+    {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + 200 }]} pointerEvents="none">
+      {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
+    </View> : null}
+    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + 72 }]} pointerEvents="none">
+      <TargetFrame target={hud.target} lang={lang} />
+    </View> : null}
+    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 128 : 76) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insetBottom + 10} /> : null}
+  </>;
+});
+
 function CoopCard({ lang, offer, disabled, onPick }: { lang: Lang; offer: Offer; disabled: boolean; onPick: () => void }) {
   const def = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id) : PASSIVES.find((x) => x.id === offer.id);
   return <Pressable onPress={onPick} disabled={disabled} accessibilityRole="button" accessibilityLabel={def?.name[lang] ?? offer.id}

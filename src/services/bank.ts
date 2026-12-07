@@ -15,7 +15,7 @@ const NEXT: Record<BankRequestStatus, BankRequestStatus[]> = {
 
 export function createBankService(database: Db) {
   return {
-    async request(guildId: string, memberId: string, item: string, quantity: number, note?: string, origin: { itemId?: number | null; source?: "discord" | "addon"; clientRef?: string } = {}) {
+    async request(guildId: string, memberId: string, item: string, quantity: number, note?: string, origin: { itemId?: number | null; source?: "discord" | "addon" | "phone"; clientRef?: string } = {}) {
       const name = item.trim();
       if (name.length < 2) throw new Error("Name the item you need.");
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) throw new Error("Quantity must be 1-1000.");

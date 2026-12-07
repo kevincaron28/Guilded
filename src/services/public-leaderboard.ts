@@ -46,7 +46,7 @@ import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName,
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
 import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
-import { emptyPvp, guildPvpPanel, loadPvpData, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
+import { bgBoard, emptyPvp, guildPvpPanel, loadPvpData, mapTitle, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, worldBoard, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
 
@@ -1909,6 +1909,25 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + pvpPageBody(await pvpEnv(ctx), data, filters, classes);
     return kit.page(200, t("PvP leaderboards", "Classements PvP"), body, { shareImage: "/images/social/og-pvp.jpg", description: t("Guilded PvP leaderboards: open-world kills and deaths, battleground results and hot zones across guilds.", "Les classements PvP de Guilded : éliminations et morts en monde ouvert, résultats de champs de bataille et zones chaudes des guildes.") });
   }
+  // /leaderboards/pvp.json: the PvP page's boards for the phone app (December 2026: the app shows them itself instead of linking out).
+  // Names, classes, guild names and counts only, the same as the page. ?period=all|week, ?class=, ?mode= as on the page.
+  async function pvpJson(ctx: WebContext): Promise<WebResponse> {
+    const send = (status: number, value: unknown): WebResponse => ({ status, headers: jsonHeaders(), body: ctx.request.method === "HEAD" ? "" : JSON.stringify(value) });
+    if (!pvpOpen()) return send(404, { error: "not found" });
+    const data = await pvpData();
+    const filters = readPvpFilters(ctx.request.query);
+    const guilds = await cached("guilds", () => deps.store.guilds());
+    const guildName = (id: string) => guilds.find((g) => g.id === id)?.name ?? null;
+    const world = worldBoard(data, filters);
+    const bg = bgBoard(data, filters);
+    const person = (p: PvpPlayer) => ({ name: p.name, realm: p.realm, className: p.className, level: p.level, guild: guildName(p.guildId) });
+    return send(200, {
+      period: filters.period, week: data.weekKey,
+      world: { kills: world.kills, deaths: world.deaths, players: world.rows.slice(0, 50).map((row) => ({ ...person(row), kills: row.kills, deaths: row.deaths, defends: row.defends, helped: row.helped })) },
+      battlegrounds: { games: bg.games, players: bg.rows.slice(0, 50).map((row) => ({ ...person(row), games: row.games, wins: row.wins, losses: row.losses, draws: row.draws, winRate: Math.round(row.winRate * 1000) / 1000 })),
+        maps: bg.byMap.map((row) => ({ map: mapTitle(row.mapId, ctx.lang), games: row.games, wins: row.wins })) }
+    });
+  }
   async function globalDuelsPage(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
     const { t, lang } = ctx;
     if (!globalOpen()) return kit.page(404, t("Not found", "Introuvable"), PAGE_CSS + notFoundBody(t, ctx.lang), { noindex: true });
@@ -2219,6 +2238,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     if ((path === "/leaderboards/duels/" || path === "/leaderboards/duels") && ctx.request.method !== "POST") return globalDuelsPage(ctx, kit);
     if ((path === "/leaderboards/pvp/" || path === "/leaderboards/pvp") && ctx.request.method !== "POST") return pvpPage(ctx, kit);
     if (path === "/leaderboards/duels.json" && ["GET", "HEAD"].includes(ctx.request.method)) return globalDuelsJson(ctx);
+    if (path === "/leaderboards/pvp.json" && ["GET", "HEAD"].includes(ctx.request.method)) return pvpJson(ctx);
     const duelsJson = /^\/leaderboards\/guild\/([A-Za-z0-9_-]{1,40})\/duels\.json$/.exec(path);
     if (duelsJson && ["GET", "HEAD"].includes(ctx.request.method)) return guildDuelsJson(ctx, duelsJson[1]!);
     const duelsPage = /^\/leaderboards\/guild\/([A-Za-z0-9_-]{1,40})\/duels\/?$/.exec(path);

@@ -16,6 +16,11 @@
 --
 --   /guilded signups                   the upcoming raids with their counts
 --   /guilded signups yes|maybe|no N [tank|healer|dps]    answer raid number N
+--   /guilded signups lead N            lead open raid number N (sends the invites, fills seats with pugs)
+--
+-- Open raids (December 2026): a guild raid with no core shows its loot method and its leader ("Leader wanted" when nobody
+-- leads yet). Lead signs the player up (if they are not) and saves answer.lead = true; the companion uploads it and the bot
+-- makes them the leader if the seat is still free. The flag is dropped once the standings show any leader.
 local _, ns = ...
 local M = {}
 ns.raidSignup = M
@@ -30,6 +35,12 @@ local KEEP_ANSWERS = 30 * 86400
 local ROLE_OF = { T = "TANK", H = "HEALER", D = "DPS" }
 local LETTER_OF = { TANK = "T", HEALER = "H", DPS = "D" }
 local ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DPS = "DPS" }
+-- The loot methods of open raids (bot services/open-raid.ts OPEN_RAID_LOOT).
+local LOOT_TEXT = {
+  MS_OS = "Need roll, main spec > off spec", SOFT_RES = "Soft reserve", GROUP_LOOT = "Group loot (need before greed)",
+  MASTER_LOOT = "Master looter", LOOT_COUNCIL = "Loot council"
+}
+M.LOOT_TEXT = LOOT_TEXT
 
 local function L(text) return ns.L and ns.L(text) or text end
 local function active() return not ns.moduleActive or ns.moduleActive("raidsignup") end
@@ -178,7 +189,11 @@ function M.events()
       local counts = M.counts(rows)
       local mine
       for _, row in ipairs(rows) do if row.mine then mine = row end end
-      out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, core = raid.core, rows = rows, counts = counts, mine = mine }
+      local answer = answerFor(raid.id)
+      -- A Lead request is done once the standings name a leader (this player or someone faster).
+      if answer and answer.lead and raid.lead then answer.lead = nil end
+      out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, core = raid.core, rows = rows, counts = counts, mine = mine,
+        open = raid.open, loot = raid.loot, lead = raid.lead, leadAsked = answer and answer.lead or nil }
     end
   end
   for _, event in ipairs(scan) do
@@ -222,6 +237,43 @@ function M.mineText(entry)
   return string.format(L("Signed up as %s."), role)
 end
 
+-- "Loot: Need roll... - Leader: Thrak" / "Leader wanted" for an open raid; nil for other raids.
+function M.openText(entry)
+  if type(entry) ~= "table" or not entry.open then return nil end
+  local parts = {}
+  if entry.loot and LOOT_TEXT[entry.loot] then parts[#parts + 1] = string.format(L("Loot: %s"), L(LOOT_TEXT[entry.loot])) end
+  if entry.lead then parts[#parts + 1] = string.format(L("Leader: %s"), entry.lead)
+  elseif entry.leadAsked then parts[#parts + 1] = L("Leader: you asked, waiting for Discord")
+  else parts[#parts + 1] = L("Leader wanted") end
+  return table.concat(parts, DOT)
+end
+
+-- Lead an open raid: signs the player up when they are not (with the selected role) and asks the bot to make them the leader.
+function M.lead(entry)
+  if not active() or type(entry) ~= "table" or not entry.raidId then return false end
+  if not entry.open then say(L("Only open guild raids take a volunteer leader.")) return false end
+  if entry.lead then
+    if short(entry.lead) == me() then say(L("You already lead this raid.")) else say(string.format(L("%s already leads this raid."), entry.lead)) end
+    return false
+  end
+  local mine = entry.mine
+  local current = answerFor(entry.raidId)
+  if not (mine and (mine.status == "S" or mine.status == "W")) and not (current and current.status == "ACCEPTED") then
+    M.answer(entry, "ACCEPTED", mine and mine.role or nil)
+    current = answerFor(entry.raidId)
+  end
+  if not current then
+    -- Signed up on Discord already: the answer only carries the Lead request (same role, a fresh time).
+    answers()[entry.raidId] = { status = "ACCEPTED", role = (mine and mine.role) or M.role(), at = epoch(), name = me() }
+    current = answers()[entry.raidId]
+  end
+  current.lead = true
+  current.at = epoch()
+  say(string.format(L("You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."), entry.title))
+  if M.refreshView then M.refreshView() end
+  return true
+end
+
 -- Saves a click: status ACCEPTED, TENTATIVE or DECLINED for this raid/event. Returns true when saved.
 function M.answer(entry, status, role)
   if not active() or type(entry) ~= "table" then return false end
@@ -230,7 +282,9 @@ function M.answer(entry, status, role)
   if not ROLE_TEXT[role] then role = "DPS" end
   local at = epoch()
   if entry.raidId then
-    answers()[entry.raidId] = { status = status, role = role, at = at, name = me() }
+    -- "Can't" drops a pending Lead request; another answer keeps it.
+    local previous = answerFor(entry.raidId)
+    answers()[entry.raidId] = { status = status, role = role, at = at, name = me(), lead = status ~= "DECLINED" and previous and previous.lead or nil }
     M.setRole(role)
   elseif entry.calendarRef then
     calendarAnswers()[entry.calendarRef] = { status = status, at = at }
@@ -271,7 +325,8 @@ local function lineFor(entry, index)
     return text .. "\n" .. string.format(L("%d yes") .. DOT .. L("%d maybe") .. DOT .. L("%d no"), entry.counts.yes, entry.counts.maybe, entry.counts.no)
   end
   local classes = M.classText(entry.counts)
-  return text .. "\n" .. M.countText(entry.counts) .. (classes ~= "" and ("\n" .. classes) or "")
+  local open = M.openText(entry)
+  return text .. "\n" .. M.countText(entry.counts) .. (classes ~= "" and ("\n" .. classes) or "") .. (open and ("\n" .. open) or "")
 end
 
 -- ---------------------------------------------------------------------
@@ -302,7 +357,8 @@ function M.buildPage(page, ui)
     block.yes = at(newButton(page, "Sign up", 90, function() if block.entry then M.answer(block.entry, "ACCEPTED") end end), page, 0, block.top - 66)
     block.maybe = at(newButton(page, "Tentative", 90, function() if block.entry then M.answer(block.entry, "TENTATIVE") end end), page, 96, block.top - 66)
     block.no = at(newButton(page, "Can't", 90, function() if block.entry then M.answer(block.entry, "DECLINED") end end), page, 192, block.top - 66)
-    block.mine = at(newLabel(page, "", "GameFontDisableSmall"), page, 290, block.top - 71)
+    block.lead = at(newButton(page, "Lead", 70, function() if block.entry then M.lead(block.entry) end end), page, 288, block.top - 66)
+    block.mine = at(newLabel(page, "", "GameFontDisableSmall"), page, 364, block.top - 71)
     view.blocks[i] = block
   end
   view.empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -98)
@@ -324,6 +380,7 @@ function M.buildPage(page, ui)
         block.text:SetText(lineFor(entry, view.offset + i))
         block.mine:SetText(M.mineText(entry))
         block.text:Show(); block.yes:Show(); block.maybe:Show(); block.no:Show(); block.mine:Show()
+        if entry.open and not entry.lead then block.lead:SetText(L("Lead")); block.lead:Show() else block.lead:Hide() end
         if entry.calendarOnly then
           block.yes:SetText(L("Yes")); block.maybe:SetText(L("Maybe")); block.no:SetText(L("No"))
         else
@@ -331,7 +388,7 @@ function M.buildPage(page, ui)
         end
       else
         block.text:SetText(""); block.mine:SetText("")
-        block.text:Hide(); block.yes:Hide(); block.maybe:Hide(); block.no:Hide(); block.mine:Hide()
+        block.text:Hide(); block.yes:Hide(); block.maybe:Hide(); block.no:Hide(); block.mine:Hide(); block.lead:Hide()
       end
     end
     view.empty:SetText(#events == 0 and L("No upcoming raids known yet. The companion brings them with the standings; Read calendar adds the game's own events.") or "")
@@ -358,6 +415,12 @@ ns.commandHandlers["signups"] = function(args)
   if not active() then say(L("Raid sign-up is turned off.")) return end
   local first = string.lower(args[1] or "")
   local events = M.events()
+  if first == "lead" then
+    local entry = events[tonumber(args[2]) or 0]
+    if not entry then say(L("Use the number from /guilded signups.")) return end
+    M.lead(entry)
+    return
+  end
   if ANSWER_WORD[first] then
     local entry = events[tonumber(args[2]) or 0]
     if not entry then say(L("Use the number from /guilded signups.")) return end
@@ -369,6 +432,7 @@ ns.commandHandlers["signups"] = function(args)
 end
 ns.commandHelp = ns.commandHelp or {}
 table.insert(ns.commandHelp, "/guilded signups [yes|maybe|no N [tank|healer|dps]] - upcoming raids with role counts, and your answer")
+table.insert(ns.commandHelp, "/guilded signups lead N - lead open raid N: you send the invites and fill missing seats")
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")

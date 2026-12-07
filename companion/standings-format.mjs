@@ -299,7 +299,7 @@ export function standingsToLua(data, shape = null) {
     "-- Upcoming Discord raids (next three weeks): the addon can make in-game calendar events from them.",
     ...((data.raids ?? []).length ? [
       "GuildedRaids = {",
-      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${raidSignupsToLua(raid.signups)} },`),
+      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)} },`),
       "}"
     ] : ["GuildedRaids = nil"]),
     "",
@@ -384,6 +384,14 @@ export function guildBankToLua(bank) {
     `GuildedBank = { at = ${Number.isInteger(bank.at) ? bank.at : "nil"}, money = ${Number.isSafeInteger(bank.money) ? bank.money : "nil"}, open = ${Number.isInteger(bank.open) ? bank.open : "nil"}, items = {`,
     ...items, "}, low = {", ...low, "}, requests = {", ...requests, "} }"
   ];
+}
+
+// Open raids (December 2026): open = true, the loot method code and the leader's character name. Nothing for other raids.
+export function openRaidToLua(raid) {
+  if (raid?.open !== true) return "";
+  const loot = typeof raid.loot === "string" && /^[A-Z_]{2,20}$/.test(raid.loot) ? `, loot = ${luaString(raid.loot)}` : "";
+  const lead = typeof raid.lead === "string" && raid.lead.trim() ? `, lead = ${luaString(raid.lead.trim().slice(0, 40))}` : "";
+  return `, open = true${loot}${lead}`;
 }
 
 // Who is down for a raid (bot raids only): { name, role T/H/D, class, status S/M/W, unix time }, at most 40.

@@ -391,8 +391,11 @@ function calendar.discordRaids()
     local at = type(raid) == "table" and isoEpoch(raid.at)
     if at and at >= serverNow() then local core = type(raid.core) == "string" and raid.core ~= "" and raid.core or nil
       local note = type(raid.note) == "string" and raid.note ~= "" and raid.note or nil
+      -- Open raids (December 2026): open, the loot method code and the leader's character name (nil when nobody leads yet).
+      local lead = type(raid.lead) == "string" and raid.lead ~= "" and raid.lead or nil
       table.insert(out, { id = tostring(raid.id or ""), title = tostring(raid.title or "Raid"), at = at, core = core, note = note,
-        signups = type(raid.signups) == "table" and raid.signups or nil }) end
+        signups = type(raid.signups) == "table" and raid.signups or nil,
+        open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead }) end
   end
   table.sort(out, function(a, b) return a.at < b.at end)
   return out

@@ -242,6 +242,18 @@ export function useGuild(defaultOrigin: string) {
     return answer;
   };
 
+  /** Open guild raids: lead one I signed up for, or step down; the sample guild keeps it on this phone. */
+  const markLead = async (raidId: string, lead: boolean): Promise<MySignup> => {
+    const before = answers[raidId];
+    let saved: MySignup | null;
+    if (preview || !session || session.personal) saved = before?.open ? { ...before, open: { ...before.open, leading: lead, leader: lead ? "You" : null } } : null;
+    else saved = parseSignupAnswer(await new GuildedClient(session.apiOrigin, session.companionCredential).setLead(session.guildDiscordId, raidId, lead));
+    if (!saved) throw new ApiError("The server answer was not understood.", 502);
+    const answer = saved;
+    setAnswers((current) => ({ ...current, [raidId]: answer }));
+    return answer;
+  };
+
   const setLang = (next: Lang) => { setLangState(next); void saveLang(next); };
   const setRemindersOn = (on: boolean) => { setRemindersState(on); if (!preview) void saveReminders(on); };
   const answerReminderOffer = (yes: boolean) => {
@@ -377,7 +389,7 @@ export function useGuild(defaultOrigin: string) {
     lang, setLang, ready, session, setSession, preview, startPreview, leave, deleteMyData, refresh,
     others, switchGuild, addGuild, acceptSession,
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
-    remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, markLate, reminderOffer, answerReminderOffer,
+    remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, markLate, markLead, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,
     hasGuild, signedIn, guildName
   };

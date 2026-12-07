@@ -240,3 +240,51 @@ describe("RaidSignup.lua page", () => {
     expect(s.run(`return NS.raidSignup.view.empty:GetText()`)).toContain("No upcoming raids known yet");
   });
 });
+
+describe("RaidSignup.lua open raids (December 2026)", () => {
+  // The calendar stub passes the open raid fields as Calendar.lua does.
+  const open = (lead: string) => String.raw`
+    GuildedRaids[1].open = true; GuildedRaids[1].loot = "MS_OS"; GuildedRaids[1].lead = ${lead}
+    NS.calendar.discordRaids = function()
+      local out = {}
+      for _, raid in ipairs(GuildedRaids) do
+        out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), core = raid.core, signups = raid.signups, open = raid.open, loot = raid.loot, lead = raid.lead }
+      end
+      return out
+    end`;
+
+  it("shows the loot method and asks for a leader", () => {
+    const s = withSignup(open("nil"));
+    expect(s.run(`return NS.raidSignup.openText(NS.raidSignup.events()[1])`)).toBe("Loot: Need roll, main spec > off spec · Leader wanted");
+  });
+
+  it("names the leader, and nothing for a raid that is not open", () => {
+    expect(withSignup(open(`"Ann"`)).run(`return NS.raidSignup.openText(NS.raidSignup.events()[1])`)).toBe("Loot: Need roll, main spec > off spec · Leader: Ann");
+    session?.close();
+    expect(withSignup().run(`return tostring(NS.raidSignup.openText(NS.raidSignup.events()[1]))`)).toBe("nil");
+  });
+
+  it("Lead saves a Lead request on the signed-up player's answer, for the companion to upload", () => {
+    const s = withSignup(open("nil"));
+    expect(s.run(`return tostring(NS.raidSignup.lead(NS.raidSignup.events()[1]))`)).toBe("true");
+    expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. "/" .. a.role .. "/" .. tostring(a.lead) .. "/" .. a.name`)).toBe("ACCEPTED/DPS/true/Kev");
+    expect(s.run(`return NS.raidSignup.openText(NS.raidSignup.events()[1])`)).toContain("you asked");
+  });
+
+  it("drops the request once the standings name a leader, and refuses a taken seat", () => {
+    const s = withSignup(open("nil"));
+    s.run(`NS.raidSignup.lead(NS.raidSignup.events()[1])`);
+    s.run(`GuildedRaids[1].lead = "Ann"`);
+    s.run(`NS.raidSignup.events()`);
+    expect(s.run(`return tostring(DB.signupAnswers.r1.lead)`)).toBe("nil");
+    expect(s.run(`return tostring(NS.raidSignup.lead(NS.raidSignup.events()[1]))`)).toBe("false");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Ann already leads this raid.");
+  });
+
+  it("Can't drops a pending Lead request", () => {
+    const s = withSignup(open("nil"));
+    s.run(`NS.raidSignup.lead(NS.raidSignup.events()[1])`);
+    s.run(`NOW = NOW + 5; NS.raidSignup.answer(NS.raidSignup.events()[1], "DECLINED")`);
+    expect(s.run(`return tostring(DB.signupAnswers.r1.lead)`)).toBe("nil");
+  });
+});

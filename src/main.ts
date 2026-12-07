@@ -21,6 +21,8 @@ import { gateOutcome, serverWideCommand, skipsGuildScope } from "./services/inte
 import { ensureCoreDiscord } from "./services/raid-core.js";
 import { fillGuildWeeklyRaids } from "./services/core-weekly-raids.js";
 import { runRaidNudges } from "./services/raid-nudge.js";
+import { runLeaderPrompts } from "./services/open-raid.js";
+import { handleLeaderPanelButton, RAID_LEAD_PREFIX } from "./commands/raid-open.js";
 import { createRaidService } from "./services/raid.js";
 import { runAuctionAutoClose } from "./services/auction-close.js";
 import { runTeamSchedules } from "./services/activity-core.js";
@@ -659,6 +661,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const raidReminderRun = noOverlap(async () => {
     await runRaidReminders(readyClient, prisma).catch(reportJobError("Raid reminder check"));
     await runRaidDmReminders(readyClient, prisma).catch(reportJobError("Raid Remind me messages"));
+    // Open raids: the leader's message two hours before (missing roles, invite lines).
+    await runLeaderPrompts(readyClient, prisma, pilotGuildScope).catch(reportJobError("Open raid leader messages"));
   });
   const raidNudgeRun = noOverlap(() => runRaidNudges(readyClient, prisma));
   const auctionCloseRun = noOverlap(() => runAuctionAutoClose(readyClient, prisma));
@@ -1257,6 +1261,17 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       reportInteractionError("Officer tools", interaction, error);
       const content = await buttonErrorText(interaction, error, "Could not apply that change.");
       if (interaction.replied || interaction.deferred) await interaction.editReply({ content, components: [] }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith(RAID_LEAD_PREFIX)) {
+    try {
+      await handleLeaderPanelButton(interaction);
+    } catch (error) {
+      reportInteractionError("Open raid leader panel", interaction, error);
+      const content = await buttonErrorText(interaction, error, "Could not do that for this raid.");
+      if (interaction.replied || interaction.deferred) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
     return;

@@ -1,5 +1,7 @@
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { SignupsClosedError, type RaidService } from "./raid.js";
+import { asLang } from "../i18n.js";
+import { leadResultText, lootLabel, stepDown, volunteerToLead } from "./open-raid.js";
 
 // The phone app's raid sign-up (mobile 0.5.1): the same three answers as the Discord post's buttons (I'm in, Maybe, Can't come), for the
 // member who holds the companion credential. The caller (companion-api.ts) has already turned the credential into a Discord user id.
@@ -13,7 +15,12 @@ const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
 export type SignupChoice = "YES" | "MAYBE" | "NO";
 export type SignupState = "SIGNED_UP" | "MAYBE" | "WAITLISTED" | "CANCELLED";
 
-export interface MySignup { raidId: string; status: SignupState | null; role: RaidRole | null; late: boolean; closesAt: string | null }
+export interface MySignup {
+  raidId: string; status: SignupState | null; role: RaidRole | null; late: boolean; closesAt: string | null;
+  // Open raids (December 2026, services/open-raid.ts): additive, older apps ignore them. `leader` is the leader's name (null: wanted),
+  // `leading` whether the signed-in member leads it, `loot` the loot method's label in the server's language.
+  open?: boolean; leader?: string | null; leading?: boolean; loot?: string | null;
+}
 export type SignupResult =
   | { status: "ok"; signup: MySignup }
   | { status: "invalid" }
@@ -21,7 +28,7 @@ export type SignupResult =
   | { status: "closed"; closesAt: string | null }
   | { status: "refused"; message: string };
 
-type Db = Pick<PrismaClient, "member" | "raid" | "guildSettings" | "character">;
+type Db = Pick<PrismaClient, "member" | "raid" | "guildSettings" | "character" | "raidSignup">;
 type Raids = Pick<RaidService, "signup" | "cancelSignup"> & Partial<Pick<RaidService, "toggleLate">>;
 type Promoted = Awaited<ReturnType<RaidService["cancelSignup"]>>["promoted"];
 export interface SignupEffects { guildId: string; guildDiscordId: string; raidId: string; promoted: Promoted; bumped: Awaited<ReturnType<RaidService["signup"]>>["bumped"] }
@@ -31,8 +38,18 @@ async function memberIn(database: Db, discordUserId: string, guildDiscordId: unk
   return database.member.findFirst({ where: { discordUserId, status: "ACTIVE", isTest: false, guild: { discordId: guildDiscordId } }, select: { id: true, guildId: true } });
 }
 
-const view = (raidId: string, closesAt: Date | null, row: { status: SignupState; role: RaidRole; late: boolean } | null | undefined): MySignup =>
-  ({ raidId, status: row?.status ?? null, role: row?.role ?? null, late: row?.late ?? false, closesAt: closesAt ? closesAt.toISOString() : null });
+const view = (raidId: string, closesAt: Date | null, row: { status: SignupState; role: RaidRole; late: boolean } | null | undefined, open?: OpenView): MySignup =>
+  ({ raidId, status: row?.status ?? null, role: row?.role ?? null, late: row?.late ?? false, closesAt: closesAt ? closesAt.toISOString() : null, ...(open ?? {}) });
+
+type OpenView = Pick<MySignup, "open" | "leader" | "leading" | "loot">;
+const OPEN_SELECT = { open: true, lootMethod: true, leaderMemberId: true, leader: { select: { displayName: true } } } as const;
+function openView(raid: { open?: boolean; lootMethod?: string | null; leaderMemberId?: string | null; leader?: { displayName: string } | null }, memberId: string, lang: "en" | "fr"): OpenView | undefined {
+  if (!raid.open) return undefined;
+  return { open: true, leader: raid.leader?.displayName ?? null, leading: !!raid.leaderMemberId && raid.leaderMemberId === memberId, loot: lootLabel(lang, raid.lootMethod) };
+}
+async function langOf(database: Db, guildId: string): Promise<"en" | "fr"> {
+  return asLang((await database.guildSettings.findUnique({ where: { guildId }, select: { language: true } }))?.language);
+}
 
 /**
  * The character a phone answer is for, on a server with character sign-ups on (the phone has no picker): the one already on this
@@ -52,20 +69,23 @@ export async function mySignupsFor(database: Db, discordUserId: string, guildDis
   const raids = await database.raid.findMany({
     where: { guildId: member.guildId, status: "PLANNED", isTest: false, scheduledAt: { gt: now } },
     orderBy: { scheduledAt: "asc" }, take: 30,
-    select: { id: true, signupsCloseAt: true, signups: { where: { memberId: member.id }, select: { status: true, role: true, late: true }, take: 1 } }
+    select: { id: true, signupsCloseAt: true, ...OPEN_SELECT, signups: { where: { memberId: member.id }, select: { status: true, role: true, late: true }, take: 1 } }
   });
-  return { raids: raids.map((raid) => view(raid.id, raid.signupsCloseAt, raid.signups[0])) };
+  const lang = raids.some(raid => raid.open) ? await langOf(database, member.guildId) : "en";
+  return { raids: raids.map((raid) => view(raid.id, raid.signupsCloseAt, raid.signups[0], openView(raid, member.id, lang))) };
 }
 
 export async function signUpFor(
-  database: Db, raids: Raids, discordUserId: string, input: { raidId?: unknown; guildDiscordId?: unknown; choice?: unknown; role?: unknown; late?: unknown },
+  database: Db, raids: Raids, discordUserId: string, input: { raidId?: unknown; guildDiscordId?: unknown; choice?: unknown; role?: unknown; late?: unknown; lead?: unknown },
   allows: (id: string) => boolean = () => true, after: (effects: SignupEffects) => Promise<void> = async () => undefined
 ): Promise<SignupResult> {
   const { raidId, choice } = input;
   // "Running late" (phone, December 2026): `late` with no `choice` only sets the member's own late mark, like the post's Late button,
   // also after the sign-up deadline. Additive: older apps never send it.
   const lateOnly = choice === undefined && typeof input.late === "boolean";
-  if (typeof raidId !== "string" || !RAID_ID.test(raidId) || (!lateOnly && choice !== "YES" && choice !== "MAYBE" && choice !== "NO")) return { status: "invalid" };
+  // Open raids (December 2026): `lead` true volunteers as the leader, false steps down. Additive like `late`.
+  const leadOnly = choice === undefined && !lateOnly && typeof input.lead === "boolean";
+  if (typeof raidId !== "string" || !RAID_ID.test(raidId) || (!lateOnly && !leadOnly && choice !== "YES" && choice !== "MAYBE" && choice !== "NO")) return { status: "invalid" };
   if (input.role !== undefined && !ROLES.includes(input.role as RaidRole)) return { status: "invalid" };
   const member = await memberIn(database, discordUserId, input.guildDiscordId, allows);
   if (!member) return { status: "gone" };
@@ -76,6 +96,18 @@ export async function signUpFor(
   if (!raid || raid.status !== "PLANNED") return { status: "gone" };
   const existing = raid.signups[0];
   const guildDiscordId = input.guildDiscordId as string;
+  if (leadOnly) {
+    const lang = await langOf(database, member.guildId);
+    if (input.lead === false) {
+      if (await stepDown(database, raid.id, member.guildId, member.id)) await after({ guildId: member.guildId, guildDiscordId, raidId: raid.id, promoted: [], bumped: null });
+    } else {
+      const result = await volunteerToLead(database, raid.id, member.guildId, member.id);
+      if (result.status !== "leading" && result.status !== "already") return { status: "refused", message: leadResultText(lang, result) };
+      if (result.status === "leading") await after({ guildId: member.guildId, guildDiscordId, raidId: raid.id, promoted: [], bumped: null });
+    }
+    const fresh = await database.raid.findFirst({ where: { id: raid.id }, select: OPEN_SELECT });
+    return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, existing, fresh ? openView(fresh, member.id, lang) : undefined) };
+  }
   if (lateOnly) {
     if (!existing || existing.status === "CANCELLED") return { status: "refused", message: "Sign up for this raid first." };
     if (existing.late === input.late || !raids.toggleLate) return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, existing) };

@@ -501,6 +501,7 @@ model Member {
   // character it is kept on Character.raidRole. The default for their next sign-up (Maybe, Class & role).
   signupRole RaidRole?
   raidDmReminders RaidDmReminder[]
+  ledRaids        Raid[]           @relation("RaidLeader")
   mapSightings GuildMapSighting[]
   helpCalls GuildHelpCall[]
   achievements MemberAchievement[]
@@ -1369,10 +1370,20 @@ model Raid {
   // Original core/date/time identity; retained when cancelled or moved so it never respawns.
   weeklyOccurrence String?         @unique
   bosses          RaidBoss[]
+  // Open raids (December 2026, services/open-raid.ts): a guild raid with no core that any member can post with /raid open.
+  // A member volunteers as its leader with the post's Lead button; the leader runs it (start, attendance, invites, end).
+  open            Boolean          @default(false)
+  // How loot is shared on this raid (OPEN_RAID_LOOT in services/open-raid.ts); null shows nothing (core raids use their core's system).
+  lootMethod      String?
+  leaderMemberId  String?
+  leader          Member?          @relation("RaidLeader", fields: [leaderMemberId], references: [id], onDelete: SetNull)
+  // When the leader's pre-raid message (missing roles, invite lines) went out, once per raid.
+  leaderPromptAt  DateTime?
 
   @@index([guildId, scheduledAt])
   @@index([guildId, status])
   @@index([publicPug, status, scheduledAt])
+  @@index([open, status, scheduledAt])
 }
 
 // A saved raid setup (/raidtemplate): posting from it creates an ordinary raid.

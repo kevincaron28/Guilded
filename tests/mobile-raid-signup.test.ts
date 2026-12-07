@@ -96,4 +96,25 @@ describe("phone raid sign-up", () => {
     expect(await mySignupsFor(database as never, "u1", "not-an-id")).toEqual({ raids: [] });
     expect(await mySignupsFor(database as never, "u1", "999999999")).toEqual({ raids: [] });
   });
+  it("Lead (open raids): volunteers a signed-up member, refuses a taken seat, steps down, and shows the leader in the list", async () => {
+    const open = { id: RAID, status: "PLANNED", signupsCloseAt: null, open: true, leaderMemberId: null as string | null, leader: null as { displayName: string } | null, lootMethod: "MS_OS",
+      signups: [{ status: "SIGNED_UP", role: "TANK", late: false }] };
+    const { database, call } = setup(open);
+    const state = { leader: null as string | null };
+    Object.assign(database.raid, {
+      findFirst: vi.fn(async ({ where }: { where: { id: string } }) => where.id === RAID ? { ...open, leaderMemberId: state.leader, leader: state.leader ? { displayName: state.leader === "m1" ? "Kev" : "Bo" } : null } : null),
+      updateMany: vi.fn(async ({ where, data }: { where: { leaderMemberId: string | null }; data: { leaderMemberId: string | null } }) => {
+        if (state.leader !== where.leaderMemberId) return { count: 0 };
+        state.leader = data.leaderMemberId; return { count: 1 };
+      })
+    });
+    Object.assign(database, { raidSignup: { findUnique: vi.fn(async () => ({ status: "SIGNED_UP" })) } });
+    const after = vi.fn(async () => undefined);
+    expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: true }, after)).toMatchObject({ status: "ok", signup: { open: true, leading: true, leader: "Kev", loot: "Need roll, main spec > off spec" } });
+    expect(after).toHaveBeenCalledOnce();
+    expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: false })).toMatchObject({ status: "ok", signup: { leading: false, leader: null } });
+    state.leader = "m2";
+    expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: true })).toEqual({ status: "refused", message: "Bo already leads this raid." });
+    expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: "yes" })).toEqual({ status: "invalid" });
+  });
 });

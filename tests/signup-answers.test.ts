@@ -3,13 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
-import { raidSignupsToLua } from "../companion/standings-format.mjs";
+import { openRaidToLua, raidSignupsToLua } from "../companion/standings-format.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
 import { upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
 
 const raidService = vi.hoisted(() => ({ signup: vi.fn(), cancelSignup: vi.fn() }));
 vi.mock("../src/services/raid.js", () => ({ createRaidService: () => raidService }));
+const openRaid = vi.hoisted(() => ({ volunteerToLead: vi.fn(async () => ({ status: "leading" })) }));
+vi.mock("../src/services/open-raid.js", () => openRaid);
 
 import { addonSignupRows, applySignupAnswers, lastSignupChange, planSignupAnswers, type SignupAnswerJob } from "../src/services/signup-answers.js";
 
@@ -232,5 +234,39 @@ GuildedDB = {
     ] });
     expect(snapshot.signupAnswers).toHaveLength(1);
     expect(snapshot.rejected).toEqual([expect.objectContaining({ section: "signupAnswers" })]);
+  });
+});
+
+describe("open raids in the addon sync (December 2026)", () => {
+  it("writes open, the loot method and the leader for open raids only", () => {
+    expect(openRaidToLua({ open: true, loot: "MS_OS", lead: "Thrak" })).toBe(', open = true, loot = "MS_OS", lead = "Thrak"');
+    expect(openRaidToLua({ open: true })).toBe(", open = true");
+    expect(openRaidToLua({ open: true, loot: "bad;loot" })).toBe(", open = true");
+    expect(openRaidToLua({ core: "Tuesday" })).toBe("");
+  });
+
+  it("uploads Lead pressed in game, and the bot keeps it only on a sign-up", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "qg-lead-"));
+    try {
+      const file = join(dir, "Guilded.lua");
+      await writeFile(file, `GuildedDB = { ["signupAnswers"] = { ["r1"] = { ["status"] = "ACCEPTED", ["role"] = "TANK", ["at"] = 1790000000, ["name"] = "Kev", ["lead"] = true } }, ["exports"] = {} }`, "utf8");
+      const snapshot = parseAddonSnapshot(await readAddonExport(file, "Forever"));
+      expect(snapshot.signupAnswers[0]).toMatchObject({ raidId: "r1", lead: true });
+      const characters = [{ id: "c1", name: "Kev", realm: "Forever", memberId: "m1" }];
+      expect(planSignupAnswers(snapshot.signupAnswers, characters)[0]).toMatchObject({ lead: true });
+      expect(planSignupAnswers([{ ...snapshot.signupAnswers[0]!, status: "DECLINED" }], characters)[0]).not.toHaveProperty("lead");
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it("volunteers a fresh Lead request after applying the answer, never an old one", async () => {
+    const database = { raid: { findFirst: vi.fn(async () => ({ id: "r1" })) }, raidSignup: { findUnique: vi.fn(async () => ({ status: "SIGNED_UP", role: "TANK", signedUpAt: new Date(), cancelledAt: null })) } };
+    openRaid.volunteerToLead.mockClear();
+    const fresh = new Date().toISOString();
+    const summary = await applySignupAnswers(database as never, "g1", [{ raidId: "r1", memberId: "m1", status: "ACCEPTED", role: "TANK", at: fresh, lead: true }]);
+    expect(openRaid.volunteerToLead).toHaveBeenCalledWith(database, "r1", "g1", "m1");
+    expect(summary.changedRaidIds).toEqual(["r1"]);
+    openRaid.volunteerToLead.mockClear();
+    await applySignupAnswers(database as never, "g1", [{ raidId: "r1", memberId: "m1", status: "ACCEPTED", role: "TANK", at: "2026-01-01T00:00:00.000Z", lead: true }]);
+    expect(openRaid.volunteerToLead).not.toHaveBeenCalled();
   });
 });

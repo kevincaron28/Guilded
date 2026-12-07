@@ -834,12 +834,31 @@ function spawnWaves(run: RunState): void {
   }
 }
 
+// ---- co-op hooks (set only while a party steps, see stepParty; a solo run never sets them) ----
+
+/** The live heroes' positions (x, y pairs) monsters may chase. */
+let partyTargets: number[] | null = null;
+/** Hurt every live hero within reach of (x, y) (a boss's leap). */
+let partyHurt: ((x: number, y: number, reach: number, dmg: number, by: string) => void) | null = null;
+let aimX = 0, aimY = 0;
+/** Where monster m goes: the hero in a solo run, the nearest live hero in a party. Sets aimX and aimY. */
+function aimAt(run: RunState, m: Monster): void {
+  if (!partyTargets) { aimX = run.x; aimY = run.y; return; }
+  let best = 0, bestD = -1;
+  for (let i = 0; i < partyTargets.length; i += 2) {
+    const dx = partyTargets[i]! - m.x, dy = partyTargets[i + 1]! - m.y, d = dx * dx + dy * dy;
+    if (bestD < 0 || d < bestD) { bestD = d; best = i; }
+  }
+  aimX = partyTargets[best]!; aimY = partyTargets[best + 1]!;
+}
+
 function moveMonsters(run: RunState): void {
   for (const m of run.monsters) {
     if (m.dead) continue;
     if (m.boss) { bossAct(run, m); if (m.act === 4 && run.tick < m.actAt) { stepMonster(run, m); continue; } }
     const def = MONSTERS[m.k];
-    const dx = run.x - m.x, dy = run.y - m.y;
+    aimAt(run, m);
+    const dx = aimX - m.x, dy = aimY - m.y;
     const aimEvery = m.boss ? 6 : def!.aim ?? 6;
     if ((m.id + run.tick) % aimEvery === 0 || (m.vx === 0 && m.vy === 0)) {
       const d = imax(1, isqrt(dx * dx + dy * dy));
@@ -930,7 +949,8 @@ function bossAct(run: RunState, m: Monster): void {
   if (run.tick < m.actAt) return;
   if (m.act === 0) {
     m.act = (idiv(run.tick, 120) & 1) + 1;
-    m.tx = run.x; m.ty = run.y;
+    aimAt(run, m);
+    m.tx = aimX; m.ty = aimY;
     m.actAt = run.tick + 30;
     run.effects.push({ k: "warn", x: m.act === 1 && def.attacks[0] === "leap" ? m.tx : m.x, y: m.act === 1 && def.attacks[0] === "leap" ? m.ty : m.y, r: m.r * 2, d: 0, ttl: 30 });
     return;
@@ -944,7 +964,7 @@ function bossAct(run: RunState, m: Monster): void {
     case "whirlpool": for (let i = 0; i < 12; i++) hazard(run, "water", m.x, m.y, (i * 16 + idiv(run.tick, 30)) & 63, 110, 14, 16, 150); break;
     case "imps": for (let i = 0; i < 6; i++) spawnMonster(run, MONSTER_INDEX.get("cinder_imp")!, m.x + ((COS(i * 10) * 80 * SUB) >> 10), m.y + ((SINE(i * 10) * 80 * SUB) >> 10)); break;
     case "spiderlings": for (let i = 0; i < 8; i++) spawnMonster(run, MONSTER_INDEX.get("spiderling")!, m.x + ((COS(i * 8) * 60 * SUB) >> 10), m.y + ((SINE(i * 8) * 60 * SUB) >> 10)); break;
-    case "bats": for (let i = 0; i < 10; i++) spawnMonster(run, MONSTER_INDEX.get("bat")!, run.x + ((COS(i * 6 + 3) * 260 * SUB) >> 10), run.y + ((SINE(i * 6 + 3) * 260 * SUB) >> 10)); break;
+    case "bats": aimAt(run, m); for (let i = 0; i < 10; i++) spawnMonster(run, MONSTER_INDEX.get("bat")!, aimX + ((COS(i * 6 + 3) * 260 * SUB) >> 10), aimY + ((SINE(i * 6 + 3) * 260 * SUB) >> 10)); break;
     case "webs":
       for (let i = 0; i < 3; i++) if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "web", x: m.tx + (i - 1) * 90 * SUB, y: m.ty + ((i & 1) * 60 - 30) * SUB, vx: 0, vy: 0, r: 60 * SUB, dmg: 0, life: 240, slow: 50, delay: 0 });
       break;
@@ -958,8 +978,9 @@ function bossAct(run: RunState, m: Monster): void {
     }
     case "leap": {
       m.x = clamp(m.tx, m.r, ARENA - m.r); m.y = clamp(m.ty, m.r, ARENA - m.r);
-      const dx = run.x - m.x, dy = run.y - m.y, reach = 90 * SUB;
-      if (dx * dx + dy * dy < reach * reach) { hurtHero(run, m.dmg, run.boss); }
+      const reach = 90 * SUB;
+      if (partyHurt) partyHurt(m.x, m.y, reach, m.dmg, run.boss);
+      else { const dx = run.x - m.x, dy = run.y - m.y; if (dx * dx + dy * dy < reach * reach) hurtHero(run, m.dmg, run.boss); }
       if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "puddle", x: m.x, y: m.y, vx: 0, vy: 0, r: 70 * SUB, dmg: 0, life: 180, slow: 40, delay: 0 });
       run.effects.push({ k: "ring", x: m.x, y: m.y, r: reach, d: 0, ttl: 10 });
       break;
@@ -1074,6 +1095,186 @@ export function step(run: RunState, stick: number): RunState {
   else if (run.tick >= endAtOf(run)) run.phase = "done";
   else checkLevel(run);
   return run;
+}
+
+// ---- co-op: a party of heroes in one run (Trash Pull's co-op dungeons) ----
+//
+// Every player's phone steps the same party with the same inputs (a relay stamps each step's sticks and card picks), so the
+// world stays in lockstep without sending the state. The world (monsters, hazards, shards, the boss) is one RunState; each
+// hero's own fields live in a PartyMember and are swapped into the RunState while that hero acts, so a hero's weapons, cards,
+// Health and gear use the same code as a solo run. The solo step above never sets the party hooks: the daily crypt is unchanged.
+
+/** The RunState fields that belong to one hero. */
+const HERO_FIELDS = ["hero", "x", "y", "face", "moving", "slow", "hp", "maxHp", "regen", "level", "xp", "xpNext", "weapons", "passives", "offers",
+  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods"] as const;
+type HeroFields = Pick<RunState, (typeof HERO_FIELDS)[number]>;
+export interface PartyMember extends HeroFields {
+  name: string;
+  /** Level-ups still to choose a card for (the first one's cards are in `offers`). */
+  pending: number;
+  /** Cards taken so far (seeds the next offers). */
+  picks: number;
+  /** A downed hero is raised by a partner standing next to them for 3 seconds. */
+  downAt: number; raise: number;
+  kills: number;
+}
+export interface PartyRun { run: RunState; members: PartyMember[]; /** The world's mods (monster scaling). */ world: RunMods }
+/** One step's input from one player: the stick (0-16), and a card to take (0-2) or -1. */
+export interface PartyInput { stick: number; pick: number }
+
+const RAISE_STEPS = 3 * STEPS_PER_SECOND;
+const RAISE_R = 48 * SUB;
+
+function swapIn(run: RunState, m: PartyMember): void { const r = run as unknown as Record<string, unknown>, src = m as unknown as Record<string, unknown>; for (const k of HERO_FIELDS) r[k] = src[k]; }
+function swapOut(run: RunState, m: PartyMember): void { const r = run as unknown as Record<string, unknown>, dst = m as unknown as Record<string, unknown>; for (const k of HERO_FIELDS) dst[k] = r[k]; }
+
+/** A member's next cards: the run's seed salted by their seat, so two partners with the same class see different cards. */
+function memberOffers(run: RunState, m: PartyMember, seat: number): Offer[] {
+  return offersFor({ seed: (run.seed ^ Math.imul(seat + 1, 0x9e3779b1)) >>> 0, weapons: m.weapons, passives: m.passives }, m.level - m.pending + 1, m.picks & 1);
+}
+
+/**
+ * A party run: the stage's arena, boss, waves and the world's mods (monster scaling for the party's size); each member brings
+ * their hero and their own mods (gear and talents). Heroes start in a small circle in the middle.
+ */
+export function createPartyRun(seed: number, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods },
+  players: { name: string; hero: HeroId; mods?: RunMods }[]): PartyRun {
+  if (!players.length || players.length > 5) throw new Error("A party is 1 to 5 heroes.");
+  const run = createStageRun(seed, players[0]!.hero, stage);
+  const members = players.map((p, i): PartyMember => {
+    const solo = createRun(seed, p.hero);
+    const mods = p.mods ? { ...p.mods } : { ...stage.mods };
+    const a = idiv(64 * i, players.length);
+    const m: PartyMember = {
+      hero: p.hero, x: (ARENA >> 1) + (players.length > 1 ? (COS(a) * 40 * SUB) >> 10 : 0), y: (ARENA >> 1) + (players.length > 1 ? (SINE(a) * 40 * SUB) >> 10 : 0),
+      face: 0, moving: false, slow: 0, hp: solo.maxHp + mods.hp, maxHp: solo.maxHp + mods.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
+      weapons: solo.weapons, passives: [], offers: [], rerollsLeft: solo.rerollsLeft, rerolled: false, alive: true, killedBy: "", dealt: solo.dealt, shots: [], mods,
+      name: p.name.slice(0, 24), pending: 0, picks: 0, downAt: 0, raise: 0, kills: 0
+    };
+    return m;
+  });
+  swapIn(run, members[0]!);
+  run.mods = { ...stage.mods };
+  return { run, members, world: { ...stage.mods } };
+}
+
+/** The run as member i sees it (their hero's fields swapped in): for drawing their screen and for a bot player's choices. */
+export function viewAs(party: PartyRun, i: number): RunState {
+  swapIn(party.run, party.members[i]!);
+  return party.run;
+}
+
+/** Step a party once. `inputs[i]` is member i's input for this step (a missing one is a still stick and no pick). */
+export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): PartyRun {
+  const { run, members, world } = party;
+  if (run.phase === "done") throw new Error("The run is over.");
+  // cards picked this step (a pick for cards not on screen is ignored, as a late tap would be)
+  members.forEach((m, i) => {
+    const pick = inputs[i]?.pick ?? -1;
+    if (pick < 0 || !m.offers.length || pick >= m.offers.length) return;
+    swapIn(run, m);
+    grant(run, run.offers[pick]!);
+    swapOut(run, m);
+    m.picks++; m.pending--;
+    m.offers = m.pending > 0 ? memberOffers(run, m, i) : [];
+  });
+  // heroes move and mend
+  members.forEach((m, i) => {
+    if (!m.alive) return;
+    const stick = inputs[i]?.stick ?? 0;
+    swapIn(run, m); moveHero(run, Number.isInteger(stick) && stick >= 0 && stick <= STICK_DIRECTIONS ? stick : 0); regenerate(run); swapOut(run, m);
+  });
+  const live = members.filter((m) => m.alive);
+  // the world: waves (rings around the party's middle), the boss, the monsters chasing the nearest hero
+  run.mods = world;
+  run.x = idiv(live.reduce((n, m) => n + m.x, 0), imax(1, live.length));
+  run.y = idiv(live.reduce((n, m) => n + m.y, 0), imax(1, live.length));
+  partyTargets = live.flatMap((m) => [m.x, m.y]);
+  partyHurt = (x, y, reach, dmg, by) => {
+    for (const m of members) {
+      if (!m.alive) continue;
+      const dx = m.x - x, dy = m.y - y;
+      if (dx * dx + dy * dy < reach * reach) { swapIn(run, m); hurtHero(run, dmg, by); swapOut(run, m); }
+    }
+  };
+  try {
+    spawnWaves(run);
+    if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
+    moveMonsters(run);
+    buildGrid(run.monsters);
+    separate(run);
+    // each hero fights: weapons, shots, monsters' touch
+    for (const m of members) {
+      if (!m.alive) continue;
+      const kills = run.kills + run.elites;
+      swapIn(run, m); fireWeapons(run); moveShots(run); touchHero(run); swapOut(run, m);
+      m.kills += run.kills + run.elites - kills;
+    }
+    // hazards fly once, then hit whoever they reach
+    for (const h of run.hazards) { h.life--; if (h.delay > 0) { h.delay--; continue; } h.x += h.vx; h.y += h.vy; }
+    for (const m of members) {
+      if (!m.alive) continue;
+      let slow = 0;
+      for (const h of run.hazards) {
+        if (h.life <= 0 || h.delay > 0) continue;
+        const dx = h.x - m.x, dy = h.y - m.y, reach = h.r + HERO_R;
+        if (dx * dx + dy * dy > reach * reach) continue;
+        if (h.slow) { slow = imax(slow, h.slow); continue; }
+        swapIn(run, m); hurtHero(run, h.dmg, h.k === "arrow" ? "bone_archer" : h.k === "hex" ? "mire_hag" : run.boss); swapOut(run, m);
+        h.life = 0;
+      }
+      m.slow = slow;
+    }
+    run.hazards = run.hazards.filter((h) => h.life > 0 && h.x > -h.r && h.y > -h.r && h.x < ARENA + h.r && h.y < ARENA + h.r);
+  } finally {
+    partyTargets = null; partyHurt = null;
+  }
+  run.monsters = run.monsters.filter((m) => !m.dead);
+  // shards: whoever touches one, the whole party gains its experience (an MMO group's shared kills)
+  let gained = 0;
+  for (const m of members) {
+    if (!m.alive) continue;
+    swapIn(run, m);
+    const range = pickup(run), r2 = range * range, grab = SHARD_R + HERO_R, pull = idiv(360 * SUB, STEPS_PER_SECOND);
+    for (const sh of run.shards) {
+      if (sh.v <= 0) continue;
+      const dx = m.x - sh.x, dy = m.y - sh.y, d2 = dx * dx + dy * dy;
+      if (d2 <= grab * grab) { gained += sh.v; sh.v = 0; continue; }
+      if (!sh.pull && d2 <= r2) sh.pull = true;
+      if (sh.pull) { const d = imax(1, isqrt(d2)); sh.x += idiv(dx * pull, d); sh.y += idiv(dy * pull, d); }
+    }
+  }
+  run.shards = run.shards.filter((sh) => sh.v > 0);
+  members.forEach((m, i) => {
+    if (gained) m.xp += gained;
+    let levels = 0;
+    while (m.xp >= m.xpNext) { m.xp -= m.xpNext; m.level++; m.xpNext = xpFor(m.level); levels++; }
+    if (!levels) return;
+    run.effects.push({ k: "levelup", x: m.x, y: m.y, r: 0, d: 0, ttl: 20 });
+    const had = m.pending;
+    m.pending += levels;
+    if (!had) {
+      m.offers = memberOffers(run, m, i);
+      if (!m.offers.length) { m.pending = 0; m.hp = imin(m.maxHp, m.hp + 20 * levels); }
+    }
+  });
+  // the fallen, and partners raising them
+  for (const m of members) if (m.alive && m.hp <= 0) { m.alive = false; m.downAt = run.tick; m.raise = 0; m.shots = []; }
+  for (const m of members) {
+    if (m.alive) continue;
+    const helped = members.some((o) => o.alive && (o.x - m.x) * (o.x - m.x) + (o.y - m.y) * (o.y - m.y) <= RAISE_R * RAISE_R);
+    m.raise = helped ? m.raise + 1 : imax(0, m.raise - 2);
+    if (m.raise >= RAISE_STEPS) { m.alive = true; m.hp = imax(1, idiv(m.maxHp * 40, 100)); m.killedBy = ""; m.raise = 0; run.effects.push({ k: "heal", x: m.x, y: m.y, r: 0, d: 0, ttl: 30 }); }
+  }
+  for (const e of run.effects) e.ttl--;
+  run.effects = run.effects.filter((e) => e.ttl > 0);
+  run.tick++;
+  const anyAlive = members.some((m) => m.alive);
+  run.alive = anyAlive;
+  if (!anyAlive) run.phase = "done";
+  else if (run.bossDown) { run.won = true; run.phase = "done"; }
+  else if (run.tick >= endAtOf(run)) run.phase = "done";
+  return party;
 }
 
 // ---- score ----

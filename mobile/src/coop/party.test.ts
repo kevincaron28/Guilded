@@ -1,0 +1,69 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
+
+import { createRun, dailySeed, replay, stepParty, viewAs, type PartyInput, type PartyRun } from "../play/engine";
+import { newHero } from "../campaign/progress";
+import { DUNGEONS, partyRun, type Seat } from "./party";
+
+const seats = (n: number, level = 10): Seat[] => (["warrior", "mage", "priest", "hunter", "rogue"] as const).slice(0, n)
+  .map((hero, i) => ({ name: `P${i + 1}`, hero, save: { ...newHero(hero), level } }));
+
+/** A fixed input script: each seat walks its own circle and takes the first card. */
+const inputFor = (tick: number, seat: number): PartyInput => ({ stick: ((tick >> 5) + seat * 3) % 17, pick: tick % 7 === 0 ? 0 : -1 });
+
+function play(p: PartyRun, steps: number): PartyRun {
+  for (let t = 0; t < steps && p.run.phase !== "done"; t++) stepParty(p, p.members.map((_, i) => inputFor(t, i)));
+  return p;
+}
+const digest = (p: PartyRun) => JSON.stringify({ tick: p.run.tick, kills: p.run.kills, mon: p.run.monsters.length,
+  m: p.members.map((m) => [m.x, m.y, m.hp, m.level, m.xp, m.alive, m.weapons.map((w) => w.level)]) });
+
+describe("co-op party runs", () => {
+  it("are the same on every phone for the same seed, seats and inputs", () => {
+    const stage = DUNGEONS[1]!.stage.id;
+    const a = play(partyRun(stage, seats(3, 14), 1234), 900);
+    const b = play(partyRun(stage, seats(3, 14), 1234), 900);
+    expect(digest(a)).toBe(digest(b));
+    const c = play(partyRun(stage, seats(3, 14), 1235), 900);
+    expect(digest(c)).not.toBe(digest(a));
+  });
+
+  it("leave the daily crypt unchanged", () => {
+    const seed = dailySeed("2026-12-07");
+    const log = { hero: "warrior" as const, moves: [5, 600, 9, 600], picks: [0, 1, 0, 2, 1, 0], rerolls: [] };
+    const before = JSON.stringify(replay(seed, log));
+    play(partyRun(DUNGEONS[0]!.stage.id, seats(2, 6), 99), 600);
+    expect(JSON.stringify(replay(seed, log))).toBe(before);
+    expect(createRun(seed, "warrior").mods).toBeUndefined();
+  });
+
+  it("share experience across the party", () => {
+    const p = play(partyRun(DUNGEONS[0]!.stage.id, seats(2, 6), 7), 1200);
+    const [a, b] = p.members;
+    expect(a!.level + a!.xp).toBeGreaterThan(1);
+    expect(a!.level).toBe(b!.level);
+  });
+
+  it("raise a fallen partner who stands next to a live one", () => {
+    const p = partyRun(DUNGEONS[0]!.stage.id, seats(2, 6), 7);
+    const [a, b] = p.members;
+    b!.hp = 0;
+    stepParty(p, [{ stick: 0, pick: -1 }, { stick: 0, pick: -1 }]);
+    expect(b!.alive).toBe(false);
+    b!.x = a!.x + 10; b!.y = a!.y;
+    for (let t = 0; t < 95 && !b!.alive; t++) {
+      a!.hp = a!.maxHp;
+      stepParty(p, [{ stick: 0, pick: -1 }, { stick: 0, pick: -1 }]);
+    }
+    expect(b!.alive).toBe(true);
+    expect(b!.hp).toBeGreaterThan(0);
+    expect(b!.hp).toBeLessThanOrEqual(Math.ceil(b!.maxHp * 0.4));
+  });
+
+  it("show each member their own hero", () => {
+    const p = partyRun(DUNGEONS[2]!.stage.id, seats(2, 20), 5);
+    expect(viewAs(p, 1).hero).toBe("mage");
+    expect(viewAs(p, 0).hero).toBe("warrior");
+  });
+});

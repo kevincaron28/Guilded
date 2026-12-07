@@ -10,8 +10,9 @@ local FR = {
   ["%s scan"] = "Analyse : %s",
   ["%s: %d h, up to %d. Floor: %s of market or cost +%s. Usual: %s of market. Highest: %s of market. Buy under %s of market."] = "%s : %d h, jusqu'\195\160 %d. Plancher : %s du march\195\169 ou co\195\187t +%s. Habituel : %s du march\195\169. Maximum : %s du march\195\169. Achat sous %s du march\195\169.",
   [", worth %s at market."] = ", valant %s au march\195\169.",
-  ["/gmarket opens the window. /gmarket import copies your TradeSkillMaster groups, rules and history (TSM must be enabled)."] = "/gmarket ouvre la fen\195\170tre. /gmarket import copie tes groupes, r\195\168gles et historique TradeSkillMaster (TSM doit \195\170tre activ\195\169).",
-  ["/gmarket rule <Flip|Gear> <field> <value> changes a rule, /gmarket rules lists them, /gmarket group <name> makes a group, /gmarket tooltip turns the tooltip lines on or off."] = "/gmarket rule <Flip|Gear> <champ> <valeur> change une r\195\168gle, /gmarket rules les liste, /gmarket group <nom> cr\195\169e un groupe, /gmarket tooltip active ou coupe les lignes d'infobulle.",
+  ["/gc opens the window. /gc import copies your TradeSkillMaster groups, rules and history (TSM must be enabled)."] = "/gc ouvre la fen\195\170tre. /gc import copie tes groupes, r\195\168gles et historique TradeSkillMaster (TSM doit \195\170tre activ\195\169).",
+  ["Guilded Market is now GoldCandle: your groups, rules, prices and ledger came along. /gc opens it."] = "Guilded Market s'appelle maintenant GoldCandle : tes groupes, r\195\168gles, prix et registre ont suivi. /gc l'ouvre.",
+  ["/gc rule <Flip|Gear> <field> <value> changes a rule, /gc rules lists them, /gc group <name> makes a group, /gc tooltip turns the tooltip lines on or off."] = "/gc rule <Flip|Gear> <champ> <valeur> change une r\195\168gle, /gc rules les liste, /gc group <nom> cr\195\169e un groupe, /gc tooltip active ou coupe les lignes d'infobulle.",
   ["30 days"] = "30 jours",
   ["7 days"] = "7 jours",
   ["All"] = "Tout",
@@ -69,7 +70,7 @@ local FR = {
   ["No answer from the house"] = "Pas de r\195\169ponse de l'h\195\180tel",
   ["No buys or sales in this period yet."] = "Aucun achat ni vente sur cette p\195\169riode.",
   ["No errors recorded."] = "Aucune erreur not\195\169e.",
-  ["No groups yet. Import them from TradeSkillMaster, or make one with /gmarket group <name>."] = "Pas encore de groupe. Importe-les de TradeSkillMaster ou cr\195\169es-en un avec /gmarket group <nom>.",
+  ["No groups yet. Import them from TradeSkillMaster, or make one with /gc group <name>."] = "Pas encore de groupe. Importe-les de TradeSkillMaster ou cr\195\169es-en un avec /gc group <nom>.",
   ["No longer in your bags"] = "N'est plus dans tes sacs",
   ["No price yet: scan the whole house"] = "Pas encore de prix : analyse tout l'h\195\180tel",
   ["No rule with that name."] = "Aucune r\195\168gle de ce nom.",
@@ -121,7 +122,7 @@ local FR = {
   ["Tooltip lines off."] = "Lignes d'infobulle coup\195\169es.",
   ["Tooltip lines on."] = "Lignes d'infobulle activ\195\169es.",
   ["Total %s. Expected profit %s."] = "Total %s. Profit pr\195\169vu %s.",
-  ["TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gmarket import, then you can disable it."] = "Les donn\195\169es de TradeSkillMaster ne sont pas charg\195\169es. Active TradeSkillMaster, connecte-toi, lance /gmarket import, puis tu peux le d\195\169sactiver.",
+  ["TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gc import, then you can disable it."] = "Les donn\195\169es de TradeSkillMaster ne sont pas charg\195\169es. Active TradeSkillMaster, connecte-toi, lance /gc import, puis tu peux le d\195\169sactiver.",
   ["Unknown field."] = "Champ inconnu.",
   ["Use 2, 8 or 24 hours."] = "Utilise 2, 8 ou 24 heures.",
   ["Use a number from 1."] = "Utilise un nombre \195\160 partir de 1.",
@@ -143,7 +144,7 @@ local FR = {
   ["never"] = "jamais",
 }
 local function language()
-  local db = GuildedMarketDB
+  local db = GoldCandleDB
   local chosen = type(db) == "table" and type(db.settings) == "table" and db.settings.language
   if chosen == "en" or chosen == "fr" then return chosen end
   local locale = GetLocale and GetLocale() or "enUS"

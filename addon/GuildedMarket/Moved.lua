@@ -1,0 +1,3 @@
+-- Guilded Market is now GoldCandle (0.2.0). WoW loads an addon's saved data from a file named after its
+-- folder, so this folder stays only to load GuildedMarket.lua (GuildedMarketDB). GoldCandle loads after it
+-- and takes the data over at the first login; nothing else happens here.

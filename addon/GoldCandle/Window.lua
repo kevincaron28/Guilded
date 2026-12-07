@@ -1,4 +1,4 @@
--- Window: one panel beside the auction house (or on its own with /gmarket) with six tabs:
+-- Window: one panel beside the auction house (or on its own with /gc) with six tabs:
 -- Post, Cancel, Buy, Vendor, Ledger, Groups. And the mailbox's Open all button.
 local _, ns = ...
 local L = ns.L
@@ -487,7 +487,7 @@ local function drawGroups()
         onRightClick = function() ns.cycleRule(path) end,
       }
     end
-    list.emptyText = L("No groups yet. Import them from TradeSkillMaster, or make one with /gmarket group <name>.")
+    list.emptyText = L("No groups yet. Import them from TradeSkillMaster, or make one with /gc group <name>.")
     local imported = ns.db().settings.importedTSM
     footer.status:SetText(imported and (L("Imported from TSM ") .. ns.ago(imported)) or "")
   end
@@ -546,7 +546,7 @@ local function startScan()
 end
 
 local function build()
-  window = CreateFrame("Frame", "GuildedMarketWindow", UIParent, "BackdropTemplate")
+  window = CreateFrame("Frame", "GoldCandleWindow", UIParent, "BackdropTemplate")
   window:SetSize(WIDTH, HEIGHT)
   local saved = ns.db().settings.pos
   if type(saved) == "table" and saved[1] then window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4]) else window:SetPoint("CENTER") end
@@ -563,15 +563,15 @@ local function build()
     if type(x) == "number" then ns.db().settings[ns.ahOpen and "posAH" or "pos"] = { point, rel, x, y } end
   end)
   setBackdrop(window)
-  if UISpecialFrames then table.insert(UISpecialFrames, "GuildedMarketWindow") end
+  if UISpecialFrames then table.insert(UISpecialFrames, "GoldCandleWindow") end
 
   local logo = window:CreateTexture(nil, "ARTWORK")
   logo:SetSize(24, 24)
   logo:SetPoint("TOPLEFT", 10, -8)
-  logo:SetTexture("Interface\\AddOns\\GuildedMarket\\Media\\Logo")
+  logo:SetTexture("Interface\\AddOns\\GoldCandle\\Media\\Logo")
   local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   title:SetPoint("LEFT", logo, "RIGHT", 8, 0)
-  title:SetText("Guilded Market")
+  title:SetText("GoldCandle")
   title:SetTextColor(color(GOLD))
   local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
@@ -765,7 +765,7 @@ ns.on("MAIL_SHOW", function()
   mailButton:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Guilded Market")
+    GameTooltip:AddLine("GoldCandle")
     GameTooltip:AddLine(L("Takes the gold and items of every mail (not cash on delivery) and records your sales."), 1, 1, 1, true)
     GameTooltip:Show()
   end)
@@ -773,11 +773,11 @@ ns.on("MAIL_SHOW", function()
   ns.refreshMail()
 end)
 
--- Key binding (Options > Keybindings > AddOns > Guilded Market): one key press does the next
+-- Key binding (Options > Keybindings > AddOns > GoldCandle): one key press does the next
 -- post, buy or cancel, like the big button. A key press counts as a click for the auction house.
-BINDING_HEADER_GUILDEDMARKET = "Guilded Market"
-BINDING_NAME_GUILDEDMARKET_NEXT = L("Do the next post, buy or cancel")
-function GuildedMarket_Next()
+BINDING_HEADER_GOLDCANDLE = "GoldCandle"
+BINDING_NAME_GOLDCANDLE_NEXT = L("Do the next post, buy or cancel")
+function GoldCandle_Next()
   if not ns.ahOpen then return end
   ns.nextAction()
   ns.refresh()

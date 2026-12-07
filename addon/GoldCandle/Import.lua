@@ -97,7 +97,7 @@ ns.FLIPPED_GROUP = FLIPPED
 function ns.importTSM(profileName, tsm)
   tsm = tsm or TradeSkillMasterDB
   if type(tsm) ~= "table" then
-    ns.tell(L("TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gmarket import, then you can disable it."))
+    ns.tell(L("TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gc import, then you can disable it."))
     return nil
   end
   local db = ns.db()

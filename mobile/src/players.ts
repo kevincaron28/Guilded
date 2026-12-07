@@ -89,3 +89,21 @@ export function parsePvp(body: unknown): PvpBoards {
     }), maps: arr(bg.maps).flatMap((raw) => { const m = obj(raw); const map = str(m?.map); return m && map ? [{ map, games: num(m.games), wins: num(m.wins) }] : []; }) }
   };
 }
+
+// ----- race to 60 (/leaderboards/levels.json) -----
+
+export interface LevelRow { name: string; level: number; className: string | null; guild: string | null; reached60At: string | null }
+export interface LevelBoard { total: number; at60: number; characters: LevelRow[] }
+
+export function parseLevels(body: unknown): LevelBoard {
+  const data = obj(body);
+  if (!data || !Array.isArray(data.characters)) throw new Error("The race to 60 answer was not understood.");
+  return {
+    total: num(data.total), at60: num(data.at60),
+    characters: arr(data.characters).flatMap((raw) => {
+      const c = obj(raw);
+      const name = str(c?.name, 60), level = int(c?.level);
+      return c && name && level !== null ? [{ name, level, className: str(c.class, 30), guild: str(c.guild), reached60At: str(c.reached60At, 40) }] : [];
+    })
+  };
+}

@@ -198,6 +198,15 @@ const BATCHES: Batch[] = [];
 let batchAt = 0;
 const batch = (rects: Map<string, SkRect>): Batch => { let b = BATCHES[batchAt]; if (!b) { b = new Batch(rects); BATCHES[batchAt] = b; } batchAt++; return b.reset(); };
 
+/** A monster's or boss's sprite key for a side and frame, and its natural width (units) when the sheet has it. */
+function unitKey(isBoss: boolean, id: string, side: "l" | "r", fr: number): [string, number | undefined] {
+  let key = `${isBoss ? "boss" : "m"}:${id}:${side}${fr}`;
+  let units = hasSprite(key) ? unitsOf(key) : undefined;
+  const look = isBoss && !hasSprite(key) ? BOSS_LOOKS[id] : undefined;
+  if (look) { key = `m:${look.sprite}:${side}${fr}`; units = hasSprite(key) ? unitsOf(key) * look.scale : undefined; }
+  return [key, units];
+}
+
 const themeOf = (arena: string): ArenaTheme => ARENA_THEMES[arena] ?? ARENA_THEMES.crypt!;
 
 /** The arena's decoration, placed once per run (drawing only, any random is fine). */
@@ -344,7 +353,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   shadows.draw(canvas, images, k.plain, k.sampling);
 
   // ---- y-sorted: pillars, graves, shards, monsters, the hero, torch sconces ----
-  type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean };
+  type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean; tint?: SkColor };
+  const winding = run.effects.some((e) => e.k === "warn");
+  const windTint = c4(1, 0.2, 0.1, 0.45);
   const items: Item[] = [];
   for (const o of run.obstacles) {
     const x = (o.x + o.w / 2) / SUB, w = o.w / SUB, yb = (o.y + o.h) / SUB;
@@ -368,25 +379,64 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const side = m.vx < 0 ? "l" : "r";
     const id = m.boss ? boss.id : MONSTERS[m.k]!.id;
     const fr = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37);
-    let key = `${m.boss ? "boss" : "m"}:${id}:${side}${fr}`;
-    let units = hasSprite(key) ? unitsOf(key) : r * 4;
-    const look = m.boss && !hasSprite(key) ? BOSS_LOOKS[id] : undefined;
-    if (look) { key = `m:${look.sprite}:${side}${fr}`; units = hasSprite(key) ? unitsOf(key) * look.scale : r * 4; }
-    const hop = m.boss ? 0 : Math.abs(Math.sin(t * 9 + m.id)) * 1.5;
-    const hitNow = (fx.flashes.get(m.id) ?? 0) > now;
-    // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
+    const [key, natural] = unitKey(m.boss, id, side, fr);
+    const units = natural ?? r * 4;
+    const moving = m.vx !== 0 || m.vy !== 0;
+    const hop = m.boss ? 0 : moving ? Math.abs(Math.sin(t * 9 + m.id)) * 1.5 : 0;
+    const flashEnd = fx.flashes.get(m.id) ?? 0, hitNow = flashEnd > now;
+    // alive: a waddle while walking, breathing while still, a recoil away from the blow when struck
+    const hitF = hitNow ? (flashEnd - now) / 90 : 0;
+    const away = hitNow ? fx.recoil.get(m.id) : undefined;
+    const push = m.boss ? 1.5 : 4;
+    let ox = away ? away[0] * push * hitF : 0;
+    const oy = away ? away[1] * push * hitF : 0;
+    let a = (moving ? Math.sin(t * 9 + m.id) * (m.boss ? 0.035 : 0.08) : 0) + (away ? Math.sign(away[0] || 1) * 0.2 * hitF : 0);
+    let breathe = 1 + (m.boss ? 0.035 : 0.025) * Math.sin(t * 2.6 + m.id);
+    let tint: SkColor | undefined;
+    if (m.boss) {
+      // a telegraphed blow: the boss swells and glows red while the warning circles are down; enraged, it trembles
+      if (winding) { breathe *= 1.06 + 0.03 * Math.sin(t * 20); if (Math.sin(t * 16) > 0.2) tint = windTint; }
+      if (enraged) { ox += Math.sin(t * 57) * 1.4; a += Math.sin(t * 41) * 0.02; }
+    }
     // the boss crashes down from above when it arrives (0.7 s, eased), landing big and settling to size
     const enter = m.boss && fx.bossAt ? Math.min(1, (now - fx.bossAt) / 700) : 1;
     const drop = enter < 1 ? (1 - enter) * (1 - enter) * 140 : 0;
     const grow = enter < 1 ? 1 + 0.35 * Math.sin(enter * Math.PI) : 1;
-    items.push({ y, key, x, dy: y - r * 0.25 - hop - drop, units: units * (m.elite ? 1.1 : 1) * (hitNow ? 1.12 : 1) * grow, anchor: 0.5, a: 0, flash: hitNow || (enter < 1 && enter > 0.85) });
+    // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
+    items.push({ y, key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (hitNow ? 1.12 : 1) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint });
   }
   {
     const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     const fr = run.moving ? frameOf(t, 9, 4) : 0;
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
+    // walking: a waddle and a lean into the step; attacking: a lunge toward the swing; struck: a jolt
+    let hx = 0, hy = 0, ha = run.moving ? Math.sin(t * 18) * 0.06 + Math.cos((run.face / 64) * Math.PI * 2) * 0.06 : 0;
+    let lunge = 0, aim = 0;
+    for (const e of run.effects) if (e.k === "swing" && e.ttl / 8 > lunge && Math.abs(e.x / SUB - heroX) + Math.abs(e.y / SUB - heroY) < 24) { lunge = e.ttl / 8; aim = e.d; }
+    if (lunge > 0) {
+      const ang = aim < 0 ? 0 : (aim / 64) * Math.PI * 2, f = Math.sin(lunge * Math.PI);
+      if (aim >= 0) { hx += Math.cos(ang) * 6 * f; hy += Math.sin(ang) * 6 * f; ha += Math.cos(ang) * 0.22 * f; }
+      else ha += Math.sin(lunge * Math.PI * 2) * 0.3; // a spin attack whirls
+    }
+    if (fx.heroFlashUntil > now) { const f = (fx.heroFlashUntil - now) / 140; ha -= 0.15 * f * (side === "r" ? 1 : -1); hy += 2 * f; }
     // co-op: my fallen hero lies faded until a partner raises them
-    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 12 + breathe, units: 60, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
+    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: fx.heroFlashUntil > now });
+  }
+  // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
+  const corpses = batch(k.rects), corpseFlash = batch(k.rects);
+  fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 800 : 520));
+  for (const c of fx.corpses) {
+    if (!onScreen(c.x, c.y, 80)) continue;
+    const dur = c.boss ? 1600 : c.big ? 800 : 520, p = (now - c.at) / dur;
+    const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, 0);
+    const units = (natural ?? 40) * (c.big && !c.boss ? 1.1 : 1);
+    const fall = Math.min(1, p * (c.boss ? 1.4 : 2.2)), ease = 1 - (1 - fall) * (1 - fall);
+    const ang = (c.side === "r" ? -1 : 1) * (Math.PI / 2) * ease;
+    const shake = c.boss && p < 0.5 ? Math.sin(now * 0.08) * 2 * (1 - p * 2) : 0;
+    const fade = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
+    const cy = c.y - units * 0.15 * (1 - ease) + 6 * p;
+    corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
+    if (now - c.at < (c.boss ? 260 : 90)) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.9));
   }
   const ghosts = batch(k.rects);
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
@@ -414,12 +464,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
   ghosts.draw(canvas, images, k.ghost, k.sampling);
 
+  corpses.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  corpseFlash.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
   items.sort((a, b) => a.y - b.y);
   const bodies = batch(k.rects), flashes = batch(k.rects);
   const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
   for (const it of items) {
     bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
-    if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.key.startsWith("hero") ? red : white, it.anchor);
+    if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.tint ?? (it.key.startsWith("hero") ? red : white), it.anchor);
   }
   bodies.draw(canvas, images, k.plain, k.sampling);
   flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);

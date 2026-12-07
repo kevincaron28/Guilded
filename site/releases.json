@@ -17,13 +17,13 @@
       "url": "https://github.com/kevincaron28/Guilded/releases/tag/v9.6.1"
     },
     "curseforge": {
-      "version": "9.5.11",
+      "version": "9.6.1",
       "stage": "release",
       "url": "https://www.curseforge.com/wow/addons/guilded",
       "editions": {
         "forever": {
-          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10020896",
-          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10020899"
+          "guilded": "https://www.curseforge.com/wow/addons/guilded/files/10100854",
+          "dungeons": "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10100855"
         }
       }
     },

@@ -1,21 +1,11 @@
 ## Interface: 16001
-## Title: Guilded Market
-## Notes: A lean auction house helper for WoW Forever: post, cancel, buy and vendor scans, open all mail, and a resale ledger across your characters.
-## Notes-frFR: Assistant d'hôtel des ventes pour WoW Forever : analyses de vente, d'annulation, d'achat et marchand, ouverture du courrier et registre de revente sur tous tes personnages.
+## Title: GuildedMarket (moved to GoldCandle)
+## Notes: Guilded Market is now GoldCandle. This folder only loads the old saved data so GoldCandle can take it over at your next login. Delete it once GoldCandle shows your groups and ledger.
+## Notes-frFR: Guilded Market s'appelle maintenant GoldCandle. Ce dossier charge seulement les anciennes données pour que GoldCandle les reprenne à ta prochaine connexion. Supprime-le quand GoldCandle montre tes groupes et ton registre.
 ## Author: Kevin Caron
-## Version: 0.1.0
+## Version: 0.2.0
 ## Category: Auction
-## IconTexture: Interface\AddOns\GuildedMarket\Media\Logo
 ## X-License: PolyForm-Noncommercial-1.0.0
-## OptionalDeps: TradeSkillMaster
 ## SavedVariables: GuildedMarketDB
 
-Locale.lua
-Core.lua
-Prices.lua
-Inventory.lua
-Ledger.lua
-Import.lua
-Auction.lua
-Tooltip.lua
-Window.lua
+Moved.lua

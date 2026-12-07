@@ -1,10 +1,10 @@
--- Guilded Market: a lean auction house helper for WoW Forever.
+-- GoldCandle: a lean auction house helper for WoW Forever.
 -- Core: saved data, money and item helpers, the event bus and the slash command.
 local addonName, ns = ...
-GuildedMarket = ns
+GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GuildedMarket", "Version")) or "0.1.0"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.2.0"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -40,8 +40,8 @@ end
 ns.copy = copy
 
 function ns.db()
-  local db = GuildedMarketDB
-  if type(db) ~= "table" then db = {}; GuildedMarketDB = db end
+  local db = GoldCandleDB
+  if type(db) ~= "table" then db = {}; GoldCandleDB = db end
   db.version = 1
   db.realms = type(db.realms) == "table" and db.realms or {}
   db.chars = type(db.chars) == "table" and db.chars or {}
@@ -83,7 +83,7 @@ end
 function ns.realmName()
   local realm = GetRealmName and GetRealmName()
   if not usable(realm) and GetNormalizedRealmName then realm = GetNormalizedRealmName() end
-  local db = GuildedMarketDB
+  local db = GoldCandleDB
   local settings = type(db) == "table" and type(db.settings) == "table" and db.settings or nil
   if usable(realm) then
     if settings and settings.realm ~= realm then settings.realm = realm end
@@ -240,7 +240,7 @@ end
 -- Chat ----------------------------------------------------------------------
 
 function ns.tell(text)
-  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffd4b038Guilded Market:|r " .. tostring(text)) end
+  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cffd4b038GoldCandle:|r " .. tostring(text)) end
 end
 
 -- Events --------------------------------------------------------------------
@@ -303,8 +303,8 @@ function ns.inCombat() return InCombatLockdown and InCombatLockdown() end
 -- Slash command -------------------------------------------------------------
 
 local function help()
-  ns.tell(L("/gmarket opens the window. /gmarket import copies your TradeSkillMaster groups, rules and history (TSM must be enabled)."))
-  ns.tell(L("/gmarket rule <Flip|Gear> <field> <value> changes a rule, /gmarket rules lists them, /gmarket group <name> makes a group, /gmarket tooltip turns the tooltip lines on or off."))
+  ns.tell(L("/gc opens the window. /gc import copies your TradeSkillMaster groups, rules and history (TSM must be enabled)."))
+  ns.tell(L("/gc rule <Flip|Gear> <field> <value> changes a rule, /gc rules lists them, /gc group <name> makes a group, /gc tooltip turns the tooltip lines on or off."))
 end
 
 function ns.setRule(name, field, value)
@@ -347,9 +347,12 @@ function ns.describeRule(name)
     pct(rule.normalMarket), pct(rule.maxMarket), pct(rule.buyMarket))
 end
 
-SLASH_GUILDEDMARKET1 = "/gmarket"
-SLASH_GUILDEDMARKET2 = "/gmk"
-SlashCmdList.GUILDEDMARKET = function(input)
+SLASH_GOLDCANDLE1 = "/goldcandle"
+SLASH_GOLDCANDLE2 = "/gc"
+-- The names it had as Guilded Market keep working.
+SLASH_GOLDCANDLE3 = "/gmarket"
+SLASH_GOLDCANDLE4 = "/gmk"
+SlashCmdList.GOLDCANDLE = function(input)
   local args = {}
   for word in tostring(input or ""):gmatch("%S+") do args[#args + 1] = word end
   local cmd = (args[1] or ""):lower()
@@ -404,7 +407,31 @@ function ns.fixUnknownRealm()
   end
 end
 
+-- GoldCandle was called Guilded Market before 0.2.0. WoW keeps an addon's saved data in a file named
+-- after its folder, so the old data is in GuildedMarket.lua: the small GuildedMarket addon shipped beside
+-- GoldCandle loads it (first, see OptionalDeps), and GoldCandle takes it over once. Data GoldCandle
+-- already has is never replaced; the old file then keeps only a note that the data moved.
+local function hasData(db)
+  if type(db) ~= "table" then return false end
+  local function filled(t) return type(t) == "table" and next(t) ~= nil end
+  local ledger = type(db.ledger) == "table" and db.ledger or {}
+  return filled(db.items) or filled(db.chars) or filled(db.groups) or filled(ledger.sales) or filled(ledger.buys)
+end
+function ns.adoptOldData()
+  local old = GuildedMarketDB
+  if type(old) ~= "table" or old.movedTo or not hasData(old) then return false end
+  if hasData(GoldCandleDB) then return false end
+  GoldCandleDB = old
+  GuildedMarketDB = { movedTo = "GoldCandle", at = ns.now() }
+  local db = ns.db()
+  db.settings.movedFrom = "GuildedMarket"
+  ns.after(5, function() ns.tell(L("Guilded Market is now GoldCandle: your groups, rules, prices and ledger came along. /gc opens it.")) end)
+  return true
+end
+ns.on("ADDON_LOADED", function(name) if name == addonName then ns.adoptOldData() end end)
+
 ns.on("PLAYER_LOGIN", function()
+  ns.adoptOldData()
   ns.db()
   ns.fixUnknownRealm()
   local c = ns.char()

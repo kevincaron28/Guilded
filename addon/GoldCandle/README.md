@@ -1,16 +1,25 @@
-# Guilded Market - development preview
+# GoldCandle - development preview
 
 A lean auction house helper for WoW Forever. It does a few things and no more: post, cancel, buy and
 vendor scans, Open all in the mailbox, and a ledger that shows what each flip earned, across every
 character. It needs no other addon.
 
+GoldCandle shares its name with the GoldCandle phone app for WoW Forever auction prices.
+
+## Coming from Guilded Market
+
+GoldCandle was called Guilded Market up to 0.1.0. The download also holds a small `GuildedMarket`
+folder: keep it enabled for one login and GoldCandle takes over your groups, rules, prices, ledger and
+alts by itself. `/gmarket` and `/gmk` still work. Set the key binding again (Options > Keybindings >
+AddOns > GoldCandle).
+
 ## First use
 
-1. Keep TradeSkillMaster enabled for one login, then type `/gmarket import` (or Groups > Import from TSM).
+1. Keep TradeSkillMaster enabled for one login, then type `/gc import` (or Groups > Import from TSM).
    Your groups, the numbers of your Auctioning and Shopping operations, your sales, buys, expired and
    cancelled history, gold logs and what each alt holds are copied. TSM can be disabled afterwards.
    Importing again only adds what is new.
-2. Open the auction house: the Guilded Market panel opens beside it. Press **Scan whole house** once
+2. Open the auction house: the GoldCandle panel opens beside it. Press **Scan whole house** once
    (allowed every 15 minutes) so every item has a market value.
 
 ## The four scans
@@ -39,8 +48,8 @@ A group uses one rule. Two come built in and imported TSM operations add theirs:
 | Gear | 24 h | 2 listings | 85% of market, cost +25%, vendor floor | 120% of market | 300% of market |
 
 "Market" is a 14 day average of the cheap end of each scan, "cost" what the units you hold cost you
-(your newest buys). Change a number with `/gmarket rule Flip cap 30`, `/gmarket rule Flip floorMarket 90`,
-`/gmarket rule Gear duration 24`, `/gmarket rule Flip repostGain 50s`; `/gmarket rules` lists them.
+(your newest buys). Change a number with `/gc rule Flip cap 30`, `/gc rule Flip floorMarket 90`,
+`/gc rule Gear duration 24`, `/gc rule Flip repostGain 50s`; `/gc rules` lists them.
 
 ## Ledger
 
@@ -54,9 +63,9 @@ house confirms them, including merchant buys.
 
 ## Commands
 
-`/gmarket` (or `/gmk`) opens the window. `import [profile]`, `rule`, `rules`, `group <name>`, `tooltip`,
+`/gc` (or `/goldcandle`) opens the window. `import [profile]`, `rule`, `rules`, `group <name>`, `tooltip`,
 `debug`.
 
-Preview 0.1.0 needs real-client checks on WoW Forever: searching, posting, cancelling and buying through
+Preview 0.2.0 needs real-client checks on WoW Forever: searching, posting, cancelling and buying through
 the modern auction house functions, the whole house scan, sale mails, and the window beside the auction
 house. Automated Lua tests do not establish those.

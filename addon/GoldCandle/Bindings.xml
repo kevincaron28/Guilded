@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="GOLDCANDLE_NEXT" header="GOLDCANDLE" category="ADDONS">
+    GoldCandle_Next()
+  </Binding>
+</Bindings>

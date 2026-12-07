@@ -112,7 +112,7 @@ function ns.priceEntry(id) return ns.house().prices[ns.itemID(id) or 0] end
 function ns.auctionatorPrice(id)
   local api = type(Auctionator) == "table" and type(Auctionator.API) == "table" and Auctionator.API.v1
   if type(api) ~= "table" or type(api.GetAuctionPriceByItemID) ~= "function" then return nil end
-  local ok, price = pcall(api.GetAuctionPriceByItemID, "Guilded Market", ns.itemID(id) or 0)
+  local ok, price = pcall(api.GetAuctionPriceByItemID, "GoldCandle", ns.itemID(id) or 0)
   if ok and type(price) == "number" and price > 0 then return price end
   return nil
 end

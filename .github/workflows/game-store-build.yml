@@ -56,19 +56,15 @@ jobs:
         working-directory: mobile
         run: |
           set -o pipefail
-          # app.config.js is dynamic, so `eas init` cannot write the id back: it creates (or finds) the project,
-          # prints its id and stops. The id is public (it is in every build's app config), not a secret.
+          # app.config.js is dynamic, so `eas init` cannot write the id back: it creates the project if it is
+          # missing, and its output can name Guilded's own project id (from app.json), so never read the id
+          # from it: ask Expo's API for @owner/trash-pull. The id is public (it is in every build's app config).
           npx --yes "$EAS_CLI" init --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/init.log" || true
-          id=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$RUNNER_TEMP/init.log" | head -1 || true)
-          if [ -z "$id" ]; then
-            # eas-cli 27 prints only "@owner/trash-pull" (and the project URL) for a dynamic config: ask Expo's API for the id.
-            full=$(grep -oE '@[A-Za-z0-9_.-]+/trash-pull' "$RUNNER_TEMP/init.log" | head -1 || true)
-            if [ -z "$full" ]; then full="@$(npx --yes "$EAS_CLI" whoami 2>/dev/null | head -1 | awk '{print $1}')/trash-pull"; fi
-            body=$(printf '{"query":"query($n:String!){app{byFullName(fullName:$n){id}}}","variables":{"n":"%s"}}' "$full")
-            id=$(curl -fsS https://api.expo.dev/graphql -H "Authorization: Bearer $EXPO_TOKEN" -H 'content-type: application/json' -d "$body" \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).data.app.byFullName.id||"")}catch{}})')
-            echo "Looked up $full"
-          fi
+          owner=$(npx --yes "$EAS_CLI" whoami 2>/dev/null | head -1 | awk '{print $1}')
+          body=$(printf '{"query":"query($n:String!){app{byFullName(fullName:$n){id}}}","variables":{"n":"@%s/trash-pull"}}' "$owner")
+          id=$(curl -fsS https://api.expo.dev/graphql -H "Authorization: Bearer $EXPO_TOKEN" -H 'content-type: application/json' -d "$body" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).data.app.byFullName.id||"")}catch{}})')
+          echo "Looked up @$owner/trash-pull"
           if [ -z "$id" ]; then echo "::error::eas init did not give the trash-pull project id."; exit 1; fi
           if [ "$id" = "$(node -p 'require("./app.json").expo.extra.eas.projectId')" ]; then echo "::error::eas init returned Guilded's own project."; exit 1; fi
           echo "EAS_GAME_PROJECT_ID=$id" >> "$GITHUB_ENV"

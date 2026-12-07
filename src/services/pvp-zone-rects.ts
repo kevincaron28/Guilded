@@ -50,6 +50,9 @@ export const ZONE_RECTS: Readonly<Record<number, readonly [number, number, numbe
   1458: [0.4297, 0.457, 0.2382, 0.2654],
 };
 
+/** The game's continent map ids (uiMapID) in WoW Forever: the map ZONE_RECTS are fractions of. */
+export const CONTINENT_MAP_IDS = { kalimdor: 1414, eastern: 1415 } as const;
+
 /** The continent map frame in drawing units (the game draws continent maps 1002 x 668). */
 export const MAP_WIDTH = 1002, MAP_HEIGHT = 668;
 

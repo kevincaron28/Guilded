@@ -11,10 +11,13 @@ export interface MapMate {
 export interface MapZoneLabel { zone: string; cx: number; cy: number; count: number }
 export interface MapContinent { id: number; name: string; cells: [number, number, number][]; max: number; zones: MapZoneLabel[] }
 export interface HelpPin {
-  character: string; name: string; mine: boolean; zone: string; subzone: string | null; continentId: number | null; cx: number | null; cy: number | null;
+  character: string; name: string; mine: boolean; zone: string; subzone: string | null; mapId: number | null; x: number | null; y: number | null;
+  continentId: number | null; cx: number | null; cy: number | null;
   attackers: { name: string; class: string | null; level: number | null }[]; calledAt: string; active: boolean; cleared: boolean;
 }
 export interface GuildMap { enabled: boolean; sharing: boolean; days: number; mates: MapMate[]; continents: MapContinent[]; calls: HelpPin[] }
+
+import { MAP_CONTINENTS, MAP_ZONES } from "./mapGeo";
 
 export const HEAT_COLS = 24;
 export const HEAT_ROWS = 16;
@@ -25,6 +28,49 @@ const num = (v: unknown): number | null => typeof v === "number" && Number.isFin
 const unit = (v: unknown): number | null => { const n = num(v); return n !== null && n >= 0 && n <= 1 ? n : null; };
 const int = (v: unknown, min: number, max: number): number | null => { const n = num(v); return n !== null && Number.isInteger(n) && n >= min && n <= max ? n : null; };
 
+/**
+ * Where a point sits on its continent map. A zone the app knows (every outdoor zone and capital of both continents) is placed
+ * from its own zone position through the zone's rectangle, read from the game client, so the dot lands on the same spot as on
+ * the in-game world map. Any other map keeps the continent position the addon worked out, when it sent one.
+ */
+export function place(mapId: number | null, x: number | null, y: number | null, sent?: Record<string, unknown>): { continentId: number | null; cx: number | null; cy: number | null } {
+  const zone = mapId !== null ? MAP_ZONES[mapId] : undefined;
+  if (zone && x !== null && y !== null) {
+    const [minX, maxX, minY, maxY] = zone.rect;
+    return { continentId: zone.continent, cx: round4(minX + x * (maxX - minX)), cy: round4(minY + y * (maxY - minY)) };
+  }
+  const cx = unit(sent?.cx), cy = unit(sent?.cy), continentId = num(sent?.continentId);
+  return cx !== null && cy !== null && continentId !== null ? { continentId, cx, cy } : { continentId: null, cx: null, cy: null };
+}
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+
+/**
+ * A continent position as a position on that continent's map picture (0..1 of its width and height), or null when the
+ * continent has no picture or the point falls outside it.
+ */
+export function onPicture(continentId: number, cx: number, cy: number): { px: number; py: number } | null {
+  const geo = MAP_CONTINENTS[continentId];
+  if (!geo) return null;
+  const [vx, vy, vw, vh] = geo.view;
+  const px = (cx - vx) / vw, py = (cy - vy) / vh;
+  return px >= 0 && px <= 1 && py >= 0 && py <= 1 ? { px, py } : null;
+}
+
+/** Where a zone's name goes, as a point of its zone map, when the middle of its map is not inside the zone (The Barrens' map centre is on Mulgore). */
+const LABEL_AT: Readonly<Record<number, readonly [number, number]>> = { 1413: [0.62, 0.45] };
+
+/** The zone names to draw on a continent picture, at the centre of each zone (our own text over the picture). */
+export function zoneLabels(continentId: number, lang: "en" | "fr"): { id: number; name: string; px: number; py: number; pw: number; ph: number; city: boolean }[] {
+  const geo = MAP_CONTINENTS[continentId];
+  if (!geo) return [];
+  const [vx, vy, vw, vh] = geo.view;
+  return Object.entries(MAP_ZONES).filter(([, zone]) => zone.continent === continentId).map(([id, zone]) => {
+    const [minX, maxX, minY, maxY] = zone.rect;
+    const [ax, ay] = LABEL_AT[Number(id)] ?? [0.5, 0.5];
+    return { id: Number(id), name: zone[lang], px: (minX + ax * (maxX - minX) - vx) / vw, py: (minY + ay * (maxY - minY) - vy) / vh, pw: (maxX - minX) / vw, ph: (maxY - minY) / vh, city: zone.city === true };
+  });
+}
+
 /** Defensive: an unreadable row is dropped; a point outside 0..1 counts as "no map position". */
 export function parseGuildMap(body: unknown): GuildMap {
   const data = obj(body);
@@ -33,10 +79,8 @@ export function parseGuildMap(body: unknown): GuildMap {
     const m = obj(raw);
     const character = text(m?.character), zone = text(m?.zone), seenAt = text(m?.seenAt), x = unit(m?.x), y = unit(m?.y), mapId = num(m?.mapId);
     if (!m || !character || !zone || !seenAt || x === null || y === null || mapId === null) return [];
-    const cx = unit(m.cx), cy = unit(m.cy);
-    const placed = cx !== null && cy !== null;
     return [{ character, name: text(m.name) ?? character, className: text(m.className), level: num(m.level), mine: m.mine === true, zone, mapId, x, y,
-      continentId: placed ? num(m.continentId) : null, cx: placed ? cx : null, cy: placed ? cy : null, seenAt }];
+      ...place(mapId, x, y, m), seenAt }];
   });
   const continents = (Array.isArray(data.continents) ? data.continents : []).flatMap((raw): MapContinent[] => {
     const c = obj(raw);
@@ -58,26 +102,28 @@ export function parseGuildMap(body: unknown): GuildMap {
     const c = obj(raw);
     const character = text(c?.character), calledAt = text(c?.calledAt);
     if (!c || !character || !calledAt) return [];
-    const cx = unit(c.cx), cy = unit(c.cy);
-    const placed = cx !== null && cy !== null;
+    const mapId = num(c.mapId), x = unit(c.x), y = unit(c.y);
     const attackers = (Array.isArray(c.attackers) ? c.attackers : []).flatMap((a) => {
       const row = obj(a);
       const name = text(row?.name);
       return row && name ? [{ name, class: text(row.class), level: num(row.level) }] : [];
     }).slice(0, 3);
     return [{ character, name: text(c.name) ?? character, mine: c.mine === true, zone: text(c.zone) ?? "?", subzone: text(c.subzone),
-      continentId: placed ? num(c.continentId) : null, cx: placed ? cx : null, cy: placed ? cy : null, attackers, calledAt,
+      mapId: x !== null && y !== null ? mapId : null, x: mapId !== null && y !== null ? x : null, y: mapId !== null && x !== null ? y : null,
+      ...place(mapId, x, y, c), attackers, calledAt,
       active: c.active === true, cleared: c.cleared === true }];
   });
   return { enabled: data.enabled !== false, sharing: data.sharing !== false, days: num(data.days) ?? 28, mates, continents, calls };
 }
 
 /** Continents to offer as tabs: the heat map's, plus any that only a guildmate dot or a help pin is on. */
-export function continentTabs(map: GuildMap): { id: number; name: string }[] {
-  const tabs = map.continents.map((c) => ({ id: c.id, name: c.name }));
+const CONTINENT_NAMES: Record<string, Record<"en" | "fr", string>> = { kalimdor: { en: "Kalimdor", fr: "Kalimdor" }, eastern: { en: "Eastern Kingdoms", fr: "Royaumes de l'Est" } };
+export function continentTabs(map: GuildMap, lang: "en" | "fr" = "en"): { id: number; name: string }[] {
+  const named = (id: number, fallback: string) => { const geo = MAP_CONTINENTS[id]; return geo ? CONTINENT_NAMES[geo.key]![lang] : fallback; };
+  const tabs = map.continents.map((c) => ({ id: c.id, name: named(c.id, c.name) }));
   const known = new Set(tabs.map((tab) => tab.id));
   for (const row of [...map.mates, ...map.calls]) {
-    if (row.continentId !== null && !known.has(row.continentId)) { known.add(row.continentId); tabs.push({ id: row.continentId, name: `Map ${row.continentId}` }); }
+    if (row.continentId !== null && !known.has(row.continentId)) { known.add(row.continentId); tabs.push({ id: row.continentId, name: named(row.continentId, `Map ${row.continentId}`) }); }
   }
   return tabs;
 }
@@ -119,21 +165,22 @@ export function attackersLine(pin: HelpPin): string {
   }).join(", ");
 }
 
-/** Sample map for the preview guild. Made-up continent and zones: no game map art or real coordinates. */
+/** Sample map for the preview guild: made-up guildmates on the real Kalimdor map. */
 export function sampleGuildMap(now = Date.now()): GuildMap {
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
-  const cells: [number, number, number][] = [[5, 4, 6], [6, 4, 9], [6, 5, 4], [12, 9, 3], [13, 9, 7], [17, 12, 2], [4, 11, 1]];
+  const cells: [number, number, number][] = [[14, 8, 9], [13, 8, 4], [12, 9, 6], [12, 8, 3], [12, 6, 2], [11, 6, 1]];
+  const mate = (character: string, className: string, level: number, mine: boolean, zone: string, mapId: number, x: number, y: number, minutes: number): MapMate =>
+    ({ character, name: character, className, level, mine, zone, mapId, x, y, ...place(mapId, x, y), seenAt: ago(minutes) });
+  const zoneMid = (zone: string, mapId: number, count: number) => { const p = place(mapId, 0.5, 0.5); return { zone, cx: p.cx!, cy: p.cy!, count }; };
   return {
     enabled: true, sharing: true, days: 28,
     mates: [
-      { character: "Aldric Vane", name: "Aldric Vane", className: "Warrior", level: 42, mine: true, zone: "Sample Hills", mapId: 1, x: 0.4, y: 0.5, continentId: 1, cx: 0.26, cy: 0.3, seenAt: ago(12) },
-      { character: "Mira Holt", name: "Mira Holt", className: "Priest", level: 38, mine: false, zone: "Sample Marsh", mapId: 2, x: 0.6, y: 0.3, continentId: 1, cx: 0.55, cy: 0.58, seenAt: ago(95) },
-      { character: "Tobin Reed", name: "Tobin Reed", className: "Mage", level: 51, mine: false, zone: "Sample Coast", mapId: 3, x: 0.2, y: 0.7, continentId: 1, cx: 0.72, cy: 0.78, seenAt: ago(60 * 26) }
+      mate("Aldric Vane", "Warrior", 42, true, "Durotar", 1411, 0.52, 0.44, 12),
+      mate("Mira Holt", "Priest", 38, false, "The Barrens", 1413, 0.45, 0.52, 95),
+      mate("Tobin Reed", "Mage", 51, false, "Ashenvale", 1440, 0.62, 0.48, 60 * 26)
     ],
-    continents: [{ id: 1, name: "Sample continent", cells, max: 9, zones: [
-      { zone: "Sample Hills", cx: 0.26, cy: 0.28, count: 19 }, { zone: "Sample Marsh", cx: 0.55, cy: 0.6, count: 10 }, { zone: "Sample Coast", cx: 0.72, cy: 0.79, count: 2 }
-    ] }],
-    calls: [{ character: "Mira Holt", name: "Mira Holt", mine: false, zone: "Sample Marsh", subzone: "Old Mill", continentId: 1, cx: 0.56, cy: 0.6,
+    continents: [{ id: 1414, name: "Kalimdor", cells, max: 9, zones: [zoneMid("Durotar", 1411, 19), zoneMid("The Barrens", 1413, 10), zoneMid("Ashenvale", 1440, 2)] }],
+    calls: [{ character: "Mira Holt", name: "Mira Holt", mine: false, zone: "The Barrens", subzone: "The Crossroads", mapId: 1413, x: 0.52, y: 0.31, ...place(1413, 0.52, 0.31),
       attackers: [{ name: "Raider One", class: "ROGUE", level: 44 }], calledAt: ago(3), active: true, cleared: false }]
   };
 }

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
+import { CONTINENT_MAP_IDS, ZONE_RECTS } from "./pvp-zone-rects.js";
+import { zoneById } from "./pvp-zones.js";
 
 // Track M (ROADMAP "Final phase 2" items 3 and 4): the phone's guildmate map, last-seen heat map and
 // call-for-help pins.
@@ -185,9 +187,19 @@ export function latestPerCharacter(rows: SightingRow[]): SightingRow[] {
  * The heat map: every sighting of the window binned on its continent (HEAT_COLS x HEAT_ROWS), plus a
  * label spot for each zone (the middle of the guild's sightings there). Counts only, never names.
  */
-export function heatByContinent(rows: SightingRow[]): MapContinent[] {
+/**
+ * Where a sighting sits on its continent map. A known zone (ZONE_RECTS, read from the game client) is placed from its own zone
+ * position, the same way the in-game world map does; any other map keeps the continent position the addon worked out.
+ */
+export function continentPoint<T extends { mapId: number; x: number; y: number; continentId: number | null; cx: number | null; cy: number | null }>(row: T): T {
+  const rect = ZONE_RECTS[row.mapId], zone = zoneById(row.mapId);
+  if (!rect || !zone) return row;
+  return { ...row, continentId: CONTINENT_MAP_IDS[zone.continent], cx: rect[0] + row.x * (rect[1] - rect[0]), cy: rect[2] + row.y * (rect[3] - rect[2]) };
+}
+
+export function heatByContinent(input: SightingRow[]): MapContinent[] {
   const continents = new Map<number, { name: string; cells: Map<number, number>; zones: Map<string, { sx: number; sy: number; count: number }> }>();
-  for (const row of rows) {
+  for (const row of input.map(continentPoint)) {
     if (row.continentId === null || row.cx === null || row.cy === null) continue;
     let entry = continents.get(row.continentId);
     if (!entry) { entry = { name: row.continent ?? `Map ${row.continentId}`, cells: new Map(), zones: new Map() }; continents.set(row.continentId, entry); }
@@ -215,7 +227,7 @@ export function buildGuildMapView(input: {
 }): GuildMapView {
   const info = (character: string) => input.characters.get(nameKey(character));
   const shown = (character: string) => info(character)?.displayName || character;
-  const mates = latestPerCharacter(input.sightings).map((row): MapMate => ({
+  const mates = latestPerCharacter(input.sightings).map(continentPoint).map((row): MapMate => ({
     character: row.character, name: shown(row.character), className: info(row.character)?.className || null, level: info(row.character)?.level ?? null,
     mine: row.memberId === input.viewerMemberId, zone: row.zone, mapId: row.mapId, x: round(row.x), y: round(row.y),
     continentId: row.continentId, cx: row.cx === null ? null : round(row.cx), cy: row.cy === null ? null : round(row.cy), seenAt: row.seenAt.toISOString()

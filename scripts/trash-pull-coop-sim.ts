@@ -19,7 +19,7 @@ function geared(hero: HeroId, level: number, seed: number): HeroSave {
 }
 
 let seed = 1;
-for (const { zone, stage } of raid ? RAID_BOSSES : DUNGEONS) {
+for (const { zone, stage } of (raid ? RAID_BOSSES : DUNGEONS).filter((f) => !process.env.ONLY || f.zone.id === process.env.ONLY)) {
   const line: string[] = [];
   for (let size = 1; size <= 5; size++) {
     let wins = 0, time = 0, downs = 0;

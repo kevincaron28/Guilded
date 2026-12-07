@@ -9,7 +9,7 @@ Category: Game > Action. Contact: the Guilded support community. No ads, no in-a
 App name (30): Trash Pull: Raid Time Killer
 
 Short description (80):
-A new crypt every day. Pull the trash, drop the boss, top the world board.
+One crypt a day, the same for everyone. Pull the trash and drop the boss.
 
 Full description:
 Waiting for the raid to form? Kill the time in a crypt.

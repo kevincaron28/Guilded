@@ -100,7 +100,7 @@ export async function executeGoldCandle(interaction: ChatInputCommandInteraction
   const reg = (interaction.options.getString("region") ?? "us") as Region;
   const realmKey = interaction.options.getString("realm") ?? "pvp";
   if (!realmsOf(reg).includes(realmKey)) {
-    await interaction.editReply(say(`${reg.toUpperCase()} has only PvP and Normal auction houses.`, `${reg.toUpperCase()} n'a que des hôtels des ventes JcJ et Normal.`));
+    await interaction.editReply(say(`${reg.toUpperCase()} has only PvP and Normal auction houses.`, `${reg.toUpperCase()} n'a que des hôtels des ventes PvP et Normal.`));
     return;
   }
 

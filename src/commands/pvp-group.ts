@@ -17,7 +17,7 @@ export const PVP_FORM_ACTION = "pvp-form";
 export function pvpGroupModal(fr: boolean, guildId: string) {
   const field = (id: string, label: string, placeholder: string, max: number, required: boolean) => new ActionRowBuilder<TextInputBuilder>().addComponents(
     new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(TextInputStyle.Short).setMaxLength(max).setRequired(required));
-  return new ModalBuilder().setCustomId(`bgui:${guildId}:${PVP_FORM_ACTION}`).setTitle(fr ? "⚔️ Groupe JcJ" : "⚔️ PvP group")
+  return new ModalBuilder().setCustomId(`bgui:${guildId}:${PVP_FORM_ACTION}`).setTitle(fr ? "⚔️ Groupe PvP" : "⚔️ PvP group")
     .addComponents(
       field("title", fr ? "Quoi, quand, qui cherches-tu" : "What, when, and who you need", fr ? "ex. Goulet des Chanteguerres à 21 h, niveau 60" : "e.g. Warsong Gulch at 9pm, level 60", 80, true),
       field("size", fr ? `Taille du groupe (2 à 40, défaut ${PVP_DEFAULT_SIZE})` : `Group size (2 to 40, default ${PVP_DEFAULT_SIZE})`, String(PVP_DEFAULT_SIZE), 2, false),
@@ -43,7 +43,7 @@ export async function createPvpGroupFromModal(interaction: ModalSubmitInteractio
   const form = parsePvpForm({ title: interaction.fields.getTextInputValue("title"), size: interaction.fields.getTextInputValue("size"), levels: interaction.fields.getTextInputValue("levels") });
   const open = await prisma.dungeonGroup.count({ where: { guildId: record.id, kind: { in: ["PVP", "WORLDPVP"] }, leaderId: member.id, status: { in: ["OPEN", "STARTED"] } } });
   if (open >= PVP_OPEN_PER_LEADER) {
-    throw new Error(fr ? `Tu as déjà ${open} groupes JcJ ouverts : fermes-en un avant d'en créer un autre.` : `You already have ${open} open PvP groups: close one before starting another.`);
+    throw new Error(fr ? `Tu as déjà ${open} groupes PvP ouverts : fermes-en un avant d'en créer un autre.` : `You already have ${open} open PvP groups: close one before starting another.`);
   }
   const group = await service.create({ guildId: record.id, title: form.title, leaderId: member.id, channelId: channel.id, kind: "PVP", activity: "battleground", size: form.size, minLevel: form.minLevel, maxLevel: form.maxLevel });
   await postGroup(guild, channel as GuildTextBasedChannel, group, interaction.user.id, lang);

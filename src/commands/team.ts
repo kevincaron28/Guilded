@@ -13,7 +13,7 @@ const sessionOption = (o: SlashCommandStringOption) => o.setName("session").setD
 const roleOption = (o: SlashCommandStringOption) => o.setName("role").setDescription("Role").addChoices(
   { name: "Tank", value: "TANK" }, { name: "Healer", value: "HEALER" }, { name: "DPS", value: "DPS" });
 export const teamCommand = new SlashCommandBuilder().setName("team").setDescription("Weekly dungeon and PvP cores")
-  .setDescriptionLocalizations({ fr: "Cores hebdomadaires de donjon et JcJ" })
+  .setDescriptionLocalizations({ fr: "Cores hebdomadaires de donjon et PvP" })
   .addSubcommand(s => s.setName("create").setDescription("Create a weekly core (leaders)")
     .addStringOption(o => o.setName("name").setDescription("Team name").setRequired(true).setMinLength(2).setMaxLength(50))
     .addStringOption(o => o.setName("kind").setDescription("Activity").setRequired(true).addChoices({ name: "Dungeon", value: "DUNGEON" }, { name: "PvP / Battleground", value: "PVP" }))

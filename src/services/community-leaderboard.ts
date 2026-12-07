@@ -104,12 +104,12 @@ export function communityBoardCard(input: { lang: Lang; season: { name: string; 
     eyebrow: fr ? "Communauté" : "Community", title: fr ? "Classement de la communauté" : "Community leaderboard",
     subtitle: fr ? `${label} · ${ranked.length} membres` : `${label} · ${ranked.length} members`,
     backdrop: { kind: "board", key: "community", fallbackKey: "season-podium" }, stats: [],
-    footer: fr ? "Discord, donjons, duels, champs de bataille et JcJ en monde ouvert : tout compte au même classement." : "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.",
+    footer: fr ? "Discord, donjons, duels, champs de bataille et PvP en monde ouvert : tout compte au même classement." : "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.",
     ladder: {
       meta: ladderMeta(lang, input.updatedAt ?? new Date(), null, input.timeZone),
       empty: fr ? "Aucun point pour le moment." : "No points yet.",
       ...(ranked.length > CARD_TOP ? { more: fr ? `+${ranked.length - CARD_TOP} autres` : `+${ranked.length - CARD_TOP} more` } : {}),
-      columns: [{ label: "Discord", width: 64 }, { label: fr ? "Donjons" : "Dungeons", width: 70 }, { label: fr ? "JcJ" : "PvP", width: 56 },
+      columns: [{ label: "Discord", width: 64 }, { label: fr ? "Donjons" : "Dungeons", width: 70 }, { label: fr ? "PvP" : "PvP", width: 56 },
         { label: "Total", width: 70, primary: true }, ...(input.moves ? [moveColumn(lang)] : [])],
       boards: [{ rows: ranked.slice(0, CARD_TOP).map(row => {
         const split = breakdownOf(row), rank = 1 + ranked.filter(other => other.points > row.points).length;

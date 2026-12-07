@@ -98,7 +98,7 @@ export function communitySeasonStartCard(lang: Lang, season: string, endedSeason
     rowsLabel: say(lang, "What counts", "Ce qui compte"),
     rows: [
       { name: say(lang, "Chat, reactions and voice", "Jasette, réactions et vocal"), sub: say(lang, "Genuine contributions earn points", "Les vraies contributions rapportent des points") },
-      { name: say(lang, "Dungeons, duels and PvP", "Donjons, duels et JcJ"), sub: say(lang, "In-game results count on the same board", "Les résultats en jeu comptent au même classement") },
+      { name: say(lang, "Dungeons, duels and PvP", "Donjons, duels et PvP"), sub: say(lang, "In-game results count on the same board", "Les résultats en jeu comptent au même classement") },
       { name: say(lang, "Gaming nights and challenges", "Soirées de jeu et défis"), sub: say(lang, "Confirmed by the organizers", "Confirmés par les organisateurs") }
     ],
     footer: say(lang, "A new season starts every month · No rewards", "Une nouvelle saison commence chaque mois · Aucune récompense")
@@ -119,11 +119,11 @@ export function communityFinalCard(lang: Lang, season: string, board: readonly F
     eyebrow: say(lang, "Community · Hall of fame", "Communauté · Palmarès"), title: say(lang, `Top 3 of ${season}`, `Top 3 · ${season}`),
     subtitle: say(lang, `Final standings · ${ranked.length} members`, `Classement final · ${ranked.length} membres`),
     backdrop: { kind: "board", key: "community", fallbackKey: "season-podium" }, stats: [],
-    footer: say(lang, "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.", "Discord, donjons, duels, champs de bataille et JcJ en monde ouvert : tout compte au même classement."),
+    footer: say(lang, "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.", "Discord, donjons, duels, champs de bataille et PvP en monde ouvert : tout compte au même classement."),
     ladder: {
       meta: ladderMeta(lang, endedAt, null, timeZone), empty: say(lang, "No points this season.", "Aucun point cette saison."),
       ...(ranked.length > FINAL_TOP ? { more: say(lang, `+${ranked.length - FINAL_TOP} more`, `+${ranked.length - FINAL_TOP} autres`) } : {}),
-      columns: [{ label: "Discord", width: 64 }, { label: say(lang, "Dungeons", "Donjons"), width: 70 }, { label: say(lang, "PvP", "JcJ"), width: 56 }, { label: "Total", width: 70, primary: true }],
+      columns: [{ label: "Discord", width: 64 }, { label: say(lang, "Dungeons", "Donjons"), width: 70 }, { label: say(lang, "PvP", "PvP"), width: 56 }, { label: "Total", width: 70, primary: true }],
       boards: [{ rows: ranked.slice(0, FINAL_TOP).map(row => {
         const discord = row.discord ?? row.points - (row.dungeons ?? 0) - (row.pvp ?? 0);
         return { rank: 1 + ranked.filter(other => other.points > row.points).length, name: nameOf(row.userId), color: "#f3ead2", values: [figure(discord), figure(row.dungeons ?? 0), figure(row.pvp ?? 0), figure(row.points)] };

@@ -36,7 +36,7 @@ const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 const CATEGORY_NAME: Record<BadgeCategory, { en: string; fr: string }> = {
   dungeons: { en: "Dungeons", fr: "Donjons" },
   raids: { en: "Raids", fr: "Raids" },
-  pvp: { en: "PvP & duels", fr: "JcJ et duels" },
+  pvp: { en: "PvP & duels", fr: "PvP et duels" },
   levels: { en: "Levels", fr: "Niveaux" },
   professions: { en: "Professions & crafting", fr: "Métiers et artisanat" },
   gold: { en: "Gold & auctions", fr: "Or et enchères" },

@@ -16,16 +16,16 @@ import { isFavourite } from "../players";
 // guilds, this week or all time, from /leaderboards/pvp.json. Tap a player for their numbers.
 
 const words = {
-  title: { en: "PvP", fr: "JcJ" },
+  title: { en: "PvP", fr: "PvP" },
   intro: { en: "Open-world kills and battleground results reported by Guilded's addon, across guilds.", fr: "Les éliminations en monde ouvert et les champs de bataille envoyés par l'addon Guilded, toutes guildes confondues." },
   week: { en: "This week", fr: "Cette semaine" }, all: { en: "All time", fr: "Depuis le début" },
   world: { en: "WORLD PVP", fr: "JCJ SAUVAGE" }, bg: { en: "BATTLEGROUNDS", fr: "CHAMPS DE BATAILLE" }, maps: { en: "BY MAP", fr: "PAR CARTE" },
   kills: { en: "kills", fr: "victimes" }, deaths: { en: "deaths", fr: "morts" }, games: { en: "games", fr: "parties" }, wins: { en: "wins", fr: "victoires" },
   noWorld: { en: "No open-world kill reported yet.", fr: "Aucune élimination en monde ouvert pour l'instant." },
   noBg: { en: "No battleground reported yet.", fr: "Aucun champ de bataille pour l'instant." },
-  closed: { en: "PvP boards are not open yet.", fr: "Les classements JcJ ne sont pas encore ouverts." },
-  failed: { en: "The PvP boards are unavailable right now.", fr: "Les classements JcJ sont indisponibles pour le moment." },
-  back: { en: "PvP", fr: "JcJ" }
+  closed: { en: "PvP boards are not open yet.", fr: "Les classements PvP ne sont pas encore ouverts." },
+  failed: { en: "The PvP boards are unavailable right now.", fr: "Les classements PvP sont indisponibles pour le moment." },
+  back: { en: "PvP", fr: "PvP" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 type State = { pvp: PvpBoards | null };

@@ -394,12 +394,13 @@ export function openRaidToLua(raid) {
   return `, open = true${loot}${lead}`;
 }
 
-// Who is down for a raid (bot raids only): { name, role T/H/D, class, status S/M/W, unix time }, at most 40.
+// Who is down for a raid (bot raids only): { name, role T/H/D, class, status S/M/W, unix time, kind M/R or "" }, at most 40.
+// The sixth value (melee or ranged DPS, 7 Dec 2026) is new: older addons read the first five.
 export function raidSignupsToLua(signups) {
   if (!Array.isArray(signups) || signups.length === 0) return "";
   const rows = signups.slice(0, 40)
     .filter((row) => row && typeof row.name === "string" && row.name)
-    .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)} }`);
+    .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)}, ${luaString(row.kind === "M" || row.kind === "R" ? row.kind : "")} }`);
   return rows.length ? `, signups = { ${rows.join(", ")} }` : "";
 }
 

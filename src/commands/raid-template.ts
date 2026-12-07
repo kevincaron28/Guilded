@@ -84,7 +84,7 @@ export async function executeRaidTemplate(interaction: ChatInputCommandInteracti
     const templates = await listTemplates(prisma, guildId);
     const lines = templates.map((t) => `• **${t.name}** · ${t.title}${t.time ? ` · ${t.time}` : ""} · ${t.tankLimit ?? "∞"}/${t.healerLimit ?? "∞"}/${t.dpsLimit ?? "∞"}${t.repeatWeekly ? say(" · weekly", " · hebdo") : ""}`);
     await interaction.editReply({ content: lines.length
-      ? `${say("Raid templates (tanks/healers/DPS):", "Modèles de raid (tanks/soigneurs/DPS) :")}\n${lines.join("\n")}`.slice(0, 2000)
+      ? `${say("Raid templates (tanks/healers/DPS):", "Modèles de raid (tanks/heals/DPS) :")}\n${lines.join("\n")}`.slice(0, 2000)
       : say("No raid templates yet. Save one with `/raid template save`.", "Aucun modèle de raid. Enregistres-en un avec `/raid template save`.") });
     return;
   }

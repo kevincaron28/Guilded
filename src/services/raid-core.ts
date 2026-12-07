@@ -26,11 +26,11 @@ export const DEFAULT_TRIAL_DAYS = 14;
 const ROLE_ORDER: RaidRole[] = ["TANK", "HEALER", "DPS"];
 const ROLE_LABELS: Record<Lang, Record<RaidRole, string>> = {
   en: { TANK: "🛡️ Tanks", HEALER: "💚 Healers", DPS: "⚔️ DPS" },
-  fr: { TANK: "🛡️ Tanks", HEALER: "💚 Soigneurs", DPS: "⚔️ DPS" }
+  fr: { TANK: "🛡️ Tanks", HEALER: "💚 Heals", DPS: "⚔️ DPS" }
 };
 const ROLE_WORD: Record<Lang, Record<RaidRole, string>> = {
   en: { TANK: "Tank", HEALER: "Healer", DPS: "DPS" },
-  fr: { TANK: "Tank", HEALER: "Soigneur", DPS: "DPS" }
+  fr: { TANK: "Tank", HEALER: "Heal", DPS: "DPS" }
 };
 
 type Db = PrismaClient;

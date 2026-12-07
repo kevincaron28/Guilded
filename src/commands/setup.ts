@@ -58,6 +58,8 @@ import { boardChannelIds, repairBoardPermissions } from "../services/board-permi
 import { ensureBattlegroundSetup, ensurePvpModule, BG_SETUP_PARTS, BG_SETUP_FIELDS } from "../services/battleground-setup.js";
 import { communitySetupState, ensureCommunitySetup } from "../services/community-setup.js";
 import { REALMS, REGIONS, houseLabel, type Region } from "../services/goldcandle-prices.js";
+import { enabledPlatforms, ensureStreamPanel } from "./streams.js";
+import { PLATFORM_NAMES } from "../services/stream-alerts.js";
 import { channelIsGone, clearDanglingChannels } from "../services/dangling-channels.js";
 
 // Guided first-time setup. One private message that walks an admin through
@@ -103,6 +105,9 @@ const SUMMARY_STEP = 8;
 const BG_SETUP_STEP = 9;
 // GoldCandle (7 December 2026, owner): optional market channel with the GoldCandle auction house recaps.
 const GOLDCANDLE_STEP = 10;
+// Go-live announcements (7 December 2026, owner): optional streams channel with the "Add my stream" panel.
+const STREAMS_STEP = 11;
+const STREAM_CHANNEL_NAME: Record<Lang, string> = { en: "live-streams", fr: "streams-en-direct" };
 // Wizard messages that still have a live collector. A click on any other `setup:` message (the bot restarted,
 // or the wizard timed out) gets an "expired" reply from main.ts instead of Discord's "This interaction failed".
 const liveWizardMessages = new Set<string>();
@@ -499,7 +504,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
 
   if (step === BG_SETUP_STEP) {
     const fr = lang === "fr";
-    embed.setTitle(fr ? "JcJ — module facultatif" : "Battlegrounds — optional module").setDescription(fr
+    embed.setTitle(fr ? "PvP — module facultatif" : "Battlegrounds — optional module").setDescription(fr
       ? "Installer/réparer crée uniquement les salons manquants et actualise les panneaux statiques. Les salons existants gardent leurs accès et leur historique. Sans Gérer les salons, choisis les salons ci-dessous. Aucun enregistrement, consentement, classement ou envoi automatique activé."
       : "Install/repair creates only missing channels and updates static panels. Existing channels retain access and history. Without Manage Channels, select the existing channels below. No capture, consent, ranking or automatic posting is enabled.");
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -537,6 +542,34 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
       })))).slice(0, 25))));
   }
 
+  if (step === STREAMS_STEP) {
+    const fr = lang === "fr";
+    const row = await prisma.streamAnnounceConfig.findUnique({ where: { discordId: guild.id } }).catch(() => null);
+    const followed = await prisma.streamAccount.count({ where: { discordId: guild.id } }).catch(() => 0);
+    const platforms = enabledPlatforms().map((p) => PLATFORM_NAMES[p]).join(", ");
+    embed.setTitle(fr ? "Streams — salon facultatif" : "Streams — optional channel").setDescription(fr
+      ? "Les membres ajoutent leur chaîne Twitch, Kick ou YouTube avec le bouton épinglé **Ajouter mon stream** (ou `/community stream add`). Le bot vérifie toutes les 2 minutes et publie ici une fois quand quelqu'un passe en direct, puis marque le direct comme terminé. Un membre qui quitte le serveur est retiré tout seul. Rien n'est publié tant qu'aucun salon n'est choisi."
+      : "Members add their Twitch, Kick or YouTube channel with the pinned **Add my stream** button (or `/community stream add`). The bot checks every 2 minutes and posts here once when someone goes live, then marks the stream as ended. A member who leaves the server is removed automatically. Nothing is posted until a channel is picked.");
+    embed.addFields(
+      { name: fr ? "Salon" : "Channel", value: channelLabel(lang, row?.channelId ?? null), inline: true },
+      { name: fr ? "Seulement WoW" : "Only WoW streams", value: row?.wowOnly ? (fr ? "Oui" : "Yes") : (fr ? "Non, tous les jeux" : "No, every game"), inline: true },
+      { name: fr ? "Rôle notifié" : "Ping role", value: row?.pingRoleId ? `<@&${row.pingRoleId}>` : (fr ? "Aucun" : "None"), inline: true },
+      { name: fr ? "Chaînes suivies" : "Channels followed", value: String(followed), inline: true },
+      { name: fr ? "Plateformes actives" : "Active platforms", value: platforms || (fr ? "Aucune : le propriétaire du bot doit ajouter les clés Twitch, Kick ou YouTube." : "None: the bot owner has to add the Twitch, Kick or YouTube keys."), inline: false });
+    components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+      button("st-create", `${fr ? "Créer" : "Create"} #${STREAM_CHANNEL_NAME[lang]}`, ButtonStyle.Success, Boolean(row?.channelId)),
+      button("st-panel", fr ? "Republier le bouton" : "Repost the button", ButtonStyle.Secondary, !row?.channelId),
+      button("st-wow", row?.wowOnly ? (fr ? "Tous les jeux" : "Every game") : (fr ? "Seulement WoW" : "Only WoW"), ButtonStyle.Secondary, !row?.channelId),
+      button("st-off", fr ? "Arrêter les annonces" : "Stop announcing", ButtonStyle.Danger, !row?.channelId),
+      button("jump-summary", fr ? "Retour" : "Back")));
+    components.push(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(new ChannelSelectMenuBuilder()
+      .setCustomId("setup:st-select").setPlaceholder(fr ? "Ou utiliser un salon existant" : "Or use an existing channel")
+      .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1)));
+    components.push(new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(new RoleSelectMenuBuilder()
+      .setCustomId("setup:st-role").setPlaceholder(fr ? "Rôle à notifier (facultatif, vide : aucun)" : "Role to ping (optional, empty: none)")
+      .setMinValues(0).setMaxValues(1)));
+  }
+
   if (step === SUMMARY_STEP) {
     const checks = setupChecks(await gatherFacts(guild, guildId, settings), lang);
     const done = setupComplete(checks);
@@ -569,6 +602,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     // (bot-created names) — to link an existing channel instead, use /config.
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
       button("gc-open", "GoldCandle (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
+      button("st-open", "Streams (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
       button("create-all-channels", missingChannels ? T("Create missing channels ({count})", { count: missingChannels }) : T("All channels exist"), ButtonStyle.Success, missingChannels === 0),
       button("create-roles", missingRoles ? T("Create missing roles ({count})", { count: missingRoles }) : T("All roles exist"), ButtonStyle.Success, missingRoles === 0),
       button("lock-boards", T("Lock board channels"), ButtonStyle.Secondary)
@@ -608,7 +642,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("whos-keep", T("Keep it"), ButtonStyle.Secondary))
       : new ActionRowBuilder<ButtonBuilder>().addComponents(
         button("restart", T("Go through setup again")),
-        button("bg-open", lang === "fr" ? "JcJ (facultatif)" : "Battlegrounds (optional)"),
+        button("bg-open", lang === "fr" ? "PvP (facultatif)" : "Battlegrounds (optional)"),
         button("close", T("Close"), ButtonStyle.Primary),
         button("retire", T("Retire an old channel"), ButtonStyle.Secondary, Boolean(plan) || retiring.has(guildId)),
         ...(hasWhosWhoPost(settings) ? [button("whos-ask", T("Old Who's who post"), ButtonStyle.Secondary)] : [])
@@ -841,6 +875,53 @@ export async function repairCraftBoardPermissions(guild: DiscordGuild, channelId
 
 // Creates only the channels in `fields` that aren't set yet, each in its own
 // category with the right permissions; never touches ones that are set.
+/** The Streams screen's buttons and menus. Returns the line shown above the screen. */
+async function streamsSetupAction(i: MessageComponentInteraction, guild: DiscordGuild, action: string, lang: Lang): Promise<string> {
+  const fr = lang === "fr";
+  const discordId = guild.id;
+  const save = (data: { channelId?: string | null; wowOnly?: boolean; pingRoleId?: string | null; panelMessageId?: string | null }) =>
+    prisma.streamAnnounceConfig.upsert({ where: { discordId }, create: { discordId, lang, ...data }, update: { lang, ...data } });
+  const postPanel = async (channelId: string) => {
+    const channel = await guild.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isTextBased() || !channel.isSendable()) return fr ? " Le bot ne peut pas écrire dans ce salon." : " The bot can't post in that channel.";
+    return ensureStreamPanel(channel, discordId).then(() => "", (error: unknown) => ` ${fr ? "Bouton non publié" : "Button not posted"}: ${error instanceof Error ? error.message : String(error)}`);
+  };
+  if (action === "st-create") {
+    await guild.roles.fetch();
+    const channel = await guild.channels.create({
+      name: STREAM_CHANNEL_NAME[lang], type: ChannelType.GuildText, permissionOverwrites: overwritesFor(guild, "readonly", true) ?? [],
+      topic: fr ? "Nos membres en direct sur Twitch, Kick et YouTube. Ajoute ta chaîne avec le bouton épinglé." : "Our members live on Twitch, Kick and YouTube. Add your channel with the pinned button.",
+      reason: "Guilded setup: streams channel"
+    });
+    await save({ channelId: channel.id, panelMessageId: null });
+    return `${fr ? "Annonces des directs dans" : "Go-live posts go to"} <#${channel.id}>.${await postPanel(channel.id)}`;
+  }
+  if (i.isChannelSelectMenu() && action === "st-select" && i.values[0]) {
+    await save({ channelId: i.values[0], panelMessageId: null });
+    return `${fr ? "Annonces des directs dans" : "Go-live posts go to"} <#${i.values[0]}>.${await postPanel(i.values[0])}`;
+  }
+  const row = await prisma.streamAnnounceConfig.findUnique({ where: { discordId } });
+  if (action === "st-off") {
+    await save({ channelId: null, panelMessageId: null });
+    return fr ? "Annonces arrêtées. Le salon et les chaînes des membres restent." : "Announcements stopped. The channel and members' channels stay.";
+  }
+  if (action === "st-wow") {
+    await save({ wowOnly: !row?.wowOnly });
+    return !row?.wowOnly ? (fr ? "Seuls les directs de World of Warcraft seront annoncés (YouTube : tous)." : "Only World of Warcraft streams will be announced (YouTube: all).") : (fr ? "Les directs de tous les jeux seront annoncés." : "Streams of every game will be announced.");
+  }
+  if (i.isRoleSelectMenu() && action === "st-role") {
+    const roleId = i.values[0] ?? null;
+    await save({ pingRoleId: roleId });
+    if (row?.channelId) await postPanel(row.channelId);
+    return roleId ? (fr ? `<@&${roleId}> sera notifié; les membres le prennent avec le bouton 🔔.` : `<@&${roleId}> will be pinged; members take it with the 🔔 button.`) : (fr ? "Aucun rôle notifié." : "No role pinged.");
+  }
+  if (action === "st-panel" && row?.channelId) {
+    const problem = await postPanel(row.channelId);
+    return problem || (fr ? "Bouton à jour." : "Button updated.");
+  }
+  return "";
+}
+
 export async function createSectionChannels(guild: DiscordGuild, guildId: string, fields: ChannelField[], lang: Lang): Promise<string> {
   const settings = await guildService.getSettings(guildId);
   const missing = fields.filter((field) => !settings?.[field]);
@@ -1039,6 +1120,10 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
         .catch((error: unknown) => `⚠️ ${T("Community setup didn't finish: {error}", { error: error instanceof Error ? error.message : String(error) })}`)}`;
       if (action === "bg-open") step = BG_SETUP_STEP;
       else if (action === "gc-open") step = GOLDCANDLE_STEP;
+      else if (action.startsWith("st-")) {
+        if (action === "st-open") step = STREAMS_STEP;
+        else note = await streamsSetupAction(i, guild, action, lang);
+      }
       else if (action === "gc-create") {
         note = await createSectionChannels(guild, guildId, ["goldCandleChannelId"], lang);
         await guildService.updateSettings(guildId, { goldCandlePosted: {} });

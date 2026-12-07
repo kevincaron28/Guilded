@@ -141,7 +141,7 @@ export async function renderCommunityPodium(card: ScoreCard): Promise<Buffer> {
   }
 
   // --- legend, the rest of the board and the time ---
-  const legendY = H - 104, labels = fr ? ["Discord", "Donjons", "JcJ"] : ["Discord", "Dungeons", "PvP"];
+  const legendY = H - 104, labels = fr ? ["Discord", "Donjons", "PvP"] : ["Discord", "Dungeons", "PvP"];
   const fromCols = visual.columns.slice(0, 3).map((col) => col.label);
   let lx = PAD;
   for (const [i, text] of labels.entries()) {

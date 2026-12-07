@@ -31,9 +31,9 @@ export function createSupporterWeb(deps: { supporters: Pick<SupporterStore, "get
         : t("You are a supporter: no ads on this website while you are signed in.", "Vous soutenez Guilded : aucune publicité sur ce site quand vous êtes connecté."))
       : t("Supporters see no ads on this website.", "Les membres qui soutiennent Guilded ne voient aucune publicité sur ce site.") + ` <a href="${link("/supporter/", lang)}">${t("How to become one", "Comment soutenir Guilded")}</a>`;
     return `<h2 id="supporter">${t("Supporter", "Soutien")}</h2>${notice ? `<p class="notice">${escapeHtml(notice)}</p>` : ""}<p>${status}</p>`
-      + `<form method="post" action="/me/supporter"><input type="hidden" name="csrf" value="${escapeHtml(ctx.csrf ?? "")}"><input type="hidden" name="lang" value="${lang}">`
+      + `<details class="me-fold"${done?.startsWith("code-") && done !== "code-ok" ? " open" : ""}><summary>${t("Redeem a supporter code", "Utiliser un code de soutien")}</summary><form method="post" action="/me/supporter"><input type="hidden" name="csrf" value="${escapeHtml(ctx.csrf ?? "")}"><input type="hidden" name="lang" value="${lang}">`
       + `<label for="supporter-code">${t("Redeem a supporter code", "Utiliser un code de soutien")}</label> <input id="supporter-code" name="code" maxlength="20" autocomplete="off" placeholder="GLD-XXXX-XXXX" required> `
-      + `<button class="button" type="submit">${t("Redeem", "Utiliser")}</button></form>`;
+      + `<button class="button" type="submit">${t("Redeem", "Utiliser")}</button></form></details>`;
   }
   return { route, meSection };
 }

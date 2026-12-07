@@ -79,12 +79,12 @@ describe("dungeonPosts", () => {
         { character: "Pug Two", class: "WARRIOR", role: "TANK", deaths: 0, presentSec: 1, points: 0 }] });
     const fr = text(run, "fr");
     expect(fr).toContain("Hors guilde (2)");
-    expect(fr).toContain("Pug One Healerson (Prêtre, Soigneur)");
+    expect(fr).toContain("Pug One Healerson (Prêtre, Heal)");
     expect(fr).toContain("(Guerrier, Tank)");
     expect(fr).not.toMatch(/HEALER|TANK/);
     expect(text(run)).toContain("(Priest, Healer)");
     const card = dungeonPosts(summary(run), "fr")[0]!.card.dungeon!;
-    expect(card.party.map((member) => [member.name, member.guild, member.roleLabel])).toEqual([["Kev", true, "DPS"], ["Pug One Healerson", false, "Soigneur"], ["Pug Two", false, "Tank"]]);
+    expect(card.party.map((member) => [member.name, member.guild, member.roleLabel])).toEqual([["Kev", true, "DPS"], ["Pug One Healerson", false, "Heal"], ["Pug Two", false, "Tank"]]);
   });
   it("posts nothing for abandoned runs, rejected runs or runs without guildmates", () => {
     expect(dungeonPosts(summary(result({ state: "ABANDONED" }), result({ valid: false, invalidReason: "too short" })), "en")).toEqual([]);

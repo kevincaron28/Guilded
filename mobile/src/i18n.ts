@@ -85,8 +85,9 @@ const copy = {
   maybe: { en: "Maybe", fr: "Peut-être" },
   countSigned: { en: "Signed up {count}", fr: "Inscrits {count}" },
   countTanks: { en: "Tanks {count}", fr: "Tanks {count}" },
-  countHealers: { en: "Healers {count}", fr: "Soigneurs {count}" },
+  countHealers: { en: "Healers {count}", fr: "Heals {count}" },
   countDps: { en: "DPS {count}", fr: "DPS {count}" },
+  countDpsSplit: { en: "DPS {count} ({melee} melee, {ranged} ranged)", fr: "DPS {count} ({melee} melee, {ranged} range)" },
   countMaybe: { en: "Maybe {count}", fr: "Peut-être {count}" },
   countWaitlist: { en: "Waitlist {count}", fr: "Liste d'attente {count}" },
   standings: { en: "Standings", fr: "Classement" },
@@ -143,6 +144,10 @@ const copy = {
   settingsGeneral: { en: "General", fr: "Général" },
   settingsHelp: { en: "Help & feedback", fr: "Aide et avis" },
   settingsPrivacy: { en: "Privacy & data", fr: "Confidentialité et données" },
+  // Settings tab labels (7 Dec 2026): short, so three fit one line on a phone in French too.
+  settingsTabGeneral: { en: "General", fr: "Général" },
+  settingsTabHelp: { en: "Help", fr: "Aide" },
+  settingsTabPrivacy: { en: "Privacy & data", fr: "Confidentialité" },
   removeAdsTitle: { en: "Remove ads", fr: "Retirer les publicités" },
   removeAdsIntro: { en: "Pay once on Google Play to remove the ad banner on every phone with this Google account. Every feature stays free.", fr: "Payez une seule fois sur Google Play pour retirer la bannière sur chaque téléphone de ce compte Google. Toutes les fonctions restent gratuites." },
   removeAdsBuy: { en: "Remove ads · {price}", fr: "Retirer les publicités · {price}" },
@@ -348,7 +353,7 @@ export function specClassLabel(spec: string | null | undefined, className: strin
 
 export function roleLabel(role: string, lang: Lang): string {
   if (role === "TANK") return "Tank";
-  if (role === "HEALER") return lang === "fr" ? "Soigneur" : "Healer";
+  if (role === "HEALER") return lang === "fr" ? "Heal" : "Healer";
   if (role === "DPS") return "DPS";
   return role;
 }

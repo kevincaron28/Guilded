@@ -47,8 +47,10 @@ async function readSource(database: Db, guildId: string, type: EventSourceType, 
 
 // Compare only visibility overrides: posting/connect permissions can differ. Exact
 // equivalence also covers members with several roles and member-specific exceptions.
-export function eventVisibility(channel: GuildChannel): string {
-  return [...channel.permissionOverwrites.cache.values()].map(overwrite =>
+// `ignore` drops overwrites that do not change who can see the channel for members, such as the bot's own (setup gives the bot
+// ViewChannel on every channel it creates, which no voice channel made by hand has).
+export function eventVisibility(channel: GuildChannel, ignore: readonly string[] = []): string {
+  return [...channel.permissionOverwrites.cache.values()].filter(overwrite => !ignore.includes(overwrite.id)).map(overwrite =>
     `${overwrite.type}:${overwrite.id}:${overwrite.allow.bitfield & PermissionFlagsBits.ViewChannel}:${overwrite.deny.bitfield & PermissionFlagsBits.ViewChannel}`)
     .filter(value => !value.endsWith(":0:0")).sort().join("|");
 }
@@ -72,7 +74,14 @@ export async function eventVenue(guild: Guild, audienceChannelId: string | null,
   }
   if (publicEventAudience(source)) return { entityType: GuildScheduledEventEntityType.External as const, entityMetadata: { location: "Guilded" } };
   const channels = await guild.channels.fetch();
-  const voice = channels.find(channel => channel?.type === ChannelType.GuildVoice && channel.parentId === source.parentId && eventVisibility(channel) === visibility);
+  const voices = [...channels.values()].filter((channel): channel is NonNullable<typeof channel> => channel?.type === ChannelType.GuildVoice);
+  // A raid with no core (open raids, 7 Dec 2026) has no voice channel of its own: its signup channel is often hidden behind a
+  // game role and only the bot has its own overwrite there. Same audience, ignoring the bot, in the same category first, then anywhere.
+  const bot = guild.client.user?.id ? [guild.client.user.id] : [];
+  const loose = eventVisibility(source, bot);
+  const voice = voices.find(channel => channel.parentId === source.parentId && eventVisibility(channel) === visibility)
+    ?? voices.find(channel => channel.parentId === source.parentId && eventVisibility(channel, bot) === loose)
+    ?? voices.find(channel => eventVisibility(channel, bot) === loose);
   if (!voice) return fail("event-private-venue");
   return { entityType: GuildScheduledEventEntityType.Voice as const, channel: voice.id };
 }

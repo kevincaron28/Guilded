@@ -6,7 +6,7 @@ import {
 describe("dungeon signup guide", () => {
   it("offers one group button naming dungeons and PvP in both languages", () => {
     expect(dungeonSignupGuideText("en")).toContain("dungeons and PvP");
-    expect(dungeonSignupGuideText("fr")).toContain("donjons et JcJ");
+    expect(dungeonSignupGuideText("fr")).toContain("donjons et PvP");
     for (const lang of ["en", "fr"] as const) {
       const component = dungeonSignupGuideComponents(lang)[0]!.toJSON().components[0]! as { custom_id?: string; options?: { value: string }[] };
       expect(component.custom_id).toBe(DUNGEON_GUIDE_CREATE_ID);

@@ -214,7 +214,7 @@ describe("the community card and podium", () => {
     for (const lang of ["en", "fr"] as const) {
       const card = communityBoardCard({ lang, season: { name: "Season 1", number: 1, status: "ACTIVE" }, board, names: new Map([["a", "Kevin"]]) });
       const ladder = card.ladder!;
-      expect(ladder.columns.map(c => c.label).slice(0, 4)).toEqual(["Discord", lang === "fr" ? "Donjons" : "Dungeons", lang === "fr" ? "JcJ" : "PvP", "Total"]);
+      expect(ladder.columns.map(c => c.label).slice(0, 4)).toEqual(["Discord", lang === "fr" ? "Donjons" : "Dungeons", lang === "fr" ? "PvP" : "PvP", "Total"]);
       expect(ladder.columns.findIndex(c => c.primary)).toBe(3);
       expect(ladder.boards[0]!.rows[0]).toMatchObject({ rank: 1, name: "Kevin" });
       expect(ladder.boards[0]!.rows[0]!.values.slice(0, 4)).toEqual(["180", "68", "55", "303"]);

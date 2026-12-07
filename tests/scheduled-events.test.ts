@@ -249,6 +249,19 @@ describe("event delivery repair and privacy", () => {
     await s.sync();
     expect(s.guild.scheduledEvents.create).toHaveBeenCalledWith(expect.objectContaining({ entityType: Entity.Voice, channel: "voice" }));
   });
+  it("finds a voice channel with the same audience for a coreless raid, ignoring the bot's own overwrite and the category", async () => {
+    const s = fixture();
+    const deny = (id: string, type = 0) => ({ id, type, allow: new PermissionsBitField(0n), deny: new PermissionsBitField(PermissionFlagsBits.ViewChannel) });
+    const allow = (id: string, type = 0) => ({ id, type, allow: new PermissionsBitField(PermissionFlagsBits.ViewChannel), deny: new PermissionsBitField(0n) });
+    s.channel.permissionsFor = () => new PermissionsBitField(0n);
+    s.overwrites.set("everyone", deny("everyone")).set("wow", allow("wow")).set("bot", allow("bot", 1));
+    const voice = (id: string, parentId: string, rows: ReturnType<typeof deny>[]) =>
+      ({ ...s.channel, id, parentId, type: ChannelType.GuildVoice, permissionOverwrites: { cache: new Collection(rows.map(row => [row.id, row])) } });
+    s.channels.set("wider", voice("wider", "category", [deny("everyone")]));
+    s.channels.set("raid-voice", voice("raid-voice", "elsewhere", [deny("everyone"), allow("wow")]));
+    await s.sync();
+    expect(s.guild.scheduledEvents.create).toHaveBeenCalledWith(expect.objectContaining({ entityType: Entity.Voice, channel: "raid-voice" }));
+  });
   it("rejects an explicit voice with broader visibility, including member exceptions", async () => {
     const s = fixture();
     s.overwrites.set("member", { id: "member", type: 1, allow: new PermissionsBitField(0n), deny: new PermissionsBitField(PermissionFlagsBits.ViewChannel) });

@@ -216,6 +216,8 @@ import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
 import { checkGoldCandleAlerts, goldCandleData } from "./services/goldcandle-prices.js";
 import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
+import { checkStreams, removeMemberStreams, PLATFORM_NAMES } from "./services/stream-alerts.js";
+import { STREAM_PREFIX, handleStreamComponent, streamProviders } from "./commands/streams.js";
 
 // GuildMembers is a privileged intent: it must also be enabled for this bot
 // application under "Server Members Intent" in the Discord Developer Portal,
@@ -405,6 +407,48 @@ client.once(Events.ClientReady, (readyClient) => {
     }
   };
   setInterval(() => void goldCandleRecaps().catch(reportJobError("GoldCandle recaps")), 20 * 60_000);
+  // Go-live announcements (/setup > Streams, 7 December 2026): every saved stream checked every 2 minutes (YouTube every 5).
+  // Platforms without keys are skipped; a missing table pauses the job like GoldCandle's.
+  let streamsPaused = false;
+  let streamsRunning = false;
+  const streamWarned = new Set<string>();
+  const goLive = async () => {
+    if (streamsPaused || streamsRunning || !streamProviders.providers.length) return;
+    streamsRunning = true;
+    try {
+      await checkStreams(prisma, streamProviders.providers, {
+        isMember: async (discordId, userId) => {
+          const guild = readyClient.guilds.cache.get(discordId);
+          if (!guild) return null;
+          return guild.members.fetch(userId).then(() => true, (error: unknown) => (error && typeof error === "object" && "code" in error && Number(error.code) === 10007 ? false : null));
+        },
+        post: async (channelId, payload) => {
+          const channel = await readyClient.channels.fetch(channelId).catch((error: unknown) => (error && typeof error === "object" && "code" in error && [10003, 50001].includes(Number(error.code)) ? "gone" as const : null));
+          if (channel === "gone") return "gone";
+          if (!channel || !channel.isSendable()) return "failed";
+          return channel.send(payload).then((message) => ({ id: message.id }), () => "failed" as const);
+        },
+        edit: async (channelId, messageId, payload) => {
+          const channel = await readyClient.channels.fetch(channelId).catch(() => null);
+          if (!channel || !channel.isTextBased()) return;
+          const message = await channel.messages.fetch(messageId).catch(() => null);
+          await message?.edit(payload).catch(() => undefined);
+        },
+        warn: (platform, error) => {
+          // One line per platform until it works again, not one every 2 minutes.
+          if (streamWarned.has(platform)) return;
+          streamWarned.add(platform);
+          console.warn(`Go-live check: ${PLATFORM_NAMES[platform]} could not be asked`, error);
+        }
+      });
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && ["P2021", "P2022"].includes(String(error.code))) {
+        streamsPaused = true;
+        console.warn("Go-live announcements paused: apply database migrations and restart the bot.");
+      } else throw error;
+    } finally { streamsRunning = false; }
+  };
+  setInterval(() => void goLive().catch(reportJobError("Go-live announcements")), 2 * 60_000);
   // Phone app 0.6.0: a guildmate's call for help reaches the other members' phones (push and "help calls" on), sent at once
   // rather than on the next minute tick. Listener errors never fail the upload (guild-map.ts catches them).
   onHelpCallStored(async (call) => {
@@ -850,6 +894,8 @@ client.on(Events.GuildMemberRemove, async member => {
   } catch (error) { console.error("Rookie membership history failed", error); }
   // 9.3.5: someone who leaves the Discord server no longer waits for a guild invite there.
   if (!member.user.bot) await handleRequesterLeft(prisma, member.guild.id, member.id).catch(reportJobError("Invite request cancel on leave"));
+  // Go-live announcements: a member who leaves the server takes their streams with them.
+  if (!member.user.bot) await removeMemberStreams(prisma, member.guild.id, member.id).catch(reportJobError("Streams cleanup on leave"));
 });
 
 // The officer log's "joined the guild" line: someone got the Member role or a leadership role.
@@ -947,7 +993,7 @@ if (config.MESSAGE_CONTENT_INTENT) {
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
+    const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
     const globalCommand = ("commandName" in interaction && (OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName))
@@ -1025,6 +1071,16 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     else if (interaction.isRepliable()) await interaction.reply({ content: tier === "lite" ? PILOT_LITE_DENIED : PILOT_DENIED, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     return;
   }
+  if ((interaction.isButton() || interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(STREAM_PREFIX)) {
+    try { await handleStreamComponent(interaction); }
+    catch (error) {
+      reportInteractionError("Streams panel", interaction, error);
+      const content = "Could not do that. Try /community stream. / Impossible pour l'instant. Essaie /community stream.";
+      if (interaction.deferred || interaction.replied) await interaction.editReply({ content }).catch(() => undefined);
+      else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
+    }
+    return;
+  }
   if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(PUG_PREFIX)) {
     try { await handlePugComponent(interaction); }
     catch (error) {
@@ -1041,7 +1097,7 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       await handleBattlegroundComponent(interaction);
     } catch (error) {
       reportInteractionError("Battleground interaction", interaction, error);
-      const content = error instanceof Error && error.message.length < 250 ? error.message : "Could not update BG / Impossible de modifier le groupe JcJ.";
+      const content = error instanceof Error && error.message.length < 250 ? error.message : "Could not update BG / Impossible de modifier le groupe PvP.";
       if (interaction.deferred || interaction.replied) await interaction.editReply({ content }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }

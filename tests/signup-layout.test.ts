@@ -138,7 +138,7 @@ describe("raid signup post (Components V2)", () => {
     expect(text).toContain("Les inscriptions ferment 24 h avant le début");
     expect(text).toContain("**Statut** Prévu · **Core de raid** Raiders");
     expect(text).toMatch(/\*\*Participants\*\* ✅ 20\/20 · \*\*Niveau d'objet moyen\*\* [\d,]+ \(\d+ vérifiés\)/);
-    for (const heading of ["TANKS", "SOIGNEURS", "DPS", "EN RETARD", "PEUT-ÊTRE", "LISTE D'ATTENTE", "BANC", "ABSENTS", "SANS RÉPONSE"]) expect(text).toContain(`**\`${heading}\`**`);
+    for (const heading of ["TANKS", "HEALS", "DPS", "EN RETARD", "PEUT-ÊTRE", "LISTE D'ATTENTE", "BANC", "ABSENTS", "SANS RÉPONSE"]) expect(text).toContain(`**\`${heading}\`**`);
     expect(text).toContain("COMPLET");
     expect(text).toContain(fr("Liste complète : /raid roster"));
     expect(text).toContain("alertes de la vérification d'équipement");

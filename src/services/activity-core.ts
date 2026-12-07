@@ -179,7 +179,7 @@ export async function fillTeamSessions(db: PrismaClient, guildId: string, coreId
 export async function updateTeamSchedule(db: PrismaClient, guildId: string, coreId: string, schedule: string, timezone: string, duration: number) {
   return withTeam(db, guildId, coreId, async (tx, core) => {
     if (core.archived) throw new Error("This team is archived.");
-    if (core.battlegroundPlan != null) throw new Error("BG sessions are one-off / Les séances JcJ sont ponctuelles.");
+    if (core.battlegroundPlan != null) throw new Error("BG sessions are one-off / Les séances PvP sont ponctuelles.");
     await tx.activityCore.update({ where: { id: coreId }, data: scheduleData(schedule, timezone, duration) });
     await queueTeam(tx, core);
     // Published occurrences keep their time, identity and responses. Cancel them individually.
@@ -200,7 +200,7 @@ export async function manageSession(db: PrismaClient, guildId: string, sessionId
     if (action === "start" && bg) {
       const lineup = await tx.activityResponse.findMany({ where: { sessionId, status: "CONFIRMED" }, include: { character: true } });
       for (const player of lineup) {
-        if (!player.character || player.character.memberId !== player.memberId || player.character.guildId !== guildId) throw new Error("BG character ownership changed / Propriétaire du personnage JcJ modifié.");
+        if (!player.character || player.character.memberId !== player.memberId || player.character.guildId !== guildId) throw new Error("BG character ownership changed / Propriétaire du personnage PvP modifié.");
         assertBattlegroundCharacter(bg, player.character);
       }
       assertBattlegroundStart(bg, lineup);

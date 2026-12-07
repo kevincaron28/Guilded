@@ -31,9 +31,9 @@ le monde les apprend en même temps, donc personne n’attend une exécution par
 **Ragefire Chasm, The Hall of Thanes, Ruins of Lordaeron, Wailing Caverns, The Deadmines, Shadowfang Keep.**
 
 Ils sont courts et indulgents. C’est le bon endroit pour apprendre les bases de votre rôle : comme tank, comment tirer
-un groupe d’ennemis à la fois; comme soigneur, combien de mana coûte un combat; comme dégâts, comment attaquer la cible
+un groupe d’ennemis à la fois; comme heal, combien de mana coûte un combat; comme dégâts, comment attaquer la cible
 du tank plutôt que l’ennemi le plus proche. Si vous n’avez jamais joué en groupe, lisez d’abord notre
-[guide des rôles de tank, soigneur et DPS](/articles/group-roles/).
+[guide des rôles de tank, heal et DPS](/articles/group-roles/).
 
 Wailing Caverns est long et on s’y perd facilement. Entendez-vous avant de commencer : ferez-vous le parcours complet,
 qui se termine par une escorte, ou vous arrêterez-vous après les boss principaux ?
@@ -47,7 +47,7 @@ Les parcours s’allongent, et les groupes commencent à échouer sur les tirs p
 le plus :
 
 - **Marquez les cibles.** Un crâne sur le premier ennemi à tuer et une croix sur le deuxième calment chaque tir.
-- **Attendez le mana du soigneur.** Un soigneur qui boit quinze secondes évite un retour de trois minutes depuis le
+- **Attendez le mana du heal.** Un heal qui boit quinze secondes évite un retour de trois minutes depuis le
   cimetière.
 
 Les quatre ailes de Scarlet Monastery sont des donjons distincts qui partagent une seule entrée. Bien des joueurs les

@@ -4,7 +4,9 @@
 --
 -- One source of truth: the Discord raid signup, one per member and raid.
 --   * Discord -> game: the companion writes each upcoming raid's signup list next to the standings
---     (GuildedRaids[n].signups = { { name, "T"|"H"|"D", CLASS, "S"|"M"|"W", unixTime }, ... }).
+--     (GuildedRaids[n].signups = { { name, "T"|"H"|"D", CLASS, "S"|"M"|"W", unixTime, "M"|"R"|"" }, ... }).
+--     The sixth value (melee or ranged DPS from the spec, 7 Dec 2026) may be missing from an older companion;
+--     then the class decides (Druids and Shamans stay unknown).
 --   * Game -> Discord: a click saves db.signupAnswers[raidId] = { status, role, at, name }; the
 --     companion uploads it and the bot applies it (services/signup-answers.ts).
 --   * Conflict rule, the same on both sides: the LATEST change per member wins. Here an answer
@@ -34,6 +36,13 @@ local GRACE = 120
 local KEEP_ANSWERS = 30 * 86400
 local ROLE_OF = { T = "TANK", H = "HEALER", D = "DPS" }
 local LETTER_OF = { TANK = "T", HEALER = "H", DPS = "D" }
+-- Melee or ranged by class when the bot sent no spec-based answer (the same table as the bot's services/dps-kind.ts).
+local CLASS_KIND = { WARRIOR = "M", PALADIN = "M", ROGUE = "M", DEATHKNIGHT = "M", MONK = "M", DEMONHUNTER = "M",
+  HUNTER = "R", PRIEST = "R", MAGE = "R", WARLOCK = "R", EVOKER = "R" }
+function M.dpsKind(sent, class)
+  if sent == "M" or sent == "R" then return sent end
+  return CLASS_KIND[class or ""]
+end
 local ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DPS = "DPS" }
 -- The loot methods of open raids (bot services/open-raid.ts OPEN_RAID_LOOT).
 local LOOT_TEXT = {
@@ -102,6 +111,7 @@ function M.merge(remote, answer, myName, stamp)
   for _, raw in ipairs(type(remote) == "table" and remote or {}) do
     if type(raw) == "table" and type(raw[1]) == "string" then
       local row = { name = raw[1], role = ROLE_OF[raw[2]] or "DPS", class = tostring(raw[3] or ""), status = raw[4] or "S", at = tonumber(raw[5]) or 0 }
+      row.kind = M.dpsKind(raw[6], row.class)
       if myName and short(row.name) == myName then mine = row else rows[#rows + 1] = row end
     end
   end
@@ -116,7 +126,7 @@ function M.merge(remote, answer, myName, stamp)
       local class = mine and mine.class or ""
       if class == "" and UnitClass then local ok, _, file = pcall(UnitClass, "player"); if ok and type(file) == "string" then class = file end end
       rows[#rows + 1] = { name = myName or answer.name or "?", role = ROLE_TEXT[answer.role] and answer.role or "DPS", class = class,
-        status = answer.status == "TENTATIVE" and "M" or "S", at = tonumber(answer.at) or 0, mine = true }
+        status = answer.status == "TENTATIVE" and "M" or "S", at = tonumber(answer.at) or 0, mine = true, kind = M.dpsKind(mine and mine.kind, class) }
     end
   elseif mine then
     mine.mine = true
@@ -127,13 +137,14 @@ end
 
 -- Role and class numbers of a merged list. Only "S" rows fill the roles; tentative and waitlist are counted apart.
 function M.counts(rows)
-  local counts = { T = 0, H = 0, D = 0, maybe = 0, wait = 0, classes = {} }
+  local counts = { T = 0, H = 0, D = 0, melee = 0, ranged = 0, maybe = 0, wait = 0, classes = {} }
   for _, row in ipairs(rows or {}) do
     if row.status == "M" then counts.maybe = counts.maybe + 1
     elseif row.status == "W" then counts.wait = counts.wait + 1
     else
       local letter = LETTER_OF[row.role] or "D"
       counts[letter] = counts[letter] + 1
+      if letter == "D" and row.kind == "M" then counts.melee = counts.melee + 1 elseif letter == "D" and row.kind == "R" then counts.ranged = counts.ranged + 1 end
       if row.class and row.class ~= "" then counts.classes[row.class] = (counts.classes[row.class] or 0) + 1 end
     end
   end
@@ -142,6 +153,8 @@ end
 
 function M.countText(counts)
   local text = string.format("%d T" .. DOT .. "%d H" .. DOT .. "%d D", counts.T, counts.H, counts.D)
+  -- DPS split into melee and ranged once any DPS player's class or spec tells (as on the Discord post).
+  if (counts.melee or 0) + (counts.ranged or 0) > 0 then text = text .. string.format(" (" .. L("%d melee, %d ranged") .. ")", counts.melee, counts.ranged) end
   if counts.maybe > 0 then text = text .. DOT .. string.format(L("%d tentative"), counts.maybe) end
   if counts.wait > 0 then text = text .. DOT .. string.format(L("%d waitlisted"), counts.wait) end
   return text

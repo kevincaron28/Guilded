@@ -41,7 +41,7 @@ const scoreText = (row: DuelBoardData["standings"][number]) => row.placement ? `
 export function duelBoardCard(data: DuelBoardData, lang: Lang, classes: ClassBook = new Map(), updatedAt = new Date(), moves: Movements | null = null, timeZone?: string): ScoreCard {
   const fr = lang === "fr";
   return {
-    eyebrow: `Guilded · ${fr ? "JcJ" : "PvP"}`, title: fr ? "Duels de la guilde" : "Guild duels",
+    eyebrow: `Guilded · ${fr ? "PvP" : "PvP"}`, title: fr ? "Duels de la guilde" : "Guild duels",
     subtitle: (data.mode === "rating" && data.seasonId ? `${ratingSeasonName(data.seasonId, lang)}${ratingSeasonRange(data.seasonId, lang) ? ` (${ratingSeasonRange(data.seasonId, lang)})` : ""} · ` : "") + (fr ? `${plural(lang, data.duels, ["", ""], ["duel compté", "duels comptés"])} · ${plural(lang, data.standings.length, ["", ""], ["duelliste", "duellistes"])}` : `${plural(lang, data.duels, ["counted duel", "counted duels"], ["", ""])} · ${plural(lang, data.standings.length, ["duellist", "duellists"], ["", ""])}`),
     backdrop: { kind: "board", key: "duel-ladder", fallbackKey: "duel" },
     stats: [], footer: data.mode === "rating" && data.seasonId ? ratingFooter(lang, ratingSeasonName(data.seasonId, lang), data.startsAt) : fr ? "Score : 10 par victoire, +2 par niveau de l'adversaire au-dessus de toi, -2 par niveau en dessous (0-20) · aucune récompense" : "Score: 10 per win, +2 per level the opponent is above you, -2 per level below (0-20) · no rewards",

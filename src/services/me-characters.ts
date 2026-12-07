@@ -56,19 +56,30 @@ export function meCharacterList(database: Pick<PrismaClient, "character" | "char
 const armoryOf = (row: MeCharacter, lang: "en" | "fr") =>
   (row.armoryName.trim().includes(" ") ? armoryCharacterUrl(row.armoryName, lang) : null) ?? armoryUrl({ name: row.armoryName, displayName: row.name });
 
-/** The characters table for /me/ (every value escaped; no scripts). With a CSRF token each row has Make main and Unlink as small forms. */
+/**
+ * The characters list for /me/ (every value escaped; no scripts). One compact row per character instead of a
+ * ten-column table (7 Dec 2026, owner: less scrolling; the table broke into one letter per line on a phone).
+ * With a CSRF token each row has Make main and Unlink as small forms.
+ */
 export function meCharacterTable(list: readonly MeCharacter[], t: (en: string, fr: string) => string, lang: "en" | "fr", csrf: string | null = null): string {
-  const head = [t("Character", "Personnage"), t("Level", "Niveau"), t("Class", "Classe"), t("Discord server", "Serveur Discord"), t("In-game guild", "Guilde en jeu"), t("Rank", "Rang"), t("Main", "Principal"), t("Status", "Statut"), t("Armory", "Armurerie"), ...(csrf ? [t("Actions", "Actions")] : [])];
   const rows = list.map((row) => {
     const armory = armoryOf(row, lang);
     const form = (path: string, label: string) => `<form method="post" action="${escapeHtml(link(path, lang))}" style="display:inline"><input type="hidden" name="csrf" value="${escapeHtml(csrf ?? "")}"><input type="hidden" name="character" value="${escapeHtml(row.id)}"><button class="link" type="submit">${label}</button></form>`;
-    const actions = csrf ? `<td>${row.isMain ? "" : `${form(ME_CHARACTER_MAIN_PATH, t("Make main", "Rendre principal"))} `}${form(ME_CHARACTER_UNLINK_PATH, t("Unlink", "Délier"))}</td>` : "";
-    return `<tr><td>${escapeHtml(row.name)}</td><td class="num">${row.level ?? "–"}</td><td>${escapeHtml(row.className)}</td><td>${row.serverName ? escapeHtml(row.serverName) : "–"}</td>`
-      + `<td>${row.inGuild && row.serverName ? escapeHtml(row.serverName) : `<span class="muted">${t("not seen in the roster", "absent de la liste")}</span>`}</td><td>${row.guildRank ? escapeHtml(row.guildRank) : "–"}</td>`
-      + `<td>${row.isMain ? t("Yes", "Oui") : t("No", "Non")}</td><td><span class="${row.trust === "confirmed" ? "trust-confirmed" : "trust-reported"}">${escapeHtml(trustLabel(row.trust, lang))}</span></td>`
-      + `<td>${armory ? `<a href="${escapeHtml(armory)}" target="_blank" rel="noopener noreferrer">${t("Armory ↗", "Armurerie ↗")}</a>` : "–"}</td>${actions}</tr>`;
+    const details = [
+      `${t("Level", "Niveau")} ${row.level ?? "–"} ${escapeHtml(row.className)}`,
+      row.inGuild && row.serverName ? escapeHtml(row.serverName) : `<span class="muted">${t("not seen in the roster", "absent de la liste")}</span>`,
+      ...(row.guildRank ? [escapeHtml(row.guildRank)] : [])
+    ].join(" · ");
+    const links = [
+      ...(armory ? [`<a href="${escapeHtml(armory)}" target="_blank" rel="noopener noreferrer">${t("Armory ↗", "Armurerie ↗")}</a>`] : []),
+      ...(csrf && !row.isMain ? [form(ME_CHARACTER_MAIN_PATH, t("Make main", "Rendre principal"))] : []),
+      ...(csrf ? [form(ME_CHARACTER_UNLINK_PATH, t("Unlink", "Délier"))] : [])
+    ].join(" · ");
+    return `<li><div class="me-char-top"><strong>${escapeHtml(row.name)}</strong>${row.isMain ? ` <span class="pill">${t("Main", "Principal")}</span>` : ""}`
+      + ` <span class="${row.trust === "confirmed" ? "trust-confirmed" : "trust-reported"}">${escapeHtml(trustLabel(row.trust, lang))}</span></div>`
+      + `<div class="muted">${details}</div>${links ? `<div class="me-char-links">${links}</div>` : ""}</li>`;
   }).join("");
-  return `<div style="overflow-x:auto"><table class="dense"><thead><tr>${head.map((label) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<ul class="me-chars" aria-label="${t("Your characters", "Vos personnages")}">${rows}</ul>`;
 }
 
 // The /me/ "Your characters" block: connected, last synced, what to do next. Characters link through the
@@ -86,7 +97,7 @@ export function charactersMeSection(status: (discordUserId: string) => Promise<L
     const main = list.find((row) => row.isMain) ?? list[0];
     const card = main ? characterCardHtml({ name: main.name, className: main.className, race: main.race, level: main.level, guild: main.inGuild ? main.serverName : null, rank: main.guildRank, armoryUrl: armoryOf(main, ctx.lang) }, t) : "";
     const note = list.some((row) => row.trust === "reported")
-      ? `<p>${t("Reported, not verified. A character is confirmed once your own Guilded app has synced it and the guild roster agrees, or when an officer links it. A link made from the invite channel is confirmed at the next sync that shows the character in the guild.", "Signalé, non vérifié. Un personnage est confirmé quand votre propre application Guilded l'a synchronisé et que la liste de la guilde le confirme, ou quand un officier le lie. Un lien fait depuis le salon d'invitation est confirmé à la prochaine synchronisation qui montre le personnage dans la guilde.")}</p>`
+      ? `<details class="me-fold"><summary>${t("What does “reported” mean?", "Que veut dire « signalé » ?")}</summary><p>${t("Reported, not verified. A character is confirmed once your own Guilded app has synced it and the guild roster agrees, or when an officer links it. A link made from the invite channel is confirmed at the next sync that shows the character in the guild.", "Signalé, non vérifié. Un personnage est confirmé quand votre propre application Guilded l'a synchronisé et que la liste de la guilde le confirme, ou quand un officier le lie. Un lien fait depuis le salon d'invitation est confirmé à la prochaine synchronisation qui montre le personnage dans la guilde.")}</p></details>`
       : "";
     const noCompanion = table ? "" : `<p class="muted">${t("No companion? You still appear on the leaderboards: your dungeon runs and duels reach the site through other players’ companions. Search your character name on the leaderboards page. The companion adds instant sync and links your characters to this account.", "Pas de compagnon ? Vous apparaissez quand même aux classements : vos donjons et vos duels arrivent sur le site par le compagnon d’autres joueurs. Cherchez le nom de votre personnage sur la page des classements. Le compagnon ajoute la synchro instantanée et liez vos personnages à ce compte.")} <a href="${link("/leaderboards/", ctx.lang)}">${t("Leaderboards", "Classements")}</a></p>`;
     const notice = meCharacterNotice(ctx.request?.query?.get("char") ?? null, t);

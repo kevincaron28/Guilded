@@ -86,8 +86,8 @@ describe("signup post melee/ranged blocks", () => {
 
   it("writes the blocks in French", () => {
     const out = text(input([row("Ana", "DPS", "MELEE", "Rogue", "Combat"), row("Bo", "DPS", "RANGED", "Mage", "Fire")], {}, "fr"));
-    expect(out).toContain("**`MÊLÉE`**");
-    expect(out).toContain("**`DISTANCE`**");
+    expect(out).toContain("**`MELEE`**");
+    expect(out).toContain("**`RANGE`**");
   });
 
   it("stays within Discord's limits for a full 40-player raid split three ways", () => {
@@ -113,7 +113,7 @@ describe("recruitment melee and ranged needs", () => {
     expect(parseRoles("tank melee")).toEqual(["TANK", "MELEE"]);
     expect(parseRoles("distance")).toEqual(["RANGED"]);
     expect(() => parseRoles("bard")).toThrow("tank, healer, dps, melee or ranged");
-    expect(roleLabel("MELEE", "fr")).toBe("DPS mêlée");
+    expect(roleLabel("MELEE", "fr")).toBe("DPS melee");
   });
 
   it("matches a melee or ranged need when a player looks for DPS", () => {

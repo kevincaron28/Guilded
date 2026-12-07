@@ -20,8 +20,8 @@ describe("community points wording", () => {
   });
 
   it("converts raw dungeon points to their community share with the weekly bound", () => {
-    expect(dungeonShare(120)).toBe(24);
-    expect(dungeonShare(100000)).toBe(100);
+    expect(dungeonShare(120)).toBe(30);
+    expect(dungeonShare(100000)).toBe(125);
     expect(dungeonShare(-30)).toBe(0);
   });
 

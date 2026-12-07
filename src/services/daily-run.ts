@@ -1,5 +1,6 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { ENGINE_VERSION, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, type HeroId, type RunLog } from "./daily-run-engine.js";
+import type { WebContext, WebRoute } from "./web-app.js";
 
 // Daily Dungeon Run on the bot (docs/plans/DAILY_DUNGEON_RUN.md section 6): today's seed, the member's stored run, streak and the
 // guild's boards (GET /api/v1/me/daily-run), and a run's log (POST). The bot never trusts a score: it replays the log with the
@@ -42,6 +43,8 @@ export interface DailyRunAnswer {
   /** Engine 3, optional: today's best finished runs of guildmates (never mine), for the phone to replay as ghosts. */
   ghosts?: DailyRunGhost[];
 }
+/** A run on the world board: the player's main character name and guild only, never a Discord name. */
+export interface DailyRunWorldRow { name: string; guild: string; score: number; won: boolean; hero: string | null; seconds: number; kills: number; me: boolean }
 export interface DailyRunGhost { name: string; hero: string; log: string; score: number }
 
 export type DailyRunSubmit =
@@ -50,6 +53,48 @@ export type DailyRunSubmit =
 
 const memberName = (member: { displayName: string; characters: { name: string }[] }) => member.characters[0]?.name ?? member.displayName;
 const NAME_SELECT = { displayName: true, characters: { where: { isMain: true }, select: { name: true }, take: 1 } } as const;
+
+const WORLD_ROWS = 20;
+/** Rows read before the hidden, unnamed and repeated players drop out. */
+const WORLD_READ = 80;
+type WorldDb = Pick<PrismaClient, "dailyDungeonRun" | "publicProfileHidden">;
+
+/**
+ * The world board of a Dungeon day (Trash Pull phase 2, docs/plans/DAILY_DUNGEON_RUN.md section 9): every guild plays the same
+ * crypt, so the best finished runs of the current engine compare across guilds. Only guilds that already show their dungeon
+ * runs publicly (/setup boards: publicDungeonRuns) and are not test servers take part; a player who hid their profile, or who
+ * has no main character to show, is left out; a player in two guilds appears once, with the better run. Names are main
+ * character names, never Discord names.
+ */
+export async function worldBoard(database: WorldDb, day: string, discordUserId: string | null = null): Promise<DailyRunWorldRow[]> {
+  if (!DAY.test(day)) return [];
+  const rows = await database.dailyDungeonRun.findMany({
+    where: { day, finished: true, engineVersion: ENGINE_VERSION, member: { isTest: false }, guild: { isTestServer: false, settings: { publicDungeonRuns: true } } },
+    orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: WORLD_READ,
+    select: { score: true, won: true, hero: true, rounds: true, rooms: true, guild: { select: { name: true } },
+      member: { select: { discordUserId: true, characters: { where: { isMain: true }, select: { name: true }, take: 1 } } } }
+  });
+  const users = [...new Set(rows.map((row) => row.member.discordUserId))];
+  const hidden = new Set(users.length ? (await database.publicProfileHidden.findMany({ where: { discordUserId: { in: users } }, select: { discordUserId: true } })).map((row) => row.discordUserId) : []);
+  const seen = new Set<string>();
+  const world: DailyRunWorldRow[] = [];
+  for (const row of rows) {
+    const user = row.member.discordUserId;
+    const name = row.member.characters[0]?.name;
+    if (!name || hidden.has(user) || seen.has(user)) continue;
+    seen.add(user);
+    world.push({ name, guild: row.guild.name, score: row.score, won: row.won, hero: row.hero, seconds: row.rounds, kills: row.rooms, me: user === discordUserId });
+    if (world.length >= WORLD_ROWS) break;
+  }
+  return world;
+}
+
+/** The world board for anyone, signed in or not (GET /api/v1/daily-run/world): today's crypt and its best runs. */
+export async function publicDailyWorld(database: WorldDb, now = new Date()) {
+  const day = dayKey(now);
+  return { enabled: dailyRunEnabled(), day, seed: dailySeed(day), engineVersion: ENGINE_VERSION, nextDayAt: new Date(nextDayAt(day)).toISOString(),
+    world: dailyRunEnabled() ? await worldBoard(database, day) : [] };
+}
 
 async function memberOf(database: Db, discordUserId: string, guildDiscordId: unknown, allows: (id: string) => boolean) {
   if (typeof guildDiscordId !== "string" || !GUILD_ID.test(guildDiscordId) || !allows(guildDiscordId)) return null;
@@ -220,4 +265,21 @@ export async function dailyRunWeekWinner(database: Pick<PrismaClient, "dailyDung
   }
   const top = [...totals.values()].sort((a, b) => b.total - a.total || b.runs - a.runs || a.last - b.last)[0];
   return top ? { name: top.name, total: top.total, runs: top.runs } : null;
+}
+
+/**
+ * GET /leaderboards/daily-run.json: today's crypt and its world board, for Trash Pull and Guilded's Play tab, signed in or not.
+ * Read at most once a minute per bot (the answer is the same for everyone).
+ */
+export function createDailyWorldWeb(database: WorldDb): { route: WebRoute } {
+  let cached: { at: number; day: string; text: string } | null = null;
+  const route: WebRoute = async (ctx: WebContext) => {
+    if (ctx.request.path !== "/leaderboards/daily-run.json" || !["GET", "HEAD"].includes(ctx.request.method)) return null;
+    const now = ctx.now.getTime();
+    const day = dayKey(ctx.now);
+    if (!cached || cached.day !== day || now - cached.at >= 60_000) cached = { at: now, day, text: JSON.stringify(await publicDailyWorld(database, ctx.now)) };
+    return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" },
+      body: ctx.request.method === "HEAD" ? "" : cached.text };
+  };
+  return { route };
 }

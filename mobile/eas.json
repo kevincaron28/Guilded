@@ -38,6 +38,18 @@
     },
     "store": {
       "extends": "production"
+    },
+    "game": {
+      "distribution": "store",
+      "channel": "game",
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "game"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   }
 }

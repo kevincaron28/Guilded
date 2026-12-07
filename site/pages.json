@@ -33,6 +33,17 @@
     "draft": false
   },
   {
+    "source": "trash-pull-privacy.md",
+    "sourceFr": "trash-pull-privacy.fr.md",
+    "path": "trash-pull-privacy/",
+    "title": "Trash Pull privacy",
+    "titleFr": "Confidentialité de Trash Pull",
+    "description": "What Trash Pull: Raid Time Killer keeps and sends: no account, no ads, no analytics; the daily run only when you link a Guilded guild.",
+    "descriptionFr": "Ce que Trash Pull: Raid Time Killer garde et envoie : aucun compte, ni publicité ni statistiques ; la partie du jour seulement si vous liez une guilde Guilded.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "download.md",
     "sourceFr": "download.fr.md",
     "path": "download/",

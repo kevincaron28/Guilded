@@ -209,3 +209,77 @@ describe("Daily Dungeon Run service", () => {
     expect(readFileSync("src/services/data-deletion.ts", "utf8")).toContain("tx.dailyDungeonRun.deleteMany");
   });
 });
+
+describe("Daily Dungeon Run world board (Trash Pull phase 2)", () => {
+  type WorldRow = { score: number; won: boolean; hero: string | null; rounds: number; rooms: number; finishedAt: Date; day: string; finished: boolean; engineVersion: number;
+    guild: { name: string; isTestServer: boolean; public: boolean }; member: { discordUserId: string; isTest: boolean; main: string | null } };
+  const row = (user: string, score: number, extra: Partial<WorldRow> = {}): WorldRow => ({
+    score, won: false, hero: "rogue", rounds: 200, rooms: 100, finishedAt: NOW, day: DAY, finished: true, engineVersion: ENGINE_VERSION,
+    guild: { name: "Quebec Gold", isTestServer: false, public: true }, member: { discordUserId: user, isTest: false, main: `Char${user}` }, ...extra
+  });
+  function worldDb(rows: WorldRow[], hidden: string[] = []) {
+    const seen: unknown[] = [];
+    return {
+      seen,
+      dailyDungeonRun: {
+        findMany: async (query: { where: { day: string; finished: boolean; engineVersion: number; member: { isTest: boolean }; guild: { isTestServer: boolean; settings: { publicDungeonRuns: boolean } } }; take: number }) => {
+          seen.push(query);
+          const w = query.where;
+          return rows.filter((r) => r.day === w.day && r.finished === w.finished && r.engineVersion === w.engineVersion && r.member.isTest === w.member.isTest
+            && r.guild.isTestServer === w.guild.isTestServer && r.guild.public === w.guild.settings.publicDungeonRuns)
+            .sort((a, b) => b.score - a.score).slice(0, query.take)
+            .map((r) => ({ ...r, guild: { name: r.guild.name }, member: { discordUserId: r.member.discordUserId, characters: r.member.main ? [{ name: r.member.main }] : [] } }));
+        }
+      },
+      publicProfileHidden: { findMany: async ({ where }: { where: { discordUserId: { in: string[] } } }) => where.discordUserId.in.filter((id) => hidden.includes(id)).map((discordUserId) => ({ discordUserId })) }
+    };
+  }
+
+  it("ranks today's runs across guilds by main character and guild, best first", async () => {
+    const { worldBoard } = await import("../src/services/daily-run.js");
+    const db = worldDb([row("a", 900), row("b", 1500, { guild: { name: "Other Guild", isTestServer: false, public: true }, won: true }), row("c", 1200)]);
+    const world = await worldBoard(db as never, DAY, "c");
+    expect(world.map((entry) => [entry.name, entry.guild, entry.score, entry.me])).toEqual([
+      ["Charb", "Other Guild", 1500, false], ["Charc", "Quebec Gold", 1200, true], ["Chara", "Quebec Gold", 900, false]
+    ]);
+    expect(world[0]).toMatchObject({ won: true, hero: "rogue", seconds: 200, kills: 100 });
+  });
+
+  it("leaves out private guilds, test servers and members, hidden profiles, players without a main and other days or engines", async () => {
+    const { worldBoard } = await import("../src/services/daily-run.js");
+    const db = worldDb([
+      row("private", 5000, { guild: { name: "Private", isTestServer: false, public: false } }),
+      row("test", 4900, { guild: { name: "Test", isTestServer: true, public: true } }),
+      row("testMember", 4800, { member: { discordUserId: "testMember", isTest: true, main: "Bot" } }),
+      row("hidden", 4700), row("nomain", 4600, { member: { discordUserId: "nomain", isTest: false, main: null } }),
+      row("old", 4500, { engineVersion: ENGINE_VERSION - 1 }), row("yesterday", 4400, { day: "2026-12-06" }),
+      row("open", 4300, { finished: false }), row("ok", 100)
+    ], ["hidden"]);
+    expect((await worldBoard(db as never, DAY)).map((entry) => entry.name)).toEqual(["Charok"]);
+  });
+
+  it("shows a player in two guilds once, with the better run, and at most 20 rows", async () => {
+    const { worldBoard } = await import("../src/services/daily-run.js");
+    const many = Array.from({ length: 30 }, (_, i) => row(`p${i}`, 1000 - i));
+    const db = worldDb([row("p0", 2000, { guild: { name: "Second", isTestServer: false, public: true } }), ...many]);
+    const world = await worldBoard(db as never, DAY);
+    expect(world).toHaveLength(20);
+    expect(world.filter((entry) => entry.name === "Charp0")).toEqual([expect.objectContaining({ guild: "Second", score: 2000 })]);
+  });
+
+  it("answers the public JSON with today's crypt, once a minute at most", async () => {
+    const { createDailyWorldWeb } = await import("../src/services/daily-run.js");
+    const db = worldDb([row("a", 900)]);
+    const { route } = createDailyWorldWeb(db as never);
+    const ctx = (path: string, now = NOW) => ({ request: { path, method: "GET", query: new URLSearchParams() }, now }) as never;
+    expect(await route(ctx("/leaderboards/raids.json"), {} as never)).toBeNull();
+    const first = await route(ctx("/leaderboards/daily-run.json"), {} as never) as { status: number; headers: Record<string, string>; body: string };
+    expect(first.status).toBe(200);
+    expect(first.headers["access-control-allow-origin"]).toBe("*");
+    expect(JSON.parse(first.body)).toMatchObject({ enabled: true, day: DAY, seed: dailySeed(DAY), engineVersion: ENGINE_VERSION, world: [{ name: "Chara", score: 900 }] });
+    await route(ctx("/leaderboards/daily-run.json", new Date(NOW.getTime() + 30_000)), {} as never);
+    expect(db.seen).toHaveLength(1);
+    await route(ctx("/leaderboards/daily-run.json", new Date(NOW.getTime() + 61_000)), {} as never);
+    expect(db.seen).toHaveLength(2);
+  });
+});

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -59,5 +59,36 @@ describe("standalone game variant", () => {
 
   it("keeps the phone's engine copy in step with the bot's", () => {
     expect(execFileSync("node", ["scripts/sync-daily-run-engine.mjs", "--check"], { encoding: "utf8" })).toMatch(/up to date/);
+  });
+
+  it("ships its own art and versions, with no ads SDK and no push permission", () => {
+    process.env["APP_VARIANT"] = "game";
+    const config = appConfig({ config: expo }) as Config & { icon: string; version: string; plugins: unknown[] };
+    const plugins = config.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
+    expect(plugins).not.toContain("react-native-google-mobile-ads");
+    expect(config.icon).toBe("./assets/game/icon.png");
+    expect(config.android["versionCode"]).toBe(1);
+    expect(config.android["permissions"]).toEqual([]);
+    expect(config.android["blockedPermissions"]).toContain("android.permission.POST_NOTIFICATIONS");
+    expect(config.extra["ads"]).toEqual({ android: false });
+    for (const file of ["icon.png", "adaptive-icon.png", "adaptive-background.png", "adaptive-monochrome.png", "splash.png", "logo-en.png", "logo-fr.png"]) {
+      expect(existsSync(`mobile/assets/game/${file}`)).toBe(true);
+    }
+  });
+
+  it("unlinks the ads library only in the game build", () => {
+    const rn = require("../mobile/react-native.config.js") as unknown;
+    expect(rn).toEqual({ dependencies: {} });
+    expect(readFileSync("mobile/react-native.config.js", "utf8")).toMatch(/APP_VARIANT === 'game'[\s\S]*react-native-google-mobile-ads[\s\S]*android: null/);
+  });
+
+  it("builds from its own EAS profile and workflow, never on Guilded's project", () => {
+    const eas = JSON.parse(readFileSync("mobile/eas.json", "utf8")) as { build: Record<string, { env?: Record<string, string> }> };
+    expect(eas.build["game"]?.env?.["APP_VARIANT"]).toBe("game");
+    const workflow = readFileSync(".github/workflows/game-store-build.yml", "utf8");
+    expect(workflow).toContain("--profile game");
+    expect(workflow).toContain("returned Guilded's own project");
+    expect(workflow).toContain('"$package" != "top.kcaron.trashpull"');
+    expect(workflow).not.toMatch(/r0adkll|fastlane|upload-google-play|eas submit/i);
   });
 });

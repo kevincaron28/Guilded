@@ -1,0 +1,14 @@
+<h1>Confidentialité de Trash Pull</h1>
+<p><strong>Trash Pull: Raid Time Killer</strong> est un jeu Android gratuit de Kevin Caron, l’auteur de Guilded. Cette page dit ce que le jeu garde et envoie. En bref : aucun compte n’est nécessaire, il n’y a ni publicité ni statistiques d’utilisation, et rien sur vous ne quitte le téléphone, sauf si vous liez une guilde Guilded ou appuyez sur « Envoyer le rapport d'erreur ».</p>
+<h2>Seulement sur votre téléphone</h2>
+<p>Les parties d’entraînement et votre meilleur score d’entraînement, la classe choisie, le réglage du son et la langue restent sur votre téléphone. Désinstaller le jeu les supprime.</p>
+<h2>Le classement mondial</h2>
+<p>L’écran d’accueil et la page Classement mondial téléchargent le classement public du jour depuis guildedwow.com : les noms, noms de guilde, classes et scores des meilleures parties comptées du jour, des guildes qui montrent leurs parties en public (les profils Guilded cachés n’y sont pas). Le lire n’envoie rien sur vous ; comme pour toute requête web, le serveur voit votre adresse IP, qui n’est conservée avec rien d’autre.</p>
+<h2>Si vous liez une guilde Guilded</h2>
+<p>Lier une guilde est facultatif (Réglages, puis « Lier ma guilde »). La connexion est la même que celle de l’appli Guilded, par le Discord de votre guilde. Une fois liée, la partie du jour est comptée : le jeu envoie au bot votre classe et le journal de la partie (la direction du joystick et les cartes choisies ; aucune donnée de position ou d’appareil) toutes les 30 secondes et à la fin, pour que le bot la rejoue et la compte. Votre nom (celui de votre personnage principal), votre score, votre temps et vos victimes apparaissent alors au classement de votre guilde, au classement mondial si votre guilde montre ses parties en public, et les trois meilleures parties du jour sont rejouées en « fantômes » pour vos compagnons de guilde. C’est le Donjon du jour décrit dans l’<a href="/docs/PRIVACY.html?lang=fr">avis de confidentialité de Guilded</a>, qui dit combien de temps il est gardé. Pour le retirer, déconnectez-vous dans Réglages et utilisez <a href="/delete-my-data/">Supprimer mes données</a>.</p>
+<h2>Rapports d’erreur</h2>
+<p>Si le jeu rencontre une erreur, son écran d’erreur propose « Envoyer le rapport d'erreur ». Rien n’est envoyé sans que vous appuyiez. Le rapport contient le texte de l’erreur, une courte pile d’appels, la version du jeu, la plateforme et l’écran, sans compte, nom ni donnée de guilde.</p>
+<h2>Enfants</h2>
+<p>Le jeu ne s’adresse pas aux enfants de moins de 13 ans. Il n’affiche aucune publicité et ne recueille rien pour la publicité.</p>
+<h2>Contact</h2>
+<p>Questions ou demandes : demandez une conversation privée dans la <a href="https://discord.gg/YjzFwtP64V">communauté de soutien Guilded</a>. Mis à jour le 7 décembre 2026.</p>

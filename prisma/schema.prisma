@@ -4908,3 +4908,44 @@ model MarketLedger {
   uploadedAt    DateTime?
   createdAt     DateTime  @default(now())
 }
+
+// Go-live announcements (7 December 2026, owner): one Discord server's streams channel. Keyed by the Discord server id,
+// not by in-game guild, because streams belong to the server's members whatever their guild.
+model StreamAnnounceConfig {
+  discordId      String   @id
+  // Where "X is live" posts go; null turns announcements off (the members' streams stay saved).
+  channelId      String?
+  // The pinned "Add my stream" message the bot keeps in that channel.
+  panelMessageId String?
+  // Only streams whose game is World of Warcraft (Twitch and Kick report the game; YouTube does not, so it always passes).
+  wowOnly        Boolean  @default(false)
+  // A role pinged with each announcement (members pick it themselves); null pings nobody.
+  pingRoleId     String?
+  lang           String   @default("en")
+  updatedAt      DateTime @updatedAt
+}
+
+// A member's stream on one server. Removed when they leave the server (GuildMemberRemove, or the next check when the
+// bot missed it) and by /delete-my-data.
+model StreamAccount {
+  id            String    @id @default(cuid())
+  discordId     String
+  userId        String
+  // "twitch", "kick" or "youtube".
+  platform      String
+  // Lowercase login (Twitch, Kick) or the YouTube channel id (UC...).
+  login         String
+  displayName   String
+  addedBy       String
+  createdAt     DateTime  @default(now())
+  // The stream being announced now (platform stream or video id), its message and when it went live.
+  liveId        String?
+  liveSince     DateTime?
+  messageId     String?
+  // The last time it was seen live: a stream that comes back within 15 minutes is the same stream (no second post).
+  lastLiveAt    DateTime?
+
+  @@unique([discordId, platform, login])
+  @@index([platform, login])
+  @@index([userId])
+}

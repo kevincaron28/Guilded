@@ -15,6 +15,7 @@ import { publicRaidMatches, type PublicRaid } from "./public-raids.js";
 import { notFoundBody } from "./leaderboard-hub.js";
 import { normalizeSections, renderGroups, renderSpec, type MeSectionInput } from "./me-layout.js";
 import { appendSetCookie, noAdsCookie, noAdsUntil, type SupporterStore } from "./supporters.js";
+import type { LinkedSignIns } from "./linked-signins.js";
 
 // The bot-served half of guilded.kcaron.top (7.0): Discord sign-in, /recruitment/ and /me/.
 // Requests arrive through the Cloudflare Worker (worker/index.mjs), which forwards cookies and
@@ -53,11 +54,13 @@ export interface WebAppDeps {
   meSections?: MeSectionInput[];
   /** Supporters see no ads (services/supporters.ts): their signed-in page views get the no-ads cookie. */
   supporters?: Pick<SupporterStore, "get">;
+  /** Battle.net and email sign-in to the same account (services/linked-signins.ts). Without it Discord is the only way in. */
+  linkedSignIns?: LinkedSignIns;
 }
 
 // news/headlines.json is the phone app's News tab (news-feed.ts). It was missing here, so that route never ran and the tab always
 // got a 404 (22 Nov 2026).
-const PATHS = /^\/(?:auth\/(?:login|callback|logout|linked-roles(?:\/callback)?|google-sheet(?:\/callback)?)|recruitment(?:\/.*)?|me(?:\/.*)?|players(?:\/.*)?|leaderboards(?:\/.*)?|news\/headlines\.json)$/;
+const PATHS = /^\/(?:auth\/(?:login|callback|logout|linked-roles(?:\/callback)?|google-sheet(?:\/callback)?|battlenet(?:\/callback)?|email(?:\/verify)?)|recruitment(?:\/.*)?|me(?:\/.*)?|players(?:\/.*)?|leaderboards(?:\/.*)?|news\/headlines\.json)$/;
 export const isWebPath = (path: string) => path.length <= 200 && PATHS.test(path);
 const ID = /^[a-z0-9]{20,40}$/;
 const MAX_FORM = 16_000;
@@ -87,7 +90,7 @@ export function createWebApp(deps: WebAppDeps) {
 
   function kitFor(context: WebContext): WebKit {
     const page: WebKit["page"] = (status, title, body, extra = {}) => ({
-      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
+      status, body: layout({ lang: context.lang, title, path: context.request.path, body, account: context.account, csrf: context.csrf, signInOn: Boolean(deps.auth), ...(deps.linkedSignIns?.enabled ? { signInAny: true } : {}), ...(extra.description ? { description: extra.description } : {}), ...(extra.noindex ? { noindex: true } : {}), ...(extra.documentTitle ? { documentTitle: extra.documentTitle } : {}), ...(extra.jsonLd ? { jsonLd: extra.jsonLd } : {}), ...(extra.languageParams ? { languageParams: extra.languageParams } : {}), ...(extra.shareImage ? { shareImage: new URL(extra.shareImage, deps.auth?.siteUrl ?? "https://guilded.kcaron.top").href } : {}) }),
       headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8", ...(extra.cookies ? { "set-cookie": extra.cookies } : {}) }
     });
     return {
@@ -95,8 +98,9 @@ export function createWebApp(deps: WebAppDeps) {
       redirect: (location, cookies) => ({ status: context.request.method === "POST" ? 303 : 302, body: "", headers: { ...SECURITY_HEADERS, location, ...(cookies ? { "set-cookie": cookies } : {}) } }),
       signInPrompt: () => {
         const t = context.t;
+        const linked = deps.linkedSignIns?.enabled;
         const body = deps.auth
-          ? `<h1>${t("Sign in first", "Connectez-vous d'abord")}</h1><p>${t("This page needs your Discord account. Guilded only reads your Discord name and ID.", "Cette page demande votre compte Discord. Guilded ne lit que votre nom et votre identifiant Discord.")}</p><p><a class="button" href="${link("/auth/login", context.lang, { return: link(context.request.path, context.lang) })}">${t("Sign in with Discord", "Connexion avec Discord")}</a></p>`
+          ? `<h1>${t("Sign in first", "Connectez-vous d'abord")}</h1><p>${linked ? t("This page needs your Guilded account. Sign in with Discord, Battle.net or an email link.", "Cette page demande votre compte Guilded. Connectez-vous avec Discord, Battle.net ou un lien par courriel.") : t("This page needs your Discord account. Guilded only reads your Discord name and ID.", "Cette page demande votre compte Discord. Guilded ne lit que votre nom et votre identifiant Discord.")}</p><p><a class="button" href="${link("/auth/login", context.lang, { return: link(context.request.path, context.lang) })}">${linked ? t("Sign in", "Connexion") : t("Sign in with Discord", "Connexion avec Discord")}</a></p>`
           : `<h1>${t("Sign-in is off", "Connexion désactivée")}</h1><p>${t("Signing in with Discord is not set up on this server yet.", "La connexion avec Discord n'est pas encore configurée sur ce serveur.")}</p>`;
         return page(deps.auth ? 401 : 503, t("Sign in", "Connexion"), body, { noindex: true });
       }
@@ -131,7 +135,8 @@ export function createWebApp(deps: WebAppDeps) {
     if (!isWebPath(request.path)) return null;
     const ctx = await context(request);
     const answer = await answerInEdition(ctx);
-    if (request.path === "/auth/callback") return answer; // the callback sets it itself, for the account it just signed in
+    // The callbacks set it themselves, for the account they just signed in.
+    if (request.path === "/auth/callback" || request.path === "/auth/battlenet/callback" || request.path === "/auth/email/verify") return answer;
     const cookie = await noAdsFor(ctx, ctx.account?.discordUserId ?? null, request.path === "/auth/logout" && request.method === "POST");
     return cookie ? { ...answer, headers: appendSetCookie(answer.headers, cookie) } : answer;
   }
@@ -141,7 +146,7 @@ export function createWebApp(deps: WebAppDeps) {
     const kit = kitFor(ctx);
     const { t } = ctx;
     if (!["GET", "HEAD", "POST"].includes(request.method)) return { status: 405, headers: { ...SECURITY_HEADERS, allow: "GET, HEAD, POST" }, body: "" };
-    if (request.method === "POST" && !postAllowed(ctx)) {
+    if (request.method === "POST" && !postAllowed(ctx) && !deps.linkedSignIns?.publicPost(ctx)) {
       return kit.page(ctx.account ? 403 : deps.auth ? 401 : 503, t("Not sent", "Non envoyé"), `<h1>${t("This form could not be sent", "Ce formulaire n'a pas pu être envoyé")}</h1><p>${ctx.account ? t("It came from another page or expired. Go back, reload the page and try again.", "Il venait d'une autre page ou a expiré. Revenez en arrière, rechargez la page et réessayez.") : t("Sign in with Discord first.", "Connectez-vous d'abord avec Discord.")}</p>`, { noindex: true });
     }
     const path = request.path;
@@ -150,6 +155,11 @@ export function createWebApp(deps: WebAppDeps) {
     // --- Sign-in -------------------------------------------------------------------------------
     if (path === "/auth/login") {
       if (!deps.auth) return kit.signInPrompt();
+      // With Battle.net or email on, /auth/login is the chooser (it remembers the last method); ?with=discord goes to Discord.
+      if (deps.linkedSignIns?.enabled && request.query.get("with") !== "discord" && request.query.get("switch") !== "1") {
+        const chooser = deps.linkedSignIns.chooser(ctx, kit, safeReturnPath(request.query.get("return")));
+        if (chooser) return chooser;
+      }
       const state = newToken();
       return kit.redirect(authorizeUrl(deps.auth, state, request.query.get("switch") === "1"), [stateCookie(deps.auth, state, safeReturnPath(request.query.get("return")), ctx.now)]);
     }
@@ -171,7 +181,8 @@ export function createWebApp(deps: WebAppDeps) {
       const token = newToken();
       await deps.store.createSession(account.id, hashToken(token), new Date(ctx.now.getTime() + SESSION_DAYS * 86_400_000));
       const noAds = await noAdsFor(ctx, identity.id, false);
-      return kit.redirect(saved.returnPath, [clearCookie(STATE_COOKIE), serializeCookie(SESSION_COOKIE, sign(deps.auth.sessionSecret, token), SESSION_DAYS * 86_400), ...(noAds ? [noAds] : [])]);
+      const linked = deps.linkedSignIns?.enabled ? await deps.linkedSignIns.afterDiscordSignIn(ctx, account.id) : [];
+      return kit.redirect(saved.returnPath, [clearCookie(STATE_COOKIE), serializeCookie(SESSION_COOKIE, sign(deps.auth.sessionSecret, token), SESSION_DAYS * 86_400), ...(noAds ? [noAds] : []), ...linked]);
     }
     if (path === "/auth/logout") {
       if (request.method !== "POST") return kit.redirect(link("/recruitment/", ctx.lang));

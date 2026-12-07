@@ -15,6 +15,9 @@ describe("Delete my data: companion credential flow", () => {
     for (const name of ["webAccount", "communityBadgeSharing", "publicProfileHidden", "bankDonationHidden", "supporter", "goldCandleAlert", "marketLedger", "battlegroundReport", "battlegroundConsent", "memberAchievement", "dailyDungeonRun", "tcgAccount", "doNotInvite", "tcgCard", "tcgLog", "memberMilestone", "recurringRecap", "groupAlert", "webAvailability", "poeLevelReached", "poeMapVisit", "guildMapSighting", "guildHelpCall", "reserveRequest", "worldPvpWeek", "worldPvpEvent", "characterPairing", "characterVerifyCode", "characterVerifyClaim", "mobileDelivery", "mobileDevice", "companionCredential", "character"]) tx[name] = { deleteMany: vi.fn(async () => ({ count: 1 })) };
     tx["character"] = { ...(tx["character"] as object), findMany: vi.fn(async () => []) };
     tx["supporterCode"] = { updateMany: vi.fn(async () => ({ count: 0 })) };
+    tx["webAccount"] = { ...(tx["webAccount"] as object), findMany: vi.fn(async () => []) };
+    tx["webEmailLogin"] = { findMany: vi.fn(async () => []) };
+    tx["webEmailToken"] = { deleteMany: vi.fn(async () => ({ count: 0 })) };
     const client = {
       member: { findMany: vi.fn(async () => [{ id: "m1" }]) }, character: { findMany: vi.fn(async () => []) },
       companionCredential: { findFirst: vi.fn(async () => found === "guild" ? { member: { discordUserId: "111111111111111111" } } : null) },

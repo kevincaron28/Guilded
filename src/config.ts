@@ -47,6 +47,11 @@ const environmentSchema = z.object({
   DISCORD_OAUTH_CLIENT_SECRET: blankAsUndefined(z.string().min(1).optional()),
   BATTLENET_CLIENT_ID: blankAsUndefined(z.string().min(1).optional()),
   BATTLENET_CLIENT_SECRET: blankAsUndefined(z.string().min(1).optional()),
+  // Linked sign-ins (docs/LINKED_SIGN_INS.md). "on" adds "Sign in with Battle.net" (register <site>/auth/battlenet/callback on the
+  // Blizzard client first). RESEND_API_KEY + SIGNIN_EMAIL_FROM ("Guilded <signin@your-domain>") add email sign-in links. Unset: off.
+  BATTLENET_SIGNIN: blankAsUndefined(z.enum(["on", "off"]).optional()),
+  RESEND_API_KEY: blankAsUndefined(z.string().min(8).optional()),
+  SIGNIN_EMAIL_FROM: blankAsUndefined(z.string().min(3).max(200).optional()),
   PUBLIC_SITE_URL: blankAsUndefined(z.string().url().refine((value) => new URL(value).protocol === "https:", "Use the public https:// website address.").optional()),
   WEB_SESSION_SECRET: blankAsUndefined(z.string().min(32).optional()),
   // Supporter gift codes are stored as an HMAC with this secret (falls back to WEB_SESSION_SECRET). Changing it voids unused codes.

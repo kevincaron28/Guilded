@@ -602,7 +602,7 @@ async function route(request, env, ctx) {
     // dungeon leaderboards. Rendered by the bot; the session cookie is for this host only.
     // Inside an edition's section only the public data pages exist (checked above).
     const web = !creator && url.pathname.length <= 200
-      && /^\/(?:auth\/(?:login|callback|logout|linked-roles(?:\/callback)?|google-sheet(?:\/callback)?)|recruitment(?:\/[A-Za-z0-9._~/-]*)?|me(?:\/[A-Za-z0-9._~/-]*)?|players(?:\/[A-Za-z0-9._~/-]*)?|leaderboards(?:\/[A-Za-z0-9._~%/-]*)?)$/.test(pagePath);
+      && /^\/(?:auth\/(?:login|callback|logout|linked-roles(?:\/callback)?|google-sheet(?:\/callback)?|battlenet(?:\/callback)?|email(?:\/verify)?)|recruitment(?:\/[A-Za-z0-9._~/-]*)?|me(?:\/[A-Za-z0-9._~/-]*)?|players(?:\/[A-Za-z0-9._~/-]*)?|leaderboards(?:\/[A-Za-z0-9._~%/-]*)?)$/.test(pagePath);
     // The phone app's News tab (GET /news/headlines.json): public headlines and links, read-only, no cookies.
     const newsFeed = !creator && url.pathname === "/news/headlines.json";
     if (!api && !health && !guildPage && !web && !newsFeed) {
@@ -715,6 +715,10 @@ async function route(request, env, ctx) {
         }
         // Raid sheet creation (/core sheet action:create): only its start page may send the browser to Google's consent screen.
         if (web && redirect && redirect.origin === "https://accounts.google.com" && redirect.pathname === "/o/oauth2/v2/auth" && url.pathname === "/auth/google-sheet") {
+          return new Response(null, { status: upstream.status, headers: withCookies({ location: redirect.href, "cache-control": "no-store" }, upstream) });
+        }
+        // Linked sign-ins (docs/LINKED_SIGN_INS.md): only /auth/battlenet may send the browser to Battle.net's sign-in.
+        if (web && redirect && redirect.origin === "https://oauth.battle.net" && redirect.pathname === "/authorize" && url.pathname === "/auth/battlenet") {
           return new Response(null, { status: upstream.status, headers: withCookies({ location: redirect.href, "cache-control": "no-store" }, upstream) });
         }
         if (web && request.method === "POST" && url.pathname === "/me/battlenet/start"

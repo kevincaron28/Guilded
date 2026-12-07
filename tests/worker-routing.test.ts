@@ -328,6 +328,16 @@ describe("signed-in website pages (7.0)", () => {
     expect((await worker.fetch(new Request(site + "/auth/login"), env)).status).toBe(502);
   });
 
+  it("lets /auth/battlenet (linked sign-ins) send the browser to Battle.net's sign-in, and no other sign-in path", async () => {
+    const bnet = "https://oauth.battle.net/authorize?client_id=1&scope=openid+wow.profile&state=s";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 302, headers: { location: bnet } })));
+    const start = await worker.fetch(new Request(site + "/auth/battlenet?return=/me/"), env);
+    expect(start.status).toBe(302);
+    expect(start.headers.get("location")).toBe(bnet);
+    expect((await worker.fetch(new Request(site + "/auth/battlenet/callback?state=s&code=c"), env)).status).toBe(502);
+    expect((await worker.fetch(new Request(site + "/auth/email/verify?token=x"), env)).status).toBe(502);
+  });
+
   it("permits only the Battle.net start POST to redirect to Blizzard authorization", async () => {
     let destination = "https://oauth.battle.net/authorize?client_id=1&state=random";
     const upstream = vi.fn(async () => new Response(null, { status: 303, headers: { location: destination } }));

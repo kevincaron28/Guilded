@@ -2856,6 +2856,8 @@ model BattleNetCharacter {
 
 model WebAccount {
   battleNet BattleNetIdentity?
+  /// Extra sign-in methods (docs/LINKED_SIGN_INS.md): verified emails that sign in to this account with a one-time link.
+  emailLogins WebEmailLogin[]
   publicProfile Boolean @default(true)
   characters    WebCharacter[]
   id            String   @id @default(cuid())
@@ -2883,6 +2885,37 @@ model WebCharacter {
   account   WebAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@unique([accountId, gameEdition, name, realm])
+}
+
+// A verified email that signs in to one website account with a one-time link (docs/LINKED_SIGN_INS.md).
+// The address is stored lower-case; one address belongs to one account.
+model WebEmailLogin {
+  id         String     @id @default(cuid())
+  accountId  String
+  email      String     @unique
+  createdAt  DateTime   @default(now())
+  lastUsedAt DateTime?
+  account    WebAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+}
+
+// A one-time email link (sign in, or add the address to a signed-in account). Only its SHA-256 is stored;
+// it lasts 20 minutes and works once.
+model WebEmailToken {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  email      String
+  /// "signin" or "link".
+  purpose    String
+  /// The signed-in account that asked to add this address ("link" only).
+  accountId  String?
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
 }
 
 // One signed-in browser. The cookie holds a random token; only its SHA-256 is stored here.

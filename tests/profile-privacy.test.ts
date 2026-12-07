@@ -315,7 +315,7 @@ describe("hide my profile: the other readers and the rest of the account", () =>
 
   it("Delete my data also removes the hide choice", async () => {
     const deleted: string[] = [];
-    const del = (name: string) => ({ deleteMany: async () => { deleted.push(name); return { count: 0 }; }, updateMany: async () => ({ count: 0 }) });
+    const del = (name: string) => ({ deleteMany: async () => { deleted.push(name); return { count: 0 }; }, updateMany: async () => ({ count: 0 }), findMany: async () => [] });
     const tx = new Proxy({ member: { findMany: async () => [], update: async () => ({}) } } as Record<string, unknown>, { get: (target, prop: string) => prop in target ? target[prop] : del(prop) });
     const top = { member: { findMany: async () => [] }, character: { findMany: async () => [] }, publicRunPlayer: { findMany: async () => [] }, publicRun: { findUnique: async () => null, update: async () => ({}) },
       publicRunUpload: { findMany: async () => [], update: async () => ({}) }, publicDuel: { findMany: async () => [], update: async () => ({}) }, publicDuelReport: { findMany: async () => [], update: async () => ({}) }, $executeRaw: async () => 0,

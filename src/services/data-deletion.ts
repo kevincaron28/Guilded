@@ -143,6 +143,10 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
   return database.$transaction(async tx => {
     const members = await tx.member.findMany({ where: { discordUserId }, select: { id: true } });
     const memberIds = members.map(row => row.id);
+    // Email sign-in links (linked sign-ins) are not tied to the account row: remove the ones for this person's account and addresses.
+    const accountIds = (await tx.webAccount.findMany({ where: { discordUserId }, select: { id: true } })).map(row => row.id);
+    const emails = (await tx.webEmailLogin.findMany({ where: { accountId: { in: accountIds } }, select: { email: true } })).map(row => row.email);
+    await tx.webEmailToken.deleteMany({ where: { OR: [{ accountId: { in: accountIds } }, { email: { in: emails } }] } });
     const account = await tx.webAccount.deleteMany({ where: { discordUserId } });
     await tx.communityBadgeSharing.deleteMany({ where: { userId: discordUserId } });
     await tx.publicProfileHidden.deleteMany({ where: { discordUserId } }); // the choice goes with the data (nothing of this person is left to hide)

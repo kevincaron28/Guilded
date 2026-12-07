@@ -6,6 +6,7 @@ import type { Mode } from "./session";
 const RUN = "guilded.play.run";
 const BEST = "guilded.play.best";
 const SOUND = "guilded.play.sound";
+const METER = "guilded.play.meter";
 
 export interface SavedRun { mode: Mode; guild: string | null; day: string | null; seed: number; hero: string; log: string; savedAt: number }
 
@@ -41,4 +42,12 @@ export async function readSoundOn(): Promise<boolean> {
 }
 export async function writeSoundOn(on: boolean): Promise<void> {
   try { await AsyncStorage.setItem(SOUND, on ? "on" : "off"); } catch { /* not kept */ }
+}
+
+/** The frame meter (pause menu), off unless turned on. */
+export async function readMeterOn(): Promise<boolean> {
+  try { return (await AsyncStorage.getItem(METER)) === "on"; } catch { return false; }
+}
+export async function writeMeterOn(on: boolean): Promise<void> {
+  try { await AsyncStorage.setItem(METER, on ? "on" : "off"); } catch { /* not kept */ }
 }

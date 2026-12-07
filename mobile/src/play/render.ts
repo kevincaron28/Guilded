@@ -2,7 +2,7 @@
 // texture atlas, the effects, the particles, the torch light and the screen-space bars. Called on the JS thread each frame to
 // record a picture that the Canvas shows (docs/plans/DAILY_DUNGEON_RUN.md, section 7b).
 import {
-  BlendMode, BlurStyle, FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, TileMode,
+  BlendMode, FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, TileMode,
   type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRSXform, type SkRect, type SkShader
 } from "@shopify/react-native-skia";
 import { ATLAS, PX } from "./atlas";
@@ -45,7 +45,7 @@ function make() {
     add: paint((p) => p.setBlendMode(BlendMode.Plus)),
     fill: paint(),
     stroke: paint((p) => { p.setStyle(PaintStyle.Stroke); p.setStrokeCap(StrokeCap.Round); }),
-    glowStroke: paint((p) => { p.setStyle(PaintStyle.Stroke); p.setStrokeCap(StrokeCap.Round); p.setBlendMode(BlendMode.Plus); p.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 4, true)); }),
+    glowStroke: paint((p) => { p.setStyle(PaintStyle.Stroke); p.setStrokeCap(StrokeCap.Round); p.setBlendMode(BlendMode.Plus); }),
     erase: paint((p) => p.setBlendMode(BlendMode.DstOut)),
     glow: paint((p) => p.setBlendMode(BlendMode.Plus)),
     ghost: paint((p) => p.setAlphaf(0.5)),
@@ -96,6 +96,53 @@ function radial(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: numbe
   canvas.restore();
 }
 
+/**
+ * The darkness: night colour at `amount`, multiplied down by every light's soft hole (fully open at the centre, 75% open at
+ * 0.4 of its radius, closed at the edge). It used to be a saveLayer (a full-screen offscreen buffer) with one erasing gradient
+ * per light, drawn twice a frame: the heaviest thing a frame asked of a phone's GPU.
+ */
+const MAX_LIGHTS = 16;
+const DARK_SKSL = `
+uniform float4 night;
+uniform float3 lights[${MAX_LIGHTS}];
+half4 main(float2 p) {
+  float a = night.a;
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    float3 l = lights[i];
+    if (l.z > 0.0) {
+      float d = distance(p, l.xy) / l.z;
+      if (d < 1.0) {
+        float e = d < 0.4 ? mix(1.0, 0.75, d / 0.4) : mix(0.75, 0.0, (d - 0.4) / 0.6);
+        a *= 1.0 - e;
+      }
+    }
+  }
+  return half4(half3(night.rgb * a), half(a));
+}`;
+let darkEffect: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
+const darkUniforms = new Float32Array(4 + MAX_LIGHTS * 3);
+function darkShader(night: readonly number[], amount: number, lights: [number, number, number][]): SkShader {
+  if (darkEffect === undefined) darkEffect = Skia.RuntimeEffect.Make(DARK_SKSL);
+  darkUniforms[0] = night[0]!; darkUniforms[1] = night[1]!; darkUniforms[2] = night[2]!; darkUniforms[3] = amount;
+  for (let i = 0; i < MAX_LIGHTS; i++) {
+    const l = lights[i];
+    darkUniforms[4 + i * 3] = l ? l[0] : 0; darkUniforms[5 + i * 3] = l ? l[1] : 0; darkUniforms[6 + i * 3] = l ? l[2] : 0;
+  }
+  return darkEffect!.makeShader(darkUniforms as unknown as number[]);
+}
+/** The lights that touch the screen, the hero's first, at most MAX_LIGHTS. */
+function pickLights(all: [number, number, number][], onScreen: (x: number, y: number, pad?: number) => boolean): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  for (const l of all) if (out.length < MAX_LIGHTS && onScreen(l[0], l[1], l[2])) out.push(l);
+  return out;
+}
+
+/** A glowing stroke from three additive passes, wide and faint to thin and bright (a blur mask filter cost far more). */
+function softStroke(paint: SkPaint, r: number, g: number, b: number, a: number, width: number, draw: (p: SkPaint) => void): void {
+  for (const [wm, am] of SOFT) { paint.setColor(c4(r, g, b, a * am)); paint.setStrokeWidth(width * wm); draw(paint); }
+}
+const SOFT: [number, number][] = [[2.6, 0.18], [1.6, 0.35], [0.8, 0.8]];
+
 /** A shader made once (the walls' fixed shadow gradients). */
 const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => SkShader): SkShader => {
   let sh = k.shaders.get(key);
@@ -106,7 +153,10 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
 type Segment = { sheet: 0 | 1; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
-  segs: Segment[] = [];
+  private segs: Segment[] = [];
+  private n = 0;
+  /** Empty again, keeping its arrays (a frame makes about ten batches; new ones each frame were garbage). */
+  reset(): this { this.n = 0; return this; }
   constructor(private readonly rects: Map<string, SkRect>) {}
   /** Draw sprite `key` centred at (x, y) world units, `scale` times its sheet size (PX px per unit), rotated `a`. */
   put(key: string, x: number, y: number, scale = 1, a = 0, color?: SkColor, anchorY = 0.5): boolean {
@@ -115,8 +165,13 @@ class Batch {
     if (!r || !e) return false;
     const s = scale / e.px, w = e.w, h = e.h;
     const sc = s * Math.cos(a), ss = s * Math.sin(a);
-    let seg = this.segs[this.segs.length - 1];
-    if (!seg || seg.sheet !== e.sheet) { seg = { sheet: e.sheet, srcs: [], dsts: [], colors: [] }; this.segs.push(seg); }
+    let seg = this.n ? this.segs[this.n - 1] : undefined;
+    if (!seg || seg.sheet !== e.sheet) {
+      seg = this.segs[this.n];
+      if (seg) { seg.sheet = e.sheet; seg.srcs.length = 0; seg.dsts.length = 0; seg.colors.length = 0; }
+      else { seg = { sheet: e.sheet, srcs: [], dsts: [], colors: [] }; this.segs.push(seg); }
+      this.n++;
+    }
     seg.srcs.push(r);
     seg.dsts.push(xform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
     if (color) seg.colors.push(color);
@@ -129,7 +184,8 @@ class Batch {
     return this.put(key, x, y, (units * e.px) / e.w, a, color, anchorY);
   }
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
-    for (const seg of this.segs) {
+    for (let i = 0; i < this.n; i++) {
+      const seg = this.segs[i]!;
       const image = seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
@@ -137,6 +193,10 @@ class Batch {
     }
   }
 }
+
+const BATCHES: Batch[] = [];
+let batchAt = 0;
+const batch = (rects: Map<string, SkRect>): Batch => { let b = BATCHES[batchAt]; if (!b) { b = new Batch(rects); BATCHES[batchAt] = b; } batchAt++; return b.reset(); };
 
 const themeOf = (arena: string): ArenaTheme => ARENA_THEMES[arena] ?? ARENA_THEMES.crypt!;
 
@@ -166,6 +226,7 @@ export interface FrameInput {
 export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const k = (made ??= make());
   xformAt = 0;
+  batchAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
   const zoom = view.width / VIEW_UNITS;
@@ -210,7 +271,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   canvas.drawRect(Skia.XYWHRect(-200, ARENA_UNITS, ARENA_UNITS + 400, 4), k.fill);
 
   // ---- ground: decals, slowing hazards, ground shots, warnings, auras ----
-  const ground = new Batch(k.rects);
+  const ground = batch(k.rects);
   for (const d of decor.decals) if (onScreen(d.x, d.y, 60)) ground.put(d.key, d.x, d.y, d.s, d.a);
   ground.draw(canvas, images, k.plain, k.sampling);
 
@@ -218,21 +279,19 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const flicker = lowEnd ? 1 : 0.94 + 0.06 * Math.sin(t * 13) * Math.sin(t * 7.3);
   const theme = themeOf(run.arena), dark = theme.dark;
   const lights: [number, number, number][] = [];
-  for (const tc of run.torches) lights.push([tc.x / SUB, tc.y / SUB, (tc.r / SUB) * 1.15 * flicker]);
   lights.push([heroX, heroY, 230 + (lantern ? 70 : 0)]);
+  for (const tc of run.torches) lights.push([tc.x / SUB, tc.y / SUB, (tc.r / SUB) * 1.15 * flicker]);
   for (const s of run.shots) if (!s.ground && WEAPONS[s.w]!.id === "ember_bolt") lights.push([s.x / SUB, s.y / SUB, 80]);
   for (const h of run.hazards) if (h.k === "fire" || h.k === "hex") lights.push([h.x / SUB, h.y / SUB, 70]);
   const enraged = run.tick >= (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : 300 * STEPS_PER_SECOND);
+  // one full-screen pass of a small shader (no offscreen layer): the night colour, opened up around each light
+  const lit = pickLights(lights, onScreen);
+  const night = enraged ? [0.08, 0.01, 0.02] : theme.night;
   const darkness = (amount: number) => {
-    canvas.saveLayer();
-    k.fill.setShader(null);
-    k.fill.setColor(enraged ? c4(0.08, 0.01, 0.02, amount) : c4(theme.night[0], theme.night[1], theme.night[2], amount));
+    k.fill.setColor(c4(1, 1, 1, 1)); // the paint's alpha would scale the shader's
+    k.fill.setShader(darkShader(night, amount, lit));
     canvas.drawRect(Skia.XYWHRect(left - 300, top - 300, right - left + 600, bottom - top + 600), k.fill);
-    for (const [x, y, r] of lights) {
-      if (!onScreen(x, y, r)) continue;
-      radial(canvas, k.erase, x, y, r, [c4(0, 0, 0, 1), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.4, 1]);
-    }
-    canvas.restore();
+    k.fill.setShader(null);
   };
   darkness(dark);
   // warm pools of light on the floor
@@ -245,7 +304,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
 
-  const groundFx = new Batch(k.rects);
+  const groundFx = batch(k.rects);
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
   for (const s of session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots) if (s.ground) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
   groundFx.draw(canvas, images, k.plain, k.sampling);
@@ -269,13 +328,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       k.stroke.setColor(c4(1, 0.55, 0.25, (e.ttl / 10) * 0.8)); k.stroke.setStrokeWidth(6);
       canvas.drawCircle(x, y, r * (1.1 - e.ttl / 40), k.stroke);
     } else if (e.k === "pulse") {
-      k.glowStroke.setColor(c4(1, 0.85, 0.45, (e.ttl / 6) * 0.7)); k.glowStroke.setStrokeWidth(5);
-      canvas.drawCircle(x, y, r * (1 - e.ttl / 24), k.glowStroke);
+      const rr = r * (1 - e.ttl / 24);
+      softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
     }
   }
 
   // ---- shadows ----
-  const shadows = new Batch(k.rects);
+  const shadows = batch(k.rects);
   for (const m of run.monsters) {
     const x = m.x / SUB, y = m.y / SUB, r = m.r / SUB;
     if (onScreen(x, y, r * 3)) shadows.fit("fx:shadow", x, y + r * 0.7, r * 2.4);
@@ -329,7 +388,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // co-op: my fallen hero lies faded until a partner raises them
     if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 12 + breathe, units: 60, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
   }
-  const ghosts = new Batch(k.rects);
+  const ghosts = batch(k.rects);
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them
   const partnerAt = (p: Session["partners"][number]) => [lerp(p.px, p.x, alpha) / SUB, lerp(p.py, p.y, alpha) / SUB] as const;
   if (session.partners.length && !run.alive) ghosts.fit(`hero:${run.hero}:r0`, heroX, heroY - 2, 48, Math.PI / 2);
@@ -356,7 +415,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   ghosts.draw(canvas, images, k.ghost, k.sampling);
 
   items.sort((a, b) => a.y - b.y);
-  const bodies = new Batch(k.rects), flashes = new Batch(k.rects);
+  const bodies = batch(k.rects), flashes = batch(k.rects);
   const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
   for (const it of items) {
     bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
@@ -374,7 +433,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
 
   // ---- in the air: shots, hazards, orbit shards, swings, chains ----
-  const air = new Batch(k.rects);
+  const air = batch(k.rects);
   const allShots = session.partners.length ? [run.shots, ...session.partners.map((p) => p.shots)].flat() : run.shots;
   for (const s of allShots) {
     if (s.ground) continue;
@@ -404,7 +463,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
   air.draw(canvas, images, k.plain, k.sampling);
 
-  const swings = new Batch(k.rects);
+  const swings = batch(k.rects);
   for (const e of run.effects) {
     if (e.k === "swing") {
       const r = e.r / SUB, life = e.ttl / 8;
@@ -431,15 +490,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
         path.lineTo(x, y);
       }
     }
-    k.glowStroke.setColor(c4(0.5, 0.75, 1, e.ttl / 6)); k.glowStroke.setStrokeWidth(9);
     const built = path.detach();
-    canvas.drawPath(built, k.glowStroke);
+    softStroke(k.glowStroke, 0.5, 0.75, 1, e.ttl / 6, 9, (p) => canvas.drawPath(built, p));
     k.stroke.setColor(c4(1, 1, 1, e.ttl / 6)); k.stroke.setStrokeWidth(2.5);
     canvas.drawPath(built, k.stroke);
   }
 
   // ---- particles ----
-  const pAdd = new Batch(k.rects), pNorm = new Batch(k.rects);
+  const pAdd = batch(k.rects), pNorm = batch(k.rects);
   for (const p of fx.particles) {
     if (!onScreen(p.x, p.y, 40)) continue;
     const life = p.life / p.max, size = p.size * (1 + p.grow * (1 - life));
@@ -468,7 +526,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   darkness(0.32);
 
   // warm torch glow and the torches themselves
-  const torches = new Batch(k.rects);
+  const torches = batch(k.rects);
   for (const tc of run.torches) {
     const x = tc.x / SUB, y = tc.y / SUB;
     if (!onScreen(x, y, 200)) continue;
@@ -480,7 +538,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   torches.draw(canvas, images, k.plain, k.sampling);
 
   // ---- damage numbers, above the light ----
-  const nums = new Batch(k.rects);
+  const nums = batch(k.rects);
   for (const f of fx.floaters) {
     if (!onScreen(f.x, f.y)) continue;
     const life = f.life / f.max, pop = life > 0.8 ? 1 + (life - 0.8) * 2.5 : 1;
@@ -524,7 +582,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const xpW = view.width * fx.xpShown, xpH = 7;
   k.fill.setColor(c4(0, 0, 0, 0.6));
   canvas.drawRect(Skia.XYWHRect(0, view.top, view.width, xpH), k.fill);
-  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(view.width, 0), [col("#4aa8ff"), col("#9be7ff")], null, TileMode.Clamp));
+  k.fill.setShader(once(k, `xp:${view.width}`, () => Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(view.width, 0), [col("#4aa8ff"), col("#9be7ff")], null, TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(0, view.top, xpW, xpH), k.fill);
   k.fill.setShader(null);
   if (xpW > 2) {

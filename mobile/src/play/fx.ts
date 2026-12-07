@@ -235,3 +235,53 @@ export class FrameWatch {
     return this.low;
   }
 }
+
+/**
+ * Frame pacing on fast screens: a 90/120 Hz phone that cannot keep up alternates long and short frames, which looks worse
+ * than a steady 60. After two seconds in which a fifth of the frames missed a 120 Hz budget, frames are drawn at most 60
+ * times a second for the rest of the run.
+ */
+export class FramePace {
+  private fast = 0;
+  private late = 0;
+  private seen = 0;
+  private lastDrawn = 0;
+  cap60 = false;
+  /** Whether this display frame should be drawn (false: skip it, the next one comes soon). */
+  draw(now: number, dt: number, workMs: number): boolean {
+    if (!this.cap60 && dt > 0 && dt < 0.25) {
+      this.seen += dt;
+      if (dt < 1 / 90) this.fast++;
+      if (workMs > 7 || dt > 1 / 75) this.late++;
+      if (this.seen >= 2) {
+        const total = Math.max(1, this.fast + this.late);
+        if (this.fast > 30 && this.late / total > 0.2) this.cap60 = true;
+        this.seen = 0; this.fast = 0; this.late = 0;
+      }
+    }
+    if (this.cap60 && now - this.lastDrawn < 1000 / 60 - 2) return false;
+    this.lastDrawn = now;
+    return true;
+  }
+}
+
+/** The frame meter: frames a second, the slowest frame and the JS time a frame took, over the last second. */
+export class FrameMeter {
+  private frames = 0;
+  private worst = 0;
+  private work = 0;
+  private since = 0;
+  text = "";
+  /** Adds a drawn frame; true when the text changed (once a second). */
+  add(now: number, dtMs: number, workMs: number, capped: boolean): boolean {
+    if (!this.since) this.since = now;
+    this.frames++;
+    this.worst = Math.max(this.worst, dtMs);
+    this.work += workMs;
+    if (now - this.since < 1000) return false;
+    const secs = (now - this.since) / 1000;
+    this.text = `${Math.round(this.frames / secs)} fps${capped ? " (60 cap)" : ""} · slowest ${Math.round(this.worst)} ms · JS ${(this.work / this.frames).toFixed(1)} ms`;
+    this.frames = 0; this.worst = 0; this.work = 0; this.since = now;
+    return true;
+  }
+}

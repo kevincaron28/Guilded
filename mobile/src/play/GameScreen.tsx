@@ -10,12 +10,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { BOSSES, ENGINE_VERSION, HEROES, MONSTERS, PASSIVES, WEAPONS, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
-import { Fx, FrameWatch } from "./fx";
+import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
 import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
 import { directionOf, idleStick, moveStick, pressStick, type StickState } from "./stick";
 import { Sound } from "./sound";
-import { readSoundOn, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
+import { readMeterOn, readSoundOn, writeMeterOn, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
 import { clock, w } from "./words";
@@ -111,6 +111,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const decor = useMemo(() => decorFor(session.run), [session]);
   const sound = useMemo(() => new Sound(), []);
   const watch = useMemo(() => new FrameWatch(), []);
+  const pace = useMemo(() => new FramePace(), []);
+  const meter = useMemo(() => new FrameMeter(), []);
+  const [meterOn, setMeterOn] = useState(false);
+  const meterOnRef = useRef(false);
+  const [meterText, setMeterText] = useState("");
+  useEffect(() => { void readMeterOn().then((on) => { meterOnRef.current = on; setMeterOn(on); }); }, []);
   const atlas = useImage(ATLAS_PNG);
   const atlas2 = useImage(session.run.mods ? CAMPAIGN_ATLAS_PNG : null);
   const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
@@ -231,11 +237,15 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   useEffect(() => {
     if (!atlas || !floor || !wall || !size.width || (session.run.mods && !atlas2)) return;
     const images: Images = { atlas, atlas2, floor, wall };
-    let raf = 0, last = 0;
+    let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      // on a fast screen that cannot keep up, a steady 60 (FramePace)
+      if (!pace.draw(now, last ? (now - last) / 1000 : 0, lastWork)) return;
+      const began = performance.now();
       const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+      const dtMs = last ? now - last : 16.7;
       last = now;
       const lowEnd = watch.tick(dt);
       fx.lowEnd = lowEnd;
@@ -305,10 +315,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       // so 60 pictures a second piled up until a long pause)
       pictures.push(pic);
       if (pictures.length > 4) { try { pictures.shift()!.dispose(); } catch { /* already gone */ } }
+      lastWork = performance.now() - began;
+      if (meterOnRef.current && meter.add(now, dtMs, lastWork, pace.cap60)) setMeterText(meter.text);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore]);
+  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter]);
 
   // ---- touch: a floating stick anywhere on the screen ----
   const touch = {
@@ -341,6 +353,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     else setPhase("play");
   };
   const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); };
+  const toggleMeter = () => { const next = !meterOn; meterOnRef.current = next; setMeterOn(next); if (!next) setMeterText(""); void writeMeterOn(next); };
   const toggleSound = () => { const next = !soundOn; setSoundOn(next); sound.setOn(next); if (!next) sound.music(false); void writeSoundOn(next); };
   const giveUp = () => { sound.play("tap"); finish(true); };
 
@@ -349,6 +362,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   return <View style={styles.root} onLayout={onLayout}>
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
+    {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
     {!atlas || !floor || !wall || (session.run.mods && !atlas2) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
@@ -407,6 +421,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       {ui === "paused" ? <View style={styles.menu}>
         <MenuButton label={w(lang, "resumeRun")} primary onPress={resume} />
         <MenuButton label={soundOn ? w(lang, "soundOn") : w(lang, "soundOff")} onPress={toggleSound} />
+        <MenuButton label={meterOn ? w(lang, "meterOn") : w(lang, "meterOff")} onPress={toggleMeter} />
         <MenuButton label={session.mode === "daily" ? w(lang, "giveUp") : session.mode === "coop" ? w(lang, "coopLeave") : w(lang, "quitPractice")}
           onPress={() => (session.mode === "daily" || session.mode === "coop" ? setPhase("confirm") : giveUp())} />
       </View> : <View style={styles.menu}>
@@ -641,6 +656,8 @@ const styles = StyleSheet.create({
   actionCd: { position: "absolute", left: 0, right: 0, top: 0, backgroundColor: "rgba(0,0,0,0.62)" },
   actionLevel: { position: "absolute", right: 3, bottom: 1, color: "#fff", fontSize: 11, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 3 },
   topMid: { alignItems: "center" },
+  meter: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.6)", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  meterText: { color: "#9fe870", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
   clock: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"], textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   clockEnrage: { color: "#ff8a6a" },
   kills: { color: "#f3e7d0", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },

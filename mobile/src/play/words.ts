@@ -43,6 +43,8 @@ const W = {
   resumeRun: { en: "Resume", fr: "Reprendre" },
   soundOn: { en: "Sound: on", fr: "Son : activé" },
   soundOff: { en: "Sound: off", fr: "Son : coupé" },
+  meterOn: { en: "Frame meter: on", fr: "Compteur d'images : activé" },
+  meterOff: { en: "Frame meter: off", fr: "Compteur d'images : coupé" },
   giveUp: { en: "Give up", fr: "Abandonner" },
   giveUpDaily: { en: "Give up today's run? It ends here and counts as today's score.", fr: "Abandonner la partie du jour ? Elle s'arrête ici et compte comme ton score du jour." },
   quitPractice: { en: "Leave practice", fr: "Quitter l'entraînement" },

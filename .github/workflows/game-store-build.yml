@@ -63,7 +63,7 @@ jobs:
           if [ -z "$id" ]; then
             # eas-cli 27 prints only "@owner/trash-pull" (and the project URL) for a dynamic config: ask Expo's API for the id.
             full=$(grep -oE '@[A-Za-z0-9_.-]+/trash-pull' "$RUNNER_TEMP/init.log" | head -1 || true)
-            if [ -z "$full" ]; then full="@$(npx --yes "$EAS_CLI" whoami 2>/dev/null | head -1 | tr -d '[:space:]')/trash-pull"; fi
+            if [ -z "$full" ]; then full="@$(npx --yes "$EAS_CLI" whoami 2>/dev/null | head -1 | awk '{print $1}')/trash-pull"; fi
             body=$(printf '{"query":"query($n:String!){app{byFullName(fullName:$n){id}}}","variables":{"n":"%s"}}' "$full")
             id=$(curl -fsS https://api.expo.dev/graphql -H "Authorization: Bearer $EXPO_TOKEN" -H 'content-type: application/json' -d "$body" \
               | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).data.app.byFullName.id||"")}catch{}})')

@@ -5,7 +5,7 @@ export interface HelpTopic { id: string; title: string; items: { q: string; a: s
 
 const en: HelpTopic[] = [
   { id: "signin", title: "Signing in and pairing", items: [
-    { q: "How do I sign in?", a: "Open the **Guild** tab and press **Sign in with Discord**. A short code shows on the phone and the Guilded page opens: choose your Discord server, type the code, then come back. The app signs in by itself within a few seconds." },
+    { q: "How do I sign in?", a: "Open the **Guild** tab and press **Sign in with Discord**. The Guilded page opens: choose your Discord server and press **Connect**. The page brings you back to the app, which signs in by itself (no code to type since 0.12.0; on the web version, type the short code the app shows)." },
     { q: "What is the pairing code?", a: "Another way in: in Discord, `/character link` gives a code. On the sign-in screen, open **Or paste a code from /character link**, type the code and your Discord server ID, then press **Connect**." },
     { q: "Do I need an account to look around?", a: "No. The **Stats** and **News** tabs are public, and **Look at a sample guild** fills every tab with made-up names. Nothing is sent." },
     { q: "Can I use a guild that runs its own Guilded?", a: "Yes: on the sign-in screen open **Server address** and type its https address." }
@@ -26,7 +26,7 @@ const en: HelpTopic[] = [
     { q: "How do I ask for a craft?", a: "**Guild** > **Crafting**: search the item, choose who should make it (or anyone), and press **Ask for it**. The request goes to the craft board and every guildmate's Orders page in game." }
   ] },
   { id: "problems", title: "Common problems", items: [
-    { q: "The sign-in code expired.", a: "Codes last a few minutes. Press **Sign in with Discord** again for a new one." },
+    { q: "The sign-in expired.", a: "A sign-in lasts 20 minutes. Press **Sign in with Discord** again to start a new one." },
     { q: "\"Guilded could not be reached\".", a: "Check the connection. If you changed **Server address**, check it starts with https." },
     { q: "The app shows the wrong guild.", a: "Sign out in **Me** > **Settings**, then sign in again and choose the right Discord server." },
     { q: "Something else is broken.", a: "**Me** > **Settings** > **Report a problem**. Say what you did and what you saw; you get a reference." }
@@ -35,7 +35,7 @@ const en: HelpTopic[] = [
 
 const fr: HelpTopic[] = [
   { id: "signin", title: "Connexion et jumelage", items: [
-    { q: "Comment je me connecte?", a: "Ouvre l'onglet **Guilde** et appuie sur **Connexion avec Discord**. Un court code s'affiche sur le téléphone et la page Guilded s'ouvre : choisis ton serveur Discord, tape le code, puis reviens. L'appli se connecte toute seule en quelques secondes." },
+    { q: "Comment je me connecte?", a: "Ouvre l'onglet **Guilde** et appuie sur **Connexion avec Discord**. La page Guilded s'ouvre : choisis ton serveur Discord et appuie sur **Relier**. La page te ramène à l'appli, qui se connecte toute seule (aucun code à taper depuis la 0.12.0; sur la version web, tape le court code affiché par l'appli)." },
     { q: "C'est quoi, le code de jumelage?", a: "Une autre façon d'entrer : dans Discord, `/character link` te donne un code. À l'écran de connexion, ouvre **Ou colle un code de /character link**, tape le code avec l'identifiant de ton serveur Discord, puis appuie sur **Relier**." },
     { q: "Ai-je besoin d'un compte pour regarder?", a: "Non. Les onglets **Stats** et **Nouvelles** sont publics, et **Voir une guilde d'exemple** remplit tous les onglets avec des noms inventés. Rien n'est envoyé." },
     { q: "Ma guilde a son propre Guilded. Ça marche?", a: "Oui : à l'écran de connexion, ouvre **Adresse du serveur** et tape son adresse https." }
@@ -56,7 +56,7 @@ const fr: HelpTopic[] = [
     { q: "Comment je demande un objet à fabriquer?", a: "**Guilde** > **Artisanat** : cherche l'objet, choisis qui devrait le faire (ou n'importe qui), puis appuie sur **Le demander**. La demande va au tableau d'artisanat et à la page Commandes de chaque membre en jeu." }
   ] },
   { id: "problems", title: "Problèmes courants", items: [
-    { q: "Le code de connexion est expiré.", a: "Les codes durent quelques minutes. Appuie encore sur **Connexion avec Discord** pour en avoir un nouveau." },
+    { q: "La connexion a expiré.", a: "Une connexion dure 20 minutes. Appuie encore sur **Connexion avec Discord** pour en recommencer une." },
     { q: "« Impossible de joindre Guilded ».", a: "Vérifie ta connexion. Si tu as changé l'**Adresse du serveur**, vérifie qu'elle commence par https." },
     { q: "L'appli montre la mauvaise guilde.", a: "Déconnecte-toi dans **Moi** > **Réglages**, puis reconnecte-toi et choisis le bon serveur Discord." },
     { q: "Autre chose est brisé.", a: "**Moi** > **Réglages** > **Signaler un problème**. Dis ce que tu as fait et ce que tu as vu; tu reçois une référence." }

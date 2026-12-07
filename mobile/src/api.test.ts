@@ -76,6 +76,28 @@ describe("mobile companion client", () => {
     await expect(client.startSignIn()).rejects.toThrow(/configured Guilded server/);
   });
 
+  it("asks for an app return on sign-in, believes it only when the server accepts it, and polls with the proof", async () => {
+    const answer = (accepted?: boolean) => vi.fn<(url: string, init?: unknown) => Promise<Response>>(async () => new Response(JSON.stringify({
+      requestId: "r".repeat(43), confirm: "ABC-DEF", expiresAt: "2026-11-03T12:10:00.000Z", url: "https://guildedwow.com/me/companion?request=1", ...(accepted === undefined ? {} : { appReturnAccepted: accepted })
+    }), { status: 200 }));
+    const client = new GuildedClient("https://guildedwow.com");
+    let fetchMock = answer(true);
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await client.startSignIn({ appReturn: true })).appReturn).toBe(true);
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as { body: string }).body)).toEqual({ appReturn: true });
+    // An older server ignores the field: the phone shows the code.
+    vi.stubGlobal("fetch", answer());
+    expect((await client.startSignIn({ appReturn: true })).appReturn).toBe(false);
+    fetchMock = answer(true);
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await client.startSignIn()).appReturn).toBe(false);
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as { body: string }).body)).toEqual({});
+    const poll = vi.fn<(url: string, init?: unknown) => Promise<Response>>(async () => new Response(JSON.stringify({ status: "pending" }), { status: 202 }));
+    vi.stubGlobal("fetch", poll);
+    expect(await client.pollSignIn("r".repeat(43), "p".repeat(32))).toBe("pending");
+    expect(JSON.parse((poll.mock.calls[0]![1] as { body: string }).body)).toEqual({ requestId: "r".repeat(43), proof: "p".repeat(32) });
+  });
+
   it("rejects malformed public summaries and skips malformed runs", () => {
     expect(() => parseSummary({})).toThrow(/unexpected/);
     expect(() => parseSummary({ season: "Autumn", guilds: 1, ratedRunsThisWeek: 2, topRuns: null })).toThrow();

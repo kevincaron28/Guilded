@@ -19,6 +19,19 @@ export function mobileRoute(url: string): MobileRoute | null {
   } catch { return null; }
 }
 
+/**
+ * The proof the sign-in page sends back after a Discord sign-in started with appReturn (guilded://sign-in?proof=...).
+ * Useless on its own: the server also needs the request id that only the phone that started the sign-in holds.
+ */
+export function signInProof(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "guilded:" || (parsed.hostname || parsed.pathname.replace(/^\/+/, "")) !== "sign-in") return null;
+    const proof = parsed.searchParams.get("proof");
+    return proof && /^[A-Za-z0-9_-]{16,100}$/.test(proof) ? proof : null;
+  } catch { return null; }
+}
+
 export function notificationRoute(data: unknown): MobileRoute | null {
   if (!data || typeof data !== "object") return null;
   const row = data as Record<string, unknown>;

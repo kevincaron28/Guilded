@@ -203,6 +203,8 @@ export interface SignInStart {
   confirm: string;
   expiresAt: string;
   url: string;
+  /** The server will send the browser back to this app with a proof (0.12.0): no code to type. False on older servers. */
+  appReturn: boolean;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -502,8 +504,9 @@ export class GuildedClient {
     return { status: response.status, body };
   }
 
-  async startSignIn(): Promise<SignInStart> {
-    const { status, body } = await this.call("/api/v1/companion/sign-in", { method: "POST", body: {} });
+  /** appReturn: ask the server to send the browser back to this app with a proof instead of asking for the code (Android). */
+  async startSignIn(options: { appReturn?: boolean } = {}): Promise<SignInStart> {
+    const { status, body } = await this.call("/api/v1/companion/sign-in", { method: "POST", body: options.appReturn ? { appReturn: true } : {} });
     if (status !== 200) throw new ApiError(messageOf(body, "Discord sign-in could not start."), status);
     const row = record(body);
     const requestId = str(row?.requestId);
@@ -515,11 +518,12 @@ export class GuildedClient {
     if (page.origin !== this.origin || page.pathname !== "/me/companion") {
       throw new ApiError("The sign-in page was not on the configured Guilded server.", status);
     }
-    return { requestId, confirm, expiresAt, url: page.href };
+    return { requestId, confirm, expiresAt, url: page.href, appReturn: options.appReturn === true && row?.appReturnAccepted === true };
   }
 
-  async pollSignIn(requestId: string): Promise<Grant | "pending"> {
-    const { status, body } = await this.call("/api/v1/companion/sign-in/poll", { method: "POST", body: { requestId } });
+  /** proof: what the sign-in page sent back through the app link (appReturn); the server answers "pending" until it has it. */
+  async pollSignIn(requestId: string, proof?: string): Promise<Grant | "pending"> {
+    const { status, body } = await this.call("/api/v1/companion/sign-in/poll", { method: "POST", body: proof ? { requestId, proof } : { requestId } });
     if (status === 202) return "pending";
     if (status !== 200) throw new ApiError(messageOf(body, "This sign-in expired. Start again."), status);
     const grant = parseGrant(body);

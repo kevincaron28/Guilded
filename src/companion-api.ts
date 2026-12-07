@@ -977,14 +977,15 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (!auth) { json(response, 503, { error: "Sign-in with Discord is not set up on this bot. Use a pairing code instead." }); return; }
         if (!allowSignInStart(address)) { json(response, 429, { error: "Too many sign-in attempts. Try again later." }); return; }
         // The Windows app's 127.0.0.1 port (8.1): approval then needs no typed code (companion-signin.ts).
-        const startPayload = await readBody(request).catch(() => null) as { loopback?: unknown; guild?: unknown } | null;
+        // The phone app (0.12.0) sends appReturn: the page then sends the proof back to the app instead of asking for the code.
+        const startPayload = await readBody(request).catch(() => null) as { loopback?: unknown; appReturn?: unknown; guild?: unknown } | null;
         // A zero-setup companion sends its device key: the page then puts the server it syncs to first.
         const signInDevice = await deviceFor(prismaInstallStore(prisma), deviceHeader(request)).catch(() => null);
-        const started = companionSignIn.start({ loopback: startPayload?.loopback, prefer: signInDevice?.guildId ?? null, guildKey: (startPayload as { guild?: unknown } | null)?.guild });
+        const started = companionSignIn.start({ loopback: startPayload?.loopback, appReturn: startPayload?.appReturn, prefer: signInDevice?.guildId ?? null, guildKey: (startPayload as { guild?: unknown } | null)?.guild });
         if (!started) { json(response, 503, { error: "Too many sign-ins in progress. Try again in a few minutes." }); return; }
         const page = new URL("/me/companion", auth.siteUrl);
         page.searchParams.set("request", started.requestId);
-        json(response, 200, { requestId: started.requestId, confirm: started.confirm, expiresAt: started.expiresAt.toISOString(), expiresInSeconds: Math.max(0, Math.round((started.expiresAt.getTime() - Date.now()) / 1000)), url: page.href, loopbackAccepted: companionSignIn.loopbackFor(started.requestId) !== null });
+        json(response, 200, { requestId: started.requestId, confirm: started.confirm, expiresAt: started.expiresAt.toISOString(), expiresInSeconds: Math.max(0, Math.round((started.expiresAt.getTime() - Date.now()) / 1000)), url: page.href, loopbackAccepted: companionSignIn.loopbackFor(started.requestId) !== null, appReturnAccepted: companionSignIn.appReturnFor(started.requestId) });
         return;
       }
       if (isSignInPoll) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { companionSignInRoute, defaultDeviceName, confirmCode, createCompanionSignIn } from "../src/services/companion-signin.js";
+import { companionSignInRoute, defaultDeviceName, confirmCode, createCompanionSignIn, phoneReturnUrl } from "../src/services/companion-signin.js";
 import { createRequire } from "node:module";
 import { createWebApp, type WebRequest, type WebResponse } from "../src/services/web-app.js";
 import { startSignIn, waitForSignIn, leaveServer } from "../companion/engine.mjs";
@@ -395,6 +395,45 @@ describe("/me/companion without a code", () => {
     expect(await signIn.poll(started.requestId, proof)).toMatchObject({ companionCredential: "g".repeat(43), guildDiscordId: "111" });
     expect(issued).toEqual(["222222222222222222@111"]);
     expect(await signIn.poll(started.requestId, proof)).toBe("expired");
+  });
+
+  it("sends the phone app its proof through an app link: no code, and nothing issued until the phone brings it", async () => {
+    const { signIn, request, session, csrfOf, issued } = setup();
+    const started = signIn.start({ appReturn: true })!;
+    expect(signIn.appReturnFor(started.requestId)).toBe(true);
+    const target = `/me/companion?request=${started.requestId}`;
+    // Signed out: straight to Discord, like the Windows app.
+    const first = await request("GET", target);
+    expect(first.status).toBe(302);
+    expect(new URL(String(first.headers["location"]), SITE).pathname).toBe("/auth/login");
+    const cookie = await session(target);
+    const page = await request("GET", target, { cookie });
+    expect(page.body).not.toContain('name="code"');
+    expect(page.body).not.toContain(started.confirm);
+    const android = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
+    const done = await request("POST", "/me/companion", { cookie, origin: SITE, "content-type": "application/x-www-form-urlencoded", "user-agent": android },
+      new URLSearchParams({ csrf: csrfOf(page.body), request: started.requestId, choice: "111" }).toString());
+    expect(done.status).toBe(200);
+    expect(done.body).toContain("Open the Guilded app");
+    const back = /content="0;url=([^"]+)"/.exec(done.body)![1]!.replaceAll("&amp;", "&");
+    expect(back).toMatch(/^intent:\/\/sign-in\?proof=[A-Za-z0-9_-]{32}#Intent;scheme=guilded;package=top\.kcaron\.guilded;end$/);
+    const proof = /proof=([A-Za-z0-9_-]+)/.exec(back)![1]!;
+    // Whoever started the request elsewhere (a link sent to someone) polls without the proof: nothing, and nothing issued.
+    expect(await signIn.poll(started.requestId)).toBe("pending");
+    expect(await signIn.poll(started.requestId, "x".repeat(32))).toBe("pending");
+    expect(issued).toEqual([]);
+    expect(await signIn.poll(started.requestId, proof)).toMatchObject({ companionCredential: "g".repeat(43), guildDiscordId: "111" });
+    expect(issued).toEqual(["222222222222222222@111"]);
+    expect(await signIn.poll(started.requestId, proof)).toBe("expired");
+  });
+
+  it("takes appReturn only as true, and lets a Windows port win", () => {
+    const signIn = createCompanionSignIn();
+    for (const appReturn of ["true", 1, null, undefined, false]) expect(signIn.appReturnFor(signIn.start({ appReturn })!.requestId)).toBe(false);
+    const both = signIn.start({ loopback: 49152, appReturn: true })!;
+    expect(signIn.appReturnFor(both.requestId)).toBe(false);
+    expect(signIn.loopbackFor(both.requestId)).toBe(49152);
+    expect(phoneReturnUrl("a".repeat(32), "Mozilla/5.0 (Windows NT 10.0)")).toBe(`guilded://sign-in?proof=${"a".repeat(32)}`);
   });
 
   it("ignores a loopback port that is not a plain local port number", () => {

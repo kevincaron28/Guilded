@@ -13,13 +13,18 @@ import type { Standing } from "./community-rules.js";
 // community points so that game activity sits in the same range as Discord activity (owner choice 14 November 2026: divide by 3).
 // Rebalance, owner decision 15 November 2026 (docs/plans/COMMUNITY_SCORING_PROPOSAL_2026-11-14.md): dungeons divide by 5 and are
 // bounded at 500 raw per reset week (100 community points); duels cap 80, battlegrounds 150, open-world PvP 75 raw per week.
+// Balance review with production data, 7 December 2026 (docs/plans/COMMUNITY_POINTS_BALANCE_2026-12-07.md): dungeons divide by 4
+// (a heavy week of about 370 raw is 93, the 500 raw bound 125), next to the new 16-a-day shared voice ceiling (112 a week).
 
 // Server-side scoring configuration. Nothing here is shown to members: the board only says what kinds of play count. Defaults below
 // can be overridden for the whole bot with the optional environment variable COMMUNITY_INGAME_SCORING (a JSON object with any of
 // these keys); a value that does not parse is ignored and the defaults apply.
 const soft = (full: number, half: number) => z.object({ full: z.number().int().min(0).max(100).default(full), half: z.number().int().min(0).max(100).default(half) }).default({ full, half });
 const scoringSchema = z.object({
-  dungeons: z.object({ divisor: z.number().min(1).max(100).default(5), weekCap: z.number().min(0).default(500) }).default({ divisor: 5, weekCap: 500 }),
+  // Guild runs (owner, 7 Dec 2026): a group of 4+ players where at least 80% are guildmates earns x1.5, at least 60% x1.25.
+  dungeons: z.object({ divisor: z.number().min(1).max(100).default(4), weekCap: z.number().min(0).default(500),
+    guildFull: z.number().min(1).max(3).default(1.5), guildMost: z.number().min(1).max(3).default(1.25) })
+    .default({ divisor: 4, weekCap: 500, guildFull: 1.5, guildMost: 1.25 }),
   duels: z.object({ divisor: z.number().min(1).max(100).default(3), win: z.number().min(0).default(5), loss: z.number().min(0).default(2), weekCap: z.number().min(0).default(80),
     soft: soft(4, 4), rematchDays: z.number().min(0).max(60).default(7) }).default({ divisor: 3, win: 5, loss: 2, weekCap: 80, soft: { full: 4, half: 4 }, rematchDays: 7 }),
   battlegrounds: z.object({ divisor: z.number().min(1).max(100).default(3), game: z.number().min(0).default(15), win: z.number().min(0).default(5), weekCap: z.number().min(0).default(150),
@@ -43,7 +48,7 @@ export function scoring(): InGameScoring {
  * what origin/main had. The environment override never touches this set.
  */
 export const legacyScoring = (): InGameScoring => ({
-  dungeons: { divisor: 3, weekCap: Infinity },
+  dungeons: { divisor: 3, weekCap: Infinity, guildFull: 1, guildMost: 1 },
   duels: { divisor: 3, win: 5, loss: 2, weekCap: 100, soft: { full: 4, half: 4 }, rematchDays: 7 },
   battlegrounds: { divisor: 3, game: 15, win: 5, weekCap: 300, soft: { full: 3, half: 3 } },
   worldPvp: { divisor: 3, kill: 5, defend: 5, call: 5, weekCap: 125 }
@@ -62,7 +67,18 @@ export const FALLBACK_DAYS = 28;
 
 export interface InGameEvent { memberId: string; win: boolean; at: Date; opponentId?: string }
 /** One dungeon ledger row: raw points and the moment they count (the run's end, else the row's own date). */
-export interface DungeonEvent { memberId: string; amount: number; at: Date }
+export interface DungeonEvent { memberId: string; amount: number; at: Date; group?: { size: number; guildmates: number } }
+/** Smallest group that can earn the guild-run bonus: a duo or trio of guildmates is not a guild run. */
+export const GUILD_RUN_MIN_SIZE = 4;
+/**
+ * Pure: the community weight of a dungeon run by who was in it. Guildmates are players linked to this guild's members or reported in
+ * the guild. Applied before the weekly bound, so guild runs reach the bound sooner but never pass it.
+ */
+export function guildRunFactor(group: DungeonEvent["group"], config = scoring().dungeons): number {
+  if (!group || group.size < GUILD_RUN_MIN_SIZE) return 1;
+  const share = group.guildmates / group.size;
+  return share >= 0.8 ? config.guildFull : share >= 0.6 ? config.guildMost : 1;
+}
 export interface InGameWorldWeek { memberId: string; weekKey: number; kills: number; defends: number; helped: number }
 /** Community points per source for one member (already divided and rounded). */
 export interface InGamePoints { dungeons: number; pvp: number; total: number }
@@ -104,9 +120,10 @@ export function cappedPoints(events: readonly InGameEvent[], win: number, other:
 }
 
 /** Pure: old-unit dungeon points per member: each reset week is summed then bounded by `weekCap`, and the weeks are added. */
-export function dungeonWeekPoints(events: readonly DungeonEvent[], weekCap = scoring().dungeons.weekCap): Map<string, number> {
+export function dungeonWeekPoints(events: readonly DungeonEvent[], weekCap = scoring().dungeons.weekCap, dungeons = scoring().dungeons): Map<string, number> {
   const weekly = new Map<string, number>();
-  for (const event of events) { const key = `${event.memberId}|${weekKey(event.at)}`; weekly.set(key, (weekly.get(key) ?? 0) + event.amount); }
+  // A negative adjustment is never weighted (it is not a run); a positive run award is weighted by the group.
+  for (const event of events) { const key = `${event.memberId}|${weekKey(event.at)}`; weekly.set(key, (weekly.get(key) ?? 0) + (event.amount > 0 ? event.amount * guildRunFactor(event.group, dungeons) : event.amount)); }
   const totals = new Map<string, number>();
   // Each week is bounded on its own and never below zero, so a negative admin adjustment cannot reduce another week. With no bound
   // at all (the legacy scoring) the sums are added as they were, negatives included.
@@ -130,7 +147,7 @@ export function inGamePoints(input: { dungeons: ReadonlyMap<string, number> | re
   const battlegrounds = cappedPoints(input.battlegrounds, config.battlegrounds.game + config.battlegrounds.win, config.battlegrounds.game, config.battlegrounds.weekCap, { soft: config.battlegrounds.soft });
   const world = worldPvpPoints(input.worldWeeks, config.worldPvp);
   // A plain map is a member total taken as is; dated rows are bounded per reset week first.
-  const dungeonTotals = input.dungeons instanceof Map ? input.dungeons : dungeonWeekPoints(input.dungeons as readonly DungeonEvent[], config.dungeons.weekCap);
+  const dungeonTotals = input.dungeons instanceof Map ? input.dungeons : dungeonWeekPoints(input.dungeons as readonly DungeonEvent[], config.dungeons.weekCap, config.dungeons);
   const ids = new Set([...dungeonTotals.keys(), ...duels.keys(), ...battlegrounds.keys(), ...world.keys()]);
   const out = new Map<string, InGamePoints>();
   for (const id of ids) {
@@ -175,7 +192,7 @@ export async function loadInGamePoints(db: Db, guildId: string, since: Date, unt
   const range = { gte: since, lte: until };
   const [points, duels, bgs, worldRows] = await Promise.all([
     db.dungeonPointTransaction.findMany({ where: { guildId, member: active, OR: [{ run: { endedAt: range } }, { runId: null, createdAt: range }] }, take: DUNGEON_ROW_LIMIT,
-      orderBy: { createdAt: "desc" }, select: { memberId: true, amount: true, createdAt: true, run: { select: { endedAt: true } } } }),
+      orderBy: { createdAt: "desc" }, select: { memberId: true, amount: true, createdAt: true, run: { select: { endedAt: true, players: { select: { memberId: true, inGuild: true } } } } } }),
     db.duelResult.findMany({ where: { guildId, gameEdition: edition, counted: true, archived: false, endedAt: range }, take: 20_000, orderBy: { endedAt: "desc" },
       select: { winnerId: true, loserId: true, endedAt: true, winner: { select: { status: true } }, loser: { select: { status: true } } } }),
     db.battlegroundReport.findMany({ where: { guildId, gameEdition: edition, status: "PROVISIONAL", endedAt: range, member: active }, take: 20_000, orderBy: { endedAt: "desc" },
@@ -191,7 +208,8 @@ export async function loadInGamePoints(db: Db, guildId: string, since: Date, unt
   // A week that overlaps the window counts (a season that starts mid-week includes that week's open-world play).
   const worldWeeks = worldRows.filter(row => weekRange(row.weekKey).to > since);
   const byMember = inGamePoints({
-    dungeons: points.map(row => ({ memberId: row.memberId, amount: row.amount, at: row.run?.endedAt ?? row.createdAt })), duels: duelEvents, battlegrounds: bgEvents, worldWeeks }, config);
+    dungeons: points.map(row => ({ memberId: row.memberId, amount: row.amount, at: row.run?.endedAt ?? row.createdAt,
+      ...(row.run?.players?.length ? { group: { size: row.run.players.length, guildmates: row.run.players.filter(player => player.memberId !== null || player.inGuild).length } } : {}) })), duels: duelEvents, battlegrounds: bgEvents, worldWeeks }, config);
   if (!byMember.size) return new Map();
   const members = await db.member.findMany({ where: { guildId, id: { in: [...byMember.keys()] } }, select: { id: true, discordUserId: true } });
   const byUser = new Map<string, InGamePoints>();

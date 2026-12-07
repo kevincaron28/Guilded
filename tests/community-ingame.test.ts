@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ChannelType } from "discord.js";
-import { boardWindow, breakdownOf, cappedPoints, clearInGameCache, defaultScoring, dungeonWeekPoints, inGamePoints, legacyScoring, loadInGamePoints, mergeStandings, scoring, scoringForSeason, seasonInGamePoints, worldPvpPoints } from "../src/services/community-ingame.js";
+import { boardWindow, breakdownOf, cappedPoints, clearInGameCache, defaultScoring, dungeonWeekPoints, guildRunFactor, inGamePoints, legacyScoring, loadInGamePoints, mergeStandings, scoring, scoringForSeason, seasonInGamePoints, worldPvpPoints } from "../src/services/community-ingame.js";
 import { communityBoardCard, communityLeaderboardCard, COMMUNITY_BOARD_MARKER, updateCommunityLeaderboard } from "../src/services/community-leaderboard.js";
 import { splitSuffix } from "../src/services/community-ranking-display.js";
 import { retiredActivityNotice } from "../src/services/activity-retire.js";
@@ -10,26 +10,58 @@ const monday = new Date("2026-11-09T12:00:00Z"); // inside the reset week that b
 const ev = (memberId: string, win: boolean, at = monday) => ({ memberId, win, at });
 
 describe("in-game points of the community board", () => {
-  it("defaults to the 15 November rebalance (dungeons /5 with a 500 weekly bound, PvP /3 with tighter weekly bounds), from server-side config", () => {
+  it("defaults to the 7 December balance (dungeons /4 with a 500 weekly bound, PvP /3 with tighter weekly bounds), from server-side config", () => {
     const config = defaultScoring();
-    expect([config.dungeons.divisor, config.duels.divisor, config.battlegrounds.divisor, config.worldPvp.divisor]).toEqual([5, 3, 3, 3]);
+    expect([config.dungeons.divisor, config.duels.divisor, config.battlegrounds.divisor, config.worldPvp.divisor]).toEqual([4, 3, 3, 3]);
     expect([config.dungeons.weekCap, config.duels.weekCap, config.battlegrounds.weekCap, config.worldPvp.weekCap]).toEqual([500, 80, 150, 75]);
     expect(scoring()).toEqual(config);
   });
 
-  it("twelve distinct dungeons in one week score exactly 100 community points", () => {
+  it("twelve distinct dungeons in one week score exactly 125 community points", () => {
     const runs = Array.from({ length: 12 }, (_, i) => ({ memberId: "m", amount: 75, at: new Date(monday.getTime() + i * 3_600_000) })); // 900 raw
     expect(dungeonWeekPoints(runs).get("m")).toBe(500);
-    expect(inGamePoints({ dungeons: runs, duels: [], battlegrounds: [], worldWeeks: [] }).get("m")).toEqual({ dungeons: 100, pvp: 0, total: 100 });
+    expect(inGamePoints({ dungeons: runs, duels: [], battlegrounds: [], worldWeeks: [] }).get("m")).toEqual({ dungeons: 125, pvp: 0, total: 125 });
+  });
+
+  it("weights guild runs: 80%+ guildmates x1.5, 60%+ x1.25, pugs and groups under four players x1", () => {
+    expect(guildRunFactor({ size: 5, guildmates: 5 })).toBe(1.5);
+    expect(guildRunFactor({ size: 5, guildmates: 4 })).toBe(1.5);
+    expect(guildRunFactor({ size: 5, guildmates: 3 })).toBe(1.25);
+    expect(guildRunFactor({ size: 5, guildmates: 2 })).toBe(1);
+    expect(guildRunFactor({ size: 3, guildmates: 3 })).toBe(1);
+    expect(guildRunFactor(undefined)).toBe(1);
+    expect(guildRunFactor({ size: 5, guildmates: 5 }, legacyScoring().dungeons)).toBe(1);
+  });
+
+  it("a guild run counts half again, a pug run as is, and the weekly bound still holds", () => {
+    const run = (memberId: string, guildmates: number, amount = 80, at = monday) => ({ memberId, amount, at, group: { size: 5, guildmates } });
+    const points = inGamePoints({ dungeons: [run("guild", 5), run("pug", 1), run("mixed", 3)], duels: [], battlegrounds: [], worldWeeks: [] });
+    expect([points.get("guild")!.dungeons, points.get("pug")!.dungeons, points.get("mixed")!.dungeons]).toEqual([30, 20, 25]);
+    const busy = Array.from({ length: 8 }, (_, i) => run("g", 5, 75, new Date(monday.getTime() + i * 3_600_000))); // 600 raw x1.5 = 900
+    expect(inGamePoints({ dungeons: busy, duels: [], battlegrounds: [], worldWeeks: [] }).get("g")!.dungeons).toBe(125);
+    // A negative officer adjustment is never weighted.
+    expect(dungeonWeekPoints([run("n", 5, 100), { memberId: "n", amount: -50, at: monday, group: { size: 5, guildmates: 5 } }]).get("n")).toBe(100);
+  });
+
+  it("counts a run's guildmates from linked members and in-guild reports when loading", async () => {
+    const players = [{ memberId: "m", inGuild: true }, { memberId: "x", inGuild: false }, { memberId: null, inGuild: true }, { memberId: null, inGuild: true }, { memberId: null, inGuild: false }];
+    const db = {
+      guild: { findUnique: vi.fn(async () => ({ gameEdition: "forever" })) },
+      dungeonPointTransaction: { findMany: vi.fn(async () => [{ memberId: "m", amount: 80, createdAt: new Date("2026-11-09T00:00:00Z"), run: { endedAt: new Date("2026-11-09T00:00:00Z"), players } }]) },
+      duelResult: { findMany: vi.fn(async () => []) }, battlegroundReport: { findMany: vi.fn(async () => []) }, worldPvpWeek: { findMany: vi.fn(async () => []) },
+      member: { findMany: vi.fn(async () => [{ id: "m", discordUserId: "u" }]) }
+    };
+    // 4 of 5 are guildmates: 80 x 1.5 / 4 = 30.
+    expect((await loadInGamePoints(db as never, "g", new Date("2026-11-01T00:00:00Z"), new Date("2026-11-14T00:00:00Z"))).get("u")!.dungeons).toBe(30);
   });
 
   it("bounds dungeon points per reset week, then sums the weeks", () => {
     const next = new Date(monday.getTime() + 7 * 86_400_000);
     const week = (at: Date) => Array.from({ length: 8 }, () => ({ memberId: "m", amount: 100, at })); // 800 raw a week
-    expect(inGamePoints({ dungeons: [...week(monday), ...week(next)], duels: [], battlegrounds: [], worldWeeks: [] }).get("m")!.dungeons).toBe(200);
-    // a quiet week is not topped up by a busy one: 300 + 500 (capped from 800) = 800 raw = 160
+    expect(inGamePoints({ dungeons: [...week(monday), ...week(next)], duels: [], battlegrounds: [], worldWeeks: [] }).get("m")!.dungeons).toBe(250);
+    // a quiet week is not topped up by a busy one: 300 + 500 (capped from 800) = 800 raw = 200
     const quiet = [{ memberId: "m", amount: 300, at: monday }, ...week(next)];
-    expect(inGamePoints({ dungeons: quiet, duels: [], battlegrounds: [], worldWeeks: [] }).get("m")!.dungeons).toBe(160);
+    expect(inGamePoints({ dungeons: quiet, duels: [], battlegrounds: [], worldWeeks: [] }).get("m")!.dungeons).toBe(200);
   });
 
   it("lets COMMUNITY_INGAME_SCORING override the new dungeon bound", async () => {
@@ -37,7 +69,7 @@ describe("in-game points of the community board", () => {
     process.env["COMMUNITY_INGAME_SCORING"] = JSON.stringify({ dungeons: { weekCap: 250 } });
     try {
       const fresh = await import("../src/services/community-ingame.js");
-      expect(fresh.scoring().dungeons).toEqual({ divisor: 5, weekCap: 250 });
+      expect(fresh.scoring().dungeons).toEqual({ divisor: 4, weekCap: 250, guildFull: 1.5, guildMost: 1.25 });
       expect(fresh.scoring().duels.weekCap).toBe(80);
     } finally { delete process.env["COMMUNITY_INGAME_SCORING"]; vi.resetModules(); }
   });
@@ -66,16 +98,16 @@ describe("in-game points of the community board", () => {
     expect(cappedPoints([duel("x", 0), duel("x", 8)], 5, 2, 1000, { rematchDays: 7 }).get("m")).toBe(10);
   });
 
-  it("scores a raider's month on the divide-by-three scale (dungeons 340 -> 68, PvP 9 + 28 + 25 = 62; the world week is bounded at 75)", () => {
+  it("scores a raider's month on the divide-by-three scale (dungeons 340 -> 85, PvP 9 + 28 + 25 = 62; the world week is bounded at 75)", () => {
     const all = inGamePoints({
       dungeons: new Map([["m", 340]]), // a plain member total is taken as is
       duels: [...Array.from({ length: 6 }, () => ev("m", true)), ...Array.from({ length: 4 }, () => ev("m", false))],
       battlegrounds: [...Array.from({ length: 4 }, () => ev("m", true)), ...Array.from({ length: 2 }, () => ev("m", false))],
       worldWeeks: [{ memberId: "m", weekKey: 1, kills: 30, defends: 8, helped: 5 }]
     });
-    expect(all.get("m")).toEqual({ dungeons: 68, pvp: 62, total: 130 });
+    expect(all.get("m")).toEqual({ dungeons: 85, pvp: 62, total: 147 });
     const [row] = mergeStandings([{ userId: "u", points: 180, balance: 40 }], new Map([["u", all.get("m")!]]));
-    expect(row).toMatchObject({ points: 310, balance: 40, discord: 180, dungeons: 68, pvp: 62 });
+    expect(row).toMatchObject({ points: 327, balance: 40, discord: 180, dungeons: 85, pvp: 62 });
   });
 
   it("never raises the spendable balance and ranks by the merged total", () => {
@@ -103,7 +135,7 @@ describe("in-game points of the community board", () => {
       member: { findMany: vi.fn(async () => [{ id: "m1", discordUserId: "u" }, { id: "m2", discordUserId: "u" }]) }
     };
     const loaded = await loadInGamePoints(db as never, "g", new Date("2026-11-01T00:00:00Z"), new Date("2026-11-14T00:00:00Z"));
-    expect(loaded.get("u")).toEqual({ dungeons: 30, pvp: 0, total: 30 });
+    expect(loaded.get("u")).toEqual({ dungeons: 38, pvp: 0, total: 38 });
     expect(db.dungeonPointTransaction.findMany).toHaveBeenCalledTimes(1);
   });
 
@@ -116,8 +148,8 @@ describe("in-game points of the community board", () => {
       member: { findMany: vi.fn(async (args: unknown) => { void args; return [{ id: "m", discordUserId: "u" }]; }) }
     });
     const a = mk(300), b = mk(30), season = { createdAt: new Date("2026-11-01T00:00:00Z"), endedAt: null, status: "ACTIVE" }, now = new Date("2026-11-14T00:00:00Z");
-    expect((await seasonInGamePoints(a as never, "guildA", season, now)).get("u")!.dungeons).toBe(60);
-    expect((await seasonInGamePoints(b as never, "guildB", season, now)).get("u")!.dungeons).toBe(6);
+    expect((await seasonInGamePoints(a as never, "guildA", season, now)).get("u")!.dungeons).toBe(75);
+    expect((await seasonInGamePoints(b as never, "guildB", season, now)).get("u")!.dungeons).toBe(8);
     expect(a.dungeonPointTransaction.findMany.mock.calls[0]![0]).toMatchObject({ where: { guildId: "guildA" } });
     expect(b.dungeonPointTransaction.findMany.mock.calls[0]![0]).toMatchObject({ where: { guildId: "guildB" } });
     expect(a.member.findMany.mock.calls[0]![0]).toMatchObject({ where: { guildId: "guildA" } });
@@ -136,7 +168,7 @@ describe("scoring versions: closed seasons keep their old numbers", () => {
     expect(scoringForSeason(november)).toEqual(scoring());
     expect(scoringForSeason({ ...november, status: "ENDED" })).toEqual(scoring());
     expect(scoringForSeason(null)).toEqual(scoring());
-    expect(legacyScoring().dungeons).toEqual({ divisor: 3, weekCap: Infinity });
+    expect(legacyScoring().dungeons).toEqual({ divisor: 3, weekCap: Infinity, guildFull: 1, guildMost: 1 });
   });
   it("an ended October season totals exactly what origin/main computed; November uses the new values", () => {
     const input = {
@@ -150,7 +182,7 @@ describe("scoring versions: closed seasons keep their old numbers", () => {
     expect(old.dungeons).toBe(500);
     expect(old.pvp).toBe(Math.round(100 / 3) + Math.round(300 / 3) + Math.round(125 / 3));
     const now = inGamePoints(input, scoringForSeason(november)).get("m")!;
-    expect(now.dungeons).toBe(Math.round((500 + 300) / 5));
+    expect(now.dungeons).toBe(Math.round((500 + 300) / 4));
     expect(now.pvp).toBe(Math.round(80 / 3) + Math.round(150 / 3) + Math.round(75 / 3));
   });
   it("a negative admin adjustment in one week never reduces another week (current set)", () => {
@@ -225,11 +257,11 @@ describe("the live board with in-game points", () => {
     };
     return { database, rest, message };
   }
-  it("posts the painted card with the merged total (50 Discord + 250/5 dungeons = 100)", async () => {
+  it("posts the painted card with the merged total (50 Discord + 250/4 dungeons = 113)", async () => {
     const { database, rest } = fixture(false);
     await updateCommunityLeaderboard(rest as never, database as never, "guild", "bot");
     const [, options] = rest.post.mock.calls[0] as unknown as [string, { body: { embeds: { fields: { value: string }[] }[]; attachments: { filename: string }[] }; files: { name: string; data: Buffer }[] }];
-    expect(options.body.embeds[0]!.fields[0]!.value).toBe("**100 pts**");
+    expect(options.body.embeds[0]!.fields[0]!.value).toBe("**113 pts**");
     expect(options.files).toHaveLength(1);
     expect(options.files[0]!.name).toMatch(/^community-board-[0-9a-f]{12}\.png$/);
     expect(options.body.attachments[0]!.filename).toBe(options.files[0]!.name);
@@ -279,7 +311,7 @@ describe("season end", () => {
   it("archives the merged standings, reading the in-game points before the transaction opens", async () => {
     const { order, season } = await run(false);
     expect(order.indexOf("read")).toBeLessThan(order.indexOf("transaction"));
-    expect(season["finalStandings"]).toEqual([{ userId: "u", points: 110, balance: 50, discord: 50, dungeons: 60, pvp: 0 }]);
+    expect(season["finalStandings"]).toEqual([{ userId: "u", points: 125, balance: 50, discord: 50, dungeons: 75, pvp: 0 }]);
   });
   it("keeps the Discord points alone when the in-game read fails, and still ends the season", async () => {
     const { season } = await run(true);

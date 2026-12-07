@@ -1,8 +1,7 @@
 # Community points balance review (7 December 2026)
 
-Owner ask: "analyse current community points and make sure the system is balanced." This review is from the code on main
-(a12acbc) and PR 1510 (open raids). The read-only production query is written (section "Production check") but was not run yet:
-it needs the owner's OK to reach the server from his PC. The numbers below are code limits, not observed behaviour.
+Owner ask: "analyse current community points and make sure the system is balanced." This review started from the code on main
+(a12acbc) and PR 1510 (open raids); the read-only production check ran the same day on the owner's OK (section "Production data").
 
 ## Where community points come from
 
@@ -52,7 +51,8 @@ Target: a strong week of any one kind of play is worth about 100 to 115.
 | --- | --- | --- |
 | Chat (messages + reactions) | 112 | none |
 | Shared voice | **112** | new fixed ceiling of 16 voice points a day, whatever the season's minutes and rate (2 h at the default rate, 1 h at 4) |
-| Dungeons | 100 | none |
+| Dungeons | **125** | divide by 4 instead of 5 (owner choice after the production data, second PR); a heavy week of about 370 raw is 93 |
+| Guild dungeon runs | inside the 125 | owner ask: a run where 80%+ of a group of 4 or more are guildmates counts x1.5, 60%+ x1.25, pugs x1 (second PR) |
 | PvP (battlegrounds + duels + world) | about 100 | none |
 | Raids (PR 1510) | 45 recommended | recommended 15 per raid, +15 leader when 5+ showed up, 45 a week cap, 5 members minimum (the raid thread owns the code) |
 | Helper thanks | 45 | none |
@@ -67,9 +67,34 @@ Why these values:
 - Raids at 15: a clean dungeon run is about 20 community points; a 2 to 3 hour raid is worth at least that once voice is counted
   too. The 45 cap covers one lockout plus a leader bonus.
 
-## Production check (still owed)
+## Production data (7 December 2026, last 35 days, read-only)
 
-`points-audit/audit.sql` in the project files: 13 read-only, aggregate-only queries (ledger by source, per member-week
-percentiles, the top five's sources, daily caps hit, active season rules, spending, balances, dungeon and PvP weeks, raid sizes).
-Run it on the bot server inside a read-only transaction; if voice turns out to be a small share of real scores, the 16 a day
-ceiling can be raised in `VOICE_DAILY_POINTS_CAP` (`src/services/participation-rules.ts`).
+`points-audit/audit.sql` in the project files, run on the production database inside a read-only transaction; aggregates only.
+
+- Ledger by source: shared voice 10,060 points, messages 1,545, dice 68, reactions 18, polls 7, reversals -20. No spending yet.
+- Voice was 88.8% of the points of each week's top five earners. 255 of 593 member-days (43%) hit the 32-a-day voice cap.
+- Per member-week: voice median 54, p90 191, top 256; messages median 10, p90 45.
+- Dungeons, raw per member-week: median 125 to 200, p90 about 370, top 825 (25 to 40 community points at 1/5 for the median).
+- PvP: 4 counted duels, no battlegrounds, 152 open-world actions by 15 members. No raid ended in 60 days.
+- Five active Discord seasons; one with 29 earning members. One season used 120 minutes at 4 points a block (also 32 a day).
+
+Conclusion: the code-only finding held. The 16-a-day voice ceiling (PR 1511, live 7 Dec 15:54 UTC) brings the top voice week from
+256 to 112 for every season. Dungeons then divide by 4 so a heavy dungeon week (about 93) sits next to a heavy voice week (112) and a
+median runner earns 31 to 50.
+
+## Guild runs (second PR)
+
+Owner: "make sure dungeon points are balanced and reward more points for guild runs". In the community score only (the dungeon
+ladder and ratings are unchanged), each positive dungeon award is weighted by its run's group before the weekly bound:
+
+| Group (4 or more players) | Weight | A first clear of a route (75 raw) |
+| --- | --- | --- |
+| 80% or more guildmates (4 or 5 of 5) | x1.5 | 28 community points |
+| 60% or more (3 of 5) | x1.25 | 23 |
+| fewer, or a group under 4 | x1 | 19 |
+
+Guildmates are players linked to this guild's members or reported in the guild by the addon. Anti-farm: the weight multiplies what
+the dungeon rules already give (repeats of a route in one week give 50% then nothing, the final boss must be killed), the 500 raw
+weekly bound still applies (125 community points, reached after about four guild clears instead of seven pug clears), duos and
+trios get no weight, and negative officer adjustments are never weighted. Values live in `COMMUNITY_INGAME_SCORING`
+(`dungeons.guildFull`, `dungeons.guildMost`) without a code change. Seasons ended before 1 November keep their old numbers.

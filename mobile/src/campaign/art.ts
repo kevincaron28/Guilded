@@ -53,7 +53,19 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   molten_giant: require("../../assets/play/portraits/molten_giant.png"),
   blight_gargoyle: require("../../assets/play/portraits/blight_gargoyle.png"),
   plaguebearer: require("../../assets/play/portraits/plaguebearer.png"),
-  stitched_brute: require("../../assets/play/portraits/stitched_brute.png")
+  stitched_brute: require("../../assets/play/portraits/stitched_brute.png"),
+  gatewarden_vorn: require("../../assets/play/portraits/gatewarden_vorn.png"),
+  matron_vexis: require("../../assets/play/portraits/matron_vexis.png"),
+  sireth: require("../../assets/play/portraits/sireth.png"),
+  king_malcor: require("../../assets/play/portraits/king_malcor.png")
+};
+/** Painted zone banners (generated art, all original), shown cover-fit on the road and the zone's header. */
+export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
+  brightvale: require("../../assets/play/banners/brightvale.jpg"), harrowfields: require("../../assets/play/banners/harrowfields.jpg"),
+  gloamwood: require("../../assets/play/banners/gloamwood.jpg"), mirefen: require("../../assets/play/banners/mirefen.jpg"),
+  sunscar: require("../../assets/play/banners/sunscar.jpg"), frosthollow: require("../../assets/play/banners/frosthollow.jpg"),
+  cinderdeep: require("../../assets/play/banners/cinderdeep.jpg"), blightmarch: require("../../assets/play/banners/blightmarch.jpg"),
+  hollowcrown: require("../../assets/play/banners/hollowcrown.jpg")
 };
 export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
   brightvale: require("../../assets/play/floor-vale.png"), harrowfields: require("../../assets/play/floor-fields.png"),

@@ -16,7 +16,7 @@ import type { GameScreen } from "../play/GameScreen";
 import type { SessionInit } from "../play/session";
 import { ensureCampaignContent } from "../campaign/content";
 import { ensureCampaignVisuals } from "../campaign/visuals";
-import { portraitOf } from "../campaign/art";
+import { ZONE_BANNER, portraitOf } from "../campaign/art";
 import { ResultOverlay, styles as cs, type Finished } from "../campaign/CampaignPage";
 import { gainXp, heroSave, heroicOpen, judge, parseSave, reward, type CampaignSave, type HeroSave } from "../campaign/progress";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, seatAccountOf, writeAccount, type Account } from "../campaign/account";
@@ -227,6 +227,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
       const ok = open(stage.level), on = room.dungeon === stage.id;
       return <View key={stage.id}>{i === DUNGEONS.length ? <>
         <Text style={cs.section}>{cw(lang, "raid").toUpperCase()} · {zone.name[lang]}</Text>
+        {ZONE_BANNER[zone.id] ? <Image source={ZONE_BANNER[zone.id]!} style={st.raidBanner} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
         <Text style={cs.small}>{zone.blurb[lang]}</Text>
         <Text style={[cs.small, { color: "#c06bff", marginTop: 4 }]}>{cw(lang, "raidRule", { n: RAID_MIN })}</Text>
       </> : null}<Pressable onPress={() => host && ok && link.set(stage.id, room.heroic, heat)} disabled={!host || !ok} accessibilityRole="button"
@@ -254,6 +255,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
 }
 
 const st = StyleSheet.create({
+  raidBanner: { width: "100%", aspectRatio: 16 / 9, borderRadius: 14, marginVertical: 8, borderWidth: 1, borderColor: "#5a2030" },
   input: { marginTop: 4, backgroundColor: "#170f20", borderWidth: 1, borderColor: "#3a2c4c", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: "#fff6e0", fontSize: 16 },
   joinRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   codeInput: { flex: 1, letterSpacing: 6, fontWeight: "900", fontSize: 20, textAlign: "center" },

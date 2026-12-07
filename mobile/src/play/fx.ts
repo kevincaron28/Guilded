@@ -51,6 +51,10 @@ export class Fx {
   beams: { x: number; y: number; at: number; color: Rgba }[] = [];
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
+  /** Fallen monsters, drawn toppling and fading where they died (world units, real time ms; `monster` is its id or "boss"). */
+  corpses: { monster: string; x: number; y: number; at: number; side: "l" | "r"; big: number; boss: boolean }[] = [];
+  /** Monster id -> where its last hit came from (unit vector, world units), for the recoil. */
+  recoil = new Map<number, [number, number]>();
   camX: number; camY: number;
   lowEnd = false;
   private lastHitSound = 0;
@@ -70,6 +74,7 @@ export class Fx {
       switch (e.k) {
         case "hit": {
           this.flashes.set(e.id, now + 90);
+          { if (this.recoil.size > 300) this.recoil.clear(); const dx = e.x - run.x, dy = e.y - run.y, d = Math.hypot(dx, dy) || 1; this.recoil.set(e.id, [dx / d, dy / d]); }
           if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
           this.burst(e.x / SUB, e.y / SUB, 2, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [80, 160], life: [0.12, 0.22], size: [6, 10], additive: true, align: true });
           if (now - this.lastHitSound > 70) { cue("hit"); this.lastHitSound = now; }
@@ -77,6 +82,8 @@ export class Fx {
         }
         case "kill": {
           kills++;
+          if (this.corpses.length > 40) this.corpses.shift();
+          this.corpses.push({ monster: e.monster, x: e.x / SUB, y: e.y / SUB, at: now, side: e.x < run.x ? "r" : "l", big: e.boss ? 1 : e.elite ? 0.5 : 0, boss: e.boss });
           const c = BLOOD[e.monster] ?? [0.8, 0.8, 0.8, 1];
           const big = e.boss ? 4 : e.elite ? 2.2 : Math.max(0.8, e.size / 12);
           this.burst(e.x / SUB, e.y / SUB, Math.round(3 * big), { sprite: "fx:puff", color: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 0.75], speed: [20, 60 * big], life: [0.35, 0.6], size: [10 * big, 18 * big], grow: 1.6, drag: 3 });

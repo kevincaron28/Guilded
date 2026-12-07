@@ -43,8 +43,8 @@ describe("core roster card (Components V2)", () => {
   });
   it("speaks French", () => {
     const { text } = texts(coreRosterLayout(core, { lang: "fr" }));
-    expect(text).toContain("💚 **`Soigneurs`** `1/4`");
-    expect(text).toContain("-# ⚔️ 1 mêlée · 1 distance");
+    expect(text).toContain("💚 **`Heals`** `1/4`");
+    expect(text).toContain("-# ⚔️ 1 melee · 1 range");
     expect(text).toContain("🪑 **`Banc`** `1`");
   });
   it("stays within Discord's 4000 characters for a large guild", () => {

@@ -66,7 +66,7 @@ export function bgLadders(groups: readonly BgGroup[], names: ReadonlyMap<string,
 export function bgLadderCard(data: BgLadderData, lang: Lang, classes: ClassBook = new Map(), updatedAt = new Date(), moves: ReadonlyMap<string, Movements> = new Map(), timeZone?: string): ScoreCard {
   const fr = lang === "fr";
   return {
-    eyebrow: `Guilded · ${fr ? "JcJ" : "PvP"}`, title: fr ? "Champs de bataille" : "Battleground ladder",
+    eyebrow: `Guilded · ${fr ? "PvP" : "PvP"}`, title: fr ? "Champs de bataille" : "Battleground ladder",
     subtitle: fr ? `${data.participations} participations rapportées · ${windowText(data, "fr")}` : `${data.participations} reported participations · ${windowText(data, "en")}`,
     backdrop: { kind: "board", key: "battlegrounds" },
     stats: [], footer: reportedFooter(lang),

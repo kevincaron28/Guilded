@@ -104,7 +104,7 @@ const CLASS_NAMES: Record<RaidClass, { en: string; fr: string }> = {
 };
 const ROLE_NAMES: Record<RaidRole, { en: [string, string]; fr: [string, string] }> = {
   TANK: { en: ["tank", "tanks"], fr: ["tank", "tanks"] },
-  HEALER: { en: ["healer", "healers"], fr: ["soigneur", "soigneurs"] },
+  HEALER: { en: ["healer", "healers"], fr: ["heal", "heals"] },
   DPS: { en: ["damage", "damage"], fr: ["DPS", "DPS"] }
 };
 

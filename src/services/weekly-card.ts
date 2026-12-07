@@ -35,7 +35,7 @@ export function weeklyReportCard(report: WeeklyReport, lang: Lang, timeZone?: st
   // A quiet week (no raid, few names) would leave most of the card empty: the week before is the next useful fact.
   if (rows.length < 2 && (report.previous.raids > 0 || report.previous.bossKills > 0))
     rows.push({ name: t("Last week", "Semaine passée"), sub: `${plural(lang, report.previous.raids, ["raid", "raids"], ["raid", "raids"])} · ${plural(lang, report.previous.bossKills, ["boss kill", "boss kills"], ["victoire", "victoires"])}` });
-  if (report.worldPvp) rows.push({ name: t("World PvP", "JcJ en monde ouvert"), sub: pvpSub(report.worldPvp, t), right: String(report.worldPvp.kills), rightTone: "red" });
+  if (report.worldPvp) rows.push({ name: t("World PvP", "PvP en monde ouvert"), sub: pvpSub(report.worldPvp, t), right: String(report.worldPvp.kills), rightTone: "red" });
   return {
     eyebrow: t("Guilded · Weekly report", "Guilded · Bilan hebdo"), title: t("The guild's week", "La semaine de la guilde"),
     subtitle: `${t("Week", "Semaine")} ${day(report.weekStart)} → ${day(report.weekEnd)}`,

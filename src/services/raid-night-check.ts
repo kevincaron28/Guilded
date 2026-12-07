@@ -91,7 +91,7 @@ export async function raidNightCheck(db: CheckDb, guildId: string, raidId: strin
 }
 
 const ROLE_NAME: Record<Role, { en: string; fr: string }> = {
-  TANK: { en: "Tanks", fr: "Tanks" }, HEALER: { en: "Healers", fr: "Soigneurs" }, DPS: { en: "DPS", fr: "DPS" },
+  TANK: { en: "Tanks", fr: "Tanks" }, HEALER: { en: "Healers", fr: "Heals" }, DPS: { en: "DPS", fr: "DPS" },
   MELEE: { en: "Melee", fr: "Mêlée" }, RANGED: { en: "Ranged", fr: "Distance" }
 };
 /** A short localized label for a finding code; unknown codes keep the addon's own text. */

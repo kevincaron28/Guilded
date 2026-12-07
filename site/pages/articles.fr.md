@@ -10,7 +10,7 @@ mesure que le jeu change et nous indiquons quand quelque chose n’est pas encor
 <ul class="grid-links">
 <li><a href="/articles/forever-raids/">Les raids de WoW Forever<small>Barrow Deeps, Hyjal Summit et Onyxia's Lair : tailles, boss, accès et préparation.</small></a></li>
 <li><a href="/articles/forever-dungeons/">Chaque donjon, niveau par niveau<small>Les neuf nouveaux donjons et ceux de Classic, dans l’ordre où vous les rencontrez.</small></a></li>
-<li><a href="/articles/group-roles/">Tank, soigneur, DPS<small>Ce que fait chaque rôle dans un groupe de cinq joueurs, et comment apprendre un nouveau rôle.</small></a></li>
+<li><a href="/articles/group-roles/">Tank, heal, DPS<small>Ce que fait chaque rôle dans un groupe de cinq joueurs, et comment apprendre un nouveau rôle.</small></a></li>
 <li><a href="/articles/running-a-guild/">Mener une guilde<small>Recrutement, rangs, officiers, soirées de raid et banque de guilde.</small></a></li>
 </ul>
 

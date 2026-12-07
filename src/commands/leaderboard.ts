@@ -23,13 +23,13 @@ export const leaderboardCommand = new SlashCommandBuilder()
   .setName("leaderboard")
   .setDescription("Leaderboards: dungeon rating (default), guild records, PvP, community points, EPGP or raids.")
   .setNameLocalizations({ fr: "classement" })
-  .setDescriptionLocalizations({ fr: "Classements : donjons (par défaut), records de la guilde, JcJ, communauté, EPGP ou raids." })
+  .setDescriptionLocalizations({ fr: "Classements : donjons (par défaut), records de la guilde, PvP, communauté, EPGP ou raids." })
   .addStringOption((option) => option.setName("board").setDescription("Which board (default: dungeon rating)")
     .setNameLocalizations({ fr: "tableau" }).setDescriptionLocalizations({ fr: "Quel classement (par défaut : donjons)" })
     .addChoices(
       { name: "Dungeon rating", name_localizations: { fr: "Cote des donjons" }, value: "dungeon" },
       { name: "Guild records (fastest clears)", name_localizations: { fr: "Records de la guilde" }, value: "guild" },
-      { name: "PvP: duels", name_localizations: { fr: "JcJ : duels" }, value: "pvp" },
+      { name: "PvP: duels", name_localizations: { fr: "PvP : duels" }, value: "pvp" },
       { name: "Community points", name_localizations: { fr: "Points de communauté" }, value: "community" },
       { name: "EPGP", value: "epgp" },
       { name: "Raid progress", name_localizations: { fr: "Progression en raid" }, value: "raids" }

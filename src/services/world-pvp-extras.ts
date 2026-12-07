@@ -134,7 +134,7 @@ export function extrasFields(input: { switches: PvpExtrasSwitches; standings: re
 /** Pure: the Tuesday recap text. */
 export function recapText(recap: WeekRecap, lang: Lang): string {
   const t = (en: string, french: string) => lang === "fr" ? french : en;
-  const lines = [t("⚔️ **World PvP — last week**", "⚔️ **JcJ en monde ouvert — semaine dernière**")];
+  const lines = [t("⚔️ **World PvP — last week**", "⚔️ **PvP en monde ouvert — semaine dernière**")];
   if (recap.killer) lines.push(`🗡️ ${t("Top killer", "Meilleur tueur")}: **${clean(recap.killer.name)}** (${recap.killer.kills})`);
   if (recap.defender) lines.push(`🛡️ ${t("Defender of the week", "Défenseur de la semaine")}: **${clean(recap.defender.name)}** (${recap.defender.defends} ${t("defends", "défenses")})`);
   if (recap.helper) lines.push(`📣 ${t("Most calls answered", "Le plus d'appels répondus")}: **${clean(recap.helper.name)}** (${recap.helper.helped})`);

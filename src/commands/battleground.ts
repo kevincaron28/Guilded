@@ -58,7 +58,7 @@ export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDe
     .addStringOption(o => o.setName("session").setDescription("Session ID").setAutocomplete(true).setRequired(true))
     .addStringOption(o => o.setName("action").setDescription("Action").setRequired(true).addChoices(...["open", "close", "start", "cancel", "complete"].map(value => ({ name: value, value })))))
   .addSubcommand(s => s.setName("view").setDescription("View group and signup details").addStringOption(o => o.setName("session").setDescription("Session ID").setAutocomplete(true).setRequired(true)))
-  .addSubcommand(s => s.setName("history").setDescription("My private battleground reports").setDescriptionLocalizations({ fr: "Mes rapports JcJ privés" }))
+  .addSubcommand(s => s.setName("history").setDescription("My private battleground reports").setDescriptionLocalizations({ fr: "Mes rapports PvP privés" }))
   .addSubcommand(s => s.setName("result").setDescription("View one of my private reports").setDescriptionLocalizations({ fr: "Voir un de mes rapports privés" })
     .addStringOption(o => o.setName("report").setDescription("Report ID from /bg history").setRequired(true).setMaxLength(160)))
   .addSubcommand(s => s.setName("correct").setDescription("Withdraw my incorrect report; retain correction history").setDescriptionLocalizations({ fr: "Retirer mon rapport erroné en conservant la correction" })
@@ -69,7 +69,7 @@ export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDe
     .addStringOption(o => o.setName("bracket").setDescription("Reported API bracket identifier from /bg result").setRequired(true).setMaxLength(20))
     .addIntegerOption(o => o.setName("season").setDescription("Season number; defaults to current").setMinValue(1)))
   .addSubcommand(s => s.setName("duels").setDescription("Guild duel leaderboard: wins, losses, win rate and streak").setDescriptionLocalizations({ fr: "Classement des duels de la guilde" }))
-  .addSubcommand(s => s.setName("duel-board").setDescription("Officers: keep a live duel board in the duel ladder channel").setDescriptionLocalizations({ fr: "Officiers : tableau des duels en direct dans le salon des statistiques JcJ" })
+  .addSubcommand(s => s.setName("duel-board").setDescription("Officers: keep a live duel board in the duel ladder channel").setDescriptionLocalizations({ fr: "Officiers : tableau des duels en direct dans le salon des statistiques PvP" })
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the live board on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver le tableau" }).setRequired(true)))
   .addSubcommand(s => s.setName("duel-cards").setDescription("Officers: a card in the duel channel for each counted duel (on by default)").setDescriptionLocalizations({ fr: "Officiers : une carte dans le salon des duels pour chaque duel compté (activé par défaut)" })
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the duel cards on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les cartes" }).setRequired(true)))
@@ -77,15 +77,15 @@ export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDe
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the season cards on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les cartes" }).setRequired(true)))
   .addSubcommand(s => s.setName("bg-ladder").setDescription("Officers: the battleground ladder message in the ladder channel (on by default)").setDescriptionLocalizations({ fr: "Officiers : classement des champs de bataille dans le salon du classement (activé par défaut)" })
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the battleground ladder on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver le classement" }).setRequired(true)))
-  .addSubcommand(s => s.setName("world-pvp").setDescription("Officers: world PvP (kills, defends) on the ladder message (on by default)").setDescriptionLocalizations({ fr: "Officiers : JcJ en monde ouvert sur le classement (activé par défaut)" })
-    .addBooleanOption(o => o.setName("enabled").setDescription("Turn world PvP (or the extra below) on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver le JcJ en monde ouvert (ou l'option choisie)" }).setRequired(true))
-    .addStringOption(o => o.setName("extra").setDescription("An extra (on by default); leave empty for world PvP itself").setDescriptionLocalizations({ fr: "Une option (activées par défaut) ; vide pour le JcJ lui-même" })
+  .addSubcommand(s => s.setName("world-pvp").setDescription("Officers: world PvP (kills, defends) on the ladder message (on by default)").setDescriptionLocalizations({ fr: "Officiers : PvP en monde ouvert sur le classement (activé par défaut)" })
+    .addBooleanOption(o => o.setName("enabled").setDescription("Turn world PvP (or the extra below) on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver le PvP en monde ouvert (ou l'option choisie)" }).setRequired(true))
+    .addStringOption(o => o.setName("extra").setDescription("An extra (on by default); leave empty for world PvP itself").setDescriptionLocalizations({ fr: "Une option (activées par défaut) ; vide pour le PvP lui-même" })
       .addChoices(...WORLD_PVP_EXTRAS.map(extra => ({ name: extra.label, value: extra.value, name_localizations: { fr: extra.labelFr } })))))
-  .addSubcommand(s => s.setName("world").setDescription("World PvP this week: defender, hot zones, most wanted (the ones officers turned on)").setDescriptionLocalizations({ fr: "JcJ en monde ouvert cette semaine : défenseur, zones chaudes, plus recherchés (selon les options)" }))
-  .addSubcommand(s => s.setName("pvp-module").setDescription("Officers: include the PvP channels (groups, results, ladder) in /setup").setDescriptionLocalizations({ fr: "Officiers : inclure les salons JcJ (groupes, résultats, classement) dans /setup" })
-    .addBooleanOption(o => o.setName("enabled").setDescription("Turn the PvP channels on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les salons JcJ" }).setRequired(true)))
-  .addSubcommand(s => s.setName("group-finder").setDescription("Officers: one group finder channel for dungeons and PvP (on by default)").setDescriptionLocalizations({ fr: "Officiers : une seule recherche de groupe pour donjons et JcJ (activé par défaut)" })
-    .addBooleanOption(o => o.setName("enabled").setDescription("Merge PvP groups into the group finder, or keep them in the PvP groups channel").setDescriptionLocalizations({ fr: "Fusionner les groupes JcJ dans la recherche de groupe, ou les garder dans leur salon" }).setRequired(true)))
+  .addSubcommand(s => s.setName("world").setDescription("World PvP this week: defender, hot zones, most wanted (the ones officers turned on)").setDescriptionLocalizations({ fr: "PvP en monde ouvert cette semaine : défenseur, zones chaudes, plus recherchés (selon les options)" }))
+  .addSubcommand(s => s.setName("pvp-module").setDescription("Officers: include the PvP channels (groups, results, ladder) in /setup").setDescriptionLocalizations({ fr: "Officiers : inclure les salons PvP (groupes, résultats, classement) dans /setup" })
+    .addBooleanOption(o => o.setName("enabled").setDescription("Turn the PvP channels on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les salons PvP" }).setRequired(true)))
+  .addSubcommand(s => s.setName("group-finder").setDescription("Officers: one group finder channel for dungeons and PvP (on by default)").setDescriptionLocalizations({ fr: "Officiers : une seule recherche de groupe pour donjons et PvP (activé par défaut)" })
+    .addBooleanOption(o => o.setName("enabled").setDescription("Merge PvP groups into the group finder, or keep them in the PvP groups channel").setDescriptionLocalizations({ fr: "Fusionner les groupes PvP dans la recherche de groupe, ou les garder dans leur salon" }).setRequired(true)))
   .addSubcommand(s => s.setName("setup").setDescription("Officer setup instructions; changes no channels or permissions").setDescriptionLocalizations({ fr: "Guide officiers, sans modification de salons ou permissions" }));
 
 type BgInteraction = ChatInputCommandInteraction | ButtonInteraction | ModalSubmitInteraction | StringSelectMenuInteraction;
@@ -142,7 +142,7 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
       await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { [extra.column]: enabled, ...(extra.value === "recap" && enabled ? { pvpRecapLastWeek: weekKeyOf(new Date()) - 1 } : {}) } });
       if (enabled) await updateBgLadder(i.guild);
       await i.editReply({ content: enabled
-        ? t("On: " + extra.label + ". On by default; switch it off with enabled:false. It appears on the ladder message and in /bg world; the weekly recap goes to the PvP channel.", "Activé : " + extra.labelFr + ". Activé par défaut ; désactive-le avec enabled:false. Il apparaît sur le message du classement et dans /bg world ; le récap hebdo va dans le salon JcJ.")
+        ? t("On: " + extra.label + ". On by default; switch it off with enabled:false. It appears on the ladder message and in /bg world; the weekly recap goes to the PvP channel.", "Activé : " + extra.labelFr + ". Activé par défaut ; désactive-le avec enabled:false. Il apparaît sur le message du classement et dans /bg world ; le récap hebdo va dans le salon PvP.")
         : t("Off: " + extra.label + ".", "Désactivé : " + extra.labelFr + "."), allowedMentions: { parse: [] } }); return;
     }
   }
@@ -151,22 +151,22 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
     await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { worldPvpEnabled: enabled } });
     const posted = await updateBgLadder(i.guild);
     await i.editReply({ content: enabled
-      ? t(`World PvP on${posted ? "" : "; it appears on the next ladder refresh"}. It is a second panel on the battleground ladder message. Deaths are never shown.`, `JcJ en monde ouvert activé${posted ? "" : "; il apparaîtra au prochain rafraîchissement du classement"}. C'est un second panneau sur le message du classement des champs de bataille. Les morts ne sont jamais affichées.`)
-      : t("World PvP off. It disappears from the ladder message on the next refresh; members' counters are kept.", "JcJ en monde ouvert désactivé. Il disparaît du message à la prochaine mise à jour ; les compteurs des membres sont conservés."), allowedMentions: { parse: [] } }); return;
+      ? t(`World PvP on${posted ? "" : "; it appears on the next ladder refresh"}. It is a second panel on the battleground ladder message. Deaths are never shown.`, `PvP en monde ouvert activé${posted ? "" : "; il apparaîtra au prochain rafraîchissement du classement"}. C'est un second panneau sur le message du classement des champs de bataille. Les morts ne sont jamais affichées.`)
+      : t("World PvP off. It disappears from the ladder message on the next refresh; members' counters are kept.", "PvP en monde ouvert désactivé. Il disparaît du message à la prochaine mise à jour ; les compteurs des membres sont conservés."), allowedMentions: { parse: [] } }); return;
   }
   if (sub === "pvp-module") {
     const enabled = command?.options.getBoolean("enabled", true) ?? false;
     await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { pvpModuleEnabled: enabled } });
     await i.editReply({ content: enabled
-      ? t("PvP channels on (the default). Run /setup start and press Create missing channels: it adds one PvP category (groups, results, ladder) and adopts battleground channels you already have. Nothing is posted until then.", "Salons JcJ activés (par défaut). Lance /setup start et appuie sur Créer les salons manquants : une catégorie JcJ (groupes, résultats, classement) est ajoutée et tes salons de champs de bataille existants sont repris. Rien n'est publié avant.")
-      : t("PvP channels off. Existing channels and boards stay as they are.", "Salons JcJ désactivés. Les salons et tableaux existants restent en place."), allowedMentions: { parse: [] } }); return;
+      ? t("PvP channels on (the default). Run /setup start and press Create missing channels: it adds one PvP category (groups, results, ladder) and adopts battleground channels you already have. Nothing is posted until then.", "Salons PvP activés (par défaut). Lance /setup start et appuie sur Créer les salons manquants : une catégorie PvP (groupes, résultats, classement) est ajoutée et tes salons de champs de bataille existants sont repris. Rien n'est publié avant.")
+      : t("PvP channels off. Existing channels and boards stay as they are.", "Salons PvP désactivés. Les salons et tableaux existants restent en place."), allowedMentions: { parse: [] } }); return;
   }
   if (sub === "group-finder") {
     const enabled = command?.options.getBoolean("enabled", true) ?? false;
     await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { unifiedGroupFinder: enabled } });
     await i.editReply({ content: enabled
-      ? t("One group finder on (the default). The pinned button asks dungeon, battleground, arena or world PvP and every post goes to the group finder channel. /setup stops creating the PvP groups channel; an existing one stays and can be archived.", "Recherche de groupe unique activée (par défaut). Le bouton épinglé demande donjon, champ de bataille, arène ou JcJ en monde ouvert et chaque message va dans le salon de recherche de groupe. /setup ne crée plus le salon des groupes JcJ ; celui qui existe reste et peut être archivé.")
-      : t("One group finder off. The pinned button posts dungeons only; PvP groups are posted in the PvP groups channel, as before.", "Recherche de groupe unique désactivée. Le bouton épinglé ne publie que des donjons ; les groupes JcJ restent dans leur salon, comme avant."), allowedMentions: { parse: [] } }); return;
+      ? t("One group finder on (the default). The pinned button asks dungeon, battleground, arena or world PvP and every post goes to the group finder channel. /setup stops creating the PvP groups channel; an existing one stays and can be archived.", "Recherche de groupe unique activée (par défaut). Le bouton épinglé demande donjon, champ de bataille, arène ou PvP en monde ouvert et chaque message va dans le salon de recherche de groupe. /setup ne crée plus le salon des groupes PvP ; celui qui existe reste et peut être archivé.")
+      : t("One group finder off. The pinned button posts dungeons only; PvP groups are posted in the PvP groups channel, as before.", "Recherche de groupe unique désactivée. Le bouton épinglé ne publie que des donjons ; les groupes PvP restent dans leur salon, comme avant."), allowedMentions: { parse: [] } }); return;
   }
   if (sub === "duel-board") {
     const enabled = command?.options.getBoolean("enabled", true) ?? false;
@@ -220,7 +220,7 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
   if (sub === "stats") {
     const mode = text("mode"), bracket = text("bracket");
     if (!mode || !bracket) {
-      await i.editReply({ content: t("The battleground ladder in the PvP stats channel updates by itself, by battleground and level bracket. For one format only: `/bg stats mode:casual bracket:<bracket>` (the bracket is shown by `/bg result`); add `season:<number>` for an earlier season.", "Le classement des champs de bataille du salon des statistiques JcJ se met à jour tout seul, par champ de bataille et tranche de niveaux. Pour un seul format : `/bg stats mode:casual bracket:<tranche>` (la tranche est affichée par `/bg result`) ; ajoute `season:<numéro>` pour une saison passée."), allowedMentions: { parse: [] } }); return;
+      await i.editReply({ content: t("The battleground ladder in the PvP stats channel updates by itself, by battleground and level bracket. For one format only: `/bg stats mode:casual bracket:<bracket>` (the bracket is shown by `/bg result`); add `season:<number>` for an earlier season.", "Le classement des champs de bataille du salon des statistiques PvP se met à jour tout seul, par champ de bataille et tranche de niveaux. Pour un seul format : `/bg stats mode:casual bracket:<tranche>` (la tranche est affichée par `/bg result`) ; ajoute `season:<numéro>` pour une saison passée."), allowedMentions: { parse: [] } }); return;
     }
     const guild = await prisma.guild.findUniqueOrThrow({ where: { id: ctx.guildId }, select: { gameEdition: true } });
     const now = new Date();
@@ -293,7 +293,7 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
   }
   const id = text("session", true);
   const session = await prisma.activitySession.findFirst({ where: { id, core: { guildId: ctx.guildId, battlegroundPlan: { not: Prisma.DbNull } } }, include: sessionInclude });
-  if (!session) throw new Error("BG session not found / Séance JcJ introuvable.");
+  if (!session) throw new Error("BG session not found / Séance PvP introuvable.");
   await requireTeamChannel(i.guild, session.core.channelId, actor);
   if (sub === "join" || sub === "leave") {
     const result = await respondToSession(prisma, ctx.guildId, id, ctx.memberId, sub === "leave" ? "ABSENT" : "CONFIRMED",
@@ -324,7 +324,7 @@ export function battlegroundCreateModal(mode: string, faction: string, fr: boole
       bgField("map", fr ? "Carte ou file aléatoire" : "Map or random queue", fr ? "Aléatoire" : "Random", 70),
       bgField("start", fr ? "Début avec décalage horaire" : "Start with timezone offset", "2026-11-05T20:00:00-05:00", 40),
       bgField("levels", fr ? "Niveaux minimum-maximum" : "Minimum-maximum levels", mode === "blitz" ? "90-90" : "10-19", 7),
-      bgField("roles", fr ? "Places tank/soigneur/DPS" : "Tank/healer/DPS slots", mode === "blitz" ? "0/1/1" : "0/1/4", 8));
+      bgField("roles", fr ? "Places tank/heal/DPS" : "Tank/healer/DPS slots", mode === "blitz" ? "0/1/1" : "0/1/4", 8));
 }
 
 export function battlegroundJoinModal(fr: boolean, guildId: string) {
@@ -344,7 +344,7 @@ export function battlegroundFormInput(i: Pick<ModalSubmitInteraction, "customId"
     faction: /^alliance$/i.test(field("faction")) ? "Alliance" : /^horde$/i.test(field("faction")) ? "Horde" : field("faction"),
   }, booleans: { "normal-realm": field("normal").toLowerCase() === "normal" } };
   const match = /^bgui:create-form:(casual|rated|blitz):(Alliance|Horde)$/.exec(actionId);
-  if (!match) throw new Error("Invalid BG form / Formulaire JcJ invalide.");
+  if (!match) throw new Error("Invalid BG form / Formulaire PvP invalide.");
   const levels = /^(\d{2})\s*-\s*(\d{2})$/.exec(field("levels"));
   const roles = /^(\d)\s*\/\s*(\d)\s*\/\s*(\d)$/.exec(field("roles"));
   if (!levels || !roles) throw new Error("Use levels 10-19 and roles 0/1/4 / Niveaux 10-19 et rôles 0/1/4.");
@@ -373,8 +373,8 @@ export async function handleBattlegroundComponent(i: ButtonInteraction | ModalSu
   if (!hasPermission(actor, "raidLeader")) throw new Error("Raid Leader required / Responsable de raid requis.");
   if (i.isStringSelectMenu() && action === "format") {
     const match = /^(casual|rated|blitz):(Alliance|Horde)$/.exec(i.values[0] ?? "");
-    if (!match) throw new Error("Invalid BG format / Format JcJ invalide.");
+    if (!match) throw new Error("Invalid BG format / Format PvP invalide.");
     await i.showModal(battlegroundCreateModal(match[1]!, match[2]!, fr, ctx.guildId)); return;
   }
-  throw new Error("Unknown BG control / Contrôle JcJ inconnu.");
+  throw new Error("Unknown BG control / Contrôle PvP inconnu.");
 }

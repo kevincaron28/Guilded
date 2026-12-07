@@ -146,7 +146,7 @@ export async function loadGuildPageView(database: PrismaClient, slug: string, al
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const paragraphs = (text: string) => text.split(/\n{2,}/).map((part) => `<p>${escapeHtml(part.trim()).replace(/\n/g, "<br>")}</p>`).join("");
 
-const ROLE_LABEL = { TANK: { en: "Tank", fr: "Tank" }, HEALER: { en: "Healer", fr: "Soigneur" }, DPS: { en: "DPS", fr: "DPS" } };
+const ROLE_LABEL = { TANK: { en: "Tank", fr: "Tank" }, HEALER: { en: "Healer", fr: "Heal" }, DPS: { en: "DPS", fr: "DPS" } };
 
 export const PAGE_STYLE = `:root{color-scheme:dark;--bg:#111312;--panel:#1a1e1b;--line:#353b32;--text:#f1eee4;--muted:#b9c0b2;--gold:#e8c47c}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}

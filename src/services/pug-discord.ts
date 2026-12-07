@@ -13,7 +13,7 @@ export const PUG_EDITION_LABEL: Record<string, string> = {
   forever: "WoW Forever"
 };
 const ROLE_ICON: Record<PugRole, string> = { TANK: "🛡️", HEALER: "💚", DPS: "⚔️" };
-export const pugRoleLabel = (role: string, lang: Lang) => ({ TANK: pt(lang, "Tank", "Tank"), HEALER: pt(lang, "Healer", "Soigneur"), DPS: "DPS" } as Record<string, string>)[role] ?? role;
+export const pugRoleLabel = (role: string, lang: Lang) => ({ TANK: pt(lang, "Tank", "Tank"), HEALER: pt(lang, "Healer", "Heal"), DPS: "DPS" } as Record<string, string>)[role] ?? role;
 
 interface RequestView {
   id: string; raidTitle: string; scheduledAt: Date; expiresAt: Date; edition: string; note: string | null;

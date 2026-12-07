@@ -148,7 +148,7 @@ const CLASS_FR: Record<string, string> = {
   Warrior: "Guerrier", Paladin: "Paladin", Hunter: "Chasseur", Rogue: "Voleur", Priest: "Prêtre", Shaman: "Chaman", Mage: "Mage",
   Warlock: "Démoniste", Druid: "Druide", "Death Knight": "Chevalier de la mort", Monk: "Moine", "Demon Hunter": "Chasseur de démons", Evoker: "Évocateur"
 };
-const ROLE_LABELS: Record<string, [string, string]> = { TANK: ["Tank", "Tank"], HEALER: ["Healer", "Soigneur"], DPS: ["DPS", "DPS"], MELEE: ["Melee DPS", "DPS mêlée"], RANGED: ["Ranged DPS", "DPS distance"] };
+const ROLE_LABELS: Record<string, [string, string]> = { TANK: ["Tank", "Tank"], HEALER: ["Healer", "Heal"], DPS: ["DPS", "DPS"], MELEE: ["Melee DPS", "DPS melee"], RANGED: ["Ranged DPS", "DPS range"] };
 const DAY_LABELS: Record<string, [string, string]> = {
   monday: ["Mon", "lun"], tuesday: ["Tue", "mar"], wednesday: ["Wed", "mer"], thursday: ["Thu", "jeu"], friday: ["Fri", "ven"], saturday: ["Sat", "sam"], sunday: ["Sun", "dim"]
 };

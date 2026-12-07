@@ -21,7 +21,7 @@ import { breakdownOf } from "../services/community-ingame.js";
 const mineSplit = (row: Parameters<typeof breakdownOf>[0], T: (en: string, fr: string) => string) => {
   if (row.discord === undefined) return "";
   const split = breakdownOf(row);
-  return `${T("Sources", "Sources")} : 💬 Discord **${split.discord}** · 🏰 ${T("Dungeons", "Donjons")} **${split.dungeons}** · ⚔️ ${T("PvP", "JcJ")} **${split.pvp}**\n`;
+  return `${T("Sources", "Sources")} : 💬 Discord **${split.discord}** · 🏰 ${T("Dungeons", "Donjons")} **${split.dungeons}** · ⚔️ ${T("PvP", "PvP")} **${split.pvp}**\n`;
 };
 import { decideNominationFromCard, postNominationCards } from "../services/nomination-cards.js";
 

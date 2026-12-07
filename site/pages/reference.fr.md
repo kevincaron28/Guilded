@@ -41,7 +41,7 @@ Le reste est là au besoin.
 | `/character` `profile` `achievements` `who` | Votre profil et vos succès ; chercher n’importe quel joueur | Tout le monde |
 | `/character` `profession` `attunement` `wishlist` `readiness` | Métiers, accès aux raids, liste de souhaits et préparation au raid. L’option du personnage est facultative : votre principal est utilisé | Tout le monde |
 | `/promotion` `status` | Ce qu’il vous reste avant le prochain rang | Tout le monde |
-| `/leaderboard` `board:` | Cote des donjons (par défaut), records de la guilde, duels JcJ, points de communauté ou EPGP | Tout le monde |
+| `/leaderboard` `board:` | Cote des donjons (par défaut), records de la guilde, duels PvP, points de communauté ou EPGP | Tout le monde |
 | `/epgp` `balance` `history` `leaderboard` | Vos EP, GP et priorité ; le classement de la guilde | Tout le monde |
 | `/loot` `bid` `history` `reserves` | Miser aux enchères ; historique du butin ; réserves | Tout le monde |
 | `/craft` `request` `list` `who` `mine` `done` `release` `cancel` | Demander un objet aux artisans ; prendre une demande avec le bouton **Je le fabrique** sur sa publication, puis la marquer terminée | Tout le monde |
@@ -71,10 +71,10 @@ Le reste est là au besoin.
 | `/lead` `readiness-member` `readiness-raid` | Qui est prêt pour le raid | Chefs de raid |
 | `/core` `show` `list` | Voir les cores de raid et leurs rosters | Tout le monde |
 | `/core` `setup` `edit` `create` `add` `character` `remove` `rules` `items` `post` `rename` `delete` | Créer et gérer les cores (rosters, banc, règles de points, prix des objets) | Chefs de raid |
-| `/team` `show` `list` `sessions` `view` `respond` | Cores hebdomadaires de donjon et de JcJ : roster, séances, votre réponse | Tout le monde |
+| `/team` `show` `list` `sessions` `view` `respond` | Cores hebdomadaires de donjon et de PvP : roster, séances, votre réponse | Tout le monde |
 | `/team` `create` `member` `schedule` `session` `attendance` `lineup` `archive` | Gérer un core hebdomadaire | Chefs d’équipe |
 | `/bg` `panel` `join` `leave` `mine` `upcoming` `view` `history` `result` `correct` | Groupes de champ de bataille et vos rapports privés | Tout le monde |
-| `/bg` `stats` `duels` `world` | Rapports de participation aux champs de bataille ; classement des duels ; JcJ mondial de la semaine | Tout le monde |
+| `/bg` `stats` `duels` `world` | Rapports de participation aux champs de bataille ; classement des duels ; PvP mondial de la semaine | Tout le monde |
 | `/bg` `create` `manage` `setup` | Planifier et gérer les séances de champ de bataille | Chefs |
 
 ### Tableau des PUG

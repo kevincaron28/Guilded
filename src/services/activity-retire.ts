@@ -15,7 +15,7 @@ export function retiredActivityNotice(lang: "en" | "fr", leaderboardId?: string 
   return new EmbedBuilder().setColor(BRAND.color)
     .setTitle(lang === "fr" ? "🏅 Le classement d’activité a déménagé" : "🏅 Guild activity has moved")
     .setDescription(lang === "fr"
-      ? `Les points des donjons, des duels, des champs de bataille et du JcJ en monde ouvert comptent maintenant dans ${where}, avec ceux de Discord. Ce message ne sera plus mis à jour : un officier peut le supprimer.`
+      ? `Les points des donjons, des duels, des champs de bataille et du PvP en monde ouvert comptent maintenant dans ${where}, avec ceux de Discord. Ce message ne sera plus mis à jour : un officier peut le supprimer.`
       : `Points from dungeons, duels, battlegrounds and open-world PvP now count in ${where}, together with the Discord points. This message is no longer updated: an officer can delete it.`)
     .setFooter({ text: lang === "fr" ? "Guilded · classement d’activité (retiré)" : "Guilded · guild activity (retired)" });
 }

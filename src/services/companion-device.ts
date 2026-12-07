@@ -306,7 +306,7 @@ export interface DeviceRunReceipts { acceptedRunRefs: string[]; /** (9.4) Refs o
 export interface DeviceNotice { en: string; fr: string }
 export const DEVICE_PVP_NOTICE: DeviceNotice = {
   en: "Your PvP, duels and milestones count under your reported characters. Sign in with Discord to confirm them and get your badges.",
-  fr: "Ton JcJ, tes duels et tes jalons comptent pour tes personnages signalés. Connecte-toi avec Discord pour les confirmer et recevoir tes badges."
+  fr: "Ton PvP, tes duels et tes jalons comptent pour tes personnages signalés. Connecte-toi avec Discord pour les confirmer et recevoir tes badges."
 };
 
 export type DeviceUploadAnswer =

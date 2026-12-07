@@ -3,6 +3,7 @@ import type { AddonSignupAnswer } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
 import { volunteerToLead } from "./open-raid.js";
+import { dpsKind } from "./dps-kind.js";
 
 // In-game raid sign-up (9.0). A member answers Sign up / Tentative / Can't on the addon's Signups
 // page; the companion uploads the answer and the bot applies it to the Discord raid signup.
@@ -100,13 +101,14 @@ export async function applySignupAnswers(database: PrismaClient, guildId: string
 }
 
 /** One raid's answers as the addon shows them: compact rows, nearest raids only. */
-export interface AddonRaidSignup { name: string; role: "T" | "H" | "D"; class: string; status: "S" | "M" | "W"; at: number }
+/** `kind`: M (melee) or R (ranged) for a DPS row whose class or spec tells (services/dps-kind.ts); left out otherwise. */
+export interface AddonRaidSignup { name: string; role: "T" | "H" | "D"; class: string; status: "S" | "M" | "W"; at: number; kind?: "M" | "R" }
 
 const ROLE_LETTER = { TANK: "T", HEALER: "H", DPS: "D" } as const;
 const STATUS_LETTER = { SIGNED_UP: "S", MAYBE: "M", WAITLISTED: "W" } as const;
 
 export function addonSignupRows(signups: readonly {
-  role: string; status: string; signedUpAt: Date; characterName?: string | null;
+  role: string; status: string; signedUpAt: Date; characterName?: string | null; spec?: string | null;
   character?: { name: string; className: string } | null;
   member?: { characters?: readonly { name: string; className: string }[] } | null;
 }[], limit = 40): AddonRaidSignup[] {
@@ -117,7 +119,9 @@ export function addonSignupRows(signups: readonly {
     const character = signup.character ?? signup.member?.characters?.[0] ?? null;
     const name = (signup.character?.name ?? signup.characterName ?? character?.name ?? "").trim();
     if (!letter || !role || !name) continue;
-    rows.push({ name: name.slice(0, 40), role, class: (character?.className ?? "").toUpperCase().replace(/[^A-Z]/g, ""), status: letter, at: Math.floor(signup.signedUpAt.getTime() / 1000) });
+    const kind = role === "D" ? dpsKind(character?.className, signup.spec) : null;
+    rows.push({ name: name.slice(0, 40), role, class: (character?.className ?? "").toUpperCase().replace(/[^A-Z]/g, ""), status: letter, at: Math.floor(signup.signedUpAt.getTime() / 1000),
+      ...(kind ? { kind: kind === "MELEE" ? "M" as const : "R" as const } : {}) });
     if (rows.length >= limit) break;
   }
   return rows;

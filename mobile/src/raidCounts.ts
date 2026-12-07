@@ -6,9 +6,10 @@ import { t, type Lang } from "./i18n";
 // a raid further out, or an older bot).
 
 /** One sign-up row as the bot sends it for the addon's Signups page: role T/H/D, status S (signed up), M (maybe), W (waitlist). */
-export interface RaidSignupRow { name: string; role: "T" | "H" | "D"; status: "S" | "M" | "W" }
+/** `kind`: M (melee) or R (ranged) for a DPS row whose class or spec the bot knows (7 Dec 2026; older bots leave it out). */
+export interface RaidSignupRow { name: string; role: "T" | "H" | "D"; status: "S" | "M" | "W"; kind?: "M" | "R" }
 
-export interface RaidCounts { signed: number; tanks: number; healers: number; dps: number; maybe: number; waitlist: number; capped: boolean }
+export interface RaidCounts { signed: number; tanks: number; healers: number; dps: number; melee: number; ranged: number; maybe: number; waitlist: number; capped: boolean }
 
 /** The bot's cap on rows per raid (calendar-sync.ts): a full list may hold more answers than were sent. */
 export const SIGNUP_ROW_CAP = 40;
@@ -22,13 +23,14 @@ export function parseSignupRows(value: unknown): RaidSignupRow[] | null {
     const name = typeof row.name === "string" ? row.name.trim().slice(0, 40) : "";
     const role = row.role === "T" || row.role === "H" || row.role === "D" ? row.role : null;
     const status = row.status === "S" || row.status === "M" || row.status === "W" ? row.status : null;
-    return name && role && status ? [{ name, role, status }] : [];
+    const kind = role === "D" && (row.kind === "M" || row.kind === "R") ? row.kind : null;
+    return name && role && status ? [{ name, role, status, ...(kind ? { kind } : {}) }] : [];
   });
   return rows.length ? rows.slice(0, SIGNUP_ROW_CAP) : null;
 }
 
 export function countSignups(rows: readonly RaidSignupRow[]): RaidCounts {
-  const counts: RaidCounts = { signed: 0, tanks: 0, healers: 0, dps: 0, maybe: 0, waitlist: 0, capped: rows.length >= SIGNUP_ROW_CAP };
+  const counts: RaidCounts = { signed: 0, tanks: 0, healers: 0, dps: 0, melee: 0, ranged: 0, maybe: 0, waitlist: 0, capped: rows.length >= SIGNUP_ROW_CAP };
   for (const row of rows) {
     if (row.status === "M") counts.maybe += 1;
     else if (row.status === "W") counts.waitlist += 1;
@@ -36,7 +38,11 @@ export function countSignups(rows: readonly RaidSignupRow[]): RaidCounts {
       counts.signed += 1;
       if (row.role === "T") counts.tanks += 1;
       else if (row.role === "H") counts.healers += 1;
-      else counts.dps += 1;
+      else {
+        counts.dps += 1;
+        if (row.kind === "M") counts.melee += 1;
+        else if (row.kind === "R") counts.ranged += 1;
+      }
     }
   }
   return counts;
@@ -49,14 +55,15 @@ export function countPlayers(players: readonly { role: string }[], maybe: readon
   return { ...counts, maybe: maybe.length, capped: false };
 }
 
-/** "Signed up 12 · Tanks 2 · Healers 3 · DPS 7 · Maybe 2", with "40+" when the bot's row cap was reached. */
+/** "Signed up 12 · Tanks 2 · Healers 3 · DPS 7 (4 melee, 3 ranged) · Maybe 2", with "40+" when the bot's row cap was reached. */
 export function countsLine(counts: RaidCounts, lang: Lang): string {
   const plus = counts.capped ? "+" : "";
   const parts = [
     t(lang, "countSigned", { count: `${counts.signed}${plus}` }),
     t(lang, "countTanks", { count: counts.tanks }),
     t(lang, "countHealers", { count: counts.healers }),
-    t(lang, "countDps", { count: counts.dps })
+    // DPS split into melee and ranged once any DPS player's class or spec tells, as on the Discord post.
+    counts.melee + counts.ranged > 0 ? t(lang, "countDpsSplit", { count: counts.dps, melee: counts.melee, ranged: counts.ranged }) : t(lang, "countDps", { count: counts.dps })
   ];
   if (counts.maybe) parts.push(t(lang, "countMaybe", { count: counts.maybe }));
   if (counts.waitlist) parts.push(t(lang, "countWaitlist", { count: counts.waitlist }));

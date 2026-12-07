@@ -38,7 +38,7 @@ const posting = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessag
 const PANEL_TEXT: Record<BgPanelPart, Record<Lang, string>> = {
   groups: {
     en: "**Find a PvP group.** Press **Create** to start one: it gets its own post here with Tank, Healer and DPS buttons, a waiting list and an optional voice channel, and it closes after 24 hours. **Who's looking** shows the open groups, **My groups** yours, **Upcoming** the ones starting soon.",
-    fr: "**Trouver un groupe JcJ.** Appuie sur **Créer** pour en lancer un : il a son propre message ici avec les boutons Tank, Soigneur et DPS, une liste d'attente et un salon vocal facultatif, et il se ferme après 24 h. **Qui cherche** montre les groupes ouverts, **Mes groupes** les tiens, **À venir** ceux qui commencent bientôt."
+    fr: "**Trouver un groupe PvP.** Appuie sur **Créer** pour en lancer un : il a son propre message ici avec les boutons Tank, Heal et DPS, une liste d'attente et un salon vocal facultatif, et il se ferme après 24 h. **Qui cherche** montre les groupes ouverts, **Mes groupes** les tiens, **À venir** ceux qui commencent bientôt."
   },
   results: {
     en: "**Your battleground results.** After each match, the Guilded addon sends your result. Press **My results** to see your history (only you see it). `/bg result` shows one match; `/bg correct` removes a wrong report.",
@@ -264,8 +264,8 @@ async function install(guild: DiscordGuild, db: PrismaClient, guildId: string, l
     if (!message.pinned && text.permissionsFor(me)?.has(PermissionFlagsBits.PinMessages)) await message.pin("Guilded battleground guide");
     notes.push(`<#${text.id}>${message.pinned ? "" : say(lang, " (pin manually)", " (épingler manuellement)")}`);
   }
-  const openNote = openCategory ? say(lang, " These channels are visible to everyone because no member role is set: set one in /setup start, step 6, then restrict the PvP category.", " Ces salons sont visibles par tous car aucun rôle membre n'est défini : choisis-en un à l'étape 6 de /setup start, puis restreins la catégorie JcJ.") : "";
-  return say(lang, `Battleground panels saved: ${notes.join(", ")}. No automation or consent settings changed.${openNote}`, `Panneaux JcJ enregistrés : ${notes.join(", ")}. Aucun réglage d’automatisation ou de consentement modifié.${openNote}`);
+  const openNote = openCategory ? say(lang, " These channels are visible to everyone because no member role is set: set one in /setup start, step 6, then restrict the PvP category.", " Ces salons sont visibles par tous car aucun rôle membre n'est défini : choisis-en un à l'étape 6 de /setup start, puis restreins la catégorie PvP.") : "";
+  return say(lang, `Battleground panels saved: ${notes.join(", ")}. No automation or consent settings changed.${openNote}`, `Panneaux PvP enregistrés : ${notes.join(", ")}. Aucun réglage d’automatisation ou de consentement modifié.${openNote}`);
 }
 
 
@@ -285,5 +285,5 @@ export async function ensurePvpModule(guild: DiscordGuild, db: PrismaClient, gui
     await updateBgLadder(guild).catch(() => false);
     return note;
   }
-  catch (error) { return `⚠️ ${say(lang, "PvP channels didn't finish: ", "Les salons JcJ n'ont pas fini : ")}${error instanceof Error ? error.message : String(error)}`; }
+  catch (error) { return `⚠️ ${say(lang, "PvP channels didn't finish: ", "Les salons PvP n'ont pas fini : ")}${error instanceof Error ? error.message : String(error)}`; }
 }

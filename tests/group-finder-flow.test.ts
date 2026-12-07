@@ -30,7 +30,7 @@ describe("the merged group finder's pinned flow", () => {
     settings.language = "fr";
     const fr: any = { customId: "dguide:create", guild: guildWith(), reply: vi.fn(), showModal: vi.fn() };
     await handleDungeonGuideButton(fr);
-    expect(fr.reply.mock.calls[0][0].components[0].toJSON().components[0].options.map((o: any) => o.label)).toEqual(["Donjon", "Champ de bataille", "Arène", "JcJ en monde ouvert"]);
+    expect(fr.reply.mock.calls[0][0].components[0].toJSON().components[0].options.map((o: any) => o.label)).toEqual(["Donjon", "Champ de bataille", "Arène", "PvP en monde ouvert"]);
     settings.language = "en"; settings.unifiedGroupFinder = false;
     const off: any = { customId: "dguide:create", guild: guildWith(), reply: vi.fn(), showModal: vi.fn() };
     await handleDungeonGuideButton(off);

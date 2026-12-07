@@ -46,7 +46,7 @@ alors attendez-vous à une récompense pour les équipes qui vident tout le raid
 encore aucune mécanique de boss.
 
 **À apporter :** un raid de dix joueurs ne pardonne pas l’absence d’un rôle. Prévoyez deux tanks et deux ou trois
-soigneurs, et gardez un joueur polyvalent capable de passer à un équipement de soin ou de tank.
+heals, et gardez un joueur polyvalent capable de passer à un équipement de soin ou de tank.
 
 ## Hyjal Summit (20 joueurs)
 
@@ -62,7 +62,7 @@ Certaines rencontres montrent déjà des indices dans les noms de sorts du jeu, 
 - **Elder Minderel** peut être gelé dans la glace, ce qui semble le rendre vulnérable au feu.
 - **Nythus the Dreambound** subit le double des dégâts une fois éveillé.
 
-**À apporter :** vingt joueurs, c’est environ trois tanks, cinq soigneurs et douze dégâts. Plus qu’à Barrow Deeps, ce
+**À apporter :** vingt joueurs, c’est environ trois tanks, cinq heals et douze DPS. Plus qu’à Barrow Deeps, ce
 raid récompensera un plan clair sur qui interrompt, qui dissipe et qui gère les renforts.
 
 ## Onyxia's Lair (40 joueurs)

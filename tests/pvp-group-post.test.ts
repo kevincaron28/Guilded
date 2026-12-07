@@ -70,9 +70,9 @@ describe("PvP group post", () => {
 
   it("is fully in French", () => {
     const json = pvpGroupEmbed(data(), "fr").toJSON();
-    expect(json.fields!.map(f => f.name)).toEqual(["🛡️ Tank (1)", "💚 Soigneur (1)", "⚔️ DPS (2)", "Responsable", "File d'attente (2)"]);
+    expect(json.fields!.map(f => f.name)).toEqual(["🛡️ Tank (1)", "💚 Heal (1)", "⚔️ DPS (2)", "Responsable", "File d'attente (2)"]);
     const card = pvpGroupCard(data(), "fr");
-    expect(card.eyebrow).toBe("Groupe JcJ");
+    expect(card.eyebrow).toBe("Groupe PvP");
     expect(card.stats[0]!.label).toBe("Joueurs");
   });
 

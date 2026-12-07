@@ -49,6 +49,8 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
   const tanks = interaction.options.getInteger("tanks");
   const healers = interaction.options.getInteger("healers");
   const dps = interaction.options.getInteger("dps");
+  const melee = interaction.options.getInteger("melee");
+  const ranged = interaction.options.getInteger("ranged");
   const raid = await raidService.create({
     guildId: context.guildId,
     title: interaction.options.getString("title", true),
@@ -61,7 +63,9 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
     ...(description === null ? {} : { description }),
     ...(tanks === null ? {} : { tankLimit: tanks }),
     ...(healers === null ? {} : { healerLimit: healers }),
-    ...(dps === null ? {} : { dpsLimit: dps })
+    ...(dps === null ? {} : { dpsLimit: dps }),
+    ...(melee === null ? {} : { meleeLimit: melee }),
+    ...(ranged === null ? {} : { rangedLimit: ranged })
   });
   if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raid.id);
   const when = Math.floor(raid.scheduledAt.getTime() / 1000);

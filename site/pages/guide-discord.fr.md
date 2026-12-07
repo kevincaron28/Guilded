@@ -15,7 +15,7 @@ fonctionne sans lui : ajoutez le bot seulement si votre guilde vit sur Discord.
 | **Inscriptions de raid** avec rôles, réserves et rappels | `/lead create`, puis les membres cliquent les boutons de l’annonce |
 | **EP/GP et butin** : classement, enchères et historique | `/epgp balance`, `/loot bid`, `/lead loot` |
 | **Cartes de donjon et de duel** quand un membre termine un donjon ou un duel | Publiées toutes seules après la synchro du compagnon |
-| **Classements** des donjons, des duels, du JcJ et des points communautaires | `/leaderboard` |
+| **Classements** des donjons, des duels, du PvP et des points communautaires | `/leaderboard` |
 | **Personnages liés**, surnoms et rôles de rang venus du jeu | `/character link`, `/mod rankroles set` |
 | **Une page de guilde publique** et une annonce de recrutement | `/mod page create`, `/mod recruit set` |
 

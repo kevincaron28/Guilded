@@ -191,7 +191,7 @@ describe("character page guidance", () => {
     expect(fr).toContain("Battre 50:00 n'ajoute rien tant que l'essai ne dépasse pas 180.");
     expect(fr).toContain("Dès le niveau 24 : ");
     expect(fr).toContain("<h2>Score par rôle · Saison 1</h2>");
-    expect(fr).toMatch(/<tr><td>(?:<img [^>]*>)?Soigneur<\/td><td class="num">–<\/td><\/tr>/);
+    expect(fr).toMatch(/<tr><td>(?:<img [^>]*>)?Heal<\/td><td class="num">–<\/td><\/tr>/);
     expect(fr).toContain("1 essai classé n'a pas de rôle enregistré : il compte seulement dans le score global.");
   });
 

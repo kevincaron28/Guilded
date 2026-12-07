@@ -131,8 +131,8 @@ export function dailyRecapCard(recap: DailyRecap, lang: Lang, guildName: string)
     ...(recap.pvp?.topDueler ? [{ name: recap.pvp.topDueler.name, sub: t("Most duel wins", "Le plus de duels gagnés"), right: `×${recap.pvp.topDueler.wins}`, rightTone: "red" as const }] : []),
     ...(recap.pvp?.bgPlayed && !bgInStrip ? [{ name: t(`${recap.pvp.bgWon}/${recap.pvp.bgPlayed} won`, `${recap.pvp.bgWon}/${recap.pvp.bgPlayed} gagnés`), sub: t("Battlegrounds", "Champs de bataille") }] : [])
   ];
-  if (recap.worldPvp) pvpRows.push({ name: t("World PvP · 7 days", "JcJ monde ouvert · 7 j"), sub: pvpSub(recap.worldPvp, t), right: String(recap.worldPvp.kills), rightTone: "red" as const } as never);
-  if (pvpRows.length) sections.push({ title: t("PvP", "JcJ"), rows: pvpRows });
+  if (recap.worldPvp) pvpRows.push({ name: t("World PvP · 7 days", "PvP monde ouvert · 7 j"), sub: pvpSub(recap.worldPvp, t), right: String(recap.worldPvp.kills), rightTone: "red" as const } as never);
+  if (pvpRows.length) sections.push({ title: t("PvP", "PvP"), rows: pvpRows });
 
   return {
     eyebrow: t("Guilded · Daily recap", "Guilded · Bilan du jour"),
@@ -175,10 +175,10 @@ export function dailyRecapEmbed(recap: DailyRecap, lang: Lang): EmbedBuilder {
   }
   if (recap.pvp) {
     const parts = [recap.pvp.duels ? plural(lang, recap.pvp.duels, ["duel", "duels"], ["duel", "duels"]) : "", recap.pvp.bgPlayed ? `${recap.pvp.bgWon}/${recap.pvp.bgPlayed} ${fr ? "champs de bataille gagnés" : "battlegrounds won"}` : ""].filter(Boolean);
-    lines.push(`⚔️ **${fr ? "JcJ" : "PvP"}** · ${parts.join(" · ")}`);
+    lines.push(`⚔️ **${fr ? "PvP" : "PvP"}** · ${parts.join(" · ")}`);
     if (recap.pvp.topDueler) lines.push(`🤺 ${fr ? "Le plus de duels gagnés" : "Most duel wins"}: ${recap.pvp.topDueler.name} (×${recap.pvp.topDueler.wins})`);
   }
-  if (recap.worldPvp) lines.push(`🗡️ **${fr ? "JcJ en monde ouvert cette semaine" : "World PvP this week"}** · ${recap.worldPvp.kills} ${fr ? "victoires" : "kills"}${recap.worldPvp.deaths ? ` · ${recap.worldPvp.deaths} ${fr ? "morts" : "deaths"}` : ""} · ${recap.worldPvp.defends} ${fr ? "défenses" : "defends"} · ${recap.worldPvp.helped} ${fr ? "appels répondus" : "calls answered"}`);
+  if (recap.worldPvp) lines.push(`🗡️ **${fr ? "PvP en monde ouvert cette semaine" : "World PvP this week"}** · ${recap.worldPvp.kills} ${fr ? "victoires" : "kills"}${recap.worldPvp.deaths ? ` · ${recap.worldPvp.deaths} ${fr ? "morts" : "deaths"}` : ""} · ${recap.worldPvp.defends} ${fr ? "défenses" : "defends"} · ${recap.worldPvp.helped} ${fr ? "appels répondus" : "calls answered"}`);
   return new EmbedBuilder().setColor(0xd4af37).setTitle(`${fr ? "🗓️ Bilan du" : "🗓️ Recap for"} ${dayLabel(recap.day, lang)}`.slice(0, 256))
     .setDescription(lines.join("\n").slice(0, 3800));
 }

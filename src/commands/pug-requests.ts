@@ -184,7 +184,7 @@ async function handle(interaction: ButtonInteraction | ModalSubmitInteraction): 
     await requireOfficer(member, raid.guildId);
     await interaction.showModal(new ModalBuilder().setCustomId(`${PUG_PREFIX}am:${id}`).setTitle(pt(lang, "Ask for PUGs", "Chercher des PUGs"))
       .addComponents(input("tanks", pt(lang, "Tanks needed", "Tanks recherchés"), TextInputStyle.Short, true, 2, "0"),
-        input("healers", pt(lang, "Healers needed", "Soigneurs recherchés"), TextInputStyle.Short, true, 2, "0"),
+        input("healers", pt(lang, "Healers needed", "Heals recherchés"), TextInputStyle.Short, true, 2, "0"),
         input("dps", pt(lang, "DPS needed", "DPS recherchés"), TextInputStyle.Short, true, 2, "0"),
         input("hours", pt(lang, "Keep it up for (hours, max 48)", "Durée (heures, max 48)"), TextInputStyle.Short, true, 2, "48"),
         input("note", pt(lang, "Note (optional)", "Note (facultatif)"), TextInputStyle.Short, false, 200)));

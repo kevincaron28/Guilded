@@ -65,7 +65,7 @@ officier l’annoncer.
 ## Des soirées de raid sans chaos
 
 1. **Fixez l’horaire.** La même soirée chaque semaine, à l’heure au début, à l’heure à la fin.
-2. **Publiez les inscriptions une semaine à l’avance** pour que le chef de raid puisse équilibrer tanks, soigneurs et
+2. **Publiez les inscriptions une semaine à l’avance** pour que le chef de raid puisse équilibrer tanks, heals et
    dégâts.
 3. **Publiez les règles de butin avant le premier raid.** Les réserves souples, l’[EP/GP](/guide/epgp/) ou un conseil de
    butin fonctionnent tous. Changer les règles après un objet disputé, non.

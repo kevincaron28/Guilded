@@ -21,7 +21,7 @@ const words = {
   dungeons: { en: "Dungeons", fr: "Donjons" },
   raids: { en: "Raids", fr: "Raids" },
   duels: { en: "Duels", fr: "Duels" },
-  pvp: { en: "PvP", fr: "JcJ" },
+  pvp: { en: "PvP", fr: "PvP" },
   players: { en: "Players", fr: "Joueurs" },
   duelTitle: { en: "Duel ladder", fr: "Classement des duels" },
   duelIntro: { en: "Rated duels between players, the same as the website.", fr: "Les duels cotés entre joueurs, comme sur le site." },

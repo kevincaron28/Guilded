@@ -4,9 +4,9 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { existsSync } = require('node:fs');
 // APP_VARIANT=game builds the standalone Daily Dungeon Run game from this same code (docs/plans/DAILY_DUNGEON_RUN.md
-// section 9): its own name, store id and Expo project, no Guilded links or push. The name and ids are placeholders until
-// the owner picks the game's name; nothing is uploaded under them before that.
-const GAME = { name: 'Dungeon Run', slug: 'guilded-dungeon-run', package: 'top.kcaron.dungeonrun' };
+// section 9): its own name, store id and Expo project, no Guilded links or push. Name chosen by the owner on 7 December 2026:
+// "Trash Pull" (store title "Trash Pull: Raid Night Time Killer"). The package id is permanent once uploaded to Play.
+const GAME = { name: 'Trash Pull', slug: 'trash-pull', package: 'top.kcaron.trashpull' };
 module.exports = ({ config }) => (process.env.APP_VARIANT === 'game' ? gameVariant(guildedConfig({ ...config, extra: { ...config.extra, eas: undefined } }, process.env.EAS_GAME_PROJECT_ID || '')) : guildedConfig(config));
 
 function gameVariant(config) {

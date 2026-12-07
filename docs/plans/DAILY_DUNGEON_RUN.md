@@ -431,8 +431,10 @@ engine, 2 app shell and shared scores, 3 campaign, 4 co-op dungeons over a locks
 **One code base, two apps.** The standalone app is not a second project: `mobile/` builds it with `APP_VARIANT=game`
 (`mobile/app.config.js`): its own name, store id and Expo project (`EAS_GAME_PROJECT_ID`; it never falls back to Guilded's,
 whose over-the-air updates would otherwise reach Guilded's players), none of Guilded's web links. `App.tsx` shows
-`src/game/GameApp.tsx` instead of Guilded's tabs. The name "Dungeon Run" and id `top.kcaron.dungeonrun` are placeholders
-until the owner picks the name; nothing is uploaded under them.
+`src/game/GameApp.tsx` instead of Guilded's tabs. The game is called **Trash Pull** (owner, 7 December 2026; store title "Trash Pull: Raid
+Night Time Killer", a game for the wait before and between raid pulls), id `top.kcaron.trashpull`, Expo slug `trash-pull`.
+Name checks: no game, app or game trademark found under it (Play, App Store, Steam, web); trashpull.com belongs to a
+driveway trash-can product, so the site will use another domain; a formal USPTO and CIPO check comes before the store listing.
 
 **One engine.** `src/services/daily-run-engine.ts` is the only source; `npm run daily-run:sync` copies it to
 `mobile/src/play/engine.ts` (`-- --check` fails on drift; tests check both ways). The bot keeps replaying every run with the

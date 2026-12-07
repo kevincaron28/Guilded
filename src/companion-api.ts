@@ -128,6 +128,7 @@ import { webAuthConfig } from "./services/web-auth.js";
 import { prismaWebStore } from "./services/web-store.js";
 import { prismaSupporterStore, supporterStatusFor } from "./services/supporters.js";
 import { KOFI_MAX_BODY, KOFI_PATH } from "./services/kofi-webhook.js";
+import { cleanLedger, ledgerByKey, saveLedger } from "./services/market-ledger.js";
 import { createKofiWebhook } from "./services/kofi-webhook-live.js";
 import { createSupporterWeb } from "./services/supporter-web.js";
 import { supporterCodeTools } from "./services/supporter-codes-live.js";
@@ -746,6 +747,18 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         json(response, answer.status, answer.body);
         return;
       }
+      // GoldCandle "My trading": the app reads a member's ledger summary with the private key from /craft market ledger.
+      // Any origin may read it (the GoldCandle web app and Android app); a wrong key answers 404 and counts as a failure.
+      if (request.method === "GET" && url.pathname === "/api/v1/goldcandle/ledger") {
+        const address = clientAddress(request);
+        const cors = { "access-control-allow-origin": "*", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-robots-tag": "noindex", "content-type": "application/json; charset=utf-8" };
+        if (isLockedOut(address)) { response.writeHead(429, cors); response.end(JSON.stringify({ error: "Too many failed attempts. Try again in a few minutes." })); return; }
+        const ledger = await ledgerByKey(prisma, url.searchParams.get("key"));
+        if (!ledger) recordFailure(address);
+        response.writeHead(ledger ? 200 : 404, cors);
+        response.end(JSON.stringify(ledger ?? { error: "Not found" }));
+        return;
+      }
       // 8.5 track G: the Google Sheets feed. The key is in the address (IMPORTDATA cannot send headers); it is never logged
       // here, and a wrong key answers 404 exactly like a missing feed, with the shared failure counter.
       if (request.method === "GET" && url.pathname === "/api/v1/stats-feed") {
@@ -797,7 +810,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isMeGuildBank = request.method === "GET" && url.pathname === "/api/v1/me/guild-bank";
       const isMeBankRequest = request.method === "POST" && url.pathname === "/api/v1/me/bank-request";
       const isMeRaidLoot = request.method === "GET" && url.pathname === "/api/v1/me/raid-loot";
-      const isMeApi = isMeGuildRoster || isMeGuildBank || isMeBankRequest || isMeRaidLoot || isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
+      // GoldCandle "My trading": the signed-in companion's Guilded Market ledger summary (services/market-ledger.ts).
+      const isMeMarketLedger = request.method === "POST" && url.pathname === "/api/v1/me/market-ledger";
+      const isMeApi = isMeMarketLedger || isMeGuildRoster || isMeGuildBank || isMeBankRequest || isMeRaidLoot || isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1201,6 +1216,14 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
               finally { postingCraftRequests.delete(outcome.id); }
             })();
           }
+          return;
+        }
+        if (isMeMarketLedger) {
+          if (!allowCompanionRevocation(`market-ledger:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
+          const summary = cleanLedger(await readBody(request).catch(() => null));
+          if (!summary) { json(response, 400, { error: "That ledger summary is not valid." }); return; }
+          await saveLedger(prisma, discordUserId, summary);
+          privateJson(response, { ok: true, items: summary.items.length });
           return;
         }
         if (isMeSupporter) { privateJson(response, await supporterStatusFor(prismaSupporterStore(prisma), discordUserId, new Date())); return; }

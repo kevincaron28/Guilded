@@ -169,7 +169,7 @@ const dungeon = new MergedCommand("dungeon", "Dungeon challenge: leaderboard, re
 
 // GoldCandle auction prices and alerts (7 December 2026): under /craft because the top level is full.
 const craft = memberParent(craftCommand, executeCraft, Object.keys(CRAFT_OFFICER), [
-  { group: "market", description: "GoldCandle auction prices and price alerts.", picks: picks(goldCandleCommand, executeGoldCandle, same(["price", "alert", "alerts", "remove"])) }
+  { group: "market", description: "GoldCandle auction prices and price alerts.", picks: picks(goldCandleCommand, executeGoldCandle, same(["price", "alert", "alerts", "ledger", "remove"])) }
 ]);
 const bank = memberParent(bankCommand, executeBank, BANK_OFFICER);
 const tag = memberParent(tagCommand, executeTag, ["set", "delete"]);

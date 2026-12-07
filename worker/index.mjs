@@ -131,6 +131,8 @@ const apiMethods = new Map([
   // Phone badge album: the signed-in member's own achievements (read-only).
   ["/api/v1/companion/achievements", ["GET"]],
   // Phone app 0.5.0: my characters (Make main, Unlink) and my promotion progress, the member's own data under the companion sign-in.
+  ["/api/v1/me/market-ledger", ["POST"]],
+  ["/api/v1/goldcandle/ledger", ["GET"]],
   ["/api/v1/me/characters", ["GET"]],
   ["/api/v1/me/characters/main", ["POST"]],
   ["/api/v1/me/characters/unlink", ["POST"]],

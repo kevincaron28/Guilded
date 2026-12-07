@@ -8,7 +8,7 @@ function fixture() {
   const del = (name: string, count = 0) => ({ deleteMany: vi.fn(async (arg: unknown) => { calls.push(name); void arg; return { count }; }) });
   const tx = {
     member: { findMany: vi.fn(async () => [{ id: "m1" }, { id: "m2" }]), update: vi.fn(async () => ({})) },
-    webAccount: del("webAccount", 1), communityBadgeSharing: del("communityBadgeSharing"), publicProfileHidden: del("publicProfileHidden"), bankDonationHidden: del("bankDonationHidden"), supporter: del("supporter"), goldCandleAlert: del("goldCandleAlert"), supporterCode: { updateMany: vi.fn(async () => ({ count: 0 })) },
+    webAccount: del("webAccount", 1), communityBadgeSharing: del("communityBadgeSharing"), publicProfileHidden: del("publicProfileHidden"), bankDonationHidden: del("bankDonationHidden"), supporter: del("supporter"), goldCandleAlert: del("goldCandleAlert"), marketLedger: del("marketLedger"), supporterCode: { updateMany: vi.fn(async () => ({ count: 0 })) },
     battlegroundReport: del("battlegroundReport"), battlegroundConsent: del("battlegroundConsent"), memberAchievement: del("memberAchievement"), dailyDungeonRun: del("dailyDungeonRun"), tcgAccount: del("tcgAccount"), doNotInvite: del("doNotInvite"), tcgCard: del("tcgCard"), tcgLog: del("tcgLog"),
     memberMilestone: del("memberMilestone"), recurringRecap: del("recurringRecap"), groupAlert: del("groupAlert"), webAvailability: del("webAvailability"),
     poeLevelReached: del("poeLevelReached"), poeMapVisit: del("poeMapVisit"), guildMapSighting: del("guildMapSighting"), guildHelpCall: del("guildHelpCall"), reserveRequest: del("reserveRequest"), worldPvpWeek: del("worldPvpWeek"), worldPvpEvent: del("worldPvpEvent"), characterPairing: del("characterPairing"),

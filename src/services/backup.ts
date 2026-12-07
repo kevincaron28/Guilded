@@ -51,6 +51,7 @@ export const BACKUP_KEYS: Record<string, readonly string[]> = {
   PublicProfileHidden: ["discordUserId"],
   BankDonationHidden: ["discordUserId"],
   Supporter: ["discordUserId"],
+  MarketLedger: ["discordUserId"],
   BankDonorHidden: ["guildId", "nameKey"],
   ActivityCoreMember: ["coreId", "memberId"],
   ActivityResponse: ["sessionId", "memberId"],

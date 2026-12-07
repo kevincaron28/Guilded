@@ -91,6 +91,7 @@
           "delta.mjs",
           "upload-split.mjs",
           "data-addon.mjs",
+          "market-ledger.mjs",
           "personal-runs.mjs",
           "personal-runs-content.mjs",
           "sheet-export.mjs",

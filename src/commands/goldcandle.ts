@@ -5,6 +5,7 @@ import {
   GOLDCANDLE_APP, MAX_ALERTS, REALMS, REGIONS, STALE_AFTER_S, formatGold, goldCandleData, houseLabel, houseOf, parseGold, realmsOf, resolveItem, searchItems,
   type Faction, type Region
 } from "../services/goldcandle-prices.js";
+import { ledgerLink } from "../services/market-ledger.js";
 import { guildService } from "./context.js";
 
 // /craft market (7 December 2026, owner: "do all those"): GoldCandle auction house prices in Discord. Look up an item on
@@ -31,6 +32,8 @@ export const goldCandleCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("price").setDescription("e.g. 12g 50s").setRequired(true).setMaxLength(30))
     .addStringOption((o) => faction(o).setRequired(true)).addStringOption(realm).addStringOption(region))
   .addSubcommand((sub) => sub.setName("alerts").setDescription("My price alerts."))
+  .addSubcommand((sub) => sub.setName("ledger").setDescription("My private GoldCandle trading page.")
+    .addBooleanOption((o) => o.setName("new_link").setDescription("Replace the link (the old one stops working)")))
   .addSubcommand((sub) => sub.setName("remove").setDescription("Remove a price alert.")
     .addStringOption((o) => o.setName("alert").setDescription("Alert").setAutocomplete(true).setRequired(true)));
 
@@ -59,6 +62,20 @@ export async function executeGoldCandle(interaction: ChatInputCommandInteraction
       return `• ~~${what}~~ ${say("fired", "déclenchée")}${at}${value}${dm}`;
     });
     await interaction.editReply(`**${say("Your GoldCandle alerts", "Tes alertes GoldCandle")}**\n${lines.join("\n")}`.slice(0, 2000));
+    return;
+  }
+
+  if (sub === "ledger") {
+    const fresh = interaction.options.getBoolean("new_link") === true;
+    const { url, uploadedAt } = await ledgerLink(prisma, userId, fresh);
+    const sent = uploadedAt
+      ? say(`Last sent by your companion <t:${Math.floor(uploadedAt.getTime() / 1000)}:R>.`, `Envoyé par ton compagnon <t:${Math.floor(uploadedAt.getTime() / 1000)}:R>.`)
+      : say("Nothing sent yet: it fills in once your companion, signed in with Discord, sees Guilded Market's saved file (log out or /reload in game).",
+        "Rien d'envoyé pour l'instant : la page se remplit quand ton compagnon, connecté avec Discord, voit le fichier de Guilded Market (déconnecte-toi ou /reload en jeu).");
+    await interaction.editReply(say(
+      `Your GoldCandle trading page (buys, sales, profit per item and gold over time from Guilded Market). Keep this link to yourself: anyone with it can see your ledger.\n${url}\n${sent}`,
+      `Ta page de commerce GoldCandle (achats, ventes, profit par objet et or au fil du temps, de Guilded Market). Garde ce lien pour toi : qui l'a peut voir ton registre.\n${url}\n${sent}`
+    ));
     return;
   }
 

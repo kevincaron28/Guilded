@@ -16,6 +16,7 @@ import { retryDelay, retryAfterOf, UPLOAD_TIMEOUT_MS } from "./retry.mjs";
 import { acknowledgements, pruneAcknowledged, runResendDue, isFullRun } from "./delta.mjs";
 import { createPoeEngine, validatePoeConfig } from "./poe-engine.mjs";
 import { personalSavedFiles, resolveAcceptedPath, uploadPersonalRuns } from "./personal-runs.mjs";
+import { uploadMarketLedger } from "./market-ledger.mjs";
 import { GAME_EDITIONS } from "./game-edition.mjs";
 import { splitExport, describeCounts, partOutcome, acceptedParts, refusedSummary } from "./upload-split.mjs";
 import { normalizeSavedPath } from "./saved-folder.mjs";
@@ -499,6 +500,22 @@ export function createEngine(initialConfig, hooks = {}) {
     state.recentErrors = rememberError(state.recentErrors, errorDetail(operation, error, { startedAt, uploadUrl: config.uploadUrl?.trim() || HOSTED_UPLOAD_URL }));
   };
 
+  // GoldCandle "My trading" (market-ledger.mjs): beside every upload, the Guilded Market ledger summary when
+  // GuildedMarket.lua changed and the companion is signed in with Discord. Never holds up or fails the guild upload.
+  const marketMemory = {};
+  let marketSending = false;
+  function sendMarketLedger(current) {
+    if (marketSending || current.wowEnabled === false) return;
+    marketSending = true;
+    void uploadMarketLedger(current, controller.signal, marketMemory)
+      .then((result) => {
+        if (result.status === "sent") log("info", `Guilded Market ledger sent to GoldCandle (${result.items} items).`);
+        else if (result.status === "failed") log("warn", `Guilded Market ledger not sent: ${result.error}`);
+      })
+      .catch((error) => log("warn", `Guilded Market ledger not sent: ${describeError(error)}`))
+      .finally(() => { marketSending = false; });
+  }
+
   // Personal mode: finished dungeon runs to the public leaderboards (personal-runs.mjs).
   async function personalUpload() {
     if (uploading) { queued = true; return; }
@@ -506,6 +523,7 @@ export function createEngine(initialConfig, hooks = {}) {
     queued = false;
     const epoch = generation;
     const current = { ...config };
+    sendMarketLedger(current);
     state.pendingUpload = true;
     state.syncPhase = "uploading";
     state.retryAt = null;
@@ -668,6 +686,7 @@ export function createEngine(initialConfig, hooks = {}) {
     queued = false;
     const epoch = generation;
     const current = { ...config };
+    sendMarketLedger(current);
     state.pendingUpload = true;
     state.syncPhase = "uploading";
     state.retryAt = null;
@@ -764,6 +783,7 @@ export function createEngine(initialConfig, hooks = {}) {
     queued = false;
     const epoch = generation;
     const current = { ...config };
+    sendMarketLedger(current);
     state.pendingUpload = true;
     state.syncPhase = "uploading";
     state.retryAt = null;

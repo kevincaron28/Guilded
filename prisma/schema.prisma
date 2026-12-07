@@ -4846,3 +4846,14 @@ model GoldCandleAlert {
   @@index([discordUserId])
   @@index([active])
 }
+
+// GoldCandle "My trading" (7 December 2026): a member's Guilded Market ledger summary, sent by their signed-in companion
+// (companion/market-ledger.mjs), read by the GoldCandle app with the private readKey (/craft market ledger gives the link).
+model MarketLedger {
+  discordUserId String    @id
+  readKey       String    @unique
+  // The companion's summary (per-item buys, sales and profit, recent rows, gold per day); null until the first upload.
+  data          Json?
+  uploadedAt    DateTime?
+  createdAt     DateTime  @default(now())
+}

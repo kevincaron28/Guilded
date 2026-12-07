@@ -7,6 +7,8 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "DM me when the lowest buyout crosses a price.": "M'écrire quand le plus bas prix d'achat passe un seuil.",
   "My price alerts.": "Mes alertes de prix.",
   "Remove a price alert.": "Retirer une alerte de prix.",
+  "My private GoldCandle trading page.": "Ma page privée de commerce GoldCandle.",
+  "Replace the link (the old one stops working)": "Remplacer le lien (l'ancien ne marche plus)",
   "Item": "Objet",
   "Realm type (default PvP)": "Type de royaume (JcJ par défaut)",
   "Region (default US)": "Région (US par défaut)",

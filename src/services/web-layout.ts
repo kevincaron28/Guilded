@@ -91,6 +91,8 @@ export function layout(input: LayoutInput): string {
   // One item per link: a <form> cannot sit inside a <p> (the browser closes the <p> early).
   const who = input.account
     ? [`<span>${t("Signed in as", "Connecté :")} <strong>${escapeHtml(input.account.displayName ?? input.account.username)}</strong></span>`,
+      // Signed in with the wrong Discord account: sign in again and let Discord show its account (web-auth.ts authorizeUrl).
+      `<a href="${escapeHtml(link("/auth/login", input.lang, { switch: "1", return: link(input.path, input.lang, input.languageParams) }))}">${t("Not you?", "Pas vous ?")}</a>`,
       `<a href="${link("/me/", input.lang)}">${t("My page", "Ma page")}</a>`,
       `<form class="inline" method="post" action="/auth/logout"><input type="hidden" name="csrf" value="${escapeHtml(input.csrf ?? "")}"><button class="link" type="submit">${t("Sign out", "Déconnexion")}</button></form>`]
     // A page that already offers the sign-in button does not repeat it under the page.

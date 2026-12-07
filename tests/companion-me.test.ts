@@ -45,9 +45,8 @@ describe("companion me", () => {
     for (const bad of ["http://discord.gg/x1", "https://evil.example/invite/x", "https://discord.gg/a/b", "javascript:alert(1)", null, ""]) expect(safeInvite(bad)).toBeNull();
   });
 
-  it("asks Discord to show the account only when switching", () => {
+  it("always asks Discord to show the account it will use, so a wrong account can be switched", () => {
     const auth = { clientId: "1", clientSecret: "x", siteUrl: "https://guilded.kcaron.top", sessionSecret: "s".repeat(40) };
-    expect(new URL(authorizeUrl(auth, "st")).searchParams.get("prompt")).toBeNull();
-    expect(new URL(authorizeUrl(auth, "st", true)).searchParams.get("prompt")).toBe("consent");
+    expect(new URL(authorizeUrl(auth, "st")).searchParams.get("prompt")).toBe("consent");
   });
 });

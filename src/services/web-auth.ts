@@ -73,6 +73,12 @@ export function sameOrigin(headers: { origin?: string | undefined; referer?: str
   return false;
 }
 
+/** A "Not you?" link: /auth/login?switch=1 skips the sign-in chooser and goes to Discord, which shows its account. */
+export function switchAccountHint(t: (en: string, fr: string) => string, href: string): string {
+  return `${t("Not you?", "Pas vous ?")} <a href="${href}">${t("Use a different Discord account", "Utiliser un autre compte Discord")}</a>. `
+    + `<span class="muted">${t("Discord then shows the account it will use: press “Not you?” on Discord's page to pick another one.", "Discord affiche ensuite le compte qu'il va utiliser : appuyez sur « Pas vous ? » sur la page de Discord pour en choisir un autre.")}</span>`;
+}
+
 // Where to go after signing in: only this website's own pages, never another address.
 // Public data pages may sit in the WoW Forever section (/forever/leaderboards/: site/nav.mjs).
 const RETURN_PATH = /^\/(?:me|(?:forever\/)?(?:recruitment|leaderboards|players))(?:\/[A-Za-z0-9._~/-]*)?(?:\?[A-Za-z0-9._~=&%+-]*)?$/;
@@ -80,10 +86,12 @@ export function safeReturnPath(path: string | null | undefined): string {
   return path && path.length <= 300 && RETURN_PATH.test(path) && !path.includes("//") ? path : "/me/";
 }
 
-/** `chooseAccount`: Discord shows the signed-in account with its "Not you?" link (companion "Switch"). */
-export function authorizeUrl(auth: WebAuthConfig, state: string, chooseAccount = false): string {
+/** Always `prompt=consent`: Discord shows which account it is about to use, with its "Not you?" link, even when this
+ * browser authorized Guilded before. Without it a browser signed in to the wrong Discord account could finish the sign-in
+ * with no chance to switch (7 December 2026). */
+export function authorizeUrl(auth: WebAuthConfig, state: string): string {
   const url = new URL("https://discord.com/oauth2/authorize");
-  url.search = new URLSearchParams({ response_type: "code", client_id: auth.clientId, scope: "identify", redirect_uri: `${auth.siteUrl}/auth/callback`, state, ...(chooseAccount ? { prompt: "consent" } : {}) }).toString();
+  url.search = new URLSearchParams({ response_type: "code", client_id: auth.clientId, scope: "identify", redirect_uri: `${auth.siteUrl}/auth/callback`, state, prompt: "consent" }).toString();
   return url.href;
 }
 

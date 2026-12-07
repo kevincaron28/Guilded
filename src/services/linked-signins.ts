@@ -265,6 +265,7 @@ export function createLinkedSignIns(deps: LinkedSignInDeps): LinkedSignIns {
     return page(kit, ctx, 200, t("Sign in to Guilded", "Connexion à Guilded"),
       `<p>${t("One Guilded account, whichever way you sign in. No password.", "Un seul compte Guilded, peu importe comment tu te connectes. Aucun mot de passe.")}</p>`
       + button("discord", link("/auth/login", lang, { with: "discord", return: returnPath }), t("Sign in with Discord", "Connexion avec Discord"))
+      + `<p class="muted">${t("Wrong Discord account in this browser?", "Mauvais compte Discord dans ce navigateur ?")} <a href="${link("/auth/login", lang, { switch: "1", return: returnPath })}">${t("Use a different Discord account", "Utiliser un autre compte Discord")}</a></p>`
       + (config.battleNet ? button("battlenet", link("/auth/battlenet", lang, { return: returnPath }), t("Sign in with Battle.net", "Connexion avec Battle.net")) : "")
       + emailForm
       + `<p class="muted">${t("New here? Start with Discord: your guild lives there. Then add Battle.net or an email in Linked sign-ins.", "Nouveau ? Commence avec Discord : ta guilde y vit. Ajoute ensuite Battle.net ou un courriel dans Connexions liées.")}</p>`);

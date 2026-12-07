@@ -87,6 +87,10 @@ describe("linked sign-ins", () => {
     expect(chooser.body).toContain("Sign in with Discord");
     expect(chooser.body).toContain("Sign in with Battle.net");
     expect(chooser.body).toContain('action="/auth/email"');
+    // A browser signed in to the wrong Discord account can switch: switch=1 skips the chooser and Discord shows its account.
+    expect(chooser.body).toContain("Use a different Discord account");
+    const switching = await t.call("GET", "/auth/login?switch=1&return=%2Fme%2F", jar);
+    expect(new URL(String(switching.headers["location"])).searchParams.get("prompt")).toBe("consent");
     await t.discordSignIn(jar);
     jar.delete(SESSION_COOKIE);
     const again = await t.call("GET", "/auth/login?return=%2Fme%2F", jar);

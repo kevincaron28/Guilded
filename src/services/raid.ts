@@ -502,6 +502,23 @@ export function createRaidService(database: PrismaClient) {
       });
     },
 
+    // "Remove my reply" (phone, December 2026): the member's answer goes away entirely, as if they never answered (a mistaken
+    // tap). An active spot frees up first exactly as Can't come does (waitlist moves up, a leader steps down). Null: no answer.
+    async withdrawSignup(raidId: string, guildId: string, memberId: string) {
+      return locked(raidId, async tx => {
+        const raid = await getRaid(raidId, guildId, tx);
+        if (raid.status === "COMPLETED" || raid.status === "CANCELLED") {
+          throw new Error("This raid is no longer accepting signup changes.");
+        }
+        const signup = await tx.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } } });
+        if (!signup) return null;
+        await tx.raidSignup.delete({ where: { id: signup.id } });
+        const promoted = signup.status === "SIGNED_UP" ? await promoteWaitlist(raidId, tx) : [];
+        if (raid.leaderMemberId === memberId) await tx.raid.update({ where: { id: raidId }, data: { leaderMemberId: null, leaderPromptAt: null } });
+        return { removed: signup, promoted };
+      });
+    },
+
     // The Late button: flips the member's own "I'll be late" on a planned raid. Null when
     // they have no active signup (they pick a role first). Allowed after the signup deadline.
     async toggleLate(raidId: string, guildId: string, memberId: string) {

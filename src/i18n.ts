@@ -87,6 +87,7 @@ const STRINGS = {
   "reply.clash": { en: "⚠️ You are also signed up for **{raid}** at {time}, close to this one. Cancel one if you can't do both.", fr: "⚠️ Tu es aussi inscrit à **{raid}** à {time}, proche de celui-ci. Annules-en un si tu ne peux pas faire les deux." },
   "reply.waitlisted": { en: "{role} is full, so you're on the **waitlist**. You'll get a DM if a spot opens.", fr: "{role} est complet : tu es sur la **liste d'attente**. Tu recevras un message privé si une place se libère." },
   "reply.notSignedUp": { en: "You weren't signed up, so there's nothing to cancel.", fr: "Tu n'étais pas inscrit, rien à annuler." },
+  "reply.alreadyCancelled": { en: "You already said you can't come (from here, the game or the phone app). Pick a role to sign up again.", fr: "Tu as déjà dit que tu ne peux pas venir (ici, en jeu ou dans l'application). Choisis un rôle pour t'inscrire de nouveau." },
   "signup.closes": { en: "Signups close", fr: "Fin des inscriptions" },
   "signup.lateLegend": { en: "⏰ arriving late", fr: "⏰ arrivera en retard" },
   "button.late": { en: "⏰ Late", fr: "⏰ En retard" },

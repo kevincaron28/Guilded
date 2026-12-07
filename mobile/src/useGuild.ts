@@ -219,7 +219,8 @@ export function useGuild(defaultOrigin: string) {
     let saved: MySignup | null;
     if (preview || !session || session.personal) {
       const before = answers[raidId];
-      saved = { raidId, status: choice === "NO" ? "CANCELLED" : choice === "MAYBE" ? "MAYBE" : "SIGNED_UP", role: role ?? before?.role ?? "DPS", late: false, closesAt: null };
+      saved = choice === "CLEAR" ? { raidId, status: null, role: null, late: false, closesAt: null }
+        : { raidId, status: choice === "NO" ? "CANCELLED" : choice === "MAYBE" ? "MAYBE" : "SIGNED_UP", role: role ?? before?.role ?? "DPS", late: false, closesAt: null };
     } else saved = parseSignupAnswer(await new GuildedClient(session.apiOrigin, session.companionCredential).signUp(session.guildDiscordId, raidId, choice, role));
     if (!saved) throw new ApiError("The server answer was not understood.", 502);
     const answer = saved;

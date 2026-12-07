@@ -270,7 +270,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     // A core raid shows the character each core member brings to this core ("Kevin · Thrall").
     const coreLabel = new Map(core?.members.map((m) => [m.memberId, coreSpotLabel(m)]) ?? []);
     const label = (signup: { memberId: string; characterName: string | null; member: { displayName: string } }) =>
-      signup.characterName ? `${cleanCharacterName(signup.characterName)} · ${signup.member.displayName}` : coreLabel.get(signup.memberId) ?? signup.member.displayName;
+      signup.characterName ? characterAndMember(cleanCharacterName(signup.characterName), signup.member.displayName) : coreLabel.get(signup.memberId) ?? signup.member.displayName;
     // Open raids show their loot method and leader (or that one is wanted).
     const leaderRow = raid.leaderMemberId ? everyone.find(signup => signup.memberId === raid.leaderMemberId) : undefined;
     const leaderName = raid.leaderMemberId
@@ -730,6 +730,14 @@ async function clashNote(raidId: string, guildId: string, memberId: string, lang
   return clashes.map((entry) => `\n${t(lang, "reply.clash", { raid: entry.raid.title, time: `<t:${Math.floor(entry.raid.scheduledAt.getTime() / 1000)}:f>` })}`).join("");
 }
 
+/**
+ * "Thrall · Kevin" on the sign-up post; the member's name alone when it already names the character (a synced nickname such as
+ * "Kev (Lebowski Holyroller)" showed as "Lebowski Holyroller · Kev (Lebowski Holyroller)", which read as two players, 7 Dec 2026).
+ */
+export function characterAndMember(character: string, member: string): string {
+  return member.toLocaleLowerCase().includes(character.toLocaleLowerCase()) ? member : `${character} · ${member}`;
+}
+
 // Clicks on the signup post's buttons. Maybe keeps your current role (DPS if
 // you had none); Can't come cancels, which can move a waitlisted player up.
 export async function handleRaidSignupButton(interaction: ButtonInteraction): Promise<void> {
@@ -764,7 +772,8 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
   } else if (action === "CANCEL") {
     const existing = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId: member.id } } });
     if (!existing || existing.status === "CANCELLED") {
-      content = t(lang, "reply.notSignedUp");
+      // An answer of Can't come made elsewhere (phone, addon) is still an answer: say so, not "you weren't signed up".
+      content = t(lang, existing ? "reply.alreadyCancelled" : "reply.notSignedUp");
     } else {
       const { promoted } = await raidService.cancelSignup(raidId, guild.id, member.id);
       await tellPromoted(interaction, promoted);

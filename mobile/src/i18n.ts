@@ -260,6 +260,8 @@ const copy = {
   signupWaitlisted: { en: "You're on the waitlist as {role}. You move up if a place opens.", fr: "Tu es sur la liste d'attente comme {role}. Tu avances si une place se libère." },
   signupMaybeDone: { en: "You answered Maybe.", fr: "Tu as répondu Peut-être." },
   signupNoDone: { en: "You said you can't come.", fr: "Tu as dit que tu ne peux pas venir." },
+  signupClear: { en: "Remove my reply", fr: "Retirer ma réponse" },
+  signupClearHelp: { en: "Takes your answer off this raid, as if you never answered.", fr: "Retire ta réponse de ce raid, comme si tu n'avais jamais répondu." },
   signupLate: { en: "⏱ Running late", fr: "⏱ Je serai en retard" },
   signupOnTime: { en: "I'll be on time after all", fr: "Finalement je serai à l'heure" },
   signupLateDone: { en: "Marked late: the raid leader sees ⏱ next to your name.", fr: "Marqué en retard : le chef de raid voit ⏱ à côté de ton nom." },

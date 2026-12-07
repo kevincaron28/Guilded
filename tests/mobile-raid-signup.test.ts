@@ -16,7 +16,8 @@ function setup(raid: object | null = { id: RAID, status: "PLANNED", signupsClose
   const raids = {
     signup: vi.fn(async () => ({ status: "SIGNED_UP", role: "TANK", late: false, promoted: [], bumped: null })),
     cancelSignup: vi.fn(async () => ({ cancelled: { status: "CANCELLED", role: "TANK", late: false }, promoted: [] })),
-    toggleLate: vi.fn(async () => ({ status: "SIGNED_UP", role: "TANK", late: true }))
+    toggleLate: vi.fn(async () => ({ status: "SIGNED_UP", role: "TANK", late: true })),
+    withdrawSignup: vi.fn(async () => ({ removed: { status: "SIGNED_UP" }, promoted: [{ memberId: "m2" }] }))
   };
   const call = (input: object, after = vi.fn(async () => undefined)) => signUpFor(database as never, raids as never, "u1", input, undefined, after);
   return { database, raids, call };
@@ -63,6 +64,19 @@ describe("phone raid sign-up", () => {
     const none = setup();
     await none.call({ raidId: RAID, guildDiscordId: GUILD, choice: "MAYBE" });
     expect(none.raids.signup).toHaveBeenCalledWith(RAID, "g1", "m1", "DPS", "MAYBE", undefined, true);
+  });
+  it("Remove my reply: takes any answer off (even Can't come), frees the spot, and is a no-op without one", async () => {
+    for (const status of ["SIGNED_UP", "MAYBE", "CANCELLED"]) {
+      const answered = setup({ id: RAID, status: "PLANNED", signupsCloseAt: null, signups: [{ status, role: "TANK", late: false }] });
+      const after = vi.fn(async () => undefined);
+      expect(await answered.call({ raidId: RAID, guildDiscordId: GUILD, choice: "CLEAR" }, after)).toMatchObject({ status: "ok", signup: { raidId: RAID, status: null, role: null } });
+      expect(answered.raids.withdrawSignup).toHaveBeenCalledWith(RAID, "g1", "m1");
+      expect(answered.raids.cancelSignup).not.toHaveBeenCalled();
+      expect(after).toHaveBeenCalledWith(expect.objectContaining({ promoted: [{ memberId: "m2" }] }));
+    }
+    const nothing = setup();
+    expect(await nothing.call({ raidId: RAID, guildDiscordId: GUILD, choice: "CLEAR" })).toMatchObject({ status: "ok", signup: { status: null } });
+    expect(nothing.raids.withdrawSignup).not.toHaveBeenCalled();
   });
   it("cancels on Can't come, and does nothing when there is nothing to cancel", async () => {
     const signed = setup({ id: RAID, status: "PLANNED", signupsCloseAt: null, signups: [{ status: "SIGNED_UP", role: "TANK", late: false }] });

@@ -25,6 +25,7 @@ import {
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
+import { effectiveIlvl } from "./gear";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { HallPage, RenownBar, UnlockRow } from "./HallPage";
 import { hw } from "./hallWords";
@@ -46,7 +47,7 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
 
   useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
-  useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => { if (live) { setSave(s); if (s.heroes[s.hero]) setPage("map"); } }); return () => { live = false; }; }, []);
+  useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => { if (live) { setSave(s); if (s.heroes[s.hero] && Object.keys(s.heroes).length < 2) setPage("map"); } }); return () => { live = false; }; }, []);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
 
   const changed = useCallback(() => { if (save) { void writeCampaign(save); bump((n) => n + 1); } }, [save]);
@@ -95,7 +96,8 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
 
   let body;
   if (page === "heroes" || !h) {
-    body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }} onExit={onExit} />;
+    body = <HeroRoster lang={lang} save={save} onPick={(id) => { save.hero = id; heroSave(save, id); changed(); setPage("map"); }}
+      onContinue={(id, stageId) => { save.hero = id; heroSave(save, id); changed(); const z = stageId ? stageById(stageId)?.zone : undefined; if (z) { setZoneId(z.id); setPage("zone"); setStageCard(stageId); } else setPage("map"); }} onExit={onExit} />;
   } else if (page === "hall") {
     body = <HallPage lang={lang} account={account} changed={accountChanged} onBack={() => setPage("map")} />;
   } else if (page === "character") {
@@ -124,23 +126,47 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
 
 // ---- the hero roster ----
 
-function HeroRoster({ lang, save, onPick, onExit }: { lang: Lang; save: CampaignSave; onPick: (hero: HeroId) => void; onExit: () => void }) {
+function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; save: CampaignSave; onPick: (hero: HeroId) => void; onContinue: (hero: HeroId, stageId: string | null) => void; onExit: () => void }) {
+  // started characters first (the one last played on top), then the classes not started yet
+  const started = HEROES.filter((d) => save.heroes[d.id]).sort((x, y) => (x.id === save.hero ? -1 : y.id === save.hero ? 1 : save.heroes[y.id]!.level - save.heroes[x.id]!.level));
+  const fresh = HEROES.filter((d) => !save.heroes[d.id]);
   return <ScrollView contentContainerStyle={styles.page}>
     <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
-    <Text style={styles.title}>{c(lang, "chooseHero")}</Text>
+    <Text style={styles.title}>{started.length ? c(lang, "myCharacters") : c(lang, "chooseHero")}</Text>
     <Text style={styles.muted}>{c(lang, "chooseHeroSub")}</Text>
+    {started.map((def, i) => {
+      const h = save.heroes[def.id]!;
+      const next = nextStage(h);
+      const at = next ? stageById(next.id) : null;
+      const need = xpToLevel(h.level);
+      const worn = Object.values(h.gear).filter((it): it is NonNullable<typeof it> => !!it);
+      const ilvl = worn.length ? Math.round(worn.reduce((n, it) => n + effectiveIlvl(it), 0) / worn.length) : 0;
+      const stars = Object.values(h.stars).reduce((n, v) => n + v, 0);
+      const last = def.id === save.hero;
+      return <Animated.View key={def.id} entering={FadeInDown.delay(i * 50).springify().damping(16)}>
+        <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.charRow, { borderColor: last ? def.color : def.color + "66" }, pressed && styles.pressed]}>
+          <View style={[styles.ring, { borderColor: def.color }]}><Image source={PORTRAITS[def.id]} style={styles.ringImg} /></View>
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={[styles.heroBarName, { color: def.color }]}>{def.name[lang]} · {c(lang, "level", { n: h.level })}{last ? `  ${c(lang, "lastPlayed")}` : ""}</Text>
+            <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${h.level >= MAX_HERO_LEVEL ? 100 : Math.round((100 * h.xp) / need)}%` }]} /></View>
+            <Text style={styles.small}>{at ? at.zone.name[lang] : c(lang, "roadDone")} · {c(lang, "gearLevel", { n: ilvl })} · ★ {stars}</Text>
+          </View>
+        </Pressable>
+        <Pressable onPress={() => onContinue(def.id, next ? next.id : null)} accessibilityRole="button" style={({ pressed }) => [styles.continue, { marginTop: 6 }, pressed && styles.pressed]}>
+          <Text style={styles.continueText} numberOfLines={1}>{next ? c(lang, "continueStage", { name: next.name[lang] }) : c(lang, "openRoad")}</Text>
+        </Pressable>
+      </Animated.View>;
+    })}
+    {fresh.length ? <Text style={[styles.section, { marginTop: started.length ? 18 : 10 }]}>{started.length ? c(lang, "newCharacter") : c(lang, "pickClass")}</Text> : null}
     <View style={styles.grid}>
-      {HEROES.map((def, i) => {
-        const h = save.heroes[def.id];
-        return <Animated.View key={def.id} entering={FadeInDown.delay(i * 40).springify().damping(16)} style={styles.gridCell}>
-          <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, save.hero === def.id && h && { borderColor: def.color }, pressed && styles.pressed]}>
-            <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
-            <Text style={[styles.heroName, { color: def.color }]}>{def.name[lang]}</Text>
-            <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
-            <Text style={styles.small}>{h ? c(lang, "levelShort", { n: h.level }) : c(lang, "notStarted")}</Text>
-          </Pressable>
-        </Animated.View>;
-      })}
+      {fresh.map((def, i) => <Animated.View key={def.id} entering={FadeInDown.delay(i * 40).springify().damping(16)} style={styles.gridCell}>
+        <Pressable onPress={() => onPick(def.id)} accessibilityRole="button" style={({ pressed }) => [styles.heroCard, { borderColor: def.color + "88" }, pressed && styles.pressed]}>
+          <Image source={PORTRAITS[def.id]} style={styles.heroImg} />
+          <Text style={[styles.heroName, { color: def.color }]}>{def.name[lang]}</Text>
+          <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
+          <Text style={styles.small}>{c(lang, "notStarted")}</Text>
+        </Pressable>
+      </Animated.View>)}
     </View>
     <View style={styles.goldRow}><Money copper={save.gold} /></View>
   </ScrollView>;
@@ -174,6 +200,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
   return <ScrollView contentContainerStyle={styles.page}>
     <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
     <HeroBar lang={lang} save={save} hero={hero} onCharacter={onCharacter} onHeroes={onHeroes} />
+    <Pressable onPress={onHeroes} hitSlop={6} accessibilityRole="button" style={styles.switchRow}><Text style={styles.switchText}>{c(lang, "switchCharacter")} ›</Text></Pressable>
     <RenownBar lang={lang} account={account} onOpen={onHall} />
     <View style={styles.modeRow}>
       {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
@@ -369,6 +396,9 @@ export const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.98 }] },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, marginHorizontal: -5 },
   gridCell: { width: "33.33%", padding: 5 },
+  switchRow: { alignSelf: "flex-end", marginTop: 6 },
+  switchText: { color: colors.gold, fontSize: 13, fontWeight: "700" },
+  charRow: { flexDirection: "row", alignItems: "center", borderWidth: 1.5, borderRadius: 14, padding: 10, marginTop: 12, backgroundColor: "#170f20" },
   heroCard: { alignItems: "center", borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, backgroundColor: "#170f20" },
   heroImg: { width: 64, height: 64 },
   heroName: { fontWeight: "800", fontSize: 14, marginTop: 2 },

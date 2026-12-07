@@ -6,6 +6,13 @@ import { ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind,
 import { MAX_FORGE, SLOTS, forgePrice, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
+import { MAPS } from "./maps";
+
+/** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
+export function layoutFor(zone: ZoneDef, stage: StageDef): readonly string[] | undefined {
+  if (stage.kind === "raid") return undefined;
+  return MAPS[stage.kind === "dungeon" ? `${zone.id}-dungeon` : zone.id];
+}
 
 export const MAX_HERO_LEVEL = 60;
 export const BAG_SIZE = 40;
@@ -221,7 +228,7 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   const base = stageMods(hero, h, stage, heroic);
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
-    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic), heat),
+    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic), heat), layout: layoutFor(zone, stage),
     mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base
   });
   const p = heroPower(hero, h);

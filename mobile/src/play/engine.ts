@@ -374,6 +374,27 @@ function buildMap(seed: number): Pick<RunState, "arena" | "boss" | "obstacles" |
   return { arena, boss, obstacles, blocked, torches };
 }
 
+/**
+ * A hand-made map (Trash Pull's campaign): CELLS rows of CELLS characters, P a 2x2 prop, g a 1x1 prop, T a light. Read in
+ * order, so the same layout always gives the same obstacles.
+ */
+export function mapFromLayout(layout: readonly string[]): Pick<RunState, "obstacles" | "blocked" | "torches"> {
+  const blocked = new Array<number>(CELLS * CELLS).fill(0);
+  const obstacles: Obstacle[] = [];
+  const torches: RunState["torches"] = [];
+  const at = (x: number, y: number) => layout[y]?.[x] ?? ".";
+  for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) {
+    const c = at(x, y);
+    if (c === "T") torches.push({ x: ((x << CELL_SHIFT) + (1 << (CELL_SHIFT - 1))), y: ((y << CELL_SHIFT) + (1 << (CELL_SHIFT - 1))), r: 200 * SUB });
+    else if (c === "g") { blocked[y * CELLS + x] = 1; obstacles.push({ x: x << CELL_SHIFT, y: y << CELL_SHIFT, w: 1 << CELL_SHIFT, h: 1 << CELL_SHIFT, k: "grave" }); }
+    else if (c === "P" && !blocked[y * CELLS + x]) {
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) blocked[(y + j) * CELLS + x + i] = 1;
+      obstacles.push({ x: x << CELL_SHIFT, y: y << CELL_SHIFT, w: 2 << CELL_SHIFT, h: 2 << CELL_SHIFT, k: "pillar" });
+    }
+  }
+  return { obstacles, blocked, torches };
+}
+
 /** The day's spawn schedule, drawn before the run starts (the wave stream): how you move never changes it. */
 function buildWaves(seed: number): SpawnEvent[] {
   const rng = stream(seed, WAVE);
@@ -419,9 +440,10 @@ export function createRun(seed: number, hero: HeroId): RunState {
  * A campaign stage's run (Trash Pull): the seed still lays out the arena's stones and the cards, but the stage chooses the
  * arena, the boss, the spawn schedule and the mods. Never scored on a board: only the daily crypt is replayed by the bot.
  */
-export function createStageRun(seed: number, hero: HeroId, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods }): RunState {
+export function createStageRun(seed: number, hero: HeroId, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods; layout?: readonly string[] }): RunState {
   const run = createRun(seed, hero);
   run.arena = stage.arena;
+  if (stage.layout) Object.assign(run, mapFromLayout(stage.layout));
   run.boss = stage.boss;
   run.waves = [...stage.waves].sort((a, b) => a.t - b.t || a.m - b.m);
   run.mods = { ...stage.mods };

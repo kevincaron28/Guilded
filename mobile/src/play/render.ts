@@ -57,6 +57,52 @@ function make() {
 const c4 = (r: number, g: number, b: number, a: number): SkColor => Float32Array.of(r, g, b, a);
 const col = (hex: string, a = 1): SkColor => { const v = Skia.Color(hex); v[3] = a; return v; };
 
+/**
+ * Sprite transforms are reused from frame to frame: a fresh Skia.RSXform per sprite made hundreds of native objects a frame
+ * (tens of thousands a second) and the garbage collector's pauses showed as stutter. drawAtlas copies the values into the
+ * recorded picture, so a transform can be set again on the next frame.
+ */
+const XFORMS: SkRSXform[] = [];
+let xformAt = 0;
+const xform = (scos: number, ssin: number, tx: number, ty: number): SkRSXform => {
+  let x = XFORMS[xformAt];
+  if (!x) { x = Skia.RSXform(scos, ssin, tx, ty); XFORMS[xformAt] = x; } else x.set(scos, ssin, tx, ty);
+  xformAt++;
+  return x;
+};
+
+/**
+ * Radial glows drawn from a cached gradient of radius 1, moved and scaled into place: making a new gradient shader for every
+ * light, every frame, was the other big source of throwaway native objects. Colours are rounded to 1/64 so pulsing alphas
+ * reuse a handful of shaders.
+ */
+const RADIALS = new Map<string, SkShader>();
+const q64 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 64) / 64;
+function radial(canvas: SkCanvas, paint: SkPaint, x: number, y: number, r: number, colors: SkColor[], pos: number[] | null): void {
+  if (!(r > 0)) return;
+  let key = pos ? pos.join(",") : "-";
+  const qc = colors.map((c) => { const v = Float32Array.of(q64(c[0]!), q64(c[1]!), q64(c[2]!), q64(c[3]!)); key += `|${v[0]},${v[1]},${v[2]},${v[3]}`; return v; });
+  let sh = RADIALS.get(key);
+  if (!sh) {
+    if (RADIALS.size > 600) RADIALS.clear();
+    sh = Skia.Shader.MakeRadialGradient(Skia.Point(0, 0), 1, qc, pos, TileMode.Clamp);
+    RADIALS.set(key, sh);
+  }
+  paint.setShader(sh);
+  canvas.save();
+  canvas.translate(x, y);
+  canvas.scale(r, r);
+  canvas.drawCircle(0, 0, 1, paint);
+  canvas.restore();
+}
+
+/** A shader made once (the walls' fixed shadow gradients). */
+const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => SkShader): SkShader => {
+  let sh = k.shaders.get(key);
+  if (!sh) { sh = makeIt(); k.shaders.set(key, sh); }
+  return sh;
+};
+
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
 type Segment = { sheet: 0 | 1; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
@@ -72,7 +118,7 @@ class Batch {
     let seg = this.segs[this.segs.length - 1];
     if (!seg || seg.sheet !== e.sheet) { seg = { sheet: e.sheet, srcs: [], dsts: [], colors: [] }; this.segs.push(seg); }
     seg.srcs.push(r);
-    seg.dsts.push(Skia.RSXform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
+    seg.dsts.push(xform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
     if (color) seg.colors.push(color);
     return true;
   }
@@ -119,6 +165,7 @@ export interface FrameInput {
 
 export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const k = (made ??= make());
+  xformAt = 0;
   const { images, session, fx, decor, view, stick, now, lowEnd } = input;
   const run = session.run, alpha = session.alpha, t = now / 1000;
   const zoom = view.width / VIEW_UNITS;
@@ -150,13 +197,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.shader.setShader(tileShader(`floor:${run.arena}`, images.floor, 1.1));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, ARENA_UNITS), k.shader);
   // the top wall's face and soft shadows along every wall
-  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp));
+  k.fill.setShader(once(k, "wall1", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, -70), Skia.Point(0, 30), [c4(0, 0, 0, 0.0), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.7, 1], TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(-200, -70, ARENA_UNITS + 400, 100), k.fill);
-  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(0, 40), [c4(0, 0, 0, 0.55), c4(0, 0, 0, 0)], null, TileMode.Clamp));
+  k.fill.setShader(once(k, "wall2", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(0, 40), [c4(0, 0, 0, 0.55), c4(0, 0, 0, 0)], null, TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(0, 0, ARENA_UNITS, 40), k.fill);
-  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(30, 0), [c4(0, 0, 0, 0.5), c4(0, 0, 0, 0)], null, TileMode.Clamp));
+  k.fill.setShader(once(k, "wall3", () => Skia.Shader.MakeLinearGradient(Skia.Point(0, 0), Skia.Point(30, 0), [c4(0, 0, 0, 0.5), c4(0, 0, 0, 0)], null, TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(0, 0, 30, ARENA_UNITS), k.fill);
-  k.fill.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(ARENA_UNITS, 0), Skia.Point(ARENA_UNITS - 30, 0), [c4(0, 0, 0, 0.5), c4(0, 0, 0, 0)], null, TileMode.Clamp));
+  k.fill.setShader(once(k, "wall4", () => Skia.Shader.MakeLinearGradient(Skia.Point(ARENA_UNITS, 0), Skia.Point(ARENA_UNITS - 30, 0), [c4(0, 0, 0, 0.5), c4(0, 0, 0, 0)], null, TileMode.Clamp)));
   canvas.drawRect(Skia.XYWHRect(ARENA_UNITS - 30, 0, 30, ARENA_UNITS), k.fill);
   k.fill.setShader(null);
   k.fill.setColor(c4(0, 0, 0, 0.45));
@@ -183,8 +230,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     canvas.drawRect(Skia.XYWHRect(left - 300, top - 300, right - left + 600, bottom - top + 600), k.fill);
     for (const [x, y, r] of lights) {
       if (!onScreen(x, y, r)) continue;
-      k.erase.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(x, y), r, [c4(0, 0, 0, 1), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.4, 1], TileMode.Clamp));
-      canvas.drawCircle(x, y, r, k.erase);
+      radial(canvas, k.erase, x, y, r, [c4(0, 0, 0, 1), c4(0, 0, 0, 0.75), c4(0, 0, 0, 0)], [0, 0.4, 1]);
     }
     canvas.restore();
   };
@@ -193,11 +239,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   for (const tc of run.torches) {
     const x = tc.x / SUB, y = tc.y / SUB, r = (tc.r / SUB) * 0.9 * flicker;
     if (!onScreen(x, y, r)) continue;
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(x, y), r, [c4(1, 0.55, 0.2, 0.22), c4(1, 0.45, 0.15, 0.08), c4(1, 0.4, 0.1, 0)], [0, 0.5, 1], TileMode.Clamp));
-    canvas.drawCircle(x, y, r, k.glow);
+    radial(canvas, k.glow, x, y, r, [c4(1, 0.55, 0.2, 0.22), c4(1, 0.45, 0.15, 0.08), c4(1, 0.4, 0.1, 0)], [0, 0.5, 1]);
   }
-  k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(heroX, heroY), 200, [c4(0.55, 0.6, 0.8, 0.1), c4(0.5, 0.55, 0.8, 0)], null, TileMode.Clamp));
-  canvas.drawCircle(heroX, heroY, 200, k.glow);
+  radial(canvas, k.glow, heroX, heroY, 200, [c4(0.55, 0.6, 0.8, 0.1), c4(0.5, 0.55, 0.8, 0)], null);
   k.glow.setShader(null);
 
 
@@ -209,8 +253,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // lantern aura and the engine's pulses, swings and warnings
   if (lantern) {
     const r = (weaponStats("lantern", lantern.level, lantern.awake).area * AREA_PCT(run)) / 100;
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(heroX, heroY), r, [c4(1, 0.8, 0.35, 0), c4(1, 0.75, 0.3, 0.10 + 0.04 * Math.sin(t * 5)), c4(1, 0.6, 0.2, 0)], [0, 0.85, 1], TileMode.Clamp));
-    canvas.drawCircle(heroX, heroY, r, k.glow);
+    radial(canvas, k.glow, heroX, heroY, r, [c4(1, 0.8, 0.35, 0), c4(1, 0.75, 0.3, 0.10 + 0.04 * Math.sin(t * 5)), c4(1, 0.6, 0.2, 0)], [0, 0.85, 1]);
     k.glow.setShader(null);
   }
   for (const e of run.effects) {
@@ -294,8 +337,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const [px, py] = partnerAt(p);
     if (!onScreen(px, py, 60)) continue;
     const def = HEROES.find((h) => h.id === p.hero)!;
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(px, py + 8), 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null, TileMode.Clamp));
-    canvas.drawCircle(px, py + 8, 26, k.glow);
+    radial(canvas, k.glow, px, py + 8, 26, [col(def.color, p.alive ? 0.45 : 0.2), col(def.color, 0)], null);
     const side = Math.cos((p.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     if (p.alive) items.push({ y: py, key: `hero:${p.hero}:${side}${p.moving ? frameOf(t, 9, 4) : 0}`, x: px, dy: py - 12, units: 58, anchor: 0.5, a: 0, flash: false });
     else ghosts.fit(`hero:${p.hero}:${side}0`, px, py - 2, 46, Math.PI / 2);
@@ -306,8 +348,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const gx = g.run.x / SUB, gy = g.run.y / SUB;
     if (!onScreen(gx, gy, 60) || !g.alive) continue;
     const def = HEROES.find((h) => h.id === g.hero)!;
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(gx, gy), 34, [col(def.color, 0.28), col(def.color, 0)], null, TileMode.Clamp));
-    canvas.drawCircle(gx, gy, 34, k.glow);
+    radial(canvas, k.glow, gx, gy, 34, [col(def.color, 0.28), col(def.color, 0)], null);
     const side = Math.cos((g.run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
     ghosts.fit(`hero:${g.hero}:${side}${g.run.moving ? frameOf(t, 9, 4) : 0}`, gx, gy - 10, 48);
   }
@@ -419,8 +460,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const [r, g, bl] = b.color;
     k.glow.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(b.x, b.y - 260), Skia.Point(b.x, b.y), [c4(r, g, bl, 0), c4(r, g, bl, 0.55 * a), c4(1, 1, 1, 0.8 * a)], [0, 0.75, 1], TileMode.Clamp));
     canvas.drawRect(Skia.XYWHRect(b.x - 12 * wob, b.y - 260, 24 * wob, 260), k.glow);
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(b.x, b.y), 46 * wob, [c4(r, g, bl, 0.6 * a), c4(r, g, bl, 0)], null, TileMode.Clamp));
-    canvas.drawCircle(b.x, b.y, 46 * wob, k.glow);
+    radial(canvas, k.glow, b.x, b.y, 46 * wob, [c4(r, g, bl, 0.6 * a), c4(r, g, bl, 0)], null);
   }
   k.glow.setShader(null);
 
@@ -432,8 +472,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   for (const tc of run.torches) {
     const x = tc.x / SUB, y = tc.y / SUB;
     if (!onScreen(x, y, 200)) continue;
-    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(x, y), 110 * flicker, [c4(1, 0.6, 0.25, 0.28), c4(1, 0.5, 0.2, 0)], null, TileMode.Clamp));
-    canvas.drawCircle(x, y, 110 * flicker, k.glow);
+    radial(canvas, k.glow, x, y, 110 * flicker, [c4(1, 0.6, 0.25, 0.28), c4(1, 0.5, 0.2, 0)], null);
     torches.fit("env:sconce", x, y + 6, 26);
     torches.fit(`env:flame${frameOf(t, 10, 4, x)}`, x, y - 6, 26);
   }

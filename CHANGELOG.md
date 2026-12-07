@@ -1,5 +1,16 @@
 # Changelog
 
+## 9.6.2 — 7 December 2026
+
+The Store companion's update check, released with phone 0.11.0. Release notes: docs/V9_6_2_RELEASE_NOTES.md. Checks: docs/V9_6_2_RELEASE_ACCEPTANCE.md.
+
+Companion:
+- The Store build shows Check for updates: it asks the Microsoft Store at once (even while WoW runs), installs when the Store has the update, and otherwise says which version is out and that the Store follows after Microsoft's review. The silent install is used only when the Store allows it, otherwise the one-prompt install; a Store install found by its WindowsApps path also gets the Store updater (#1495).
+
+Addon: version only (Guilded, Guilded Dungeons, Guilded Duels).
+
+Bot, website and phone: Daily Dungeon Run engine 3, slower pacing with 9 classes, an MMO screen and guild ghosts (#1492); the phone routes for members, Running late, tonight's loot, officer raid tools, players, PvP, the guild bank and the guild map (#1499, #1500); the Trash Pull privacy page and world board (#1494, #1497). Phone app 0.11.0 (#1496, #1499, #1500, #1501) goes to Google Play first; the bot deploys after it is live, and the 0.10.0 app then asks to update for the daily run.
+
 ## 9.6.1 — 6 December 2026
 
 Fixes from the in-game tests of 6 December. Release notes: docs/V9_6_1_RELEASE_NOTES.md. In-game checks: docs/V9_6_1_RELEASE_ACCEPTANCE.md.

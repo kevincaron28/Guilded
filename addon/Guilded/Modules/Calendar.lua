@@ -437,6 +437,20 @@ local function alreadyInGame(raid)
 end
 calendar.alreadyInGame = alreadyInGame
 
+-- The calendar shows realm time, which can differ from the players' own clocks (WoW Forever's realm runs on US Central;
+-- a Quebec guild's 20:00 raid shows as 19:00, owner, 7 Dec 2026). The event's description starts with the Discord time on
+-- the clock of the PC that made it, with its UTC offset, so nobody reads the realm hour as the start.
+function calendar.timeLine(epoch)
+  local here, utc = date("*t", epoch), date("!*t", epoch)
+  local offset = utcEpoch(here.year, here.month, here.day, here.hour, here.min, 0) - utcEpoch(utc.year, utc.month, utc.day, utc.hour, utc.min, 0)
+  local hours = math.floor(math.abs(offset) / 3600)
+  local minutes = math.floor(math.abs(offset) % 3600 / 60)
+  local zone = "UTC" .. (offset < 0 and "-" or "+") .. hours .. (minutes > 0 and string.format(":%02d", minutes) or "")
+  local realm = serverClock(epoch)
+  return string.format(L("Starts %s (%s, as on Discord). The calendar shows realm time: %s."), date("%H:%M", epoch), zone,
+    string.format("%02d:%02d", realm.hour, realm.minute))
+end
+
 -- Makes the in-game guild event. Returns true, or false and the reason.
 function calendar.createEvent(raid)
   if not raid then return false, L("No upcoming Discord raid to create.") end
@@ -458,6 +472,7 @@ function calendar.createEvent(raid)
     C_Calendar.EventSetTitle(string.sub(raid.title, 1, 30))
     if has("EventSetDescription") then
       local description = raid.note or ("Guilded raid" .. (raid.core and (" - " .. raid.core) or ""))
+      description = calendar.timeLine(raid.at) .. "\n" .. description
       if raid.id ~= "" and raid.id:match("^[%w_-]+$") and not raid.id:match("^discord:") then
         description = "[Guilded raid:" .. raid.id .. "]\n" .. description
       end

@@ -144,6 +144,8 @@ describe("Calendar.lua making in-game events from Discord raids", () => {
     expect(s.run("return CREATED.title .. '|' .. CREATED.date .. '|' .. CREATED.time .. '|' .. tostring(CREATED.added)")).toBe("Blackwing Lair|2026-10-3|21:0|true");
     expect(s.run("return CREATED.description")).toContain("Tuesday MC");
     expect(s.run("return CREATED.description")).toContain("[Guilded raid:r1]");
+    // The realm hour can differ from the players' clocks: the description says the Discord time first.
+    expect(s.run("return CREATED.description")).toMatch(/\nStarts \d\d:\d\d \(UTC[+-]\d+(:\d\d)?, as on Discord\)\. The calendar shows realm time: 21:00\./);
     expect(last(s)).toContain("Created the in-game event");
   });
   it("does not mistake another core's linked event for this raid with the same title and time", () => {

@@ -26,3 +26,17 @@ describe("raid answers", () => {
     expect(closed(answers.a, Date.parse("2026-10-31T00:00:00.000Z"))).toBe(false);
   });
 });
+
+describe("open guild raids (December 2026)", () => {
+  it("keeps the leader, my lead and the loot label of an open raid, and nothing for other raids", () => {
+    const answers = parseSignups({ raids: [
+      { raidId: "a".repeat(24), status: "SIGNED_UP", role: "TANK", late: false, closesAt: null, open: true, leader: "Kev", leading: true, loot: "Need roll, main spec > off spec" },
+      { raidId: "b".repeat(24), status: null, role: null, late: false, closesAt: null, open: true, leader: null },
+      { raidId: "c".repeat(24), status: "MAYBE", role: "DPS", late: false, closesAt: null }
+    ] });
+    expect(answers["a".repeat(24)]?.open).toEqual({ leader: "Kev", leading: true, loot: "Need roll, main spec > off spec" });
+    expect(answers["b".repeat(24)]?.open).toEqual({ leader: null, leading: false, loot: null });
+    expect(answers["c".repeat(24)]?.open).toBeUndefined();
+    expect(parseSignupAnswer({ signup: { raidId: "a".repeat(24), status: "SIGNED_UP", open: true, leading: false, leader: "Bo" } })?.open?.leader).toBe("Bo");
+  });
+});

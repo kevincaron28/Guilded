@@ -231,7 +231,9 @@ export const addonSignupAnswerSchema = z.object({
   realm: z.string().default(""),
   status: z.enum(["ACCEPTED", "TENTATIVE", "DECLINED"]),
   role: z.enum(["TANK", "HEALER", "DPS"]).optional(),
-  at: z.coerce.date()
+  at: z.coerce.date(),
+  // Open raids (December 2026): the member pressed Lead in game. Optional; older addons never send it.
+  lead: z.boolean().optional()
 });
 
 export type AddonSignupAnswer = z.infer<typeof addonSignupAnswerSchema>;

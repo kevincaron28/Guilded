@@ -134,6 +134,12 @@ export function describeCalendar(summary: CalendarSummary | null): string {
   return parts.join("\n");
 }
 
+// The leader's in-game name: the character they signed up with, else their main, else their Discord name.
+function leaderName(raid: { leaderMemberId: string | null; leader?: { displayName: string; characters: { name: string }[] } | null; signups?: { memberId: string; characterName: string | null; character?: { name: string } | null }[] }): string {
+  const own = raid.signups?.find(signup => signup.memberId === raid.leaderMemberId);
+  return (own?.character?.name ?? own?.characterName ?? raid.leader?.characters[0]?.name ?? raid.leader?.displayName ?? "").trim().slice(0, 40);
+}
+
 // How many of the nearest raids carry their signup list into the addon (keeps the standings file small).
 const SIGNUP_RAIDS = 8;
 
@@ -144,11 +150,14 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     orderBy: { scheduledAt: "asc" }, take: 50,
     select: {
       id: true, title: true, scheduledAt: true, description: true, core: { select: { name: true } },
+      // Open raids (services/open-raid.ts): the loot method and the leader's character, for the addon's Signups page.
+      open: true, lootMethod: true, leaderMemberId: true,
+      leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
       // Who is down for it, for the addon's Signups page (the nearest raids only; see SIGNUP_RAIDS).
       signups: {
         where: { status: { not: "CANCELLED" } }, orderBy: { signedUpAt: "asc" }, take: 40,
         select: {
-          role: true, status: true, signedUpAt: true, characterName: true,
+          role: true, status: true, signedUpAt: true, characterName: true, memberId: true,
           character: { select: { name: true, className: true } },
           member: { select: { characters: { where: { isMain: true }, take: 1, select: { name: true, className: true } } } }
         }
@@ -160,7 +169,8 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     return {
       id: raid.id, title: raid.title.slice(0, 30), at: raid.scheduledAt.toISOString(),
       core: raid.core?.name ?? null, note: (raid.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
-      ...(signups.length ? { signups } : {})
+      ...(signups.length ? { signups } : {}),
+      ...(raid.open ? { open: true, ...(raid.lootMethod ? { loot: raid.lootMethod } : {}), ...(raid.leaderMemberId ? { lead: leaderName(raid) } : {}) } : {})
     };
   });
 }

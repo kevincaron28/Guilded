@@ -71,12 +71,13 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   </>;
 }
 
-export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, onLate, offerRaidId, offer, preview = false, focusRaidId = null, officerSession = null }: {
+export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, officerSession = null }: {
   lang: Lang; hub: HubView | null; manage: ManageView | null; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
   /** "Running late" on a raid I answered. */
   onLate?: (raidId: string, late: boolean) => Promise<MySignup>;
+  onLead?: (raidId: string, lead: boolean) => Promise<MySignup>;
   /** The reminder offer, shown under the raid just answered "I'm in". */
   offerRaidId?: string | null; offer?: ReactNode;
   /** The raid a tapped push named (new raid, reminder, "not answered"): shown first, with its answer buttons. */
@@ -114,7 +115,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <Text style={common.heroTitle}>{focused.title}</Text>
         {whenLine(focused, focused.note)}
         {focused.signups ? <Text style={common.muted}>{countsLine(countSignups(focused.signups), lang)}</Text> : null}
-        {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} /> : null}
+        {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
         {offerRaidId === focused.id ? offer : null}
         {officerTools(focused.id)}
       </>}
@@ -128,7 +129,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <Text style={common.body}>{countsLine(countPlayers(next.players, next.maybe), lang)}</Text>
         {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
-        {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} /> : null}
+        {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
         {offerRaidId === next.id && next.id !== focused?.id ? offer : null}
         {next.id !== focused?.id ? officerTools(next.id) : null}
       </>}
@@ -144,7 +145,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
           </View>
           {whenLine(raid, raid.note)}
           {raid.signups ? <Text style={common.muted}>{countsLine(countSignups(raid.signups), lang)}</Text> : null}
-          {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} /> : null}
+          {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
           {offerRaidId === raid.id && raid.id !== focused?.id ? offer : null}
           {raid.id !== focused?.id ? officerTools(raid.id) : null}
         </View>

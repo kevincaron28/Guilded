@@ -37,6 +37,8 @@ import { FOREVER_CLASSES } from "../wow-data.js";
 import { officerEntryButton } from "../services/officer-buttons.js";
 import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-attendance.js";
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
+import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
+import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 
 const raidService = createRaidService(prisma);
 
@@ -58,6 +60,18 @@ export const raidCommand = new SlashCommandBuilder()
     .addIntegerOption((o) => o.setName("melee").setDescription("Melee DPS cap").setMinValue(0))
     .addIntegerOption((o) => o.setName("ranged").setDescription("Ranged DPS cap").setMinValue(0))
     .addIntegerOption((o) => o.setName("close_hours").setDescription("Close signups N hours before").setMinValue(1).setMaxValue(168)))
+  // Open raids (December 2026, services/open-raid.ts): any member, no core, a loot method and a volunteer leader.
+  .addSubcommand((sub) => sub.setName("open").setDescription("Post an open guild raid (no core) and lead it.")
+    .addStringOption((o) => o.setName("title").setDescription("Title").setMinLength(3).setMaxLength(100).setAutocomplete(true).setRequired(true))
+    .addStringOption((o) => o.setName("time").setDescription("When, e.g. friday 8pm").setAutocomplete(true).setRequired(true))
+    .addStringOption((o) => o.setName("loot").setDescription("Loot method (default: need roll, MS > OS)")
+      .addChoices(...OPEN_RAID_LOOT.map(value => ({ name: lootLabel("en", value)!, value, name_localizations: { fr: lootLabel("fr", value)! } }))))
+    .addStringOption((o) => o.setName("preset").setDescription("Seat preset").setAutocomplete(true))
+    .addBooleanOption((o) => o.setName("lead").setDescription("You lead it (default: yes)"))
+    .addStringOption((o) => o.setName("description").setDescription("Description").setMaxLength(500))
+    .addIntegerOption((o) => o.setName("tanks").setDescription("Tank slot cap").setMinValue(0))
+    .addIntegerOption((o) => o.setName("healers").setDescription("Healer slot cap").setMinValue(0))
+    .addIntegerOption((o) => o.setName("dps").setDescription("DPS slot cap").setMinValue(0)))
   .addSubcommand((sub) => sub.setName("progress").setDescription("Guild boss progression: first kills, kill counts, latest kill."))
   .addSubcommand((sub) => sub.setName("season").setDescription("Officers: start a raid attendance season, or list the seasons.")
     .addStringOption((o) => o.setName("name").setDescription("Name of the season to start (the current one ends)").setMaxLength(60))
@@ -132,6 +146,13 @@ export const raidCommand = new SlashCommandBuilder()
 async function requireRaidManager(interaction: ChatInputCommandInteraction, guildId: string, subcommand: string): Promise<void> {
   const member = interaction.member as Parameters<typeof hasPermission>[0] | null;
   if (member && hasPermission(member, "raidLeader")) return;
+  // An open raid's leader and the member who posted it run that raid.
+  const openId = subcommand === "create" ? null : interaction.options.getString("raid");
+  if (openId) {
+    const open = await prisma.raid.findFirst({ where: { id: openId, guildId, open: true }, select: { open: true, createdBy: true, leaderMemberId: true } });
+    const self = open ? await prisma.member.findFirst({ where: { guildId, discordUserId: interaction.user.id }, select: { id: true } }) : null;
+    if (open && self && runsOpenRaid(open, { id: self.id, discordUserId: interaction.user.id }) && subcommand !== "award-ep") return;
+  }
   if (member) {
     const coreValue = subcommand === "create" ? interaction.options.getString("core") : null;
     const raidId = subcommand === "create" ? null : interaction.options.getString("raid");
@@ -155,7 +176,7 @@ async function readRaidTime(guildId: string, value: string): Promise<Date> {
 // shown while the raid is still planned.
 export const RAID_SIGNUP_PREFIX = "raidsignup:";
 // Class & role and Remind me (4 December 2026) are on unless officers turned them off (/setup start, raid step).
-type SignupExtras = { classRole: boolean; remindMe: boolean };
+type SignupExtras = { classRole: boolean; remindMe: boolean; lead?: boolean };
 export const signupExtrasOf = (settings: { raidClassRole?: boolean | null; raidRemindMe?: boolean | null } | null | undefined): SignupExtras =>
   ({ classRole: settings?.raidClassRole !== false, remindMe: settings?.raidRemindMe !== false });
 export function signupButtons(raidId: string, status: string, lang: Lang, extras: SignupExtras = { classRole: true, remindMe: true }) {
@@ -174,6 +195,8 @@ export function signupButtons(raidId: string, status: string, lang: Lang, extras
     b("LATE", t(lang, "button.late"), ButtonStyle.Secondary),
     ...(extras.classRole ? [b("CLASSROLE", t(lang, "button.classRole"), ButtonStyle.Secondary)] : []),
     ...(extras.remindMe ? [b("REMIND", t(lang, "button.remindMe"), ButtonStyle.Secondary)] : []),
+    // Open raids: volunteer as the leader, or open the Leader panel (commands/raid-open.ts).
+    ...(extras.lead ? [b("LEAD", t(lang, "button.lead"), ButtonStyle.Primary)] : []),
     officerEntryButton("raid", raidId, lang))];
 }
 
@@ -246,8 +269,14 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const coreLabel = new Map(core?.members.map((m) => [m.memberId, coreSpotLabel(m)]) ?? []);
     const label = (signup: { memberId: string; characterName: string | null; member: { displayName: string } }) =>
       signup.characterName ? `${cleanCharacterName(signup.characterName)} · ${signup.member.displayName}` : coreLabel.get(signup.memberId) ?? signup.member.displayName;
+    // Open raids show their loot method and leader (or that one is wanted).
+    const leaderRow = raid.leaderMemberId ? everyone.find(signup => signup.memberId === raid.leaderMemberId) : undefined;
+    const leaderName = raid.leaderMemberId
+      ? leaderRow ? label(leaderRow) : (await prisma.member.findUnique({ where: { id: raid.leaderMemberId }, select: { displayName: true } }))?.displayName ?? null
+      : null;
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
+      ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootLabel(lang, raid.lootMethod), leader: leaderName } } : {}),
       signups: everyone.map((signup) => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
         // A spec picked for this raid replaces the character's own spec (icon and melee/ranged).
@@ -270,13 +299,13 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const settings = await guildService.getSettings(guildId);
     const coreChannel = raid.coreId ? (await prisma.raidCore.findFirst({ where: { id: raid.coreId, guildId }, select: { signupChannelId: true } }))?.signupChannelId ?? null : null;
     await syncRaidPosts(discordGuild, prisma, raid, settings?.raidSignupChannelId ?? null, coreChannel,
-      { embeds: [embed], components: signupButtons(raid.id, raid.status, lang, signupExtrasOf(settings)), allowedMentions: { parse: [] } },
+      { embeds: [embed], components: signupButtons(raid.id, raid.status, lang, { ...signupExtrasOf(settings), lead: raid.open }), allowedMentions: { parse: [] } },
       signupLayout({
         ...input,
         signups: [...input.signups, ...declined.map((signup) => ({ memberId: signup.memberId, displayName: label(signup), role: signup.role, status: "CANCELLED" }))],
         guild: { name: discordGuild.name, iconUrl: discordGuild.iconURL({ size: 128 }) },
         eventUrl: event?.discordId && /^\d{15,22}$/.test(event.discordId) ? `https://discord.com/events/${discordGuild.id}/${event.discordId}` : null
-      }, signupButtons(raid.id, raid.status, lang, signupExtrasOf(settings))));
+      }, signupButtons(raid.id, raid.status, lang, { ...signupExtrasOf(settings), lead: raid.open })));
     failedSignupSyncs.get(guildId)?.delete(raidId);
     // The temporary raid role follows the same sign-ups; a failure never blocks the post.
     await syncRaidTempRole(discordGuild, prisma, raidId).catch((error: unknown) => console.warn("Temporary raid role failed", error));
@@ -364,6 +393,10 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
   // longer than Discord's 3 seconds.
   if (["create", "edit", "cancel", "start", "end", "attendance-voice"].includes(subcommand)) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
+  if (subcommand === "open") {
+    await executeOpenRaid(interaction, context);
+    return;
+  }
   if (subcommand === "create") {
     const description = interaction.options.getString("description");
     const bosses = interaction.options.getString("bosses");
@@ -565,6 +598,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
       : await raidService.end(raidId, context.guildId);
     if (interaction.guild) await syncSignupEmbed(interaction.guild, context.guildId, raidId);
     if (subcommand === "end") {
+      // Community points for everyone who showed up (and the open raid leader's bonus); EP stays the officers' approval below.
+      await raidCommunityPoints(prisma, raidId, interaction.user.id).catch((error: unknown) => console.warn("Raid community points failed", error));
       // Ending a raid shows the proposed EP with Approve / Cancel buttons.
       await showEpProposal(interaction, context.guildId, raidId, say(`Ended raid **${raid.title}**.`, `Raid **${raid.title}** terminé.`));
     } else {
@@ -611,6 +646,8 @@ export async function executeRaid(interaction: ChatInputCommandInteraction): Pro
     ...(interaction.options.getString("notes") === null ? {} : { notes: interaction.options.getString("notes", true) })
   });
   await interaction.reply({ content: `Recorded **${attendance.status}** attendance for ${player.username}.`, flags: MessageFlags.Ephemeral });
+  // An attendance fixed after the end corrects the raid's community points.
+  await raidCommunityPoints(prisma, raidId, interaction.user.id).catch((error: unknown) => console.warn("Raid community points failed", error));
 }
 
 // /lead attendance-voice (see services/voice-attendance.ts for the rules).
@@ -634,6 +671,7 @@ async function recordVoiceAttendance(interaction: ChatInputCommandInteraction, g
   const plan = voiceAttendancePlan({ inVoice, known, recorded, signups });
   // The snapshot above only decides who to try; the insert itself skips anyone recorded meanwhile.
   const marked = await raidService.recordPresentIfMissing(raidId, guildId, plan.mark, interaction.user.id, `voice: ${channel.name}`.slice(0, 200));
+  if (raid.status === "COMPLETED") await raidCommunityPoints(prisma, raidId, interaction.user.id).catch((error: unknown) => console.warn("Raid community points failed", error));
   await interaction.editReply({ content: voiceAttendanceSummary({ raid: raid.title, channel: channel.name, marked, kept: plan.kept.length + plan.mark.length - marked, strangers: plan.strangers, missing: plan.missing }), allowedMentions: { parse: [] } });
 }
 
@@ -695,6 +733,7 @@ async function clashNote(raidId: string, guildId: string, memberId: string, lang
 export async function handleRaidSignupButton(interaction: ButtonInteraction): Promise<void> {
   const [raidId, action] = interaction.customId.slice(RAID_SIGNUP_PREFIX.length).split(":");
   if (!interaction.guild || !raidId || !action) return;
+  if (action === "LEAD") { await handleLeadButton(interaction, raidId); return; }
   // Late and Can't come never open the character picker: acknowledge before any database work
   // (Late takes the raid lock). Role clicks acknowledge as soon as the settings say no picker is needed.
   if (action === "LATE" || action === "CANCEL" || action === "REMIND" || action === "CLASSROLE") await interaction.deferReply({ flags: MessageFlags.Ephemeral });

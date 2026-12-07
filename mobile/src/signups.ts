@@ -1,7 +1,11 @@
 // My own answer on each upcoming raid (0.5.1): GET /api/v1/me/raid-signups and POST /api/v1/me/raid-signup.
 export type Answer = "SIGNED_UP" | "MAYBE" | "WAITLISTED" | "CANCELLED";
 export type RaidRoleName = "TANK" | "HEALER" | "DPS";
-export interface MySignup { raidId: string; status: Answer | null; role: RaidRoleName | null; late: boolean; closesAt: string | null }
+export interface MySignup {
+  raidId: string; status: Answer | null; role: RaidRoleName | null; late: boolean; closesAt: string | null;
+  /** Open guild raids (December 2026): set only for an open raid. leader null: nobody leads it yet. */
+  open?: { leader: string | null; leading: boolean; loot: string | null };
+}
 export type Choice = "YES" | "MAYBE" | "NO";
 
 const ANSWERS: Answer[] = ["SIGNED_UP", "MAYBE", "WAITLISTED", "CANCELLED"];
@@ -16,7 +20,12 @@ export function parseSignup(value: unknown): MySignup | null {
     status: ANSWERS.includes(row.status as Answer) ? row.status as Answer : null,
     role: ROLES.includes(row.role as RaidRoleName) ? row.role as RaidRoleName : null,
     late: row.late === true,
-    closesAt: typeof row.closesAt === "string" && Number.isFinite(Date.parse(row.closesAt)) ? row.closesAt : null
+    closesAt: typeof row.closesAt === "string" && Number.isFinite(Date.parse(row.closesAt)) ? row.closesAt : null,
+    ...(row.open === true ? { open: {
+      leader: typeof row.leader === "string" && row.leader ? row.leader.slice(0, 80) : null,
+      leading: row.leading === true,
+      loot: typeof row.loot === "string" && row.loot ? row.loot.slice(0, 80) : null
+    } } : {})
   };
 }
 

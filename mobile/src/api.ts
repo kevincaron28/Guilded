@@ -684,6 +684,13 @@ export class GuildedClient {
     return body;
   }
 
+  /** Open guild raids (December 2026): lead (true) or step down (false). 409 with the reason when the seat is taken or I'm not signed up. */
+  async setLead(guildDiscordId: string, raidId: string, lead: boolean): Promise<unknown> {
+    const { status, body } = await this.call("/api/v1/me/raid-signup", { method: "POST", body: { guildDiscordId, raidId, lead } });
+    if (status !== 200) throw new ApiError(messageOf(body, "That change was not saved."), status);
+    return body;
+  }
+
   /** The guild's member list (December 2026). 404/405 from an older server: not offered yet. */
   async guildRoster(guildDiscordId: string): Promise<unknown> {
     const { status, body } = await this.call(`/api/v1/me/guild-roster?guild=${encodeURIComponent(guildDiscordId)}`);

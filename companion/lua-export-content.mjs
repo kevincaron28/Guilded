@@ -311,7 +311,9 @@ export function parseAddonExportDatabase(database, realm) {
     .map(([raidId, answer]) => ({
       raidId: String(raidId), character: String(answer.name), realm, status: String(answer.status),
       ...(["TANK", "HEALER", "DPS"].includes(answer.role) ? { role: String(answer.role) } : {}),
-      at: new Date(Number(answer.at) * 1000).toISOString()
+      at: new Date(Number(answer.at) * 1000).toISOString(),
+      // Open raids: Lead pressed in game (the addon drops it once the standings show a leader).
+      ...(answer.lead === true ? { lead: true } : {})
     }));
 
   // Who can craft what, and profession cooldowns (addon Modules/Recipes.lua).

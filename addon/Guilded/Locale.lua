@@ -8,6 +8,20 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["Loot: %s"] = "Butin : %s",
+  ["Leader: %s"] = "Meneur : %s",
+  ["Leader: you asked, waiting for Discord"] = "Meneur : demand\195\169, en attente de Discord",
+  ["Leader wanted"] = "Meneur recherch\195\169",
+  ["Only open guild raids take a volunteer leader."] = "Seuls les raids de guilde ouverts prennent un meneur volontaire.",
+  ["You already lead this raid."] = "Tu m\195\168nes d\195\169j\195\160 ce raid.",
+  ["%s already leads this raid."] = "%s m\195\168ne d\195\169j\195\160 ce raid.",
+  ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Tu as demand\195\169 \195\160 mener %s. Tu envoies les invitations et tu compl\195\168tes les places libres avec des joueurs hors guilde. La demande arrive sur Discord au prochain envoi du compagnon.",
+  ["Lead"] = "Mener",
+  ["Need roll, main spec > off spec"] = "Jet Besoin, sp\195\169 principale > sp\195\169 secondaire",
+  ["Soft reserve"] = "R\195\169servation (soft res)",
+  ["Group loot (need before greed)"] = "Butin de groupe (besoin avant cupidit\195\169)",
+  ["Master looter"] = "Ma\195\174tre du butin",
   -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
   ["Raids: open raids, your sign-ups and the next raid with sign-up."] = "Raids : raids ouverts, tes inscriptions et le prochain raid avec inscription.",
   ["Guilded: view character"] = "Guilded : voir le personnage",
@@ -1275,6 +1289,20 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["Loot: %s"] = "Beute: %s",
+  ["Leader: %s"] = "Leiter: %s",
+  ["Leader: you asked, waiting for Discord"] = "Leiter: angefragt, wartet auf Discord",
+  ["Leader wanted"] = "Leiter gesucht",
+  ["Only open guild raids take a volunteer leader."] = "Nur offene Gildenschlachtz\195\188ge nehmen einen freiwilligen Leiter.",
+  ["You already lead this raid."] = "Du leitest diesen Schlachtzug bereits.",
+  ["%s already leads this raid."] = "%s leitet diesen Schlachtzug bereits.",
+  ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Du hast angefragt, %s zu leiten. Du verschickst die Einladungen und f\195\188llst freie Pl\195\164tze mit Spielern von au\195\159erhalb. Das erreicht Discord mit dem n\195\164chsten Upload des Companions.",
+  ["Lead"] = "Leiten",
+  ["Need roll, main spec > off spec"] = "Bedarfswurf, Hauptspezialisierung > Nebenspezialisierung",
+  ["Soft reserve"] = "Soft-Reserve",
+  ["Group loot (need before greed)"] = "Gruppenbeute (Bedarf vor Gier)",
+  ["Master looter"] = "Pl\195\188ndermeister",
   ["Raids: open raids, your sign-ups and the next raid with sign-up."] = "Raids: offene Raids, deine Anmeldungen und der n\195\164chste Raid mit Anmeldung.",
   ["Guilded: view character"] = "Guilded: Charakter ansehen",
   ["Guilded: duel record"] = "Guilded: Duellbilanz",
@@ -3909,6 +3937,20 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["Loot: %s"] = "Bot\195\173n: %s",
+  ["Leader: %s"] = "L\195\173der: %s",
+  ["Leader: you asked, waiting for Discord"] = "L\195\173der: pedido, esperando a Discord",
+  ["Leader wanted"] = "Se busca l\195\173der",
+  ["Only open guild raids take a volunteer leader."] = "Solo las bandas abiertas de la hermandad aceptan un l\195\173der voluntario.",
+  ["You already lead this raid."] = "Ya lideras esta banda.",
+  ["%s already leads this raid."] = "%s ya lidera esta banda.",
+  ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Pediste liderar %s. T\195\186 env\195\173as las invitaciones y completas las plazas libres con jugadores de fuera. Llega a Discord con la pr\195\179xima subida del compa\195\177ero.",
+  ["Lead"] = "Liderar",
+  ["Need roll, main spec > off spec"] = "Tirada de necesidad, especializaci\195\179n principal > secundaria",
+  ["Soft reserve"] = "Reserva suave (soft res)",
+  ["Group loot (need before greed)"] = "Bot\195\173n de grupo (necesidad antes que codicia)",
+  ["Master looter"] = "Maestro despojador",
   ["Raids: open raids, your sign-ups and the next raid with sign-up."] = "Bandas: bandas abiertas, tus inscripciones y la pr\195\179xima banda con inscripci\195\179n.",
   ["Guilded: view character"] = "Guilded: ver personaje",
   ["Guilded: duel record"] = "Guilded: historial de duelos",

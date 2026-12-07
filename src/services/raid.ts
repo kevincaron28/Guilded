@@ -61,6 +61,10 @@ export interface CreateRaidInput {
   preset?: string;
   // Close signups this many hours before the start (1-168).
   signupsCloseHours?: number;
+  // Open raid (services/open-raid.ts): no core, a loot method, a volunteer leader.
+  open?: boolean;
+  lootMethod?: string;
+  leaderMemberId?: string;
 }
 
 export type SignupAvailability = "AVAILABLE" | "MAYBE";
@@ -210,6 +214,9 @@ export function createRaidService(database: PrismaClient) {
           dpsLimit: input.dpsLimit ?? preset?.dpsLimit ?? coreLimits.dpsLimit ?? null,
           meleeLimit: input.meleeLimit ?? null,
           rangedLimit: input.rangedLimit ?? null,
+          ...(input.open ? { open: true } : {}),
+          ...(input.lootMethod ? { lootMethod: input.lootMethod } : {}),
+          ...(input.leaderMemberId ? { leaderMemberId: input.leaderMemberId } : {}),
           ...(bosses.length > 0 ? {
             bosses: { create: bosses.map((name, sortOrder) => ({ name, sortOrder })) }
           } : {})
@@ -236,6 +243,9 @@ export function createRaidService(database: PrismaClient) {
           // The same deadline, the same time before the start.
           ...(raid.signupsCloseAt ? { signupsCloseAt: new Date(next - (raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime())) } : {}),
           ...(raid.coreId ? { coreId: raid.coreId } : {}),
+          // An open raid stays open with its loot method; next week's leader volunteers again.
+          ...(raid.open ? { open: true } : {}),
+          ...(raid.lootMethod ? { lootMethod: raid.lootMethod } : {}),
           ...(raid.bosses.length > 0 ? { bosses: { create: raid.bosses.map((boss, sortOrder) => ({ name: boss.name, sortOrder })) } } : {})
         }
       });
@@ -486,6 +496,8 @@ export function createRaidService(database: PrismaClient) {
           data: { status: "CANCELLED", cancelledAt: new Date(), characterId: null, late: false }
         });
         const promoted = signup.status === "SIGNED_UP" ? await promoteWaitlist(raidId, tx) : [];
+        // A leader who can't come any more is no longer the leader: the post asks for a new one.
+        if (raid.leaderMemberId === memberId) await tx.raid.update({ where: { id: raidId }, data: { leaderMemberId: null, leaderPromptAt: null } });
         return { cancelled, promoted };
       });
     },

@@ -2,6 +2,7 @@ import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import type { AddonSignupAnswer } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
+import { volunteerToLead } from "./open-raid.js";
 
 // In-game raid sign-up (9.0). A member answers Sign up / Tentative / Can't on the addon's Signups
 // page; the companion uploads the answer and the bot applies it to the Discord raid signup.
@@ -19,6 +20,8 @@ export interface SignupAnswerJob {
   role?: RaidRole;
   /** ISO time the member clicked in game. */
   at: string;
+  /** Open raids: the member pressed Lead in game (services/open-raid.ts). */
+  lead?: true;
 }
 
 export interface SignupAnswerSummary {
@@ -42,7 +45,8 @@ export function planSignupAnswers(answers: readonly AddonSignupAnswer[], charact
     const earlier = jobs.get(key);
     // Two characters of one member answering the same raid: the later click is the member's answer.
     if (earlier && Date.parse(earlier.at) >= answer.at.getTime()) continue;
-    jobs.set(key, { raidId: answer.raidId, memberId: character.memberId, status: answer.status, ...(answer.role ? { role: answer.role } : {}), at: answer.at.toISOString() });
+    jobs.set(key, { raidId: answer.raidId, memberId: character.memberId, status: answer.status, ...(answer.role ? { role: answer.role } : {}), at: answer.at.toISOString(),
+      ...(answer.lead === true && answer.status === "ACCEPTED" ? { lead: true as const } : {}) });
   }
   return [...jobs.values()];
 }
@@ -53,6 +57,7 @@ export function lastSignupChange(signup: { status: string; signedUpAt: Date; can
 }
 
 const ACTIVE = new Set(["SIGNED_UP", "WAITLISTED"]);
+export const LEAD_REQUEST_MS = 24 * 3_600_000;
 
 export async function applySignupAnswers(database: PrismaClient, guildId: string, jobs: readonly SignupAnswerJob[]): Promise<SignupAnswerSummary> {
   const summary: SignupAnswerSummary = { applied: 0, unchanged: 0, failed: 0, changedRaidIds: [] };
@@ -82,6 +87,13 @@ export async function applySignupAnswers(database: PrismaClient, guildId: string
     } catch {
       summary.failed++;
     }
+  }
+  // Lead pressed in game: volunteer once the answer above made them a signed-up player. The addon keeps the request only until
+  // the standings show a leader, and a request older than a day is ignored, so a later step-down on Discord is not undone.
+  for (const job of jobs) {
+    if (!job.lead || Date.now() - Date.parse(job.at) > LEAD_REQUEST_MS) continue;
+    const result = await volunteerToLead(database, job.raidId, guildId, job.memberId).catch(() => null);
+    if (result?.status === "leading") summary.changedRaidIds.push(job.raidId);
   }
   summary.changedRaidIds = [...new Set(summary.changedRaidIds)];
   return summary;

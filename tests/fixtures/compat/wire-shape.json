@@ -148,6 +148,7 @@
     "addonSnapshot.signupAnswers[]": {
       "at": false,
       "character": false,
+      "lead": true,
       "raidId": false,
       "realm": true,
       "role": true,
@@ -1993,6 +1994,10 @@
     "addonSnapshot.signupAnswers[].character": {
       "type": "string",
       "min": 1
+    },
+    "addonSnapshot.signupAnswers[].lead": {
+      "type": "boolean",
+      "optional": true
     },
     "addonSnapshot.signupAnswers[].raidId": {
       "type": "string",

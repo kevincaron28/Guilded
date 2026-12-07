@@ -20,10 +20,12 @@ const chosen = (signup: MySignup | undefined): Choice | null =>
  * My answer on one raid: a role, then I'm in / Maybe / Can't come. The server applies the Discord post's own rules, so the
  * answer can come back as "waitlisted" or be refused (deadline, full role); the line under the buttons says which.
  */
-export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate }: {
+export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate, onLead }: {
   lang: Lang; raidId: string; mine: MySignup | undefined; onAnswer: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>;
   /** "Running late" (December 2026): flips my own late mark, also after the deadline. Not given: the button stays hidden. */
   onLate?: (raidId: string, late: boolean) => Promise<MySignup>;
+  /** Open guild raids (December 2026): lead it or step down. Not given: no button, the leader line still shows. */
+  onLead?: (raidId: string, lead: boolean) => Promise<MySignup>;
 }) {
   const [role, setRole] = useState<RaidRoleName | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,10 +49,20 @@ export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate }: {
     catch (error) { setProblem(errorText(error, lang, t(lang, "signupLateFailed"))); }
     finally { sending.current = false; setBusy(false); }
   };
+  const open = mine?.open;
+  const lead = async () => {
+    if (sending.current || !onLead || !open) return;
+    sending.current = true; setBusy(true); setProblem(null);
+    try { await onLead(raidId, !open.leading); }
+    catch (error) { setProblem(errorText(error, lang, t(lang, "openRaidLeadFailed"))); }
+    finally { sending.current = false; setBusy(false); }
+  };
   const status = mine?.status === "WAITLISTED" ? t(lang, "signupWaitlisted", { role: roleLabel(mine.role ?? "DPS", lang) })
     : mine?.status === "SIGNED_UP" ? t(lang, "signupDone", { role: roleLabel(mine.role ?? "DPS", lang) })
     : mine?.status === "MAYBE" ? t(lang, "signupMaybeDone") : mine?.status === "CANCELLED" ? t(lang, "signupNoDone") : null;
   return <View style={{ gap: 8, marginTop: 8 }}>
+    {open ? <Text style={common.muted}>{[open.loot ? t(lang, "openRaidLoot", { loot: open.loot }) : null,
+      open.leading ? t(lang, "openRaidYouLead") : open.leader ? t(lang, "openRaidLeader", { name: open.leader }) : t(lang, "openRaidWanted")].filter(Boolean).join("\n")}</Text> : null}
     {shut ? <Text style={common.muted}>{t(lang, "signupClosed")}</Text> : <>
       <View style={[common.langRow, wrap]} accessibilityRole="radiogroup" accessibilityLabel={t(lang, "signupRole")}>
         {ROLES.map((value) => <Pressable key={value} onPress={() => setRole(value)} disabled={busy} accessibilityRole="radio" accessibilityState={{ selected: shownRole === value, disabled: busy }}
@@ -73,6 +85,10 @@ export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate }: {
       </Pressable>
       {mine?.late ? <Text style={common.muted} accessibilityLiveRegion="polite">{t(lang, "signupLateDone")}</Text> : null}
     </View> : null}
+    {onLead && open && !shut && (open.leading || (!open.leader && (mine?.status === "SIGNED_UP" || mine?.status === "WAITLISTED"))) ? <Pressable onPress={() => void lead()} disabled={busy}
+      accessibilityRole="button" accessibilityState={{ selected: open.leading, disabled: busy }} style={[common.lang, open.leading && common.langOn]}>
+      <Text style={[common.langText, open.leading && common.langTextOn]}>{t(lang, open.leading ? "openRaidStepDown" : "openRaidLead")}</Text>
+    </Pressable> : null}
     {/* A role tap alone changes nothing on the server: say how to save it, so nobody thinks they switched. */}
     {!shut && role && mine?.role && role !== mine.role && (current === "YES" || current === "MAYBE")
       ? <Text style={common.error} accessibilityRole="alert">{t(lang, "signupRoleChanged", { choice: t(lang, current === "YES" ? "signupYes" : "signupMaybe") })}</Text> : null}

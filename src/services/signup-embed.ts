@@ -26,6 +26,8 @@ export interface SignupEmbedInput {
   classEmojis?: ClassEmojis;
   now?: Date;
   core?: { name: string; members: CoreRow[] } | undefined;
+  // Open raids (services/open-raid.ts): the loot method's label and the leader's name (null: one is wanted).
+  openRaid?: { open: boolean; loot: string | null; leader: string | null } | undefined;
 }
 
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
@@ -94,6 +96,10 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
     )
     .setFooter({ text: raid.status === "PLANNED" ? t(lang, "signup.footer.open") : t(lang, "signup.footer.closed", { id: raid.id }) });
   if (raid.description) embed.setDescription(raid.description);
+  if (input.openRaid) {
+    if (input.openRaid.loot) embed.addFields({ name: t(lang, "signup.loot"), value: input.openRaid.loot, inline: true });
+    if (input.openRaid.open) embed.addFields({ name: `👑 ${t(lang, "signup.leader")}`, value: input.openRaid.leader ?? t(lang, "signup.leaderWanted"), inline: true });
+  }
   // Discord renders <t:…:R> as a live "in 3 hours" / "2 hours ago", so the post needs no refresh at the deadline.
   if (raid.status === "PLANNED" && raid.signupsCloseAt) {
     embed.addFields({ name: t(lang, "signup.closes"), value: `<t:${Math.floor(raid.signupsCloseAt.getTime() / 1000)}:R>`, inline: true });

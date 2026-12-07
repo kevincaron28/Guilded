@@ -9,6 +9,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "R\195\169sultats de duels, une cote qui part de 1000 \195\160 chaque saison et les bilans face \195\160 face. /gduels ouvre la fen\195\170tre.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Une petite carte avec le r\195\169sultat, le bilan et le changement de rang apr\195\168s chacun de tes duels.",
@@ -260,6 +261,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Duellergebnisse, eine Wertung, die jede Saison bei 1000 beginnt, und direkte Bilanzen. /gduels \195\182ffnet das Fenster.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Eine kleine Karte mit Ergebnis, Bilanz und Rang\195\164nderung nach jedem deiner Duelle.",
   ["One line in your own chat after each of your duels: who won. Only you see it."] = "Eine Zeile in deinem eigenen Chat nach jedem deiner Duelle: wer gewonnen hat. Nur du siehst sie.",
@@ -791,6 +793,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Resultados de duelos, una puntuaci\195\179n que empieza en 1000 cada temporada y los historiales cara a cara. /gduels abre la ventana.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Una peque\195\177a tarjeta con el resultado, el historial y el cambio de puesto tras cada uno de tus duelos.",
   ["One line in your own chat after each of your duels: who won. Only you see it."] = "Una l\195\173nea en tu propio chat tras cada uno de tus duelos: qui\195\169n gan\195\179. Solo t\195\186 la ves.",

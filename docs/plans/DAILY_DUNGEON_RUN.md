@@ -435,7 +435,8 @@ whose over-the-air updates would otherwise reach Guilded's players), none of Gui
 until the owner picks the name; nothing is uploaded under them.
 
 **One engine.** `src/services/daily-run-engine.ts` is the only source; `npm run daily-run:sync` copies it to
-`mobile/src/play/engine.ts` (`-- --check` fails on drift; tests check both ways).
-Preview the game variant on the web: `APP_VARIANT=game CI=1 npx expo start --web --port 8099 --clear` in `mobile/` (`--clear`
-because Metro caches the app config of the last variant). The bot keeps replaying every run with the
+`mobile/src/play/engine.ts` (`-- --check` fails on drift; tests check both ways). The bot keeps replaying every run with the
 original, for both apps. The engine stays outside `mobile/` because the bot's release package leaves `mobile/` out.
+
+Preview the game variant on the web: `APP_VARIANT=game CI=1 npx expo start --web --port 8099 --clear` in `mobile/` (`--clear`
+because Metro caches the app config of the last variant).

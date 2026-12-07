@@ -5,7 +5,7 @@ import { useBack } from "./useBack";
 import { t, type Lang } from "./i18n";
 import { colors } from "./ui";
 import { common } from "./ui/common";
-import { Language } from "./guild/SignIn";
+import { Language, SIGN_IN_STEPS } from "./guild/SignIn";
 
 // First-run walkthrough (0.7.0, Testers Community feedback: the old intro was too basic). Four short steps you can swipe or
 // step through: what the app is, the five tabs, how to sign in, and reminders plus the sample guild. Skip is on every step;
@@ -30,6 +30,7 @@ const words = {
   pairTitle: { en: "Sign in with Discord", fr: "Connecte-toi avec Discord" },
   pairBody: { en: "Use the same Discord account as the Windows companion. Three steps, about a minute:", fr: "Prends le même compte Discord que le compagnon Windows. Trois étapes, environ une minute :" },
   pair1: { en: "Open the Guild tab and press Sign in with Discord. A short code appears on this phone.", fr: "Ouvre l'onglet Guilde et touche Connexion avec Discord. Un court code s'affiche sur ce téléphone." },
+  pair1App: { en: "Open the Guild tab and press Sign in with Discord.", fr: "Ouvre l'onglet Guilde et touche Connexion avec Discord." },
   pairCode: { en: "The code looks like this", fr: "Le code ressemble à ça" },
   lastTitle: { en: "Reminders, then look around", fr: "Les rappels, puis fais le tour" },
   lastBody: { en: "Once signed in, turn on raid reminders in Me > Notifications: the phone reminds you a day, two hours and an hour before each raid. Not ready to sign in? The sample guild fills every screen with made-up names and changes nothing.", fr: "Une fois connecté, active les rappels de raid dans Moi > Notifications : le téléphone te les rappelle un jour, deux heures et une heure avant chaque raid. Pas prêt à te connecter? La guilde d'exemple remplit chaque écran avec des noms inventés et ne change rien." },
@@ -77,13 +78,14 @@ export function Intro({ lang, setLang, onDone, onSample }: { lang: Lang; setLang
       </>)}
       {step(2, w("pairTitle", lang), <>
         <Text style={common.intro}>{w("pairBody", lang)}</Text>
-        {(["signInStep1", "signInStep2", "signInStep3"] as const).map((key, i) => <View key={key} style={styles.tabRow}>
-          <Text style={styles.number}>{i + 1}</Text><Text style={[common.body, { flex: 1 }]}>{i === 0 ? w("pair1", lang) : t(lang, key)}</Text>
+        {SIGN_IN_STEPS.map((key, i) => <View key={key} style={styles.tabRow}>
+          <Text style={styles.number}>{i + 1}</Text><Text style={[common.body, { flex: 1 }]}>{i === 0 ? w(key === "signInStep1" && SIGN_IN_STEPS[1] === "signInStep2App" ? "pair1App" : "pair1", lang) : t(lang, key)}</Text>
         </View>)}
-        <View style={styles.codeCard} accessible accessibilityLabel={w("pairCode", lang)}>
+        {/* 0.12.0: Android signs in with no code (SignIn.tsx APP_RETURN); the web build still shows one. */}
+        {SIGN_IN_STEPS[1] === "signInStep2" ? <View style={styles.codeCard} accessible accessibilityLabel={w("pairCode", lang)}>
           <Text style={common.muted}>{w("pairCode", lang)}</Text>
           <Text style={common.code}>K7Q2-9M</Text>
-        </View>
+        </View> : null}
       </>)}
       {step(3, w("lastTitle", lang), <>
         <Image source={ICONS.alerts} style={[styles.tabIcon, { width: 56, height: 56, tintColor: colors.gold }]} accessible={false} />

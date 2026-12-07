@@ -237,9 +237,13 @@ Shared pieces live in `src/ui/`; the signed-in state is `src/useGuild.ts`.
 **What each part does**
 
 - **Guild** signs in with the same companion flow as the Windows app. The phone
-  calls `POST /api/v1/companion/sign-in`, shows the short code, and opens
-  `/me/companion` in the browser. You choose the server there and type the
-  code. The phone then polls `POST /api/v1/companion/sign-in/poll`. A
+  calls `POST /api/v1/companion/sign-in` and opens `/me/companion` in the
+  browser. You choose the server there and press Connect. On Android (0.12.0)
+  the start sends `appReturn: true`, so the page asks for no code: it sends the
+  browser back to `guilded://sign-in?proof=...` (an intent naming the app's
+  package) and the poll carries that proof, like the Windows app's local port.
+  The web build, and servers that do not answer `appReturnAccepted`, still show
+  the short code to type. The phone polls `POST /api/v1/companion/sign-in/poll`. A
   `/character link` code still works through `POST /api/v1/addon-pairings`.
   The credential is stored in the device keychain (on the web preview it stays
   in local storage on that browser). The app does not copy the website's

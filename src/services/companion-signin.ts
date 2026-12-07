@@ -16,18 +16,34 @@ import type { WebAccountView } from "./web-store.js";
 //   browser there with a one-time proof, and the poll only answers with that proof, so a request
 //   started on another PC never gets the credential (nothing to type, and nothing is issued
 //   before the proof arrives);
+// - the phone app (Android, 0.12.0) sends appReturn: after approval the page sends the browser back to
+//   the app (guilded://sign-in, an Android intent naming the app's package) with the same kind of one-time proof;
 // - otherwise the member types the short code the companion shows.
 //
 // DEPRECATED: the typed code. A page that asks for a code can be phished (someone sends their own link and code), so
-// it is to go. It cannot yet: the phone app (mobile/src/api.ts starts a sign-in with no port; 0.8.0 is on Google Play),
-// the command-line companion and the Windows app when its local port does not open all depend on it. Retiring it needs
-// those to return the proof another way (the phone: an app link), then N-2 releases before this path is removed.
+// it is to go. It cannot yet: phone app builds before appReturn (0.11.0 and older), the phone's web build, the command-line
+// companion and the Windows app when its local port does not open all depend on it. Retiring it needs those to return the
+// proof another way, then N-2 releases before this path is removed.
 // Each typed-code approval is logged, so its use can be counted first. Add no new caller.
 
 export const SIGN_IN_LIFETIME_MS = 20 * 60_000;
 const MAX_PENDING = 2_000;
 // No 0/O or 1/I: the code is read from one screen and compared on another.
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** The Guild Sync phone app: its link scheme and Android package (mobile/app.json). */
+export const PHONE_APP_SCHEME = "guilded";
+export const PHONE_APP_PACKAGE = "top.kcaron.guilded";
+
+/**
+ * Where the page sends the browser with the proof after a phone sign-in. On Android an intent link that names the
+ * app's package, so no other app that claims the scheme can receive it; elsewhere the plain app link.
+ */
+export function phoneReturnUrl(proof: string, userAgent: string | undefined): string {
+  const query = `sign-in?proof=${encodeURIComponent(proof)}`;
+  return /Android/.test(userAgent ?? "")
+    ? `intent://${query}#Intent;scheme=${PHONE_APP_SCHEME};package=${PHONE_APP_PACKAGE};end`
+    : `${PHONE_APP_SCHEME}://${query}`;
+}
 
 /** What the companion receives: the same fields as POST /api/v1/addon-pairings. */
 /** personalChosen: the member picked "public leaderboards only" knowing it replaces guild sync; a companion keeps its guild sync without it. */
@@ -37,8 +53,10 @@ interface Pending {
   confirm: string; expiresAt: number; grant: SignInGrant | null; approving?: boolean; failures?: number;
   /** The Windows app's 127.0.0.1 port: approval waits for the proof that comes back through it. */
   loopback?: number;
+  /** The phone app: approval sends the proof back through an app link instead of asking for the code. */
+  app?: true;
   proofHash?: string;
-  /** Issues the grant once the proof arrives (Windows app only). */
+  /** Issues the grant once the proof arrives (Windows app and phone app). */
   issue?: () => Promise<SignInGrant | null>;
   /** Zero-setup companion: the Guild row its device key syncs to, picked first on the page. */
   prefer?: string;
@@ -67,7 +85,7 @@ export function createCompanionSignIn(options: { now?: () => number } = {}) {
 
   return {
     /** A new request. requestId is the companion's secret; only its hash is kept. */
-    start(options: { loopback?: unknown; prefer?: string | null; guildKey?: unknown } = {}): { requestId: string; confirm: string; expiresAt: Date } | null {
+    start(options: { loopback?: unknown; appReturn?: unknown; prefer?: string | null; guildKey?: unknown } = {}): { requestId: string; confirm: string; expiresAt: Date } | null {
       sweep();
       if (pending.size >= MAX_PENDING) return null;
       const requestId = randomBytes(32).toString("base64url");
@@ -75,12 +93,18 @@ export function createCompanionSignIn(options: { now?: () => number } = {}) {
       const expiresAt = now() + SIGN_IN_LIFETIME_MS;
       const loopback = typeof options.loopback === "number" && Number.isInteger(options.loopback) && options.loopback >= 1024 && options.loopback <= 65535 ? options.loopback : undefined;
       const guildKey = typeof options.guildKey === "string" ? options.guildKey.trim().slice(0, 120) : "";
-      pending.set(hashCompanionSecret(requestId), { confirm, expiresAt, grant: null, ...(loopback ? { loopback } : {}), ...(options.prefer ? { prefer: options.prefer } : {}), ...(guildKey ? { guildKey } : {}) });
+      // A port wins: only the Windows app sends one.
+      const app = !loopback && options.appReturn === true;
+      pending.set(hashCompanionSecret(requestId), { confirm, expiresAt, grant: null, ...(loopback ? { loopback } : {}), ...(app ? { app: true as const } : {}), ...(options.prefer ? { prefer: options.prefer } : {}), ...(guildKey ? { guildKey } : {}) });
       return { requestId, confirm, expiresAt: new Date(expiresAt) };
     },
     /** The Windows app's port when it gave one: the page then sends the proof there instead of asking for the code. */
     loopbackFor(requestId: unknown): number | null {
       return find(requestId)?.loopback ?? null;
+    },
+    /** True when the phone app started this request with appReturn: the page sends the proof back to the app. */
+    appReturnFor(requestId: unknown): boolean {
+      return find(requestId)?.app === true;
     },
     /** The server the companion's device key already syncs to (a Guild row ID or Discord ID), if any. */
     preferFor(requestId: unknown): string | null {
@@ -125,10 +149,10 @@ export function createCompanionSignIn(options: { now?: () => number } = {}) {
       entry.grant = grant;
       return true;
     },
-    /** Windows app: approved, but nothing is issued until the poll brings the returned proof. */
+    /** Windows app and phone app: approved, but nothing is issued until the poll brings the returned proof. */
     approveWithProof(requestId: unknown, issue: () => Promise<SignInGrant | null>): string | null {
       const entry = find(requestId);
-      if (!entry?.loopback || entry.grant || entry.issue) return null;
+      if (!(entry?.loopback || entry?.app) || entry.grant || entry.issue) return null;
       const proof = randomBytes(24).toString("base64url");
       entry.proofHash = hashCompanionSecret(proof);
       entry.issue = issue;
@@ -197,15 +221,16 @@ export function companionSignInRoute(deps: SignInPageDeps): WebRoute {
     }
     // "Not you? Switch" in the companion: sign in again even with a website session, and let
     // Discord show which account it is (its consent screen has "Not you?").
-    if (ctx.request.method === "GET" && ctx.request.query.get("switch") === "1" && deps.signIn.loopbackFor(requestId)) {
+    const returnsProof = deps.signIn.loopbackFor(requestId) !== null || deps.signIn.appReturnFor(requestId);
+    if (ctx.request.method === "GET" && ctx.request.query.get("switch") === "1" && returnsProof) {
       return kit.redirect(link("/auth/login", lang, { return: `/me/companion?request=${encodeURIComponent(requestId)}&lang=${lang}`, switch: "1" }));
     }
     if (!ctx.account) {
       const back = `/me/companion?request=${encodeURIComponent(requestId)}&lang=${lang}`;
-      // Opened by the Windows app (it gave its 127.0.0.1 port): go straight to Discord's sign-in
+      // Opened by the Windows app (it gave its 127.0.0.1 port) or the phone app: go straight to Discord's sign-in
       // instead of asking for a second click. Safe: nothing is approved before the member presses
       // Connect on this page afterwards, and only the app that started the request gets the proof.
-      if (deps.signIn.loopbackFor(requestId)) return kit.redirect(link("/auth/login", lang, { return: back }));
+      if (returnsProof) return kit.redirect(link("/auth/login", lang, { return: back }));
       return kit.page(401, title, `<h1>${title}</h1><p>${t("Sign in with your Discord account to connect the Guilded companion. Guilded only reads your Discord name and ID.", "Connectez-vous avec votre compte Discord pour relier le compagnon Guilded. Guilded ne lit que votre nom et votre identifiant Discord.")}</p><p><a class="button" href="${link("/auth/login", lang, { return: back })}">${t("Sign in with Discord", "Connexion avec Discord")}</a></p>`, { noindex: true });
     }
     // A zero-setup companion already syncs to one server: that one comes first (and is checked).
@@ -234,7 +259,7 @@ export function companionSignInRoute(deps: SignInPageDeps): WebRoute {
     }
     const selectable = [...servers, ...others];
     const loopback = deps.signIn.loopbackFor(requestId);
-    const needsCode = !loopback;
+    const needsCode = !returnsProof;
     if (ctx.request.method === "POST") {
       if (needsCode && !deps.signIn.verifyConfirm(requestId, ctx.form?.get("code"))) {
         return kit.page(400, title, `<h1>${t("The code does not match", "Le code ne correspond pas")}</h1><p>${t("Type the code shown on your own companion.", "Tapez le code affiché sur votre propre compagnon.")}</p><p><a href="${link("/me/companion", lang, { request: requestId })}">${t("Go back and try again", "Revenir et réessayer")}</a></p>`, { noindex: true });
@@ -261,6 +286,14 @@ export function companionSignInRoute(deps: SignInPageDeps): WebRoute {
       };
       const where = choice === "personal" ? t("the public dungeon leaderboards", "les classements publics des donjons") : escapeHtml(selected?.name ?? "");
       const connected = `<p class="eyebrow">${t("Guilded companion", "Compagnon Guilded")}</p><h1>${t("Companion connected", "Compagnon relié")}</h1><p>${t("Your companion is now linked to", "Votre compagnon est maintenant relié à")} <strong>${where}</strong>. ${t("You can close this tab and go back to the companion.", "Vous pouvez fermer cet onglet et revenir au compagnon.")}</p>`;
+      if (!loopback && returnsProof) {
+        const proof = deps.signIn.approveWithProof(requestId, issue);
+        if (!proof) return expired();
+        // Back to the phone app. The meta refresh may be refused without a tap on some browsers: the button is the sure way.
+        const back = phoneReturnUrl(proof, ctx.request.headers["user-agent"]);
+        const pending = `<h1>${t("Finish connecting in the Guilded app", "Terminez la connexion dans l'application Guilded")}</h1><p>${t("Your account choice is approved. Go back to the Guilded app on this phone to finish.", "Votre choix de compte est approuvé. Revenez à l'application Guilded sur ce téléphone pour terminer.")}</p>`;
+        return kit.page(200, title, `<meta http-equiv="refresh" content="0;url=${escapeHtml(back)}">${pending}<p><a class="button" href="${escapeHtml(back)}">${t("Open the Guilded app", "Ouvrir l'application Guilded")}</a></p>`, { noindex: true });
+      }
       if (loopback) {
         const proof = deps.signIn.approveWithProof(requestId, issue);
         if (!proof) return expired();
@@ -299,7 +332,7 @@ export function companionSignInRoute(deps: SignInPageDeps): WebRoute {
       + (needsCode
         ? `<p>${t("Type the code your companion shows. It proves this sign-in is yours.", "Tapez le code affiché par votre compagnon. Il prouve que cette connexion est la vôtre.")}</p>`
           + `<p class="notice">${t("Only continue if it is the same code, on your own companion. If someone sent you this link, close the page.", "Continuez seulement si c'est le même code, sur votre propre compagnon. Si quelqu'un vous a envoyé ce lien, fermez la page.")}</p>`
-        : `<p class="notice">${t("Only continue if you just chose Sign in with Discord in your own Guilded companion. If someone sent you this link, close the page.", "Continuez seulement si vous venez de choisir Connexion avec Discord dans votre propre compagnon Guilded. Si quelqu'un vous a envoyé ce lien, fermez la page.")}</p>`)
+        : `<p class="notice">${t("Only continue if you just chose Sign in with Discord in your own Guilded companion or phone app. If someone sent you this link, close the page.", "Continuez seulement si vous venez de choisir Connexion avec Discord dans votre propre compagnon Guilded ou votre application Guilded. Si quelqu'un vous a envoyé ce lien, fermez la page.")}</p>`)
       + `<form method="post" action="/me/companion"><input type="hidden" name="csrf" value="${escapeHtml(ctx.csrf ?? "")}"><input type="hidden" name="lang" value="${lang}"><input type="hidden" name="request" value="${escapeHtml(requestId)}">`
       + (needsCode ? `<p><label>${t("Code from your companion", "Code de votre compagnon")}<br><input name="code" autocomplete="off" required maxlength="7" pattern="[A-Za-z0-9]{3}-?[A-Za-z0-9]{3}" placeholder="ABC-DEF" style="width:9em;font-size:20px;text-transform:uppercase"></label></p>` : "")
       + (endsGuildSync ? `<p class="notice">${t("Your companion already syncs your guild, and this Discord account is in no server that uses Guilded. Connecting it to the public leaderboards would stop that guild sync. Close this page to keep it, or sign in with the Discord account that is in your guild's server.", "Votre compagnon synchronise déjà votre guilde, et ce compte Discord n'est dans aucun serveur qui utilise Guilded. Le relier aux classements publics arrêterait cette synchronisation. Fermez cette page pour la garder, ou connectez-vous avec le compte Discord qui est dans le serveur de votre guilde.")}</p>` : "")

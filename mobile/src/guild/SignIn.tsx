@@ -1,8 +1,9 @@
 import { errorText } from "../errors";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { GuildedClient, apiOrigin } from "../api";
 import { t, type Lang } from "../i18n";
+import { signInProof } from "../routes";
 import { pollStep } from "../signInPoll";
 import { saveOrigin, saveSession, type Session } from "../storage";
 import { colors } from "../ui";
@@ -11,6 +12,12 @@ import { useBack } from "../useBack";
 import { useKeyboardScroll } from "../useKeyboardScroll";
 
 // Discord sign-in (the companion flow), a pairing code, and the sample guild. Moved from GuildScreen.
+
+// 0.12.0: on Android the sign-in page sends the browser back to this app (guilded://sign-in?proof=...) and the poll carries
+// that proof, so there is no code to type. The web build and servers older than appReturn keep the typed code.
+const APP_RETURN = Platform.OS === "android";
+type StepKey = "signInStep1" | "signInStep2" | "signInStep3" | "signInStep2App" | "signInStep3App";
+export const SIGN_IN_STEPS: readonly StepKey[] = APP_RETURN ? ["signInStep1", "signInStep2App", "signInStep3App"] : ["signInStep1", "signInStep2", "signInStep3"];
 
 export function Language({ lang, setLang }: { lang: Lang; setLang: (lang: Lang) => void }) {
   return <View style={common.langRow}>
@@ -22,7 +29,7 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
   lang: Lang; setLang: (lang: Lang) => void; originDraft: string; setOriginDraft: (value: string) => void; defaultOrigin: string;
   onSession: (session: Session) => void; onPreview: () => void;
 }) {
-  const [pending, setPending] = useState<{ requestId: string; confirm: string; expiresAt: string; url: string; origin: string } | null>(null);
+  const [pending, setPending] = useState<{ requestId: string; confirm: string; expiresAt: string; url: string; origin: string; appReturn: boolean } | null>(null);
   const [code, setCode] = useState("");
   const serverRef = useRef<TextInputInstance>(null);
   const [serverId, setServerId] = useState("");
@@ -41,6 +48,8 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
     let polling = false;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // The proof the page sent back through the app link (appReturn), once it has.
+    let proof: string | undefined;
     setUnreachable(false);
     const end = (message: string) => { setPending(null); setError(message); };
     const tick = async () => {
@@ -48,7 +57,7 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
       polling = true;
       clearTimeout(timer);
       try {
-        const step = await pollStep(() => new GuildedClient(pending.origin).pollSignIn(pending.requestId), pending.expiresAt, failures);
+        const step = await pollStep(() => new GuildedClient(pending.origin).pollSignIn(pending.requestId, proof), pending.expiresAt, failures);
         if (stopped) return;
         if (step.kind === "wait") {
           failures = step.failures;
@@ -68,7 +77,11 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
     timer = setTimeout(() => void tick(), 1500);
     // Back from the browser: ask at once instead of waiting for a delayed timer.
     const resume = AppState.addEventListener("change", (state) => { if (state === "active") void tick(); });
-    return () => { stopped = true; clearTimeout(timer); resume.remove(); };
+    const returned = pending.appReturn ? Linking.addEventListener("url", ({ url }) => {
+      const got = signInProof(url);
+      if (got) { proof = got; void tick(); }
+    }) : null;
+    return () => { stopped = true; clearTimeout(timer); resume.remove(); returned?.remove(); };
   }, [pending, lang, onSession]);
 
   const originOrError = (): string | null => {
@@ -83,7 +96,7 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
     setError(null);
     try {
       await saveOrigin(origin);
-      const started = await new GuildedClient(origin).startSignIn();
+      const started = await new GuildedClient(origin).startSignIn({ appReturn: APP_RETURN });
       setPending({ ...started, origin });
       await Linking.openURL(started.url).catch(() => setError(t(lang, "openPageFailed")));
     } catch (caught) {
@@ -115,15 +128,20 @@ export function SignIn({ lang, setLang, originDraft, setOriginDraft, defaultOrig
     <Language lang={lang} setLang={setLang} />
     <Text style={common.kicker}>{t(lang, "guildKicker")}</Text>
     <Text style={common.title} accessibilityRole="header">{t(lang, "signInTitle")}</Text>
-    <Text style={common.intro}>{t(lang, "signInIntro")}</Text>
+    <Text style={common.intro}>{t(lang, APP_RETURN ? "signInIntroApp" : "signInIntro")}</Text>
     {error ? <Text style={common.error} accessibilityRole="alert">{error}</Text> : null}
-    {pending ? null : <View style={common.hero} accessible accessibilityLabel={`${t(lang, "signInSteps")}. 1. ${t(lang, "signInStep1")} 2. ${t(lang, "signInStep2")} 3. ${t(lang, "signInStep3")}`}>
+    {pending ? null : <View style={common.hero} accessible accessibilityLabel={`${t(lang, "signInSteps")}. ${SIGN_IN_STEPS.map((key, i) => `${i + 1}. ${t(lang, key)}`).join(" ")}`}>
       <Text style={common.heroTitle}>{t(lang, "signInSteps")}</Text>
-      {(["signInStep1", "signInStep2", "signInStep3"] as const).map((key, i) => <Text key={key} style={common.body}>{`${i + 1}. ${t(lang, key)}`}</Text>)}
+      {SIGN_IN_STEPS.map((key, i) => <Text key={key} style={common.body}>{`${i + 1}. ${t(lang, key)}`}</Text>)}
     </View>}
     {pending ? <View style={common.hero}>
-      <Text style={common.code} accessibilityLabel={pending.confirm.split("").join(" ")} maxFontSizeMultiplier={1.3}>{pending.confirm}</Text>
-      <Text style={common.muted}>{t(lang, "codeHelp")}</Text>
+      {pending.appReturn ? <>
+        <Text style={common.body}>{t(lang, "appReturnHelp")}</Text>
+        <Text style={common.muted}>{t(lang, "appReturnStuck")}</Text>
+      </> : <>
+        <Text style={common.code} accessibilityLabel={pending.confirm.split("").join(" ")} maxFontSizeMultiplier={1.3}>{pending.confirm}</Text>
+        <Text style={common.muted}>{t(lang, "codeHelp")}</Text>
+      </>}
       <View style={styles.waiting} accessibilityLiveRegion="polite"><ActivityIndicator color={colors.gold} size="small" /><Text style={[common.muted, styles.waitingText]}>{t(lang, unreachable ? "signInRetrying" : "waiting")}</Text></View>
       <Pressable onPress={() => void Linking.openURL(pending.url).catch(() => setError(t(lang, "openPageFailed")))} accessibilityRole="button" style={common.primary}><Text style={common.primaryText}>{t(lang, "openPage")}</Text></Pressable>
       <Pressable onPress={() => setPending(null)} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{t(lang, "cancel")}</Text></Pressable>

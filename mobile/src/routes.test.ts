@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { mobileRoute, notificationRoute } from "./routes";
+import { mobileRoute, notificationRoute, signInProof } from "./routes";
 
 describe("mobile destinations", () => {
+  it("reads the Discord sign-in proof from the app link only, and never as a destination", () => {
+    const proof = "a1_B-".repeat(7);
+    expect(signInProof(`guilded://sign-in?proof=${proof}`)).toBe(proof);
+    expect(mobileRoute(`guilded://sign-in?proof=${proof}`)).toBeNull();
+    expect(signInProof(`https://guildedwow.com/app/sign-in?proof=${proof}`)).toBeNull();
+    expect(signInProof("guilded://sign-in?proof=short")).toBeNull();
+    expect(signInProof(`guilded://raids?proof=${proof}`)).toBeNull();
+    expect(signInProof("not a url")).toBeNull();
+  });
+
+
   it("accepts only the app scheme and scoped verified app links", () => {
     expect(mobileRoute("guilded://wishlist")).toEqual({ section: "wishlist" });
     expect(mobileRoute("https://guilded.kcaron.top/app/raids?guild=123456")).toEqual({ section: "raids", guildDiscordId: "123456" });

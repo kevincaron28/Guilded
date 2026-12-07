@@ -1,0 +1,123 @@
+name: Trash Pull store build (GitHub runner)
+# Builds the Android store bundle (.aab) of Trash Pull, the standalone Daily Dungeon Run game (mobile/ built with
+# APP_VARIANT=game, docs/plans/DAILY_DUNGEON_RUN.md section 9), on a GitHub runner with `eas build --local`.
+# Manual only (Run workflow). It never uploads to Google Play: the bundle is a run artifact, and the owner (or a
+# session in the owner's browser) uploads it.
+#
+# The game has its own Expo project (kevincaron28/trash-pull), never Guilded's: the first run creates it with
+# `eas init` and every run finds it again by name. Its upload key lives on EAS, which generates it on the first
+# build (eas-cli 27 makes a random keystore on its server when the build runs non-interactively), so nothing
+# secret passes through this repository or the runner's logs. Secret: EXPO_TOKEN (the same one mobile-store-build
+# uses). The eas-cli and bundletool versions are pinned: raise them in a reviewed change.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-store-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RAW_EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      APP_VARIANT: game
+      EAS_CLI: eas-cli@27.11.0
+      BUNDLETOOL_VERSION: 1.18.3
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=8 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000
+    steps:
+      - name: Check the secret
+        run: |
+          token=$(printf '%s' "$RAW_EXPO_TOKEN" | tr -d '\r\n\t ')
+          if [ -z "$token" ]; then echo "::error::The EXPO_TOKEN repository secret is not set."; exit 1; fi
+          echo "::add-mask::$token"
+          echo "EXPO_TOKEN=$token" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Check the Android SDK on the runner
+        run: |
+          if [ -z "$ANDROID_HOME" ] || [ ! -d "$ANDROID_HOME" ]; then echo "::error::The runner has no Android SDK (ANDROID_HOME)."; exit 1; fi
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - run: npx --no-install expo install --check
+        working-directory: mobile
+      - name: Find or create the game's Expo project
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          # app.config.js is dynamic, so `eas init` cannot write the id back: it creates (or finds) the project,
+          # prints its id and stops. The id is public (it is in every build's app config), not a secret.
+          npx --yes "$EAS_CLI" init --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/init.log" || true
+          id=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$RUNNER_TEMP/init.log" | head -1)
+          if [ -z "$id" ]; then echo "::error::eas init did not give the trash-pull project id."; exit 1; fi
+          if [ "$id" = "$(node -p 'require("./app.json").expo.extra.eas.projectId')" ]; then echo "::error::eas init returned Guilded's own project."; exit 1; fi
+          echo "EAS_GAME_PROJECT_ID=$id" >> "$GITHUB_ENV"
+          echo "Trash Pull Expo project: $id"
+      - name: Check the game's config
+        working-directory: mobile
+        run: |
+          npx --no-install expo config --type public --json > "$RUNNER_TEMP/config.json"
+          node -e '
+            const c = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const fail = (m) => { console.error(m); process.exit(1); };
+            if (c.android.package !== "top.kcaron.trashpull") fail(`package ${c.android.package}`);
+            if (c.extra?.variant !== "game") fail("not the game variant");
+            if (c.extra?.eas?.projectId !== process.env.EAS_GAME_PROJECT_ID) fail("wrong Expo project");
+            if ((c.plugins || []).some((p) => (Array.isArray(p) ? p[0] : p) === "react-native-google-mobile-ads")) fail("ads plugin in the game");
+          ' "$RUNNER_TEMP/config.json"
+      - name: Build the bundle with eas build --local
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/build-$attempt.log"
+            if npx --yes "$EAS_CLI" build --platform android --profile game --local --non-interactive --output "$RUNNER_TEMP/trash-pull.aab" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ] && grep -qE '(^|[^0-9])429([^0-9]|$)|Too Many Requests' "$log"; then
+              echo "::warning::A download was rate limited (429); trying again in $((attempt * 90)) s."
+              sleep $((attempt * 90))
+              continue
+            fi
+            exit 1
+          done
+      - name: Check the bundle (package, version, signing key, no ad id)
+        id: check
+        run: |
+          set -euo pipefail
+          aab="$RUNNER_TEMP/trash-pull.aab"
+          tool="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSL --retry 5 -o "$tool" "https://github.com/google/bundletool/releases/download/$BUNDLETOOL_VERSION/bundletool-all-$BUNDLETOOL_VERSION.jar"
+          java -jar "$tool" dump manifest --bundle "$aab" > "$RUNNER_TEMP/manifest.xml"
+          name=$(java -jar "$tool" dump manifest --bundle "$aab" --xpath /manifest/@android:versionName)
+          code=$(java -jar "$tool" dump manifest --bundle "$aab" --xpath /manifest/@android:versionCode)
+          package=$(java -jar "$tool" dump manifest --bundle "$aab" --xpath /manifest/@package)
+          if [ "$package" != "top.kcaron.trashpull" ]; then echo "::error::Package is $package"; exit 1; fi
+          if grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$RUNNER_TEMP/manifest.xml"; then echo "::error::The ads SDK is in the game bundle."; exit 1; fi
+          cert=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
+          if [ -z "$cert" ]; then echo "::error::The bundle is not signed."; exit 1; fi
+          {
+            echo "## Trash Pull $name (versionCode $code)"
+            echo ""
+            echo "- Package: \`$package\`, Expo project \`$EAS_GAME_PROJECT_ID\`"
+            echo "- Upload key SHA-256: \`$cert\` (kept on EAS; every later bundle must match it)"
+            echo "- Not uploaded to Google Play: download the artifact below and upload it to the closed test."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "artifact=trash-pull-$name-$code" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.check.outputs.artifact }}
+          path: ${{ runner.temp }}/trash-pull.aab
+          if-no-files-found: error
+          retention-days: 30

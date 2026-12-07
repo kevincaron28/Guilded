@@ -11,7 +11,7 @@ export async function verifyCommunityPostgres(database: PrismaClient, guildId: s
   assert.equal(season.number, 1);
   await service.configureSeason(guildId, season.id, "officer", { announcementChannelId: "community-activities" });
   await assert.rejects(service.startSeason(guildId, { name: "Duplicate", game: "DISCORD", channelId: "community-channel", audienceRoleId: null, actorId: "officer" }));
-  const challenge = await service.create(guildId, season.id, { kind: "CHALLENGE", title: "Release community challenge", rules: { instructions: "Complete and submit evidence", points: 100 }, endsAt, actorId: "officer" }, now);
+  const challenge = await service.create(guildId, season.id, { kind: "CHALLENGE", title: "Release community challenge", rules: { instructions: "Complete and submit evidence", points: 60 }, endsAt, actorId: "officer" }, now);
   assert.equal(challenge.postedChannelId, "community-activities");
   await service.configureSeason(guildId, season.id, "officer", { announcementChannelId: "next-community-activities" });
   assert.equal((await database.communityActivity.findUniqueOrThrow({ where: { id: challenge.id } })).postedChannelId, "community-activities");
@@ -19,7 +19,7 @@ export async function verifyCommunityPostgres(database: PrismaClient, guildId: s
   await assert.rejects(service.review(guildId, challenge.id, "player-a", "player-a", "APPROVE", "Self review"));
   await Promise.all([1, 2, 3].map(() => service.review(guildId, challenge.id, "player-a", "officer", "APPROVE", "Reviewed")));
   assert.equal(await database.communityPoint.count({ where: { seasonId: season.id, kind: "AWARD" } }), 1);
-  const lotteryRules = { mode: "POINTS", prize: "Cosmetic prize", cost: 30, currency: "points", realm: "", winners: 1, maxTickets: 10 };
+  const lotteryRules = { mode: "POINTS", prize: "Cosmetic prize", cost: 20, currency: "points", realm: "", winners: 1, maxTickets: 10 };
   const first = await service.create(guildId, season.id, { kind: "LOTTERY", title: "Release community points draw", rules: lotteryRules, endsAt, actorId: "officer" }, now);
   const second = await service.create(guildId, season.id, { kind: "LOTTERY", title: "Competing wallet spend", rules: lotteryRules, endsAt, actorId: "officer" }, now);
   const spends = await Promise.allSettled([service.enterLottery(guildId, first.id, "player-a", 2, now), service.enterLottery(guildId, second.id, "player-a", 2, now)]);
@@ -27,10 +27,10 @@ export async function verifyCommunityPostgres(database: PrismaClient, guildId: s
   assert.equal(await database.communityPoint.count({ where: { seasonId: season.id, kind: "SPEND" } }), 1);
   const winnerActivity = spends[0]!.status === "fulfilled" ? first : second;
   await Promise.all([1, 2, 3].map(() => service.enterLottery(guildId, winnerActivity.id, "player-a", 2, now)));
-  assert.equal((await service.board(guildId, season.id))[0]!.balance, 40);
-  assert.equal((await service.board(guildId, season.id))[0]!.points, 100);
+  assert.equal((await service.board(guildId, season.id))[0]!.balance, 20);
+  assert.equal((await service.board(guildId, season.id))[0]!.points, 60);
   await Promise.all([first, second].map(row => service.close(guildId, row.id, true, now)));
-  assert.equal((await service.board(guildId, season.id))[0]!.balance, 100);
+  assert.equal((await service.board(guildId, season.id))[0]!.balance, 60);
   assert.equal(await database.communityPoint.count({ where: { seasonId: season.id, kind: "REFUND" } }), 1);
 
   const wow = await service.startSeason(guildId, { name: "Release WoW community season", game: "WOW", channelId: "wow-community", audienceRoleId: "wow-role", actorId: "officer" });
@@ -38,7 +38,7 @@ export async function verifyCommunityPostgres(database: PrismaClient, guildId: s
   await service.enterLottery(guildId, paid.id, "player-a", 2, now);
   await service.enterLottery(guildId, paid.id, "unpaid", 10, now);
   await assert.rejects(service.confirmPayment(guildId, paid.id, "player-a", "player-a", "Self-confirm", now));
-  await Promise.all([1, 2, 3].map(() => service.confirmPayment(guildId, paid.id, "player-a", "officer", "60 gold trade confirmed", now)));
+  await Promise.all([1, 2, 3].map(() => service.confirmPayment(guildId, paid.id, "player-a", "officer", "40 gold trade confirmed", now)));
   const draws = await Promise.all([1, 2, 3].map(() => service.close(guildId, paid.id, false, endsAt)));
   for (const draw of draws) assert.deepEqual((draw.result as { winners: string[] }).winners, ["player-a"]);
   assert.deepEqual(draws[0]!.result, draws[1]!.result);

@@ -199,9 +199,9 @@ export function useGuild(defaultOrigin: string) {
     if (!snapshot || preview) return;
     let active = true;
     // Server push replaces on-device reminders so a raid is never announced twice.
-    void syncRaidReminders(remindersOn && !remoteOn, planned, session?.guildDiscordId).then((result) => { if (active) setReminderSync(result); });
+    void syncRaidReminders(remindersOn && !remoteOn, planned, session?.guildDiscordId, lang).then((result) => { if (active) setReminderSync(result); });
     return () => { active = false; };
-  }, [snapshot, preview, remindersOn, remoteOn, planned, session?.guildDiscordId]);
+  }, [snapshot, preview, remindersOn, remoteOn, planned, session?.guildDiscordId, lang]);
 
   /**
    * I'm in / Maybe / Can't come on one raid. Throws the server's refusal (SignupClosedError, or an ApiError with its reason).
@@ -219,6 +219,18 @@ export function useGuild(defaultOrigin: string) {
     // 0.7.0: a raid sign-up saved is a good moment for the one-time review sheet (review.ts decides; never in the sample).
     if (!preview && choice === "YES") void reviewMoment();
     if (offersReminders({ status: answer.status, remindersOn, remoteOn, preview, web: Platform.OS === "web", offered: reminderOffered.current })) setReminderOffer(raidId);
+    return answer;
+  };
+
+  /** "Running late" on a raid I answered I'm in or Maybe; the sample guild keeps it on this phone. */
+  const markLate = async (raidId: string, late: boolean): Promise<MySignup> => {
+    const before = answers[raidId];
+    let saved: MySignup | null;
+    if (preview || !session || session.personal) saved = before ? { ...before, late } : null;
+    else saved = parseSignupAnswer(await new GuildedClient(session.apiOrigin, session.companionCredential).setLate(session.guildDiscordId, raidId, late));
+    if (!saved) throw new ApiError("The server answer was not understood.", 502);
+    const answer = saved;
+    setAnswers((current) => ({ ...current, [raidId]: answer }));
     return answer;
   };
 
@@ -355,7 +367,7 @@ export function useGuild(defaultOrigin: string) {
     lang, setLang, ready, session, setSession, preview, startPreview, leave, deleteMyData, refresh,
     others, switchGuild, addGuild, acceptSession,
     originDraft, setOriginDraft, snapshot, setSnapshot, loading,
-    remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, reminderOffer, answerReminderOffer,
+    remindersOn, setRemindersOn, planned, imminent, reminderSync, answers, answerRaid, markLate, reminderOffer, answerReminderOffer,
     remoteOn, pushBusy, pushNotice, pushNeedsSettings, togglePush, pushKinds, setPushKind,
     hasGuild, signedIn, guildName
   };

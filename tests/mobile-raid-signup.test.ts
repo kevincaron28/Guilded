@@ -15,13 +15,28 @@ function setup(raid: object | null = { id: RAID, status: "PLANNED", signupsClose
   };
   const raids = {
     signup: vi.fn(async () => ({ status: "SIGNED_UP", role: "TANK", late: false, promoted: [], bumped: null })),
-    cancelSignup: vi.fn(async () => ({ cancelled: { status: "CANCELLED", role: "TANK", late: false }, promoted: [] }))
+    cancelSignup: vi.fn(async () => ({ cancelled: { status: "CANCELLED", role: "TANK", late: false }, promoted: [] })),
+    toggleLate: vi.fn(async () => ({ status: "SIGNED_UP", role: "TANK", late: true }))
   };
   const call = (input: object, after = vi.fn(async () => undefined)) => signUpFor(database as never, raids as never, "u1", input, undefined, after);
   return { database, raids, call };
 }
 
 describe("phone raid sign-up", () => {
+  it("Running late: sets only the late mark of an active sign-up, once, and refuses without one", async () => {
+    const signed = setup({ id: RAID, status: "PLANNED", signupsCloseAt: new Date(0), signups: [{ status: "SIGNED_UP", role: "TANK", late: false }] });
+    const after = vi.fn(async () => undefined);
+    expect(await signed.call({ raidId: RAID, guildDiscordId: GUILD, late: true }, after)).toMatchObject({ status: "ok", signup: { late: true, status: "SIGNED_UP" } });
+    expect(signed.raids.toggleLate).toHaveBeenCalledWith(RAID, "g1", "m1");
+    expect(signed.raids.signup).not.toHaveBeenCalled();
+    expect(after).toHaveBeenCalledOnce();
+    const already = setup({ id: RAID, status: "PLANNED", signupsCloseAt: null, signups: [{ status: "SIGNED_UP", role: "TANK", late: true }] });
+    expect(await already.call({ raidId: RAID, guildDiscordId: GUILD, late: true })).toMatchObject({ status: "ok", signup: { late: true } });
+    expect(already.raids.toggleLate).not.toHaveBeenCalled();
+    const none = setup();
+    expect(await none.call({ raidId: RAID, guildDiscordId: GUILD, late: true })).toMatchObject({ status: "refused" });
+    expect(await none.call({ raidId: RAID, guildDiscordId: GUILD, late: "yes" })).toEqual({ status: "invalid" });
+  });
   it("signs up with the chosen role, honouring the deadline, and runs the follow-up", async () => {
     const { raids, call } = setup();
     const after = vi.fn(async () => undefined);

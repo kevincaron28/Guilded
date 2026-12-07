@@ -20,11 +20,24 @@ async function ensureChannels(Notifications: typeof import("expo-notifications")
   await Notifications.setNotificationChannelAsync("help", { name: "Calls for help", importance: Notifications.AndroidImportance.HIGH });
 }
 
+/** The action button on the 2-hour and 60-minute raid reminders: "Running late" opens that raid and marks me late. */
+export const LATE_CATEGORY = "guilded-raid-soon";
+export const LATE_ACTION = "late";
+/** Which reminders carry the "Running late" button: only the ones close to the start. */
+export const carriesLateAction = (leadMs: number | undefined): boolean => typeof leadMs === "number" && leadMs <= 2 * 60 * 60 * 1000;
+
+async function ensureLateCategory(Notifications: typeof import("expo-notifications"), lang: "en" | "fr"): Promise<boolean> {
+  try {
+    await Notifications.setNotificationCategoryAsync(LATE_CATEGORY, [{ identifier: LATE_ACTION, buttonTitle: t(lang, "signupLate"), options: { opensAppToForeground: true } }]);
+    return true;
+  } catch { return false; }
+}
+
 let revision = 0;
 let queue: Promise<unknown> = Promise.resolve();
 
 // Serialize OS mutations; a superseded enable must never run after disable/logout.
-export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[], guildDiscordId = ""): Promise<ReminderSync> {
+export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[], guildDiscordId = "", lang: "en" | "fr" = "en"): Promise<ReminderSync> {
   const request = ++revision;
   const work = async (): Promise<ReminderSync> => {
     if (Platform.OS === "web") return { supported: false, granted: false, scheduled: 0 };
@@ -33,6 +46,8 @@ export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[]
       Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) });
       if (request !== revision) return { supported: true, granted: false, scheduled: 0 };
       await ensureChannels(Notifications);
+      // Registered even when on-device reminders are off: the server's 60-minute push names the same category.
+      const lateButton = await ensureLateCategory(Notifications, lang);
       // Keep the previous calendar if permission lookup fails. Cancellation happens only once
       // the replacement is valid, or when the owner explicitly disables reminders.
       let granted = !enabled;
@@ -50,7 +65,8 @@ export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[]
         if (Date.parse(reminder.fireAt) <= Date.now()) continue;
         await Notifications.scheduleNotificationAsync({
           identifier: notificationId(reminder.id, reminder.leadMs),
-          content: { title: reminder.title, body: reminder.body, data: { type: "raid", raidId: reminder.id, guildDiscordId } },
+          content: { title: reminder.title, body: reminder.body, data: { type: "raid", raidId: reminder.id, guildDiscordId },
+            ...(lateButton && carriesLateAction(reminder.leadMs) ? { categoryIdentifier: LATE_CATEGORY } : {}) },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(reminder.fireAt), channelId: "raids" }
         });
         scheduled++;

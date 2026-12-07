@@ -22,7 +22,7 @@ export type SignupResult =
   | { status: "refused"; message: string };
 
 type Db = Pick<PrismaClient, "member" | "raid" | "guildSettings" | "character">;
-type Raids = Pick<RaidService, "signup" | "cancelSignup">;
+type Raids = Pick<RaidService, "signup" | "cancelSignup"> & Partial<Pick<RaidService, "toggleLate">>;
 type Promoted = Awaited<ReturnType<RaidService["cancelSignup"]>>["promoted"];
 export interface SignupEffects { guildId: string; guildDiscordId: string; raidId: string; promoted: Promoted; bumped: Awaited<ReturnType<RaidService["signup"]>>["bumped"] }
 
@@ -58,11 +58,14 @@ export async function mySignupsFor(database: Db, discordUserId: string, guildDis
 }
 
 export async function signUpFor(
-  database: Db, raids: Raids, discordUserId: string, input: { raidId?: unknown; guildDiscordId?: unknown; choice?: unknown; role?: unknown },
+  database: Db, raids: Raids, discordUserId: string, input: { raidId?: unknown; guildDiscordId?: unknown; choice?: unknown; role?: unknown; late?: unknown },
   allows: (id: string) => boolean = () => true, after: (effects: SignupEffects) => Promise<void> = async () => undefined
 ): Promise<SignupResult> {
   const { raidId, choice } = input;
-  if (typeof raidId !== "string" || !RAID_ID.test(raidId) || (choice !== "YES" && choice !== "MAYBE" && choice !== "NO")) return { status: "invalid" };
+  // "Running late" (phone, December 2026): `late` with no `choice` only sets the member's own late mark, like the post's Late button,
+  // also after the sign-up deadline. Additive: older apps never send it.
+  const lateOnly = choice === undefined && typeof input.late === "boolean";
+  if (typeof raidId !== "string" || !RAID_ID.test(raidId) || (!lateOnly && choice !== "YES" && choice !== "MAYBE" && choice !== "NO")) return { status: "invalid" };
   if (input.role !== undefined && !ROLES.includes(input.role as RaidRole)) return { status: "invalid" };
   const member = await memberIn(database, discordUserId, input.guildDiscordId, allows);
   if (!member) return { status: "gone" };
@@ -73,6 +76,19 @@ export async function signUpFor(
   if (!raid || raid.status !== "PLANNED") return { status: "gone" };
   const existing = raid.signups[0];
   const guildDiscordId = input.guildDiscordId as string;
+  if (lateOnly) {
+    if (!existing || existing.status === "CANCELLED") return { status: "refused", message: "Sign up for this raid first." };
+    if (existing.late === input.late || !raids.toggleLate) return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, existing) };
+    try {
+      const flipped = await raids.toggleLate(raid.id, member.guildId, member.id);
+      if (!flipped) return { status: "refused", message: "Sign up for this raid first." };
+      await after({ guildId: member.guildId, guildDiscordId, raidId: raid.id, promoted: [], bumped: null });
+      return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, flipped as { status: SignupState; role: RaidRole; late: boolean }) };
+    } catch (error) {
+      const message = error instanceof Error ? error.message.slice(0, 200) : "";
+      return { status: "refused", message: message || "Marking you late did not work." };
+    }
+  }
   try {
     if (choice === "NO") {
       // Can't come: nothing to cancel is already the answer the member wants.

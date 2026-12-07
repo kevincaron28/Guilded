@@ -677,6 +677,13 @@ export class GuildedClient {
     return body;
   }
 
+  /** "Running late" on a raid I signed up for (also after the deadline). 409 "sign up first" without an active sign-up. */
+  async setLate(guildDiscordId: string, raidId: string, late: boolean): Promise<unknown> {
+    const { status, body } = await this.call("/api/v1/me/raid-signup", { method: "POST", body: { guildDiscordId, raidId, late } });
+    if (status !== 200) throw new ApiError(messageOf(body, "That change was not saved."), status);
+    return body;
+  }
+
   /** Ask for a soft reserve on the open list, or take one back. The loot keeper's game applies it at the next /reload. */
   async reserve(guildDiscordId: string, characterId: string, item: string, remove: boolean): Promise<ReserveAnswer> {
     const { status, body } = await this.call("/api/v1/me/reserve", { method: "POST", body: { guildDiscordId, characterId, item, remove } });

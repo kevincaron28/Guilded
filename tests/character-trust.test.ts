@@ -108,12 +108,14 @@ describe("reported, not verified", () => {
     ]);
     const status = async () => ({ battleNet: false, companion: true, characters: 2, lastSynced: null });
     const html = await charactersMeSection(status, async () => list)({ account: { discordUserId: "user" }, lang: "fr", now: new Date(), t: (_en: string, fr: string) => fr } as never);
-    expect(html).toContain("<td>Ann Lee</td>");
+    expect(html).toContain("<strong>Ann Lee</strong>");
     expect(html).toContain("<span class=\"trust-confirmed\">confirmé</span>");
-    expect(html).toContain("<td>Bo &lt;Script&gt;</td>");
+    expect(html).toContain("<strong>Bo &lt;Script&gt;</strong>");
     expect(html).toContain("<span class=\"trust-reported\">signalé, non vérifié</span>");
-    // The read-only table: server, guild rank, main, armory link (new tab, no referrer); the card carries the same armory button.
-    expect(html).toContain("<td>Officer</td>");
+    // The read-only list (one row per character since 7 Dec 2026): guild, rank, main, armory link (new tab, no referrer); the card carries the same armory button.
+    expect(html).toContain('class="me-chars"');
+    expect(html).toMatch(/Ann Lee<\/strong> <span class="pill">Principal<\/span>/);
+    expect(html).toContain(" · Officer</div>");
     expect(html).toContain("Voir sur l'armurerie Blizzard");
     expect(html).toContain("/fr-fr/forever/us/armory/character/ann-lee");
     expect(html).toContain("/images/web/class-card-mage.webp");

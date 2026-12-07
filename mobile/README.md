@@ -25,6 +25,9 @@ bot, addon and Windows companion version). Store identifiers are
   week's summary (`GET /leaderboards/summary.json`) and the public leaderboards (Dungeons, Duels, Raids, PvP from
   `/leaderboards/pvp.json`, Players: search with `/players/search.json`, follow up to 20 players with rank moves, Race to 60).
   Public; the app opens here when signed out.
+- **Home-screen widget (Android)**: "Next raid" shows the guild's next raid, a countdown, my answer (or "Not answered")
+  and the raid after it; tap opens the app. The app saves a small copy after each guild refresh (`src/widget/`), and the widget
+  redraws from it every 30 minutes. Needs a store build (native module `react-native-android-widget`); not in the game variant.
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.

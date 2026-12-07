@@ -12,6 +12,8 @@ import { localSample, sampleHubBody, sampleManageBody, sampleStandingsBody } fro
 import { phoneLang } from "./phoneLang";
 import { clearSession, onSessionCleared, readLang, readOrigin, readOtherSessions, readReminderOffered, readReminders, readSession, renewSession, saveLang, saveOtherSessions, saveReminderOffered, saveReminders, saveSession, type Session } from "./storage";
 import { parkSession, sameGuild, takeSession } from "./guilds";
+import { widgetData } from "./widget/nextRaid";
+import { refreshRaidWidget } from "./widget/refresh";
 
 // The signed-in guild, shared by every tab (moved out of the old GuildScreen for the five-tab shell).
 // Storage keys and the session format are unchanged.
@@ -203,6 +205,12 @@ export function useGuild(defaultOrigin: string) {
     return () => { active = false; };
   }, [snapshot, preview, remindersOn, remoteOn, planned, session?.guildDiscordId, lang]);
 
+  // The Android home-screen widget redraws from a saved copy of the next raids and my answers (not in the sample guild).
+  useEffect(() => {
+    if (!snapshot || preview || !session || session.personal) return;
+    void refreshRaidWidget(widgetData(raids ?? [], answers, lang));
+  }, [snapshot, preview, session, raids, answers, lang]);
+
   /**
    * I'm in / Maybe / Can't come on one raid. Throws the server's refusal (SignupClosedError, or an ApiError with its reason).
    * The sample guild answers on this phone only.
@@ -327,6 +335,7 @@ export function useGuild(defaultOrigin: string) {
       await clearSession();
       void clearGuildCaches();
       if (remindersOn) void syncRaidReminders(false, []);
+      void refreshRaidWidget(null);
     }
     setPreview(false);
     setSession(null);
@@ -349,6 +358,7 @@ export function useGuild(defaultOrigin: string) {
     await clearSession();
     void clearGuildCaches();
     if (remindersOn) void syncRaidReminders(false, []);
+    void refreshRaidWidget(null);
     setSession(null);
     setSnapshot(null);
     setAnswers({});

@@ -247,3 +247,12 @@ export async function readWeekTicks(): Promise<string> {
 export async function saveWeekTicks(raw: string): Promise<void> {
   try { await writeKey(WEEK_TICKS, raw); } catch { /* kept for this visit */ }
 }
+
+// The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.
+const WIDGET_KEY = "guilded.widget.nextRaid.v1";
+export async function readWidgetText(): Promise<string | null> {
+  return readKey(WIDGET_KEY).catch(() => null);
+}
+export async function saveWidgetText(text: string | null): Promise<void> {
+  await (text === null ? deleteKey(WIDGET_KEY) : writeKey(WIDGET_KEY, text)).catch(() => {});
+}

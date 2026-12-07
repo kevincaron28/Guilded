@@ -68,11 +68,15 @@ describe("co-op party runs", () => {
   });
 });
 
-describe("the raid", () => {
-  it("has four bosses whose attacks change with each third of their Health", async () => {
+describe("the raids", () => {
+  it("are three raids of four bosses whose attacks change with each third of their Health", async () => {
     const { RAID_BOSSES } = await import("./party");
+    const { RAIDS } = await import("../campaign/content");
     const { BOSSES } = await import("../play/engine");
-    expect(RAID_BOSSES).toHaveLength(4);
+    expect(RAIDS.map((r) => r.id)).toEqual(["searingdepths", "obsidraroost", "hollowcrown"]);
+    expect(RAID_BOSSES).toHaveLength(12);
+    // the co-op relay only accepts ids like these
+    for (const { stage } of RAID_BOSSES) expect(stage.id).toMatch(/^[a-z]{2,20}-\d{1,2}$/);
     for (const { stage } of RAID_BOSSES) {
       const def = BOSSES.find((b) => b.id === stage.boss)!;
       expect(def.phases).toHaveLength(3);

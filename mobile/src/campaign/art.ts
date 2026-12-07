@@ -57,7 +57,16 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   gatewarden_vorn: require("../../assets/play/portraits/gatewarden_vorn.png"),
   matron_vexis: require("../../assets/play/portraits/matron_vexis.png"),
   sireth: require("../../assets/play/portraits/sireth.png"),
-  king_malcor: require("../../assets/play/portraits/king_malcor.png")
+  king_malcor: require("../../assets/play/portraits/king_malcor.png"),
+  roost_whelp: require("../../assets/play/portraits/roost_whelp.png"),
+  cindermaw: require("../../assets/play/portraits/cindermaw.png"),
+  baron_smolder: require("../../assets/play/portraits/baron_smolder.png"),
+  steward_ashveil: require("../../assets/play/portraits/steward_ashveil.png"),
+  pyrrhos: require("../../assets/play/portraits/pyrrhos.png"),
+  whelpmaster_grubb: require("../../assets/play/portraits/whelpmaster_grubb.png"),
+  overseer_vrakk: require("../../assets/play/portraits/overseer_vrakk.png"),
+  chromara: require("../../assets/play/portraits/chromara_art.png"),
+  obsidra: require("../../assets/play/portraits/obsidra_art.png")
 };
 /** Painted zone banners (generated art, all original), shown cover-fit on the road and the zone's header. */
 export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
@@ -65,7 +74,8 @@ export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
   gloamwood: require("../../assets/play/banners/gloamwood.jpg"), mirefen: require("../../assets/play/banners/mirefen.jpg"),
   sunscar: require("../../assets/play/banners/sunscar.jpg"), frosthollow: require("../../assets/play/banners/frosthollow.jpg"),
   cinderdeep: require("../../assets/play/banners/cinderdeep.jpg"), blightmarch: require("../../assets/play/banners/blightmarch.jpg"),
-  hollowcrown: require("../../assets/play/banners/hollowcrown.jpg")
+  hollowcrown: require("../../assets/play/banners/hollowcrown.jpg"), searingdepths: require("../../assets/play/banners/searingdepths.jpg"),
+  obsidraroost: require("../../assets/play/banners/obsidraroost.jpg")
 };
 export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
   brightvale: require("../../assets/play/floor-vale.png"), harrowfields: require("../../assets/play/floor-fields.png"),

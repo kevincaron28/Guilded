@@ -107,7 +107,18 @@ export function createGoldCandleData(fetcher: Fetcher = (url) => fetch(url, { si
     if (!res.ok) throw new Error(`GoldCandle ${path}: HTTP ${res.status}`);
     return res.json();
   };
+  const files = new Map<string, { at: number; value: Promise<unknown> }>();
   return {
+    /** Any public file (recaps, index names), cached for `maxAgeMs`. */
+    json(path: string, maxAgeMs = 10 * 60_000, now = Date.now()): Promise<unknown> {
+      const hit = files.get(path);
+      if (hit && now - hit.at < maxAgeMs) return hit.value;
+      const value = get(path);
+      files.set(path, { at: now, value });
+      value.catch(() => files.delete(path));
+      if (files.size > 200) files.delete(files.keys().next().value!);
+      return value;
+    },
     latest(region: Region, house: number, now = Date.now()): Promise<Latest> {
       const key = latestPath(region, house);
       const hit = latest.get(key);

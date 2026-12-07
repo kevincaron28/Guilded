@@ -5,13 +5,19 @@ import { readSavedText } from "./saved-file.mjs";
 import { credentialHeaders, jsonBody, requestJson } from "./request.mjs";
 import { UPLOAD_TIMEOUT_MS } from "./retry.mjs";
 
-// GoldCandle "My trading" (7 December 2026, owner: "do all those"): the Guilded Market addon's ledger, summed up per item,
-// goes to the member's own GoldCandle page. The companion reads GuildedMarket.lua from the same SavedVariables folder as
+// GoldCandle "My trading" (7 December 2026, owner: "do all those"): the GoldCandle (formerly Guilded Market) addon's ledger, summed up per item,
+// goes to the member's own GoldCandle page. The companion reads GoldCandle.lua (or the older GuildedMarket.lua) from the same SavedVariables folder as
 // the file it already watches, and sends a summary (never the raw rows, never other players' names) only when that file
 // changed and the companion is signed in with Discord. The bot keeps one summary per Discord account
 // (src/services/market-ledger.ts); /craft market ledger gives the private GoldCandle link.
 
-export const MARKET_FILE = "GuildedMarket.lua";
+// The addon was renamed GoldCandle (PR 1508): GoldCandle.lua / GoldCandleDB first, the old GuildedMarket.lua /
+// GuildedMarketDB as a fallback. After the move the old file holds only { movedTo = "GoldCandle" } and is skipped.
+export const MARKET_SOURCES = [
+  { file: "GoldCandle.lua", table: "GoldCandleDB" },
+  { file: "GuildedMarket.lua", table: "GuildedMarketDB" },
+];
+export const MARKET_FILE = MARKET_SOURCES[0].file;
 export const LEDGER_DAYS = 90;
 export const MAX_ITEMS = 1000;
 export const MAX_RECENT = 200;
@@ -21,11 +27,16 @@ const CUT = 0.95; // a faction house keeps 5% of a sale (addon Core.lua ns.CUT)
 const num = (value) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 const list = (value) => (Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value) : []);
 
-/** GuildedMarket.lua beside the watched saved file, or null when the companion watches something else. */
-export function marketFileFor(watchFile) {
-  if (!watchFile) return null;
+/** The market addon's saved files beside the watched saved file, newest name first; [] when the companion watches something else. */
+export function marketFilesFor(watchFile) {
+  if (!watchFile) return [];
   const folder = dirname(String(watchFile));
-  return basename(folder).toLowerCase() === "savedvariables" ? join(folder, MARKET_FILE) : null;
+  return basename(folder).toLowerCase() === "savedvariables" ? MARKET_SOURCES.map(({ file, table }) => ({ path: join(folder, file), table })) : [];
+}
+
+/** GoldCandle.lua beside the watched saved file, or null when the companion watches something else. */
+export function marketFileFor(watchFile) {
+  return marketFilesFor(watchFile)[0]?.path ?? null;
 }
 
 /**
@@ -102,17 +113,29 @@ export function summarizeMarket(db, nowSeconds = Math.floor(Date.now() / 1000)) 
 }
 
 /**
- * Sends the summary when GuildedMarket.lua changed since the last send. Quiet when there is no such file or no Discord
- * sign-in (the ledger belongs to a Discord account). `memory` keeps the last sent file stamp between calls.
+ * Sends the summary when the market addon's saved file changed since the last send. Quiet when there is no such file or
+ * no Discord sign-in (the ledger belongs to a Discord account). `memory` keeps the last sent file stamp between calls.
  */
 export async function uploadMarketLedger(config, signal, memory = {}) {
-  const path = marketFileFor(config.watchFile);
-  if (!path || !config.companionCredential || !config.uploadUrl) return { status: "skipped" };
-  let info;
-  try { info = await stat(path); } catch (error) { if (error.code === "ENOENT") return { status: "skipped" }; throw error; }
-  const stamp = `${info.mtimeMs}:${info.size}`;
+  const sources = marketFilesFor(config.watchFile);
+  if (!sources.length || !config.companionCredential || !config.uploadUrl) return { status: "skipped" };
+  const found = [];
+  for (const source of sources) {
+    try { const info = await stat(source.path); found.push({ ...source, stamp: `${source.path}:${info.mtimeMs}:${info.size}` }); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+  }
+  if (!found.length) return { status: "skipped" };
+  const stamp = found.map((f) => f.stamp).join("|");
   if (memory.marketStamp === stamp) return { status: "unchanged" };
-  const db = readDatabase(await readSavedText(path), "GuildedMarketDB");
+  let db = null;
+  for (const source of found) {
+    let candidate;
+    try { candidate = readDatabase(await readSavedText(source.path), source.table); } catch { continue; }
+    if (!candidate || typeof candidate !== "object" || candidate.movedTo) continue;
+    db = candidate;
+    break;
+  }
+  if (!db) { memory.marketStamp = stamp; return { status: "skipped" }; }
   const summary = summarizeMarket(db);
   const payload = jsonBody(summary, { gzip: true });
   const { response, body } = await requestJson(new URL("/api/v1/me/market-ledger", config.uploadUrl), {

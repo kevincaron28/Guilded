@@ -57,6 +57,7 @@ import { ensureRaceBoard } from "../services/race-board.js";
 import { boardChannelIds, repairBoardPermissions } from "../services/board-permissions.js";
 import { ensureBattlegroundSetup, ensurePvpModule, BG_SETUP_PARTS, BG_SETUP_FIELDS } from "../services/battleground-setup.js";
 import { communitySetupState, ensureCommunitySetup } from "../services/community-setup.js";
+import { REALMS, REGIONS, houseLabel, type Region } from "../services/goldcandle-prices.js";
 import { channelIsGone, clearDanglingChannels } from "../services/dangling-channels.js";
 
 // Guided first-time setup. One private message that walks an admin through
@@ -100,6 +101,8 @@ const retiring = new Set<string>();
 const whosAsk = new Set<string>();
 const SUMMARY_STEP = 8;
 const BG_SETUP_STEP = 9;
+// GoldCandle (7 December 2026, owner): optional market channel with the GoldCandle auction house recaps.
+const GOLDCANDLE_STEP = 10;
 // Wizard messages that still have a live collector. A click on any other `setup:` message (the bot restarted,
 // or the wizard timed out) gets an "expired" reply from main.ts instead of Discord's "This interaction failed".
 const liveWizardMessages = new Set<string>();
@@ -511,6 +514,29 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     }
   }
 
+  if (step === GOLDCANDLE_STEP) {
+    const fr = lang === "fr";
+    const region = (REGIONS as readonly string[]).includes(settings.goldCandleRegion) ? settings.goldCandleRegion as Region : "us";
+    embed.setTitle(fr ? "GoldCandle — salon facultatif" : "GoldCandle — optional channel").setDescription(fr
+      ? "GoldCandle suit les prix de l'hôtel des ventes de WoW Forever. Avec un salon choisi ici, le bot y publie chaque récap quotidien, hebdo et mensuel de l'hôtel des ventes choisi (indice GoldCandle 100, plus fortes hausses et baisses, or échangé). Les membres ont déjà les prix et les alertes avec `/craft market`. Rien n'est publié tant qu'aucun salon n'est choisi. Appli : https://kcaron.top/fr/goldcandle/"
+      : "GoldCandle tracks WoW Forever auction house prices. With a channel picked here, the bot posts every daily, weekly and monthly recap of the chosen auction house there (GoldCandle 100 index, biggest risers and fallers, gold traded). Members already have prices and alerts with `/craft market`. Nothing is posted until a channel is picked. App: https://kcaron.top/goldcandle/");
+    embed.addFields(
+      { name: fr ? "Salon" : "Channel", value: channelLabel(lang, settings.goldCandleChannelId) },
+      { name: fr ? "Hôtel des ventes" : "Auction house", value: houseLabel(region, settings.goldCandleHouse, lang === "fr" ? "fr" : "en") });
+    components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+      button("gc-create", fr ? `Créer #${channelSpec("goldCandleChannelId", lang).name}` : `Create #${channelSpec("goldCandleChannelId", lang).name}`, ButtonStyle.Success, Boolean(settings.goldCandleChannelId)),
+      button("gc-off", fr ? "Arrêter les récaps" : "Stop the recaps", ButtonStyle.Danger, !settings.goldCandleChannelId),
+      button("jump-summary", fr ? "Retour" : "Back")));
+    components.push(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(new ChannelSelectMenuBuilder()
+      .setCustomId("setup:gc-select").setPlaceholder(fr ? "Ou utiliser un salon existant" : "Or use an existing channel")
+      .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1)));
+    components.push(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder()
+      .setCustomId("setup:gc-house").setPlaceholder(fr ? "Hôtel des ventes des récaps" : "Auction house for the recaps")
+      .addOptions((["us"] as const).flatMap((r) => Object.values(REALMS).flatMap((realm) => Object.values(realm.houses).map((house) => ({
+        label: houseLabel(r, house, lang === "fr" ? "fr" : "en"), value: `${r}:${house}`, default: r === region && house === settings.goldCandleHouse
+      })))).slice(0, 25))));
+  }
+
   if (step === SUMMARY_STEP) {
     const checks = setupChecks(await gatherFacts(guild, guildId, settings), lang);
     const done = setupComplete(checks);
@@ -542,6 +568,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     // everything at once, right from the checklist, in the standard categories
     // (bot-created names) — to link an existing channel instead, use /config.
     components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
+      button("gc-open", "GoldCandle (" + (lang === "fr" ? "facultatif" : "optional") + ")"),
       button("create-all-channels", missingChannels ? T("Create missing channels ({count})", { count: missingChannels }) : T("All channels exist"), ButtonStyle.Success, missingChannels === 0),
       button("create-roles", missingRoles ? T("Create missing roles ({count})", { count: missingRoles }) : T("All roles exist"), ButtonStyle.Success, missingRoles === 0),
       button("lock-boards", T("Lock board channels"), ButtonStyle.Secondary)
@@ -1011,6 +1038,23 @@ export async function executeSetup(interaction: ChatInputCommandInteraction): Pr
 ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
         .catch((error: unknown) => `⚠️ ${T("Community setup didn't finish: {error}", { error: error instanceof Error ? error.message : String(error) })}`)}`;
       if (action === "bg-open") step = BG_SETUP_STEP;
+      else if (action === "gc-open") step = GOLDCANDLE_STEP;
+      else if (action === "gc-create") {
+        note = await createSectionChannels(guild, guildId, ["goldCandleChannelId"], lang);
+        await guildService.updateSettings(guildId, { goldCandlePosted: {} });
+      } else if (action === "gc-off") {
+        await guildService.updateSettings(guildId, { goldCandleChannelId: null });
+        note = lang === "fr" ? "Récaps GoldCandle arrêtés. Le salon reste là." : "GoldCandle recaps stopped. The channel stays.";
+      } else if (i.isChannelSelectMenu() && action === "gc-select" && i.values[0]) {
+        await guildService.updateSettings(guildId, { goldCandleChannelId: i.values[0], goldCandlePosted: {} });
+        note = lang === "fr" ? `Les récaps GoldCandle iront dans <#${i.values[0]}>.` : `GoldCandle recaps will go to <#${i.values[0]}>.`;
+      } else if (i.isStringSelectMenu() && action === "gc-house" && i.values[0]) {
+        const [r, h] = i.values[0].split(":");
+        if ((REGIONS as readonly string[]).includes(r ?? "") && Number.isInteger(Number(h))) {
+          await guildService.updateSettings(guildId, { goldCandleRegion: r!, goldCandleHouse: Number(h), goldCandlePosted: {} });
+          note = lang === "fr" ? `Hôtel des ventes : ${houseLabel(r as Region, Number(h), "fr")}.` : `Auction house: ${houseLabel(r as Region, Number(h), "en")}.`;
+        }
+      }
       else if (action === "bg-install") note = await ensureBattlegroundSetup(guild, prisma, guildId, lang, i.user.id);
       else if (i.isChannelSelectMenu() && action.startsWith("bg-select-")) {
         const part = BG_SETUP_PARTS.find(p => action === `bg-select-${p}`);

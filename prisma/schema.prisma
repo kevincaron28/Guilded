@@ -1083,6 +1083,13 @@ model GuildSettings {
   raceBoardChannelId       String?
   raceBoardMessageId       String?
   pvpModuleEnabled         Boolean @default(true)
+  // GoldCandle (7 December 2026, owner): optional market channel from /setup. The bot posts GoldCandle's daily, weekly and
+  // monthly auction house recaps for one house there (goldcandle-recaps.ts); off while the channel is unset.
+  goldCandleChannelId      String?
+  goldCandleRegion         String  @default("us")
+  goldCandleHouse          Int     @default(113)
+  // { daily: key, weekly: key, monthly: key } of the recaps already posted, so each is posted once.
+  goldCandlePosted         Json?
   raceBoardTop             Int     @default(50)
   raceEnded                Boolean @default(false)
   raceHallBackfilledAt     DateTime?

@@ -213,6 +213,7 @@ import { logMessageDelete, logMessageEdit } from "./services/message-log.js";
 import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { SYNC_EVERY_MS, syncAllSheets } from "./services/sheet-sync.js";
 import { checkGoldCandleAlerts, goldCandleData } from "./services/goldcandle-prices.js";
+import { postGoldCandleRecaps } from "./services/goldcandle-recaps.js";
 
 // GuildMembers is a privileged intent: it must also be enabled for this bot
 // application under "Server Members Intent" in the Discord Developer Portal,
@@ -383,6 +384,25 @@ client.once(Events.ClientReady, (readyClient) => {
     }
   };
   setInterval(() => void goldCandleAlerts().catch(reportJobError("GoldCandle price alerts")), 15 * 60_000);
+  // GoldCandle recaps (optional /setup channel): each new daily, weekly and monthly recap once, checked every 20 minutes.
+  let goldCandleRecapsPaused = false;
+  const goldCandleRecaps = async () => {
+    if (goldCandleRecapsPaused) return;
+    try {
+      await postGoldCandleRecaps(prisma, goldCandleData, async (channelId, embed) => {
+        const channel = await readyClient.channels.fetch(channelId).catch((error: unknown) => (error && typeof error === "object" && "code" in error && [10003, 50001].includes(Number(error.code)) ? "gone" as const : null));
+        if (channel === "gone") return "gone";
+        if (!channel || !channel.isSendable()) return "failed";
+        return channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).then(() => "sent" as const, () => "failed" as const);
+      });
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && ["P2021", "P2022"].includes(String(error.code))) {
+        goldCandleRecapsPaused = true;
+        console.warn("GoldCandle recaps paused: apply database migrations and restart the bot.");
+      } else throw error;
+    }
+  };
+  setInterval(() => void goldCandleRecaps().catch(reportJobError("GoldCandle recaps")), 20 * 60_000);
   // Phone app 0.6.0: a guildmate's call for help reaches the other members' phones (push and "help calls" on), sent at once
   // rather than on the next minute tick. Listener errors never fail the upload (guild-map.ts catches them).
   onHelpCallStored(async (call) => {

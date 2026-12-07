@@ -501,7 +501,7 @@ export function createEngine(initialConfig, hooks = {}) {
   };
 
   // GoldCandle "My trading" (market-ledger.mjs): beside every upload, the Guilded Market ledger summary when
-  // GuildedMarket.lua changed and the companion is signed in with Discord. Never holds up or fails the guild upload.
+  // GoldCandle.lua (or the older GuildedMarket.lua) changed and the companion is signed in with Discord. Never holds up or fails the guild upload.
   const marketMemory = {};
   let marketSending = false;
   function sendMarketLedger(current) {
@@ -509,10 +509,10 @@ export function createEngine(initialConfig, hooks = {}) {
     marketSending = true;
     void uploadMarketLedger(current, controller.signal, marketMemory)
       .then((result) => {
-        if (result.status === "sent") log("info", `Guilded Market ledger sent to GoldCandle (${result.items} items).`);
-        else if (result.status === "failed") log("warn", `Guilded Market ledger not sent: ${result.error}`);
+        if (result.status === "sent") log("info", `GoldCandle ledger sent (${result.items} items).`);
+        else if (result.status === "failed") log("warn", `GoldCandle ledger not sent: ${result.error}`);
       })
-      .catch((error) => log("warn", `Guilded Market ledger not sent: ${describeError(error)}`))
+      .catch((error) => log("warn", `GoldCandle ledger not sent: ${describeError(error)}`))
       .finally(() => { marketSending = false; });
   }
 

@@ -26,8 +26,8 @@ const db = {
 };
 
 describe("companion: Guilded Market ledger summary", () => {
-  it("finds GuildedMarket.lua beside the watched saved file", () => {
-    expect(marketFileFor(join("C:", "WoW", "_forever_", "WTF", "Account", "X", "SavedVariables", "Guilded.lua"))).toBe(join("C:", "WoW", "_forever_", "WTF", "Account", "X", "SavedVariables", "GuildedMarket.lua"));
+  it("finds GoldCandle.lua beside the watched saved file", () => {
+    expect(marketFileFor(join("C:", "WoW", "_forever_", "WTF", "Account", "X", "SavedVariables", "Guilded.lua"))).toBe(join("C:", "WoW", "_forever_", "WTF", "Account", "X", "SavedVariables", "GoldCandle.lua"));
     expect(marketFileFor(join("C:", "elsewhere", "Guilded.lua"))).toBeNull();
     expect(marketFileFor("")).toBeNull();
   });
@@ -68,6 +68,33 @@ describe("companion: Guilded Market ledger summary", () => {
       expect((init.headers as Record<string, string>)["x-companion-credential"]).toBe("c".repeat(40));
       expect(await uploadMarketLedger({ ...config, watchFile: join(folder, "..", "nope.lua") }, undefined, {})).toEqual({ status: "skipped" });
     } finally { vi.unstubAllGlobals(); }
+  });
+});
+
+describe("companion: renamed market addon (GoldCandle.lua)", () => {
+  const send = async (files: Record<string, string>) => {
+    const folder = join(await mkdtemp(join(tmpdir(), "gc-")), "SavedVariables");
+    await mkdir(folder);
+    for (const [name, text] of Object.entries(files)) await writeFile(join(folder, name), text);
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const result = await uploadMarketLedger({ watchFile: join(folder, "Guilded.lua"), uploadUrl: "https://guilded.kcaron.top", companionCredential: "c".repeat(40) }, undefined, {});
+      return { result, calls: fetchMock.mock.calls.length };
+    } finally { vi.unstubAllGlobals(); }
+  };
+  const sale = (id: number) => `{ ["ledger"] = { ["sales"] = { { ["i"] = ${id}, ["q"] = 1, ["p"] = 100, ["t"] = 1796000000 } }, ["buys"] = {} }, ["gold"] = {} }`;
+
+  it("reads GoldCandle.lua first and skips the moved-away GuildedMarket.lua", async () => {
+    expect(await send({ "GoldCandle.lua": `GoldCandleDB = ${sale(7)}\n`, "GuildedMarket.lua": 'GuildedMarketDB = { ["movedTo"] = "GoldCandle" }\n' })).toEqual({ result: { status: "sent", items: 1 }, calls: 1 });
+  });
+
+  it("falls back to GuildedMarket.lua when the renamed addon has not run yet", async () => {
+    expect(await send({ "GuildedMarket.lua": `GuildedMarketDB = ${sale(7)}\n` })).toEqual({ result: { status: "sent", items: 1 }, calls: 1 });
+  });
+
+  it("sends nothing when only the moved-away marker is left", async () => {
+    expect(await send({ "GuildedMarket.lua": 'GuildedMarketDB = { ["movedTo"] = "GoldCandle" }\n' })).toEqual({ result: { status: "skipped" }, calls: 0 });
   });
 });
 

@@ -180,6 +180,10 @@ export function createGuildService(database: PrismaClient) {
       messageLogEnabled?: boolean;
       starboardChannelId?: string | null;
       starboardThreshold?: number;
+      goldCandleChannelId?: string | null;
+      goldCandleRegion?: string;
+      goldCandleHouse?: number;
+      goldCandlePosted?: Prisma.InputJsonValue;
     }) {
       return database.guildSettings.update({
         where: { guildId },

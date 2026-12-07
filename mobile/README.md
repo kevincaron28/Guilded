@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **0.9.0**
+Android and iOS share this Expo SDK 58 project. Mobile version **0.11.0**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -31,6 +31,14 @@ bot, addon and Windows companion version). Store identifiers are
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
+
+**0.11.0** (7 December 2026, owner OK "do the next phone build so everything is updated and live"; a store build, so a new
+runtime version): Daily Dungeon Run engine 3 (slower pacing, 9 classes, MMO screen, guild ghosts, #1492), the badge album by
+category and grouped Settings (#1496), members, Running late, tonight's loot, officer raid tools, players, PvP, My week, the
+guild bank and the Android "Next raid" widget (#1499, native module `react-native-android-widget`), and the real guild map
+(#1500). The bot serves one engine version: deploy it (engine 3) only after 0.11.0 is live on Play; 0.10.0 then asks to update.
+
+**0.10.0** (6 December 2026): the Daily Dungeon Run game (#1480; Skia, Reanimated, expo-audio).
 
 **0.9.0** (6 December 2026, owner OK "ship the phone app update to Google Play now"; a store build, so a new runtime version):
 everything below that was waiting for 0.8.0 as an update ships in one Play release instead: the audit follow-up (two Android

@@ -75,7 +75,8 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 **Release follow-ups**
 - Store: 9.6.0.0 was submitted 6 Dec as Submission 28 and is still certifying. Once it passes, submit only the newest package (9.6.2.0 has the Store Check for updates fix, #1495; build it then). Partner Center needs Kevin's Microsoft sign-in.
 - CurseForge 9.6.2 (files 10112559/10112560/10112561): site pointer PR once approved, like #1504.
-- Build-tool audit advisories (wrangler `ws`, electron-builder `tar`/`cross-spawn`) fail `release:prepare`'s audit: bump them before the next release.
+- Build-tool audit advisories that failed `release:prepare`'s audit: fixed in #1521 (wrangler 4.171.1, `tar` 8 override for electron-builder, `cross-spawn` patched); 11 moderate companion-app advisories remain (glob/minimatch under electron-builder, fix only in a breaking downgrade).
+- Auto-confirm characters from Battle.net (`bnet-forever-profile` log line in `src/services/linked-signins.ts`): waits for real sign-ins to show whether Blizzard lists Forever characters.
 - Kevin's OK owed: delete the `.bak-dbrotate` copies on the server (old database password); Kick keys for stream posts; one real Battle.net and email-link sign-in; Trash Pull 0.3.0 tester build.
 - CurseForge pointer PRs after approval: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973, 9.5.14 files 10056949/10056950/10056953.
 - Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).

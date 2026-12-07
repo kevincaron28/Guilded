@@ -11,12 +11,12 @@
     },
     "name": "Guilded",
     "slug": "guilded-mobile",
-    "version": "0.12.0",
+    "version": "0.12.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {
       "package": "top.kcaron.guilded",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": [
         "POST_NOTIFICATIONS"
       ],
@@ -59,7 +59,7 @@
     },
     "ios": {
       "bundleIdentifier": "top.kcaron.guilded",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "supportsTablet": true,
       "associatedDomains": [
         "applinks:guildedwow.com",

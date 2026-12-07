@@ -230,3 +230,29 @@ export async function readSupporter(): Promise<SupporterMark | null> {
 export async function saveSupporter(mark: SupporterMark): Promise<void> {
   try { await writeKey(SUPPORTER, JSON.stringify(mark)); } catch { /* checked again at the next launch */ }
 }
+
+// Favourite players (Stats > Find a player, December 2026) and "My week" ticks: on this phone only, never sent anywhere.
+const FAVOURITES = "guilded.mobile.favourites";
+const WEEK_TICKS = "guilded.mobile.weekticks";
+
+export async function readFavourites(): Promise<string> {
+  try { return (await readKey(FAVOURITES)) ?? ""; } catch { return ""; }
+}
+export async function saveFavourites(raw: string): Promise<void> {
+  try { await writeKey(FAVOURITES, raw); } catch { /* kept for this visit */ }
+}
+export async function readWeekTicks(): Promise<string> {
+  try { return (await readKey(WEEK_TICKS)) ?? ""; } catch { return ""; }
+}
+export async function saveWeekTicks(raw: string): Promise<void> {
+  try { await writeKey(WEEK_TICKS, raw); } catch { /* kept for this visit */ }
+}
+
+// The home-screen widget's copy of the next raids (src/widget/nextRaid.ts). Small: four raids at most.
+const WIDGET_KEY = "guilded.widget.nextRaid.v1";
+export async function readWidgetText(): Promise<string | null> {
+  return readKey(WIDGET_KEY).catch(() => null);
+}
+export async function saveWidgetText(text: string | null): Promise<void> {
+  await (text === null ? deleteKey(WIDGET_KEY) : writeKey(WIDGET_KEY, text)).catch(() => {});
+}

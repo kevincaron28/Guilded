@@ -16,9 +16,10 @@ function gameVariant(config) {
   const ios = { ...config.ios };
   delete ios.associatedDomains;
   // No ads in the game (no AdMob app of its own yet; react-native.config.js also unlinks the ads library), no push, and its
-  // own icon and splash (scripts/gen-game-brand.mjs). Its version numbers start over: it is a new Play app.
+  // own icon and splash (scripts/gen-game-brand.mjs). No home-screen raid widget (it shows Guilded's raids). Its version numbers
+  // start over: it is a new Play app.
   const plugins = (config.plugins || [])
-    .filter((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) !== 'react-native-google-mobile-ads')
+    .filter((plugin) => !['react-native-google-mobile-ads', 'react-native-android-widget'].includes(Array.isArray(plugin) ? plugin[0] : plugin))
     .map((plugin) => {
       const name = Array.isArray(plugin) ? plugin[0] : plugin;
       if (name === 'expo-splash-screen') return [name, { image: './assets/game/splash.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: GAME.background }];

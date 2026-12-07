@@ -15,10 +15,19 @@ bot, addon and Windows companion version). Store identifiers are
 
 **Five tabs** (redesign slice 3, `docs/plans/APP_REDESIGN.md`):
 
-- **Guild**: sign-in when signed out; then Raids (the part it opens on), Loot (reserves, my characters and raid teams), Map,
-  Crafting and Activity, on one line. The app opens here when signed in (UX audit, `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`).
-- **Stats**: this week's summary (`GET /leaderboards/summary.json`) and the
-  public leaderboards (Dungeons, Duels, Raids). Public; the app opens here when signed out.
+- **Guild**: sign-in when signed out; then Raids (the part it opens on; "Running late" on a sign-up, also from the
+  2-hour reminder's button; officers and raid leaders get Create raid from a template, Start and attendance), Members
+  (`GET /api/v1/me/guild-roster`, search, class filter, last seen, main/alt), Loot (tonight's loot and wishlist matches
+  from `GET /api/v1/me/raid-loot`, reserves, my characters and raid teams), Map and More (Crafting, Bank from
+  `GET /api/v1/me/guild-bank` with item requests, Activity). The app opens here when signed in (UX audit,
+  `docs/plans/PHONE_APP_UX_AUDIT_2026-12-06.md`).
+- **Stats**: "My week" checklist (raids.json instances plus your own lines, stored on the phone, no guild needed), this
+  week's summary (`GET /leaderboards/summary.json`) and the public leaderboards (Dungeons, Duels, Raids, PvP from
+  `/leaderboards/pvp.json`, Players: search with `/players/search.json`, follow up to 20 players with rank moves, Race to 60).
+  Public; the app opens here when signed out.
+- **Home-screen widget (Android)**: "Next raid" shows the guild's next raid, a countdown, my answer (or "Not answered")
+  and the raid after it; tap opens the app. The app saves a small copy after each guild refresh (`src/widget/`), and the widget
+  redraws from it every 30 minutes. Needs a store build (native module `react-native-android-widget`); not in the game variant.
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.

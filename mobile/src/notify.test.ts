@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const fixture = vi.hoisted(() => ({ permission: vi.fn(), request: vi.fn(), cancel: vi.fn(), schedule: vi.fn(), existing: vi.fn(), token: vi.fn(), channel: vi.fn(), os: "ios" }));
+const fixture = vi.hoisted(() => ({ permission: vi.fn(), request: vi.fn(), cancel: vi.fn(), schedule: vi.fn(), existing: vi.fn(), token: vi.fn(), channel: vi.fn(), category: vi.fn(), os: "ios" }));
 vi.mock("react-native", () => ({ Platform: { get OS() { return fixture.os; } } }));
 vi.mock("expo-constants", () => ({ default: { easConfig: { projectId: "test-project" } } }));
 vi.mock("expo-notifications", () => ({
   setNotificationHandler: vi.fn(), getAllScheduledNotificationsAsync: fixture.existing,
   cancelScheduledNotificationAsync: fixture.cancel, scheduleNotificationAsync: fixture.schedule,
   getPermissionsAsync: fixture.permission, requestPermissionsAsync: fixture.request, getExpoPushTokenAsync: fixture.token, setNotificationChannelAsync: fixture.channel, AndroidImportance: { DEFAULT: 3, HIGH: 4 },
-  SchedulableTriggerInputTypes: { DATE: "date" }
+  SchedulableTriggerInputTypes: { DATE: "date" }, setNotificationCategoryAsync: fixture.category
 }));
-import { PushSetupError, pushToken, syncRaidReminders } from "./notify";
+import { LATE_CATEGORY, PushSetupError, pushToken, syncRaidReminders } from "./notify";
 const reminder = { id: "raid-1", title: "Raid", startsAt: "2099-01-01T20:00:00Z", fireAt: "2099-01-01T19:00:00Z", body: "One hour" };
 beforeEach(() => { vi.clearAllMocks(); fixture.os = "ios"; fixture.request.mockResolvedValue({ granted: true }); fixture.permission.mockResolvedValue({ granted: true }); fixture.existing.mockResolvedValue([{ identifier: "guilded-raid-old" }, { identifier: "other-feature" }]); });
 describe("native reminder mutations", () => {
@@ -17,6 +17,13 @@ describe("native reminder mutations", () => {
     expect(result.scheduled).toBe(1);
     expect(fixture.cancel.mock.calls).toEqual([["guilded-raid-old"]]);
     expect(fixture.schedule.mock.calls[0]?.[0].content.data).toEqual({ type: "raid", guildDiscordId: "123456", raidId: "raid-1" });
+  });
+  it("puts the Running late button on the 60-minute reminder only, in the member's language", async () => {
+    const day = { ...reminder, id: "raid-2", fireAt: "2098-12-31T20:00:00Z", leadMs: 24 * 3_600_000 };
+    await syncRaidReminders(true, [{ ...reminder, leadMs: 3_600_000 }, day], "123456", "fr");
+    expect(fixture.category.mock.calls[0]?.[1]?.[0]).toMatchObject({ identifier: "late", buttonTitle: "⏱ Je serai en retard" });
+    expect(fixture.schedule.mock.calls[0]?.[0].content.categoryIdentifier).toBe(LATE_CATEGORY);
+    expect(fixture.schedule.mock.calls[1]?.[0].content.categoryIdentifier).toBeUndefined();
   });
   it("supersedes a pending enable with logout and never schedules afterward", async () => {
     let finish!: (value: { granted: boolean }) => void;

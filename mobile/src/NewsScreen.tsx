@@ -5,7 +5,6 @@ import { BLIZZARD_NEWS_URL, ago, parseNews, type News } from "./news";
 import { useCachedResource } from "./useCachedResource";
 import type { Lang } from "./i18n";
 import { Card, EmptyState, Glyph, LastUpdated, RetryCard, colors, usePullToRefresh } from "./ui";
-import { WeekCard } from "./WeekCard";
 
 const words = {
   kicker: { en: "WOW NEWS", fr: "NOUVELLES WOW" },
@@ -31,7 +30,6 @@ export function NewsScreen({ origin, lang }: { origin: string; lang: Lang }) {
     <Text style={styles.kicker}>{w("kicker", lang)}</Text>
     <Text style={styles.title}>{w("title", lang)}</Text>
     <Text style={styles.intro}>{w("intro", lang)}</Text>
-    <WeekCard origin={origin} lang={lang} />
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
     {!news && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />
       : !news ? <ActivityIndicator color={colors.gold} />

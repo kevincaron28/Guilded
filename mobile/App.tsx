@@ -17,6 +17,7 @@ import { markIntroSeen, readIntroSeen } from "./src/introSeen";
 import { readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
+import { LATE_ACTION } from "./src/notify";
 import { MeTab } from "./src/me/MeTab";
 import { PlayTab } from "./src/play/PlayTab";
 import { GameApp } from "./src/game/GameApp";
@@ -68,7 +69,7 @@ function GuildedApp() {
   const { lang } = guild;
   const insets = useSafeAreaInsets();
   // Which part of the Guild tab a link asked for; `n` makes the same link work twice.
-  const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string } | null>(null);
+  const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string; late?: true } | null>(null);
   // A link or push for the alerts opens Me > Notifications; `n` makes the same link work twice.
   const [notifications, setNotifications] = useState(0);
   // Android Back: from any other tab it goes to the home tab, and only from there leaves the app.
@@ -97,7 +98,8 @@ function GuildedApp() {
   // App links and tapped push notifications open Me > Notifications (raid reminders) or the Guild tab.
   useEffect(() => {
     let active = true;
-    const accept = (route: MobileRoute | null) => {
+    // late: the "Running late" button of a raid reminder (notify.ts LATE_ACTION) was pressed.
+    const accept = (route: MobileRoute | null, late = false) => {
       if (!active || !route) return;
       // A push or link for another signed-in server switches to it first (guilds.ts).
       const g = guildRef.current;
@@ -105,17 +107,17 @@ function GuildedApp() {
       const target = routeTarget(route);
       setChosen(target.tab);
       if (target.notifications) setNotifications((n) => n + 1);
-      if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId } : {}) }));
+      if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId, ...(late ? { late: true as const } : {}) } : {}) }));
     };
     void Linking.getInitialURL().then((url) => { if (url) accept(mobileRoute(url)); }).catch(() => {});
     const links = Linking.addEventListener("url", ({ url }) => accept(mobileRoute(url)));
     let removeNotifications: (() => void) | undefined;
     if (Platform.OS !== "web") void import("expo-notifications").then(async (notifications) => {
       if (!active) return;
-      const subscription = notifications.addNotificationResponseReceivedListener((response) => accept(notificationRoute(response.notification.request.content.data)));
+      const subscription = notifications.addNotificationResponseReceivedListener((response) => accept(notificationRoute(response.notification.request.content.data), response.actionIdentifier === LATE_ACTION));
       removeNotifications = () => subscription.remove();
       const response = await notifications.getLastNotificationResponseAsync();
-      if (response) { accept(notificationRoute(response.notification.request.content.data)); await notifications.clearLastNotificationResponseAsync(); }
+      if (response) { accept(notificationRoute(response.notification.request.content.data), response.actionIdentifier === LATE_ACTION); await notifications.clearLastNotificationResponseAsync(); }
     }).catch(() => {});
     return () => { active = false; links.remove(); removeNotifications?.(); };
   }, []);

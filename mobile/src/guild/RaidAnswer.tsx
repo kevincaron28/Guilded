@@ -20,7 +20,11 @@ const chosen = (signup: MySignup | undefined): Choice | null =>
  * My answer on one raid: a role, then I'm in / Maybe / Can't come. The server applies the Discord post's own rules, so the
  * answer can come back as "waitlisted" or be refused (deadline, full role); the line under the buttons says which.
  */
-export function RaidAnswer({ lang, raidId, mine, onAnswer }: { lang: Lang; raidId: string; mine: MySignup | undefined; onAnswer: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup> }) {
+export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate }: {
+  lang: Lang; raidId: string; mine: MySignup | undefined; onAnswer: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>;
+  /** "Running late" (December 2026): flips my own late mark, also after the deadline. Not given: the button stays hidden. */
+  onLate?: (raidId: string, late: boolean) => Promise<MySignup>;
+}) {
   const [role, setRole] = useState<RaidRoleName | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -33,6 +37,14 @@ export function RaidAnswer({ lang, raidId, mine, onAnswer }: { lang: Lang; raidI
     sending.current = true; setBusy(true); setProblem(null);
     try { await onAnswer(raidId, choice, role ?? undefined); }
     catch (error) { setProblem(error instanceof SignupClosedError ? t(lang, "signupClosed") : errorText(error, lang, t(lang, "signupFailed"))); }
+    finally { sending.current = false; setBusy(false); }
+  };
+  const coming = mine?.status === "SIGNED_UP" || mine?.status === "WAITLISTED" || mine?.status === "MAYBE";
+  const late = async () => {
+    if (sending.current || !onLate || !mine) return;
+    sending.current = true; setBusy(true); setProblem(null);
+    try { await onLate(raidId, !mine.late); }
+    catch (error) { setProblem(errorText(error, lang, t(lang, "signupLateFailed"))); }
     finally { sending.current = false; setBusy(false); }
   };
   const status = mine?.status === "WAITLISTED" ? t(lang, "signupWaitlisted", { role: roleLabel(mine.role ?? "DPS", lang) })
@@ -54,6 +66,13 @@ export function RaidAnswer({ lang, raidId, mine, onAnswer }: { lang: Lang; raidI
       </View>
     </>}
     {status ? <Text style={common.muted} accessibilityLiveRegion="polite">{status}</Text> : null}
+    {onLate && coming ? <View style={{ gap: 4 }}>
+      <Pressable onPress={() => void late()} disabled={busy} accessibilityRole="button" accessibilityState={{ selected: mine?.late === true, disabled: busy }}
+        style={[common.lang, mine?.late && common.langOn]}>
+        <Text style={[common.langText, mine?.late && common.langTextOn]}>{t(lang, mine?.late ? "signupOnTime" : "signupLate")}</Text>
+      </Pressable>
+      {mine?.late ? <Text style={common.muted} accessibilityLiveRegion="polite">{t(lang, "signupLateDone")}</Text> : null}
+    </View> : null}
     {/* A role tap alone changes nothing on the server: say how to save it, so nobody thinks they switched. */}
     {!shut && role && mine?.role && role !== mine.role && (current === "YES" || current === "MAYBE")
       ? <Text style={common.error} accessibilityRole="alert">{t(lang, "signupRoleChanged", { choice: t(lang, current === "YES" ? "signupYes" : "signupMaybe") })}</Text> : null}

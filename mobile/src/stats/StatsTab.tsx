@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { getJsonBounded, parseSummary, type Summary } from "../api";
 import { cacheKey } from "../cache";
 import { classLabel, t, type Lang } from "../i18n";
@@ -9,15 +9,20 @@ import { classColor, fetchDuels, type Duels } from "../publicApi";
 import { Card, EmptyState, Glyph, LastUpdated, RankNumber, RetryCard, Row, Screen, SegmentedTabs, StatTile, colors, usePullToRefresh } from "../ui";
 import { useBack } from "../useBack";
 import { RaidsBoard } from "./RaidsBoard";
+import { PvpBoard } from "./PvpBoard";
+import { PlayersSearch } from "./PlayersSearch";
+import { WeekCard } from "../WeekCard";
 import { useCachedResource } from "../useCachedResource";
 
 // Stats tab: the weekly summary card, then Dungeons (the public leaderboards, by season) or Duels (the public duel ladder).
-type Section = "dungeons" | "duels" | "raids";
+type Section = "dungeons" | "duels" | "raids" | "pvp" | "players";
 
 const words = {
   dungeons: { en: "Dungeons", fr: "Donjons" },
   raids: { en: "Raids", fr: "Raids" },
   duels: { en: "Duels", fr: "Duels" },
+  pvp: { en: "PvP", fr: "JcJ" },
+  players: { en: "Players", fr: "Joueurs" },
   duelTitle: { en: "Duel ladder", fr: "Classement des duels" },
   duelIntro: { en: "Rated duels between players, the same as the website.", fr: "Les duels cotés entre joueurs, comme sur le site." },
   duelClosed: { en: "The duel ladder is not open yet. Check back soon.", fr: "Le classement des duels n'est pas encore ouvert. Reviens bientôt." },
@@ -26,8 +31,7 @@ const words = {
   record: { en: "W-L", fr: "V-D" },
   duelsCounted: { en: "duels counted", fr: "duels comptés" },
   placement: { en: "In placement", fr: "En classement initial" },
-  duelPage: { en: "Duel stats on the website", fr: "Statistiques de duels sur le site" },
-  pvpPage: { en: "World PvP and battlegrounds on the website", fr: "JcJ sauvage et champs de bataille sur le site" }
+  findPlayer: { en: "Find a player", fr: "Trouver un joueur" }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 
@@ -38,7 +42,7 @@ function useSummary(origin: string, lang: Lang) {
   return useCachedResource<Summary>(cacheKey("summary", origin, lang), async () => parseSummary(await getJsonBounded(`${origin}/leaderboards/summary.json?lang=${lang}`)), isSummary);
 }
 
-function SummaryCard({ origin, lang, feed }: { origin: string; lang: Lang; feed: ReturnType<typeof useSummary> }) {
+function SummaryCard({ lang, feed, onPlayers }: { lang: Lang; feed: ReturnType<typeof useSummary>; onPlayers?: () => void }) {
   const summary = feed.data;
   return <Card edge={colors.gold} style={styles.card}>
     <Text style={styles.label}>{(summary?.season ?? "Guilded").toUpperCase()}</Text>
@@ -48,7 +52,7 @@ function SummaryCard({ origin, lang, feed }: { origin: string; lang: Lang; feed:
       {summary.topRuns.map((run, i) => <View key={`${run.dungeon}-${i}`} style={styles.run} accessible accessibilityLabel={`${i + 1}, ${run.dungeon}, ${run.score}`}><Text style={styles.rank}>0{i + 1}</Text><Text style={styles.runName}>{run.dungeon}</Text><Text style={styles.score}>{run.score}</Text></View>)}
     </>}
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
-    <Pressable onPress={() => void Linking.openURL(`${origin}/players/`).catch(() => {})} accessibilityRole="link" accessibilityLabel={t(lang, "players")} style={styles.link}><Text style={styles.linkText}>{t(lang, "players")}</Text><Glyph name="external" /></Pressable>
+    {onPlayers ? <Pressable onPress={onPlayers} accessibilityRole="button" accessibilityLabel={w("findPlayer", lang)} style={styles.link}><Text style={styles.linkText}>{w("findPlayer", lang)}</Text><Glyph name="next" /></Pressable> : null}
   </Card>;
 }
 
@@ -80,17 +84,9 @@ function DuelsBoard({ origin, lang }: { origin: string; lang: Lang }) {
           sub={[classLabel(p.className, lang), p.level ? `${t(lang, "level")} ${p.level}` : null, p.guild, `${w("record", lang)} ${p.wins}-${p.losses}`, p.ranked ? null : w("placement", lang)].filter(Boolean).join(" · ")} score={p.rating}
           trailing={<Glyph name="next" />} onPress={() => setPicked({ name: p.name, className: p.className, level: p.level })} />)}
       </Card>}
-    {/* World PvP and the per-duel stats have no public JSON yet: the website pages show them. */}
-    <WebLink url={`${origin}/leaderboards/duels/?lang=${lang}`} label={w("duelPage", lang)} />
-    <WebLink url={`${origin}/leaderboards/pvp/?lang=${lang}`} label={w("pvpPage", lang)} />
   </ScrollView>;
 }
 
-function WebLink({ url, label }: { url: string; label: string }) {
-  return <Pressable onPress={() => void Linking.openURL(url).catch(() => {})} accessibilityRole="link" accessibilityLabel={label} style={styles.link}>
-    <Text style={[styles.linkText, { flex: 1 }]}>{label}</Text><Glyph name="external" />
-  </Pressable>;
-}
 
 export function StatsTab({ origin, lang }: { origin: string; lang: Lang }) {
   const [section, setSection] = useState<Section>("dungeons");
@@ -98,12 +94,14 @@ export function StatsTab({ origin, lang }: { origin: string; lang: Lang }) {
   // Android Back from Duels returns to Dungeons.
   useBack(section !== "dungeons", () => setSection("dungeons"));
   // UX audit 6 Dec: the picker stays at the top of every section (it sat under the weekly card on Dungeons and jumped to the top on the others).
-  const picker = <View style={styles.pickerBar}><SegmentedTabs fill options={(["dungeons", "duels", "raids"] as const).map((value) => ({ value, label: w(value, lang) }))} value={section} onChange={setSection} /></View>;
+  const picker = <View style={styles.pickerBar}><SegmentedTabs fill options={(["dungeons", "duels", "raids", "pvp", "players"] as const).map((value) => ({ value, label: w(value, lang) }))} value={section} onChange={setSection} /></View>;
   return <View style={styles.fill}>
     {picker}
     {section === "duels" ? <DuelsBoard origin={origin} lang={lang} />
+      : section === "pvp" ? <PvpBoard origin={origin} lang={lang} />
+      : section === "players" ? <PlayersSearch origin={origin} lang={lang} />
       : section === "raids" ? <RaidsBoard origin={origin} lang={lang} />
-      : <PublicBoards origin={origin} lang={lang} header={<SummaryCard origin={origin} lang={lang} feed={summary} />} onPull={summary.reload} />}
+      : <PublicBoards origin={origin} lang={lang} header={<><WeekCard origin={origin} lang={lang} /><SummaryCard lang={lang} feed={summary} onPlayers={() => setSection("players")} /></>} onPull={summary.reload} />}
   </View>;
 }
 

@@ -162,6 +162,18 @@ export function createPlayerProfiles(store: ProfileStore, achievements?: Profile
   const route: WebRoute = async (ctx, kit) => {
     const { t, lang } = ctx;
     const target = ctx.request.path;
+    // /players/search.json (phone app, December 2026: character search in the app): the same public rows as the directory, as JSON.
+    if (target === "/players/search.json") {
+      if (!["GET", "HEAD"].includes(ctx.request.method)) return { status: 405, headers: { "content-type": "application/json; charset=utf-8", allow: "GET, HEAD" }, body: "" };
+      const filters = readPlayerFilters(ctx.request.query, currentEdition());
+      const rows = await store.list(filters, decodeCursor(ctx.request.query.get("after")));
+      const shown = rows.slice(0, PAGE_SIZE);
+      const body = JSON.stringify({
+        players: shown.map((row) => ({ id: row.id, name: row.character, realm: row.realm, className: row.className, role: row.role, level: row.level, guild: row.guild })),
+        next: rows.length > PAGE_SIZE ? encodeCursor(shown[shown.length - 1]!) : null
+      });
+      return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
+    }
     if (target === "/players" || target === "/players/") {
       if (ctx.request.method === "POST") return kit.page(405, "Method not allowed", "");
       const query = ctx.request.query;

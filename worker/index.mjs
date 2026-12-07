@@ -118,6 +118,10 @@ const apiMethods = new Map([
   // Phone raid alerts (4 Dec 2026): an officer's view of one raid's sign-ups and "Send a reminder" (the bot checks the officer role).
   ["/api/v1/mobile/raid-roster", ["GET"]],
   ["/api/v1/mobile/raid-reminder", ["POST"]],
+  // Phone officer tools (December 2026): raid templates, post a raid from one, start a raid and take attendance.
+  ["/api/v1/mobile/raid-templates", ["GET"]],
+  ["/api/v1/mobile/raid-create", ["POST"]],
+  ["/api/v1/mobile/raid-attendance", ["GET", "POST"]],
   // Phone app 0.4.0: "Send error report" on its friendly error screen (a person taps it; nothing is sent automatically).
   ["/api/v1/mobile/report", ["POST"]],
   // 8.5 Track L: who is signed in and the join invite for the member's in-game guild.
@@ -138,6 +142,11 @@ const apiMethods = new Map([
   ["/api/v1/me/reserve", ["POST"]],
   // Phone app 0.6.0: the guild activity feed (joins, departures, ranks, bank gifts, raid kills) of the member's own guild.
   ["/api/v1/me/guild-feed", ["GET"]],
+  // Phone app (December 2026): the guild's member list, the guild bank (read-only) and a bank request, loot on raid night.
+  ["/api/v1/me/guild-roster", ["GET"]],
+  ["/api/v1/me/guild-bank", ["GET"]],
+  ["/api/v1/me/bank-request", ["POST"]],
+  ["/api/v1/me/raid-loot", ["GET"]],
   // Phone app: am I a supporter (supporters see no ad banner in the app either).
   ["/api/v1/me/supporter", ["GET"]],
   // Phone app: the Daily Dungeon Run (today's seed, my run and the guild's boards; a run's picks).

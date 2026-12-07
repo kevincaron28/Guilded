@@ -87,7 +87,7 @@ describe("standalone game variant", () => {
     expect(eas.build["game"]?.env?.["APP_VARIANT"]).toBe("game");
     const workflow = readFileSync(".github/workflows/game-store-build.yml", "utf8");
     expect(workflow).toContain("--profile game");
-    expect(workflow).toContain("returned Guilded's own project");
+    expect(workflow).toContain("The game project id is Guilded's own");
     expect(workflow).toContain('"$package" != "top.kcaron.trashpull"');
     expect(workflow).not.toMatch(/r0adkll|fastlane|upload-google-play|eas submit/i);
   });

@@ -4,8 +4,8 @@ name: Trash Pull store build (GitHub runner)
 # Manual only (Run workflow). It never uploads to Google Play: the bundle is a run artifact, and the owner (or a
 # session in the owner's browser) uploads it.
 #
-# The game has its own Expo project (kevincaron28/trash-pull), never Guilded's: the first run creates it with
-# `eas init` and every run finds it again by name. Its upload key lives on EAS, which generates it on the first
+# The game has its own Expo project (kevincaron28/trash-pull, id pinned below), never Guilded's: it was created
+# by `eas init` on 7 December 2026. Its upload key lives on EAS, which generates it on the first
 # build (eas-cli 27 makes a random keystore on its server when the build runs non-interactively), so nothing
 # secret passes through this repository or the runner's logs. Secret: EXPO_TOKEN (the same one mobile-store-build
 # uses). The eas-cli and bundletool versions are pinned: raise them in a reviewed change.

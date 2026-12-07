@@ -7,20 +7,23 @@ import {
 } from "@shopify/react-native-skia";
 import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_PX } from "./atlas-campaign";
+import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { ARENA_THEMES, BOSS_LOOKS, type ArenaTheme } from "./looks";
 import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
 import type { Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
-/** `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
-export interface Images { atlas: SkImage; atlas2?: SkImage | null; floor: SkImage; wall: SkImage }
+/** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1; w: number; h: number; px: number };
+type Sprite = { sheet: 0 | 1 | 2; w: number; h: number; px: number };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_PX });
+// the raid sheet wins for its bosses (their own painted art replaces the stand-in)
+for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet: 2, w, h, px: RAID_PX });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -39,6 +42,7 @@ function make() {
   const rects = new Map<string, SkRect>();
   for (const [k, [x, y, w, h]] of Object.entries(ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   return {
     rects,
     plain: paint(),
@@ -151,7 +155,7 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 };
 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
-type Segment = { sheet: 0 | 1; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
+type Segment = { sheet: 0 | 1 | 2; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
   private segs: Segment[] = [];
   private n = 0;
@@ -186,7 +190,7 @@ class Batch {
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
       const seg = this.segs[i]!;
-      const image = seg.sheet ? images.atlas2 : images.atlas;
+      const image = seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
       else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);
@@ -199,7 +203,7 @@ let batchAt = 0;
 const batch = (rects: Map<string, SkRect>): Batch => { let b = BATCHES[batchAt]; if (!b) { b = new Batch(rects); BATCHES[batchAt] = b; } batchAt++; return b.reset(); };
 
 /** A monster's or boss's sprite key for a side and frame, and its natural width (units) when the sheet has it. */
-function unitKey(isBoss: boolean, id: string, side: "l" | "r", fr: number): [string, number | undefined] {
+function unitKey(isBoss: boolean, id: string, side: "l" | "r", fr: number | string): [string, number | undefined] {
   let key = `${isBoss ? "boss" : "m"}:${id}:${side}${fr}`;
   let units = hasSprite(key) ? unitsOf(key) : undefined;
   const look = isBoss && !hasSprite(key) ? BOSS_LOOKS[id] : undefined;
@@ -355,6 +359,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // ---- y-sorted: pillars, graves, shards, monsters, the hero, torch sconces ----
   type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean; tint?: SkColor };
   const winding = run.effects.some((e) => e.k === "warn");
+  let warnLeft = -1;
+  for (const e of run.effects) if (e.k === "warn" && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45);
   const items: Item[] = [];
   for (const o of run.obstacles) {
@@ -379,7 +385,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const side = m.vx < 0 ? "l" : "r";
     const id = m.boss ? boss.id : MONSTERS[m.k]!.id;
     const fr = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37);
-    const [key, natural] = unitKey(m.boss, id, side, fr);
+    // a raid boss with its own sheet shows its wind-up while the warning circles grow, and the blow as they land
+    const warnTtl = m.boss ? warnLeft : -1;
+    const pose = warnTtl > 10 ? "w" : warnTtl >= 0 ? "a" : "";
+    const [key, natural] = pose && hasSprite(`boss:${id}:${side}${pose}`) ? unitKey(true, id, side, pose) : unitKey(m.boss, id, side, fr);
     const units = natural ?? r * 4;
     const moving = m.vx !== 0 || m.vy !== 0;
     const hop = m.boss ? 0 : moving ? Math.abs(Math.sin(t * 9 + m.id)) * 1.5 : 0;
@@ -428,13 +437,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   for (const c of fx.corpses) {
     if (!onScreen(c.x, c.y, 80)) continue;
     const dur = c.boss ? 1600 : c.big ? 800 : 520, p = (now - c.at) / dur;
-    const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, 0);
+    const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
+    const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, fallen ? "d" : 0);
     const units = (natural ?? 40) * (c.big && !c.boss ? 1.1 : 1);
     const fall = Math.min(1, p * (c.boss ? 1.4 : 2.2)), ease = 1 - (1 - fall) * (1 - fall);
-    const ang = (c.side === "r" ? -1 : 1) * (Math.PI / 2) * ease;
+    const ang = fallen ? 0 : (c.side === "r" ? -1 : 1) * (Math.PI / 2) * ease;
     const shake = c.boss && p < 0.5 ? Math.sin(now * 0.08) * 2 * (1 - p * 2) : 0;
     const fade = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
-    const cy = c.y - units * 0.15 * (1 - ease) + 6 * p;
+    const cy = fallen ? c.y - units * 0.2 : c.y - units * 0.15 * (1 - ease) + 6 * p;
     corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
     if (now - c.at < (c.boss ? 260 : 90)) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.9));
   }

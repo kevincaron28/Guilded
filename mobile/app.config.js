@@ -5,8 +5,8 @@
 const { existsSync } = require('node:fs');
 // APP_VARIANT=game builds the standalone Daily Dungeon Run game from this same code (docs/plans/DAILY_DUNGEON_RUN.md
 // section 9): its own name, store id and Expo project, no Guilded links or push. Name chosen by the owner on 7 December 2026:
-// "Trash Pull" (store title "Trash Pull: Raid Night Time Killer"). The package id is permanent once uploaded to Play.
-const GAME = { name: 'Trash Pull', slug: 'trash-pull', package: 'top.kcaron.trashpull' };
+// "Trash Pull" (Play title "Trash Pull: Raid Time Killer", 30 characters at most). The package id is permanent once uploaded to Play.
+const GAME = { name: 'Trash Pull', slug: 'trash-pull', package: 'top.kcaron.trashpull', version: '0.1.0', versionCode: 1, background: '#140c22' };
 module.exports = ({ config }) => (process.env.APP_VARIANT === 'game' ? gameVariant(guildedConfig({ ...config, extra: { ...config.extra, eas: undefined } }, process.env.EAS_GAME_PROJECT_ID || '')) : guildedConfig(config));
 
 function gameVariant(config) {
@@ -15,14 +15,41 @@ function gameVariant(config) {
   delete android.intentFilters;
   const ios = { ...config.ios };
   delete ios.associatedDomains;
+  // No ads in the game (no AdMob app of its own yet; react-native.config.js also unlinks the ads library), no push, and its
+  // own icon and splash (scripts/gen-game-brand.mjs). Its version numbers start over: it is a new Play app.
+  const plugins = (config.plugins || [])
+    .filter((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) !== 'react-native-google-mobile-ads')
+    .map((plugin) => {
+      const name = Array.isArray(plugin) ? plugin[0] : plugin;
+      if (name === 'expo-splash-screen') return [name, { image: './assets/game/splash.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: GAME.background }];
+      if (name === 'expo-notifications') return [name, { ...plugin[1], enableRemoteNotifications: false }];
+      return plugin;
+    });
   return {
     ...config,
     name: GAME.name,
     slug: GAME.slug,
-    android: { ...android, package: GAME.package, googleServicesFile: undefined },
-    ios: { ...ios, bundleIdentifier: GAME.package },
-    web: { ...config.web, name: GAME.name, shortName: GAME.name },
-    extra: { ...config.extra, variant: 'game' },
+    scheme: 'trashpull',
+    version: GAME.version,
+    icon: './assets/game/icon.png',
+    plugins,
+    android: {
+      ...android,
+      package: GAME.package,
+      versionCode: GAME.versionCode,
+      googleServicesFile: undefined,
+      permissions: [],
+      blockedPermissions: [...(android.blockedPermissions || []), 'android.permission.POST_NOTIFICATIONS', 'com.google.android.gms.permission.AD_ID'],
+      adaptiveIcon: {
+        foregroundImage: './assets/game/adaptive-icon.png',
+        backgroundImage: './assets/game/adaptive-background.png',
+        monochromeImage: './assets/game/adaptive-monochrome.png',
+        backgroundColor: GAME.background,
+      },
+    },
+    ios: { ...ios, bundleIdentifier: GAME.package, buildNumber: String(GAME.versionCode) },
+    web: { ...config.web, name: GAME.name, shortName: GAME.name, themeColor: GAME.background, backgroundColor: GAME.background, favicon: './assets/game/icon.png' },
+    extra: { ...config.extra, variant: 'game', ads: { android: false } },
   };
 }
 

@@ -1,0 +1,37 @@
+// Trash Pull's own words (the standalone game's menus), English and French in tu like the rest of the app.
+import type { Lang } from "../i18n";
+
+const G = {
+  tagline: { en: "One new crypt every day, the same for every player.", fr: "Une nouvelle crypte chaque jour, la même pour tout le monde." },
+  daily: { en: "Today's crypt", fr: "La crypte du jour" },
+  dailySub: { en: "Daily run, practice and your class", fr: "Partie du jour, entraînement et ta classe" },
+  world: { en: "World board", fr: "Classement mondial" },
+  worldSub: { en: "Today's best runs, every guild", fr: "Les meilleures parties du jour, toutes guildes" },
+  campaign: { en: "Campaign", fr: "Campagne" },
+  campaignSub: { en: "Chapters, bosses and loot to keep", fr: "Chapitres, boss et butin à garder" },
+  coop: { en: "Co-op dungeons and raid bosses", fr: "Donjons et boss de raid en coop" },
+  coopSub: { en: "Pull with your guildmates", fr: "Pull avec ta guilde" },
+  soon: { en: "Coming during the test", fr: "Pendant le test" },
+  settings: { en: "Settings", fr: "Réglages" },
+  guild: { en: "Your guild", fr: "Ta guilde" },
+  guildOut: { en: "Not linked. Practice and the world board are open to everyone; link your Guilded guild to play its scored daily run.", fr: "Pas liée. L'entraînement et le classement mondial sont ouverts à tous ; lie ta guilde Guilded pour jouer sa partie du jour comptée." },
+  guildIn: { en: "Signed in to {guild}. Your daily runs count on its board and on the world board.", fr: "Connecté à {guild}. Tes parties du jour comptent dans son classement et le classement mondial." },
+  signIn: { en: "Link my guild", fr: "Lier ma guilde" },
+  signOut: { en: "Sign out", fr: "Me déconnecter" },
+  language: { en: "Language", fr: "Langue" },
+  privacy: { en: "Privacy", fr: "Confidentialité" },
+  back: { en: "Back", fr: "Retour" },
+  todayLeader: { en: "Today's leader", fr: "En tête aujourd'hui" },
+  worldEmpty: { en: "No one has finished today's crypt yet. Be the first.", fr: "Personne n'a encore fini la crypte du jour. Sois le premier." },
+  worldOff: { en: "The world board could not be reached. Pull down to try again.", fr: "Impossible de joindre le classement mondial. Tire vers le bas pour réessayer." },
+  worldNote: { en: "Scored daily runs of guilds that show their runs in public. Hidden profiles are left out.", fr: "Parties du jour comptées des guildes qui montrent leurs parties en public. Les profils cachés n'y sont pas." },
+  newCryptIn: { en: "New crypt in {time}", fr: "Nouvelle crypte dans {time}" }
+} as const;
+
+export type GameWord = keyof typeof G;
+
+export function g(lang: Lang, key: GameWord, vars?: Record<string, string | number>): string {
+  let out: string = G[key][lang];
+  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replace(`{${k}}`, String(v));
+  return out;
+}

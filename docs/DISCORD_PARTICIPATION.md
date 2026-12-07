@@ -77,10 +77,10 @@ La rotation mensuelle reprend ces réglages. Le rééquilibrage associé est dé
 | Source | Points | Protection |
 | --- | --- | --- |
 | Messages | 1 toutes les 5 minutes, maximum 10/jour | Délai partagé entre salons et au changement de jour; bots, webhooks et messages système exclus. |
-| Vocal | 2 par tranche de 15 minutes, maximum **240 minutes/jour = 32 points** | Deux humains admissibles dans le même vocal; aucun temps AFK, assourdi, seul ou hors des salons choisis. Les personnes muettes peuvent écouter et comptent. |
+| Vocal | 2 par tranche de 15 minutes, maximum 240 minutes/jour et **16 points/jour** (plafond fixe depuis le 7 décembre 2026, quel que soit le taux) | Deux humains admissibles dans le même vocal; aucun temps AFK, assourdi, seul ou hors des salons choisis. Les personnes muettes peuvent écouter et comptent. |
 | Réactions reçues | 1 par personne distincte, maximum 3/message et 6/jour | Tous les emojis par défaut (les officiers peuvent choisir une liste); aucun bot ou auto-réaction. Maximum 2 points du même donneur au même destinataire/jour. Plusieurs emojis ou retraits/ajouts ne récompensent pas à nouveau. |
 | Entraide validée | 15 par contribution, maximum 45/semaine | Nomination expliquée, validation par un officier qui n'est ni auteur ni bénéficiaire de la nomination. |
-| Soirées et défis | 25 par soirée et 30 par défi par défaut; montant ajustable par l'organisateur | Réutilise la présence confirmée et la revue de preuves `/community`; une inscription seule ne donne aucun point. |
+| Soirées et défis | 25 par soirée et 30 par défi par défaut; montant ajustable par l'organisateur, au plus 50 par soirée, 60 par défi et 20 par quiz (7 décembre 2026) | Réutilise la présence confirmée et la revue de preuves `/community`; une inscription seule ne donne aucun point. |
 
 Les limites journalières suivent le fuseau du serveur (America/Toronto par défaut),
 et la semaine commence le lundi. Comptes Discord âgés d'au moins 7 jours et présence

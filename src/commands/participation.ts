@@ -9,7 +9,7 @@ import { canAccessCommunity } from "./community.js";
 import { createParticipationService } from "../services/participation.js";
 import { eligibleParticipationMember } from "../services/participation-discord.js";
 import { canViewParticipationChannel, participationChannelCoverage, supportsParticipationMessages } from "../services/participation-channels.js";
-import { HELPER_POINTS, HELPER_WEEKLY_POINTS, participationBadge, participationRules } from "../services/participation-rules.js";
+import { HELPER_POINTS, HELPER_WEEKLY_POINTS, participationBadge, participationRules, voiceDailyPoints } from "../services/participation-rules.js";
 import { resolveCommunitySeason } from "../services/community-access.js";
 import { communitySeasonLabel } from "../services/community-display.js";
 import { postNominationCards, reviewNomination } from "../services/nomination-cards.js";
@@ -83,7 +83,7 @@ export async function executeParticipation(interaction: ChatInputCommandInteract
     if (selected || remove || emojis !== null || allVoice !== null || allText !== null || interaction.options.getBoolean("enabled") !== null || limits.some(([option]) => interaction.options.getInteger(option) !== null)) await service.configure(context.guildId, seasonId, enabled, rules);
     content = `${T("Earning", "Gains")} : ${enabled ? T("enabled", "activés") : T("paused", "en pause")}\n` +
       `${T("Message channels", "Salons de messages")} : ${rules.allText ? T("all accessible channels and threads (including forum posts and voice chat text)", "tous les salons et fils accessibles (publications de forum et messages du vocal inclus)") : rules.textChannels.map(id => `<#${id}>`).join(", ") || "—"}\n${T("Voice channels", "Salons vocaux")} : ${rules.allVoice ? T("all voice channels (except AFK)", "tous les salons vocaux (sauf AFK)") : rules.voiceChannels.map(id => `<#${id}>`).join(", ") || "—"}\n` +
-      `${T("Daily caps", "Plafonds quotidiens")} : ${rules.messageDailyCap} ${T("message points", "points de messages")} · ${rules.reactionDailyCap} ${T("reaction points", "points de réactions")} · ${rules.voiceDailyMinutes} min ${T("voice", "vocal")}\n` +
+      `${T("Daily caps", "Plafonds quotidiens")} : ${rules.messageDailyCap} ${T("message points", "points de messages")} · ${rules.reactionDailyCap} ${T("reaction points", "points de réactions")} · ${rules.voiceDailyMinutes} min ${T("voice", "vocal")} (${T("max", "max")} ${voiceDailyPoints(rules)} ${T("voice points", "points vocaux")})\n` +
       T(`1 message point / 5 min; ${rules.voiceBlockPoints} voice points / 15 min; 2 eligible humans together. Muted listeners count; deafened/AFK do not.`, `1 point de message / 5 min; ${rules.voiceBlockPoints} points vocaux / 15 min; 2 humains admissibles ensemble. Les personnes muettes comptent; pas les personnes assourdies/AFK.`) +
       `\n${T("Positive emojis", "Emojis positifs")} : ${rules.emojis.join(" ") || T("any emoji", "tous les emojis")}\n` +
       T(`Account age: 7 days. Server membership: ${rules.minimumMemberDays} days. Weekly goal: ${rules.weeklyGoal} members. Helpers: ${HELPER_POINTS} points, max ${HELPER_WEEKLY_POINTS}/week after independent review.`, `Comptes : 7 jours. Présence sur le serveur : ${rules.minimumMemberDays} jours. Objectif : ${rules.weeklyGoal} membres/semaine. Entraide : ${HELPER_POINTS} points, max ${HELPER_WEEKLY_POINTS}/semaine après validation indépendante.`) +
@@ -105,7 +105,7 @@ export async function executeParticipation(interaction: ChatInputCommandInteract
     const summary = await service.summary(context.guildId, seasonId, actor);
     content = `🏅 **${communitySeasonLabel(season, lang)}** · ${season.status}\n${T("Earning", "Gains")} : ${season.status === "ACTIVE" && season.participation?.enabled ? T("enabled", "activés") : T("paused", "en pause")}\n` +
       `${T("Today", "Aujourd'hui")} : ${summary.today?.messages ?? 0}/${rules.messageDailyCap} ${T("message points", "points de messages")} · ${summary.today?.reactions ?? 0}/${rules.reactionDailyCap} ${T("reaction points", "points de réactions")}\n` +
-      `${T("Voice", "Vocal")} : ${Math.floor((summary.today?.voiceMs ?? 0) / 60_000)}/${rules.voiceDailyMinutes} min · ${summary.today?.voicePoints ?? 0} points · ${rules.voiceBlockPoints} pts / 15 min\n` +
+      `${T("Voice", "Vocal")} : ${Math.floor((summary.today?.voiceMs ?? 0) / 60_000)}/${rules.voiceDailyMinutes} min · ${summary.today?.voicePoints ?? 0}/${voiceDailyPoints(rules)} points · ${rules.voiceBlockPoints} pts / 15 min\n` +
       `${T("Season score", "Score de saison")} : ${summary.points} · ${T("Milestone", "Palier")} : ${participationBadge(summary.points)} (${COMMUNITY_MILESTONE_LABEL})\n` +
       `${T("Weekly guild goal", "Objectif hebdomadaire de guilde")} : ${summary.participants}/${rules.weeklyGoal} ${T("different members", "membres différents")} ${summary.participants >= rules.weeklyGoal ? "🎉" : ""}\n` +
       `${T("Weekly helpers", "Entraide de la semaine")} : ${summary.helpers.map(([id, points]) => `<@${id}> (${points})`).join(", ") || "—"}\n` +

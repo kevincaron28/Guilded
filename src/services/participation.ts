@@ -1,6 +1,6 @@
 import { recordCommunityPoint, grantCommunityBadge } from "./community-badges.js";
 import type { CommunityParticipationDay, Prisma, PrismaClient } from "../generated/prisma/client.js";
-import { dateAfter, dayStart, HELPER_POINTS, HELPER_WEEKLY_APPROVALS, HELPER_WEEKLY_POINTS, MESSAGE_COOLDOWN_MS, participationDay, participationRules, participationWeek, VOICE_BLOCK_MS, voiceSegments, type ParticipationRules } from "./participation-rules.js";
+import { dateAfter, dayStart, HELPER_POINTS, HELPER_WEEKLY_APPROVALS, HELPER_WEEKLY_POINTS, MESSAGE_COOLDOWN_MS, participationDay, participationRules, participationWeek, VOICE_BLOCK_MS, VOICE_DAILY_POINTS_CAP, voiceSegments, type ParticipationRules } from "./participation-rules.js";
 import { participationSummaryTotals } from "./participation-summary.js";
 import { retryTransientTransaction, SHORT_TRANSACTION } from "./transaction-retry.js";
 
@@ -94,7 +94,8 @@ export function createParticipationService(database: PrismaClient) {
           // Price only newly completed blocks. A rate change must not reprice time
           // already rewarded earlier today or remove previously earned points.
           const blocks = Math.floor(voiceMs / VOICE_BLOCK_MS) - Math.floor(today.voiceMs / VOICE_BLOCK_MS);
-          const points = today.voicePoints + blocks * cfg.rules.voiceBlockPoints;
+          // The daily ceiling never takes back points earned before it applied (a day already above it simply earns nothing more).
+          const points = Math.max(today.voicePoints, Math.min(VOICE_DAILY_POINTS_CAP, today.voicePoints + blocks * cfg.rules.voiceBlockPoints));
           if (points > today.voicePoints) {
             await award(tx, seasonId, userId, points - today.voicePoints, `participation:voice:${userId}:${segment.day}:${points}`, "Vocal partagé / Shared voice time", "Guilded", new Date(segment.end.getTime() - 1));
             earned += points - today.voicePoints;

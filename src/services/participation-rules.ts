@@ -25,6 +25,12 @@ export type ParticipationRules = z.infer<typeof participationRules>;
 export const VOICE_BLOCK_MS = 15 * 60_000;
 export const MAX_VOICE_GAP_MS = 90_000;
 export const MESSAGE_COOLDOWN_MS = 5 * 60_000;
+// Balance review, 7 December 2026: shared voice earns at most this many points a day, whatever the season's minutes and rate (2 hours
+// at the default 2 points per 15 minutes, 1 hour at 4). 112 a week, in line with chat (112), dungeons (100) and PvP (about 100).
+export const VOICE_DAILY_POINTS_CAP = 16;
+/** The most shared voice can earn in one day under these rules. */
+export const voiceDailyPoints = (rules: Pick<ParticipationRules, "voiceDailyMinutes" | "voiceBlockPoints">) =>
+  Math.min(VOICE_DAILY_POINTS_CAP, Math.floor(rules.voiceDailyMinutes / 15) * rules.voiceBlockPoints);
 export const HELPER_POINTS = 15;
 export const HELPER_WEEKLY_APPROVALS = 3;
 export const HELPER_WEEKLY_POINTS = HELPER_POINTS * HELPER_WEEKLY_APPROVALS;

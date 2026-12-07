@@ -3,7 +3,7 @@ import type { CommunityKudos, CommunityParticipationDay, CommunityPoint } from "
 import { describe, expect, it, vi } from "vitest";
 import { createParticipationService } from "../src/services/participation.js";
 import { createParticipationTracker, eligibleVoiceUsers } from "../src/services/participation-discord.js";
-import { memberEligible, messageFingerprint, participationDay, participationRules, participationWeek, voiceSegments } from "../src/services/participation-rules.js";
+import { memberEligible, messageFingerprint, participationDay, participationRules, participationWeek, voiceSegments, VOICE_DAILY_POINTS_CAP, voiceDailyPoints } from "../src/services/participation-rules.js";
 import { commands } from "../src/commands/index.js";
 
 const at = new Date("2026-10-01T16:00:00Z");
@@ -162,16 +162,16 @@ describe("persistent participation accounting", () => {
     for (const id of ["e", "f", "g", "h", "i"]) await s.service.reaction("guild", "season", reaction(`m${id}`, id));
     expect(s.points).toHaveLength(6);
   });
-  it("accumulates partial voice blocks, ignores overlap and caps at exactly 240 minutes / 32 points", async () => {
+  it("accumulates partial voice blocks, ignores overlap and caps at exactly 240 minutes and the 16-point daily voice ceiling", async () => {
     const s = store();
     for (let i = 0; i < 241; i++) await s.service.voice("guild", "season", "member", later(i), later(i + 1), 1);
     expect(s.days[0]!.voiceMs).toBe(240 * 60_000);
-    expect(s.days[0]!.voicePoints).toBe(32);
-    expect(s.points.reduce((sum, row) => sum + row.amount, 0)).toBe(32);
+    expect(s.days[0]!.voicePoints).toBe(VOICE_DAILY_POINTS_CAP);
+    expect(s.points.reduce((sum, row) => sum + row.amount, 0)).toBe(VOICE_DAILY_POINTS_CAP);
     expect(await s.service.voice("guild", "season", "member", later(14), later(15), 1)).toBe(0);
     expect(await s.service.voice("guild", "season", "member", later(242), later(244), 1)).toBe(0);
   });
-  it("awards 32 points over two hours at four points per block, including retries and restarts", async () => {
+  it("reaches the daily voice ceiling in one hour at four points per block, including retries and restarts", async () => {
     const s = store();
     s.cfg.rules = participationRules.parse({ ...rules, voiceDailyMinutes: 120, voiceBlockPoints: 4 });
     for (let i = 0; i < 121; i++) {
@@ -179,8 +179,8 @@ describe("persistent participation accounting", () => {
       await Promise.all([1, 2].map(() => service.voice("guild", "season", "member", later(i), later(i + 1), 1)));
     }
     expect(s.days[0]!.voiceMs).toBe(120 * 60_000);
-    expect(s.days[0]!.voicePoints).toBe(32);
-    expect(s.points.map(row => row.amount)).toEqual(Array(8).fill(4));
+    expect(s.days[0]!.voicePoints).toBe(16);
+    expect(s.points.map(row => row.amount)).toEqual(Array(4).fill(4));
   });
   it("changes the voice rate without repricing completed blocks or resetting consumed time", async () => {
     const s = store();
@@ -189,8 +189,8 @@ describe("persistent participation accounting", () => {
     s.cfg.rules = participationRules.parse({ ...rules, voiceDailyMinutes: 120, voiceBlockPoints: 4 });
     for (let i = 60; i < 121; i++) await s.service.voice("guild", "season", "member", later(i), later(i + 1), 1);
     expect(s.days[0]!.voiceMs).toBe(120 * 60_000);
-    expect(s.days[0]!.voicePoints).toBe(24);
-    expect(s.points.map(row => row.amount)).toEqual([2, 2, 2, 2, 4, 4, 4, 4]);
+    expect(s.days[0]!.voicePoints).toBe(16);
+    expect(s.points.map(row => row.amount)).toEqual([2, 2, 2, 2, 4, 4]);
   });
   it("preserves points and stops earning when the new voice cap is already consumed", async () => {
     const s = store();
@@ -198,7 +198,20 @@ describe("persistent participation accounting", () => {
     s.cfg.rules = participationRules.parse({ ...rules, voiceDailyMinutes: 120, voiceBlockPoints: 4 });
     expect(await s.service.voice("guild", "season", "member", later(180), later(181), 1)).toBe(0);
     expect(s.days[0]!.voiceMs).toBe(180 * 60_000);
+    expect(s.days[0]!.voicePoints).toBe(16);
+  });
+  it("keeps a day's voice points earned before the ceiling and adds nothing more that day", async () => {
+    const s = store();
+    for (let i = 0; i < 180; i++) await s.service.voice("guild", "season", "member", later(i), later(i + 1), 1);
+    s.days[0]!.voicePoints = 24;
+    for (let i = 180; i < 200; i++) await s.service.voice("guild", "season", "member", later(i), later(i + 1), 1);
     expect(s.days[0]!.voicePoints).toBe(24);
+    expect(s.points.reduce((sum, row) => sum + row.amount, 0)).toBe(16);
+  });
+  it("tells the daily voice maximum for the season's minutes and rate", () => {
+    expect(voiceDailyPoints({ voiceDailyMinutes: 240, voiceBlockPoints: 2 })).toBe(16);
+    expect(voiceDailyPoints({ voiceDailyMinutes: 60, voiceBlockPoints: 2 })).toBe(8);
+    expect(voiceDailyPoints({ voiceDailyMinutes: 120, voiceBlockPoints: 4 })).toBe(16);
   });
   it("counts reactions in the full local day when handlers complete out of timestamp order", async () => {
     const s = store();

@@ -4,7 +4,7 @@ import { canAccessCommunity, communityCard } from "../src/commands/community.js"
 import { createCommunityService } from "../src/services/community.js";
 import type { CommunityActivity, CommunitySeason } from "../src/generated/prisma/client.js";
 import { commands } from "../src/commands/index.js";
-import { assertLotteryGame, COMMUNITY_GAMES, COMMUNITY_GAME_LABELS, communityGameLabel, dicePoints, drawWinners, evidenceReference, lotteryRules, standings } from "../src/services/community-rules.js";
+import { activityPoints, assertLotteryGame, COMMUNITY_REWARD_MAX, COMMUNITY_GAMES, COMMUNITY_GAME_LABELS, communityGameLabel, dicePoints, drawWinners, evidenceReference, lotteryRules, standings } from "../src/services/community-rules.js";
 
 const now = new Date("2026-10-01T12:00:00Z");
 const endsAt = new Date("2026-10-02T12:00:00Z");
@@ -26,7 +26,7 @@ function store(row = activity) {
       create: vi.fn(async ({ data }) => ({ ...row, ...data })), update: vi.fn(async ({ data }) => ({ ...row, ...data }))
     },
     communityEntry: { findUnique: vi.fn(async (): Promise<Record<string, unknown> | null> => null), findFirst: vi.fn(async (): Promise<Record<string, unknown> | null> => null), findMany: vi.fn(async () => [] as Record<string, unknown>[]), count: vi.fn(async () => 0), create: vi.fn(async ({ data }) => ({ id: "entry", ...data })), update: vi.fn(async ({ data }) => ({ id: "entry", ...data })), upsert: vi.fn(async ({ create }) => ({ id: "entry", ...create })) },
-    communityPoint: { aggregate: vi.fn(async () => ({ _sum: { amount: 100 } })), create: vi.fn(async ({ data }) => data), findMany: vi.fn(async () => [] as Record<string, unknown>[]) },
+    communityPoint: { aggregate: vi.fn(async () => ({ _sum: { amount: 100 } })), create: vi.fn(async ({ data }) => data), findMany: vi.fn(async () => [] as Record<string, unknown>[]), findUnique: vi.fn(async () => null as Record<string, unknown> | null) },
     communityKudos: { count: vi.fn(async () => 0) },
     discordJob: { upsert: vi.fn(async args => args.create), updateMany: vi.fn(async () => ({ count: 1 })) },
     guildSettings: { findUnique: vi.fn(async () => ({ language: "fr" })) }
@@ -219,6 +219,23 @@ describe("community state transitions", () => {
     await s.service.review("guild", "activity", "member", "officer", "APPROVE", "Confirmed");
     await s.service.review("guild", "activity", "member", "officer", "REVERSE", "Incorrect proof");
     expect(s.tx.communityPoint.create.mock.calls.map(call => call[0].data.amount)).toEqual([20, -20]);
+  });
+  it("pays at most the activity ceiling and reverses exactly what an older, bigger approval gave", async () => {
+    const s = store({ ...activity, kind: "CHALLENGE", rules: { instructions: "Finish with proof", points: 500 } as never });
+    s.tx.communityEntry.findUnique.mockResolvedValue({ id: "entry", status: "PENDING" });
+    const entry = await s.service.review("guild", "activity", "member", "officer", "APPROVE", "Confirmed");
+    expect(s.tx.communityPoint.create.mock.calls.at(-1)![0].data.amount).toBe(COMMUNITY_REWARD_MAX.CHALLENGE);
+    s.tx.communityEntry.findUnique.mockResolvedValue(entry);
+    s.tx.communityPoint.findUnique.mockResolvedValue({ amount: 500 });
+    await s.service.review("guild", "activity", "member", "officer", "REVERSE", "Incorrect proof");
+    expect(s.tx.communityPoint.create.mock.calls.at(-1)![0].data.amount).toBe(-500);
+  });
+  it("bounds activity points per kind and leaves lotteries alone", () => {
+    expect(activityPoints("EVENT", 1000)).toBe(50);
+    expect(activityPoints("EVENT", 25)).toBe(25);
+    expect(activityPoints("QUIZ", 100)).toBe(20);
+    expect(activityPoints("CHALLENGE", 30)).toBe(30);
+    expect(activityPoints("LOTTERY", 900)).toBe(900);
   });
   it("does not grant quiz authors points and keeps repeated answers idempotent", async () => {
     const s = store({ ...activity, kind: "QUIZ", rules: { choices: ["One", "Two", "Three", "Four"], correct: 0, points: 10 } as never });

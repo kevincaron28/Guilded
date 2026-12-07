@@ -62,6 +62,30 @@ describe("raid service", () => {
     expect(update).toHaveBeenCalledWith({ where: { id: "s2" }, data: { status: "SIGNED_UP" } });
   });
 
+  it("Remove my reply deletes the answer, moves the waitlist up and drops a leader; nothing to remove is null", async () => {
+    const raid = { id: "raid1", guildId: "guild", status: "PLANNED", tankLimit: 1, healerLimit: null, dpsLimit: null, leaderMemberId: "member1" };
+    const update = vi.fn().mockImplementation(async ({ where, data }) => ({ id: where.id, ...data }));
+    const remove = vi.fn().mockResolvedValue({});
+    const raidUpdate = vi.fn().mockResolvedValue(raid);
+    const database = {
+      raid: { findFirst: vi.fn().mockResolvedValue(raid), findUnique: vi.fn().mockResolvedValue(raid), update: raidUpdate },
+      raidSignup: {
+        findUnique: vi.fn().mockResolvedValue({ id: "s1", status: "SIGNED_UP", role: "TANK" }),
+        update, delete: remove,
+        findMany: vi.fn().mockImplementation(async ({ where }) => where.role === "TANK" ? [{ id: "s2", memberId: "early", member: { displayName: "Early" } }] : []),
+        count: vi.fn().mockResolvedValue(0)
+      }
+    } as never;
+    const result = await createRaidService(database).withdrawSignup("raid1", "guild", "member1");
+    expect(remove).toHaveBeenCalledWith({ where: { id: "s1" } });
+    expect(result?.promoted.map((signup) => signup.memberId)).toEqual(["early"]);
+    expect(raidUpdate).toHaveBeenCalledWith({ where: { id: "raid1" }, data: { leaderMemberId: null, leaderPromptAt: null } });
+    const none = { raid: { findFirst: vi.fn().mockResolvedValue(raid) }, raidSignup: { findUnique: vi.fn().mockResolvedValue(null), delete: remove } } as never;
+    remove.mockClear();
+    await expect(createRaidService(none).withdrawSignup("raid1", "guild", "member1")).resolves.toBeNull();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("moves the waitlist up when a signed-up player switches to another role or to Maybe", async () => {
     const raid = { id: "raid1", guildId: "guild", status: "PLANNED", tankLimit: 1, healerLimit: null, dpsLimit: null };
     for (const [role, availability] of [["DPS", "AVAILABLE"], ["TANK", "MAYBE"]] as const) {

@@ -12,7 +12,8 @@ import { leadResultText, lootLabel, stepDown, volunteerToLead } from "./open-rai
 const RAID_ID = /^[a-z0-9]{20,40}$/;
 const GUILD_ID = /^\d{5,30}$/;
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
-export type SignupChoice = "YES" | "MAYBE" | "NO";
+// CLEAR (December 2026, Kevin: "remove ourselves from the raid replies after clicking by mistake"): no answer at all.
+export type SignupChoice = "YES" | "MAYBE" | "NO" | "CLEAR";
 export type SignupState = "SIGNED_UP" | "MAYBE" | "WAITLISTED" | "CANCELLED";
 
 export interface MySignup {
@@ -29,7 +30,7 @@ export type SignupResult =
   | { status: "refused"; message: string };
 
 type Db = Pick<PrismaClient, "member" | "raid" | "guildSettings" | "character" | "raidSignup">;
-type Raids = Pick<RaidService, "signup" | "cancelSignup"> & Partial<Pick<RaidService, "toggleLate">>;
+type Raids = Pick<RaidService, "signup" | "cancelSignup"> & Partial<Pick<RaidService, "toggleLate" | "withdrawSignup">>;
 type Promoted = Awaited<ReturnType<RaidService["cancelSignup"]>>["promoted"];
 export interface SignupEffects { guildId: string; guildDiscordId: string; raidId: string; promoted: Promoted; bumped: Awaited<ReturnType<RaidService["signup"]>>["bumped"] }
 
@@ -85,7 +86,7 @@ export async function signUpFor(
   const lateOnly = choice === undefined && typeof input.late === "boolean";
   // Open raids (December 2026): `lead` true volunteers as the leader, false steps down. Additive like `late`.
   const leadOnly = choice === undefined && !lateOnly && typeof input.lead === "boolean";
-  if (typeof raidId !== "string" || !RAID_ID.test(raidId) || (!lateOnly && !leadOnly && choice !== "YES" && choice !== "MAYBE" && choice !== "NO")) return { status: "invalid" };
+  if (typeof raidId !== "string" || !RAID_ID.test(raidId) || (!lateOnly && !leadOnly && choice !== "YES" && choice !== "MAYBE" && choice !== "NO" && choice !== "CLEAR")) return { status: "invalid" };
   if (input.role !== undefined && !ROLES.includes(input.role as RaidRole)) return { status: "invalid" };
   const member = await memberIn(database, discordUserId, input.guildDiscordId, allows);
   if (!member) return { status: "gone" };
@@ -122,6 +123,15 @@ export async function signUpFor(
     }
   }
   try {
+    if (choice === "CLEAR") {
+      // No answer at all: nothing stored is already that. An older raid service without withdrawSignup refuses plainly.
+      if (!existing) return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, null) };
+      if (!raids.withdrawSignup) return { status: "refused", message: "Removing your answer is not available yet." };
+      const removed = await raids.withdrawSignup(raid.id, member.guildId, member.id);
+      await after({ guildId: member.guildId, guildDiscordId, raidId: raid.id, promoted: removed?.promoted ?? [], bumped: null });
+      const fresh = await database.raid.findFirst({ where: { id: raid.id }, select: OPEN_SELECT });
+      return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, null, fresh ? openView(fresh, member.id, await langOf(database, member.guildId)) : undefined) };
+    }
     if (choice === "NO") {
       // Can't come: nothing to cancel is already the answer the member wants.
       if (!existing || existing.status === "CANCELLED") return { status: "ok", signup: view(raid.id, raid.signupsCloseAt, existing) };

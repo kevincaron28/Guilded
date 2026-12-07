@@ -3,7 +3,7 @@ import {
   isDmReminderDue, notSignedText, notSignedYet, raidReminderDm, rememberRaidRole, rememberedRaidRole, remindLeadMinutes,
   remindReplyText, rolesForClass, runRaidDmReminders, toggleRaidDmReminder
 } from "../src/services/raid-signup-extras.js";
-import { signupButtons, signupExtrasOf } from "../src/commands/raid.js";
+import { characterAndMember, signupButtons, signupExtrasOf } from "../src/commands/raid.js";
 import { handleOfficerButton, type OfficerDeps } from "../src/commands/officer-tools.js";
 import { officerId } from "../src/services/officer-buttons.js";
 
@@ -202,5 +202,12 @@ describe("Not signed yet", () => {
     const memberDb = { raid: { findFirst: vi.fn(async () => raidRow) } };
     await handleOfficerButton(member as never, { ...deps, db: memberDb as never });
     expect(JSON.stringify(member.reply.mock.calls)).not.toContain("Not signed yet");
+  });
+});
+
+describe("sign-up post names", () => {
+  it("shows a synced nickname that already names the character once, not twice", () => {
+    expect(characterAndMember("Lebowski Holyroller", "Kev (Lebowski Holyroller)")).toBe("Kev (Lebowski Holyroller)");
+    expect(characterAndMember("Thrall", "Kevin")).toBe("Thrall · Kevin");
   });
 });

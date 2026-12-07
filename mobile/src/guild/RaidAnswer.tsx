@@ -78,6 +78,11 @@ export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate, onLead }: {
       </View>
     </>}
     {status ? <Text style={common.muted} accessibilityLiveRegion="polite">{status}</Text> : null}
+    {/* A mistaken tap (Kevin, 7 Dec 2026): take the answer back entirely, not only switch it to Can't come. */}
+    {current && !shut ? <Pressable onPress={() => void send("CLEAR")} disabled={busy} accessibilityRole="button" accessibilityLabel={t(lang, "signupClear")}
+      accessibilityHint={t(lang, "signupClearHelp")} hitSlop={8} style={{ alignSelf: "flex-start", paddingVertical: 4 }}>
+      <Text style={[common.muted, { textDecorationLine: "underline" }]}>{t(lang, "signupClear")}</Text>
+    </Pressable> : null}
     {onLate && coming ? <View style={{ gap: 4 }}>
       <Pressable onPress={() => void late()} disabled={busy} accessibilityRole="button" accessibilityState={{ selected: mine?.late === true, disabled: busy }}
         style={[common.lang, mine?.late && common.langOn]}>

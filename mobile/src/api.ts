@@ -674,9 +674,11 @@ export class GuildedClient {
   }
 
   /** I'm in / Maybe / Can't come for one raid. The server applies the post's own rules (role caps, waitlist, deadline). */
-  async signUp(guildDiscordId: string, raidId: string, choice: "YES" | "MAYBE" | "NO", role?: "TANK" | "HEALER" | "DPS"): Promise<unknown> {
+  async signUp(guildDiscordId: string, raidId: string, choice: "YES" | "MAYBE" | "NO" | "CLEAR", role?: "TANK" | "HEALER" | "DPS"): Promise<unknown> {
     const { status, body } = await this.call("/api/v1/me/raid-signup", { method: "POST", body: { guildDiscordId, raidId, choice, ...(role ? { role } : {}) } });
     if (status === 409 && record(body)?.closed === true) throw new SignupClosedError(str(record(body)?.closesAt));
+    // A bot older than "Remove my reply" answers 400 to CLEAR: say what it is, not "not valid".
+    if (status === 400 && choice === "CLEAR") throw new ApiError("Your server's Guilded does not offer this yet. Answer Can't come instead.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "That answer was not saved."), status);
     return body;
   }

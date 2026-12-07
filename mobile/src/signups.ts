@@ -6,7 +6,8 @@ export interface MySignup {
   /** Open guild raids (December 2026): set only for an open raid. leader null: nobody leads it yet. */
   open?: { leader: string | null; leading: boolean; loot: string | null };
 }
-export type Choice = "YES" | "MAYBE" | "NO";
+/** CLEAR (December 2026): remove my answer entirely, as if I never answered (a mistaken tap). */
+export type Choice = "YES" | "MAYBE" | "NO" | "CLEAR";
 
 const ANSWERS: Answer[] = ["SIGNED_UP", "MAYBE", "WAITLISTED", "CANCELLED"];
 const ROLES: RaidRoleName[] = ["TANK", "HEALER", "DPS"];

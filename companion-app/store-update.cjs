@@ -21,9 +21,14 @@ const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 const APP_ID = "GuildedCompanion"; // build-msix.cjs applicationId
 const RESTART_MARKER_MS = 15 * 60 * 1000;
 
-/** "silent", "prompt" or "page", from what this Windows offers. */
-function chooseStoreUpdateMethod({ silentPresent, requestPresent } = {}) {
-  if (silentPresent === true) return "silent";
+/**
+ * "silent", "prompt" or "page", from what this Windows offers. A silent install also needs the Store's
+ * own permission (StoreContext.CanSilentlyDownloadStorePackageUpdates: false when the member turned off
+ * app updates in the Store, or on a metered connection); without it the silent call fails every time,
+ * so the one-prompt install is used instead (9.6.2). An older check without `canSilent` keeps silent.
+ */
+function chooseStoreUpdateMethod({ silentPresent, requestPresent, canSilent } = {}) {
+  if (silentPresent === true && canSilent !== false) return "silent";
   if (requestPresent === true) return "prompt";
   return "page";
 }
@@ -32,11 +37,13 @@ function chooseStoreUpdateMethod({ silentPresent, requestPresent } = {}) {
  * Whether to look for a Store update now.
  * @returns {{ action: "check" | "skip", reason: string }}
  */
-function decideStoreCheck({ store, platform, enabled = true, wowRunning = false, lastCheckAt = null, lastFailedAt = null, busy = false, now = Date.now() } = {}) {
+function decideStoreCheck({ store, platform, enabled = true, wowRunning = false, lastCheckAt = null, lastFailedAt = null, busy = false, manual = false, now = Date.now() } = {}) {
   if (store !== true) return { action: "skip", reason: "not-store" };
   if (platform !== "win32") return { action: "skip", reason: "not-windows" };
-  if (enabled === false) return { action: "skip", reason: "disabled" };
   if (busy) return { action: "skip", reason: "busy" };
+  // "Check for updates now" (9.6.2): the member asked, so neither the switch, WoW nor the 6-hour spacing holds it back.
+  if (manual) return { action: "check", reason: "manual" };
+  if (enabled === false) return { action: "skip", reason: "disabled" };
   // A Store install closes the game's companion mid-raid otherwise; WoW also locks nothing of ours,
   // but the member may be relying on live standings.
   if (wowRunning) return { action: "skip", reason: "wow-running" };
@@ -51,15 +58,30 @@ function decideStoreCheck({ store, platform, enabled = true, wowRunning = false,
  * After the check: what to do with what the Store said.
  * @returns {{ action: "none" | "install" | "button", method?: string, reason: string }}
  */
-function decideStoreInstall(check, { windowVisible = false, wowRunning = false } = {}) {
+function decideStoreInstall(check, { windowVisible = false, wowRunning = false, manual = false } = {}) {
   if (!check || check.ok !== true) return { action: "button", reason: "check-failed" };
   if (!(check.updates > 0)) return { action: "none", reason: "up-to-date" };
-  if (wowRunning) return { action: "none", reason: "wow-running" };
+  if (wowRunning && !manual) return { action: "none", reason: "wow-running" };
   const method = chooseStoreUpdateMethod(check);
   if (method === "page") return { action: "button", reason: "api-unavailable" };
   // The Windows 10 1607-1909 prompt needs a window the member can see; otherwise wait for one.
   if (method === "prompt" && !windowVisible) return { action: "none", method, reason: "prompt-needs-window" };
   return { action: "install", method, reason: "update-available" };
+}
+
+/**
+ * The answer under "Check for updates now" in the Store build (9.6.2), from the Store check and the
+ * release feed (read only: the Store build never downloads an installer). Members reported "an older
+ * version" and an Update button that did nothing: the Store releases a version only after Microsoft's
+ * review, days after the website, so the window says which version is out and that the Store follows.
+ * @returns {{ kind: "installing" | "up-to-date" | "store-behind" | "store-update" | "failed", version?: string }}
+ */
+function storeCheckAnswer({ check, decision, current, latest = null, isNewer }) {
+  if (decision?.action === "install") return { kind: "installing", version: check?.version || "" };
+  if (!check || check.ok !== true) return { kind: "failed" };
+  if (check.updates > 0) return { kind: "store-update", version: check.version || "" };
+  if (latest && typeof isNewer === "function" && isNewer(latest, current)) return { kind: "store-behind", version: String(latest) };
+  return { kind: "up-to-date" };
 }
 
 /** True when Windows' task list (tasklist /FO CSV /NH) shows a WoW game client (not WowVoiceProxy.exe). */
@@ -100,10 +122,12 @@ function checkScript() {
 try {
   $silent = [Windows.Foundation.Metadata.ApiInformation]::IsMethodPresent($store, 'TrySilentDownloadAndInstallStorePackageUpdatesAsync')
   $request = [Windows.Foundation.Metadata.ApiInformation]::IsMethodPresent($store, 'RequestDownloadAndInstallStorePackageUpdatesAsync')
+  $canSilent = $null
+  if ([Windows.Foundation.Metadata.ApiInformation]::IsPropertyPresent($store, 'CanSilentlyDownloadStorePackageUpdates')) { $canSilent = [bool]$context.CanSilentlyDownloadStorePackageUpdates }
   $updates = Await ($context.GetAppAndOptionalStorePackageUpdatesAsync()) $updateList $null
   $version = $null
   foreach ($update in $updates) { $v = $update.Package.Id.Version; $version = "$($v.Major).$($v.Minor).$($v.Build)" }
-  Say @{ ok = $true; silentPresent = $silent; requestPresent = $request; updates = $updates.Count; mandatory = @($updates | Where-Object { $_.Mandatory }).Count; version = $version }
+  Say @{ ok = $true; silentPresent = $silent; requestPresent = $request; canSilent = $canSilent; updates = $updates.Count; mandatory = @($updates | Where-Object { $_.Mandatory }).Count; version = $version }
 } catch { Say @{ ok = $false; error = $_.Exception.GetBaseException().Message } }
 `;
 }
@@ -184,4 +208,4 @@ function runScript(spawn, script, { timeoutMs = 30 * 60 * 1000, fs = require("no
   });
 }
 
-module.exports = { CHECK_EVERY_MS, RETRY_AFTER_FAILURE_MS, APP_ID, wowRunningFrom, chooseStoreUpdateMethod, decideStoreCheck, decideStoreInstall, restartedAfterUpdate, checkScript, installScript, parseScriptOutput, runScript };
+module.exports = { CHECK_EVERY_MS, RETRY_AFTER_FAILURE_MS, APP_ID, wowRunningFrom, storeCheckAnswer, chooseStoreUpdateMethod, decideStoreCheck, decideStoreInstall, restartedAfterUpdate, checkScript, installScript, parseScriptOutput, runScript };

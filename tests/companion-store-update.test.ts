@@ -119,3 +119,33 @@ describe("Store update: quiet restart and WoW", () => {
     expect(store.wowRunningFrom("INFO: No tasks are running which match the specified criteria.")).toBe(false);
   });
 });
+
+describe("Store update: members' reports of an old version and an Update that did nothing (9.6.2)", () => {
+  const found = { ok: true, silentPresent: true, requestPresent: true, updates: 1, version: "9.6.0" };
+  it("uses the one Store prompt when the Store does not allow a silent update", () => {
+    expect(store.chooseStoreUpdateMethod({ silentPresent: true, requestPresent: true, canSilent: false })).toBe("prompt");
+    expect(store.chooseStoreUpdateMethod({ silentPresent: true, requestPresent: true, canSilent: true })).toBe("silent");
+    expect(store.decideStoreInstall({ ...found, canSilent: false }, { windowVisible: true })).toMatchObject({ action: "install", method: "prompt" });
+    expect(store.decideStoreInstall({ ...found, canSilent: false }, { windowVisible: false })).toMatchObject({ action: "none", reason: "prompt-needs-window" });
+    expect(store.checkScript()).toContain("CanSilentlyDownloadStorePackageUpdates");
+  });
+  it("checks at once when the member asks, even with WoW running, recently checked or the switch off", () => {
+    const asked = { store: true, platform: "win32", now, manual: true, wowRunning: true, enabled: false, lastCheckAt: ago(HOUR), lastFailedAt: ago(60 * 1000) };
+    expect(store.decideStoreCheck(asked)).toEqual({ action: "check", reason: "manual" });
+    expect(store.decideStoreCheck({ ...asked, busy: true }).reason).toBe("busy");
+    expect(store.decideStoreCheck({ ...asked, store: false }).reason).toBe("not-store");
+    expect(store.decideStoreInstall(found, { wowRunning: true, manual: true })).toMatchObject({ action: "install", method: "silent" });
+  });
+  it("says the Store has not released the newest version yet instead of opening a Store page with no Update", () => {
+    const isNewer = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }) > 0;
+    const none = { ok: true, silentPresent: true, requestPresent: true, updates: 0 };
+    const answer = (check: unknown, decision: unknown, latest: string | null) => store.storeCheckAnswer({ check, decision, current: "9.5.9", latest, isNewer });
+    expect(answer(none, { action: "none" }, "9.6.1")).toEqual({ kind: "store-behind", version: "9.6.1" });
+    expect(answer(none, { action: "none" }, "9.5.9")).toEqual({ kind: "up-to-date" });
+    expect(answer(none, { action: "none" }, null)).toEqual({ kind: "up-to-date" });
+    expect(answer(found, { action: "install" }, "9.6.1")).toEqual({ kind: "installing", version: "9.6.0" });
+    expect(answer(found, { action: "button" }, "9.6.1")).toEqual({ kind: "store-update", version: "9.6.0" });
+    expect(answer({ ok: false, error: "0x803F6101" }, { action: "button" }, "9.6.1")).toEqual({ kind: "failed" });
+    expect(answer(null, { action: "skip" }, "9.6.1")).toEqual({ kind: "failed" });
+  });
+});

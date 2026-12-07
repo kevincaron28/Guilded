@@ -1307,5 +1307,10 @@
   "Could not reach Guilded. Check this PC's internet connection.": "Impossible de joindre Guilded. Vérifiez la connexion Internet de ce PC.",
   "No sign-in needed. This takes a few seconds.": "Aucune connexion nécessaire. Cela prend quelques secondes.",
   "Automatic setup will try again at {0}: {1}": "La configuration automatique réessaiera à {0} : {1}",
-  "The WoW folder could not be searched: {0}": "Le dossier de WoW n’a pas pu être cherché : {0}"
+  "The WoW folder could not be searched: {0}": "Le dossier de WoW n’a pas pu être cherché : {0}",
+  "Already checking for updates.": "Vérification des mises à jour déjà en cours.",
+  "Asking Microsoft Store…": "Demande au Microsoft Store…",
+  "Installing version {0} from Microsoft Store. The companion closes and restarts by itself.": "Installation de la version {0} depuis le Microsoft Store. Le compagnon se ferme et redémarre tout seul.",
+  "You have the newest version ({0}).": "Vous avez la version la plus récente ({0}).",
+  "Version {0} is out. Microsoft Store has not released it yet (Microsoft reviews each version first, which can take a few days). The companion installs it by itself as soon as the Store has it.": "La version {0} est sortie. Le Microsoft Store ne l’a pas encore publiée (Microsoft vérifie chaque version d’abord, ce qui peut prendre quelques jours). Le compagnon l’installe tout seul dès que le Store l’a."
 }

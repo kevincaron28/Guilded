@@ -8,7 +8,8 @@ import { common } from "../ui/common";
 import { useBack } from "../useBack";
 
 import { Language } from "../guild/SignIn";
-import { AlbumScreen } from "./AlbumScreen";
+import { AlbumScreen, BadgeSummary } from "./AlbumScreen";
+import type { BadgeCategory } from "../album";
 import { CharacterPage } from "./CharacterPage";
 import { MyCharacters } from "./MyCharacters";
 import type { MeCharacter } from "./meData";
@@ -37,21 +38,27 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
   const [page, setPage] = useState<MeCharacter | null>(null);
   // 0.7.0: Help & FAQ, the privacy policy and Report a problem open over the Me tab (Settings).
   const [info, setInfo] = useState<Info | null>(null);
+  // 7 Dec 2026 (owner: less scrolling): the badge album is its own page, opened from the summary on Me, on one category or all.
+  const [albumCategory, setAlbumCategory] = useState<BadgeCategory | null>(null);
+  // Notifications opens from Me and from Settings; Back returns to whichever opened it.
+  const [notificationsFrom, setNotificationsFrom] = useState<Info | null>(null);
   // A link or push for the alerts (App.tsx counts them) opens Notifications.
-  useEffect(() => { if (notifications > 0) setInfo("notifications"); }, [notifications]);
-  if (info === "notifications") return <NotificationsPage guild={guild} onSignIn={onSignIn} onBack={() => setInfo(null)} />;
+  useEffect(() => { if (notifications > 0) { setNotificationsFrom(null); setInfo("notifications"); } }, [notifications]);
+  const openInfo = (next: Info) => { if (next === "notifications") setNotificationsFrom(info); setInfo(next); };
+  if (info === "notifications") return <NotificationsPage guild={guild} onSignIn={onSignIn} onBack={() => setInfo(notificationsFrom)} />;
+  if (info === "album") return <AlbumPage guild={guild} initial={albumCategory} onBack={() => setInfo(null)} />;
   // UX audit 6 Dec (finding 9): Settings is its own page behind one row, and its pages go back to it.
   if (info === "privacy") return <PrivacyScreen lang={lang} onBack={() => setInfo("settings")} />;
   if (info === "help") return <HelpScreen lang={lang} onBack={() => setInfo("settings")} />;
   if (info === "feedback") return <FeedbackScreen lang={lang} origin={session?.apiOrigin ?? DEFAULT_WEB_ORIGIN} onBack={() => setInfo("settings")} />;
-  if (info === "settings") return <Screen><SettingsPage guild={guild} onOpen={setInfo} onBack={() => setInfo(null)} /></Screen>;
+  if (info === "settings") return <Screen><SettingsPage guild={guild} onOpen={openInfo} onBack={() => setInfo(null)} /></Screen>;
   const hub = snapshot?.hub ?? null;
   // Guilded Clash opens in place of the Me list (the bottom tabs stay). Sample guild and signed out: the local sample game.
   if (clash && clashParts) return <Screen><clashParts.ClashHome lang={lang} session={preview ? null : session} defaultClass={hub?.characters.find((c) => c.isMain)?.className ?? null} onBack={() => setClash(false)} /></Screen>;
   if (!guild.signedIn) return <Screen>
     <SignInCard lang={lang} onSignIn={onSignIn} />
     {clashParts ? <clashParts.ClashTeaser lang={lang} onOpen={() => setClash(true)} /> : null}
-    <NotificationsRow lang={lang} onOpen={() => setInfo("notifications")} />
+    <NotificationsRow lang={lang} onOpen={() => openInfo("notifications")} />
     <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
   </Screen>;
   if (page && session && !preview) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={session.apiOrigin} name={page.name} className={page.className} level={page.level} onBack={() => setPage(null)} /></Screen>;
@@ -73,7 +80,7 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
           </Card>)}
       </> : null}
       <Text style={common.label}>{t(lang, "badges").toUpperCase()}</Text>
-      <AlbumScreen lang={lang} session={preview ? null : session} />
+      <BadgeSummary lang={lang} session={preview ? null : session} onOpen={(category) => { setAlbumCategory(category); setInfo("album"); }} />
       {clashParts ? <clashParts.ClashTeaser lang={lang} onOpen={() => setClash(true)} /> : null}
       {guild.hasGuild ? <>
         <Text style={common.label}>{t(lang, "wishlist").toUpperCase()}</Text>
@@ -82,14 +89,20 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
           onChange={(next) => guild.setSnapshot((current) => current ? { ...current, manage: next } : current)} />
         <Text style={common.muted}>{t(lang, "mapShareHere")}</Text>
       </> : null}
-      <NotificationsRow lang={lang} onOpen={() => setInfo("notifications")} />
+      <NotificationsRow lang={lang} onOpen={() => openInfo("notifications")} />
       <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
       <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{preview ? t(lang, "closeSample") : t(lang, "signOut")}</Text></Pressable>
     </Screen>
   </KeyboardAvoidingView>;
 }
 
-type Info = "privacy" | "help" | "feedback" | "settings" | "notifications";
+type Info = "privacy" | "help" | "feedback" | "settings" | "notifications" | "album";
+
+/** The badge album over the Me tab, grouped by category; Android Back and its link return to Me. */
+function AlbumPage({ guild, initial, onBack }: { guild: GuildState; initial: BadgeCategory | null; onBack: () => void }) {
+  useBack(true, onBack);
+  return <Screen><AlbumScreen lang={guild.lang} session={guild.preview ? null : guild.session} initial={initial} onBack={onBack} /></Screen>;
+}
 
 /** The one Settings row on the Me list. */
 function SettingsRow({ lang, onOpen }: { lang: GuildState["lang"]; onOpen: () => void }) {
@@ -113,7 +126,7 @@ function NotificationsPage({ guild, onSignIn, onBack }: { guild: GuildState; onS
   </Pressable>} />;
 }
 
-/** Settings on its own page: language, help, privacy, report, rate, share, ad choices, Delete my data. Android Back returns to Me. */
+/** Settings on its own page, in three groups: General (language, notifications), Help & feedback, Privacy & data. Android Back returns to Me. */
 function SettingsPage({ guild, onOpen, onBack }: { guild: GuildState; onOpen: (info: Info) => void; onBack: () => void }) {
   useBack(true, onBack);
   return <>
@@ -133,15 +146,21 @@ function Settings({ guild, onOpen }: { guild: GuildState; onOpen: (info: Info) =
   const row = (label: string, onPress: () => void, external = false) => <Pressable key={label} onPress={onPress} accessibilityRole={external ? "link" : "button"} accessibilityLabel={label} style={[common.textButton, linkRow, settingRow]}>
     <Text style={common.textButtonLabel}>{label}</Text>{external ? <Glyph name="external" /> : <Glyph name="next" />}
   </Pressable>;
+  // 7 Dec 2026 (owner): settings in three groups with a heading each, instead of one list.
+  const section = (key: "settingsGeneral" | "settingsHelp" | "settingsPrivacy") => <Text style={[common.label, { marginTop: 26 }]} accessibilityRole="header">{t(lang, key).toUpperCase()}</Text>;
   return <>
-    <Text style={common.label}>{t(lang, "settings").toUpperCase()}</Text>
-    <Text style={common.muted} accessibilityRole="header">{t(lang, "language")}</Text>
+    <Text style={common.title}>{t(lang, "settings")}</Text>
+    {section("settingsGeneral")}
+    <Text style={[common.muted, { marginTop: 8 }]}>{t(lang, "language")}</Text>
     <Language lang={lang} setLang={guild.setLang} />
+    {row(t(lang, "notifications"), () => onOpen("notifications"))}
+    {section("settingsHelp")}
     {row(t(lang, "helpFaq"), () => onOpen("help"))}
-    {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
     {row(t(lang, "reportProblem"), () => onOpen("feedback"))}
     {row(t(lang, "rateApp"), () => void openRating(), true)}
     {row(t(lang, "shareApp"), () => void shareApp(lang))}
+    {section("settingsPrivacy")}
+    {row(t(lang, "privacyPolicy"), () => onOpen("privacy"))}
     {adChoices ? row(t(lang, "adPrivacy"), () => void showAdPrivacyOptions()) : null}
     <DeleteMyData guild={guild} />
   </>;

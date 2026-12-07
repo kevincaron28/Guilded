@@ -4,7 +4,7 @@ import {
   type LiveInfo, type StreamIo, type StreamProvider
 } from "../src/services/stream-alerts.js";
 
-type Row = Record<string, unknown> & { id: string };
+type Row = Record<string, unknown>;
 
 // A small in-memory stand-in for the two Prisma tables the feature uses.
 function fakeDb() {
@@ -21,13 +21,13 @@ function fakeDb() {
       findUnique: vi.fn(async ({ where }: { where: { discordId_platform_login: Record<string, unknown> } }) => accounts.find((r) => matches(r, where.discordId_platform_login)) ?? null),
       count: vi.fn(async ({ where }: { where: Record<string, unknown> }) => accounts.filter((r) => matches(r, where)).length),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => { const row = { id: `a${next++}`, liveId: null, liveSince: null, messageId: null, lastLiveAt: null, ...data }; accounts.push(row); return row; }),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => { const row = accounts.find((r) => r.id === where.id)!; Object.assign(row, data); return row; }),
-      delete: vi.fn(async ({ where }: { where: { id: string } }) => { accounts.splice(accounts.findIndex((r) => r.id === where.id), 1); }),
+      update: vi.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => { const row = accounts.find((r) => r["id"] === where.id)!; Object.assign(row, data); return row; }),
+      delete: vi.fn(async ({ where }: { where: { id: string } }) => { accounts.splice(accounts.findIndex((r) => r["id"] === where.id), 1); }),
       deleteMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => { const before = accounts.length; for (let i = accounts.length - 1; i >= 0; i--) if (matches(accounts[i]!, where)) accounts.splice(i, 1); return { count: before - accounts.length }; })
     },
     streamAnnounceConfig: {
       findMany: vi.fn(async () => configs.map((r) => ({ ...r }))),
-      update: vi.fn(async ({ where, data }: { where: { discordId: string }; data: Record<string, unknown> }) => { const row = configs.find((r) => r.discordId === where.discordId)!; Object.assign(row, data); return row; })
+      update: vi.fn(async ({ where, data }: { where: { discordId: string }; data: Record<string, unknown> }) => { const row = configs.find((r) => r["discordId"] === where.discordId)!; Object.assign(row, data); return row; })
     }
   };
   return { db: db as never, accounts, configs };
@@ -145,7 +145,7 @@ describe("addStream", () => {
     await addStream(db, { ...base, input: "alice" });
     await addStream(db, { ...base, discordId: "g2", input: "alice" });
     expect(await removeMemberStreams(db, "g1", "u1")).toBe(1);
-    expect(accounts.map((a) => a.discordId)).toEqual(["g2"]);
+    expect(accounts.map((a) => a["discordId"])).toEqual(["g2"]);
   });
 });
 

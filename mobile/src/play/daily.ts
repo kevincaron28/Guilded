@@ -16,6 +16,8 @@ export interface DailyView {
   streak: { current: number; best: number };
   board: DailyBoardRow[];
   week: DailyWeekRow[];
+  /** Engine 3: today's best guildmates' runs, replayed as ghosts (empty from an older bot). */
+  ghosts: { name: string; hero: string; log: string }[];
 }
 
 const rec = (v: unknown): Record<string, unknown> | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -44,7 +46,11 @@ export function parseDaily(body: unknown): DailyView | null {
     } : null,
     streak: { current: n(streak?.current), best: n(streak?.best) },
     board: list(row.board).slice(0, 50).map((r) => ({ name: s(r.name) ?? "?", score: n(r.score), won: b(r.won), hero: s(r.hero), me: b(r.me), seconds: n(r.seconds), kills: n(r.kills) })),
-    week: list(row.week).slice(0, 50).map((r) => ({ name: s(r.name) ?? "?", total: n(r.total), runs: n(r.runs), me: b(r.me) }))
+    week: list(row.week).slice(0, 50).map((r) => ({ name: s(r.name) ?? "?", total: n(r.total), runs: n(r.runs), me: b(r.me) })),
+    ghosts: list(row.ghosts).slice(0, 3).flatMap((r) => {
+      const log = s(r.log), hero = s(r.hero);
+      return log && hero && log.length <= 64 * 1024 && decodeLog(log)?.hero === hero ? [{ name: (s(r.name) ?? "?").slice(0, 40), hero, log }] : [];
+    })
   };
 }
 

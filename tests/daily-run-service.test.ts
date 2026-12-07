@@ -108,6 +108,16 @@ describe("Daily Dungeon Run service", () => {
     expect((await submitDailyRun(db as never, "u1", body(half), () => true, NOW)).status).toBe("conflict");
   });
 
+  it("sends today's best guildmates' runs as ghosts, never my own", async () => {
+    const db = fakeDb();
+    const done = playUntil(DAY, "rogue", 50 * 30);
+    await submitDailyRun(db as never, "u1", { guild: GUILD, day: DAY, engineVersion: ENGINE_VERSION, hero: "rogue", log: done, final: true }, () => true, NOW);
+    const mine = await dailyRunFor(db as never, "u1", GUILD, () => true, NOW);
+    expect(mine.ghosts).toEqual([]);
+    const other = await dailyRunFor(db as never, "u2", GUILD, () => true, NOW);
+    expect(other.ghosts).toEqual([{ name: "Lebowski", hero: "rogue", log: done, score: db.rows[0]!.score }]);
+  });
+
   it("scores a run given up with final, without the bonus for being alive", async () => {
     const db = fakeDb();
     const half = playUntil(DAY, "warrior", 45 * 30);

@@ -43,7 +43,8 @@ function kiter(run: RunState): number {
     fx += (dx / d) * weight * (reach / d); fy += (dy / d) * weight * (reach / d);
     if (d < 90 * SUB) close = true;
   };
-  const reach = run.hero === "warrior" ? 140 : 220; // the warrior stays within Cleave's reach
+  // close-range heroes (Cleave, the Lantern, the Frost Orbit) stay within their weapon's reach
+  const reach = ["cleave", "lantern", "frost_orbit"].includes(run.weapons[0]!.id) ? 140 : 220;
   for (const m of run.monsters) push(m.x, m.y, m.boss ? 6 : m.elite ? 3 : 1, (m.boss ? 320 : reach) * SUB);
   for (const h of run.hazards) push(h.x, h.y, h.slow ? 2 : 3, h.r + 120 * SUB);
   const cx = ARENA / 2 - run.x, cy = ARENA / 2 - run.y, cd = Math.sqrt(cx * cx + cy * cy) + 1;

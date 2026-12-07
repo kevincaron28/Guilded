@@ -223,6 +223,51 @@ experience bar eases, has a bright tip and shimmers when the next card is close.
 (and the members have it), deploy the bot at the start of a Dungeon day (10:00 UTC), after the usual backup. Until then the new app
 sees engine 2 on the bot and offers practice; after it, the 0.10.0 app shows "Update the app to play today's run".
 
+## 5d. WoW feel, all original (owner decision, 6 December 2026)
+
+Kevin: "there is no recognisable thing from wow forever". He chose "WoW feel, all original (safe)": the game
+borrows the habits of an MMO, never Blizzard's names, art, music or logos. Real dungeon, boss, zone or race names
+and Horde/Alliance need his yes first. Everything ships with engine 3 (unreleased, PR #1492).
+
+**Nine classes with roles.** `HEROES` in the engine. `sig` is extra % damage with the class's own starting
+weapon, `regen` is Health per minute.
+
+| Class | Role | Health | Speed | Starts with | Armour | Haste | Crit | Regen | Sig |
+|---|---|---|---|---|---|---|---|---|---|
+| Warrior | tank | 140 | 100 | cleave | 2 | 0 | 0 | 0 | 0 |
+| Paladin | tank | 140 | 96 | lantern | 1 | 0 | 0 | 6 | 400 |
+| Hunter | damage | 130 | 110 | bone spear + caltrops | 1 | 35 | 5 | 0 | 150 |
+| Rogue | damage | 115 | 115 | knives | 0 | 0 | 10 | 0 | 0 |
+| Priest | healer | 110 | 102 | frost orbit | 0 | 5 | 0 | 12 | 300 |
+| Shaman | healer | 115 | 102 | chain spark | 1 | 0 | 0 | 6 | 120 |
+| Mage | damage | 100 | 105 | ember bolt | 0 | 10 | 0 | 0 | 0 |
+| Warlock | damage | 135 | 100 | caltrops | 0 | 20 | 0 | 10 | 360 |
+| Druid | healer | 120 | 108 | frost orbit | 1 | 0 | 0 | 8 | 260 |
+
+Sim, 300 days, every class (`npm run daily-run:sim -- --days 300 --pace`), average score by player model:
+greedy 6,173 (hunter) to 7,452 (mage), kiter 5,025 (mage) to 6,394 (priest). No class is more than ~20% from
+another for a skilled player. Pacing held: greedy 10.3 card screens a run, median gap 20.4 s, first card at
+21.8 s. Replay of a full log: median 32.5 ms, worst 119 ms; largest log 9.9 KB.
+
+**Play as your character.** The Play tab reads the member's linked characters (`/api/v1/me/characters`), maps
+the class name in English, French, German or Spanish (`mobile/src/play/heroes.ts`) and offers them as "Play as"
+chips, main first. Otherwise a 3x3 class grid with portraits, class colors and role marks.
+
+**MMO screen.** Player unit frame (class ring, portrait, level, Health numbers), target frame (nearest elite in
+gold, the boss in red with a skull), action bar with the weapons' cooldowns and an orange glow when awakened,
+loot quality colors on cards (green new, blue upgrade, purple rare, orange awakening), score shown as gold
+("75g 30s", 1 point = 1 silver), an easing XP bar.
+
+**Dungeon habits.** Raid-warning banners when an elite arrives ("Mire Hag approaches!", horn), at enrage and when
+the boss comes; original boss yells in red italics at arrival, half Health, enrage and death
+(`mobile/src/play/hud.ts`, English and French); loot beams on elite and boss kills.
+
+**Guildmates' ghosts.** The daily answer carries `ghosts`: up to 3 of today's best finished runs of the same
+engine version, not the member's own (name, class, log, score). The phone replays each log alongside the
+player's run (`mobile/src/play/ghosts.ts`, catches up at most 8 steps a frame), drawn translucent with a class
+halo and shown as party frames. Logs are deterministic, so a ghost moves exactly as the real run did. Added to
+`docs/PRIVACY.md`.
+
 ## 6. The bot's role
 
 Same routes as version 1, under the phone app's companion sign-in, with the guild chosen by `?guild=`:

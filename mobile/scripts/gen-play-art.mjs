@@ -136,6 +136,149 @@ ${eye(45.5, 32, 1.6, "#ffe08a")}${eye(54.5, 32, 1.6, "#ffe08a")}
   return [d1 + d2, body];
 }
 
+function paladin(f) {
+  const [d1, plate] = lin([[0, "#fbf3dc"], [0.45, "#d9c58f"], [1, "#8a7340"]]);
+  const [d2, tabard] = lin([[0, "#f2f4ff"], [1, "#9aa6d8"]]);
+  const [d3, sun] = rad([[0, "#fff8cf"], [0.6, "#ffcf4a"], [1, "#d08a1a"]], 0.45, 0.4, 0.7);
+  const b = bob(f);
+  const arm = step(f) * 3;
+  const body = `${legs(f, "#8a7340", "#4a3820")}
+<g transform="translate(0 ${b})">
+<circle cx="29" cy="53" r="14" fill="#2c3a7a" ${ol()}/><circle cx="29" cy="53" r="8" fill="${sun}" ${ol(1.4)}/>
+<path d="M29 41 v4 M29 61 v4 M17 53 h4 M37 53 h4" stroke="#ffd96a" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M35 44 Q50 35 65 44 L67 70 Q50 77 33 70 Z" fill="${plate}" ${ol()}/>
+<path d="M42 48 L58 48 L56 73 Q50 76 44 73 Z" fill="${tabard}" ${ol(2)}/>
+<circle cx="50" cy="58" r="4.2" fill="${sun}" ${ol(1.2)}/>
+<path d="M33 46 Q27 42 30 36 Q38 36 40 43 Z M67 46 Q73 42 70 36 Q62 36 60 43 Z" fill="${plate}" ${ol(2)}/>
+<g transform="rotate(${-22 + arm * 4} 66 54)">
+<path d="M64 54 l10 -2" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M64 54 l10 -2" stroke="#d9c58f" stroke-width="5" stroke-linecap="round"/>
+<path d="M74 52 L88 34" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/><path d="M74 52 L88 34" stroke="#8a5a32" stroke-width="3" stroke-linecap="round"/>
+<rect x="80" y="22" width="16" height="12" rx="2.5" transform="rotate(38 88 28)" fill="${plate}" ${ol(2.2)}/>
+</g>
+<path d="M36 32 Q50 12 64 32 L64 42 Q50 47 36 42 Z" fill="${plate}" ${ol()}/>
+<path d="M39 34 h22 v4 h-22 z" fill="${INK}"/>
+<path d="M50 14 L52 6 L50 2 L48 6 Z" fill="#ffd96a" ${ol(1.4)}/>
+<path d="M40 24 Q45 18 52 17" stroke="#fff" stroke-width="2.4" opacity="0.75" fill="none" stroke-linecap="round"/>
+</g>`;
+  return [d1 + d2 + d3, body];
+}
+
+function hunter(f) {
+  const [d1, leather] = lin([[0, "#9a7a4a"], [1, "#4c3418"]]);
+  const [d2, cloak] = lin([[0, "#6f8a3c"], [1, "#2e3e18"]]);
+  const b = bob(f);
+  const k = step(f) * 2;
+  const body = `${legs(f, "#3e3020", "#2a1e12", 50, 75, 8)}
+<g transform="translate(0 ${b})">
+<path d="M33 42 Q50 34 67 42 L${72 - k} 72 Q50 66 ${28 - k} 72 Z" fill="${cloak}" ${ol()}/>
+<path d="M30 30 L24 62" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M30 30 L24 62" stroke="#7a4a22" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M27 30 l-3 -8 M31 30 l1 -9 M29 30 l-1 -9" stroke="#d6d0c0" stroke-width="2" stroke-linecap="round"/>
+<path d="M39 46 Q50 40 61 46 L60 70 Q50 74 40 70 Z" fill="${leather}" ${ol()}/>
+<path d="M40 58 L60 54" stroke="#2a1a10" stroke-width="3.2"/><circle cx="51" cy="56" r="2.2" fill="#c9a24c"/>
+<path d="M58 30 Q86 50 58 74" stroke="${INK}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M58 30 Q86 50 58 74" stroke="#8a5a2a" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+<path d="M58 30 L58 74" stroke="#e8e0cc" stroke-width="1.2"/>
+<path d="M60 52 l12 -1" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M60 52 l12 -1" stroke="#9a7a4a" stroke-width="4" stroke-linecap="round"/>
+<circle cx="50" cy="34" r="11" fill="#e8b88f" ${ol()}/>
+${eye(46, 33, 2)}${eye(54.5, 33, 2)}
+<path d="M42 40 Q50 45 58 40" stroke="#6a3a1a" stroke-width="2" fill="none" stroke-linecap="round"/>
+<path d="M36 30 Q38 16 52 16 Q66 18 66 28 Q58 24 50 25 Q42 24 36 30 Z" fill="${cloak}" ${ol()}/>
+<path d="M62 20 Q74 8 80 14 Q72 16 66 24" fill="#c94a2a" ${ol(1.6)}/>
+</g>`;
+  return [d1 + d2, body];
+}
+
+function priest(f) {
+  const [d1, robe] = lin([[0, "#ffffff"], [0.6, "#dfe0ea"], [1, "#9a9cb4"]]);
+  const [d2, halo] = rad([[0, "#fffbe0", 0], [0.65, "#fff2a8", 0.9], [1, "#ffd54a", 0]]);
+  const [d3, gem] = rad([[0, "#ffffff"], [0.5, "#bfe6ff"], [1, "#5aa8e8"]]);
+  const b = bob(f);
+  const sway = step(f) * 2.5;
+  const body = `${legs(f, "#9a9cb4", "#5a4a3a", 50, 76, 7)}
+<g transform="translate(0 ${b})">
+<path d="M70 22 L66 82" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/><path d="M70 22 L66 82" stroke="#e8d8a8" stroke-width="3" stroke-linecap="round"/>
+<path d="M70 12 L77 22 L70 30 L63 22 Z" fill="${gem}" ${ol(1.6)}/><circle cx="70" cy="21" r="12" fill="#bfe6ff" opacity="0.25"/>
+<path d="M34 44 Q50 36 66 44 L${70 + sway} 78 Q50 84 ${30 + sway} 78 Z" fill="${robe}" ${ol()}/>
+<path d="M50 42 L50 80" stroke="#d6a84e" stroke-width="3"/><path d="M45 50 h10" stroke="#d6a84e" stroke-width="3"/>
+<path d="M${32 + sway} 76 Q50 81 ${68 + sway} 76" stroke="#d6a84e" stroke-width="2.4" fill="none"/>
+<path d="M62 50 Q69 55 67 62" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M62 50 Q69 55 67 62" stroke="#e8e8f2" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+<circle cx="67" cy="62" r="3.4" fill="#f1c9a3" ${ol(1.6)}/>
+<ellipse cx="50" cy="16" rx="17" ry="5" fill="none" stroke="${halo}" stroke-width="5"/>
+<path d="M36 40 Q35 18 50 17 Q65 18 64 40 Q57 46 50 46 Q43 46 36 40 Z" fill="${robe}" ${ol()}/>
+<circle cx="50" cy="35" r="9.5" fill="#f1c9a3" ${ol(1.8)}/>
+${eye(46.5, 34, 1.9)}${eye(54, 34, 1.9)}
+<path d="M47 40 Q50 42 53 40" stroke="#a05a3a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</g>`;
+  return [d1 + d2 + d3, body];
+}
+
+function shaman(f) {
+  const [d1, tunic] = lin([[0, "#2f7fc0"], [1, "#163e6a"]]);
+  const [d2, fur] = lin([[0, "#e8dcc0"], [1, "#9a8a68"]]);
+  const b = bob(f);
+  const k = step(f) * 2.5;
+  const body = `${legs(f, "#4a3a2a", "#2a2016", 50, 75, 8)}
+<g transform="translate(0 ${b})">
+<path d="M73 18 L68 82" stroke="${INK}" stroke-width="6.5" stroke-linecap="round"/><path d="M73 18 L68 82" stroke="#6a4a2a" stroke-width="3.8" stroke-linecap="round"/>
+<rect x="64" y="10" width="17" height="14" rx="3" fill="#8a5a32" ${ol(2)}/><circle cx="69" cy="16" r="1.8" fill="#ffe08a"/><circle cx="76" cy="16" r="1.8" fill="#ffe08a"/>
+<path d="M66 21 h13" stroke="${INK}" stroke-width="1.6"/>
+<path d="M82 8 L76 16 L82 16 L77 24" stroke="#9ad0ff" stroke-width="2.6" fill="none" stroke-linejoin="round"/>
+<path d="M35 44 Q50 36 65 44 L${68 - k} 74 Q50 80 ${32 - k} 74 Z" fill="${tunic}" ${ol()}/>
+<path d="M40 60 L60 60" stroke="#e8c06a" stroke-width="3"/><path d="M45 60 l5 6 5 -6" fill="none" stroke="#e8c06a" stroke-width="2"/>
+<path d="M30 46 Q32 36 42 40 Q40 48 34 50 Z M70 46 Q68 36 58 40 Q60 48 66 50 Z" fill="${fur}" ${ol(2)}/>
+<path d="M62 52 Q69 56 68 62" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M62 52 Q69 56 68 62" stroke="#2f7fc0" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+<circle cx="50" cy="32" r="11.5" fill="#c99a78" ${ol()}/>
+${eye(46, 31, 2)}${eye(54.5, 31, 2)}
+<path d="M39 36 Q50 54 61 36 Q58 46 50 48 Q42 46 39 36 Z" fill="#6a4a30" ${ol(1.6)}/>
+<path d="M44 46 v8 M56 46 v8" stroke="#6a4a30" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="55" r="1.8" fill="#e8c06a"/><circle cx="56" cy="55" r="1.8" fill="#e8c06a"/>
+<path d="M38 26 Q50 14 62 26 Q56 22 50 22 Q44 22 38 26 Z" fill="#6a4a30" ${ol(1.6)}/>
+<path d="M40 24 l-4 -10 M60 24 l4 -10" stroke="#e8dcc0" stroke-width="3" stroke-linecap="round"/>
+</g>`;
+  return [d1 + d2, body];
+}
+
+function warlock(f) {
+  const [d1, robe] = lin([[0, "#5a3a8a"], [1, "#1e1030"]]);
+  const [d2, fire] = rad([[0, "#f0ffe0"], [0.35, "#b0ff5a"], [0.8, "#6a2ab0"], [1, "#6a2ab0", 0]]);
+  const b = bob(f);
+  const sway = step(f) * 2.5;
+  const body = `${legs(f, "#2a1840", "#1a1010", 50, 76, 7)}
+<g transform="translate(0 ${b})">
+<path d="M34 44 Q50 36 66 44 L${70 + sway} 78 Q50 84 ${30 + sway} 78 Z" fill="${robe}" ${ol()}/>
+<path d="M40 50 L60 50 L58 78 Q50 80 42 78 Z" fill="#2a1840" opacity="0.8"/>
+<path d="M38 60 h24" stroke="#7a5a9a" stroke-width="3"/><circle cx="50" cy="60" r="3.2" fill="#e8e0d0" ${ol(1.2)}/><path d="M48 59.5 h1 M51 59.5 h1" stroke="${INK}" stroke-width="1"/>
+<path d="M62 50 Q70 52 71 60" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M62 50 Q70 52 71 60" stroke="#5a3a8a" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+<circle cx="73" cy="58" r="11" fill="${fire}"/><circle cx="73" cy="58" r="4" fill="#efffd8"/>
+<path d="M30 46 Q26 38 32 34 L38 42 Z M70 46 Q74 38 68 34 L62 42 Z" fill="#3a2458" ${ol(1.8)}/>
+<path d="M34 38 Q33 14 50 12 Q67 14 66 38 Q59 46 50 46 Q41 46 34 38 Z" fill="${robe}" ${ol()}/>
+<path d="M38 18 Q30 8 34 2 Q38 10 44 14 Z M62 18 Q70 8 66 2 Q62 10 56 14 Z" fill="#d8ccb8" ${ol(1.6)}/>
+<path d="M40 34 Q50 24 60 34 Q57 42 50 42 Q43 42 40 34 Z" fill="#0c0810"/>
+${eye(45.5, 34, 1.6, "#b0ff5a")}${eye(54.5, 34, 1.6, "#b0ff5a")}
+</g>`;
+  return [d1 + d2, body];
+}
+
+function druid(f) {
+  const [d1, robe] = lin([[0, "#7a5a32"], [1, "#3a2a14"]]);
+  const [d2, leaf] = lin([[0, "#8ad05a"], [1, "#3a7a2a"]]);
+  const b = bob(f);
+  const sway = step(f) * 2.5;
+  const body = `${legs(f, "#4a3a20", "#2a2014", 50, 76, 7)}
+<g transform="translate(0 ${b})">
+<path d="M71 20 Q66 50 67 82" stroke="${INK}" stroke-width="6.5" fill="none" stroke-linecap="round"/><path d="M71 20 Q66 50 67 82" stroke="#7a5230" stroke-width="3.8" fill="none" stroke-linecap="round"/>
+<path d="M71 20 Q64 12 70 6 Q76 12 71 20 Z M71 20 Q80 14 84 20 Q76 24 71 20 Z" fill="${leaf}" ${ol(1.4)}/>
+<path d="M34 44 Q50 36 66 44 L${70 + sway} 78 Q50 84 ${30 + sway} 78 Z" fill="${robe}" ${ol()}/>
+<path d="M36 46 Q50 54 64 46 L62 54 Q50 62 38 54 Z" fill="${leaf}" ${ol(1.8)}/>
+<path d="M50 56 L50 80" stroke="#c9a24c" stroke-width="2.4"/>
+<path d="M62 52 Q69 56 68 62" stroke="${INK}" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M62 52 Q69 56 68 62" stroke="#7a5a32" stroke-width="4.4" fill="none" stroke-linecap="round"/>
+<circle cx="50" cy="33" r="11" fill="#e0b48a" ${ol()}/>
+${eye(46, 32, 2)}${eye(54.5, 32, 2)}
+<path d="M40 30 Q50 20 60 30 Q56 26 50 26 Q44 26 40 30 Z" fill="#8a5a2a" ${ol(1.6)}/>
+<path d="M40 26 L32 14 M34 18 L28 16 M36 20 L32 22 M60 26 L68 14 M66 18 L72 16 M64 20 L68 22" stroke="${INK}" stroke-width="4.6" stroke-linecap="round"/>
+<path d="M40 26 L32 14 M34 18 L28 16 M36 20 L32 22 M60 26 L68 14 M66 18 L72 16 M64 20 L68 22" stroke="#d8c8a0" stroke-width="2.4" stroke-linecap="round"/>
+</g>`;
+  return [d1 + d2, body];
+}
+
 // ---------- monsters (2 frames, facing right) ----------
 
 function crypt_rat(f) {
@@ -578,7 +721,7 @@ const ICONS = {
 
 // ---------- build ----------
 
-const HEROES = { warrior, mage, rogue };
+const HEROES = { warrior, paladin, hunter, rogue, priest, shaman, mage, warlock, druid };
 const MONSTERS = { crypt_rat, cinder_imp, bog_lurker, bone_archer, grave_hound, ash_cultist, rust_golem, storm_harpy, barrow_knight, ogre_brute, mire_hag, spiderling, bat };
 const RADIUS = { crypt_rat: 10, cinder_imp: 10, bog_lurker: 14, bone_archer: 11, grave_hound: 12, ash_cultist: 12, rust_golem: 20, storm_harpy: 12, barrow_knight: 15, ogre_brute: 28, mire_hag: 24, spiderling: 8, bat: 8 };
 const BOSSES = { ember_abbot: [ember_abbot, 40], mother_ysolde: [mother_ysolde, 40], drowned_warden: [drowned_warden, 42], old_grimjaw: [old_grimjaw, 44], countess_vael: [countess_vael, 38] };
@@ -637,7 +780,7 @@ for (const a of ARENA_IDS) {
 }
 for (const [id, fn] of Object.entries(ICONS)) { const [d, b] = fn(); await sharp(Buffer.from(svg(160, 160, d, b))).png().toFile(join(OUT, "icons", `${id}.png`)); }
 // portraits: the idle frame on a dark round plate (hero picker, boss card)
-for (const [id, fn] of [...Object.entries(HEROES), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn])]) {
+for (const [id, fn] of [...Object.entries(HEROES), ...Object.entries(BOSSES).map(([id, [fn]]) => [id, fn]), ["ogre_brute", ogre_brute], ["mire_hag", mire_hag]]) {
   const [d, b] = fn(0);
   const [d2, plate] = rad([[0, "#3a3020"], [0.7, "#17130c"], [1, "#0b0a08"]], 0.5, 0.45, 0.6);
   await sharp(Buffer.from(svg(256, 256, d + d2, `<circle cx="50" cy="50" r="48" fill="${plate}" stroke="#d5ad57" stroke-width="2.4"/><g transform="translate(8 6) scale(0.84)">${b}</g>`))).png().toFile(join(OUT, "portraits", `${id}.png`));

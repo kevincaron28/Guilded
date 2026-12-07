@@ -47,6 +47,8 @@ export class Fx {
   glow = 0;
   /** The experience bar as drawn: eases toward the real value, so a shard fills it smoothly. */
   xpShown = 0;
+  /** Loot beams where an elite or the boss fell (world units, real time ms): purple for epic, orange for legendary. */
+  beams: { x: number; y: number; at: number; color: Rgba }[] = [];
   /** Real time the boss banner was raised (0: none). */
   bossAt = 0;
   camX: number; camY: number;
@@ -85,6 +87,7 @@ export class Fx {
             this.burst(e.x / SUB, e.y / SUB, e.boss ? 60 : 26, { sprite: "fx:star", color: [1, 0.85, 0.4, 1], speed: [120, e.boss ? 520 : 320], life: [0.4, 0.9], size: [8, 16], additive: true, drag: 1.6, spin: 6 });
             this.trauma = Math.min(1, this.trauma + (e.boss ? 0.9 : 0.45));
             cue(e.boss ? "bossdown" : "elite");
+            this.beams.push({ x: e.x / SUB, y: e.y / SUB, at: now, color: e.boss ? [1, 0.5, 0, 1] : [0.64, 0.21, 0.93, 1] });
           }
           break;
         }

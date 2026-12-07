@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
 
-import { ENGINE_VERSION, dailySeed, decodeLog, replay, STICK_DIRECTIONS } from "./engine";
+import { ENGINE_VERSION, HEROES, choose, createRun, dailySeed, decodeLog, encodeLog, replay, step, STICK_DIRECTIONS } from "./engine";
+import { ghostsFor } from "./ghosts";
+import { heroOfClass, playableCharacters } from "./heroes";
+import { asGold, cooldownLeft, targetOf, yell } from "./hud";
 import { doorState, parseDaily } from "./daily";
 import { cardChanges, heldOf, raised } from "./cards";
 import { snapshot, eventsOf } from "./events";
@@ -134,5 +137,52 @@ describe("level-up cards (engine 3)", () => {
   it("lists what an elite's chest raised", () => {
     const before = heldOf({ weapons: [{ id: "cleave", level: 2 }], passives: [{ id: "iron_skin", level: 1 }] });
     expect(raised(before, { weapons: [{ id: "cleave", level: 3 }], passives: [{ id: "iron_skin", level: 2 }] })).toEqual([{ id: "cleave", level: 3 }, { id: "iron_skin", level: 2 }]);
+  });
+});
+
+describe("guildmates' ghosts and classes (engine 3)", () => {
+  it("replays a guildmate's log step by step to the same run the bot scores", () => {
+    const seed = dailySeed("2026-12-08");
+    const run = createRun(seed, "hunter");
+    while (run.phase !== "done" && run.tick < 90 * 30) { if (run.phase === "levelup") choose(run, run.level % run.offers.length); else step(run, 1 + ((run.tick >> 5) & 15)); }
+    const log = encodeLog(run.log);
+    const [ghost] = ghostsFor(seed, [{ name: "Holyroller", hero: "hunter", log }]);
+    for (let tick = 0; tick <= run.tick + 30; tick += 7) ghost!.catchUp(tick);
+    expect(ghost!.run.tick).toBe(run.tick);
+    expect(ghost!.run.hp).toBe(replay(seed, decodeLog(log)!)!.hp);
+    expect(ghostsFor(seed, [{ name: "x", hero: "mage", log: "nonsense" }])).toEqual([]);
+  });
+
+  it("plays a member's own character as its class, in four languages", () => {
+    expect(heroOfClass("Démoniste")).toBe("warlock");
+    expect(heroOfClass("Paladin")).toBe("paladin");
+    expect(heroOfClass("Jäger")).toBe("hunter");
+    expect(heroOfClass("Death Knight")).toBeNull();
+    const list = playableCharacters([
+      { id: "1", name: "Alt", level: 20, className: "Mage", isMain: false },
+      { id: "2", name: "Lebowski", level: 60, className: "Warrior", isMain: true },
+      { id: "3", name: "Odd", level: 60, className: "Monk", isMain: false }
+    ]);
+    expect(list.map((c) => [c.name, c.hero])).toEqual([["Lebowski", "warrior"], ["Alt", "mage"]]);
+    expect(HEROES).toHaveLength(9);
+    expect(new Set(HEROES.map((h) => h.color)).size).toBe(9);
+  });
+
+  it("reads the bot's ghosts defensively", () => {
+    const seed = dailySeed("2026-12-06");
+    const run = createRun(seed, "mage");
+    for (let i = 0; i < 30; i++) step(run, 1);
+    const good = { name: "Ghosty", hero: "mage", log: encodeLog(run.log) };
+    const view = parseDaily({ day: "2026-12-06", seed, engineVersion: ENGINE_VERSION, ghosts: [good, { name: "Bad", hero: "rogue", log: good.log }, { hero: "mage" }] });
+    expect(view!.ghosts).toEqual([good]);
+    expect(parseDaily({ day: "2026-12-06", seed })!.ghosts).toEqual([]);
+  });
+
+  it("shows a boss frame, an elite frame, cooldowns and loot", () => {
+    const run = createRun(dailySeed("2026-12-06"), "warrior");
+    expect(targetOf(run, "en")).toBeNull();
+    expect(cooldownLeft(run, 0)).toBeGreaterThan(0);
+    expect(asGold(7530)).toBe("75g 30s");
+    expect(yell(run.boss, "arrive", "fr").length).toBeGreaterThan(5);
   });
 });

@@ -5,6 +5,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
+import { asGold } from "./hud";
 import { BOSSES, MONSTERS, WEAPONS, bestWeapon, secondsOf, type RunState } from "./engine";
 import type { DailyView } from "./daily";
 import type { Mode } from "./session";
@@ -48,6 +49,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
       <Animated.View entering={FadeInDown.delay(250)} style={styles.scoreBox}>
         <Text style={styles.scoreLabel}>{w(lang, "score")}</Text>
         <Text style={styles.score}>{shown.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
+        <Text style={styles.loot}>{w(lang, "loot", { gold: asGold(shown) })}</Text>
         {newBest ? <Animated.Text entering={ZoomIn.delay(1500).springify()} style={styles.newBest}>{w(lang, "newBest")}</Animated.Text> : null}
         {myRank > 0 ? <Animated.Text entering={FadeIn.delay(1500)} style={styles.rank}>{w(lang, "rank", { n: myRank })}</Animated.Text> : null}
       </Animated.View>
@@ -91,6 +93,7 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
 }
 
 const styles = StyleSheet.create({
+  loot: { color: "#ffd24a", fontSize: 13, fontWeight: "800", marginTop: 2, fontVariant: ["tabular-nums"] },
   root: { backgroundColor: "rgba(5,5,9,0.9)" },
   content: { paddingHorizontal: 22, alignItems: "stretch" },
   title: { fontSize: 46, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 18, letterSpacing: 1 },

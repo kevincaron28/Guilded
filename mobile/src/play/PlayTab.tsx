@@ -18,6 +18,8 @@ import { PORTRAITS } from "./art";
 import { TITLE_FONT } from "./font";
 import { loadGame } from "./skiaReady";
 import { clock, w } from "./words";
+import { ROLE_COLOR, ROLE_MARK, playableCharacters, type PlayAs } from "./heroes";
+import { parseMeCharacters } from "../me/meData";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.png"), ossuary: require("../../assets/play/floor-ossuary.png"), flooded: require("../../assets/play/floor-flooded.png") };
@@ -32,6 +34,9 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
   const [door, setDoor] = useState<DoorState | null>(null);
   const [loading, setLoading] = useState(true);
   const [hero, setHero] = useState<HeroId>("warrior");
+  // play as one of my own characters: their class is the hero, their name is on the unit frame
+  const [chars, setChars] = useState<PlayAs[]>([]);
+  const [playAs, setPlayAs] = useState<PlayAs | null>(null);
   const [game, setGame] = useState<{ init: SessionInit; key: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState(0);
@@ -44,6 +49,14 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     setLoading(true);
     setError(null);
     setBest(await readPracticeBest());
+    if (session && !preview) {
+      void new GuildedClient(session.apiOrigin, session.companionCredential).meCharacters().then((body) => {
+        const list = playableCharacters(parseMeCharacters(body));
+        setChars(list);
+        setPlayAs((current) => current ?? list[0] ?? null);
+        if (list[0]) setHero((current) => (current === "warrior" ? list[0]!.hero : current));
+      }).catch(() => setChars([]));
+    }
     if (!client || !guildId) {
       setView(null);
       setDoor({ kind: "practice", why: !session ? "signedOut" : preview ? "sample" : "personal" });
@@ -56,7 +69,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     setView(answer);
     const state = doorState(answer, local && local.guild === guildId && local.day ? { day: local.day, log: local.log, hero: local.hero } : null);
     setDoor(state);
-    if (state.kind === "resume" && HEROES.some((h) => h.id === state.hero)) setHero(state.hero as HeroId);
+    if (state.kind === "resume" && HEROES.some((h) => h.id === state.hero)) { setHero(state.hero as HeroId); setPlayAs((current) => (current && current.hero === state.hero ? current : null)); }
     setLoading(false);
   }, [client, guildId, session, preview]);
 
@@ -86,8 +99,8 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
   const startDaily = () => {
     if (!door) return;
     try {
-      if (door.kind === "start") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(today), day: today, hero } });
-      else if (door.kind === "resume") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(door.day), day: door.day, hero: door.hero as HeroId, log: door.log } });
+      if (door.kind === "start") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(today), day: today, hero, ghosts: view?.day === today ? view.ghosts : [] } });
+      else if (door.kind === "resume") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(door.day), day: door.day, hero: door.hero as HeroId, log: door.log, ghosts: view?.day === door.day ? view.ghosts : [] } });
     } catch { setError(w(lang, "couldNotResume")); }
   };
   const startPractice = () => setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } });
@@ -119,22 +132,44 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     </Animated.View>
 
     {loading ? <ActivityIndicator color={colors.gold} style={{ marginTop: 24 }} /> : <>
-      <Text style={common.label}>{w(lang, "chooseHero").toUpperCase()}</Text>
+      {chars.length ? <>
+        <Text style={common.label}>{w(lang, "playAs").toUpperCase()}</Text>
+        <View style={styles.chars}>
+          {chars.slice(0, 6).map((c) => {
+            const def = HEROES.find((h) => h.id === c.hero)!;
+            const on = playAs?.id === c.id;
+            const locked = door?.kind === "resume" && c.hero !== hero;
+            return <Pressable key={c.id} disabled={locked} onPress={() => { setPlayAs(c); setHero(c.hero); }} accessibilityRole="radio" accessibilityState={{ selected: on }}
+              style={({ pressed }) => [styles.char, on && styles.charOn, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
+              <Image source={PORTRAITS[c.hero]} style={styles.charImg} />
+              <View style={{ flexShrink: 1 }}>
+                <Text style={[styles.charName, { color: def.color }]} numberOfLines={1}>{c.name}</Text>
+                <Text style={styles.charSub} numberOfLines={1}>{c.level ? `${w(lang, "levelN", { n: c.level })} ` : ""}{def.name[lang]}</Text>
+              </View>
+            </Pressable>;
+          })}
+        </View>
+      </> : null}
+      <Text style={common.label}>{(chars.length ? w(lang, "orClass") : w(lang, "chooseHero")).toUpperCase()}</Text>
       <View style={styles.heroes}>
         {HEROES.map((h, i) => {
-          const on = hero === h.id;
-          const locked = door?.kind === "resume";
-          return <Animated.View key={h.id} entering={FadeInDown.delay(80 * i).springify().damping(16)} style={{ flex: 1 }}>
-            <Pressable onPress={() => !locked && setHero(h.id)} disabled={locked && !on} accessibilityRole="radio" accessibilityState={{ selected: on }}
-              style={({ pressed }) => [styles.hero, on && styles.heroOn, locked && !on && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
+          const on = hero === h.id && !playAs;
+          const locked = door?.kind === "resume" && h.id !== hero;
+          return <Animated.View key={h.id} entering={FadeInDown.delay(40 * i).springify().damping(16)} style={styles.heroCell}>
+            <Pressable onPress={() => { if (locked) return; setHero(h.id); setPlayAs(null); }} disabled={locked} accessibilityRole="radio" accessibilityState={{ selected: on }}
+              style={({ pressed }) => [styles.hero, on && styles.heroOn, hero === h.id && playAs ? { borderColor: h.color } : null, locked && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
               <Image source={PORTRAITS[h.id]} style={styles.heroImg} />
-              <Text style={[styles.heroName, on && { color: colors.gold }]}>{h.name[lang]}</Text>
-              <Text style={styles.heroGift} numberOfLines={3}>{h.gift[lang]}</Text>
-              <Text style={styles.heroHp}>♥ {h.hp}</Text>
+              <Text style={[styles.heroName, { color: h.color }]} numberOfLines={1}>{h.name[lang]}</Text>
+              <Text style={[styles.heroRole, { color: ROLE_COLOR[h.role] }]}>{ROLE_MARK[h.role]} {w(lang, h.role)}</Text>
             </Pressable>
           </Animated.View>;
         })}
       </View>
+      {(() => { const h = HEROES.find((x) => x.id === hero)!; return <View style={styles.gift}>
+        <Text style={[styles.giftName, { color: h.color }]}>{playAs ? `${playAs.name} · ` : ""}{h.name[lang]}</Text>
+        <Text style={styles.giftText}>{h.gift[lang]}</Text>
+        <Text style={styles.heroHp}>♥ {h.hp}</Text>
+      </View>; })()}
 
       {door?.kind === "done" ? <Card style={{ marginTop: 16 }}>
         <Text style={common.heroTitle}>{w(lang, "doneToday")}</Text>
@@ -178,7 +213,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
 
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={guildId} submit={game.init.mode === "daily" ? submit : null}
-        practiceBest={best} onExit={() => exitGame()} onPracticeAgain={() => { setGame(null); setTimeout(startPractice, 50); }} onScore={(score) => { if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); } }} /> : null}
+        practiceBest={best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()} onPracticeAgain={() => { setGame(null); setTimeout(startPractice, 50); }} onScore={(score) => { if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); } }} /> : null}
     </Modal>
   </Screen>;
 }
@@ -197,13 +232,23 @@ const styles = StyleSheet.create({
   flame: { fontSize: 16 },
   streakText: { color: "#ffcf8a", fontWeight: "800" },
   streakBest: { color: colors.muted, fontSize: 12 },
-  heroes: { flexDirection: "row", gap: 8, marginTop: 8 },
-  hero: { alignItems: "center", borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, padding: 8, minHeight: 190 },
+  heroes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  heroCell: { width: "31.5%" },
+  hero: { alignItems: "center", borderRadius: 14, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, paddingVertical: 8, paddingHorizontal: 4 },
   heroOn: { borderColor: colors.gold, backgroundColor: "#211c10" },
-  heroImg: { width: 76, height: 76 },
-  heroName: { color: colors.text, fontWeight: "800", fontSize: 15, marginTop: 4, fontFamily: TITLE_FONT },
-  heroGift: { color: colors.muted, fontSize: 11, lineHeight: 15, textAlign: "center", marginTop: 4 },
-  heroHp: { color: "#e88a7a", fontSize: 12, fontWeight: "700", marginTop: "auto" },
+  heroImg: { width: 58, height: 58 },
+  heroName: { fontWeight: "800", fontSize: 14, marginTop: 2, fontFamily: TITLE_FONT },
+  heroRole: { fontSize: 10, fontWeight: "800", letterSpacing: 0.6, marginTop: 1, textTransform: "uppercase" },
+  heroHp: { color: "#e88a7a", fontSize: 12, fontWeight: "700", marginTop: 4 },
+  gift: { marginTop: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, padding: 12 },
+  giftName: { fontWeight: "800", fontSize: 15, fontFamily: TITLE_FONT },
+  giftText: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  chars: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, marginBottom: 6 },
+  char: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.panel, paddingVertical: 6, paddingHorizontal: 8, width: "48.5%" },
+  charOn: { borderColor: colors.gold, backgroundColor: "#211c10" },
+  charImg: { width: 40, height: 40 },
+  charName: { fontWeight: "800", fontSize: 15 },
+  charSub: { color: colors.muted, fontSize: 11 },
   cta: { backgroundColor: colors.gold, borderRadius: 14, minHeight: 60, alignItems: "center", justifyContent: "center", marginTop: 18, paddingVertical: 10, shadowColor: colors.gold, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 },
   ctaText: { color: colors.ink, fontWeight: "900", fontSize: 18, fontFamily: TITLE_FONT },
   ctaSub: { color: "#3a2e12", fontSize: 12, marginTop: 2 },

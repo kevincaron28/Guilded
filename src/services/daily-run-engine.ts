@@ -109,12 +109,21 @@ const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5;
 
 // ---- content ----
 
-export type HeroId = "warrior" | "mage" | "rogue";
+export type HeroId = "warrior" | "paladin" | "hunter" | "rogue" | "priest" | "shaman" | "mage" | "warlock" | "druid";
+export type Role = "tank" | "healer" | "damage";
 export type WeaponId = "cleave" | "ember_bolt" | "knives" | "frost_orbit" | "lantern" | "chain_spark" | "bone_spear" | "caltrops";
 export type PassiveId = "whetstone" | "hourglass" | "swift_boots" | "heart_charm" | "iron_skin" | "lodestone" | "grave_dust" | "lucky_coin";
 export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael";
 
-export interface HeroDef { id: HeroId; name: Text; hp: number; speed: number; weapon: WeaponId; armour: number; haste: number; crit: number; gift: Text }
+/**
+ * A hero class (engine 3: nine, so a member plays their own character's class). `regen` is Health regained per minute;
+ * `role` and `color` are for the screens only (the role icon and the class colour).
+ */
+export interface HeroDef { id: HeroId; name: Text; role: Role; color: string; hp: number; speed: number; weapon: WeaponId;
+  /** A second starting weapon (the Hunter's traps). */
+  weapon2?: WeaponId; armour: number; haste: number; crit: number; regen: number;
+  /** Extra damage (percent) with the class's own starting weapon, its signature. */
+  sig: number; gift: Text }
 export interface WeaponDef { id: WeaponId; name: Text; awakened: Text; pair: PassiveId; text: Text }
 export interface PassiveDef { id: PassiveId; name: Text; text: Text }
 export interface MonsterDef {
@@ -128,9 +137,15 @@ export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | 
 export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId] }
 
 export const HEROES: HeroDef[] = [
-  { id: "warrior", name: t("Warrior", "Guerrier"), hp: 140, speed: 100, weapon: "cleave", armour: 2, haste: 0, crit: 0, gift: t("2 armour: each hit costs 2 less", "2 d'armure : chaque coup coûte 2 de moins") },
-  { id: "mage", name: t("Mage", "Mage"), hp: 100, speed: 105, weapon: "ember_bolt", armour: 0, haste: 10, crit: 0, gift: t("Spells come 10% faster", "Les sorts reviennent 10 % plus vite") },
-  { id: "rogue", name: t("Rogue", "Voleur"), hp: 115, speed: 115, weapon: "knives", armour: 0, haste: 0, crit: 10, gift: t("10% chance to hit twice", "10 % de chances de frapper deux fois") }
+  { id: "warrior", name: t("Warrior", "Guerrier"), role: "tank", color: "#c69b6d", hp: 140, speed: 100, weapon: "cleave", armour: 2, haste: 0, crit: 0, regen: 0, sig: 0, gift: t("2 armour: each hit costs 2 less", "2 d'armure : chaque coup coûte 2 de moins") },
+  { id: "paladin", name: t("Paladin", "Paladin"), role: "tank", color: "#f48cba", hp: 140, speed: 96, weapon: "lantern", armour: 1, haste: 0, crit: 0, regen: 6, sig: 400, gift: t("1 armour and a slow holy heal", "1 d'armure et un lent soin sacré") },
+  { id: "hunter", name: t("Hunter", "Chasseur"), role: "damage", color: "#aad372", hp: 130, speed: 110, weapon: "bone_spear", weapon2: "caltrops", armour: 1, haste: 35, crit: 5, regen: 0, sig: 150, gift: t("Starts with traps too; shots 35% faster", "Commence aussi avec des pièges ; tirs 35 % plus rapides") },
+  { id: "rogue", name: t("Rogue", "Voleur"), role: "damage", color: "#fff468", hp: 115, speed: 115, weapon: "knives", armour: 0, haste: 0, crit: 10, regen: 0, sig: 0, gift: t("10% chance to hit twice", "10 % de chances de frapper deux fois") },
+  { id: "priest", name: t("Priest", "Prêtre"), role: "healer", color: "#ffffff", hp: 110, speed: 102, weapon: "frost_orbit", armour: 0, haste: 5, crit: 0, regen: 12, sig: 300, gift: t("Heals 12 Health a minute", "Rend 12 de Santé par minute") },
+  { id: "shaman", name: t("Shaman", "Chaman"), role: "healer", color: "#0070dd", hp: 115, speed: 102, weapon: "chain_spark", armour: 1, haste: 0, crit: 0, regen: 6, sig: 120, gift: t("1 armour and a slow heal", "1 d'armure et un lent soin") },
+  { id: "mage", name: t("Mage", "Mage"), role: "damage", color: "#3fc7eb", hp: 100, speed: 105, weapon: "ember_bolt", armour: 0, haste: 10, crit: 0, regen: 0, sig: 0, gift: t("Spells come 10% faster", "Les sorts reviennent 10 % plus vite") },
+  { id: "warlock", name: t("Warlock", "Démoniste"), role: "damage", color: "#8788ee", hp: 135, speed: 100, weapon: "caltrops", armour: 0, haste: 20, crit: 0, regen: 10, sig: 360, gift: t("Curses 20% faster, drains Health back", "Malédictions 20 % plus rapides, draine de la Santé") },
+  { id: "druid", name: t("Druid", "Druide"), role: "healer", color: "#ff7c0a", hp: 120, speed: 108, weapon: "frost_orbit", armour: 1, haste: 0, crit: 0, regen: 8, sig: 260, gift: t("1 armour and a regrowth heal", "1 d'armure et un soin de récupération") }
 ];
 
 export const WEAPONS: WeaponDef[] = [
@@ -358,7 +373,7 @@ export function createRun(seed: number, hero: HeroId): RunState {
   const run: RunState = {
     v: ENGINE_VERSION, seed: seed >>> 0, hero, ...buildMap(seed >>> 0), waves: buildWaves(seed >>> 0), wave: 0, tick: 0, phase: "play",
     x: ARENA >> 1, y: ARENA >> 1, face: 0, moving: false, slow: 0, hp: def.hp, maxHp: def.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
-    weapons: [{ id: def.weapon, level: 1, cd: 15, awake: false }], passives: [], offers: [], rerollsLeft: 1, rerolled: false,
+    weapons: def.weapon2 ? [{ id: def.weapon, level: 1, cd: 15, awake: false }, { id: def.weapon2, level: 1, cd: 30, awake: false }] : [{ id: def.weapon, level: 1, cd: 15, awake: false }], passives: [], offers: [], rerollsLeft: 1, rerolled: false,
     monsters: [], shots: [], hazards: [], shards: [], effects: [], nextId: 1, fx: stream(seed >>> 0, FX).s, chests: 0, kills: 0, elites: 0,
     bossSpawned: false, bossDown: false, bossTick: 0, alive: true, won: false, killedBy: "", dealt: WEAPONS.map(() => 0),
     log: { hero, moves: [], picks: [], rerolls: [] }
@@ -504,7 +519,8 @@ const isBlocked = (run: RunState, x: number, y: number) =>
 
 function hit(run: RunState, m: Monster, base: number, w: number): void {
   if (m.dead) return;
-  let dmg = idiv(base * dmgPct(run), 100);
+  const hero = heroOf(run);
+  let dmg = idiv(base * (dmgPct(run) + (w === WEAPON_INDEX.get(hero.weapon) ? hero.sig : 0)), 100);
   const crit = critPct(run);
   if (crit > 0) { const rng = { s: run.fx }; if (below(rng, 100) < crit) dmg *= 2; run.fx = rng.s; }
   m.hp -= dmg;
@@ -934,10 +950,11 @@ function collectShards(run: RunState): void {
 }
 
 function regenerate(run: RunState): void {
-  const level = passiveLevel(run, "heart_charm");
+  // Heart Charm: 1 Health every 120 steps a level (15 a minute); a class's regen: n Health a minute (n / 15 of a Heart Charm level)
+  const level = 8 * passiveLevel(run, "heart_charm") + idiv(8 * heroOf(run).regen, 15);
   if (!level) return;
   run.regen += level;
-  if (run.regen >= 120) { run.regen -= 120; heal(run, 1); }
+  if (run.regen >= 960) { run.regen -= 960; heal(run, 1); }
 }
 
 // ---- the step ----
@@ -1001,8 +1018,8 @@ export function bestWeapon(run: RunState): WeaponId | null {
 
 // ---- the log ----
 
-const HERO_CODE: Record<HeroId, string> = { warrior: "w", mage: "m", rogue: "r" };
-const HERO_OF_CODE: Record<string, HeroId> = { w: "warrior", m: "mage", r: "rogue" };
+const HERO_CODE: Record<HeroId, string> = { warrior: "w", paladin: "p", hunter: "h", rogue: "r", priest: "i", shaman: "s", mage: "m", warlock: "k", druid: "d" };
+const HERO_OF_CODE: Record<string, HeroId> = Object.fromEntries(Object.entries(HERO_CODE).map(([hero, code]) => [code, hero as HeroId]));
 
 /** "3.<hero>.<moves>.<picks>.<rerolls>": moves as a direction letter (A still, B-Q) and a base-36 step count, picks as digits. */
 export function encodeLog(log: RunLog): string {
@@ -1011,7 +1028,7 @@ export function encodeLog(log: RunLog): string {
   return `${ENGINE_VERSION}.${HERO_CODE[log.hero]}.${moves}.${log.picks.join("")}.${log.rerolls.join(",")}`;
 }
 
-const LOG_SHAPE = /^3\.([wmr])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
+const LOG_SHAPE = /^3\.([wphrismkd])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
 
 /** The log of an encoded string, or null when it is not a well-formed version 3 log. */
 export function decodeLog(text: unknown): RunLog | null {

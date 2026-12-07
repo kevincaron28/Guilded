@@ -6,7 +6,7 @@ import {
   type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRSXform, type SkRect, type SkShader
 } from "@shopify/react-native-skia";
 import { ATLAS, PX } from "./atlas";
-import { ARENA_UNITS, BOSSES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
+import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
 import type { Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
@@ -34,6 +34,7 @@ function make() {
     glowStroke: paint((p) => { p.setStyle(PaintStyle.Stroke); p.setStrokeCap(StrokeCap.Round); p.setBlendMode(BlendMode.Plus); p.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, 4, true)); }),
     erase: paint((p) => p.setBlendMode(BlendMode.DstOut)),
     glow: paint((p) => p.setBlendMode(BlendMode.Plus)),
+    ghost: paint((p) => p.setAlphaf(0.5)),
     shader: paint(),
     sampling: { filter: FilterMode.Linear, mipmap: MipmapMode.None } as const,
     shaders: new Map<string, SkShader>()
@@ -255,6 +256,20 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const breathe = run.moving ? 0 : Math.sin(t * 3) * 0.8;
     items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX, dy: heroY - 10 + breathe, units: 52, anchor: 0.5, a: 0, flash: fx.heroFlashUntil > now });
   }
+  // guildmates' ghosts: their own run of today, see-through, with a soft halo in their class colour
+  const ghosts = new Batch(k.rects);
+  for (const g of session.ghosts) {
+    const gx = g.run.x / SUB, gy = g.run.y / SUB;
+    if (!onScreen(gx, gy, 60) || !g.alive) continue;
+    const def = HEROES.find((h) => h.id === g.hero)!;
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(gx, gy), 34, [col(def.color, 0.28), col(def.color, 0)], null, TileMode.Clamp));
+    canvas.drawCircle(gx, gy, 34, k.glow);
+    const side = Math.cos((g.run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
+    ghosts.fit(`hero:${g.hero}:${side}${g.run.moving ? frameOf(t, 9, 4) : 0}`, gx, gy - 10, 48);
+  }
+  k.glow.setShader(null);
+  ghosts.draw(canvas, images.atlas, k.ghost, k.sampling);
+
   items.sort((a, b) => a.y - b.y);
   const bodies = new Batch(k.rects), flashes = new Batch(k.rects);
   const white = c4(1, 1, 1, 0.92), red = c4(1, 0.25, 0.2, 0.75);
@@ -347,6 +362,20 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   pNorm.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.Modulate);
   pAdd.draw(canvas, images.atlas, k.add, k.sampling, BlendMode.Modulate);
 
+  // ---- loot beams: a column of light where an elite (epic purple) or the boss (legendary orange) fell ----
+  fx.beams = fx.beams.filter((b) => now - b.at < 2400);
+  for (const b of fx.beams) {
+    if (!onScreen(b.x, b.y, 300)) continue;
+    const age = (now - b.at) / 2400, a = age < 0.1 ? age * 10 : 1 - (age - 0.1) / 0.9;
+    const wob = 1 + 0.12 * Math.sin(t * 14);
+    const [r, g, bl] = b.color;
+    k.glow.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(b.x, b.y - 260), Skia.Point(b.x, b.y), [c4(r, g, bl, 0), c4(r, g, bl, 0.55 * a), c4(1, 1, 1, 0.8 * a)], [0, 0.75, 1], TileMode.Clamp));
+    canvas.drawRect(Skia.XYWHRect(b.x - 12 * wob, b.y - 260, 24 * wob, 260), k.glow);
+    k.glow.setShader(Skia.Shader.MakeRadialGradient(Skia.Point(b.x, b.y), 46 * wob, [c4(r, g, bl, 0.6 * a), c4(r, g, bl, 0)], null, TileMode.Clamp));
+    canvas.drawCircle(b.x, b.y, 46 * wob, k.glow);
+  }
+  k.glow.setShader(null);
+
   // ---- light over everything, lighter: monsters in the dark stay readable ----
   darkness(0.32);
 
@@ -413,12 +442,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     k.glow.setColor(c4(0.7, 0.92, 1, 0.18 + 0.14 * Math.sin(t * 9)));
     canvas.drawRect(Skia.XYWHRect(0, view.top, xpW, xpH), k.glow);
   }
-  // the boss's health across the top, under the timer
-  const bossM = run.monsters.find((m) => m.boss);
-  if (bossM) {
-    const w = view.width - 48, y = view.top + 58;
-    bar(canvas, k.fill, 24, y, w, 10, bossM.hp / bossM.maxHp, c4(0.85, 0.15, 0.2, 1), true);
-  }
+  // the boss's Health is on the target frame (GameScreen), the MMO way
   // the stick where the finger is
   if (stick.active) {
     k.fill.setColor(c4(1, 1, 1, 0.08));

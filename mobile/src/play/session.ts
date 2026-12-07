@@ -4,6 +4,7 @@ import {
   STEPS_PER_SECOND, choose, createRun, decodeLog, encodeLog, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type StepEvent } from "./events";
+import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
 export type Mode = "daily" | "practice";
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
@@ -12,7 +13,11 @@ export const CHECKPOINT_STEPS = 30 * STEPS_PER_SECOND;
 /** At most this many steps per frame: a long stall (a phone call, a slow frame) never fast-forwards the fight. */
 const MAX_CATCH_UP = 4;
 
-export interface SessionInit { mode: Mode; seed: number; day: string | null; hero: HeroId; log?: string | null }
+export interface SessionInit {
+  mode: Mode; seed: number; day: string | null; hero: HeroId; log?: string | null;
+  /** Daily runs: guildmates' finished runs of the same day, replayed beside mine (ghosts.ts). */
+  ghosts?: GhostSource[];
+}
 
 export interface Advance { steps: number; events: StepEvent[]; checkpoint: boolean }
 
@@ -27,6 +32,7 @@ export class Session {
   prevX: number; prevY: number;
   prevMonsters = new Map<number, number[]>();
   private savedTick: number;
+  readonly ghosts: Ghost[];
 
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
@@ -38,6 +44,8 @@ export class Session {
     } else this.run = createRun(this.seed, init.hero);
     this.prevX = this.run.x; this.prevY = this.run.y;
     this.savedTick = this.run.tick;
+    this.ghosts = init.mode === "daily" && init.ghosts ? ghostsFor(this.seed, init.ghosts) : [];
+    for (const g of this.ghosts) g.catchUp(this.run.tick, 1_000_000);
   }
 
   get playing(): boolean { return this.run.phase === "play"; }
@@ -57,6 +65,7 @@ export class Session {
       if (this.run.tick - this.savedTick >= CHECKPOINT_STEPS || this.run.phase !== "play") out.checkpoint = true;
     }
     if (this.run.phase !== "play") this.acc = 0;
+    for (const g of this.ghosts) g.catchUp(this.run.tick);
     return out;
   }
 

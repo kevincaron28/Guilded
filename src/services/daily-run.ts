@@ -8,6 +8,8 @@ import { ENGINE_VERSION, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog,
 const GUILD_ID = /^\d{5,30}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const BOARD_ROWS = 25;
+/** Guildmates whose finished run of the day the phone replays as ghosts beside the player (engine 3). */
+const GHOSTS = 3;
 const WEEK_DAYS = 7;
 const STREAK_ROWS = 400;
 /** A run started before the change of day can still be finished for this long after it. */
@@ -37,7 +39,10 @@ export interface DailyRunAnswer {
   streak: { current: number; best: number };
   board: DailyRunBoardRow[];
   week: DailyRunWeekRow[];
+  /** Engine 3, optional: today's best finished runs of guildmates (never mine), for the phone to replay as ghosts. */
+  ghosts?: DailyRunGhost[];
 }
+export interface DailyRunGhost { name: string; hero: string; log: string; score: number }
 
 export type DailyRunSubmit =
   | { status: "ok"; answer: DailyRunAnswer }
@@ -83,7 +88,7 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
   const day = dayKey(now);
   const answer: DailyRunAnswer = {
     enabled: dailyRunEnabled(), member: false, day, seed: dailySeed(day), engineVersion: ENGINE_VERSION, nextDayAt: new Date(nextDayAt(day)).toISOString(),
-    me: null, streak: { current: 0, best: 0 }, board: [], week: []
+    me: null, streak: { current: 0, best: 0 }, board: [], week: [], ghosts: []
   };
   if (!answer.enabled) return answer;
   const member = await memberOf(database, discordUserId, guildDiscordId, allows);
@@ -91,7 +96,7 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
   answer.member = true;
   const weekDays = [day];
   while (weekDays.length < WEEK_DAYS) weekDays.push(previousDay(weekDays[weekDays.length - 1]!));
-  const [mine, yesterday, finishedDays, today, week] = await Promise.all([
+  const [mine, yesterday, finishedDays, today, week, best] = await Promise.all([
     database.dailyDungeonRun.findUnique({ where: { memberId_day: { memberId: member.id, day } } }),
     database.dailyDungeonRun.findUnique({ where: { memberId_day: { memberId: member.id, day: previousDay(day) } } }),
     database.dailyDungeonRun.findMany({ where: { memberId: member.id, finished: true }, orderBy: { day: "desc" }, take: STREAK_ROWS, select: { day: true } }),
@@ -99,10 +104,16 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
       where: { guildId: member.guildId, day, finished: true }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: BOARD_ROWS,
       select: { memberId: true, score: true, won: true, rooms: true, rounds: true, hero: true, member: { select: NAME_SELECT } }
     }),
-    database.dailyDungeonRun.findMany({ where: { guildId: member.guildId, day: { in: weekDays }, finished: true }, take: 5_000, select: { memberId: true, score: true, member: { select: NAME_SELECT } } })
+    database.dailyDungeonRun.findMany({ where: { guildId: member.guildId, day: { in: weekDays }, finished: true }, take: 5_000, select: { memberId: true, score: true, member: { select: NAME_SELECT } } }),
+    database.dailyDungeonRun.findMany({
+      where: { guildId: member.guildId, day, finished: true, engineVersion: ENGINE_VERSION }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: GHOSTS + 1,
+      select: { memberId: true, score: true, hero: true, log: true, member: { select: NAME_SELECT } }
+    })
   ]);
   // Yesterday's run still open within the grace comes first: the phone finishes it before today's.
   answer.me = yesterday && openDay(yesterday.day, now, yesterday) ? mineOf(yesterday) : mine ? mineOf(mine) : null;
+  answer.ghosts = best.filter((row) => row.memberId !== member.id && row.log && row.hero).slice(0, GHOSTS)
+    .map((row) => ({ name: memberName(row.member), hero: row.hero!, log: row.log!, score: row.score }));
   answer.streak = streakOf(finishedDays.map((row) => row.day), day);
   answer.board = today.map((row) => ({ name: memberName(row.member), score: row.score, won: row.won, rooms: row.rooms, hero: row.hero, me: row.memberId === member.id, seconds: row.rounds, kills: row.rooms }));
   const totals = new Map<string, DailyRunWeekRow>();

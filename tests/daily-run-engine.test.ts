@@ -145,6 +145,18 @@ describe("Daily Dungeon Run engine v3", () => {
     expect(run.phase).toBe("play");
   });
 
+  it("has nine classes that each round-trip through the log and replay (engine 3)", () => {
+    expect(HEROES.map((h) => h.id)).toEqual(["warrior", "paladin", "hunter", "rogue", "priest", "shaman", "mage", "warlock", "druid"]);
+    const seed = dailySeed("2026-12-14");
+    for (const hero of HEROES) {
+      const run = play(seed, hero.id, 40 * 30);
+      const log = decodeLog(encodeLog(run.log))!;
+      expect(log.hero).toBe(hero.id);
+      expect(replay(seed, log)).toEqual(run);
+    }
+    expect(createRun(seed, "hunter").weapons.map((w) => w.id)).toEqual(["bone_spear", "caltrops"]);
+  });
+
   it("awakens a weapon at level five with its paired passive", () => {
     const run = createRun(dailySeed("2026-12-09"), "warrior");
     run.weapons[0]!.level = 4;

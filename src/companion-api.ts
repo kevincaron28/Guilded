@@ -37,7 +37,7 @@ import { albumFor } from "./services/companion-album.js";
 import { makeMainFor, mePromotionFor, meCharactersFor, unlinkFor } from "./services/me-api.js";
 import { mySignupsFor, signUpFor } from "./services/mobile-raid-signup.js";
 import { raidRecapFor } from "./services/mobile-raid-recap.js";
-import { dailyRunFor, submitDailyRun } from "./services/daily-run.js";
+import { createDailyWorldWeb, dailyRunFor, submitDailyRun } from "./services/daily-run.js";
 import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
@@ -327,7 +327,7 @@ export function createSiteApp(client?: Client) {
   const privacyWeb = createPrivacyWeb(prisma);
   const supporterWeb = createSupporterWeb({ supporters: prismaSupporterStore(prisma), codes: supporterCodeTools(prisma) });
   const memberData = createMemberData(memberDataStore(prisma, guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member")));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
     createSheetCreateWeb(prisma, googleOAuthConfig(process.env), () => { try { return sheetsClientFromEnv(); } catch { return null; } }).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [

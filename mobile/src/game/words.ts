@@ -8,7 +8,7 @@ const G = {
   world: { en: "World board", fr: "Classement mondial" },
   worldSub: { en: "Today's best runs, every guild", fr: "Les meilleures parties du jour, toutes guildes" },
   campaign: { en: "Campaign", fr: "Campagne" },
-  campaignSub: { en: "Chapters, bosses and loot to keep", fr: "Chapitres, boss et butin à garder" },
+  campaignSub: { en: "Levels 1 to 60: eight zones, dungeons, gear and talents", fr: "Niveaux 1 à 60 : huit zones, donjons, équipement et talents" },
   coop: { en: "Co-op dungeons and raid bosses", fr: "Donjons et boss de raid en coop" },
   coopSub: { en: "Pull with your guildmates", fr: "Pull avec ta guilde" },
   soon: { en: "Coming during the test", fr: "Pendant le test" },

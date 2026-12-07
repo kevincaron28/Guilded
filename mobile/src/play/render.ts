@@ -6,12 +6,25 @@ import {
   type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRSXform, type SkRect, type SkShader
 } from "@shopify/react-native-skia";
 import { ATLAS, PX } from "./atlas";
+import { CAMPAIGN_ATLAS, CAMPAIGN_PX } from "./atlas-campaign";
+import { ARENA_THEMES, BOSS_LOOKS, type ArenaTheme } from "./looks";
 import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
 import type { Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
-export interface Images { atlas: SkImage; floor: SkImage; wall: SkImage }
+/** `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; floor: SkImage; wall: SkImage }
+
+/** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
+type Sprite = { sheet: 0 | 1; w: number; h: number; px: number };
+const SPRITES = new Map<string, Sprite>();
+for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
+for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_PX });
+/** Whether a sprite exists in either sheet. */
+export const hasSprite = (key: string): boolean => SPRITES.has(key);
+/** A sprite's natural width in engine units. */
+const unitsOf = (key: string): number => { const e = SPRITES.get(key)!; return e.w / e.px; };
 export interface View { width: number; height: number; top: number; bottom: number }
 
 /** World units visible across the screen's width. */
@@ -25,6 +38,7 @@ function make() {
   const paint = (f?: (p: SkPaint) => void) => { const p = Skia.Paint(); p.setAntiAlias(true); f?.(p); return p; };
   const rects = new Map<string, SkRect>();
   for (const [k, [x, y, w, h]] of Object.entries(ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, [x, y, w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   return {
     rects,
     plain: paint(),
@@ -43,43 +57,49 @@ function make() {
 const c4 = (r: number, g: number, b: number, a: number): SkColor => Float32Array.of(r, g, b, a);
 const col = (hex: string, a = 1): SkColor => { const v = Skia.Color(hex); v[3] = a; return v; };
 
-/** A sprite batch: one drawAtlas call. */
+/** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
+type Segment = { sheet: 0 | 1; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
-  srcs: SkRect[] = [];
-  dsts: SkRSXform[] = [];
-  colors: SkColor[] = [];
+  segs: Segment[] = [];
   constructor(private readonly rects: Map<string, SkRect>) {}
-  /** Draw sprite `key` centred at (x, y) world units, `scale` times its atlas size (atlas size = PX px per unit), rotated `a`. */
+  /** Draw sprite `key` centred at (x, y) world units, `scale` times its sheet size (PX px per unit), rotated `a`. */
   put(key: string, x: number, y: number, scale = 1, a = 0, color?: SkColor, anchorY = 0.5): boolean {
     const r = this.rects.get(key);
-    const e = ATLAS[key];
+    const e = SPRITES.get(key);
     if (!r || !e) return false;
-    const s = scale / PX, w = e[2], h = e[3];
+    const s = scale / e.px, w = e.w, h = e.h;
     const sc = s * Math.cos(a), ss = s * Math.sin(a);
-    this.srcs.push(r);
-    this.dsts.push(Skia.RSXform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
-    if (color) this.colors.push(color);
+    let seg = this.segs[this.segs.length - 1];
+    if (!seg || seg.sheet !== e.sheet) { seg = { sheet: e.sheet, srcs: [], dsts: [], colors: [] }; this.segs.push(seg); }
+    seg.srcs.push(r);
+    seg.dsts.push(Skia.RSXform(sc, ss, x - (sc * w * 0.5 - ss * h * anchorY), y - (ss * w * 0.5 + sc * h * anchorY)));
+    if (color) seg.colors.push(color);
     return true;
   }
   /** Fit sprite `key` to `units` wide. */
   fit(key: string, x: number, y: number, units: number, a = 0, color?: SkColor, anchorY = 0.5): boolean {
-    const e = ATLAS[key];
+    const e = SPRITES.get(key);
     if (!e) return false;
-    return this.put(key, x, y, (units * PX) / e[2], a, color, anchorY);
+    return this.put(key, x, y, (units * e.px) / e.w, a, color, anchorY);
   }
-  draw(canvas: SkCanvas, image: SkImage, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
-    if (!this.srcs.length) return;
-    if (this.colors.length === this.srcs.length) canvas.drawAtlas(image, this.srcs, this.dsts, paint, mode ?? BlendMode.Modulate, this.colors, sampling);
-    else canvas.drawAtlas(image, this.srcs, this.dsts, paint, undefined, undefined, sampling);
+  draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
+    for (const seg of this.segs) {
+      const image = seg.sheet ? images.atlas2 : images.atlas;
+      if (!image || !seg.srcs.length) continue;
+      if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
+      else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);
+    }
   }
 }
+
+const themeOf = (arena: string): ArenaTheme => ARENA_THEMES[arena] ?? ARENA_THEMES.crypt!;
 
 /** The arena's decoration, placed once per run (drawing only, any random is fine). */
 export interface Decor { decals: { key: string; x: number; y: number; s: number; a: number }[] }
 export function decorFor(run: RunState): Decor {
   let s = run.seed ^ 0x9e3779b9;
   const r = () => { s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) | 0; return ((s >>> 0) % 100000) / 100000; };
-  const kinds = run.arena === "flooded" ? ["puddle", "moss", "rubble", "crack", "skull"] : run.arena === "ossuary" ? ["bones", "skull", "crack", "bones", "candles"] : ["crack", "rubble", "skull", "moss", "candles"];
+  const kinds = themeOf(run.arena).decals;
   const decals: Decor["decals"] = [];
   for (let i = 0; i < 90; i++) {
     const x = 40 + r() * (ARENA_UNITS - 80), y = 40 + r() * (ARENA_UNITS - 80);
@@ -145,21 +165,21 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // ---- ground: decals, slowing hazards, ground shots, warnings, auras ----
   const ground = new Batch(k.rects);
   for (const d of decor.decals) if (onScreen(d.x, d.y, 60)) ground.put(d.key, d.x, d.y, d.s, d.a);
-  ground.draw(canvas, images.atlas, k.plain, k.sampling);
+  ground.draw(canvas, images, k.plain, k.sampling);
 
   // ---- light: the floor goes dark outside the torches and the hero's own light (units are drawn after, so they stay readable) ----
   const flicker = lowEnd ? 1 : 0.94 + 0.06 * Math.sin(t * 13) * Math.sin(t * 7.3);
-  const dark = run.arena === "flooded" ? 0.85 : run.arena === "ossuary" ? 0.78 : 0.82;
+  const theme = themeOf(run.arena), dark = theme.dark;
   const lights: [number, number, number][] = [];
   for (const tc of run.torches) lights.push([tc.x / SUB, tc.y / SUB, (tc.r / SUB) * 1.15 * flicker]);
   lights.push([heroX, heroY, 230 + (lantern ? 70 : 0)]);
   for (const s of run.shots) if (!s.ground && WEAPONS[s.w]!.id === "ember_bolt") lights.push([s.x / SUB, s.y / SUB, 80]);
   for (const h of run.hazards) if (h.k === "fire" || h.k === "hex") lights.push([h.x / SUB, h.y / SUB, 70]);
-  const enraged = run.tick >= 300 * STEPS_PER_SECOND;
+  const enraged = run.tick >= (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : 300 * STEPS_PER_SECOND);
   const darkness = (amount: number) => {
     canvas.saveLayer();
     k.fill.setShader(null);
-    k.fill.setColor(enraged ? c4(0.08, 0.01, 0.02, amount) : c4(0.02, 0.02, 0.06, amount));
+    k.fill.setColor(enraged ? c4(0.08, 0.01, 0.02, amount) : c4(theme.night[0], theme.night[1], theme.night[2], amount));
     canvas.drawRect(Skia.XYWHRect(left - 300, top - 300, right - left + 600, bottom - top + 600), k.fill);
     for (const [x, y, r] of lights) {
       if (!onScreen(x, y, r)) continue;
@@ -184,7 +204,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   const groundFx = new Batch(k.rects);
   for (const h of run.hazards) if (h.slow) { const x = h.x / SUB, y = h.y / SUB; if (onScreen(x, y, h.r / SUB)) groundFx.fit(`hz:${h.k}`, x, y, (h.r / SUB) * 2.1, h.k === "web" ? 0 : t * 0.2); }
   for (const s of run.shots) if (s.ground) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y, 60)) groundFx.fit(`shot:${WEAPONS[s.w]!.id}`, x, y, Math.max(40, (s.r / SUB) * 2.2), 0); }
-  groundFx.draw(canvas, images.atlas, k.plain, k.sampling);
+  groundFx.draw(canvas, images, k.plain, k.sampling);
 
   // lantern aura and the engine's pulses, swings and warnings
   if (lantern) {
@@ -219,7 +239,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
   shadows.fit("fx:shadow", heroX, heroY + 10, 30);
   for (const s of run.shards) { const x = s.x / SUB, y = s.y / SUB; if (onScreen(x, y)) shadows.fit("fx:shadow", x, y + 6, 12); }
-  shadows.draw(canvas, images.atlas, k.plain, k.sampling);
+  shadows.draw(canvas, images, k.plain, k.sampling);
 
   // ---- y-sorted: pillars, graves, shards, monsters, the hero, torch sconces ----
   type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean };
@@ -228,13 +248,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const x = (o.x + o.w / 2) / SUB, w = o.w / SUB, yb = (o.y + o.h) / SUB;
     if (!onScreen(x, yb, w * 1.5)) continue;
     // the art's box is 1.4 times as tall as wide; its footprint is the bottom square
-    items.push({ y: yb - 2, key: `env:${o.k}:${run.arena}`, x, dy: yb - (w * 1.4) / 2 + (o.k === "pillar" ? 4 : 2), units: o.k === "pillar" ? w * 1.04 : w * 1.1, anchor: 0.5, a: 0, flash: false });
+    const envKey = hasSprite(`env:${o.k}:${run.arena}`) ? `env:${o.k}:${run.arena}` : `env:${o.k}:crypt`;
+    items.push({ y: yb - 2, key: envKey, x, dy: yb - (w * 1.4) / 2 + (o.k === "pillar" ? 4 : 2), units: o.k === "pillar" ? w * 1.04 : w * 1.1, anchor: 0.5, a: 0, flash: false });
   }
   run.shards.forEach((s, i) => {
     const x = s.x / SUB, y = s.y / SUB;
     if (!onScreen(x, y)) return;
     const key = s.v >= 20 ? "shard:large" : s.v >= 2 ? "shard:medium" : "shard:small";
-    items.push({ y, key, x, dy: y - 6 - 3 * Math.sin(t * 4 + i * 1.7), units: (ATLAS[key]![2] / PX), anchor: 0.5, a: 0, flash: false });
+    items.push({ y, key, x, dy: y - 6 - 3 * Math.sin(t * 4 + i * 1.7), units: unitsOf(key), anchor: 0.5, a: 0, flash: false });
   });
   const boss = BOSSES.find((b) => b.id === run.boss)!;
   for (const m of run.monsters) {
@@ -245,8 +266,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const side = m.vx < 0 ? "l" : "r";
     const id = m.boss ? boss.id : MONSTERS[m.k]!.id;
     const fr = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37);
-    const key = `${m.boss ? "boss" : "m"}:${id}:${side}${fr}`;
-    const units = ATLAS[key] ? ATLAS[key]![2] / PX : r * 4;
+    let key = `${m.boss ? "boss" : "m"}:${id}:${side}${fr}`;
+    let units = hasSprite(key) ? unitsOf(key) : r * 4;
+    const look = m.boss && !hasSprite(key) ? BOSS_LOOKS[id] : undefined;
+    if (look) { key = `m:${look.sprite}:${side}${fr}`; units = hasSprite(key) ? unitsOf(key) * look.scale : r * 4; }
     const hop = m.boss ? 0 : Math.abs(Math.sin(t * 9 + m.id)) * 1.5;
     items.push({ y, key, x, dy: y - r * 0.25 - hop, units: units * (m.elite ? 1.1 : 1), anchor: 0.5, a: 0, flash: (fx.flashes.get(m.id) ?? 0) > now });
   }
@@ -268,7 +291,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     ghosts.fit(`hero:${g.hero}:${side}${g.run.moving ? frameOf(t, 9, 4) : 0}`, gx, gy - 10, 48);
   }
   k.glow.setShader(null);
-  ghosts.draw(canvas, images.atlas, k.ghost, k.sampling);
+  ghosts.draw(canvas, images, k.ghost, k.sampling);
 
   items.sort((a, b) => a.y - b.y);
   const bodies = new Batch(k.rects), flashes = new Batch(k.rects);
@@ -277,8 +300,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     bodies.fit(it.key, it.x, it.dy, it.units, it.a, undefined, it.anchor);
     if (it.flash) flashes.fit(it.key, it.x, it.dy, it.units, it.a, it.key.startsWith("hero") ? red : white, it.anchor);
   }
-  bodies.draw(canvas, images.atlas, k.plain, k.sampling);
-  flashes.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.SrcIn);
+  bodies.draw(canvas, images, k.plain, k.sampling);
+  flashes.draw(canvas, images, k.plain, k.sampling, BlendMode.SrcIn);
 
   // elite and boss health under them
   for (const m of run.monsters) {
@@ -316,7 +339,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       air.fit("shot:frost_orbit", heroX + Math.cos(a) * radius, heroY + Math.sin(a) * radius, 30, a * 2);
     }
   }
-  air.draw(canvas, images.atlas, k.plain, k.sampling);
+  air.draw(canvas, images, k.plain, k.sampling);
 
   const swings = new Batch(k.rects);
   for (const e of run.effects) {
@@ -329,7 +352,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       swings.fit("fx:dot", e.x / SUB, e.y / SUB, 80 + (30 - e.ttl) * 4, 0, c4(1, 0.85, 0.4, e.ttl / 30));
     }
   }
-  swings.draw(canvas, images.atlas, k.add, k.sampling, BlendMode.Modulate);
+  swings.draw(canvas, images, k.add, k.sampling, BlendMode.Modulate);
   for (const e of run.effects) {
     if (e.k !== "chain" || !e.pts) continue;
     const path = Skia.PathBuilder.Make();
@@ -359,8 +382,8 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const color = c4(c[0], c[1], c[2], c[3] * Math.min(1, life * 1.6));
     (p.additive ? pAdd : pNorm).fit(p.sprite, p.x, p.y, size, a, color);
   }
-  pNorm.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.Modulate);
-  pAdd.draw(canvas, images.atlas, k.add, k.sampling, BlendMode.Modulate);
+  pNorm.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
+  pAdd.draw(canvas, images, k.add, k.sampling, BlendMode.Modulate);
 
   // ---- loot beams: a column of light where an elite (epic purple) or the boss (legendary orange) fell ----
   fx.beams = fx.beams.filter((b) => now - b.at < 2400);
@@ -390,7 +413,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     torches.fit(`env:flame${frameOf(t, 10, 4, x)}`, x, y - 6, 26);
   }
   k.glow.setShader(null);
-  torches.draw(canvas, images.atlas, k.plain, k.sampling);
+  torches.draw(canvas, images, k.plain, k.sampling);
 
   // ---- damage numbers, above the light ----
   const nums = new Batch(k.rects);
@@ -401,7 +424,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const c = f.color, color = c4(c[0], c[1], c[2], Math.min(1, life * 2.2));
     for (let i = 0; i < text.length; i++) nums.fit(`digit:${text[i]!}`, f.x + (i - (text.length - 1) / 2) * w, f.y, h, 0, color);
   }
-  nums.draw(canvas, images.atlas, k.plain, k.sampling, BlendMode.Modulate);
+  nums.draw(canvas, images, k.plain, k.sampling, BlendMode.Modulate);
 
   // the hero's health just under the hero
   bar(canvas, k.fill, heroX - 22, heroY + 20, 44, 5, run.hp / run.maxHp, run.hp / run.maxHp < 0.3 ? c4(1, 0.25 + 0.2 * Math.sin(t * 12), 0.2, 1) : c4(0.45, 0.85, 0.4, 1));

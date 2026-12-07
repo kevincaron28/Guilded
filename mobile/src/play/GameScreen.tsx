@@ -27,8 +27,30 @@ import { TITLE_FONT } from "./font";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
-const FLOORS: Record<string, number> = { crypt: require("../../assets/play/floor-crypt.png"), ossuary: require("../../assets/play/floor-ossuary.png"), flooded: require("../../assets/play/floor-flooded.png") };
-const WALLS: Record<string, number> = { crypt: require("../../assets/play/wall-crypt.png"), ossuary: require("../../assets/play/wall-ossuary.png"), flooded: require("../../assets/play/wall-flooded.png") };
+const FLOORS: Record<string, number> = {
+  crypt: require("../../assets/play/floor-crypt.png"), ossuary: require("../../assets/play/floor-ossuary.png"), flooded: require("../../assets/play/floor-flooded.png"),
+  vale: require("../../assets/play/floor-vale.png"),
+  fields: require("../../assets/play/floor-fields.png"),
+  gloam: require("../../assets/play/floor-gloam.png"),
+  fen: require("../../assets/play/floor-fen.png"),
+  dunes: require("../../assets/play/floor-dunes.png"),
+  frost: require("../../assets/play/floor-frost.png"),
+  cinder: require("../../assets/play/floor-cinder.png"),
+  blight: require("../../assets/play/floor-blight.png")
+};
+const WALLS: Record<string, number> = {
+  crypt: require("../../assets/play/wall-crypt.png"), ossuary: require("../../assets/play/wall-ossuary.png"), flooded: require("../../assets/play/wall-flooded.png"),
+  vale: require("../../assets/play/wall-vale.png"),
+  fields: require("../../assets/play/wall-fields.png"),
+  gloam: require("../../assets/play/wall-gloam.png"),
+  fen: require("../../assets/play/wall-fen.png"),
+  dunes: require("../../assets/play/wall-dunes.png"),
+  frost: require("../../assets/play/wall-frost.png"),
+  cinder: require("../../assets/play/wall-cinder.png"),
+  blight: require("../../assets/play/wall-blight.png")
+};
+/** The campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
+const CAMPAIGN_ATLAS_PNG = require("../../assets/play/atlas-campaign.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 
@@ -57,10 +79,14 @@ const CARD_GUARD_MS = 350;
 
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
-export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName }: {
+export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title }: {
   lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; onScore: (score: number) => void; practiceBest: number;
   /** The member's own character, when they play as one: shown on the unit frame. */
   playerName?: string | null;
+  /** Campaign stages: the campaign shows its own result (stars, experience, loot) instead of the score screen. */
+  onFinish?: (run: RunState, gaveUp: boolean) => void;
+  /** Campaign stages: the hero's level on the unit frame (instead of the run's card level) and the stage's name at the start. */
+  heroLevel?: number; title?: string;
 }) {
   const insets = useSafeAreaInsets();
   const session = useMemo(() => new Session(init), [init]);
@@ -69,6 +95,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const sound = useMemo(() => new Sound(), []);
   const watch = useMemo(() => new FrameWatch(), []);
   const atlas = useImage(ATLAS_PNG);
+  const atlas2 = useImage(session.run.mods ? CAMPAIGN_ATLAS_PNG : null);
   const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
@@ -100,9 +127,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const lastHud = useRef(0);
 
   const bossName = BOSSES.find((b) => b.id === session.run.boss)!.name[lang];
+  // the daily crypt enrages at 5:00; a campaign stage one minute before its end
+  const enrageAt = session.run.mods ? Math.round(session.run.mods.endAt / 30) - 60 : 300;
 
   // ---- saving ----
   const saveLocal = useCallback(() => {
+    if (session.mode === "campaign") return;
     void writeSavedRun({ mode: session.mode, guild, day: session.day, seed: session.seed, hero: session.run.hero, log: session.log, savedAt: Date.now() });
     session.saved();
   }, [session, guild]);
@@ -127,13 +157,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     const run = session.run;
     sound.music(false);
     sound.play(run.won || (run.alive && !gaveUp) ? "victory" : "defeat");
+    if (onFinish) { onFinish(run, gaveUp); return; }
     saveLocal();
     const score = scoreOf(run);
     setResult({ run, score, gaveUp, mode: session.mode, practiceBest });
     onScore(score);
     setPhase("result");
     void sendEnd();
-  }, [session, sound, saveLocal, setPhase, sendEnd, practiceBest, onScore]);
+  }, [session, sound, saveLocal, setPhase, sendEnd, practiceBest, onScore, onFinish]);
 
   // ---- sound on/off and start ----
   useEffect(() => {
@@ -173,8 +204,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   // ---- the frame loop ----
   useEffect(() => {
-    if (!atlas || !floor || !wall || !size.width) return;
-    const images: Images = { atlas, floor, wall };
+    if (!atlas || !floor || !wall || !size.width || (session.run.mods && !atlas2)) return;
+    const images: Images = { atlas, atlas2, floor, wall };
     let raf = 0, last = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -201,7 +232,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (m.elite && !seenElites.current.has(m.id)) { seenElites.current.add(m.id); warn(w(lang, "eliteComes", { name: MONSTERS[m.k]!.name[lang] })); sound.play("horn"); }
           if (m.boss && m.hp * 2 < m.maxHp) say("half");
         }
-        if (run.bossSpawned && !run.bossDown && run.tick >= 300 * 30 && !said.current.has("enrage")) { say("enrage"); warn(w(lang, "enrage")); }
+        if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); warn(w(lang, "enrage")); }
         for (const e of out.events) {
           if (e.k === "boss") { warn(w(lang, "bossArrives", { name: bossName })); say("arrive"); }
           if (e.k === "kill" && e.boss) say("fall");
@@ -237,7 +268,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase]);
+  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt]);
 
   // ---- touch: a floating stick anywhere on the screen ----
   const touch = {
@@ -272,15 +303,15 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   return <View style={styles.root} onLayout={onLayout}>
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
+    {!atlas || !floor || !wall || (session.run.mods && !atlas2) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
     {/* top bar: my unit frame, the clock, pause */}
     {ui !== "result" ? <View style={[styles.top, { paddingTop: insets.top + 12 }]} pointerEvents="box-none">
       <View style={styles.topSide} pointerEvents="none">
-        <UnitFrame lang={lang} hero={run.hero} name={playerName ?? null} level={hud.level} hp={hud.hp} maxHp={hud.maxHp} />
+        <UnitFrame lang={lang} hero={run.hero} name={playerName ?? null} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
       </View>
       <View style={styles.topMid} pointerEvents="none">
-        <Text style={[styles.clock, hud.seconds >= 300 && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
+        <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
         <Text style={styles.kills}>☠ {hud.kills}</Text>
       </View>
       <View style={[styles.topSide, { alignItems: "flex-end" }]}>
@@ -317,6 +348,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     </Animated.View> : null}
 
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+      {title ? <Animated.Text entering={FadeIn.duration(300)} style={styles.stageTitle}>{title}</Animated.Text> : null}
       <Animated.Text key={count} entering={ZoomIn.springify().damping(9)} exiting={ZoomOut.duration(180)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
     </View> : null}
 
@@ -514,6 +546,7 @@ const styles = StyleSheet.create({
   hintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
   banner: { position: "absolute", left: 16, right: 16, alignItems: "center" },
   bannerText: { color: "#ffcf9a", fontSize: 26, fontWeight: "800", textAlign: "center", fontFamily: TITLE_FONT, textShadowColor: "#6a0a00", textShadowRadius: 14, letterSpacing: 0.5 },
+  stageTitle: { color: "#ffd36a", fontSize: 26, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 10, marginBottom: 8, paddingHorizontal: 20 },
   count: { color: colors.gold, fontSize: 96, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 18 },
   dim: { backgroundColor: "rgba(4,4,8,0.72)", justifyContent: "flex-end", paddingHorizontal: 16 },
   levelTitle: { color: colors.gold, fontSize: 40, fontWeight: "900", textAlign: "center", fontFamily: TITLE_FONT, textShadowColor: "#6a4a10", textShadowRadius: 18 },

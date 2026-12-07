@@ -114,7 +114,7 @@ export type HeroId = "warrior" | "paladin" | "hunter" | "rogue" | "priest" | "sh
 export type Role = "tank" | "healer" | "damage";
 export type WeaponId = "cleave" | "ember_bolt" | "knives" | "frost_orbit" | "lantern" | "chain_spark" | "bone_spear" | "caltrops";
 export type PassiveId = "whetstone" | "hourglass" | "swift_boots" | "heart_charm" | "iron_skin" | "lodestone" | "grave_dust" | "lucky_coin";
-export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael";
+export type BossId = "ember_abbot" | "mother_ysolde" | "drowned_warden" | "old_grimjaw" | "countess_vael" | (string & { readonly campaign?: true });
 
 /**
  * A hero class (engine 3: nine, so a member plays their own character's class). `regen` is Health regained per minute;
@@ -133,9 +133,19 @@ export interface MonsterDef {
   range?: number; shot?: number;
   /** Steps between two aims: a high value makes a charger that overshoots. */
   aim?: number;
+  /** Campaign only (Trash Pull's zones): never drawn into the daily crypt. */
+  zone?: boolean;
+  /** What a ranged campaign monster shoots (default: arrow, or a hex for an elite). */
+  bolt?: HazardKind;
 }
-export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats";
-export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId] }
+export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats"
+  // campaign bosses only: their adds, a slow ring of their own shot, marked blasts around you, a cross of their shot
+  | "summon" | "nova" | "barrage" | "spikes";
+export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId];
+  /** Campaign only: never the daily crypt's boss. */
+  zone?: boolean;
+  /** The monster a "summon" brings (MONSTERS id) and the shot of "nova" and "spikes". */
+  adds?: string; shot?: HazardKind }
 
 export const HEROES: HeroDef[] = [
   { id: "warrior", name: t("Warrior", "Guerrier"), role: "tank", color: "#c69b6d", hp: 140, speed: 100, weapon: "cleave", armour: 2, haste: 0, crit: 0, regen: 0, sig: 0, gift: t("2 armour: each hit costs 2 less", "2 d'armure : chaque coup coûte 2 de moins") },
@@ -195,11 +205,15 @@ export const BOSSES: BossDef[] = [
   { id: "countess_vael", name: t("Countess Vael of the Iron Crypt", "Comtesse Vael de la crypte de fer"), hp: 2400, speed: 65, dmg: 22, radius: 38, attacks: ["dash", "bats"] }
 ];
 
-export const ARENAS: { id: string; name: Text }[] = [
+export const ARENAS: { id: string; name: Text; zone?: boolean }[] = [
   { id: "crypt", name: t("The Sunken Crypt", "La crypte engloutie") },
   { id: "ossuary", name: t("The Ossuary Halls", "Les salles de l'ossuaire") },
   { id: "flooded", name: t("The Flooded Vault", "Le caveau inondé") }
 ];
+
+/** The daily crypt draws only from these (campaign arenas and bosses are appended to the lists above). */
+const DAILY_ARENAS = ARENAS.filter((a) => !a.zone);
+const DAILY_BOSSES = BOSSES.filter((b) => !b.zone);
 
 const WEAPON_INDEX = new Map(WEAPONS.map((w, i) => [w.id, i]));
 const MONSTER_INDEX = new Map(MONSTERS.map((m, i) => [m.id, i]));
@@ -257,8 +271,21 @@ export interface SpawnEvent { t: number; m: number; n: number; g: number; o: num
 export interface Obstacle { x: number; y: number; w: number; h: number; k: "pillar" | "grave" }
 export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[] }
 
+/**
+ * Trash Pull's campaign (never the daily crypt, whose runs have no mods): the hero's bonuses from level, gear and talents, and
+ * the stage's monsters as percents of their base. All integers; 0 / 100 change nothing.
+ */
+export interface RunMods {
+  hp: number; dmg: number; haste: number; crit: number; armour: number; regen: number; speed: number; area: number; pickup: number;
+  foeHp: number; foeDmg: number; foeSpeed: number; bossHp: number; bossDmg: number;
+  /** Steps until the boss comes and until the stage ends (enrage one minute before the end). */
+  bossAt: number; endAt: number;
+}
+
 export interface RunState {
   v: number;
+  /** Campaign runs only (absent from daily runs). */
+  mods?: RunMods;
   seed: number;
   hero: HeroId;
   arena: string;
@@ -310,8 +337,8 @@ const SHARD_R = 16 * SUB;
 
 function buildMap(seed: number): Pick<RunState, "arena" | "boss" | "obstacles" | "blocked" | "torches"> {
   const rng = stream(seed, MAP);
-  const arena = ARENAS[below(rng, ARENAS.length)]!.id;
-  const boss = BOSSES[below(rng, BOSSES.length)]!.id;
+  const arena = DAILY_ARENAS[below(rng, DAILY_ARENAS.length)]!.id;
+  const boss = DAILY_BOSSES[below(rng, DAILY_BOSSES.length)]!.id;
   const blocked = new Array<number>(CELLS * CELLS).fill(0);
   const obstacles: Obstacle[] = [];
   const free = (cx: number, cy: number, w: number, h: number) => {
@@ -344,7 +371,7 @@ function buildMap(seed: number): Pick<RunState, "arena" | "boss" | "obstacles" |
 /** The day's spawn schedule, drawn before the run starts (the wave stream): how you move never changes it. */
 function buildWaves(seed: number): SpawnEvent[] {
   const rng = stream(seed, WAVE);
-  const tiers = [1, 2, 3].map((tier) => MONSTERS.map((m, i) => ({ m, i })).filter((e) => e.m.tier === tier).map((e) => e.i));
+  const tiers = [1, 2, 3].map((tier) => MONSTERS.map((m, i) => ({ m, i })).filter((e) => e.m.tier === tier && !e.m.zone).map((e) => e.i));
   const events: SpawnEvent[] = [];
   for (let block = 0; block < 12; block++) {
     const minute = block >> 1;
@@ -383,6 +410,34 @@ export function createRun(seed: number, hero: HeroId): RunState {
 }
 
 /**
+ * A campaign stage's run (Trash Pull): the seed still lays out the arena's stones and the cards, but the stage chooses the
+ * arena, the boss, the spawn schedule and the mods. Never scored on a board: only the daily crypt is replayed by the bot.
+ */
+export function createStageRun(seed: number, hero: HeroId, stage: { arena: string; boss: BossId; waves: SpawnEvent[]; mods: RunMods }): RunState {
+  const run = createRun(seed, hero);
+  run.arena = stage.arena;
+  run.boss = stage.boss;
+  run.waves = [...stage.waves].sort((a, b) => a.t - b.t || a.m - b.m);
+  run.mods = { ...stage.mods };
+  run.maxHp += stage.mods.hp;
+  run.hp = run.maxHp;
+  return run;
+}
+
+/**
+ * Add Trash Pull's campaign monsters, bosses and arenas (each marked `zone`, so the daily crypt never draws them; the daily
+ * lists above are fixed at load). Ids already known are skipped, so calling it twice changes nothing.
+ */
+export function addCampaignContent(content: { monsters: MonsterDef[]; bosses: BossDef[]; arenas: { id: string; name: Text }[] }): void {
+  for (const m of content.monsters) if (!MONSTER_INDEX.has(m.id)) { MONSTER_INDEX.set(m.id, MONSTERS.length); MONSTERS.push({ ...m, zone: true }); }
+  for (const b of content.bosses) if (!BOSSES.some((x) => x.id === b.id)) BOSSES.push({ ...b, zone: true });
+  for (const a of content.arenas) if (!ARENAS.some((x) => x.id === a.id)) ARENAS.push({ ...a, zone: true });
+}
+
+/** The monster list's index of a monster id (for building a spawn schedule). */
+export const monsterIndex = (id: string): number => { const i = MONSTER_INDEX.get(id); if (i === undefined) throw new Error(`No such monster: ${id}`); return i; };
+
+/**
  * Experience from level n to n + 1 (engine 3): 2 for the first card (about 12 s in), then n * n + 7n - 6 (12, 24, 38, 54, 72, ...),
  * so a good run sees about 11 card screens before the boss instead of 18: fewer, bigger choices (section 5c).
  */
@@ -394,14 +449,21 @@ export const xpFor = (level: number): number => (level <= 1 ? 2 : level * level 
 export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
-const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone");
-const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass"));
-const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust");
-const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin");
-const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin");
+const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0);
+const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0));
+const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust") + (run.mods ? run.mods.area : 0);
+const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin") + (run.mods ? run.mods.crit : 0);
+const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0);
 /** Hero speed in sub-units per step. */
-const heroSpeed = (run: RunState) => idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
-const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone * passiveLevel(run, "lodestone")), 100);
+const heroSpeed = (run: RunState) => {
+  const base = idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
+  return run.mods ? idiv(base * (100 + run.mods.speed), 100) : base;
+};
+const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone * passiveLevel(run, "lodestone") + (run.mods ? run.mods.pickup : 0)), 100);
+/** When the boss comes, when the run ends and when the monsters enrage (the daily crypt: 4:00, 6:00, 5:00). */
+const bossAtOf = (run: RunState) => (run.mods ? run.mods.bossAt : BOSS_AT);
+const endAtOf = (run: RunState) => (run.mods ? run.mods.endAt : END_AT);
+const enrageAtOf = (run: RunState) => (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : ENRAGE_AT);
 
 // ---- offers ----
 
@@ -734,10 +796,11 @@ function spawnMonster(run: RunState, k: number, x: number, y: number): Monster |
   if (run.monsters.length >= MAX_MONSTERS) return null;
   const def = MONSTERS[k]!;
   const minute = idiv(run.tick, 1800);
-  const hp = idiv(def.hp * (100 + 12 * minute), 100);
+  let hp = idiv(def.hp * (100 + 12 * minute), 100), dmg = def.dmg + (minute >> 1), spd = idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND);
+  if (run.mods) { hp = imax(1, idiv(hp * run.mods.foeHp, 100)); dmg = imax(1, idiv(dmg * run.mods.foeDmg, 100)); spd = idiv(spd * run.mods.foeSpeed, 100); }
   const m: Monster = {
     id: run.nextId++, k, x: clamp(x, def.radius * SUB, ARENA - def.radius * SUB), y: clamp(y, def.radius * SUB, ARENA - def.radius * SUB), vx: 0, vy: 0,
-    hp, maxHp: hp, dmg: def.dmg + (minute >> 1), spd: idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND), r: def.radius * SUB,
+    hp, maxHp: hp, dmg, spd, r: def.radius * SUB,
     touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: run.tick + 45, elite: def.tier === 4, boss: false, dead: false, act: 0, actAt: 0, tx: 0, ty: 0
   };
   run.monsters.push(m);
@@ -782,7 +845,7 @@ function moveMonsters(run: RunState): void {
       const d = imax(1, isqrt(dx * dx + dy * dy));
       let spd = m.spd;
       if (run.tick < m.slowUntil) spd >>= 1;
-      if (!m.boss && run.tick >= ENRAGE_AT) spd = idiv(spd * 115, 100);
+      if (!m.boss && run.tick >= enrageAtOf(run)) spd = idiv(spd * 115, 100);
       const range = !m.boss && def!.range ? def!.range * SUB : 0;
       if (range && d < range) { m.vx = 0; m.vy = 0; }
       else { m.vx = idiv(dx * spd, d); m.vy = idiv(dy * spd, d); }
@@ -791,7 +854,7 @@ function moveMonsters(run: RunState): void {
       const d2 = dx * dx + dy * dy, range = (def!.range + 40) * SUB;
       if (d2 < range * range) {
         m.shotAt = run.tick + (m.elite ? 75 : 120);
-        hazard(run, m.elite ? "hex" : "arrow", m.x, m.y, dirOf(dx, dy), m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
+        hazard(run, def!.bolt ?? (m.elite ? "hex" : "arrow"), m.x, m.y, dirOf(dx, dy), m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
       }
     }
     stepMonster(run, m);
@@ -829,7 +892,8 @@ function separate(run: RunState): void {
 }
 
 function touchHero(run: RunState): void {
-  const enrage = run.tick >= ENRAGE_AT ? 100 + 10 * (1 + idiv(run.tick - ENRAGE_AT, 450)) : 100;
+  const enrageAt = enrageAtOf(run);
+  const enrage = run.tick >= enrageAt ? 100 + 10 * (1 + idiv(run.tick - enrageAt, 450)) : 100;
   near(run.monsters, run.x, run.y, HERO_R + BIGGEST + 16 * SUB, (m) => {
     if (run.tick < m.touch) return;
     const dx = m.x - run.x, dy = m.y - run.y, reach = HERO_R + m.r;
@@ -844,13 +908,14 @@ function touchHero(run: RunState): void {
 function hazard(run: RunState, k: HazardKind, x: number, y: number, dir: number, speed: number, r: number, dmg: number, life: number, slow = 0, delay = 0): void {
   if (run.hazards.length >= MAX_HAZARDS) return;
   const v = idiv(speed * SUB, STEPS_PER_SECOND);
-  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg, life, slow, delay });
+  run.hazards.push({ k, x, y, vx: (COS(dir) * v) >> 10, vy: (SINE(dir) * v) >> 10, r: r * SUB, dmg: run.mods ? imax(1, idiv(dmg * run.mods.foeDmg, 100)) : dmg, life, slow, delay });
 }
 
 function spawnBoss(run: RunState): void {
   const def = BOSSES.find((b) => b.id === run.boss)!;
+  const hp = run.mods ? idiv(def.hp * run.mods.bossHp, 100) : def.hp, dmg = run.mods ? imax(1, idiv(def.dmg * run.mods.bossDmg, 100)) : def.dmg;
   const m: Monster = {
-    id: run.nextId++, k: -1, x: ARENA >> 1, y: 60 * SUB, vx: 0, vy: 0, hp: def.hp, maxHp: def.hp, dmg: def.dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
+    id: run.nextId++, k: -1, x: ARENA >> 1, y: 60 * SUB, vx: 0, vy: 0, hp, maxHp: hp, dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
     r: def.radius * SUB, touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: 0, elite: false, boss: true, dead: false, act: 0, actAt: run.tick + 90, tx: 0, ty: 0
   };
   run.monsters.push(m);
@@ -905,6 +970,21 @@ function bossAct(run: RunState, m: Monster): void {
       m.act = 4; m.actAt = run.tick + imin(24, imax(4, idiv(d, v) + 4));
       break;
     }
+    case "summon": {
+      const k = MONSTER_INDEX.get(def.adds ?? "crypt_rat") ?? 0;
+      const n = MONSTERS[k]!.range ? 3 : 6; // archers and hexers come three at a time
+      for (let i = 0; i < n; i++) spawnMonster(run, k, m.x + ((COS(i * 10 + 5) * 90 * SUB) >> 10), m.y + ((SINE(i * 10 + 5) * 90 * SUB) >> 10));
+      break;
+    }
+    case "nova": for (let i = 0; i < 20; i++) hazard(run, def.shot ?? "fire", m.x, m.y, (i * 16 + idiv(run.tick, 60)) & 63, 95, 12, 15, 200); break;
+    case "barrage":
+      for (let i = 0; i < 4; i++) {
+        const x = i === 0 ? m.tx : m.tx + ((COS(i * 16 + below(fx, 16)) * 140 * SUB) >> 10), y = i === 0 ? m.ty : m.ty + ((SINE(i * 16 + below(fx, 16)) * 140 * SUB) >> 10);
+        if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x, y, vx: 0, vy: 0, r: 56 * SUB, dmg: idiv(m.dmg, 2), life: 46, slow: 0, delay: 45 });
+        run.effects.push({ k: "warn", x, y, r: 56 * SUB, d: 0, ttl: 45 });
+      }
+      break;
+    case "spikes": for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) hazard(run, def.shot ?? "arrow", m.x, m.y, (i * 16 + idiv(run.tick, 120) * 8 + j - 1) & 63, 190 + 30 * j, 10, 14, 150); break;
   }
   run.fx = fx.s;
 }
@@ -913,6 +993,7 @@ function moveHazards(run: RunState): void {
   let slow = 0;
   for (const h of run.hazards) {
     h.life--;
+    if (h.delay > 0) { h.delay--; continue; } // a marked blast (campaign bosses): harmless until it lands
     h.x += h.vx; h.y += h.vy;
     const dx = h.x - run.x, dy = h.y - run.y, reach = h.r + HERO_R;
     if (dx * dx + dy * dy > reach * reach) continue;
@@ -952,7 +1033,7 @@ function collectShards(run: RunState): void {
 
 function regenerate(run: RunState): void {
   // Heart Charm: 1 Health every 120 steps a level (15 a minute); a class's regen: n Health a minute (n / 15 of a Heart Charm level)
-  const level = 8 * passiveLevel(run, "heart_charm") + idiv(8 * heroOf(run).regen, 15);
+  const level = 8 * passiveLevel(run, "heart_charm") + idiv(8 * heroOf(run).regen, 15) + (run.mods ? idiv(8 * run.mods.regen, 15) : 0);
   if (!level) return;
   run.regen += level;
   if (run.regen >= 960) { run.regen -= 960; heal(run, 1); }
@@ -974,7 +1055,7 @@ export function step(run: RunState, stick: number): RunState {
   moveHero(run, stick);
   regenerate(run);
   spawnWaves(run);
-  if (!run.bossSpawned && run.tick >= BOSS_AT) spawnBoss(run);
+  if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
   moveMonsters(run);
   buildGrid(run.monsters);
   separate(run);
@@ -990,7 +1071,7 @@ export function step(run: RunState, stick: number): RunState {
 
   if (run.hp <= 0) { run.alive = false; run.phase = "done"; }
   else if (run.bossDown) { run.won = true; run.phase = "done"; }
-  else if (run.tick >= END_AT) run.phase = "done";
+  else if (run.tick >= endAtOf(run)) run.phase = "done";
   else checkLevel(run);
   return run;
 }

@@ -19,6 +19,15 @@ export const COMMUNITY_GAME_LABELS: Record<CommunityGame, { en: string; fr: stri
 export const communityGameLabel = (game: string, lang: "en" | "fr"): string =>
   COMMUNITY_GAME_LABELS[game as CommunityGame]?.[lang] ?? game;
 export const COMMUNITY_REWARDS = { attendance: 25, challenge: 30, dice: { participation: 2, bonus: 3, threshold: 90 } } as const;
+// Balance review, 7 December 2026 (docs/plans/COMMUNITY_POINTS_BALANCE_2026-12-07.md): one activity can never be worth more than a
+// strong day of any other kind of play. Officers still choose the value up to these ceilings; an older activity saved with a bigger
+// number pays the ceiling from now on (points already given stay).
+export const COMMUNITY_REWARD_MAX = { EVENT: 50, CHALLENGE: 60, QUIZ: 20 } as const;
+/** The points one activity of this kind pays: the officer's value, bounded by COMMUNITY_REWARD_MAX. */
+export function activityPoints(kind: string, points: number): number {
+  const max = (COMMUNITY_REWARD_MAX as Record<string, number>)[kind];
+  return max === undefined ? points : Math.min(max, points);
+}
 const diceRules = z.object({ participation: z.number().int().nonnegative(), bonus: z.number().int().nonnegative(), threshold: z.number().int().min(1).max(100) });
 export function dicePoints(roll: number, savedRules: unknown): number {
   const rules = diceRules.parse(savedRules);

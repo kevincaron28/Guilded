@@ -88,7 +88,7 @@ try {
     assert.equal((await database.communityParticipationConfig.findUniqueOrThrow({ where: { seasonId: participation.id } })).enabled, true);
     const voiceDay = await database.communityParticipationDay.findUniqueOrThrow({ where: { seasonId_userId_day: { seasonId: participation.id, userId: "voice-member", day: "2030-01-01" } } });
     assert.equal(voiceDay.voiceMs, 14400000);
-    assert.equal(voiceDay.voicePoints, 32);
+    assert.equal(voiceDay.voicePoints, 16);
     assert.equal((await database.communityKudos.findFirstOrThrow({ where: { seasonId: participation.id } })).status, "REVERSED");
     assert.equal(await database.communityParticipationDeletion.count({ where: { seasonId: participation.id } }), 2);
     assert.equal(await database.poeMapVisit.count({ where: { character: "ReleasePoeAnn" } }), 3);

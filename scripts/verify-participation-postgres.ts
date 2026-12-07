@@ -23,24 +23,24 @@ export async function verifyParticipationPostgres(database: PrismaClient, guildI
   assert.equal(await service.reaction(guildId, season.id, { ...reaction, messageId: "social-three" }), false);
   await Promise.all(["a", "b", "c", "d"].map(reactorId => service.reaction(guildId, season.id, { ...reaction, reactorId })));
   assert.equal(await database.communityPoint.count({ where: { seasonId: season.id, reference: { startsWith: "participation:reaction:social-one:" } } }), 3);
-  await database.communityParticipationDay.create({ data: { seasonId: season.id, userId: "voice-member", day: "2030-01-01", voiceMs: 239 * 60_000 + 30_000, voicePoints: 30 } });
-  await database.communityPoint.create({ data: { seasonId: season.id, userId: "voice-member", amount: 30, kind: "AWARD", reference: "participation:voice:voice-member:2030-01-01:30", reason: "Voice fixture", actorId: "Guilded", createdAt: at } });
+  await database.communityParticipationDay.create({ data: { seasonId: season.id, userId: "voice-member", day: "2030-01-01", voiceMs: 239 * 60_000 + 30_000, voicePoints: 14 } });
+  await database.communityPoint.create({ data: { seasonId: season.id, userId: "voice-member", amount: 14, kind: "AWARD", reference: "participation:voice:voice-member:2030-01-01:14", reason: "Voice fixture", actorId: "Guilded", createdAt: at } });
   const end = new Date(at.getTime() + 60_000);
   await Promise.all([1, 2, 3].map(() => service.voice(guildId, season.id, "voice-member", at, end, cfg.revision)));
   const day = await database.communityParticipationDay.findUniqueOrThrow({ where: { seasonId_userId_day: { seasonId: season.id, userId: "voice-member", day: "2030-01-01" } } });
   assert.equal(day.voiceMs, 240 * 60_000);
-  assert.equal(day.voicePoints, 32);
+  assert.equal(day.voicePoints, 16);
   assert.equal(await service.voice(guildId, season.id, "voice-member", end, new Date(end.getTime() + 60_000), cfg.revision), 0);
-  assert.equal((await database.communityPoint.aggregate({ where: { seasonId: season.id, userId: "voice-member" }, _sum: { amount: true } }))._sum.amount, 32);
-  // The owner's two-hour profile keeps the same 32-point maximum. Concurrent
+  assert.equal((await database.communityPoint.aggregate({ where: { seasonId: season.id, userId: "voice-member" }, _sum: { amount: true } }))._sum.amount, 16);
+  // The owner's two-hour profile reaches the same 16-point daily voice ceiling (7 Dec 2026). Concurrent
   // checkpoints at its last block must award exactly once at the selected rate.
   const fast = await service.configure(guildId, season.id, true, participationRules.parse({ ...participationRules.parse(cfg.rules), voiceDailyMinutes: 120, voiceBlockPoints: 4 }));
-  await database.communityParticipationDay.create({ data: { seasonId: season.id, userId: "fast-voice", day: "2030-01-01", voiceMs: 119 * 60_000 + 30_000, voicePoints: 28 } });
+  await database.communityParticipationDay.create({ data: { seasonId: season.id, userId: "fast-voice", day: "2030-01-01", voiceMs: 119 * 60_000 + 30_000, voicePoints: 12 } });
   const fastAwards = await Promise.all([1, 2, 3].map(() => service.voice(guildId, season.id, "fast-voice", at, end, fast.revision)));
   assert.equal(fastAwards.reduce((sum, value) => sum + value, 0), 4);
   const fastDay = await database.communityParticipationDay.findUniqueOrThrow({ where: { seasonId_userId_day: { seasonId: season.id, userId: "fast-voice", day: "2030-01-01" } } });
   assert.equal(fastDay.voiceMs, 120 * 60_000);
-  assert.equal(fastDay.voicePoints, 32);
+  assert.equal(fastDay.voicePoints, 16);
   assert.equal(await service.voice(guildId, season.id, "fast-voice", end, new Date(end.getTime() + 60_000), fast.revision), 0);
   // Restore the fixture's rules and revision for the remaining stale-settings checks.
   await database.communityParticipationConfig.update({ where: { seasonId: season.id }, data: { rules: participationRules.parse(cfg.rules), revision: cfg.revision } });

@@ -2,7 +2,7 @@ import { recordCommunityPoint, grantCommunityBadge } from "./community-badges.js
 import { randomInt } from "node:crypto";
 import type { CommunityActivity, CommunitySeason, Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
-import { assertLotteryGame, challengeRules, COMMUNITY_GAMES, COMMUNITY_REWARDS, dicePoints, drawWinners, eventRules, evidenceReference, lotteryRules, quizRules, standings } from "./community-rules.js";
+import { activityPoints, assertLotteryGame, challengeRules, COMMUNITY_GAMES, COMMUNITY_REWARDS, dicePoints, drawWinners, eventRules, evidenceReference, lotteryRules, quizRules, standings } from "./community-rules.js";
 import { communityActivityChannel, communityMonthName, communitySeasonLabel } from "./community-display.js";
 import { asLang } from "../i18n.js";
 import { communitySeasonStartCard } from "./community-cards.js";
@@ -142,6 +142,7 @@ export function createCommunityService(database: PrismaClient) {
         rules = eventRules.parse(data.rules);
         if (!data.startsAt || !Number.isFinite(data.startsAt.getTime()) || data.startsAt <= now || data.startsAt >= data.endsAt) fail("Heure de soirée invalide / Invalid event time.");
       } else return fail("Type d'activité invalide / Invalid activity kind.");
+      if (data.kind !== "LOTTERY") { const bounded = rules as { points: number }; bounded.points = activityPoints(data.kind, bounded.points); }
       return locked(guildId, async tx => {
         const current = await season(tx, guildId, seasonId);
         if (data.kind === "LOTTERY") assertLotteryGame(current.game, lotteryRules.parse(rules).mode);
@@ -231,7 +232,7 @@ export function createCommunityService(database: PrismaClient) {
         if (entry.status === "PRESENT") return entry;
         if (entry.status !== "JOINED") fail("Le membre n'est pas inscrit présent / Member must have a confirmed spot.");
         const rules = eventRules.parse(row.rules);
-        if (rules.points) await point(tx, row.seasonId, userId, rules.points, "AWARD", `attendance:${id}:${userId}`, row.title, actorId);
+        if (rules.points) await point(tx, row.seasonId, userId, activityPoints("EVENT", rules.points), "AWARD", `attendance:${id}:${userId}`, row.title, actorId);
         const updated = await tx.communityEntry.update({ where: { id: entry.id }, data: { status: "PRESENT", reviewedBy: actorId } });
         await grantCommunityBadge(tx, row.seasonId, userId, "attendee", entry.id, now);
         if (row.createdBy !== userId) await grantCommunityBadge(tx, row.seasonId, row.createdBy, "organizer", entry.id, now);
@@ -261,7 +262,9 @@ export function createCommunityService(database: PrismaClient) {
         const status = decision === "APPROVE" ? "APPROVED" : decision === "REJECT" ? "REJECTED" : "REVERSED";
         if (entry.status === status) return entry;
         if (decision === "REVERSE" ? entry.status !== "APPROVED" : entry.status !== "PENDING") fail("Soumission déjà traitée / Submission already handled.");
-        const points = challengeRules.parse(row.rules).points;
+        // A reversal takes back exactly what the approval gave (an approval made before the 7 Dec 2026 ceiling may be larger).
+        const approved = decision === "REVERSE" ? await tx.communityPoint.findUnique({ where: { seasonId_reference: { seasonId: row.seasonId, reference: `claim:${id}:${userId}:APPROVE` } } }) : null;
+        const points = approved?.amount ?? activityPoints("CHALLENGE", challengeRules.parse(row.rules).points);
         if (decision !== "REJECT") {
           // Reversal can leave a negative wallet if earned points were already spent;
           // it never evades an accounting correction or permits further spending.
@@ -282,7 +285,7 @@ export function createCommunityService(database: PrismaClient) {
         if (existing) return existing;
         const rules = quizRules.parse(row.rules);
         const correct = rules.correct === choice;
-        if (correct) await point(tx, row.seasonId, userId, rules.points, "AWARD", `quiz:${id}:${userId}`, row.title, userId);
+        if (correct) await point(tx, row.seasonId, userId, activityPoints("QUIZ", rules.points), "AWARD", `quiz:${id}:${userId}`, row.title, userId);
         return tx.communityEntry.create({ data: { activityId: id, userId, status: correct ? "CORRECT" : "INCORRECT", evidence: String(choice) } });
       });
     },

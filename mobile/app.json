@@ -59,7 +59,7 @@
     },
     "ios": {
       "bundleIdentifier": "top.kcaron.guilded",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "supportsTablet": true,
       "associatedDomains": [
         "applinks:guildedwow.com",

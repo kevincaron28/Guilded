@@ -10,7 +10,8 @@ type Db = Pick<PrismaClient, "member" | "character" | "characterAttunement" | "r
 
 const GUILD_ID = /^\d{5,30}$/;
 /** The raid attunements every guild is offered; names already used by the guild's members are added to them. */
-export const BASE_ATTUNEMENTS = ["Onyxia Key", "Molten Core", "Blackwing Lair", "Naxxramas"] as const;
+// WoW Forever's raids (raid-progress.ts RAID_CATALOG and RAID_NAME_HINTS), plus any name a guild already recorded.
+export const BASE_ATTUNEMENTS = ["Onyxia's Lair", "Barrow Deeps", "Hyjal Summit"] as const;
 const MAX_NAME = 60;
 const MAX_ATTUNEMENTS = 14;
 const MAX_MISSING_LISTED = 80;

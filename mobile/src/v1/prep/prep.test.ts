@@ -4,17 +4,17 @@ import { countdown, parseRaidPrep, timeToIso } from "./prep";
 describe("raid prep answers", () => {
   it("keeps good rows and drops bad ones", () => {
     const parsed = parseRaidPrep({
-      attunements: ["Onyxia Key", 3],
-      characters: [{ name: "Mira", className: "Mage", isMain: true, done: ["Onyxia Key"], missing: ["Naxxramas", 4] }, { className: "x" }],
+      attunements: ["Onyxia's Lair", 3],
+      characters: [{ name: "Mira", className: "Mage", isMain: true, done: ["Onyxia's Lair"], missing: ["Hyjal Summit", 4] }, { className: "x" }],
       buffs: [{ id: "ONYXIA", label: { en: "Onyxia" } }, { label: {} }],
       drops: [{ id: "d1", buff: "ONYXIA", label: { en: "Onyxia", fr: "Onyxia" }, at: "2026-12-08T20:15:00Z", location: "Stormwind", mine: true }, { id: "d2", at: "nope" }],
-      officerMissing: [{ name: "Borin", role: "DPS", missing: ["Naxxramas"] }, { role: "x" }]
+      officerMissing: [{ name: "Borin", role: "DPS", missing: ["Hyjal Summit"] }, { role: "x" }]
     });
-    expect(parsed?.attunements).toEqual(["Onyxia Key"]);
-    expect(parsed?.characters).toEqual([{ name: "Mira", className: "Mage", isMain: true, done: ["Onyxia Key"], missing: ["Naxxramas"] }]);
+    expect(parsed?.attunements).toEqual(["Onyxia's Lair"]);
+    expect(parsed?.characters).toEqual([{ name: "Mira", className: "Mage", isMain: true, done: ["Onyxia's Lair"], missing: ["Hyjal Summit"] }]);
     expect(parsed?.buffs).toEqual([{ id: "ONYXIA", label: { en: "Onyxia", fr: "Onyxia" } }]);
     expect(parsed?.drops.map((d) => d.id)).toEqual(["d1"]);
-    expect(parsed?.officerMissing).toEqual([{ name: "Borin", role: "DPS", missing: ["Naxxramas"] }]);
+    expect(parsed?.officerMissing).toEqual([{ name: "Borin", role: "DPS", missing: ["Hyjal Summit"] }]);
     expect(parseRaidPrep({ officerMissing: null, attunements: [], characters: [] })?.officerMissing).toBeNull();
     expect(parseRaidPrep(null)).toBeNull();
   });

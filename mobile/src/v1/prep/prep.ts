@@ -62,8 +62,8 @@ export function timeToIso(input: string, nowMs: number): string | null {
 }
 
 export const SAMPLE_PREP = (nowMs: number): RaidPrep => ({
-  attunements: ["Onyxia Key", "Molten Core", "Blackwing Lair", "Naxxramas"],
-  characters: [{ name: "Aelira", className: "Mage", isMain: true, done: ["Onyxia Key", "Molten Core"], missing: ["Blackwing Lair", "Naxxramas"] }],
+  attunements: ["Onyxia's Lair", "Barrow Deeps", "Hyjal Summit"],
+  characters: [{ name: "Aelira", className: "Mage", isMain: true, done: ["Onyxia's Lair", "Barrow Deeps"], missing: ["Hyjal Summit"] }],
   buffs: [{ id: "ONYXIA", label: { en: "Rallying Cry of the Dragonslayer (Onyxia)", fr: "Cri de ralliement du tueur de dragons (Onyxia)" } }],
   drops: [{ id: "sample", buff: "ONYXIA", label: { en: "Rallying Cry of the Dragonslayer (Onyxia)", fr: "Cri de ralliement du tueur de dragons (Onyxia)" }, at: new Date(nowMs + 95 * 60_000).toISOString(), location: "Stormwind", note: null, mine: false }],
   officerMissing: null

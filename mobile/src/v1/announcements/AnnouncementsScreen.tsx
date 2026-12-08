@@ -40,10 +40,13 @@ const words = {
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
 
-const SAMPLE: AnnouncementList = { officer: false, announcements: [
+const SAMPLE = (lang: Lang): AnnouncementList => ({ officer: false, announcements: lang === "fr" ? [
+  { id: "s1", title: "Soir de raid déplacé", body: "Le raid de jeudi commence à 20 h 30 cette semaine. Même endroit.", author: "Aelira", pushed: true, createdAt: new Date(Date.now() - 3_600_000).toISOString(), mine: false },
+  { id: "s2", title: "Bienvenue aux nouvelles recrues", body: "Dites bonjour sur Discord et liez vos personnages dans l'appli.", author: "Borin", pushed: false, createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), mine: false }
+] : [
   { id: "s1", title: "Raid night moved", body: "Thursday's raid starts at 8:30 pm this week. Same place.", author: "Aelira", pushed: true, createdAt: new Date(Date.now() - 3_600_000).toISOString(), mine: false },
   { id: "s2", title: "Welcome, new recruits", body: "Say hi in Discord and link your characters in the app.", author: "Borin", pushed: false, createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(), mine: false }
-] };
+] });
 
 let channelReady = false;
 /** The Android channel the news push arrives on ("news"). Called on first use of this screen; the app's alert setup may call it too. */
@@ -58,8 +61,8 @@ export async function ensureNewsChannel(): Promise<void> {
 
 export function AnnouncementsScreen({ lang, session }: { lang: Lang; session: Session | null }) {
   const client = () => new GuildedClient(session!.apiOrigin, session!.companionCredential);
-  const feed = useCachedResource<AnnouncementList>(session ? guildCacheKey(session.guildDiscordId, "announcements") : "sample.announcements", async () => {
-    if (!session) return SAMPLE;
+  const feed = useCachedResource<AnnouncementList>(session ? guildCacheKey(session.guildDiscordId, "announcements") : `sample.announcements.${lang}`, async () => {
+    if (!session) return SAMPLE(lang);
     void ensureNewsChannel();
     try { return parseAnnouncements(await client().v1(`/api/v1/me/announcements?guild=${encodeURIComponent(session.guildDiscordId)}`, { fallback: w("failed", lang) })); }
     catch (error) { if (error instanceof ApiError && error.status === 401) await clearSession(); throw error; }

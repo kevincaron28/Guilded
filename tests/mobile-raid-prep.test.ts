@@ -8,12 +8,12 @@ function db(member: unknown = { id: "m1", guildId: "g1" }) {
   return {
     member: { findFirst: vi.fn(async ({ where }: { where: { id?: string } }) => where.id ? { discordUserId: "user" } : member) },
     character: {
-      findMany: vi.fn().mockResolvedValue([{ id: "c1", name: "Mira", displayName: "Mira Dawn", className: "Mage", isMain: true, attunements: [{ name: "molten core" }] }])
+      findMany: vi.fn().mockResolvedValue([{ id: "c1", name: "Mira", displayName: "Mira Dawn", className: "Mage", isMain: true, attunements: [{ name: "barrow deeps" }] }])
     },
     characterAttunement: { findMany: vi.fn().mockResolvedValue([{ name: "Karazhan Key" }]), upsert },
     raidCoreMember: { findMany: vi.fn().mockResolvedValue([
-      { role: "DPS", member: { characters: [{ name: "Borin", displayName: null, attunements: [{ name: "Onyxia Key" }] }] } },
-      { role: "TANK", member: { characters: [{ name: "Full", displayName: null, attunements: ["Onyxia Key", "Molten Core", "Blackwing Lair", "Naxxramas", "Karazhan Key"].map((name) => ({ name })) }] } }
+      { role: "DPS", member: { characters: [{ name: "Borin", displayName: null, attunements: [{ name: "Onyxia's Lair" }] }] } },
+      { role: "TANK", member: { characters: [{ name: "Full", displayName: null, attunements: ["Onyxia's Lair", "Barrow Deeps", "Hyjal Summit", "Karazhan Key"].map((name) => ({ name })) }] } }
     ]) },
     worldBuffDrop: {
       findMany: vi.fn().mockResolvedValue([{ id: "d0", buff: "ZANDALAR", dropsAt: new Date("2026-12-08T13:00:00Z"), location: "Stormwind", note: null, createdBy: "user" }]),
@@ -26,14 +26,14 @@ function db(member: unknown = { id: "m1", guildId: "g1" }) {
 describe("raid prep from the phone", () => {
   it("lists my characters' done and missing attunements, the drops, and no officer list for a member", async () => {
     const answer = await raidPrepFor(db() as never, "user", "123456", false, () => true, NOW);
-    expect(answer?.attunements).toEqual(["Onyxia Key", "Molten Core", "Blackwing Lair", "Naxxramas", "Karazhan Key"]);
-    expect(answer?.characters[0]).toMatchObject({ name: "Mira Dawn", done: ["Molten Core"], missing: ["Onyxia Key", "Blackwing Lair", "Naxxramas", "Karazhan Key"] });
+    expect(answer?.attunements).toEqual(["Onyxia's Lair", "Barrow Deeps", "Hyjal Summit", "Karazhan Key"]);
+    expect(answer?.characters[0]).toMatchObject({ name: "Mira Dawn", done: ["Barrow Deeps"], missing: ["Onyxia's Lair", "Hyjal Summit", "Karazhan Key"] });
     expect(answer?.drops[0]).toMatchObject({ buff: "ZANDALAR", mine: true, location: "Stormwind" });
     expect(answer?.officerMissing).toBeNull();
   });
   it("gives officers the raid team's missing attunements, only for those missing some", async () => {
     const answer = await raidPrepFor(db() as never, "user", "123456", true, () => true, NOW);
-    expect(answer?.officerMissing).toEqual([{ name: "Borin", role: "DPS", missing: ["Molten Core", "Blackwing Lair", "Naxxramas", "Karazhan Key"] }]);
+    expect(answer?.officerMissing).toEqual([{ name: "Borin", role: "DPS", missing: ["Barrow Deeps", "Hyjal Summit", "Karazhan Key"] }]);
   });
   it("answers nothing to a non-member, a bad guild id or a guild the pilot does not serve", async () => {
     expect(await raidPrepFor(db(null) as never, "user", "123456", false)).toBeNull();
@@ -42,16 +42,16 @@ describe("raid prep from the phone", () => {
   });
   it("marks an attunement done on my own character, with the offered spelling", async () => {
     const database = db();
-    const outcome = await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "mira dawn", attunement: " onyxia  key ", done: true });
-    expect(outcome).toEqual({ status: "ok", character: "Mira Dawn", attunement: "Onyxia Key", done: true });
-    expect(database.characterAttunement.upsert.mock.calls[0]![0]).toMatchObject({ where: { characterId_name: { characterId: "c1", name: "Onyxia Key" } }, create: { completed: true, source: "phone" } });
+    const outcome = await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "mira dawn", attunement: " onyxia's  lair ", done: true });
+    expect(outcome).toEqual({ status: "ok", character: "Mira Dawn", attunement: "Onyxia's Lair", done: true });
+    expect(database.characterAttunement.upsert.mock.calls[0]![0]).toMatchObject({ where: { characterId_name: { characterId: "c1", name: "Onyxia's Lair" } }, create: { completed: true, source: "phone" } });
   });
   it("refuses a bad body, an unknown attunement, someone else's character and a non-member", async () => {
     const database = db();
-    expect(await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "Mira", attunement: "Onyxia Key", done: "yes" })).toEqual({ status: "invalid" });
+    expect(await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "Mira", attunement: "Onyxia's Lair", done: "yes" })).toEqual({ status: "invalid" });
     expect(await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "Mira", attunement: "Made up", done: true })).toEqual({ status: "invalid" });
-    expect(await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "Borin", attunement: "Onyxia Key", done: true })).toEqual({ status: "gone" });
-    expect(await setAttunementFor(db(null) as never, "user", { guildDiscordId: "123456", character: "Mira", attunement: "Onyxia Key", done: true })).toEqual({ status: "gone" });
+    expect(await setAttunementFor(database as never, "user", { guildDiscordId: "123456", character: "Borin", attunement: "Onyxia's Lair", done: true })).toEqual({ status: "gone" });
+    expect(await setAttunementFor(db(null) as never, "user", { guildDiscordId: "123456", character: "Mira", attunement: "Onyxia's Lair", done: true })).toEqual({ status: "gone" });
     expect(database.characterAttunement.upsert).not.toHaveBeenCalled();
   });
   it("announces a future drop and says where to post it", async () => {

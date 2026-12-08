@@ -47,14 +47,17 @@ type Word = keyof typeof words;
 const w = (key: Word, lang: Lang, n?: string | number) => words[key][lang].replace("{n}", String(n ?? ""));
 
 const isList = (data: unknown): data is Poll[] => Array.isArray(data);
-const SAMPLE: Poll[] = [
+const SAMPLE = (lang: Lang): Poll[] => lang === "fr" ? [
+  { id: "sample-1", question: "Quel soir pour le raid ?", options: ["Vendredi", "Samedi", "Dimanche"], maxChoices: 1, closed: false, closesAt: null, createdAt: new Date().toISOString(), counts: [6, 9, 3], total: 18, mine: [] },
+  { id: "sample-2", question: "Idée d'activité de guilde", options: ["Soirée duels", "Marathon de donjons"], maxChoices: 1, closed: true, closesAt: null, createdAt: new Date().toISOString(), counts: [4, 11], total: 15, mine: [1] }
+] : [
   { id: "sample-1", question: "Which night for the raid?", options: ["Friday", "Saturday", "Sunday"], maxChoices: 1, closed: false, closesAt: null, createdAt: new Date().toISOString(), counts: [6, 9, 3], total: 18, mine: [] },
   { id: "sample-2", question: "Guild event idea", options: ["Duel night", "Dungeon marathon"], maxChoices: 1, closed: true, closesAt: null, createdAt: new Date().toISOString(), counts: [4, 11], total: 15, mine: [1] }
 ];
 
 export function PollsScreen({ lang, session, officer = false }: { lang: Lang; session: Session | null; officer?: boolean }) {
-  const feed = useCachedResource<Poll[]>(session ? guildCacheKey(session.guildDiscordId, "polls") : "sample.polls", async () => {
-    if (!session) return SAMPLE;
+  const feed = useCachedResource<Poll[]>(session ? guildCacheKey(session.guildDiscordId, "polls") : `sample.polls.${lang}`, async () => {
+    if (!session) return SAMPLE(lang);
     try {
       const body = await new GuildedClient(session.apiOrigin, session.companionCredential).v1(`/api/v1/me/polls?guild=${encodeURIComponent(session.guildDiscordId)}`, { fallback: w("failed", lang) });
       const polls = parsePolls(body);

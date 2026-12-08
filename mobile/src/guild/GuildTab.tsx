@@ -128,9 +128,12 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "polls" ? <PollsScreen lang={lang} session={preview ? null : session} officer={Boolean(hub?.officer)} /> : null}
     {section === "news" ? <AnnouncementsScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "applications" ? <ApplicationsScreen lang={lang} session={preview ? null : session} /> : null}
-    {RAID_PAGES.includes(section) ? <Pressable onPress={() => pick("raids")} accessibilityRole="button" style={common.textButton}>
-      <Text style={common.textButtonLabel}>‹ {t(lang, "backToRaids")}</Text>
-    </Pressable> : null}
+    {RAID_PAGES.includes(section) ? <>
+      <Pressable onPress={() => pick("raids")} accessibilityRole="button" style={common.textButton}>
+        <Text style={common.textButtonLabel}>‹ {t(lang, "backToRaids")}</Text>
+      </Pressable>
+      <SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
+    </> : null}
     {section === "raidPrep" ? <RaidPrepScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "away" ? <AbsencesScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "raidRecord" ? <RaidRecordScreen lang={lang} session={preview ? null : session} /> : null}

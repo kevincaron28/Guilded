@@ -138,7 +138,7 @@ const copy = {
   // Phone app 1.0 (December 2026): the new parts of the Guild tab and the Me tab.
   groups: { en: "Groups", fr: "Groupes" },
   polls: { en: "Polls", fr: "Sondages" },
-  news: { en: "News", fr: "Annonces" },
+  news: { en: "Announcements", fr: "Annonces" },
   applications: { en: "Applications", fr: "Candidatures" },
   raidPrep: { en: "Raid prep", fr: "Préparer le raid" },
   away: { en: "I'm away", fr: "Je serai absent" },

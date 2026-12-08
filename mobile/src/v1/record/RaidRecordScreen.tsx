@@ -50,7 +50,7 @@ const SAMPLE: RaidRecord = {
     { id: "s2", title: "Onyxia's Lair", at: daysAgo(9), status: "LATE", answered: "SIGNED_UP", late: true, noShow: false },
     { id: "s3", title: "Molten Core", at: daysAgo(16), status: "ABSENT", answered: "CANT_COME", late: false, noShow: false }
   ],
-  loot: [{ id: "sl1", item: "Eye of Sulfuras", raid: "Molten Core", boss: "Ragnaros", at: daysAgo(9) }],
+  loot: [{ id: "sl1", item: "Eye of Sulfuras", raid: "Molten Core", boss: "Chillhowl", at: daysAgo(9) }],
   points: { method: "EPGP", pools: [{ name: null, ep: 420, gp: 150, pr: 2.8 }] }
 };
 
@@ -79,7 +79,7 @@ export function RaidRecordScreen({ lang, session }: { lang: Lang; session: Sessi
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20 }}>
         <StatTile value={percentText(attendance.last4Weeks.rate)} label={w("week4", lang)} />
         <StatTile value={percentText(attendance.last3Months.rate)} label={w("month3", lang)} />
-        {attendance.season ? <StatTile value={percentText(attendance.season.rate)} label={attendance.season.name || w("season", lang)} /> : null}
+        {attendance.season ? <StatTile value={percentText(attendance.season.rate)} label={w("season", lang)} /> : null}
         {attendance.streak > 0 ? <StatTile value={attendance.streak} label={w("streak", lang)} /> : null}
       </View>
     </Card>

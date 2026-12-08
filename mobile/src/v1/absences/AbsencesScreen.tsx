@@ -45,7 +45,7 @@ const words = {
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
 
-const sample = (): Absences => ({ officer: true, mine: [], away: [{ id: "sample", startsOn: addDays(todayOf(), 3), endsOn: addDays(todayOf(), 9), note: null, name: "Thrall", mine: false }] });
+const sample = (): Absences => ({ officer: true, mine: [], away: [{ id: "sample", startsOn: addDays(todayOf(), 3), endsOn: addDays(todayOf(), 9), note: null, name: "Kaelen", mine: false }] });
 
 function Stepper({ label, day, lang, onStep }: { label: string; day: string; lang: Lang; onStep: (n: number) => void }) {
   const button = (text: string, n: number, a11y: string) => (

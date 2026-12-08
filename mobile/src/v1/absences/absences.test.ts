@@ -4,10 +4,10 @@ import { addDays, isAbsences, parseAbsences, spanDays, stepEnd, stepStart, today
 describe("absence planner logic", () => {
   it("parses mine and the officer view, dropping bad rows", () => {
     const parsed = parseAbsences({ officer: true, mine: [{ id: "a1", startsOn: "2026-12-20", endsOn: "2026-12-27", note: "" }, { id: 3 }],
-      away: [{ id: "a2", startsOn: "2026-12-21", endsOn: "2026-12-22", note: "trip", name: "Thrall", mine: false }, { id: "a3", startsOn: "2026-12-21", endsOn: "2026-12-22" }] });
+      away: [{ id: "a2", startsOn: "2026-12-21", endsOn: "2026-12-22", note: "trip", name: "Kaelen", mine: false }, { id: "a3", startsOn: "2026-12-21", endsOn: "2026-12-22" }] });
     expect(parsed.officer).toBe(true);
     expect(parsed.mine).toEqual([{ id: "a1", startsOn: "2026-12-20", endsOn: "2026-12-27", note: null }]);
-    expect(parsed.away).toEqual([{ id: "a2", startsOn: "2026-12-21", endsOn: "2026-12-22", note: "trip", name: "Thrall", mine: false }]);
+    expect(parsed.away).toEqual([{ id: "a2", startsOn: "2026-12-21", endsOn: "2026-12-22", note: "trip", name: "Kaelen", mine: false }]);
     expect(parseAbsences(null)).toEqual({ mine: [], away: null, officer: false });
     expect(isAbsences({ mine: [], away: null, officer: false })).toBe(true);
     expect(isAbsences({ mine: [] })).toBe(false);

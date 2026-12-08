@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, ImageBackground, Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
@@ -19,6 +18,11 @@ import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
 import { CampaignPage } from "../campaign/CampaignPage";
 import { readCampaign } from "../campaign/save";
+import type { CampaignSave } from "../campaign/progress";
+import { readAccount, type Account } from "../campaign/account";
+import { Hub } from "./Hub";
+
+type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
 import { FriendsPage } from "../online/FriendsPage";
 import { InviteBanner } from "../online/InviteBanner";
@@ -39,10 +43,8 @@ type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "sig
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
-const FLOOR = require("../../assets/play/floor-crypt.jpg");
 // Painted textures for the menus (same hand-painted style as the game): carved slate behind every page, leather on buttons.
 const SLATE = require("../../assets/play/ui-slate.jpg");
-const LEATHER = require("../../assets/play/ui-leather.jpg");
 const MENU_ART = {
   world: require("../../assets/play/banners/hollowcrown.jpg"),
   campaign: require("../../assets/play/banners/brightvale.jpg"),
@@ -58,10 +60,17 @@ export function GameApp({ origin }: { origin: string }) {
   const [page, setPage] = useState<Page>("home");
   const [world, setWorld] = useState<WorldView | null | undefined>(undefined);
   const [joinCode, setJoinCode] = useState<string | undefined>(undefined);
-  // a new player (no campaign hero yet): Home leads with one "Start here" card into the first stage
-  const [fresh, setFresh] = useState(false);
-  const [quickStart, setQuickStart] = useState(false);
-  useEffect(() => { if (page !== "home") return; let live = true; void readCampaign().then((s) => { if (live) setFresh(Object.keys(s.heroes).length === 0); }).catch(() => {}); return () => { live = false; }; }, [page]);
+  // the hub shows the hero last played, the purses and the account level: read again each time Home comes back
+  const [save, setSave] = useState<CampaignSave | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [start, setStart] = useState<CampaignStart | undefined>(undefined);
+  useEffect(() => {
+    if (page !== "home") return;
+    let live = true;
+    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } }).catch(() => {});
+    return () => { live = false; };
+  }, [page]);
+  const openCampaign = (how: CampaignStart) => { setStart(how); setPage("campaign"); };
   const { lang } = guild;
   // the online hub opens with the game: friends see me online, invites arrive on any page
   const link = useLink();
@@ -91,14 +100,14 @@ export function GameApp({ origin }: { origin: string }) {
 
   let body;
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
-  else if (page === "campaign") body = <CampaignPage lang={lang} quickStart={quickStart} onExit={() => { setQuickStart(false); setPage("home"); }} />;
+  else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage lang={lang} onExit={() => setPage("home")} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} fresh={fresh} onStart={() => { setQuickStart(true); setPage("campaign"); }} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} save={save} account={account} openCampaign={openCampaign} online={online} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -120,71 +129,27 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ lang, world, reload, go, friendsSub, fresh, onStart }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void; friendsSub: string; fresh: boolean; onStart: () => void }) {
+function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
+  friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createRun(dailySeed(today), "warrior");
   const arena = ARENAS.find((a) => a.id === run.arena)!;
   const boss = BOSSES.find((b) => b.id === run.boss)!;
   const left = useCountdown(today, world?.nextDayAt);
   const leader = world?.rows[0];
+  const fresh = !!save && Object.keys(save.heroes).length === 0;
   return <Screen onRefresh={reload}>
-    <Animated.View entering={FadeIn.duration(400)} style={styles.logoWrap}>
-      <Image source={LOGO[lang]} style={styles.logo} resizeMode="contain" accessibilityLabel="Trash Pull" />
-      <Text style={styles.tagline}>{g(lang, "tagline")}</Text>
-    </Animated.View>
-
-    {fresh ? <Animated.View entering={FadeInDown.delay(40).springify().damping(14)}>
-      <Pressable onPress={onStart} accessibilityRole="button" style={({ pressed }) => [styles.start, pressed && { transform: [{ scale: 0.98 }] }]}>
-        <Image source={PORTRAITS.warrior} style={styles.startImg} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.kicker}>{g(lang, "startHere").toUpperCase()}</Text>
-          <Text style={styles.arena}>{g(lang, "startHereTitle")}</Text>
-          <Text style={styles.bossLine}>{g(lang, "startHereSub")}</Text>
-        </View>
-        <View style={styles.startGo}><Text style={styles.startGoText}>{g(lang, "startHereGo")} ›</Text></View>
-      </Pressable>
-    </Animated.View> : null}
-
-    <Animated.View entering={FadeInDown.delay(80).springify().damping(16)}>
-      <Pressable onPress={() => go("daily")} accessibilityRole="button" style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
-        <ImageBackground source={FLOOR} imageStyle={{ opacity: 0.5 }} style={styles.crypt} resizeMode="repeat">
-          <View style={styles.shade} />
-          <View style={styles.cryptRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.kicker}>{g(lang, "daily").toUpperCase()}</Text>
-              <Text style={styles.arena}>{arena.name[lang]}</Text>
-              <Text style={styles.bossLine}>{boss.name[lang]}</Text>
-              <Text style={styles.timer}>{g(lang, "newCryptIn", { time: left })}</Text>
-            </View>
-            <Image source={PORTRAITS[boss.id]} style={styles.bossImg} />
-          </View>
-          <View style={styles.enter}><Text style={styles.enterText}>{g(lang, "dailySub")}</Text></View>
-        </ImageBackground>
-      </Pressable>
-    </Animated.View>
-
-    <Animated.View entering={FadeInDown.delay(160).springify().damping(16)}>
-      <MenuButton art={MENU_ART.world} title={g(lang, "world")} sub={leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub")} onPress={() => go("world")} />
-      <MenuButton art={MENU_ART.campaign} title={g(lang, "campaign")} sub={g(lang, "campaignSub")} onPress={() => go("campaign")} />
-      <MenuButton art={MENU_ART.coop} title={g(lang, "coop")} sub={fresh ? g(lang, "coopNew") : g(lang, "coopSub")} onPress={() => go("coop")} />
-      <MenuButton art={MENU_ART.friends} title={ow(lang, "friends")} sub={friendsSub} onPress={() => go("friends")} />
-      <MenuButton art={MENU_ART.settings} title={g(lang, "settings")} sub={`${g(lang, "language")} · ${g(lang, "guild")}`} onPress={() => go("settings")} />
-    </Animated.View>
+    <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
+      onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
+      onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
+      crypt={{ arena: arena.name[lang], boss: boss.name[lang], portrait: PORTRAITS[boss.id], left, onPress: () => go("daily") }}
+      tiles={[
+        { key: "campaign", title: g(lang, "campaign"), sub: g(lang, "campaignSub"), art: MENU_ART.campaign, onPress: () => openCampaign(fresh ? "first" : "heroes") },
+        { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },
+        { key: "world", title: g(lang, "world"), sub: leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub"), art: MENU_ART.world, onPress: () => go("world") },
+        { key: "friends", title: ow(lang, "friends"), sub: friendsSub, art: MENU_ART.friends, badge: online ? String(online) : undefined, onPress: () => go("friends") }
+      ]} />
   </Screen>;
-}
-
-function MenuButton({ title, sub, onPress, soon, art }: { title: string; sub: string; onPress?: () => void; soon?: string; art?: number }) {
-  return <Pressable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityState={{ disabled: !onPress }}
-    style={({ pressed }) => [!onPress && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}>
-    <ImageBackground source={LEATHER} resizeMode="cover" style={styles.menu} imageStyle={styles.menuLeather}>
-    {art ? <Image source={art} style={styles.menuArt} resizeMode="cover" /> : null}
-    <View style={{ flex: 1 }}>
-      <Text style={styles.menuTitle}>{title}</Text>
-      <Text style={styles.menuSub} numberOfLines={1}>{sub}</Text>
-    </View>
-    {soon ? <Text style={styles.soon}>{soon}</Text> : <Text style={styles.chevron}>›</Text>}
-    </ImageBackground>
-  </Pressable>;
 }
 
 function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void> }) {
@@ -259,32 +224,8 @@ const styles = StyleSheet.create({
   creditHead: { color: colors.gold, fontWeight: "800", marginBottom: 4 },
   frame: { flex: 1, backgroundColor: "#0d0814" },
   slate: { opacity: 0.55 },
-  menuLeather: { borderRadius: 14, opacity: 0.9 },
-  menuArt: { width: 64, height: 48, borderRadius: 8, borderWidth: 1, borderColor: "#c9a24c" },
   back: { paddingHorizontal: 16, paddingVertical: 10 },
   backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },
-  logoWrap: { alignItems: "center", marginTop: 8, marginBottom: 6 },
-  logo: { width: 330, height: 152, maxWidth: "100%" },
-  tagline: { color: "#cbbfdc", fontSize: 13, textAlign: "center", marginTop: 2, paddingHorizontal: 12 },
-  start: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 14, borderRadius: 16, borderWidth: 2, borderColor: colors.gold, backgroundColor: "rgba(60,40,10,0.92)" },
-  startImg: { width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderColor: colors.gold },
-  startGo: { backgroundColor: colors.gold, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
-  startGoText: { color: "#1a1206", fontWeight: "800", fontSize: 15 },
-  crypt: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#6b5326", padding: 16, marginTop: 14 },
-  shade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(10,6,16,0.55)" },
-  cryptRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  kicker: { color: colors.gold, fontSize: 11, letterSpacing: 2, fontWeight: "800" },
-  arena: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 4 },
-  bossLine: { color: "#ffcfa0", fontSize: 14, marginTop: 2 },
-  timer: { color: colors.muted, fontSize: 12, marginTop: 8, fontVariant: ["tabular-nums"] },
-  bossImg: { width: 96, height: 96 },
-  enter: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 12, alignItems: "center", shadowColor: colors.gold, shadowOpacity: 0.4, shadowRadius: 12, elevation: 6 },
-  enterText: { color: colors.ink, fontWeight: "900", fontSize: 16, fontFamily: TITLE_FONT },
-  menu: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 10, borderRadius: 14, borderWidth: 1.5, borderColor: "#8a6a32", backgroundColor: "#1a1124", paddingVertical: 12, paddingHorizontal: 12, overflow: "hidden" },
-  menuTitle: { color: "#ffe9b8", textShadowColor: "#000", textShadowRadius: 3, fontSize: 17, fontWeight: "800", fontFamily: TITLE_FONT },
-  menuSub: { color: "#d8c8b0", fontSize: 12, marginTop: 2 },
-  soon: { color: "#b89be0", fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
-  chevron: { color: colors.gold, fontSize: 26, fontWeight: "300" },
   pageTitle: { color: "#fff6e0", fontSize: 26, fontWeight: "800", fontFamily: TITLE_FONT, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line },
   rank: { color: colors.muted, width: 22, fontWeight: "800", fontVariant: ["tabular-nums"] },

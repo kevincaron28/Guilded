@@ -678,35 +678,54 @@ end
 
 -- ----- the alert ---------------------------------------------------------------
 
-local alert, dismissedAt
+-- (8 Dec 2026) A dismissal (X or right-click) is kept in GuildedDB.promoAlertDismissed, so combat and /reload no longer bring
+-- the alert back. Combat used to read as "0 ready" and cleared the dismissal, so the alert came back after every fight.
+-- Now only a reading taken out of combat by an authorized officer with the bot's list counts: a real 0 clears the dismissal,
+-- a lower count lowers it (promoting someone never brings the alert back), and only a count above it (someone new is ready)
+-- shows the alert again.
+local alert
+local function dismissedAt()
+  local d = db()
+  return type(d) == "table" and tonumber(d.promoAlertDismissed) or nil
+end
+local function setDismissed(count)
+  local d = db()
+  if type(d) == "table" then d.promoAlertDismissed = count end
+end
+local function dismiss()
+  if alert then setDismissed(alert.count); alert:Hide() end
+end
 function module.alertEnabled()
   return not ns.officerNotes or not ns.officerNotes.enabled or ns.officerNotes.enabled("promote")
 end
 function module.updateAlert()
   local tools = ns.rosterTools
-  local count = 0
-  if tools and ns.isOfficer and ns.isOfficer() and tools.authorized() and module.alertEnabled() and feed() and outOfCombat() then
-    count = module.actionable()
-    for _, item in ipairs(module.newMembers()) do if not item.copied then count = count + 1 end end
+  if not (tools and ns.isOfficer and ns.isOfficer() and tools.authorized() and module.alertEnabled() and feed() and outOfCombat()) then
+    if alert then alert:Hide() end -- no trustworthy reading: hide, but keep the dismissal
+    return 0
   end
-  if count == 0 or dismissedAt == count then
+  local count = module.actionable()
+  for _, item in ipairs(module.newMembers()) do if not item.copied then count = count + 1 end end
+  local dismissed = dismissedAt()
+  if dismissed and count < dismissed then dismissed = count > 0 and count or nil; setDismissed(dismissed) end
+  if count == 0 or (dismissed and count <= dismissed) then
     if alert then alert:Hide() end
-    if count == 0 then dismissedAt = nil end
     return count
   end
+  setDismissed(nil)
   if not alert then
     alert = CreateFrame("Button", "GuildedPromotionAlert", UIParent, "UIPanelButtonTemplate")
     alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -140)
     if alert.RegisterForClicks then alert:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     alert:SetScript("OnClick", function(_, button)
-      if button == "RightButton" then dismissedAt = alert.count; alert:Hide() else module.open() end
+      if button == "RightButton" then dismiss() else module.open() end
     end)
-    -- (9.5.1) A visible close button (right-click was the only way): hides the alert until the number of ready members
-    -- changes or the next login. It is a child of the alert, so it goes away with it, and it never opens the panel.
+    -- (9.5.1) A visible close button (right-click was the only way): hides the alert until someone new is ready (8 Dec 2026:
+    -- kept through combat and /reload). It is a child of the alert, so it goes away with it, and it never opens the panel.
     alert.close = CreateFrame("Button", nil, alert, "UIPanelButtonTemplate")
     alert.close:SetSize(22, 24); alert.close:SetPoint("LEFT", alert, "RIGHT", 2, 0)
     alert.close:SetText("X")
-    alert.close:SetScript("OnClick", function() dismissedAt = alert.count; alert:Hide() end)
+    alert.close:SetScript("OnClick", dismiss)
   end
   alert.count = count
   alert:SetText(string.format(L("%d ready to promote"), count))

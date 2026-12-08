@@ -30,6 +30,7 @@ import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, 
 import { HallPage, RenownBar, UnlockRow } from "./HallPage";
 import { hw } from "./hallWords";
 import { c } from "./words";
+import { DoubleGoldOffer } from "../ads/RewardOffers";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
@@ -116,7 +117,7 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
         onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} /> : null}
-      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished}
+      {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} onBonusGold={(copper) => { save.gold += copper; changed(); }}
         onRetry={() => { const id = finished.stageId, hard = finished.heroic; closeGame(); setTimeout(() => startStage(id, hard), 60); }}
         onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
         onDone={() => { const z = stageById(finished.stageId)?.zone; closeGame(); if (z) { setZoneId(z.id); setPage("zone"); } }} /> : null}
@@ -328,10 +329,12 @@ function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { la
 
 // ---- the result ----
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
+  /** Solo campaign only: the optional "Double the gold" bonus (ads/RewardOffers.tsx) adds this much gold. Never in co-op. */
+  onBonusGold?: (copper: number) => void;
 }) {
   const { result, reward: r, gaveUp } = finished;
   const found = stageById(finished.stageId)!;
@@ -361,6 +364,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
           {h.level >= 10 ? <Text style={styles.small}>{c(lang, "newTalent")}</Text> : null}
         </Animated.View> : null}
       </Animated.View>
+      {onBonusGold && !doneOnly ? <DoubleGoldOffer lang={lang} gold={r.gold} gaveUp={gaveUp} renownLevel={finished.account?.levelAfter ?? 0} onGranted={onBonusGold} /> : null}
       {finished.account ? <Animated.View entering={FadeInUp.delay(1200)} style={styles.rewardBox}>
         <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{hw(lang, "gainTitle").toUpperCase()}{finished.account.heat ? ` · ${hw(lang, "heatTag", { n: finished.account.heat })}` : ""}</Text>
           <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>

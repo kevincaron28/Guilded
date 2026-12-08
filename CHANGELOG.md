@@ -1,5 +1,21 @@
 # Changelog
 
+## 9.6.3 — 8 December 2026
+
+Addon and companion catch-up after 9.6.2. Release notes: docs/V9_6_3_RELEASE_NOTES.md. Checks: docs/V9_6_3_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- Ready to promote scrolls: every section in one scroll frame instead of "+N more" lines, waiting members capped at 60 (#1536).
+- In-game raid events start their description with the Discord time on the creating PC's clock and the realm hour, since WoW Forever's realm runs on US Central (#1529).
+- The event creator's automatic Confirmed is not sent to Discord, the player's own game answer follows their Guilded answer after an officer's sync, and who can't come is shown (#1535).
+- Open raids: loot method and leader on the Sign-ups page, a Lead button and /guilded signups lead N (#1510); DPS counts split into melee and ranged, English game terms in French (#1517).
+
+Companion:
+- When signed in, sends a summary of the GoldCandle ledger (per-item buys, sales and profit over 90 days, no other players' names) when it changed (#1505).
+- Passes who can't come to the addon (#1535); build-tool audit fixes (cross-spawn, tar 8.1.4) (#1521).
+
+Bot, website and phone: already live (see the 9.6.2 entry and ROADMAP).
+
 ## 9.6.2 — 7 December 2026
 
 The Store companion's update check, released with phone 0.11.0. Release notes: docs/V9_6_2_RELEASE_NOTES.md. Checks: docs/V9_6_2_RELEASE_ACCEPTANCE.md.

@@ -12,6 +12,7 @@ import type { Mode } from "./session";
 import { ICONS } from "./art";
 import { clock, w } from "./words";
 import { TITLE_FONT } from "./font";
+import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 
 
 export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number }
@@ -44,8 +45,13 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
 
   return <Animated.View entering={FadeIn.duration(300)} style={[StyleSheet.absoluteFill, styles.root]}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insetTop + 28, paddingBottom: insetBottom + 24 }]}>
-      <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontFamily: TITLE_FONT }]}>{title}</Animated.Text>
-      {killer ? <Text style={styles.sub}>{w(lang, "slainBy", { name: killer })}</Text> : run.won ? <Text style={styles.sub}>{w(lang, "bossDown")}</Text> : null}
+      <PageBanner source={run.won || (run.alive && !gaveUp) ? PAGE_BANNER.victory : PAGE_BANNER.defeat} bleed={22} inset={22} top={insetTop + 28} height={140 + insetTop}>
+        <View />
+        <View>
+          <Animated.Text entering={ZoomIn.springify().damping(11)} style={[styles.title, { color: tone, fontFamily: TITLE_FONT, fontSize: 40 }]}>{title}</Animated.Text>
+          {killer ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "slainBy", { name: killer })}</Text> : run.won ? <Text style={[styles.sub, styles.subOver]}>{w(lang, "bossDown")}</Text> : null}
+        </View>
+      </PageBanner>
       <Animated.View entering={FadeInDown.delay(250)} style={styles.scoreBox}>
         <Text style={styles.scoreLabel}>{w(lang, "score")}</Text>
         <Text style={styles.score}>{shown.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
@@ -97,6 +103,7 @@ const styles = StyleSheet.create({
   root: { backgroundColor: "rgba(5,5,9,0.9)" },
   content: { paddingHorizontal: 22, alignItems: "stretch" },
   title: { fontSize: 46, fontWeight: "900", textAlign: "center", textShadowColor: "#000", textShadowRadius: 18, letterSpacing: 1 },
+  subOver: { color: "#ece4f4", textShadowColor: "#000", textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   sub: { color: colors.muted, textAlign: "center", fontSize: 14, marginTop: 2 },
   scoreBox: { alignItems: "center", marginTop: 18, paddingVertical: 18, borderRadius: 18, borderWidth: 1, borderColor: "#5a4a28", backgroundColor: "#141109" },
   scoreLabel: { color: colors.gold, fontSize: 12, letterSpacing: 2, fontWeight: "800", textTransform: "uppercase" },

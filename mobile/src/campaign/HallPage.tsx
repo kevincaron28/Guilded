@@ -5,6 +5,7 @@ import { Image, Pressable, ScrollView, Text, View, StyleSheet } from "react-nati
 import Animated, { FadeInDown } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
+import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { ICONS } from "../play/art";
 import { PASSIVES, WEAPONS } from "../play/engine";
 import {
@@ -12,6 +13,7 @@ import {
   type Account, type Unlock
 } from "./account";
 import { styles as cs } from "./CampaignPage";
+import { HEAT_ICON, UPGRADE_ICON } from "./uiArt";
 import { hw } from "./hallWords";
 import { EmberCacheOffer } from "../ads/RewardOffers";
 
@@ -38,8 +40,10 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
   const r = renownLevel(account.renown);
   const heat = heatOf(account.heat);
   return <ScrollView contentContainerStyle={cs.page}>
-    <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>‹ {hw(lang, "back")}</Text></Pressable>
-    <Text style={cs.title}>{hw(lang, "hallTitle")}</Text>
+    <PageBanner source={PAGE_BANNER.hall}>
+      <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>‹ {hw(lang, "back")}</Text></Pressable>
+      <Text style={[cs.title, shadow]}>{hw(lang, "hallTitle")}</Text>
+    </PageBanner>
     <Text style={cs.muted}>{hw(lang, "hallSub")}</Text>
     <View style={[st.bar, { marginTop: 12 }]}>
       <View style={st.badge}><Text style={st.badgeText}>{r.level}</Text></View>
@@ -61,6 +65,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
         const rank = hallRank(account, d.id), open = r.level >= d.level, full = rank >= d.ranks;
         const price = full ? 0 : hallPrice(d, rank + 1), afford = account.embers >= price;
         return <Animated.View key={d.id} entering={FadeInDown.delay(i * 30)} style={[st.row, !open && { opacity: 0.45 }]}>
+          <Image source={UPGRADE_ICON[d.id]} style={st.icon} />
           <View style={{ flex: 1 }}>
             <Text style={st.rowName}>{hw(lang, `hall_${d.id}`)} <Text style={st.rank}>{rank}/{d.ranks}</Text></Text>
             <Text style={cs.small}>{hw(lang, `hallText_${d.stat}`, { n: d.per })}{rank ? ` · ${hw(lang, "now", { n: d.per * rank })}` : ""}</Text>
@@ -84,6 +89,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
       {PACTS.map((p) => {
         const rank = pactRank(account.heat, p.id);
         return <View key={p.id} style={st.row}>
+          <Image source={HEAT_ICON[p.id]} style={st.icon} />
           <View style={{ flex: 1 }}>
             <Text style={st.rowName}>{hw(lang, `pact_${p.id}`)} <Text style={st.rank}>{rank}/{p.ranks}</Text></Text>
             <Text style={cs.small}>{hw(lang, `pactText_${p.id}`)}</Text>
@@ -118,6 +124,7 @@ export function UnlockRow({ lang, unlock, open }: { lang: Lang; unlock: Unlock; 
   </View>;
 }
 
+const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 const st = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#1a1008", borderRadius: 14, borderWidth: 1, borderColor: "#6b4a1e", padding: 10, marginTop: 10 },
   badge: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#2a1b08", borderWidth: 2, borderColor: "#ff9a3c", alignItems: "center", justifyContent: "center" },
@@ -129,6 +136,7 @@ const st = StyleSheet.create({
   embers: { color: "#ffb46a", fontWeight: "900", fontSize: 15, fontVariant: ["tabular-nums"] },
   hallLink: { color: colors.gold, fontWeight: "800", fontSize: 12, marginTop: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 10, marginTop: 8 },
+  icon: { width: 40, height: 40, borderRadius: 8 },
   rowName: { color: "#f3e9ff", fontWeight: "800", fontSize: 15 },
   rank: { color: "#ffcf8a", fontSize: 12 },
   lockText: { color: "#d9a441", fontSize: 11, marginTop: 2 },

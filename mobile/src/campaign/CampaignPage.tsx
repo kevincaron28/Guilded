@@ -20,8 +20,9 @@ import { ensureCampaignVisuals } from "./visuals";
 import { CharacterSheet } from "./CharacterSheet";
 import { Money, ItemLine } from "./bits";
 import { ZONE_ART, ZONE_BANNER, portraitOf } from "./art";
+import { KIND_ICON } from "./uiArt";
 import {
-  HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
+  HEROIC_LEVEL, MAX_HERO_LEVEL, gainXp, goalOf, heroPower, heroSave, heroicOpen, judge, nextStage, reward, stageOpen, stageRun, xpToLevel, zoneOpen, zoneStars,
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
@@ -30,6 +31,7 @@ import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, 
 import { HallPage, RenownBar, UnlockRow } from "./HallPage";
 import { hw } from "./hallWords";
 import { c } from "./words";
+import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
@@ -132,8 +134,10 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
   const started = HEROES.filter((d) => save.heroes[d.id]).sort((x, y) => (x.id === save.hero ? -1 : y.id === save.hero ? 1 : save.heroes[y.id]!.level - save.heroes[x.id]!.level));
   const fresh = HEROES.filter((d) => !save.heroes[d.id]);
   return <ScrollView contentContainerStyle={styles.page}>
-    <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={styles.back}>‹ Trash Pull</Text></Pressable>
-    <Text style={styles.title}>{started.length ? c(lang, "myCharacters") : c(lang, "chooseHero")}</Text>
+    <PageBanner source={PAGE_BANNER.armory}>
+      <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[styles.back, { marginBottom: 0 }]}>‹ Trash Pull</Text></Pressable>
+      <Text style={[styles.title, { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{started.length ? c(lang, "myCharacters") : c(lang, "chooseHero")}</Text>
+    </PageBanner>
     <Text style={styles.muted}>{c(lang, "chooseHeroSub")}</Text>
     {started.map((def, i) => {
       const h = save.heroes[def.id]!;
@@ -247,7 +251,8 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
 
 // ---- a zone's stages ----
 
-const KIND_MARK: Record<StageDef["kind"], string> = { hunt: "⚔", hold: "⛨", elite: "☠", zone: "♛", dungeon: "⚑", raid: "♚" };
+const KIND_BADGE: Record<StageDef["kind"], string> = { hunt: "hunt", hold: "hold", elite: "elite", zone: "boss", dungeon: "boss", raid: "boss" };
+const badgeOf = (stage: StageDef): number => KIND_ICON[goalOf(stage) ?? KIND_BADGE[stage.kind]]!;
 
 function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: Lang; save: CampaignSave; hero: HeroId; zone: ZoneDef; heroic: boolean; onBack: () => void; onStage: (id: string) => void }) {
   const h = heroSave(save, hero);
@@ -275,8 +280,8 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
           {i > 0 ? <View style={[styles.path, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
           <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
             style={({ pressed }) => [styles.stage, big && { borderColor: zone.color, backgroundColor: "#1d1428" }, !open && { opacity: 0.45 }, pressed && styles.pressed]}>
-            <View style={[styles.node, { borderColor: open ? zone.color : "#5a5068" }, got > 0 && { backgroundColor: zone.color }]}>
-              <Text style={[styles.nodeText, got > 0 && { color: colors.ink }]}>{open ? KIND_MARK[stage.kind] : "🔒"}</Text>
+            <View style={[styles.node, { borderColor: open ? zone.color : "#5a5068" }, got > 0 && { backgroundColor: zone.color }]} accessibilityLabel={c(lang, `kind_${stage.kind}`)}>
+              {open ? <Image source={badgeOf(stage)} style={styles.nodeImg} /> : <Text style={styles.nodeText}>🔒</Text>}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.stageKind}>{c(lang, `kind_${stage.kind}`).toUpperCase()} · {c(lang, "levelShort", { n: heroic ? HEROIC_LEVEL : stage.level })}</Text>
@@ -444,6 +449,7 @@ export const styles = StyleSheet.create({
   path: { width: 3, height: 12, marginLeft: 31, borderRadius: 2 },
   stage: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: "#33284a", backgroundColor: "#160f1f", padding: 10 },
   node: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: "center", justifyContent: "center", backgroundColor: "#0e0914" },
+  nodeImg: { width: 36, height: 36, borderRadius: 18 },
   nodeText: { color: "#fff6e0", fontSize: 16, fontWeight: "900" },
   stageKind: { color: colors.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
   stageName: { color: "#f3e9ff", fontSize: 15, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 1 },

@@ -11,6 +11,7 @@ import { MAX_FORGE, QUALITY_COLOR, SLOTS, SLOT_NAME, forgePrice, sellPrice, type
 import { BAG_SIZE, equip, forge, heroPower, heroSave, learn, resetTalents, sell, sellGreys, type CampaignSave } from "./progress";
 import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPoints, talentPoints, treePoints } from "./talents";
 import { ItemLine, Money } from "./bits";
+import { SLOT_ICON } from "./uiArt";
 import { c } from "./words";
 
 type Tab = "gear" | "bag" | "talents";
@@ -53,11 +54,16 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
     {tab === "gear" ? SLOTS.map((slot, i) => {
       const it = h.gear[slot];
       return <Animated.View key={slot} entering={FadeInDown.delay(i * 30)} style={styles.row}>
-        <Text style={styles.slot}>{SLOT_NAME[slot][lang].toUpperCase()}</Text>
-        {it ? <Pressable onPress={() => setOpen(open === it.uid ? null : it.uid)} accessibilityRole="button">
-          <ItemLine lang={lang} item={it} compare={it} level={h.level} />
-          {open === it.uid ? <ForgeButton lang={lang} save={save} item={it} onForge={() => act(() => forge(save, hero, it.uid))} /> : null}
-        </Pressable> : <Text style={styles.muted}>{c(lang, "empty")}</Text>}
+        <View style={styles.rowIn}>
+          <Image source={SLOT_ICON[slot]} accessibilityLabel={SLOT_NAME[slot][lang]} style={[styles.icon, it ? { borderWidth: 2, borderColor: QUALITY_COLOR[it.quality] } : { opacity: 0.35 }]} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.slot}>{SLOT_NAME[slot][lang].toUpperCase()}</Text>
+            {it ? <Pressable onPress={() => setOpen(open === it.uid ? null : it.uid)} accessibilityRole="button">
+              <ItemLine lang={lang} item={it} compare={it} level={h.level} />
+              {open === it.uid ? <ForgeButton lang={lang} save={save} item={it} onForge={() => act(() => forge(save, hero, it.uid))} /> : null}
+            </Pressable> : <Text style={styles.muted}>{c(lang, "empty")}</Text>}
+          </View>
+        </View>
       </Animated.View>;
     }) : null}
 
@@ -121,8 +127,13 @@ function BagItem({ lang, save, item, worn, level, open, onToggle, onEquip, onSel
   lang: Lang; save: CampaignSave; item: Item; worn?: Item; level: number; open: boolean; onToggle: () => void; onEquip: () => void; onSell: () => void; onForge: () => void;
 }) {
   return <View style={[styles.row, open && { borderColor: QUALITY_COLOR[item.quality] }]}>
-    <Text style={styles.slot}>{SLOT_NAME[item.slot][lang].toUpperCase()}</Text>
-    <Pressable onPress={onToggle} accessibilityRole="button"><ItemLine lang={lang} item={item} compare={worn} level={level} /></Pressable>
+    <View style={styles.rowIn}>
+      <Image source={SLOT_ICON[item.slot]} accessibilityLabel={SLOT_NAME[item.slot][lang]} style={[styles.icon, { borderWidth: 2, borderColor: QUALITY_COLOR[item.quality] }]} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.slot}>{SLOT_NAME[item.slot][lang].toUpperCase()}</Text>
+        <Pressable onPress={onToggle} accessibilityRole="button"><ItemLine lang={lang} item={item} compare={worn} level={level} /></Pressable>
+      </View>
+    </View>
     {open ? <View style={{ marginTop: 8, gap: 6 }}>
       {worn ? <View><Text style={styles.small}>{c(lang, "equipped")}:</Text><ItemLine lang={lang} item={worn} compare={worn} level={level} /></View> : null}
       <View style={styles.actions}>
@@ -152,6 +163,8 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   tabText: { color: colors.gold, fontWeight: "800", fontSize: 12 },
   row: { backgroundColor: "#130d1a", borderRadius: 12, borderWidth: 1, borderColor: "#2e2440", padding: 10, marginBottom: 8 },
+  rowIn: { flexDirection: "row", alignItems: "center", gap: 10 },
+  icon: { width: 40, height: 40, borderRadius: 8, backgroundColor: "#0b0810" },
   slot: { color: "#8a7aa0", fontSize: 10, fontWeight: "800", letterSpacing: 1, marginBottom: 3 },
   actions: { flexDirection: "row", gap: 8 },
   smallBtn: { borderWidth: 1, borderColor: colors.gold, borderRadius: 9, paddingVertical: 7, paddingHorizontal: 10, marginTop: 6, alignSelf: "flex-start" },

@@ -21,6 +21,7 @@ import { ResultOverlay, styles as cs, type Finished } from "../campaign/Campaign
 import { gainXp, heroSave, heroicOpen, judge, parseSave, reward, type CampaignSave, type HeroSave } from "../campaign/progress";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, seatAccountOf, writeAccount, type Account } from "../campaign/account";
 import { hw } from "../campaign/hallWords";
+import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { readCampaign, writeCampaign } from "../campaign/save";
 import { DUNGEONS, MAX_PARTY, RAID_BOSSES, type Seat } from "./party";
 import type { CoopLink, LobbyEntry, RoomView } from "./relay";
@@ -131,14 +132,18 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
   let body;
   if (!heroes.length || !hero) {
     body = <View style={cs.page}>
-      <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>{cw(lang, "back")}</Text></Pressable>
-      <Text style={cs.title}>{cw(lang, "title")}</Text>
+      <PageBanner source={PAGE_BANNER.coop}>
+        <Pressable onPress={onExit} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>{cw(lang, "back")}</Text></Pressable>
+        <Text style={[cs.title, shadow]}>{cw(lang, "title")}</Text>
+      </PageBanner>
       <Text style={[cs.muted, { marginTop: 12 }]}>{cw(lang, "noHero")}</Text>
     </View>;
   } else if (!room) {
     body = <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
-      <Pressable onPress={() => { link.stopFinding(); onExit(); }} hitSlop={8} accessibilityRole="button"><Text style={cs.back}>{cw(lang, "back")}</Text></Pressable>
-      <Text style={cs.title}>{cw(lang, "title")}</Text>
+      <PageBanner source={PAGE_BANNER.coop}>
+        <Pressable onPress={() => { link.stopFinding(); onExit(); }} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>{cw(lang, "back")}</Text></Pressable>
+        <Text style={[cs.title, shadow]}>{cw(lang, "title")}</Text>
+      </PageBanner>
       <Text style={cs.muted}>{cw(lang, "sub")}</Text>
       <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
       <HeroPicker lang={lang} save={save} hero={hero} onPick={(id) => { if (!link.queue) pickHero(id); }} />
@@ -290,6 +295,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
   </ScrollView>;
 }
 
+const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 /** Quick match: two buttons (dungeon, raid), or the search with its wait and what role is needed. */
 function QuickMatch({ lang, link, level, hero, onFind }: { lang: Lang; link: CoopLink; level: number; hero: HeroId; onFind: (raid: boolean) => void }) {
   const [, tick] = useState(0);

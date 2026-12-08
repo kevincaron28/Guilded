@@ -61,7 +61,7 @@ export const pollCommand = new SlashCommandBuilder()
     .setDescriptionLocalizations({ fr: "Officiers : publier une nouvelle dans ce salon" })
     .addStringOption((o) => o.setName("text").setDescription("The news").setMinLength(3).setMaxLength(MAX_BOARD_POST).setRequired(true)));
 
-async function pollEmbed(pollId: string): Promise<EmbedBuilder> {
+export async function pollEmbed(pollId: string): Promise<EmbedBuilder> {
   const { poll, counts, total } = await service.results(pollId);
   const lang = asLang((await guildService.getSettings(poll.guildId))?.language);
   const T = (english: string, vars: Record<string, string | number> = {}) => tx(lang, english, vars);
@@ -78,7 +78,7 @@ async function pollEmbed(pollId: string): Promise<EmbedBuilder> {
     .setFooter({ text: poll.maxChoices > 1 ? T("Poll {id} · pick up to {max}, click again to remove", { id: poll.id, max: poll.maxChoices }) : T("Poll {id} · one vote each, you can change it", { id: poll.id }) });
 }
 
-function pollButtons(pollId: string, options: string[], closed: boolean) {
+export function pollButtons(pollId: string, options: string[], closed: boolean) {
   if (closed) return [];
   const buttons = options.slice(0, MAX_OPTIONS).map((option, index) => new ButtonBuilder().setCustomId(`${POLL_PREFIX}${pollId}:${index}`).setLabel(option.slice(0, 80)).setStyle(ButtonStyle.Primary));
   const rows: ActionRowBuilder<ButtonBuilder>[] = [];

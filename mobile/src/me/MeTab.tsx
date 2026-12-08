@@ -24,6 +24,8 @@ import { readSupporter } from "../storage";
 import { FeedbackScreen, HelpScreen, PrivacyScreen } from "./InfoScreens";
 import * as clashEntry from "../clash/entry";
 import { AlertsTab } from "../alerts/AlertsTab";
+import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
+import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 
 const linkRow = { flexDirection: "row", alignItems: "center", gap: 8 } as const;
 const settingRow = { alignSelf: "stretch", justifyContent: "space-between", borderBottomWidth: 1, borderColor: colors.line } as const;
@@ -54,6 +56,7 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
   if (info === "privacy") return <PrivacyScreen lang={lang} onBack={() => setInfo("settings")} />;
   if (info === "help") return <HelpScreen lang={lang} onBack={() => setInfo("settings")} />;
   if (info === "feedback") return <FeedbackScreen lang={lang} origin={session?.apiOrigin ?? DEFAULT_WEB_ORIGIN} onBack={() => setInfo("settings")} />;
+  if (info === "raidRecord" || info === "awayDates") return <MyRaidsPage guild={guild} page={info} onBack={() => setInfo(null)} />;
   if (info === "settings") return <Screen><SettingsPage guild={guild} onOpen={openInfo} onBack={() => setInfo(null)} /></Screen>;
   const hub = snapshot?.hub ?? null;
   // Guilded Clash opens in place of the Me list (the bottom tabs stay). Sample guild and signed out: the local sample game.
@@ -92,6 +95,11 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
           onChange={(next) => guild.setSnapshot((current) => current ? { ...current, manage: next } : current)} />
         <Text style={common.muted}>{t(lang, "mapShareHere")}</Text>
       </> : null}
+      {guild.hasGuild ? <>
+        <Text style={[common.label, { marginTop: 18 }]}>{t(lang, "myRaids").toUpperCase()}</Text>
+        <LinkRow lang={lang} label="raidRecord" onOpen={() => setInfo("raidRecord")} />
+        <LinkRow lang={lang} label="awayDates" onOpen={() => setInfo("awayDates")} />
+      </> : null}
       <NotificationsRow lang={lang} onOpen={() => openInfo("notifications")} />
       <SettingsRow lang={lang} onOpen={() => setInfo("settings")} />
       <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={common.secondary}><Text style={common.secondaryText}>{preview ? t(lang, "closeSample") : t(lang, "signOut")}</Text></Pressable>
@@ -99,12 +107,28 @@ export function MeTab({ guild, onSignIn, notifications = 0 }: { guild: GuildStat
   </KeyboardAvoidingView>;
 }
 
-type Info = "privacy" | "help" | "feedback" | "settings" | "notifications" | "album";
+type Info = "privacy" | "help" | "feedback" | "settings" | "notifications" | "album" | "raidRecord" | "awayDates";
 
 /** The badge album over the Me tab, grouped by category; Android Back and its link return to Me. */
 function AlbumPage({ guild, initial, onBack }: { guild: GuildState; initial: BadgeCategory | null; onBack: () => void }) {
   useBack(true, onBack);
   return <Screen><AlbumScreen lang={guild.lang} session={guild.preview ? null : guild.session} initial={initial} onBack={onBack} /></Screen>;
+}
+
+/** Phone 1.0: My raid record and My away dates, each its own page over Me; Android Back and its link return. */
+function MyRaidsPage({ guild, page, onBack }: { guild: GuildState; page: "raidRecord" | "awayDates"; onBack: () => void }) {
+  useBack(true, onBack);
+  const session = guild.preview ? null : guild.session;
+  return <Screen>
+    <Pressable onPress={onBack} accessibilityRole="button" style={common.textButton}><Text style={common.textButtonLabel}>‹ {t(guild.lang, "back")}</Text></Pressable>
+    {page === "raidRecord" ? <RaidRecordScreen lang={guild.lang} session={session} /> : <AbsencesScreen lang={guild.lang} session={session} />}
+  </Screen>;
+}
+
+function LinkRow({ lang, label, onOpen }: { lang: GuildState["lang"]; label: "raidRecord" | "awayDates"; onOpen: () => void }) {
+  return <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t(lang, label)} style={[common.textButton, linkRow, settingRow]}>
+    <Text style={common.textButtonLabel}>{t(lang, label)}</Text><Glyph name="next" />
+  </Pressable>;
 }
 
 /** The one Settings row on the Me list. */

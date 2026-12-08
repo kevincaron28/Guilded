@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Session } from "../storage";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { getJsonBounded, parseSummary, type Summary } from "../api";
 import { cacheKey } from "../cache";
@@ -88,19 +89,23 @@ function DuelsBoard({ origin, lang }: { origin: string; lang: Lang }) {
 }
 
 
-export function StatsTab({ origin, lang }: { origin: string; lang: Lang }) {
+/** focus: a shared character link (phone 1.0, /app/character?name=) opens that player's page; n changes on each new link. */
+export function StatsTab({ origin, lang, focus, session }: { origin: string; lang: Lang; focus?: { character: string; n: number } | null; session?: Session | null }) {
   const [section, setSection] = useState<Section>("dungeons");
+  const [linked, setLinked] = useState<{ character: string; n: number } | null>(focus ?? null);
+  useEffect(() => { if (focus) setLinked(focus); }, [focus]);
   const summary = useSummary(origin, lang);
   // Android Back from Duels returns to Dungeons.
   useBack(section !== "dungeons", () => setSection("dungeons"));
   // UX audit 6 Dec: the picker stays at the top of every section (it sat under the weekly card on Dungeons and jumped to the top on the others).
   const picker = <View style={styles.pickerBar}><SegmentedTabs fill options={(["dungeons", "duels", "raids", "pvp", "players"] as const).map((value) => ({ value, label: w(value, lang) }))} value={section} onChange={setSection} /></View>;
+  if (linked) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={origin} name={linked.character} className={null} level={null} onBack={() => setLinked(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
   return <View style={styles.fill}>
     {picker}
     {section === "duels" ? <DuelsBoard origin={origin} lang={lang} />
       : section === "pvp" ? <PvpBoard origin={origin} lang={lang} />
       : section === "players" ? <PlayersSearch origin={origin} lang={lang} />
-      : section === "raids" ? <RaidsBoard origin={origin} lang={lang} />
+      : section === "raids" ? <RaidsBoard origin={origin} lang={lang} session={session ?? null} />
       : <PublicBoards origin={origin} lang={lang} header={<><WeekCard origin={origin} lang={lang} /><SummaryCard lang={lang} feed={summary} onPlayers={() => setSection("players")} /></>} onPull={summary.reload} />}
   </View>;
 }

@@ -487,6 +487,8 @@ model CommunityParticipationDeletion {
 
 
 model Member {
+  // Phone app 1.0: the member's planned absences (raids in range show them as can't come).
+  plannedAbsences MemberAbsence[]
   // 8.5 track B: hide this member's characters from the race to 60 board.
   raceHidden Boolean @default(false)
   // Track M: the member turned off sharing their map position with the guild on the phone map
@@ -4981,4 +4983,19 @@ model TrashPullFriend {
 
   @@id([fromId, toId])
   @@index([toId])
+}
+
+// Phone app 1.0: "I'm away from A to B". Dates are calendar days in the server's time zone, inclusive.
+model MemberAbsence {
+  id        String   @id @default(cuid())
+  guildId   String
+  memberId  String
+  startsOn  DateTime @db.Date
+  endsOn    DateTime @db.Date
+  note      String?
+  createdAt DateTime @default(now())
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, endsOn])
+  @@index([memberId])
 }

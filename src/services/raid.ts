@@ -13,6 +13,7 @@ import { SIGNUP_CHARACTER_SELECT } from "./character-display.js";
 import { raidPreset } from "./raid-presets.js";
 import { dpsKind, signupSpec, specsForRole, type DpsKind } from "./dps-kind.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
+import { applyAbsencesToRaid } from "./mobile-absences.js";
 
 const activeSignupStatuses: RaidSignupStatus[] = ["SIGNED_UP"];
 
@@ -199,7 +200,7 @@ export function createRaidService(database: PrismaClient) {
         if (!core) throw new Error("That raid core was not found in this guild.");
         coreLimits = core;
       }
-      return database.raid.create({
+      const created = await database.raid.create({
         data: {
           guildId: input.guildId,
           ...(input.coreId ? { coreId: input.coreId } : {}),
@@ -223,6 +224,9 @@ export function createRaidService(database: PrismaClient) {
         },
         include: { bosses: true }
       });
+      // Phone app 1.0: members who planned an absence on this day are Can't come from the start.
+      await applyAbsencesToRaid(database, created);
+      return created;
     },
 
     // For a weekly raid that ended, was cancelled (a skipped week) or was never ended: creates the next one,
@@ -236,7 +240,7 @@ export function createRaidService(database: PrismaClient) {
       // so a skipped or stopped week never comes back. The same title on another weekday is a separate series.
       const later = await database.raid.findMany({ where: { guildId, title: raid.title, coreId: raid.coreId ?? null, scheduledAt: { gt: raid.scheduledAt } }, select: { scheduledAt: true } });
       if (later.some((other) => sameSlot(other.scheduledAt, raid.scheduledAt))) return null;
-      return database.raid.create({
+      const created = await database.raid.create({
         data: {
           guildId, title: raid.title, scheduledAt: new Date(next), createdBy: raid.createdBy, description: raid.description,
           tankLimit: raid.tankLimit, healerLimit: raid.healerLimit, dpsLimit: raid.dpsLimit, meleeLimit: raid.meleeLimit, rangedLimit: raid.rangedLimit, repeatWeekly: true,
@@ -249,6 +253,8 @@ export function createRaidService(database: PrismaClient) {
           ...(raid.bosses.length > 0 ? { bosses: { create: raid.bosses.map((boss, sortOrder) => ({ name: boss.name, sortOrder })) } } : {})
         }
       });
+      await applyAbsencesToRaid(database, created);
+      return created;
     },
 
     // Weekly raids that started long enough ago and were never ended or cancelled: their next week is created.

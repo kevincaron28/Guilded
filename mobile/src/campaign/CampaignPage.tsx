@@ -38,7 +38,7 @@ import { useCues } from "../play/sound";
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
 
-export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
+export function CampaignPage({ lang, onExit, quickStart }: { lang: Lang; onExit: () => void; /** A new player's "Start here": a warrior on the first stage's briefing. */ quickStart?: boolean }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [, bump] = useState(0);
@@ -49,9 +49,19 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
   const [game, setGame] = useState<{ init: SessionInit; key: number; stageId: string; heroic: boolean; title: string } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
+  const [tutorial, setTutorial] = useState(false);
 
   useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
-  useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => { if (live) { setSave(s); if (s.heroes[s.hero] && Object.keys(s.heroes).length < 2) setPage("map"); } }); return () => { live = false; }; }, []);
+  useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => {
+    if (!live) return;
+    if (quickStart && Object.keys(s.heroes).length === 0) {
+      const first = ZONES[0]!;
+      s.hero = "warrior"; heroSave(s, "warrior"); void writeCampaign(s);
+      setSave(s); setZoneId(first.id); setPage("zone"); setStageCard(first.stages[0]!.id);
+      return;
+    }
+    setSave(s); if (s.heroes[s.hero] && Object.keys(s.heroes).length < 2) setPage("map");
+  }); return () => { live = false; }; }, []);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
 
   const changed = useCallback(() => { if (save) { void writeCampaign(save); bump((n) => n + 1); } }, [save]);
@@ -74,6 +84,8 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
     const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
     const run = stageRun(hero, hs, stageId, seed, hard, account);
     const p = heroPower(hero, hs);
+    // a first fight: no hero has a star yet, so the fight explains itself as it goes
+    setTutorial(Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
     setStageCard(null);
     setFinished(null);
     setGame({ key: Date.now(), stageId, heroic: hard, title: found.stage.name[lang], init: { mode: "campaign", seed, day: null, hero, run, secondWind: p.secondWind, chestHeal: p.chestHeal } });
@@ -119,7 +131,7 @@ export function CampaignPage({ lang, onExit }: { lang: Lang; onExit: () => void 
     {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic)} /> : null}
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
-        onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} /> : null}
+        onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
       {game && finished ? <ResultOverlay lang={lang} save={save} hero={hero} finished={finished} onBonusGold={(copper) => { save.gold += copper; changed(); }}
         onRetry={() => { const id = finished.stageId, hard = finished.heroic; closeGame(); setTimeout(() => startStage(id, hard), 60); }}
         onNext={(id) => { closeGame(); setTimeout(() => setStageCard(id), 60); }}
@@ -171,6 +183,7 @@ function HeroRoster({ lang, save, onPick, onContinue, onExit }: { lang: Lang; sa
           <Text style={[styles.heroName, { color: def.color }]}>{def.name[lang]}</Text>
           <Text style={[styles.role, { color: ROLE_COLOR[def.role] }]}>{ROLE_MARK[def.role]}</Text>
           <Text style={styles.small}>{c(lang, "notStarted")}</Text>
+          {!started.length && def.id === "warrior" ? <View style={styles.ribbon}><Text style={styles.ribbonText}>{c(lang, "startHereTag")}</Text></View> : null}
         </Pressable>
       </Animated.View>)}
     </View>
@@ -437,6 +450,8 @@ export const styles = StyleSheet.create({
   switchText: { color: colors.gold, fontSize: 13, fontWeight: "700" },
   charRow: { flexDirection: "row", alignItems: "center", borderWidth: 1.5, borderRadius: 14, padding: 10, marginTop: 12, backgroundColor: "#170f20" },
   heroCard: { alignItems: "center", borderWidth: 1.5, borderRadius: 14, paddingVertical: 10, backgroundColor: "#170f20" },
+  ribbon: { position: "absolute", top: -8, right: -6, backgroundColor: colors.gold, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 },
+  ribbonText: { color: "#1a1206", fontWeight: "800", fontSize: 10 },
   heroImg: { width: 64, height: 64 },
   heroName: { fontWeight: "800", fontSize: 14, marginTop: 2 },
   role: { fontSize: 12 },

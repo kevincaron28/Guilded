@@ -272,6 +272,8 @@ export interface Monster {
   act: number; actAt: number; tx: number; ty: number;
   /** A ward crystal (a boss's "shield"): while one stands, the boss takes a fifth of the damage. */
   ward?: boolean;
+  /** Swarm trash (SpawnEvent.h): weak, a softer bite, and only every third one drops a shard. */
+  trash?: boolean;
 }
 export interface Shot { w: number; x: number; y: number; vx: number; vy: number; r: number; dmg: number; pierce: number; life: number; age: number; hit: number[]; ground: boolean; ret: boolean }
 export type HazardKind = "arrow" | "hex" | "fire" | "web" | "tide" | "water" | "slam" | "puddle" | "breath" | "soak";
@@ -279,7 +281,13 @@ export interface Hazard { k: HazardKind; x: number; y: number; vx: number; vy: n
 export interface Shard { x: number; y: number; v: number; pull: boolean }
 /** Short-lived drawing hints for the renderer; the rules never read them. */
 export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "chest" | "heal" | "levelup" | "safe" | "soak"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
-export interface SpawnEvent { t: number; m: number; n: number; g: number; o: number; p: "gate" | "ring" | "row" }
+/**
+ * One spawn of the schedule. `p` is the shape: a line along an edge (gate), a ring around the hero, a row across the arena, or
+ * a pack (a tight crowd pouring in from one edge). `h` (campaign and co-op only, never the daily crypt) makes the monsters
+ * "trash": that share of their Health (in %), 60% of their bite, and only every third one drops a shard, so big swarms melt without flooding
+ * the level-ups.
+ */
+export interface SpawnEvent { t: number; m: number; n: number; g: number; o: number; p: "gate" | "ring" | "row" | "pack"; h?: number }
 export interface Obstacle { x: number; y: number; w: number; h: number; k: "pillar" | "grave" }
 export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[] }
 
@@ -687,6 +695,7 @@ function kill(run: RunState, m: Monster): void {
     run.elites++;
     openChest(run, m);
   } else run.kills++;
+  if (m.trash && m.id % 3 !== 0) return;
   const v = MONSTERS[m.k]!.xp;
   if (run.shards.length >= MAX_SHARDS) run.shards[0]!.v += v;
   else run.shards.push({ x: m.x, y: m.y, v, pull: false });
@@ -881,17 +890,20 @@ function moveShots(run: RunState): void {
 
 // ---- monsters ----
 
-function spawnMonster(run: RunState, k: number, x: number, y: number): Monster | null {
+function spawnMonster(run: RunState, k: number, x: number, y: number, trashHp = 0): Monster | null {
   if (run.monsters.length >= MAX_MONSTERS) return null;
   const def = MONSTERS[k]!;
   const minute = idiv(run.tick, 1800);
   let hp = idiv(def.hp * (100 + 12 * minute), 100), dmg = def.dmg + (minute >> 1), spd = idiv(def.speed * SUB * (100 + 3 * minute), 100 * STEPS_PER_SECOND);
+  // swarm trash: a share of the Health and 60% of the bite, so a crowd is a mowing, not a wall
+  if (trashHp > 0) { hp = imax(1, idiv(hp * trashHp, 100)); dmg = imax(1, idiv(dmg * 60, 100)); }
   if (run.mods) { hp = imax(1, idiv(hp * run.mods.foeHp, 100)); dmg = imax(1, idiv(dmg * run.mods.foeDmg, 100)); spd = idiv(spd * run.mods.foeSpeed, 100); }
   const m: Monster = {
     id: run.nextId++, k, x: clamp(x, def.radius * SUB, ARENA - def.radius * SUB), y: clamp(y, def.radius * SUB, ARENA - def.radius * SUB), vx: 0, vy: 0,
     hp, maxHp: hp, dmg, spd, r: def.radius * SUB,
     touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: run.tick + 45, elite: def.tier === 4, boss: false, dead: false, act: 0, actAt: 0, tx: 0, ty: 0
   };
+  if (trashHp > 0) m.trash = true;
   run.monsters.push(m);
   return m;
 }
@@ -904,20 +916,30 @@ function gatePoint(g: number, along: number): [number, number] {
 function spawnWaves(run: RunState): void {
   while (run.wave < run.waves.length && run.waves[run.wave]!.t <= run.tick) {
     const e = run.waves[run.wave++]!;
+    const h = e.h ?? 0;
     if (e.p === "ring") {
       for (let i = 0; i < e.n; i++) {
         const a = idiv(64 * i, e.n);
-        spawnMonster(run, e.m, run.x + ((COS(a) * 320 * SUB) >> 10), run.y + ((SINE(a) * 320 * SUB) >> 10));
+        spawnMonster(run, e.m, run.x + ((COS(a) * 320 * SUB) >> 10), run.y + ((SINE(a) * 320 * SUB) >> 10), h);
       }
     } else if (e.p === "row") {
       for (let i = 0; i < e.n; i++) {
         const [x, y] = gatePoint(e.g, 100 + idiv(1400 * i, imax(1, e.n - 1)));
-        spawnMonster(run, e.m, x, y);
+        spawnMonster(run, e.m, x, y, h);
+      }
+    } else if (e.p === "pack") {
+      // a crowd five abreast, rank behind rank, pouring in from one edge toward the middle
+      const [gx, gy] = gatePoint(e.g, clamp(e.o, 120, ARENA_UNITS - 120));
+      const inX = e.g === 1 ? -1 : e.g === 3 ? 1 : 0, inY = e.g === 0 ? 1 : e.g === 2 ? -1 : 0;
+      for (let i = 0; i < e.n; i++) {
+        const across = (i % 5) - 2, back = idiv(i, 5);
+        const x = gx + (inX ? -inX * back * 22 * SUB : across * 22 * SUB), y = gy + (inY ? -inY * back * 22 * SUB : across * 22 * SUB);
+        spawnMonster(run, e.m, x, y, h);
       }
     } else {
       for (let i = 0; i < e.n; i++) {
         const [x, y] = gatePoint(e.g, clamp(e.o + 24 * (i - (e.n >> 1)), 60, ARENA_UNITS - 60));
-        spawnMonster(run, e.m, x, y);
+        spawnMonster(run, e.m, x, y, h);
       }
     }
   }

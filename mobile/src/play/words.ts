@@ -77,6 +77,9 @@ const W = {
   elite: { en: "Elite", fr: "Élite" },
   go: { en: "Go!", fr: "Go !" },
   drag: { en: "Drag anywhere to move", fr: "Glisse n'importe où pour bouger" },
+  tutAttack: { en: "You attack on your own. Just keep moving!", fr: "Tu attaques tout seul. Continue de bouger !" },
+  tutShards: { en: "Walk over the blue shards to level up", fr: "Passe sur les éclats bleus pour monter de niveau" },
+  tutCards: { en: "Pick one: it powers you up for this fight", fr: "Choisis-en un : il te renforce pour ce combat" },
   // result
   victory: { en: "Victory", fr: "Victoire" },
   survived: { en: "Survived", fr: "Survivant" },

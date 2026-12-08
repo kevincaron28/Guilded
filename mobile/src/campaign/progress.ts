@@ -188,6 +188,10 @@ export function goalOf(stage: Pick<StageDef, "id" | "kind">): "gate" | "relics" 
 
 function rngFor(seed: number) { return lootRng(seed ^ 0x5a17); }
 
+/** Swarm trash keeps this share of its Health (%), and one swarm is at most this many monsters. */
+export const SWARM_HP = 34;
+export const SWARM_MAX = 42;
+
 /** A stage's waves, like the daily crypt's: fodder first, fighters from the first minute, heavies from the second, elites. */
 export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean): SpawnEvent[] {
   const rng = rngFor(seed);
@@ -225,6 +229,18 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
     const second = Math.round((stage.length * (i + 1)) / (eliteCount + 1.5));
     events.push({ t: second * 30, m: pick(elites), n: 1, g: Math.floor(rng() * 4), o: 300 + Math.floor(rng() * 400), p: "gate" });
   }
+  // the trash pulls (Trash Pull 0.9): every 20 seconds a swarm of weak fodder at a third of its Health pours in from one edge,
+  // or every third time closes in as a ring, growing by the minute, so the hero mows through crowds instead of picking off
+  // a few. Only every third one drops a shard (engine SpawnEvent.h), so level-ups keep their pace. Drawn after the elites so
+  // the rest of the schedule is the same as before.
+  const swarmEnd = (stage.kind === "hold" ? end : bossAt) - 5 * STEPS_PER_SECOND;
+  for (let i = 1; i * 20 * STEPS_PER_SECOND < swarmEnd; i++) {
+    const at = i * 20 * STEPS_PER_SECOND, minute = Math.floor(at / (60 * STEPS_PER_SECOND));
+    const n = Math.min(SWARM_MAX, Math.round((10 + 5 * minute + 2 * Math.min(zoneIndex, 4)) * density));
+    events.push({ t: at, m: pick(t1), n, g: Math.floor(rng() * 4), o: 300 + Math.floor(rng() * 1000), p: i % 3 === 0 ? "ring" : "pack", h: SWARM_HP });
+  }
+  // an opening pull two seconds in: a ring of trash around the hero, so a stage starts with a fight, not a walk to the edge
+  events.push({ t: 2 * STEPS_PER_SECOND, m: t1[0]!, n: Math.round(8 * density), g: 0, o: 500, p: "ring", h: SWARM_HP });
   return events.sort((a, b) => a.t - b.t || a.m - b.m);
 }
 

@@ -33,9 +33,9 @@ import { mmss, ow } from "../online/words";
 import { CoopSession } from "./session";
 import { cw, type CoopWord } from "./words";
 
-/** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics). Sent in each member's save; a lobby that mixes
+/** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics; 3: Trash Pull 0.9 swarms). Sent in each member's save; a lobby that mixes
  * versions cannot start, since every phone must step the same rules. Raise it with any change to what a party run does. */
-const COOP_RULES = 2;
+const COOP_RULES = 3;
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];

@@ -10,6 +10,8 @@ export const ICONS: Record<string, number> = {
   iron_skin: require("../../assets/play/icons/iron_skin.png"), lodestone: require("../../assets/play/icons/lodestone.png"),
   grave_dust: require("../../assets/play/icons/grave_dust.png"), lucky_coin: require("../../assets/play/icons/lucky_coin.png")
 };
+/** Set by the campaign's art module when it loads, so the target frame shows campaign and raid foes too (the Guilded app never loads it). */
+export const morePortraits: { of?: (id: string) => number | undefined } = {};
 export const PORTRAITS: Record<string, number> = {
   warrior: require("../../assets/play/portraits/warrior.png"), mage: require("../../assets/play/portraits/mage.png"),
   rogue: require("../../assets/play/portraits/rogue.png"),

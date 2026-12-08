@@ -2,7 +2,7 @@
 // picture and every zone monster. A named foe drawn with a monster's picture (content.ts LOOKS) shows that monster's portrait.
 // ZONE_ART holds painted zone banners when there are some; without one the road shows the zone's own ground.
 import type { ImageSourcePropType } from "react-native";
-import { PORTRAITS } from "../play/art";
+import { PORTRAITS, morePortraits } from "../play/art";
 import { LOOKS } from "./content";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
@@ -65,8 +65,8 @@ const CAMPAIGN_PORTRAITS: Record<string, number> = {
   pyrrhos: require("../../assets/play/portraits/pyrrhos.png"),
   whelpmaster_grubb: require("../../assets/play/portraits/whelpmaster_grubb.png"),
   overseer_vrakk: require("../../assets/play/portraits/overseer_vrakk.png"),
-  chromara: require("../../assets/play/portraits/chromara_art.png"),
-  obsidra: require("../../assets/play/portraits/obsidra_art.png")
+  chromara: require("../../assets/play/portraits/chromara.png"),
+  obsidra: require("../../assets/play/portraits/obsidra.png")
 };
 /** Painted zone banners (generated art, all original), shown cover-fit on the road and the zone's header. */
 export const ZONE_BANNER: Record<string, ImageSourcePropType | undefined> = {
@@ -89,3 +89,4 @@ export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
 export function portraitOf(id: string): number | undefined {
   return CAMPAIGN_PORTRAITS[id] ?? PORTRAITS[id] ?? (LOOKS[id] ? CAMPAIGN_PORTRAITS[LOOKS[id]!.sprite] ?? PORTRAITS[LOOKS[id]!.sprite] : undefined);
 }
+morePortraits.of = portraitOf;

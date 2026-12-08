@@ -25,10 +25,10 @@ describe("mobile release links", () => {
     const config = JSON.parse(readFileSync("mobile/app.json", "utf8")).expo;
     const pkg = JSON.parse(readFileSync("mobile/package.json", "utf8"));
     const eas = JSON.parse(readFileSync("mobile/eas.json", "utf8"));
-    expect(config.version).toBe("0.12.1");
+    expect(config.version).toBe("0.12.2");
     expect(pkg.version).toBe(config.version);
-    expect(config.android.versionCode).toBe(7);
-    expect(config.ios.buildNumber).toBe("7");
+    expect(config.android.versionCode).toBe(8);
+    expect(config.ios.buildNumber).toBe("8");
     expect(config.runtimeVersion).toEqual({ policy: "appVersion" });
     expect(config.updates.checkAutomatically).toBe("NEVER");
     expect(eas.build.production.android.buildType).toBe("app-bundle");

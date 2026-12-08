@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { BOSSES, ENGINE_VERSION, HEROES, MONSTERS, PASSIVES, WEAPONS, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
+import { RAID_ART } from "./atlas-raid";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
 import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
 import { Session, type SessionInit } from "./session";
@@ -19,7 +20,7 @@ import { readMeterOn, readSoundOn, writeMeterOn, writeSavedRun, writeSoundOn, cl
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
 import { clock, w } from "./words";
-import { ICONS, PORTRAITS } from "./art";
+import { ICONS, PORTRAITS, morePortraits } from "./art";
 import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, heldOf, raised } from "./cards";
@@ -51,6 +52,7 @@ const WALLS: Record<string, number> = {
 };
 /** The campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
 const CAMPAIGN_ATLAS_PNG = require("../../assets/play/atlas-campaign.png") as number;
+const RAID_ATLAS_PNG = require("../../assets/play/atlas-raid.png") as number;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 
@@ -119,6 +121,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   useEffect(() => { void readMeterOn().then((on) => { meterOnRef.current = on; setMeterOn(on); }); }, []);
   const atlas = useImage(ATLAS_PNG);
   const atlas2 = useImage(session.run.mods ? CAMPAIGN_ATLAS_PNG : null);
+  const raidArt = RAID_ART.has(session.run.boss);
+  const atlas3 = useImage(raidArt ? RAID_ATLAS_PNG : null);
   const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
   const wall = useImage(WALLS[session.run.arena] ?? WALLS.crypt!);
   const picture = useSharedValue<SkPicture>(createPicture(() => {}));
@@ -235,8 +239,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   // ---- the frame loop ----
   useEffect(() => {
-    if (!atlas || !floor || !wall || !size.width || (session.run.mods && !atlas2)) return;
-    const images: Images = { atlas, atlas2, floor, wall };
+    if (!atlas || !floor || !wall || !size.width || (session.run.mods && !atlas2) || (raidArt && !atlas3)) return;
+    const images: Images = { atlas, atlas2, atlas3, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
     const frame = (now: number) => {
@@ -320,7 +324,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter]);
+  }, [atlas, atlas2, atlas3, raidArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter]);
 
   // ---- touch: a floating stick anywhere on the screen ----
   const touch = {
@@ -364,7 +368,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall || (session.run.mods && !atlas2) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
+    {!atlas || !floor || !wall || (session.run.mods && !atlas2) || (raidArt && !atlas3) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
     <HudLayer store={hudStore} lang={lang} hero={run.hero} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} />
@@ -528,8 +532,9 @@ function PartyFrame({ member }: { member: Hud["party"][number] }) {
 
 /** The target frame: the boss, or the nearest elite, with its Health; a gold frame for an elite, a skull for the boss. */
 function TargetFrame({ target, lang }: { target: Target; lang: Lang }) {
+  const face = PORTRAITS[target.portrait] ?? morePortraits.of?.(target.portrait);
   return <View style={[styles.target, target.boss ? styles.targetBoss : styles.targetElite]}>
-    <View style={styles.targetRing}>{PORTRAITS[target.portrait] ? <Image source={PORTRAITS[target.portrait]} style={styles.targetImg} /> : null}</View>
+    <View style={styles.targetRing}>{face ? <Image source={face} style={styles.targetImg} /> : null}</View>
     <View style={{ flex: 1 }}>
       <View style={styles.targetHead}>
         <Text style={styles.targetName} numberOfLines={1}>{target.name}</Text>

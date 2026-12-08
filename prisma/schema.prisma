@@ -4952,3 +4952,33 @@ model StreamAccount {
   @@index([platform, login])
   @@index([userId])
 }
+
+// Trash Pull's online players (services/trash-pull-hub.ts): a guest account made by the phone the first time it goes
+// online. Only a hash of the phone's secret key is kept. The cloud save is the phone's campaign and account documents.
+model TrashPullPlayer {
+  id          String    @id
+  keyHash     String
+  name        String
+  // Four digits after the name ("Name#1234"), so names need not be unique.
+  tag         String
+  friendCode  String    @unique
+  // Appear offline.
+  hidden      Boolean   @default(false)
+  // The last players this one ran with (ids, newest first, at most 20).
+  recent      String[]  @default([])
+  saveData    String?
+  saveAt      DateTime?
+  createdAt   DateTime  @default(now())
+  lastSeen    DateTime  @default(now())
+}
+
+// Friend edges, one row per direction: "asked" (from asked to), "friend" (both rows), "blocked" (from blocked to).
+model TrashPullFriend {
+  fromId    String
+  toId      String
+  state     String
+  createdAt DateTime @default(now())
+
+  @@id([fromId, toId])
+  @@index([toId])
+}

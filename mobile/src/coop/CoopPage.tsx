@@ -24,7 +24,12 @@ import { hw } from "../campaign/hallWords";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { readCampaign, writeCampaign } from "../campaign/save";
 import { DUNGEONS, MAX_PARTY, RAID_BOSSES, type Seat } from "./party";
-import { CoopLink, type RoomView } from "./relay";
+import type { CoopLink, LobbyEntry, RoomView } from "./relay";
+import { useLink } from "../online/shared";
+import { NAME_KEY } from "../online/identity";
+import { LEVEL_REACH, firstFightLevel, matchFights } from "../online/match";
+import { InviteBtn, fightName, sortFriends } from "../online/FriendsPage";
+import { mmss, ow } from "../online/words";
 import { CoopSession } from "./session";
 import { cw, type CoopWord } from "./words";
 
@@ -32,13 +37,12 @@ import { cw, type CoopWord } from "./words";
  * versions cannot start, since every phone must step the same rules. Raise it with any change to what a party run does. */
 const COOP_RULES = 2;
 
-const NAME_KEY = "trashpull.coop.name";
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
 /** The raid needs at least this many heroes. */
 export const RAID_MIN = 3;
 /** A hero more than this many levels under a dungeon cannot be taken there (no carrying a level 5 through a level 60 dungeon). */
-export const LEVEL_REACH = 5;
+export { LEVEL_REACH };
 
 /** A partner's hero as the relay brought it, read through the campaign's own save checks. */
 export function seatSave(hero: HeroId, save: unknown): HeroSave {
@@ -49,13 +53,14 @@ export function seatSave(hero: HeroId, save: unknown): HeroSave {
 export const dungeonOpenFor = (level: number, members: { save: { level: number } }[]): boolean =>
   members.every((m) => m.save.level + LEVEL_REACH >= level);
 
-export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
+export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () => void; joinCode?: string }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  const [link, setLink] = useState<CoopLink | null>(null);
+  const link = useLink();
   const [, bump] = useState(0);
+  const [listed, setListed] = useState(true);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const runKey = useRef(0);
@@ -69,22 +74,26 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
     void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {});
     return () => { live = false; };
   }, []);
-  useEffect(() => (link ? link.watch(() => bump((n) => n + 1)) : undefined), [link]);
-  useEffect(() => () => link?.close(), [link]);
+  // leaving the co-op page leaves the party and the queue (the link itself stays: friends still see me online)
+  useEffect(() => () => { if (link.room) link.leave(); if (link.queue) link.stopFinding(); }, [link]);
+  // a friend's invite or a Join from the friends list: join once the hero is known
+  const joined = useRef(false);
 
-  const room = link?.room ?? null;
-  useBack(!!room, () => { link?.leave(); });
+  const room = link.room;
+  useBack(!!room || !!link.queue, () => { if (room) link.leave(); else link.stopFinding(); });
 
   if (!save || !account) return <View style={cs.center}><ActivityIndicator color={colors.gold} /></View>;
   const heroes = HEROES.filter((h) => save.heroes[h.id]);
   const hero = save.heroes[save.hero] ? save.hero : heroes[0]?.id;
 
-  const connect = (): CoopLink => { if (link && link.state !== "closed") return link; const l = new CoopLink(); setLink(l); return l; };
-  const myName = () => { const n = name.trim() || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
+  const connect = (): CoopLink => link;
+  const myName = () => { const n = name.trim() || link.me?.name || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
   // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
   const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown }, rules: COOP_RULES }) as HeroSave;
-  const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat); };
-  const join = () => { if (!hero || code.trim().length !== 5) return; connect().join(code, myName(), hero, sent(hero)); };
+  const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat, listed); };
+  const join = (c = code) => { if (!hero || c.trim().length !== 5) return; connect().join(c, myName(), hero, sent(hero)); };
+  if (joinCode && hero && !joined.current) { joined.current = true; setTimeout(() => join(joinCode), 0); }
+  const find = (raid: boolean) => { if (!hero) return; link.findParty(myName(), hero, sent(hero), COOP_RULES, matchFights(save.heroes[hero]!.level, raid)); };
   const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, sent(id)); };
 
   const start = link?.start ?? null;
@@ -118,7 +127,7 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
     void writeCampaign(save); void writeAccount(account);
     setFinished({ stageId: start.dungeon, heroic: start.heroic, result, reward: { ...r, firstClear: false }, gaveUp, levelBefore, account: gain });
   };
-  const backToParty = () => { setFinished(null); link?.again(); runKey.current++; };
+  const backToParty = () => { setFinished(null); link.again(); runKey.current++; };
 
   let body;
   if (!heroes.length || !hero) {
@@ -132,31 +141,39 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   } else if (!room) {
     body = <ScrollView contentContainerStyle={cs.page} keyboardShouldPersistTaps="handled">
       <PageBanner source={PAGE_BANNER.coop}>
-        <Pressable onPress={() => { link?.close(); setLink(null); onExit(); }} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>{cw(lang, "back")}</Text></Pressable>
+        <Pressable onPress={() => { link.stopFinding(); onExit(); }} hitSlop={8} accessibilityRole="button"><Text style={[cs.back, { marginBottom: 0 }]}>{cw(lang, "back")}</Text></Pressable>
         <Text style={[cs.title, shadow]}>{cw(lang, "title")}</Text>
       </PageBanner>
       <Text style={cs.muted}>{cw(lang, "sub")}</Text>
       <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
-      <HeroPicker lang={lang} save={save} hero={hero} onPick={pickHero} />
-      <Text style={cs.section}>{cw(lang, "yourName").toUpperCase()}</Text>
-      <TextInput value={name} onChangeText={(t) => setName(t.slice(0, 24))} placeholder={HEROES.find((h) => h.id === hero)!.name[lang]} placeholderTextColor="#6d6380" style={st.input} maxLength={24} />
-      <Pressable onPress={create} style={cs.startBtn} accessibilityRole="button"><Text style={cs.startText}>{cw(lang, "create")}</Text></Pressable>
+      <HeroPicker lang={lang} save={save} hero={hero} onPick={(id) => { if (!link.queue) pickHero(id); }} />
+      <Text style={cs.section}>{ow(lang, "quick").toUpperCase()}</Text>
+      <QuickMatch lang={lang} link={link} level={save.heroes[hero]!.level} hero={hero} onFind={find} />
+      <Status lang={lang} link={link} />
+      {!link.queue ? <OpenParties lang={lang} link={link} level={save.heroes[hero]!.level} onJoin={(c) => join(c)} /> : null}
+      <Text style={cs.section}>{cw(lang, "create").toUpperCase()}</Text>
+      <Text style={cs.small}>{cw(lang, "yourName")}</Text>
+      <TextInput value={name} onChangeText={(t) => setName(t.slice(0, 24))} placeholder={link.me?.name ?? HEROES.find((h) => h.id === hero)!.name[lang]} placeholderTextColor="#6d6380" style={st.input} maxLength={24} />
+      <Pressable onPress={() => setListed(!listed)} style={st.toggle} accessibilityRole="switch" accessibilityState={{ checked: listed }}>
+        <Text style={[st.box, listed && st.boxOn]}>{listed ? "✓" : ""}</Text>
+        <Text style={cs.small}>{ow(lang, "listed")}</Text>
+      </Pressable>
+      <Pressable onPress={create} disabled={!!link.queue} style={[cs.startBtn, !!link.queue && { opacity: 0.45 }]} accessibilityRole="button"><Text style={cs.startText}>{cw(lang, "create")}</Text></Pressable>
       <Text style={cs.section}>{cw(lang, "joinTitle").toUpperCase()}</Text>
       <View style={st.joinRow}>
         <TextInput value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5))} placeholder={cw(lang, "codeHint")} placeholderTextColor="#6d6380"
-          autoCapitalize="characters" autoCorrect={false} style={[st.input, st.codeInput]} maxLength={5} onSubmitEditing={join} />
-        <Pressable onPress={join} disabled={code.length !== 5} style={[cs.ghostBtn, st.joinBtn, code.length !== 5 && { opacity: 0.4 }]} accessibilityRole="button"><Text style={cs.ghostText}>{cw(lang, "join")}</Text></Pressable>
+          autoCapitalize="characters" autoCorrect={false} style={[st.input, st.codeInput]} maxLength={5} onSubmitEditing={() => join()} />
+        <Pressable onPress={() => join()} disabled={code.length !== 5} style={[cs.ghostBtn, st.joinBtn, code.length !== 5 && { opacity: 0.4 }]} accessibilityRole="button"><Text style={cs.ghostText}>{cw(lang, "join")}</Text></Pressable>
       </View>
-      <Status lang={lang} link={link} />
     </ScrollView>;
   } else {
-    body = <Lobby lang={lang} link={link!} room={room} save={save} hero={hero} onPickHero={pickHero} heat={account.heat} />;
+    body = <Lobby lang={lang} link={link} room={room} save={save} hero={hero} onPickHero={pickHero} heat={account.heat} />;
   }
 
   return <View style={{ flex: 1 }}>
     {body}
     <Modal visible={running || !!finished} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
-      {link && room && start && Game && seats.length ? <Game.screen key={`${start.seed}-${runKey.current}`} lang={lang} init={COOP_INIT} guild={null} submit={null} practiceBest={0}
+      {room && start && Game && seats.length ? <Game.screen key={`${start.seed}-${runKey.current}`} lang={lang} init={COOP_INIT} guild={null} submit={null} practiceBest={0}
         onExit={backToParty} onPracticeAgain={() => undefined} onScore={() => undefined} onFinish={onFinish}
         heroLevel={seats[room.seat]?.save.level} title={FIGHTS.find((d) => d.stage.id === start.dungeon)?.stage.name[lang]} playerName={seats[room.seat]?.name}
         makeSession={() => new CoopSession(link, seats, room.seat)} /> : null}
@@ -171,6 +188,9 @@ const COOP_INIT: SessionInit = { mode: "coop", seed: 1, day: null, hero: "warrio
 
 function Status({ lang, link }: { lang: Lang; link: CoopLink | null }) {
   if (!link) return null;
+  if (link.error === "missed-check") return <Text style={st.error}>{lang === "fr" ? "Tu n'étais pas prêt à temps : ta place est partie. Relance une recherche." : "You weren't ready in time, so your seat went to someone else. Look again."}</Text>;
+  if (link.error === "no-fight") return <Text style={st.error}>{lang === "fr" ? "Aucun combat à ton niveau." : "No fight at your hero's level."}</Text>;
+  if (link.error === "in-room") return null;
   if (link.error) return <Text style={st.error}>{cw(lang, `err_${link.error}` as CoopWord)}</Text>;
   if (link.state === "connecting") return <Text style={cs.muted}>{cw(lang, "connecting")}</Text>;
   if (link.state === "lost") return <Text style={st.error}>{cw(lang, "lost")}</Text>;
@@ -197,7 +217,8 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
   const tooFew = raidPicked && room.members.length < RAID_MIN;
   // every phone steps the same rules: a member on another version of the game would fall out of step, so nobody can start
   const mismatch = room.members.some((m) => (m.save as unknown as { rules?: number } | null)?.rules !== COOP_RULES);
-  const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew && !mismatch;
+  const checking = (room.check ?? 0) > 0;
+  const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew && !mismatch && !checking;
   const open = (level: number) => dungeonOpenFor(level, members);
   const lowest = members.reduce((a, b) => (b.save.level < a.save.level ? b : a), members[0]!);
   return <ScrollView contentContainerStyle={cs.page}>
@@ -210,6 +231,11 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
       </Pressable>
     </Animated.View>
     <Status lang={lang} link={link} />
+    {checking ? <ReadyCheck lang={lang} link={link} room={room} ready={!!me?.ready} disabled={mismatch} /> : null}
+    {host && !checking && room.public !== undefined ? <Pressable onPress={() => link.setPublic(!room.public)} style={st.toggle} accessibilityRole="switch" accessibilityState={{ checked: !!room.public }}>
+      <Text style={[st.box, room.public && st.boxOn]}>{room.public ? "✓" : ""}</Text>
+      <Text style={cs.small}>{room.public ? ow(lang, "listed") : ow(lang, "unlisted")}</Text>
+    </Pressable> : null}
     <Text style={cs.section}>{`${cw(lang, "party").toUpperCase()} ${room.members.length}/${MAX_PARTY}`}</Text>
     {members.map((m, i) => {
       const def = HEROES.find((h) => h.id === m.hero)!;
@@ -219,13 +245,16 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
           <Text style={[st.memberName, { color: def.color }]} numberOfLines={1}>{m.name}{i === room.seat ? " ★" : ""}</Text>
           <Text style={cs.small}>{def.name[lang]} · {cw(lang, "level", { n: m.save.level })}{i === room.host ? ` · ${cw(lang, "leader")}` : ""}</Text>
         </View>
-        <Text style={[st.readyMark, { color: !m.online ? colors.muted : i === room.host || m.ready ? "#7fd67f" : "#d9a441" }]}>
-          {!m.online ? cw(lang, "away") : i === room.host ? cw(lang, "leader") : m.ready ? cw(lang, "ready") : cw(lang, "notReady")}
+        <Text style={[st.readyMark, { color: !m.online ? colors.muted : (i === room.host && !checking) || m.ready ? "#7fd67f" : "#d9a441" }]}>
+          {!m.online ? cw(lang, "away") : i === room.host && !checking ? cw(lang, "leader") : m.ready ? cw(lang, "ready") : cw(lang, "notReady")}
         </Text>
       </Animated.View>;
     })}
-    <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
-    <HeroPicker lang={lang} save={save} hero={hero} onPick={onPickHero} />
+    {room.members.length < MAX_PARTY && !checking ? <InviteFriends lang={lang} link={link} room={room} /> : null}
+    {checking ? null : <>
+      <Text style={cs.section}>{cw(lang, "yourHero").toUpperCase()}</Text>
+      <HeroPicker lang={lang} save={save} hero={hero} onPick={onPickHero} />
+    </>}
     <Text style={cs.section}>{cw(lang, "dungeon").toUpperCase()}</Text>
     {host ? <View style={cs.modeRow}>
       <Pressable onPress={() => link.set(room.dungeon, false, heat)} style={[cs.modeBtn, !room.heroic && cs.modeOn]} accessibilityRole="button"><Text style={[cs.modeText, !room.heroic && { color: colors.ink }]}>{cw(lang, "normal")}</Text></Pressable>
@@ -255,7 +284,7 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
     <Text style={[cs.small, { marginTop: 10 }]}>{cw(lang, "scaled")}</Text>
     {heatOf(room.heat ?? {}) ? <Text style={st.heat}>🔥 {hw(lang, "heatTag", { n: heatOf(room.heat ?? {}) })}{host ? ` · ${cw(lang, "heatFromHall")}` : ""}</Text> : null}
     {mismatch ? <Text style={[cs.small, { marginTop: 10, color: "#e8735a" }]}>{lang === "fr" ? "Un joueur a une autre version du jeu : tout le monde doit mettre Trash Pull à jour sur le Play Store." : "Someone has a different version of the game: everyone needs the latest Trash Pull from the Play Store."}</Text> : null}
-    {host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
+    {checking ? null : host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
       <Text style={cs.startText}>{tooFew ? cw(lang, "raidRule", { n: RAID_MIN }) : othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
     </Pressable> : <>
       <Pressable onPress={() => link.ready(!me?.ready)} disabled={mismatch && !me?.ready} style={[me?.ready ? cs.ghostBtn : cs.startBtn, mismatch && !me?.ready && { opacity: 0.45 }]} accessibilityRole="button">
@@ -267,9 +296,105 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
 }
 
 const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
+/** Quick match: two buttons (dungeon, raid), or the search with its wait and what role is needed. */
+function QuickMatch({ lang, link, level, hero, onFind }: { lang: Lang; link: CoopLink; level: number; hero: HeroId; onFind: (raid: boolean) => void }) {
+  const [, tick] = useState(0);
+  useEffect(() => { if (!link.queue) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [link.queue]);
+  const q = link.queue;
+  const role = HEROES.find((h) => h.id === hero)!.role;
+  if (q) {
+    const est = q.est[role];
+    return <View style={st.queue}>
+      <ActivityIndicator color={colors.gold} />
+      <Text style={st.queueTitle}>{ow(lang, "searching", { time: mmss((Date.now() - q.since) / 1000) })}</Text>
+      <Text style={cs.small}>{ow(lang, "inQueue", { n: q.players })}</Text>
+      <Text style={cs.small}>{est !== null ? ow(lang, "estimate", { role: ow(lang, role), time: mmss(est) }) : ow(lang, "estimateNone")}</Text>
+      {q.short && q.short !== role ? <Text style={[cs.small, { color: "#ffd36a" }]}>{ow(lang, `need_${q.short}`)}</Text> : null}
+      <Text style={cs.small}>{ow(lang, "relax")}</Text>
+      <Pressable onPress={() => link.stopFinding()} style={[cs.ghostBtn, { marginTop: 10, alignSelf: "stretch" }]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "stop")}</Text></Pressable>
+    </View>;
+  }
+  const dungeons = matchFights(level, false), raids = matchFights(level, true);
+  return <View>
+    <Text style={cs.small}>{ow(lang, "quickSub")}</Text>
+    {dungeons.length ? <Pressable onPress={() => onFind(false)} style={cs.startBtn} accessibilityRole="button"><Text style={cs.startText}>{ow(lang, "findDungeon")}</Text></Pressable>
+      : <Text style={[cs.small, { marginTop: 8 }]}>{ow(lang, "reachLevel", { n: firstFightLevel(false) })}</Text>}
+    {raids.length ? <Pressable onPress={() => onFind(true)} style={[cs.ghostBtn, { marginTop: 8 }]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "findRaid")}</Text></Pressable> : null}
+  </View>;
+}
+
+/** The lobby browser: public parties of this game version with a free seat, friends' first; joinable ones are bright. */
+function OpenParties({ lang, link, level, onJoin }: { lang: Lang; link: CoopLink; level: number; onJoin: (code: string) => void }) {
+  useEffect(() => {
+    if (link.state === "open") link.listLobbies(COOP_RULES);
+    const t = setInterval(() => link.listLobbies(COOP_RULES), 10_000);
+    return () => clearInterval(t);
+  }, [link, link.state]);
+  const list: LobbyEntry[] = link.lobbies ?? [];
+  return <View>
+    <View style={st.headRow}>
+      <Text style={cs.section}>{ow(lang, "open").toUpperCase()}</Text>
+      <Pressable onPress={() => link.listLobbies(COOP_RULES)} hitSlop={8} accessibilityRole="button"><Text style={[cs.small, { color: colors.gold, marginBottom: 6 }]}>{ow(lang, "refresh")}</Text></Pressable>
+    </View>
+    {!list.length ? <Text style={cs.small}>{ow(lang, "openNone")}</Text> : list.map((l) => {
+      const stage = FIGHTS.find((d) => d.stage.id === l.fight)?.stage;
+      const ok = !!stage && level + LEVEL_REACH >= stage.level && Math.max(l.hi, level) - Math.min(l.lo, level) <= LEVEL_REACH;
+      return <Pressable key={l.room} onPress={() => ok && onJoin(l.room)} disabled={!ok} style={[st.lobby, !ok && { opacity: 0.45 }]} accessibilityRole="button">
+        <View style={{ flex: 1 }}>
+          <Text style={st.lobbyName} numberOfLines={1}>{fightName(lang, l.fight)}{l.heroic ? " ★" : ""}{l.friend ? <Text style={st.friendTag}>  {ow(lang, "friendTag")}</Text> : null}</Text>
+          <Text style={cs.small} numberOfLines={1}>{l.host} · {ow(lang, "levels", { lo: l.lo, hi: l.hi })} · 🛡{l.roles.tank} ✚{l.roles.healer} ⚔{l.roles.damage}</Text>
+        </View>
+        <Text style={st.seats}>{l.seats}/{MAX_PARTY}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
+/** A matched party's ready check: a countdown and one Ready button for everyone, the leader too. */
+function ReadyCheck({ lang, link, room, ready, disabled }: { lang: Lang; link: CoopLink; room: RoomView; ready: boolean; disabled: boolean }) {
+  const until = useMemo(() => Date.now() + (room.check ?? 0), [room]);
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t); }, []);
+  const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  return <Animated.View entering={FadeIn} style={st.checkBox}>
+    <Text style={st.checkTitle}>{ow(lang, "check", { n: left })}</Text>
+    <Text style={cs.small}>{ow(lang, "checkSub")}</Text>
+    <Pressable onPress={() => link.ready(!ready)} disabled={disabled && !ready} style={[ready ? cs.ghostBtn : cs.startBtn, { alignSelf: "stretch", marginTop: 10 }]} accessibilityRole="button">
+      <Text style={ready ? cs.ghostText : cs.startText}>{ready ? cw(lang, "ready") + " ✓" : cw(lang, "imReady")}</Text>
+    </Pressable>
+  </Animated.View>;
+}
+
+/** Online friends (not in a fight) with an Invite button, in the lobby. */
+function InviteFriends({ lang, link, room }: { lang: Lang; link: CoopLink; room: RoomView }) {
+  // friends free to come: online, or in another party (not this one)
+  const here = new Set(room.members.map((m) => m.name));
+  const friends = sortFriends(link.friends.filter((f) => f.state === "friend" && (f.st === "on" || (f.st === "lobby" && !!f.room && f.room !== room.code)) && !here.has(f.name)));
+  if (!friends.length) return null;
+  return <View>
+    <Text style={cs.section}>{ow(lang, "inviteFriends").toUpperCase()}</Text>
+    {friends.slice(0, 8).map((f) => <View key={f.id} style={st.lobby}>
+      <Text style={[st.lobbyName, { flex: 1 }]} numberOfLines={1}>{f.name}<Text style={cs.small}> #{f.tag}</Text></Text>
+      <InviteBtn lang={lang} link={link} id={f.id} />
+    </View>)}
+  </View>;
+}
+
 const st = StyleSheet.create({
+  toggle: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: colors.gold, color: colors.ink, textAlign: "center", fontWeight: "900", lineHeight: 20 },
+  boxOn: { backgroundColor: colors.gold },
+  queue: { alignItems: "center", gap: 4, backgroundColor: "#170f20", borderRadius: 14, borderWidth: 1, borderColor: "#6b5326", padding: 14 },
+  queueTitle: { color: "#fff6e0", fontWeight: "800", fontSize: 17, marginTop: 6, fontVariant: ["tabular-nums"] },
+  headRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
+  lobby: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#160f1f", borderRadius: 12, borderWidth: 1, borderColor: "#33284a", padding: 10, marginTop: 6 },
+  lobbyName: { color: "#fff6e0", fontWeight: "800", fontSize: 15 },
+  friendTag: { color: "#5fd45f", fontSize: 12, fontWeight: "800" },
+  seats: { color: colors.gold, fontWeight: "900", fontSize: 16 },
+  checkBox: { alignItems: "center", backgroundColor: "#1f2a12", borderRadius: 14, borderWidth: 1.5, borderColor: "#7fd67f", padding: 14, marginTop: 10 },
+  checkTitle: { color: "#c8f5b0", fontWeight: "900", fontSize: 18, fontVariant: ["tabular-nums"] },
   raidBanner: { width: "100%", aspectRatio: 16 / 9, borderRadius: 14, marginVertical: 8, borderWidth: 1, borderColor: "#5a2030" },
-  input: { marginTop: 4, backgroundColor: "#170f20", borderWidth: 1, borderColor: "#3a2c4c", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: "#fff6e0", fontSize: 16 },
+  input: { minWidth: 0, marginTop: 4, backgroundColor: "#170f20", borderWidth: 1, borderColor: "#3a2c4c", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, color: "#fff6e0", fontSize: 16 },
   joinRow: { flexDirection: "row", gap: 8, alignItems: "center" },
   codeInput: { flex: 1, letterSpacing: 6, fontWeight: "900", fontSize: 20, textAlign: "center" },
   joinBtn: { paddingHorizontal: 18, marginTop: 4 },

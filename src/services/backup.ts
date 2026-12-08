@@ -81,7 +81,8 @@ export const BACKUP_KEYS: Record<string, readonly string[]> = {
   ArmoryGuild: ["guildId"],
   ArmoryOutsideGuild: ["slug"],
   BotLineMemory: ["slot"],
-  SetupWelcome: ["discordGuildId"]
+  SetupWelcome: ["discordGuildId"],
+  TrashPullFriend: ["fromId", "toId"]
 };
 export const backupKeys = (model: string): readonly string[] => BACKUP_KEYS[model] ?? ["id"];
 

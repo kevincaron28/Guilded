@@ -23,6 +23,10 @@ interface Seat {
 }
 interface Room {
   code: string; seats: Seat[]; host: number; phase: "lobby" | "run";
+  /** Listed in the lobby browser (the hub, trash-pull-hub.ts) and open to matchmaking's backfill. */
+  public: boolean;
+  /** A room the matchmaker made: a ready check until this time (0: none); everyone readies, the relay starts it. */
+  checkUntil: number;
   dungeon: string; heroic: boolean; seed: number;
   /** Heat pacts the leader chose (id to rank): every phone applies them the same way. */
   heat: Record<string, number>;
@@ -30,7 +34,20 @@ interface Room {
   steps: number[][]; startAt: number; touched: number;
 }
 /** A phone's message, unchecked: every field is read through str()/int() or a type test. */
-interface ClientMsg { t?: unknown; name?: unknown; hero?: unknown; save?: unknown; code?: unknown; token?: unknown; dungeon?: unknown; heroic?: unknown; on?: unknown; s?: unknown; p?: unknown; heat?: unknown }
+interface ClientMsg { t?: unknown; name?: unknown; hero?: unknown; save?: unknown; code?: unknown; token?: unknown; dungeon?: unknown; heroic?: unknown; on?: unknown; s?: unknown; p?: unknown; heat?: unknown; public?: unknown }
+
+/** A room as the hub sees it (presence, the lobby browser, matchmaking). */
+export interface RoomInfo {
+  code: string; phase: "lobby" | "run"; dungeon: string; heroic: boolean; public: boolean; matched: boolean; host: number;
+  seats: { name: string; hero: string; level: number; rules: number; online: boolean; conn: RelayConn | null }[];
+}
+/** The hero level and the game-rules version a seat's save carries (0 when missing). */
+const saveNum = (save: unknown, key: string): number => {
+  const v = save && typeof save === "object" ? (save as Record<string, unknown>)[key] : undefined;
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+};
+/** Seconds a matched party has to ready up. */
+export const READY_CHECK_MS = 20_000;
 interface ConnState { room: Room | null; seat: number; count: number; windowAt: number }
 
 export interface RelayOptions { now?: () => number; maxRooms?: number; random?: () => number }
@@ -63,6 +80,30 @@ export class CoopRelay {
 
   get roomCount(): number { return this.rooms.size; }
 
+  /** The room a connection sits in, if any. */
+  where(conn: RelayConn): RoomInfo | null {
+    const st = this.conns.get(conn);
+    return st?.room && this.rooms.has(st.room.code) ? this.info(st.room) : null;
+  }
+  /** Public lobbies with a free seat (the lobby browser and backfill). */
+  openRooms(): RoomInfo[] {
+    const out: RoomInfo[] = [];
+    for (const r of this.rooms.values()) if (r.public && r.phase === "lobby" && r.seats.length < MAX_SEATS && !r.checkUntil) out.push(this.info(r));
+    return out;
+  }
+  /** Mark a room the matchmaker filled: public, with a ready check every seat (the leader too) must pass. */
+  matched(code: string): void {
+    const room = this.rooms.get(code);
+    if (!room || room.phase !== "lobby") return;
+    room.public = true; room.checkUntil = this.now() + READY_CHECK_MS;
+    for (const s of room.seats) s.ready = false;
+    this.lobby(room);
+  }
+  private info(r: Room): RoomInfo {
+    return { code: r.code, phase: r.phase, dungeon: r.dungeon, heroic: r.heroic, public: r.public, matched: r.checkUntil > 0, host: r.host,
+      seats: r.seats.map((s) => ({ name: s.name, hero: s.hero, level: saveNum(s.save, "level"), rules: saveNum(s.save, "rules"), online: !!s.conn, conn: s.conn })) };
+  }
+
   /** A new connection. Feed its text messages to `message` and call `closed` when it drops. */
   connect(conn: RelayConn): { message: (text: string) => void; closed: () => void } {
     const state: ConnState = { room: null, seat: -1, count: 0, windowAt: this.now() };
@@ -84,6 +125,16 @@ export class CoopRelay {
         for (let n = 0; room.steps.length < due && n < 6; n++) room.steps.push(room.seats.map((s) => this.input(s)));
         if (room.steps.length > from) this.broadcast(room, { t: "f", k: from, s: room.steps.slice(from) });
         if (room.steps.length >= MAX_STEPS || room.seats.every((s) => s.done || !s.conn)) this.finish(room);
+      }
+      if (room.phase === "lobby" && room.checkUntil) {
+        // a matched party's ready check: everyone ready starts the run; at the end the unready lose their seat
+        if (room.seats.every((s) => s.ready && s.conn)) this.begin(room, now);
+        else if (now >= room.checkUntil) {
+          room.checkUntil = 0;
+          for (let i = room.seats.length - 1; i >= 0; i--) if (!room.seats[i]!.ready || !room.seats[i]!.conn) { const c = room.seats[i]!.conn; this.leave(room, i); if (c) this.error(c, "missed-check"); if (!this.rooms.has(room.code)) break; }
+          if (this.rooms.has(room.code)) this.lobby(room);
+        }
+        if (!this.rooms.has(room.code)) continue;
       }
       if (room.phase === "lobby") {
         // a phone gone from the lobby for a minute loses its seat
@@ -136,6 +187,7 @@ export class CoopRelay {
         if (!room || room.phase !== "lobby" || state.seat !== room.host) return;
         if (typeof msg.dungeon === "string" && /^[a-z]{2,20}-\d{1,2}$/.test(msg.dungeon)) room.dungeon = msg.dungeon;
         if (typeof msg.heroic === "boolean") room.heroic = msg.heroic;
+        if (typeof msg.public === "boolean") room.public = msg.public;
         if (msg.heat !== undefined) room.heat = heatOf(msg.heat);
         for (const s of room.seats) s.ready = false;
         return this.lobby(room);
@@ -143,13 +195,17 @@ export class CoopRelay {
         if (!room || room.phase !== "lobby" || state.seat !== room.host) return;
         if (!room.dungeon) { this.error(conn, "no-dungeon"); return; }
         if (room.seats.some((s, i) => i !== room.host && !s.ready)) { this.error(conn, "not-ready"); return; }
-        room.phase = "run"; room.seed = Math.floor(this.random() * 2 ** 31); room.startAt = now + 3_000; room.steps = [];
-        for (const s of room.seats) { s.done = false; s.stick = 0; s.picks = []; }
-        this.broadcast(room, this.startMessage(room));
+        this.begin(room, now);
         return;
       }
       default: this.error(conn, "bad");
     }
+  }
+
+  private begin(room: Room, now: number): void {
+    room.phase = "run"; room.checkUntil = 0; room.seed = Math.floor(this.random() * 2 ** 31); room.startAt = now + 3_000; room.steps = [];
+    for (const s of room.seats) { s.done = false; s.stick = 0; s.picks = []; }
+    this.broadcast(room, this.startMessage(room));
   }
 
   private heroOf(msg: ClientMsg): { hero: string; save: unknown } | null {
@@ -166,7 +222,7 @@ export class CoopRelay {
     if (!name || !hero) { this.error(conn, "bad"); return; }
     let code: string;
     do { code = Array.from({ length: 5 }, () => CODE_LETTERS[Math.floor(this.random() * CODE_LETTERS.length)]).join(""); } while (this.rooms.has(code));
-    const room: Room = { code, seats: [], host: 0, phase: "lobby", dungeon: str(msg.dungeon, 24), heroic: msg.heroic === true, heat: heatOf(msg.heat), seed: 0, steps: [], startAt: 0, touched: this.now() };
+    const room: Room = { code, seats: [], host: 0, phase: "lobby", public: msg.public === true, checkUntil: 0, dungeon: str(msg.dungeon, 24), heroic: msg.heroic === true, heat: heatOf(msg.heat), seed: 0, steps: [], startAt: 0, touched: this.now() };
     this.rooms.set(code, room);
     this.seat(conn, state, room, name, hero);
   }
@@ -232,7 +288,8 @@ export class CoopRelay {
   private lobby(room: Room): void {
     const members = room.seats.map((s) => ({ name: s.name, hero: s.hero, save: s.save, ready: s.ready, online: !!s.conn }));
     room.seats.forEach((s, i) => s.conn?.send(JSON.stringify({ t: "room", code: room.code, seat: i, token: s.token, host: room.host,
-      phase: room.phase, dungeon: room.dungeon, heroic: room.heroic, heat: room.heat, members })));
+      phase: room.phase, dungeon: room.dungeon, heroic: room.heroic, heat: room.heat, public: room.public,
+      check: room.checkUntil ? Math.max(0, room.checkUntil - this.now()) : 0, members })));
   }
 
   /** The run ended on every phone: the party is back in its lobby for another (phones that left lose their seat). */

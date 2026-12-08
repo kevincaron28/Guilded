@@ -326,10 +326,6 @@ export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, la
   const rule1 = t(`Rule: rank **${rule.fromRank}** for ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}, in Discord with a linked character${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice over the last 7 days` : ""}.`, `Règle : rang **${rule.fromRank}** depuis ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}, dans Discord avec un personnage lié${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal sur les 7 derniers jours` : ""}.`);
   return [rule1, "",
     `**${t("Ready to promote", "Prêts à être promus")}** (${plan.ready.length})`, list(plan.ready.map((r) => `• ${r.displayName} — ${cleanCharacterName(r.character)}${r.level ? ` ${r.level}` : ""} · ${r.days} ${t("days", "jours")}`)), "",
-    ...(plan.steps ?? []).flatMap((s) => [
-      `**${s.step.fromRank} → ${s.step.toRank}** (${s.ready.length}) · ${stepRuleText(s.step, lang)}`,
-      list(s.ready.map((r) => `• ${r.displayName} — ${cleanCharacterName(r.character)}${r.level ? ` ${r.level}` : ""} · ${r.days} ${t("days", "jours")}`))
-        + (s.waiting.length ? `\n${t(`Not yet: ${s.waiting.length}`, `Pas encore : ${s.waiting.length}`)}` : ""), ""]),
     ...(plan.newMembers.length ? [`**${t(`New members in the Alt rank → move to ${rule.fromRank}`, `Nouveaux membres au rang Alt → passer à ${rule.fromRank}`)}** (${plan.newMembers.length})`,
       list(plan.newMembers.map((n) => `• ${n.displayName ? `${n.displayName} — ` : ""}${cleanCharacterName(n.character)}${n.level ? ` ${n.level}` : ""}`
         + (n.days !== null ? ` · ${t(`${n.days} days in the guild`, `${n.days} jours dans la guilde`)}` : ` · ${t("no Discord link", "aucun lien Discord")}`)
@@ -344,7 +340,8 @@ export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, la
   ].join("\n").slice(0, 3900);
 }
 
-/** One ladder step's conditions in one line: "30+ days, level 60+, 3 raids in 30 days". */
+/** One ladder step's conditions in one line: "30+ days, level 60+, 3 raids in 30 days". The ladder is in game only (owner, 8 Dec 2026):
+ *  the Discord list and weekly post stay on the first rule; this line is for diagnostics and tests. */
 export function stepRuleText(step: PromotionStep, lang: "en" | "fr"): string {
   const t = (en: string, fr: string) => lang === "fr" ? fr : en;
   const parts = [step.minDays > 0 ? t(`${step.minDays}+ days`, `${step.minDays}+ jours`) : "", step.minLevel ? t(`level ${step.minLevel}+`, `niveau ${step.minLevel}+`) : "",
@@ -363,7 +360,7 @@ export async function postWeeklyPromotions(db: Db & Pick<PrismaClient, "guildSet
   const channelId = settings.promotionChannelId ?? settings.logChannelId;
   if (!channelId) return false;
   const { plan, rule } = await loadPromotionPlan(db, discordGuild, guild.id, guild.gameEdition ?? "forever", now);
-  if (!plan.ready.length && !plan.newMembers.length && !(plan.steps ?? []).some((s) => s.ready.length)) return false;
+  if (!plan.ready.length && !plan.newMembers.length) return false;
   const channel = await discordGuild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased() || !("send" in channel)) return false;
   const lang = settings.language === "fr" ? "fr" : "en";

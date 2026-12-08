@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PROMOTION_STEPS, describeReason, formatPromotionPlan, DEFAULT_PROMOTION_RULE, isMuteRank, isNeverPromotedRank, planPromotions, planSteps, stepsFrom, type PromotionCharacter, type PromotionPerson } from "../src/services/promotion.js";
+import { DEFAULT_PROMOTION_STEPS, describeReason, formatPromotionPlan, stepRuleText, DEFAULT_PROMOTION_RULE, isMuteRank, isNeverPromotedRank, planPromotions, planSteps, stepsFrom, type PromotionCharacter, type PromotionPerson } from "../src/services/promotion.js";
 import { promotionForAddon } from "../src/services/promotion-feed.js";
 import { promotionToLua } from "../companion/standings-format.mjs";
 
@@ -49,11 +49,15 @@ describe("planSteps", () => {
     expect(vet!.ready).toEqual([]);
     expect(vet!.waiting).toEqual([]);
   });
-  it("shows each step in the officers' Discord list", () => {
-    const plan = planPromotions({ now: NOW, rule: { ...DEFAULT_PROMOTION_RULE, minVoiceMinutes: 0 }, unclaimed: [], steps: DEFAULT_PROMOTION_STEPS, people: [person("a", [char()])] });
+  it("stays in game: the officers' Discord list keeps only the first rule (owner, 8 Dec 2026)", () => {
+    const plan = planPromotions({ now: NOW, rule: DEFAULT_PROMOTION_RULE, unclaimed: [], steps: DEFAULT_PROMOTION_STEPS, people: [person("a", [char()])] });
+    expect(plan.steps?.[0]?.ready.map((r) => r.addon)).toEqual(["Amy"]);
     const text = formatPromotionPlan(plan, DEFAULT_PROMOTION_RULE, "en");
-    expect(text).toContain("**Member → Veteran** (1) · 30+ days, level 60+");
-    expect(text).toContain("**Veteran → Raider** (0) · level 60+, on a raid core");
+    expect(text).not.toContain("Veteran");
+    expect(stepRuleText(DEFAULT_PROMOTION_STEPS[1]!, "en")).toBe("level 60+, on a raid core");
+  });
+  it("keeps 3 hours of voice for Initiate -> Member", () => {
+    expect(DEFAULT_PROMOTION_RULE.minVoiceMinutes).toBe(180);
   });
 });
 

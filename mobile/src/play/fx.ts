@@ -59,6 +59,8 @@ export class Fx {
   lowEnd = false;
   private lastHitSound = 0;
   private shardNote = 0;
+  private shardRun = 0;
+  private lastShard = 0;
   private dustDebt = 0;
 
   constructor(run: RunState) {
@@ -68,7 +70,7 @@ export class Fx {
   get cap(): number { return this.lowEnd ? 140 : 420; }
 
   /** Sounds and haptics the events asked for this frame (the screen plays them). */
-  react(events: StepEvent[], run: RunState, now: number, cue: (name: string) => void): void {
+  react(events: StepEvent[], run: RunState, now: number, cue: (name: string, rate?: number) => void): void {
     let kills = 0;
     for (const e of events) {
       switch (e.k) {
@@ -76,8 +78,10 @@ export class Fx {
           this.flashes.set(e.id, now + 90);
           { if (this.recoil.size > 300) this.recoil.clear(); const dx = e.x - run.x, dy = e.y - run.y, d = Math.hypot(dx, dy) || 1; this.recoil.set(e.id, [dx / d, dy / d]); }
           if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
-          this.burst(e.x / SUB, e.y / SUB, 2, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [80, 160], life: [0.12, 0.22], size: [6, 10], additive: true, align: true });
-          if (now - this.lastHitSound > 70) { cue("hit"); this.lastHitSound = now; }
+          // the impact: a white-hot flash where the blow landed and sparks thrown off it (bigger on an elite or the boss)
+          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.95], speed: [0, 0], life: [0.07, 0.09], size: e.big ? [34, 40] : [20, 26], additive: true, grow: -0.5 });
+          this.burst(e.x / SUB, e.y / SUB, e.big ? 5 : 3, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [90, 190], life: [0.12, 0.24], size: [7, 11], additive: true, align: true });
+          if (now - this.lastHitSound > 70) { cue("hit", 0.88 + Math.random() * 0.24); this.lastHitSound = now; }
           break;
         }
         case "kill": {
@@ -85,6 +89,7 @@ export class Fx {
           if (this.corpses.length > 40) this.corpses.shift();
           this.corpses.push({ monster: e.monster, x: e.x / SUB, y: e.y / SUB, at: now, side: e.x < run.x ? "r" : "l", big: e.boss ? 1 : e.elite ? 0.5 : 0, boss: e.boss });
           const c = BLOOD[e.monster] ?? [0.8, 0.8, 0.8, 1];
+          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:ring", color: [1, 0.95, 0.8, 0.8], speed: [0, 0], life: [0.16, 0.2], size: [10, 12], additive: true, grow: 2.6 });
           const big = e.boss ? 4 : e.elite ? 2.2 : Math.max(0.8, e.size / 12);
           this.burst(e.x / SUB, e.y / SUB, Math.round(3 * big), { sprite: "fx:puff", color: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 0.75], speed: [20, 60 * big], life: [0.35, 0.6], size: [10 * big, 18 * big], grow: 1.6, drag: 3 });
           this.burst(e.x / SUB, e.y / SUB, Math.round(6 * big), { sprite: "fx:spark", color: c, speed: [120, 260 * Math.sqrt(big)], life: [0.2, 0.45], size: [8, 14], additive: true, align: true, drag: 2 });
@@ -112,7 +117,10 @@ export class Fx {
           break;
         case "shard":
           this.burst(run.x / SUB, run.y / SUB - 6, 2 * Math.min(4, e.count), { sprite: "fx:star", color: [0.7, 0.9, 1, 1], speed: [30, 80], life: [0.25, 0.4], size: [5, 8], additive: true, ay: -60, spin: 5 });
-          cue(`shard${this.shardNote++ % 3}`);
+          // a run of pickups climbs in pitch (it resets after a short pause), so sweeping up a pile of shards sings
+          this.shardRun = now - this.lastShard < 900 ? Math.min(14, this.shardRun + 1) : 0;
+          this.lastShard = now;
+          cue(`shard${this.shardNote++ % 3}`, 1 + this.shardRun * 0.05);
           break;
         case "levelup":
           this.glow = 1;
@@ -131,7 +139,17 @@ export class Fx {
           break;
       }
     }
-    if (kills >= 1) cue("kill");
+    if (kills >= 1) cue("kill", 0.9 + Math.random() * 0.2);
+  }
+
+  /** A weapon awakened: a double golden ring, a fountain of stars and a jolt around the hero. */
+  awaken(run: RunState): void {
+    const x = run.x / SUB, y = run.y / SUB;
+    this.glow = 1;
+    this.trauma = Math.min(1, this.trauma + 0.5);
+    this.ring(x, y, 220, [1, 0.8, 0.35, 1], 0.6);
+    this.ring(x, y, 120, [1, 0.95, 0.7, 1], 0.4);
+    this.burst(x, y, 48, { sprite: "fx:star", color: [1, 0.78, 0.3, 1], speed: [80, 320], life: [0.6, 1.2], size: [8, 16], additive: true, ay: -160, spin: 6, drag: 1.4 });
   }
 
   /** Advance by dt seconds and follow the hero (world units). */

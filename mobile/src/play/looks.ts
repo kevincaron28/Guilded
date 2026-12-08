@@ -6,9 +6,9 @@
  */
 export interface ArenaTheme { dark: number; decals: string[]; night: [number, number, number] }
 export const ARENA_THEMES: Record<string, ArenaTheme> = {
-  crypt: { dark: 0.82, decals: ["crack", "rubble", "skull", "moss", "candles"], night: [0.02, 0.02, 0.06] },
-  ossuary: { dark: 0.78, decals: ["bones", "skull", "crack", "bones", "candles"], night: [0.02, 0.02, 0.06] },
-  flooded: { dark: 0.85, decals: ["puddle", "moss", "rubble", "crack", "skull"], night: [0.02, 0.02, 0.06] }
+  crypt: { dark: 0.62, decals: ["crack", "rubble", "skull", "moss", "candles"], night: [0.02, 0.02, 0.06] },
+  ossuary: { dark: 0.58, decals: ["bones", "skull", "crack", "bones", "candles"], night: [0.02, 0.02, 0.06] },
+  flooded: { dark: 0.64, decals: ["puddle", "moss", "rubble", "crack", "skull"], night: [0.02, 0.02, 0.06] }
 };
 /** Named campaign foes drawn with a monster's picture, bigger (filled by the campaign: src/campaign/content.ts LOOKS). */
 export const BOSS_LOOKS: Record<string, { sprite: string; scale: number }> = {};

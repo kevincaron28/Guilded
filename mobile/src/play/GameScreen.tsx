@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExterna
 import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { Canvas, Picture, createPicture, useImage, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
-import Animated, { FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FlipInXDown, ZoomIn, ZoomOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -84,6 +84,9 @@ const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party
 interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number }
 const coopOf = (session: Session): CoopCards | null => (session.mode === "coop" ? (session as unknown as CoopCards) : null);
 
+/** How long the world holds on a level-up's burst before the cards are dealt. */
+const LEVEL_BEAT_MS = 520;
+
 /** Cards ignore taps this long after they appear. */
 const CARD_GUARD_MS = 350;
 
@@ -144,6 +147,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const goalSeen = useRef(-1), mechAt = useRef(0), wardsSeen = useRef(0);
   const [banner, setBanner] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  // the moment between the level-up and its cards (the level reached, 0 when none) and a weapon that just awakened
+  const [levelBeat, setLevelBeat] = useState(0);
+  const [awoke, setAwoke] = useState<string | null>(null);
+  /** One card-dealing sound per card, as they fly in. */
+  const dealSounds = useCallback((n: number) => { for (let i = 0; i < n; i++) setTimeout(() => sound.play("deal"), 90 + i * 110); }, [sound]);
   // what an elite's chest raised, shown for a moment under the timer (engine 3 chests raise two things, with no card screen)
   const [chestGain, setChestGain] = useState<{ id: string; level: number }[] | null>(null);
   // cards ignore taps for a moment after they appear, so a thumb still steering cannot pick one by accident
@@ -264,7 +272,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         const held = heldOf(run);
         // co-op never slows time: every phone must keep the relay's pace
         const out = session.advance(dt * 1000 * (coop ? 1 : slowMo.current), dir);
-        if (out.events.length) fx.react(out.events, run, now, (cue) => sound.play(cue));
+        if (out.events.length) fx.react(out.events, run, now, (cue, rate) => sound.play(cue, rate));
         const say = (moment: "arrive" | "half" | "enrage" | "fall") => {
           if (said.current.has(moment)) return;
           said.current.add(moment);
@@ -317,10 +325,17 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
         if (out.checkpoint && phase === "play") checkpoint();
         if (phase === "levelup") {
           checkpoint();
-          setOffers(run.offers);
-          cardsAt.current = Date.now();
-          sound.play(run.offers.some((o) => o.rare) ? "chest" : "whoosh");
-          setPhase("levelup");
+          // the level-up lands first: the world holds still on the golden burst for a beat, then the cards are dealt
+          setLevelBeat(run.level);
+          setTimeout(() => {
+            if (session.run.phase !== "levelup" || ended.current) return;
+            setLevelBeat(0);
+            setOffers(session.run.offers);
+            cardsAt.current = Date.now();
+            sound.play(session.run.offers.some((o) => o.rare) ? "chest" : "whoosh");
+            dealSounds(session.run.offers.length);
+            setPhase("levelup");
+          }, LEVEL_BEAT_MS);
         } else if (phase === "done") finish(false);
       }
       const zoom = size.width / VIEW_UNITS;
@@ -371,14 +386,23 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     if (uiRef.current !== "levelup" || session.run.phase !== "levelup") return;
     if (Date.now() - cardsAt.current < CARD_GUARD_MS) return;
     sound.play("pick");
+    const awakeBefore = new Set(session.run.weapons.filter((x) => x.awake).map((x) => x.id));
     session.choose(index);
     saveLocal();
     slowMo.current = 0.15;
     stick.current = idleStick();
-    if (session.run.phase === "levelup") { setOffers(session.run.offers); cardsAt.current = Date.now(); sound.play("whoosh"); }
+    // a weapon that just awakened gets its moment: a big golden title, a ring and a shower of stars around the hero
+    const woke = session.run.weapons.find((x) => x.awake && !awakeBefore.has(x.id));
+    if (woke) {
+      setAwoke(woke.id);
+      setTimeout(() => setAwoke(null), 2600);
+      fx.awaken(session.run);
+      sound.play("victory");
+    }
+    if (session.run.phase === "levelup") { setOffers(session.run.offers); cardsAt.current = Date.now(); sound.play("whoosh"); dealSounds(session.run.offers.length); }
     else setPhase("play");
   };
-  const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); };
+  const reroll = () => { if (!session.run.rerollsLeft || session.run.phase !== "levelup") return; sound.play("whoosh"); session.reroll(); setOffers([...session.run.offers]); dealSounds(session.run.offers.length); };
   const toggleMeter = () => { const next = !meterOn; meterOnRef.current = next; setMeterOn(next); if (!next) setMeterText(""); void writeMeterOn(next); };
   const toggleSound = () => { const next = !soundOn; setSoundOn(next); sound.setOn(next); if (!next) sound.music(false); void writeSoundOn(next); };
   const giveUp = () => { sound.play("tap"); finish(true); };
@@ -401,6 +425,16 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
     {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
       <Text style={styles.bannerText}>{banner}</Text>
+    </Animated.View> : null}
+
+    {levelBeat ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+      <Animated.Text entering={ZoomIn.springify().damping(7).stiffness(260)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
+    </View> : null}
+
+    {awoke && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
+      <Image source={ICONS[awoke]} style={styles.awokeIcon} />
+      <Text style={styles.awokeKicker}>{w(lang, "awakens").toUpperCase()}</Text>
+      <Text style={styles.awokeName}>{WEAPONS.find((x) => x.id === awoke)?.awakened[lang] ?? ""}</Text>
     </Animated.View> : null}
 
     {chestGain && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(11)} exiting={FadeOut.duration(300)} style={[styles.chest, { top: insets.top + 170 }]} pointerEvents="none">
@@ -481,7 +515,7 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLev
   const run = { hero };
   return <>
     {/* top bar: my unit frame, the clock, pause */}
-    {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + 12 }]} pointerEvents="box-none">
+    {ui !== "result" ? <View style={[styles.top, { paddingTop: insetTop + 22 }]} pointerEvents="box-none">
       <View style={styles.topSide} pointerEvents="none">
         <UnitFrame lang={lang} hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
       </View>
@@ -498,10 +532,10 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLev
     {hud.party.length && ui !== "result" ? <View style={[styles.party, { top: insetTop + 200 }]} pointerEvents="none">
       {hud.party.map((p, i) => <PartyFrame key={`${p.name}-${i}`} member={p} />)}
     </View> : null}
-    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + 72 }]} pointerEvents="none">
+    {hud.target && ui !== "result" ? <View style={[styles.targetWrap, { top: insetTop + 82 }]} pointerEvents="none">
       <TargetFrame target={hud.target} lang={lang} />
     </View> : null}
-    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 128 : 76) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
     {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insetBottom + 10} /> : null}
   </>;
 });
@@ -594,6 +628,18 @@ function Loadout({ run }: { run: { weapons: { id: string; level: number; awake: 
   </View>;
 }
 
+/** A band of light that sweeps across a rare (violet) or awakening (gold) card every couple of seconds. */
+function Sheen({ delay, gold }: { delay: number; gold: boolean }) {
+  const x = useSharedValue(-1);
+  useEffect(() => {
+    x.value = withDelay(delay, withRepeat(withSequence(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), withTiming(1, { duration: 1300 }), withTiming(-1, { duration: 0 })), -1));
+  }, [x, delay]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * 260 }, { skewX: "-20deg" }] }));
+  return <View pointerEvents="none" style={styles.sheenClip}>
+    <Animated.View style={[styles.sheen, { backgroundColor: gold ? "rgba(255,220,120,0.22)" : "rgba(210,180,255,0.2)" }, style]} />
+  </View>;
+}
+
 function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: { weapons: { id: string; level: number }[]; passives: { id: string; level: number }[] } }) {
   const weapon = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id)! : null;
   const passive = offer.kind === "passive" ? PASSIVES.find((x) => x.id === offer.id)! : null;
@@ -608,8 +654,9 @@ function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: O
   const rare = offer.rare === true;
   const pair = weapon ? PASSIVES.find((p) => p.id === weapon.pair) : WEAPONS.find((x) => x.pair === offer.id);
   const pairOwned = pair ? owned.weapons.some((x) => x.id === pair.id) : false;
-  return <Animated.View entering={FadeInDown.springify().damping(14).delay(60 + index * 90)}>
+  return <Animated.View entering={FlipInXDown.springify().damping(13).delay(90 + index * 110)}>
     <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, rare && styles.cardRare, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>
+      {rare || awakens ? <Sheen delay={500 + index * 110} gold={awakens} /> : null}
       <Image source={ICONS[offer.id]} style={styles.cardIcon} />
       <View style={{ flex: 1 }}>
         <View style={styles.cardHead}>
@@ -697,10 +744,17 @@ const styles = StyleSheet.create({
   stageTitle: { color: "#ffd36a", fontSize: 26, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 10, marginBottom: 8, paddingHorizontal: 20 },
   count: { color: colors.gold, fontSize: 96, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 18 },
   dim: { backgroundColor: "rgba(4,4,8,0.72)", justifyContent: "flex-end", paddingHorizontal: 16 },
+  levelBeat: { marginBottom: 260, color: "#ffe08a", fontSize: 54, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#b06a00", textShadowRadius: 24 },
+  awoke: { position: "absolute", alignSelf: "center", alignItems: "center", paddingHorizontal: 22, paddingVertical: 12, borderRadius: 18, backgroundColor: "rgba(30,18,2,0.85)", borderWidth: 2, borderColor: "#ffcf5a", shadowColor: "#ff9a00", shadowOpacity: 0.9, shadowRadius: 22, elevation: 12 },
+  awokeIcon: { width: 64, height: 64 },
+  awokeKicker: { color: "#ffcf5a", fontSize: 12, fontWeight: "900", letterSpacing: 3, marginTop: 4 },
+  awokeName: { color: "#fff3c8", fontSize: 28, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#ff8000", textShadowRadius: 16 },
   levelTitle: { color: colors.gold, fontSize: 40, fontWeight: "900", textAlign: "center", fontFamily: TITLE_FONT, textShadowColor: "#6a4a10", textShadowRadius: 18 },
   chooseOne: { color: colors.muted, fontSize: 14, textAlign: "center", marginBottom: 14, marginTop: 2 },
   cards: { gap: 10 },
   card: { flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: "#16130d", borderWidth: 1.5, borderColor: "#5a4a28", borderRadius: 16, padding: 12, minHeight: 96 },
+  sheenClip: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 16, overflow: "hidden" },
+  sheen: { position: "absolute", top: -10, bottom: -10, width: 70, left: "40%" },
   cardRare: { borderColor: "#b48cff", backgroundColor: "#1a1326", shadowColor: "#b48cff", shadowOpacity: 0.5, shadowRadius: 12, elevation: 6 },
   cardAwaken: { borderColor: "#ffcf5a", backgroundColor: "#241a08", shadowColor: "#ffcf5a", shadowOpacity: 0.6, shadowRadius: 14, elevation: 8 },
   cardPressed: { transform: [{ scale: 0.97 }], borderColor: colors.gold },

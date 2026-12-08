@@ -771,9 +771,13 @@ export async function handleRaidSignupButton(interaction: ButtonInteraction): Pr
     content = !signup ? t(lang, "reply.lateNeedsSignup") : signup.late ? t(lang, "reply.late") : t(lang, "reply.notLate");
   } else if (action === "CANCEL") {
     const existing = await prisma.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId: member.id } } });
-    if (!existing || existing.status === "CANCELLED") {
-      // An answer of Can't come made elsewhere (phone, addon) is still an answer: say so, not "you weren't signed up".
-      content = t(lang, existing ? "reply.alreadyCancelled" : "reply.notSignedUp");
+    if (!existing) {
+      content = t(lang, "reply.notSignedUp");
+    } else if (existing.status === "CANCELLED") {
+      // Pressing Can't come again on a Can't come answer (from here, the phone or the game) takes the answer away entirely,
+      // as the phone's "Remove my reply" does (owner, 7 Dec 2026: "how to remove myself from not coming").
+      await raidService.withdrawSignup(raidId, guild.id, member.id);
+      content = t(lang, "reply.withdrawn");
     } else {
       const { promoted } = await raidService.cancelSignup(raidId, guild.id, member.id);
       await tellPromoted(interaction, promoted);

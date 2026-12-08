@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
-import { openRaidToLua, raidSignupsToLua } from "../companion/standings-format.mjs";
+import { openRaidToLua, raidOutToLua, raidSignupsToLua } from "../companion/standings-format.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
 import { upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
@@ -174,6 +174,22 @@ describe("Discord signups on their way to the addon", () => {
     const rows = await upcomingRaidsForAddon(database as never, "g1", T("2026-11-10T00:00:00Z"));
     expect(rows[0]).toMatchObject({ id: "r1", signups: [{ name: "Ann", role: "T", class: "WARRIOR", status: "S" }] });
     expect(rows[1]).not.toHaveProperty("signups");
+  });
+
+  it("sends the names of who said can't come apart from the signup list, and writes them as out", async () => {
+    const signups = [
+      { role: "TANK", status: "SIGNED_UP", signedUpAt: T("2026-11-10T10:00:00Z"), character: { name: "Ann", className: "Warrior" } },
+      { role: "DPS", status: "CANCELLED", signedUpAt: T("2026-11-10T10:01:00Z"), characterName: "Lebowski" },
+      { role: "DPS", status: "CANCELLED", signedUpAt: T("2026-11-10T10:02:00Z"), member: { characters: [{ name: "Cy", className: "Rogue" }] } }
+    ];
+    const database = { raid: { findMany: async () => [{ id: "r1", title: "MC", scheduledAt: T("2026-11-12T02:00:00Z"), description: "", core: null, signups }] } };
+    const [row] = await upcomingRaidsForAddon(database as never, "g1", T("2026-11-10T00:00:00Z"));
+    expect(row).toMatchObject({ signups: [{ name: "Ann" }], out: ["Lebowski", "Cy"] });
+    expect(row?.signups).toHaveLength(1);
+    expect(raidOutToLua(["Lebowski", 'A"b', "", 3])).toBe(', out = { "Lebowski", "A\\"b" }');
+    expect(raidOutToLua(undefined)).toBe("");
+    const lua = standingsToLua({ updatedAt: "x", baseGp: 0, standings: [], nextRaid: null, raids: [{ id: "r1", title: "MC", at: "2026-11-12T02:00:00.000Z", core: null, note: "", out: ["Lebowski"] }] });
+    expect(lua).toContain('note = "", out = { "Lebowski" } },');
   });
 
   it("writes the list into GuildedRaids for the addon, safely quoted, and nothing when empty", () => {

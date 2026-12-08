@@ -155,7 +155,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
       // Who is down for it, for the addon's Signups page (the nearest raids only; see SIGNUP_RAIDS).
       signups: {
-        where: { status: { not: "CANCELLED" } }, orderBy: { signedUpAt: "asc" }, take: 40,
+        orderBy: { signedUpAt: "asc" }, take: 80,
         select: {
           role: true, status: true, signedUpAt: true, characterName: true, memberId: true, spec: true,
           character: { select: { name: true, className: true } },
@@ -165,12 +165,30 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     }
   });
   return raids.map((raid, index) => {
-    const signups = index < SIGNUP_RAIDS ? addonSignupRows(raid.signups ?? []) : [];
+    const near = index < SIGNUP_RAIDS;
+    const signups = near ? addonSignupRows((raid.signups ?? []).filter(signup => signup.status !== "CANCELLED")) : [];
+    // Who said "can't come" (names only), so the addon can set that player's own in-game calendar answer to Declined
+    // (owner, 8 Dec 2026: the in-game event showed him Confirmed while Discord said Absent).
+    const out = near ? cancelledNames(raid.signups ?? []) : [];
     return {
       id: raid.id, title: raid.title.slice(0, 30), at: raid.scheduledAt.toISOString(),
       core: raid.core?.name ?? null, note: (raid.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
       ...(signups.length ? { signups } : {}),
+      ...(out.length ? { out } : {}),
       ...(raid.open ? { open: true, ...(raid.lootMethod ? { loot: raid.lootMethod } : {}), ...(raid.leaderMemberId ? { lead: leaderName(raid) } : {}) } : {})
     };
   });
+}
+
+// The character names of the "can't come" answers, at most 40 (the same name rule as addonSignupRows).
+export function cancelledNames(signups: readonly { status: string; characterName?: string | null; character?: { name: string } | null;
+  member?: { characters?: readonly { name: string }[] } | null }[]): string[] {
+  const names: string[] = [];
+  for (const signup of signups) {
+    if (signup.status !== "CANCELLED") continue;
+    const name = (signup.character?.name ?? signup.characterName ?? signup.member?.characters?.[0]?.name ?? "").trim().slice(0, 40);
+    if (name && !names.includes(name)) names.push(name);
+    if (names.length >= 40) break;
+  }
+  return names;
 }

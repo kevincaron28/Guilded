@@ -204,24 +204,32 @@ calendar.serverClock = serverClock
 local ANSWER = { [1] = "ACCEPTED", [3] = "ACCEPTED", [6] = "ACCEPTED", [5] = "TENTATIVE", [8] = "TENTATIVE", [2] = "DECLINED", [4] = "DECLINED" }
 calendar.ANSWER = ANSWER
 
+-- Returns the answers, and this player's own answer in the game ("NONE" when invited without one, nil when not on the list).
+-- WoW marks whoever made the event Confirmed by itself (owner, 8 Dec 2026: Confirmed in game, Absent on Discord). That is no
+-- answer, so it is left out of the list sent to Discord; the creator answers on Discord or with the Signups buttons.
+local CONFIRMED = 3
 local function readInvites()
-  local invites = {}
+  local invites, mine = {}, nil
   local count = 0
+  local player = UnitName and UnitName("player")
   pcall(function()
     if has("GetNumInvites") then count = C_Calendar.GetNumInvites() or 0 end
   end)
   for i = 1, math.min(count, 100) do
     pcall(function()
-      local first, _, _, _, status = C_Calendar.EventGetInvite(i)
+      local first, _, _, _, status, modStatus, isMine = C_Calendar.EventGetInvite(i)
       local name, answer
-      if type(first) == "table" then name, answer = first.name, first.inviteStatus else name, answer = first, status end
+      if type(first) == "table" then name, answer, modStatus, isMine = first.name, first.inviteStatus, first.modStatus, first.inviteIsMine
+      else name, answer = first, status end
       local mapped = ANSWER[tonumber(answer) or -1]
+      if isMine == true or (type(name) == "string" and player and (name == player or name:match("^([^-]+)") == player)) then mine = mapped or "NONE" end
+      if mapped and tonumber(answer) == CONFIRMED and modStatus == "CREATOR" then mapped = nil end
       if type(name) == "string" and name ~= "" and mapped then
         table.insert(invites, { name = ns.normalizeName and ns.normalizeName(name) or name, status = mapped })
       end
     end)
   end
-  return invites
+  return invites, mine
 end
 
 local scanning = false
@@ -303,7 +311,7 @@ local function scanEvents(done)
           event.botRaidId = tostring(info.description or ""):match("%[Guilded raid:([%w_-]+)%]")
         end
       end
-      event.invites = readInvites()
+      event.invites, event.me = readInvites()
       pcall(function() if has("CloseEvent") then C_Calendar.CloseEvent() end end)
       nextEvent()
     end
@@ -375,6 +383,8 @@ local function syncEvents(silent)
       ns.message(string.format(L("Calendar: %d guild event(s) with %d answer(s) read. The companion sends them to Discord."), #events, answers))
     end
     if ns.onCalendarChange then pcall(ns.onCalendarChange) end
+    -- From a click only: the player's own in-game answers follow their Guilded answer (Discord, the phone or the Signups page).
+    if not silent and ns.raidSignup and ns.raidSignup.alignCalendar then pcall(ns.raidSignup.alignCalendar) end
   end)
 end
 calendar.sync = syncEvents
@@ -395,7 +405,9 @@ function calendar.discordRaids()
       local lead = type(raid.lead) == "string" and raid.lead ~= "" and raid.lead or nil
       table.insert(out, { id = tostring(raid.id or ""), title = tostring(raid.title or "Raid"), at = at, core = core, note = note,
         signups = type(raid.signups) == "table" and raid.signups or nil,
-        open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead }) end
+        open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead,
+        -- Who said "can't come" on Discord (names; 8 Dec 2026, missing from an older companion).
+        out = type(raid.out) == "table" and raid.out or nil }) end
   end
   table.sort(out, function(a, b) return a.at < b.at end)
   return out

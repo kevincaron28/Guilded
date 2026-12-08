@@ -91,6 +91,29 @@ describe("Calendar.lua reading the guild calendar", () => {
     expect(s.run(`return tostring(${event}.monthOffset)`)).toBe("nil");
   });
 
+  it("leaves out the creator's automatic Confirmed and keeps the player's own game answer", () => {
+    const s = withCalendar();
+    s.run(`UnitName = function() return "Eve" end; EVENTS[2][1].invites[5].modStatus = "CREATOR"`);
+    cmd(s, "sync");
+    const event = "DB.calendarEvents.events[1]";
+    expect(s.run(`local t = {}; for _, i in ipairs(${event}.invites) do t[#t + 1] = i.name end; return table.concat(t, ",")`)).toBe("Ann,Bob,Cy");
+    expect(s.run(`return ${event}.me`)).toBe("ACCEPTED");
+    // Invited without an answer reads as NONE; not on the list at all as nil.
+    s.run(`UnitName = function() return "Dee" end`); cmd(s, "sync");
+    expect(s.run(`return ${event}.me`)).toBe("NONE");
+    s.run(`UnitName = function() return "Zed" end`); cmd(s, "sync");
+    expect(s.run(`return tostring(${event}.me)`)).toBe("nil");
+  });
+
+  it("a sync by click lines up the player's own answers; the quiet automatic scan does not", () => {
+    const s = withCalendar();
+    s.run(`ALIGNED = 0; NS.raidSignup = { alignCalendar = function() ALIGNED = ALIGNED + 1 end }`);
+    cmd(s, "sync");
+    expect(s.run("return ALIGNED")).toBe("1");
+    s.run("NS.calendar.sync(true)");
+    expect(s.run("return ALIGNED")).toBe("1");
+  });
+
   it("only officers scan by hand", () => {
     const s = withCalendar({ officer: false });
     cmd(s, "sync");
@@ -237,5 +260,7 @@ describe("Calendar.lua answering an event (the Signups page)", () => {
     const s = withCalendar();
     s.run(`GuildedRaids = { { id = "r1", title = "MC", at = "2026-10-02T18:00:00.000Z", core = "", note = "", signups = { { "Ann", "T", "WARRIOR", "S", 5 } } } }`);
     expect(s.run(`return NS.calendar.discordRaids()[1].signups[1][1]`)).toBe("Ann");
+    s.run(`GuildedRaids[1].out = { "Kev" }`);
+    expect(s.run(`return NS.calendar.discordRaids()[1].out[1]`)).toBe("Kev");
   });
 });

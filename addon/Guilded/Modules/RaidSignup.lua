@@ -185,6 +185,46 @@ local function inviteCounts(invites)
   return counts
 end
 
+-- The player's Guilded answer as a calendar answer: ACCEPTED, TENTATIVE, DECLINED, or nil when they gave none.
+-- `mine` is their merged list row, `answer` their own click here, `out` the names that said "can't come" on Discord.
+function M.wanted(mine, answer, out, myName)
+  if mine then return mine.status == "M" and "TENTATIVE" or "ACCEPTED" end
+  if type(answer) == "table" and answer.status == "DECLINED" then return "DECLINED" end
+  if myName and type(out) == "table" then
+    for _, name in ipairs(out) do if short(name) == myName then return "DECLINED" end end
+  end
+  return nil
+end
+
+-- After an officer's calendar sync (a click): where the game calendar shows this player another answer than Guilded, as
+-- WoW's automatic Confirmed for the event's creator, the game answer is changed to match. One event at a time (the
+-- calendar opens events one by one), each tried once per session; an answer the game refuses is said, not retried.
+local tried = {}
+function M.alignCalendar()
+  if not active() or not (ns.calendar and ns.calendar.reply) then return 0 end
+  local todo = {}
+  for _, entry in ipairs(M.events()) do
+    local key = entry.calendarRef and entry.wanted and (tostring(entry.calendarRef) .. ":" .. entry.wanted)
+    if key and entry.gameStatus and entry.gameStatus ~= entry.wanted and not tried[key] then
+      tried[key] = true
+      todo[#todo + 1] = entry
+    end
+  end
+  local position = 0
+  local function nextOne()
+    position = position + 1
+    local entry = todo[position]
+    if not entry then return end
+    ns.calendar.reply(entry.calendarRef, entry.wanted, function(ok)
+      if ok then say(string.format(L("Your answer in the game calendar now matches Discord: %s."), entry.title))
+      else say(string.format(L("The game calendar kept your old answer for %s. Discord still counts; change it in the calendar if you like."), entry.title)) end
+      nextOne()
+    end)
+  end
+  nextOne()
+  return #todo
+end
+
 -- Upcoming raids and events, soonest first: the Discord raids (with their signup lists), then
 -- calendar events that are no Discord raid.
 function M.events()
@@ -196,8 +236,8 @@ function M.events()
   local raids = ns.calendar and ns.calendar.discordRaids and ns.calendar.discordRaids() or {}
   for _, raid in ipairs(raids) do
     if raid.id ~= "" and not raid.id:find("^discord:") then
-      local link
-      for _, event in ipairs(scan) do if event.botRaidId == raid.id then link = event.ref end end
+      local link, game
+      for _, event in ipairs(scan) do if event.botRaidId == raid.id then link, game = event.ref, event.me end end
       local rows = M.merge(raid.signups, answerFor(raid.id), myName, stamp)
       local counts = M.counts(rows)
       local mine
@@ -206,7 +246,8 @@ function M.events()
       -- A Lead request is done once the standings name a leader (this player or someone faster).
       if answer and answer.lead and raid.lead then answer.lead = nil end
       out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, core = raid.core, rows = rows, counts = counts, mine = mine,
-        open = raid.open, loot = raid.loot, lead = raid.lead, leadAsked = answer and answer.lead or nil }
+        open = raid.open, loot = raid.loot, lead = raid.lead, leadAsked = answer and answer.lead or nil,
+        wanted = M.wanted(mine, answer, raid.out, myName), gameStatus = game }
     end
   end
   for _, event in ipairs(scan) do

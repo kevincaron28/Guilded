@@ -120,4 +120,17 @@ describe("acknowledge before slow work", () => {
     expect(mocks.calls.indexOf("deferReply")).toBeLessThan(mocks.calls.indexOf("db:raid"));
     expect(button.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("late") }));
   });
+  it("Can't come pressed again on a Can't come answer removes the answer entirely", async () => {
+    const remove = vi.fn(async () => ({}));
+    Object.assign(mocks.tx, {
+      $transaction: async (work: (tx: unknown) => unknown) => work(mocks.tx), $executeRaw: async () => 0,
+      raid: { findFirst: vi.fn(async () => ({ id: "r", guildId: "g", status: "PLANNED", leaderMemberId: null })) },
+      raidSignup: { findUnique: vi.fn(async () => ({ id: "s", status: "CANCELLED", role: "DPS" })), delete: remove, update: vi.fn() }
+    });
+    const button = { ...interaction("x"), customId: `${RAID_SIGNUP_PREFIX}r:CANCEL`, deferred: false, replied: false };
+    button.deferReply = vi.fn(async () => { mocks.calls.push("deferReply"); button.deferred = true; return []; });
+    await handleRaidSignupButton(button as never).catch(() => undefined);
+    expect(remove).toHaveBeenCalledWith({ where: { id: "s" } });
+    expect(button.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("no answer on this raid") }));
+  });
 });

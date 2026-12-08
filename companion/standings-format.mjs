@@ -299,7 +299,7 @@ export function standingsToLua(data, shape = null) {
     "-- Upcoming Discord raids (next three weeks): the addon can make in-game calendar events from them.",
     ...((data.raids ?? []).length ? [
       "GuildedRaids = {",
-      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)} },`),
+      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)} },`),
       "}"
     ] : ["GuildedRaids = nil"]),
     "",
@@ -402,6 +402,14 @@ export function raidSignupsToLua(signups) {
     .filter((row) => row && typeof row.name === "string" && row.name)
     .map((row) => `{ ${luaString(row.name)}, ${luaString(["T", "H", "D"].includes(row.role) ? row.role : "D")}, ${luaString(String(row.class ?? "").replace(/[^A-Z]/g, ""))}, ${luaString(["S", "M", "W"].includes(row.status) ? row.status : "S")}, ${Math.trunc(Number(row.at) || 0)}, ${luaString(row.kind === "M" || row.kind === "R" ? row.kind : "")} }`);
   return rows.length ? `, signups = { ${rows.join(", ")} }` : "";
+}
+
+// The names of who answered "can't come" (8 Dec 2026): the addon sets that player's own in-game calendar answer to Declined.
+// New field: older addons ignore it.
+export function raidOutToLua(out) {
+  if (!Array.isArray(out)) return "";
+  const names = out.filter((name) => typeof name === "string" && name).slice(0, 40).map((name) => luaString(name.slice(0, 40)));
+  return names.length ? `, out = { ${names.join(", ")} }` : "";
 }
 
 // Public summary only: never copy signups, character names or officer notes into this feed.

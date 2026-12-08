@@ -21,6 +21,7 @@ import { noAdsMemory, readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
 import { LATE_ACTION } from "./src/notify";
+import { runQuickAnswer } from "./src/v1/quick/actions";
 import { MeTab } from "./src/me/MeTab";
 import { PlayTab } from "./src/play/PlayTab";
 import { GameApp } from "./src/game/GameApp";
@@ -120,10 +121,19 @@ function GuildedApp() {
     let removeNotifications: (() => void) | undefined;
     if (Platform.OS !== "web") void import("expo-notifications").then(async (notifications) => {
       if (!active) return;
-      const subscription = notifications.addNotificationResponseReceivedListener((response) => accept(notificationRoute(response.notification.request.content.data), response.actionIdentifier === LATE_ACTION));
+      // Coming / Can't come buttons answer in the background; anything that cannot be saved there opens the raid instead.
+      const handle = async (response: { actionIdentifier: string; notification: { request: { content: { data?: unknown } } } }) => {
+        const data = response.notification.request.content.data;
+        const g = guildRef.current;
+        const outcome = await runQuickAnswer({ actionIdentifier: response.actionIdentifier, data, currentGuildDiscordId: g.session && !g.session.personal ? g.session.guildDiscordId : null,
+          answer: (raidId, choice) => g.answerRaid(raidId, choice) });
+        if (outcome === "ignore") accept(notificationRoute(data), response.actionIdentifier === LATE_ACTION);
+        else if (outcome === "open") accept(notificationRoute(data));
+      };
+      const subscription = notifications.addNotificationResponseReceivedListener((response) => { void handle(response); });
       removeNotifications = () => subscription.remove();
       const response = await notifications.getLastNotificationResponseAsync();
-      if (response) { accept(notificationRoute(response.notification.request.content.data), response.actionIdentifier === LATE_ACTION); await notifications.clearLastNotificationResponseAsync(); }
+      if (response) { await handle(response); await notifications.clearLastNotificationResponseAsync(); }
     }).catch(() => {});
     return () => { active = false; links.remove(); removeNotifications?.(); };
   }, []);

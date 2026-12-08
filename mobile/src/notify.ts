@@ -2,6 +2,9 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { t, type CopyKey } from "./i18n";
 import { notificationId, type PlannedReminder } from "./reminders";
+import { ANSWER_CATEGORY, LATE_ACTION, LATE_CATEGORY, categoryActions } from "./v1/quick/actions";
+
+export { ANSWER_CATEGORY, LATE_ACTION, LATE_CATEGORY };
 
 export interface ReminderSync {
   supported: boolean;
@@ -20,15 +23,18 @@ async function ensureChannels(Notifications: typeof import("expo-notifications")
   await Notifications.setNotificationChannelAsync("help", { name: "Calls for help", importance: Notifications.AndroidImportance.HIGH });
 }
 
-/** The action button on the 2-hour and 60-minute raid reminders: "Running late" opens that raid and marks me late. */
-export const LATE_CATEGORY = "guilded-raid-soon";
-export const LATE_ACTION = "late";
+/**
+ * Action buttons on raid notifications (v1/quick/actions.ts): reminders within two hours get Coming, Late, Can't come ("Late"
+ * opens that raid and marks me late); the other reminders and "new raid" pushes get Coming and Can't come, answered without opening the app.
+ */
 /** Which reminders carry the "Running late" button: only the ones close to the start. */
 export const carriesLateAction = (leadMs: number | undefined): boolean => typeof leadMs === "number" && leadMs <= 2 * 60 * 60 * 1000;
 
 async function ensureLateCategory(Notifications: typeof import("expo-notifications"), lang: "en" | "fr"): Promise<boolean> {
   try {
-    await Notifications.setNotificationCategoryAsync(LATE_CATEGORY, [{ identifier: LATE_ACTION, buttonTitle: t(lang, "signupLate"), options: { opensAppToForeground: true } }]);
+    await Notifications.setNotificationCategoryAsync(LATE_CATEGORY, categoryActions(LATE_CATEGORY, lang));
+    // The answer-only category is best effort: a failure there must not take the Late button away.
+    try { await Notifications.setNotificationCategoryAsync(ANSWER_CATEGORY, categoryActions(ANSWER_CATEGORY, lang)); } catch { /* keep Late */ }
     return true;
   } catch { return false; }
 }
@@ -66,7 +72,7 @@ export function syncRaidReminders(enabled: boolean, reminders: PlannedReminder[]
         await Notifications.scheduleNotificationAsync({
           identifier: notificationId(reminder.id, reminder.leadMs),
           content: { title: reminder.title, body: reminder.body, data: { type: "raid", raidId: reminder.id, guildDiscordId },
-            ...(lateButton && carriesLateAction(reminder.leadMs) ? { categoryIdentifier: LATE_CATEGORY } : {}) },
+            ...(lateButton ? { categoryIdentifier: carriesLateAction(reminder.leadMs) ? LATE_CATEGORY : ANSWER_CATEGORY } : {}) },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(reminder.fireAt), channelId: "raids" }
         });
         scheduled++;

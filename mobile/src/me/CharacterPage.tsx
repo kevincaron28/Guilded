@@ -6,6 +6,8 @@ import { common } from "../ui/common";
 import { useBack } from "../useBack";
 import { useCachedResource } from "../useCachedResource";
 import { fetchDuelRecord, fetchStanding, runTime, type DuelRecord, type DungeonStanding } from "./characterData";
+import { ShareButton } from "../v1/quick/ShareButton";
+import { characterShareMessage, characterShareUrl } from "../v1/quick/share";
 
 // "My character" (phone app 0.6.0), opened from My characters on the Me tab: dungeon rank per level bracket, recent rated runs,
 // the duel record and a line about badges. Public numbers from the leaderboards (boards.json and duels.json with ?player=).
@@ -41,6 +43,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
   favourite?: { on: boolean; toggle: () => void };
 }) {
   useBack(true, onBack);
+  const link = characterShareUrl(name);
   const feed = useCachedResource<Numbers>(cacheKey("character", origin, lang, name.toLowerCase()), async () => {
     const [standing, duels] = await Promise.all([fetchStanding(origin, name, lang), fetchDuelRecord(origin, name, lang)]);
     return { standing, duels };
@@ -53,6 +56,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
     </Pressable>
     <View style={common.titleRow}>
       <ClassName name={name} className={className} style={{ fontSize: 26, fontWeight: "700", flexShrink: 1 }} />
+      {link ? <ShareButton lang={lang} message={characterShareMessage(name, link, lang)} url={link} /> : null}
       {favourite ? <Pressable onPress={favourite.toggle} accessibilityRole="button" accessibilityState={{ selected: favourite.on }} hitSlop={8} style={[common.lang, favourite.on && common.langOn]}>
         <Text style={[common.langText, favourite.on && common.langTextOn]}>{w(favourite.on ? "following" : "follow", lang)}</Text>
       </Pressable> : null}

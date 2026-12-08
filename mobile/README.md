@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **0.12.3**
+Android and iOS share this Expo SDK 58 project. Mobile version **1.0.0**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -31,6 +31,14 @@ bot, addon and Windows companion version). Store identifiers are
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
+
+**1.0.0** (December 2026, owner: "do all 8 and a polish run and we are officially at version 1.0"; a store build, so a new runtime
+version): Guild > More gets Groups (dungeon, PvP and PUG groups: join, leave, post), Announcements (officers write, members get a push on the
+new "Guild news" channel), Polls (vote like in Discord; officers create) and, for officers, Applications (accept or refuse); Guild > Raids
+gets Raid prep (attunements and world buffs), I'm away (the absence planner: every raid in those days says Can't come) and My raid record
+(attendance, habits, loot received, EPGP); Me gets My raids; a public guild page gets Apply; raid reminders and new-raid pushes get
+Coming / Late / Can't come buttons; raids and characters can be shared as links. Bot routes in `src/mobile-v1/` (deploy the bot with
+migrations `20270418100000_member_absences` and `20270418140000_guild_announcements` before the phone build).
 
 **0.12.3** (8 December 2026, owner OK "Merge, build both, send"; a store build): every fight on Android drew a grey screen since 0.12.2, because the darkness shader's uniforms were a Float32Array that native Skia refuses; they are a plain array on the phone now (#1540).
 

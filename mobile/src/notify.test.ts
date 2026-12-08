@@ -18,12 +18,13 @@ describe("native reminder mutations", () => {
     expect(fixture.cancel.mock.calls).toEqual([["guilded-raid-old"]]);
     expect(fixture.schedule.mock.calls[0]?.[0].content.data).toEqual({ type: "raid", guildDiscordId: "123456", raidId: "raid-1" });
   });
-  it("puts the Running late button on the 60-minute reminder only, in the member's language", async () => {
+  it("puts Late on the 60-minute reminder only and Coming / Can't come on every reminder, in the member's language", async () => {
     const day = { ...reminder, id: "raid-2", fireAt: "2098-12-31T20:00:00Z", leadMs: 24 * 3_600_000 };
     await syncRaidReminders(true, [{ ...reminder, leadMs: 3_600_000 }, day], "123456", "fr");
-    expect(fixture.category.mock.calls[0]?.[1]?.[0]).toMatchObject({ identifier: "late", buttonTitle: "⏱ Je serai en retard" });
+    expect(fixture.category.mock.calls[0]?.[1]).toMatchObject([{ identifier: "coming" }, { identifier: "late", buttonTitle: "⏱ En retard" }, { identifier: "cant", buttonTitle: "Je ne peux pas" }]);
+    expect(fixture.category.mock.calls[1]?.[1]).toMatchObject([{ identifier: "coming", buttonTitle: "J'y vais" }, { identifier: "cant" }]);
     expect(fixture.schedule.mock.calls[0]?.[0].content.categoryIdentifier).toBe(LATE_CATEGORY);
-    expect(fixture.schedule.mock.calls[1]?.[0].content.categoryIdentifier).toBeUndefined();
+    expect(fixture.schedule.mock.calls[1]?.[0].content.categoryIdentifier).toBe("guilded-raid-answer");
   });
   it("supersedes a pending enable with logout and never schedules afterward", async () => {
     let finish!: (value: { granted: boolean }) => void;

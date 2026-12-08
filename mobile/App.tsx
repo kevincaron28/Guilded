@@ -21,6 +21,7 @@ import { noAdsMemory, readApkCache, writeApkCache } from "./src/storage";
 import { prepareLaunchUpdate } from "./src/updates";
 import { GuildTab } from "./src/guild/GuildTab";
 import { LATE_ACTION } from "./src/notify";
+import { runQuickAnswer } from "./src/v1/quick/actions";
 import { MeTab } from "./src/me/MeTab";
 import { PlayTab } from "./src/play/PlayTab";
 import { GameApp } from "./src/game/GameApp";
@@ -76,6 +77,7 @@ function GuildedApp() {
   const insets = useSafeAreaInsets();
   // Which part of the Guild tab a link asked for; `n` makes the same link work twice.
   const [guildPart, setGuildPart] = useState<{ part: GuildPart; n: number; raidId?: string; late?: true } | null>(null);
+  const [statsFocus, setStatsFocus] = useState<{ character: string; n: number } | null>(null);
   // A link or push for the alerts opens Me > Notifications; `n` makes the same link work twice.
   const [notifications, setNotifications] = useState(0);
   // Android Back: from any other tab it goes to the home tab, and only from there leaves the app.
@@ -113,6 +115,7 @@ function GuildedApp() {
       const target = routeTarget(route);
       setChosen(target.tab);
       if (target.notifications) setNotifications((n) => n + 1);
+      if (target.character) setStatsFocus((current) => ({ character: target.character!, n: (current?.n ?? 0) + 1 }));
       if (target.part) setGuildPart((current) => ({ part: target.part!, n: (current?.n ?? 0) + 1, ...(target.raidId ? { raidId: target.raidId, ...(late ? { late: true as const } : {}) } : {}) }));
     };
     void Linking.getInitialURL().then((url) => { if (url) accept(mobileRoute(url)); }).catch(() => {});
@@ -120,10 +123,19 @@ function GuildedApp() {
     let removeNotifications: (() => void) | undefined;
     if (Platform.OS !== "web") void import("expo-notifications").then(async (notifications) => {
       if (!active) return;
-      const subscription = notifications.addNotificationResponseReceivedListener((response) => accept(notificationRoute(response.notification.request.content.data), response.actionIdentifier === LATE_ACTION));
+      // Coming / Can't come buttons answer in the background; anything that cannot be saved there opens the raid instead.
+      const handle = async (response: { actionIdentifier: string; notification: { request: { content: { data?: unknown } } } }) => {
+        const data = response.notification.request.content.data;
+        const g = guildRef.current;
+        const outcome = await runQuickAnswer({ actionIdentifier: response.actionIdentifier, data, currentGuildDiscordId: g.session && !g.session.personal ? g.session.guildDiscordId : null,
+          answer: (raidId, choice) => g.answerRaid(raidId, choice) });
+        if (outcome === "ignore") accept(notificationRoute(data), response.actionIdentifier === LATE_ACTION);
+        else if (outcome === "open") accept(notificationRoute(data));
+      };
+      const subscription = notifications.addNotificationResponseReceivedListener((response) => { void handle(response); });
       removeNotifications = () => subscription.remove();
       const response = await notifications.getLastNotificationResponseAsync();
-      if (response) { accept(notificationRoute(response.notification.request.content.data), response.actionIdentifier === LATE_ACTION); await notifications.clearLastNotificationResponseAsync(); }
+      if (response) { await handle(response); await notifications.clearLastNotificationResponseAsync(); }
     }).catch(() => {});
     return () => { active = false; links.remove(); removeNotifications?.(); };
   }, []);
@@ -162,7 +174,7 @@ function GuildedApp() {
       <View style={styles.body}>
         {!guild.ready ? <ActivityIndicator color={colors.gold} style={{ marginTop: 32 }} />
           : tab === "guild" ? <GuildTab guild={guild} defaultOrigin={WEB_ORIGIN} focus={guildPart} />
-          : tab === "stats" ? <StatsTab origin={WEB_ORIGIN} lang={lang} />
+          : tab === "stats" ? <StatsTab origin={WEB_ORIGIN} lang={lang} focus={statsFocus} session={guild.preview ? null : guild.session} />
           : tab === "play" ? <PlayTab lang={lang} guild={guild} />
           : tab === "me" ? <MeTab guild={guild} onSignIn={() => setChosen("guild")} notifications={notifications} />
           : <NewsScreen origin={WEB_ORIGIN} lang={lang} />}

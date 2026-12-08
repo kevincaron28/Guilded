@@ -1,8 +1,9 @@
 import { APP_LINK_ORIGINS } from "./links";
+import { characterFromLink } from "./v1/quick/names";
 
-export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map";
-export interface MobileRoute { section: GuildSection; guildDiscordId?: string; raidId?: string }
-const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map"];
+export type GuildSection = "characters" | "reserves" | "wishlist" | "raids" | "alerts" | "map" | "character" | "news";
+export interface MobileRoute { section: GuildSection; guildDiscordId?: string; raidId?: string; character?: string }
+const sections: GuildSection[] = ["characters", "reserves", "wishlist", "raids", "alerts", "map", "character", "news"];
 
 /** App links carry destinations, never credentials or untrusted external URLs. */
 export function mobileRoute(url: string): MobileRoute | null {
@@ -15,7 +16,10 @@ export function mobileRoute(url: string): MobileRoute | null {
     if (!sections.includes(section as GuildSection)) return null;
     const guild = parsed.searchParams.get("guild");
     const raid = parsed.searchParams.get("raidId");
-    return { section: section as GuildSection, ...(guild && /^\d{5,30}$/.test(guild) ? { guildDiscordId: guild } : {}), ...(raid && raid.length <= 200 ? { raidId: raid } : {}) };
+    // /app/character?name=... (share link): a public character page, opened from the Stats tab.
+    const name = section === "character" ? characterFromLink(parsed.searchParams.get("name")) : null;
+    if (section === "character" && !name) return null;
+    return { section: section as GuildSection, ...(name ? { character: name } : {}), ...(guild && /^\d{5,30}$/.test(guild) ? { guildDiscordId: guild } : {}), ...(raid && raid.length <= 200 ? { raidId: raid } : {}) };
   } catch { return null; }
 }
 
@@ -38,23 +42,27 @@ export function notificationRoute(data: unknown): MobileRoute | null {
   if (typeof row.guildDiscordId !== "string" || !/^\d{5,30}$/.test(row.guildDiscordId)) return null;
   // A guildmate's call for help (0.6.0) opens the guild map, where the call is listed.
   if (row.type === "help") return { section: "map", guildDiscordId: row.guildDiscordId };
+  // Phone 1.0: an officer's announcement opens Guild > News.
+  if (row.type === "news") return { section: "news", guildDiscordId: row.guildDiscordId };
   if (row.type !== "raid") return null;
   return { section: "raids", guildDiscordId: row.guildDiscordId, ...(typeof row.raidId === "string" && row.raidId.length <= 200 ? { raidId: row.raidId } : {}) };
 }
 
 export type TabName = "guild" | "stats" | "play" | "news" | "me";
-export type GuildPart = "roster" | "map" | "raids";
+export type GuildPart = "roster" | "map" | "raids" | "news";
 /**
  * Where a destination lands: the tab, and for the Guild tab which part. Wishlist and Notifications live in Me; raids open on the Raids part, and a raid
  * push (new raid, reminder, "not answered") opens that exact raid at the top of it.
  */
-export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPart; raidId?: string; notifications?: true } {
+export function routeTarget(route: MobileRoute): { tab: TabName; part?: GuildPart; raidId?: string; notifications?: true; character?: string } {
   switch (route.section) {
     // Alerts moved into Me as Notifications (owner, 6 December 2026); old /app/alerts links still land there.
     case "alerts": return { tab: "me", notifications: true };
     case "wishlist": return { tab: "me" };
+    case "character": return { tab: "stats", ...(route.character ? { character: route.character } : {}) };
     case "raids": return { tab: "guild", part: "raids", ...(route.raidId ? { raidId: route.raidId } : {}) };
     case "map": return { tab: "guild", part: "map" };
+    case "news": return { tab: "guild", part: "news" };
     default: return { tab: "guild", part: "roster" };
   }
 }

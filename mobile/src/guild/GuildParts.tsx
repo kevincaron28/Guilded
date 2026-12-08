@@ -1,4 +1,6 @@
 import { RaidAnswer } from "./RaidAnswer";
+import { ShareButton } from "../v1/quick/ShareButton";
+import { raidShareMessage, raidShareUrl } from "../v1/quick/share";
 import { ReserveForm } from "./ReserveForm";
 import type { Session } from "../storage";
 import { signable, type Choice, type MySignup, type RaidRoleName } from "../signups";
@@ -71,7 +73,7 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   </>;
 }
 
-export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, officerSession = null }: {
+export function Raids({ shareGuild, lang, hub, manage, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, officerSession = null }: {
   lang: Lang; hub: HubView | null; manage: ManageView | null; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
@@ -84,6 +86,8 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
   focusRaidId?: string | null;
   /** Officers and raid leaders: the sign-in that loads each raid's sign-ups and sends a reminder (the server checks the role again). */
   officerSession?: Session | null;
+  /** The server's Discord id: each raid then gets a Share button (a guildedwow.com/app link that opens it). */
+  shareGuild?: string;
 }) {
   // Only bot-made raids have a sign-up list; the sample guild answers on the phone itself.
   const answerable = (id: string) => Boolean(onAnswer) && (preview || signable(id));
@@ -97,6 +101,10 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
   const rows = searching && (search.trim() || sort !== "pr") ? filterStandings(mine, search, sort).slice(0, 50) : [...mine.filter((row) => row.mine), ...mine.filter((row) => !row.mine)].slice(0, 20);
   const next = standings.nextRaid;
   const focused = focusRaidId ? standings.raids.find((raid) => raid.id === focusRaidId) ?? null : null;
+  const shareRaid = (id: string, title: string) => {
+    const link = shareGuild ? raidShareUrl(shareGuild, id) : null;
+    return link ? <ShareButton lang={lang} message={raidShareMessage(title, link, lang)} url={link} /> : null;
+  };
   const officerTools = (id: string) => officerSession && signable(id) ? <OfficerRaid lang={lang} session={officerSession} raidId={id} /> : null;
   // The next raid is drawn in full above; the Upcoming list holds the others only (UX audit 6 Dec: it was listed twice).
   const later = standings.raids.filter((raid) => raid.id !== next?.id);
@@ -115,6 +123,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <Text style={common.heroTitle}>{focused.title}</Text>
         {whenLine(focused, focused.note)}
         {focused.signups ? <Text style={common.muted}>{countsLine(countSignups(focused.signups), lang)}</Text> : null}
+        {shareRaid(focused.id, focused.title)}
         {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
         {offerRaidId === focused.id ? offer : null}
         {officerTools(focused.id)}
@@ -127,6 +136,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
         <Text style={common.heroTitle}>{next.title}</Text>
         {whenLine({ title: next.title, at: next.scheduledAt, core: next.core }, standings.raids.find((raid) => raid.id === next.id)?.note)}
         <Text style={common.body}>{countsLine(countPlayers(next.players, next.maybe), lang)}</Text>
+        {shareRaid(next.id, next.title)}
         {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
         {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
@@ -145,6 +155,7 @@ export function Raids({ lang, hub, manage, standings, error, answers, onAnswer, 
           </View>
           {whenLine(raid, raid.note)}
           {raid.signups ? <Text style={common.muted}>{countsLine(countSignups(raid.signups), lang)}</Text> : null}
+          {shareRaid(raid.id, raid.title)}
           {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
           {offerRaidId === raid.id && raid.id !== focused?.id ? offer : null}
           {raid.id !== focused?.id ? officerTools(raid.id) : null}

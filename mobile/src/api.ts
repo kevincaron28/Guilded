@@ -697,6 +697,17 @@ export class GuildedClient {
     return body;
   }
 
+  /**
+   * Phone app 1.0 features (src/v1/*): one signed-in call. Returns the JSON body on 200; null on 404/405 when `missingIsNull`
+   * (an older server that does not have the route yet); otherwise throws an ApiError with the server's message or `fallback`.
+   */
+  async v1(path: string, options: { method?: "GET" | "POST"; body?: unknown; fallback: string; missingIsNull?: boolean }): Promise<unknown> {
+    const { status, body } = await this.call(path, { method: options.method ?? "GET", body: options.body });
+    if (options.missingIsNull && (status === 405 || (status === 404 && ["", "Not found"].includes(messageOf(body, ""))))) return null;
+    if (status !== 200) throw new ApiError(messageOf(body, options.fallback), status);
+    return body;
+  }
+
   /** The guild's member list (December 2026). 404/405 from an older server: not offered yet. */
   async guildRoster(guildDiscordId: string): Promise<unknown> {
     const { status, body } = await this.call(`/api/v1/me/guild-roster?guild=${encodeURIComponent(guildDiscordId)}`);

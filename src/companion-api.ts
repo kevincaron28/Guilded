@@ -20,6 +20,7 @@ import { MobileCredentialUnknown, configureMobileDevice, mobileDeviceStatus, ret
 import { officerRaidRoster, sendOfficerReminder } from "./services/mobile-raid-officer.js";
 import { guildScopeOf, guildWhere, loadGuildScope, runInGuildScope, withGuildScope } from "./services/guild-scope.js";
 import { hostedPilot } from "./hosted-pilot.js";
+import { findMobileRoute } from "./mobile-v1/index.js";
 import { assertForeverEdition, GameEditionError, gameEditionOf } from "./services/game-edition.js";
 import { withEdition } from "./services/edition-context.js";
 import { addonName } from "./services/addon-name.js";
@@ -820,7 +821,9 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isMeRaidLoot = request.method === "GET" && url.pathname === "/api/v1/me/raid-loot";
       // GoldCandle "My trading": the signed-in companion's Guilded Market ledger summary (services/market-ledger.ts).
       const isMeMarketLedger = request.method === "POST" && url.pathname === "/api/v1/me/market-ledger";
-      const isMeApi = isMeMarketLedger || isMeGuildRoster || isMeGuildBank || isMeBankRequest || isMeRaidLoot || isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
+      // Phone app 1.0 (December 2026): one file per feature in src/mobile-v1/.
+      const mobileV1Route = findMobileRoute(request.method, url.pathname);
+      const isMeApi = mobileV1Route !== null || isMeMarketLedger || isMeGuildRoster || isMeGuildBank || isMeBankRequest || isMeRaidLoot || isMeCharacters || isMeMain || isMeUnlink || isMePromotion || isMeSignups || isMeSignup || isMeRaidRecap || isMeReserve || isMeGuildFeed || isMeCrafting || isMeCraftRequest || isMeCraftCancel || isMeSupporter || isMeDailyRun || isMeDailyRunSubmit;
       // Guilded Collection (TCG stage 1): the phone's card collection, daily pack and crafting. Signed-in member only.
       const isCards = (request.method === "GET" && url.pathname === "/api/v1/companion/cards") || (request.method === "POST" && (url.pathname === "/api/v1/companion/cards/open" || url.pathname === "/api/v1/companion/cards/craft"));
       // Guilded Clash (TCG stage C): matches against the AI or a PvE boss. Signed-in member only; ids travel in the query or body.
@@ -1174,6 +1177,18 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           ?? await prisma.webCompanionCredential.findFirst({ where: { tokenHash, revokedAt: null }, select: { account: { select: { discordUserId: true } } } });
         const discordUserId = owner ? ("member" in owner ? owner.member.discordUserId : owner.account.discordUserId) : null;
         if (!discordUserId) { recordFailure(address); json(response, 401, { error: "This companion link is no longer valid. Sign in with Discord again." }); return; }
+        if (mobileV1Route) {
+          await mobileV1Route.handle({
+            prisma, client: client ?? null, discordUserId, request, url,
+            allows: (id) => hostedPilot.allows(id),
+            body: async () => { const value = await readBody(request).catch(() => null) as unknown; return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null; },
+            allowWrite: (key) => allowCompanionRevocation(`${key}:${discordUserId}`),
+            markGuildChanged,
+            ok: (body) => privateJson(response, body),
+            fail: (status, message, extra) => json(response, status, { ...extra, error: message })
+          });
+          return;
+        }
         if (isMeCharacters) { privateJson(response, await meCharactersFor(prisma, discordUserId)); return; }
         if (isMePromotion) { privateJson(response, await mePromotionFor(prisma, discordUserId, (id) => hostedPilot.allows(id))); return; }
         if (isMeSignups) { privateJson(response, await mySignupsFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }

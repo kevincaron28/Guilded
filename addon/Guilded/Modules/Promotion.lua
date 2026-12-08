@@ -19,9 +19,6 @@ ns.promotion = module
 local function L(s) return ns.L and ns.L(s) or s end
 local function db() return ns.getDb and ns.getDb() end
 local DAY = 86400
-local MAX_ROWS = 12
-local ALT_ROWS = 6
-local NEW_ROWS = 4
 module.MAX_TRIES = 3 -- unverified attempts per member and session before the panel stops offering one-click retries
 local lastScan, lastUpdate = -1000, -1000
 local tried = {} -- character key -> attempts this session; cleared when the roster verified the promotion
@@ -720,12 +717,23 @@ end
 -- ----- the panel ---------------------------------------------------------------
 
 local window, rows, altRows, newRows = nil, {}, {}, {}
-local PANEL_W, LABEL_W, BUTTON_X = 540, 340, 370
+local PANEL_W, LABEL_W, BUTTON_X = 572, 340, 370
+-- (9.6.3) One scrolling list (owner, 7 Dec 2026: "make the in-game promotion scrollable", the same fix as the To invite window
+-- in 9.6.0): the ready rows, the waiting rows, new members in the Alt rank and the alts all sit in one scroll child, with no
+-- "+N more" cut. Rows are made the first time a list needs them and reused after. The window grows with its rows up to
+-- LIST_MAX_H, then the list scrolls (mouse wheel or the scrollbar); the header and the Promote next button stay in place.
+local LINE = 26
+local LIST_TOP = 118 -- the list starts below the status lines and the Promote next button
+local LIST_MAX_H = 13 * LINE -- the tallest the list gets before it scrolls
+local FOOTER = 48 -- the tip below the list
+local WAITING_MAX = 60 -- members not ready yet, shown without a button: enough to scroll through, never hundreds of frames
+local WHEEL_LINES = 3
 -- One line per row, cut with "..." when it is too long; the full text shows in a tooltip on hover.
-local function oneLine(label)
+-- The hover area belongs to the list, so it scrolls and is clipped with its label.
+local function oneLine(label, parent)
   if label.SetWordWrap then label:SetWordWrap(false) end
   if label.SetMaxLines then label:SetMaxLines(1) end
-  local hit = CreateFrame("Frame", nil, window)
+  local hit = CreateFrame("Frame", nil, parent or window)
   hit:SetPoint("TOPLEFT", label, "TOPLEFT", 0, 2); hit:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 0, -2)
   if hit.EnableMouse then hit:EnableMouse(true) end
   hit:SetScript("OnEnter", function(self)
@@ -741,32 +749,149 @@ local function oneLine(label)
   hit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   label.hit = hit
 end
+local function showRow(row, shown)
+  if shown then row.label:Show(); if row.label.hit then row.label.hit:Show() end
+  else row.label:Hide(); row.button:Hide(); if row.done then row.done:Hide() end; if row.label.hit then row.label.hit:Hide() end end
+end
+local function place(row, y, labelDrop)
+  row.label:ClearAllPoints(); row.label:SetPoint("TOPLEFT", 18, y - labelDrop)
+  row.button:ClearAllPoints(); row.button:SetPoint("TOPLEFT", BUTTON_X, y)
+  if row.done then row.done:ClearAllPoints(); row.done:SetPoint("TOPLEFT", BUTTON_X + 94, y) end
+end
+
+-- The promotion rows: one Promote (or Copy command) button, and Done in copy mode.
+local function readyRow(i)
+  if rows[i] then return rows[i] end
+  local f, child = window, window.child
+  local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); oneLine(label, child)
+  local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  button:SetSize(90, 22); button:SetText(L("Promote"))
+  local row = { label = label, button = button }
+  button:SetScript("OnClick", function()
+    if not row.item then return end
+    if f.manual then
+      local _, message = module.copyPromote(row.item)
+      f.status:SetText(message or "")
+      module.refresh()
+      return
+    end
+    local ok, message = module.promote(row.item.name)
+    f.status:SetText(message or "")
+    if ok then button:Hide() end
+  end)
+  -- Copy mode only: "Done" hides the row when the officer promoted the member another way (the roster then confirms).
+  row.done = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  row.done:SetSize(56, 22); row.done:SetText(L("Done"))
+  row.done:SetScript("OnClick", function()
+    if row.item and module.markDone(row.item) then module.refresh() end
+  end)
+  row.done:Hide()
+  rows[i] = row
+  return row
+end
+-- New members in the Alt rank (2 Dec 2026): one button per row, the same copy (Forever) or reviewed rank change as a promotion.
+local function newRow(i)
+  if newRows[i] then return newRows[i] end
+  local f, child = window, window.child
+  local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label, child)
+  local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  button:SetSize(90, 22); button:SetText(L("Copy command"))
+  local row = { label = label, button = button }
+  button:SetScript("OnClick", function()
+    local item = row.item; if not item then return end
+    if f.manual then
+      local _, message = module.copyPromote(item)
+      f.status:SetText(message or "")
+      module.refresh()
+      return
+    end
+    local ok, message = module.changeRank(item.name, item.target)
+    f.status:SetText(message or "")
+    if ok then button:Hide() else module.refresh() end
+  end)
+  newRows[i] = row
+  return row
+end
+-- Alts and main changes (20 Nov 2026).
+local function altRow(i)
+  if altRows[i] then return altRows[i] end
+  local f, child = window, window.child
+  local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label, child)
+  local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  button:SetSize(90, 22); button:SetText(L("Move to Alt"))
+  local row = { label = label, button = button }
+  button:SetScript("OnClick", function()
+    local e = row.item; if not e then return end
+    if f.manual then
+      local line, steps = module.altCommand(e)
+      if line then
+        local _, message = module.copyLine(line, steps)
+        f.status:SetText(message or "")
+      end
+      return
+    end
+    local ok, message
+    if e.swap then ok, message = module.swapStep(e.swap) else ok, message = module.moveToAlt(e.alt.name) end
+    f.status:SetText(message or "")
+    if ok then button:Hide() else module.refresh() end
+  end)
+  altRows[i] = row
+  return row
+end
+
+local function scrollRange()
+  local scroll = window and window.scroll
+  if not scroll then return 0 end
+  local range = scroll.GetVerticalScrollRange and tonumber((scroll:GetVerticalScrollRange()))
+  if not range then range = math.max(0, (tonumber(window.contentHeight) or 0) - (tonumber(window.listHeight) or 0)) end
+  return math.max(0, range)
+end
+-- Scrolls the list by whole rows (the mouse wheel: 3 rows a notch, up is a positive delta).
+function module.scroll(lines)
+  local scroll = window and window.scroll
+  if not scroll or not scroll.SetVerticalScroll then return end
+  local now = scroll.GetVerticalScroll and tonumber((scroll:GetVerticalScroll())) or tonumber(window.scrolled) or 0
+  local at = math.max(0, math.min(scrollRange(), now + (tonumber(lines) or 0) * LINE))
+  window.scrolled = at
+  scroll:SetVerticalScroll(at)
+end
+
 function module.refresh()
   if not window then return end
   local ready, rule = module.ready()
   window.status:SetText(ready and ruleLine(module.rule()) or tostring(rule))
   window.req:SetText(requirementLine(module.rule()))
   local waiting = ready and module.waiting() or {}
-  local shown = 0
   local manual = module.manual(ready)
   window.manual = manual
-  for i = 1, MAX_ROWS do
-    local row, item = rows[i], ready and ready[i]
-    if item then
-      row.button:SetText(manual and L("Copy command") or L("Promote"))
-      row.label:SetText(string.format("%s%s - %d %s%s%s%s%s", item.display, item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
-        (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
-        item.copied and (" - " .. L("copied, waiting")) or "",
-        item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))
-      row.item = item; row.label:Show(); row.button:Show(); shown = i
-      if row.done then if manual and item.rankIndex then row.done:Show() else row.done:Hide() end end
-    else row.item = nil; row.label:Hide(); row.button:Hide(); if row.done then row.done:Hide() end end
+  -- y runs down the scroll child, from its top.
+  local y = -2
+  local used = 0
+  for i, item in ipairs(ready or {}) do
+    local row = readyRow(i); used = i
+    place(row, y, 4); y = y - LINE
+    row.button:SetText(manual and L("Copy command") or L("Promote"))
+    row.label:SetText(string.format("%s%s - %d %s%s%s%s%s", item.display, item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
+      (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
+      item.copied and (" - " .. L("copied, waiting")) or "",
+      item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))
+    row.item = item; showRow(row, true); row.button:Show()
+    if manual and item.rankIndex then row.done:Show() else row.done:Hide() end
   end
-  -- Members who are not ready yet fill the free rows, without a button.
-  for i = shown + 1, MAX_ROWS do
-    local row, entry = rows[i], waiting[i - shown]
-    if entry then row.label:SetText(waitingText(entry)); row.label:Show() end
+  -- Members who are not ready yet follow, without a button.
+  local waitShown = math.min(#waiting, WAITING_MAX)
+  for i = 1, waitShown do
+    local row = readyRow(used + i)
+    place(row, y, 4); y = y - LINE
+    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
   end
+  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
+  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
+  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
+  if #waiting > WAITING_MAX then y = y - 18 end
   local actionable = 0
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
   if manual then
@@ -778,69 +903,62 @@ function module.refresh()
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
     window.tip:SetText(L("Tip: bind a key in Key Bindings > Guilded"))
   end
-  -- Alts and main changes, below the promotion rows: one button per row (the next rank change).
+  -- New members in the Alt rank (2 Dec 2026): their own section, between the promotion rows and the alts.
+  local news = ready and module.newMembers() or {}
+  window.newHead:ClearAllPoints(); window.newHead:SetPoint("TOPLEFT", 18, y - 4)
+  window.newHead:SetText(#news > 0 and string.format(L("New members in the Alt rank -> move to %s"), tostring(module.rule().fromRank)) or "")
+  if #news > 0 then y = y - 22 end
+  for i, item in ipairs(news) do
+    local row = newRow(i)
+    place(row, y, 2); y = y - LINE
+    row.label:SetText(newMemberText(item))
+    row.button:SetText(manual and L("Copy command") or L("Move up"))
+    row.item = item; showRow(row, true); row.button:Show()
+  end
+  for i = #news + 1, #newRows do newRows[i].item = nil; showRow(newRows[i], false) end
+  -- Alts and main changes, below: one button per row (the next rank change).
   local swaps = ready and module.swaps() or {}
   local alts, altDone = {}, 0
   if ready then alts, altDone = module.alts() end
   local entries = {}
   for _, s in ipairs(swaps) do entries[#entries + 1] = { swap = s } end
   for _, a in ipairs(alts) do entries[#entries + 1] = { alt = a } end
-  for i = 1, ALT_ROWS do
-    local row, e = altRows[i], entries[i]
-    if e and e.swap then
+  window.altHead:ClearAllPoints(); window.altHead:SetPoint("TOPLEFT", 18, y - 4)
+  window.altHead:SetText((#entries > 0 or altDone > 0) and L("Alts and main changes") or "")
+  if #entries > 0 or altDone > 0 then y = y - 22 end
+  for i, e in ipairs(entries) do
+    local row = altRow(i)
+    place(row, y, 2); y = y - LINE
+    row.item = e; showRow(row, true)
+    if e.swap then
       local s = e.swap
       row.label:SetText(string.format(L("%s is now the main (was %s): give rank %s, then move %s to Alt"), s.to.display, s.from.display, tostring(s.rankName), s.from.display) .. (s.needGive and " (1/2)" or " (2/2)"))
       row.button:SetText(manual and L("Copy command") or (s.needGive and L("Give rank") or (module.isArmed(s.from.name) and L("Confirm") or L("Move to Alt"))))
-      row.item = e; row.label:Show(); row.button:Show()
-    elseif e and e.alt then
+      row.button:Show()
+    else
       local a = e.alt
       row.label:SetText(a.hint and string.format(L("%s - maybe an alt (note says alt) (%s)"), a.display, tostring(a.rankName)) or string.format(L("%s - alt of %s (%s)"), a.display, tostring(a.main), tostring(a.rankName)))
       row.button:SetText(manual and L("Copy command") or (module.isArmed(a.name) and L("Confirm") or L("Move to Alt")))
-      row.item = e; row.label:Show(); if a.hint then row.button:Hide() else row.button:Show() end
-    else row.item = nil; row.label:Hide(); row.button:Hide() end
+      if a.hint then row.button:Hide() else row.button:Show() end
+    end
   end
-  -- Size to the content: the rows that are shown, then the alts section, then the tip. Rows keep their order, the window shrinks.
-  local visible = 0
-  for i = 1, MAX_ROWS do if rows[i].label:IsShown() then visible = i end end
-  local moreY = -126 - visible * 26
-  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, moreY)
-  -- New members in the Alt rank (2 Dec 2026): their own section, between the promotion rows and the alts.
-  local news = ready and module.newMembers() or {}
-  local newShown = math.min(#news, NEW_ROWS)
-  local newTop = moreY - 22
-  window.newHead:ClearAllPoints(); window.newHead:SetPoint("TOPLEFT", 18, newTop)
-  window.newHead:SetText(#news > 0 and string.format(L("New members in the Alt rank -> move to %s"), tostring(module.rule().fromRank)) or "")
-  for i = 1, NEW_ROWS do
-    local row, item, y = newRows[i], news[i], newTop - 18 - (i - 1) * 26
-    row.label:ClearAllPoints(); row.label:SetPoint("TOPLEFT", 18, y - 2)
-    row.button:ClearAllPoints(); row.button:SetPoint("TOPLEFT", BUTTON_X, y)
-    if item then
-      row.label:SetText(newMemberText(item))
-      row.button:SetText(manual and L("Copy command") or L("Move up"))
-      row.item = item; row.label:Show(); row.button:Show()
-    else row.item = nil; row.label:Hide(); row.button:Hide() end
-  end
-  local afterNew = moreY
-  if newShown > 0 then afterNew = newTop - 20 - newShown * 26 end
-  window.newMore:ClearAllPoints(); window.newMore:SetPoint("TOPLEFT", 18, afterNew)
-  window.newMore:SetText(#news > NEW_ROWS and string.format(L("+%d more new members"), #news - NEW_ROWS) or "")
-  if #news > NEW_ROWS then afterNew = afterNew - 16 end
-  local altTop = afterNew - 22
-  local altShown = math.min(#entries, ALT_ROWS)
-  window.altHead:ClearAllPoints(); window.altHead:SetPoint("TOPLEFT", 18, altTop)
-  for i = 1, ALT_ROWS do
-    local row, y = altRows[i], altTop - 18 - (i - 1) * 26
-    row.label:ClearAllPoints(); row.label:SetPoint("TOPLEFT", 18, y - 2)
-    row.button:ClearAllPoints(); row.button:SetPoint("TOPLEFT", BUTTON_X, y)
-  end
-  local bottomY = (altShown > 0 or altDone > 0) and (altTop - 20 - altShown * 26) or moreY
-  window.altMore:ClearAllPoints(); window.altMore:SetPoint("TOPLEFT", 18, bottomY)
-  window:SetHeight(math.max(190, -bottomY + 20 + 40))
+  for i = #entries + 1, #altRows do altRows[i].item = nil; showRow(altRows[i], false) end
+  window.altMore:ClearAllPoints(); window.altMore:SetPoint("TOPLEFT", 18, y - 2)
+  window.altMore:SetText(altDone > 0 and string.format(L("%d alts already in the Alt rank"), altDone) or "")
+  if altDone > 0 then y = y - 18 end
+  -- Size: the window grows with its rows, up to LIST_MAX_H of list; past that the list scrolls.
+  local content = math.max(LINE, -y + 4)
+  local list = math.min(content, LIST_MAX_H)
+  window.contentHeight, window.listHeight = content, list
+  window.child:SetHeight(content)
+  window.scroll:SetHeight(list)
+  window:SetHeight(math.max(190, LIST_TOP + list + FOOTER))
+  -- Keep the place in the list when it shrinks (a promoted member leaves it): never past its new end.
+  local at = math.min(tonumber(window.scrolled) or 0, math.max(0, content - list))
+  window.scrolled = at
+  if window.scroll.SetVerticalScroll then pcall(window.scroll.SetVerticalScroll, window.scroll, at) end
   window.tip:ClearAllPoints(); window.tip:SetPoint("BOTTOMLEFT", 18, 12)
-  window.altHead:SetText((#entries > 0 or altDone > 0) and L("Alts and main changes") or "")
-  window.altMore:SetText(#entries > ALT_ROWS and string.format(L("+%d more alts"), #entries - ALT_ROWS) or (altDone > 0 and string.format(L("%d alts already in the Alt rank"), altDone) or ""))
   window.empty:SetText(ready and #ready == 0 and L("Nobody is ready to promote yet.") or "")
-  window.more:SetText(ready and #ready > MAX_ROWS and string.format(L("+%d more"), #ready - MAX_ROWS) or "")
 end
 
 function module.open()
@@ -849,7 +967,7 @@ function module.open()
   tools.requestRoster()
   if window then window:Show(); if window.Raise then window:Raise() end; module.refresh(); if ns.util and ns.util.placeBeside then ns.util.placeBeside(window) end; return end
   local f = CreateFrame("Frame", "GuildedPromotionPanel", UIParent, "BasicFrameTemplateWithInset")
-  window = f; f:SetSize(PANEL_W, 290 + MAX_ROWS * 26 + NEW_ROWS * 26 + ALT_ROWS * 26); f:SetPoint("CENTER");
+  window = f; f:SetSize(PANEL_W, LIST_TOP + LIST_MAX_H + FOOTER); f:SetPoint("CENTER");
   -- Above the Roster admin window (DIALOG), which opens this panel: at the default strata it opened behind it.
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
  f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
@@ -863,12 +981,11 @@ function module.open()
   f.status = text(-34)
   f.req = text(-50)
   f.req:SetHeight(28)
-  f.empty = text(-110)
+  f.empty = text(-112)
   f.tip = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   f.tip:SetPoint("BOTTOMLEFT", 18, 12); f.tip:SetWidth(PANEL_W - 40); f.tip:SetJustifyH("LEFT")
   f.tip:SetText(L("Tip: bind a key in Key Bindings > Guilded"))
   f.tip:SetHeight(30)
-  f.more = text(-134 - MAX_ROWS * 26)
   local all = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   all:SetPoint("TOPLEFT", 18, -82); all:SetSize(230, 24); all:SetText(string.format(L("Promote next (%d left)"), 0))
   all:SetScript("OnClick", function()
@@ -877,91 +994,27 @@ function module.open()
     if ok then module.refresh() end
   end)
   f.all = all
-  for i = 1, MAX_ROWS do
-    local y = -126 - (i - 1) * 26
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 18, y - 4); label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); oneLine(label)
-    local button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    button:SetPoint("TOPLEFT", BUTTON_X, y); button:SetSize(90, 22); button:SetText(L("Promote"))
-    local row = { label = label, button = button }
-    button:SetScript("OnClick", function()
-      if not row.item then return end
-      if f.manual then
-        local _, message = module.copyPromote(row.item)
-        f.status:SetText(message or "")
-        module.refresh()
-        return
-      end
-      local ok, message = module.promote(row.item.name)
-      f.status:SetText(message or "")
-      if ok then button:Hide() end
-    end)
-    -- Copy mode only: "Done" hides the row when the officer promoted the member another way (the roster then confirms).
-    row.done = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    row.done:SetPoint("TOPLEFT", BUTTON_X + 94, y); row.done:SetSize(56, 22); row.done:SetText(L("Done"))
-    row.done:SetScript("OnClick", function()
-      if row.item and module.markDone(row.item) then module.refresh() end
-    end)
-    row.done:Hide()
-    rows[i] = row
+  -- The list: a scroll frame whose child holds every row; x positions inside it match the window's.
+  local scroll = CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 0, -LIST_TOP); scroll:SetSize(PANEL_W - 30, LIST_MAX_H)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(PANEL_W - 30, LINE); scroll:SetScrollChild(child)
+  f.scroll, f.child = scroll, child
+  scroll.scrollBarHideable = true -- the game's own template hides the scrollbar while everything fits
+  if scroll.EnableMouseWheel then scroll:EnableMouseWheel(true) end
+  scroll:SetScript("OnMouseWheel", function(_, delta) module.scroll(-(tonumber(delta) or 0) * WHEEL_LINES) end)
+  -- Dragging the scrollbar: remember where the list is, so a refresh keeps the place.
+  if scroll.HookScript then
+    pcall(scroll.HookScript, scroll, "OnVerticalScroll", function(_, value) local at = tonumber(value); if at then f.scrolled = at end end)
   end
-  -- New members in the Alt rank (2 Dec 2026): one button per row, the same copy (Forever) or reviewed rank change as a promotion.
-  local newTop = -150 - MAX_ROWS * 26
-  f.newHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.newHead:SetPoint("TOPLEFT", 18, newTop); f.newHead:SetWidth(PANEL_W - 40); f.newHead:SetJustifyH("LEFT")
-  for i = 1, NEW_ROWS do
-    local y = newTop - 18 - (i - 1) * 26
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("TOPLEFT", 18, y - 2); label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label)
-    local button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    button:SetPoint("TOPLEFT", BUTTON_X, y); button:SetSize(90, 22); button:SetText(L("Copy command"))
-    local row = { label = label, button = button }
-    button:SetScript("OnClick", function()
-      local item = row.item; if not item then return end
-      if f.manual then
-        local _, message = module.copyPromote(item)
-        f.status:SetText(message or "")
-        module.refresh()
-        return
-      end
-      local ok, message = module.changeRank(item.name, item.target)
-      f.status:SetText(message or "")
-      if ok then button:Hide() else module.refresh() end
-    end)
-    newRows[i] = row
+  local function listText(template)
+    local t = child:CreateFontString(nil, "OVERLAY", template)
+    t:SetWidth(PANEL_W - 50); t:SetJustifyH("LEFT"); return t
   end
-  f.newMore = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.newMore:SetPoint("TOPLEFT", 18, newTop - 20 - NEW_ROWS * 26); f.newMore:SetWidth(PANEL_W - 40); f.newMore:SetJustifyH("LEFT")
-  -- Alts and main changes (20 Nov 2026).
-  local altTop = -150 - MAX_ROWS * 26 - 40 - NEW_ROWS * 26
-  f.altHead = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  f.altHead:SetPoint("TOPLEFT", 18, altTop); f.altHead:SetWidth(PANEL_W - 40); f.altHead:SetJustifyH("LEFT")
-  for i = 1, ALT_ROWS do
-    local y = altTop - 18 - (i - 1) * 26
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("TOPLEFT", 18, y - 2); label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label)
-    local button = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    button:SetPoint("TOPLEFT", BUTTON_X, y); button:SetSize(90, 22); button:SetText(L("Move to Alt"))
-    local row = { label = label, button = button }
-    button:SetScript("OnClick", function()
-      local e = row.item; if not e then return end
-      if f.manual then
-        local line, steps = module.altCommand(e)
-        if line then
-          local _, message = module.copyLine(line, steps)
-          f.status:SetText(message or "")
-        end
-        return
-      end
-      local ok, message
-      if e.swap then ok, message = module.swapStep(e.swap) else ok, message = module.moveToAlt(e.alt.name) end
-      f.status:SetText(message or "")
-      if ok then button:Hide() else module.refresh() end
-    end)
-    altRows[i] = row
-  end
-  f.altMore = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.altMore:SetPoint("TOPLEFT", 18, altTop - 20 - ALT_ROWS * 26); f.altMore:SetWidth(PANEL_W - 40); f.altMore:SetJustifyH("LEFT")
+  f.more = listText("GameFontDisableSmall")
+  f.newHead = listText("GameFontNormal")
+  f.altHead = listText("GameFontNormal")
+  f.altMore = listText("GameFontDisableSmall")
   f:SetScript("OnShow", function(self) if self.Raise then self:Raise() end; module.refresh() end)
   module.refresh()
   if ns.util and ns.util.placeBeside then ns.util.placeBeside(f) end

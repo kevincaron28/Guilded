@@ -21,8 +21,8 @@ export const PER_DAY: Record<RewardPlacement, number> = { doubleGold: DOUBLE_GOL
 /** Nothing is offered before this renown level: the first runs stay clean. */
 export const REWARDS_FROM_RENOWN = 2;
 
-/** Trash Pull's AdMob rewarded unit. Empty until the owner's AdMob account has a Trash Pull app: no real ads until then. */
-export const TRASH_PULL_REWARDED_UNIT = "";
+/** Trash Pull's AdMob rewarded unit ("Trash Pull bonus (rewarded)", app ca-app-pub-6948243189424271~7090557809). Public, not a secret. */
+export const TRASH_PULL_REWARDED_UNIT = "ca-app-pub-6948243189424271/7650115955";
 /** Google's sample rewarded unit for Android: always serves test ads. */
 export const TEST_REWARDED_UNIT = "ca-app-pub-3940256099942544/5224354917";
 

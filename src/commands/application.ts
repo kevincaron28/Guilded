@@ -112,7 +112,7 @@ async function cardLang(guildId: string | undefined): Promise<Lang> {
 // a trial member, Approve makes them a full member (and gives the member role), Reject takes a
 // trial member off again. The core's roster message follows. Never throws: the decision stands
 // even if Discord refuses a role or the roster message is gone.
-async function applyDecision(
+export async function applyDecision(
   guild: DiscordGuild | null, guildId: string,
   application: { coreId: string | null; memberId: string; role?: RaidRole | null; character?: string | null; characterId?: string | null; member: { discordUserId: string } },
   status: ApplicationStatus,
@@ -147,7 +147,7 @@ export async function announceApplication(guild: DiscordGuild | null, applicantI
 // the card's own buttons), updates that same card: shows who decided and
 // removes the buttons, so it can't also be clicked afterward. Never throws:
 // a decision must stand even if the card was deleted or moved.
-async function syncApplicationCard(
+export async function syncApplicationCard(
   guild: DiscordGuild | null,
   application: ApplicationCard & { cardMessageId: string | null; member: { discordUserId: string } },
   status: ApplicationStatus,

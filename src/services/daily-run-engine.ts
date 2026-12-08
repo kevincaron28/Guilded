@@ -106,7 +106,7 @@ const below = (rng: Rng, n: number): number => next(rng) % n;
 /** A stream derived from the day's seed: "map", "wave", "offer", "chest" and "fx" never share numbers. */
 const stream = (seed: number, salt: number, a = 0, b = 0): Rng =>
   ({ s: (seed ^ Math.imul(salt + 1, 0x9e3779b1) ^ Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) >>> 0 });
-const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5;
+const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6;
 
 // ---- content ----
 
@@ -137,12 +137,18 @@ export interface MonsterDef {
   zone?: boolean;
   /** What a ranged campaign monster shoots (default: arrow, or a hex for an elite). */
   bolt?: HazardKind;
+  /** Campaign monsters only (never the daily crypt): slam (a marked blow around itself), charge (winds up, then rushes),
+   * fan (three bolts at once) or burst (blows up a moment after it falls). */
+  skill?: "slam" | "charge" | "fan" | "burst";
 }
 export type AttackId = "fire_ring" | "imps" | "webs" | "spiderlings" | "tide" | "whirlpool" | "leap" | "bog" | "dash" | "bats"
   // campaign bosses only: their adds, a slow ring of their own shot, marked blasts around you, a cross of their shot
   | "summon" | "nova" | "barrage" | "spikes"
   // raid bosses only: one huge marked blast at a hero, and a marked blast under every hero at once (spread out!)
-  | "meteor" | "spread";
+  | "meteor" | "spread"
+  // campaign and raid bosses (engine 3.1): ward crystals that shield the boss, a breath everywhere but one safe circle, a
+  // marked circle a hero must stand in when it lands (or everyone is hurt)
+  | "shield" | "safe" | "soak";
 export interface BossDef { id: BossId; name: Text; hp: number; speed: number; dmg: number; radius: number; attacks: [AttackId, AttackId];
   /** Campaign only: never the daily crypt's boss. */
   zone?: boolean;
@@ -264,13 +270,15 @@ export interface Monster {
   slowUntil: number; shotAt: number; elite: boolean; boss: boolean; dead: boolean;
   /** Boss only: the attack being wound up, its target and when it lands. */
   act: number; actAt: number; tx: number; ty: number;
+  /** A ward crystal (a boss's "shield"): while one stands, the boss takes a fifth of the damage. */
+  ward?: boolean;
 }
 export interface Shot { w: number; x: number; y: number; vx: number; vy: number; r: number; dmg: number; pierce: number; life: number; age: number; hit: number[]; ground: boolean; ret: boolean }
-export type HazardKind = "arrow" | "hex" | "fire" | "web" | "tide" | "water" | "slam" | "puddle";
+export type HazardKind = "arrow" | "hex" | "fire" | "web" | "tide" | "water" | "slam" | "puddle" | "breath" | "soak";
 export interface Hazard { k: HazardKind; x: number; y: number; vx: number; vy: number; r: number; dmg: number; life: number; slow: number; delay: number }
 export interface Shard { x: number; y: number; v: number; pull: boolean }
 /** Short-lived drawing hints for the renderer; the rules never read them. */
-export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "chest" | "heal" | "levelup"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
+export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "chest" | "heal" | "levelup" | "safe" | "soak"; x: number; y: number; r: number; d: number; ttl: number; pts?: number[] }
 export interface SpawnEvent { t: number; m: number; n: number; g: number; o: number; p: "gate" | "ring" | "row" }
 export interface Obstacle { x: number; y: number; w: number; h: number; k: "pillar" | "grave" }
 export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[] }
@@ -286,6 +294,8 @@ export interface RunMods {
   bossAt: number; endAt: number;
   /** Cards the account has not unlocked yet (Trash Pull's renown): never offered as a new card; one already held still levels. */
   locked?: string[];
+  /** Trash Pull's objective stages: reach the gate across the map, or claim the rune stones; the boss comes only after. */
+  goal?: "gate" | "relics";
 }
 
 export interface RunState {
@@ -334,6 +344,10 @@ export interface RunState {
   /** Damage dealt per weapon (WEAPONS index), for "best weapon". */
   dealt: number[];
   log: RunLog;
+  /** Objective stages only (mods.goal): the gate or the rune stones, and whether each is claimed. */
+  objs?: { k: "gate" | "relic"; x: number; y: number; got: boolean }[];
+  /** Ward crystals standing (a boss's shield). */
+  wards?: number;
 }
 
 const CELL_SHIFT = 10; // 64 units * 16 = 1024 sub-units
@@ -449,8 +463,51 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
   run.mods = { ...stage.mods };
   run.maxHp += stage.mods.hp;
   run.hp = run.maxHp;
+  if (stage.mods.goal) placeGoal(run, stage.mods.goal);
   return run;
 }
+
+const GOAL_R = 52 * SUB;
+/** A free cell's centre near (cx, cy), searching outwards (the edge cells are walls on a hand-made map). */
+function freeCell(run: RunState, cx: number, cy: number): [number, number] {
+  for (let d = 0; d < CELLS; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+    const x = cx + dx, y = cy + dy;
+    if (x < 1 || y < 1 || x >= CELLS - 1 || y >= CELLS - 1 || run.blocked[y * CELLS + x] === 1) continue;
+    return [(x << CELL_SHIFT) + (1 << (CELL_SHIFT - 1)), (y << CELL_SHIFT) + (1 << (CELL_SHIFT - 1))];
+  }
+  return [ARENA >> 1, ARENA >> 1];
+}
+/** Lay out an objective stage: the hero starts at the bottom and the gate stands at the top, or four rune stones, one a corner. */
+function placeGoal(run: RunState, goal: "gate" | "relics"): void {
+  const rng = stream(run.seed, GOAL, 0);
+  if (goal === "gate") {
+    [run.x, run.y] = freeCell(run, 12, 22);
+    const [x, y] = freeCell(run, 4 + below(rng, 17), 2);
+    run.objs = [{ k: "gate", x, y, got: false }];
+  } else {
+    run.objs = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = freeCell(run, (i & 1 ? 16 : 3) + below(rng, 6), (i & 2 ? 16 : 3) + below(rng, 6));
+      run.objs.push({ k: "relic", x, y, got: false });
+    }
+  }
+}
+/** Claim what a hero at (x, y) touches; true when the stage's objective is done. */
+function claimGoals(run: RunState, spots: number[]): void {
+  if (!run.objs) return;
+  for (const o of run.objs) {
+    if (o.got) continue;
+    for (let i = 0; i + 1 < spots.length; i += 2) {
+      const dx = spots[i]! - o.x, dy = spots[i + 1]! - o.y;
+      if (dx * dx + dy * dy > GOAL_R * GOAL_R) continue;
+      o.got = true;
+      run.effects.push({ k: "ring", x: o.x, y: o.y, r: GOAL_R * 2, d: 0, ttl: 10 }, { k: "heal", x: o.x, y: o.y, r: 0, d: 0, ttl: 30 });
+      if (o.k === "relic" && !partyTargets) heal(run, 15);
+      break;
+    }
+  }
+}
+const goalDone = (run: RunState): boolean => !run.objs || run.objs.every((o) => o.got);
 
 /**
  * Add Trash Pull's campaign monsters, bosses and arenas (each marked `zone`, so the daily crypt never draws them; the daily
@@ -489,7 +546,7 @@ const heroSpeed = (run: RunState) => {
 };
 const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone * passiveLevel(run, "lodestone") + (run.mods ? run.mods.pickup : 0)), 100);
 /** When the boss comes, when the run ends and when the monsters enrage (the daily crypt: 4:00, 6:00, 5:00). */
-const bossAtOf = (run: RunState) => (run.mods ? run.mods.bossAt : BOSS_AT);
+const bossAtOf = (run: RunState) => (run.mods ? (goalDone(run) ? (run.objs ? run.mods.bossAt >> 1 : run.mods.bossAt) : 1_000_000_000) : BOSS_AT);
 const endAtOf = (run: RunState) => (run.mods ? run.mods.endAt : END_AT);
 const enrageAtOf = (run: RunState) => (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : ENRAGE_AT);
 
@@ -615,6 +672,7 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
   let dmg = idiv(base * (dmgPct(run) + (w === WEAPON_INDEX.get(hero.weapon) ? hero.sig : 0)), 100);
   const crit = critPct(run);
   if (crit > 0) { const rng = { s: run.fx }; if (below(rng, 100) < crit) dmg *= 2; run.fx = rng.s; }
+  if (m.boss && run.wards) dmg = imax(1, idiv(dmg, 5));
   m.hp -= dmg;
   run.dealt[w] = run.dealt[w]! + dmg;
   if (m.hp <= 0) kill(run, m);
@@ -623,6 +681,8 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
 function kill(run: RunState, m: Monster): void {
   m.dead = true;
   if (m.boss) { run.bossDown = true; run.bossTick = run.tick; return; }
+  if (m.ward) run.wards = imax(0, (run.wards ?? 0) - 1);
+  if (run.mods && MONSTERS[m.k]!.skill === "burst") mark(run, m.x, m.y, 50 * SUB, m.dmg, 25);
   if (m.elite) {
     run.elites++;
     openChest(run, m);
@@ -886,6 +946,7 @@ function moveMonsters(run: RunState): void {
     if (m.dead) continue;
     if (m.boss) { bossAct(run, m); if (m.act === 4 && run.tick < m.actAt) { stepMonster(run, m); continue; } }
     const def = MONSTERS[m.k];
+    if (!m.boss && run.mods && def!.skill && monsterSkill(run, m, def!.skill)) { stepMonster(run, m); continue; }
     aimAt(run, m);
     const dx = aimX - m.x, dy = aimY - m.y;
     const aimEvery = m.boss ? 6 : def!.aim ?? 6;
@@ -902,11 +963,48 @@ function moveMonsters(run: RunState): void {
       const d2 = dx * dx + dy * dy, range = (def!.range + 40) * SUB;
       if (d2 < range * range) {
         m.shotAt = run.tick + (m.elite ? 75 : 120);
-        hazard(run, def!.bolt ?? (m.elite ? "hex" : "arrow"), m.x, m.y, dirOf(dx, dy), m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
+        const dir = dirOf(dx, dy), fan = run.mods && def!.skill === "fan";
+        for (let j = fan ? -1 : 0; j <= (fan ? 1 : 0); j++) hazard(run, def!.bolt ?? (m.elite ? "hex" : "arrow"), m.x, m.y, (dir + 4 * j) & 63, m.elite ? 170 : 170, m.elite ? 10 : 6, def!.shot! + idiv(run.tick, 1800), 90);
       }
     }
     stepMonster(run, m);
   }
+}
+
+/** A marked blast that lands `delay` steps later (damage already scaled). d: 1 marks a monster's (the boss does not glow). */
+function mark(run: RunState, x: number, y: number, r: number, dmg: number, delay: number): void {
+  if (run.hazards.length >= MAX_HAZARDS) return;
+  run.hazards.push({ k: "slam", x, y, vx: 0, vy: 0, r, dmg, life: delay + 1, slow: 0, delay });
+  run.effects.push({ k: "warn", x, y, r, d: 1, ttl: delay });
+}
+
+/** Campaign monsters' own moves (never the daily crypt): act 5 winding up, 6 charging. True while the move holds the monster. */
+function monsterSkill(run: RunState, m: Monster, skill: NonNullable<MonsterDef["skill"]>): boolean {
+  if (m.act === 5) {
+    if (run.tick < m.actAt) { m.vx = 0; m.vy = 0; return true; }
+    m.act = 0;
+    if (skill !== "charge") return false;
+    const dx = m.tx - m.x, dy = m.ty - m.y, d = imax(1, isqrt(dx * dx + dy * dy)), v = m.spd * 3;
+    m.vx = idiv(dx * v, d); m.vy = idiv(dy * v, d);
+    m.act = 6; m.actAt = run.tick + imin(30, imax(6, idiv(d, imax(1, v)) + 6));
+    return true;
+  }
+  if (m.act === 6) { if (run.tick < m.actAt) return true; m.act = 0; m.shotAt = run.tick + 150; return false; }
+  if (skill === "fan" || skill === "burst" || run.tick < m.shotAt) return false;
+  aimAt(run, m);
+  const dx = aimX - m.x, dy = aimY - m.y, d2 = dx * dx + dy * dy;
+  if (skill === "slam") {
+    const reach = 64 * SUB + m.r, near2 = reach + 24 * SUB;
+    if (d2 > near2 * near2) return false;
+    mark(run, m.x, m.y, reach, idiv(m.dmg * 3, 2), 30);
+    m.act = 5; m.actAt = run.tick + 30; m.shotAt = run.tick + 165; m.vx = 0; m.vy = 0;
+    return true;
+  }
+  const lo = 110 * SUB, hi = 330 * SUB;
+  if (d2 < lo * lo || d2 > hi * hi) return false;
+  m.tx = aimX; m.ty = aimY; m.act = 5; m.actAt = run.tick + 24; m.shotAt = run.tick + 180; m.vx = 0; m.vy = 0;
+  run.effects.push({ k: "warn", x: m.x, y: m.y, r: m.r * 2, d: 1, ttl: 24 });
+  return true;
 }
 
 function stepMonster(run: RunState, m: Monster): void {
@@ -963,7 +1061,7 @@ function spawnBoss(run: RunState): void {
   const def = BOSSES.find((b) => b.id === run.boss)!;
   const hp = run.mods ? idiv(def.hp * run.mods.bossHp, 100) : def.hp, dmg = run.mods ? imax(1, idiv(def.dmg * run.mods.bossDmg, 100)) : def.dmg;
   const m: Monster = {
-    id: run.nextId++, k: -1, x: ARENA >> 1, y: 60 * SUB, vx: 0, vy: 0, hp, maxHp: hp, dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
+    id: run.nextId++, k: -1, x: run.objs?.[0]?.k === "gate" ? run.objs[0].x : ARENA >> 1, y: run.objs?.[0]?.k === "gate" ? run.objs[0].y : 60 * SUB, vx: 0, vy: 0, hp, maxHp: hp, dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
     r: def.radius * SUB, touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: 0, elite: false, boss: true, dead: false, act: 0, actAt: run.tick + 90, tx: 0, ty: 0
   };
   run.monsters.push(m);
@@ -1042,6 +1140,26 @@ function bossAct(run: RunState, m: Monster): void {
       if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: "slam", x: m.tx, y: m.ty, vx: 0, vy: 0, r: 110 * SUB, dmg: m.dmg * 2, life: 66, slow: 0, delay: 65 });
       run.effects.push({ k: "warn", x: m.tx, y: m.ty, r: 110 * SUB, d: 0, ttl: 65 });
       break;
+    case "shield": {
+      const k = MONSTER_INDEX.get("ward_crystal");
+      if (k === undefined || run.wards) { for (let i = 0; i < 20; i++) hazard(run, def.shot ?? "fire", m.x, m.y, (i * 16 + idiv(run.tick, 60)) & 63, 95, 12, 15, 200); break; }
+      let n = 0;
+      for (let i = 0; i < 3; i++) {
+        const w = spawnMonster(run, k, m.x + ((COS(i * 21 + 5) * 210 * SUB) >> 10), m.y + ((SINE(i * 21 + 5) * 210 * SUB) >> 10));
+        if (w) { w.ward = true; w.hp = w.maxHp = imax(60, idiv(m.maxHp, 16)); w.dmg = 0; n++; }
+      }
+      run.wards = (run.wards ?? 0) + n;
+      run.effects.push({ k: "pulse", x: m.x, y: m.y, r: m.r * 3, d: 0, ttl: 24 });
+      break;
+    }
+    case "safe": case "soak": {
+      // a spot some way from a hero: stand in it when it lands (the breath burns everything else; the soak hurts all if empty)
+      const safe = attack === "safe", r = (safe ? 120 : 72) * SUB, far = (safe ? 270 : 220) * SUB, a = below(fx, 64);
+      const x = clamp(m.tx + ((COS(a) * far) >> 10), r, ARENA - r), y = clamp(m.ty + ((SINE(a) * far) >> 10), r, ARENA - r);
+      if (run.hazards.length < MAX_HAZARDS) run.hazards.push({ k: safe ? "breath" : "soak", x, y, vx: 0, vy: 0, r, dmg: safe ? idiv(m.dmg * 3, 2) : m.dmg * 2, life: 91, slow: 0, delay: 90 });
+      run.effects.push({ k: safe ? "safe" : "soak", x, y, r, d: 0, ttl: 90 });
+      break;
+    }
     case "spread": {
       // a blast under every hero: heroes standing together take each other's blast too
       const spots = partyTargets ?? [run.x, run.y];
@@ -1055,12 +1173,29 @@ function bossAct(run: RunState, m: Monster): void {
   run.fx = fx.s;
 }
 
+/** A breath (hurts every hero outside its circle) or a soak (shared by the heroes inside; everyone hurt when it is empty) lands. */
+function landSpot(run: RunState, h: Hazard, spots: number[], hurt: (i: number, dmg: number) => void): void {
+  const inside: boolean[] = [];
+  let n = 0;
+  for (let i = 0; i + 1 < spots.length; i += 2) {
+    const dx = spots[i]! - h.x, dy = spots[i + 1]! - h.y, v = dx * dx + dy * dy <= h.r * h.r;
+    inside.push(v);
+    if (v) n++;
+  }
+  inside.forEach((v, i) => {
+    const dmg = h.k === "breath" ? (v ? 0 : h.dmg) : n ? (v ? imax(1, idiv(h.dmg, 2 * n)) : 0) : h.dmg;
+    if (dmg) hurt(i, dmg);
+  });
+  run.effects.push({ k: "ring", x: h.x, y: h.y, r: h.r, d: 0, ttl: 10 });
+}
+
 function moveHazards(run: RunState): void {
   let slow = 0;
   for (const h of run.hazards) {
     h.life--;
     if (h.delay > 0) { h.delay--; continue; } // a marked blast (campaign bosses): harmless until it lands
     h.x += h.vx; h.y += h.vy;
+    if (h.k === "breath" || h.k === "soak") { landSpot(run, h, [run.x, run.y], (_i, dmg) => hurtHero(run, dmg, run.boss)); h.life = 0; continue; }
     const dx = h.x - run.x, dy = h.y - run.y, reach = h.r + HERO_R;
     if (dx * dx + dy * dy > reach * reach) continue;
     if (h.slow) { slow = imax(slow, h.slow); continue; }
@@ -1120,6 +1255,7 @@ export function step(run: RunState, stick: number): RunState {
 
   moveHero(run, stick);
   regenerate(run);
+  if (run.objs) claimGoals(run, [run.x, run.y]);
   spawnWaves(run);
   if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
   moveMonsters(run);
@@ -1186,12 +1322,13 @@ export function createPartyRun(seed: number, stage: { arena: string; boss: BossI
   players: { name: string; hero: HeroId; mods?: RunMods }[]): PartyRun {
   if (!players.length || players.length > 5) throw new Error("A party is 1 to 5 heroes.");
   const run = createStageRun(seed, players[0]!.hero, stage);
+  const cx = run.x, cy = run.y; // the arena's middle, or an objective stage's start
   const members = players.map((p, i): PartyMember => {
     const solo = createRun(seed, p.hero);
     const mods = p.mods ? { ...p.mods } : { ...stage.mods };
     const a = idiv(64 * i, players.length);
     const m: PartyMember = {
-      hero: p.hero, x: (ARENA >> 1) + (players.length > 1 ? (COS(a) * 40 * SUB) >> 10 : 0), y: (ARENA >> 1) + (players.length > 1 ? (SINE(a) * 40 * SUB) >> 10 : 0),
+      hero: p.hero, x: cx + (players.length > 1 ? (COS(a) * 40 * SUB) >> 10 : 0), y: cy + (players.length > 1 ? (SINE(a) * 40 * SUB) >> 10 : 0),
       face: 0, moving: false, slow: 0, hp: solo.maxHp + mods.hp, maxHp: solo.maxHp + mods.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
       weapons: solo.weapons, passives: [], offers: [], rerollsLeft: solo.rerollsLeft, rerolled: false, alive: true, killedBy: "", dealt: solo.dealt, shots: [], mods,
       name: p.name.slice(0, 24), pending: 0, picks: 0, downAt: 0, raise: 0, kills: 0
@@ -1235,6 +1372,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
   run.x = idiv(live.reduce((n, m) => n + m.x, 0), imax(1, live.length));
   run.y = idiv(live.reduce((n, m) => n + m.y, 0), imax(1, live.length));
   partyTargets = live.flatMap((m) => [m.x, m.y]);
+  if (run.objs) claimGoals(run, partyTargets);
   partyHurt = (x, y, reach, dmg, by) => {
     for (const m of members) {
       if (!m.alive) continue;
@@ -1256,7 +1394,16 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
       m.kills += run.kills + run.elites - kills;
     }
     // hazards fly once, then hit whoever they reach
-    for (const h of run.hazards) { h.life--; if (h.delay > 0) { h.delay--; continue; } h.x += h.vx; h.y += h.vy; }
+    const alive = members.filter((m) => m.alive);
+    for (const h of run.hazards) {
+      h.life--;
+      if (h.delay > 0) { h.delay--; continue; }
+      h.x += h.vx; h.y += h.vy;
+      if (h.k === "breath" || h.k === "soak") {
+        landSpot(run, h, alive.flatMap((m) => [m.x, m.y]), (i, dmg) => { const m = alive[i]!; swapIn(run, m); hurtHero(run, dmg, run.boss); swapOut(run, m); });
+        h.life = 0;
+      }
+    }
     for (const m of members) {
       if (!m.alive) continue;
       let slow = 0;

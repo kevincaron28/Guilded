@@ -61,8 +61,21 @@ export const CAMPAIGN_MONSTERS: M[] = [
   mon("plaguebearer", "Plaguebearer", "Porte-peste", 2, 30, 60, 6, 12, ranged(6, "hex", 250)),
   mon("stitched_brute", "Stitched Brute", "Brute recousue", 4, 650, 46, 17, 30),
   // Obsidra's Roost (raid)
-  mon("roost_whelp", "Roost Whelp", "Dragonnet du perchoir", 1, 10, 118, 5, 10, { aim: 14 })
+  mon("roost_whelp", "Roost Whelp", "Dragonnet du perchoir", 1, 10, 118, 5, 10, { aim: 14 }),
+  // a boss's "shield": three stand around it, and while one does the boss takes a fifth of the damage (Health set by the boss)
+  mon("ward_crystal", "Ward Crystal", "Cristal de garde", 2, 60, 0, 0, 18)
 ];
+
+/** Monsters' own moves (engine 3.1): a marked slam around the big ones, a wind-up then a rush, three bolts at once, a blast
+ * when they fall. The first zone keeps only the boar's rush and the bear's slam (it teaches the game). */
+const SKILLS: Record<string, NonNullable<MonsterDef["skill"]>> = {
+  thicket_bear: "slam", digger_overseer: "slam", harvest_golem: "slam", reaper_construct: "slam", moss_hulk: "slam", rime_brute: "slam",
+  sandstone_colossus: "slam", frost_giant: "slam", molten_giant: "slam", stitched_brute: "slam", straw_sentry: "slam",
+  bristle_boar: "charge", night_howler: "charge", mirejaw: "charge", sand_reaver: "charge", magma_hound: "charge", blight_gargoyle: "charge",
+  kerchief_slinger: "fan", fen_hexer: "fan", sun_zealot: "fan", rime_trapper: "fan", ember_wraith: "fan", plaguebearer: "fan", hollow_wraith: "fan",
+  frost_wisp: "burst", dust_devil: "burst", gloam_ghoul: "burst"
+};
+for (const m of CAMPAIGN_MONSTERS) if (SKILLS[m.id]) m.skill = SKILLS[m.id];
 
 // ---- bosses: each stage's named foe, the zone's great foe and the dungeon's last boss ----
 
@@ -79,7 +92,7 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("burrowmaw", "Burrowmaw", "Gueule-de-terrier", 1150, 50, 16, 30, ["leap", "bog"]),
   named("candlelord", "Taper the Candle-King", "Bougie, roi des chandelles", 1200, 55, 15, 26, ["barrage", "summon"], { adds: "candle_tosser" }),
   named("old_bristleback", "Old Bristleback", "Vieux Dos-Hérissé", 1900, 62, 20, 40, ["dash", "leap"]),
-  named("foreman_grisk", "Foreman Grisk", "Contremaître Grisk", 2100, 52, 20, 38, ["barrage", "summon"], { adds: "candle_digger" }),
+  named("foreman_grisk", "Foreman Grisk", "Contremaître Grisk", 2100, 52, 20, 38, ["barrage", "summon"], { adds: "candle_digger", phases: [["barrage", "summon"], ["barrage", "summon", "soak"], ["soak", "summon", "barrage"]] }),
   // Harrowfields
   named("redcrest", "Redcrest the Thief", "Crête-Rouge le voleur", 1250, 72, 16, 24, ["dash", "spikes"], { shot: "arrow" }),
   named("strawmaw", "Strawmaw", "Gueule-de-paille", 1300, 50, 17, 28, ["summon", "bog"], { adds: "harvest_crow" }),
@@ -87,19 +100,19 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("big_hob", "Big Hob Ironhand", "Gros Hob Main-de-fer", 1450, 55, 19, 30, ["leap", "summon"], { adds: "kerchief_thug" }),
   named("dusty_dalla", "Dusty Dalla", "Dalla la Poussiéreuse", 1400, 65, 17, 24, ["spikes", "dash"], { shot: "arrow" }),
   named("harvest_reaper", "The Harvest Reaper", "Le Faucheur des moissons", 1950, 52, 20, 42, ["fire_ring", "barrage"]),
-  named("captain_saltbeard", "Captain Saltbeard", "Capitaine Barbe-de-sel", 2250, 55, 21, 38, ["barrage", "summon"], { adds: "kerchief_slinger" }),
+  named("captain_saltbeard", "Captain Saltbeard", "Capitaine Barbe-de-sel", 2250, 55, 21, 38, ["barrage", "summon"], { adds: "kerchief_slinger", phases: [["barrage", "summon"], ["shield", "barrage", "summon"], ["soak", "barrage", "shield"]] }),
   // Gloamwood
   named("rotgut", "Rotgut", "Tripe-Pourrie", 1450, 60, 17, 26, ["summon", "bog"], { adds: "gloam_ghoul" }),
   named("silkmother", "Silkmother Vey", "Mère-Soie Vey", 1500, 62, 17, 26, ["webs", "spiderlings"]),
   named("greymane", "Greymane the Howler", "Crin-Gris le hurleur", 1600, 80, 19, 28, ["dash", "summon"], { adds: "night_howler" }),
   named("sexton_mord", "Sexton Mord", "Fossoyeur Mord", 1600, 55, 18, 26, ["summon", "spikes"], { adds: "bone_archer", shot: "hex" }),
-  named("the_hollow_one", "The Hollow One", "Le Creux", 1500, 56, 18, 30, ["nova", "barrage"], { shot: "hex" }),
+  named("the_hollow_one", "The Hollow One", "Le Creux", 1500, 56, 18, 30, ["nova", "barrage"], { shot: "hex", phases: [["nova", "barrage"], ["safe", "nova", "barrage"], ["safe", "barrage", "shield"]] }),
   // Mirefen
   named("gulpjaw", "Gulpjaw", "Gobe-Tout", 1750, 55, 20, 32, ["leap", "tide"]),
   named("hexmother_ula", "Hexmother Ula", "Mère-Sort Ula", 1750, 55, 19, 28, ["spikes", "summon"], { adds: "fen_hexer", shot: "hex" }),
   named("the_droning", "The Droning", "Le Bourdon", 1800, 75, 18, 26, ["summon", "dash"], { adds: "bloodgnat" }),
   named("mossback", "Mossback", "Dos-de-mousse", 1900, 48, 21, 34, ["bog", "leap"]),
-  named("old_snapper", "Old Snapper", "Vieux Claqueur", 1900, 60, 21, 32, ["whirlpool", "dash"]),
+  named("old_snapper", "Old Snapper", "Vieux Claqueur", 1900, 60, 21, 32, ["whirlpool", "dash"], { phases: [["whirlpool", "dash"], ["soak", "whirlpool", "dash"], ["soak", "dash", "safe"]] }),
   // Sunscar Wastes
   named("dunehide", "Dunehide", "Cuir-des-dunes", 1950, 62, 21, 28, ["dash", "summon"], { adds: "dune_stinger" }),
   named("whirling_kesh", "Whirling Kesh", "Kesh le Tourbillon", 1950, 85, 20, 26, ["dash", "nova"], { shot: "fire" }),
@@ -107,7 +120,7 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("rattletail", "Rattletail", "Queue-Crécelle", 2100, 70, 22, 30, ["spikes", "leap"], { shot: "arrow" }),
   named("sandmaw", "Sandmaw", "Gueule-de-sable", 2200, 50, 23, 36, ["leap", "barrage"]),
   named("queen_sekhra", "Queen Sekhra the Stinger", "Reine Sekhra la Piqueuse", 2700, 64, 25, 40, ["spikes", "summon"], { adds: "dune_stinger", shot: "hex" }),
-  named("the_sand_king", "The Sand King", "Le Roi des sables", 3100, 52, 27, 44, ["barrage", "nova"], { shot: "fire" }),
+  named("the_sand_king", "The Sand King", "Le Roi des sables", 3100, 52, 27, 44, ["barrage", "nova"], { shot: "fire", phases: [["barrage", "nova"], ["safe", "barrage", "nova"], ["shield", "safe", "barrage"]] }),
   // Frosthollow
   named("whitefang", "Whitefang", "Croc-Blanc", 2200, 85, 22, 28, ["dash", "summon"], { adds: "rime_wolf" }),
   named("shiver", "Shiver", "Frisson", 2200, 70, 21, 26, ["nova", "summon"], { adds: "frost_wisp", shot: "water" }),
@@ -115,14 +128,14 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("avalanche", "Avalanche", "Avalanche", 2400, 50, 24, 36, ["leap", "barrage"]),
   named("icehowl", "Icehowl", "Hurlegivre", 2450, 70, 24, 34, ["dash", "whirlpool"]),
   named("hrimgar", "Hrimgar the Frostbound", "Hrimgar le Lié-au-givre", 2900, 55, 27, 44, ["leap", "nova"], { shot: "water" }),
-  named("ilsabet", "Ilsabet the Cryomancer", "Ilsabet la Cryomancienne", 3300, 58, 28, 38, ["nova", "barrage"], { shot: "water" }),
+  named("ilsabet", "Ilsabet the Cryomancer", "Ilsabet la Cryomancienne", 3300, 58, 28, 38, ["nova", "barrage"], { shot: "water", phases: [["nova", "barrage"], ["shield", "nova", "barrage"], ["safe", "soak", "nova"]] }),
   // Cinderdeep
   named("cinderpaw", "Cinderpaw", "Patte-de-cendre", 2450, 85, 24, 28, ["dash", "summon"], { adds: "magma_hound" }),
   named("brother_soot", "Brother Soot", "Frère Suie", 2500, 55, 24, 26, ["fire_ring", "imps"]),
   named("slagheart", "Slagheart", "Cœur-de-scorie", 2600, 45, 26, 36, ["barrage", "bog"]),
   named("the_kindled", "The Kindled", "L'Embrasé", 2600, 65, 25, 30, ["nova", "summon"], { adds: "ember_wraith", shot: "fire" }),
   named("ashmaw", "Ashmaw", "Gueule-de-cendre", 2700, 55, 26, 36, ["leap", "fire_ring"]),
-  named("forgemaster_kragg", "Forgemaster Kragg", "Maître-forge Kragg", 3500, 52, 30, 40, ["barrage", "summon"], { adds: "rust_golem" }),
+  named("forgemaster_kragg", "Forgemaster Kragg", "Maître-forge Kragg", 3500, 52, 30, 40, ["barrage", "summon"], { adds: "rust_golem", phases: [["barrage", "summon"], ["soak", "barrage", "summon"], ["shield", "soak", "barrage"]] }),
   // Blightmarch
   named("gristle", "Gristle", "Cartilage", 2700, 60, 26, 30, ["summon", "bog"], { adds: "gloam_ghoul" }),
   named("plaguewing", "Plaguewing", "Aile-de-peste", 2750, 85, 25, 28, ["dash", "bats"]),
@@ -130,35 +143,35 @@ export const CAMPAIGN_BOSSES: B[] = [
   named("the_ossified", "The Ossified", "L'Ossifié", 2900, 50, 27, 32, ["summon", "barrage"], { adds: "bone_archer" }),
   named("rotmother", "Rotmother", "Mère-Pourriture", 3000, 50, 28, 34, ["bog", "nova"], { shot: "hex" }),
   named("stitched_colossus", "The Stitched Colossus", "Le Colosse recousu", 3600, 46, 31, 46, ["leap", "summon"], { adds: "plaguebearer" }),
-  named("archlich_morvane", "Archlich Morvane", "Archiliche Morvane", 4000, 55, 32, 38, ["nova", "barrage"], { shot: "hex" }),
+  named("archlich_morvane", "Archlich Morvane", "Archiliche Morvane", 4000, 55, 32, 38, ["nova", "barrage"], { shot: "hex", phases: [["nova", "barrage"], ["shield", "nova", "barrage"], ["safe", "soak", "shield"]] }),
   // the raids (co-op, level 60): attacks change with each third of their Health
   // The Searing Depths
   named("cindermaw", "Cindermaw the Houndlord", "Gueule-Cendre, seigneur des molosses", 6000, 70, 26, 40, ["summon", "dash"],
-    { adds: "magma_hound", shot: "fire", phases: [["summon", "dash"], ["summon", "dash", "meteor"], ["spread", "summon", "dash"]] }),
+    { adds: "magma_hound", shot: "fire", phases: [["summon", "dash"], ["summon", "dash", "soak"], ["spread", "summon", "dash"]] }),
   named("baron_smolder", "Baron Smolder", "Baron Fumerolle", 5500, 55, 24, 36, ["leap", "nova"],
-    { shot: "fire", phases: [["leap", "nova"], ["spread", "leap", "nova"], ["spread", "meteor", "leap"]] }),
+    { shot: "fire", phases: [["leap", "nova"], ["spread", "leap", "nova"], ["spread", "safe", "leap"]] }),
   named("steward_ashveil", "Steward Ashveil", "Intendant Voile-de-cendre", 5500, 50, 22, 34, ["summon", "leap"],
-    { adds: "ash_cultist", shot: "fire", phases: [["summon", "leap"], ["summon", "spikes", "leap"], ["nova", "summon", "leap"]] }),
+    { adds: "ash_cultist", shot: "fire", phases: [["summon", "leap"], ["shield", "spikes", "leap"], ["nova", "summon", "leap"]] }),
   named("pyrrhos", "Pyrrhos, Lord of Cinders", "Pyrrhos, seigneur des braises", 7500, 40, 24, 50, ["fire_ring", "leap"],
-    { adds: "ember_wraith", shot: "fire", phases: [["fire_ring", "leap"], ["summon", "fire_ring", "leap"], ["meteor", "spread", "leap"]] }),
+    { adds: "ember_wraith", shot: "fire", phases: [["fire_ring", "leap"], ["summon", "fire_ring", "leap"], ["safe", "spread", "meteor"]] }),
   // Obsidra's Roost
   named("whelpmaster_grubb", "Whelpmaster Grubb", "Grubb, maître des dragonnets", 5500, 75, 30, 32, ["summon", "dash"],
-    { adds: "roost_whelp", phases: [["summon", "dash"], ["summon", "leap", "dash"], ["summon", "spread", "meteor"]] }),
+    { adds: "roost_whelp", phases: [["summon", "dash"], ["summon", "leap", "dash"], ["summon", "soak", "meteor"]] }),
   named("overseer_vrakk", "Overseer Vrakk", "Surveillant Vrakk", 6000, 55, 27, 38, ["spikes", "leap"],
-    { adds: "barrow_knight", shot: "arrow", phases: [["spikes", "leap"], ["spikes", "summon", "leap"], ["spread", "spikes", "leap"]] }),
+    { adds: "barrow_knight", shot: "arrow", phases: [["spikes", "leap"], ["spikes", "soak", "leap"], ["spread", "spikes", "leap"]] }),
   named("chromara", "Chromara the Many-Scaled", "Chromara aux mille écailles", 6000, 58, 22, 44, ["nova", "barrage"],
-    { shot: "hex", phases: [["nova", "barrage"], ["nova", "barrage", "leap"], ["spread", "nova", "leap"]] }),
+    { shot: "hex", phases: [["nova", "barrage"], ["shield", "nova", "barrage"], ["spread", "nova", "leap"]] }),
   named("obsidra", "Obsidra, Broodmother of the Roost", "Obsidra, mère de la couvée", 8500, 60, 25, 52, ["dash", "leap"],
-    { adds: "roost_whelp", shot: "fire", phases: [["dash", "leap"], ["meteor", "summon", "barrage"], ["fire_ring", "spread", "summon"]] }),
+    { adds: "roost_whelp", shot: "fire", phases: [["dash", "leap"], ["safe", "summon", "barrage"], ["fire_ring", "spread", "safe"]] }),
   // The Hollow Crown
   named("gatewarden_vorn", "Gatewarden Vorn", "Vorn, gardien de la porte", 9000, 48, 34, 48, ["summon", "leap"],
-    { adds: "barrow_knight", phases: [["summon", "leap"], ["summon", "meteor", "leap"], ["spread", "meteor", "summon"]] }),
+    { adds: "barrow_knight", phases: [["summon", "leap"], ["shield", "meteor", "leap"], ["spread", "meteor", "summon"]] }),
   named("matron_vexis", "Matron Vexis", "Matrone Vexis", 11500, 62, 32, 44, ["webs", "spiderlings"],
-    { shot: "hex", phases: [["webs", "spiderlings"], ["spread", "webs", "spiderlings"], ["nova", "spread", "spiderlings"]] }),
+    { shot: "hex", phases: [["webs", "spiderlings"], ["spread", "webs", "spiderlings"], ["soak", "spread", "spiderlings"]] }),
   named("sireth", "Sireth of the Drowned Choir", "Sireth du chœur noyé", 10000, 52, 33, 40, ["whirlpool", "tide"],
-    { shot: "water", phases: [["whirlpool", "tide"], ["spread", "tide", "bog"], ["whirlpool", "spread", "meteor"]] }),
+    { shot: "water", phases: [["whirlpool", "tide"], ["safe", "tide", "bog"], ["whirlpool", "spread", "meteor"]] }),
   named("king_malcor", "King Malcor the Hollow", "Le roi Malcor le Creux", 15000, 55, 36, 46, ["barrage", "summon"],
-    { adds: "ember_wraith", shot: "fire", phases: [["barrage", "summon"], ["fire_ring", "meteor", "summon"], ["nova", "spread", "dash"]] })
+    { adds: "ember_wraith", shot: "fire", phases: [["barrage", "summon"], ["shield", "meteor", "summon"], ["soak", "spread", "safe"]] })
 ];
 
 /**

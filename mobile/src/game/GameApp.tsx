@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   back: { paddingHorizontal: 16, paddingVertical: 10 },
   backText: { color: colors.gold, fontSize: 16, fontWeight: "700" },
   logoWrap: { alignItems: "center", marginTop: 8, marginBottom: 6 },
-  logo: { width: 330, height: 116, maxWidth: "100%" },
+  logo: { width: 330, height: 152, maxWidth: "100%" },
   tagline: { color: "#cbbfdc", fontSize: 13, textAlign: "center", marginTop: 2, paddingHorizontal: 12 },
   crypt: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#6b5326", padding: 16, marginTop: 14 },
   shade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(10,6,16,0.55)" },

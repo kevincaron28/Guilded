@@ -140,6 +140,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [yellLine, setYellLine] = useState<string | null>(null);
   const said = useRef(new Set<string>());
   const seenElites = useRef(new Set<number>());
+  // objective stages and boss mechanics (engine 3.1): what the banner last said
+  const goalSeen = useRef(-1), mechAt = useRef(0), wardsSeen = useRef(0);
   const [banner, setBanner] = useState<string | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
   // what an elite's chest raised, shown for a moment under the timer (engine 3 chests raise two things, with no card screen)
@@ -275,6 +277,26 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (m.boss && m.hp * 2 < m.maxHp) say("half");
         }
         if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); warn(w(lang, "enrage")); }
+        const fr = lang === "fr";
+        if (run.objs?.length) {
+          const got = run.objs.filter((o) => o.got).length, gate = run.objs[0]!.k === "gate";
+          if (goalSeen.current < 0) {
+            goalSeen.current = got;
+            warn(gate ? (fr ? "Traverse la carte jusqu'à la porte (suis la flèche)" : "Cross the map to the gate (follow the arrow)")
+              : (fr ? `Réclame les ${run.objs.length} pierres runiques (suis la flèche)` : `Claim the ${run.objs.length} rune stones (follow the arrow)`));
+          } else if (got > goalSeen.current) {
+            goalSeen.current = got;
+            sound.play("chest");
+            warn(got === run.objs.length ? (gate ? (fr ? "La porte s'ouvre..." : "The gate opens...") : (fr ? "Toutes les pierres sont réclamées !" : "All rune stones claimed!"))
+              : (fr ? `Pierre runique ${got}/${run.objs.length}` : `Rune stone ${got}/${run.objs.length}`));
+          }
+        }
+        if ((run.wards ?? 0) > wardsSeen.current) { warn(fr ? "Brise les cristaux de garde !" : "Break the ward crystals!"); sound.play("horn"); }
+        wardsSeen.current = run.wards ?? 0;
+        if (now - mechAt.current > 2500) {
+          const mech = run.effects.find((e) => (e.k === "safe" || e.k === "soak") && e.ttl > 70);
+          if (mech) { mechAt.current = now; warn(mech.k === "safe" ? (fr ? "Cours dans le cercle vert !" : "Get into the green circle!") : (fr ? "Tiens-toi dans le cercle doré !" : "Stand in the gold circle!")); }
+        }
         for (const e of out.events) {
           if (e.k === "boss") { warn(w(lang, "bossArrives", { name: bossName })); say("arrive"); }
           if (e.k === "kill" && e.boss) say("fall");

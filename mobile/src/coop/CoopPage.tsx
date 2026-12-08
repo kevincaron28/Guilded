@@ -27,6 +27,10 @@ import { CoopLink, type RoomView } from "./relay";
 import { CoopSession } from "./session";
 import { cw, type CoopWord } from "./words";
 
+/** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics). Sent in each member's save; a lobby that mixes
+ * versions cannot start, since every phone must step the same rules. Raise it with any change to what a party run does. */
+const COOP_RULES = 2;
+
 const NAME_KEY = "trashpull.coop.name";
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
@@ -77,7 +81,7 @@ export function CoopPage({ lang, onExit }: { lang: Lang; onExit: () => void }) {
   const connect = (): CoopLink => { if (link && link.state !== "closed") return link; const l = new CoopLink(); setLink(l); return l; };
   const myName = () => { const n = name.trim() || HEROES.find((h) => h.id === hero)!.name[lang]; void AsyncStorage.setItem(NAME_KEY, n).catch(() => {}); return n; };
   // my hero as the relay passes it to the party: the hero's save and my account's Hall and renown
-  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown } }) as HeroSave;
+  const sent = (id: HeroId) => ({ ...heroSave(save, id), account: { hall: account.hall, renown: account.renown }, rules: COOP_RULES }) as HeroSave;
   const create = () => { if (!hero) return; connect().create(myName(), hero, sent(hero), DUNGEONS[0]!.stage.id, account.heat); };
   const join = () => { if (!hero || code.trim().length !== 5) return; connect().join(code, myName(), hero, sent(hero)); };
   const pickHero = (id: HeroId) => { save.hero = id; void writeCampaign(save); bump((n) => n + 1); if (room?.phase === "lobby") link!.hero(id, sent(id)); };
@@ -186,7 +190,9 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
   const everyoneHeroic = members.every((m) => heroicOpen(m.save));
   const raidPicked = RAID_BOSSES.some((b) => b.stage.id === room.dungeon);
   const tooFew = raidPicked && room.members.length < RAID_MIN;
-  const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew;
+  // every phone steps the same rules: a member on another version of the game would fall out of step, so nobody can start
+  const mismatch = room.members.some((m) => (m.save as unknown as { rules?: number } | null)?.rules !== COOP_RULES);
+  const othersReady = room.members.every((m, i) => i === room.host || m.ready) && !tooFew && !mismatch;
   const open = (level: number) => dungeonOpenFor(level, members);
   const lowest = members.reduce((a, b) => (b.save.level < a.save.level ? b : a), members[0]!);
   return <ScrollView contentContainerStyle={cs.page}>
@@ -243,10 +249,11 @@ function Lobby({ lang, link, room, save, hero, onPickHero, heat }: { lang: Lang;
     })}
     <Text style={[cs.small, { marginTop: 10 }]}>{cw(lang, "scaled")}</Text>
     {heatOf(room.heat ?? {}) ? <Text style={st.heat}>🔥 {hw(lang, "heatTag", { n: heatOf(room.heat ?? {}) })}{host ? ` · ${cw(lang, "heatFromHall")}` : ""}</Text> : null}
+    {mismatch ? <Text style={[cs.small, { marginTop: 10, color: "#e8735a" }]}>{lang === "fr" ? "Un joueur a une autre version du jeu : tout le monde doit mettre Trash Pull à jour sur le Play Store." : "Someone has a different version of the game: everyone needs the latest Trash Pull from the Play Store."}</Text> : null}
     {host ? <Pressable onPress={() => link.begin()} disabled={!othersReady} style={[cs.startBtn, !othersReady && { opacity: 0.45 }]} accessibilityRole="button">
       <Text style={cs.startText}>{tooFew ? cw(lang, "raidRule", { n: RAID_MIN }) : othersReady ? cw(lang, "start") : cw(lang, "waitReady")}</Text>
     </Pressable> : <>
-      <Pressable onPress={() => link.ready(!me?.ready)} style={me?.ready ? cs.ghostBtn : cs.startBtn} accessibilityRole="button">
+      <Pressable onPress={() => link.ready(!me?.ready)} disabled={mismatch && !me?.ready} style={[me?.ready ? cs.ghostBtn : cs.startBtn, mismatch && !me?.ready && { opacity: 0.45 }]} accessibilityRole="button">
         <Text style={me?.ready ? cs.ghostText : cs.startText}>{me?.ready ? cw(lang, "notReadyBtn") : cw(lang, "imReady")}</Text>
       </Pressable>
       <Text style={[cs.small, { marginTop: 8, textAlign: "center" }]}>{cw(lang, "hostPicks")}</Text>

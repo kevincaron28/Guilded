@@ -856,6 +856,8 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); put(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
   }
   for (const a of C.ARENA_IDS) { put(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? C.pillar(a), 128, 1.4); put(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? C.grave(a), 64, 1.4); }
+  // objective stages: the gate across the map and the rune stones (painted, all original)
+  for (const [k, units, aspect] of [["gate", 150, 1], ["relic", 70, 1]]) { const p = paintedStill(`obj-${k === "relic" ? "relic" : "gate"}`, aspect, true); if (p) put(`obj:${k}`, p, units, aspect); }
   for (const [k, fn] of Object.entries(C.DECALS)) put(`decal:${k}`, paintedStill(`decal-${k}`) ?? fn(), C.BIG_DECALS.includes(k) ? 72 : 36);
   list.sort((a, b) => b.h - a.h || b.w - a.w);
   const W2 = 4096;

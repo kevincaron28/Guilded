@@ -171,8 +171,17 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
     hp: Math.round((heroDef(hero)!.hp * p.hp) / 100), dmg: p.dmg, haste: p.haste, crit: p.crit, armour: p.armour, regen: p.regen, speed: p.speed, area: p.area, pickup: p.pickup,
     foeHp: foe, foeDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth), foeSpeed: 100 + Math.min(14, zoneIndex * 2) + (heroic ? 5 : 0),
     bossHp: Math.round(foe * BOSS_SHARE[stage.kind]), bossDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth * BOSS_HIT[stage.kind]),
-    bossAt: stage.kind === "hold" ? 1_000_000 : stage.bossAt * STEPS_PER_SECOND, endAt: stage.length * STEPS_PER_SECOND
+    bossAt: stage.kind === "hold" ? 1_000_000 : stage.bossAt * STEPS_PER_SECOND, endAt: stage.length * STEPS_PER_SECOND,
+    ...(goalOf(stage) ? { goal: goalOf(stage) } : {})
   };
+}
+
+/** Objective stages (engine 3.1): a zone's third and seventh stages cross the map to a gate, its sixth claims four rune stones;
+ * the named foe comes only once that is done (and never before half its usual time). */
+export function goalOf(stage: Pick<StageDef, "id" | "kind">): "gate" | "relics" | undefined {
+  if (stage.kind !== "hunt") return undefined;
+  const step = Number(stage.id.split("-")[1]);
+  return step === 3 || step === 7 ? "gate" : step === 6 ? "relics" : undefined;
 }
 
 // ---- the spawn schedule ----

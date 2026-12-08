@@ -337,6 +337,15 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       k.stroke.setColor(c4(1, 0.3, 0.2, 0.6 + 0.3 * pulse)); k.stroke.setStrokeWidth(3);
       canvas.drawCircle(x, y, r * (1 - (e.ttl % 15) / 30), k.stroke);
       canvas.drawCircle(x, y, r, k.stroke);
+    } else if (e.k === "safe" || e.k === "soak") {
+      // stand here when it lands: the safe circle (green) from a breath that burns everything else, the soak (gold) to share
+      const pulse = 0.5 + 0.5 * Math.sin(t * 10), safe = e.k === "safe";
+      k.fill.setColor(safe ? c4(0.3, 1, 0.45, 0.14 + 0.08 * pulse) : c4(1, 0.8, 0.2, 0.16 + 0.1 * pulse));
+      canvas.drawCircle(x, y, r, k.fill);
+      k.stroke.setColor(safe ? c4(0.5, 1, 0.6, 0.85) : c4(1, 0.85, 0.3, 0.9)); k.stroke.setStrokeWidth(4);
+      canvas.drawCircle(x, y, r, k.stroke);
+      k.stroke.setStrokeWidth(3);
+      canvas.drawCircle(x, y, r * (e.ttl / 90), k.stroke);
     } else if (e.k === "ring") {
       k.stroke.setColor(c4(1, 0.55, 0.25, (e.ttl / 10) * 0.8)); k.stroke.setStrokeWidth(6);
       canvas.drawCircle(x, y, r * (1.1 - e.ttl / 40), k.stroke);
@@ -344,6 +353,31 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
       const rr = r * (1 - e.ttl / 24);
       softStroke(k.glowStroke, 1, 0.85, 0.45, (e.ttl / 6) * 0.7, 5, (p) => canvas.drawCircle(x, y, rr, p));
     }
+  }
+
+  // a shielded boss: a violet bubble and a beam to each ward crystal
+  if (run.wards) {
+    const bm = run.monsters.find((m) => m.boss);
+    if (bm) {
+      const bx = bm.x / SUB, by = bm.y / SUB, br = bm.r / SUB;
+      k.stroke.setColor(c4(0.75, 0.5, 1, 0.5 + 0.2 * Math.sin(t * 6))); k.stroke.setStrokeWidth(2);
+      for (const w of run.monsters) if (w.ward) canvas.drawLine(bx, by - br * 0.5, w.x / SUB, w.y / SUB - 14, k.stroke);
+      k.fill.setColor(c4(0.6, 0.35, 1, 0.16 + 0.06 * Math.sin(t * 5)));
+      canvas.drawCircle(bx, by - br * 0.4, br * 1.5, k.fill);
+      k.stroke.setStrokeWidth(4); canvas.drawCircle(bx, by - br * 0.4, br * 1.5, k.stroke);
+    }
+  }
+  // the way to the next objective: a gold arrow beside the hero while it is off screen
+  const goal = run.objs?.find((o) => !o.got) ?? null;
+  if (goal && run.alive && !onScreen(goal.x / SUB, goal.y / SUB, 0)) {
+    const dx = goal.x / SUB - heroX, dy = goal.y / SUB - heroY, ang = Math.atan2(dy, dx);
+    const ax = heroX + Math.cos(ang) * 58, ay = heroY - 10 + Math.sin(ang) * 58, s2 = 1 + 0.12 * Math.sin(t * 6);
+    const tip = (d: number, a: number): [number, number] => [ax + Math.cos(ang + a) * d * s2, ay + Math.sin(ang + a) * d * s2];
+    const [x1, y1] = tip(16, 0), [x2, y2] = tip(11, 2.5), [x3, y3] = tip(11, -2.5);
+    k.fill.setColor(c4(1, 0.82, 0.3, 0.95));
+    const pb = Skia.PathBuilder.Make(); pb.moveTo(x1, y1); pb.lineTo(x2, y2); pb.lineTo(x3, y3); pb.close();
+    const path = pb.detach();
+    canvas.drawPath(path, k.fill);
   }
 
   // ---- shadows ----
@@ -358,9 +392,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- y-sorted: pillars, graves, shards, monsters, the hero, torch sconces ----
   type Item = { y: number; key: string; x: number; dy: number; units: number; anchor: number; a: number; flash: boolean; tint?: SkColor };
-  const winding = run.effects.some((e) => e.k === "warn");
+  // a monster's own slam or rush (d 1) does not make the boss glow
+  const winding = run.effects.some((e) => e.k === "warn" && e.d !== 1);
   let warnLeft = -1;
-  for (const e of run.effects) if (e.k === "warn" && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
+  for (const e of run.effects) if (e.k === "warn" && e.d !== 1 && (warnLeft < 0 || e.ttl < warnLeft)) warnLeft = e.ttl;
   const windTint = c4(1, 0.2, 0.1, 0.45);
   const items: Item[] = [];
   for (const o of run.obstacles) {
@@ -370,6 +405,15 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const envKey = hasSprite(`env:${o.k}:${run.arena}`) ? `env:${o.k}:${run.arena}` : `env:${o.k}:crypt`;
     items.push({ y: yb - 2, key: envKey, x, dy: yb - (w * 1.4) / 2 + (o.k === "pillar" ? 4 : 2), units: o.k === "pillar" ? w * 1.04 : w * 1.1, anchor: 0.5, a: 0, flash: false });
   }
+  // objective stages: the gate across the map, the rune stones (glowing until claimed)
+  for (const o of run.objs ?? []) {
+    const x = o.x / SUB, y = o.y / SUB, key = `obj:${o.k}`;
+    if (!hasSprite(key) || !onScreen(x, y, 140)) continue;
+    const units = unitsOf(key);
+    if (!o.got) radial(canvas, k.glow, x, y, units * 0.75, [o.k === "gate" ? c4(1, 0.75, 0.3, 0.35 + 0.1 * Math.sin(t * 3)) : c4(1, 0.85, 0.35, 0.3 + 0.12 * Math.sin(t * 4)), c4(1, 0.7, 0.3, 0)], null);
+    items.push({ y: y + units * 0.3, key, x, dy: y - units * 0.2 - (o.k === "relic" && !o.got ? 3 * Math.sin(t * 3) : 0), units, anchor: 0.5, a: 0, flash: false });
+  }
+  k.glow.setShader(null);
   run.shards.forEach((s, i) => {
     const x = s.x / SUB, y = s.y / SUB;
     if (!onScreen(x, y)) return;

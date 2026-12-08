@@ -117,7 +117,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}<TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
       <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
       {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
-      <Raids lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
+      <Raids shareGuild={session?.guildDiscordId ?? ""} lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
         {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid, onLate: guild.markLate, onLead: guild.markLead } : {})} /></>) : null}
     {(manage?.raidLeader || hub?.raidLeader) ? <Text style={common.note}>{t(lang, "leaderNote")}</Text> : null}

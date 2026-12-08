@@ -21,6 +21,13 @@ const enrollment = z.object({ enabled: z.boolean(), expoPushToken: z.string().re
 /** The phone's "Running late" button (mobile/src/notify.ts LATE_CATEGORY): on a raid reminder sent two hours or less before the start. */
 export const RUNNING_LATE_CATEGORY = "guilded-raid-soon";
 const RUNNING_LATE_WINDOW_S = 2 * 60 * 60;
+/** Phone 1.0: "Coming" and "Can't come" buttons (mobile/src/v1/quick/actions.ts ANSWER_CATEGORY) on new raids and early reminders. An app that does not know the id shows no buttons. */
+export const RAID_ANSWER_CATEGORY = "guilded-raid-answer";
+/** The notification category of a raid push: Coming/Late/Can't come within two hours of the start, Coming/Can't come on other reminders and new raids, none on changes and cancellations. */
+export function raidPushCategory(kind: Alert["kind"], toStartSeconds: number): string | null {
+  if (kind === "reminder") return toStartSeconds <= RUNNING_LATE_WINDOW_S ? RUNNING_LATE_CATEGORY : RAID_ANSWER_CATEGORY;
+  return kind === "new" ? RAID_ANSWER_CATEGORY : null;
+}
 type RaidState = { title: string; at: string; revision: string };
 type Snapshot = Record<string, RaidState>;
 // `lead` is set only on the early reminders (24 h and 2 h before); the one-hour reminder keeps its original shape and delivery key.
@@ -228,7 +235,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       const toStart = Math.max(1, Math.floor((Date.parse(alert.state.at) - now.getTime()) / 1000));
       // Claimed just before the send and given back when the send fails, so a retry is still the nudge and nothing is sent twice.
       const nudge = wantsNudge && await claimNudge(database, device.id, alert.raidId, "auto");
-      const response = await (nudge ? releaseOnFailure(database, device.id, alert.raidId) : <T>(work: Promise<T>) => work)(send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, title: alert.state.title, body: raidAlertText(alert, fr, nudge), data: { type: "raid", guildDiscordId: owner.guild.discordId, raidId: alert.raidId, kind: nudge ? "nudge" : alert.kind }, sound: "default", channelId: "raids", ...(alert.kind === "reminder" && toStart <= RUNNING_LATE_WINDOW_S ? { categoryId: RUNNING_LATE_CATEGORY } : {}), ttl: alert.kind === "reminder" ? toStart : alert.kind === "new" ? Math.min(toStart, 86_400) : 86_400 }) }).then(async answer => {
+      const response = await (nudge ? releaseOnFailure(database, device.id, alert.raidId) : <T>(work: Promise<T>) => work)(send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, title: alert.state.title, body: raidAlertText(alert, fr, nudge), data: { type: "raid", guildDiscordId: owner.guild.discordId, raidId: alert.raidId, kind: nudge ? "nudge" : alert.kind }, sound: "default", channelId: "raids", ...(raidPushCategory(alert.kind, toStart) ? { categoryId: raidPushCategory(alert.kind, toStart) } : {}), ttl: alert.kind === "reminder" ? toStart : alert.kind === "new" ? Math.min(toStart, 86_400) : 86_400 }) }).then(async answer => {
         if (!answer.ok) throw new Error("push unavailable");
         const body = await answer.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };
         if (body.data?.details?.error !== "DeviceNotRegistered" && (body.data?.status !== "ok" || !body.data.id)) throw new Error("push rejected");

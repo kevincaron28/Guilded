@@ -104,7 +104,13 @@ export async function submitApplication(database: Db, discordUserId: string, bod
   let member = await database.member.findFirst({ where: { guildId: guild.id, discordUserId }, select: { id: true } });
   if (!member) {
     const known = await database.member.findFirst({ where: { discordUserId }, select: { displayName: true }, orderBy: { createdAt: "asc" } });
-    member = await database.member.create({ data: { guildId: guild.id, discordUserId, displayName: known?.displayName ?? "Applicant", status: "INACTIVE" }, select: { id: true } });
+    // A double tap can race this create; the row the other request made is then the one to use.
+    member = await database.member.create({ data: { guildId: guild.id, discordUserId, displayName: known?.displayName ?? "Applicant", status: "INACTIVE" }, select: { id: true } })
+      .catch(async (error: unknown) => {
+        const existing = await database.member.findFirst({ where: { guildId: guild.id, discordUserId }, select: { id: true } });
+        if (existing) return existing;
+        throw error;
+      });
   }
   try {
     const created = await createApplicationService(database as unknown as PrismaClient).create({

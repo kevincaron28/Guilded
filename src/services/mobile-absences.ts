@@ -127,7 +127,8 @@ async function applyToExistingRaids(database: Db, member: { id: string; guildId:
     const day = localDay(raid.scheduledAt, timeZone);
     if (day < startsOn || day > endsOn || raid.signups.some((signup) => signup.memberId === member.id)) continue;
     const stamp = new Date();
-    await database.raidSignup.create({ data: { raidId: raid.id, memberId: member.id, status: "CANCELLED", role: "DPS", signedUpAt: stamp, cancelledAt: stamp } });
+    // skipDuplicates: an answer saved at the same moment (or the new-raid hook) wins instead of failing the save.
+    await database.raidSignup.createMany({ data: [{ raidId: raid.id, memberId: member.id, status: "CANCELLED", role: "DPS", signedUpAt: stamp, cancelledAt: stamp }], skipDuplicates: true });
     changed.push(raid.id);
   }
   return changed;

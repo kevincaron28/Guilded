@@ -1,20 +1,11 @@
 import type { MobileRoute } from "./types.js";
-import { hasPermission } from "../permissions.js";
+import { hasGuildRole } from "./officer.js";
 import { announceDropFor, raidPrepFor, setAttunementFor } from "../services/mobile-raid-prep.js";
 import { worldBuffLine } from "../services/world-buffs.js";
 import { asLang } from "../i18n.js";
 
 // Phone app 1.0: raid prep (attunements and world buffs). Business logic in services/mobile-raid-prep.ts.
 
-/** The caller's officer or raid leader role in Discord; false when it cannot be checked (the officer list is then simply left out). */
-async function isOfficer(context: Parameters<MobileRoute["handle"]>[0], guildDiscordId: string): Promise<boolean> {
-  if (!context.client) return false;
-  try {
-    const guild = await context.client.guilds.fetch(guildDiscordId);
-    const member = await guild.members.fetch(context.discordUserId);
-    return hasPermission(member, "officer") || hasPermission(member, "raidLeader");
-  } catch { return false; }
-}
 
 const clip = (value: unknown, max: number): string | null => typeof value === "string" ? value.trim().slice(0, max) || null : null;
 
@@ -25,7 +16,7 @@ export const routes: MobileRoute[] = [
       const guild = context.url.searchParams.get("guild");
       const probe = await raidPrepFor(context.prisma, context.discordUserId, guild, false, context.allows);
       if (!probe) { context.fail(404, "You are not an active member of that guild."); return; }
-      const officer = guild ? await isOfficer(context, guild) : false;
+      const officer = guild ? await hasGuildRole(context, guild, ["officer", "raidLeader"]) : false;
       context.ok(officer ? (await raidPrepFor(context.prisma, context.discordUserId, guild, true, context.allows)) ?? probe : probe);
     }
   },

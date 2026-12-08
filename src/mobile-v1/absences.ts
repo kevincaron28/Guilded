@@ -1,18 +1,10 @@
-import type { Client } from "discord.js";
 import type { MobileRoute, MobileRouteContext } from "./types.js";
 import { absencesFor, addAbsence, deleteAbsence } from "../services/mobile-absences.js";
-import { hasPermission } from "../permissions.js";
+import { hasGuildRole } from "./officer.js";
 
 // Phone app 1.0: the absence planner (services/mobile-absences.ts). Members plan "I'm away from A to B"; officers and raid leaders also
 // see who is away. The officer check is a fresh Discord role read, never the phone's word.
 
-async function isOfficer(client: Client | null, guildDiscordId: string, discordUserId: string): Promise<boolean> {
-  if (!client) return false;
-  try {
-    const member = await (await client.guilds.fetch(guildDiscordId)).members.fetch({ user: discordUserId, force: true });
-    return hasPermission(member, "officer") || hasPermission(member, "raidLeader");
-  } catch { return false; }
-}
 
 /** Refresh the Discord sign-up post of each raid whose answers changed. Fire-and-forget: never fails the answer. */
 function refreshPosts(context: MobileRouteContext, guildDiscordId: string, guildId: string, raidIds: string[]): void {
@@ -37,7 +29,7 @@ export const routes: MobileRoute[] = [
     method: "GET", path: "/api/v1/me/absences",
     async handle(context) {
       const guildDiscordId = context.url.searchParams.get("guild");
-      const officer = typeof guildDiscordId === "string" && /^\d{5,30}$/.test(guildDiscordId) && context.allows(guildDiscordId) ? await isOfficer(context.client, guildDiscordId, context.discordUserId) : false;
+      const officer = typeof guildDiscordId === "string" && /^\d{5,30}$/.test(guildDiscordId) && context.allows(guildDiscordId) ? await hasGuildRole(context, guildDiscordId, ["officer", "raidLeader"]) : false;
       const result = await absencesFor(context.prisma, context.discordUserId, guildDiscordId, context.allows, officer);
       if (!result) { context.fail(404, "Sign in as a member of this guild first."); return; }
       context.ok({ ...result, officer });

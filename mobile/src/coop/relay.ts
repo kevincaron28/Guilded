@@ -11,10 +11,38 @@ export interface RoomMember { name: string; hero: HeroId; save: HeroSave; ready:
 export interface RoomView {
   code: string; seat: number; token: string; host: number; phase: "lobby" | "run" | "over";
   dungeon: string; heroic: boolean; heat?: Record<string, number>; members: RoomMember[];
+  /** Listed in the lobby browser (a bot from before 0.7 never sends it). */
+  public?: boolean;
+  /** A matched party's ready check: milliseconds left (0: none). */
+  check?: number;
 }
 export interface StartView { seed: number; dungeon: string; heroic: boolean; heat?: Record<string, number>; in: number; seats: { name: string; hero: HeroId; save: HeroSave }[] }
 export type LinkState = "connecting" | "open" | "lost" | "closed";
-export type RelayError = "bad" | "busy" | "no-room" | "full" | "started" | "not-ready" | "no-dungeon" | "offline";
+export type RelayError = "bad" | "busy" | "no-room" | "full" | "started" | "not-ready" | "no-dungeon" | "offline" | "missed-check" | "in-room" | "no-fight";
+/** Errors of the online hub (accounts, friends, invites, cloud save): shown where the player asked, not on the co-op page. */
+export type HubError = "bad-key" | "slow-down" | "no-account" | "name" | "no-player" | "blocked" | "friends-full" | "no-lobby" | "not-friend" | "friend-off" | "save-size" | "server";
+const HUB_ERRORS = new Set<string>(["bad-key", "slow-down", "no-account", "name", "no-player", "blocked", "friends-full", "no-lobby", "not-friend", "friend-off", "save-size", "server"]);
+
+/** My online account as the hub knows it. */
+export interface HubMe { id: string; name: string; tag: string; code: string; hidden: boolean }
+export type FriendState = "friend" | "out" | "in" | "played" | "blocked";
+/** A player in my friends list: a friend (with status), a request either way, someone I played with, or someone I blocked. */
+export interface Friend {
+  id: string; name: string; tag: string; state: FriendState;
+  st?: "off" | "on" | "lobby" | "run"; at?: number; fight?: string; heroic?: boolean; seats?: number; room?: string;
+}
+export interface LobbyEntry { room: string; fight: string; heroic: boolean; seats: number; lo: number; hi: number; roles: { tank: number; healer: number; damage: number }; host: string; friend: boolean }
+export interface QueueView { wait: number; players: number; est: Record<"tank" | "healer" | "damage", number | null>; short: "tank" | "healer" | "damage" | null; since: number }
+export interface Invite { from: { id: string; name: string; tag: string }; room: string; fight: string; heroic: boolean; at: number }
+export interface QueueFight { id: string; level: number; raid?: boolean }
+/** Where the phone keeps its account key (online/identity.ts); the link signs in with it on every connection. */
+export interface Identity {
+  load(): Promise<{ id: string; key: string } | null>;
+  store(id: string, key: string): Promise<void>;
+  clear(): Promise<void>;
+  /** The name a new account starts with. */
+  name(): Promise<string | null>;
+}
 
 type Socket = Pick<WebSocket, "send" | "close" | "readyState"> & {
   onopen: ((e: unknown) => void) | null; onmessage: ((e: { data: unknown }) => void) | null;
@@ -31,23 +59,85 @@ export class CoopLink {
   frames: number[][] = [];
   over = false;
   error: RelayError | null = null;
+  // the online hub (accounts, friends, lobby list, matchmaking): only when the link has an identity
+  me: HubMe | null = null;
+  friends: Friend[] = [];
+  lobbies: LobbyEntry[] | null = null;
+  queue: QueueView | null = null;
+  invite: Invite | null = null;
+  cloud: { data: string | null; at: number } | null = null;
+  savedAt = 0;
+  hubError: HubError | null = null;
+  /** A recovery code just restored or an account just made: set until the next sign-in finishes. */
+  signingIn = false;
+  private queueMsg: Record<string, unknown> | null = null;
+  private forgotten = false;
   private ws: Socket | null = null;
   private listeners = new Set<() => void>();
   private retries = 0;
   private wanted: Record<string, unknown> | null = null;
   private closedByMe = false;
 
-  constructor(private readonly url = RELAY_URL, private readonly open: (url: string) => Socket = (u) => new WebSocket(u) as unknown as Socket) {
+  constructor(private readonly url = RELAY_URL, private readonly open: (url: string) => Socket = (u) => new WebSocket(u) as unknown as Socket,
+    private readonly identity: Identity | null = null) {
     this.connect();
+  }
+
+  /** After the link gave up (no signal for a while): try again now. */
+  wake(): void {
+    if (this.ws || this.closedByMe || this.state === "connecting") return;
+    this.retries = 0; if (this.error === "offline") this.error = null;
+    this.connect();
+  }
+
+  // ---- the hub ----
+  rename(name: string): void { this.hubError = null; this.send({ t: "rename", name }); }
+  hide(on: boolean): void { this.send({ t: "hide", on }); }
+  addFriend(code: string): void { this.hubError = null; this.send({ t: "friend", code: code.trim().toUpperCase() }); this.changed(); }
+  ask(id: string): void { this.send({ t: "friend", id }); }
+  accept(id: string): void { this.send({ t: "accept", id }); }
+  unfriend(id: string): void { this.send({ t: "unfriend", id }); }
+  block(id: string): void { this.send({ t: "block", id }); }
+  unblock(id: string): void { this.send({ t: "unblock", id }); }
+  inviteFriend(id: string): void { this.hubError = null; this.send({ t: "invite", id }); }
+  dismissInvite(): void { this.invite = null; this.changed(); }
+  listLobbies(rules: number): void { this.send({ t: "lobbies", rules }); }
+  /** Quick match: the server finds a party for these fights (best first). */
+  findParty(name: string, hero: HeroId, save: HeroSave, rules: number, fights: QueueFight[]): void {
+    this.error = null;
+    this.queueMsg = { t: "queue", name, hero, save, rules, fights };
+    this.queue = { wait: 0, players: 1, est: { tank: null, healer: null, damage: null }, short: null, since: Date.now() };
+    this.send(this.queueMsg); this.changed();
+  }
+  stopFinding(): void { this.queueMsg = null; this.queue = null; this.send({ t: "unqueue" }); this.changed(); }
+  saveCloud(data: string): void { this.send({ t: "save", data }); }
+  loadCloud(): void { this.cloud = null; this.send({ t: "load" }); }
+  /** Delete the online account (friends, cloud save) on the server and on this phone. */
+  forget(): void { this.send({ t: "forget" }); }
+  /** Sign in with a recovery code (another phone's account). */
+  async restore(id: string, key: string): Promise<void> {
+    if (!this.identity) return;
+    await this.identity.store(id, key);
+    this.forgotten = false; this.signingIn = true; this.hubError = null; this.changed();
+    this.send({ t: "hello", id, key });
+  }
+
+  private async hello(): Promise<void> {
+    if (!this.identity || this.forgotten) return;
+    const known = await this.identity.load().catch(() => null);
+    if (known) this.send({ t: "hello", id: known.id, key: known.key });
+    else { this.signingIn = true; this.send({ t: "hello", name: (await this.identity.name().catch(() => null)) ?? undefined }); }
   }
 
   /** Re-render on any change (room, start, error, state); returns the unsubscribe. */
   watch(fn: () => void): () => void { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
 
-  create(name: string, hero: HeroId, save: HeroSave, dungeon: string, heat: Record<string, number> = {}): void { this.ask({ t: "create", name, hero, save, dungeon, heat }); }
-  join(code: string, name: string, hero: HeroId, save: HeroSave): void { this.ask({ t: "join", code: code.trim().toUpperCase(), name, hero, save }); }
+  create(name: string, hero: HeroId, save: HeroSave, dungeon: string, heat: Record<string, number> = {}, isPublic = false): void { this.want({ t: "create", name, hero, save, dungeon, heat, public: isPublic }); }
+  join(code: string, name: string, hero: HeroId, save: HeroSave): void { this.stopFinding(); this.want({ t: "join", code: code.trim().toUpperCase(), name, hero, save }); }
   hero(hero: HeroId, save: HeroSave): void { this.send({ t: "hero", hero, save }); }
   set(dungeon: string, heroic: boolean, heat?: Record<string, number>): void { this.send(heat ? { t: "set", dungeon, heroic, heat } : { t: "set", dungeon, heroic }); }
+  /** List the party in the lobby browser (the leader). */
+  setPublic(on: boolean): void { this.send({ t: "set", public: on }); }
   ready(on: boolean): void { this.send({ t: "ready", on }); }
   begin(): void { this.send({ t: "start" }); }
   input(stick: number, pick = -1): void { this.send(pick >= 0 ? { t: "in", s: stick, p: pick } : { t: "in", s: stick }); }
@@ -57,7 +147,7 @@ export class CoopLink {
   leave(): void { this.send({ t: "leave" }); this.room = null; this.start = null; this.frames = []; this.changed(); }
   close(): void { this.closedByMe = true; this.leave(); this.ws?.close(); this.state = "closed"; this.changed(); }
 
-  private ask(msg: Record<string, unknown>): void { this.error = null; this.wanted = msg; this.send(msg); this.changed(); }
+  private want(msg: Record<string, unknown>): void { this.error = null; this.wanted = msg; this.send(msg); this.changed(); }
 
   private send(msg: Record<string, unknown>): void {
     if (this.ws && this.state === "open") this.ws.send(JSON.stringify(msg));
@@ -70,9 +160,11 @@ export class CoopLink {
     this.ws = ws;
     ws.onopen = () => {
       this.state = "open"; this.retries = 0;
+      void this.hello();
       // after a lost signal: back to my seat (the relay sends every step so far); before a room: what was asked
       if (this.room) this.send({ t: "join", code: this.room.code, token: this.room.token });
       else if (this.wanted) this.send(this.wanted);
+      else if (this.queueMsg) this.send(this.queueMsg);
       this.changed();
     };
     ws.onmessage = (e) => this.onMessage(String(e.data));
@@ -110,7 +202,43 @@ export class CoopLink {
         return; // frames are read by the session each frame: no re-render
       }
       case "over": this.over = true; break;
-      case "err": this.error = msg["e"] as RelayError; this.wanted = null; break;
+      case "err": {
+        const e = String(msg["e"]);
+        if (e === "bad-key" && this.identity && !this.signingIn) {
+          // the account is gone (deleted on another phone): start a new one
+          void this.identity.clear().then(() => this.hello());
+          return;
+        }
+        if (HUB_ERRORS.has(e)) { this.hubError = e as HubError; this.signingIn = false; break; }
+        this.error = e as RelayError; this.wanted = null;
+        if (e === "in-room" || e === "no-fight" || e === "bad") { this.queue = null; this.queueMsg = null; }
+        break;
+      }
+      case "me": {
+        const key = msg["key"];
+        this.me = { id: String(msg["id"]), name: String(msg["name"]), tag: String(msg["tag"]), code: String(msg["code"]), hidden: msg["hidden"] === true };
+        this.signingIn = false;
+        if (typeof key === "string" && this.identity) void this.identity.store(this.me.id, key);
+        break;
+      }
+      case "friends": this.friends = (msg["list"] as Friend[]) ?? []; break;
+      case "pres": {
+        const id = String(msg["id"]);
+        this.friends = this.friends.map((f) => (f.id === id ? { id: f.id, name: f.name, tag: f.tag, state: f.state, ...(msg as object), t: undefined } as unknown as Friend : f));
+        break;
+      }
+      case "lobbies": this.lobbies = (msg["list"] as LobbyEntry[]) ?? []; break;
+      case "queued": if (this.queue) this.queue = { ...(msg as unknown as QueueView), since: this.queue.since }; break;
+      case "unqueued": this.queue = null; break;
+      case "matched": this.queue = null; this.queueMsg = null; break;
+      case "invited": this.invite = { ...(msg as unknown as Invite), at: Date.now() }; break;
+      case "sent": break;
+      case "saved": this.savedAt = Number(msg["at"]) || Date.now(); break;
+      case "cloud": this.cloud = { data: (msg["data"] as string | null) ?? null, at: Number(msg["at"]) || 0 }; break;
+      case "forgotten":
+        this.me = null; this.friends = []; this.forgotten = true;
+        if (this.identity) void this.identity.clear();
+        break;
       default: return;
     }
     this.changed();

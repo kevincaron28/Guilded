@@ -189,7 +189,7 @@ export class TrashPullHub {
       // a new guest account: at most one per connection and 30 a minute for the whole server
       const now = this.now();
       this.made = this.made.filter((at) => now - at < 60_000);
-      if (state.made || this.made.length >= 30) return this.send(conn, { t: "err", e: "busy" });
+      if (state.made || this.made.length >= 30) return this.send(conn, { t: "err", e: "slow-down" });
       state.made = true; this.made.push(now);
       key = randomBytes(24).toString("hex");
       const id = randomBytes(8).toString("hex");
@@ -253,7 +253,7 @@ export class TrashPullHub {
     const theirs = me.edges.find((e) => e.fromId === other && e.toId === me.row.id);
     const mine = me.edges.find((e) => e.fromId === me.row.id && e.toId === other);
     if (mine?.state === "friend") return;
-    if (this.friendIds(me).length >= MAX_FRIENDS) { if (conn) this.send(conn, { t: "err", e: "full" }); return; }
+    if (this.friendIds(me).length >= MAX_FRIENDS) { if (conn) this.send(conn, { t: "err", e: "friends-full" }); return; }
     if (theirs?.state === "asked") { await this.store.setEdge(me.row.id, other, "friend"); await this.store.setEdge(other, me.row.id, "friend"); }
     else await this.store.setEdge(me.row.id, other, "asked");
     await this.refresh(me.row.id);
@@ -341,7 +341,7 @@ export class TrashPullHub {
     if (now - (this.invited.get(key) ?? 0) < 10_000) return;
     this.invited.set(key, now);
     const friend = this.online.get(other);
-    if (!friend || friend.row.hidden) return this.send(conn, { t: "err", e: "offline" });
+    if (!friend || friend.row.hidden) return this.send(conn, { t: "err", e: "friend-off" });
     for (const c of friend.conns) this.send(c, { t: "invited", from: { id: me.row.id, name: me.row.name, tag: me.row.tag }, room: room.code, fight: room.dungeon, heroic: room.heroic });
     this.send(conn, { t: "sent", id: other });
   }

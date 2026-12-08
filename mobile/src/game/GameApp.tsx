@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, ImageBackground, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { StatusBar } from "expo-status-bar";
@@ -19,6 +19,12 @@ import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
 import { CampaignPage } from "../campaign/CampaignPage";
 import { CoopPage } from "../coop/CoopPage";
+import { FriendsPage } from "../online/FriendsPage";
+import { InviteBanner } from "../online/InviteBanner";
+import { OnlineCard } from "../online/OnlineCard";
+import { useLink } from "../online/shared";
+import { snapshot } from "../online/cloud";
+import { ow } from "../online/words";
 import { fetchWorld, type WorldView } from "./world";
 import { g } from "./words";
 
@@ -26,7 +32,7 @@ import { g } from "./words";
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
 // the campaign and co-op shown as coming. The crypt itself is the same Play screen as Guilded's Play tab, so a scored run
 // made here lands on the same guild board, and both apps feed the world board.
-type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn";
+type Page = "home" | "daily" | "campaign" | "coop" | "world" | "settings" | "signIn" | "friends";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const LOGO = { en: require("../../assets/game/logo-en.png"), fr: require("../../assets/game/logo-fr.png") };
@@ -38,6 +44,7 @@ const MENU_ART = {
   world: require("../../assets/play/banners/hollowcrown.jpg"),
   campaign: require("../../assets/play/banners/brightvale.jpg"),
   coop: require("../../assets/play/banners/gloamwood.jpg"),
+  friends: require("../../assets/play/banners/harrowfields.jpg"),
   settings: require("../../assets/play/banners/cinderdeep.jpg")
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -47,7 +54,19 @@ export function GameApp({ origin }: { origin: string }) {
   const insets = useSafeAreaInsets();
   const [page, setPage] = useState<Page>("home");
   const [world, setWorld] = useState<WorldView | null | undefined>(undefined);
+  const [joinCode, setJoinCode] = useState<string | undefined>(undefined);
   const { lang } = guild;
+  // the online hub opens with the game: friends see me online, invites arrive on any page
+  const link = useLink();
+  const online = link.friends.filter((f) => f.state === "friend" && f.st && f.st !== "off").length;
+  const requests = link.friends.filter((f) => f.state === "in").length;
+  // cloud save: back to the menu with changed heroes uploads them
+  const lastUpload = useRef<string | null>(null);
+  useEffect(() => {
+    if (page !== "home" || !link.me) return;
+    void snapshot().then((data) => { if (data && data !== lastUpload.current) { lastUpload.current = data; link.saveCloud(data); } });
+  }, [page, link, link.me]);
+  const joinParty = (room: string) => { setJoinCode(room); setPage("coop"); };
   useBack(page !== "home", () => setPage(page === "signIn" ? "settings" : "home"));
 
   // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
@@ -66,20 +85,22 @@ export function GameApp({ origin }: { origin: string }) {
   let body;
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
   else if (page === "campaign") body = <CampaignPage lang={lang} onExit={() => setPage("home")} />;
-  else if (page === "coop") body = <CoopPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
+  else if (page === "friends") body = <FriendsPage lang={lang} onExit={() => setPage("home")} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} />;
+  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <StatusBar style="light" />
-      {page !== "home" && page !== "campaign" && page !== "coop" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
+      {page !== "home" && page !== "campaign" && page !== "coop" && page !== "friends" ? <Pressable onPress={() => setPage(page === "signIn" ? "settings" : "home")} accessibilityRole="button" hitSlop={8} style={styles.back}>
         <Text style={styles.backText}>‹ {g(lang, "back")}</Text>
       </Pressable> : null}
       <View style={{ flex: 1 }}>{body}</View>
+      {page !== "daily" && page !== "campaign" ? <InviteBanner lang={lang} onJoin={joinParty} /> : null}
     </ImageBackground>
   );
 }
@@ -92,7 +113,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ lang, world, reload, go }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void }) {
+function Home({ lang, world, reload, go, friendsSub }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void; friendsSub: string }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createRun(dailySeed(today), "warrior");
   const arena = ARENAS.find((a) => a.id === run.arena)!;
@@ -127,6 +148,7 @@ function Home({ lang, world, reload, go }: { lang: "en" | "fr"; world: WorldView
       <MenuButton art={MENU_ART.world} title={g(lang, "world")} sub={leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub")} onPress={() => go("world")} />
       <MenuButton art={MENU_ART.campaign} title={g(lang, "campaign")} sub={g(lang, "campaignSub")} onPress={() => go("campaign")} />
       <MenuButton art={MENU_ART.coop} title={g(lang, "coop")} sub={g(lang, "coopSub")} onPress={() => go("coop")} />
+      <MenuButton art={MENU_ART.friends} title={ow(lang, "friends")} sub={friendsSub} onPress={() => go("friends")} />
       <MenuButton art={MENU_ART.settings} title={g(lang, "settings")} sub={`${g(lang, "language")} · ${g(lang, "guild")}`} onPress={() => go("settings")} />
     </Animated.View>
   </Screen>;
@@ -193,6 +215,8 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
         ? <Pressable onPress={() => void guild.leave()} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "signOut")}</Text></Pressable>
         : <Pressable onPress={openSignIn} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>{g(lang, "signIn")}</Text></Pressable>}
     </Card>
+    <Text style={[common.label, { marginTop: 18 }]}>{ow(lang, "account").toUpperCase()}</Text>
+    <OnlineCard lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
     <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>

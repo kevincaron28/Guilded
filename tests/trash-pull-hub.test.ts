@@ -54,7 +54,7 @@ describe("Trash Pull hub: accounts", () => {
     await a.say({ t: "hello", name: "x" });
     expect(a.last("me")!.name).toBe("Adventurer");
     await a.say({ t: "hello" });
-    expect(a.last("err")!.e).toBe("busy");
+    expect(a.last("err")!.e).toBe("slow-down");
     await a.say({ t: "rename", name: "Admin Bob" });
     expect(a.last("err")!.e).toBe("name");
     await a.say({ t: "rename", name: "Holy Roller" });

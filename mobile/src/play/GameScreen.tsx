@@ -19,7 +19,7 @@ import { Sound } from "./sound";
 import { readMeterOn, readSoundOn, writeMeterOn, writeSavedRun, writeSoundOn, clearSavedRun } from "./save";
 import { ResultView, type RunResult } from "./ResultView";
 import type { DailyView } from "./daily";
-import { clock, w } from "./words";
+import { clock, w, type WordKey } from "./words";
 import { ICONS, PORTRAITS, morePortraits } from "./art";
 import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
@@ -95,7 +95,7 @@ const MUSIC_CREDIT = "Music: \"Heated Lands\", \"Showdown of Misdeeds\" and \"Ca
 
 type Ui = "countdown" | "play" | "paused" | "levelup" | "confirm" | "result";
 
-export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, makeSession }: {
+export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain, onScore, practiceBest, playerName, onFinish, heroLevel, title, tutorial, makeSession }: {
   lang: Lang; init: SessionInit; guild: string | null; submit: Submit | null; onExit: () => void; onPracticeAgain: () => void; onScore: (score: number) => void; practiceBest: number;
   /** The member's own character, when they play as one: shown on the unit frame. */
   playerName?: string | null;
@@ -103,6 +103,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   onFinish?: (run: RunState, gaveUp: boolean) => void;
   /** Campaign stages: the hero's level on the unit frame (instead of the run's card level) and the stage's name at the start. */
   heroLevel?: number; title?: string;
+  /** A player's very first fight: after the move hint, short lines on attacking, shards and cards. */
+  tutorial?: boolean;
   /** Co-op: the party session stepped by the relay (coop/session.ts) instead of a solo one. */
   makeSession?: () => Session;
 }) {
@@ -161,8 +163,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "offline" | "refused">("idle");
   const [board, setBoard] = useState<DailyView | null>(null);
   const slowMo = useRef(1);
-  const hint = useRef(session.run.tick === 0);
-  const [showHint, setShowHint] = useState(session.run.tick === 0);
+  // hints: "drag" until the first move; in a first fight (tutorial) then attacking, shards and cards, one at a time
+  const hint = useRef<{ step: number; until: number }>({ step: session.run.tick === 0 ? 0 : 9, until: 0 });
+  const [showHint, setShowHint] = useState<WordKey | null>(session.run.tick === 0 ? "drag" : null);
   const ended = useRef(false);
   const coopKey = useRef("");
   const coopWaitRef = useRef(false);
@@ -268,7 +271,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       if (stepping) {
         slowMo.current = Math.min(1, slowMo.current + dt * 1.6);
         const dir = uiRef.current === "play" ? directionOf(stick.current) : 0;
-        if (dir && hint.current) { hint.current = false; setShowHint(false); }
+        const h = hint.current;
+        if (h.step < 9) {
+          // 0 drag -> 1 you attack on your own (4 s) -> 2 walk over shards (until one is picked up, at most 8 s) -> done
+          if (h.step === 0 && dir) { if (tutorial) { h.step = 1; h.until = run.tick + 4 * 30; setShowHint("tutAttack"); } else { h.step = 9; setShowHint(null); } }
+          else if (h.step === 1 && run.tick >= h.until && run.shards.length) { h.step = 2; h.until = run.tick + 8 * 30; setShowHint("tutShards"); }
+          else if (h.step === 2 && (run.xp > 0 || run.level > 1 || run.tick >= h.until)) { h.step = 9; setShowHint(null); }
+        }
         const held = heldOf(run);
         // co-op never slows time: every phone must keep the relay's pace
         const out = session.advance(dt * 1000 * (coop ? 1 : slowMo.current), dir);
@@ -419,8 +428,8 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <HudLayer store={hudStore} lang={lang} hero={run.hero} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} />
 
-    {showHint && ui === "play" ? <Animated.View entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
-      <Text style={styles.hintText}>{w(lang, "drag")}</Text>
+    {showHint && ui === "play" ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
+      <Text style={styles.hintText}>{w(lang, showHint)}</Text>
     </Animated.View> : null}
 
     {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
@@ -466,7 +475,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
     {ui === "levelup" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, { paddingBottom: insets.bottom + 24 }]}>
       <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.levelTitle}>{w(lang, "levelUp", { n: run.level })}</Animated.Text>
-      <Text style={styles.chooseOne}>{w(lang, "chooseOne")}</Text>
+      <Text style={styles.chooseOne}>{w(lang, tutorial && run.level === 2 ? "tutCards" : "chooseOne")}</Text>
       <Loadout run={run} />
       <View style={styles.cards}>
         {offers.map((offer, i) => <OfferCard key={`${run.level}-${run.rerolled ? "r" : ""}-${i}`} lang={lang} offer={offer} index={i} onPick={() => pick(i)} owned={run} />)}

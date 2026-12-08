@@ -18,6 +18,7 @@ import { useGuild } from "../useGuild";
 import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
 import { CampaignPage } from "../campaign/CampaignPage";
+import { readCampaign } from "../campaign/save";
 import { CoopPage } from "../coop/CoopPage";
 import { FriendsPage } from "../online/FriendsPage";
 import { InviteBanner } from "../online/InviteBanner";
@@ -57,6 +58,10 @@ export function GameApp({ origin }: { origin: string }) {
   const [page, setPage] = useState<Page>("home");
   const [world, setWorld] = useState<WorldView | null | undefined>(undefined);
   const [joinCode, setJoinCode] = useState<string | undefined>(undefined);
+  // a new player (no campaign hero yet): Home leads with one "Start here" card into the first stage
+  const [fresh, setFresh] = useState(false);
+  const [quickStart, setQuickStart] = useState(false);
+  useEffect(() => { if (page !== "home") return; let live = true; void readCampaign().then((s) => { if (live) setFresh(Object.keys(s.heroes).length === 0); }).catch(() => {}); return () => { live = false; }; }, [page]);
   const { lang } = guild;
   // the online hub opens with the game: friends see me online, invites arrive on any page
   const link = useLink();
@@ -86,14 +91,14 @@ export function GameApp({ origin }: { origin: string }) {
 
   let body;
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
-  else if (page === "campaign") body = <CampaignPage lang={lang} onExit={() => setPage("home")} />;
+  else if (page === "campaign") body = <CampaignPage lang={lang} quickStart={quickStart} onExit={() => { setQuickStart(false); setPage("home"); }} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
   else if (page === "friends") body = <FriendsPage lang={lang} onExit={() => setPage("home")} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;
   else if (page === "settings") body = <SettingsPage guild={guild} openSignIn={() => setPage("signIn")} />;
-  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
+  else body = <Home lang={lang} world={world} reload={loadWorld} go={setPage} fresh={fresh} onStart={() => { setQuickStart(true); setPage("campaign"); }} friendsSub={link.me ? `${ow(lang, "online")}: ${online}${requests ? ` · ${ow(lang, "requests")}: ${requests}` : ""}` : ow(lang, "friendsSub")} />;
 
   return (
     <ImageBackground source={SLATE} resizeMode="cover" imageStyle={styles.slate} style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -115,7 +120,7 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
   return `${Math.floor(left / 3600)}:${String(Math.floor((left % 3600) / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
 }
 
-function Home({ lang, world, reload, go, friendsSub }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void; friendsSub: string }) {
+function Home({ lang, world, reload, go, friendsSub, fresh, onStart }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void; friendsSub: string; fresh: boolean; onStart: () => void }) {
   const today = world?.day ?? dayKey(new Date());
   const run = createRun(dailySeed(today), "warrior");
   const arena = ARENAS.find((a) => a.id === run.arena)!;
@@ -127,6 +132,18 @@ function Home({ lang, world, reload, go, friendsSub }: { lang: "en" | "fr"; worl
       <Image source={LOGO[lang]} style={styles.logo} resizeMode="contain" accessibilityLabel="Trash Pull" />
       <Text style={styles.tagline}>{g(lang, "tagline")}</Text>
     </Animated.View>
+
+    {fresh ? <Animated.View entering={FadeInDown.delay(40).springify().damping(14)}>
+      <Pressable onPress={onStart} accessibilityRole="button" style={({ pressed }) => [styles.start, pressed && { transform: [{ scale: 0.98 }] }]}>
+        <Image source={PORTRAITS.warrior} style={styles.startImg} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.kicker}>{g(lang, "startHere").toUpperCase()}</Text>
+          <Text style={styles.arena}>{g(lang, "startHereTitle")}</Text>
+          <Text style={styles.bossLine}>{g(lang, "startHereSub")}</Text>
+        </View>
+        <View style={styles.startGo}><Text style={styles.startGoText}>{g(lang, "startHereGo")} ›</Text></View>
+      </Pressable>
+    </Animated.View> : null}
 
     <Animated.View entering={FadeInDown.delay(80).springify().damping(16)}>
       <Pressable onPress={() => go("daily")} accessibilityRole="button" style={({ pressed }) => [pressed && { transform: [{ scale: 0.98 }] }]}>
@@ -149,7 +166,7 @@ function Home({ lang, world, reload, go, friendsSub }: { lang: "en" | "fr"; worl
     <Animated.View entering={FadeInDown.delay(160).springify().damping(16)}>
       <MenuButton art={MENU_ART.world} title={g(lang, "world")} sub={leader ? `${g(lang, "todayLeader")}: ${leader.name} · ${leader.score.toLocaleString()}` : g(lang, "worldSub")} onPress={() => go("world")} />
       <MenuButton art={MENU_ART.campaign} title={g(lang, "campaign")} sub={g(lang, "campaignSub")} onPress={() => go("campaign")} />
-      <MenuButton art={MENU_ART.coop} title={g(lang, "coop")} sub={g(lang, "coopSub")} onPress={() => go("coop")} />
+      <MenuButton art={MENU_ART.coop} title={g(lang, "coop")} sub={fresh ? g(lang, "coopNew") : g(lang, "coopSub")} onPress={() => go("coop")} />
       <MenuButton art={MENU_ART.friends} title={ow(lang, "friends")} sub={friendsSub} onPress={() => go("friends")} />
       <MenuButton art={MENU_ART.settings} title={g(lang, "settings")} sub={`${g(lang, "language")} · ${g(lang, "guild")}`} onPress={() => go("settings")} />
     </Animated.View>
@@ -249,6 +266,10 @@ const styles = StyleSheet.create({
   logoWrap: { alignItems: "center", marginTop: 8, marginBottom: 6 },
   logo: { width: 330, height: 152, maxWidth: "100%" },
   tagline: { color: "#cbbfdc", fontSize: 13, textAlign: "center", marginTop: 2, paddingHorizontal: 12 },
+  start: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 14, borderRadius: 16, borderWidth: 2, borderColor: colors.gold, backgroundColor: "rgba(60,40,10,0.92)" },
+  startImg: { width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderColor: colors.gold },
+  startGo: { backgroundColor: colors.gold, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 12 },
+  startGoText: { color: "#1a1206", fontWeight: "800", fontSize: 15 },
   crypt: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#6b5326", padding: 16, marginTop: 14 },
   shade: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: "rgba(10,6,16,0.55)" },
   cryptRow: { flexDirection: "row", alignItems: "center", gap: 12 },

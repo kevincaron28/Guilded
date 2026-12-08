@@ -7,6 +7,7 @@ const C = {
   chooseHeroSub: { en: "Each class levels on its own, with its own gear and talents. Gold is shared.", fr: "Chaque classe monte de niveau seule, avec son équipement et ses talents. L'or est partagé." },
   level: { en: "Level {n}", fr: "Niveau {n}" },
   levelShort: { en: "Lv {n}", fr: "Niv {n}" },
+  startHereTag: { en: "Start here", fr: "Commence ici" },
   notStarted: { en: "Not started", fr: "Pas commencé" },
   switchCharacter: { en: "Your characters", fr: "Tes personnages" },
   myCharacters: { en: "Your characters", fr: "Tes personnages" },

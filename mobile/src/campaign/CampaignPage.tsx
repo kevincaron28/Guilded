@@ -38,7 +38,9 @@ import { useCues } from "../play/sound";
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
 
-export function CampaignPage({ lang, onExit, quickStart }: { lang: Lang; onExit: () => void; /** A new player's "Start here": a warrior on the first stage's briefing. */ quickStart?: boolean }) {
+export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () => void;
+  /** From the hub's Play button: "first" = a new player's warrior on the first stage's briefing; "continue" = the last hero's next stage briefing. */
+  start?: "first" | "continue" | "hall" | "heroes" }) {
   const [save, setSave] = useState<CampaignSave | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [, bump] = useState(0);
@@ -54,13 +56,19 @@ export function CampaignPage({ lang, onExit, quickStart }: { lang: Lang; onExit:
   useEffect(() => { let live = true; void readAccount().then((a) => { if (live) setAccount(a); }); return () => { live = false; }; }, []);
   useEffect(() => { ensureCampaignVisuals(); let live = true; void readCampaign().then((s) => {
     if (!live) return;
-    if (quickStart && Object.keys(s.heroes).length === 0) {
+    if (start === "first" && Object.keys(s.heroes).length === 0) {
       const first = ZONES[0]!;
       s.hero = "warrior"; heroSave(s, "warrior"); void writeCampaign(s);
       setSave(s); setZoneId(first.id); setPage("zone"); setStageCard(first.stages[0]!.id);
       return;
     }
-    setSave(s); if (s.heroes[s.hero] && Object.keys(s.heroes).length < 2) setPage("map");
+    const last = s.heroes[s.hero];
+    const next = start === "continue" && last ? nextStage(last) : null;
+    const z = next ? stageById(next.id)?.zone : undefined;
+    if (next && z) { setSave(s); setZoneId(z.id); setPage("zone"); setStageCard(next.id); return; }
+    setSave(s);
+    if (start === "hall" && last) setPage("hall");
+    else if (start !== "heroes" && last && (start === "continue" || Object.keys(s.heroes).length < 2)) setPage("map");
   }); return () => { live = false; }; }, []);
   useEffect(() => { let live = true; void loadGame().then((screen) => { if (live) setGameScreen({ screen }); }).catch(() => {}); return () => { live = false; }; }, []);
 

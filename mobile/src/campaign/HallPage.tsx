@@ -13,6 +13,7 @@ import {
 } from "./account";
 import { styles as cs } from "./CampaignPage";
 import { hw } from "./hallWords";
+import { EmberCacheOffer } from "../ads/RewardOffers";
 
 type Tab = "hall" | "heat" | "unlocks";
 
@@ -49,6 +50,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
       </View>
       <Text style={st.embers}>🔥 {account.embers.toLocaleString()}</Text>
     </View>
+    <EmberCacheOffer lang={lang} renownLevel={r.level} onGranted={(embers) => { account.embers += embers; changed(); }} />
     <View style={cs.modeRow}>
       {(["hall", "heat", "unlocks"] as const).map((t) => <Pressable key={t} onPress={() => setTab(t)} style={[cs.modeBtn, tab === t && cs.modeOn]} accessibilityRole="button">
         <Text style={[cs.modeText, tab === t && { color: colors.ink }]}>{hw(lang, `tab_${t}`)}{t === "heat" && heat ? ` ${heat}` : ""}</Text>

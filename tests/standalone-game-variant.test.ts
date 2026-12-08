@@ -61,25 +61,28 @@ describe("standalone game variant", () => {
     expect(execFileSync("node", ["scripts/sync-daily-run-engine.mjs", "--check"], { encoding: "utf8" })).toMatch(/up to date/);
   });
 
-  it("ships its own art and versions, with no ads SDK and no push permission", () => {
+  it("ships its own art and versions, its own AdMob app (rewarded ads, 8 December 2026) and no push permission", () => {
     process.env["APP_VARIANT"] = "game";
     const config = appConfig({ config: expo }) as Config & { icon: string; version: string; plugins: unknown[] };
     const plugins = config.plugins.map((p) => (Array.isArray(p) ? p[0] : p));
-    expect(plugins).not.toContain("react-native-google-mobile-ads");
+    // the game's own AdMob app, never Guilded's
+    const ads = config.plugins.find((p) => Array.isArray(p) && p[0] === "react-native-google-mobile-ads") as [string, { androidAppId: string }];
+    expect(ads[1].androidAppId).toBe("ca-app-pub-6948243189424271~7090557809");
+    expect(plugins).not.toContain("react-native-android-widget");
     expect(config.icon).toBe("./assets/game/icon.png");
     expect(config.android["versionCode"]).toBe(1);
     expect(config.android["permissions"]).toEqual([]);
     expect(config.android["blockedPermissions"]).toContain("android.permission.POST_NOTIFICATIONS");
-    expect(config.extra["ads"]).toEqual({ android: false });
+    expect(config.extra["ads"]).toEqual({ android: true });
     for (const file of ["icon.png", "adaptive-icon.png", "adaptive-background.png", "adaptive-monochrome.png", "splash.png", "logo-en.png", "logo-fr.png"]) {
       expect(existsSync(`mobile/assets/game/${file}`)).toBe(true);
     }
   });
 
-  it("unlinks the ads library only in the game build", () => {
+  it("unlinks the ads library in the game build only while it has no AdMob app", () => {
     const rn = require("../mobile/react-native.config.js") as unknown;
     expect(rn).toEqual({ dependencies: {} });
-    expect(readFileSync("mobile/react-native.config.js", "utf8")).toMatch(/APP_VARIANT === 'game'[\s\S]*react-native-google-mobile-ads[\s\S]*android: null/);
+    expect(readFileSync("mobile/react-native.config.js", "utf8")).toMatch(/APP_VARIANT === 'game'[\s\S]*GAME_ADMOB_APP_ID \? \{\} : \{ 'react-native-google-mobile-ads': \{ platforms: \{ android: null/);
   });
 
   it("builds from its own EAS profile and workflow, never on Guilded's project", () => {

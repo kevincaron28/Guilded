@@ -364,7 +364,7 @@ end
 local function altInvolved(snapshot, row)
   local tools = ns.rosterTools
   if not tools or not tools.isAltRank then return false end
-  return tools.isAltRank(row.rankName)
+  return tools.isAltRank(row.rankName) or (tools.isMuteRank ~= nil and tools.isMuteRank(row.rankName)) -- (8 Dec 2026) Mute: never promoted either
 end
 
 -- Manual mode: this client refuses addon rank changes (remembered per client build), or an alt rank sits directly
@@ -396,7 +396,37 @@ local function levelOf(row)
   end
 end
 
--- Who is ready now: { { key, name, display, days, level, rank, fromBot, exhausted } }, longest at the rank first.
+-- The rest of the ladder (8 Dec 2026): the bot's `steps` (Member -> Veteran, Veteran -> Raider, ...), keyed by the lowercase starting
+-- rank. A step counts only when the guild has a rank named `toRank` above the starting rank, below the officer ranks, and not an
+-- Alt or Mute rank: then its `ready` members are offered with that rank as the target (on Forever: /gpromote once per rank).
+local function rankIndexOf(snapshot, name)
+  local want = type(name) == "string" and name:lower() or nil
+  if not want then return nil end
+  for i = 0, (snapshot.ranks or 1) - 1 do
+    local n = snapshot.rankNames and snapshot.rankNames[i + 1]
+    if type(n) == "string" and n:lower() == want then return i end
+  end
+end
+local function stepMap(snapshot)
+  local f, tools, out = feed(), ns.rosterTools, {}
+  if not f or type(f.steps) ~= "table" or not tools then return out end
+  local officer = officerMax()
+  local base = tostring(module.rule().fromRank or ""):lower()
+  for _, s in ipairs(f.steps) do
+    if type(s) == "table" and type(s.fromRank) == "string" and type(s.toRank) == "string" and s.fromRank:lower() ~= base and not out[s.fromRank:lower()] then
+      local from, target = rankIndexOf(snapshot, s.fromRank), rankIndexOf(snapshot, s.toRank)
+      local skip = tools.isSkippedRank or tools.isAltRank
+      if from and target and target < from and target > officer and not officerNamed(s.toRank) and not skip(s.toRank) and not skip(s.fromRank) then
+        local minLevel = tonumber(s.minLevel) or 0
+        out[s.fromRank:lower()] = { fromRank = s.fromRank, toRank = s.toRank, target = target, minLevel = minLevel, ready = keySet(s.ready), waiting = type(s.waiting) == "table" and s.waiting or {} }
+      end
+    end
+  end
+  return out
+end
+module.stepMap = stepMap
+
+-- Who is ready now: { { key, name, display, days, level, rank, fromBot, exhausted, toRank } }, longest at the rank first.
 -- With the bot's list, ONLY its `ready` members at the rule's starting rank. Without it, the local rule.
 function module.ready()
   local tools = ns.rosterTools
@@ -410,36 +440,41 @@ function module.ready()
   local out, at = {}, nowSeconds()
   local stats = { rows = 0, atRank = 0, wrongRank = 0, self = 0, alt = 0, notListed = 0, tooLow = 0, listed = 0, fromRank = rule.fromRank, bot = f ~= nil, botNames = 0, botMissing = 0, noTarget = 0 }
   local altSkip = altKeys(snapshot)
+  local steps = f and stepMap(snapshot) or {}
   module.lastStats = stats
   if f then for _ in pairs(fromBot) do stats.botNames = stats.botNames + 1 end
     for k in pairs(fromBot) do if not snapshot.rows[k] then stats.botMissing = stats.botMissing + 1 end end end
   for key, row in pairs(snapshot.rows) do
     stats.rows = stats.rows + 1
-    if row.rankName:lower() ~= rule.fromRank:lower() then stats.wrongRank = stats.wrongRank + 1
+    local base = row.rankName:lower() == rule.fromRank:lower()
+    local step = not base and steps[row.rankName:lower()] or nil
+    if not base and not step then stats.wrongRank = stats.wrongRank + 1
     elseif row.key == snapshot.actor.key then stats.self = stats.self + 1
     elseif altInvolved(snapshot, row) or altSkip[key] then stats.alt = stats.alt + 1
-    elseif tools.promoteTarget and tools.promoteTarget(snapshot, row) <= snapshot.actor.rank then stats.noTarget = stats.noTarget + 1
+    elseif step and (step.target >= row.rank or step.target <= snapshot.actor.rank) then stats.noTarget = stats.noTarget + 1
+    elseif not step and tools.promoteTarget and tools.promoteTarget(snapshot, row) <= snapshot.actor.rank then stats.noTarget = stats.noTarget + 1
     else
       stats.atRank = stats.atRank + 1
       local seen = d.rankSince and d.rankSince[key]
       local days = seen and seen.rank == row.rankName and math.floor((at - seen.since) / DAY) or 0
       local level = levelOf(row)
-      local listed = fromBot[key] == true
+      local listed = (step and step.ready[key] == true) or (not step and fromBot[key] == true)
+      local minLevel = step and step.minLevel or rule.minLevel
       local take
-      if f then take = listed and (rule.minLevel == 0 or not level or level >= rule.minLevel)
+      if f then take = listed and (minLevel == 0 or not level or level >= minLevel)
       else take = days >= rule.minDays end
       if not take then
         if f and not listed then stats.notListed = stats.notListed + 1 else stats.tooLow = stats.tooLow + 1 end
       else
         stats.listed = stats.listed + 1
-        local target = tools.promoteTarget and tools.promoteTarget(snapshot, row) or row.rank - 1
+        local target = step and step.target or (tools.promoteTarget and tools.promoteTarget(snapshot, row)) or row.rank - 1
         local m = marks()[key]
         if m and (m.from ~= row.rank or at - (m.at or 0) > COPY_DAYS * DAY) then marks()[key] = nil; m = nil end
         if m and m.done then stats.doneHidden = (stats.doneHidden or 0) + 1
         else
           out[#out + 1] = { key = key, name = row.name, display = row.display, days = days, level = level, rank = row.rankName, fromBot = listed, exhausted = (tried[key] or 0) >= module.MAX_TRIES,
             altInWay = tools.altInWay and not tools.canSetRank() and tools.altInWay(snapshot, row) or false,
-            rankIndex = row.rank, target = target, steps = math.max(1, row.rank - target), copied = m ~= nil }
+            rankIndex = row.rank, target = target, steps = math.max(1, row.rank - target), copied = m ~= nil, toRank = step and step.toRank or nil }
         end
       end
     end
@@ -465,6 +500,9 @@ local function reasonText(code)
   local parts = {}
   for part in tostring(code or ""):gmatch("[^,]+") do
     if part == "link" then parts[#parts + 1] = L("needs link")
+    elseif part == "core" then parts[#parts + 1] = L("not in a raid core")
+    elseif part:match("^level:%d+:%d+$") then local have, need = part:match("^level:(%d+):(%d+)$"); parts[#parts + 1] = string.format(L("level %d / %d"), tonumber(have), tonumber(need))
+    elseif part:match("^raids:%d+:%d+$") then local have, need = part:match("^raids:(%d+):(%d+)$"); parts[#parts + 1] = string.format(L("raids %d / %d"), tonumber(have), tonumber(need))
     else
       local have, need = part:match("^voice:(%d+):(%d+)$")
       if have then
@@ -476,6 +514,8 @@ local function reasonText(code)
   return table.concat(parts, ", ")
 end
 local function waitingText(row)
+  -- A later ladder step names the rank it leads to: "Bob -> Raider - waiting (not in a raid core)".
+  if row.toRank then row = { display = row.display .. " -> " .. row.toRank, daysLeft = row.daysLeft, reason = row.reason } end
   local why = reasonText(row.reason)
   if why == "" then
     if (row.daysLeft or 0) <= 0 then return string.format(L("%s - waiting for the Discord rule"), row.display) end
@@ -498,6 +538,15 @@ function module.waiting()
       local row = snapshot.rows[bare(entry.name) or entry.name]
       if row and row.rankName:lower() == rule.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
         out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil }
+      end
+    end
+  end
+  -- The later ladder steps' "not yet" members (8 Dec 2026), each naming the rank it leads to.
+  for _, step in pairs(stepMap(snapshot)) do
+    for _, entry in ipairs(step.waiting) do
+      local row = type(entry) == "table" and type(entry.name) == "string" and snapshot.rows[bare(entry.name) or entry.name]
+      if row and row.rankName:lower() == step.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
+        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, toRank = step.toRank }
       end
     end
   end
@@ -663,7 +712,7 @@ function module.text()
   if requirementLine(module.rule()) ~= "" then lines[#lines + 1] = requirementLine(module.rule()) end
   if #ready == 0 then lines[#lines + 1] = L("Nobody is ready to promote yet.") end
   for _, row in ipairs(ready) do
-    lines[#lines + 1] = string.format("%s%s - %d %s", row.display, row.level and (" " .. row.level) or "", row.days, L("days"))
+    lines[#lines + 1] = string.format("%s%s%s - %d %s", row.display, row.toRank and (" -> " .. row.toRank) or "", row.level and (" " .. row.level) or "", row.days, L("days"))
   end
   for _, row in ipairs(module.waiting()) do
     lines[#lines + 1] = waitingText(row)
@@ -893,7 +942,7 @@ function module.refresh()
     local row = readyRow(i); used = i
     place(row, y, 4); y = y - LINE
     row.button:SetText(manual and L("Copy command") or L("Promote"))
-    row.label:SetText(string.format("%s%s - %d %s%s%s%s%s", item.display, item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
+    row.label:SetText(string.format("%s%s%s - %d %s%s%s%s%s", item.display, item.toRank and (" -> " .. item.toRank) or "", item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
       (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
       item.copied and (" - " .. L("copied, waiting")) or "",
       item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))

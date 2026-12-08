@@ -20,6 +20,9 @@ export interface PromotionFeed {
   /** Optional (old addons ignore it; 2 Dec 2026): new members who landed in the Alt rank, to move up to `fromRank` (roster names).
    *  `days` = days in the guild when known; `ready` = they meet the rest of the rule and are ready for the next rank after the move. */
   newMembers?: { name: string; days?: number; ready?: boolean }[];
+  /** Optional (old addons ignore it; 8 Dec 2026): the rest of the ladder. For each step, members at `fromRank` the bot says are
+   *  ready for `toRank` (roster names), and who is not yet (reason codes as above, plus "level:<have>:<need>", "raids:<have>:<need>" and "core"). */
+  steps?: { fromRank: string; toRank: string; minDays: number; minLevel: number; minRaids: number; requireCore?: boolean; ready: string[]; waiting: { name: string; daysLeft: number; reason?: string }[] }[];
 }
 export type PromotionFeedDb = Parameters<typeof loadPromotionPlan>[0] & Pick<PrismaClient, "guild">;
 
@@ -34,5 +37,8 @@ export async function promotionForAddon(db: PromotionFeedDb, discordGuild: Pick<
   const alts = plan.alts.flatMap((a) => a.addon ? [{ name: a.addon, main: a.main }] : []).slice(0, 200);
   const swaps = plan.swaps.flatMap((w) => w.newAddon && w.oldAddon ? [{ to: w.newAddon, from: w.oldAddon }] : []).slice(0, 50);
   const newMembers = plan.newMembers.flatMap((n) => n.addon ? [{ name: n.addon, ...(n.days !== null ? { days: n.days } : {}), ...(n.readyAfterMove ? { ready: true } : {}) }] : []).slice(0, 100);
-  return { updatedAt: now.toISOString(), fromRank: rule.fromRank, minDays: rule.minDays, minLevel: rule.minLevel ?? 0, minVoiceMinutes: rule.minVoiceMinutes, requireLink: rule.requireLink, ready, waiting, ...(alts.length ? { alts } : {}), ...(swaps.length ? { swaps } : {}), ...(newMembers.length ? { newMembers } : {}) };
+  const steps: NonNullable<PromotionFeed["steps"]> = (plan.steps ?? []).map((s) => ({ fromRank: s.step.fromRank, toRank: s.step.toRank, minDays: s.step.minDays, minLevel: s.step.minLevel ?? 0, minRaids: s.step.minRaids, ...(s.step.requireCore ? { requireCore: true } : {}),
+    ready: [...new Set(s.ready.map((r) => r.addon).filter((name): name is string => Boolean(name)))].slice(0, 100),
+    waiting: s.waiting.flatMap((r) => r.addon ? [{ name: r.addon, daysLeft: r.daysLeft, ...(r.reason ? { reason: r.reason } : {}) }] : []).slice(0, 60) }));
+  return { updatedAt: now.toISOString(), fromRank: rule.fromRank, minDays: rule.minDays, minLevel: rule.minLevel ?? 0, minVoiceMinutes: rule.minVoiceMinutes, requireLink: rule.requireLink, ready, waiting, ...(alts.length ? { alts } : {}), ...(swaps.length ? { swaps } : {}), ...(newMembers.length ? { newMembers } : {}), ...(steps.length ? { steps } : {}) };
 }

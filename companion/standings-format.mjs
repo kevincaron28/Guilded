@@ -225,6 +225,14 @@ export function promotionToLua(promotion) {
   const swaps = Array.isArray(promotion.swaps) ? promotion.swaps.filter(row => row && okName(row.to) && okName(row.from) && row.to !== row.from).slice(0, 50) : [];
   // (2 Dec 2026) New members who landed in the Alt rank: the officer moves them up to fromRank. Older addons ignore the table.
   const newMembers = Array.isArray(promotion.newMembers) ? promotion.newMembers.filter(row => row && okName(row.name)).slice(0, 100) : [];
+  // (8 Dec 2026) The rest of the ladder: per step, who is ready for toRank and who waits. Older addons ignore the table.
+  const okReason = (reason) => typeof reason === "string" && /^[a-z0-9:,]{1,60}$/.test(reason);
+  const okInt = (value, max) => Number.isInteger(value) && value >= 0 && value <= max ? value : 0;
+  const steps = Array.isArray(promotion.steps) ? promotion.steps.filter(step => step && okName(step.fromRank, 40) && okName(step.toRank, 40)).slice(0, 6).map(step => ({
+    fromRank: step.fromRank, toRank: step.toRank, minDays: okInt(step.minDays, 3650), minLevel: okInt(step.minLevel, 100), minRaids: okInt(step.minRaids, 50), requireCore: step.requireCore === true,
+    ready: Array.isArray(step.ready) ? step.ready.filter(name => okName(name)).slice(0, 100) : [],
+    waiting: Array.isArray(step.waiting) ? step.waiting.filter(row => row && okName(row.name) && Number.isInteger(row.daysLeft) && row.daysLeft >= 0 && row.daysLeft <= 3650).slice(0, 60) : []
+  })) : [];
   const iso = typeof promotion.updatedAt === "string" && !Number.isNaN(Date.parse(promotion.updatedAt)) ? luaString(promotion.updatedAt) : "nil";
   const days = Number.isInteger(promotion.minDays) && promotion.minDays >= 0 && promotion.minDays <= 3650 ? promotion.minDays : "nil";
   const level = Number.isInteger(promotion.minLevel) && promotion.minLevel >= 0 && promotion.minLevel <= 100 ? promotion.minLevel : 0;
@@ -248,6 +256,16 @@ export function promotionToLua(promotion) {
     "  },",
     "  newMembers = {",
     ...newMembers.map(row => `    { name = ${luaString(row.name)}${Number.isInteger(row.days) && row.days >= 0 && row.days <= 3650 ? `, days = ${row.days}` : ""}${row.ready === true ? ", ready = true" : ""} },`),
+    "  },",
+    "  steps = {",
+    ...steps.flatMap(step => [
+      `    { fromRank = ${luaString(step.fromRank)}, toRank = ${luaString(step.toRank)}, minDays = ${step.minDays}, minLevel = ${step.minLevel}, minRaids = ${step.minRaids},${step.requireCore ? " requireCore = true," : ""}`,
+      `      ready = { ${step.ready.map(name => `${luaString(name)},`).join(" ")} },`,
+      "      waiting = {",
+      ...step.waiting.map(row => `        { name = ${luaString(row.name)}, daysLeft = ${row.daysLeft}${okReason(row.reason) ? `, reason = ${luaString(row.reason)}` : ""} },`),
+      "      },",
+      "    },"
+    ]),
     "  }",
     "}"
   ];

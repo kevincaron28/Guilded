@@ -33,6 +33,7 @@ import { hw } from "./hallWords";
 import { c } from "./words";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
+import { useCues } from "../play/sound";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
 export interface Finished { stageId: string; heroic: boolean; result: StageResult; reward: Reward; gaveUp: boolean; levelBefore: number; account?: AccountGain }
@@ -334,6 +335,24 @@ function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { la
 
 // ---- the result ----
 
+/** A number that counts up from 0 once its row appears (eased, about 0.8 s). */
+function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number; prefix?: string; style: object }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const wait = setTimeout(() => {
+      const start = Date.now();
+      timer = setInterval(() => {
+        const k = Math.min(1, (Date.now() - start) / 800);
+        setShown(Math.round(to * (1 - Math.pow(1 - k, 3))));
+        if (k >= 1 && timer) clearInterval(timer);
+      }, 33);
+    }, delay);
+    return () => { clearTimeout(wait); if (timer) clearInterval(timer); };
+  }, [to, delay]);
+  return <Text style={style}>{prefix}{shown.toLocaleString()}</Text>;
+}
+
 export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
@@ -353,6 +372,15 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
   }, [finished, h, doneOnly]);
   const title = result.won ? c(lang, "victory") : gaveUp ? c(lang, "gaveUp") : c(lang, "defeat");
   const tone = result.won ? "#ffd36a" : "#e0624f";
+  // each reward lands with its own sound, in step with its animation below: the stars climb, the gold clinks, loot drops
+  const cue = useCues(["shard0", "shard1", "shard2", "coins", "levelup", "latch", "chest"]);
+  useEffect(() => {
+    if (result.won) for (let n = 1; n <= result.stars; n++) cue(`shard${n - 1}`, 250 + n * 260);
+    cue("coins", 950);
+    if (r.levels > 0) cue("levelup", 1300);
+    if ((finished.account?.levelAfter ?? 0) > (finished.account?.levelBefore ?? 0)) cue("chest", 1500);
+    if (result.won) r.items.forEach((_, i) => cue("latch", 1700 + i * 350));
+  }, [cue, result, r, finished]);
   return <Animated.View entering={FadeIn.duration(350)} style={[StyleSheet.absoluteFill, styles.resultWrap]}>
     <ScrollView contentContainerStyle={styles.resultPage}>
       <Animated.Text entering={ZoomIn.springify().damping(9)} style={[styles.resultTitle, { color: tone }]}>{title}</Animated.Text>
@@ -362,7 +390,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
       </View> : null}
       {r.firstClear ? <Animated.Text entering={FadeInUp.delay(1100)} style={styles.firstClear}>{c(lang, "firstClear")}</Animated.Text> : null}
       <Animated.View entering={FadeInUp.delay(900)} style={styles.rewardBox}>
-        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><Text style={styles.rewardXp}>+{r.xp.toLocaleString()}</Text></View>
+        <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "xp")}</Text><CountUp style={styles.rewardXp} to={r.xp} delay={900} prefix="+" /></View>
         <View style={styles.rewardRow}><Text style={styles.rewardLabel}>{c(lang, "gold")}</Text><Money copper={r.gold} /></View>
         {r.levels > 0 ? <Animated.View entering={ZoomIn.delay(1300).springify().damping(8)} style={styles.levelBadge}>
           <Text style={styles.levelBadgeText}>{c(lang, "levelUp", { n: h.level })}</Text>

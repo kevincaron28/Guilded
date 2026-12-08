@@ -13,12 +13,12 @@ export function ensureCampaignVisuals(): void {
   Object.assign(ARENA_THEMES, {
     vale: { dark: 0.18, decals: ["grass", "flowers", "grass", "stones", "grass"], night: [0.05, 0.08, 0.03] },
     fields: { dark: 0.22, decals: ["wheat", "grass", "stones", "wheat", "hay"], night: [0.08, 0.06, 0.02] },
-    gloam: { dark: 0.72, decals: ["leaves", "mushrooms", "roots", "bones", "leaves"], night: [0.03, 0.02, 0.07] },
+    gloam: { dark: 0.58, decals: ["leaves", "mushrooms", "roots", "bones", "leaves"], night: [0.03, 0.02, 0.07] },
     fen: { dark: 0.5, decals: ["puddle", "reeds", "moss", "lilies", "moss"], night: [0.02, 0.06, 0.05] },
     dunes: { dark: 0.12, decals: ["ripples", "bones", "stones", "ripples", "cactus"], night: [0.1, 0.06, 0.02] },
     frost: { dark: 0.28, decals: ["snow", "ice", "stones", "snow", "snow"], night: [0.02, 0.05, 0.1] },
-    cinder: { dark: 0.62, decals: ["embers", "crack", "ash", "embers", "rubble"], night: [0.1, 0.02, 0.01] },
-    blight: { dark: 0.6, decals: ["blight", "bones", "skull", "crack", "blight"], night: [0.05, 0.07, 0.02] }
+    cinder: { dark: 0.52, decals: ["embers", "crack", "ash", "embers", "rubble"], night: [0.1, 0.02, 0.01] },
+    blight: { dark: 0.5, decals: ["blight", "bones", "skull", "crack", "blight"], night: [0.05, 0.07, 0.02] }
   });
   const y = (arrive: [string, string], half: [string, string], enrage: [string, string], fall: [string, string]) => ({
     arrive: { en: arrive[0], fr: arrive[1] }, half: { en: half[0], fr: half[1] }, enrage: { en: enrage[0], fr: enrage[1] }, fall: { en: fall[0], fr: fall[1] }

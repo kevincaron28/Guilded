@@ -13,6 +13,7 @@ import { ICONS } from "./art";
 import { clock, w } from "./words";
 import { TITLE_FONT } from "./font";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
+import { useCues } from "./sound";
 
 
 export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number }
@@ -34,6 +35,13 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
     }, 33);
     return () => clearInterval(timer);
   }, [score]);
+  // the score clinks when it lands, a new best gets a fanfare, each stat tile flips in with a card sound
+  const cue = useCues(["coins", "chest", "deal"]);
+  useEffect(() => {
+    cue("coins", 1400);
+    if (mode === "practice" && score > result.practiceBest) cue("chest", 1500);
+    for (let i = 0; i < 4; i++) cue("deal", 400 + i * 90);
+  }, [cue, mode, score, result.practiceBest]);
   const best = bestWeapon(run);
   const bestDef = best ? WEAPONS.find((x) => x.id === best) : null;
   const killer = run.alive ? null : run.killedBy === run.boss ? BOSSES.find((b) => b.id === run.boss)?.name[lang] : MONSTERS.find((m) => m.id === run.killedBy)?.name[lang];

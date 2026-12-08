@@ -4,6 +4,8 @@
 import { Platform } from "react-native";
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
 import * as Haptics from "expo-haptics";
+import { useCallback, useEffect, useRef } from "react";
+import { readSoundOn } from "./save";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const FILES: Record<string, number> = {
@@ -16,7 +18,7 @@ const FILES: Record<string, number> = {
   // Kenney "RPG Audio" (CC0): foley layered over the generated cues
   slice: require("../../assets/play/sfx/k-slice.mp3"), slice2: require("../../assets/play/sfx/k-slice2.mp3"), chop: require("../../assets/play/sfx/k-chop.mp3"),
   draw: require("../../assets/play/sfx/k-draw.mp3"), coins: require("../../assets/play/sfx/k-coins.mp3"), latch: require("../../assets/play/sfx/k-latch.mp3"),
-  click: require("../../assets/play/sfx/k-click.mp3"), leather: require("../../assets/play/sfx/k-leather.mp3"),
+  click: require("../../assets/play/sfx/k-click.mp3"), leather: require("../../assets/play/sfx/k-leather.mp3"), flip: require("../../assets/play/sfx/k-flip.mp3"),
   // "Can't Stop Winning" by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0: the first 24 s as the victory fanfare
   fanfare: require("../../assets/play/music/victory.mp3")
 };
@@ -27,12 +29,12 @@ export const TRACKS = {
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /** Cue names the game uses that map to another file or to a haptic only. */
-const ALIAS: Record<string, string> = { elite: "chest", bossdown: "victory", heal: "pick" };
+const ALIAS: Record<string, string> = { elite: "chest", bossdown: "victory", heal: "pick", deal: "flip" };
 /** Extra files played with a cue: the foley on top of the generated tone. A hit alternates between two slices. */
 const LAYER: Record<string, string[]> = { kill: ["chop"], whoosh: ["draw"], chest: ["latch", "coins"], tap: ["click"], pick: ["leather"], victory: ["fanfare"] };
 const VOLUME: Record<string, number> = { hit: 0.2, slice: 0.45, slice2: 0.45, kill: 0.35, chop: 0.55, shard0: 0.3, shard1: 0.3, shard2: 0.3, tap: 0.4, click: 0.5,
-  whoosh: 0.3, draw: 0.6, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7 };
-const POOL: Record<string, number> = { hit: 3, slice: 2, slice2: 2, kill: 3, chop: 2, shard0: 2, shard1: 2, shard2: 2 };
+  whoosh: 0.3, draw: 0.6, flip: 0.7, coins: 0.6, latch: 0.6, leather: 0.6, hurt: 0.8, fanfare: 0.7 };
+const POOL: Record<string, number> = { flip: 3, hit: 3, slice: 2, slice2: 2, kill: 3, chop: 2, shard0: 2, shard1: 2, shard2: 2 };
 const MUSIC_VOLUME = 0.4;
 
 /** One music player for the whole app: the menu theme, the dungeon loop and the boss fight hand over to each other. */
@@ -95,21 +97,26 @@ export class Sound {
     if (this.on && this.ready && music.current) music.play("boss");
   }
 
-  play(cue: string): void {
+  /** Play a cue; `rate` above or below 1 raises or lowers its pitch (hits vary a little, a run of shard pickups climbs). */
+  play(cue: string, rate = 1): void {
     this.haptic(cue);
     if (!this.on || !this.ready) return;
     if (cue === "boss") { this.bossFight(); return; }
     const name = ALIAS[cue] ?? cue;
-    this.fire(name);
-    if (name === "hit") this.fire(this.slices++ % 2 ? "slice2" : "slice");
-    for (const extra of LAYER[name] ?? []) this.fire(extra);
+    this.fire(name, rate);
+    if (name === "hit") this.fire(this.slices++ % 2 ? "slice2" : "slice", rate);
+    for (const extra of LAYER[name] ?? []) this.fire(extra, name === "kill" ? rate : 1);
   }
 
-  private fire(name: string): void {
+  private fire(name: string, rate = 1): void {
     const pool = this.pools.get(name);
     if (!pool) return;
     const player = pool.players[pool.next]!;
     pool.next = (pool.next + 1) % pool.players.length;
+    try {
+      // the pitch follows the speed (no pitch correction): a 5% faster pickup is a step higher, as the genre does it
+      if (rate !== 1 || player.playbackRate !== 1) { player.shouldCorrectPitch = false; player.setPlaybackRate(Math.max(0.5, Math.min(2, rate))); }
+    } catch { /* a player that cannot change speed plays at its own */ }
     try { void player.seekTo(0); player.play(); } catch { /* a busy audio device skips one */ }
   }
 
@@ -128,4 +135,38 @@ export class Sound {
     music.play(this.on ? music.idle : null);
     this.pools.clear(); this.ready = false;
   }
+}
+
+/**
+ * A few cues for a screen outside the fight (the result screens): their own small players, made when the screen opens (if
+ * sound is on) and freed when it closes, so a reward can land with a sound after the fight's players are gone.
+ * Returns play(cue, delayMs?): later calls are cancelled when the screen closes.
+ */
+export function useCues(names: string[]): (cue: string, delayMs?: number) => void {
+  const players = useRef(new Map<string, AudioPlayer>());
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const key = names.join(",");
+  useEffect(() => {
+    let live = true;
+    const made = players.current;
+    void readSoundOn().then((on) => {
+      if (!live || !on) return;
+      for (const n of key.split(",")) {
+        const file = FILES[ALIAS[n] ?? n];
+        if (!file) continue;
+        try { const p = createAudioPlayer(file); p.volume = VOLUME[ALIAS[n] ?? n] ?? 0.8; made.set(n, p); } catch { /* no sound */ }
+      }
+    });
+    const pending = timers.current;
+    return () => {
+      live = false;
+      for (const t of pending) clearTimeout(t);
+      for (const p of made.values()) { try { p.remove(); } catch { /* gone */ } }
+      made.clear();
+    };
+  }, [key]);
+  return useCallback((cue: string, delayMs = 0) => {
+    const fire = () => { const p = players.current.get(cue); if (!p) return; try { void p.seekTo(0); p.play(); } catch { /* skip */ } };
+    if (delayMs > 0) timers.current.push(setTimeout(fire, delayMs)); else fire();
+  }, []);
 }

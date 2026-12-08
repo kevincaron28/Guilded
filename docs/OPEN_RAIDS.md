@@ -69,6 +69,16 @@ community points balance review, 7 Dec 2026; the owner can change them).
   `open`/`leader`/`leading`/`loot` on each raid of `GET /api/v1/me/raid-signups`. All additive: older addons, companions and apps
   ignore the new fields.
 
+## Answers in the game calendar (8 December 2026)
+
+- WoW marks whoever creates an in-game event Confirmed by itself. The addon no longer sends that automatic answer to Discord
+  (`readInvites` in `Calendar.lua` skips a CONFIRMED creator), and Discord stays the sign-up list either way.
+- After an officer's calendar sync by click, the addon sets that player's own game answer to their Guilded answer
+  (`RaidSignup.lua` `alignCalendar`, once per event per session): signed up or waitlisted → Available/Sign up, tentative →
+  Tentative, "can't come" → Decline. The bot sends who said "can't come" as `out = { names }` on each of the nearest raids
+  (`cancelledNames`, `raidOutToLua`; a new field older addons ignore). Other players' game answers cannot be set by an addon.
+- Discord: pressing ✖ Can't come again on a "can't come" answer removes the answer (as the phone's Remove my reply).
+
 ## Research notes
 
 Raid-Helper and similar bots put the loot rules in the event description and let servers add a "Raid Leader" sign-up role; pug

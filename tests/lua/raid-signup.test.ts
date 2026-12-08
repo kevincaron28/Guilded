@@ -49,7 +49,7 @@ function withSignup(extra = ""): LuaSession {
       discordRaids = function()
         local out = {}
         for _, raid in ipairs(GuildedRaids) do
-          out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), core = raid.core, signups = raid.signups }
+          out[#out + 1] = { id = raid.id, title = raid.title, at = NS.util.isoEpoch(raid.at), core = raid.core, signups = raid.signups, out = raid.out }
         end
         return out
       end,
@@ -140,6 +140,37 @@ describe("RaidSignup.lua answering", () => {
     s.run(`NS.raidSignup.answer(NS.raidSignup.events()[1], "TENTATIVE", "DPS")`);
     expect(s.run(`return REPLIES[1]`)).toBe("501:TENTATIVE");
     expect(s.run(`return CHAT[1]`)).toContain("Answered in the game calendar too");
+  });
+
+  it("after a calendar sync, sets the player's own game answer to their Discord answer, once per event", () => {
+    // Kev made the event (WoW: Confirmed) but said "can't come" on Discord: the game answer becomes Declined.
+    const s = withSignup(`GuildedRaids[1].signups[7] = nil; GuildedRaids[1].out = { "Kev-Realm" }
+      DB.calendarEvents = { events = { { ref = "501", botRaidId = "r1", title = "Molten Core", startsAt = ${NOW + 100000}, invites = {}, me = "ACCEPTED" } } }`);
+    expect(s.run(`return NS.raidSignup.events()[1].wanted`)).toBe("DECLINED");
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("1");
+    expect(s.run(`return REPLIES[1]`)).toBe("501:DECLINED");
+    expect(s.run(`return CHAT[#CHAT]`)).toBe("Your answer in the game calendar now matches Discord: Molten Core.");
+    // Tried once: a second sync does not ask again.
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
+  });
+
+  it("leaves the game answer alone when it already matches, when the player gave no answer, or when they are not invited", () => {
+    const s = withSignup(`DB.calendarEvents = { events = { { ref = "501", botRaidId = "r1", title = "Molten Core", startsAt = ${NOW + 100000}, invites = {}, me = "ACCEPTED" } } }`);
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
+    s.run(`DB.calendarEvents.events[1].me = nil`);
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
+    s.run(`GuildedRaids[1].signups[7] = nil; DB.calendarEvents.events[1].me = "NONE"`);
+    expect(s.run(`return tostring(NS.raidSignup.events()[1].wanted)`)).toBe("nil");
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
+    expect(s.run(`return #REPLIES`)).toBe("0");
+  });
+
+  it("says so when the game keeps the old answer", () => {
+    const s = withSignup(`DB.calendarEvents = { events = { { ref = "501", botRaidId = "r1", title = "Molten Core", startsAt = ${NOW + 100000}, invites = {}, me = "DECLINED" } } }
+      NS.calendar.reply = function(ref, answer, done) REPLIES[#REPLIES + 1] = ref .. ":" .. answer; done(false) end`);
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("1");
+    expect(s.run(`return REPLIES[1]`)).toBe("501:ACCEPTED");
+    expect(s.run(`return CHAT[#CHAT]`)).toContain("kept your old answer for Molten Core");
   });
 
   it("lists calendar events that are no Discord raid and answers them in the calendar only", () => {

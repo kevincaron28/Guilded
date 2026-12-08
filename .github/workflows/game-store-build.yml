@@ -73,7 +73,11 @@ jobs:
             if (c.android.package !== "top.kcaron.trashpull") fail(`package ${c.android.package}`);
             if (c.extra?.variant !== "game") fail("not the game variant");
             if (c.extra?.eas?.projectId !== process.env.EAS_GAME_PROJECT_ID) fail("wrong Expo project");
-            if ((c.plugins || []).some((p) => (Array.isArray(p) ? p[0] : p) === "react-native-google-mobile-ads")) fail("ads plugin in the game");
+            // Ads (PR 1539): only with the game's own AdMob app (mobile/game-admob.js), never Guilded's; none when it is empty.
+            const own = require("./game-admob.js").GAME_ADMOB_APP_ID;
+            const ads = (c.plugins || []).find((p) => (Array.isArray(p) ? p[0] : p) === "react-native-google-mobile-ads");
+            if (!own && ads) fail("ads plugin in the game without its own AdMob app");
+            if (own && (!Array.isArray(ads) || ads[1]?.androidAppId !== own)) fail(`ads plugin must use the game's AdMob app ${own}`);
           ' "$RUNNER_TEMP/config.json"
       - name: Build the bundle with eas build --local
         working-directory: mobile
@@ -91,7 +95,7 @@ jobs:
             fi
             exit 1
           done
-      - name: Check the bundle (package, version, signing key, no ad id)
+      - name: Check the bundle (package, version, signing key, the game's own AdMob app)
         id: check
         run: |
           set -euo pipefail
@@ -103,7 +107,13 @@ jobs:
           code=$(java -jar "$tool" dump manifest --bundle "$aab" --xpath /manifest/@android:versionCode)
           package=$(java -jar "$tool" dump manifest --bundle "$aab" --xpath /manifest/@package)
           if [ "$package" != "top.kcaron.trashpull" ]; then echo "::error::Package is $package"; exit 1; fi
-          if grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$RUNNER_TEMP/manifest.xml"; then echo "::error::The ads SDK is in the game bundle."; exit 1; fi
+          own=$(node -p 'require("./mobile/game-admob.js").GAME_ADMOB_APP_ID')
+          if [ -z "$own" ]; then
+            if grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$RUNNER_TEMP/manifest.xml"; then echo "::error::The ads SDK is in the game bundle without its own AdMob app."; exit 1; fi
+          else
+            if ! grep -q "$own" "$RUNNER_TEMP/manifest.xml"; then echo "::error::The bundle does not carry the game's AdMob app id $own."; exit 1; fi
+            if grep -q 'ca-app-pub-6948243189424271~3260674766' "$RUNNER_TEMP/manifest.xml"; then echo "::error::The bundle carries Guilded's AdMob app id."; exit 1; fi
+          fi
           cert=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
           if [ -z "$cert" ]; then echo "::error::The bundle is not signed."; exit 1; fi
           {

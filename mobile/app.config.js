@@ -3,6 +3,8 @@
 // Expo evaluates this dynamic config as CommonJS.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { existsSync } = require('node:fs');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { GAME_ADMOB_APP_ID } = require('./game-admob.js');
 // APP_VARIANT=game builds the standalone Daily Dungeon Run game from this same code (docs/plans/DAILY_DUNGEON_RUN.md
 // section 9): its own name, store id and Expo project, no Guilded links or push. Name chosen by the owner on 7 December 2026:
 // "Trash Pull" (Play title "Trash Pull: Raid Time Killer", 30 characters at most). The package id is permanent once uploaded to Play.
@@ -15,13 +17,16 @@ function gameVariant(config) {
   delete android.intentFilters;
   const ios = { ...config.ios };
   delete ios.associatedDomains;
-  // No ads in the game (no AdMob app of its own yet; react-native.config.js also unlinks the ads library), no push, and its
+  // Ads only once the game has its own AdMob app (game-admob.js; until then react-native.config.js unlinks the ads library), no push, and its
   // own icon and splash (scripts/gen-game-brand.mjs). No home-screen raid widget (it shows Guilded's raids). Its version numbers
   // start over: it is a new Play app.
+  // Ads (8 December 2026, owner): optional rewarded ads only, once the game has its own AdMob app (game-admob.js).
+  const ads = Boolean(GAME_ADMOB_APP_ID);
   const plugins = (config.plugins || [])
-    .filter((plugin) => !['react-native-google-mobile-ads', 'react-native-android-widget'].includes(Array.isArray(plugin) ? plugin[0] : plugin))
+    .filter((plugin) => !(ads ? ['react-native-android-widget'] : ['react-native-google-mobile-ads', 'react-native-android-widget']).includes(Array.isArray(plugin) ? plugin[0] : plugin))
     .map((plugin) => {
       const name = Array.isArray(plugin) ? plugin[0] : plugin;
+      if (name === 'react-native-google-mobile-ads') return [name, { ...plugin[1], androidAppId: GAME_ADMOB_APP_ID }];
       if (name === 'expo-splash-screen') return [name, { image: './assets/game/splash.png', imageWidth: 240, resizeMode: 'contain', backgroundColor: GAME.background }];
       if (name === 'expo-notifications') return [name, { ...plugin[1], enableRemoteNotifications: false }];
       return plugin;
@@ -40,7 +45,7 @@ function gameVariant(config) {
       versionCode: GAME.versionCode,
       googleServicesFile: undefined,
       permissions: [],
-      blockedPermissions: [...(android.blockedPermissions || []), 'android.permission.POST_NOTIFICATIONS', 'com.google.android.gms.permission.AD_ID'],
+      blockedPermissions: [...(android.blockedPermissions || []), 'android.permission.POST_NOTIFICATIONS', ...(ads ? [] : ['com.google.android.gms.permission.AD_ID'])],
       adaptiveIcon: {
         foregroundImage: './assets/game/adaptive-icon.png',
         backgroundImage: './assets/game/adaptive-background.png',
@@ -50,7 +55,7 @@ function gameVariant(config) {
     },
     ios: { ...ios, bundleIdentifier: GAME.package, buildNumber: String(GAME.versionCode) },
     web: { ...config.web, name: GAME.name, shortName: GAME.name, themeColor: GAME.background, backgroundColor: GAME.background, favicon: './assets/game/icon.png' },
-    extra: { ...config.extra, variant: 'game', ads: { android: false } },
+    extra: { ...config.extra, variant: 'game', ads: { android: ads } },
   };
 }
 

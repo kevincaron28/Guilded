@@ -25,6 +25,7 @@ import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
 import { snapshot } from "../online/cloud";
 import { ow } from "../online/words";
+import { RemoveAdsSection } from "../ads/RewardOffers";
 import { fetchWorld, type WorldView } from "./world";
 import { g } from "./words";
 
@@ -229,6 +230,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     <Pressable onPress={() => void Linking.openURL(TRASH_PULL_PRIVACY_URL).catch(() => {})} accessibilityRole="link" style={[common.textButton, { marginTop: 18 }]}>
       <Text style={styles.link}>{g(lang, "privacy")}</Text>
     </Pressable>
+    <RemoveAdsSection lang={lang} />
   </Screen>;
 }
 

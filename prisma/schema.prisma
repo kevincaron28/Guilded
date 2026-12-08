@@ -4999,3 +4999,19 @@ model MemberAbsence {
   @@index([guildId, endsOn])
   @@index([memberId])
 }
+
+// Phone app 1.0: an officer's announcement written in the app (mobile-announcements.ts). Saved here, posted to the guild's announcements
+// channel (GuildSettings.notifyChannelId) and optionally pushed to members' phones. One-way: no replies. Deleted ones keep their row.
+model GuildAnnouncement {
+  id String @id @default(cuid())
+  guildId String
+  authorMemberId String
+  title String
+  body String
+  pushed Boolean @default(false)
+  discordMessageId String?
+  discordChannelId String?
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  @@index([guildId, createdAt])
+}

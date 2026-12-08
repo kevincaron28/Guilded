@@ -207,13 +207,14 @@ ${o.legs === 8 ? "" : `<path d="M40 52 Q56 46 72 52 M42 58 Q56 54 70 58" stroke=
     blight_gargoyle: (f) => flier(f, { body: ["#6a7a5a", "#2a3424"], wing: "#3a4a32", eye: "#c8ff4a", horns: true, wide: true }),
     roost_whelp: (f) => drake(f, { body: ["#5a3a34", "#1e1214"], wing: ["#a0402a", "#5a2014"], belly: "#c8885a", horns: "#e8d8b8", eye: "#ffd24a" }),
     plaguebearer: (f) => folk(f, { body: ["#6a6a4a", "#2a2a1a"], skin: "#a8b48a", head: "sack", cloth: "#8a7a5a", eye: "#c8ff4a", weapon: "censer", fat: true, robe: true }),
+    ward_crystal: () => ["", `<path d="M50 8 L70 50 L50 94 L30 50 Z" fill="#9a5ae0" stroke="#e8d0ff" stroke-width="3"/>`],
     stitched_brute: (f) => hulk(f, { body: ["#b4b8a8", "#6a7064"], eye: "#c8ff4a", mark: `<path d="M34 40 l30 20 M36 46 l4 -4 M44 52 l4 -4 M52 58 l4 -4" stroke="#3a2a2a" stroke-width="2" fill="none"/><path d="M60 40 v24" stroke="#3a2a2a" stroke-width="2" stroke-dasharray="3 3"/>` })
   };
   const RADIUS = {
     meadow_wolf: 11, candle_digger: 10, candle_tosser: 10, bristle_boar: 13, thicket_bear: 18, digger_overseer: 24, harvest_crow: 8, kerchief_thug: 11, kerchief_slinger: 11,
     straw_sentry: 13, harvest_golem: 20, reaper_construct: 26, gloam_ghoul: 11, night_howler: 15, gloam_widow: 13, hollow_wraith: 24, bloodgnat: 8, mirejaw: 14, fen_hexer: 11,
     moss_hulk: 28, dune_stinger: 11, sand_reaver: 12, dust_devil: 12, sun_zealot: 11, sandstone_colossus: 29, rime_wolf: 11, frost_wisp: 9, rime_trapper: 12, rime_brute: 19,
-    frost_giant: 30, magma_hound: 12, ember_wraith: 13, molten_giant: 30, blight_gargoyle: 13, plaguebearer: 12, stitched_brute: 30, roost_whelp: 10
+    frost_giant: 30, magma_hound: 12, ember_wraith: 13, molten_giant: 30, blight_gargoyle: 13, plaguebearer: 12, stitched_brute: 30, roost_whelp: 10, ward_crystal: 18
   };
 
   // ---------- the eleven named foes with their own picture ----------

@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **0.12.1**
+Android and iOS share this Expo SDK 58 project. Mobile version **0.12.2**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -31,6 +31,8 @@ bot, addon and Windows companion version). Store identifiers are
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
+
+**0.12.2** (8 December 2026, owner OK "build guilded app too"; a store build): the Play tab game gets painted dungeon art (#1530), lighter frames and a frame meter (#1531) and motion for heroes, monsters and bosses (#1532).
 
 **0.12.1** (7 December 2026, owner OK "both"; a store build): smoother Play tab frames (#1526), raid sign-ups "Remove my reply" (#1525), Settings tabs (#1518).
 

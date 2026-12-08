@@ -1,6 +1,7 @@
 // Draws one frame of a run with react-native-skia: the floor and walls, decals, pillars and graves, every sprite from one
 // texture atlas, the effects, the particles, the torch light and the screen-space bars. Called on the JS thread each frame to
 // record a picture that the Canvas shows (docs/plans/DAILY_DUNGEON_RUN.md, section 7b).
+import { Platform } from "react-native";
 import {
   BlendMode, FilterMode, MipmapMode, PaintStyle, Skia, StrokeCap, TileMode,
   type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRSXform, type SkRect, type SkShader
@@ -125,6 +126,7 @@ half4 main(float2 p) {
 }`;
 let darkEffect: ReturnType<typeof Skia.RuntimeEffect.Make> | undefined;
 const darkUniforms = new Float32Array(4 + MAX_LIGHTS * 3);
+const darkPlain: number[] = new Array<number>(4 + MAX_LIGHTS * 3).fill(0);
 function darkShader(night: readonly number[], amount: number, lights: [number, number, number][]): SkShader {
   if (darkEffect === undefined) darkEffect = Skia.RuntimeEffect.Make(DARK_SKSL);
   darkUniforms[0] = night[0]!; darkUniforms[1] = night[1]!; darkUniforms[2] = night[2]!; darkUniforms[3] = amount;
@@ -132,6 +134,9 @@ function darkShader(night: readonly number[], amount: number, lights: [number, n
     const l = lights[i];
     darkUniforms[4 + i * 3] = l ? l[0] : 0; darkUniforms[5 + i * 3] = l ? l[1] : 0; darkUniforms[6 + i * 3] = l ? l[2] : 0;
   }
+  // Native Skia reads uniforms as a plain JS array (a Float32Array throws "not an array" inside the canvas and the whole fight
+  // goes grey); the web build wants the Float32Array.
+  if (Platform.OS !== "web") { for (let i = 0; i < darkUniforms.length; i++) darkPlain[i] = darkUniforms[i]!; return darkEffect!.makeShader(darkPlain); }
   return darkEffect!.makeShader(darkUniforms as unknown as number[]);
 }
 /** The lights that touch the screen, the hero's first, at most MAX_LIGHTS. */

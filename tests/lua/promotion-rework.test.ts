@@ -398,11 +398,68 @@ describe("Ready to promote layout (20 Nov 2026)", () => {
       local out = {}
       for _, f in ipairs(FRAMES) do if rawget(f, "wrap") == false then out[#out + 1] = tostring(rawget(f, "width")) end end
       return "[" .. table.concat(out, ",") .. "]"`));
-    expect(labels.length).toBe(22); // 12 promotion rows + 4 new-member rows (2 Dec 2026) + 6 alt rows
+    expect(labels.length).toBe(3); // (9.6.3) rows are made when the list needs them: Amy and Bob ready, Dee waiting
     // Labels start at x = 18 and the buttons at 370: label width + 18 must leave a gap.
     for (const w of labels) expect(Number(w) + 18).toBeLessThanOrEqual(370);
     // Two ready members and one waiting: far shorter than the old fixed 12-row height (250 + 18 * 26 = 718).
     expect(Number(s.run(`local h = 9999 for _, f in ipairs(FRAMES) do local fh = rawget(f, "height"); if fh and fh > 150 and fh < h then h = fh end end return h`))).toBeLessThan(500);
+  });
+});
+
+// 7 Dec 2026 (owner: "make the in-game promotion scrollable"): one scrolling list, no "+N more" cut, the same fix as the
+// To invite window in 9.6.0.
+describe("Ready to promote scrolls (9.6.3)", () => {
+  const big = (n: number) => {
+    setup(null);
+    s.run(`for i = 1, ${n} do ROWS[#ROWS + 1] = { name = "M" .. i .. "-Realm", rank = 4, guid = "m" .. i, public = "", officer = "" } end
+      local ready = {} for i = 1, ${n} do ready[i] = "M" .. i .. "-Realm" end
+      GuildedPromotion = { updatedAt = "2026-11-16T12:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 20, ready = ready, waiting = {} }
+      local original = CreateFrame
+      function CreateFrame(kind, name, parent, template)
+        local f = original(kind, name, parent, template)
+        f.SetHeight = function(self, v) self.height = v end
+        f.GetHeight = function(self) return self.height or 0 end
+        if name == "GuildedPromotionPanel" then PANEL = f end
+        if kind == "ScrollFrame" then
+          SCROLL = f
+          f.SetScrollChild = function(self, child) self.child = child end
+          f.SetVerticalScroll = function(self, v) self.at = v end
+          f.GetVerticalScroll = function(self) return self.at or 0 end
+          f.GetVerticalScrollRange = function(self) return math.max(0, (self.child.height or 0) - (self.height or 0)) end
+        end
+        return f
+      end`);
+    roster();
+    s.run("NS.promotion.open()");
+  };
+  it("lists every ready member in the scroll child, with no +N more line, and keeps the window short", () => {
+    big(40);
+    const texts = s.run("return TEXTS()");
+    for (const n of [1, 12, 13, 40]) expect(texts).toContain(`M${n}-Realm`);
+    expect(texts).not.toMatch(/\+\d+ more/);
+    // Every row's button lives in the scroll child, and the list is taller than its view.
+    expect(s.run("local n = 0 for _, f in ipairs(FRAMES) do if f.kind == 'Button' and f.text == 'Promote' and f.shown then n = n + 1 end end return n")).toBe("40");
+    expect(Number(s.run("return SCROLL.child.height"))).toBeGreaterThan(Number(s.run("return SCROLL.height")));
+    expect(Number(s.run("return PANEL.height"))).toBeLessThan(600);
+  });
+  it("scrolls by whole rows with the mouse wheel, never past either end, and keeps its place on a refresh", () => {
+    big(40);
+    s.run('SCROLL.scripts.OnMouseWheel(SCROLL, -1)');
+    expect(s.run("return SCROLL.at")).toBe("78"); // 3 rows of 26
+    s.run('for i = 1, 50 do SCROLL.scripts.OnMouseWheel(SCROLL, -1) end');
+    const end = Number(s.run("return SCROLL.at"));
+    expect(end).toBe(Number(s.run("return SCROLL:GetVerticalScrollRange()")));
+    s.run("NS.promotion.refresh()");
+    expect(Number(s.run("return SCROLL.at"))).toBe(end);
+    s.run('for i = 1, 50 do SCROLL.scripts.OnMouseWheel(SCROLL, 1) end');
+    expect(s.run("return SCROLL.at")).toBe("0");
+  });
+  it("reuses its rows: a shorter list hides the extra rows instead of making new ones", () => {
+    big(30);
+    const before = s.run("return #FRAMES");
+    s.run("local r = GuildedPromotion.ready; for i = #r, 6, -1 do r[i] = nil end"); roster(200);
+    expect(s.run("return #FRAMES")).toBe(before);
+    expect(s.run("local n = 0 for _, f in ipairs(FRAMES) do if f.kind == 'Button' and f.text == 'Promote' and f.shown then n = n + 1 end end return n")).toBe("5");
   });
 });
 

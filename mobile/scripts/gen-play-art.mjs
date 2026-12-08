@@ -775,8 +775,8 @@ for (const [id, [fn, r]] of Object.entries(BOSSES)) for (let f = 0; f < 2; f++) 
   const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); add(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
 }
 for (const k of ["small", "medium", "large"]) add(`shard:${k}`, paintedStill(`shard-${k}`) ?? shard(k), k === "large" ? 30 : k === "medium" ? 24 : 18);
-for (const [id, fn] of Object.entries(SHOTS)) add(`shot:${id}`, fn(), id === "lantern" ? 128 : id === "caltrops" ? 64 : 48);
-for (const [id, fn] of Object.entries(HAZARDS)) add(`hz:${id}`, fn(), ["web", "puddle", "slam"].includes(id) ? 128 : 40);
+for (const [id, fn] of Object.entries(SHOTS)) add(`shot:${id}`, paintedStill(`fx-shot-${id}`) ?? fn(), id === "lantern" ? 128 : id === "caltrops" ? 64 : 48);
+for (const [id, fn] of Object.entries(HAZARDS)) add(`hz:${id}`, paintedStill(`fx-hz-${id}`) ?? fn(), ["web", "puddle", "slam"].includes(id) ? 128 : 40);
 add("fx:shadow", shadow(), 32);
 add("fx:dot", softDot(), 32);
 add("fx:spark", spark(), 24);

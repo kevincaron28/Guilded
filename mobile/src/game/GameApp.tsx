@@ -22,6 +22,7 @@ import { CoopPage } from "../coop/CoopPage";
 import { RemoveAdsSection } from "../ads/RewardOffers";
 import { fetchWorld, type WorldView } from "./world";
 import { g } from "./words";
+import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 
 // Trash Pull, the standalone Daily Dungeon Run game (APP_VARIANT=game in app.config.js, docs/plans/DAILY_DUNGEON_RUN.md
 // section 9). Phase 2: its own home (logo, today's crypt, the world board, settings with the Guilded guild sign-in), with
@@ -184,7 +185,10 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     music.play(on ? "menu" : null);
   };
   return <Screen>
-    <Text style={styles.pageTitle}>{g(lang, "settings")}</Text>
+    <PageBanner source={PAGE_BANNER.settings} bleed={24} inset={24}>
+      <View />
+      <Text style={[styles.pageTitle, { marginBottom: 0, textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }]}>{g(lang, "settings")}</Text>
+    </PageBanner>
     <Text style={common.label}>{g(lang, "language").toUpperCase()}</Text>
     <SegmentedTabs value={lang} onChange={guild.setLang} options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "guild").toUpperCase()}</Text>

@@ -31,7 +31,9 @@ export type NoticeAlert =
   | { kind: "help"; helpCallId: string; character: string; zone: string; at: string }
   | { kind: "spot"; raidId: string; role: string; state: { title: string; at: string } }
   // An officer's "Send a reminder" from the app (mobile-raid-officer.ts): to a member who has not answered this raid yet.
-  | { kind: "nudge"; raidId: string; state: { title: string; at: string } };
+  | { kind: "nudge"; raidId: string; state: { title: string; at: string } }
+  // An officer's announcement from the app (mobile-announcements.ts): one push per member phone, dropped when the announcement is deleted.
+  | { kind: "news"; announcementId: string; title: string; at: string };
 const EARLY_REMINDERS_MS = [86_400_000, 7_200_000];
 /** The early reminder that becomes the "you have not answered" push for a member with no answer on a bot raid. */
 export const NUDGE_LEAD_MS = 86_400_000;
@@ -195,7 +197,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
     try {
       const device = await database.mobileDevice.findUnique({ where: { id: delivery.deviceId }, include: { credential: { include: { member: { include: { guild: true } } } } } });
       const notice = delivery.payload as unknown as NoticeAlert | Alert;
-      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge") {
+      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news") {
         if (!device) { await drop(database, delivery.id); continue; }
         const outcome = await deliverNotice(database, client, device, delivery, notice, now, send);
         if (outcome === "drop") await drop(database, delivery.id);
@@ -255,6 +257,7 @@ export function noticeText(notice: NoticeAlert, fr: boolean): { title: string; b
     body: fr ? `${cleanCharacterName(notice.character)} demande de l'aide à ${notice.zone}.` : `${cleanCharacterName(notice.character)} needs help in ${notice.zone}.`
   };
   if (notice.kind === "nudge") return { title: notice.state.title, body: nudgeText(fr) };
+  if (notice.kind === "news") return { title: notice.title, body: fr ? "Nouvelle annonce de la guilde. Touche pour la lire." : "New guild announcement. Tap to read it." };
   return {
     title: notice.state.title,
     body: fr ? "Une place s'est libérée : tu es dans le raid." : "A spot opened up: you are in the raid."
@@ -299,13 +302,16 @@ export function snowflakeTime(id: string): number | null {
 /** Sends one help or spot notice. "drop" when it no longer applies (switched off, call cleared or stale, raid gone); a failed send throws for a retry. */
 async function deliverNotice(database: PrismaClient, client: Client, device: DeviceRow, delivery: DeliveryRow, notice: NoticeAlert, now: Date, send: typeof fetch): Promise<"sent" | "drop"> {
   if (!device.enabled || !device.expoPushToken || device.generation !== delivery.generation || device.credential.revokedAt || device.credential.member.status !== "ACTIVE") return "drop";
-  if (notice.kind === "help" ? !device.helpCalls : notice.kind === "spot" ? !device.raidSpots : device.raidNudges === false) return "drop";
+  if (notice.kind === "help" ? !device.helpCalls : notice.kind === "spot" ? !device.raidSpots : notice.kind === "nudge" ? device.raidNudges === false : false) return "drop";
   const owner = device.credential.member;
   const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
   if (!member) return "drop";
   if (notice.kind === "help") {
     const call = await database.guildHelpCall.findFirst({ where: { id: notice.helpCallId, guildId: owner.guildId }, select: { clearedAt: true, calledAt: true } });
     if (!call || call.clearedAt || now.getTime() - call.calledAt.getTime() > HELP_PUSH_FRESH_MS) return "drop";
+  } else if (notice.kind === "news") {
+    const row = await database.guildAnnouncement.findFirst({ where: { id: notice.announcementId, guildId: owner.guildId, deletedAt: null }, select: { id: true } });
+    if (!row) return "drop";
   } else {
     const raid = await database.raid.findFirst({ where: { id: notice.raidId, guildId: owner.guildId, isTest: false }, select: { status: true, scheduledAt: true, signupChannelId: true, signups: { where: { memberId: owner.id }, select: { status: true }, take: 1 } } });
     if (!raid || raid.status !== "PLANNED" || raid.scheduledAt <= now || !await canSeeRaid(member, raid.signupChannelId)) return "drop";
@@ -316,9 +322,10 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
   const text = noticeText(notice, fr);
   const data = notice.kind === "help"
     ? { type: "help", guildDiscordId: owner.guild.discordId }
+    : notice.kind === "news" ? { type: "news", guildDiscordId: owner.guild.discordId, id: notice.announcementId }
     : { type: "raid", guildDiscordId: owner.guild.discordId, raidId: notice.raidId, kind: notice.kind };
-  const ttl = notice.kind === "help" ? 900 : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
-  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: notice.kind === "help" && device.helpChannel ? "help" : "raids", ttl }) });
+  const ttl = notice.kind === "help" ? 900 : notice.kind === "news" ? 86_400 : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
+  const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: notice.kind === "help" && device.helpChannel ? "help" : notice.kind === "news" ? "news" : "raids", ttl }) });
   if (!response.ok) throw new Error("push unavailable");
   const result = await response.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };
   if (result.data?.details?.error === "DeviceNotRegistered") { await retireToken(database, device.id, device.generation, hashCompanionSecret(device.expoPushToken)); return "drop"; }

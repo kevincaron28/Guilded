@@ -73,8 +73,20 @@ describe("one-key promote macro (copy mode)", () => {
     expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil"); // nobody left: the key is the plain binding again
     expect(s.run("return SAID[#SAID]")).toContain("Promoted with the key");
   });
-  it("does nothing without a bound key, waits for the end of combat, and falls back to copy when the macro slots are full", () => {
+  it("uses a free default key when the officer bound none, never one the game already uses", () => {
     setup("nil");
+    s.run('BOUND = { ["CTRL-SHIFT-P"] = "TOGGLEPETBOOK" }; function GetBindingAction(k) return BOUND[k] or "" end; MACROS = {}; OVERRIDES = {}');
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("true");
+    expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"]) .. "/" .. tostring(OVERRIDES["ALT-SHIFT-P"])')).toBe("nil/GuildedPromote");
+    s.run('DB.promoteKey = "f7"; NS.promotion.syncMacro()');
+    expect(s.run('return tostring(OVERRIDES["F7"])')).toBe("GuildedPromote");
+    // our own override bindings fire UPDATE_BINDINGS: no endless resync
+    s.run('SYNCS = 0; local orig = NS.promotion.syncMacro; NS.promotion.syncMacro = function() SYNCS = SYNCS + 1; return orig() end; fire_event("UPDATE_BINDINGS")');
+    expect(s.run("return tostring(SYNCS)")).toBe("0");
+  });
+  it("does nothing when every key is taken, waits for the end of combat, and falls back to copy when the macro slots are full", () => {
+    setup("nil");
+    s.run('function GetBindingAction() return "SOMETHING" end; MACROS = {}; OVERRIDES = {}');
     expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
     expect(s.run("return tostring(#MACROS)")).toBe("0");
     s.close();

@@ -1121,9 +1121,26 @@ function module.macroBody(item)
   if #body > 255 then return nil end
   return body
 end
+-- (9 Dec 2026, owner: "can this be done automatically") With no key bound by the officer, the first of these keys that the
+-- game leaves free is used. It is an override binding: never saved in the officer's key bindings, and it exists only while
+-- someone is ready, so the key keeps doing nothing the rest of the time. GuildedDB.promoteKey picks another key.
+module.DEFAULT_KEYS = { "CTRL-SHIFT-P", "ALT-SHIFT-P", "CTRL-ALT-P", "CTRL-SHIFT-F9" }
+local function freeKey(key)
+  if type(GetBindingAction) ~= "function" then return true end
+  local ok, action = pcall(GetBindingAction, key)
+  return ok and (action == nil or action == "")
+end
 local function bindingKeys()
   local keys = {}
   for _, key in ipairs({ GetBindingKey("GUILDED_PROMOTE_NEXT") }) do if type(key) == "string" and key ~= "" then keys[#keys + 1] = key end end
+  macro.bound = { GetBindingKey("GUILDED_PROMOTE_NEXT") } -- what UPDATE_BINDINGS compares against (our overrides fire it too)
+  if #keys > 0 then return keys end
+  local d = db()
+  local chosen = type(d) == "table" and type(d.promoteKey) == "string" and d.promoteKey ~= "" and d.promoteKey or nil
+  if chosen then return { chosen:upper() } end
+  for _, key in ipairs(module.DEFAULT_KEYS) do
+    if freeKey(key) then return { key } end -- GetBindingAction reads the saved binding, not our override
+  end
   return keys
 end
 local function clearKeys()
@@ -1226,7 +1243,7 @@ frame:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_REGEN_DISABLED" then if alert then alert:Hide() end
   elseif event == "UPDATE_BINDINGS" then
     -- Our own override bindings fire this too: resync only when the officer changed the key itself.
-    if type(GetBindingKey) == "function" and not sameKeys({ GetBindingKey("GUILDED_PROMOTE_NEXT") }, macro.keys) then pcall(module.syncMacro) end
+    if type(GetBindingKey) == "function" and not sameKeys({ GetBindingKey("GUILDED_PROMOTE_NEXT") }, macro.bound or {}) then pcall(module.syncMacro) end
   else lastUpdate = -1000; pcall(module.updateAlert); pcall(module.syncMacro) end
 end)
 

@@ -23,7 +23,9 @@ between one run ending and GitHub starting the next. A run stops at the first fa
 
 **Alerts.** GitHub emails a failed run (to whoever last changed the schedule; check **Settings > Notifications >
 Actions**). For Discord, the owner adds a repository secret named **`UPTIME_DISCORD_WEBHOOK`** (Settings > Secrets and
-variables > Actions) holding a webhook address from a watched channel. Test one round by hand: **Actions > Guilded
+variables > Actions) holding a webhook address from a private channel in the owner's K Caron Projects server (every failure and ops alert
+goes to that server only, never a guild or community server; the same rule holds for `DISCORD_WEBHOOK_URL` of the
+uptime monitor and the watchdog on the servers). Test one round by hand: **Actions > Guilded
 uptime > Run workflow**.
 
 GitHub switches schedules off after 60 days without activity in a public repository, and emails first.

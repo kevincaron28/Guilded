@@ -1,7 +1,6 @@
 import type { Client } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { config } from "../config.js";
-import { diagnosticTarget } from "./diagnostic-target.js";
+import { ownerLogTarget } from "./owner-log-target.js";
 import { SUMMARY_PREFIX, developerSummary, syncHealth } from "./sync-health.js";
 
 // Once a day (first hourly tick at or after ALERT_HOUR_UTC) the developer gets a summary of stuck syncs in the error-log channel.
@@ -16,7 +15,7 @@ export async function sendSyncHealthAlert(client: Client | null, db: PrismaClien
   if (now.getUTCHours() < ALERT_HOUR_UTC || lastDay === day) return false;
   // Old companion notes are not kept past a week, whether or not a log channel is set.
   await db.syncHealthReport.deleteMany({ where: { reportedAt: { lt: new Date(now.getTime() - 7 * 86_400_000) } } }).catch(() => undefined);
-  const target = await diagnosticTarget(client, config.ERROR_LOG_CHANNEL_ID);
+  const target = await ownerLogTarget(client);
   if (!target) { lastDay = day; return false; }
   // A restart in the same hour must not post it twice: look for this bot's own summary from today in the channel.
   const startOfDay = Date.parse(`${day}T00:00:00Z`);

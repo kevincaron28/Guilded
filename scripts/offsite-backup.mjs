@@ -68,11 +68,19 @@ function countTables(env) {
   return counts;
 }
 
+/** The owner's server (src/config.ts OWNER_CONSOLE_GUILD_ID default, K Caron Projects). */
+export const OWNER_GUILD_DEFAULT = "1560962282178093169";
+
 /** One line to the error-log channel through Discord's REST API (no gateway session, so it never competes with the bot). */
 async function report(text) {
   const token = optional("DISCORD_TOKEN"), channel = optional("ERROR_LOG_CHANNEL_ID");
   if (!token || !channel) { console.error("(no DISCORD_TOKEN / ERROR_LOG_CHANNEL_ID: not reported to Discord)"); return; }
   try {
+    // Only the owner's own server (K Caron Projects) gets ops notices, never a guild or community server (owner, 9 December 2026).
+    const home = optional("OWNER_CONSOLE_GUILD_ID") ?? OWNER_GUILD_DEFAULT;
+    const where = await fetch(`https://discord.com/api/v10/channels/${channel}`, { headers: { Authorization: `Bot ${token}` } });
+    const guildId = where.ok ? (await where.json()).guild_id : null;
+    if (guildId !== home) { console.error(`(ERROR_LOG_CHANNEL_ID is not in the owner's server ${home}: not reported to Discord)`); return; }
     const response = await fetch(`https://discord.com/api/v10/channels/${channel}/messages`, {
       method: "POST", headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ content: text.slice(0, 1900), allowed_mentions: { parse: [] } })

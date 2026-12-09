@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.6.4 — 9 December 2026
+
+Ready to promote follow-up. Release notes: docs/V9_6_4_RELEASE_NOTES.md. Checks: docs/V9_6_4_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- A dismissed "N ready to promote" alert stays dismissed after combat and /reload; only someone newly ready brings it back (#1551).
+- The in-game rank ladder: Member -> Veteran (level 60, 30 days) and Veteran -> Raider (level 60, on a raid core), offered only when the guild has that rank; Mute ranks are never promoted and are skipped on the way up (#1551).
+- One-key promote: Ctrl+Shift+P (or Alt+Shift+P / Ctrl+Alt+P when taken, or your own binding) promotes the next member through the GuildedPromote macro, new members in Alt included (#1551).
+- Panel fixes: the "Nobody is ready" line no longer overlaps a row, and the copy popup opens below the panel (#1551).
+
+Companion: passes the promotion steps to the addon (#1551).
+
+Bot: the promotion feed carries the optional steps (#1551); the Discord rules are unchanged. Error, bug and ops alerts go to the owner's server only (#1552). No migration.
+
 ## 9.6.3 — 8 December 2026
 
 Addon and companion catch-up after 9.6.2. Release notes: docs/V9_6_3_RELEASE_NOTES.md. Checks: docs/V9_6_3_RELEASE_ACCEPTANCE.md.

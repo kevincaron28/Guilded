@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ChannelType, Collection, OverwriteType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
-import { raidVoiceName, raidVoiceOverwrites, raidVoicePhase, runOpenRaidVoice } from "../src/services/open-raid-voice.js";
+import { raidVoiceCategory, raidVoiceName, raidVoiceOverwrites, raidVoicePhase, runOpenRaidVoice } from "../src/services/open-raid-voice.js";
 
 const start = new Date("2026-12-09T23:00:00Z");
 const at = (hours: number) => new Date(start.getTime() + hours * 3_600_000);
@@ -38,13 +38,15 @@ describe("an open raid's own voice channel", () => {
     expect(raidVoiceName("x".repeat(200))).toHaveLength(100);
   });
 
-  function setup(raid: Record<string, unknown>, members: number) {
+  function setup(raid: Record<string, unknown>, members: number, cache: Array<{ id: string; type: ChannelType; parentId?: string | null; name?: string }> = []) {
     const state = { ...raid };
-    const voice = { id: "voice-1", isVoiceBased: () => true, members: new Collection(Array.from({ length: members }, (_, i) => [`m${i}`, { user: { bot: false } }])), delete: vi.fn(async () => undefined) };
+    const voice = { id: "voice-1", parentId: "raids", isThread: () => false, setParent: vi.fn(async () => undefined), isVoiceBased: () => true, members: new Collection(Array.from({ length: members }, (_, i) => [`m${i}`, { user: { bot: false } }])), delete: vi.fn(async () => undefined) };
     const signup = { id: "signups", parentId: "raids", isThread: () => false, permissionOverwrites: { cache: new Collection() } };
     const guild = {
       client: { user: { id: "bot" } },
+      afkChannelId: null,
       channels: {
+        cache: new Collection(cache.map(c => [c.id, c])),
         fetch: vi.fn(async (id: string) => id === "signups" ? signup : id === "voice-1" && state["tempVoiceChannelId"] === "voice-1" ? voice : null),
         create: vi.fn(async () => ({ id: "voice-1" }))
       }
@@ -69,7 +71,31 @@ describe("an open raid's own voice channel", () => {
   }
   const base = { id: "r1", guildId: "g1", title: "Molten Core", status: "PLANNED", scheduledAt: start, endedAt: null, signupChannelId: "signups", tempVoiceChannelId: null, guild: { discordId: "discord" } };
 
-  it("makes the channel once, next to the sign-up channel", async () => {
+  it("finds the server's voice category", () => {
+    const cats = [
+      { id: "text", type: ChannelType.GuildCategory, name: "WoW" },
+      { id: "vocal", type: ChannelType.GuildCategory, name: "🔊 Vocal WoW" },
+      { id: "other", type: ChannelType.GuildCategory, name: "Jeux" }
+    ];
+    const v = (id: string, parentId: string | null) => ({ id, type: ChannelType.GuildVoice, parentId });
+    expect(raidVoiceCategory([...cats, v("a", "vocal"), v("b", "vocal"), v("c", "other")])).toBe("vocal");
+    expect(raidVoiceCategory([...cats, v("a", "vocal"), v("c", "other")])).toBe("vocal");
+    // The raid's own temporary channel beside the sign-ups does not make that category the voice one.
+    expect(raidVoiceCategory([...cats, v("a", "vocal"), v("t1", "text"), v("t2", "text")], new Set(["t1", "t2"]))).toBe("vocal");
+    expect(raidVoiceCategory([...cats, v("a", null)])).toBeNull();
+  });
+
+  it("puts the channel in the voice category and moves an older one there", async () => {
+    const cache = [{ id: "raids", type: ChannelType.GuildCategory, name: "Raids" }, { id: "vocal", type: ChannelType.GuildCategory, name: "Vocal WoW" }, { id: "guild-voice", type: ChannelType.GuildVoice, parentId: "vocal" }];
+    const s = setup(base, 0, cache);
+    await s.run(at(-1));
+    expect(s.guild.channels.create).toHaveBeenCalledWith(expect.objectContaining({ parent: "vocal" }));
+    const old = setup({ ...base, tempVoiceChannelId: "voice-1" }, 0, cache);
+    await old.run(at(-0.5));
+    expect(old.voice.setParent).toHaveBeenCalledWith("vocal", expect.objectContaining({ lockPermissions: false }));
+  });
+
+  it("makes the channel once, next to the sign-up channel when the server has no voice category", async () => {
     const s = setup(base, 0);
     expect(await s.run(at(-1))).toEqual({ opened: 1, closed: 0 });
     expect(s.guild.channels.create).toHaveBeenCalledWith(expect.objectContaining({ name: "🔊 Molten Core", type: ChannelType.GuildVoice, parent: "raids" }));

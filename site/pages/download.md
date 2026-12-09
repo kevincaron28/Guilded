@@ -12,7 +12,7 @@
 <h2 id="companion" class="step">2. Companion (optional, Windows)</h2><img class="step-art" src="/images/web/step-companion.webp" alt="" width="160" height="160" loading="lazy">
 <p>The addon works on its own. The companion sends your saved data to Discord and the website instantly. It is optional: without it, other players’ companions can still carry your dungeon runs and duels to the leaderboards. It is Windows only. Version <strong>{{COMPANION_DIRECT_VERSION}}</strong>.</p>
 <div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommended) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Direct .exe (unsigned) <span aria-hidden="true">↓</span></a></div>
-<p class="small">Store first: it is listed there as <strong>Guild Sync Companion</strong>. In-game standings need the Discord sign-in in the companion. Windows may warn the first time you open the direct download. SHA-256: <code>{{COMPANION_DIRECT_SHA256}}</code></p>
+<p class="small">Store first: it is listed there as <strong>Guild Sync Companion</strong>. In-game standings need the Discord sign-in in the companion. Windows may warn the first time you open the direct download. The Store can be a release behind while Microsoft certifies a new version; the direct .exe is always the newest. SHA-256: <code>{{COMPANION_DIRECT_SHA256}}</code></p>
 <p>On a Mac, Linux or a phone there is no companion button to press. Use the addon above: you still appear on the leaderboards when another player’s companion sends your runs and duels.</p>
 
 <h2 id="discord" class="step">3. Discord bot</h2><img class="step-art" src="/images/web/step-discord.webp" alt="" width="160" height="160" loading="lazy">
@@ -20,5 +20,5 @@
 <div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269718837849168">Add to Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">What officers set up →</a></div>
 
 <h2 id="phone">Phone</h2>
-<p>Guilded for Android: your guild, the leaderboards and raid reminders. iOS is not available yet.</p>
+<p>Guilded for Android: your guild, the leaderboards and raid reminders. On iPhone, open <a href="/webapp/">guildedwow.com/webapp/</a> in Safari and tap <strong>Share</strong>, then <strong>Add to Home Screen</strong> (everything except notifications).</p>
 {{PLAY_BADGE}}

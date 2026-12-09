@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { staticRedirect } from "../worker/localized-assets.mjs";
 
 
-const DYNAMIC = /^\/(?:leaderboards|recruitment|players|me|auth|g|health|api|downloads|forever\/(?:leaderboards|recruitment|players))(?:\/|$)/;
+// webapp: the iPhone web app, built into the site by Cloudflare but skipped in tests (GUILDED_WEBAPP=0, tests/helpers/build-site-setup.mjs)
+const DYNAMIC = /^\/(?:webapp|leaderboards|recruitment|players|me|auth|g|health|api|downloads|forever\/(?:leaderboards|recruitment|players))(?:\/|$)/;
 
 function htmlFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

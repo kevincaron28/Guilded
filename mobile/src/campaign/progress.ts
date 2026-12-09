@@ -2,7 +2,7 @@
 // gold shared by every hero, and the rules that turn a stage and a hero into a run (the engine's RunMods), and a finished run
 // into experience, gold and loot. Plain data, saved as JSON (save.ts).
 import { HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
-import { ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
+import { WAVE_PACE, ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
 import { MAX_FORGE, SLOTS, forgePrice, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
@@ -148,7 +148,8 @@ export function heroPower(hero: HeroId, h: HeroSave): Power {
 /** How hard a kind of stage is (percent of the daily crypt's monsters before levels and expected gear). */
 const DIFFICULTY: Record<StageKind, number> = { hunt: 64, hold: 80, elite: 76, zone: 82, dungeon: 88, raid: 90 };
 /** The named foe's Health as a share of the stage's monsters' scale (a hunt's foe comes with fewer cards in hand). */
-const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.7, zone: 0.68, dungeon: 0.82, raid: 1.9 };
+// dungeon 0.82 -> 0.66 with the shorter runs (9 Dec 2026): its boss fight was the longest, about 54 s
+const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.7, zone: 0.68, dungeon: 0.66, raid: 1.9 };
 /** The named foe's damage as a share (a zone's great foe hits hard enough already). */
 const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.9, zone: 0.82, dungeon: 0.95, raid: 0.9 };
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
@@ -201,9 +202,13 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   const zoneIndex = ZONES.indexOf(zone);
   const step = Number(stage.id.split("-")[1]);
   const density = (stage.kind === "hold" ? 1.5 : stage.kind === "dungeon" ? 1.15 : 1) * (zoneIndex === 0 ? 0.75 + 0.05 * step : 1) * (heroic ? 1.15 : 1);
-  const end = stage.length * STEPS_PER_SECOND, bossAt = stage.kind === "hold" ? end : stage.bossAt * STEPS_PER_SECOND;
+  // The schedule is written on the 0.9 timeline (virtual steps) and squeezed before the boss by WAVE_PACE (content.ts).
+  const pace = WAVE_PACE[stage.kind];
+  const realEnd = stage.length * STEPS_PER_SECOND, realBoss = stage.kind === "hold" ? realEnd : stage.bossAt * STEPS_PER_SECOND;
+  const bossAt = Math.round(realBoss / pace), end = stage.kind === "hold" ? bossAt : bossAt + realEnd - realBoss;
+  const toReal = (t: number) => (t < bossAt ? Math.round(t * pace) : realBoss + t - bossAt);
   const events: SpawnEvent[] = [];
-  const blocks = Math.ceil(stage.length / 30);
+  const blocks = Math.ceil(end / STEPS_PER_SECOND / 30);
   for (let block = 0; block < blocks; block++) {
     const minute = block >> 1;
     const pool = [...t1, ...(minute >= 1 ? t2 : []), ...(minute >= 2 && t3.length ? t3 : []), ...(minute >= 2 ? t2 : [])];
@@ -226,7 +231,7 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   const eliteCount = zoneIndex === 0 && step <= 3 ? 0 : stage.kind === "dungeon" ? 3 : stage.kind === "hunt" || stage.kind === "hold" ? 1 : 2;
   const elites = zone.pool.elite.map(monsterIndex);
   for (let i = 0; i < eliteCount; i++) {
-    const second = Math.round((stage.length * (i + 1)) / (eliteCount + 1.5));
+    const second = Math.round((end / STEPS_PER_SECOND * (i + 1)) / (eliteCount + 1.5));
     events.push({ t: second * 30, m: pick(elites), n: 1, g: Math.floor(rng() * 4), o: 300 + Math.floor(rng() * 400), p: "gate" });
   }
   // the trash pulls (Trash Pull 0.9): every 20 seconds a swarm of weak fodder at a third of its Health pours in from one edge,
@@ -239,6 +244,9 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
     const n = Math.min(SWARM_MAX, Math.round((10 + 5 * minute + 2 * Math.min(zoneIndex, 4)) * density));
     events.push({ t: at, m: pick(t1), n, g: Math.floor(rng() * 4), o: 300 + Math.floor(rng() * 1000), p: i % 3 === 0 ? "ring" : "pack", h: SWARM_HP });
   }
+  // squeezed waves come thinner (pace 0.5: three quarters as many), so the hero is not swamped by the faster schedule
+  const thin = (0.5 + 0.5 * pace);
+  for (const e of events) { if (e.t < bossAt && e.n > 1) e.n = Math.max(1, Math.round(e.n * thin)); e.t = toReal(e.t); }
   // an opening pull two seconds in: a ring of trash around the hero, so a stage starts with a fight, not a walk to the edge
   events.push({ t: 2 * STEPS_PER_SECOND, m: t1[0]!, n: Math.round(8 * density), g: 0, o: 500, p: "ring", h: SWARM_HP });
   return events.sort((a, b) => a.t - b.t || a.m - b.m);

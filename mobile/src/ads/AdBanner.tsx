@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { countSession } from "../review";
+import { t, type Lang } from "../i18n";
+import { buyRemoveAds, useRemoveAds } from "./removeAds";
 import { prepareAds, type AdsReady } from "./consent";
 import { adsNativePresent, loadAds } from "./native";
 import { BANNER_GAP, BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
@@ -28,8 +30,11 @@ function remoteSwitch(origin: string): Promise<boolean> {
   return remote;
 }
 
-/** `supporter`: the signed-in member supports Guilded, so no banner at all (owner, 4 December 2026: never a close X, supporters remove ads). */
-export function AdBanner({ tab, guildOpen, intro, origin, supporter = false }: { tab: AdTab; guildOpen: boolean; intro: boolean; origin: string; supporter?: boolean }) {
+/** `supporter`: the signed-in member supports Guilded, so no banner at all (owner, 4 December 2026: never a close X, supporters remove ads).
+ * Above a shown banner, a small "Remove ads · price" link opens the Google Play purchase (app review, 9 December 2026: the
+ * purchase was only in Me > Settings). It sits apart from the ad, never on it, so a tap meant for one never lands on the other. */
+export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lang = "en" }: { tab: AdTab; guildOpen: boolean; intro: boolean; origin: string; supporter?: boolean; lang?: Lang }) {
+  const removeAds = useRemoveAds();
   const nativeReady = adsNativePresent();
   const configOn = adsConfigOn(Constants.expoConfig?.extra);
   const [sessions, setSessions] = useState(0);
@@ -60,7 +65,12 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false }: {
   const ads = allowed && ready ? loadAds() : null;
   if (!ads || !ready || failed) return null;
   const { BannerAd, BannerAdSize } = ads;
-  return <View style={[styles.slot, { height }]} accessibilityLabel="Advertisement">
+  const offer = removeAds.price && !removeAds.owned ? t(lang, "removeAdsBuy", { price: removeAds.price }) : null;
+  return <>
+    {offer ? <Pressable onPress={() => void buyRemoveAds()} disabled={removeAds.busy} accessibilityRole="button" accessibilityLabel={offer} hitSlop={4} style={styles.remove}>
+      <Text style={styles.removeText}>{offer}</Text>
+    </Pressable> : null}
+    <View style={[styles.slot, { height }]} accessibilityLabel={lang === "fr" ? "Publicité" : "Advertisement"}>
     <BannerAd
       unitId={bannerUnitFor({ channel: Updates.channel, dev: __DEV__ })}
       size={BannerAdSize.BANNER}
@@ -69,9 +79,12 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false }: {
       onSizeChange={(size) => { if (size?.height) setHeight(size.height); }}
       onAdFailedToLoad={() => { setFailed(true); setHeight(BANNER_RESERVE); }}
     />
-  </View>;
+    </View>
+  </>;
 }
 
 const styles = StyleSheet.create({
-  slot: { alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: BANNER_GAP }
+  slot: { alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: BANNER_GAP },
+  remove: { alignSelf: "flex-end", marginRight: 12, marginBottom: 10, paddingHorizontal: 6, paddingVertical: 2 },
+  removeText: { color: "#a9a2b6", fontSize: 11, textDecorationLine: "underline" }
 });

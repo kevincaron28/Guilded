@@ -12,7 +12,7 @@
 <h2 id="companion" class="step">2. Compagnon (facultatif, Windows)</h2><img class="step-art" src="/images/web/step-companion.webp" alt="" width="160" height="160" loading="lazy">
 <p>L’addon fonctionne seul. Le compagnon envoie vos données enregistrées à Discord et au site, tout de suite. Il est facultatif : sans lui, le compagnon d’un autre joueur peut quand même transporter vos donjons et vos duels aux classements. Windows seulement. Version <strong>{{COMPANION_DIRECT_VERSION}}</strong>.</p>
 <div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommandé) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Exe direct (non signé) <span aria-hidden="true">↓</span></a></div>
-<p class="small">Le Store d’abord : il y est affiché sous le nom <strong>Guild Sync Companion</strong>. Les classements en jeu exigent la connexion Discord dans le compagnon. Windows peut avertir à la première ouverture. SHA-256 : <code>{{COMPANION_DIRECT_SHA256}}</code></p>
+<p class="small">Le Store d’abord : il y est affiché sous le nom <strong>Guild Sync Companion</strong>. Les classements en jeu exigent la connexion Discord dans le compagnon. Windows peut avertir à la première ouverture. Le Store peut avoir une version de retard pendant que Microsoft certifie la nouvelle; l’exe direct est toujours le plus récent. SHA-256 : <code>{{COMPANION_DIRECT_SHA256}}</code></p>
 <p>Sur Mac, Linux ou un téléphone, il n’y a pas de compagnon à installer. Utilisez l’addon ci-dessus : vous apparaissez quand même aux classements quand le compagnon d’un autre joueur envoie vos donjons et vos duels.</p>
 
 <h2 id="discord" class="step">3. Bot Discord</h2><img class="step-art" src="/images/web/step-discord.webp" alt="" width="160" height="160" loading="lazy">
@@ -20,5 +20,5 @@
 <div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269718837849168">Ajouter à Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">Ce que les officiers règlent →</a></div>
 
 <h2 id="phone">Téléphone</h2>
-<p>Guilded pour Android : votre guilde, les classements et vos rappels de raid. iOS n’est pas encore offert.</p>
+<p>Guilded pour Android : votre guilde, les classements et vos rappels de raid. Sur iPhone, ouvrez <a href="/webapp/">guildedwow.com/webapp/</a> dans Safari, touchez <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong> (tout sauf les notifications).</p>
 {{PLAY_BADGE}}

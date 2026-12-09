@@ -35,7 +35,7 @@ import { cw, type CoopWord } from "./words";
 
 /** The co-op rules' version (engine 3.1 = 2: monster skills, boss mechanics; 3: Trash Pull 0.9 swarms). Sent in each member's save; a lobby that mixes
  * versions cannot start, since every phone must step the same rules. Raise it with any change to what a party run does. */
-const COOP_RULES = 3;
+const COOP_RULES = 4; // 4: shorter stages (WAVE_PACE, 9 Dec 2026)
 
 /** Every party fight: the eight dungeons, then the raid's bosses. */
 const FIGHTS = [...DUNGEONS, ...RAID_BOSSES];
@@ -178,7 +178,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
         heroLevel={seats[room.seat]?.save.level} title={FIGHTS.find((d) => d.stage.id === start.dungeon)?.stage.name[lang]} playerName={seats[room.seat]?.name}
         makeSession={() => new CoopSession(link, seats, room.seat)} /> : null}
       {finished && hero ? <ResultOverlay lang={lang} save={save} hero={seats[room?.seat ?? 0]?.hero ?? hero} finished={finished} onRetry={backToParty} onNext={backToParty}
-        onDone={backToParty} doneOnly={cw(lang, "toParty")} /> : null}
+        onDone={backToParty} doneOnly={cw(lang, "toParty")} extra={room ? <AddParty lang={lang} link={link} room={room} /> : null} /> : null}
     </Modal>
   </View>;
 }
@@ -411,3 +411,21 @@ const st = StyleSheet.create({
   heat: { color: "#ff9a6a", fontWeight: "800", marginTop: 6 },
   check: { color: colors.gold, fontSize: 22, fontWeight: "900" }
 });
+
+/** After a co-op run: one tap sends a friend request to each partner (friends research, 9 Dec 2026: "played with", no code).
+ * Partners are matched by name to the hub's "played with" list, which the hub refreshes when a run starts; friends and
+ * blocked players are not offered, and a request already sent says so. */
+function AddParty({ lang, link, room }: { lang: Lang; link: CoopLink; room: RoomView }) {
+  const others = room.members.filter((_, i) => i !== room.seat).map((m) => m.name);
+  const rows = others.map((name) => link.friends.find((f) => f.name === name && f.state !== "blocked")).filter((f): f is NonNullable<typeof f> => !!f && f.state !== "in");
+  if (!rows.some((f) => f.state === "played" || f.state === "out")) return null;
+  return <View style={[cs.rewardBox, { gap: 8 }]}>
+    <Text style={cs.rewardLabel}>{cw(lang, "addParty").toUpperCase()}</Text>
+    {rows.map((f) => <View key={f.id} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+      <Text style={{ color: colors.text, fontSize: 15, flex: 1 }} numberOfLines={1}>{f.name}<Text style={{ color: colors.muted }}>#{f.tag}</Text></Text>
+      {f.state === "played" ? <Pressable onPress={() => link.ask(f.id)} style={cs.ghostBtn} accessibilityRole="button" accessibilityLabel={`${ow(lang, "add")} ${f.name}`}>
+        <Text style={cs.ghostText}>{ow(lang, "add")}</Text>
+      </Pressable> : <Text style={{ color: colors.muted, fontSize: 13 }}>{cw(lang, f.state === "out" ? "requestSent" : "alreadyFriend")}</Text>}
+    </View>)}
+  </View>;
+}

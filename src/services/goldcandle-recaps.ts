@@ -64,14 +64,14 @@ export function pctText(value: number, lang: "en" | "fr"): string {
   return lang === "fr" ? `${sign}${n.replace(".", ",")} %` : `${sign}${n}%`;
 }
 
-/** "12,500g", "3.25g", "45s", "12c": short money for one line. */
+/** "12,500g", "3.25g", "45s", "12c": short money for one line. French servers use g/s/c too (owner, 9 Dec 2026: English game terms, not po/pa/pc). */
 export function shortMoney(copper: number, lang: "en" | "fr"): string {
   const c = Math.round(Math.abs(copper));
   const local = (n: number, digits = 0) => n.toLocaleString(lang === "fr" ? "fr-CA" : "en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 }).replace(/[\u202f\u00a0]/g, " ");
-  if (c >= 10_000_000) return `${local(Math.round(c / 10_000))}${lang === "fr" ? " po" : "g"}`;
-  if (c >= 10_000) return `${local(c / 10_000, 2)}${lang === "fr" ? " po" : "g"}`;
-  if (c >= 100) return `${local(c / 100, 1)}${lang === "fr" ? " pa" : "s"}`;
-  return `${c}${lang === "fr" ? " pc" : "c"}`;
+  if (c >= 10_000_000) return `${local(Math.round(c / 10_000))}g`;
+  if (c >= 10_000) return `${local(c / 10_000, 2)}g`;
+  if (c >= 100) return `${local(c / 100, 1)}s`;
+  return `${c}c`;
 }
 
 function periodLabel(r: Recap, lang: "en" | "fr"): string {

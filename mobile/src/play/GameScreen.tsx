@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExterna
 import { AppState, Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { Canvas, Picture, createPicture, useImage, type SkPicture } from "@shopify/react-native-skia";
 import { useSharedValue } from "react-native-reanimated";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FlipInXDown, ZoomIn, ZoomOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnimatedStyle, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
@@ -437,7 +437,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     </Animated.View> : null}
 
     {levelBeat ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
-      <Animated.Text entering={ZoomIn.springify().damping(7).stiffness(260)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
+      <Animated.Text entering={ZoomIn.duration(220)} style={styles.levelBeat}>{w(lang, "levelUp", { n: levelBeat })}</Animated.Text>
     </View> : null}
 
     {awoke && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(9)} exiting={FadeOut.duration(400)} style={[styles.awoke, { top: insets.top + 210 }]} pointerEvents="none">
@@ -474,7 +474,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     </View> : null}
 
     {ui === "levelup" ? <Animated.View entering={FadeIn.duration(160)} style={[StyleSheet.absoluteFill, styles.dim, { paddingBottom: insets.bottom + 24 }]}>
-      <Animated.Text entering={ZoomIn.springify().damping(10)} style={styles.levelTitle}>{w(lang, "levelUp", { n: run.level })}</Animated.Text>
+      <Animated.Text entering={FadeIn.duration(180)} style={styles.levelTitle}>{w(lang, "levelUp", { n: run.level })}</Animated.Text>
       <Text style={styles.chooseOne}>{w(lang, tutorial && run.level === 2 ? "tutCards" : "chooseOne")}</Text>
       <Loadout run={run} />
       <View style={styles.cards}>
@@ -663,9 +663,9 @@ function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: O
   const rare = offer.rare === true;
   const pair = weapon ? PASSIVES.find((p) => p.id === weapon.pair) : WEAPONS.find((x) => x.pair === offer.id);
   const pairOwned = pair ? owned.weapons.some((x) => x.id === pair.id) : false;
-  return <Animated.View entering={FlipInXDown.springify().damping(13).delay(90 + index * 110)}>
+  return <Animated.View entering={FadeInDown.duration(200).delay(40 + index * 60)}>
     <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${name}. ${text}`} style={({ pressed }) => [styles.card, rare && styles.cardRare, awakens && styles.cardAwaken, pressed && styles.cardPressed]}>
-      {rare || awakens ? <Sheen delay={500 + index * 110} gold={awakens} /> : null}
+      {rare || awakens ? <Sheen delay={400 + index * 60} gold={awakens} /> : null}
       <Image source={ICONS[offer.id]} style={styles.cardIcon} />
       <View style={{ flex: 1 }}>
         <View style={styles.cardHead}>

@@ -5,16 +5,16 @@ import { describe, expect, it } from "vitest";
 describe("CurseForge pointer", () => {
   const releases = JSON.parse(readFileSync("site/releases.json", "utf8"));
 
-  it("points at the 9.6.3 Forever files and GitHub at 9.6.3", () => {
+  it("points at the 9.6.3 Forever files and GitHub at 9.6.4", () => {
     expect(releases.verifiedAt).toBe("2026-11-17");
-    expect(releases.guilded.github.version).toBe("9.6.3");
+    expect(releases.guilded.github.version).toBe("9.6.4");
     expect(releases.guilded.curseforge.version).toBe("9.6.3");
     expect(releases.guilded.curseforge.url).toBe("https://www.curseforge.com/wow/addons/guilded");
     expect(releases.guilded.curseforge.editions.forever).toEqual({
       guilded: "https://www.curseforge.com/wow/addons/guilded/files/10140069",
       dungeons: "https://www.curseforge.com/wow/addons/guilded-dungeons/files/10140070"
     });
-    expect(releases.guilded.companionDirect.version).toBe("9.6.3");
+    expect(releases.guilded.companionDirect.version).toBe("9.6.4");
   });
 
   it("shows CurseForge 9.6.3 on the creator page and links the files from the edition page", () => {

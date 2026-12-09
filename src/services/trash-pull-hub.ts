@@ -331,6 +331,8 @@ export class TrashPullHub {
     if (!others.length) return;
     p.row.recent = [...others, ...p.row.recent.filter((r) => !others.includes(r))].slice(0, 20);
     void this.store.update(p.row.id, { recent: p.row.recent }).catch((e) => this.log("Trash Pull recent failed", e));
+    // the phone shows "Add" for these partners on the run's result (9 Dec 2026), so it needs the fresh "played with" list now
+    void this.sendFriends(p).catch((e) => this.log("Trash Pull friends refresh failed", e));
   }
 
   private invite(conn: RelayConn, me: Online, other: string): void {

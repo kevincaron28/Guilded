@@ -1,7 +1,7 @@
 // Trash Pull's campaign: the hero roster (one hero per class), the road of eight zones, a zone's nine stages, the stage card,
 // the run itself (the same game screen as the daily crypt) with the campaign's own result (stars, experience, gold, loot), and
 // the character sheet (gear, bags, the blacksmith, the vendor and talents).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
@@ -374,12 +374,14 @@ function CountUp({ to, delay, prefix = "", style }: { to: number; delay: number;
   return <Text style={style}>{prefix}{shown.toLocaleString()}</Text>;
 }
 
-export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold }: {
+export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onDone, doneOnly, onBonusGold, extra }: {
   lang: Lang; save: CampaignSave; hero: HeroId; finished: Finished; onRetry: () => void; onNext: (stageId: string) => void; onDone: () => void;
   /** Co-op: one button, with this label, that calls onDone. */
   doneOnly?: string;
   /** Solo campaign only: the optional "Double the gold" bonus (ads/RewardOffers.tsx) adds this much gold. Never in co-op. */
   onBonusGold?: (copper: number) => void;
+  /** Co-op: shown above the buttons (the party members to add as friends). */
+  extra?: ReactNode;
 }) {
   const { result, reward: r, gaveUp } = finished;
   const found = stageById(finished.stageId)!;
@@ -433,6 +435,7 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
           : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
         {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
       </Animated.View> : null}
+      {extra}
       {doneOnly ? <View style={{ gap: 10, marginTop: 18 }}>
         <Pressable onPress={onDone} style={styles.startBtn} accessibilityRole="button"><Text style={styles.startText}>{doneOnly}</Text></Pressable>
       </View> : <View style={{ gap: 10, marginTop: 18 }}>

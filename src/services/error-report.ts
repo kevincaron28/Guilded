@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { config } from "../config.js";
 import { ScopedReportError, encodeReportOrigin, reportSourceLink, type ReportOrigin } from "./report-context.js";
 import { automaticDiagnostic, approvedDiagnosticFields, isDatabaseUnavailable, discordAttachmentUrl, redactDiagnosticText } from "./diagnostic-privacy.js";
-import { diagnosticTarget } from "./diagnostic-target.js";
+import { ownerLogTarget } from "./owner-log-target.js";
 import { MemberAnswerError } from "./member-answer.js";
 
 const BOT_VERSION = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version as string;
@@ -66,7 +66,7 @@ function shouldPost(key: string): boolean {
 export function createErrorReportService(prisma: PrismaClient) {
   return {
     async destination(client: Client | null) {
-      const target = await diagnosticTarget(client, config.ERROR_LOG_CHANNEL_ID);
+      const target = await ownerLogTarget(client);
       return target ? { id: target.id, label: redactDiagnosticText(target.label, 160) } : null;
     },
     // Returns the report's short reference (see reportRef), or null when it could not be saved.
@@ -118,7 +118,7 @@ export function createErrorReportService(prisma: PrismaClient) {
       // never redirected beyond the destination previewed by the reporter.
       if (!client || !channelId || channelId !== config.ERROR_LOG_CHANNEL_ID || (!bug && !shouldPost(`${context.guildId ?? "global"}:${context.channelId ?? ""}:${context.operation ?? context.source}:${message.slice(0, 200)}`))) return ref;
       try {
-        const target = await diagnosticTarget(client, channelId);
+        const target = await ownerLogTarget(client);
         if (!target) return ref;
         const channel = target.channel;
         const sourceLink = reportSourceLink(context.guildId, context);

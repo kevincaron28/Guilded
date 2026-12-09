@@ -164,13 +164,13 @@ const ACTIVITY_LADDERS: AchievementDef[] = [
   ...ladder("gold-held", "goldTier", [
     [1, "bronze", "Pocket Change", "Menue monnaie"], [2, "silver", "Coin Collector", "Collectionneur de pièces"], [3, "gold", "Thousandaire", "Millénaire"],
     [4, "epic", "Gold Goblin", "Gobelin de l'or"]
-  ], (n, fr) => { const gold = GOLD_TIER_GOLD[n - 1] ?? 0; return fr ? `Avoir ${grouped(gold, true)} po sur un même personnage.` : `Hold ${grouped(gold, false)} gold on one character.`; }),
+  ], (n, fr) => { const gold = GOLD_TIER_GOLD[n - 1] ?? 0; return fr ? `Avoir ${grouped(gold, true)} g sur un même personnage.` : `Hold ${grouped(gold, false)} gold on one character.`; }),
   ...ladder("auction-sold", "auctionSoldTier", [
     [1, "bronze", "First Sale", "Première vente"], [2, "silver", "Market Regular", "Habitué du marché"], [3, "epic", "Auction Baron", "Baron des enchères"]
   ], (n, fr) => { const sold = AUCTION_SOLD_COUNT[n - 1] ?? 0; return fr ? `Vendre ${grouped(sold, true)} ${plural(sold, "objet", "objets")} à l'hôtel des ventes.` : `Sell ${grouped(sold, false)} ${plural(sold, "item", "items")} at the auction house.`; }),
   ...ladder("auction-profit", "auctionProfitTier", [
     [1, "bronze", "Profit Margin I", "Marge bénéficiaire I"], [2, "gold", "Profit Margin II", "Marge bénéficiaire II"], [3, "epic", "Profit Margin III", "Marge bénéficiaire III"]
-  ], (n, fr) => { const gold = AUCTION_PROFIT_GOLD[n - 1] ?? 0; return fr ? `Gagner ${grouped(gold, true)} po à l'hôtel des ventes.` : `Earn ${grouped(gold, false)} gold from the auction house.`; }),
+  ], (n, fr) => { const gold = AUCTION_PROFIT_GOLD[n - 1] ?? 0; return fr ? `Gagner ${grouped(gold, true)} g à l'hôtel des ventes.` : `Earn ${grouped(gold, false)} gold from the auction house.`; }),
   ...ladder("anniversary", "serverAnniversaries", [
     [1, "bronze", "Anniversary Guest", "Invité d'anniversaire"], [2, "silver", "Two Candles", "Deux chandelles"], [3, "gold", "Triple Toast", "Triple toast"],
     [5, "platinum", "High Five", "Haut les cinq"], [10, "legendary", "Decade Strong", "Une décennie ensemble"]

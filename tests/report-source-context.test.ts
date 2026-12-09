@@ -3,7 +3,7 @@ import { MessageFlags } from "discord.js";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-vi.mock("../src/config.js", () => ({ config: { ERROR_LOG_CHANNEL_ID: "private-intake" } }));
+vi.mock("../src/config.js", () => ({ config: { ERROR_LOG_CHANNEL_ID: "private-intake", OWNER_CONSOLE_GUILD_ID: "home" } }));
 vi.mock("../src/services/diagnostic-target.js", () => ({ diagnosticTarget: async (client: Client | null, id: string) => client ? { channel: await client.channels.fetch(id), id, label: "Private intake" } : null }));
 import { createErrorReportService } from "../src/services/error-report.js";
 import { decodeReportOrigin, encodeReportOrigin, interactionReportOrigin, reportSourceLink, ScopedReportError, withReportContext } from "../src/services/report-context.js";
@@ -13,7 +13,7 @@ const version = (JSON.parse(readFileSync(new URL("../package.json", import.meta.
 function fixture() {
   const save = vi.fn(async () => ({ id: "savedreport12345678" }));
   const send = vi.fn<(payload: { content: string; allowedMentions: unknown }) => Promise<void>>(async () => {});
-  const client = { channels: { fetch: vi.fn(async () => ({ isTextBased: () => true, send })) } };
+  const client = { channels: { fetch: vi.fn(async () => ({ isTextBased: () => true, send, guild: { id: "home" } })) } };
   return { save, send, client: client as unknown as Client, service: createErrorReportService({ errorReport: { create: save } } as unknown as PrismaClient) };
 }
 

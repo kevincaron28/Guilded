@@ -77,9 +77,9 @@ const environmentSchema = z.object({
   // The site bare report codes belong to: WoW Forever has its own.
   WCL_BASE_URL: z.string().url().default("https://forever.warcraftlogs.com"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-  // Optional: a channel (any guild the bot is in) that gets a live feed of
-  // captured command/job errors and /report bug submissions. Without it,
-  // reports still save to the database, just without the live post.
+  // Optional: a private channel in the owner's server (OWNER_CONSOLE_GUILD_ID, K Caron Projects) that gets a live
+  // feed of captured command/job errors, /report bug submissions and ops notices. A channel in any other server is
+  // refused (services/owner-log-target.ts). Without it, reports still save to the database, just without the live post.
   ERROR_LOG_CHANNEL_ID: blankAsUndefined(z.string().min(1).optional()),
   // 5.0 answer channel. Reading what members write needs Discord's privileged "Message Content
   // Intent": turn it on for the bot in the Developer Portal FIRST, then set this to true (asking

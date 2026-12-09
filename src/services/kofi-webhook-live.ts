@@ -1,6 +1,6 @@
 import type { Client } from "discord.js";
 import { config } from "../config.js";
-import { diagnosticTarget } from "./diagnostic-target.js";
+import { ownerLogTarget } from "./owner-log-target.js";
 import { forwardTo, handleKofi, type KofiAnswer } from "./kofi-webhook.js";
 
 // How many servers a username is looked for in; the support community comes first.
@@ -25,7 +25,7 @@ export function createKofiWebhook(client: Client | undefined): (body: string) =>
     findUser: (username) => findUser(client, username),
     // The error channel, and only while nobody but administrators can read it (it names who paid).
     tellOwner: async (message) => {
-      const target = await diagnosticTarget(client ?? null, config.ERROR_LOG_CHANNEL_ID);
+      const target = await ownerLogTarget(client ?? null);
       if (!target) throw new Error("No private channel for the notice");
       await target.channel.send({ content: message.slice(0, 1900), allowedMentions: { parse: [] } });
     },

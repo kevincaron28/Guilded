@@ -166,6 +166,7 @@ import { createStandingsAuthCache } from "./services/standings-auth-cache.js";
 import { commandRegistration } from "./services/command-registration.js";
 import { deriveSealKey } from "./services/run-challenge.js";
 import { readBackupHeartbeat } from "./services/backup-heartbeat.js";
+import { ownerLogTarget } from "./services/owner-log-target.js";
 const BOT_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
 
 const importService = createAddonImportService(prisma);
@@ -355,8 +356,8 @@ export function createSiteApp(client?: Client) {
     store: prismaWebStore(prisma), auth: webAuthConfig(config), allows: (id) => hostedPilot.allows(id), routes, meSections, supporters: prismaSupporterStore(prisma), ...(linkedSignIns ? { linkedSignIns } : {}),
     postApplication: (view) => view.guildId ? withGuildScope(prisma, view.guildId, () => postWebApplication(client, view)) : postWebApplication(client, view),
     tellOwner: async (text) => {
-      const channel = client && config.ERROR_LOG_CHANNEL_ID ? await client.channels.fetch(config.ERROR_LOG_CHANNEL_ID).catch(() => null) : null;
-      if (channel?.isSendable()) await channel.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } });
+      const target = await ownerLogTarget(client ?? null);
+      if (target) await target.channel.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } });
     }
   });
 }

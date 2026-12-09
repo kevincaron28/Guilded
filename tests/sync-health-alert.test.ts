@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/config.js", () => ({ config: { ERROR_LOG_CHANNEL_ID: undefined } }));
+vi.mock("../src/config.js", () => ({ config: { ERROR_LOG_CHANNEL_ID: undefined, OWNER_CONSOLE_GUILD_ID: "home" } }));
 const target = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("../src/services/diagnostic-target.js", () => ({ diagnosticTarget: async () => target.value }));
 vi.mock("../src/services/sync-health.js", () => ({
@@ -15,7 +15,7 @@ describe("sync health alert", () => {
   it("tries again on the next tick when the post failed, and stops after a successful one", async () => {
     const db = { syncHealthReport: { deleteMany: async () => ({ count: 0 }) }, guild: { findMany: async () => [{ id: "g1", name: "G" }] } } as never;
     const send = vi.fn().mockRejectedValueOnce(new Error("Discord down")).mockResolvedValue(undefined);
-    target.value = { channel: { messages: { fetch: async () => null }, send } };
+    target.value = { channel: { guild: { id: "home" }, messages: { fetch: async () => null }, send } };
     const at = new Date("2026-11-15T10:00:00Z");
     await expect(sendSyncHealthAlert(null, db, at)).rejects.toThrow("Discord down");
     expect(await sendSyncHealthAlert(null, db, new Date("2026-11-15T11:00:00Z"))).toBe(true);

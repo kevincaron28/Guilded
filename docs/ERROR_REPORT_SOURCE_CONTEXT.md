@@ -1,7 +1,9 @@
 # Finding the source of a developer report
 
 The optional developer feed uses `ERROR_LOG_CHANNEL_ID`. Its destination is the inbox,
-not the affected server. Each saved report retains its short reference and bot
+not the affected server. It must be a private channel in the owner's server, K Caron Projects
+(`OWNER_CONSOLE_GUILD_ID`): the bot and the offsite backup refuse a channel in any other server
+(owner, 9 December 2026: every failure, bug and ops notice in that server only). Each saved report retains its short reference and bot
 release version. New reports also retain the origin metadata already available
 to the failing handler, in the existing ErrorReport context field.
 

@@ -248,7 +248,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
       const stars = zoneStars(h, zone, heroic);
       const banner = ZONE_BANNER[zone.id], art = banner ?? ZONE_ART[zone.id];
       const prev = ZONES[i - 1];
-      return <Animated.View key={zone.id} entering={FadeInDown.delay(60 + i * 50).springify().damping(16)}>
+      return <Animated.View key={zone.id} entering={FadeInDown.duration(200).delay(Math.min(i, 6) * 30)}>
         {i > 0 ? <View style={[styles.road, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
         <Pressable onPress={() => open && onZone(zone.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
           style={({ pressed }) => [styles.zoneCard, banner ? styles.zoneCardBanner : null, { borderColor: open ? zone.color : "#3a3446" }, pressed && styles.pressed]}>
@@ -298,7 +298,7 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
         const boss = stage.boss ? BOSSES.find((b) => b.id === stage.boss) : null;
         const big = stage.kind === "zone" || stage.kind === "dungeon";
         const portrait = stage.boss ? portraitOf(stage.boss) : undefined;
-        return <Animated.View key={stage.id} entering={FadeInDown.delay(i * 45).springify().damping(16)}>
+        return <Animated.View key={stage.id} entering={FadeInDown.duration(200).delay(Math.min(i, 6) * 30)}>
           {i > 0 ? <View style={[styles.path, { backgroundColor: open ? zone.color : "#3a3446" }]} /> : null}
           <Pressable onPress={() => open && onStage(stage.id)} disabled={!open} accessibilityRole="button" accessibilityState={{ disabled: !open }}
             style={({ pressed }) => [styles.stage, big && { borderColor: zone.color, backgroundColor: "#1d1428" }, !open && { opacity: 0.45 }, pressed && styles.pressed]}>
@@ -335,11 +335,11 @@ function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { la
   return <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
     <View style={styles.scrim}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-      <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.card, { borderColor: zone.color }]}>
+      <Animated.View entering={FadeIn.duration(200)} style={[styles.card, { borderColor: zone.color }]}>
         <View onStartShouldSetResponder={() => true}>
           <Text style={[styles.zoneLevels, { color: zone.color }]}>{zone.name[lang]} · {c(lang, `kind_${stage.kind}`)}{heroic ? ` · ${c(lang, "heroic")}` : ""}</Text>
           <Text style={styles.cardTitle}>{stage.name[lang]}</Text>
-          {portrait ? <Animated.Image entering={FadeIn.delay(150)} source={portrait} style={styles.cardBoss} /> : null}
+          {portrait ? <Animated.Image entering={FadeIn.duration(200)} source={portrait} style={styles.cardBoss} /> : null}
           <Text style={styles.story}>{stage.story[lang]}</Text>
           <View style={styles.goal}><Text style={styles.goalText}>{goal}</Text></View>
           <Text style={styles.rules}>{c(lang, "starRules")}</Text>

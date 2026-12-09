@@ -249,7 +249,16 @@ export interface ZoneDef {
   color: string;
 }
 
-const LENGTH: Record<StageKind, [number, number]> = { hunt: [120, 255], hold: [999, 180], elite: [150, 270], zone: [180, 300], dungeon: [210, 345], raid: [75, 420] };
+/** Boss time and stage length up to 0.9 (seconds): the timeline the spawn schedule is written on. */
+const LENGTH_0_9: Record<StageKind, [number, number]> = { hunt: [120, 255], hold: [999, 180], elite: [150, 270], zone: [180, 300], dungeon: [210, 345], raid: [75, 420] };
+/** Shorter runs (owner, 9 Dec 2026: about 1:30-2:00 a stage, not ~3:00): the boss comes this much sooner, and the spawn
+ * schedule before it is squeezed by the same factor (progress.ts stageWaves), so a stage keeps its fights, kills and XP,
+ * only faster. The time after the boss comes is unchanged. A hold is squeezed whole. */
+export const WAVE_PACE: Record<StageKind, number> = { hunt: 0.55, hold: 0.6, elite: 0.55, zone: 0.5, dungeon: 0.45, raid: 1 };
+const LENGTH = Object.fromEntries(Object.entries(LENGTH_0_9).map(([kind, [bossAt, length]]) => {
+  const pace = WAVE_PACE[kind as StageKind];
+  return [kind, kind === "hold" ? [bossAt, Math.round(length * pace)] : [Math.round(bossAt * pace), Math.round(bossAt * pace) + length - bossAt]];
+})) as Record<StageKind, [number, number]>;
 
 function zone(id: string, name: Text, blurb: Text, levels: [number, number], arena: string, dungeonArena: string, dungeon: Text, color: string,
   pool: ZoneDef["pool"], stages: [StageKind, string | undefined, Text, Text][]): ZoneDef {

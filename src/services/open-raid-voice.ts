@@ -5,6 +5,8 @@ import { queueScheduledEvent } from "./scheduled-events.js";
 // A voice channel of its own for each open raid (owner, 7 Dec 2026): made 2 hours before the start, next to the raid's
 // sign-up channel and seen by the same members, and deleted after the raid once it is empty (at the latest 2 hours after
 // it), so the server has no raid voice channels when no raid is on. Core raids keep their core's voice channel.
+// 9 Dec 2026 (owner): the channel goes in the server's voice category (the category holding most of its voice channels),
+// not beside the sign-up text channel; a server with no voice category keeps the sign-up channel's category.
 
 export const RAID_VOICE_BEFORE_MS = 2 * 3_600_000;
 /** After the raid: deleted once empty, and at the latest this long after it. */
@@ -44,12 +46,42 @@ export function raidVoicePhase(raid: { status: string; scheduledAt: Date; endedA
   return now.getTime() >= raid.scheduledAt.getTime() - RAID_VOICE_BEFORE_MS ? "open" : "wait";
 }
 
-async function makeChannel(guild: Guild, raid: { title: string; signupChannelId: string | null }, fallbackChannelId: string | null): Promise<string | null> {
+type CategoryChannelLike = { id: string; type: ChannelType; parentId?: string | null; name?: string };
+
+/**
+ * The server's voice category: the category holding the most voice channels (the AFK channel and the raids' own temporary
+ * channels do not count), a name like "Vocal"/"Voice"/"Voix" breaking ties. Null when no category holds a voice channel.
+ */
+export function raidVoiceCategory(channels: Iterable<CategoryChannelLike>, skip: ReadonlySet<string> = new Set()): string | null {
+  const all = [...channels];
+  const names = new Map(all.filter(c => c.type === ChannelType.GuildCategory).map(c => [c.id, c.name ?? ""]));
+  const counts = new Map<string, number>();
+  for (const channel of all) {
+    if (channel.type !== ChannelType.GuildVoice && channel.type !== ChannelType.GuildStageVoice) continue;
+    if (skip.has(channel.id) || !channel.parentId || !names.has(channel.parentId)) continue;
+    counts.set(channel.parentId, (counts.get(channel.parentId) ?? 0) + 1);
+  }
+  const voiceName = (id: string) => /vocal|voice|voix/i.test(names.get(id) ?? "") ? 1 : 0;
+  let best: string | null = null;
+  for (const [id, count] of counts) {
+    if (!best) { best = id; continue; }
+    const bestCount = counts.get(best)!;
+    if (count > bestCount || (count === bestCount && voiceName(id) > voiceName(best))) best = id;
+  }
+  return best;
+}
+
+function voiceCategoryOf(guild: Guild, skip: ReadonlySet<string>): string | null {
+  const afk = guild.afkChannelId;
+  return raidVoiceCategory(guild.channels.cache.values() as Iterable<CategoryChannelLike>, afk ? new Set([...skip, afk]) : skip);
+}
+
+async function makeChannel(guild: Guild, raid: { title: string; signupChannelId: string | null }, fallbackChannelId: string | null, skip: ReadonlySet<string>): Promise<string | null> {
   const sourceId = raid.signupChannelId ?? fallbackChannelId;
   const source = sourceId ? await guild.channels.fetch(sourceId).catch(() => null) : null;
   if (!source || source.isThread()) return null;
   const created = await guild.channels.create({
-    name: raidVoiceName(raid.title), type: ChannelType.GuildVoice, parent: source.parentId ?? null,
+    name: raidVoiceName(raid.title), type: ChannelType.GuildVoice, parent: voiceCategoryOf(guild, skip) ?? source.parentId ?? null,
     permissionOverwrites: raidVoiceOverwrites(source, guild.client.user?.id), reason: "Guilded open raid voice channel"
   });
   return created.id;
@@ -67,6 +99,7 @@ export async function runOpenRaidVoice(client: Pick<Client, "guilds">, database:
   });
   let opened = 0;
   let closed = 0;
+  const tempIds = new Set(raids.map(raid => raid.tempVoiceChannelId).filter((id): id is string => !!id && id !== "pending"));
   for (const raid of raids) {
     const guild = client.guilds.cache.get(raid.guild.discordId);
     if (!guild) continue;
@@ -78,7 +111,7 @@ export async function runOpenRaidVoice(client: Pick<Client, "guilds">, database:
         // Claim first, so two runs never make two channels; a failed create gives the claim back.
         const claim = await database.raid.updateMany({ where: { id: raid.id, tempVoiceChannelId: null }, data: { tempVoiceChannelId: "pending" } });
         if (claim.count !== 1) continue;
-        const channelId = await makeChannel(guild, raid, settings?.raidSignupChannelId ?? null).catch((error: unknown) => {
+        const channelId = await makeChannel(guild, raid, settings?.raidSignupChannelId ?? null, tempIds).catch((error: unknown) => {
           void database.raid.updateMany({ where: { id: raid.id, tempVoiceChannelId: "pending" }, data: { tempVoiceChannelId: null } });
           throw error;
         });
@@ -86,7 +119,14 @@ export async function runOpenRaidVoice(client: Pick<Client, "guilds">, database:
         if (channelId) { opened += 1; await queueScheduledEvent(database, raid.guildId, "raid", raid.id, now); }
         continue;
       }
-      if (phase === "open" || phase === "wait") continue;
+      if (phase === "open" || phase === "wait") {
+        // Channels made before 9 Dec 2026 sit beside the sign-up channel: move them into the voice category (keeps their rights).
+        if (raid.tempVoiceChannelId === "pending") continue;
+        const category = voiceCategoryOf(guild, tempIds);
+        const channel = category ? await guild.channels.fetch(raid.tempVoiceChannelId).catch(() => null) : null;
+        if (channel && !channel.isThread() && channel.parentId !== category) await channel.setParent(category, { lockPermissions: false, reason: "Guilded raid voice channel into the voice category" });
+        continue;
+      }
       if (raid.tempVoiceChannelId === "pending") {
         // A run that stopped between its claim and the channel: nothing to delete once the raid is over.
         await database.raid.updateMany({ where: { id: raid.id, tempVoiceChannelId: "pending" }, data: { tempVoiceChannelId: null } });

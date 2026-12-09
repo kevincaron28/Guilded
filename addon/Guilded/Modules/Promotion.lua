@@ -595,7 +595,10 @@ end
 -- chat); the row is marked "copied" until the roster shows the new rank.
 function module.promoteLine(item) return "/gpromote " .. tostring(item.display) end
 function module.copyLine(line, steps)
-  if ns.showCopyText then pcall(ns.showCopyText, line, L("Copy with Ctrl+C, then paste in chat")) end
+  -- (9 Dec 2026) below the panel (when open), so the box no longer covers the list
+  local panel = module.panel
+  local anchor = panel and panel.IsShown and panel:IsShown() and panel or nil
+  if ns.showCopyText then pcall(ns.showCopyText, line, L("Copy with Ctrl+C, then paste in chat"), anchor) end
   if steps and steps > 1 then
     return true, string.format(L("%d steps: paste %s once per rank. The list updates as the roster changes."), steps, line)
   end
@@ -634,6 +637,12 @@ function module.promoteNext()
   if module.manual(ready) then
     for _, item in ipairs(ready) do
       if not item.exhausted and not item.copied then
+        local ok, message = module.copyPromote(item)
+        return ok, message, item.display
+      end
+    end
+    for _, item in ipairs(module.newMembers()) do -- (9 Dec 2026) then the new members in the Alt rank
+      if not item.copied then
         local ok, message = module.copyPromote(item)
         return ok, message, item.display
       end
@@ -949,6 +958,12 @@ function module.refresh()
     row.item = item; showRow(row, true); row.button:Show()
     if manual and item.rankIndex then row.done:Show() else row.done:Hide() end
   end
+  -- (9 Dec 2026) "Nobody is ready" is the list's first line, so it no longer sits on top of the first waiting row.
+  if ready and #ready == 0 then
+    local row = readyRow(1); used = 1
+    place(row, y, 4); y = y - LINE
+    row.item = nil; row.label:SetText(L("Nobody is ready to promote yet.")); showRow(row, true); row.button:Hide(); row.done:Hide()
+  end
   -- Members who are not ready yet follow, without a button.
   local waitShown = math.min(#waiting, WAITING_MAX)
   for i = 1, waitShown do
@@ -962,6 +977,7 @@ function module.refresh()
   if #waiting > WAITING_MAX then y = y - 18 end
   local actionable = 0
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
+  if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
   if manual then
     window.all:SetText(string.format(L("Copy next command (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
@@ -1026,7 +1042,7 @@ function module.refresh()
   window.scrolled = at
   if window.scroll.SetVerticalScroll then pcall(window.scroll.SetVerticalScroll, window.scroll, at) end
   window.tip:ClearAllPoints(); window.tip:SetPoint("BOTTOMLEFT", 18, 12)
-  window.empty:SetText(ready and #ready == 0 and L("Nobody is ready to promote yet.") or "")
+  window.empty:SetText("")
 end
 
 function module.open()
@@ -1035,7 +1051,7 @@ function module.open()
   tools.requestRoster()
   if window then window:Show(); if window.Raise then window:Raise() end; module.refresh(); if ns.util and ns.util.placeBeside then ns.util.placeBeside(window) end; return end
   local f = CreateFrame("Frame", "GuildedPromotionPanel", UIParent, "BasicFrameTemplateWithInset")
-  window = f; f:SetSize(PANEL_W, LIST_TOP + LIST_MAX_H + FOOTER); f:SetPoint("CENTER");
+  window = f; module.panel = f; f:SetSize(PANEL_W, LIST_TOP + LIST_MAX_H + FOOTER); f:SetPoint("CENTER");
   -- Above the Roster admin window (DIALOG), which opens this panel: at the default strata it opened behind it.
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
  f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
@@ -1151,6 +1167,7 @@ local function nextMacroItem()
   local _, ready = module.actionable()
   if not ready then return nil end
   for _, item in ipairs(ready) do if not item.exhausted and not item.copied then return item end end
+  for _, item in ipairs(module.newMembers()) do if not item.copied then return item end end -- new members in the Alt rank
 end
 -- Keeps the macro and the key pointed at the next ready member. Returns true when a key press promotes someone.
 function module.syncMacro()

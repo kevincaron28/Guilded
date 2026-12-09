@@ -102,6 +102,17 @@ describe("one-key promote macro (copy mode)", () => {
     expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
     expect(s.run("return NS.promotion.macroTip()")).toContain("No free character macro slot");
   });
+  it("with nobody ready, the key moves the new members in the Alt rank up to Initiate (the guild's current layout)", () => {
+    setup();
+    s.run(String.raw`RANKNAMES = { "Guild Master", "Co-GM", "Officer", "Veteran", "Member", "Initiate", "Alt" }
+      ROWS = { { name = "Boss-Realm", rank = 0, guid = "boss" }, { name = "Bec-Realm", rank = 6, guid = "bec" }, { name = "Doug-Realm", rank = 5, guid = "doug" } }
+      GuildedPromotion = { updatedAt = "2026-12-09T09:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 0, ready = {},
+        waiting = { { name = "Doug-Realm", daysLeft = 0, reason = "voice:0:180" } }, newMembers = { { name = "Bec-Realm", days = 1 } } }
+      MACROS = {}; OVERRIDES = {}; CLOCK = 500; fire_event("GUILD_ROSTER_UPDATE")`);
+    expect(s.run("return tostring(NS.promotion.syncMacro())")).toBe("true");
+    expect(body()).toContain("/gpromote Bec-Realm");
+    expect(s.run("return NS.promotion.text()")).toContain("Nobody is ready to promote yet.");
+  });
   it("can be turned off, and stays off where the direct path is allowed", () => {
     setup();
     s.run("DB.promoteMacro = false");

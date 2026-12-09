@@ -234,8 +234,8 @@ describe("run trust (docs/plans/SINGLE_WITNESS_2026-11-13.md)", () => {
       expect(base.witnesses).toHaveLength(1);
       const database = { dungeonRunWitness: (base.tx as never as { dungeonRunWitness: unknown }).dungeonRunWitness, companionDevice: { findUnique: async () => ({ tokenHash: "hash" }) }, deviceCharacter: { findMany: async () => [{ nameKey: "kev" }] },
         $transaction: async (fn: (tx: never) => Promise<unknown>) => fn(base.tx) } as never;
-      expect(await releaseHeldRuns(database, "g1", { runRef: "QG" })).toMatchObject({ picked: 0 });
-      const done = await releaseHeldRuns(database, "g1", { runRef: longId.slice(0, 30) });
+      expect(await releaseHeldRuns(database, "g1", { runRef: "QG" }, now)).toMatchObject({ picked: 0 });
+      const done = await releaseHeldRuns(database, "g1", { runRef: longId.slice(0, 30) }, now);
       expect(done).toMatchObject({ picked: 1, counted: 1, ambiguous: false });
       expect(base.runs).toHaveLength(1);
       expect(base.witnesses[0]).toMatchObject({ status: "stored" });
@@ -304,7 +304,7 @@ describe("run trust (docs/plans/SINGLE_WITNESS_2026-11-13.md)", () => {
     await withHold({ holdScore: 2 }, async () => {
       const base = fakeTx([], [], ["kev"], [1, 2]);
       base.witnesses.push({ id: "w1", deviceId: "d1", guildId: "g1", runRef: "QG-NOPAY", status: "held", kind: "first-hand", voucher: "kev", instanceId: 90, difficultyId: 0, players: [], bosses: [], payload: null, flags: [{ code: "pc-excluded" }], firstSeenAt: now });
-      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-NOPAY" })).toEqual({ picked: 1, counted: 0, copies: 0, stored: 0, waiting: 0, refused: 0, noCopy: 1, already: false, ambiguous: false });
+      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-NOPAY" }, now)).toEqual({ picked: 1, counted: 0, copies: 0, stored: 0, waiting: 0, refused: 0, noCopy: 1, already: false, ambiguous: false });
       expect(base.witnesses[0]).toMatchObject({ status: "pending", reason: "released" });
       expect(await storeDeviceRuns(base.tx, "g1", [oddRun("QG-NOPAY")], now, SRC)).toMatchObject({ stored: 1 });
     });
@@ -316,9 +316,9 @@ describe("run trust (docs/plans/SINGLE_WITNESS_2026-11-13.md)", () => {
       await storeDeviceRuns(base.tx, "g1", [oddRun("QG-TWIN")], now, SRC);
       await storeDeviceRuns(base.tx, "g1", [oddRun("QG-TWIN")], now, D2);
       expect(base.witnesses.map((row) => row["status"])).toEqual(["held", "held"]);
-      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-TWIN" })).toMatchObject({ picked: 2, counted: 1, ambiguous: false });
+      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-TWIN" }, now)).toMatchObject({ picked: 2, counted: 1, ambiguous: false });
       expect(base.runs).toHaveLength(1);
-      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-TWIN" })).toMatchObject({ picked: 0, counted: 0 });
+      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-TWIN" }, now)).toMatchObject({ picked: 0, counted: 0 });
     });
   });
 
@@ -330,7 +330,7 @@ describe("run trust (docs/plans/SINGLE_WITNESS_2026-11-13.md)", () => {
       process.env["RUN_INTEGRITY_CONFIG"] = JSON.stringify({ limits: LIMITS, defaultWeight: 1 });
       expect(await storeDeviceRuns(base.tx, "g1", [oddRun("QG-LATE2")], now, D2)).toMatchObject({ stored: 1 });
       process.env["RUN_INTEGRITY_CONFIG"] = held;
-      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-LATE" })).toMatchObject({ picked: 1, counted: 0, already: true });
+      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { runRef: "QG-LATE" }, now)).toMatchObject({ picked: 1, counted: 0, already: true });
       expect(base.runs).toHaveLength(1);
     });
   });
@@ -340,7 +340,7 @@ describe("run trust (docs/plans/SINGLE_WITNESS_2026-11-13.md)", () => {
       const base = fakeTx([], [], ["kev"], [1, 2]);
       await storeDeviceRuns(base.tx, "g1", [oddRun("QG-OTHER")], now, SRC);
       base.witnesses.push({ id: "w9", deviceId: "d1", guildId: "g1", runRef: "QG-EXCL", status: "held", kind: "first-hand", voucher: "kev", instanceId: 90, difficultyId: 0, players: [], bosses: [], payload: null, flags: [{ code: "pc-excluded" }], firstSeenAt: now });
-      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { deviceId: "d1" })).toMatchObject({ picked: 1, noCopy: 1 });
+      expect(await releaseHeldRuns(releaseDb(base.tx), "g1", { deviceId: "d1" }, now)).toMatchObject({ picked: 1, noCopy: 1 });
       expect(base.witnesses.find((row) => row["runRef"] === "QG-OTHER")).toMatchObject({ status: "held" });
     });
   });
@@ -489,7 +489,7 @@ describe("a copy of a mixed-party run in another guild (9.3.2)", () => {
       expect(base.witnesses).toMatchObject([{ status: "held" }]);
       const database = { dungeonRunWitness: (base.tx as never as { dungeonRunWitness: unknown }).dungeonRunWitness, companionDevice: { findUnique: async () => ({ tokenHash: "xguild-inbox:g1" }) },
         deviceCharacter: { findMany: async () => [] }, $transaction: async (fn: (t: never) => Promise<unknown>) => fn(base.tx) } as never;
-      const done = await releaseHeldRuns(database, "g1", { runRef: "QG-COPYODD" });
+      const done = await releaseHeldRuns(database, "g1", { runRef: "QG-COPYODD" }, now);
       expect(done).toMatchObject({ picked: 1, counted: 1, stored: 1 });
       expect(base.runs).toHaveLength(1);
     } finally { delete process.env["RUN_INTEGRITY_CONFIG"]; }

@@ -179,7 +179,7 @@ function GuildedApp() {
           : tab === "me" ? <MeTab guild={guild} onSignIn={() => setChosen("guild")} notifications={notifications} />
           : <NewsScreen origin={WEB_ORIGIN} lang={lang} />}
       </View>
-      {guild.ready ? <AdBanner tab={tab} guildOpen={Boolean(guild.preview || (guild.session && !guild.session.personal))} intro={false} origin={WEB_ORIGIN} supporter={supporter || removeAds.owned} /> : null}
+      {guild.ready ? <AdBanner tab={tab} guildOpen={Boolean(guild.preview || (guild.session && !guild.session.personal))} intro={false} origin={WEB_ORIGIN} supporter={supporter || removeAds.owned} lang={lang} /> : null}
       <View style={[styles.nav,{ paddingBottom: Math.max(insets.bottom, 10) }]} accessibilityRole="tablist">
         {TABS.map((item) => {
           const on = tab === item.tab;

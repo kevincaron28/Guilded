@@ -44,7 +44,7 @@ stays `top.kcaron.guilded`.
 | Category | **Entertainment**. Not Social: on 15 November 2026 choosing Social made Play ask for a "Child safety standards" declaration ("Apps within the dating and social categories must meet these requirements"). The app has no chat, no posting between users and no feed of user content, so that declaration does not describe it; with Entertainment Play does not ask for it. |
 | Tags (pick up to 5 in Console) | none chosen yet; pick only from the tags Console offers for Entertainment that fit a guild companion |
 | Contains ads | **Yes from 0.8.0** (one AdMob banner on Stats, News and the Guild tab). Change it in Policy → App content → Ads in the same submission as the 0.8.0 release, not before; until then it stays No. |
-| In-app purchases | None |
+| In-app purchases | **Yes from 0.12.0**: one optional one-time product, `remove_ads` (Remove ads, CA$3.99). Console: Monetize → Products → In-app products. |
 | Contact email | `support@guildedwow.com` (Cloudflare Email Routing to the owner; Play shows it publicly) |
 | Website | https://guildedwow.com |
 | Privacy policy | https://guildedwow.com/docs/PRIVACY (live, HTTP 200 on 8 Nov 2026; `/privacy` is a 404, so do not use it) |
@@ -107,7 +107,7 @@ Not in a Guilded guild yet? Open the sample guild and explore with made-up names
 
 Game information comes from your guild's Guilded addon and Windows companion uploads, so it is as recent as the latest upload. Item prices and roster edits stay in Discord and on the Windows companion.
 
-Available in English and French. Contains ads (one small banner); nothing to buy. Positions and calls for help are shown only to your guild and kept for a limited time. "Delete my data" in the app removes your data (backups and Discord messages already posted are not changed).
+Available in English and French. Contains ads (one small banner); an optional one-time purchase removes them. Positions and calls for help are shown only to your guild and kept for a limited time. "Delete my data" in the app removes your data (backups and Discord messages already posted are not changed).
 
 Guilded is a fan-made tool. It is not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft is a trademark of Blizzard Entertainment, Inc.
 ```
@@ -169,7 +169,7 @@ Pas encore de guilde Guilded ? Ouvre la guilde d'exemple, avec des noms inventé
 
 L'information du jeu vient des envois de l'addon Guilded et du compagnon Windows de ta guilde : elle date du dernier envoi. Les prix des objets et les changements de roster restent dans Discord et sur le compagnon Windows.
 
-Offerte en français et en anglais. Contient de la publicité (une petite bannière); rien à acheter. Les positions et les appels à l'aide sont montrés seulement à ta guilde et gardés pour une durée limitée. « Supprimer mes données » dans l'appli efface tes données (les sauvegardes et les messages Discord déjà publiés ne changent pas).
+Offerte en français et en anglais. Contient de la publicité (une petite bannière); un achat unique facultatif la retire. Les positions et les appels à l'aide sont montrés seulement à ta guilde et gardés pour une durée limitée. « Supprimer mes données » dans l'appli efface tes données (les sauvegardes et les messages Discord déjà publiés ne changent pas).
 
 Guilded est un outil créé par des fans. Il n'est ni affilié à Blizzard Entertainment ni approuvé par elle. World of Warcraft est une marque de commerce de Blizzard Entertainment, Inc.
 ```

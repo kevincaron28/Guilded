@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { newLuaSession, type LuaSession } from "./harness.js";
+import { rosterPrelude } from "./roster-tools.test.js";
+
+// Owner's client, 9 Dec 2026: a macro the addon wrote, run from a key binding, promoted a real member on WoW Forever
+// (and /gdemote put him back). In copy mode the panel keeps a GuildedPromote macro on the "Promote next" key.
+let s: LuaSession;
+afterEach(() => s?.close());
+
+const RANKS = '{ "Guild Master", "Co-GM", "Officer", "Raider", "Veteran", "Member", "Alt", "Mute", "Initiate" }';
+const FEED = `GuildedPromotion = { updatedAt = "2026-12-09T09:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 0,
+  ready = { "Ivy-Realm", "Ann-Realm" }, waiting = {},
+  steps = { { fromRank = "Member", toRank = "Veteran", minDays = 30, minLevel = 60, minRaids = 0, ready = { "Mel-Realm" }, waiting = {} } } }`;
+
+function setup(keys = '"CTRL-SHIFT-P"') {
+  s = newLuaSession();
+  s.run(rosterPrelude);
+  s.run(String.raw`
+    RANKNAMES = ${RANKS}
+    DB = {}; SAID = {}
+    NS.getDb = function() return DB end
+    NS.displayName = function(n) return n end
+    NS.message = function(m) SAID[#SAID + 1] = m end
+    NS.L = function(x) return x end
+    NS.util.isForever = function() return true end
+    function GuildControlGetNumRanks() return #RANKNAMES end
+    function GuildControlGetRankName(i) return RANKNAMES[i] end
+    ROWS = { { name = "Boss-Realm", rank = 0, guid = "boss" }, { name = "Ivy-Realm", rank = 8, guid = "ivy" }, { name = "Ann-Realm", rank = 8, guid = "ann" },
+      { name = "Mel-Realm", rank = 5, guid = "mel" } }
+    function GetGuildRosterInfo(i) READS = READS + 1; local r = ROWS[i]; return r.name, RANKNAMES[r.rank + 1], r.rank, 60, "Mage", "Zone", "", "", true, nil, "MAGE", 0, 0, false, false, 0, r.guid end
+    MACROS = {}; OVERRIDES = {}; SLOTS = 18
+    function GetMacroIndexByName(n) for i, m in ipairs(MACROS) do if m.name == n then return i end end return 0 end
+    function CreateMacro(n, icon, body, perChar) if #MACROS >= SLOTS then error("full") end MACROS[#MACROS + 1] = { name = n, body = body, perChar = perChar }; return #MACROS end
+    function EditMacro(i, n, icon, body) MACROS[i].body = body end
+    function GetBindingKey(action) if action == "GUILDED_PROMOTE_NEXT" then return ${keys} end end
+    function SetOverrideBindingMacro(owner, prio, key, name) OVERRIDES[key] = name end
+    function ClearOverrideBindings() OVERRIDES = {} end
+    C_Timer = { After = function(_, fn) fn() end }
+  `);
+  s.load("Modules/RosterTools.lua");
+  s.load("Modules/Promotion.lua");
+  s.run(FEED);
+  s.run('CLOCK=100; fire_event("GUILD_ROSTER_UPDATE")');
+  return s;
+}
+const body = () => s.run('local i = GetMacroIndexByName("GuildedPromote"); return i > 0 and MACROS[i].body or "none"');
+
+describe("one-key promote macro (copy mode)", () => {
+  it("points the bound key at a character macro with the next member's /gpromote lines, one per rank step", () => {
+    setup();
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("true");
+    expect(s.run('return OVERRIDES["CTRL-SHIFT-P"]')).toBe("GuildedPromote");
+    expect(s.run('return tostring(MACROS[1].perChar)')).toBe("true");
+    const text = body();
+    expect(text.split("\n")[0]).toBe("/stopmacro [combat]");
+    expect(text).toContain("/run GuildedPromoteMacro_Done()");
+    const name = s.run("return NS.promotion.macroState.item.display");
+    // An Initiate passes Mute and Alt on the way to Member: three /gpromote lines.
+    if (name !== "Mel-Realm") expect(text.split("\n").filter((l) => l === `/gpromote ${name}`).length).toBe(3);
+    expect(s.run("return NS.promotion.macroTip()")).toContain(`Press CTRL-SHIFT-P to promote ${name}`);
+  });
+  it("after a press marks the member and moves the key to the next one, never the same member twice", () => {
+    setup();
+    s.run("NS.promotion.syncMacro()");
+    const seen = new Set<string>();
+    for (let i = 0; i < 3; i++) {
+      const name = s.run("return NS.promotion.macroState.item.display");
+      expect(seen.has(name)).toBe(false);
+      seen.add(name);
+      s.run("GuildedPromoteMacro_Done()");
+    }
+    expect(seen).toEqual(new Set(["Ivy-Realm", "Ann-Realm", "Mel-Realm"]));
+    expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil"); // nobody left: the key is the plain binding again
+    expect(s.run("return SAID[#SAID]")).toContain("Promoted with the key");
+  });
+  it("does nothing without a bound key, waits for the end of combat, and falls back to copy when the macro slots are full", () => {
+    setup("nil");
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
+    expect(s.run("return tostring(#MACROS)")).toBe("0");
+    s.close();
+    setup();
+    s.run("MACROS = {}; OVERRIDES = {}; COMBAT = true"); // the roster event already built it; start again inside combat
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
+    expect(s.run("return tostring(#MACROS)")).toBe("0");
+    s.run('COMBAT = false; fire_event("PLAYER_REGEN_ENABLED")');
+    expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("GuildedPromote");
+    s.close();
+    setup();
+    s.run("MACROS = {}; SLOTS = 0");
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
+    expect(s.run("return NS.promotion.macroTip()")).toContain("No free character macro slot");
+  });
+  it("can be turned off, and stays off where the direct path is allowed", () => {
+    setup();
+    s.run("DB.promoteMacro = false");
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
+    s.run("DB.promoteMacro = nil; NS.util.isForever = function() return false end");
+    expect(s.run('return tostring(NS.promotion.syncMacro())')).toBe("false");
+  });
+});

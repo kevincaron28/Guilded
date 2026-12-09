@@ -965,7 +965,7 @@ function module.refresh()
   if manual then
     window.all:SetText(string.format(L("Copy next command (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
-    window.tip:SetText(L(MANUAL_LINE))
+    window.tip:SetText(module.macroTip and module.macroTip() or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
   else
     window.all:SetText(string.format(L("Promote next (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
@@ -1088,6 +1088,100 @@ function module.open()
   if ns.util and ns.util.placeBeside then ns.util.placeBeside(f) end
 end
 
+-- (9 Dec 2026) One-key promote on WoW Forever. The game refuses the rank functions from addon code, but a real macro run from a
+-- key binding is the player's own command: on the owner's client (9 Dec 2026) a /gpromote macro on an override binding promoted
+-- a member and /gdemote put him back. Guild Roster Manager's Macro Tool works the same way. In copy mode Guilded keeps one
+-- character macro, GuildedPromote, whose body is the next ready member's /gpromote lines (one per rank step), and points the
+-- keys bound to "Promote next ready member" at it. A press runs the lines; the last line marks the member and the macro is
+-- rebuilt for the next one. Macros and bindings cannot change in combat, and the macro stops itself in combat, so the next
+-- member waits for the end of combat. Copy and paste stays the fallback. GuildedDB.promoteMacro = false turns it off.
+module.MACRO_NAME = "GuildedPromote"
+local MACRO_ICON = 134400
+local MACRO_DONE = "/run GuildedPromoteMacro_Done()"
+local macroOwner = CreateFrame("Frame")
+local macro = { item = nil, keys = nil, body = nil, pending = false }
+module.macroState = macro
+
+local function macroApi()
+  return type(CreateMacro) == "function" and type(EditMacro) == "function" and type(GetMacroIndexByName) == "function"
+    and type(SetOverrideBindingMacro) == "function" and type(ClearOverrideBindings) == "function" and type(GetBindingKey) == "function"
+end
+function module.macroEnabled()
+  local d = db()
+  if type(d) == "table" and d.promoteMacro == false then return false end
+  return macroApi() and module.manual()
+end
+-- The macro text for one ready member (nil when it would not fit WoW's 255-character macro).
+function module.macroBody(item)
+  if type(item) ~= "table" or not item.display or item.display == "" or tostring(item.display):find("[\r\n]") then return nil end
+  local lines = { "/stopmacro [combat]" }
+  for _ = 1, math.max(1, math.min(tonumber(item.steps) or 1, 8)) do lines[#lines + 1] = module.promoteLine(item) end
+  lines[#lines + 1] = MACRO_DONE
+  local body = table.concat(lines, "\n")
+  if #body > 255 then return nil end
+  return body
+end
+local function bindingKeys()
+  local keys = {}
+  for _, key in ipairs({ GetBindingKey("GUILDED_PROMOTE_NEXT") }) do if type(key) == "string" and key ~= "" then keys[#keys + 1] = key end end
+  return keys
+end
+local function clearKeys()
+  if macro.keys then pcall(ClearOverrideBindings, macroOwner) end
+  macro.keys, macro.item = nil, nil
+end
+local function nextMacroItem()
+  local _, ready = module.actionable()
+  if not ready then return nil end
+  for _, item in ipairs(ready) do if not item.exhausted and not item.copied then return item end end
+end
+-- Keeps the macro and the key pointed at the next ready member. Returns true when a key press promotes someone.
+function module.syncMacro()
+  if not macroApi() then return false end
+  if not outOfCombat() then macro.pending = true; return false end
+  macro.pending = false
+  if not (module.macroEnabled() and ns.isOfficer and ns.isOfficer()) then clearKeys(); return false end
+  local keys = bindingKeys()
+  local item = #keys > 0 and nextMacroItem() or nil
+  local body = item and module.macroBody(item)
+  if not body then clearKeys(); return false end
+  local index = GetMacroIndexByName(module.MACRO_NAME) or 0
+  if index == 0 then
+    pcall(CreateMacro, module.MACRO_NAME, MACRO_ICON, body, true)
+    index = GetMacroIndexByName(module.MACRO_NAME) or 0
+    if index == 0 then macro.full = true; clearKeys(); return false end -- no free character macro slot: copy mode
+    macro.body = body
+  elseif macro.body ~= body then
+    if not pcall(EditMacro, index, module.MACRO_NAME, nil, body) then clearKeys(); return false end
+    macro.body = body
+  end
+  macro.full = nil
+  pcall(ClearOverrideBindings, macroOwner)
+  for _, key in ipairs(keys) do pcall(SetOverrideBindingMacro, macroOwner, false, key, module.MACRO_NAME) end
+  macro.keys, macro.item = keys, item
+  return true
+end
+-- The macro's last line: the member is marked like a copied line (the roster confirms it) and the key moves to the next one.
+function GuildedPromoteMacro_Done()
+  local item = macro.item
+  clearKeys() -- a second press before the rebuild must not promote the same member again
+  macro.body = nil
+  if item then
+    if item.rankIndex and item.target then setMark(item) end
+    if ns.message then ns.message(string.format(L("Promoted with the key: %s. The list updates when the roster changes."), tostring(item.display))) end
+  end
+  if ns.rosterTools and ns.rosterTools.requestRoster then pcall(ns.rosterTools.requestRoster) end
+  if C_Timer and C_Timer.After then C_Timer.After(0.3, function() pcall(module.syncMacro) end) else pcall(module.syncMacro) end
+end
+-- The panel's tip line while the key is ready.
+function module.macroTip()
+  if macro.item and macro.keys and macro.keys[1] then
+    return string.format(L("Press %s to promote %s (one key press each)."), macro.keys[1], tostring(macro.item.display))
+  end
+  if macro.full then return L("No free character macro slot: copy the command instead.") end
+  return nil
+end
+
 -- The key binding (Bindings.xml: Options > Keybindings > Guilded).
 BINDING_NAME_GUILDED_PROMOTE_NEXT = L("Promote next ready member")
 function GuildedPromoteNext_OnKey() return module.onKey() end
@@ -1100,6 +1194,7 @@ local function onRoster()
   lastUpdate = t
   if t - lastScan >= 60 then lastScan = t; pcall(module.observe) end
   pcall(module.updateAlert)
+  pcall(module.syncMacro)
   if window and window:IsShown() then pcall(module.refresh) end
 end
 local function onVerified(item)
@@ -1109,6 +1204,7 @@ local function onVerified(item)
   end
   lastUpdate = -1000
   pcall(module.updateAlert)
+  pcall(module.syncMacro)
   if window and window:IsShown() then pcall(module.refresh) end
 end
 function module.attach()
@@ -1120,10 +1216,18 @@ function module.attach()
 end
 module.attach()
 local frame = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do pcall(frame.RegisterEvent, frame, event) end
+for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS" }) do pcall(frame.RegisterEvent, frame, event) end
+local function sameKeys(a, b)
+  if #a ~= #(b or {}) then return false end
+  for i = 1, #a do if a[i] ~= b[i] then return false end end
+  return true
+end
 frame:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_REGEN_DISABLED" then if alert then alert:Hide() end
-  else lastUpdate = -1000; pcall(module.updateAlert) end
+  elseif event == "UPDATE_BINDINGS" then
+    -- Our own override bindings fire this too: resync only when the officer changed the key itself.
+    if type(GetBindingKey) == "function" and not sameKeys({ GetBindingKey("GUILDED_PROMOTE_NEXT") }, macro.keys) then pcall(module.syncMacro) end
+  else lastUpdate = -1000; pcall(module.updateAlert); pcall(module.syncMacro) end
 end)
 
 ns.commandHandlers = ns.commandHandlers or {}

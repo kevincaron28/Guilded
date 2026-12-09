@@ -128,9 +128,26 @@ function tools.snapshot()
 end
 -- Where a promotion lands: the next rank up, skipping alt ranks (the Alt rank is never promoted into, and a
 -- guild may keep it between Member and Initiate: 17 Nov 2026 root cause of an empty "Ready to promote" list).
+-- Owner (8 Dec 2026): a Mute rank for muted members. Never promoted into or out of by the panel, and skipped on the way up like
+-- the Alt rank. Same matching as isAltRank; the bot keeps a copy of this list (src/services/alt-rank.ts, MUTE_RANK_NAMES).
+local MUTE_PREFIXES = { "mute", "muted", "muet", "muette", "silenced", "silence" }
+function tools.isMuteRank(rankName)
+  if type(rankName) ~= "string" or secret(rankName) then return false end
+  local plain = rankName:lower():gsub("^%s+", ""):gsub("%s+$", "")
+  for _, prefix in ipairs(MUTE_PREFIXES) do
+    if plain:sub(1, #prefix) == prefix then
+      local nextChar = plain:sub(#prefix + 1, #prefix + 1)
+      if nextChar == "s" then nextChar = plain:sub(#prefix + 2, #prefix + 2) end
+      if nextChar == "" or not nextChar:find("^%a") then return true end
+    end
+  end
+  return false
+end
+-- A rank the panel never stops at on the way up: Alt or Mute.
+function tools.isSkippedRank(rankName) return tools.isAltRank(rankName) or tools.isMuteRank(rankName) end
 function tools.promoteTarget(snapshot, row)
   local dest = row.rank - 1
-  while dest >= 0 and tools.isAltRank(snapshot.rankNames and snapshot.rankNames[dest + 1]) do dest = dest - 1 end
+  while dest >= 0 and tools.isSkippedRank(snapshot.rankNames and snapshot.rankNames[dest + 1]) do dest = dest - 1 end
   return dest
 end
 -- The rank alts belong in: the last (lowest) rank whose NAME is an alt rank (owner request, 20 Nov 2026: "the ALT rank which
@@ -145,7 +162,7 @@ end
 -- True when the rank directly above this member is an alt rank. The addon never promotes in that case (the one-step
 -- call would land the member in Alt, and skipping past it is refused or unreliable): the officer does it by hand.
 function tools.altInWay(snapshot, row)
-  return row.rank > 0 and tools.isAltRank(snapshot.rankNames and snapshot.rankNames[row.rank]) == true
+  return row.rank > 0 and tools.isSkippedRank(snapshot.rankNames and snapshot.rankNames[row.rank]) == true
 end
 -- SetGuildMemberRank(rosterIndex, rankNumber) sets a member straight to a rank (what Guild Roster Manager and the
 -- Blizzard roster menu use), so a promotion can skip an alt rank. GetGuildRosterInfo's rank index is 0-based (0 = Guild

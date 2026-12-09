@@ -14,3 +14,20 @@ export function isAltRank(rankName: string | null | undefined): boolean {
 export function keepsDate(before: string | null | undefined, after: string | null | undefined): boolean {
   return isAltRank(before) && !!after && !isAltRank(after);
 }
+
+/**
+ * Owner (8 Dec 2026): a Mute rank for members who are muted. Officers move people in and out of it by hand; the promotion panel
+ * never suggests anyone in it, never uses it as a rule's rank, and skips it on the way up like the Alt rank. Same matching as
+ * isAltRank. The addon keeps a copy of this list (RosterTools.lua, isMuteRank).
+ */
+export const MUTE_RANK_NAMES = ["mute", "muted", "mutes", "muet", "muets", "muette", "silenced", "silence"] as const;
+export function isMuteRank(rankName: string | null | undefined): boolean {
+  if (!rankName) return false;
+  const plain = rankName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  return MUTE_RANK_NAMES.some((name) => plain === name || (plain.startsWith(name) && !/^[a-z]/.test(plain.slice(name.length))));
+}
+
+/** A rank nobody is ever promoted out of or into by the panel: Alt or Mute. */
+export function isNeverPromotedRank(rankName: string | null | undefined): boolean {
+  return isAltRank(rankName) || isMuteRank(rankName);
+}

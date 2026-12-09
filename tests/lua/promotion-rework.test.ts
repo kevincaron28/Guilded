@@ -94,19 +94,21 @@ describe("nothing is promoted without a click", () => {
     expect(s.run("return tostring(NS.officerNotes.tick)")).toBe("nil"); // the 2 s promoter is gone
     expect(s.run('local a = FRAME("2 ready to promote"); return tostring(a ~= nil and a.shown)')).toBe("true");
   });
-  it("the alert opens the panel and right-click hides it until the count changes", () => {
+  it("the alert opens the panel and right-click hides it until someone new is ready", () => {
     setup(); roster();
     s.run('FRAME("2 ready to promote").scripts.OnClick(nil, "RightButton")');
     expect(s.run('return tostring(FRAME("2 ready to promote") ~= nil and FRAME("2 ready to promote").shown)')).toBe("false");
     roster(200);
     expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("false");
-    s.run("ROWS[3].rank = 3"); roster(300); // Bob promoted elsewhere: the count changes
-    expect(s.run('return tostring(FRAME("1 ready to promote").shown)')).toBe("true");
-    s.run('FRAME("1 ready to promote").scripts.OnClick(nil, "LeftButton")');
+    s.run("ROWS[3].rank = 3"); roster(300); // Bob promoted elsewhere: fewer ready, stays hidden
+    expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("false");
+    s.run('GuildedPromotion.ready = { "Amy-Realm", "Bob-Realm", "Dee-Realm" }; GuildedPromotion.waiting = {}; ROWS[3].rank = 4'); roster(400); // Bob back, Dee new: 3 > 1
+    expect(s.run('return tostring(FRAME("3 ready to promote").shown)')).toBe("true");
+    s.run('FRAME("3 ready to promote").scripts.OnClick(nil, "LeftButton")');
     expect(s.run('return tostring(FRAME("Promote next") ~= nil)')).toBe("true");
     expect(calls()).toBe("");
   });
-  it("the alert has an X: it hides until the number of ready members changes, and never opens the panel", () => {
+  it("the alert has an X: it hides until someone new is ready, and never opens the panel", () => {
     setup(); roster();
     expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("true");
     s.run('FRAME("X").scripts.OnClick()');
@@ -114,9 +116,23 @@ describe("nothing is promoted without a click", () => {
     expect(s.run('return tostring(FRAME("Promote next") ~= nil)')).toBe("false");
     roster(300); // same count: stays hidden
     expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("false");
-    s.run("ROWS[3].rank = 3"); roster(400); // one fewer ready: back, with its X
-    expect(s.run('return tostring(FRAME("1 ready to promote").shown)')).toBe("true");
+    s.run("ROWS[3].rank = 3"); roster(400); // one fewer ready: still hidden
+    expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("false");
+    s.run('GuildedPromotion.ready = { "Amy-Realm", "Dee-Realm" }; GuildedPromotion.waiting = {}'); roster(500); // Dee is new: 2 > 1, back with its X
+    expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("true");
     expect(s.run('return tostring(FRAME("X") ~= nil)')).toBe("true");
+  });
+  it("a dismissed alert stays hidden after combat and after a reload (owner, 8 Dec 2026)", () => {
+    setup(); roster();
+    s.run('FRAME("X").scripts.OnClick()');
+    s.run('COMBAT = true; fire_event("PLAYER_REGEN_DISABLED")'); roster(200); // a roster event during combat reads 0
+    s.run('COMBAT = false; fire_event("PLAYER_REGEN_ENABLED")'); roster(300);
+    expect(s.run('return tostring(FRAME("2 ready to promote").shown)')).toBe("false");
+    expect(s.run("return tostring(DB.promoAlertDismissed)")).toBe("2");
+    // /reload: a fresh addon with the same saved DB keeps the dismissal.
+    s.run("local saved = DB; RELOAD_DB = saved");
+    setup(); s.run("DB = RELOAD_DB"); roster();
+    expect(s.run('local a = FRAME("ready to promote"); return tostring(a ~= nil and a.shown)')).toBe("false");
   });
   it("the officer switch turns the alert off and keeps its saved key", () => {
     setup(); roster();

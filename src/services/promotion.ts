@@ -11,10 +11,10 @@ import { enqueueDiscordJob } from "./discord-jobs.js";
 import { promotionCard } from "./card-promotion.js";
 import { textlessEmbed } from "./card-only.js";
 import { guildChannelLikes, guildPostable, wowChatChannel, type ChannelLike, type Postable, type WowChatDb } from "./wow-chat.js";
-import { isAltRank, keepsDate } from "./alt-rank.js";
+import { isAltRank, isNeverPromotedRank, keepsDate } from "./alt-rank.js";
 
 // The alt-rank rule lives in alt-rank.ts (no Discord or config imports, so guild-data.ts can use it); re-exported for existing callers.
-export { ALT_RANK_NAMES, isAltRank, keepsDate } from "./alt-rank.js";
+export { ALT_RANK_NAMES, MUTE_RANK_NAMES, isAltRank, isMuteRank, isNeverPromotedRank, keepsDate } from "./alt-rank.js";
 
 // 8.5 track C5: the promotion panel. Officers set a rule (default: in Discord, a linked character at rank "Initiate"
 // for 7+ days, optional minimum level). The bot computes "Ready to promote" and "Not in Discord yet". Read-only:
@@ -26,6 +26,38 @@ export { ALT_RANK_NAMES, isAltRank, keepsDate } from "./alt-rank.js";
 // the last 7 days. Both switch off per server: requireLink false, minVoiceMinutes 0.
 export interface PromotionRule { enabled: boolean; fromRank: string; minDays: number; minLevel: number | null; requireLink: boolean; /** 0 = no voice condition. */ minVoiceMinutes: number }
 export const DEFAULT_PROMOTION_RULE: PromotionRule = { enabled: true, fromRank: "Initiate", minDays: 7, minLevel: null, requireLink: true, minVoiceMinutes: 180 };
+/**
+ * The rest of the ladder (owner, 8 Dec 2026): after the first rule (Initiate -> Member), each step moves a member from one rank to
+ * a named higher rank. A member at `fromRank` is ready when their main has held it `minDays`, is at least `minLevel` and attended
+ * `minRaids` guild raids in the last PROMOTION_RAID_DAYS days. Officer ranks are never a step (refused by the command), and the
+ * Alt and Mute ranks never are. In game the addon offers a step only when the guild has a rank named `toRank` above the member.
+ */
+export interface PromotionStep { fromRank: string; toRank: string; minDays: number; minLevel: number | null; minRaids: number; /** Owner (8 Dec 2026, Raider): the member must be on a raid core's roster (not on trial, core not archived). */ requireCore?: boolean }
+export const DEFAULT_PROMOTION_STEPS: readonly PromotionStep[] = [
+  { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: 60, minRaids: 0 },
+  { fromRank: "Veteran", toRank: "Raider", minDays: 0, minLevel: 60, minRaids: 0, requireCore: true }
+];
+/** Raid window for a step's minRaids, in days. */
+export const PROMOTION_RAID_DAYS = 30;
+export const MAX_PROMOTION_STEPS = 6;
+/** A stored ladder (a future GuildSettings.promotionSteps; none yet): missing or unreadable = the default ladder, [] = first step only. Bad entries are dropped. */
+export function stepsFrom(value: unknown): PromotionStep[] {
+  if (value === null || value === undefined || !Array.isArray(value)) return DEFAULT_PROMOTION_STEPS.map((s) => ({ ...s }));
+  const out: PromotionStep[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object") continue;
+    const s = raw as Record<string, unknown>;
+    const fromRank = typeof s["fromRank"] === "string" ? s["fromRank"].trim() : "", toRank = typeof s["toRank"] === "string" ? s["toRank"].trim() : "";
+    if (!fromRank || !toRank || fromRank.toLowerCase() === toRank.toLowerCase() || isNeverPromotedRank(fromRank) || isNeverPromotedRank(toRank) || OFFICER_NAME.test(toRank) || OFFICER_NAME.test(fromRank)) continue;
+    const int = (v: unknown, max: number) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
+    const minLevel = int(s["minLevel"], 100);
+    out.push({ fromRank, toRank, minDays: int(s["minDays"], 365), minLevel: minLevel || null, minRaids: int(s["minRaids"], 50), ...(s["requireCore"] === true ? { requireCore: true } : {}) });
+  }
+  return out.slice(0, MAX_PROMOTION_STEPS);
+}
+/** One step's lists: who is ready for `step.toRank`, and who is at `step.fromRank` but not yet. */
+export interface PromotionStepPlan { step: PromotionStep; ready: ReadyToPromote[]; waiting: PromotionPlan["waiting"] }
+
 /** Voice window for the rule, in days (today included). */
 export const PROMOTION_VOICE_DAYS = 7;
 /** Compact reason codes the feed carries to the addon: "link" and "voice:<have minutes>:<need minutes>", comma separated. */
@@ -35,13 +67,20 @@ export function formatVoiceDuration(minutes: number): string {
 }
 /** A waiting row's reason in the server language ("voice 1 h 10 / 2 h"), "" when there is none. */
 export function describeReason(reason: string | undefined, lang: "en" | "fr"): string {
-  const m = /^voice:(\d+):(\d+)$/.exec(reason ?? "");
-  if (m) return `${lang === "fr" ? "vocal" : "voice"} ${formatVoiceDuration(Number(m[1]))} / ${formatVoiceDuration(Number(m[2]))}`;
-  return reason === "link" ? (lang === "fr" ? "lien requis" : "needs link") : "";
+  return (reason ?? "").split(",").map((part) => {
+    const m = /^voice:(\d+):(\d+)$/.exec(part);
+    if (m) return `${lang === "fr" ? "vocal" : "voice"} ${formatVoiceDuration(Number(m[1]))} / ${formatVoiceDuration(Number(m[2]))}`;
+    const r = /^raids:(\d+):(\d+)$/.exec(part);
+    if (r) return `${lang === "fr" ? "raids" : "raids"} ${r[1]} / ${r[2]}`;
+    const l = /^level:(\d+):(\d+)$/.exec(part);
+    if (l) return `${lang === "fr" ? "niveau" : "level"} ${l[1]} / ${l[2]}`;
+    if (part === "core") return lang === "fr" ? "pas dans un core" : "not in a core";
+    return part === "link" ? (lang === "fr" ? "lien requis" : "needs link") : "";
+  }).filter(Boolean).join(", ");
 }
 
 export interface PromotionCharacter { /** The name the addon sees in the guild roster. */ addon?: string; name: string; level: number | null; rankName: string | null; /** The guild roster's rank index (0 = Guild Master), when known. */ rankIndex?: number | null; rankAt: Date | null; since: Date | null; isMain: boolean; /** True only when a member or officer CHOSE this main (Character.mainChosenAt). isMain alone is often just the first linked character. */ mainChosen?: boolean }
-export interface PromotionPerson { discordUserId: string; displayName: string; inDiscord: boolean; /** Voice minutes over the last 7 days, shared by all the member's characters. Missing counts as 0. */ voiceMinutes?: number; characters: readonly PromotionCharacter[] }
+export interface PromotionPerson { discordUserId: string; displayName: string; inDiscord: boolean; /** Voice minutes over the last 7 days, shared by all the member's characters. Missing counts as 0. */ voiceMinutes?: number; /** Guild raids attended in the last PROMOTION_RAID_DAYS days (present, late or benched). Missing counts as 0. */ raids?: number; /** On a raid core's roster (not on trial). */ inCore?: boolean; characters: readonly PromotionCharacter[] }
 export interface ReadyToPromote { discordUserId: string; displayName: string; character: string; /** The in-game roster name (addonName). */ addon?: string | undefined; days: number; level: number | null }
 export interface PromotionPlan {
   ready: ReadyToPromote[];
@@ -60,6 +99,8 @@ export interface PromotionPlan {
   /** New members who landed in the Alt rank (owner, 2 Dec 2026): WoW puts every invite in the lowest rank, which is Alt in
    *  Québec Gold. The officer moves them to the starting rank; their days count from when they joined (newMemberInAltRank). */
   newMembers: PromotionNewMember[];
+  /** Optional (8 Dec 2026): the rest of the ladder, one entry per step, in ladder order. */
+  steps?: PromotionStepPlan[];
 }
 export interface PromotionNewMember { /** null for an unclaimed roster character. */ displayName: string | null; character: string; /** The in-game roster name (addonName). */ addon?: string | undefined; level: number | null;
   /** Days in the guild (since the Alt rank was first seen, or the join in the game's log); null when unknown (unclaimed). */ days: number | null;
@@ -128,13 +169,45 @@ export function planAlts(people: readonly PromotionPerson[], now: number): Pick<
   return out;
 }
 
-export function planPromotions(input: { people: readonly PromotionPerson[]; unclaimed: readonly { name: string; addon?: string | undefined; displayName?: string | null; level: number | null; rankName: string | null; rankAt: Date | null }[]; rule: PromotionRule; now?: Date }): PromotionPlan {
+/**
+ * The rest of the ladder (8 Dec 2026). Like the first rule: only a member in Discord, only their main when they chose one, the
+ * character that has held the step's rank longest decides; a member in a pending main swap is skipped. Alt and Mute ranks never.
+ */
+export function planSteps(people: readonly PromotionPerson[], steps: readonly PromotionStep[], now: number, skip: ReadonlySet<string> = new Set()): PromotionStepPlan[] {
+  const fresh = (at: Date | null) => at !== null && now - at.getTime() <= RANK_MAX_AGE_MS;
+  return steps.filter((step) => !isNeverPromotedRank(step.fromRank) && !isNeverPromotedRank(step.toRank)).map((step) => {
+    const out: PromotionStepPlan = { step, ready: [], waiting: [] };
+    for (const person of people) {
+      if (skip.has(person.discordUserId) || !person.inDiscord) continue;
+      const hasMain = person.characters.some((c) => c.isMain);
+      const atRank = person.characters.filter((c) => same(c.rankName, step.fromRank) && fresh(c.rankAt) && (!hasMain || c.isMain));
+      if (!atRank.length) continue;
+      const best = [...atRank].sort((a, b) => (a.since?.getTime() ?? now) - (b.since?.getTime() ?? now) || Number(b.isMain) - Number(a.isMain))[0]!;
+      const days = Math.floor((now - (best.since?.getTime() ?? now)) / DAY);
+      const raids = Math.max(0, Math.floor(person.raids ?? 0));
+      const levelOk = step.minLevel === null || (best.level !== null && best.level >= step.minLevel);
+      const raidsOk = raids >= step.minRaids;
+      const coreOk = step.requireCore !== true || person.inCore === true;
+      if (days >= step.minDays && levelOk && raidsOk && coreOk) out.ready.push({ discordUserId: person.discordUserId, displayName: person.displayName, character: characterName(best), addon: best.addon, days, level: best.level });
+      else {
+        const reason = [levelOk ? "" : `level:${best.level ?? 0}:${step.minLevel}`, raidsOk ? "" : `raids:${raids}:${step.minRaids}`, coreOk ? "" : "core"].filter(Boolean).join(",");
+        out.waiting.push({ displayName: person.displayName, character: characterName(best), addon: best.addon, daysLeft: Math.max(0, step.minDays - days), ...(reason ? { reason } : {}) });
+      }
+    }
+    out.ready.sort((a, b) => b.days - a.days || a.displayName.localeCompare(b.displayName));
+    out.waiting.sort((a, b) => a.daysLeft - b.daysLeft || a.displayName.localeCompare(b.displayName));
+    return out;
+  });
+}
+
+export function planPromotions(input: { people: readonly PromotionPerson[]; unclaimed: readonly { name: string; addon?: string | undefined; displayName?: string | null; level: number | null; rankName: string | null; rankAt: Date | null }[]; rule: PromotionRule; steps?: readonly PromotionStep[]; now?: Date }): PromotionPlan {
   const now = (input.now ?? new Date()).getTime();
   const fresh = (at: Date | null) => at !== null && now - at.getTime() <= RANK_MAX_AGE_MS;
   const plan: PromotionPlan = { ready: [], left: [], unclaimed: [], waiting: [], newMembers: [], ...planAlts(input.people, now) };
   const swapped = new Set(plan.swaps.map((w) => w.discordUserId));
-  // Never promote out of an alt rank, whatever the rule says.
-  if (isAltRank(input.rule.fromRank)) return plan;
+  if (input.steps?.length) plan.steps = planSteps(input.people, input.steps, now, swapped);
+  // Never promote out of an alt or mute rank, whatever the rule says.
+  if (isNeverPromotedRank(input.rule.fromRank)) return plan;
   const key = (n: string | undefined) => cleanCharacterName(n ?? "").trim().toLowerCase();
   const linkedNames = new Set(input.people.flatMap((p) => p.characters.flatMap((c) => [key(c.name), key(c.addon)])).filter(Boolean));
   for (const person of input.people) {
@@ -179,7 +252,7 @@ export function planPromotions(input: { people: readonly PromotionPerson[]; uncl
   return plan;
 }
 
-type Db = Pick<PrismaClient, "guild" | "guildSettings" | "character" | "characterRankSeen" | "member" | "unclaimedCharacter" | "memberVoiceHour">;
+type Db = Pick<PrismaClient, "guild" | "guildSettings" | "character" | "characterRankSeen" | "member" | "unclaimedCharacter" | "memberVoiceHour"> & Partial<Pick<PrismaClient, "raidAttendance" | "raidCoreMember">>;
 
 export function ruleFrom(settings: { promotionEnabled?: boolean | null; promotionFromRank?: string | null; promotionMinDays?: number | null; promotionMinLevel?: number | null; promotionRequireLink?: boolean | null; promotionMinVoiceMinutes?: number | null } | null | undefined): PromotionRule {
   return { enabled: settings?.promotionEnabled !== false, fromRank: settings?.promotionFromRank?.trim() || DEFAULT_PROMOTION_RULE.fromRank, minDays: settings?.promotionMinDays ?? DEFAULT_PROMOTION_RULE.minDays, minLevel: settings?.promotionMinLevel ?? null, requireLink: settings?.promotionRequireLink !== false, minVoiceMinutes: Math.max(0, settings?.promotionMinVoiceMinutes ?? DEFAULT_PROMOTION_RULE.minVoiceMinutes) };
@@ -203,8 +276,10 @@ export async function observeRanks(db: Pick<PrismaClient, "character" | "charact
   }
 }
 
-export async function loadPromotionPlan(db: Db, discordGuild: Pick<DiscordGuild, "members" | "memberCount">, guildId: string, edition: string, now = new Date()): Promise<{ plan: PromotionPlan; rule: PromotionRule }> {
+export async function loadPromotionPlan(db: Db, discordGuild: Pick<DiscordGuild, "members" | "memberCount">, guildId: string, edition: string, now = new Date()): Promise<{ plan: PromotionPlan; rule: PromotionRule; steps: PromotionStep[] }> {
   const settings = await db.guildSettings.findUnique({ where: { guildId } });
+  // The ladder after the first rule: the default steps for now (8 Dec 2026). promotionSteps is read when a server stores its own.
+  const steps = stepsFrom((settings as { promotionSteps?: unknown } | null)?.promotionSteps);
   // A client without the voice table (a test fake, an old schema) cannot measure voice: the voice condition is skipped.
   const rule = { ...ruleFrom(settings), ...(db.memberVoiceHour ? {} : { minVoiceMinutes: 0 }) };
   await observeRanks(db, guildId, now);
@@ -212,7 +287,7 @@ export async function loadPromotionPlan(db: Db, discordGuild: Pick<DiscordGuild,
   const [people, unclaimed] = await Promise.all([
     db.member.findMany({
       where: { guildId, status: "ACTIVE", isTest: false, characters: { some: { gameEdition: edition, guildRankName: { not: null } } } },
-      select: { discordUserId: true, displayName: true, characters: { where: { gameEdition: edition }, select: { name: true, realm: true, displayName: true, level: true, guildRankName: true, guildRankIndex: true, guildRankAt: true, isMain: true, mainChosenAt: true, rankSeen: { select: { since: true } } } } }
+      select: { id: true, discordUserId: true, displayName: true, characters: { where: { gameEdition: edition }, select: { name: true, realm: true, displayName: true, level: true, guildRankName: true, guildRankIndex: true, guildRankAt: true, isMain: true, mainChosenAt: true, rankSeen: { select: { since: true } } } } }
     }),
     db.unclaimedCharacter.findMany({ where: { guildId, gameEdition: edition, guildRankName: { not: null } }, select: { name: true, realm: true, displayName: true, level: true, guildRankName: true, guildRankAt: true } })
   ]);
@@ -222,14 +297,27 @@ export async function loadPromotionPlan(db: Db, discordGuild: Pick<DiscordGuild,
     const rows = await db.memberVoiceHour.groupBy({ by: ["userId"], where: { guildId, userId: { in: people.map((p) => p.discordUserId) }, hour: { gte: new Date(now.getTime() - PROMOTION_VOICE_DAYS * DAY) } }, _sum: { seconds: true } });
     for (const row of rows) voice.set(row.userId, Math.floor((row._sum.seconds ?? 0) / 60));
   }
+  // Guild raids attended over the last 30 days (present, late or benched; test raids never count), for the ladder's raid steps.
+  const raids = new Map<string, number>();
+  if (steps.some((s) => s["minRaids"] > 0) && people.length && db.raidAttendance) {
+    const rows = await db.raidAttendance.groupBy({ by: ["memberId"], where: { memberId: { in: people.map((p) => p.id) }, status: { in: ["PRESENT", "LATE", "BENCHED"] },
+      raid: { guildId, isTest: false, scheduledAt: { gte: new Date(now.getTime() - PROMOTION_RAID_DAYS * DAY), lte: now } } }, _count: { _all: true } });
+    for (const row of rows) raids.set(row.memberId, row._count._all);
+  }
+  // Raid core rosters (not on trial, core not archived), for steps that need a core.
+  const inCore = new Set<string>();
+  if (steps.some((s) => s.requireCore) && people.length && db.raidCoreMember) {
+    const rows = await db.raidCoreMember.findMany({ where: { memberId: { in: people.map((p) => p.id) }, trial: false, core: { guildId, archivedAt: null } }, select: { memberId: true } });
+    for (const row of rows) inCore.add(row.memberId);
+  }
   const book = fullNameBook([...people.flatMap((p) => p.characters), ...unclaimed]);
   const plan = planPromotions({
-    people: people.map((p) => ({ discordUserId: p.discordUserId, displayName: p.displayName, inDiscord: discordGuild.members.cache.has(p.discordUserId), voiceMinutes: voice.get(p.discordUserId) ?? 0,
+    people: people.map((p) => ({ discordUserId: p.discordUserId, displayName: p.displayName, inDiscord: discordGuild.members.cache.has(p.discordUserId), voiceMinutes: voice.get(p.discordUserId) ?? 0, raids: raids.get(p.id) ?? 0, inCore: inCore.has(p.id),
       characters: p.characters.map((c) => ({ addon: addonName(c.name, c.realm), name: displayCharacterName(c, book), level: c.level, rankName: c.guildRankName, rankIndex: c.guildRankIndex, rankAt: c.guildRankAt, since: c.rankSeen?.since ?? null, isMain: c.isMain, mainChosen: c.isMain && c.mainChosenAt != null })) })),
     unclaimed: unclaimed.map((u) => ({ name: displayCharacterName(u, book), addon: addonName(u.name, u.realm), displayName: null, level: u.level, rankName: u.guildRankName, rankAt: u.guildRankAt })),
-    rule, now
+    rule, steps, now
   });
-  return { plan, rule };
+  return { plan, rule, steps };
 }
 
 export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, lang: "en" | "fr"): string {
@@ -250,6 +338,16 @@ export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, la
     ...(plan.mainAway.length ? [`**${t("Main not in the guild (nothing suggested)", "Principal hors de la guilde (rien de suggéré)")}** (${plan.mainAway.length})`, list(plan.mainAway.map((a) => `• ${a.displayName} — ${cleanCharacterName(a.main)}`)), ""] : []),
     `**${t("Not yet", "Pas encore")}** (${plan.waiting.length})`, list(plan.waiting.slice(0, 10).map((r) => `• ${r.displayName} — ${cleanCharacterName(r.character)} · ${[r.daysLeft > 0 ? t(`${r.daysLeft} day(s) left`, `${r.daysLeft} jour(s) restant(s)`) : "", describeReason(r.reason, lang)].filter(Boolean).join(" · ") || "—"}`))
   ].join("\n").slice(0, 3900);
+}
+
+/** One ladder step's conditions in one line: "30+ days, level 60+, 3 raids in 30 days". The ladder is in game only (owner, 8 Dec 2026):
+ *  the Discord list and weekly post stay on the first rule; this line is for diagnostics and tests. */
+export function stepRuleText(step: PromotionStep, lang: "en" | "fr"): string {
+  const t = (en: string, fr: string) => lang === "fr" ? fr : en;
+  const parts = [step.minDays > 0 ? t(`${step.minDays}+ days`, `${step.minDays}+ jours`) : "", step.minLevel ? t(`level ${step.minLevel}+`, `niveau ${step.minLevel}+`) : "",
+    step.minRaids > 0 ? t(`${step.minRaids} raids in ${PROMOTION_RAID_DAYS} days`, `${step.minRaids} raids en ${PROMOTION_RAID_DAYS} jours`) : "",
+    step.requireCore ? t("on a raid core", "dans un core de raid") : ""].filter(Boolean);
+  return parts.length ? parts.join(", ") : t("officer's choice", "au choix des officiers");
 }
 
 // The weekly post: one message in the officer channel (or the log channel) when someone is ready or a new member waits in the Alt rank. On by default,

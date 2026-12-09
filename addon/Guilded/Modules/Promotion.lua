@@ -364,7 +364,7 @@ end
 local function altInvolved(snapshot, row)
   local tools = ns.rosterTools
   if not tools or not tools.isAltRank then return false end
-  return tools.isAltRank(row.rankName)
+  return tools.isAltRank(row.rankName) or (tools.isMuteRank ~= nil and tools.isMuteRank(row.rankName)) -- (8 Dec 2026) Mute: never promoted either
 end
 
 -- Manual mode: this client refuses addon rank changes (remembered per client build), or an alt rank sits directly
@@ -396,7 +396,37 @@ local function levelOf(row)
   end
 end
 
--- Who is ready now: { { key, name, display, days, level, rank, fromBot, exhausted } }, longest at the rank first.
+-- The rest of the ladder (8 Dec 2026): the bot's `steps` (Member -> Veteran, Veteran -> Raider, ...), keyed by the lowercase starting
+-- rank. A step counts only when the guild has a rank named `toRank` above the starting rank, below the officer ranks, and not an
+-- Alt or Mute rank: then its `ready` members are offered with that rank as the target (on Forever: /gpromote once per rank).
+local function rankIndexOf(snapshot, name)
+  local want = type(name) == "string" and name:lower() or nil
+  if not want then return nil end
+  for i = 0, (snapshot.ranks or 1) - 1 do
+    local n = snapshot.rankNames and snapshot.rankNames[i + 1]
+    if type(n) == "string" and n:lower() == want then return i end
+  end
+end
+local function stepMap(snapshot)
+  local f, tools, out = feed(), ns.rosterTools, {}
+  if not f or type(f.steps) ~= "table" or not tools then return out end
+  local officer = officerMax()
+  local base = tostring(module.rule().fromRank or ""):lower()
+  for _, s in ipairs(f.steps) do
+    if type(s) == "table" and type(s.fromRank) == "string" and type(s.toRank) == "string" and s.fromRank:lower() ~= base and not out[s.fromRank:lower()] then
+      local from, target = rankIndexOf(snapshot, s.fromRank), rankIndexOf(snapshot, s.toRank)
+      local skip = tools.isSkippedRank or tools.isAltRank
+      if from and target and target < from and target > officer and not officerNamed(s.toRank) and not skip(s.toRank) and not skip(s.fromRank) then
+        local minLevel = tonumber(s.minLevel) or 0
+        out[s.fromRank:lower()] = { fromRank = s.fromRank, toRank = s.toRank, target = target, minLevel = minLevel, ready = keySet(s.ready), waiting = type(s.waiting) == "table" and s.waiting or {} }
+      end
+    end
+  end
+  return out
+end
+module.stepMap = stepMap
+
+-- Who is ready now: { { key, name, display, days, level, rank, fromBot, exhausted, toRank } }, longest at the rank first.
 -- With the bot's list, ONLY its `ready` members at the rule's starting rank. Without it, the local rule.
 function module.ready()
   local tools = ns.rosterTools
@@ -410,36 +440,41 @@ function module.ready()
   local out, at = {}, nowSeconds()
   local stats = { rows = 0, atRank = 0, wrongRank = 0, self = 0, alt = 0, notListed = 0, tooLow = 0, listed = 0, fromRank = rule.fromRank, bot = f ~= nil, botNames = 0, botMissing = 0, noTarget = 0 }
   local altSkip = altKeys(snapshot)
+  local steps = f and stepMap(snapshot) or {}
   module.lastStats = stats
   if f then for _ in pairs(fromBot) do stats.botNames = stats.botNames + 1 end
     for k in pairs(fromBot) do if not snapshot.rows[k] then stats.botMissing = stats.botMissing + 1 end end end
   for key, row in pairs(snapshot.rows) do
     stats.rows = stats.rows + 1
-    if row.rankName:lower() ~= rule.fromRank:lower() then stats.wrongRank = stats.wrongRank + 1
+    local base = row.rankName:lower() == rule.fromRank:lower()
+    local step = not base and steps[row.rankName:lower()] or nil
+    if not base and not step then stats.wrongRank = stats.wrongRank + 1
     elseif row.key == snapshot.actor.key then stats.self = stats.self + 1
     elseif altInvolved(snapshot, row) or altSkip[key] then stats.alt = stats.alt + 1
-    elseif tools.promoteTarget and tools.promoteTarget(snapshot, row) <= snapshot.actor.rank then stats.noTarget = stats.noTarget + 1
+    elseif step and (step.target >= row.rank or step.target <= snapshot.actor.rank) then stats.noTarget = stats.noTarget + 1
+    elseif not step and tools.promoteTarget and tools.promoteTarget(snapshot, row) <= snapshot.actor.rank then stats.noTarget = stats.noTarget + 1
     else
       stats.atRank = stats.atRank + 1
       local seen = d.rankSince and d.rankSince[key]
       local days = seen and seen.rank == row.rankName and math.floor((at - seen.since) / DAY) or 0
       local level = levelOf(row)
-      local listed = fromBot[key] == true
+      local listed = (step and step.ready[key] == true) or (not step and fromBot[key] == true)
+      local minLevel = step and step.minLevel or rule.minLevel
       local take
-      if f then take = listed and (rule.minLevel == 0 or not level or level >= rule.minLevel)
+      if f then take = listed and (minLevel == 0 or not level or level >= minLevel)
       else take = days >= rule.minDays end
       if not take then
         if f and not listed then stats.notListed = stats.notListed + 1 else stats.tooLow = stats.tooLow + 1 end
       else
         stats.listed = stats.listed + 1
-        local target = tools.promoteTarget and tools.promoteTarget(snapshot, row) or row.rank - 1
+        local target = step and step.target or (tools.promoteTarget and tools.promoteTarget(snapshot, row)) or row.rank - 1
         local m = marks()[key]
         if m and (m.from ~= row.rank or at - (m.at or 0) > COPY_DAYS * DAY) then marks()[key] = nil; m = nil end
         if m and m.done then stats.doneHidden = (stats.doneHidden or 0) + 1
         else
           out[#out + 1] = { key = key, name = row.name, display = row.display, days = days, level = level, rank = row.rankName, fromBot = listed, exhausted = (tried[key] or 0) >= module.MAX_TRIES,
             altInWay = tools.altInWay and not tools.canSetRank() and tools.altInWay(snapshot, row) or false,
-            rankIndex = row.rank, target = target, steps = math.max(1, row.rank - target), copied = m ~= nil }
+            rankIndex = row.rank, target = target, steps = math.max(1, row.rank - target), copied = m ~= nil, toRank = step and step.toRank or nil }
         end
       end
     end
@@ -465,6 +500,9 @@ local function reasonText(code)
   local parts = {}
   for part in tostring(code or ""):gmatch("[^,]+") do
     if part == "link" then parts[#parts + 1] = L("needs link")
+    elseif part == "core" then parts[#parts + 1] = L("not in a raid core")
+    elseif part:match("^level:%d+:%d+$") then local have, need = part:match("^level:(%d+):(%d+)$"); parts[#parts + 1] = string.format(L("level %d / %d"), tonumber(have), tonumber(need))
+    elseif part:match("^raids:%d+:%d+$") then local have, need = part:match("^raids:(%d+):(%d+)$"); parts[#parts + 1] = string.format(L("raids %d / %d"), tonumber(have), tonumber(need))
     else
       local have, need = part:match("^voice:(%d+):(%d+)$")
       if have then
@@ -476,6 +514,8 @@ local function reasonText(code)
   return table.concat(parts, ", ")
 end
 local function waitingText(row)
+  -- A later ladder step names the rank it leads to: "Bob -> Raider - waiting (not in a raid core)".
+  if row.toRank then row = { display = row.display .. " -> " .. row.toRank, daysLeft = row.daysLeft, reason = row.reason } end
   local why = reasonText(row.reason)
   if why == "" then
     if (row.daysLeft or 0) <= 0 then return string.format(L("%s - waiting for the Discord rule"), row.display) end
@@ -498,6 +538,15 @@ function module.waiting()
       local row = snapshot.rows[bare(entry.name) or entry.name]
       if row and row.rankName:lower() == rule.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
         out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil }
+      end
+    end
+  end
+  -- The later ladder steps' "not yet" members (8 Dec 2026), each naming the rank it leads to.
+  for _, step in pairs(stepMap(snapshot)) do
+    for _, entry in ipairs(step.waiting) do
+      local row = type(entry) == "table" and type(entry.name) == "string" and snapshot.rows[bare(entry.name) or entry.name]
+      if row and row.rankName:lower() == step.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
+        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, toRank = step.toRank }
       end
     end
   end
@@ -546,7 +595,10 @@ end
 -- chat); the row is marked "copied" until the roster shows the new rank.
 function module.promoteLine(item) return "/gpromote " .. tostring(item.display) end
 function module.copyLine(line, steps)
-  if ns.showCopyText then pcall(ns.showCopyText, line, L("Copy with Ctrl+C, then paste in chat")) end
+  -- (9 Dec 2026) below the panel (when open), so the box no longer covers the list
+  local panel = module.panel
+  local anchor = panel and panel.IsShown and panel:IsShown() and panel or nil
+  if ns.showCopyText then pcall(ns.showCopyText, line, L("Copy with Ctrl+C, then paste in chat"), anchor) end
   if steps and steps > 1 then
     return true, string.format(L("%d steps: paste %s once per rank. The list updates as the roster changes."), steps, line)
   end
@@ -585,6 +637,12 @@ function module.promoteNext()
   if module.manual(ready) then
     for _, item in ipairs(ready) do
       if not item.exhausted and not item.copied then
+        local ok, message = module.copyPromote(item)
+        return ok, message, item.display
+      end
+    end
+    for _, item in ipairs(module.newMembers()) do -- (9 Dec 2026) then the new members in the Alt rank
+      if not item.copied then
         local ok, message = module.copyPromote(item)
         return ok, message, item.display
       end
@@ -663,7 +721,7 @@ function module.text()
   if requirementLine(module.rule()) ~= "" then lines[#lines + 1] = requirementLine(module.rule()) end
   if #ready == 0 then lines[#lines + 1] = L("Nobody is ready to promote yet.") end
   for _, row in ipairs(ready) do
-    lines[#lines + 1] = string.format("%s%s - %d %s", row.display, row.level and (" " .. row.level) or "", row.days, L("days"))
+    lines[#lines + 1] = string.format("%s%s%s - %d %s", row.display, row.toRank and (" -> " .. row.toRank) or "", row.level and (" " .. row.level) or "", row.days, L("days"))
   end
   for _, row in ipairs(module.waiting()) do
     lines[#lines + 1] = waitingText(row)
@@ -678,35 +736,54 @@ end
 
 -- ----- the alert ---------------------------------------------------------------
 
-local alert, dismissedAt
+-- (8 Dec 2026) A dismissal (X or right-click) is kept in GuildedDB.promoAlertDismissed, so combat and /reload no longer bring
+-- the alert back. Combat used to read as "0 ready" and cleared the dismissal, so the alert came back after every fight.
+-- Now only a reading taken out of combat by an authorized officer with the bot's list counts: a real 0 clears the dismissal,
+-- a lower count lowers it (promoting someone never brings the alert back), and only a count above it (someone new is ready)
+-- shows the alert again.
+local alert
+local function dismissedAt()
+  local d = db()
+  return type(d) == "table" and tonumber(d.promoAlertDismissed) or nil
+end
+local function setDismissed(count)
+  local d = db()
+  if type(d) == "table" then d.promoAlertDismissed = count end
+end
+local function dismiss()
+  if alert then setDismissed(alert.count); alert:Hide() end
+end
 function module.alertEnabled()
   return not ns.officerNotes or not ns.officerNotes.enabled or ns.officerNotes.enabled("promote")
 end
 function module.updateAlert()
   local tools = ns.rosterTools
-  local count = 0
-  if tools and ns.isOfficer and ns.isOfficer() and tools.authorized() and module.alertEnabled() and feed() and outOfCombat() then
-    count = module.actionable()
-    for _, item in ipairs(module.newMembers()) do if not item.copied then count = count + 1 end end
+  if not (tools and ns.isOfficer and ns.isOfficer() and tools.authorized() and module.alertEnabled() and feed() and outOfCombat()) then
+    if alert then alert:Hide() end -- no trustworthy reading: hide, but keep the dismissal
+    return 0
   end
-  if count == 0 or dismissedAt == count then
+  local count = module.actionable()
+  for _, item in ipairs(module.newMembers()) do if not item.copied then count = count + 1 end end
+  local dismissed = dismissedAt()
+  if dismissed and count < dismissed then dismissed = count > 0 and count or nil; setDismissed(dismissed) end
+  if count == 0 or (dismissed and count <= dismissed) then
     if alert then alert:Hide() end
-    if count == 0 then dismissedAt = nil end
     return count
   end
+  setDismissed(nil)
   if not alert then
     alert = CreateFrame("Button", "GuildedPromotionAlert", UIParent, "UIPanelButtonTemplate")
     alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -140)
     if alert.RegisterForClicks then alert:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     alert:SetScript("OnClick", function(_, button)
-      if button == "RightButton" then dismissedAt = alert.count; alert:Hide() else module.open() end
+      if button == "RightButton" then dismiss() else module.open() end
     end)
-    -- (9.5.1) A visible close button (right-click was the only way): hides the alert until the number of ready members
-    -- changes or the next login. It is a child of the alert, so it goes away with it, and it never opens the panel.
+    -- (9.5.1) A visible close button (right-click was the only way): hides the alert until someone new is ready (8 Dec 2026:
+    -- kept through combat and /reload). It is a child of the alert, so it goes away with it, and it never opens the panel.
     alert.close = CreateFrame("Button", nil, alert, "UIPanelButtonTemplate")
     alert.close:SetSize(22, 24); alert.close:SetPoint("LEFT", alert, "RIGHT", 2, 0)
     alert.close:SetText("X")
-    alert.close:SetScript("OnClick", function() dismissedAt = alert.count; alert:Hide() end)
+    alert.close:SetScript("OnClick", dismiss)
   end
   alert.count = count
   alert:SetText(string.format(L("%d ready to promote"), count))
@@ -874,12 +951,18 @@ function module.refresh()
     local row = readyRow(i); used = i
     place(row, y, 4); y = y - LINE
     row.button:SetText(manual and L("Copy command") or L("Promote"))
-    row.label:SetText(string.format("%s%s - %d %s%s%s%s%s", item.display, item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
+    row.label:SetText(string.format("%s%s%s - %d %s%s%s%s%s", item.display, item.toRank and (" -> " .. item.toRank) or "", item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
       (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
       item.copied and (" - " .. L("copied, waiting")) or "",
       item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))
     row.item = item; showRow(row, true); row.button:Show()
     if manual and item.rankIndex then row.done:Show() else row.done:Hide() end
+  end
+  -- (9 Dec 2026) "Nobody is ready" is the list's first line, so it no longer sits on top of the first waiting row.
+  if ready and #ready == 0 then
+    local row = readyRow(1); used = 1
+    place(row, y, 4); y = y - LINE
+    row.item = nil; row.label:SetText(L("Nobody is ready to promote yet.")); showRow(row, true); row.button:Hide(); row.done:Hide()
   end
   -- Members who are not ready yet follow, without a button.
   local waitShown = math.min(#waiting, WAITING_MAX)
@@ -894,10 +977,11 @@ function module.refresh()
   if #waiting > WAITING_MAX then y = y - 18 end
   local actionable = 0
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
+  if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
   if manual then
     window.all:SetText(string.format(L("Copy next command (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
-    window.tip:SetText(L(MANUAL_LINE))
+    window.tip:SetText(module.macroTip and module.macroTip() or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
   else
     window.all:SetText(string.format(L("Promote next (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
@@ -958,7 +1042,7 @@ function module.refresh()
   window.scrolled = at
   if window.scroll.SetVerticalScroll then pcall(window.scroll.SetVerticalScroll, window.scroll, at) end
   window.tip:ClearAllPoints(); window.tip:SetPoint("BOTTOMLEFT", 18, 12)
-  window.empty:SetText(ready and #ready == 0 and L("Nobody is ready to promote yet.") or "")
+  window.empty:SetText("")
 end
 
 function module.open()
@@ -967,7 +1051,7 @@ function module.open()
   tools.requestRoster()
   if window then window:Show(); if window.Raise then window:Raise() end; module.refresh(); if ns.util and ns.util.placeBeside then ns.util.placeBeside(window) end; return end
   local f = CreateFrame("Frame", "GuildedPromotionPanel", UIParent, "BasicFrameTemplateWithInset")
-  window = f; f:SetSize(PANEL_W, LIST_TOP + LIST_MAX_H + FOOTER); f:SetPoint("CENTER");
+  window = f; module.panel = f; f:SetSize(PANEL_W, LIST_TOP + LIST_MAX_H + FOOTER); f:SetPoint("CENTER");
   -- Above the Roster admin window (DIALOG), which opens this panel: at the default strata it opened behind it.
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
  f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
@@ -1020,6 +1104,118 @@ function module.open()
   if ns.util and ns.util.placeBeside then ns.util.placeBeside(f) end
 end
 
+-- (9 Dec 2026) One-key promote on WoW Forever. The game refuses the rank functions from addon code, but a real macro run from a
+-- key binding is the player's own command: on the owner's client (9 Dec 2026) a /gpromote macro on an override binding promoted
+-- a member and /gdemote put him back. Guild Roster Manager's Macro Tool works the same way. In copy mode Guilded keeps one
+-- character macro, GuildedPromote, whose body is the next ready member's /gpromote lines (one per rank step), and points the
+-- keys bound to "Promote next ready member" at it. A press runs the lines; the last line marks the member and the macro is
+-- rebuilt for the next one. Macros and bindings cannot change in combat, and the macro stops itself in combat, so the next
+-- member waits for the end of combat. Copy and paste stays the fallback. GuildedDB.promoteMacro = false turns it off.
+module.MACRO_NAME = "GuildedPromote"
+local MACRO_ICON = 134400
+local MACRO_DONE = "/run GuildedPromoteMacro_Done()"
+local macroOwner = CreateFrame("Frame")
+local macro = { item = nil, keys = nil, body = nil, pending = false }
+module.macroState = macro
+
+local function macroApi()
+  return type(CreateMacro) == "function" and type(EditMacro) == "function" and type(GetMacroIndexByName) == "function"
+    and type(SetOverrideBindingMacro) == "function" and type(ClearOverrideBindings) == "function" and type(GetBindingKey) == "function"
+end
+function module.macroEnabled()
+  local d = db()
+  if type(d) == "table" and d.promoteMacro == false then return false end
+  return macroApi() and module.manual()
+end
+-- The macro text for one ready member (nil when it would not fit WoW's 255-character macro).
+function module.macroBody(item)
+  if type(item) ~= "table" or not item.display or item.display == "" or tostring(item.display):find("[\r\n]") then return nil end
+  local lines = { "/stopmacro [combat]" }
+  for _ = 1, math.max(1, math.min(tonumber(item.steps) or 1, 8)) do lines[#lines + 1] = module.promoteLine(item) end
+  lines[#lines + 1] = MACRO_DONE
+  local body = table.concat(lines, "\n")
+  if #body > 255 then return nil end
+  return body
+end
+-- (9 Dec 2026, owner: "can this be done automatically") With no key bound by the officer, the first of these keys that the
+-- game leaves free is used. It is an override binding: never saved in the officer's key bindings, and it exists only while
+-- someone is ready, so the key keeps doing nothing the rest of the time. GuildedDB.promoteKey picks another key.
+module.DEFAULT_KEYS = { "CTRL-SHIFT-P", "ALT-SHIFT-P", "CTRL-ALT-P", "CTRL-SHIFT-F9" }
+local function freeKey(key)
+  if type(GetBindingAction) ~= "function" then return true end
+  local ok, action = pcall(GetBindingAction, key)
+  return ok and (action == nil or action == "")
+end
+local function bindingKeys()
+  local keys = {}
+  for _, key in ipairs({ GetBindingKey("GUILDED_PROMOTE_NEXT") }) do if type(key) == "string" and key ~= "" then keys[#keys + 1] = key end end
+  macro.bound = { GetBindingKey("GUILDED_PROMOTE_NEXT") } -- what UPDATE_BINDINGS compares against (our overrides fire it too)
+  if #keys > 0 then return keys end
+  local d = db()
+  local chosen = type(d) == "table" and type(d.promoteKey) == "string" and d.promoteKey ~= "" and d.promoteKey or nil
+  if chosen then return { chosen:upper() } end
+  for _, key in ipairs(module.DEFAULT_KEYS) do
+    if freeKey(key) then return { key } end -- GetBindingAction reads the saved binding, not our override
+  end
+  return keys
+end
+local function clearKeys()
+  if macro.keys then pcall(ClearOverrideBindings, macroOwner) end
+  macro.keys, macro.item = nil, nil
+end
+local function nextMacroItem()
+  local _, ready = module.actionable()
+  if not ready then return nil end
+  for _, item in ipairs(ready) do if not item.exhausted and not item.copied then return item end end
+  for _, item in ipairs(module.newMembers()) do if not item.copied then return item end end -- new members in the Alt rank
+end
+-- Keeps the macro and the key pointed at the next ready member. Returns true when a key press promotes someone.
+function module.syncMacro()
+  if not macroApi() then return false end
+  if not outOfCombat() then macro.pending = true; return false end
+  macro.pending = false
+  if not (module.macroEnabled() and ns.isOfficer and ns.isOfficer()) then clearKeys(); return false end
+  local keys = bindingKeys()
+  local item = #keys > 0 and nextMacroItem() or nil
+  local body = item and module.macroBody(item)
+  if not body then clearKeys(); return false end
+  local index = GetMacroIndexByName(module.MACRO_NAME) or 0
+  if index == 0 then
+    pcall(CreateMacro, module.MACRO_NAME, MACRO_ICON, body, true)
+    index = GetMacroIndexByName(module.MACRO_NAME) or 0
+    if index == 0 then macro.full = true; clearKeys(); return false end -- no free character macro slot: copy mode
+    macro.body = body
+  elseif macro.body ~= body then
+    if not pcall(EditMacro, index, module.MACRO_NAME, nil, body) then clearKeys(); return false end
+    macro.body = body
+  end
+  macro.full = nil
+  pcall(ClearOverrideBindings, macroOwner)
+  for _, key in ipairs(keys) do pcall(SetOverrideBindingMacro, macroOwner, false, key, module.MACRO_NAME) end
+  macro.keys, macro.item = keys, item
+  return true
+end
+-- The macro's last line: the member is marked like a copied line (the roster confirms it) and the key moves to the next one.
+function GuildedPromoteMacro_Done()
+  local item = macro.item
+  clearKeys() -- a second press before the rebuild must not promote the same member again
+  macro.body = nil
+  if item then
+    if item.rankIndex and item.target then setMark(item) end
+    if ns.message then ns.message(string.format(L("Promoted with the key: %s. The list updates when the roster changes."), tostring(item.display))) end
+  end
+  if ns.rosterTools and ns.rosterTools.requestRoster then pcall(ns.rosterTools.requestRoster) end
+  if C_Timer and C_Timer.After then C_Timer.After(0.3, function() pcall(module.syncMacro) end) else pcall(module.syncMacro) end
+end
+-- The panel's tip line while the key is ready.
+function module.macroTip()
+  if macro.item and macro.keys and macro.keys[1] then
+    return string.format(L("Press %s to promote %s (one key press each)."), macro.keys[1], tostring(macro.item.display))
+  end
+  if macro.full then return L("No free character macro slot: copy the command instead.") end
+  return nil
+end
+
 -- The key binding (Bindings.xml: Options > Keybindings > Guilded).
 BINDING_NAME_GUILDED_PROMOTE_NEXT = L("Promote next ready member")
 function GuildedPromoteNext_OnKey() return module.onKey() end
@@ -1032,6 +1228,7 @@ local function onRoster()
   lastUpdate = t
   if t - lastScan >= 60 then lastScan = t; pcall(module.observe) end
   pcall(module.updateAlert)
+  pcall(module.syncMacro)
   if window and window:IsShown() then pcall(module.refresh) end
 end
 local function onVerified(item)
@@ -1041,6 +1238,7 @@ local function onVerified(item)
   end
   lastUpdate = -1000
   pcall(module.updateAlert)
+  pcall(module.syncMacro)
   if window and window:IsShown() then pcall(module.refresh) end
 end
 function module.attach()
@@ -1052,10 +1250,18 @@ function module.attach()
 end
 module.attach()
 local frame = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do pcall(frame.RegisterEvent, frame, event) end
+for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_BINDINGS" }) do pcall(frame.RegisterEvent, frame, event) end
+local function sameKeys(a, b)
+  if #a ~= #(b or {}) then return false end
+  for i = 1, #a do if a[i] ~= b[i] then return false end end
+  return true
+end
 frame:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_REGEN_DISABLED" then if alert then alert:Hide() end
-  else lastUpdate = -1000; pcall(module.updateAlert) end
+  elseif event == "UPDATE_BINDINGS" then
+    -- Our own override bindings fire this too: resync only when the officer changed the key itself.
+    if type(GetBindingKey) == "function" and not sameKeys({ GetBindingKey("GUILDED_PROMOTE_NEXT") }, macro.bound or {}) then pcall(module.syncMacro) end
+  else lastUpdate = -1000; pcall(module.updateAlert); pcall(module.syncMacro) end
 end)
 
 ns.commandHandlers = ns.commandHandlers or {}

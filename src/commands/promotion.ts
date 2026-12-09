@@ -1,7 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, SlashCommandBuilder, type ButtonInteraction, type ChatInputCommandInteraction, type GuildMember } from "discord.js";
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
-import { formatPromotionPlan, formatVoiceDuration, isAltRank, loadPromotionPlan, ruleFrom } from "../services/promotion.js";
+import { formatPromotionPlan, formatVoiceDuration, isNeverPromotedRank, loadPromotionPlan, ruleFrom } from "../services/promotion.js";
 import { PROMOTION_STATUS_BUTTON, promotionAnnouncement, promotionProgressFor } from "../services/promotion-status.js";
 import { asLang } from "../i18n.js";
 import { guildService, requireGuildContext } from "./context.js";
@@ -42,8 +42,8 @@ export async function executePromotion(interaction: ChatInputCommandInteraction)
   }
 
   const o = interaction.options;
-  if (isAltRank(o.getString("rank"))) {
-    await reply(t("Alts are never promoted automatically: choose a rank other than an Alt rank.", "Les alts ne sont jamais promus automatiquement : choisis un rang qui n'est pas un rang d'alt."));
+  if (isNeverPromotedRank(o.getString("rank"))) {
+    await reply(t("Alts and muted members are never promoted: choose a rank other than Alt or Mute.", "Les alts ne sont jamais promus, ni les membres muets : choisis un rang qui n'est pas Alt ou Muet."));
     return;
   }
   const data = {

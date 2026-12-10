@@ -88,7 +88,7 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
         <Text style={styles.label}>{w("characters", lang).toUpperCase()}</Text>
         <Card style={styles.card}>{current.characters.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.characters.map((c) => <Row key={`${c.rank}-${c.name}`}
           leading={<><Place origin={origin} rank={c.rank} />{classIconFile(c.className) ? <Image source={{ uri: web(origin, classIconFile(c.className)!) }} style={styles.classIcon} accessible={false} /> : null}</>}
-          name={c.name} nameColor={classColor(c.className)} sub={[classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, shownEdition(c.realm)].filter(Boolean).join(" · ")} score={c.points}
+          name={c.name} nameColor={classColor(c.className)} sub={[c.guild ? `<${c.guild}>` : null, classLabel(c.className, lang), c.role ? roleLabel(c.role, lang) : null, shownEdition(c.realm)].filter(Boolean).join(" · ")} score={c.points}
           trailing={<Glyph name="next" />} onPress={() => setPicked({ name: c.name, className: c.className, level: null })} />)}</Card>
         <Text style={styles.label}>{w("guilds", lang).toUpperCase()}</Text>
         <Card style={styles.card}>{current.guilds.length === 0 ? <EmptyState art="pvp" message={w("none", lang)} /> : current.guilds.map((g) => <Row key={g.id}

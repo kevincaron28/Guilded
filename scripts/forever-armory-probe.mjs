@@ -41,3 +41,15 @@ for (const realm of realms.slice(0, 5)) {
   for (const part of ["equipment", "character-media", "achievements", "professions"]) show(`  ${part}`, await api(`${base}/${part}`, "profile-forever-us"));
 }
 if (!realms.length) console.log("No Forever realm is listed, so character profiles cannot be addressed yet.");
+
+// 10 Dec 2026: Forever answers the guild routes with an empty realm segment (docs/ARMORY_SYNC.md: guild//<slug>). Try the
+// character routes the same way, including the gear list, so a profile page can show equipment and item levels.
+const bare = `/profile/wow/character//${encodeURIComponent(slug)}`;
+show(`profile (empty realm) ${slug}`, await api(bare, "profile-forever-us"), body => ({ id: body.id, level: body.level, class: body.character_class?.name, race: body.race?.name,
+  guild: body.guild?.name, ilvl: body.equipped_item_level ?? body.average_item_level ?? null }));
+show("  equipment", await api(`${bare}/equipment`, "profile-forever-us"), body => (body.equipped_items ?? []).map(item => ({
+  slot: item.slot?.type, id: item.item?.id, name: item.name, quality: item.quality?.type, ilvl: item.level?.value ?? null, enchant: !!item.enchantments?.length })));
+for (const part of ["character-media", "statistics", "professions", "achievements/statistics", "appearance", "pvp-summary", "specializations"]) {
+  show(`  ${part}`, await api(`${bare}/${part}`, "profile-forever-us"));
+}
+show("  item 19019 media", await api("/data/wow/media/item/19019", "static-forever-us"), body => body.assets?.map(asset => asset.key));

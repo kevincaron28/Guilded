@@ -6,6 +6,7 @@ import { common } from "../ui/common";
 import { useBack } from "../useBack";
 import { useCachedResource } from "../useCachedResource";
 import { fetchDuelRecord, fetchStanding, runTime, type DuelRecord, type DungeonStanding } from "./characterData";
+import { CharacterSheetCard } from "../stats/CharacterSheetCard";
 import { ShareButton } from "../v1/quick/ShareButton";
 import { characterShareMessage, characterShareUrl } from "../v1/quick/share";
 
@@ -63,6 +64,7 @@ export function CharacterPage({ lang, origin, name, className, level, onBack, ba
     </View>
     <Text style={common.muted}>{[classLabel(className, lang), level ? `${t(lang, "level")} ${level}` : null, data?.standing?.season].filter(Boolean).join(" · ")}</Text>
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
+    <CharacterSheetCard lang={lang} origin={origin} name={name} />
     {!data && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />
       : !data ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 16 }} />
       : <>

@@ -14,6 +14,10 @@ import { formatDuration } from "./dungeon-rules.js";
 import { issuePersonalCode, type PersonalStore } from "./personal-pairing.js";
 import { GAIN_STEP, MIN_ROLE_RUNS, planImprovements, roleScores, roleSummary, type ImprovementPlan, type RoutePlan } from "./public-guidance.js";
 import { classLabel as classLabelRaw, className as classFromText, factionLabel, FACTIONS, roleLabel, ROLES } from "./recruitment.js";
+import { armoryClassName } from "./armory-sync.js";
+import type { CharacterSheet } from "./armory-profile.js";
+import { characterSheetHtml } from "./armory-sheet-html.js";
+import { loadRaidBoard } from "./raid-progress.js";
 import type { OfficialWindow } from "./official-seasons.js";
 import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
@@ -104,11 +108,22 @@ export function oneReportMark(ctx: Pick<WebContext, "t">, run: { confirmations: 
 export interface DungeonSummary { instanceId: number; dungeonName: string; /** The record: the fastest run `dungeonSummaries` was told may hold one; null when none may. */ bestSec: number | null; runs: number }
 export interface RunQuery { from: Date | null; to: Date | null; instanceId?: number | null }
 
+export interface GuildProfile {
+  /** Written by officers on their /g/ page; only when that page is published. */
+  intro: string | null; inviteUrl: string | null;
+  /** Blizzard Armory totals (armory-sync.ts), null before the first sync. */
+  armory: { memberCount: number; at60: number; achievementPoints: number | null; classes: { className: string; count: number }[]; fetchedAt: Date } | null;
+  /** One line per raid the guild has killed a boss in (the public raid board's rules). */
+  raids: { instanceName: string; bosses: number; known: number; rank: number; of: number; fullClearAt: Date | null }[];
+}
+
 export interface LeaderboardStore {
   /** Look up only accepted public runs, never guild-private or rejected uploads. */
   run?(id: string): Promise<LeaderRun | null>;
   runs(query: RunQuery): Promise<LeaderRun[]>;
   characterRuns(character: string, realm: string | null): Promise<LeaderRun[]>;
+  /** The Blizzard character id (from the addon's GUID) of a linked character with this exact name, or null when none or several match. */
+  characterWowId?(names: string[]): Promise<bigint | null>;
   /** Guilds that publish their runs; slug is their public guild page, when published. */
   guilds(): Promise<PublicGuild[]>;
   guildRuns(guildId: string, query: RunQuery): Promise<LeaderRun[]>;
@@ -122,6 +137,8 @@ export interface LeaderboardStore {
   globalDuelRows?(): Promise<GlobalDuel[]>;
   /** Public PvP of the listed guilds (world PvP, battlegrounds, calls for help): members who are hidden or test accounts already left out. */
   pvp?(guilds: PublicGuild[], at: Date): Promise<PvpData>;
+  /** The rest of a guild's public page (10 Dec 2026): officer intro and invite (published guild page only), Blizzard roster totals, raid progress. */
+  guildProfile?(guildId: string): Promise<GuildProfile>;
   /** Counts for the guild leaderboard (GuildStats), for guilds already returned by guilds(). */
   guildStats?(guildIds: string[]): Promise<GuildStats[]>;
 }
@@ -585,6 +602,37 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
         { character: { startsWith: `${character} `, mode: "insensitive" } }];
       return (await every({ status: "ACCEPTED", players: { some: { OR: names, ...(realm !== null ? { realm: { equals: realm, mode: "insensitive" } } : {}) } } })).sort(newestFirst);
     },
+    async guildProfile(guildId) {
+      const [page, armoryGuild, classRows, at60, board] = await Promise.all([
+        database.guildPage.findUnique({ where: { guildId }, select: { published: true, intro: true, inviteUrl: true } }).catch(() => null),
+        database.armoryGuild.findUnique({ where: { guildId } }).catch(() => null),
+        database.armoryRosterEntry.groupBy({ by: ["classId"], where: { guildId }, _count: { _all: true } }).catch(() => []),
+        database.armoryRosterEntry.count({ where: { guildId, level: { gte: 60 } } }).catch(() => 0),
+        loadRaidBoard(database).catch(() => null)
+      ]);
+      const classes = classRows.flatMap((row) => { const name = armoryClassName(row.classId); return name ? [{ className: name, count: row._count._all }] : []; }).sort((a, b) => b.count - a.count || a.className.localeCompare(b.className));
+      const members = classes.reduce((sum, row) => sum + row.count, 0);
+      const raids = (board?.raids ?? []).flatMap((raid) => {
+        const at = raid.rows.findIndex((row) => row.guild.id === guildId);
+        return at < 0 ? [] : [{ instanceName: raid.instanceName, bosses: raid.rows[at]!.bosses, known: raid.knownBosses, rank: at + 1, of: raid.rows.length, fullClearAt: raid.rows[at]!.fullClearAt }];
+      });
+      return {
+        intro: page?.published ? page.intro?.trim() || null : null, inviteUrl: page?.published ? page.inviteUrl ?? null : null,
+        armory: armoryGuild && members ? { memberCount: armoryGuild.memberCount ?? members, at60, achievementPoints: armoryGuild.achievementPoints, classes, fetchedAt: armoryGuild.fetchedAt } : null,
+        raids
+      };
+    },
+    async characterWowId(names) {
+      const wanted = [...new Set(names.map((n) => n.trim()).filter((n) => n.length >= 2))].slice(0, 4);
+      if (!wanted.length) return null;
+      const rows = await database.character.findMany({
+        where: { wowId: { not: null }, gameEdition: currentEdition(), OR: wanted.flatMap((n) => [{ name: { equals: n, mode: "insensitive" as const } }, { displayName: { equals: n, mode: "insensitive" as const } }]) },
+        select: { wowId: true }, take: 5
+      });
+      const ids = [...new Set(rows.map((row) => row.wowId!.toString()))];
+      // Two different characters answer to the name: show no picture rather than the wrong one.
+      return ids.length === 1 ? BigInt(ids[0]!) : null;
+    },
     async guilds() {
       // One load at a time per edition: concurrent cold requests share it.
       const edition = currentEdition();
@@ -703,13 +751,18 @@ table.dense td,table.dense th{padding:5px 8px;font-size:14px;white-space:nowrap}
 thead th{position:sticky;top:0;background:var(--bg);z-index:1}
 .bracket-switch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.bracket-switch a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--text)}.bracket-switch a.on{background:var(--gold);color:#111;border-color:var(--gold)}
 .class-name{font-weight:600}
+.char-top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.char-top>div{flex:1 1 260px;min-width:0}.char-figure{margin:0;flex:0 0 auto;text-align:center;background:radial-gradient(ellipse at 50% 60%,#2a2a22 0%,transparent 70%);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.char-figure img{display:block;height:280px;width:auto;max-width:100%;margin:0 auto}.char-figure figcaption{color:var(--muted);font-size:12px;max-width:240px;margin-top:6px}
 @media(max-width:480px){.table-wrap:has(>table.rank-cards){overflow-x:visible}table.rank-cards,table.rank-cards tbody,table.rank-cards tr,table.rank-cards td{display:block;width:auto;white-space:normal}table.rank-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}table.rank-cards tr{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 8px}table.rank-cards td{border:0;padding:2px 0}table.rank-cards td.num{text-align:left}}</style>`;
 
 export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalStore | null; now?: () => Date; cacheMs?: number;
   /** The owner's season calendar (official-seasons.ts); the seeded Season 1 when left out. */
   calendar?: () => Promise<OfficialWindow[]>;
   /** Reloads the in-memory season calendar (season-calendar.ts) before a page is served, so a restart never shows a later season under the first one's name. */
-  refreshSeasons?: () => Promise<void> }
+  refreshSeasons?: () => Promise<void>;
+  /** Blizzard's full-body character picture by character id (character-portrait.ts figureForId); no picture without it. */
+  figures?: (id: bigint) => Promise<Buffer | null>;
+  /** Blizzard Armory character sheets and item icons (armory-profile.ts); no sheet without it. */
+  sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> } }
 
 export { clearLeaderboardCaches } from "./leaderboard-cache-hooks.js";
 
@@ -1432,7 +1485,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       { shareImage: "/images/social/og-dungeons.jpg", description: t("WoW Forever dungeon scores and leaderboards by season, week, level bracket, dungeon, class, role and realm.", "Scores et classements des donjons WoW Forever par saison, semaine, niveaux, donjon, classe, rôle et royaume.") });
   }
 
-  async function character(ctx: WebContext, kit: WebKit, raw: string, image = false): Promise<WebResponse> {
+  async function character(ctx: WebContext, kit: WebKit, raw: string, image: false | "card" | "figure" | "sheet" = false): Promise<WebResponse> {
     const { t, lang } = ctx;
     let decoded: string;
     try { decoded = decodeURIComponent(raw).trim(); } catch { decoded = ""; }
@@ -1473,6 +1526,25 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const seasonRuns = inPeriod(season);
     const current = mine(characterScores(seasonRuns, periodRules(season)));
     const imagePath = link(`/leaderboards/character/${raw}/card.png`, lang);
+    // Blizzard's picture of the character (10 Dec 2026): only for a character with a public page, through the id the addon reported.
+    const figureNames = me ? [...new Set([me.displayName, me.character].filter((n): n is string => !!n && n.includes(" ")))] : [];
+    const linkedId = me && !me.hidden && deps.figures && deps.store.characterWowId && figureNames.length
+      ? await cached(`wowid:${figureNames.join("|").toLowerCase()}`, () => deps.store.characterWowId!(figureNames)).catch(() => null) : null;
+    // The Armory sheet (gear, talents, stats) of the same public character, by its full name; its id also finds the picture.
+    const sheet = me && !me.hidden && deps.sheets && figureNames[0] && image !== "card" ? await deps.sheets.forName(figureNames[0]).catch(() => null) : null;
+    const wowId = linkedId ?? (sheet?.id && /^\d{1,20}$/.test(sheet.id) && deps.figures ? BigInt(sheet.id) : null);
+    if (image === "sheet") {
+      // The phone app's character view (10 Dec 2026): the same public sheet, plus picture and icon addresses on this site.
+      const body = JSON.stringify(sheet ? { ...sheet, figure: wowId ? `/leaderboards/character/${raw}/figure.webp` : null,
+        gear: sheet.gear.map((g) => ({ ...g, iconUrl: g.icon ? `/leaderboards/icon/${encodeURIComponent(g.icon)}.jpg` : null })) } : { sheet: null });
+      return { status: sheet ? 200 : 404, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
+    }
+    if (image === "figure") {
+      const bytes = wowId ? await deps.figures!(wowId).catch(() => null) : null;
+      const headers = { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" };
+      if (!bytes) return { status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" }, body: "" };
+      return ctx.request.method === "HEAD" ? { status: 200, headers, body: "" } : { status: 200, headers, body: "", binaryBody: bytes };
+    }
     if (image) {
       if (!runs.length) return kit.page(404, t("Not found", "Introuvable"), "", { noindex: true });
       const scoreStats: CardStat[] = current.length ? current.slice(0, 2).map(row => ({ label: bracketName(ctx, row.bracket), value: String(row.points), note: t("Season score", "Score de saison") }))
@@ -1555,6 +1627,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const myGuild = me ? guildOf(ctx, me) : null;
     const guildArmory = myGuild ? armoryGuildUrl(myGuild.name, lang) : null;
     const external = (href: string, text: string) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    const figureHtml = wowId ? `<figure class="char-figure"><img src="${link(`/leaderboards/character/${raw}/figure.webp`, lang)}" alt="${escapeHtml(t(`${fullName} in game`, `${fullName} en jeu`))}" height="280" loading="lazy" decoding="async"><figcaption>${t("Character picture from the WoW Forever armory · © Blizzard Entertainment", "Image du personnage tirée de l'armurerie WoW Forever · © Blizzard Entertainment")}${armory ? ` · ${external(armory, t("Open the armory ↗", "Ouvrir l'armurerie ↗"))}` : ""}</figcaption></figure>` : "";
     const charCard = me ? characterCardHtml({ name: fullName, className: me.className, classLabel: me.className ? classLabel(me.className, lang) : null, level: me.level, guild: me.guild ?? myGuild?.name ?? null, armoryUrl: armory }, t) : "";
     const profileLinks = myGuild ? `<p class="muted">${[
       myGuild ? `${t("Guild", "Guilde")} ${guildLink(ctx, myGuild)}${guildArmory ? ` (${external(guildArmory, t("guild armory ↗", "armurerie de la guilde ↗"))})` : ""}` : ""].filter(Boolean).join(" · ")}</p>` : "";
@@ -1564,7 +1637,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>`
       + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>`
-      + charCard + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
+      + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
+          iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
+        : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
         + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${scoreTier(row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
         + roles + guidance
         + `<h2>${t("Routes", "Parcours")}</h2><p class="muted">${t(`${best.size} ${best.size === 1 ? "dungeon" : "dungeons"} with a public best time.`, `${best.size} ${best.size === 1 ? "donjon" : "donjons"} avec un meilleur temps public.`)}</p>`
@@ -1720,6 +1795,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const activity = stats.activity.length ? table([t("Week of", "Semaine du"), t("Runs", "Essais"), ""], stats.activity.map((w) => `<tr><td>${w.week}</td><td class="num">${w.runs}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * w.runs / peak)}%"></div></td></tr>`), [1]) : "";
     const pvpForGuild = pvpOpen() ? await pvpDataSafe() : null;
     const base = guildBase(ctx, guild);
+    const profile = deps.store.guildProfile ? await cached(`gprofile:${guild.id}`, () => deps.store.guildProfile!(guild.id)).catch(() => null) : null;
+    const about = profile?.intro ? `<h2>${t("About the guild", "À propos de la guilde")}</h2>` + profile.intro.split(/\n{2,}/).slice(0, 8).map((part) => `<p>${escapeHtml(part.trim()).replace(/\n/g, "<br>")}</p>`).join("") : "";
+    const join = profile?.inviteUrl && /^https:\/\/(discord\.gg|discord\.com\/invite)\//.test(profile.inviteUrl) ? `<p><a class="button" href="${escapeHtml(profile.inviteUrl)}" rel="nofollow noopener">${t("Join us on Discord", "Rejoignez-nous sur Discord")}</a></p>` : "";
+    const armoryPart = profile?.armory ? (() => {
+      const a = profile.armory!;
+      const peak = Math.max(1, ...a.classes.map((c) => c.count));
+      return `<h2>${t("Roster", "Effectif")}</h2><div class="tiles">${tile(t("Members", "Membres"), String(a.memberCount))}${tile(t("At level 60", "Niveau 60"), String(a.at60))}${a.achievementPoints ? tile(t("Achievement points", "Points de haut fait"), String(a.achievementPoints)) : ""}</div>`
+        + table([t("Class", "Classe"), t("Members", "Membres"), ""], a.classes.map((c) => `<tr><td class="c-${classSlug(c.className)}">${escapeHtml(classLabel(c.className, lang))}</td><td class="num">${c.count}</td><td class="bar-cell"><div class="meter" style="width:${Math.round(100 * c.count / peak)}%"></div></td></tr>`), [1])
+        + `<p class="muted">${t(`From the WoW Forever armory, updated ${date(a.fetchedAt)}.`, `D'après l'armurerie WoW Forever, mise à jour le ${date(a.fetchedAt)}.`)}</p>`;
+    })() : "";
+    const raidPart = profile?.raids.length ? `<h2>${t("Raid progress", "Progression en raid")}</h2>` + table([t("Raid", "Raid"), t("Bosses", "Boss"), t("Rank", "Rang"), ""],
+      profile.raids.map((r) => `<tr><td>${escapeHtml(r.instanceName)}</td><td class="num">${r.bosses}/${r.known || "?"}</td><td class="num">#${r.rank} / ${r.of}</td><td>${r.fullClearAt ? `<span class="badge ok">${t("Full clear", "Raid terminé")} ${date(r.fullClearAt)}</span>` : ""}</td></tr>`), [1, 2]) : "";
     const topMembers = rules.brackets[0] ? scores.filter((row) => row.bracket === rules.brackets[0]!.key).slice(0, 3) : [];
     const memberPodium = topMembers.length ? `<h2>${t("Top members", "Meilleurs membres")} · ${escapeHtml(bracketName(ctx, rules.brackets[0]!.key))}</h2>` + podium(topMembers.map((row): PodiumEntry => ({ name: (row.player as LeaderPlayer).displayName || row.player.character, href: link(characterPath(row.player), lang), sub: row.player.className ? classLabel(row.player.className, lang) : "", value: String(row.points), className: classSlug(row.player.className) }))) : "";
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
@@ -1728,7 +1815,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + (armoryGuildUrl(guild.name, lang) ? `<p class="muted"><a href="${escapeHtml(armoryGuildUrl(guild.name, lang)!)}" target="_blank" rel="noopener noreferrer">${t("View on the WoW armory ↗", "Voir sur l'armurerie WoW ↗")}</a></p>` : "")
       + (standing.length ? `<p>${standing.join(" &nbsp; ")}</p>` : "")
       + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link(base, lang)}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link(base, lang, { period: "week" })}">${t("This week", "Cette semaine")}</a>${deps.store.guildDuelRows ? `<a href="${link(`${base}/duels`, lang)}">${t("Duels", "Duels")}</a>` : ""}</nav>`
-      + tiles + memberPodium + (pvpForGuild ? guildPvpPanel(await pvpEnv(ctx), pvpForGuild, guild.id, { period: readPvpPeriod(ctx.request.query), href: (pvpPeriod) => link(base, lang, { ...Object.fromEntries([...ctx.request.query].filter(([k]) => k !== "lang" && k !== "pvpPeriod")), ...(pvpPeriod === "all" ? { pvpPeriod } : {}) }) + "#pvp" }) : "") + (reason ? `<p class="notice">${reasonText[reason]}</p>` : "")
+      + join + about + tiles + raidPart + armoryPart + memberPodium + (pvpForGuild ? guildPvpPanel(await pvpEnv(ctx), pvpForGuild, guild.id, { period: readPvpPeriod(ctx.request.query), href: (pvpPeriod) => link(base, lang, { ...Object.fromEntries([...ctx.request.query].filter(([k]) => k !== "lang" && k !== "pvpPeriod")), ...(pvpPeriod === "all" ? { pvpPeriod } : {}) }) + "#pvp" }) : "") + (reason ? `<p class="notice">${reasonText[reason]}</p>` : "")
       + `<h2>${t("Dungeons", "Donjons")}</h2>` + dungeonTable
       + (roleRows ? `<h2>${t("Top player per role", "Meilleur joueur par rôle")}</h2>${roleRows}` : "")
       + (activity ? `<h2>${t("Activity", "Activité")}</h2>${activity}` : "")
@@ -2072,7 +2159,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       season: periodName(ctx, period), seasonId: period.id, seasons: periods.map((p) => ({ id: p.id, label: periodName(ctx, p) })),
       brackets: rules.brackets.map((b) => ({
         key: b.key, name: bracketName(ctx, b.key),
-        characters: scores.filter((row) => row.bracket === b.key).slice(0, 10).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row) })),
+        characters: scores.filter((row) => row.bracket === b.key).slice(0, 10).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row), guild: guildOf(ctx, row.player as LeaderPlayer)?.name ?? null })),
         guilds: ranks.filter((r) => r.bracket === b.key).slice(0, 10).map((r, i) => ({ rank: i + 1, id: r.guild.id, name: r.guild.name, slug: r.guild.slug ?? null, path: guildPath(ctx, r.guild), points: r.points, rated: r.rated }))
       }))
     });
@@ -2218,7 +2305,18 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     if (path === "/leaderboards/summary.json" && ["GET", "HEAD"].includes(ctx.request.method)) return summary(ctx);
     if (path === "/leaderboards/boards.json" && ["GET", "HEAD"].includes(ctx.request.method)) return boardsJson(ctx);
     const card = /^\/leaderboards\/character\/([^/]{1,200})\/card\.png$/.exec(path);
-    if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, true);
+    if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, "card");
+    const icon = /^\/leaderboards\/icon\/([a-z0-9-]{1,24}(?:~|%7E)[a-z0-9_-]{1,80})\.jpg$/i.exec(path);
+    if (icon && ["GET", "HEAD"].includes(ctx.request.method)) {
+      const bytes = deps.sheets ? await deps.sheets.icon(icon[1]!.replace(/%7E/i, "~").toLowerCase()).catch(() => null) : null;
+      const headers = { "content-type": "image/jpeg", "cache-control": "public, max-age=2592000, immutable", "x-content-type-options": "nosniff" };
+      if (!bytes) return { status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" }, body: "" };
+      return ctx.request.method === "HEAD" ? { status: 200, headers, body: "" } : { status: 200, headers, body: "", binaryBody: bytes };
+    }
+    const sheetJson = /^\/leaderboards\/character\/([^/]{1,200})\/sheet\.json$/.exec(path);
+    if (sheetJson && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, sheetJson[1]!, "sheet");
+    const figure = /^\/leaderboards\/character\/([^/]{1,200})\/figure\.webp$/.exec(path);
+    if (figure && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, figure[1]!, "figure");
     const run = /^\/leaderboards\/run\/([A-Za-z0-9_-]{1,40})(\/card\.png)?$/.exec(path);
     if (run && ["GET", "HEAD"].includes(ctx.request.method)) return runPage(ctx, kit, run[1]!, !!run[2]);
     // The bare address is the landing page; any filter keeps the dungeon board it always showed.

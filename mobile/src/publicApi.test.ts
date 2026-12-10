@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, getJsonBounded } from "./api";
-import { fetchBoards, fetchDuels, parseBoards, parseDuels, parseSeasons, shortBracket } from "./publicApi";
+import { fetchBoards, fetchDuels, fetchCharacterSheet, parseBoards, parseCharacterSheet, parseDuels, parseSeasons, shortBracket } from "./publicApi";
 
 afterEach(() => (vi.unstubAllGlobals(), vi.useRealTimers()));
 const answer = (body: unknown, status = 200) => vi.fn().mockImplementation(async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
@@ -65,5 +65,31 @@ describe("shortBracket", () => {
     expect(shortBracket("Niveaux 45–59")).toBe("45–59");
     expect(shortBracket("Level 60")).toBe("60");
     expect(shortBracket("Endgame")).toBe("Endgame");
+  });
+});
+
+describe("armory character sheet", () => {
+  const body = { sheet: { name: "Aldric Stone", level: 60, className: "Paladin", figure: "/leaderboards/character/x/figure.webp", fetchedAt: "2026-12-10T00:00:00Z",
+    gear: [{ slot: "HEAD", itemId: 1, name: "Helm", quality: "EPIC", enchants: ["+8 Stats", 5], level: 66, iconUrl: "/i/1.jpg" }, { slot: "BOGUS", name: "x" }, { slot: "NECK", name: "" }, { slot: "BACK", itemId: 2, name: "Cloak", quality: "weird" }],
+    specs: [{ name: "Holy", points: 31, talents: [{ name: "Divine Favor", rank: 1, spellId: 5 }, { rank: 2 }] }, { points: 3 }],
+    stats: [{ key: "armor", value: 3000 }, { key: "nope", value: 1 }, { key: "dodge", value: "x" }], professions: [{ name: "Mining", skill: 300, max: 300 }, {}], pvp: { honorableKills: 12, rank: null } } };
+  it("keeps good rows, drops malformed ones and unwraps the sheet", () => {
+    const s = parseCharacterSheet(body)!;
+    expect(s.gear.map((g) => [g.slot, g.quality])).toEqual([["HEAD", "EPIC"], ["BACK", "COMMON"]]);
+    expect(s.gear[0]!.enchants).toEqual(["+8 Stats"]);
+    expect(s.specs).toEqual([{ name: "Holy", points: 31, talents: [{ name: "Divine Favor", rank: 1, spellId: 5 }] }]);
+    expect(s.stats).toEqual([{ key: "armor", value: 3000 }]);
+    expect(s.professions).toHaveLength(1);
+    expect(s.pvp).toEqual({ honorableKills: 12, rank: null });
+    expect(s.figure).toBe("/leaderboards/character/x/figure.webp");
+  });
+  it("is null for nothing and for a foreign figure address", () => {
+    expect(parseCharacterSheet({ sheet: null })).toBeNull();
+    expect(parseCharacterSheet("x")).toBeNull();
+    expect(parseCharacterSheet({ name: "A", figure: "//evil.example/x.webp" })!.figure).toBeNull();
+  });
+  it("answers null on 404", async () => {
+    vi.stubGlobal("fetch", answer({ sheet: null }, 404));
+    expect(await fetchCharacterSheet("https://guildedwow.com", "Aldric Stone")).toBeNull();
   });
 });

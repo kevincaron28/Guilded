@@ -201,9 +201,10 @@ import { classMix, parseBoards, parsePublicGuild } from "./publicApi";
 
 describe("public boards and guild page", () => {
   it("reads the boards and drops malformed rows", () => {
-    const boards = parseBoards({ season: "Season 1", brackets: [{ key: "60", name: "Level 60", characters: [{ rank: 1, name: "Aelira", realm: null, className: "Priest", role: "HEALER", points: 300 }, { rank: 2 }], guilds: [{ rank: 1, id: "g1", name: "Northwind", slug: "northwind", points: 900, rated: 5 }] }, { name: "no key" }] });
+    const boards = parseBoards({ season: "Season 1", brackets: [{ key: "60", name: "Level 60", characters: [{ rank: 1, name: "Aelira", realm: null, className: "Priest", role: "HEALER", points: 300, guild: "Northwind" }, { rank: 2 }], guilds: [{ rank: 1, id: "g1", name: "Northwind", slug: "northwind", points: 900, rated: 5 }] }, { name: "no key" }] });
     expect(boards.brackets).toHaveLength(1);
     expect(boards.brackets[0]!.characters).toHaveLength(1);
+    expect(boards.brackets[0]!.characters[0]!.guild).toBe("Northwind");
     expect(boards.brackets[0]!.guilds[0]).toMatchObject({ slug: "northwind", points: 900 });
     expect(() => parseBoards(null)).toThrow();
   });

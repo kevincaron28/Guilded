@@ -167,6 +167,17 @@ import { commandRegistration } from "./services/command-registration.js";
 import { deriveSealKey } from "./services/run-challenge.js";
 import { readBackupHeartbeat } from "./services/backup-heartbeat.js";
 import { ownerLogTarget } from "./services/owner-log-target.js";
+import { createCharacterPortraits, defaultPortraitDir, type CharacterPortraits } from "./services/character-portrait.js";
+import { createCharacterSheets, defaultSheetDir, type CharacterSheets } from "./services/armory-profile.js";
+import { armoryClientFromEnv } from "./services/blizzard-armory.js";
+
+/** Blizzard character pictures for website character pages (one cache, made on first use; by character id only, no Battle.net call). */
+let figureCache: CharacterPortraits | undefined;
+const characterFigures = () => figureCache ??= createCharacterPortraits({ cacheDir: defaultPortraitDir() });
+/** Armory character sheets (gear, talents, stats) for the same pages; nothing without the bot's Battle.net app. */
+let sheetCache: CharacterSheets | undefined;
+const characterSheets = () => sheetCache ??= createCharacterSheets({ cacheDir: defaultSheetDir(),
+  client: armoryClientFromEnv({ BATTLENET_CLIENT_ID: config.BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET: config.BATTLENET_CLIENT_SECRET }) });
 const BOT_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string;
 
 const importService = createAddonImportService(prisma);
@@ -310,7 +321,7 @@ export function createSiteApp(client?: Client) {
   const achievementsWeb = createAchievementsWeb(prisma, hostedPilot.allows);
   const profiles = createPlayerProfiles(prismaProfileStore(prisma, hostedPilot.allows), achievementsWeb);
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
-  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000) });
+  const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) } });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
   // in the background only while somebody asked for a leaderboard page in the last 10 minutes.
   const warmLeaderboards = () => { if (client && !client.isReady()) return; void leaderboards.warm().catch((error) => console.warn("Leaderboard warm-up failed", error instanceof Error ? error.message : error)); };

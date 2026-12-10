@@ -1,85 +1,89 @@
-# Guilded — your guild, connected
+<!-- Mirror of the live CurseForge description (authors.curseforge.com, project 1712677, Markdown mode), synced 10 Dec 2026. Edit the live page and copy it back here. -->
 
-Guilded links your **WoW Forever** guild to its Discord. Install the addon, sign in once with Discord, and rosters, dungeon scores, PvP, crafting and loot sync by themselves. The addon also works alone, with no Discord and no companion.
+## English
 
-**For WoW Forever only. Addon in English, French, German and Spanish; companion, website and bot in English and French.**
+Guilded puts your guild's everyday tools in one in-game window, for WoW Forever. Install it and type **/guilded**. No Discord needed to start. The addon is in English, French, German and Spanish.
 
-## What's new in 9.6
+Season 2 starts on 9 December with the raid launch: dungeons, duels, battlegrounds and World PvP follow the same season calendar, and the endgame dungeons are ready.
 
-- **Guilded inside the game's own windows:** a Guilded tab on the guild and Social windows, "Guilded:" lines in a player's menu, a gear check button, and Guild crafters and Share my recipes under the profession windows.
-- **Raid nights with the in-game calendar:** raids posted on Discord become guild calendar events, with the Discord time and the realm hour; in-game answers and Discord answers follow each other, and who can't come is shown.
-- **Ready to promote:** one scrolling panel for officers, the Member, Veteran and Raider steps when your guild has those ranks, and one-key promote (Ctrl+Shift+P).
-- **Officer To invite window** that scrolls through every waiting name, with a search box.
-- Pasting a large backup code no longer freezes the game; leaving the guild is recorded in the guild log.
+### New in 9.6
 
-Guilded 9.x is for WoW Forever only. Your saved data and SavedVariables are kept when you upgrade.
+*   A cleaner window in the game's own style: icons in the sidebar and gold tabs
+*   Guilded inside the game's windows: a Guilded tab on the guild and Social windows, "Guilded:" lines in a player's menu, guild crafters under the profession windows
+*   Raid nights on the in-game guild calendar: Discord raids become calendar events, and answers in game and on Discord follow each other
+*   Ready to promote for officers: one scrolling list, the Member, Veteran and Raider steps, and promotion with one key (Ctrl+Shift+P)
+*   An officer To invite window with search, and pasting a big backup code no longer freezes the game
 
-## Install and start
+### Key features
 
-1. Download the latest Release file from this project's Files tab.
-2. Close WoW and put the **Guilded** folder in `_forever_/Interface/AddOns`. Check that `Guilded/Guilded.toc` exists with no extra nested folder.
-3. Log in and click the gold minimap coin, or type `/guilded`.
-4. `/reload` saves your data. To sync with Discord, install the companion (below).
+*   One window: Home, Guild, Dungeons, Crafting, Raids
+*   Guild board, standings and class overview
+*   Dungeon runs, season scores and public leaderboards on guildedwow.com
+*   Duel ladder with a result card after each duel, plus battleground and World PvP ladders
+*   Achievements, including secret, gold and auction house ones
+*   Guild roster sync, promotion help for officers and a recruiting kit
+*   Crafting orders and who can craft what
+*   Raid sign-up and loot tools for officers
+*   Optional Discord bot and Windows companion (the addon works on its own)
 
-[Installation and troubleshooting / Installation en français](https://guildedwow.com/guide/install/)
+### Commands
 
-## What you get
+*   `/guilded` – open the window
+*   `/guilded help` – the short command list
+*   `/guilded companion` – set up the companion in 3 steps
+*   `/guilded verify <code>` – link your characters to Discord
+*   `/guilded duels` – the guild duel ladder
+*   `/guilded announce off` – stop guild-chat milestone messages
+*   `/gsos` – call guildmates for help
+*   `/gdg` – open the dungeons window
 
-**Dungeons and seasons**
-- Records every dungeon run with party, bosses and deaths; stats screens by dungeon, guild comparison and boss splits.
-- Monthly seasons with weekly and monthly boards, level brackets, a traced death map, and guild records with a record card in Discord.
+### Links
 
-**PvP**
-- Duels (scored by level difference), battlegrounds and world PvP stats with a guild ladder; a PvP group finder; call for help with location.
+[Website](https://guildedwow.com/) · [Get started](https://guildedwow.com/guide/start/) · [Companion download](https://guildedwow.com/companion/) · [Leaderboards](https://guildedwow.com/forever/leaderboards/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
 
-**Raids, EP/GP and loot**
-- Raid sign-up in game, in Discord and on the phone app, synced with the in-game guild calendar; attendance, EP/GP, loot history and loot rules (GP bidding, loot council, soft reserves).
-- Ready to promote: officers see who is ready for the next rank and promote with one key.
+Found a bug? In Discord, type `/report bug`. Independent fan project, not affiliated with Blizzard.
 
-**Guild life**
-- Guild overview panel, roster tools for officers, guild bank view with requests.
-- Crafting: guild crafters, recipes, cooldowns and in-game **crafting orders** linked to Discord.
-- Guild chat tab (joins, online/offline), achievements, race to 60 and Hall of Fame.
-
-**Discord side (bot and website)**
-- Leaderboards and cards with **character pictures**, item previews and profession recipe cards, public ranking pages and guild pages.
-
-## Optional Windows companion
-
-The free [Microsoft Store companion](https://apps.microsoft.com/detail/9N680XX3QFL9) is Store-signed and updates through the Store; a GitHub installer is also available. It sets itself up on first start (WoW folder, addon, Discord sign-in), syncs **every WoW account** on the PC and updates your in-game standings. Windows 10 (2004) or later, 64-bit.
-
-[Get the Windows companion](https://guildedwow.com/companion/)
-
-## Optional Discord integration
-
-Add the hosted bot to your server and run `/setup start`. A new server starts on **Guilded Lite** (setup, help, FAQ, bug reports, dungeon groups, basic raid sign-ups); KCaron's approval unlocks everything else. Independent hosting is also available. Each member signs in with Discord in the companion and picks their server.
-
-Everything Guilded records about your characters is shared with your guild and on the public leaderboards by design; the one control is the **/character privacy action:delete** command in Discord.
-
-[Request pilot access](https://guildedwow.com/guide/discord-bot/) · [EPGP guide](https://guildedwow.com/guide/epgp/) · [All guides](https://guildedwow.com/guide/)
-
-## Boundaries
-
-The current release is in this project's Files tab and on [GitHub](https://github.com/kevincaron28/Guilded/releases). Real-client acceptance is documented per feature; an automated pass is not a completed live raid trial. Players without a guild can use the small standalone **Guilded Dungeons** addon.
-
-## Help & feedback / Aide et retours
-
-[Join K Caron Projects on Discord](https://discord.gg/YjzFwtP64V) for support, bug reports and ideas. English and French welcome. Include your addon and game versions and steps to reproduce; do not post pairing codes, tokens or private files.
-
-[Rejoignez K Caron Projects sur Discord](https://discord.gg/YjzFwtP64V) pour l'aide, les signalements et les idées. Français et anglais bienvenus. Précisez vos versions et les étapes; ne publiez ni code de jumelage, ni jeton, ni fichier privé.
-
-## Optional coffee support
-
-Guilded and approved pilot access are free. [Buy me a coffee · CA$3](https://ko-fi.com/wowguilded) supports development, hosting and backups, and buys no approval, priority, permissions or guaranteed uptime.
+***
 
 ## Français
 
-Guilded relie votre guilde **WoW Forever** à son Discord. Installez l'addon, connectez-vous une fois avec Discord, et la liste de guilde, les scores de donjon, le PvP, l'artisanat et le butin se synchronisent tout seuls. **L'addon seul ne nécessite ni Discord, ni compagnon.** Interfaces française, anglaise, allemande et espagnole dans l'addon; compagnon, site et bot en français et en anglais.
+Guilded réunit les outils quotidiens de ta guilde dans une seule fenêtre en jeu, pour WoW Forever. Installe-le et tape **/guilded**. Pas besoin de Discord pour commencer. L'addon est en français, en anglais, en allemand et en espagnol.
 
-**Nouveautés 9.6 :** Guilded dans les fenêtres du jeu (onglet sur les fenêtres de guilde et sociale, lignes « Guilded: » dans le menu d'un joueur, bouton d'équipement, artisans de guilde sous les fenêtres de métier); les raids de Discord deviennent des événements du calendrier de guilde, avec l'heure Discord et l'heure du royaume, et les réponses en jeu et sur Discord se suivent; panneau **Prêts à promouvoir** qui défile, avec promotion en une touche (Ctrl+Maj+P); fenêtre À inviter avec recherche. Guilded 9.x ne gère que Forever; vos SavedVariables sont conservés.
+La saison 2 commence le 9 décembre avec le lancement des raids : donjons, duels, champs de bataille et JcJ mondial suivent le même calendrier de saison, et les donjons de fin de jeu sont prêts.
 
-**Fonctions :** raids WoW Forever avec inscriptions et calendrier en jeu, donjons et saisons mensuelles (statistiques, carte des morts, records), duels, champs de bataille et PvP mondial, inscriptions de raid, EP/GP et butin, panneau de guilde et tableau en jeu, banque de guilde, artisans et **commandes d'artisanat** liées à Discord, onglet de clavardage, succès, course au niveau 60.
+### Nouveautés 9.6
 
-Installez le dossier **Guilded** dans `_forever_/Interface/AddOns`, ouvrez la pièce dorée et faites `/reload`. Le [compagnon Windows gratuit](https://apps.microsoft.com/detail/9N680XX3QFL9) se configure seul. Sur Discord : `/setup start`; un serveur démarre en **Guilded Lite** et l'approbation de KCaron débloque le reste. Tout ce que Guilded enregistre sur vos personnages est partagé avec votre guilde et sur les classements publics; le seul contrôle est **Supprimer mes données** sur le site. [Offrez-moi un café · 3 $ CA](https://ko-fi.com/wowguilded) est facultatif et n'offre aucune priorité.
+*   Une fenêtre plus soignée dans le style du jeu : icônes dans la barre de gauche et onglets dorés
+*   Guilded dans les fenêtres du jeu : onglet Guilded sur les fenêtres de guilde et sociale, lignes « Guilded: » dans le menu d'un joueur, artisans de guilde sous les fenêtres de métier
+*   Soirées de raid dans le calendrier de guilde : les raids de Discord deviennent des événements, et les réponses en jeu et sur Discord se suivent
+*   Prêts à promouvoir pour les officiers : une liste qui défile, les étapes Membre, Vétéran et Raider, et la promotion en une touche (Ctrl+Maj+P)
+*   Fenêtre À inviter avec recherche pour les officiers, et coller un gros code de sauvegarde ne fige plus le jeu
 
-Free for noncommercial use under PolyForm Noncommercial 1.0.0. Independent project; not affiliated with or endorsed by Blizzard Entertainment.
+### Fonctions principales
+
+*   Une fenêtre : Accueil, Guilde, Donjons, Métiers, Raids
+*   Tableau de guilde, classements et aperçu des classes
+*   Donjons, scores de saison et classements publics sur guildedwow.com
+*   Classement des duels avec carte de résultat, plus classements des champs de bataille et du JcJ mondial
+*   Succès, dont des succès secrets, d'or et d'hôtel des ventes
+*   Synchro du registre de guilde, aide aux promotions pour les officiers et trousse de recrutement
+*   Commandes de métiers et qui sait fabriquer quoi
+*   Inscriptions aux raids et butin pour les officiers
+*   Bot Discord et compagnon Windows en option (l'addon fonctionne seul)
+
+### Commandes
+
+*   `/guilded` – ouvrir la fenêtre
+*   `/guilded help` – la liste courte des commandes
+*   `/guilded companion` – installer le compagnon en 3 étapes
+*   `/guilded verify <code>` – lier tes personnages à Discord
+*   `/guilded duels` – le classement des duels de la guilde
+*   `/guilded announce off` – couper les annonces dans le chat de guilde
+*   `/gsos` – appeler des guildmates à l'aide
+*   `/gdg` – ouvrir la fenêtre des donjons
+
+### Liens
+
+[Site](https://guildedwow.com/) · [Commencer](https://guildedwow.com/guide/start/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Classements](https://guildedwow.com/forever/leaderboards/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
+
+Un bug ? Dans Discord, tape `/report bug`. Projet indépendant de fans, non affilié à Blizzard.

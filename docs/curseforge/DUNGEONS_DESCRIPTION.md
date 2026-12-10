@@ -1,35 +1,67 @@
-# Guilded Dungeons
+<!-- Mirror of the live CurseForge description (authors.curseforge.com, project 1754138, Markdown mode), synced 10 Dec 2026. Edit the live page and copy it back here. -->
 
-For **WoW Forever**. Addon in English, French, German and Spanish; companion, website and bot in English and French.
+## English
 
-Guilded Dungeons records your dungeon runs, shows results and local scores, and can sync to the public leaderboards. It is a small standalone addon for players without a guild or without the full Guilded addon. If both addons are installed, Guilded records and Guilded Dungeons stays silent.
+Guilded Dungeons records your dungeon runs and shows how you did. It is the small standalone addon for players without a guild, or without the full Guilded addon. Type **/gdg** to start.
 
-## What it does
+Season 2 starts on 9 December with the raid launch, and the endgame dungeons are ready for scoring.
 
-- Records each run: party, bosses, deaths and completion evidence, including the Forever final bosses.
-- Stats by dungeon, boss splits, a traced death map and local scores.
-- Monthly seasons with weekly and monthly boards, level brackets (15-29, 30-44, 45-59, 60), personal records and a record card when you set one.
-- Optional online sync to the [public leaderboards](https://guildedwow.com/forever/leaderboards/dungeons/) by dungeon, bracket, class, role and season, with character pictures and share cards.
+### Key features
 
-Scores are Guilded's own, based on supported evidence and the current season rules. They are not official Blizzard scores. Forever characters show first and last names.
+*   Records your dungeon runs by itself
+*   Result card with painted dungeon art
+*   Your season score and dungeon targets
+*   Public dungeon leaderboards on guildedwow.com with the free Windows companion
+*   Works with no guild and no Discord
+*   English, French, German and Spanish
 
-## Install and connect
+### Commands
 
-1. Download the file, close WoW and put the **GuildedDungeons** folder in `_forever_/Interface/AddOns`. Keep your SavedVariables. Enable **Load out of date AddOns** if asked.
-2. Use `/gdungeons` or `/gdg` for status, results and score. Recording and local results need no Discord and no companion.
-3. For online sync, install the free [Microsoft Store companion](https://apps.microsoft.com/detail/9N680XX3QFL9) (Store-signed, updates itself; the GitHub EXE is unsigned). It sets itself up and syncs every WoW account on the PC.
-4. Choose **Sign in with Discord**, pick your server or the standalone-player connection on the page that opens, then `/reload` before syncing.
+*   `/gdg` – open the dungeons window
+*   `/gdg status` – the current run
+*   `/gdg results` – your latest result
+*   `/gdg score` – your season score
+*   `/gdg companion` – set up online sync in 3 steps
+*   `/gdg lang en|fr|auto` – change language
 
-[WoW Forever download](https://guildedwow.com/editions/forever/) · [Release notes](https://github.com/kevincaron28/Guilded/releases)
+(`/gdungeons` does the same as `/gdg`. With the full Guilded addon installed, `/gdg` opens Guilded's dungeons window instead.)
+
+### Links
+
+[Website](https://guildedwow.com/) · [Companion download](https://guildedwow.com/companion/) · [Leaderboards](https://guildedwow.com/forever/leaderboards/dungeons/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
+
+Found a bug? In Discord, type `/report bug`. Independent fan project, not affiliated with Blizzard.
+
+***
 
 ## Français
 
-Guilded Dungeons enregistre vos donjons pour **WoW Forever**, affiche les résultats, statistiques et scores locaux, et peut les envoyer aux classements publics. Avec Guilded installé, Guilded enregistre et Guilded Dungeons reste silencieux. Saisons mensuelles, records personnels, carte des morts. Installez le dossier **GuildedDungeons** dans `_forever_/Interface/AddOns` et conservez vos SavedVariables.
+Guilded Dungeons enregistre tes donjons et montre ta performance. C'est le petit addon autonome pour les joueurs sans guilde, ou sans l'addon Guilded complet. Tape **/gdg** pour commencer.
 
-Le [compagnon Microsoft Store gratuit](https://apps.microsoft.com/detail/9N680XX3QFL9) est facultatif : **Connexion avec Discord**, puis `/reload`. Les scores Guilded ne sont pas des scores officiels de Blizzard.
+La saison 2 commence le 9 décembre avec le lancement des raids, et les donjons de fin de jeu sont prêts pour le score.
 
-## Help and support
+### Fonctions principales
 
-[Join K Caron Projects on Discord](https://discord.gg/YjzFwtP64V) for English/French help and bug reports. Include addon and game versions and steps to reproduce; do not post pairing codes, tokens or private files.
+*   Enregistre tes donjons tout seul
+*   Carte de résultat avec illustration du donjon
+*   Ton score de saison et tes objectifs
+*   Classements publics de donjons sur guildedwow.com avec le compagnon Windows gratuit
+*   Fonctionne sans guilde et sans Discord
+*   Anglais, français, allemand et espagnol
 
-Free for noncommercial use under PolyForm Noncommercial 1.0.0. [Optional Ko-fi support](https://ko-fi.com/wowguilded) buys no access, approval or priority. Independent project; not affiliated with or endorsed by Blizzard Entertainment.
+### Commandes
+
+*   `/gdg` – ouvrir la fenêtre des donjons
+*   `/gdg status` – le donjon en cours
+*   `/gdg results` – ton dernier résultat
+*   `/gdg score` – ton score de saison
+*   `/gdg companion` – la synchro en ligne en 3 étapes
+*   `/gdg lang en|fr|auto` – changer de langue
+
+(`/gdungeons` fait la même chose que `/gdg`. Avec l'addon Guilded complet, `/gdg` ouvre la fenêtre des donjons de Guilded.)
+
+### Liens
+
+[Site](https://guildedwow.com/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Classements](https://guildedwow.com/forever/leaderboards/dungeons/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
+
+Un bug ? Dans Discord, tape `/report bug`. Projet indépendant de fans, non affilié à Blizzard.

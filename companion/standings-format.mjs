@@ -320,6 +320,10 @@ export function standingsToLua(data, shape = null) {
       ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)} },`),
       "}"
     ] : ["GuildedRaids = nil"]),
+    // (9.6.5) Raids cancelled on Discord: an officer's addon removes their in-game calendar events.
+    ...(Array.isArray(data.cancelledRaids) && data.cancelledRaids.length
+      ? [`GuildedCancelledRaids = { ${data.cancelledRaids.filter((id) => typeof id === "string" && /^[\w-]{1,40}$/.test(id)).slice(0, 20).map(luaString).join(", ")} }`]
+      : ["GuildedCancelledRaids = nil"]),
     "",
     "-- How each raid core decides loot: the system, set item prices, own-pool standings.",
     ...publicRaidsToLua(data.publicRaids),

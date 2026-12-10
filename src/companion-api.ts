@@ -72,7 +72,7 @@ import { dungeonBoardCache, invalidateDungeonBoard } from "./services/dungeon-bo
 import { nextRaidRoster } from "./services/raid-roster.js";
 import { itemInsights } from "./services/item-insights.js";
 import { lootRulesForAddon } from "./services/loot-rules-export.js";
-import { upcomingRaidsForAddon } from "./services/calendar-sync.js";
+import { cancelledRaidsForAddon, upcomingRaidsForAddon } from "./services/calendar-sync.js";
 import { publicRaids } from "./services/public-raids.js";
 import { createPlayerProfiles, prismaProfileStore } from "./services/player-profiles.js";
 import { createAchievementsWeb } from "./services/achievements-web.js";
@@ -544,7 +544,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     const lootRead = lootRulesForAddon(prisma, guild.id, async (coreId, coreBaseGp) =>
       (await createEpgpService(prisma).getGuildStandings(guild.id, coreBaseGp, coreId)).map((row) => ({ character: addonName(row.character, row.realm), ...(row.displayName ? { displayName: row.displayName } : {}), main: row.main, ep: row.ep, gp: row.gp })));
     lootRead.catch(() => undefined);
-    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests] = await Promise.all([
+    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids] = await Promise.all([
       lootRead,
       // Kept per guild (dungeon-board-cache.ts): scoring every run took 5-15 s and was repeated after every change of the guild.
       dungeonBoardCache.get(prisma, guild.id, () => markGuildChanged(guild.id)),
@@ -554,11 +554,13 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       // Crafting orders in game (craft-orders.ts): Discord craft requests for the addon's Orders page; the same for everyone.
       craftOrdersForAddon(prisma, guild.id),
       // Reserves asked for in Discord or on the phone, for the loot keeper's addon (Modules/Reserve.lua).
-      reserveRequestsForAddon(prisma, guild.id)
+      reserveRequestsForAddon(prisma, guild.id),
+      // Raids cancelled on Discord, so an officer's addon removes their in-game calendar events (Modules/Calendar.lua).
+      cancelledRaidsForAddon(prisma, guild.id).catch(() => [] as string[])
     ]);
-    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests };
+    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -583,13 +585,13 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
     shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
-    personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(promotion ? { promotion } : {}),
+    personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(cancelledRaids.length ? { cancelledRaids } : {}), ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),
       bank,
       publicRaids: { raids: pilotRaids } },
     // (9.3.5) A new or changed result card changes the stamp too, so a card that arrives after its run was acknowledged is fetched and written.
-    stampOnly: { botRaids, runCards },
+    stampOnly: { botRaids, runCards, cancelledRaids },
     // publicRaids.fetchedAt is filled in by the feed and is not part of the ETag (the addon expires vacancies after 10 minutes; the feed refreshes it at least every 5).
     volatileFetchedAt: ["publicRaids"]
   };

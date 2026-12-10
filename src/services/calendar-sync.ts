@@ -198,6 +198,16 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
   });
 }
 
+// Raids cancelled on Discord that start between a day ago and three weeks ahead: the addon removes their in-game calendar
+// events (owner, 10 Dec 2026: "make auto delete in next update if cancelled"). Ids only, at most 20.
+export async function cancelledRaidsForAddon(database: Pick<PrismaClient, "raid">, guildId: string, now = new Date()): Promise<string[]> {
+  const rows = await database.raid.findMany({
+    where: { guildId, isTest: false, status: "CANCELLED", scheduledAt: { gte: new Date(now.getTime() - 86_400_000), lte: new Date(now.getTime() + 21 * 86_400_000) } },
+    orderBy: { scheduledAt: "asc" }, take: 20, select: { id: true }
+  });
+  return rows.map(row => row.id);
+}
+
 // The character names of the "can't come" answers, at most 40 (the same name rule as addonSignupRows).
 export function cancelledNames(signups: readonly { status: string; characterName?: string | null; character?: { name: string } | null;
   member?: { characters?: readonly { name: string }[] } | null }[]): string[] {

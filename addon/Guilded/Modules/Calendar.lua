@@ -232,11 +232,86 @@ local function readInvites()
   return invites, mine
 end
 
+-- Raids cancelled on Discord (GuildedCancelledRaids, written by the companion): an officer's scan removes their in-game
+-- events by itself (owner, 10 Dec 2026: "make auto delete in next update if cancelled"). Where the game refuses the call
+-- (ADDON_ACTION_BLOCKED), that is remembered for this client build and the officer gets one line per event to delete it by hand.
+local removeAttempt = false
+local blockFrame = CreateFrame("Frame")
+blockFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
+blockFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+blockFrame:SetScript("OnEvent", function(_, _, blockedAddon)
+  if removeAttempt and blockedAddon == addonName then removeAttempt = "refused" end
+end)
+
+local function cancelledRaids()
+  local set, any = {}, false
+  if type(GuildedCancelledRaids) == "table" then
+    for _, id in ipairs(GuildedCancelledRaids) do
+      if type(id) == "string" and id ~= "" then set[id] = true; any = true end
+    end
+  end
+  return any and set or nil
+end
+
+local function removeCancelled(found)
+  local cancelled = cancelledRaids()
+  if not cancelled or not (ns.isOfficer and ns.isOfficer()) then return end
+  local db = ns.getDb and ns.getDb() or {}
+  local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  local canRemove = db.calendarRemoveRefused ~= build and has("ContextMenuSelectEvent") and has("ContextMenuEventRemove")
+    and not (InCombatLockdown and InCombatLockdown())
+  local targets = {}
+  for _, event in ipairs(found) do
+    if event.botRaidId and cancelled[event.botRaidId] and event.monthOffset then targets[#targets + 1] = event end
+  end
+  -- The last event of a day first, so the positions of the others on that day stay right.
+  table.sort(targets, function(a, b)
+    if a.monthOffset ~= b.monthOffset then return a.monthOffset > b.monthOffset end
+    if a.day ~= b.day then return a.day > b.day end
+    return a.index > b.index
+  end)
+  db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
+  for _, event in ipairs(targets) do
+    local removed = false
+    if canRemove then
+      local allowed = true
+      if has("ContextMenuEventCanEdit") then
+        local ok, can = pcall(C_Calendar.ContextMenuEventCanEdit, event.monthOffset, event.day, event.index)
+        allowed = ok and can and true or false
+      end
+      if allowed then
+        removeAttempt = true
+        ns.guardedCall = { name = "C_Calendar.ContextMenuEventRemove (raid cancelled on Discord)" }
+        local ok = pcall(function()
+          C_Calendar.ContextMenuSelectEvent(event.monthOffset, event.day, event.index)
+          C_Calendar.ContextMenuEventRemove()
+        end)
+        ns.guardedCall = nil
+        local refused = removeAttempt == "refused"
+        removeAttempt = false
+        if refused then db.calendarRemoveRefused = build; canRemove = false end
+        removed = ok and not refused
+      end
+    end
+    if removed then
+      event.removed = true
+      ns.message(string.format(L("Removed the in-game event %s: its raid was cancelled on Discord."), event.title))
+    elseif not db.calendarRemoveTold[event.ref] then
+      db.calendarRemoveTold[event.ref] = true
+      ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), event.title))
+    end
+  end
+  for i = #found, 1, -1 do
+    if found[i].removed then table.remove(found, i) end
+  end
+end
+
 local scanning = false
 local openFrame = CreateFrame("Frame")
 local onOpened
 
 openFrame:SetScript("OnEvent", function(_, eventName)
+  if eventName ~= "CALENDAR_OPEN_EVENT" and eventName ~= "CALENDAR_UPDATE_INVITE_LIST" then return end
   if onOpened then onOpened(eventName) end
 end)
 
@@ -289,6 +364,7 @@ local function scanEvents(done)
     onOpened = nil
     pcall(function() openFrame:UnregisterEvent("CALENDAR_OPEN_EVENT") end)
     pcall(function() openFrame:UnregisterEvent("CALENDAR_UPDATE_INVITE_LIST") end)
+    pcall(removeCancelled, found)
     for _, event in ipairs(found) do
       event.monthOffset, event.day, event.index = nil, nil, nil
     end
@@ -601,7 +677,7 @@ autoFrame:SetScript("OnEvent", function(_, event)
       ticking = true
       C_Timer.NewTicker(AUTO_EVERY, function() autoScan(AUTO_EVERY - 30) end)
     end
-  elseif not scanning then
+  elseif (event == "CALENDAR_UPDATE_GUILD_EVENTS" or event == "CALENDAR_UPDATE_EVENT_LIST") and not scanning then
     -- A guild event was added, changed or answered: read it soon (at most every 5 minutes).
     C_Timer.After(5, function() autoScan(AUTO_GAP) end)
   end

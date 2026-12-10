@@ -9,28 +9,45 @@ const recap: WeekRecap = { killer: s("Aldric", 12, 1, 0), defender: s("Brenna", 
 
 describe("world PvP recap card", () => {
   it("carries every line of the text recap", async () => {
-    const card = worldPvpRecapCard(recap, "en");
+    const card = worldPvpRecapCard(recap, "en", { from: new Date("2026-12-01T15:00:00Z"), to: new Date("2026-12-08T15:00:00Z") });
+    // 10 Dec 2026: the player is the row's name and the category its small line, so a long name is not cut after the category.
     expect(card.rows?.map(r => `${r.name}|${r.sub ?? ""}|${r.right}`)).toEqual([
-      "Top killer: Aldric||12", "Defender: Brenna||7 defends", "Most calls answered: Cedric||5", "Quickest all clear: Dara|Duskwood|75 s"]);
+      "Aldric|Top killer|12 kills", "Brenna|Defender of the week|7 defends", "Cedric|Most calls answered|5 calls", "Dara|Quickest all clear · Duskwood|75 s"]);
     for (const line of ["Aldric", "Brenna", "Cedric", "Dara"]) expect(recapText(recap, "en")).toContain(line);
-    // The guild-total deaths line of the text recap is a stat on the card, so the alt text carries it.
+    expect(card.title).toBe("Week of Dec 1–8");
+    // The guild's week leads; deaths, K/D and calls are labelled figures of their own (the alt text carries them).
+    expect(card.stats.map(stat => `${stat.label}=${stat.value}`)).toEqual(["Guild kills=20", "Guild deaths=8", "K/D=2.5", "Calls for help=14"]);
     expect(recapText(recap, "en")).toContain("deaths");
-    expect(card.stats.find(stat => stat.label === "Guild deaths")).toMatchObject({ value: "8", note: "K/D 2.5" });
-    expect(cardAltText(card)).toContain("Guild deaths: 8 (K/D 2.5)");
+    expect(cardAltText(card)).toContain("Guild deaths: 8");
+    expect(cardAltText(card)).toContain("K/D: 2.5");
     expect(worldPvpRecapCard({ ...recap, totals: { kills: 20, deaths: 0 } }, "en").stats.some(stat => stat.label === "Guild deaths")).toBe(false);
     expect(card.backdrop).toEqual({ kind: "board", key: "world-pvp-recap", fallbackKey: "world-pvp" });
     expect(cardAltText(card)).toContain("World PvP");
-    // The alt text reads names and right-hand values, so the categories must be in the names.
-    for (const label of ["Top killer: Aldric", "Most calls answered: Cedric", "Quickest all clear: Dara"]) expect(cardAltText(card)).toContain(label);
+    // The alt text reads each row's category from its small line.
+    for (const label of ["Aldric (Top killer) 12 kills", "Cedric (Most calls answered)", "Dara (Quickest all clear"]) expect(cardAltText(card)).toContain(label);
     expect((await scoreCardPng(card))?.subarray(1, 4).toString()).toBe("PNG");
   });
 
-  it("leaves out categories nobody won, and speaks French", () => {
-    const card = worldPvpRecapCard({ ...recap, defender: null, helper: null, quickest: null }, "fr");
+  it("never cuts a long name after the category", () => {
+    const card = worldPvpRecapCard({ ...recap, killer: s("Oomgoblinator-Doomhowl", 34, 0, 0) }, "fr");
+    expect(card.rows![0]).toMatchObject({ name: "Oomgoblinator-Doomhowl", sub: "Meilleur tueur", right: "34 kills" });
+  });
+
+  it("leaves out categories nobody won, and speaks French with the game's English terms", () => {
+    const card = worldPvpRecapCard({ ...recap, defender: null, helper: null, quickest: null }, "fr", { from: new Date("2026-12-01T15:00:00Z"), to: new Date("2026-12-08T15:00:00Z") });
     expect(card.rows).toHaveLength(1);
-    expect(card.title).toBe("PvP en monde ouvert, semaine dernière");
+    expect(card.eyebrow).toBe("PvP en monde ouvert");
+    expect(card.title).toBe("Semaine du 1–8 déc.");
+    expect(worldPvpRecapCard(recap, "fr").title).toBe("La semaine dernière");
+    expect(card.stats.map(stat => stat.label)).toEqual(["Kills de la guilde", "Morts de la guilde", "K/D", "Appels à l'aide"]);
     expect(card.footer).toContain("aucun point");
     expect(card.footer).not.toContain("guildedwow.com");
-    expect(card.rows![0]!.name).toBe("Meilleur tueur : Aldric");
+    expect(card.rows![0]!.name).toBe("Aldric");
+    expect(card.rows![0]!.sub).toBe("Meilleur tueur");
+  });
+
+  it("leads with the calls when nobody killed anyone", () => {
+    const card = worldPvpRecapCard({ ...recap, killer: null, totals: { kills: 0, deaths: 0 } }, "en");
+    expect(card.stats.map(stat => stat.label)).toEqual(["Calls for help"]);
   });
 });

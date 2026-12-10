@@ -187,6 +187,14 @@ export function pvpPostChannelId(s: { unifiedGroupFinder?: boolean | null; dunge
   return (s.unifiedGroupFinder !== false ? s.dungeonSignupChannelId ?? s.bgGroupsChannelId : s.bgGroupsChannelId ?? s.dungeonSignupChannelId) ?? s.bgStatsChannelId ?? null;
 }
 
+/**
+ * The Tuesday recap's channel (owner, 10 Dec 2026): the PvP ladder channel, beside the world PvP board it sums up, so the group finder keeps only
+ * groups and calls for help. A server without a ladder channel keeps the old route (pvpPostChannelId).
+ */
+export function pvpRecapChannelId(s: Parameters<typeof pvpPostChannelId>[0]): string | null {
+  return s.bgStatsChannelId ?? pvpPostChannelId(s);
+}
+
 async function sendableChannel(discordGuild: DiscordGuild, id: string | null) {
   const channel = id ? await discordGuild.channels.fetch(id).catch(() => null) : null;
   return channel?.isTextBased() && "send" in channel ? channel : null;
@@ -218,7 +226,7 @@ export async function scheduleWeeklyRecap(db: PostDb, discordId: string, now = n
 export async function deliverWeeklyRecap(discordGuild: DiscordGuild, db: PostDb, guildId: string, week: number): Promise<boolean> {
   const [settings, record] = await Promise.all([db.guildSettings.findUnique({ where: { guildId } }), db.guild.findUnique({ where: { id: guildId }, select: { gameEdition: true } })]);
   if (!settings || settings.pvpRecapEnabled === false || settings.worldPvpEnabled === false) return false;
-  const channel = await sendableChannel(discordGuild, pvpPostChannelId(settings));
+  const channel = await sendableChannel(discordGuild, pvpRecapChannelId(settings));
   if (!channel) return false;
   const data = await loadWorldPvpData(db, guildId, record?.gameEdition ?? "forever", new Date(weekRange(week).from.getTime() + 1_000));
   const recap = weekRecap(data.standings, await loadWeekCalls(db, guildId, week));
@@ -229,7 +237,7 @@ export async function deliverWeeklyRecap(discordGuild: DiscordGuild, db: PostDb,
   try {
     let sent = false;
     try {
-      const png = await scoreCardPng(worldPvpRecapCard(recap, lang)).catch(() => null);
+      const png = await scoreCardPng(worldPvpRecapCard(recap, lang, weekRange(week))).catch(() => null);
       if (png) { await channel.send({ files: [cardAttachment(png, "world-pvp-recap.png")], allowedMentions: { parse: [] } }); sent = true; }
     } catch (error) { console.error("World PvP recap card not sent, falling back to text", error); }
     if (!sent) await channel.send(text);

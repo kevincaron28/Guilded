@@ -1,25 +1,63 @@
-# Guilded Duels
+<!-- Mirror of the live CurseForge description (authors.curseforge.com, project 1849264, Markdown mode), synced 10 Dec 2026. Edit the live page and copy it back here. -->
 
-For **WoW Forever**. Addon in English, French, German and Spanish; companion, website and bot in English and French.
+Guilded Duels records your duels and keeps score. It is the small standalone addon for players who only want duels. Type /gduels to start.
 
-Guilded Duels records your duels, keeps a rating that starts at 1000 each season and shows a card after each of your duels. It is a small standalone addon for players who want only duels. The full Guilded addon already includes it: if both are installed, Guilded records and Guilded Duels stays silent.
+## Key features
 
-## What it does
+*   Records your duels by itself, in every client language
+*   A rating that starts at 1000 each season
+*   Your record against each player
+*   A card after each of your duels
+*   Guild duel ladder with wins, losses, win rate, streak, season filter and "my class only"
+*   Guild and global duel ladders on Discord and guildedwow.com with the free Windows companion
+*   Works with no setup
+*   With the full Guilded addon installed, Guilded records and this addon stays quiet, so a duel is never counted twice
 
-- Records every duel from the game's own result line, in every client language: winner, loser, level, class, duration, zone and the health you had left.
-- A guild duel ladder by rating, wins, losses, win rate and streak, with a season filter, "my class only" and your record against each player.
-- A card after each of your duels, with the result, your record, the rating change, your guild rank and your streak. `/gduels card off` turns it off.
-- Duels with players outside your guild are kept for the global duel ladder.
-- Optional online sync to your Discord's duel ladder and the [public duel ladder](https://guildedwow.com/forever/leaderboards/duels/).
+## Commands
 
-## Install and connect
+*   /gduels – open the duel ladder
+*   /gduels me – your record
+*   /gduels top – the best duelists
+*   /gduels card on|off|test – the end-of-duel card
+*   /gduels line on|off – the result line in chat
+*   /gduels companion – set up online sync in 3 steps
+*   /gduels carry off – stop handing your duels to a nearby player's companion
+*   /gduels lang en|fr|auto – change language
 
-1. Download the file, close WoW and put the **GuildedDuels** folder in `_forever_/Interface/AddOns`. Keep your SavedVariables.
-2. Use `/gduels` to open the ladder. Recording needs no Discord and no companion.
-3. For online sync, install the free [Microsoft Store companion](https://apps.microsoft.com/detail/9N680XX3QFL9). It sets itself up; `/reload` or log out and your duels are sent. Without it, a guild duel counts when your opponent's companion sends it, and your other duels are handed to a nearby player's companion.
+## Links
 
-[WoW Forever download](https://guildedwow.com/editions/forever/) · [Release notes](https://github.com/kevincaron28/Guilded/releases)
+[Website](https://guildedwow.com/) · [Companion download](https://guildedwow.com/companion/) · [Leaderboards](https://guildedwow.com/forever/leaderboards/duels/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
+
+Found a bug? In Discord, type /report bug. Independent fan project, not affiliated with Blizzard.
 
 ## Français
 
-Guilded Duels enregistre vos duels pour **WoW Forever**, tient une cote qui part de 1000 à chaque saison, affiche vos bilans face à face et une carte après chacun de vos duels. Avec Guilded installé, Guilded enregistre et Guilded Duels reste silencieux. Installez le dossier **GuildedDuels** dans `_forever_/Interface/AddOns` et conservez vos SavedVariables. Le [compagnon Microsoft Store gratuit](https://apps.microsoft.com/detail/9N680XX3QFL9) est facultatif.
+Guilded Duels enregistre tes duels et tient le score. C'est le petit addon autonome pour les joueurs qui veulent juste les duels. Tape /gduels pour commencer.
+
+### Fonctions principales
+
+*   Enregistre tes duels tout seul, dans toutes les langues du jeu
+*   Une cote qui part de 1000 à chaque saison
+*   Ton bilan contre chaque joueur
+*   Une carte après chacun de tes duels
+*   Classement des duels de la guilde : victoires, défaites, taux de victoire, série, filtre par saison et « ma classe seulement »
+*   Classements de duels de guilde et mondial sur Discord et guildedwow.com avec le compagnon Windows gratuit
+*   Fonctionne sans configuration
+*   Avec l'addon Guilded complet, c'est Guilded qui enregistre : un duel n'est jamais compté deux fois
+
+### Commandes
+
+*   /gduels – ouvrir le classement des duels
+*   /gduels me – ton bilan
+*   /gduels top – les meilleurs duellistes
+*   /gduels card on|off|test – la carte de fin de duel
+*   /gduels line on|off – la ligne de résultat dans le chat
+*   /gduels companion – installer le compagnon en 3 étapes
+*   /gduels carry off – ne plus confier tes duels au compagnon d'un joueur proche
+*   /gduels lang en|fr|auto – changer de langue
+
+### Liens
+
+[Site](https://guildedwow.com/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Classements](https://guildedwow.com/forever/leaderboards/duels/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
+
+Un bug ? Dans Discord, tape /report bug. Projet indépendant de fans, non affilié à Blizzard.

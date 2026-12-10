@@ -967,7 +967,6 @@ local DE = {
   ["A small window when a guildmate on your continent asks to be invited onto another layer."] = "Ein kleines Fenster, wenn ein Gildenmitglied auf deinem Kontinent um eine Einladung auf einen anderen Layer bittet.",
   -- 9.4 Crafting window.
   ["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Reagenzien werden f\195\188r Rezepte angezeigt, die du herstellen kannst. \195\150ffne einmal dein Berufsfenster, damit Guilded sie lesen kann.",
-  ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "W\195\164hle links ein Rezept oder tippe oben, was du brauchst. Der Stern merkt es in den Favoriten.",
   ["... and %d more. Type a name to narrow."] = "... und %d weitere. Tippe einen Namen zum Eingrenzen.",
   ["*"] = "*",
   ["The run hasn't started yet (no pull). Use /guilded dungeon start first, or abandon it."] = "Der Lauf hat noch nicht begonnen (kein Pull). Nutze zuerst /guilded dungeon start oder brich ihn ab.",
@@ -984,7 +983,11 @@ local DE = {
   -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Setze den Rang Alt in der Gildenliste: Rechtsklick auf den Namen, dann den Rang Alt w\195\164hlen.",
   -- Crafting UI polish (20 Nov 2026)
+  ["Fav"] = "Fav",
   ["^"] = "^",
+  ["v"] = "v",
+  ["Favourite"] = "Favorit",
+  ["Pick a recipe on the left, or type what you need above. Favourite keeps it at the top of the list."] = "W\195\164hle links ein Rezept oder tippe oben, was du brauchst. Favorit h\195\164lt es oben in der Liste.",
   ["Dungeon tracking on this client:"] = "Dungeon-Erfassung auf diesem Client:",
   ["now:"] = "jetzt:",
   ["Joins, leaves and rank changes in your chat, and a list of the recent ones."] = "Beitritte, Austritte und Rang\195\164nderungen im Chat und eine Liste der letzten.",
@@ -1647,7 +1650,6 @@ local ES = {
   ["A small window when a guildmate on your continent asks to be invited onto another layer."] = "Una peque\195\177a ventana cuando un miembro de la hermandad de tu continente pide una invitaci\195\179n a otra capa.",
   -- 9.4 Crafting window.
   ["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Los componentes se muestran para las recetas que puedes hacer. Abre una vez la ventana de tu profesi\195\179n para que Guilded los lea.",
-  ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Elige una receta a la izquierda o escribe arriba lo que necesitas. La estrella la guarda en favoritos.",
   ["... and %d more. Type a name to narrow."] = "... y %d m\195\161s. Escribe un nombre para acotar.",
   ["*"] = "*",
   ["The run hasn't started yet (no pull). Use /guilded dungeon start first, or abandon it."] = "La carrera a\195\186n no ha empezado (ning\195\186n pull). Usa primero /guilded dungeon start o canc\195\169lala.",
@@ -1664,7 +1666,11 @@ local ES = {
   -- NEEDS NATIVE REVIEW (2 Dec 2026): new members in the Alt rank, machine-written.
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Pasa a Alt desde la lista de la hermandad: clic derecho en el nombre y elige el rango Alt.",
   -- Crafting UI polish (20 Nov 2026)
+  ["Fav"] = "Fav",
   ["^"] = "^",
+  ["v"] = "v",
+  ["Favourite"] = "Favorito",
+  ["Pick a recipe on the left, or type what you need above. Favourite keeps it at the top of the list."] = "Elige una receta a la izquierda o escribe arriba lo que necesitas. Favorito la mantiene arriba en la lista.",
   ["Dungeon tracking on this client:"] = "Seguimiento de mazmorras en este cliente:",
   ["now:"] = "ahora:",
   ["Joins, leaves and rank changes in your chat, and a list of the recent ones."] = "Entradas, salidas y cambios de rango en tu chat y una lista de los m\195\161s recientes.",
@@ -2125,7 +2131,6 @@ FR["Invited %s."] = "%s invit\195\169."
 
 -- 9.4 Crafting window: Request tab (list, filter, detail pane).
 FR["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Les composants s'affichent pour les recettes que tu connais. Ouvre une fois ta fen\195\170tre de m\195\169tier pour que Guilded les lise."
-FR["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Choisis une recette \195\160 gauche, ou tape ce qu'il te faut ci-dessus. L'\195\169toile la garde dans les favoris."
 FR["... and %d more. Type a name to narrow."] = "... et %d de plus. Tape un nom pour affiner."
 
 -- 9.4 Crafting window: shopping list.
@@ -2148,7 +2153,11 @@ FR["It is large; paste it into a text file, not a chat window."] = "Il est volum
 -- Promotion alts (20 Nov 2026)
 FR["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Passe au rang Alt depuis la liste de guilde : clic droit sur le nom, puis choisis le rang Alt."
 -- Crafting UI polish (20 Nov 2026)
+FR["Fav"] = "Fav"
 FR["^"] = "^"
+FR["v"] = "v"
+FR["Favourite"] = "Favori"
+FR["Pick a recipe on the left, or type what you need above. Favourite keeps it at the top of the list."] = "Choisis une recette \195\160 gauche, ou tape ci-dessus ce qu'il te faut. Favori la garde en haut de la liste."
 -- Help guildmates, join the caller's layer (20 Nov 2026)
 
 -- Quebec voice (20 Nov 2026, owner request): only the hype and celebration lines members see in French

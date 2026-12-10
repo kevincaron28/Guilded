@@ -3947,6 +3947,16 @@ local DE = {
   ["Reading the backup code..."] = "Sicherungscode wird gelesen...",
   ["This code is too long to restore in the game: use the companion's Backups instead."] = "Dieser Code ist zu lang, um ihn im Spiel wiederherzustellen: Nutze stattdessen die Sicherungen des Companions.",
   ["This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."] = "Der Sicherungscode dieser Gilde h\195\164tte %d Zeichen, zu lang, um ihn wieder ins Spiel einzuf\195\188gen (WoW friert ein). Nutze den Guild Sync Companion: Sicherungen deiner Addon-Daten, dann Wiederherstellen. Oder kopiere WTF\\Account\\<Konto>\\SavedVariables\\Guilded.lua.",
+  ["Click to see the reagents and request it."] = "Klicke, um die Reagenzien zu sehen und es anzufragen.",
+  ["Click to ask anyone instead."] = "Klicke, um stattdessen alle zu fragen.",
+  ["Click to ask %s for it."] = "Klicke, um %s danach zu fragen.",
+  ["Find something to request"] = "Etwas zum Anfragen finden",
+  ["How it works"] = "So funktioniert es",
+  ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Finde den Gegenstand: tippe seinen Namen, klicke ihn mit Umschalt an oder \195\182ffne links einen Beruf.",
+  ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "W\195\164hle es, gib die Menge an und dr\195\188cke Anfragen. Klicke auf einen Hersteller, um ihn zu fragen.",
+  ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Ein Hersteller \195\188bernimmt und fertigt es. Du bekommst eine Discord-Nachricht, wenn es fertig ist.",
+  ["%d recipes from %d crafters, %d online now."] = "%d Rezepte von %d Herstellern, %d jetzt online.",
+  ["click one to ask them"] = "klicke einen an, um ihn zu fragen",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -6605,6 +6615,16 @@ local ES = {
   ["Reading the backup code..."] = "Leyendo el c\195\179digo de copia...",
   ["This code is too long to restore in the game: use the companion's Backups instead."] = "Este c\195\179digo es demasiado largo para restaurarlo en el juego: usa las Copias del compa\195\177ero.",
   ["This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."] = "El c\195\179digo de copia de esta hermandad tendr\195\173a %d caracteres, demasiado largo para pegarlo en el juego (WoW se congela). Usa el Guild Sync Companion: Copias de tus datos del addon y luego Restaurar. O copia WTF\\Account\\<cuenta>\\SavedVariables\\Guilded.lua.",
+  ["Click to see the reagents and request it."] = "Haz clic para ver los componentes y pedirlo.",
+  ["Click to ask anyone instead."] = "Haz clic para preguntar a cualquiera.",
+  ["Click to ask %s for it."] = "Haz clic para ped\195\173rselo a %s.",
+  ["Find something to request"] = "Buscar algo que pedir",
+  ["How it works"] = "C\195\179mo funciona",
+  ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Busca el objeto: escribe su nombre, haz May\195\186s-clic en \195\169l o abre una profesi\195\179n a la izquierda.",
+  ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "El\195\173gelo, indica cu\195\161ntos y pulsa Pedir. Haz clic en un artesano para ped\195\173rselo a \195\169l.",
+  ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artesano lo acepta y lo fabrica. Recibes un mensaje de Discord cuando est\195\161 listo.",
+  ["%d recipes from %d crafters, %d online now."] = "%d recetas de %d artesanos, %d conectados ahora.",
+  ["click one to ask them"] = "haz clic en uno para ped\195\173rselo",
 }
 -- END ES
 
@@ -8176,3 +8196,13 @@ FR["Still reading the backup code, please wait."] = "Lecture du code de sauvegar
 FR["Reading the backup code..."] = "Lecture du code de sauvegarde..."
 FR["This code is too long to restore in the game: use the companion's Backups instead."] = "Ce code est trop long pour \195\170tre restaur\195\169 dans le jeu : utilise plut\195\180t les Sauvegardes du compagnon."
 FR["This guild's backup code would be %d characters, too long to paste back into the game (it freezes WoW). Use the Guild Sync Companion: Backups of your addon data, then Restore. Or copy WTF\\Account\\<account>\\SavedVariables\\Guilded.lua."] = "Le code de sauvegarde de cette guilde ferait %d caract\195\168res, trop long pour \195\170tre recoll\195\169 dans le jeu (WoW fige). Utilise le Guild Sync Companion : Sauvegardes de tes donn\195\169es d'addon, puis Restaurer. Ou copie WTF\\Account\\<compte>\\SavedVariables\\Guilded.lua."
+FR["Click to see the reagents and request it."] = "Clique pour voir les composants et le demander."
+FR["Click to ask anyone instead."] = "Clique pour demander \195\160 n'importe qui."
+FR["Click to ask %s for it."] = "Clique pour le demander \195\160 %s."
+FR["Find something to request"] = "Trouver quelque chose \195\160 demander"
+FR["How it works"] = "Comment \195\167a marche"
+FR["Find the item: type its name, shift-click it, or open a profession on the left."] = "Trouve l'objet : tape son nom, fais Maj-clic dessus, ou ouvre un m\195\169tier \195\160 gauche."
+FR["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "Choisis-le, indique combien, puis appuie sur Demander. Clique sur un artisan pour le lui demander."
+FR["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artisan le prend et le fabrique. Tu re\195\167ois un message Discord quand c'est fait."
+FR["%d recipes from %d crafters, %d online now."] = "%d recettes de %d artisans, %d en ligne maintenant."
+FR["click one to ask them"] = "clique sur un artisan pour le lui demander"

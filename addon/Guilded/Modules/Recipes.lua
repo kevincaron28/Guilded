@@ -91,11 +91,22 @@ local function reagentName(id, fallbackName)
     local ok, value = pcall(GetItemInfo, id)
     if ok and type(value) == "string" and value ~= "" and not (ns.isSecret and ns.isSecret(value)) then name = value end
   end
+  if not name and C_Item and C_Item.GetItemNameByID then
+    local ok, value = pcall(C_Item.GetItemNameByID, id)
+    if ok and type(value) == "string" and value ~= "" and not (ns.isSecret and ns.isSecret(value)) then name = value end
+  end
   if name then return name end
-  if type(fallbackName) == "string" and fallbackName ~= "" then return fallbackName end
+  -- A saved "item 2840" is a placeholder from a scan before the item was cached, not a name.
+  if type(fallbackName) == "string" and fallbackName ~= "" and not string.match(fallbackName, "^item %d+$") then return fallbackName end
   local data = ns.reagentData
-  return data and data.names and data.names[id] or ("item " .. tostring(id))
+  local shipped = data and data.names and data.names[id]
+  if shipped then return shipped end
+  -- Not in this client's item cache yet: ask the game for it; the Crafting page redraws when it arrives.
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  return "item " .. tostring(id)
 end
+
+recipes.reagentName = reagentName
 
 -- The shipped reagents of a recipe key as { { id, count, name }, ... } plus how many one craft makes, or nil.
 function recipes.shippedMats(key)
@@ -670,23 +681,45 @@ function recipes.crafters(key)
 end
 
 -- Recipe keys whose name contains the text (matches only names the game has told us).
+-- Recipes whose name holds every word typed, best first (10 Dec 2026): the exact name, then names that start with
+-- what was typed, then a word that starts with it, then the rest; alphabetical inside each group.
+-- "bracer stam" finds "Enchant Bracer - Lesser Stamina".
 local function keysNamed(text)
   local b = book()
   local needle = string.lower(text or "")
-  local keys, seen = {}, {}
+  local keys, seen, rank, names = {}, {}, {}, {}
   if not b or needle == "" then return keys end
+  local words = {}
+  for word in string.gmatch(needle, "%S+") do words[#words + 1] = word end
+  if #words == 0 then return keys end
+  local first = words[1]
   for _, professions in pairs(b.people) do
     for _, entry in pairs(professions) do
       for _, key in ipairs(entry.keys) do
         if not seen[key] then
           seen[key] = true
-          local name = b.names[key] or nameFor(key)
-          if string.find(string.lower(name), needle, 1, true) then table.insert(keys, key) end
+          local name = string.lower(b.names[key] or nameFor(key) or "")
+          local all = true
+          for _, word in ipairs(words) do
+            if not string.find(name, word, 1, true) then all = false; break end
+          end
+          if all then
+            local r = 3
+            if name == needle then r = 0
+            elseif string.sub(name, 1, #needle) == needle then r = 1
+            elseif string.find(" " .. name, "[%s%-%(]" .. first:gsub("%p", "%%%0")) then r = 2 end
+            rank[key], names[key] = r, name
+            table.insert(keys, key)
+          end
         end
       end
     end
   end
-  table.sort(keys)
+  table.sort(keys, function(x, y)
+    if rank[x] ~= rank[y] then return rank[x] < rank[y] end
+    if names[x] ~= names[y] then return names[x] < names[y] end
+    return x < y
+  end)
   return keys
 end
 
@@ -848,6 +881,31 @@ function recipes.browse()
   end
   table.sort(groups, function(x, y) return x.profession < y.profession end)
   return groups
+end
+
+-- What the guild's shared recipes add up to, for the Crafting page's empty pane:
+-- { recipes = distinct recipes, crafters = guildmates with any (you not counted), online = those online now }.
+function recipes.stats()
+  local b = book()
+  local result = { recipes = 0, crafters = 0, online = 0 }
+  if not b then return result end
+  local me = ns.playerName and ns.playerName()
+  local online = onlineSet()
+  local keys = {}
+  for player, professions in pairs(b.people) do
+    local any = false
+    for _, entry in pairs(professions) do
+      for _, key in ipairs(type(entry) == "table" and entry.keys or {}) do
+        any = true
+        if not keys[key] then keys[key] = true; result.recipes = result.recipes + 1 end
+      end
+    end
+    if any and player ~= me then
+      result.crafters = result.crafters + 1
+      if online[player] == true then result.online = result.online + 1 end
+    end
+  end
+  return result
 end
 
 -- Search for the Crafting page: a name (or part of one), a shift-clicked item link or an item id.

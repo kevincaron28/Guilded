@@ -41,3 +41,48 @@ export function sampleCrafting(query: string): Crafting {
     requests: [{ id: "sample-req", item: "Runecloth Bag", quantity: 2, status: "CLAIMED", crafter: "Cindra", mine: true, createdAt: "2026-11-24T12:00:00Z" }]
   };
 }
+
+export const MAX_QUANTITY = 200;
+export const MIN_SEARCH = 2;
+
+/** A quantity the server accepts (whole number, 1 to 200); anything else falls back to 1. */
+export function clampQuantity(n: number): number {
+  return Number.isFinite(n) ? Math.min(MAX_QUANTITY, Math.max(1, Math.round(n))) : 1;
+}
+
+/** Quantity typed in the box: digits only, empty while typing gives 1. */
+export function parseQuantity(text: string): number {
+  const digits = text.replace(/\D/g, "");
+  return digits ? clampQuantity(Number(digits)) : 1;
+}
+
+/** The professions present in a result list, most items first (then A to Z), for the filter chips. */
+export function professionsOf(items: CraftableItem[]): string[] {
+  const counts = new Map<string, number>();
+  for (const item of items) if (item.profession) counts.set(item.profession, (counts.get(item.profession) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+}
+
+/** Results for one profession (null: all), best matches first: names starting with the query, then more crafters, then A to Z. */
+export function visibleItems(items: CraftableItem[], query: string, profession: string | null): CraftableItem[] {
+  const q = query.trim().toLowerCase();
+  const rank = (item: CraftableItem) => item.itemName.toLowerCase().startsWith(q) ? 0 : 1;
+  return items.filter((item) => !profession || item.profession === profession)
+    .sort((a, b) => rank(a) - rank(b) || b.crafters.length - a.crafters.length || a.itemName.localeCompare(b.itemName));
+}
+
+/** Requests I asked for, and requests I am crafting for somebody else; the oldest waiting first inside each. */
+export function splitRequests(requests: CraftRequestRow[]): { asked: CraftRequestRow[]; crafting: CraftRequestRow[] } {
+  const byAge = (a: CraftRequestRow, b: CraftRequestRow) => a.createdAt.localeCompare(b.createdAt);
+  return { asked: requests.filter((r) => r.mine).sort(byAge), crafting: requests.filter((r) => !r.mine).sort(byAge) };
+}
+
+/** "3 h ago" style age for a request; empty when the date is unknown. */
+export function requestAge(createdAt: string, now: number, lang: "en" | "fr"): string {
+  const t = Date.parse(createdAt);
+  if (!Number.isFinite(t)) return "";
+  const minutes = Math.max(0, Math.floor((now - t) / 60000));
+  const [n, unit] = minutes < 60 ? [minutes, "min"] : minutes < 1440 ? [Math.floor(minutes / 60), "h"] : [Math.floor(minutes / 1440), lang === "fr" ? "j" : "d"];
+  if (minutes < 1) return lang === "fr" ? "à l'instant" : "just now";
+  return lang === "fr" ? `il y a ${n} ${unit}` : `${n} ${unit} ago`;
+}

@@ -291,6 +291,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Form a dungeon group: a signup post with buttons and a temporary voice channel": "Former un groupe de donjon : une publication d'inscription avec boutons et un salon vocal temporaire",
   "e.g. Deadmines, need tank + healer": "p. ex. Mines de la Mort, tank + heal recherchés",
   "Item to craft": "Objet à fabriquer",
+  "Item to craft (pick from the list, or type your own)": "Objet à fabriquer (choisis dans la liste, ou écris le tien)",
   "Profession (shows who can make it)": "Métier (montre qui peut le faire)",
   "How many (default 1)": "Combien (1 par défaut)",
   "You will provide the materials": "Tu fournis les matériaux",

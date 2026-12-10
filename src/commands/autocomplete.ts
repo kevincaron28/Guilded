@@ -178,7 +178,7 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       // Officers handling requests see everyone's; members see their own.
       const officer = subcommand === "handle" && !!interaction.member && hasPermission(interaction.member as GuildMember, "officer");
       choices = await bankChoices(prisma, guild.id, query, officer ? null : member.id);
-    } else if (command === "craft" && focused.name === "item" && subcommand === "who") {
+    } else if (command === "craft" && focused.name === "item" && (subcommand === "who" || subcommand === "request")) {
       choices = await recipeNameSuggestions(prisma, guild.id, query);
     } else if (command === "craft" && focused.name === "item" && subcommand === "offer") {
       const own = await createCraftOfferService(prisma).ownRecipes(guild.id, member.id, query, 50);

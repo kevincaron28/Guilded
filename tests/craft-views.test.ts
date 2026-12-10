@@ -3,7 +3,8 @@ import { fitLines, listView, mineView, whoRequestRows } from "../src/commands/cr
 import { craftCommand } from "../src/commands/craft.js";
 
 const base = { quantity: 1, profession: "Alchemy", materialsProvided: false, note: null, createdAt: new Date("2026-12-01T00:00:00Z"), requester: { displayName: "Ann" } };
-const ids = (view: { components: { toJSON(): { components: { custom_id?: string }[] } }[] }) => view.components.flatMap((row) => row.toJSON().components.map((c) => c.custom_id));
+const ids = (view: { components: { toJSON(): unknown }[] }) =>
+  view.components.flatMap((row) => (row.toJSON() as { components: { custom_id?: string }[] }).components.map((c) => c.custom_id));
 
 describe("/craft views", () => {
   it("request has item autocomplete", () => {

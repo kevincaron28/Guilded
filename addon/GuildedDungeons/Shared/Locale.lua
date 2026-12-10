@@ -479,6 +479,7 @@ local DE = {
   ["Crafted by"] = "Hergestellt von",
   ["you"] = "du",
   ["online"] = "online",
+  ["Removed the in-game event %s: its raid was cancelled on Discord."] = "Spieltermin %s entfernt: der Raid wurde auf Discord abgesagt.",
   ["Current season"] = "Aktuelle Saison",
   ["DAMAGER"] = "SCHADEN",
   ["deaths"] = "Tode",
@@ -1163,6 +1164,7 @@ local ES = {
   ["Crafted by"] = "Fabricado por",
   ["you"] = "t\195\186",
   ["online"] = "en l\195\173nea",
+  ["Removed the in-game event %s: its raid was cancelled on Discord."] = "Evento del juego %s eliminado: su banda se cancel\195\179 en Discord.",
   ["Current season"] = "Temporada actual",
   ["DAMAGER"] = "DA\195\145O",
   ["deaths"] = "muertes",
@@ -1946,6 +1948,7 @@ FR["GRM confirmation: IMPORT. Recovery: UNDO IMPORT. Archives stay on this chara
 
 
 -- Reviewed authored UI strings shared by all four supported addon languages.
+FR["Removed the in-game event %s: its raid was cancelled on Discord."] = "\195\137v\195\169nement en jeu %s supprim\195\169 : son raid a \195\169t\195\169 annul\195\169 sur Discord."
 FR["-"] = "-"
 FR["+"] = "+"
 FR["Unknown"] = "Inconnu"

@@ -258,23 +258,31 @@ local function cancelledRaids()
   return any and set or nil
 end
 
+-- WoW Forever refuses addon deletes (10 Dec 2026 in game: ContextMenuEventCanEdit/CanRemove false even for the event's
+-- creator, ContextMenuEventRemove and RemoveEvent do nothing; the game's own menu offers no Delete either), but an opened
+-- event can be renamed. So a cancelled raid's event gets "CANCELLED - " in front of its title, on the officer's next click.
+local function cancelledMark() return L("CANCELLED") end
+local function isMarked(title)
+  title = tostring(title or "")
+  for _, mark in ipairs({ "CANCELLED", cancelledMark() }) do
+    if string.sub(title, 1, #mark) == mark then return true end
+  end
+  return false
+end
+calendar.isMarked = isMarked
+
 local function removeCancelled(found)
   local cancelled = cancelledRaids()
   pendingRemovals = {}
   if not cancelled or not (ns.isOfficer and ns.isOfficer()) then return end
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
-  local canRemove = db.calendarRemoveRefused ~= build and has("ContextMenuSelectEvent") and has("ContextMenuEventRemove")
+  local canMark = db.calendarMarkRefused ~= build and has("OpenEvent") and has("EventSetTitle") and has("UpdateEvent")
   db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
   for _, event in ipairs(found) do
-    if event.botRaidId and cancelled[event.botRaidId] then
-      local allowed = canRemove
-      if allowed and has("ContextMenuEventCanEdit") and event.monthOffset then
-        local ok, can = pcall(C_Calendar.ContextMenuEventCanEdit, event.monthOffset, event.day, event.index)
-        allowed = ok and can and true or false
-      end
-      if allowed then
-        table.insert(pendingRemovals, { ref = event.ref, title = event.title })
+    if event.botRaidId and cancelled[event.botRaidId] and not isMarked(event.title) then
+      if canMark then
+        table.insert(pendingRemovals, { ref = event.ref, title = event.title, raidId = event.botRaidId })
       elseif not db.calendarRemoveTold[event.ref] then
         db.calendarRemoveTold[event.ref] = true
         ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), event.title))
@@ -671,6 +679,7 @@ local AUTO_CREATE_AHEAD = 14 * 86400
 local SCAN_FRESH = 20 * 60
 local CLICK_GAP = 10
 local lastClickWork = 0
+local markOpening = nil
 
 local function findEventLive(ref)
   local target
@@ -698,7 +707,7 @@ function calendar.autoWork()
   local db = ns.getDb and ns.getDb() or {}
   if db.calendarAuto == false then return nil end
   if not lastScanAt or serverNow() - lastScanAt > SCAN_FRESH then return nil end
-  if pendingRemovals[1] and has("ContextMenuSelectEvent") and has("ContextMenuEventRemove") then
+  if pendingRemovals[1] then
     return "remove", pendingRemovals[1]
   end
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
@@ -722,20 +731,32 @@ function calendar.onWorldClick(now)
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
   if work == "remove" then
+    -- First click: open the event (the game loads it in the background). Next click: rename it, if it is still the one open.
+    local info = has("GetEventInfo") and select(2, pcall(C_Calendar.GetEventInfo)) or nil
+    local open = type(info) == "table" and tostring(info.description or ""):match("%[Guilded raid:([%w_-]+)%]") or nil
+    if markOpening ~= item.ref or open ~= item.raidId then
+      local where = findEventLive(item.ref)
+      if not where then table.remove(pendingRemovals, 1) return nil end
+      markOpening = item.ref
+      pcall(C_Calendar.OpenEvent, where[1], where[2], where[3])
+      lastClickWork = now - CLICK_GAP + 2 -- the next click, two seconds from now, may finish it
+      return "opening"
+    end
     table.remove(pendingRemovals, 1)
-    local where = findEventLive(item.ref)
-    if not where then return nil end
+    markOpening = nil
+    local canEdit = not has("EventCanEdit") or select(2, pcall(C_Calendar.EventCanEdit))
     removeAttempt = true
-    ns.guardedCall = { name = "C_Calendar.ContextMenuEventRemove (raid cancelled on Discord)" }
-    local ok = pcall(function()
-      C_Calendar.ContextMenuSelectEvent(where[1], where[2], where[3])
-      C_Calendar.ContextMenuEventRemove()
+    ns.guardedCall = { name = "C_Calendar.UpdateEvent (raid cancelled on Discord)" }
+    local ok = canEdit and pcall(function()
+      C_Calendar.EventSetTitle(string.sub(cancelledMark() .. " - " .. tostring(info.title or item.title), 1, 30))
+      C_Calendar.UpdateEvent()
     end)
     ns.guardedCall = nil
+    pcall(function() if has("CloseEvent") then C_Calendar.CloseEvent() end end)
     local refused = removeAttempt == "refused"
     removeAttempt = false
     if refused or not ok then
-      db.calendarRemoveRefused = refused and build or db.calendarRemoveRefused
+      if refused then db.calendarMarkRefused = build end
       db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
       if not db.calendarRemoveTold[item.ref] then
         db.calendarRemoveTold[item.ref] = true
@@ -743,8 +764,8 @@ function calendar.onWorldClick(now)
       end
       return "remove-refused"
     end
-    ns.message(string.format(L("Removed the in-game event %s: its raid was cancelled on Discord."), item.title))
-    return "removed"
+    ns.message(string.format(L("Marked the in-game event %s as cancelled: its raid was cancelled on Discord."), item.title))
+    return "marked"
   end
   createAttempt = true
   ns.guardedCall = { name = "C_Calendar.AddEvent (Discord raid added by itself)" }

@@ -119,32 +119,37 @@ describe("Calendar.lua reading the guild calendar", () => {
     cmd(s, "sync");
     expect(s.run("return tostring(DB.calendarEvents)")).toBe("nil");
   });
-  it("removes the in-game event of a raid cancelled on Discord (officers), and says so", () => {
+  it("marks the in-game event of a raid cancelled on Discord on the officer's clicks (WoW refuses addon deletes)", () => {
     const s = withCalendar();
-    s.run(`C_Calendar.GetEventInfo = function() return { description = "[Guilded raid:raid_x] Bring flasks" } end
+    s.run(`C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title, description = "[Guilded raid:raid_x] Bring flasks" } or nil end
       GuildedCancelledRaids = { "raid_x" }
-      C_Calendar.ContextMenuSelectEvent = function(m, d, i) SELECTED = { m, d, i } end
-      C_Calendar.ContextMenuEventRemove = function() REMOVED = SELECTED; table.remove(EVENTS[SELECTED[2]], SELECTED[3]) end`);
+      C_Calendar.EventCanEdit = function() return true end
+      C_Calendar.EventSetTitle = function(t) NEW_TITLE = t end
+      C_Calendar.UpdateEvent = function() OPENED.title = NEW_TITLE; UPDATED = (UPDATED or 0) + 1 end`);
     cmd(s, "sync");
-    // The game removes an event only during a click: the scan waits for the officer's next one.
-    expect(s.run("return tostring(REMOVED)")).toBe("nil");
-    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("removed");
-    expect(s.run("return REMOVED[2] .. ':' .. REMOVED[3]")).toBe("2:1");
-    expect(s.run("return table.concat(CHAT_LOG, '\\n')")).toContain("Removed the in-game event Molten Core");
+    expect(s.run("return tostring(UPDATED)")).toBe("nil"); // the scan only queues it
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("marked");
+    expect(s.run("return EVENTS[2][1].title")).toBe("CANCELLED - Molten Core");
+    expect(s.run("return table.concat(CHAT_LOG, '\\n')")).toContain("Marked the in-game event Molten Core as cancelled");
     expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil"); // nothing left to do
+    cmd(s, "sync"); // the next scan sees the mark and leaves it alone
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 200))`)).toBe("nil");
+    expect(s.run("return UPDATED")).toBe("1");
   });
 
   it("asks once to delete it by hand when the game refuses, and remembers the refusal for this build", () => {
     const s = withCalendar();
-    s.run(`C_Calendar.GetEventInfo = function() return { description = "[Guilded raid:raid_x]" } end
+    s.run(`C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title, description = "[Guilded raid:raid_x]" } or nil end
       GuildedCancelledRaids = { "raid_x" }
       NS.util.clientBuild = function() return "123" end
       TRIES = 0
-      C_Calendar.ContextMenuSelectEvent = function() end
-      C_Calendar.ContextMenuEventRemove = function() TRIES = TRIES + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);
+      C_Calendar.EventSetTitle = function() end
+      C_Calendar.UpdateEvent = function() TRIES = TRIES + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);
     cmd(s, "sync");
-    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("remove-refused");
-    expect(s.run("return DB.calendarRemoveRefused")).toBe("123");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("remove-refused");
+    expect(s.run("return DB.calendarMarkRefused")).toBe("123");
     expect(s.run("return table.concat(CHAT_LOG, '|')")).toContain("Molten Core was cancelled on Discord: delete its in-game event");
     s.run("CHAT_LOG = {}");
     cmd(s, "sync");

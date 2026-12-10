@@ -368,6 +368,7 @@ local DE = {
   ["Confirmation phrase / history search"] = "Best\195\164tigungsphrase / Verlaufssuche",
   ["Crafted by"] = "Hergestellt von",
   ["online"] = "online",
+  ["Removed the in-game event %s: its raid was cancelled on Discord."] = "Spieltermin %s entfernt: der Raid wurde auf Discord abgesagt.",
   ["DAMAGER"] = "SCHADEN",
   ["Deaths %d"] = "Tode %d",
   ["Deletes every test raid and test dungeon run from this PC."] = "L\195\182scht alle Test-Raids und Test-Dungeon-L\195\164ufe von diesem PC.",
@@ -904,6 +905,7 @@ local ES = {
   ["Confirmation phrase / history search"] = "Frase de confirmaci\195\179n / b\195\186squeda en historial",
   ["Crafted by"] = "Fabricado por",
   ["online"] = "en l\195\173nea",
+  ["Removed the in-game event %s: its raid was cancelled on Discord."] = "Evento del juego %s eliminado: su banda se cancel\195\179 en Discord.",
   ["DAMAGER"] = "DA\195\145O",
   ["Deaths %d"] = "Muertes %d",
   ["Deletes every test raid and test dungeon run from this PC."] = "Elimina todas las bandas y mazmorras de prueba de este PC.",
@@ -1508,6 +1510,7 @@ FR["GRM confirmation: IMPORT. Recovery: UNDO IMPORT. Archives stay on this chara
 
 
 -- Reviewed authored UI strings shared by all four supported addon languages.
+FR["Removed the in-game event %s: its raid was cancelled on Discord."] = "\195\137v\195\169nement en jeu %s supprim\195\169 : son raid a \195\169t\195\169 annul\195\169 sur Discord."
 FR["-"] = "-"
 FR["+"] = "+"
 FR["Unknown"] = "Inconnu"

@@ -1,9 +1,9 @@
 // What a level-up card changes, in numbers, and what an elite's chest raised: so a choice takes a glance, not a read
 // (engine 3 has fewer, bigger cards: docs/plans/DAILY_DUNGEON_RUN.md section 5c). Renderer-only: the engine stays the bot's rules.
 import type { Lang } from "../i18n";
-import { PASSIVE_STEP, STEPS_PER_SECOND, weaponStats, type Offer, type PassiveId, type WeaponStats } from "./engine";
+import { FEATS, PASSIVE_STEP, STEPS_PER_SECOND, weaponStats, type Offer, type PassiveId, type WeaponStats } from "./engine";
 
-type Held = { weapons: { id: string; level: number }[]; passives: { id: string; level: number }[] };
+type Held = { weapons: { id: string; level: number }[]; passives: { id: string; level: number }[]; feats?: { id: string; level: number }[] };
 
 const LABEL = {
   dmg: { en: "Damage", fr: "Dégâts" },
@@ -31,6 +31,7 @@ const seconds = (steps: number, lang: Lang) => {
 
 /** The numbers a card changes, as short "label a → b" parts (at most three). Empty for a new weapon: its text says what it does. */
 export function cardChanges(offer: Offer, held: Held, lang: Lang): string[] {
+  if (offer.kind === "feat") return [featText(offer.id, offer.level, lang, held.feats?.find((x) => x.id === offer.id)?.level ?? 0)];
   if (offer.kind === "weapon") {
     const owned = held.weapons.find((w) => w.id === offer.id);
     if (!owned) return [];
@@ -66,3 +67,11 @@ export function raised(before: Held, after: Held): { id: string; level: number }
 
 /** A copy of what the hero holds, for raised(). */
 export const heldOf = (run: Held): Held => ({ weapons: run.weapons.map((w) => ({ id: w.id, level: w.level })), passives: run.passives.map((p) => ({ id: p.id, level: p.level })) });
+
+/** A class feat's rule at a level, its number shown as "a → b" when it is an upgrade of the level held. */
+export function featText(id: string, level: number, lang: Lang, had = 0): string {
+  const def = FEATS.find((x) => x.id === id);
+  if (!def) return id;
+  const n = String(def.vals[level - 1]), was = had ? String(def.vals[had - 1]) : "";
+  return def.text[lang].replace("{n}", was ? `${was} → ${n}` : n);
+}

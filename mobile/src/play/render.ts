@@ -9,7 +9,7 @@ import {
 import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
-import { ARENA_THEMES, BOSS_LOOKS, type ArenaTheme } from "./looks";
+import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
 import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
 import type { Fx } from "./fx";
 import type { Session } from "./session";
@@ -216,6 +216,9 @@ function unitKey(isBoss: boolean, id: string, side: "l" | "r", fr: number | stri
   return [key, units];
 }
 
+/** The weapon glow by item quality (2 green, 3 blue, 4 purple). */
+const WEAPON_GLOW: Record<number, [number, number, number]> = { 2: [0.2, 1, 0.1], 3: [0.1, 0.5, 1], 4: [0.7, 0.3, 1] };
+
 /** Each spell's trail colour (additive, so these are light colours). */
 const TRAIL: Record<string, [number, number, number]> = {
   ember_bolt: [1, 0.55, 0.2], knives: [0.85, 0.9, 1], bone_spear: [1, 0.95, 0.8], chain_spark: [0.5, 0.75, 1], frost_orbit: [0.55, 0.9, 1], cleave: [0.8, 0.9, 1], lantern: [1, 0.85, 0.4], caltrops: [0.8, 0.8, 0.8]
@@ -326,6 +329,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     radial(canvas, k.glow, x, y, r, [c4(1, 0.55, 0.2, 0.22), c4(1, 0.45, 0.15, 0.08), c4(1, 0.4, 0.1, 0)], [0, 0.5, 1]);
   }
   radial(canvas, k.glow, heroX, heroY, 200, [c4(0.55, 0.6, 0.8, 0.1), c4(0.5, 0.55, 0.8, 0)], null);
+  // the weapon's quality glows softly around the hero (green, blue, purple)
+  const wq = WEAPON_GLOW[HERO_LOOK.weapon];
+  if (wq) radial(canvas, k.glow, heroX, heroY - 10, 46, [c4(wq[0], wq[1], wq[2], 0.22 + 0.06 * Math.sin(t * 3)), c4(wq[0], wq[1], wq[2], 0)], null);
   k.glow.setShader(null);
 
 
@@ -485,7 +491,10 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     }
     if (fx.heroFlashUntil > now) { const f = (fx.heroFlashUntil - now) / 140; ha -= 0.15 * f * (side === "r" ? 1 : -1); hy += 2 * f; }
     // co-op: my fallen hero lies faded until a partner raises them
-    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: `hero:${run.hero}:${side}${fr}`, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: fx.heroFlashUntil > now });
+    // a painted attack pose while the swing is strongest, and the gear tier's painted variant, when the sheet has them
+    const look = HERO_LOOK.tier > 0 && hasSprite(`hero:${run.hero}_t${HERO_LOOK.tier}:${side}0`) ? `${run.hero}_t${HERO_LOOK.tier}` : run.hero;
+    const heroKey = lunge > 0.35 && hasSprite(`hero:${look}:${side}a`) ? `hero:${look}:${side}a` : `hero:${look}:${side}${fr}`;
+    if (!(session.partners.length && !run.alive)) items.push({ y: heroY, key: heroKey, x: heroX + hx, dy: heroY - 12 + breathe + hy, units: 60, anchor: 0.5, a: ha, flash: fx.heroFlashUntil > now });
   }
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(k.rects), corpseFlash = batch(k.rects);

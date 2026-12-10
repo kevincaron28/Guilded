@@ -4,6 +4,7 @@ import {
   STEPS_PER_SECOND, choose, createRun, decodeLog, encodeLog, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type StepEvent } from "./events";
+import { HERO_LOOK } from "./looks";
 import { ghostsFor, type Ghost, type GhostSource } from "./ghosts";
 
 export type Mode = "daily" | "practice" | "campaign" | "coop";
@@ -56,6 +57,8 @@ export class Session {
 
   constructor(init: SessionInit) {
     this.mode = init.mode; this.seed = init.seed >>> 0; this.day = init.day;
+    // only a campaign stage dresses the hero in its gear (the campaign sets HERO_LOOK just before)
+    if (init.mode !== "campaign") { HERO_LOOK.tier = 0; HERO_LOOK.weapon = -1; }
     this.secondWind = !!init.secondWind; this.chestHeal = !!init.chestHeal;
     if (init.run) this.run = init.run;
     else if (init.log) {

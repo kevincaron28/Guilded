@@ -442,6 +442,8 @@ export function coreRosterLayout(core: CoreForEmbed & { id: string }, options: {
 // Keeps the core's roster message in the roster channel current (edit in
 // place; re-post if it was deleted). False when no roster channel is set.
 // Never throws: a failed refresh must not undo the change that caused it.
+// Pinning is best effort (the bot may lack Manage Messages, or 50 pins may be used).
+const pinQuietly = (message: { pin?: () => Promise<unknown> }) => Promise.resolve().then(() => message.pin?.()).catch(() => undefined);
 const rosterRefreshes = new Map<string, Promise<boolean>>();
 export async function syncCoreRoster(discordGuild: DiscordGuild | null, database: Db, guildId: string, coreId: string): Promise<boolean> {
   const key = `${guildId}:${coreId}`;
@@ -481,9 +483,12 @@ async function refreshCoreRoster(discordGuild: DiscordGuild | null, database: Db
       // Discord supports conversion in place once legacy fields are cleared.
       // Keeping the message preserves pins, links and retry identity.
       await existing.edit({ ...payload, content: null, embeds: [], attachments: [] });
+      // The roster shares the signups channel since 10 Dec 2026: pinned, it is never cleaned up with raid posts.
+      if (!existing.pinned) await pinQuietly(existing);
     } else {
       const sent = await channel.send(payload);
       await database.raidCore.update({ where: { id: core.id }, data: { rosterMessageId: sent.id } });
+      await pinQuietly(sent);
     }
     return true;
   } catch (error) {

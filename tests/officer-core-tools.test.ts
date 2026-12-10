@@ -158,15 +158,19 @@ describe("per-core applications channel", () => {
     expect(applicationChannelFor(null, null)).toBeNull();
   });
 
-  it("makes an officers-only channel: hidden from everyone, open to officers, the core officer role and the bot", () => {
+  it("makes an officers-only channel: hidden from everyone, open to the Guild Master, the core officer role and the bot", () => {
     const role = (id: string, name: string) => ({ id, name });
     const roles = [role("everyone", "@everyone"), role("gm", "Guild Master"), role("off", "Officer"), role("rl", "Raid Leader"), role("coreoff", "Tuesday Officers")];
     const guild = { roles: { everyone: roles[0], cache: { filter: (fn: (r: { id: string; name: string }) => boolean) => ({ values: () => roles.filter(fn) }), has: (id: string) => roles.some(r => r.id === id) } }, members: { me: { id: "bot" } } };
     const list = applicationChannelOverwrites(guild as never, "coreoff") as { id: string; allow?: bigint[]; deny?: bigint[] }[];
     const byId = new Map(list.map(entry => [entry.id, entry]));
     expect(byId.get("everyone")?.deny).toContain(PermissionFlagsBits.ViewChannel);
-    for (const id of ["gm", "off", "coreoff", "bot"]) expect(byId.get(id)?.allow).toContain(PermissionFlagsBits.ViewChannel);
+    for (const id of ["gm", "coreoff", "bot"]) expect(byId.get(id)?.allow).toContain(PermissionFlagsBits.ViewChannel);
     expect(byId.has("rl")).toBe(false);
+    expect(byId.has("off")).toBe(false);
+    // Without a core officer role, guild Officers keep it so someone besides the Guild Master runs it.
+    const fallback = new Map((applicationChannelOverwrites(guild as never, null) as { id: string }[]).map(entry => [entry.id, entry]));
+    expect(fallback.has("off")).toBe(true);
   });
 
   it("names the channel after the core, in the guild's language", () => {

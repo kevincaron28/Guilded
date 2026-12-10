@@ -17,12 +17,14 @@ import { BRAND } from "../brand.js";
 // Channels (made automatically when a core is created, since 5.0; "Create channels" in /core
 // edit and "Update bot messages" in /setup fill in what is missing): a category named after
 // the core with
-//   #<core>-roster   the core's roster message    visible to the guild, only the bot posts
-//   #<core>-signups  the core's raid signup posts visible to the guild, only the bot posts
-//   #<core>-chat     the core's own chat          core role + leadership only
-//   #<core>-presences who came to each raid       officers only (Guild Master, Officer, the core's officers)
-//   #<core>-officers  the core's officers' chat   officers only (Guild Master, Officer, the core's officers)
-//   🔊 <core>        voice                        core role + leadership only
+//   #<core>-signups  roster message (pinned) and raid signup posts   visible to the guild, only the bot posts
+//   #<core>-raid-log loot awards and raid reports (FR journal)       visible to the guild, only the bot posts
+//   #<core>-officers attendance, applications, officers' chat        Guild Master + the core's officer role (its raid leaders)
+//   #<core>-chat     the core's own chat                             core role, its officers, Guild Master
+//   🔊 <core>        voice                                           core role, its officers, Guild Master
+// Since 10 December 2026 a new core has these four text channels: several RaidCore columns point at
+// the same channel (roster = signups, loot = raid log, attendance = officers = applications). Cores
+// made earlier keep their separate channels until /core compact merges them (compactCoreChannels).
 // Deleting the core removes its linked channels, all children of its category, and its role.
 // Failed cleanup keeps the core record so the officer can fix permissions and retry.
 // If the bot lacks Manage Roles / Manage Channels the core still works with the shared channels.
@@ -55,7 +57,7 @@ export function coreSlug(name: string): string {
 export function coreChannelNames(name: string, language: string | null = "fr") {
   const slug = coreSlug(name);
   const [loot, reports, attendance, officers] = language === "en" ? ["loot", "reports", "attendance", "officers"] : ["butin", "rapports", "presences", "officiers"];
-  return { category: `⚔️ ${name}`.slice(0, 100), roster: `${slug}-roster`, signups: `${slug}-signups`, loot: `${slug}-${loot}`, reports: `${slug}-${reports}`, chat: `${slug}-chat`, attendance: `${slug}-${attendance}`, officers: `${slug}-${officers}`, voice: `🔊 ${name}`.slice(0, 100) };
+  return { category: `⚔️ ${name}`.slice(0, 100), roster: `${slug}-roster`, signups: `${slug}-signups`, loot: `${slug}-${loot}`, reports: `${slug}-${reports}`, raidLog: `${slug}-${language === "en" ? "raid-log" : "journal"}`, chat: `${slug}-chat`, attendance: `${slug}-${attendance}`, officers: `${slug}-${officers}`, voice: `🔊 ${name}`.slice(0, 100) };
 }
 
 export const coreChannelLanguage = async (database: Db, guildId: string) =>
@@ -108,7 +110,7 @@ export async function grantCoreOfficerChannels(guild: DiscordGuild, core: Omit<O
   let changed = 0;
   const roleId = core.officerRoleId;
   if (!roleId) return changed;
-  for (const id of [core.attendanceChannelId, core.applicationChannelId, core.officerChannelId, core.chatChannelId, core.voiceChannelId]) {
+  for (const id of new Set([core.attendanceChannelId, core.applicationChannelId, core.officerChannelId, core.chatChannelId, core.voiceChannelId])) {
     if (!id) continue;
     const channel = await guild.channels.fetch(id).catch(() => null);
     if (!channel || !("permissionOverwrites" in channel)) continue;
@@ -231,9 +233,62 @@ export async function guildViewerRoleIds(guild: DiscordGuild, database: Db, guil
 // True when the server shows channels to @everyone by default (no role needed to read).
 const openServer = (guild: DiscordGuild) => guild.roles.everyone.permissions.has(PermissionFlagsBits.ViewChannel);
 
+// Who (besides the core's own roles and the bot) reads a core channel. Standard since 10 December
+// 2026 (owner): a core's chat, voice and officers channels are the core's own: its members (chat and
+// voice), its officer role (= its raid leaders) and the Guild Master; guild-wide Officers and Raid
+// Leaders no longer see them. A core without an officer role keeps guild Officers on the officers
+// channel so someone besides the Guild Master can run it. Public channels keep all of leadership.
+function coreAccessRoles(access: "public" | "private" | "officers", officerRoleId: string | null, guild: DiscordGuild): Permission[] {
+  if (access === "public") return LEADERSHIP;
+  const hasOfficerRole = !!officerRoleId && guild.roles.cache.has(officerRoleId);
+  return access === "officers" && !hasOfficerRole ? ["guildMaster", "officer"] : ["guildMaster"];
+}
+
+// Applies that standard to a core's existing chat, voice and officers channels: takes back the
+// read given to guild-wide Officer, Raid Leader and other leadership roles (other than the Guild
+// Master), and makes sure the core's role, officer role, the Guild Master and the bot are in.
+// Overwrites of other roles or members an officer added by hand stay. Never throws.
+export async function restrictCorePrivateChannels(guild: DiscordGuild, core: Pick<CoreLike, "roleId" | "chatChannelId" | "voiceChannelId"> & Partial<Pick<CoreLike, "officerChannelId" | "officerRoleId" | "attendanceChannelId" | "applicationChannelId">>): Promise<number> {
+  let changed = 0;
+  const leadership = new Set(guild.roles.cache.filter(role => GUILD_ROLES.some(permission => isPermissionRole(permission, role))).map(role => role.id));
+  const targets: [string | null | undefined, "private" | "officers"][] = [[core.chatChannelId, "private"], [core.voiceChannelId, "private"],
+    [core.officerChannelId, "officers"], [core.attendanceChannelId, "officers"], [core.applicationChannelId, "officers"]];
+  const seen = new Set<string>();
+  for (const [id, access] of targets) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    try {
+      const channel = await guild.channels.fetch(id).catch(() => null);
+      if (!channel || !("permissionOverwrites" in channel)) continue;
+      const wanted = overwrites(guild, core.roleId ?? guild.roles.everyone.id, access, [], false, [], core.officerRoleId ?? null);
+      const keep = new Set(wanted.map(entry => String(entry.id)));
+      let touched = false;
+      for (const entry of channel.permissionOverwrites.cache.values()) {
+        if (keep.has(entry.id) || !leadership.has(entry.id)) continue;
+        if (await channel.permissionOverwrites.delete(entry.id, `${BRAND.name}: raid core channels are the core's own`).then(() => true, () => false)) touched = true;
+      }
+      for (const entry of wanted) {
+        const roleOrMember = String(entry.id);
+        if (roleOrMember === guild.roles.everyone.id || (roleOrMember === core.roleId && access === "officers")) continue;
+        const current = channel.permissionOverwrites.cache.get(roleOrMember);
+        if (current?.allow.has(PermissionFlagsBits.ViewChannel)) continue;
+        if (await channel.permissionOverwrites.edit(roleOrMember, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ...(channel.type === ChannelType.GuildVoice ? { Connect: true, Speak: true } : {}) },
+          { reason: `${BRAND.name}: raid core channels` }).then(() => true, () => false)) touched = true;
+      }
+      const everyone = channel.permissionOverwrites.cache.get(guild.roles.everyone.id);
+      if (!everyone?.deny.has(PermissionFlagsBits.ViewChannel)) {
+        if (await channel.permissionOverwrites.edit(guild.roles.everyone.id, { ViewChannel: false }).then(() => true, () => false)) touched = true;
+      }
+      if (touched) changed++;
+    } catch (error) {
+      console.error("Failed to restrict a core's private channel", error);
+    }
+  }
+  return changed;
+}
+
 function overwrites(guild: DiscordGuild, roleId: string, access: "public" | "private" | "officers", viewers: string[] = [], restricted = false, denied: string[] = [], officerRoleId: string | null = null): OverwriteResolvable[] {
-  // Officers-only channels leave out raid leaders and the core's own role.
-  const leadership: Permission[] = access === "officers" ? ["guildMaster", "officer"] : LEADERSHIP;
+  const leadership = coreAccessRoles(access, officerRoleId, guild);
   const leaders = guild.roles.cache.filter((role) => leadership.some((permission) => isPermissionRole(permission, role)));
   const me = guild.members.me;
   const list: OverwriteResolvable[] = [];
@@ -272,8 +327,8 @@ export const coreApplicationChannelName = (name: string, language: string | null
 // one) and the bot. Not the core role itself: applicants are never shown each other's forms.
 export function applicationChannelOverwrites(guild: DiscordGuild, officerRoleId: string | null): OverwriteResolvable[] {
   // The "officers" layout lists only @everyone (denied), Guild Master / Officer and the bot.
-  const filtered = overwrites(guild, guild.roles.everyone.id, "officers");
-  if (officerRoleId && guild.roles.cache.has(officerRoleId)) {
+  const filtered = overwrites(guild, guild.roles.everyone.id, "officers", [], false, [], officerRoleId);
+  if (officerRoleId && guild.roles.cache.has(officerRoleId) && !filtered.some(entry => entry.id === officerRoleId)) {
     filtered.push({ id: officerRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
   }
   return [...new Map(filtered.map(entry => [entry.id, entry])).values()];
@@ -285,6 +340,11 @@ export async function createCoreApplicationChannel(guild: DiscordGuild, database
   const core = await database.raidCore.findUniqueOrThrow({ where: { id: coreId } });
   await guild.channels.fetch();
   if (core.applicationChannelId && guild.channels.cache.has(core.applicationChannelId)) return { channelId: core.applicationChannelId, created: false };
+  // A core with the compact layout (10 December 2026) takes its applications in the officers channel.
+  if (core.officerChannelId && guild.channels.cache.has(core.officerChannelId)) {
+    await database.raidCore.update({ where: { id: core.id }, data: { applicationChannelId: core.officerChannelId } });
+    return { channelId: core.officerChannelId, created: false };
+  }
   await guild.roles.fetch();
   const name = coreApplicationChannelName(core.name, await coreChannelLanguage(database, core.guildId));
   const parent = core.categoryId && guild.channels.cache.has(core.categoryId) ? core.categoryId : undefined;
@@ -328,17 +388,18 @@ export async function createCoreChannels(guild: DiscordGuild, database: Db, core
     created.push(type === ChannelType.GuildVoice ? name : `#${name}`);
     return channel.id;
   };
-  const rosterChannelId = await make(core.rosterChannelId, names.roster, ChannelType.GuildText, "public");
+  // Compact layout (10 December 2026): signups (+ roster), raid log (+ loot), officers (+ attendance),
+  // chat and voice. A channel an older core already has is kept as it is; only what is missing is
+  // pointed at the compact channel (/core compact merges the old ones).
   const signupChannelId = await make(core.signupChannelId, names.signups, ChannelType.GuildText, "public");
-  const lootChannelId = await make(core.lootChannelId, names.loot, ChannelType.GuildText, "public");
-  await database.raidCore.update({ where: { id: core.id }, data: { lootChannelId } });
-  const raidLogChannelId = await make(core.raidLogChannelId, names.reports, ChannelType.GuildText, "public");
-  await database.raidCore.update({ where: { id: core.id }, data: { raidLogChannelId } });
+  const raidLogChannelId = await make(core.raidLogChannelId, names.raidLog, ChannelType.GuildText, "public");
+  const officerChannelId = await make(core.officerChannelId, names.officers, ChannelType.GuildText, "officers");
   const chatChannelId = await make(core.chatChannelId, names.chat, ChannelType.GuildText, "private");
   const voiceChannelId = await make(core.voiceChannelId, names.voice, ChannelType.GuildVoice, "private");
-  const attendanceChannelId = await make(core.attendanceChannelId, names.attendance, ChannelType.GuildText, "officers");
-  const officerChannelId = await make(core.officerChannelId, names.officers, ChannelType.GuildText, "officers");
-  // The roster message moves to the core's own channel: the old one (shared channel) is removed.
+  const rosterChannelId = exists(core.rosterChannelId) ? core.rosterChannelId as string : signupChannelId;
+  const lootChannelId = exists(core.lootChannelId) ? core.lootChannelId as string : raidLogChannelId;
+  const attendanceChannelId = exists(core.attendanceChannelId) ? core.attendanceChannelId as string : officerChannelId;
+  // The roster message moves when its channel changed: the old one (shared channel) is removed.
   const movingRoster = core.rosterChannelId !== rosterChannelId;
   await database.raidCore.update({
     where: { id: core.id },
@@ -346,7 +407,8 @@ export async function createCoreChannels(guild: DiscordGuild, database: Db, core
   });
   // Channels made before the officer role (older cores) let it in too.
   await grantCoreOfficerChannels(guild, { officerRoleId, attendanceChannelId, applicationChannelId: core.applicationChannelId, officerChannelId, chatChannelId, voiceChannelId });
-  await openCoreChannels(guild, database, core.guildId, [categoryId, rosterChannelId, signupChannelId]);
+  await restrictCorePrivateChannels(guild, { roleId, officerRoleId, chatChannelId, voiceChannelId, officerChannelId, attendanceChannelId, applicationChannelId: core.applicationChannelId });
+  await openCoreChannels(guild, database, core.guildId, [categoryId, rosterChannelId, signupChannelId, lootChannelId, raidLogChannelId]);
   await syncCoreLogChannels(guild, { categoryId, lootChannelId, raidLogChannelId });
   return created;
 }
@@ -359,7 +421,7 @@ export async function openCoreChannels(guild: DiscordGuild, database: Db, guildI
   let changed = 0;
   try {
     const { viewers, denied, restricted } = await corePublicAudience(guild, database, guildId);
-    for (const id of channelIds) {
+    for (const id of new Set(channelIds)) {
       if (!id) continue;
       const channel = await guild.channels.fetch(id).catch(() => null);
       if (!channel || (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildCategory)) continue;
@@ -408,7 +470,7 @@ export async function openCoreChannels(guild: DiscordGuild, database: Db, guildI
 export async function syncCoreLogChannels(guild: DiscordGuild, core: Pick<CoreLike, "categoryId" | "lootChannelId" | "raidLogChannelId">): Promise<number> {
   let changed = 0;
   if (!core.categoryId) return changed;
-  for (const id of [core.lootChannelId, core.raidLogChannelId]) {
+  for (const id of new Set([core.lootChannelId, core.raidLogChannelId])) {
     if (!id) continue;
     try {
       const channel = await guild.channels.fetch(id);
@@ -448,15 +510,113 @@ export async function renameCoreDiscord(guild: DiscordGuild, core: CoreLike, lan
     const role = await guild.roles.fetch(core.officerRoleId).catch(() => null);
     if (role && isGeneratedOfficerRoleName(role.name, oldName)) await role.setName(coreOfficerRoleName(core.name, language), `${BRAND.name}: raid core renamed`).catch(() => undefined);
   }
-  await rename(core.categoryId, names.category);
-  await rename(core.rosterChannelId, names.roster);
-  await rename(core.signupChannelId, names.signups);
-  await rename(core.lootChannelId, names.loot);
-  await rename(core.raidLogChannelId, names.reports);
-  await rename(core.chatChannelId, names.chat);
-  await rename(core.voiceChannelId, names.voice);
-  await rename(core.attendanceChannelId, names.attendance);
-  await rename(core.officerChannelId ?? null, names.officers);
+  // Several columns can point at one channel (compact layout): it is renamed once, to its compact name.
+  const targets = new Map<string, string>();
+  const claim = (id: string | null | undefined, name: string) => { if (id && !targets.has(id)) targets.set(id, name); };
+  const columns = [core.signupChannelId, core.raidLogChannelId, core.officerChannelId ?? null, core.lootChannelId, core.rosterChannelId, core.attendanceChannelId, core.applicationChannelId ?? null];
+  const shared = (id: string | null | undefined) => !!id && columns.filter((column) => column === id).length > 1;
+  claim(core.categoryId, names.category);
+  claim(core.signupChannelId, names.signups);
+  claim(core.raidLogChannelId, shared(core.raidLogChannelId) ? names.raidLog : names.reports);
+  claim(core.officerChannelId, names.officers);
+  claim(core.lootChannelId, shared(core.lootChannelId) ? names.raidLog : names.loot);
+  claim(core.rosterChannelId, shared(core.rosterChannelId) ? names.signups : names.roster);
+  claim(core.attendanceChannelId, shared(core.attendanceChannelId) ? names.officers : names.attendance);
+  claim(core.chatChannelId, names.chat);
+  claim(core.voiceChannelId, names.voice);
+  // the opt-in applications channel too (it kept the old name, 10 Dec 2026)
+  claim(core.applicationChannelId, shared(core.applicationChannelId) ? names.officers : coreApplicationChannelName(core.name, language));
+  for (const [id, name] of targets) await rename(id, name);
+}
+
+export type CompactResult = {
+  /** The channels the core keeps, by column. */
+  kept: { signups: string; raidLog: string; officers: string };
+  /** Old channels removed because nobody but bots ever wrote in them. */
+  deleted: string[];
+  /** Old channels with human messages: renamed "<name>-old" and left. */
+  renamedOld: { id: string; name: string }[];
+  /** True when the core already had the compact layout (nothing to merge). */
+  alreadyCompact: boolean;
+  rosterReposted: boolean;
+};
+
+// True when the last ~100 messages of the channel hold nothing written by a person. A channel that
+// cannot be read counts as having people's messages (it is kept).
+async function onlyBotMessages(channel: unknown): Promise<boolean> {
+  const messages = (channel as { messages?: { fetch: (options: { limit: number }) => Promise<Map<string, { author: { bot: boolean }; system?: boolean }>> } }).messages;
+  if (!messages) return false;
+  try {
+    const recent = await messages.fetch({ limit: 100 });
+    for (const message of recent.values()) if (!message.author.bot && !message.system) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Moves an EXISTING core to the compact layout (10 December 2026): signups (+ roster), raid log (+ loot),
+// officers (+ attendance + applications), chat and voice. Keeps the signups channel, the reports channel
+// (renamed raid-log / journal) and the officers channel, points the columns at them, re-posts the roster
+// message in signups through `postRoster` (and removes the old copy), and clears away the now-unused
+// roster, loot, attendance and separate applications channels: deleted only when their last 100 messages
+// were all written by bots, otherwise renamed "<name>-old" and left. Safe to run again.
+export async function compactCoreChannels(
+  guild: DiscordGuild, database: Db, coreId: string, postRoster?: () => Promise<boolean>
+): Promise<CompactResult> {
+  const first = await database.raidCore.findUniqueOrThrow({ where: { id: coreId } });
+  // Makes anything still missing (signups, raid log, officers) and keeps what exists.
+  await createCoreChannels(guild, database, coreId);
+  const core = await database.raidCore.findUniqueOrThrow({ where: { id: coreId } });
+  const language = await coreChannelLanguage(database, core.guildId);
+  const names = coreChannelNames(core.name, language);
+  const signups = core.signupChannelId, raidLog = core.raidLogChannelId, officers = core.officerChannelId;
+  if (!signups || !raidLog || !officers) throw new Error("The core's signups, raid log or officers channel could not be made: give my role \"Manage Channels\".");
+  const keep = new Set([signups, raidLog, officers, core.chatChannelId, core.voiceChannelId].filter((id): id is string => !!id));
+  const old = [...new Set([core.rosterChannelId, core.lootChannelId, core.attendanceChannelId, core.applicationChannelId].filter((id): id is string => !!id && !keep.has(id)))];
+  const rosterMoved = core.rosterChannelId !== signups;
+  const alreadyCompact = old.length === 0 && !rosterMoved && core.lootChannelId === raidLog && core.attendanceChannelId === officers
+    && (!core.applicationChannelId || core.applicationChannelId === officers);
+
+  await database.raidCore.update({ where: { id: core.id }, data: {
+    rosterChannelId: signups, lootChannelId: raidLog, attendanceChannelId: officers,
+    ...(core.applicationChannelId ? { applicationChannelId: officers } : {}),
+    ...(rosterMoved ? { rosterMessageId: null } : {})
+  } });
+
+  const rename = async (id: string, name: string) => {
+    const channel = await guild.channels.fetch(id).catch(() => null);
+    if (channel && "setName" in channel && channel.name !== name) await channel.setName(name, `${BRAND.name}: compact raid core channels`).catch(() => undefined);
+  };
+  await rename(signups, names.signups);
+  await rename(raidLog, names.raidLog);
+  await rename(officers, names.officers);
+  await grantCoreOfficerChannels(guild, { officerRoleId: core.officerRoleId ?? null, attendanceChannelId: officers, applicationChannelId: officers, officerChannelId: officers });
+  await openCoreChannels(guild, database, core.guildId, [core.categoryId, signups, raidLog]);
+  await syncCoreLogChannels(guild, { categoryId: core.categoryId, lootChannelId: raidLog, raidLogChannelId: raidLog });
+
+  // The old roster message goes (its channel may stay), then the roster is posted in signups.
+  if (rosterMoved && first.rosterMessageId && core.rosterChannelId) {
+    const oldRoster = await guild.channels.fetch(core.rosterChannelId).catch(() => null);
+    if (oldRoster?.isTextBased()) {
+      const message = await oldRoster.messages.fetch(first.rosterMessageId).catch(() => null);
+      await message?.delete().catch(() => undefined);
+    }
+  }
+  const rosterReposted = postRoster ? await postRoster().catch(() => false) : false;
+
+  const result: CompactResult = { kept: { signups, raidLog, officers }, deleted: [], renamedOld: [], alreadyCompact, rosterReposted };
+  for (const id of old) {
+    const channel = await guild.channels.fetch(id).catch(() => null);
+    if (!channel) continue;
+    if (await onlyBotMessages(channel)) {
+      if (await channel.delete(`${BRAND.name}: compact raid core channels`).then(() => true, () => false)) { result.deleted.push(channel.name); continue; }
+    }
+    const name = `${channel.name}-old`.slice(0, 100);
+    if ("setName" in channel && await channel.setName(name, `${BRAND.name}: compact raid core channels`).then(() => true, () => false)) result.renamedOld.push({ id, name });
+    else result.renamedOld.push({ id, name: channel.name });
+  }
+  return result;
 }
 
 // Creates the channels of a new (or pre-5.0) core and moves its roster message there. Never

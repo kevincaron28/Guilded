@@ -7,10 +7,10 @@ import { colors } from "../ui";
 import { HEROES, type HeroId } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
-import { MAX_FORGE, QUALITY_COLOR, SLOTS, SLOT_NAME, forgePrice, sellPrice, type Item } from "./gear";
+import { MAX_FORGE, QUALITY_COLOR, SETS, SLOTS, SLOT_NAME, forgePrice, sellPrice, setCounts, type Item } from "./gear";
 import { BAG_SIZE, equip, forge, heroPower, heroSave, learn, resetTalents, sell, sellGreys, type CampaignSave } from "./progress";
 import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPoints, talentPoints, treePoints } from "./talents";
-import { ItemLine, Money } from "./bits";
+import { ItemLine, Money, effectsText } from "./bits";
 import { SLOT_ICON } from "./uiArt";
 import { c } from "./words";
 
@@ -51,6 +51,12 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
       </Pressable>)}
     </View>
 
+    {tab === "gear" ? [...setCounts(h.gear)].map(([set, n]) => {
+      const def = SETS[set]!, on = { ...(n >= 2 ? def.two : {}), ...(n >= 4 ? def.four : {}) };
+      return <Text key={`set${set}`} style={[styles.muted, { color: n >= 2 ? "#4fd1c5" : undefined, marginBottom: 4 }]}>
+        {c(lang, "setBonus", { name: def.name[lang], n, bonus: n >= 2 ? effectsText(on, lang) : "—" })}
+      </Text>;
+    }) : null}
     {tab === "gear" ? SLOTS.map((slot, i) => {
       const it = h.gear[slot];
       return <Animated.View key={slot} entering={FadeInDown.delay(i * 30)} style={styles.row}>

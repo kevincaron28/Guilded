@@ -1,7 +1,8 @@
 // Trash Pull's gear: eight slots, item levels, five qualities (grey, white, green, blue, purple, in an MMO's colours), stats
 // that count for less as the hero outlevels them (ratings, like an MMO), and names made from a base, a zone and a suffix.
 // All original names.
-import type { Lang, Text } from "../play/engine";
+import { BOSSES, type Lang, type Text } from "../play/engine";
+import type { Effect } from "./talents";
 
 export type Slot = "weapon" | "head" | "shoulders" | "chest" | "hands" | "legs" | "feet" | "trinket";
 export const SLOTS: Slot[] = ["weapon", "head", "shoulders", "chest", "hands", "legs", "feet", "trinket"];
@@ -20,6 +21,10 @@ export interface Item {
   stats: Partial<Record<Stat, number>>;
   /** Times the blacksmith has improved it (+1 item level each). */
   forged?: number;
+  /** A zone set piece (index of the zone in SETS). */
+  set?: number;
+  /** A boss's own item (the boss id): one perk, see uniquePerk. */
+  unique?: string;
 }
 
 const t = (en: string, fr: string): Text => ({ en, fr });
@@ -63,8 +68,58 @@ export const SUFFIXES: { name: Text; stats: [Stat, Stat] }[] = [
   { name: t("of the Viper", "de la vipère"), stats: ["power", "haste"] }
 ];
 
+// ---- sets and boss items (Kevin, 10 Dec 2026: more loot and gear) ----
+
+/** The armour slots a set covers. */
+export const SET_SLOTS: Slot[] = ["head", "shoulders", "chest", "legs"];
+export interface SetDef { name: Text; two: Partial<Record<Effect, number>>; four: Partial<Record<Effect, number>> }
+/** One set per zone (index = zone index), dropping from its elites, its great foe and its dungeon at rare or better. */
+export const SETS: SetDef[] = [
+  { name: t("Vigil of Brightvale", "Veille de Clairval"), two: { hp: 6 }, four: { regen: 6, hp: 6 } },
+  { name: t("Harrowfield Reaper's Garb", "Tenue du moissonneur des Champs-Herses"), two: { dmg: 4 }, four: { crit: 5, dmg: 3 } },
+  { name: t("Gloamwood Stalker", "Traqueur du Bois-Crépuscule"), two: { crit: 4 }, four: { haste: 5, speed: 4 } },
+  { name: t("Mirefen Bogwalker", "Arpenteur de Fange-Marais"), two: { regen: 6 }, four: { hp: 10, armor: 1 } },
+  { name: t("Sunscar Nomad", "Nomade du Soleil-Balafre"), two: { speed: 5 }, four: { dmg: 6, pickup: 30 } },
+  { name: t("Frosthollow Bulwark", "Rempart de Creux-de-Givre"), two: { armor: 1 }, four: { hp: 12, regen: 4 } },
+  { name: t("Cinderdeep Forgeborn", "Né-de-la-forge du Gouffre-Braise"), two: { dmg: 5 }, four: { area: 10, dmg: 3 } },
+  { name: t("Blightmarch Plaguewarden", "Garde-peste de Marche-Rouille"), two: { haste: 5 }, four: { dmg: 8, crit: 3 } }
+];
+/** What a boss's own item does: picked from the boss id, so the same boss always gives the same perk. */
+const PERKS: Partial<Record<Effect, number>>[] = [
+  { reroll: 1 }, { second_wind: 1 }, { opening: 1 }, { chest_heal: 1 }, { area: 12 }, { pickup: 40 }, { luck: 12 }, { gold: 20 }, { xp: 12 }, { crit: 6 }, { haste: 6 }, { dmg: 8 }
+];
+export function uniquePerk(boss: string): Partial<Record<Effect, number>> {
+  let h = 0;
+  for (let i = 0; i < boss.length; i++) h = (h * 31 + boss.charCodeAt(i)) >>> 0;
+  return PERKS[h % PERKS.length]!;
+}
+/** Set pieces worn per set. */
+export function setCounts(gear: Partial<Record<Slot, Item>>): Map<number, number> {
+  const n = new Map<number, number>();
+  for (const it of Object.values(gear)) if (it && it.set !== undefined && SETS[it.set]) n.set(it.set, (n.get(it.set) ?? 0) + 1);
+  return n;
+}
+/** Everything worn gear adds beyond its stats: set bonuses and boss perks, in talent effects. */
+export function gearEffects(gear: Partial<Record<Slot, Item>>): Partial<Record<Effect, number>> {
+  const out: Partial<Record<Effect, number>> = {};
+  const add = (e: Partial<Record<Effect, number>>) => { for (const [k, v] of Object.entries(e)) out[k as Effect] = (out[k as Effect] ?? 0) + (v ?? 0); };
+  for (const [set, n] of setCounts(gear)) { if (n >= 2) add(SETS[set]!.two); if (n >= 4) add(SETS[set]!.four); }
+  for (const it of Object.values(gear)) if (it?.unique) add(uniquePerk(it.unique));
+  return out;
+}
+
 /** The name of an item in a language. */
 export function itemName(item: Item, lang: Lang): string {
+  if (item.unique) {
+    const boss = BOSSES.find((b) => b.id === item.unique)?.name[lang];
+    const [en, fr] = BASES[item.slot][item.base % BASES[item.slot].length]!;
+    if (boss) return lang === "fr" ? `${fr} de ${boss}` : `${boss}'s ${en}`;
+  }
+  if (item.set !== undefined && SETS[item.set]) {
+    const [en, fr] = BASES[item.slot][item.base % BASES[item.slot].length]!;
+    const set = SETS[item.set]!.name;
+    return lang === "fr" ? `${fr} : ${set.fr}` : `${set.en} ${en}`;
+  }
   const [en, fr, fem] = BASES[item.slot][item.base % BASES[item.slot].length]!;
   const zone = ZONE_WORDS[item.zone] ?? null;
   const suffix = SUFFIXES[item.suffix % SUFFIXES.length]!.name;
@@ -144,4 +199,13 @@ export const MAX_FORGE = 10;
 export function money(copper: number): { g: number; s: number; c: number } {
   const n = Math.max(0, Math.floor(copper));
   return { g: Math.floor(n / 10000), s: Math.floor((n % 10000) / 100), c: n % 100 };
+}
+
+/** Which painted look the worn armour earns: 3 four epic armour pieces, 2 a full set or four rare, 1 four uncommon, else 0. */
+export function gearTier(gear: Partial<Record<Slot, Item>>): number {
+  const armour = (["head", "shoulders", "chest", "hands", "legs", "feet"] as Slot[]).map((s) => gear[s]).filter((x): x is Item => !!x);
+  const atLeast = (q: number) => armour.filter((x) => x.quality >= q).length;
+  if (atLeast(4) >= 4) return 3;
+  if ([...setCounts(gear).values()].some((n) => n >= 4) || atLeast(3) >= 4) return 2;
+  return atLeast(2) >= 4 ? 1 : 0;
 }

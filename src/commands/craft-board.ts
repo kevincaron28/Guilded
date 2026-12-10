@@ -133,12 +133,10 @@ export function tagIds(forum: ForumChannel, status: CraftRequestStatus, professi
 
 export const guideText = (lang: Lang = "en"): string => [
   tx(lang, "**How the craft board works**"),
-  lang === "fr" ? "• `/character profession directory` : meilleurs artisans. `/craft who item:` : recettes connues. Les demandes indiquent si la recette est confirmée." : "• `/character profession directory` shows top guild crafters. `/craft who item:` finds known recipes. Requests distinguish recorded recipes from unverified skills.",
-  tx(lang, "• Press **Request a craft** below (or use `/craft request`): fill in the item. It becomes its own post here."),
-  tx(lang, "• Crafters: filter this forum by your profession tag, open a post and press **I'll craft it**. Press **Mark done** when it's made."),
-  tx(lang, "• The post title and tag follow the status: 🟢 Open, 🟡 Claimed, ✅ Done. Finished posts lock."),
-  tx(lang, "• Anyone can cancel their own request; officers can cancel or finish any."),
-  tx(lang, "• Crafters: press **Crafter pings** to be mentioned when someone asks for a recipe you know.")
+  tx(lang, "• **Request a craft** below: name the item. It becomes its own post here."),
+  tx(lang, "• Crafters: filter by your profession tag, press **I'll craft it**, then **Mark done**."),
+  tx(lang, "• 🟢 Open · 🟡 Claimed · ✅ Done. You can cancel your own request."),
+  tx(lang, "• **Crafter pings**: get mentioned when someone asks for a recipe you know. `/craft who item:` finds who can make it.")
 ].join("\n");
 export const GUIDE_TEXT = guideText("en");
 

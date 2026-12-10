@@ -1,0 +1,148 @@
+{
+ "guilds": {
+  "Québec Gold": "1323321076478119967",
+  "K Caron Projects": "1560962282178093169"
+ },
+ "messages": [
+  {
+   "guild": "Québec Gold",
+   "channel": "🔴règles",
+   "id": "1555351971546923042",
+   "expect": "maintenant gérés par Guilded",
+   "set": {
+    "description": null,
+    "content": "📜 **Acceptation des règles**\nLis [les règles de la gang](https://discord.com/channels/1323321076478119967/1324494427464536234/1555265424264925289), puis clique sur **J’accepte les règles** pour recevoir le rôle <@&1326367128638717952>.\nIl faut d’abord le rôle <@&1326368244587560991>. Clique de nouveau pour retirer ton acceptation."
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "🔴règles",
+   "id": "1555265424264925289",
+   "expect": "Ces règles remplacent l'ancien règlement",
+   "set": {
+    "description": "Bienvenue dans la gang! On est ici pour jouer et décrocher, pas pour se créer une deuxième job.\n\n**La famille d’abord.** La vraie vie passe avant le jeu. Un imprévu? Préviens quand tu peux, sans reproches.\n**Respect.** Pas de harcèlement, de discrimination ni de chicane en public. Un différend : en privé ou avec un responsable.\n**À ton rythme.** Aucun minimum de présence. Un core de raid peut s'entendre sur ses horaires.\n**Les bons salons.** Choisis tes jeux à l'accueil. PoE 2 dans PoE 2, WoW dans WoW. Pas de spam ni de pub.\n**Un Discord sain.** Pas de contenu sexuel explicite, de menaces ni d'infos personnelles sans accord. Les règles de Discord s'appliquent.\n\nWoW : règles dans <#1552245854155571280>. PoE 2 : annonce le partage du butin avant de commencer, et respecte-le."
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "🎮choix-de-jeu",
+   "id": "1555330877150728284",
+   "expect": "Ces boutons sont gérés par Guilded",
+   "set": {
+    "description": null,
+    "content": "🎮 **Choisis tes jeux !**\nClique sur un jeu pour voir ses salons : **World of Warcraft**, **Path of Exile 2**, **Diablo**. Tu peux en choisir plusieurs. Clique de nouveau pour le retirer."
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "chat-communauté",
+   "id": "1555381416710119517",
+   "expect": "sans code de jumelage",
+   "set": {
+    "description": "Un espace pour tout le monde : jaser, trouver des partenaires de jeu, proposer des activités.\n🎮 Activités : <#1555370172045332573> · 🏆 Points : <#1555370174620897341> · 🏅 Palmarès : <#1557744563836289054>\nUn souci avec Guilded? `/report bug`."
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "🏅・palmarès",
+   "id": "1558092580338671741",
+   "expect": "Remise à zéro WoW du 4 novembre",
+   "set": {
+    "description": "Des rôles pour souligner la participation. Aucun perso WoW lié requis. Rôles décoratifs seulement.",
+    "fields": [
+     {
+      "name": "⭐ MVP de la semaine",
+      "value": "Le plus de points gagnés dans la semaine. Les ex æquo partagent le rôle."
+     },
+     {
+      "name": "🥇🥈🥉 Podium du mois",
+      "value": "Le top 3 de la saison mensuelle."
+     },
+     {
+      "name": "🐣 Recrue du mois",
+      "value": "Arrivé sur le serveur depuis 60 jours ou moins, actif au moins 3 jours, jamais gagné. Le meilleur score l'emporte."
+     },
+     {
+      "name": "🔄 Rotation",
+      "value": "Les rôles changent chaque semaine ou chaque mois. Dépenser des points à la loterie ne baisse pas ton score. Palmarès : `/community honors`."
+     }
+    ]
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "🔴wow-règles",
+   "id": "1555265429084184607",
+   "expect": "Ce texte remplace l'ancien règlement WoW",
+   "set": {
+    "description": "Les règles de la gang (<#1324494427464536234>) s'appliquent ici aussi : **famille d'abord, respect, pas de drama**.\n\n**Inscriptions.** Boutons sous chaque raid dans <#1555000334835785799>. Une place par personne par soirée; pas deux raids en même temps.\n**Cores.** Les membres d'un core ont la priorité dans ses raids; les autres prennent les places libres. Tu peux être dans plusieurs cores.\n**Raids ouverts.** Sans core : tout le monde s'inscrit, un volontaire mène (👑 Mener).\n**Butin.** Chaque core annonce sa méthode avant le raid. Raid ouvert : jet Besoin, spé principale avant secondaire. Ailleurs, entendez-vous avant de commencer.\n**Préparation.** À l'heure, réparé, prêt. En vocal, écouter suffit. Un enfant a besoin de toi? Vas-y, préviens quand tu peux.\n**Désaccord?** Calmement, en privé ou avec un responsable, jamais en plein raid."
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "inscriptions-raid",
+   "id": "1555265410872516630",
+   "expect": "ferment le 1er décembre",
+   "set": {
+    "title": "⚔️ S'inscrire à un raid",
+    "footer": "Guilded · Inscriptions raid",
+    "description": "1. Appuie sur ton rôle sous le raid : **Tank**, **Heal** ou **DPS**. Plusieurs persos? Le bot demande lequel.\n2. Pas sûr : ❔ Peut-être. Imprévu : ✖ Absent. La famille d'abord.\n3. 🔔 **Me rappeler** : un rappel avant le raid.\nTa réponse au calendrier en jeu apparaît aussi ici.\n\n**Raid ouvert** : tout le monde s'inscrit, 👑 **Mener** pour l'organiser. Butin : jet Besoin, spé principale avant secondaire.\n**Raid de core** : le core a la priorité, les autres prennent les places libres.\nPas encore lié? Envoie le nom complet de ton perso (Prénom Nom) au bot en MP."
+   }
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "📢wow-annonces",
+   "id": "1572977827479949355",
+   "expect": "Le compteur de vocal commence aujourd'hui",
+   "set": {
+    "description": "**Initiate → Member**\n1️⃣ Lie ton perso : envoie son nom complet (Prénom Nom) au bot en MP, ou écris-le dans <#1568366271081484398>.\n2️⃣ Reste lié 7 jours.\n3️⃣ Passe 3 h en vocal par semaine (même seul, ça compte).\n\n**Ensuite** : Veteran après 30 jours au niveau 60, puis Raider en rejoignant un core.\nClique sur « Où j'en suis ? » pour voir ce qu'il te manque."
+   }
+  },
+  {
+   "guild": "K Caron Projects",
+   "channel": "guilded-info",
+   "id": "1561843925529137253",
+   "expect": "current version",
+   "set": {
+    "content": "**Guilded** (WoW Forever)\nAddon: https://www.curseforge.com/wow/addons/guilded\nWindows companion: Microsoft Store https://apps.microsoft.com/detail/9N680XX3QFL9 · direct https://guildedwow.com/companion/\nWebsite: https://guildedwow.com · Leaderboards /leaderboards/ · Your page /me/\nSupport: https://ko-fi.com/wowguilded"
+   }
+  }
+ ],
+ "topics": [
+  {
+   "guild": "Québec Gold",
+   "channel": "guilded-guide",
+   "topic": "Commence ici : installer l’addon, lier ton perso et utiliser Guilded · Site : https://guildedwow.com/ · Soutien facultatif : https://kcaron.top/support"
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "recherche-de-groupe",
+   "topic": "Groupes de donjon et de PvP : publie avec le bouton épinglé, rejoins comme tank, heal ou DPS. Le leveling a son salon."
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "🏴wow-pvp",
+   "topic": "Groupes PvP WoW : Créer, Qui cherche, Mes groupes et À venir dans le message épinglé."
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "statistiques-jcj",
+   "topic": "Classement PvP de la guilde en champ de bataille, mis à jour tout seul. Détails : bouton Statistiques."
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "resultats-jcj",
+   "topic": "Tes résultats en champ de bataille, envoyés par l'addon. Ton historique (privé) : bouton Mes résultats."
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "soiffards-candidatures",
+   "topic": "Candidatures pour Pull Before Ready (officiers seulement)"
+  },
+  {
+   "guild": "Québec Gold",
+   "channel": "streams-en-direct",
+   "topic": "Nos membres en direct sur Twitch et YouTube. Ajoute ta chaîne avec le bouton épinglé."
+  }
+ ]
+}

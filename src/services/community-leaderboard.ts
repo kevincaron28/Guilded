@@ -48,8 +48,8 @@ export function communityLeaderboardCard(input: {
   const podium = new EmbedBuilder().setColor(BRAND.color)
     .setTitle(say(lang, "🏆 THE COMMUNITY PODIUM", "🏆 LE PODIUM DE LA GANG"))
     .setDescription(say(lang,
-      "Every game night, helping hand and challenge makes this community stronger, and so does every dungeon, battleground and duel. **Your next point starts here.**\n💬 Discord · 🏰 Dungeons · ⚔️ PvP (battlegrounds, duels, open world)",
-      "Une soirée, un coup de main, un défi, mais aussi chaque donjon, champ de bataille et duel : c’est la gang qui fait vivre la communauté. **Votre prochaine place au classement commence ici !**\n💬 Discord · 🏰 Donjons · ⚔️ JcJ (champs de bataille, duels, monde ouvert)"))
+      "Points from Discord, dungeons, raids and PvP. **Your next point starts here.**",
+      "Des points pour Discord, les donjons, les raids et le PvP. **Ta prochaine place commence ici !**"))
     .setFooter({ text: `${boardMarker(lang)} · ${say(lang, "Ties share a rank · Earned points, not wallet balance", "Ex æquo = même rang · Points gagnés, pas le solde")}` });
   // With the card attached it shows the whole table (names, split, total, rank, season and member count): the text keeps only the gang's
   // total, which the card does not show. Without a picture (cards off or not drawn) the text carries the full top 10 as before.
@@ -70,12 +70,12 @@ export function communityLeaderboardCard(input: {
     .setTitle(say(lang, "✨ TAKE YOUR PLACE", "✨ À TOI DE JOUER"))
     .setDescription(say(lang, "You can join halfway through a season. Pick one activity and make your first move.", "Même si la saison est commencée, tu peux embarquer. Choisis une activité et lance-toi !"))
     .addFields({ name: say(lang, "🎲 A little luck, every day", "🎲 Ta chance du jour"),
-      value: active ? say(lang, "Click Roll the dice below. One roll per day: **+2 pts**, or **+5 pts** on 90–100. Existing rounds keep their saved rewards.", "Clique sur Lancer le dé ci-dessous. Un lancer par jour : **+2 pts**, ou **+5 pts** sur 90–100. Les rondes existantes gardent leurs gains.") : say(lang, "Daily dice return with the next active Discord season.", "Les dés quotidiens reviennent avec la prochaine saison Discord.") })
+      value: active ? say(lang, "One roll a day: **+2 pts**, **+5 pts** on 90–100.", "Un lancer par jour : **+2 pts**, **+5 pts** sur 90–100.") : say(lang, "Daily dice return with the next active Discord season.", "Les dés quotidiens reviennent avec la prochaine saison Discord.") })
     .addFields({ name: say(lang, "🎮 Play, help, celebrate", "🎮 Joue, aide, participe"), value: say(lang,
-      "Join gaming nights, answer quizzes and complete challenges. Attendance and challenge evidence are confirmed by organizers.\nChat, reactions and shared voice time earn points only when participation rewards are enabled; check `/participation status`.",
-      "Rejoins les soirées, réponds aux quiz et relève les défis. Un organisateur confirme les présences et les preuves des défis.\nLes messages, réactions et moments en vocal rapportent des points quand les récompenses de participation sont activées : `/participation status`.") })
+      "Game nights, quizzes, challenges, chat and voice time can earn points (daily caps apply).",
+      "Soirées, quiz, défis, clavardage et vocal peuvent rapporter des points (plafond par jour).") })
     .addFields({ name: say(lang, "📊 Your next step", "📊 Suis ta progression"), value: season
-      ? say(lang, "My points shows your score, available balance and participation progress privately. Spending lottery points keeps your earned score intact.", "Mes points affiche ton score, ton solde et ta participation en privé. Dépenser des points dans une loterie ne diminue pas ton score gagné.")
+      ? say(lang, "**My points** shows your score and balance, only to you.", "**Mes points** montre ton score et ton solde, à toi seul.")
       : say(lang, "An organizer starts the season with `/organize start-season`. No points or prizes are awarded until activities are configured.", "Un organisateur lance la saison avec `/organize start-season`. Les activités annoncent leurs points et leurs récompenses.") })
     .setFooter({ text: say(lang, "Good company beats spam. Every genuine contribution counts. Guilded ⚜️", "Du bon temps, pas du spam. Chaque vraie contribution compte. Guilded ⚜️") });
   const links = new ActionRowBuilder<ButtonBuilder>();

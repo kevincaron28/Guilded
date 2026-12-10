@@ -1340,7 +1340,7 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
             await guildService.updateSettings(guildId, { rulesGate: !current.rulesGate });
             note = current.rulesGate
               ? T("Rules are no longer required first. The applicant role is given on join again.")
-              : T("Rules are required first: nobody picks a game or links a character before accepting them, and the applicant role is given on acceptance.");
+              : T("Rules are required first: nobody links a character before accepting them, and the applicant role is given on acceptance. Games can be picked any time.");
           }
         } else if (action === "welcome-nudge") {
           const current = await guildService.getSettings(guildId);

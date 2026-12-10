@@ -435,7 +435,7 @@ export function coreRosterLayout(core: CoreForEmbed & { id: string }, options: {
       .addTextDisplayComponents(...texts.slice(roleBlocks.length).map((text) => new TextDisplayBuilder().setContent(text)));
   }
   container.addSeparatorComponents(divider()).addTextDisplayComponents(new TextDisplayBuilder().setContent(footer))
-    .addActionRowComponents(...(core.archivedAt ? [] : [applyToCoreButtonRow(core)]), officerEntryRow("core", core.id, fr ? "fr" : "en"));
+    .addActionRowComponents(...(core.archivedAt ? [] : [applyToCoreButtonRow(core, fr ? "fr" : "en")]), officerEntryRow("core", core.id, fr ? "fr" : "en"));
   return { components: [container], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] as never[] } };
 }
 

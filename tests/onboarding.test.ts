@@ -135,20 +135,21 @@ describe("rules gate", () => {
     expect(member.roles.add).toHaveBeenCalledWith("applicant");
   });
 
-  it("asks for the rules before the game menu or a pairing code", async () => {
+  it("asks for the rules before a pairing code, but never before the games", async () => {
     const member = fakeMember();
     const guild = fakeGuild(member);
     useSettings(baseSettings);
-    for (const action of ["games", "pair", "companion"]) {
+    for (const action of ["pair", "companion"]) {
       const interaction = click(`onboard:${action}:g1`, guild);
       await handleOnboardingInteraction(interaction as never);
       const payload = interaction.editReply.mock.calls[0]![0];
       expect(payload.content).toContain("<#rules>");
       expect(customIds(payload)).toEqual(["onboard:accept:g1"]);
     }
+    // Owner, 10 December 2026: a game picked before the rules still opens its channels.
     const pick = click("onboard:pick:g1", guild, ["wow"]);
     await handleOnboardingInteraction(pick as never);
-    expect(member.roles.add).not.toHaveBeenCalled();
+    expect(member.roles.add).toHaveBeenCalled();
   });
 
   it("records the acceptance and gives the applicant role then", async () => {

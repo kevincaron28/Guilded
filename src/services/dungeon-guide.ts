@@ -19,17 +19,17 @@ export const LFG_ROLE_NAMES: Record<GroupKind, string> = {
 
 export function dungeonSignupGuideText(lang: Lang): string {
   return (lang === "fr" ? [
-    "**Recherche de groupe : donjons et PvP (PvP)**", "• Appuie sur le bouton ci-dessous, choisis l'activité (donjon, champ de bataille, arène ou PvP en monde ouvert), puis précise l'heure et ce que tu cherches.",
-    "• Donjon : 1 tank, 1 heal et 3 DPS. PvP : tout rôle, de 2 à 40 joueurs. Les joueurs en trop vont en file d'attente.",
-    "• Un salon vocal privé est créé au départ et supprimé quand il reste vide. Un groupe ouvert expire après 24 h.",
-    "• Utilise le salon leveling pour les annonces de leveling. 🔔 Mes alertes de groupe te prévient des groupes qui te conviennent.",
-    "• `/dungeon rules` explique la cote par personnage et les points de communauté par compte, avec les bonus et limites configurés."
+    "**Recherche de groupe : donjons et PvP**",
+    "• **Créer un groupe** : choisis l'activité (donjon, champ de bataille, arène, PvP en monde ouvert) et l'heure.",
+    "• Donjon : 1 tank, 1 heal, 3 DPS. PvP : 2 à 40 joueurs. Les autres vont en file d'attente.",
+    "• Un vocal privé s'ouvre au départ. Un groupe expire après 24 h.",
+    "• 🔔 **Mes alertes de groupe** : sois averti des groupes qui te conviennent."
   ] : [
-    "**Group finder: dungeons and PvP**", "• Press the button below, pick the activity (dungeon, battleground, arena or world PvP), then say when and what you need.",
-    "• Dungeon: 1 tank, 1 healer and 3 DPS. PvP: any role, 2 to 40 players. Extra players join the queue.",
-    "• A private voice channel opens when the group starts and is removed after it stays empty. An open group expires after 24 hours.",
-    "• Use the leveling channel for leveling posts. 🔔 My group alerts pings you for groups that fit you.",
-    "• `/dungeon rules` explains character rating and account community points, including configured bonuses and limits."
+    "**Group finder: dungeons and PvP**",
+    "• **Post a group**: pick the activity (dungeon, battleground, arena, world PvP) and the time.",
+    "• Dungeon: 1 tank, 1 healer, 3 DPS. PvP: 2 to 40 players. Extra players wait in the queue.",
+    "• A private voice channel opens when it starts. A group expires after 24 hours.",
+    "• 🔔 **My group alerts**: get told about groups that fit you."
   ]).join("\n");
 
 }
@@ -60,8 +60,10 @@ function isDungeonGuide(message: Message): boolean {
 // True when the pinned message is the current version (the menu and the alerts button).
 export function isCurrentGuide(message: Message): boolean {
   const ids = componentIds(message);
-  // 9.1: the text names PvP once the guide is the merged one, so a guide pinned before it is refreshed.
-  return ids.includes(DUNGEON_GUIDE_CREATE_ID) && ids.includes(DUNGEON_GUIDE_ALERTS_ID) && !ids.includes(DUNGEON_GUIDE_KIND_ID) && /PvP|PvP/.test(message.content ?? "");
+  // The text must be today's (either language), so an older wording shows as outdated in /setup.
+  const text = message.content ?? "";
+  return ids.includes(DUNGEON_GUIDE_CREATE_ID) && ids.includes(DUNGEON_GUIDE_ALERTS_ID) && !ids.includes(DUNGEON_GUIDE_KIND_ID)
+    && (text === dungeonSignupGuideText("en") || text === dungeonSignupGuideText("fr"));
 }
 
 export async function hasDungeonSignupGuide(channel: GuildTextBasedChannel): Promise<boolean> {
@@ -85,7 +87,7 @@ export async function ensureDungeonSignupGuide(channel: GuildTextBasedChannel, l
     message = recent.find((candidate) => candidate.author.id === channel.client.user?.id && isDungeonGuide(candidate));
   }
   if (message) {
-    await message.edit({ content: dungeonSignupGuideText(lang), components: dungeonSignupGuideComponents(lang) });
+    await message.edit({ content: dungeonSignupGuideText(lang), components: dungeonSignupGuideComponents(lang), allowedMentions: { parse: [] } });
     if (!message.pinned) await message.pin();
     return;
   }

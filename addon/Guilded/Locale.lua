@@ -3956,6 +3956,7 @@ local DE = {
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "W\195\164hle es, gib die Menge an und dr\195\188cke Anfragen. Klicke auf einen Hersteller, um ihn zu fragen.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Ein Hersteller \195\188bernimmt und fertigt es. Du bekommst eine Discord-Nachricht, wenn es fertig ist.",
   ["%d recipes from %d crafters, %d online now."] = "%d Rezepte von %d Herstellern, %d jetzt online.",
+  ["click one to ask them"] = "klicke einen an, um ihn zu fragen",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -6623,6 +6624,7 @@ local ES = {
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "El\195\173gelo, indica cu\195\161ntos y pulsa Pedir. Haz clic en un artesano para ped\195\173rselo a \195\169l.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artesano lo acepta y lo fabrica. Recibes un mensaje de Discord cuando est\195\161 listo.",
   ["%d recipes from %d crafters, %d online now."] = "%d recetas de %d artesanos, %d conectados ahora.",
+  ["click one to ask them"] = "haz clic en uno para ped\195\173rselo",
 }
 -- END ES
 
@@ -8203,3 +8205,4 @@ FR["Find the item: type its name, shift-click it, or open a profession on the le
 FR["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "Choisis-le, indique combien, puis appuie sur Demander. Clique sur un artisan pour le lui demander."
 FR["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artisan le prend et le fabrique. Tu re\195\167ois un message Discord quand c'est fait."
 FR["%d recipes from %d crafters, %d online now."] = "%d recettes de %d artisans, %d en ligne maintenant."
+FR["click one to ask them"] = "clique sur un artisan pour le lui demander"

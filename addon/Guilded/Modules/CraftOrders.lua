@@ -1296,7 +1296,7 @@ function orders.buildCraftingPage(page, helpers)
       frame:SetScript("OnEnter", function(self)
         local item = row.item
         if not (GameTooltip and item and item.entry) then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")   -- left: the detail pane on the right stays readable
         GameTooltip:AddLine(tostring(orders.localName(item.entry) or "?"), 1, 0.82, 0)
         local detail = orders.detail({ key = tonumber(item.entry.key), name = item.entry.name, prof = item.entry.prof })
         local text = detail and orders.crafterText(detail)
@@ -1657,7 +1657,9 @@ local function renderDetail(view, page, x, y, off)
   y = y - 4
   -- Crafters: online state, last seen and profession.
   local crafters = detail.crafters or {}
-  view.dCraftersHeader:SetText(string.format("%s (%d)", L("Crafters"), #crafters))
+  local others = 0
+  for _, crafter in ipairs(crafters) do if not crafter.me then others = others + 1 end end
+  view.dCraftersHeader:SetText(string.format("%s (%d)", L("Crafters"), #crafters) .. (others > 0 and ("  |cff808080" .. L("click one to ask them") .. "|r") or ""))
   place(view.dCraftersHeader, page, x, y); view.dCraftersHeader:Show()
   y = y - 18
   for _, hit in ipairs(view.dCrafterHits) do hit:Hide(); hit.crafter = nil end

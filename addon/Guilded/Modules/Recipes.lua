@@ -670,23 +670,45 @@ function recipes.crafters(key)
 end
 
 -- Recipe keys whose name contains the text (matches only names the game has told us).
+-- Recipes whose name holds every word typed, best first (10 Dec 2026): the exact name, then names that start with
+-- what was typed, then a word that starts with it, then the rest; alphabetical inside each group.
+-- "bracer stam" finds "Enchant Bracer - Lesser Stamina".
 local function keysNamed(text)
   local b = book()
   local needle = string.lower(text or "")
-  local keys, seen = {}, {}
+  local keys, seen, rank, names = {}, {}, {}, {}
   if not b or needle == "" then return keys end
+  local words = {}
+  for word in string.gmatch(needle, "%S+") do words[#words + 1] = word end
+  if #words == 0 then return keys end
+  local first = words[1]
   for _, professions in pairs(b.people) do
     for _, entry in pairs(professions) do
       for _, key in ipairs(entry.keys) do
         if not seen[key] then
           seen[key] = true
-          local name = b.names[key] or nameFor(key)
-          if string.find(string.lower(name), needle, 1, true) then table.insert(keys, key) end
+          local name = string.lower(b.names[key] or nameFor(key) or "")
+          local all = true
+          for _, word in ipairs(words) do
+            if not string.find(name, word, 1, true) then all = false; break end
+          end
+          if all then
+            local r = 3
+            if name == needle then r = 0
+            elseif string.sub(name, 1, #needle) == needle then r = 1
+            elseif string.find(" " .. name, "[%s%-%(]" .. first:gsub("%p", "%%%0")) then r = 2 end
+            rank[key], names[key] = r, name
+            table.insert(keys, key)
+          end
         end
       end
     end
   end
-  table.sort(keys)
+  table.sort(keys, function(x, y)
+    if rank[x] ~= rank[y] then return rank[x] < rank[y] end
+    if names[x] ~= names[y] then return names[x] < names[y] end
+    return x < y
+  end)
   return keys
 end
 

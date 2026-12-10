@@ -434,9 +434,14 @@ describe("the Crafting page: search and Request", () => {
     // Nothing picked: a how-to and what the guild knows.
     expect(s!.run("return VIEW.note.text")).toContain("How it works");
     expect(s!.run("return VIEW.note.text")).toContain("3 recipes from 1 crafters");
+    // Names that start with what was typed come first; Enter picks the top one.
     search("linen");
-    expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
+    expect(found().split("\n")[0]).toContain("Linen Belt");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Linen Belt");
     expect(s!.run("return tostring(VIEW.clearButton.shown)")).toBe("true");
+    // Every word typed must match: "shirt brown" finds Brown Linen Shirt only.
+    search("shirt brown");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
     // The crafter rows are clickable: Ann asked, a second click asks anyone again.
     s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
     expect(s!.run("return VIEW.askButton.text")).toBe("Ask: Ann Walker");
@@ -508,7 +513,7 @@ describe("the Crafting page: search and Request", () => {
     // Typed (not Enter): Brown Linen Shirt (Ann can make it) and Linen Belt (only you), nothing picked yet.
     s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
     expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("falsefalse");
-    pick(1);
+    pick(2);   // Linen Belt first (its name starts with "linen"), then Brown Linen Shirt
     expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("truetrue");
     s!.run(`VIEW.qtyBox:SetText("3"); VIEW.noteBox:SetText("Tip | 5g")
       VIEW.askButton.scripts.OnClick(VIEW.askButton)`);
@@ -518,7 +523,7 @@ describe("the Crafting page: search and Request", () => {
     expect(sent("NEW")).toMatch(/\|7026\|3\|0\|1800000000\|Tailoring\|\|Linen Belt\|Tip {3}5g$/);
     // The options are for that one request: quantity, note and the asked crafter start over.
     expect(s!.run("return VIEW.qtyBox.text .. '|' .. VIEW.noteBox.text .. '|' .. VIEW.askButton.text")).toBe("1||Ask: anyone");
-    pick(1);
+    pick(2);
     s!.run(`VIEW.askButton.scripts.OnClick(VIEW.askButton)
       ${REQ}`);
     expect(sent("NEW").split("\n")[1]).toMatch(/\|2580\|1\|0\|1800000000\|Tailoring\|Ann Walker\|Brown Linen Shirt\|$/);

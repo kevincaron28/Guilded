@@ -589,7 +589,8 @@ describe("the Crafting page: search and Request", () => {
   it("sizes the page for its blocks and keeps Advanced and the share button working", () => {
     withCrafters();
     const base = Number(s!.run("return VIEW.height()"));
-    expect(base).toBeGreaterThan(150);
+    expect(base).toBeGreaterThan(120); // Share my recipes and Advanced share one footer line
+
     search("linen");
     pick(1);
     expect(Number(s!.run("return VIEW.height()"))).toBeGreaterThan(150);
@@ -884,6 +885,26 @@ describe("the Crafting page: scrolling list (20 Nov 2026 polish)", () => {
     expect(s!.run("return VIEW.more.text")).toBe("Showing 29-42 of 42. Scroll with the mouse wheel.");
     s!.run("VIEW.scrollUp.scripts.OnClick(VIEW.scrollUp)");
     expect(rows()[0]).toContain("Gizmo 1");
+  });
+
+  it("fills the window's height so neither the list nor the window scrolls when everything fits", () => {
+    withMany();
+    // A tall window: the list grows past 14 rows and the page stays inside the window (no outer scrollbar).
+    s!.run(`UI.guildScroll = { GetHeight = function() return 620 end }; NS.craftOrders.refresh()`);
+    const visible = Number(s!.run("return VIEW.visibleRows"));
+    expect(visible).toBeGreaterThan(14);
+    expect(rows()).toHaveLength(visible);
+    expect(Number(s!.run("return VIEW.height()")) + 24).toBeLessThanOrEqual(620);
+    // The wheel and the page buttons move by what is visible now.
+    s!.run("VIEW.scrollDown.scripts.OnClick(VIEW.scrollDown)");
+    expect(s!.run("return VIEW.more.text")).toContain(`Showing ${visible} - `.replace(" - ", "-"));
+    // Collapsed, the whole list fits: no arrows, no "Showing" line.
+    s!.run(`VIEW.expanded.Engineering = nil; VIEW.offset = 0; NS.craftOrders.refresh()`);
+    expect(s!.run("return tostring(VIEW.scrollDown.shown) .. tostring(VIEW.more.shown)")).toBe("falsefalse");
+    expect(Number(s!.run("return VIEW.height()")) + 24).toBeLessThanOrEqual(620);
+    // A short window keeps at least 8 rows.
+    s!.run(`UI.guildScroll = { GetHeight = function() return 220 end }; VIEW.expanded.Engineering = true; NS.craftOrders.refresh()`);
+    expect(rows()).toHaveLength(8);
   });
 
   it("a row far down the list is reachable and picks its recipe", () => {

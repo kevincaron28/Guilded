@@ -76,6 +76,68 @@ local function newButton(parent, text, width, onClick, height)
   return b
 end
 
+-- (10 Dec 2026, owner: "the UI seems very basic, I love the WoW Forever native look") Navigation in the game's own style:
+-- flat rows with a gold wash and a gold marker for the open page, instead of a stack of red panel buttons. "side" is a
+-- sidebar row (marker on the left, optional icon), "tab" a section tab at the top of a page (marker underneath).
+local NAV_ICONS = {
+  Home = "Interface\\Icons\\INV_Misc_Book_09", Guild = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
+  Layer = "Interface\\Icons\\Spell_Arcane_Blink", Dungeons = "Interface\\Icons\\INV_Misc_Key_03",
+  Crafting = "Interface\\Icons\\Trade_BlackSmithing", Raids = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+  Officer = "Interface\\Icons\\Ability_Warrior_BattleShout", Settings = "Interface\\Icons\\INV_Misc_Gear_01",
+}
+local function skinNav(b, kind, icon)
+  if not b or b.guildedSkin or not b.CreateTexture then return b end
+  b.guildedSkin = kind
+  for _, key in ipairs({ "Left", "Middle", "Right" }) do
+    local t = b[key]; if t and t.Hide then t:Hide(); if t.SetAlpha then t:SetAlpha(0) end end
+  end
+  for _, name in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetDisabledTexture" }) do
+    local ok, t = pcall(function() return b[name] and b[name](b) end)
+    if ok and t and t.SetAlpha then t:SetAlpha(0) end
+  end
+  local back = b:CreateTexture(nil, "BACKGROUND")
+  back:SetAllPoints()
+  if back.SetColorTexture then back:SetColorTexture(1, 1, 1, kind == "side" and 0.03 or 0.05) end
+  local wash = b:CreateTexture(nil, "BORDER")
+  wash:SetAllPoints()
+  if wash.SetColorTexture then wash:SetColorTexture(0.85, 0.62, 0.12, 0.22) end
+  wash:Hide()
+  local marker = b:CreateTexture(nil, "ARTWORK")
+  if kind == "side" then
+    marker:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0); marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0); marker:SetWidth(3)
+  else
+    marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 0); marker:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 0); marker:SetHeight(2)
+  end
+  if marker.SetColorTexture then marker:SetColorTexture(1, 0.82, 0, 1) end
+  marker:Hide()
+  pcall(b.SetHighlightTexture, b, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  if b.SetNormalFontObject and GameFontNormal then
+    b:SetNormalFontObject(GameFontNormal)
+    if GameFontHighlight then b:SetHighlightFontObject(GameFontHighlight) end
+    if GameFontDisable and b.SetDisabledFontObject then b:SetDisabledFontObject(GameFontDisable) end
+  end
+  local label = b.GetFontString and b:GetFontString()
+  if kind == "side" and label and label.ClearAllPoints then
+    label:ClearAllPoints(); label:SetPoint("LEFT", b, "LEFT", icon and 32 or 12, 0)
+    if label.SetJustifyH then label:SetJustifyH("LEFT") end
+  end
+  if icon then
+    local art = b:CreateTexture(nil, "ARTWORK")
+    art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 8, 0); art:SetTexture(icon)
+    if art.SetTexCoord then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  end
+  -- The open page: LockHighlight / UnlockHighlight keep their meaning for the callers.
+  b.LockHighlight = function(self)
+    wash:Show(); marker:Show()
+    if self.SetNormalFontObject and GameFontHighlight then self:SetNormalFontObject(GameFontHighlight) end
+  end
+  b.UnlockHighlight = function(self)
+    wash:Hide(); marker:Hide()
+    if self.SetNormalFontObject and GameFontNormal then self:SetNormalFontObject(GameFontNormal) end
+  end
+  return b
+end
+
 -- string.upper leaves accented letters lowercase, so a French heading such as Systeme would keep a small accented e; French headings need their capitals.
 -- German (a o u umlauts) and Spanish (a e i o u acute, n tilde) headings too (7.4).
 local ACCENT_CAPITALS = { ["\195\160"] = "\195\128", ["\195\162"] = "\195\130", ["\195\167"] = "\195\135", ["\195\168"] = "\195\136",
@@ -1874,7 +1936,7 @@ local function layoutTabs(officer)
       if #list > 0 then
         local button = ui.groupButtons[group]
         if not button then
-          button = newButton(panel, L(group), 132, nil, 22)
+          button = skinNav(newButton(panel, L(group), 140, nil, 24), "side", NAV_ICONS[group])
           ui.groupButtons[group] = button
         end
         -- The click picks from the list as it is now, not as it was when the button was made.
@@ -1885,10 +1947,10 @@ local function layoutTabs(officer)
           for _, i in ipairs(fresh) do if i == remembered then pick = i end end
           if pick then activateTab(pick) end
         end)
-        at(button, panel, 20, y)
+        at(button, panel, 16, y)
         button:Show()
         if group == currentGroup then button:LockHighlight() else button:UnlockHighlight() end
-        y = y - 26
+        y = y - 27
         for _, i in ipairs(list) do
           local tab = ui.tabs[i]
           if not tab.link then
@@ -2493,9 +2555,22 @@ local function buildPanel()
   sidebar:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
   sidebar:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 14, 14)
   sidebar:SetWidth(SIDEBAR_WIDTH)
-  if sidebar.SetColorTexture then sidebar:SetColorTexture(0, 0, 0, 0.35) end
+  if sidebar.SetColorTexture then sidebar:SetColorTexture(0, 0, 0, 0.45) end
+  -- A thin gold edge between the sidebar and the page, and a gold rule under the page title (10 Dec 2026 polish).
+  local edge = panel:CreateTexture(nil, "ARTWORK")
+  edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
+  if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
+  local rule = panel:CreateTexture(nil, "ARTWORK")
+  rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -60); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -60); rule:SetHeight(1)
+  if rule.SetGradient and CreateColor then
+    if rule.SetColorTexture then rule:SetColorTexture(1, 1, 1, 1) end
+    pcall(rule.SetGradient, rule, "HORIZONTAL", CreateColor(0.85, 0.65, 0.2, 0.6), CreateColor(0.85, 0.65, 0.2, 0))
+  elseif rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
+  ui.headerRule = rule
+  local logo = panel:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(26, 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -16); logo:SetTexture(ICON)
   local title = newLabel(panel, "Guilded", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 24, -20)
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 52, -22)
   local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
   ui.closeButton = close
@@ -2543,7 +2618,7 @@ local function buildPanel()
     page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22, 44)
     def.build(page)
     page:Hide()
-    local tabButton = newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22)
+    local tabButton = skinNav(newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22), "tab")
     ui.tabs[i] = { name = def.name, label = def.label, hint = def.hint, group = def.group, officer = def.officer, leader = def.leader, module = def.module, lootModes = def.lootModes, usesPlayer = def.usesPlayer, link = def.link, available = def.available, page = page, button = tabButton }
     tabButton:SetScript("OnEnter", function(self)
       if not GameTooltip then return end

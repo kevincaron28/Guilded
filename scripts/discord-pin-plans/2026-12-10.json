@@ -10,7 +10,8 @@
    "id": "1555351971546923042",
    "expect": "maintenant gérés par Guilded",
    "set": {
-    "description": "📜 **Acceptation des règles**\nLis [les règles de la gang](https://discord.com/channels/1323321076478119967/1324494427464536234/1555265424264925289), puis clique sur **J’accepte les règles** pour recevoir le rôle <@&1326367128638717952>.\nIl faut d’abord le rôle <@&1326368244587560991>. Clique de nouveau pour retirer ton acceptation."
+    "description": null,
+    "content": "📜 **Acceptation des règles**\nLis [les règles de la gang](https://discord.com/channels/1323321076478119967/1324494427464536234/1555265424264925289), puis clique sur **J’accepte les règles** pour recevoir le rôle <@&1326367128638717952>.\nIl faut d’abord le rôle <@&1326368244587560991>. Clique de nouveau pour retirer ton acceptation."
    }
   },
   {
@@ -28,7 +29,8 @@
    "id": "1555330877150728284",
    "expect": "Ces boutons sont gérés par Guilded",
    "set": {
-    "description": "Clique sur un jeu pour voir ses salons : **World of Warcraft**, **Path of Exile 2**, **Diablo**. Tu peux en choisir plusieurs. Clique de nouveau pour le retirer."
+    "description": null,
+    "content": "🎮 **Choisis tes jeux !**\nClique sur un jeu pour voir ses salons : **World of Warcraft**, **Path of Exile 2**, **Diablo**. Tu peux en choisir plusieurs. Clique de nouveau pour le retirer."
    }
   },
   {
@@ -46,7 +48,25 @@
    "id": "1558092580338671741",
    "expect": "Remise à zéro WoW du 4 novembre",
    "set": {
-    "description": "Des rôles pour souligner la participation. Aucun perso WoW lié requis. Rôles décoratifs seulement.\n\n**⭐ MVP de la semaine** : le plus de points gagnés dans la semaine. Les ex æquo partagent le rôle.\n**🥇🥈🥉 Podium du mois** : le top 3 de la saison mensuelle.\n**🐣 Recrue du mois** : arrivé sur le serveur depuis 60 jours ou moins, actif au moins 3 jours, jamais gagné. Le meilleur score l'emporte.\n\nLes rôles changent chaque semaine ou chaque mois. Dépenser des points à la loterie ne baisse pas ton score. Palmarès : `/community honors`."
+    "description": "Des rôles pour souligner la participation. Aucun perso WoW lié requis. Rôles décoratifs seulement.",
+    "fields": [
+     {
+      "name": "⭐ MVP de la semaine",
+      "value": "Le plus de points gagnés dans la semaine. Les ex æquo partagent le rôle."
+     },
+     {
+      "name": "🥇🥈🥉 Podium du mois",
+      "value": "Le top 3 de la saison mensuelle."
+     },
+     {
+      "name": "🐣 Recrue du mois",
+      "value": "Arrivé sur le serveur depuis 60 jours ou moins, actif au moins 3 jours, jamais gagné. Le meilleur score l'emporte."
+     },
+     {
+      "name": "🔄 Rotation",
+      "value": "Les rôles changent chaque semaine ou chaque mois. Dépenser des points à la loterie ne baisse pas ton score. Palmarès : `/community honors`."
+     }
+    ]
    }
   },
   {

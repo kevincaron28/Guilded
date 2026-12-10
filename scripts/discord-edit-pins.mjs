@@ -1,7 +1,7 @@
 // Edits the bot's own old pinned posts and channel topics in place, from a plan file.
 // Dry run by default (prints before/after); --apply sends the edits. REST only (no gateway login,
 // so it never starts a second bot). Edits never ping: allowed_mentions is empty.
-// Plan: { guilds: { "<name>": "<guildId>" }, messages: [{ guild, channel, id, expect, set: { content?, description?, title?, footer? } }],
+// Plan: { guilds: { "<name>": "<guildId>" }, messages: [{ guild, channel, id, expect, set: { content?, description? (null removes), title?, footer?, fields? } }],
 //         topics: [{ guild, channel, topic }] }  channel = channel name. `expect` must appear in the current text, or the edit is skipped.
 // Run on the bot server: sudo -u guilded node discord-edit-pins.mjs plan.json [--apply]
 import { readFileSync } from "node:fs";
@@ -40,15 +40,18 @@ for (const edit of plan.messages ?? []) {
     if (message.error) { console.log(`SKIP ${label}: fetch ${message.error}`); skipped++; continue; }
     if (message.author?.id !== me.id) { console.log(`SKIP ${label}: not the bot's message`); skipped++; continue; }
     const embed = message.embeds?.[0];
-    const now = [message.content, embed?.title, embed?.description, embed?.footer?.text].filter(Boolean).join("\n");
+    const fieldText = (e) => (e?.fields ?? []).map((f) => `${f.name}: ${f.value}`).join("\n");
+    const now = [message.content, embed?.title, embed?.description, fieldText(embed), embed?.footer?.text].filter(Boolean).join("\n");
     if (edit.expect && !now.includes(edit.expect)) { console.log(`SKIP ${label}: expected text not found (already edited?)`); skipped++; continue; }
     const body = { allowed_mentions: { parse: [] } };
     if (edit.set.content !== undefined) body.content = edit.set.content;
-    if (["description", "title", "footer"].some((k) => edit.set[k] !== undefined)) {
+    if (["description", "title", "footer", "fields"].some((k) => edit.set[k] !== undefined)) {
       if (!embed) { console.log(`SKIP ${label}: no embed`); skipped++; continue; }
       const next = { ...embed };
       for (const k of ["type", "video", "provider"]) delete next[k];
-      if (edit.set.description !== undefined) next.description = edit.set.description;
+      if (edit.set.description === null) delete next.description;
+      else if (edit.set.description !== undefined) next.description = edit.set.description;
+      if (edit.set.fields !== undefined) next.fields = edit.set.fields;
       if (edit.set.title !== undefined) next.title = edit.set.title;
       if (edit.set.footer !== undefined) next.footer = { ...(embed.footer ?? {}), text: edit.set.footer };
       if (next.footer) { delete next.footer.proxy_icon_url; }
@@ -56,7 +59,7 @@ for (const edit of plan.messages ?? []) {
       if (next.thumbnail) next.thumbnail = { url: next.thumbnail.url };
       body.embeds = [next, ...message.embeds.slice(1).map((e) => { const c = { ...e }; delete c.type; return c; })];
     }
-    console.log(`\n=== ${label}\n--- before\n${now}\n--- after\n${[body.content ?? message.content, body.embeds?.[0]?.title, body.embeds?.[0]?.description, body.embeds?.[0]?.footer?.text].filter(Boolean).join("\n")}`);
+    console.log(`\n=== ${label}\n--- before\n${now}\n--- after\n${[body.content ?? message.content, body.embeds?.[0]?.title, body.embeds?.[0]?.description, fieldText(body.embeds?.[0]), body.embeds?.[0]?.footer?.text].filter(Boolean).join("\n")}`);
     if (apply) { const r = await call("PATCH", `/channels/${channel.id}/messages/${edit.id}`, body); console.log(r.error ? `FAILED ${r.error} ${JSON.stringify(r.detail)}` : "EDITED"); if (!r.error) done++; }
   } catch (e) { console.log(`SKIP ${label}: ${e.message}`); skipped++; }
 }

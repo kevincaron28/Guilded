@@ -3,7 +3,7 @@
 // no Blizzard names, art or logos. Fonts: Pirata One and Carlito (both SIL Open Font License, in site/fonts); install them
 // for fontconfig before running (copy to ~/.fonts and run fc-cache), or the text falls back to a system serif.
 //   node scripts/gen-game-brand.mjs
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,10 +67,29 @@ async function png(svg, file, w, h) {
 const portrait = (name) => `data:image/png;base64,${readFileSync(join(here, "..", "assets", "play", "portraits", `${name}.png`)).toString("base64")}`;
 
 // App icon (Expo icon and Play's 512 icon), adaptive layers, monochrome, splash image.
-await png(iconSvg(1024), join(out, "icon.png"), 1024, 1024);
-await png(iconSvg(512), join(store, "icon-512.png"), 512, 512);
-await png(iconSvg(1024, { background: false, scale: .62 }), join(out, "adaptive-icon.png"), 1024, 1024);
-await png(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${defs}<rect width="1024" height="1024" fill="url(#bg)"/></svg>`, join(out, "adaptive-background.png"), 1024, 1024);
+// Since 10 Dec 2026 the app icon is the painted goblin brute (assets/game/source/icon-painted.png, made with ChatGPT,
+// all original, Kevin's pick): the Expo icon, Play's 512 icon and the adaptive background come from it. The painting fills
+// the adaptive background's visible window (72 of 108 dp) and a blurred copy fills the parallax margin, so the foreground
+// layer is empty. Without the painting, the drawn lantern icon below is used.
+const painted = join(here, "..", "assets", "game", "source", "icon-painted.png");
+if (existsSync(painted)) {
+  await sharp(painted).resize(1024, 1024).png({ compressionLevel: 9 }).toFile(join(out, "icon.png"));
+  await sharp(painted).resize(512, 512).png({ compressionLevel: 9 }).toFile(join(store, "icon-512.png"));
+  const inner = 744; // a little more than the 683 px visible window, so no edge of the painting shows
+  const art = await sharp(painted).resize(inner, inner).png().toBuffer();
+  await sharp(painted).resize(1024, 1024).blur(40).modulate({ brightness: 0.7 })
+    .composite([{ input: art, left: (1024 - inner) / 2, top: (1024 - inner) / 2 }]).png({ compressionLevel: 9 })
+    .toFile(join(out, "adaptive-background.png"));
+  await sharp({ create: { width: 1024, height: 1024, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .png().toFile(join(out, "adaptive-icon.png"));
+  console.log("wrote the painted app icon");
+} else {
+  await png(iconSvg(1024), join(out, "icon.png"), 1024, 1024);
+  await png(iconSvg(512), join(store, "icon-512.png"), 512, 512);
+  await png(iconSvg(1024, { background: false, scale: .62 }), join(out, "adaptive-icon.png"), 1024, 1024);
+  await png(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${defs}<rect width="1024" height="1024" fill="url(#bg)"/></svg>`, join(out, "adaptive-background.png"), 1024, 1024);
+}
+// Themed (monochrome) icons keep the lantern silhouette: a painting does not reduce to one flat shape.
 await sharp(Buffer.from(iconSvg(1024, { background: false, scale: .62 }))).resize(1024, 1024).greyscale().threshold(40).png().toFile(join(out, "adaptive-monochrome.png"));
 await png(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 1024 1024">${defs}<g transform="translate(512 470) scale(.7)">${lantern()}</g>${title(512, 920, 150)}</svg>`, join(out, "splash.png"), 800, 800);
 

@@ -126,9 +126,12 @@ describe("Calendar.lua reading the guild calendar", () => {
       C_Calendar.ContextMenuSelectEvent = function(m, d, i) SELECTED = { m, d, i } end
       C_Calendar.ContextMenuEventRemove = function() REMOVED = SELECTED; table.remove(EVENTS[SELECTED[2]], SELECTED[3]) end`);
     cmd(s, "sync");
+    // The game removes an event only during a click: the scan waits for the officer's next one.
+    expect(s.run("return tostring(REMOVED)")).toBe("nil");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("removed");
     expect(s.run("return REMOVED[2] .. ':' .. REMOVED[3]")).toBe("2:1");
-    expect(s.run("return #DB.calendarEvents.events")).toBe("0");
     expect(s.run("return table.concat(CHAT_LOG, '\\n')")).toContain("Removed the in-game event Molten Core");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil"); // nothing left to do
   });
 
   it("asks once to delete it by hand when the game refuses, and remembers the refusal for this build", () => {
@@ -140,10 +143,12 @@ describe("Calendar.lua reading the guild calendar", () => {
       C_Calendar.ContextMenuSelectEvent = function() end
       C_Calendar.ContextMenuEventRemove = function() TRIES = TRIES + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);
     cmd(s, "sync");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("remove-refused");
     expect(s.run("return DB.calendarRemoveRefused")).toBe("123");
     expect(s.run("return table.concat(CHAT_LOG, '|')")).toContain("Molten Core was cancelled on Discord: delete its in-game event");
     s.run("CHAT_LOG = {}");
     cmd(s, "sync");
+    s.run(`NS.calendar.onWorldClick(NOW_UTC + 120)`);
     expect(s.run("return TRIES")).toBe("1"); // not tried again on this build
     expect(s.run("return table.concat(CHAT_LOG, '|')")).not.toContain("delete its in-game event"); // told once
   });
@@ -337,5 +342,64 @@ describe("Calendar.lua answering an event (the Signups page)", () => {
     expect(s.run(`return NS.calendar.discordRaids()[1].signups[1][1]`)).toBe("Ann");
     s.run(`GuildedRaids[1].out = { "Kev" }`);
     expect(s.run(`return NS.calendar.discordRaids()[1].out[1]`)).toBe("Kev");
+  });
+});
+
+describe("Calendar.lua automatic (owner, 10 Dec 2026: make calendar sync automatic)", () => {
+  const RAIDS = `GuildedRaids = { { id = "r1", title = "Blackwing Lair", at = "2026-10-03T18:00:00.000Z", core = "", note = "" },
+    { id = "r2", title = "Far raid", at = "2026-10-25T18:00:00.000Z", core = "", note = "" } }
+    C_Calendar.AddEvent = function()
+      CREATED.added = true; ADDED = (ADDED or 0) + 1
+      EVENTS[3] = EVENTS[3] or {}
+      table.insert(EVENTS[3], { title = CREATED.title, calendarType = "GUILD_EVENT", eventID = 900 + ADDED, startTime = { year = 2026, month = 10, monthDay = 3, hour = 21, minute = 0 } })
+    end`;
+
+  it("adds a Discord raid of the next two weeks on the officer's next click, once", () => {
+    const s = withCalendar();
+    s.run(RAIDS);
+    cmd(s, "sync");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("created");
+    expect(s.run("return CREATED.title")).toBe("Blackwing Lair");
+    expect(s.run("return CREATED.description")).toContain("[Guilded raid:r1]");
+    expect(last(s)).toContain("Added Blackwing Lair to the guild calendar");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 65))`)).toBe("nil"); // one action per 10 s at most
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil"); // already there; the far raid waits
+    expect(s.run("return ADDED")).toBe("1");
+  });
+
+  it("waits for a calendar read in this session, and never for members, in combat, with the calendar open or when off", () => {
+    const s = withCalendar();
+    s.run(RAIDS);
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 60))`)).toBe("nil"); // not read yet: could add it twice
+    cmd(s, "sync");
+    s.run("InCombatLockdown = function() return true end");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil");
+    s.run("InCombatLockdown = nil; CalendarFrame = { IsShown = function() return true end }");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 180))`)).toBe("nil");
+    s.run("CalendarFrame = nil");
+    cmd(s, "auto off");
+    expect(last(s)).toContain("Automatic calendar: off");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 240))`)).toBe("nil");
+    cmd(s, "auto on");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 300)`)).toBe("created");
+    const m = withCalendar({ officer: false });
+    m.run(`NS.sendsToDiscord = function() return true end; ${RAIDS}; fire_event("PLAYER_LOGIN")`);
+    expect(m.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 60))`)).toBe("nil");
+  });
+
+  it("does not add a raid cancelled on Discord, and stops on a build where the game refuses", () => {
+    const s = withCalendar();
+    s.run(`${RAIDS}; GuildedCancelledRaids = { "r1" }`);
+    cmd(s, "sync");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 60))`)).toBe("nil");
+    const t = withCalendar();
+    t.run(`${RAIDS}; NS.util.clientBuild = function() return "77" end
+      C_Calendar.AddEvent = function() TRIES = (TRIES or 0) + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);
+    cmd(t, "sync");
+    expect(t.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("create-refused");
+    expect(t.run("return DB.calendarCreateRefused")).toBe("77");
+    expect(last(t)).toContain("Use /guilded calendar create");
+    expect(t.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil");
+    expect(t.run("return TRIES")).toBe("1");
   });
 });

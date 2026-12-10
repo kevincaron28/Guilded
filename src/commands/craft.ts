@@ -19,6 +19,7 @@ import { markGuildChanged } from "../services/standings-feed.js";
 import { resolveItemKey } from "../services/craft-orders.js";
 import { PING_PROFESSIONS, notifyListText } from "./craft-board.js";
 import { craftNotifyList, setCraftNotify } from "../services/craft-channels.js";
+import { describeRequest, listView, mineView, whoRequestRows } from "./craft-views.js";
 import { craftHistoryLines, loadCrafterStandings, updateCraftLadder } from "../services/craft-ladder.js";
 
 const craftService = createCraftService(prisma);
@@ -30,7 +31,7 @@ export const craftCommand = new SlashCommandBuilder()
   .setName("craft")
   .setDescription("Ask guild crafters to make something, or pick up requests.")
   .addSubcommand((sub) => sub.setName("request").setDescription("Ask a guild crafter to make an item.")
-    .addStringOption((o) => o.setName("item").setDescription("Item to craft").setMaxLength(100).setRequired(true))
+    .addStringOption((o) => o.setName("item").setDescription("Item to craft (pick from the list, or type your own)").setAutocomplete(true).setMaxLength(100).setRequired(true))
     .addStringOption((o) => o.setName("profession").setDescription("Profession (shows who can make it)")
       .addChoices(...PROFESSIONS.map((name) => ({ name, value: name }))))
     .addIntegerOption((o) => o.setName("quantity").setDescription("How many (default 1)").setMinValue(1).setMaxValue(200))
@@ -74,10 +75,7 @@ export const craftCommand = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName("history").setDescription("Crafts someone finished.")
     .addUserOption((o) => o.setName("member").setDescription("Default: you")));
 
-function describe(request: { item: string; quantity: number; profession: string | null; materialsProvided: boolean; note: string | null }): string {
-  return `${request.quantity} × **${request.item}**${request.profession ? ` (${request.profession})` : ""}`
-    + `${request.materialsProvided ? ", mats provided" : ""}${request.note ? ` — ${request.note}` : ""}`;
-}
+const describe = describeRequest;
 
 export async function executeCraft(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);
@@ -88,7 +86,9 @@ export async function executeCraft(interaction: ChatInputCommandInteraction): Pr
 
   if (subcommand === "who") {
     const query = interaction.options.getString("item", true);
-    await interaction.reply({ content: describeCrafters(query, await findCrafters(prisma, context.guildId, query), await boardLang(context.guildId)), flags: MessageFlags.Ephemeral });
+    const matches = await findCrafters(prisma, context.guildId, query);
+    const hint = matches.length ? "" : "\nStill need it? /craft request posts it for every crafter to see.";
+    await interaction.reply({ content: describeCrafters(query, matches, await boardLang(context.guildId)) + hint, components: whoRequestRows(matches), flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -208,13 +208,20 @@ export async function executeCraft(interaction: ChatInputCommandInteraction): Pr
       materialsProvided: interaction.options.getBoolean("materials") ?? false,
       itemKey: await resolveItemKey(prisma, context.guildId, interaction.options.getString("item", true)).catch(() => null)
     });
-    const crafters = profession ? (await findProfessionHolders(prisma, context.guildId, profession)).slice(0, 5) : [];
+    const known = await findCrafters(prisma, context.guildId, request.item).catch(() => []);
+    // Prefer crafters who know this exact recipe; else the profession's holders.
+    const exact = known.find((m) => m.itemName.toLowerCase() === request.item.toLowerCase()) ?? (known.length === 1 ? known[0] : undefined);
+    const crafters = exact
+      ? exact.crafters.slice(0, 5).map((c) => ({ character: c.character, skillLevel: null as number | null }))
+      : profession ? (await findProfessionHolders(prisma, context.guildId, profession)).slice(0, 5).map((c) => ({ character: c.character, skillLevel: c.skillLevel as number | null })) : [];
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const board = await postCraftRequest(interaction.guild, request.id);
     await interaction.editReply({
       content: (board.posted ? `Request posted on the craft board: <#${board.threadId}>.` : `Request posted: ${describe(request)}. ID \`${request.id}\`.`)
         + " You'll get a DM when someone claims it."
-        + (crafters.length ? `\nGuild ${profession} crafters: ${crafters.map((c) => `${cleanCharacterName(c.character)} (${c.skillLevel})`).join(", ")}` : "")
+        + (crafters.length ? `\n${exact ? `Guildmates who can make ${exact.itemName}` : `Guild ${profession} crafters`}: ${crafters.map((c) => c.skillLevel === null ? cleanCharacterName(c.character) : `${cleanCharacterName(c.character)} (${c.skillLevel})`).join(", ")}`
+          : known.length === 0 ? "\nNo recorded crafter knows it yet, so everyone with the profession can see your post." : "")
+        + "\nTrack it with /craft mine."
     });
     if (interaction.guild && !board.posted) {
       await postToLogChannel(interaction.guild, `🔨 Craft request from ${interaction.user.username}: ${describe(request)} — see /craft list`, "craft");
@@ -222,17 +229,14 @@ export async function executeCraft(interaction: ChatInputCommandInteraction): Pr
     return;
   }
   if (subcommand === "list") {
-    const requests = await craftService.list(context.guildId, interaction.options.getString("profession") ?? undefined);
-    const text = requests.map((r) => `• ${describe(r)} for ${r.requester.displayName} <t:${Math.floor(r.createdAt.getTime() / 1000)}:R> \`${r.id}\``).join("\n");
-    await interaction.reply({ content: text.slice(0, 1900) || "No open craft requests.", flags: MessageFlags.Ephemeral });
+    const profession = interaction.options.getString("profession");
+    const requests = await craftService.list(context.guildId, profession ?? undefined);
+    await interaction.reply({ ...listView(requests, profession), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return;
   }
   if (subcommand === "mine") {
     const requests = await craftService.mine(context.guildId, context.memberId);
-    const text = requests.map((r) => r.requesterId === context.memberId
-      ? `📝 ${describe(r)} — ${r.status === "CLAIMED" ? `being crafted by ${r.crafter?.displayName}` : "waiting for a crafter"} \`${r.id}\``
-      : `🔨 ${describe(r)} for ${r.requester.displayName} (you claimed it) \`${r.id}\``).join("\n");
-    await interaction.reply({ content: text.slice(0, 1900) || "Nothing open.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ ...mineView(requests, context.memberId), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return;
   }
 

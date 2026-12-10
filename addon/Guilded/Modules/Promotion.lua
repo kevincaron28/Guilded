@@ -263,12 +263,9 @@ function module.newMembers()
     local row = type(e) == "table" and type(e.name) == "string" and snapshot.rows[bare(e.name) or e.name]
     if row and row.key ~= snapshot.actor.key and tools.isAltRank(row.rankName) and row.rank > snapshot.actor.rank and row.rank > officer
       and not officerNamed(row.rankName) and alts[row.key] == nil and not noteSaysAlt(row.public) and not noteSaysAlt(row.officer) then
-      -- (10 Dec 2026, owner: "make sure the promotions and in game ranks are perfect") When the starting rank sits BELOW the Alt
-      -- rank (Québec Gold since 8 Dec: ... Member, Alt, Mute, Initiate), invites land in Initiate, not Alt: whoever is in Alt was
-      -- put there. One /gpromote would land them in Member, past the starting rule, under a heading that says Initiate. Not offered.
       local dest = target
-      if dest == nil then dest = tools.promoteTarget(snapshot, row) end
-      if dest < row.rank and dest > snapshot.actor.rank and dest > officer and not tools.isAltRank(snapshot.rankNames and snapshot.rankNames[dest + 1]) then
+      if dest == nil or dest >= row.rank then dest = tools.promoteTarget(snapshot, row) end
+      if dest > snapshot.actor.rank and dest > officer and not tools.isAltRank(snapshot.rankNames and snapshot.rankNames[dest + 1]) then
         local m = marks()[row.key]
         local copied = m ~= nil and m.from == row.rank and m.to == dest and at - (m.at or 0) <= COPY_DAYS * DAY
         if not (copied and m.done) then

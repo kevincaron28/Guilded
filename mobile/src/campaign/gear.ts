@@ -200,3 +200,12 @@ export function money(copper: number): { g: number; s: number; c: number } {
   const n = Math.max(0, Math.floor(copper));
   return { g: Math.floor(n / 10000), s: Math.floor((n % 10000) / 100), c: n % 100 };
 }
+
+/** Which painted look the worn armour earns: 3 four epic armour pieces, 2 a full set or four rare, 1 four uncommon, else 0. */
+export function gearTier(gear: Partial<Record<Slot, Item>>): number {
+  const armour = (["head", "shoulders", "chest", "hands", "legs", "feet"] as Slot[]).map((s) => gear[s]).filter((x): x is Item => !!x);
+  const atLeast = (q: number) => armour.filter((x) => x.quality >= q).length;
+  if (atLeast(4) >= 4) return 3;
+  if ([...setCounts(gear).values()].some((n) => n >= 4) || atLeast(3) >= 4) return 2;
+  return atLeast(2) >= 4 ? 1 : 0;
+}

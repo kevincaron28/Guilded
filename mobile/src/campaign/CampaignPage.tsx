@@ -26,7 +26,8 @@ import {
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
-import { QUALITY_COLOR, effectiveIlvl } from "./gear";
+import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
+import { HERO_LOOK } from "../play/looks";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { HallPage, RenownBar, UnlockRow } from "./HallPage";
 import { hw } from "./hallWords";
@@ -92,6 +93,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
     const run = stageRun(hero, hs, stageId, seed, hard, account);
     const p = heroPower(hero, hs);
+    HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
     // a first fight: no hero has a star yet, so the fight explains itself as it goes
     setTutorial(Object.values(save.heroes).every((x) => !x || Object.keys(x.stars).length === 0));
     setStageCard(null);

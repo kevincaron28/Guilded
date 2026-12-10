@@ -12,3 +12,10 @@ export const ARENA_THEMES: Record<string, ArenaTheme> = {
 };
 /** Named campaign foes drawn with a monster's picture, bigger (filled by the campaign: src/campaign/content.ts LOOKS). */
 export const BOSS_LOOKS: Record<string, { sprite: string; scale: number }> = {};
+
+/**
+ * The player's own hero look in a campaign run (Kevin, 10 Dec 2026: gear that shows on the character): a gear tier picks a
+ * painted variant (hero:<id>_t<tier>:<side><frame>) when the sheet has it, and the weapon's quality colours a soft glow.
+ * Set by the campaign before a stage starts; 0 and -1 mean the plain look (daily crypt, co-op partners).
+ */
+export const HERO_LOOK: { tier: number; weapon: number } = { tier: 0, weapon: -1 };

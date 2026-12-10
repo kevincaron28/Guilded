@@ -278,6 +278,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       : null;
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
+      ...(raid.calendarUnlinked?.length ? { gameOnly: raid.calendarUnlinked } : {}),
       ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootLabel(lang, raid.lootMethod), leader: leaderName } } : {}),
       signups: everyone.map((signup) => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;

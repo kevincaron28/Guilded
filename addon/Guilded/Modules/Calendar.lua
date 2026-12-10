@@ -236,8 +236,8 @@ local scanning = false
 local openFrame = CreateFrame("Frame")
 local onOpened
 
-openFrame:SetScript("OnEvent", function()
-  if onOpened then onOpened() end
+openFrame:SetScript("OnEvent", function(_, eventName)
+  if onOpened then onOpened(eventName) end
 end)
 
 -- Opens each guild event in turn (the calendar loads an event asynchronously), reads who
@@ -288,6 +288,7 @@ local function scanEvents(done)
     scanning = false
     onOpened = nil
     pcall(function() openFrame:UnregisterEvent("CALENDAR_OPEN_EVENT") end)
+    pcall(function() openFrame:UnregisterEvent("CALENDAR_UPDATE_INVITE_LIST") end)
     for _, event in ipairs(found) do
       event.monthOffset, event.day, event.index = nil, nil, nil
     end
@@ -301,9 +302,16 @@ local function scanEvents(done)
     local event = found[position]
     if not event then finishAll() return end
     if not (has("OpenEvent") and has("EventGetInvite")) then nextEvent() return end
-    local answered = false
-    onOpened = function()
+    local answered, opened = false, false
+    onOpened = function(eventName)
       if answered then return end
+      -- The answers can arrive just after the event opens (owner, 9 Dec 2026: answers given in game were missing on
+      -- Discord): wait for the invite list, or one more second, before reading it.
+      if eventName == "CALENDAR_OPEN_EVENT" and not opened and C_Timer and C_Timer.After then
+        opened = true
+        C_Timer.After(1, function() if not answered and onOpened then onOpened("WAITED") end end)
+        return
+      end
       answered = true
       if has("GetEventInfo") then
         local okInfo, info = pcall(C_Calendar.GetEventInfo)
@@ -316,10 +324,11 @@ local function scanEvents(done)
       nextEvent()
     end
     pcall(function() openFrame:RegisterEvent("CALENDAR_OPEN_EVENT") end)
-    local opened = pcall(C_Calendar.OpenEvent, event.monthOffset, event.day, event.index)
-    if not opened then answered = true; nextEvent() return end
+    pcall(function() openFrame:RegisterEvent("CALENDAR_UPDATE_INVITE_LIST") end)
+    local openOk = pcall(C_Calendar.OpenEvent, event.monthOffset, event.day, event.index)
+    if not openOk then answered = true; nextEvent() return end
     -- If the game never says the event opened, read what is there and move on.
-    if C_Timer and C_Timer.After then C_Timer.After(2, function() if not answered and onOpened then onOpened() end end)
+    if C_Timer and C_Timer.After then C_Timer.After(3, function() if not answered and onOpened then onOpened() end end)
     elseif onOpened then onOpened() end
   end
   nextEvent()
@@ -371,7 +380,8 @@ function calendar.reply(ref, answer, done)
   if C_Timer and C_Timer.After then C_Timer.After(2, function() if not finished then act() end end) end
 end
 
-local function syncEvents(silent)
+-- `auto`: the background scan, which says nothing in chat.
+local function syncEvents(silent, auto)
   scanEvents(function(events, problem)
     if not events then
       if not silent then ns.message(L("Calendar sync: ") .. tostring(problem)) end
@@ -379,7 +389,7 @@ local function syncEvents(silent)
     end
     local answers = 0
     for _, event in ipairs(events) do answers = answers + #event.invites end
-    if not silent or #events > 0 then
+    if not auto and (not silent or #events > 0) then
       ns.message(string.format(L("Calendar: %d guild event(s) with %d answer(s) read. The companion sends them to Discord."), #events, answers))
     end
     if ns.onCalendarChange then pcall(ns.onCalendarChange) end
@@ -552,20 +562,49 @@ function calendar.statusText()
   return table.concat(lines, "\n")
 end
 
--- Read the calendar by itself once in a while (officers; quietly).
+-- Read the calendar by itself, quietly (owner, 9 Dec 2026: "make the calendar sync automatically instead of an officer
+-- needing to go into a panel"). Every player whose game data reaches Discord (an officer, or a member with the companion)
+-- reads it a minute after login, when the game says guild events changed, and every 15 minutes; never in combat or while
+-- the game's own calendar window is open (opening events there would change its selection). The answers reach Discord
+-- with the next save of the game's files (a /reload or logout), like every other Guilded record.
+local AUTO_GAP = 5 * 60
+local AUTO_EVERY = 15 * 60
+local function autoAllowed()
+  if ns.moduleActive and not ns.moduleActive("calendar") then return false end
+  local officer = ns.isOfficer and ns.isOfficer()
+  local sends = ns.sendsToDiscord and ns.sendsToDiscord()
+  if not (officer or sends) then return false end
+  if InCombatLockdown and InCombatLockdown() then return false end
+  if CalendarFrame and CalendarFrame.IsShown and CalendarFrame:IsShown() then return false end
+  return true
+end
+local function autoScan(gap)
+  if scanning or not autoAllowed() then return end
+  local db = ns.getDb and ns.getDb()
+  local last = db and tonumber(db.calendarAutoAt)
+  if last and serverNow() - last < gap then return end
+  if db then db.calendarAutoAt = serverNow() end
+  pcall(syncEvents, true, true)
+end
+calendar.autoScan = autoScan
+
 local autoFrame = CreateFrame("Frame")
 autoFrame:RegisterEvent("PLAYER_LOGIN")
-autoFrame:SetScript("OnEvent", function()
-  if ns.moduleActive and not ns.moduleActive("calendar") then return end
+autoFrame:RegisterEvent("CALENDAR_UPDATE_GUILD_EVENTS")
+autoFrame:RegisterEvent("CALENDAR_UPDATE_EVENT_LIST")
+local ticking = false
+autoFrame:SetScript("OnEvent", function(_, event)
   if not (C_Timer and C_Timer.After) then return end
-  C_Timer.After(90, function()
-    if not (ns.isOfficer and ns.isOfficer()) then return end
-    local db = ns.getDb and ns.getDb()
-    local last = db and db.calendarAutoAt
-    if last and serverNow() - last < 6 * 3600 then return end
-    if db then db.calendarAutoAt = serverNow() end
-    pcall(syncEvents, true)
-  end)
+  if event == "PLAYER_LOGIN" then
+    C_Timer.After(60, function() autoScan(AUTO_GAP) end)
+    if not ticking and C_Timer.NewTicker then
+      ticking = true
+      C_Timer.NewTicker(AUTO_EVERY, function() autoScan(AUTO_EVERY - 30) end)
+    end
+  elseif not scanning then
+    -- A guild event was added, changed or answered: read it soon (at most every 5 minutes).
+    C_Timer.After(5, function() autoScan(AUTO_GAP) end)
+  end
 end)
 
 ns.commandHandlers = ns.commandHandlers or {}

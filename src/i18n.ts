@@ -57,6 +57,8 @@ const STRINGS = {
   "signup.section.bench": { en: "BENCH", fr: "BANC" },
   "signup.section.declined": { en: "DECLINED", fr: "ABSENTS" },
   "signup.section.pending": { en: "PENDING", fr: "SANS RÉPONSE" },
+  "signup.section.gameOnly": { en: "ANSWERED IN GAME", fr: "RÉPONSE EN JEU" },
+  "signup.gameOnlyNote": { en: "not linked to Discord yet: link the character to count (? = tentative)", fr: "pas encore lié à Discord : lie le personnage pour compter (? = peut-être)" },
   "signup.section.openSpots": { en: "OPEN SPOTS", fr: "PLACES LIBRES" },
   "signup.waitlistOrder": { en: "first in line gets the next free spot", fr: "le premier de la file prend la prochaine place" },
   "signup.openSpotsNote": { en: "anyone in the guild can sign up to fill", fr: "tout membre de la guilde peut s'inscrire pour compléter" },

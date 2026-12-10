@@ -19,6 +19,22 @@ import { currentGuildScope, withGuildScope } from "./guild-scope.js";
 
 type ImportResult = Awaited<ReturnType<ReturnType<typeof createAddonImportService>["apply"]>>;
 
+// Unmatched in-game events already reported to a guild's officers, by event, with when (owner, 10 Dec 2026: the same
+// "Linked raid unavailable" line was posted on every calendar sync). In memory: a bot restart says each one once more.
+const UNMATCHED_REPEAT_MS = 24 * 3_600_000;
+const reportedUnmatched = new Map<string, Map<string, number>>();
+export function freshUnmatched<T extends { title: string; startsAt: Date; reason?: string }>(guildId: string, events: T[], now = Date.now()): T[] {
+  let seen = reportedUnmatched.get(guildId);
+  if (!seen) { seen = new Map(); reportedUnmatched.set(guildId, seen); }
+  for (const [key, at] of seen) if (now - at >= UNMATCHED_REPEAT_MS) seen.delete(key);
+  return events.filter(event => {
+    const key = `${event.title}|${new Date(event.startsAt).getTime()}|${event.reason ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.set(key, now);
+    return true;
+  });
+}
+
 // Officer-log line for rows that could not be imported yet: counted per reason, with what to do.
 export function heldNotice(rows: HeldRow[], lang: Lang): string {
   const fr = lang === "fr";
@@ -132,6 +148,8 @@ export async function followUpImport(discordGuild: DiscordGuild | null, guildId:
       const { syncSignupEmbed } = await import("../commands/raid.js");
       for (const raidId of calendar.changedRaidIds) await syncSignupEmbed(discordGuild, guildId, raidId);
     }
+    // The same unmatched event comes back with every upload: each one is said once a day, not on every sync.
+    if (calendar) calendar = { ...calendar, unmatched: freshUnmatched(guildId, calendar.unmatched) };
     const text = describeCalendar(calendar);
     if (text && calendar && (calendar.signedUp + calendar.maybe + calendar.waitlisted > 0 || calendar.unmatched.length > 0)) {
       await notify(discordGuild, `📅 **Calendar sync**\n${text}`, "officer");

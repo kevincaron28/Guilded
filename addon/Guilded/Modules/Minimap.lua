@@ -1209,15 +1209,20 @@ local CELL_TINT = {
   silent = { 0.5, 0.5, 0.5, 0.6 }
 }
 -- The check columns: key in a row's cells, header icon (file id), tooltip title.
-local READY_COLUMNS = {
+-- 10 Dec 2026: Classic icons (Flask of the Titans, a sharpening stone), and no rune columns on WoW Forever,
+-- which has no augment or vantus runes.
+local READY_COLUMNS = {}
+for _, column in ipairs({
   { key = "rc", text = "RC", title = "Ready check answer" },
-  { key = "flask", icon = 3528447, title = "Flask or elixir" },
+  { key = "flask", icon = "Interface\\Icons\\INV_Potion_62", title = "Flask or elixir" },
   { key = "food", icon = 136000, title = "Food" },
-  { key = "weapon", icon = 463543, title = "Weapon enchant" },
-  { key = "augment", icon = 4549099, title = "Augment rune" },
-  { key = "vantus", icon = 4638737, title = "Vantus rune" },
+  { key = "weapon", icon = "Interface\\Icons\\INV_Stone_SharpeningStone_05", title = "Weapon enchant" },
+  { key = "augment", icon = 4549099, title = "Augment rune", rune = true },
+  { key = "vantus", icon = 4638737, title = "Vantus rune", rune = true },
   { key = "buffs", icon = 135987, title = "Raid buffs" },
-}
+}) do
+  if not (column.rune and ns.consumableData and ns.consumableData.RUNES == false) then table.insert(READY_COLUMNS, column) end
+end
 local READY_STATUS_X = 146
 local CELL_X, CELL_STEP, CELL_SIZE = 210, 24, 18
 local DUR_X = CELL_X + #READY_COLUMNS * CELL_STEP + 2
@@ -1397,8 +1402,14 @@ local function buildReadyPage(page)
     ui.readyRows[i] = row
   end
   ui.readyHint = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86 - READY_ROWS * 21 - 6)
-  ui.readyHint:SetWidth(PAGE_WIDTH - 180)
-  at(newButton(page, L("Buff coverage"), 170, function() if ns.ready then ns.showCopyText(ns.ready.buffCoverageText(), L("Buff coverage")) end end), page, PAGE_WIDTH - 170, -86 - READY_ROWS * 21 - 6)
+  ui.readyHint:SetWidth(PAGE_WIDTH - 420)
+  local bottom = -86 - READY_ROWS * 21 - 6
+  at(newButton(page, L("Buff coverage"), 130, function() if ns.ready then ns.showCopyText(ns.ready.buffCoverageText(), L("Buff coverage")) end end), page, PAGE_WIDTH - 130, bottom)
+  -- 10 Dec 2026: who lacks which raid buff, told to the group or to each caster (RaidBuffStatus style). Chat needs a click.
+  local reportButton = tip(at(newButton(page, L("Report buffs"), 130), page, PAGE_WIDTH - 264, bottom), "Writes who lacks which raid buff in group chat. Click twice to confirm.")
+  confirmClick(reportButton, "Report buffs", function() if ns.ready then ns.ready.reportBuffs() end end)
+  local whisperButton = tip(at(newButton(page, L("Whisper casters"), 130), page, PAGE_WIDTH - 398, bottom), "Whispers each priest, mage and druid who still needs their buff. Click twice to confirm.")
+  confirmClick(whisperButton, "Whisper casters", function() if ns.ready then ns.ready.whisperCasters() end end)
 end
 
 local function readyTabOpen()

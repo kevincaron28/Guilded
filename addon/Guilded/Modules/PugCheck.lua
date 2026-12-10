@@ -53,7 +53,7 @@ function pug.read(unit)
       local level
       if C_Item and C_Item.GetDetailedItemLevelInfo then level = C_Item.GetDetailedItemLevelInfo(link)
       elseif GetDetailedItemLevelInfo then level = GetDetailedItemLevelInfo(link)
-      elseif GetItemInfo then level = select(4, GetItemInfo(link)) end
+      else level = select(4, ns.util.getItemInfo(link)) end
       if tonumber(level) then table.insert(levels, tonumber(level)) end
       local enchant = tonumber(string.match(link, "item:%d+:(%d+)"))
       if enchantable[slot[2]] and not (enchant and enchant > 0) then table.insert(unenchanted, slot[2]) end

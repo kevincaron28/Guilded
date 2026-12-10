@@ -177,7 +177,12 @@ describe("loadSheetTables", () => {
       { instanceId: 3052, encounterId: 3491, bossName: "Chillhowl", killedAt: new Date("2026-12-10T02:30:00Z"), members: ["kaelthas"] },
       { instanceId: 3052, encounterId: 3491, bossName: "Chillhowl", killedAt: new Date("2026-12-17T02:30:00Z"), members: ["vexia"] }
     ] },
-    raidBossKnown: { findMany: async () => [] }
+    raidBossKnown: { findMany: async () => [] },
+    raidPull: { findMany: async () => [{ instanceId: 3052, encounterId: 3486, bossName: "Elder Tangleclaw", wipes: 4, bestPct: 0.21 }] },
+    raidLockout: { findMany: async () => [
+      { characterKey: "kaelthas", instanceId: 0, instanceName: "", killed: 0, total: 1, resetAt: new Date("2026-12-24T00:00:00Z") },
+      { characterKey: "kaelthas", instanceId: 3052, instanceName: "Barrow Deeps", killed: 3, total: 8, resetAt: new Date("2026-12-24T00:00:00Z") }
+    ] }
   };
 
   it("builds every tab's rows from the bot's records", async () => {
@@ -185,9 +190,9 @@ describe("loadSheetTables", () => {
     const rows = (name: string) => tables.find((t) => t.spec === TABLES[name as keyof typeof TABLES])!.rows;
     expect(rows("roster")).toEqual([
       expect.objectContaining({ "Character Name": "Kaelthas", "Roster Status": "Core Raider", Role: "Tank", "Armor Type": "Plate", "Equipped iLvl": "61.3",
-        "Enchants & Gems": "Missing", "Consumables Ready": "Needs Food", "Attunement / Vault": "Complete", "Attendance %": "100.0%", "Active Flag": 1 }),
+        "Enchants & Gems": "Missing", "Consumables Ready": "Needs Food", "Attunement / Vault": "Complete", "Attendance %": "100.0%", "Active Flag": 1, Lockout: "Barrow Deeps 3/8" }),
       // Vexia has no core character set: their main is used. Benched counts as attended, absent does not.
-      expect.objectContaining({ "Character Name": "Vexia", "Roster Status": "Bench", Role: "Ranged DPS", "Equipped iLvl": null, "Attendance %": "50.0%", "Active Flag": 0 })
+      expect.objectContaining({ "Character Name": "Vexia", "Roster Status": "Bench", Role: "Ranged DPS", "Equipped iLvl": null, "Attendance %": "50.0%", "Active Flag": 0, Lockout: null })
     ]);
     // A raid at 20:00 Toronto time is on that day, not the next UTC day.
     expect(rows("attendance")).toContainEqual(expect.objectContaining({ "Raid Date": "2026-12-09", "Character Name": "Kaelthas", "Attendance Status": "Present" }));
@@ -199,6 +204,9 @@ describe("loadSheetTables", () => {
     expect(bosses).toHaveLength(8);
     expect(bosses).toContainEqual(expect.objectContaining({ "Raid Instance": "Barrow Deeps", "Boss Name": "Chillhowl", Status: "Killed", Kills: 2, "First Kill Date": "2026-12-09" }));
     expect(bosses).toContainEqual(expect.objectContaining({ "Boss Name": "Amethrax", Status: { value: "Not Started", ifEmpty: true }, Kills: 0 }));
+    // Wipes without a kill: In Progress with the lowest boss health a wipe reached; a killed boss is at 0.
+    expect(bosses).toContainEqual(expect.objectContaining({ "Boss Name": "Elder Tangleclaw", Status: "In Progress", "Best Pull %": 0.21 }));
+    expect(bosses).toContainEqual(expect.objectContaining({ "Boss Name": "Chillhowl", "Best Pull %": 0 }));
     expect(rows("teams")).toEqual([{ "Core Name": "10-Man Core", "Target Size": 10, "Raid Days": "mardi 20h", Status: { value: "Active", ifEmpty: true } }]);
   });
 });

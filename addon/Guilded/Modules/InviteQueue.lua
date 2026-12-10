@@ -814,6 +814,7 @@ pcall(frame.RegisterEvent, frame, "UI_ERROR_MESSAGE")
 pcall(frame.RegisterEvent, frame, "GUILD_ROSTER_UPDATE")
 local rosterWait, rosterNotified
 frame:SetScript("OnEvent", function(_, event, text, extra)
+  if (event == "CHAT_MSG_SYSTEM" or event == "UI_ERROR_MESSAGE") and ns.isSecret and (ns.isSecret(text) or ns.isSecret(extra)) then return end
   if event == "CHAT_MSG_SYSTEM" then
     if officer() then
       local ok, matched = pcall(module.onSystemMessage, text)

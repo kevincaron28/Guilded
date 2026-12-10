@@ -584,7 +584,8 @@ describe("the Ready page", () => {
     s.run(`NS.windowState().selectTabByName("Ready")`);
     // Solo: your row is there, and every check says "unknown" (a question mark) until a raid needs them.
     expect(s.run(`local r = NS.windowState().readyRows; return tostring(r[1].cells.flask.shown) .. tostring(r[1].cells.buffs.shown) .. tostring(r[2].cells.flask.shown)`)).toBe("truetruefalse");
-    expect(s.run(`return #NS.windowState().readyHeaders`)).toBe("7");
+    // WoW Forever has no augment or vantus runes: RC, flask, food, weapon and raid buffs.
+    expect(s.run(`return #NS.windowState().readyHeaders`)).toBe("5");
   });
 
   it("shows how the latest ready check went", () => {

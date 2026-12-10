@@ -186,9 +186,9 @@ function withScanner(): LuaSession {
     function UnitClass(unit) return "Class", CLASSES[NAME_OF(unit)] end
     function UnitIsConnected() return true end
     AURAS = {
-      Kev = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 1235108, expirationTime = 4600 }, { name = "Bien nourri", icon = 136000, expirationTime = 4600 }, { name = "Cri", spellId = 6673 }, { name = "Intel", spellId = 1459 } },
-      Amy = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 1235110, expirationTime = 4600 }, { name = "Bien nourri", icon = 136000, expirationTime = 4600 }, { name = "Cri", spellId = 6673 }, { name = "Intel", spellId = 1459 } },
-      Bob = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 1235057, expirationTime = 4600 }, { name = "Bien nourri", icon = 136000, expirationTime = 4600 }, { name = "Cri", spellId = 6673 }, { name = "Intel", spellId = 1459 } }
+      Kev = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 17626, expirationTime = 4600 }, { name = "Bien nourri", icon = 136000, expirationTime = 4600 }, { name = "Cri", spellId = 6673 }, { name = "Intel", spellId = 1459 } },
+      Amy = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 17628, expirationTime = 4600 }, { name = "Bien nourri", icon = 136000, expirationTime = 4600 }, { name = "Cri", spellId = 6673 }, { name = "Intel", spellId = 1459 } },
+      Bob = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 17627, expirationTime = 4600 }, { name = "Bien nourri", icon = 136000, expirationTime = 4600 }, { name = "Cri", spellId = 6673 }, { name = "Intel", spellId = 1459 } }
     }
     C_UnitAuras = { GetAuraDataByIndex = function(unit, index) local a = AURAS[NAME_OF(unit)]; return a and a[index] end }
     SENT = {}; CHAT = {}; INSPECTED = 0
@@ -217,15 +217,44 @@ const row = (s: LuaSession, name: string) => s.run(`for _, r in ipairs(NS.ready.
 const cell = (s: LuaSession, name: string, key: string) => s.run(`for _, r in ipairs(NS.ready.collect().rows) do if r.name == "${name}" then return tostring(r.cells.${key}) end end`);
 
 describe("Ready.lua: reading buffs by id, in any language", () => {
-  it("keeps unverified Classic and Forever buff coverage unknown instead of applying Retail requirements", () => {
+  it("only asks for a raid buff someone in the group can cast, and never for a hidden one", () => {
     const s = withScanner();
-    s.run(`AURAS.Bob = {}; CLASSES.Kev = "SHAMAN"`);
-    for (const edition of ["forever", "classic-era", "classic-tbc", "classic-mists", "unknown"]) {
-      s.run(`NS.util.gameEdition = function() return "${edition}" end`);
-      expect(cell(s, "Bob", "buffs")).toBe("unknown");
-      expect(row(s, "Bob")).not.toContain("no raid buff");
-    }
+    s.run(`AURAS.Bob = { { name = "Flacon", spellId = 17627 }, { name = "Bien nourri", icon = 136000 } }`);
+    expect(cell(s, "Bob", "buffs")).toBe("bad");
+    expect(row(s, "Bob")).toBe("PARTIAL[missing Fortitude, Arcane intellect]");
+    // No priest and no mage in the group: nothing to ask for.
+    s.run(`CLASSES.Kev = "SHAMAN"; CLASSES.Bob = "WARRIOR"`);
+    expect(row(s, "Bob")).toBe("READY[]");
+    // A buff list the game hides stays unknown.
+    s.run(`CLASSES.Kev = "PRIEST"; AURAS.Bob = { { name = "Flacon", spellId = 17627 }, { name = "Bien nourri", icon = 136000 }, { spellId = nil, name = nil } }`);
+    expect(cell(s, "Bob", "buffs")).toBe("unknown");
+    expect(row(s, "Bob")).not.toContain("missing");
   });
+
+  it("asks a warrior for no Arcane Intellect, counts one blessing per paladin, and notes a low rank only when a better one is here", () => {
+    const s = withScanner();
+    s.run(`MEMBERS[4] = "Pal"; CLASSES.Pal = "PALADIN"; AURAS.Pal = { { name = "Fortitude", spellId = 21562 }, { name = "Flacon", spellId = 17626 }, { name = "Bien nourri", icon = 136000 }, { name = "Intel", spellId = 1459 }, { name = "Rois", spellId = 25898 } }`);
+    s.run(`table.remove(AURAS.Amy, 5)`);
+    expect(row(s, "Amy")).toBe("PARTIAL[blessings 0/1]");
+    s.run(`table.insert(AURAS.Amy, { name = "Rois", spellId = 25898 })`);
+    expect(row(s, "Amy")).toBe("READY[]");
+    // Kev has Prayer of Fortitude rank 2: rank 1 on the others is now worth a note (not a problem).
+    s.run(`AURAS.Kev[1] = { name = "Fortitude", spellId = 21564 }`);
+    expect(row(s, "Amy")).toBe("READY[low rank Fortitude]");
+    expect(cell(s, "Amy", "buffs")).toBe("warn");
+  });
+
+  it("flags Salvation on a tank, Righteous Fury off-tank and Aspect of the Pack on a hunter", () => {
+    const s = withScanner();
+    s.run(`GetPartyAssignment = function(kind, unit) return kind == "MAINTANK" and NAME_OF(unit) == "Amy" end`);
+    s.run(`table.insert(AURAS.Amy, { name = "Salut", spellId = 25895 })`);
+    expect(row(s, "Amy")).toContain("Salvation on a tank");
+    s.run(`CLASSES.Bob = "HUNTER"; table.insert(AURAS.Bob, { name = "Meute", spellId = 13159 })`);
+    expect(row(s, "Bob")).toContain("Aspect of the Pack is on");
+    s.run(`CLASSES.Bob = "PALADIN"; UnitGroupRolesAssigned = function(unit) return NAME_OF(unit) == "Bob" and "HEALER" or "NONE" end; table.insert(AURAS.Bob, { name = "Fureur", spellId = 25780 })`);
+    expect(row(s, "Bob")).toContain("Righteous Fury on a paladin who is not tanking");
+  });
+
   it("everyone with a flask and food is ready", () => {
     const s = withScanner();
     expect(row(s, "Amy")).toBe("READY[]");
@@ -249,10 +278,40 @@ describe("Ready.lua: reading buffs by id, in any language", () => {
     expect(row(s, "Bob")).toBe("PARTIAL[no flask]");
   });
 
-  it("a missing raid buff never makes a player not ready (coverage is a separate officer view)", () => {
+  it("a missing raid buff is Issues, never Not ready, and an officer can turn it off", () => {
     const s = withScanner();
     s.run(`table.remove(AURAS.Bob, 1)`);
+    expect(row(s, "Bob")).toBe("PARTIAL[missing Fortitude]");
+    s.run(`SETTINGS.readyChecks = { buffs = false }`);
     expect(row(s, "Bob")).toBe("READY[]");
+    expect(cell(s, "Bob", "buffs")).toBe("none");
+  });
+});
+
+describe("Ready.lua: who lacks which raid buff", () => {
+  it("names who is missing a buff and who casts it, posts it to the raid and whispers each caster once", () => {
+    const s = withScanner();
+    s.run(`table.remove(AURAS.Amy, 1); table.remove(AURAS.Bob, 1)`);
+    const text = s.run(`return NS.ready.buffCoverageText()`);
+    expect(text).toContain("Casters: Kev");
+    expect(text).toContain("Missing: Amy, Bob");
+    s.run(`NS.ready.reportBuffs()`);
+    expect(s.run(`return table.concat(CHAT, "\\n")`)).toBe("RAID:[Guilded] Missing Fortitude: Amy, Bob");
+    // Kev is the priest and the one asking: told in his own chat, nobody whispered.
+    s.run(`MEMBERS[4] = "Pri"; CLASSES.Pri = "PRIEST"; AURAS.Pri = AURAS.Kev; CHAT = {}`);
+    s.run(`C_ChatInfo.SendChatMessage = function(text, channel, _, target) CHAT[#CHAT + 1] = channel .. ":" .. tostring(target) .. ":" .. text end`);
+    s.run(`NS.ready.whisperCasters()`);
+    expect(s.run(`return table.concat(CHAT, "\\n")`)).toBe("WHISPER:Pri:[Guilded] Please buff Fortitude: Amy, Bob");
+    expect(s.chat().join("\n")).toContain("Whispered 1 caster(s).");
+  });
+
+  it("says when nobody lacks a buff, and gives the leader one short line", () => {
+    const s = withScanner();
+    s.run(`NS.ready.reportBuffs()`);
+    expect(s.chat().join("\n")).toContain("Nobody is missing a raid buff that someone here can cast.");
+    expect(s.run(`return tostring(NS.ready.shortLine())`)).toBe("nil");
+    s.run(`table.remove(AURAS.Amy, 1); table.remove(AURAS.Bob, 2)`);
+    expect(s.run(`return NS.ready.shortLine()`)).toBe("Missing: Fortitude 1, no flask 1");
   });
 });
 
@@ -391,7 +450,7 @@ describe("Ready.lua: what the leader requires", () => {
     s.run(`NS.ready.handleReport("CONSUME|Bob|F=3000|D=3000|W=0|R=0|V=0", "RAID", "Bob-Realm")`);
     expect(row(s, "Bob")).toBe("READY[]");
     expect(cell(s, "Bob", "weapon")).toBe("none");
-    expect(cell(s, "Bob", "augment")).toBe("none");
+    expect(cell(s, "Bob", "augment")).toBe("nil");
   });
 });
 

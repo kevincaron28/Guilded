@@ -123,8 +123,8 @@ local function itemName(id)
   local known = s and s.names[id]
   if known then return known end
   local name
-  if GetItemInfo then
-    local ok, result = pcall(GetItemInfo, id)
+  do
+    local ok, result = pcall(ns.util.getItemInfo, id)
     if ok then name = result end
   end
   if name and s then s.names[id] = name end

@@ -1,8 +1,7 @@
 -- Who is ready for the raid, and who is not.
 --
 -- For everyone in your raid or party it combines
---   * a live look at their buffs (flask or elixir, food, augment and vantus rune, raid buffs),
---     which is the freshest,
+--   * a live look at their buffs (flask or elixir, food, raid buffs), which is the freshest,
 --   * what each player's own addon reports about themselves (the same, plus weapon enchant and
 --     durability, which only they can read; used when the game hides their buffs from you),
 --   * the gear digest each addon shared earlier (empty slots, enchants), and
@@ -16,6 +15,12 @@
 -- check itself again and post the result to the group.
 --
 -- Flask, food and the rest only count while you are in a raid group, like the gear check itself.
+--
+-- Raid buffs (10 December 2026, after RaidBuffStatus): a buff is only asked for when someone in the
+-- group can give it (Fortitude with a priest here, Arcane Intellect for mana users with a mage here),
+-- and each paladin is one blessing. A lower rank than a level 60 caster has, Salvation on a tank,
+-- Righteous Fury on a paladin who is not tanking and Aspect of the Pack left on are shown too.
+-- Augment and vantus runes do not exist on WoW Forever and are not asked for.
 local addonName, ns = ...
 ns = ns or {}
 
@@ -55,6 +60,58 @@ local DEFAULTS = {
 module.DEFAULTS = DEFAULTS
 local CHECKS = { "flask", "food", "buffs", "weapon", "augment", "vantus" }
 module.CHECKS = CHECKS
+
+-- Whether this game has augment and vantus runes (WoW Forever does not).
+function module.hasRunes()
+  local data = ns.consumableData
+  return not (data and data.RUNES == false)
+end
+
+-- The checks officers can require here: the runes only where the game has them.
+local function activeChecks()
+  local list = {}
+  for _, key in ipairs(CHECKS) do
+    if module.hasRunes() or (key ~= "augment" and key ~= "vantus") then table.insert(list, key) end
+  end
+  return list
+end
+module.activeChecks = activeChecks
+
+-- Classes with a mana bar (Arcane Intellect and Divine Spirit are only asked for on them).
+local MANA_CLASSES = { PRIEST = true, MAGE = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
+module.MANA_CLASSES = MANA_CLASSES
+
+-- A raid buff's name in the player's language.
+function module.buffLabel(definition)
+  local language = ns.language and ns.language() or ((GetLocale and GetLocale() == "frFR") and "fr" or "en")
+  if language == "fr" and definition.french then return definition.french end
+  if language == "de" and definition.german then return definition.german end
+  if language == "es" and definition.spanish then return definition.spanish end
+  return definition.label
+end
+
+-- The raid buffs a player of `class` is expected to have, given who is in the group
+-- (`providers`: class -> how many). Returns the single buffs and how many blessings.
+function module.expectedBuffs(class, providers)
+  local data = ns.consumableData
+  local catalog = data and data.activeRaidBuffs and data.activeRaidBuffs()
+  local single, blessings = {}, 0
+  if not catalog then return single, blessings, false end
+  local kinds = 0
+  for _, definition in ipairs(catalog) do
+    if definition.blessing then kinds = kinds + 1
+    elseif not definition.optional and not definition.talent and definition.scope == "target" then
+      local given = false
+      for _, provider in ipairs(definition.classes or {}) do
+        if (tonumber(providers and providers[provider]) or (providers and providers[provider] and 1) or 0) > 0 then given = true end
+      end
+      if given and (definition.need ~= "mana" or (class and MANA_CLASSES[class])) then table.insert(single, definition) end
+    end
+  end
+  local paladins = tonumber(providers and providers.PALADIN) or (providers and providers.PALADIN and 1) or 0
+  blessings = math.min(paladins, kinds)
+  return single, blessings, true
+end
 
 function module.setting(key)
   local settings = ns.getSettings and ns.getSettings()
@@ -305,6 +362,29 @@ local function groupUnits()
   return units, inRaid, inGroup
 end
 
+-- true (tank), false (the group gave them another role), nil (nobody said).
+function module.unitIsTank(unit)
+  if GetPartyAssignment then
+    local ok, value = pcall(GetPartyAssignment, "MAINTANK", unit)
+    if ok and value == true then return true end
+  end
+  if UnitGroupRolesAssigned then
+    local ok, role = pcall(UnitGroupRolesAssigned, unit)
+    if ok and type(role) == "string" and not (ns.isSecret and ns.isSecret(role)) then
+      if role == "TANK" then return true end
+      if role == "HEALER" or role == "DAMAGER" then return false end
+    end
+  end
+  return nil
+end
+
+function module.unitLevel(unit)
+  if not UnitLevel then return nil end
+  local ok, level = pcall(UnitLevel, unit)
+  if ok and type(level) == "number" and not (ns.isSecret and ns.isSecret(level)) and level > 0 then return level end
+  return nil
+end
+
 local function unitClass(unit)
   if not UnitClass then return nil end
   local ok, _, classFile = pcall(UnitClass, unit)
@@ -418,8 +498,68 @@ function module.assess(name, unit, inRaid, entry, live, connected, extra)
   end
   if inRaid then
     need("weapon", "no weapon enchant", "weapon enchant ends in %d min")
-    need("augment", "no augment rune")
-    need("vantus", "no vantus rune")
+    if module.hasRunes() then
+      need("augment", "no augment rune")
+      need("vantus", "no vantus rune")
+    else
+      cells.augment, cells.vantus = nil, nil
+    end
+  end
+
+  -- Raid buffs: only the ones someone in the group can give.
+  if inRaid then
+    local buffs, complete = nil, false
+    if liveFacts and liveFacts.buffs then buffs, complete = liveFacts.buffs, true
+    elseif consumableFacts and consumableFacts.buffs then buffs, complete = consumableFacts.buffs, true
+    elseif liveFacts and liveFacts.buffsSeen then buffs = liveFacts.buffsSeen end
+    local single, blessingsWanted, known = module.expectedBuffs(extra.class, extra.providers)
+    if known and (#single > 0 or blessingsWanted > 0) then
+      local required = module.setting("buffs") == true
+      local missing, unsure = {}, false
+      for _, definition in ipairs(single) do
+        if not (buffs and buffs[definition.key]) then
+          if complete then table.insert(missing, module.buffLabel(definition)) else unsure = true end
+        end
+      end
+      local blessingsHave = 0
+      local data = ns.consumableData
+      for _, definition in ipairs(data and data.activeRaidBuffs and data.activeRaidBuffs() or {}) do
+        if definition.blessing and buffs and buffs[definition.key] then blessingsHave = blessingsHave + 1 end
+      end
+      local blessingsShort = blessingsWanted > blessingsHave
+      if blessingsShort and not complete then unsure, blessingsShort = true, false end
+      if #missing > 0 or blessingsShort then
+        cells.buffs = required and "bad" or "none"
+        learned = true
+        if required then
+          if #missing > 0 then add(string.format(L("missing %s"), table.concat(missing, ", "))) end
+          if blessingsShort then add(string.format(L("blessings %d/%d"), blessingsHave, blessingsWanted)) end
+        end
+      elseif unsure then
+        cells.buffs = "unknown"
+      elseif buffs then
+        cells.buffs = "ok"
+        learned = true
+      end
+      row.buffsMissing = missing
+    end
+    -- A lower rank than the caster could give (a note: the buff is there).
+    local lowRank = live and liveKnown and live.lowRank
+    if lowRank and next(lowRank) then
+      local catalog = ns.consumableData and ns.consumableData.activeRaidBuffs and ns.consumableData.activeRaidBuffs() or {}
+      for _, definition in ipairs(catalog) do
+        -- Only when someone in the group has the top rank: then a better one can be cast here.
+        if lowRank[definition.key] and extra.bestSeen and extra.bestSeen[definition.key] and not (tonumber(extra.level) and extra.level < 58) then
+          add(string.format(L("low rank %s"), module.buffLabel(definition)), true)
+          if cells.buffs == "ok" then cells.buffs = "warn" end
+        end
+      end
+    end
+    -- Mistakes: only what the live buffs show.
+    local warn = live and liveKnown and live.warn or {}
+    if warn.salvation and extra.tank == true then add(L("Salvation on a tank")) end
+    if warn.fury and extra.class == "PALADIN" and extra.tank == false then add(L("Righteous Fury on a paladin who is not tanking")) end
+    if warn.pack and extra.class == "HUNTER" then add(L("Aspect of the Pack is on")) end
   end
 
   if liveKnown then row.source = entry and "addon+live" or "live"
@@ -460,7 +600,18 @@ function module.collect()
   for _, unit in ipairs(units) do
     if unit == "player" or not UnitExists or UnitExists(unit) then
       local class = unitClass(unit)
-      if class then providers[class] = true end
+      if class then providers[class] = (providers[class] or 0) + 1 end
+    end
+  end
+  -- Read everyone's buffs first: a low rank only matters when someone here has the top rank.
+  local scans, bestSeen = {}, {}
+  for _, unit in ipairs(units) do
+    if (unit == "player" or not UnitExists or UnitExists(unit)) and consumables and consumables.scanUnit then
+      local ok, result = pcall(consumables.scanUnit, unit)
+      if ok and type(result) == "table" then
+        scans[unit] = result
+        for key in pairs(result.bestRank or {}) do bestSeen[key] = true end
+      end
     end
   end
   for _, unit in ipairs(units) do
@@ -470,11 +621,7 @@ function module.collect()
         seen[name] = true
         local isMe = (name == me)
         local entry = isMe and ownEntry() or peerEntry(name)
-        local live
-        if consumables and consumables.scanUnit then
-          local ok, result = pcall(consumables.scanUnit, unit)
-          if ok then live = result end
-        end
+        local live = scans[unit]
         local report = module.reports[name]
         if isMe and consumables and consumables.ownFacts then
           -- You know yourself best: weapon enchant and durability too, always fresh.
@@ -483,7 +630,8 @@ function module.collect()
         end
         local connected = (unit == "player") or not UnitIsConnected or UnitIsConnected(unit)
         local row = module.assess(name, unit, inRaid, entry, live, connected, {
-          class = unitClass(unit), native = nativeState(name, unit), report = report, providers = providers
+          class = unitClass(unit), native = nativeState(name, unit), report = report, providers = providers,
+          tank = module.unitIsTank(unit), level = module.unitLevel(unit), bestSeen = bestSeen
         })
         table.insert(rows, row)
         counts[row.status] = counts[row.status] + 1
@@ -497,46 +645,165 @@ function module.collect()
   return { rows = rows, counts = counts, inRaid = inRaid, inGroup = inGroup, total = #rows, check = module.check }
 end
 
+-- Who has each raid buff, by name. Per buff: present / absent / unknown counts, the names of who
+-- lacks it (`missing`, only players who should have it), and who can cast it (`casters`).
 function module.buffCoverage()
   if not module.canView() then return nil end
   local edition = ns.util and ns.util.gameEdition()
   local catalog = ns.raidBuffCatalogs and ns.raidBuffCatalogs[edition]
   if not catalog or not ns.consumables then return nil end
-  local result = { edition = edition, provisional = catalog.provisional, buffs = {}, total = 0 }
+  local result = { edition = edition, provisional = catalog.provisional, buffs = {}, total = 0, players = {} }
+  local byKey = {}
   for _, buff in ipairs(catalog.buffs) do
-    local french = ns.language and ns.language() == "fr" or not ns.language and GetLocale() == "frFR"
-    result.buffs[#result.buffs + 1] = { label = french and buff.french or buff.label, present = 0, absent = 0, unknown = 0, providers = 0, definition = buff }
+    local row = { label = module.buffLabel(buff), present = 0, absent = 0, unknown = 0, providers = 0, definition = buff,
+      missing = {}, casters = {}, wanted = 0, allWanted = {} }
+    result.buffs[#result.buffs + 1] = row
+    byKey[buff.key] = row
   end
-  local seen = {}
+  -- Who is here first: what each player should have depends on the classes in the group.
+  local members, providers, seen = {}, {}, {}
   for _, unit in ipairs(groupUnits()) do
     local name = unitName(unit)
-    if (unit == "player" or UnitExists(unit)) and name and not seen[name] then
-      seen[name] = true; result.total = result.total + 1
-      local ok, scan = pcall(ns.consumables.scanUnit, unit)
-      if not ok or type(scan) ~= "table" then scan = {} end
+    if (unit == "player" or (UnitExists and UnitExists(unit))) and name and not seen[name] then
+      seen[name] = true
       local class = unitClass(unit)
-      for _, row in ipairs(result.buffs) do
-        for _, provider in ipairs(row.definition.classes) do if class == provider then row.providers = row.providers + 1; break end end
-        if scan.buffs and scan.buffs[row.definition.key] then row.present = row.present + 1
-        elseif scan.readable and scan.complete then row.absent = row.absent + 1
-        else row.unknown = row.unknown + 1 end
-      end
+      if class then providers[class] = (providers[class] or 0) + 1 end
+      members[#members + 1] = { unit = unit, name = name, class = class }
     end
   end
+  for _, member in ipairs(members) do
+    result.total = result.total + 1
+    local ok, scan = pcall(ns.consumables.scanUnit, member.unit)
+    if not ok or type(scan) ~= "table" then scan = {} end
+    local wanted = {}
+    for _, definition in ipairs((module.expectedBuffs(member.class, providers))) do wanted[definition.key] = true end
+    for _, row in ipairs(result.buffs) do
+      for _, provider in ipairs(row.definition.classes) do
+        if member.class == provider then
+          row.providers = row.providers + 1
+          table.insert(row.casters, member.name)
+          break
+        end
+      end
+      if wanted[row.definition.key] then row.wanted = row.wanted + 1; table.insert(row.allWanted, member.name) end
+      if scan.buffs and scan.buffs[row.definition.key] then row.present = row.present + 1
+      elseif scan.readable and scan.complete then
+        row.absent = row.absent + 1
+        if wanted[row.definition.key] then table.insert(row.missing, member.name) end
+      else row.unknown = row.unknown + 1 end
+    end
+    result.players[#result.players + 1] = member
+  end
+  for _, row in ipairs(result.buffs) do table.sort(row.missing) end
   return result
 end
+
+-- "Amy, Bob" or, when nearly everyone lacks it, "everyone except Cy".
+local function whoText(row, total)
+  if #row.missing > 3 and #row.missing == row.wanted and row.wanted == total then return L("everyone") end
+  if #row.missing > 6 and row.wanted - #row.missing <= 3 then
+    local missing, have = {}, {}
+    for _, name in ipairs(row.missing) do missing[name] = true end
+    for _, name in ipairs(row.allWanted or {}) do if not missing[name] then table.insert(have, name) end end
+    if #have > 0 then return string.format(L("everyone except %s"), table.concat(have, ", ")) end
+  end
+  return table.concat(row.missing, ", ")
+end
+
 function module.buffCoverageText()
   local result = module.buffCoverage()
   if not result then return L("Buff coverage is unavailable or access is denied.") end
   local lines = { L("Buff coverage") .. " / " .. result.edition,
-    L("Observed / not observed / unknown; potential class providers. This is not a required-buff checklist."),
-    L("Talents, level, chosen blessings and party range affect coverage. Hidden or offline auras remain unknown.") }
+    L("Has it / lacks it / cannot tell. A buff is only asked for when someone in the group can cast it."),
+    L("Hidden or offline auras stay unknown, never missing.") }
   if result.provisional then lines[#lines + 1] = L("Forever: provisional Classic baseline; custom spells require in-game confirmation.") end
   for _, row in ipairs(result.buffs) do
-    local suffix = row.definition.scope == "world" and L("World effect") or L("Potential providers") .. ": " .. row.providers
+    local suffix
+    if row.definition.scope == "world" then suffix = L("World effect")
+    elseif #row.casters > 0 then suffix = L("Casters") .. ": " .. table.concat(row.casters, ", ")
+    else suffix = L("Nobody here casts it") end
     lines[#lines + 1] = row.label .. (row.definition.optional and " (" .. L("Optional") .. ")" or "") .. ": " .. row.present .. " / " .. row.absent .. " / " .. row.unknown .. " ; " .. suffix
+    if #row.missing > 0 then lines[#lines + 1] = "    " .. L("Missing") .. ": " .. whoText(row, result.total) end
   end
   return table.concat(lines, "\n")
+end
+
+-- The required raid buffs someone lacks, as chat lines: "[Guilded] Missing Fortitude: Amy, Bob".
+function module.buffReportLines(result, prefix)
+  prefix = prefix or "[Guilded] "
+  local lines = {}
+  for _, row in ipairs(result and result.buffs or {}) do
+    if #row.missing > 0 and not row.definition.optional and not row.definition.blessing then
+      local line = prefix .. string.format(L("Missing %s: %s"), row.label, whoText(row, result.total))
+      if #line > MAX_POST_CHARS then line = string.sub(line, 1, MAX_POST_CHARS - 3) .. "..." end
+      table.insert(lines, line)
+    end
+  end
+  return lines
+end
+
+local function sendChat(line, channel, target)
+  if ns.comm and ns.comm.chat then return ns.comm.chat(line, channel, target) end
+  local ok = pcall(function()
+    if C_ChatInfo and C_ChatInfo.SendChatMessage then C_ChatInfo.SendChatMessage(line, channel, nil, target)
+    elseif SendChatMessage then SendChatMessage(line, channel, nil, target) end
+  end)
+  return ok
+end
+
+-- From a click only (the game refuses chat lines an addon sends by itself on WoW Forever).
+function module.reportBuffs()
+  if not module.canView() then ns.message(L("Only officers and group leaders use the ready check.")) return end
+  local channel = module.groupChannel()
+  if not channel then ns.message(L("Join a raid or party first.")) return end
+  local lines = module.buffReportLines(module.buffCoverage())
+  if #lines == 0 then ns.message(L("Nobody is missing a raid buff that someone here can cast.")) return end
+  for _, line in ipairs(lines) do if not sendChat(line, channel) then break end end
+end
+
+-- Tells each caster, in one whisper, who still needs their buff. From a click only.
+function module.whisperCasters()
+  if not module.canView() then ns.message(L("Only officers and group leaders use the ready check.")) return end
+  local result = module.buffCoverage()
+  local me = ns.playerName and ns.playerName()
+  local perCaster, order = {}, {}
+  for _, row in ipairs(result and result.buffs or {}) do
+    if #row.missing > 0 and not row.definition.optional and not row.definition.blessing then
+      for _, caster in ipairs(row.casters) do
+        if not perCaster[caster] then perCaster[caster] = {}; table.insert(order, caster) end
+        table.insert(perCaster[caster], string.format("%s: %s", row.label, whoText(row, result.total)))
+      end
+    end
+  end
+  if #order == 0 then ns.message(L("Nobody is missing a raid buff that someone here can cast.")) return end
+  local sent = 0
+  for _, caster in ipairs(order) do
+    local line = "[Guilded] " .. L("Please buff") .. " " .. table.concat(perCaster[caster], "; ")
+    if #line > MAX_POST_CHARS then line = string.sub(line, 1, MAX_POST_CHARS - 3) .. "..." end
+    if caster == me then ns.message(line)
+    elseif sendChat(line, "WHISPER", caster) then sent = sent + 1
+    else break end
+  end
+  ns.message(string.format(L("Whispered %d caster(s)."), sent))
+end
+
+-- One line for the leader: which buffs and consumables are short, by count.
+function module.shortLine()
+  local parts = {}
+  local coverage = module.buffCoverage()
+  for _, row in ipairs(coverage and coverage.buffs or {}) do
+    if #row.missing > 0 and not row.definition.optional then table.insert(parts, row.label .. " " .. #row.missing) end
+  end
+  local result = module.collect()
+  local noFlask, noFood = 0, 0
+  for _, row in ipairs(result.rows) do
+    if row.cells.flask == "bad" then noFlask = noFlask + 1 end
+    if row.cells.food == "bad" then noFood = noFood + 1 end
+  end
+  if noFlask > 0 then table.insert(parts, L("no flask") .. " " .. noFlask) end
+  if noFood > 0 then table.insert(parts, L("no food") .. " " .. noFood) end
+  if #parts == 0 then return nil end
+  return L("Missing") .. ": " .. table.concat(parts, ", ")
 end
 function module.summary(result)
   local c = result.counts
@@ -687,6 +954,12 @@ function module.onReadyCheck(initiator, duration)
     if ns.inspectReadiness and module.groupChannel() then pcall(ns.inspectReadiness, true, module.groupChannel()) end
     module.broadcastSelf()
   end)
+  -- The leader gets one line of what is short while people can still fix it (only they see it).
+  later(4, function()
+    if not (module.canView() and module.setting("report") and IsInRaid and IsInRaid()) then return end
+    local ok, line = pcall(module.shortLine)
+    if ok and line then ns.message(line) end
+  end)
   refreshPage()
 end
 
@@ -713,12 +986,33 @@ function module.onReadyCheckFinished(preempted)
   end)
 end
 
+-- Entering a raid instance: the leader gets one line of what is short, once per instance.
+local lastRaidInstance
+function module.onEnterWorld()
+  if not IsInInstance then return end
+  local ok, inside, kind = pcall(IsInInstance)
+  if not ok or not inside or kind ~= "raid" then lastRaidInstance = nil return end
+  local zone = GetRealZoneText and GetRealZoneText() or "raid"
+  if lastRaidInstance == zone then return end
+  lastRaidInstance = zone
+  later(10, function()
+    if not (module.canView() and module.setting("report") and IsInRaid and IsInRaid()) then return end
+    local okLine, line = pcall(module.shortLine)
+    if okLine and line then ns.message(line) end
+  end)
+end
+
 local function onEvent(_, event, ...)
   if event == "READY_CHECK" then module.onReadyCheck(...)
   elseif event == "READY_CHECK_CONFIRM" then module.onReadyCheckConfirm(...)
   elseif event == "READY_CHECK_FINISHED" then module.onReadyCheckFinished(...)
   elseif event == "UNIT_AURA" then queuePassive()
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    -- After a fight buffs were read again: tell the group what you carry now (a buff may have dropped).
+    if module.groupChannel() then later(2, function() if not (InCombatLockdown and InCombatLockdown()) then queuePassive() end end) end
+    refreshPage()
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+    if event == "PLAYER_ENTERING_WORLD" then module.onEnterWorld() end
     -- Joined a group or changed zone: tell the group what you carry, once in a while.
     if module.groupChannel() and nowEpoch() - lastSentAt >= ROSTER_MIN_SECONDS then
       later(5, function() if nowEpoch() - lastSentAt >= ROSTER_MIN_SECONDS then module.broadcastSelf() end end)
@@ -733,6 +1027,7 @@ if CreateFrame then
   frame:RegisterEvent("READY_CHECK_FINISHED")
   frame:RegisterEvent("GROUP_ROSTER_UPDATE")
   frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+  frame:RegisterEvent("PLAYER_REGEN_ENABLED")
   -- Only your own buffs matter here; the other units' events are not wanted.
   if frame.RegisterUnitEvent then frame:RegisterUnitEvent("UNIT_AURA", "player") else frame:RegisterEvent("UNIT_AURA") end
   frame:SetScript("OnEvent", function(self, event, ...)
@@ -749,7 +1044,7 @@ local function onOff(value) return value and L("on") or L("off") end
 
 local function showSettings()
   local parts = {}
-  for _, key in ipairs(CHECKS) do table.insert(parts, key .. " " .. onOff(module.setting(key) == true)) end
+  for _, key in ipairs(activeChecks()) do table.insert(parts, key .. " " .. onOff(module.setting(key) == true)) end
   ns.message(L("Required") .. ": " .. table.concat(parts, ", "))
   ns.message(string.format("%s: %d min, %s: %d%%, %s: %s, %s: %s", L("running out"), tonumber(module.setting("expiry")) or 0,
     L("durability"), tonumber(module.setting("durability")) or 0, L("report"), onOff(module.setting("report") == true),
@@ -766,9 +1061,9 @@ local function changeSetting(args)
     local key = value
     local state = string.lower(args[3] or "")
     local known = false
-    for _, check in ipairs(CHECKS) do if check == key then known = true end end
+    for _, check in ipairs(activeChecks()) do if check == key then known = true end end
     if not known or (state ~= "on" and state ~= "off") then
-      ns.message("/guilded ready require <" .. table.concat(CHECKS, "|") .. "> <on|off>")
+      ns.message("/guilded ready require <" .. table.concat(activeChecks(), "|") .. "> <on|off>")
       return
     end
     saveSetting(key, state == "on")
@@ -793,6 +1088,12 @@ ns.commandHandlers["ready"] = function(args)
   local action = string.lower(args[1] or "")
   if action == "ask" or action == "check" then module.ask() return end
   if action == "post" then module.post() return end
+  if action == "buffs" then
+    for line in string.gmatch(module.buffCoverageText(), "[^\n]+") do ns.message(line) end
+    return
+  end
+  if action == "reportbuffs" then module.reportBuffs() return end
+  if action == "whisper" then module.whisperCasters() return end
   if action == "settings" then showSettings() return end
   if action == "require" or action == "expiry" or action == "durability" or action == "report" or action == "autopost" then
     changeSetting(args)
@@ -809,4 +1110,4 @@ ns.commandHandlers["ready"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, { officer = true, text = "/guilded ready [ask|post|settings|require <check> on|off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)" })
+table.insert(ns.commandHelp, { officer = true, text = "/guilded ready [ask|post|buffs|reportbuffs|whisper|settings|require <check> on|off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group, buffs = who lacks which raid buff, reportbuffs = tell the group, whisper = ask each caster to buff)" })

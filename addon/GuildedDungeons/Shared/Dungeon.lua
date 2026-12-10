@@ -1064,8 +1064,9 @@ local function onEvent(_, event, ...)
   -- (9.5.12) Every addon's messages reach this frame (boss mods and meters send one per pull or kill in a dungeon): another
   -- prefix leaves before any other work.
   if event == "CHAT_MSG_ADDON" then
-    local prefix = ...
-    if (ns.isSecret and ns.isSecret(prefix)) or prefix ~= PREFIX then return end
+    local prefix, text, channel, sender = ...
+    if ns.isSecret and (ns.isSecret(prefix) or ns.isSecret(text) or ns.isSecret(channel) or ns.isSecret(sender)) then return end
+    if prefix ~= PREFIX then return end
   end
   local d = db()
   if event == "PLAYER_LOGIN" then

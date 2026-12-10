@@ -87,8 +87,8 @@ recipes.keyFromLink = keyFromLink
 -- change a recipe), and a difference is noted in /guilded diag (kind RECIPES) so the CSV can be corrected.
 local function reagentName(id, fallbackName)
   local name
-  if GetItemInfo then
-    local ok, value = pcall(GetItemInfo, id)
+  do
+    local ok, value = pcall(ns.util.getItemInfo, id)
     if ok and type(value) == "string" and value ~= "" and not (ns.isSecret and ns.isSecret(value)) then name = value end
   end
   if not name and C_Item and C_Item.GetItemNameByID then
@@ -171,8 +171,8 @@ local function nameFor(key)
   if known then return known end
   local name
   pcall(function()
-    if key > 0 and GetItemInfo then name = GetItemInfo(key)
-    elseif key < 0 and GetSpellInfo then name = GetSpellInfo(-key) end
+    if key > 0 then name = ns.util.getItemInfo(key)
+    elseif key < 0 then name = ns.util.getSpellName(-key) end
   end)
   if name and b then b.names[key] = name end
   return name or ((key > 0 and "item " or "enchant ") .. tostring(math.abs(key)))
@@ -415,7 +415,7 @@ local function readModernWindow()
             local reagent = slot.reagents and slot.reagents[1]
             local itemId = reagent and reagent.itemID
             if itemId and slot.quantityRequired then
-              local reagentName = GetItemInfo and GetItemInfo(itemId)
+              local reagentName = ns.util.getItemInfo(itemId)
               table.insert(mats, { id = itemId, count = slot.quantityRequired, name = reagentName or ("item " .. itemId) })
             end
           end

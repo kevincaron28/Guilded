@@ -25,9 +25,12 @@ ns = ns or {}
 
 -- Category -> lowercase name fragments (plain matches, no patterns).
 local PATTERNS = {
-  flask = { "flask of", "flask:", "phial of" },
-  elixir = { "elixir of", "elixir:", "greater arcane elixir", "major troll's blood", "mageblood", "spirit of zanza", "juju " },
-  food = { "well fed", "well-fed", "hearty well fed", "nightfin soup", "tender wolf steak", "smoked desert dumplings", "grilled squid", "sagefish delight" }
+  -- English, then French, German and Spanish (accents as byte escapes: the file stays ASCII).
+  flask = { "flask of", "flask:", "phial of", "flacon d", "fl\195\164schchen", "frasco d" },
+  elixir = { "elixir of", "elixir:", "greater arcane elixir", "major troll's blood", "mageblood", "spirit of zanza", "juju ",
+    "lixir d", "elixier", "esprit de zanza", "geist von zanza", "esp\195\173ritu de zanza" },
+  food = { "well fed", "well-fed", "hearty well fed", "nightfin soup", "tender wolf steak", "smoked desert dumplings", "grilled squid", "sagefish delight",
+    "bien nourri", "bien alimentado" }
 }
 
 local MAX_AURAS = 100
@@ -144,6 +147,8 @@ local function categoryOf(aura)
     local id = aura.spellId
     if id then
       if d.FLASK[id] then return "flask" end
+      if d.ELIXIR and d.ELIXIR[id] then return "elixir" end
+      if d.FOOD and d.FOOD[id] then return "food" end
       if d.AUGMENT[id] then return "augment" end
       if d.VANTUS[id] then return "vantus" end
     end
@@ -160,10 +165,12 @@ end
 
 -- What consumables `unit` has active. Returns
 -- { flask=, flaskLeft=, elixirs={}, food=, foodLeft=, eating=, augment=, vantus=, buffs={key=true},
+--   lowRank={key=true} (a lower rank than a level 60 caster has), bestRank={key=true} (the top rank),
+--   warn={salvation|fury|pack=true},
 --   weapon=, readable=, complete= }.
 --   readable: something could be read; complete: the whole list was, so absent means absent.
 function module.scanUnit(unit)
-  local result = { elixirs = {}, buffs = {}, readable = false, complete = false }
+  local result = { elixirs = {}, buffs = {}, lowRank = {}, bestRank = {}, warn = {}, readable = false, complete = false }
   if canQueryUnit(unit) and not (unit ~= "player" and aurasHidden()) then
     local hiddenAuras, seen = false, 0
     for index = 1, MAX_AURAS do
@@ -188,7 +195,16 @@ function module.scanUnit(unit)
         elseif category == "eating" then result.eating = true
         elseif category == "augment" then result.augment = true
         elseif category == "vantus" then result.vantus = true
-        elseif category and string.sub(category, 1, 5) == "buff:" then result.buffs[string.sub(category, 6)] = true end
+        elseif category and string.sub(category, 1, 5) == "buff:" then
+          local key = string.sub(category, 6)
+          result.buffs[key] = true
+          local d = data()
+          local best = d and d.isBestRank and d.isBestRank(key, aura.spellId)
+          if best == false then result.lowRank[key] = true elseif best == true then result.bestRank[key] = true end
+        end
+        local d = data()
+        local warn = d and d.WARN and aura.spellId and d.WARN[aura.spellId]
+        if warn then result.warn[warn] = true end
       end
     end
     if unit == "player" then result.readable = result.complete or seen > 0

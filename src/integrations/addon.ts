@@ -328,6 +328,9 @@ export const addonSnapshotSchema = z.object({
   pvpEvents: z.array(z.unknown()).max(500).default([]),
   // Raid boss kills (services/raid-progress.ts): validated row by row on apply, with a signed-in member's pairing only.
   raidKills: z.array(z.unknown()).max(60).default([]),
+  // (10 Dec 2026) Raid pulls (wipes, longest pull, best boss health) and the uploader's characters' raid lockouts: validated on apply.
+  raidPulls: z.array(z.unknown()).max(60).default([]),
+  raidLockouts: z.array(z.unknown()).max(20).default([]),
   // Rows left out because they were malformed (see parseAddonSnapshot); the rest still imports.
   rejected: z.array(z.object({ section: z.string().max(40), label: z.string().max(120), reason: z.string().max(200) })).max(MAX_REJECTED).default([])
 });

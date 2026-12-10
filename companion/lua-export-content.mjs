@@ -284,6 +284,8 @@ export function parseAddonExportDatabase(database, realm) {
   const guildMap = exportGuildMap(database);
   const worldPvp = exportWorldPvp(database);
   const raidKills = exportRaidKills(database);
+  const raidPulls = exportRaidPulls(database);
+  const raidLockouts = exportRaidLockouts(database);
 
   // Soft reserves (addon Modules/Reserve.lua): the whole list, replaced in Discord when newer.
   const reserves = buildReserves(database.reserves, realm);
@@ -392,7 +394,9 @@ export function parseAddonExportDatabase(database, realm) {
     ...inviteReports,
     ...guildMap,
     ...worldPvp,
-    ...(raidKills.length ? { raidKills } : {})
+    ...(raidKills.length ? { raidKills } : {}),
+    ...(raidPulls.length ? { raidPulls } : {}),
+    ...(raidLockouts.length ? { raidLockouts } : {})
   }, edition.gameEdition, realm);
   return syncStats ? { ...identities, syncStats } : identities;
 }
@@ -696,6 +700,53 @@ export function exportRaidKills(database) {
     });
   }
   return out.sort((a, b) => b.at - a.at).slice(0, RAID_KILLS_MAX);
+}
+
+// (10 Dec 2026) A raid boss's pulls this PC saw (addon RaidProgress.lua, db.raidProgress.pulls): wipes, the longest pull, the lowest boss
+// health a wipe reached (0..1), and the guild make-up of the last pull. An older bot ignores the field.
+export const RAID_PULLS_MAX = 60;
+export function exportRaidPulls(database) {
+  const pulls = database?.raidProgress?.pulls;
+  if (!pulls || typeof pulls !== "object") return [];
+  const text = (v, max) => typeof v === "string" ? v.replace(/[|\p{Cc}]/gu, " ").trim().slice(0, max) : "";
+  const int = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max ? v : null;
+  const out = [];
+  for (const row of Object.values(pulls)) {
+    if (!row || typeof row !== "object") continue;
+    const instanceId = int(row.instanceId, 1, 1_000_000), encounterId = int(row.encounterId, 1, 10_000_000), instance = text(row.instance, 60);
+    const wipes = int(row.wipes, 0, 1000), firstAt = int(row.firstAt, 1_600_000_000, 4_000_000_000), lastAt = int(row.lastAt, 1_600_000_000, 4_000_000_000);
+    const groupSize = int(row.groupSize, 1, 40), guildCount = int(row.guildCount, 0, 40);
+    if (!instanceId || !encounterId || !instance || !wipes || !firstAt || !lastAt || firstAt > lastAt || !groupSize || guildCount === null) continue;
+    const bestPct = typeof row.bestPct === "number" && row.bestPct >= 0 && row.bestPct <= 1 ? Math.round(row.bestPct * 1000) / 1000 : null;
+    out.push({
+      instanceId, instance, encounterId, boss: text(row.boss, 60), difficultyId: int(row.difficultyId, 0, 1000) ?? 0, wipes,
+      ...(int(row.longestSec, 1, 21_600) ? { longestSec: row.longestSec } : {}), ...(bestPct !== null ? { bestPct } : {}),
+      firstAt, lastAt, groupSize, guildCount,
+      guildNames: Array.isArray(row.guildNames) ? row.guildNames.map((n) => text(n, 40)).filter(Boolean).slice(0, 40) : []
+    });
+  }
+  return out.sort((a, b) => b.lastAt - a.lastAt).slice(0, RAID_PULLS_MAX);
+}
+
+// (10 Dec 2026) Raid lockouts of this account's characters (addon RaidProgress.lua, db.raidProgress.lockouts[character]): which raid,
+// bosses killed of how many, and when it resets. Read by each character's own addon at login, so one row per character.
+export const RAID_LOCKOUT_CHARACTERS = 20;
+export function exportRaidLockouts(database) {
+  const lockouts = database?.raidProgress?.lockouts;
+  if (!lockouts || typeof lockouts !== "object") return [];
+  const text = (v, max) => typeof v === "string" ? v.replace(/[|\p{Cc}]/gu, " ").trim().slice(0, max) : "";
+  const int = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max ? v : null;
+  const out = [];
+  for (const [character, entry] of Object.entries(lockouts)) {
+    const name = text(character, 40), at = int(entry?.at, 1_600_000_000, 4_000_000_000);
+    if (!name || !at) continue;
+    const rows = Object.values(entry.rows ?? {}).slice(0, 20).flatMap((row) => {
+      const instanceId = int(row?.instanceId, 1, 1_000_000), instance = text(row?.instance, 60), killed = int(row?.killed, 0, 40), total = int(row?.total, 1, 40), resetAt = int(row?.resetAt, 1_600_000_000, 4_000_000_000);
+      return instanceId && instance && killed !== null && total && killed <= total && resetAt ? [{ instanceId, instance, difficultyId: int(row.difficultyId, 0, 1000) ?? 0, killed, total, resetAt }] : [];
+    });
+    out.push({ character: name, at, rows });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, RAID_LOCKOUT_CHARACTERS);
 }
 
 // (9.5.12) The raid's make-up the addon saw at the kill: { classes: { WARRIOR: 3, ... }, roles: { TANK: 2, HEALER: 6, DPS: 12 } }.

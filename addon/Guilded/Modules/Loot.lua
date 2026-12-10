@@ -129,8 +129,8 @@ end
 -- can distinguish difficulty/upgraded copies without using localized item names.
 function loot.variantKey(item)
   local id = string.match(item or "", "item:(%d+)") or string.match(item or "", "^%s*(%d+)%s*$")
-  if not id or not GetItemInfo then return nil end
-  local _, _, _, level = GetItemInfo(item)
+  if not id then return nil end
+  local _, _, _, level = ns.util.getItemInfo(item)
   if GetDetailedItemLevelInfo then level = GetDetailedItemLevelInfo(item) or level
   elseif C_Item and C_Item.GetDetailedItemLevelInfo then level = C_Item.GetDetailedItemLevelInfo(item) or level end
   return level and ("#" .. id .. "@ilvl:" .. tostring(level)) or nil
@@ -155,8 +155,8 @@ function loot.quoteFor(item)
   end
   if officerPrice ~= nil then override = officerPrice end
   local slot, quality, subclass = "unknown"
-  if GetItemInfo then
-    local _, _, q, _, _, _, _, _, equipLoc, _, _, _, sub = GetItemInfo(item)
+  do
+    local _, _, q, _, _, _, _, _, equipLoc, _, _, _, sub = ns.util.getItemInfo(item)
     quality, subclass = q, sub
     slot = p.equipment and p.equipment[equipLoc or ""] or "unknown"
     if equipLoc == "INVTYPE_RANGEDRIGHT" and tonumber(subclass) == 19 then slot = "relic" end
@@ -332,8 +332,7 @@ function loot.suggestFor(item)
   if quote then return quote.baseGp end
   local suggestion
   pcall(function()
-    if not GetItemInfo then return end
-    local _, _, quality, level, _, _, _, _, equipLoc, _, _, _, subclass = GetItemInfo(item)
+    local _, _, quality, level, _, _, _, _, equipLoc, _, _, _, subclass = ns.util.getItemInfo(item)
     suggestion = loot.suggestGp(level, equipLoc, quality, subclass)
   end)
   return suggestion
@@ -490,7 +489,7 @@ local function nameOfLink(link) return string.match(link or "", "%[(.-)%]") or l
 local function qualityOf(link, fallback)
   if fallback then return fallback end
   local quality
-  pcall(function() if GetItemInfo then quality = select(3, GetItemInfo(link)) end end)
+  pcall(function() quality = select(3, ns.util.getItemInfo(link)) end)
   return quality
 end
 

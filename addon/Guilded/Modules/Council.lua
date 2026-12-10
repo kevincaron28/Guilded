@@ -156,7 +156,7 @@ local function equippedFor(item)
     for _, slot in ipairs(slots) do
       local link = GetInventoryItemLink("player", slot)
       if link then
-        local name, _, _, level = GetItemInfo(link)
+        local name, _, _, level = ns.util.getItemInfo(link)
         name = string.gsub(name or plainItem(link) or "?", "[|;]", "")
         table.insert(parts, level and string.format("%s (%d)", name, level) or name)
       end

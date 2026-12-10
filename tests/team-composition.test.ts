@@ -32,7 +32,7 @@ describe("team composition planning", () => {
   });
   it("knows only WoW Forever's classes", () => {
     const result = teamComposition(team([member("A", "Death Knight"), member("B", "Monk")]), "forever");
-    expect(result.unknown).toBe(2); expect(result.buffs?.filter(buff => !buff.optional)).toHaveLength(8);
+    expect(result.unknown).toBe(2); expect(result.buffs?.filter(buff => !buff.optional)).toHaveLength(11);
     expect(teamComposition(team([member("A", "Demon Hunter"), member("B", "Evoker")]), "forever").classes).toHaveLength(0);
   });
 });

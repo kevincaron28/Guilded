@@ -375,7 +375,7 @@ end
 function module.join(name)
   name = name or (banner and banner.sender)
   if not name then return false end
-  if SendChatMessage and pcall(SendChatMessage, "inv", "WHISPER", nil, name) then
+  if SendChatMessage and not ns.util.chatLocked() and pcall(SendChatMessage, "inv", "WHISPER", nil, name) then
     say(string.format(L("Asked %s for a party invite."), display(name)))
     if module.clearNotice then module.clearNotice() end
     return true
@@ -1034,7 +1034,7 @@ function module.open()
   mine.saved = okSave and savedKey or nil
   lastCallAt = now()
   if ns.worldPvp and status ~= "lost" then pcall(ns.worldPvp.note, "call") end
-  if module.guildChat() and SendChatMessage then
+  if module.guildChat() and SendChatMessage and not ns.util.chatLocked() then
     local t, key = now(), zone ~= "" and zone or "?"
     if not module.attacked() then
       say(L("No attack was seen, so no line was posted in guild chat."))
@@ -1074,7 +1074,7 @@ function module.allClear()
   local saved = mine.saved and type(db) == "table" and type(db.helpCalls) == "table" and db.helpCalls[mine.saved]
   if type(saved) == "table" then saved.clr = serverTime() end
   -- The call put a line in guild chat (and so in Discord): close it there too.
-  if mine.posted and SendChatMessage then
+  if mine.posted and SendChatMessage and not ns.util.chatLocked() then
     pcall(SendChatMessage, string.format(L("[Guilded] All clear: %s is safe."), clean(mine.name or playerName(), 24)), "GUILD")
   end
   local invited = mine.invited

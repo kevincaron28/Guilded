@@ -1,9 +1,9 @@
--- What counts as a flask, food, augment rune, vantus rune or raid buff, by spell id.
+-- What counts as a flask, elixir, food or raid buff, by spell id. WoW Forever runs Classic content,
+-- so these are the Classic aura ids (checked one by one against classicdb.ch on 10 December 2026).
 --
--- Spell ids do not change with the game language, so a French client is read as
--- reliably as an English one (buff names are only a fallback in Consumables.lua).
--- The lists follow the Ready Check Consumables addon (MIT, (c) 2026 Yvairel); see
--- docs/CREDITS.md. Adding a new flask or rune after a patch is one number in a table.
+-- Spell ids do not change with the game language, so a French, German or Spanish client is read
+-- as reliably as an English one (buff names are only a fallback in Consumables.lua). Adding a new
+-- flask or elixir after a patch is one number in a table.
 local addonName, ns = ...
 ns = ns or {}
 
@@ -16,27 +16,26 @@ local function set(list)
   return out
 end
 
--- Flask aura ids: Midnight, then The War Within, then Dragonflight.
-data.FLASK = set({
-  1235057, 1235108, 1235110, 1235111,
-  432021, 432473, 431971, 431972, 431974, 431973,
-  371339, 374000, 371354, 371204, 370662, 373257, 371386, 370652, 371172, 371186,
+-- Flask auras: Titans, Distilled Wisdom, Supreme Power, Chromatic Resistance, Petrification.
+data.FLASK = set({ 17626, 17627, 17628, 17629, 17624 })
+
+-- Elixirs and the other "one hour, drink it before the pull" buffs. A flask or one of these counts.
+data.ELIXIR = set({
+  17538, 11405, 17539, 11390, 11334, 11328, 17537, 3593, 11348, 11349, -- Mongoose, Giants, (Greater) Arcane, Agility, Brute Force, Fortitude, Defense
+  24363, 11474, 26276, 7844, 21920, 11396, 24361, 11406,                -- Mageblood, Shadow/Fire/Frost Power, Intellect, Troll's Blood, Demonslaying
+  24382, 24383, 24417,                                                  -- Zanza
+  10667, 10669, 10668, 10692, 10693,                                    -- Blasted Lands: R.O.I.D.S., Scorpok, Lung Juice, Cerebral Cortex, Gizzard Gum
+  17038, 16323, 16329, 22789, 25804,                                    -- Winterfall Firewater, Juju Power and Might, Gordok Grog, Rumsey Rum
 })
 
--- Augment rune aura ids.
-data.AUGMENT = set({ 1264426, 1242347, 1234969, 243191, 246492, 224572 })
+-- Food buffs whose icon is not the usual "Well Fed" one (the icon below catches the rest).
+data.FOOD = set({ 25661, 18192, 18194, 24799, 22730, 18125, 18141 })
 
--- Vantus rune aura ids (Midnight raids, then The War Within).
-data.VANTUS = set({
-  1276687, 1276688, 1276691, 1276698, 1276704, 1276705, 1276708, 1276709, 1276711, 1276712,
-  1276714, 1276715, 1276685, 1276686, 1300174, 1300173, 1276666, 1276669, 1276682, 1276683,
-  1303172, 1303180, 1303173, 1303181, 1303174, 1303182, 1303175, 1303183, 1303176, 1303184,
-  1303177, 1303185, 1303178, 1303186, 1303179, 1303187, 1310439,
-  1236892, 1236900, 1236893, 1236901, 1236894, 1236902, 1236895, 1236903, 1236896, 1236904,
-  1236897, 1236905, 1236898, 1236906, 1236899, 1236907, 472541, 472604, 472596, 472602,
-  472595, 472601, 472597, 472603, 472592, 472598, 472594, 472600, 472593, 472599, 472521,
-  472591, 457610, 458701, 458702, 458703, 458704, 458705, 458706, 458707,
-})
+-- Augment and vantus runes do not exist on WoW Forever: these stay empty and RUNES says so,
+-- so the ready check neither asks for them nor shows their columns.
+data.AUGMENT = {}
+data.VANTUS = {}
+data.RUNES = false
 
 -- Every food gives the same "Well Fed" buff icon, and eating shows an eating icon,
 -- so food is told apart by icon (a new food needs no update).
@@ -78,3 +77,23 @@ function data.raidBuffKey(id, name)
   end
   return buffCache.ids[id] or buffCache.names[name]
 end
+
+-- Whether `id` is the best rank of its raid buff a level 60 caster has (true), a lower rank
+-- (false), or unknown (nil: the buff has no rank list, or the id is not in the catalog).
+function data.isBestRank(key, id)
+  local buffs = data.activeRaidBuffs()
+  if not buffs or not id then return nil end
+  for _, buff in ipairs(buffs) do
+    if buff.key == key then
+      if not buff.best then return nil end
+      for _, best in ipairs(buff.best) do if best == id then return true end end
+      for _, spell in ipairs(buff.spells) do if spell == id then return false end end
+      return nil
+    end
+  end
+  return nil
+end
+
+-- Auras that are a mistake on the wrong player: Salvation on a tank, Righteous Fury on a
+-- paladin who is not tanking, Aspect of the Pack left on in a raid (it dazes the group).
+data.WARN = { [1038] = "salvation", [25895] = "salvation", [25780] = "fury", [13159] = "pack" }

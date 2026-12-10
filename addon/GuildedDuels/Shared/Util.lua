@@ -1110,8 +1110,17 @@ local function remember(list, entry)
   while list[1] and (entry.at - list[1].at > RECENT_SECONDS or #list > RECENT_MAX) do table.remove(list, 1) end
 end
 
+-- True while the client refuses addon chat (Midnight-era chat messaging lockdown). Missing API: never locked.
+function util.chatLocked()
+  local fn = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  if type(fn) ~= "function" then return false end
+  local ok, locked = pcall(fn)
+  return ok and locked == true
+end
+
 local function rawCall(prefix, text, channel, target, chat)
   if chat then
+    if util.chatLocked() then return "refused" end
     local ok, result = pcall(function()
       if C_ChatInfo and C_ChatInfo.SendChatMessage then return C_ChatInfo.SendChatMessage(text, channel, nil, target) end
       if SendChatMessage then return SendChatMessage(text, channel, nil, target) end
@@ -1815,4 +1824,39 @@ function util.optionsPage(opts)
     return true
   end
   return page
+end
+
+-- Item and spell lookups that work with either the C_Item / C_Spell namespaces or the older globals.
+-- Varargs only (never a table + unpack): GetItemInfo returns nils between values, and unpack of a table with holes loses them.
+local function legacyItemInfo(item)
+  if type(GetItemInfo) ~= "function" then return nil end
+  local function strip(ok, ...) if ok then return ... end return nil end
+  return strip(pcall(GetItemInfo, item))
+end
+function util.getItemInfo(item)
+  if item == nil then return nil end
+  local fn = C_Item and C_Item.GetItemInfo
+  if type(fn) ~= "function" then return legacyItemInfo(item) end
+  local function pass(ok, ...)
+    if ok and (...) ~= nil then return ... end
+    return legacyItemInfo(item)
+  end
+  return pass(pcall(fn, item))
+end
+
+function util.getSpellName(id)
+  if id == nil then return nil end
+  if C_Spell and type(C_Spell.GetSpellName) == "function" then
+    local ok, name = pcall(C_Spell.GetSpellName, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+  end
+  if C_Spell and type(C_Spell.GetSpellInfo) == "function" then
+    local ok, info = pcall(C_Spell.GetSpellInfo, id)
+    if ok and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then return info.name end
+  end
+  if type(GetSpellInfo) == "function" then
+    local ok, name = pcall(GetSpellInfo, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+  end
+  return nil
 end

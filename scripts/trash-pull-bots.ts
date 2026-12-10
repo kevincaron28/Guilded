@@ -20,7 +20,18 @@ export function kiter(run: RunState): number {
   for (const h of run.hazards) push(h.x, h.y, h.slow ? 2 : 3, h.r + 120 * SUB);
   const cx = ARENA / 2 - run.x, cy = ARENA / 2 - run.y, cd = Math.sqrt(cx * cx + cy * cy) + 1;
   fx += (cx / cd) * 0.6 * (cd / (500 * SUB)); fy += (cy / cd) * 0.6 * (cd / (500 * SUB));
-  if (run.shards.length) {
+  // objective hunts (engine 3.1): walk to the nearest unclaimed gate or rune stone while few monsters are close, else kite as before
+  const goal = run.objs?.filter((o) => !o.got).sort((a, b) => ((a.x - run.x) ** 2 + (a.y - run.y) ** 2) - ((b.x - run.x) ** 2 + (b.y - run.y) ** 2))[0];
+  let crowd = 0;
+  for (const m of run.monsters) if ((m.x - run.x) ** 2 + (m.y - run.y) ** 2 < (130 * SUB) ** 2) crowd++;
+  if (goal && !close && crowd <= 3) {
+    const gx = goal.x - run.x, gy = goal.y - run.y, gd = Math.sqrt(gx * gx + gy * gy) + 1;
+    fx += (gx / gd) * 4; fy += (gy / gd) * 4;
+  } else if (goal && crowd <= 6) {
+    const gx = goal.x - run.x, gy = goal.y - run.y, gd = Math.sqrt(gx * gx + gy * gy) + 1;
+    fx += (gx / gd) * 1.2; fy += (gy / gd) * 1.2;
+  }
+  if (run.shards.length && !(goal && !close)) {
     let best = run.shards[0]!, bd = Infinity;
     for (const s of run.shards) { const d = (s.x - run.x) ** 2 + (s.y - run.y) ** 2; if (d < bd) { bd = d; best = s; } }
     const d = Math.sqrt(bd) + 1;

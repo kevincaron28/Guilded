@@ -92,15 +92,32 @@ describe("Consumables.lua: reading buffs by id, and never blaming a hidden buff"
     local r = NS.consumables.scanUnit("${unit}")
     return table.concat({ tostring(r.flask), tostring(r.food), tostring(r.augment), tostring(r.vantus), tostring(r.readable), tostring(r.complete), tostring(r.flaskLeft) }, "|")`);
 
-  it("knows a flask, food, augment and vantus rune whatever language the buff is named in", () => {
+  it("knows a Classic flask, elixir and food whatever language the buff is named in, and has no runes on Forever", () => {
     const s = withData();
     s.run(String.raw`AURAS.player = {
-      { name = "Flacon des Chevaliers de sang", spellId = 1235110, expirationTime = 1300 },
+      { name = "Flacon des Titans", spellId = 17626, expirationTime = 1300 },
       { name = "Bien nourri", icon = 136000, spellId = 1 },
       { name = "Rune d'augmentation", spellId = 1264426 },
       { name = "Rune de Vantus", spellId = 1276687 }
     }`);
-    expect(scan(s)).toBe("Flacon des Chevaliers de sang|Bien nourri|true|true|true|true|300");
+    expect(scan(s)).toBe("Flacon des Titans|Bien nourri|nil|nil|true|true|300");
+    expect(s.run(`return tostring(NS.consumableData.RUNES)`)).toBe("false");
+    s.run(String.raw`AURAS.player = { { name = "Elixier des Mungos", spellId = 17538 }, { name = "Erh\195\182hte Ausdauer", spellId = 25661 } }`);
+    expect(s.run(`local r = NS.consumables.scanUnit("player"); return #r.elixirs .. "|" .. tostring(r.food)`)).toBe("1|Erh\u00f6hte Ausdauer");
+  });
+
+  it("falls back to French, German and Spanish names for an unlisted flask or elixir", () => {
+    const s = withData();
+    for (const name of ["Flacon de puissance nouvelle", "\u00c9lixir de la nouveaut\u00e9", "Elixier der Neuheit", "Frasco de novedad"]) {
+      s.run(`AURAS.player = { { name = "${name}" } }`);
+      expect(s.run(`local r = NS.consumables.scanUnit("player"); return tostring(r.flask ~= nil or #r.elixirs > 0)`), name).toBe("true");
+    }
+  });
+
+  it("tells a top-rank raid buff from a lower rank, and spots Salvation, Righteous Fury and Aspect of the Pack", () => {
+    const s = withData();
+    s.run(String.raw`AURAS.player = { { name = "Robustesse", spellId = 21562 }, { name = "Intelligence", spellId = 10157 }, { name = "Salut", spellId = 25895 }, { name = "Meute", spellId = 13159 } }`);
+    expect(s.run(String.raw`local r = NS.consumables.scanUnit("player"); return tostring(r.lowRank.sta) .. tostring(r.bestRank.int) .. tostring(r.warn.salvation) .. tostring(r.warn.pack) .. tostring(r.warn.fury)`)).toBe("truetruetruetruenil");
   });
 
   it("counts eating as food and reads the raid buffs a player has", () => {

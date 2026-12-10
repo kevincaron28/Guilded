@@ -1,7 +1,7 @@
 // Trash Pull's campaign progress: one hero per class (each its own level, gear, talents and cleared stages, like an MMO's alts),
 // gold shared by every hero, and the rules that turn a stage and a hero into a run (the engine's RunMods), and a finished run
 // into experience, gold and loot. Plain data, saved as JSON (save.ts).
-import { HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
+import { FEATS, HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
 import { WAVE_PACE, ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
 import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffects, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
@@ -182,7 +182,9 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
     foeHp: foe, foeDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth), foeSpeed: 100 + Math.min(14, zoneIndex * 2) + (heroic ? 5 : 0),
     bossHp: Math.round(foe * BOSS_SHARE[stage.kind]), bossDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth * BOSS_HIT[stage.kind]),
     bossAt: stage.kind === "hold" ? 1_000_000 : stage.bossAt * STEPS_PER_SECOND, endAt: stage.length * STEPS_PER_SECOND,
-    ...(goalOf(stage) ? { goal: goalOf(stage) } : {})
+    ...(goalOf(stage) ? { goal: goalOf(stage) } : {}),
+    // the class's three feats join its level-up cards (Trash Pull 0.10: each class plays its own way)
+    feats: FEATS.filter((f) => f.hero === hero).map((f) => f.id)
   };
   return twistMods(mods, twist, heroDef(hero)!.hp + mods.hp);
 }

@@ -55,6 +55,9 @@ export class Fx {
   corpses: { monster: string; x: number; y: number; at: number; side: "l" | "r"; big: number; boss: boolean }[] = [];
   /** Monster id -> where its last hit came from (unit vector, world units), for the recoil. */
   recoil = new Map<number, [number, number]>();
+  /** Monster id -> where it is drawn (eased toward the engine's spot so a packed crowd doesn't shiver) and the way it faces (held 140 ms before it turns, so it doesn't flicker while it jostles beside the hero). */
+  shown = new Map<number, { x: number; y: number; side: "l" | "r"; want?: "l" | "r"; wantAt: number; seen: number }>();
+  lastFrame = 0;
   camX: number; camY: number;
   lowEnd = false;
   private lastHitSound = 0;
@@ -75,11 +78,11 @@ export class Fx {
     for (const e of events) {
       switch (e.k) {
         case "hit": {
-          this.flashes.set(e.id, now + 90);
+          this.flashes.set(e.id, now + HIT_MS);
           { if (this.recoil.size > 300) this.recoil.clear(); const dx = e.x - run.x, dy = e.y - run.y, d = Math.hypot(dx, dy) || 1; this.recoil.set(e.id, [dx / d, dy / d]); }
           if (e.amount >= 1) this.floater(e.x / SUB + rand(-6, 6), e.y / SUB - 14, e.amount, e.big);
           // the impact: a white-hot flash where the blow landed and sparks thrown off it (bigger on an elite or the boss)
-          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.95], speed: [0, 0], life: [0.07, 0.09], size: e.big ? [34, 40] : [20, 26], additive: true, grow: -0.5 });
+          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:dot", color: [1, 0.97, 0.85, 0.6], speed: [0, 0], life: [0.12, 0.15], size: e.big ? [30, 36] : [18, 22], additive: true, grow: -0.4 });
           this.burst(e.x / SUB, e.y / SUB, e.big ? 5 : 3, { sprite: "fx:spark", color: [1, 0.95, 0.7, 1], speed: [90, 190], life: [0.12, 0.24], size: [7, 11], additive: true, align: true });
           if (now - this.lastHitSound > 70) { cue("hit", 0.88 + Math.random() * 0.24); this.lastHitSound = now; }
           break;
@@ -87,12 +90,15 @@ export class Fx {
         case "kill": {
           kills++;
           if (this.corpses.length > 40) this.corpses.shift();
-          this.corpses.push({ monster: e.monster, x: e.x / SUB, y: e.y / SUB, at: now, side: e.x < run.x ? "r" : "l", big: e.boss ? 1 : e.elite ? 0.5 : 0, boss: e.boss });
+          // the body falls where it was drawn, facing the way it faced (no jump from the engine's last spot)
+          const seen = this.shown.get(e.id);
+          this.shown.delete(e.id);
+          this.corpses.push({ monster: e.monster, x: seen?.x ?? e.x / SUB, y: seen?.y ?? e.y / SUB, at: now, side: seen?.side ?? (e.x < run.x ? "r" : "l"), big: e.boss ? 1 : e.elite ? 0.5 : 0, boss: e.boss });
           const c = BLOOD[e.monster] ?? [0.8, 0.8, 0.8, 1];
-          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:ring", color: [1, 0.95, 0.8, 0.8], speed: [0, 0], life: [0.16, 0.2], size: [10, 12], additive: true, grow: 2.6 });
+          this.burst(e.x / SUB, e.y / SUB - 6, 1, { sprite: "fx:ring", color: [1, 0.95, 0.8, 0.55], speed: [0, 0], life: [0.24, 0.3], size: [10, 12], additive: true, grow: 2.2 });
           const big = e.boss ? 4 : e.elite ? 2.2 : Math.max(0.8, e.size / 12);
           this.burst(e.x / SUB, e.y / SUB, Math.round(3 * big), { sprite: "fx:puff", color: [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 0.75], speed: [20, 60 * big], life: [0.35, 0.6], size: [10 * big, 18 * big], grow: 1.6, drag: 3 });
-          this.burst(e.x / SUB, e.y / SUB, Math.round(6 * big), { sprite: "fx:spark", color: c, speed: [120, 260 * Math.sqrt(big)], life: [0.2, 0.45], size: [8, 14], additive: true, align: true, drag: 2 });
+          this.burst(e.x / SUB, e.y / SUB, Math.round(4 * big), { sprite: "fx:spark", color: c, speed: [100, 220 * Math.sqrt(big)], life: [0.3, 0.5], size: [8, 13], additive: true, align: true, drag: 3 });
           this.burst(e.x / SUB, e.y / SUB, 1, { sprite: "fx:dot", color: [0.6, 0.85, 1, 0.8], speed: [5, 15], life: [0.7, 0.9], size: [10, 14], additive: true, ay: -90 });
           if (e.elite || e.boss) {
             this.ring(e.x / SUB, e.y / SUB, e.boss ? 260 : 140, [1, 0.85, 0.5, 0.9], 0.5);
@@ -241,7 +247,8 @@ export class Fx {
   }
 
   private add(p: Particle): void {
-    if (this.particles.length >= this.cap) this.particles.splice(0, this.particles.length - this.cap + 1);
+    // full: the new spark is skipped (cutting the oldest made sparks on screen vanish mid-flight in a big swarm)
+    if (this.particles.length >= this.cap) return;
     this.particles.push(p);
   }
 }
@@ -250,6 +257,9 @@ export class Fx {
  * Frame time watch: below about 45 frames a second for 3 seconds, the game turns on its low-end mode (fewer particles, no light
  * flicker), and keeps it for the run.
  */
+/** How long a struck monster flashes, swells and recoils (ms). */
+export const HIT_MS = 130;
+
 export class FrameWatch {
   private slowFor = 0;
   low = false;

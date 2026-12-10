@@ -106,7 +106,7 @@ const below = (rng: Rng, n: number): number => next(rng) % n;
 /** A stream derived from the day's seed: "map", "wave", "offer", "chest" and "fx" never share numbers. */
 const stream = (seed: number, salt: number, a = 0, b = 0): Rng =>
   ({ s: (seed ^ Math.imul(salt + 1, 0x9e3779b1) ^ Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) >>> 0 });
-const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6, SHRINE = 7;
+const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6, SHRINE = 7, FEAT = 8;
 
 // ---- content ----
 
@@ -258,7 +258,53 @@ export function weaponStats(id: WeaponId, level: number, awake: boolean): Weapon
 // ---- run state ----
 
 /** A card: the level it brings the weapon or relic to. A rare card (engine 3) skips a level: +2, or a new item at level 2. */
-export type Offer = { kind: "weapon"; id: WeaponId; level: number; rare?: boolean } | { kind: "passive"; id: PassiveId; level: number; rare?: boolean };
+export type Offer = { kind: "weapon"; id: WeaponId; level: number; rare?: boolean } | { kind: "passive"; id: PassiveId; level: number; rare?: boolean }
+  | { kind: "feat"; id: string; level: number; rare?: boolean };
+
+/**
+ * Trash Pull's class feats (campaign and co-op only, never the daily crypt): three cards per class, three levels each, offered
+ * beside the weapons and relics when RunMods.feats lists them, and not counting against the four slots. Each is one effect
+ * (fx) with a value per level (vals); a weapon feat names the weapon it changes.
+ */
+export type FeatFx = "killHeal" | "shield" | "berserk" | "pulseHeal" | "thorns" | "count" | "wdmg" | "execute" | "dodge" | "nova" | "explode" | "lifesteal" | "crit" | "maxhp";
+export interface FeatDef { id: string; hero: HeroId; fx: FeatFx; vals: [number, number, number]; weapon?: WeaponId; name: Text; text: Text }
+export const FEAT_MAX = 3;
+const f = (id: string, hero: HeroId, fx: FeatFx, vals: [number, number, number], name: Text, text: Text, weapon?: WeaponId): FeatDef => ({ id, hero, fx, vals, name, text, ...(weapon ? { weapon } : {}) });
+/** {n}: the value at the card's level. */
+export const FEATS: FeatDef[] = [
+  f("battle_hunger", "warrior", "killHeal", [8, 6, 4], t("Battle Hunger", "Faim de bataille"), t("Every {n} kills heal you 4", "Toutes les {n} victimes, tu récupères 4 de Santé")),
+  f("iron_wall", "warrior", "shield", [9, 7, 5], t("Iron Wall", "Mur de fer"), t("Block one hit every {n} s", "Bloque un coup toutes les {n} s")),
+  f("red_fury", "warrior", "berserk", [30, 50, 80], t("Red Fury", "Fureur rouge"), t("+{n}% damage below half Health", "+{n} % de dégâts sous la moitié de ta Santé")),
+  f("dawns_mercy", "paladin", "pulseHeal", [8, 14, 20], t("Dawn's Mercy", "Grâce de l'aube"), t("Heal {n} every 12 s", "Rend {n} de Santé toutes les 12 s")),
+  f("burning_halo", "paladin", "thorns", [10, 18, 30], t("Burning Halo", "Halo ardent"), t("Monsters that touch you take {n}", "Les monstres qui te touchent subissent {n}")),
+  f("sun_lantern", "paladin", "wdmg", [30, 60, 100], t("Sun Lantern", "Lanterne solaire"), t("Lantern of Dawn +{n}% damage", "Lanterne de l'aube +{n} % de dégâts"), "lantern"),
+  f("twin_spears", "hunter", "count", [1, 2, 3], t("Twin Spears", "Lances jumelles"), t("Bone Spear throws {n} more", "Lance d'os : {n} de plus"), "bone_spear"),
+  f("barbed_traps", "hunter", "wdmg", [35, 70, 110], t("Barbed Traps", "Pièges barbelés"), t("Caltrops +{n}% damage", "Chausse-trappes +{n} % de dégâts"), "caltrops"),
+  f("hawk_eye", "hunter", "crit", [6, 12, 18], t("Hawk's Eye", "Œil de faucon"), t("+{n}% chance to hit twice", "+{n} % de chances de frapper deux fois")),
+  f("flurry_of_steel", "rogue", "count", [1, 2, 3], t("Flurry of Steel", "Rafale d'acier"), t("Throwing Knives: {n} more", "Couteaux de lancer : {n} de plus"), "knives"),
+  f("final_cut", "rogue", "execute", [12, 20, 30], t("Final Cut", "Coup final"), t("Monsters under {n}% Health fall at your hit (not elites)", "Les monstres sous {n} % de Santé tombent à ton coup (pas les élites)")),
+  f("smoke_step", "rogue", "dodge", [8, 14, 20], t("Smoke Step", "Pas de fumée"), t("{n}% chance to dodge a hit", "{n} % de chances d'esquiver un coup")),
+  f("radiant_burst", "priest", "nova", [20, 35, 55], t("Radiant Burst", "Éclat radieux"), t("Every 6 s, light burns all close by for {n}", "Toutes les 6 s, la lumière brûle tout autour pour {n}")),
+  f("quiet_prayer", "priest", "pulseHeal", [10, 16, 24], t("Quiet Prayer", "Prière silencieuse"), t("Heal {n} every 12 s", "Rend {n} de Santé toutes les 12 s")),
+  f("veil_of_light", "priest", "shield", [10, 8, 6], t("Veil of Light", "Voile de lumière"), t("Block one hit every {n} s", "Bloque un coup toutes les {n} s")),
+  f("storm_chorus", "shaman", "count", [1, 2, 3], t("Storm Chorus", "Chœur d'orage"), t("Chain Spark jumps {n} more", "Étincelle en chaîne : {n} sauts de plus"), "chain_spark"),
+  f("spring_water", "shaman", "pulseHeal", [8, 14, 20], t("Spring Water", "Eau de source"), t("Heal {n} every 12 s", "Rend {n} de Santé toutes les 12 s")),
+  f("static_skin", "shaman", "thorns", [10, 18, 30], t("Static Skin", "Peau statique"), t("Monsters that touch you take {n}", "Les monstres qui te touchent subissent {n}")),
+  f("winters_breath", "mage", "nova", [18, 32, 50], t("Winter's Breath", "Souffle d'hiver"), t("Every 6 s, frost hits all close by for {n} and slows them", "Toutes les 6 s, le givre frappe tout autour pour {n} et ralentit")),
+  f("kindled_mind", "mage", "wdmg", [30, 60, 100], t("Kindled Mind", "Esprit embrasé"), t("Ember Bolt +{n}% damage", "Trait de braise +{n} % de dégâts"), "ember_bolt"),
+  f("ember_seed", "mage", "explode", [8, 14, 22], t("Ember Seed", "Graine de braise"), t("Monsters you kill burst for {n}", "Les monstres que tu tues explosent pour {n}")),
+  f("soul_siphon", "warlock", "lifesteal", [60, 40, 25], t("Soul Siphon", "Siphon d'âme"), t("Heal 1 for every {n} damage you deal", "Rend 1 de Santé tous les {n} dégâts infligés")),
+  f("hex_bloom", "warlock", "explode", [8, 14, 22], t("Hex Bloom", "Floraison maudite"), t("Monsters you kill burst for {n}", "Les monstres que tu tues explosent pour {n}")),
+  f("demon_hide", "warlock", "maxhp", [25, 50, 80], t("Demon Hide", "Peau de démon"), t("+{n} max Health", "+{n} de Santé max")),
+  f("oak_bark", "druid", "shield", [9, 7, 5], t("Oak Bark", "Écorce de chêne"), t("Block one hit every {n} s", "Bloque un coup toutes les {n} s")),
+  f("bramble_hide", "druid", "thorns", [10, 18, 30], t("Bramble Hide", "Peau de ronces"), t("Monsters that touch you take {n}", "Les monstres qui te touchent subissent {n}")),
+  f("moonlit_ring", "druid", "count", [1, 2, 3], t("Moonlit Ring", "Anneau lunaire"), t("Frost Orbit: {n} more shards", "Orbite de givre : {n} éclats de plus"), "frost_orbit")
+];
+export const featDef = (id: string): FeatDef | undefined => FEATS.find((x) => x.id === id);
+/** The value of a run's feat with this effect (0 when it holds none). */
+const featVal = (run: RunState, fx: FeatFx): number => { if (!run.feats) return 0; for (const o of run.feats) { const d = featDef(o.id)!; if (d.fx === fx) return d.vals[o.level - 1]!; } return 0; };
+/** The value of a run's weapon feat with this effect for this weapon. */
+const featFor = (run: RunState, fx: FeatFx, weapon: WeaponId): number => { if (!run.feats) return 0; for (const o of run.feats) { const d = featDef(o.id)!; if (d.fx === fx && d.weapon === weapon) return d.vals[o.level - 1]!; } return 0; };
 export interface OwnedWeapon { id: WeaponId; level: number; cd: number; awake: boolean }
 export interface OwnedPassive { id: PassiveId; level: number }
 export interface Monster {
@@ -310,6 +356,8 @@ export interface RunMods {
   /** Trash Pull's shrines (solo campaign only, never a party or the daily crypt): one rises at even times before the boss for
    * each kind listed, stands for SHRINE_LIFE steps, and grants its deal to the hero who steps on it. */
   shrines?: ShrineKind[];
+  /** Trash Pull's class feats offered in this run (FEATS ids, the hero's class's). */
+  feats?: string[];
 }
 
 /** A shrine's deal: fury (+60% damage, take 40% more, 25 s), storm (spells 35% faster, 3 less armour, 25 s), greed (double
@@ -371,6 +419,10 @@ export interface RunState {
   shrines?: { k: ShrineKind; at: number; x: number; y: number; got: boolean }[];
   /** A shrine's timed deal and the step it ends. */
   boon?: { k: ShrineKind; until: number };
+  /** Class feats taken (FEATS ids, levels 1-3), and their counters: kills toward a heal, the step a shield is back, the next
+   * heal and burst, damage toward a siphoned point of Health. */
+  feats?: { id: string; level: number }[];
+  featState?: { kills: number; shieldAt: number; pulseAt: number; novaAt: number; drain: number };
 }
 
 const CELL_SHIFT = 10; // 64 units * 16 = 1024 sub-units
@@ -495,6 +547,26 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
   return run;
 }
 
+/** Class feats that act on a timer: a heal every 12 s, a burst around the hero every 6 s (frost also slows). */
+function tickFeats(run: RunState): void {
+  const st = run.featState;
+  if (!run.feats || !st) return;
+  const mend = featVal(run, "pulseHeal");
+  if (mend && run.tick >= st.pulseAt) { st.pulseAt = run.tick + 12 * STEPS_PER_SECOND; heal(run, mend); run.effects.push({ k: "heal", x: run.x, y: run.y, r: 0, d: 0, ttl: 20 }); }
+  const nova = featVal(run, "nova");
+  if (nova && run.tick >= st.novaAt) {
+    st.novaAt = run.tick + 6 * STEPS_PER_SECOND;
+    const reach = idiv(110 * SUB * areaPct(run), 100), w = WEAPON_INDEX.get(heroOf(run).weapon)!, frost = run.feats.some((x) => x.id === "winters_breath");
+    near(run.monsters, run.x, run.y, reach + BIGGEST, (m) => {
+      const dx = m.x - run.x, dy = m.y - run.y, rr = reach + m.r;
+      if (dx * dx + dy * dy > rr * rr) return;
+      if (frost) m.slowUntil = run.tick + 45;
+      hit(run, m, nova, w);
+    });
+    run.effects.push({ k: "pulse", x: run.x, y: run.y, r: reach, d: 0, ttl: 8 });
+  }
+}
+
 /** How long a shrine stands, and how long fury, storm and greed last. */
 export const SHRINE_LIFE = 20 * STEPS_PER_SECOND;
 export const BOON_LIFE: Record<ShrineKind, number> = { fury: 25 * STEPS_PER_SECOND, storm: 25 * STEPS_PER_SECOND, greed: 30 * STEPS_PER_SECOND, blood: 0, chance: 0 };
@@ -608,10 +680,11 @@ export const xpFor = (level: number): number => (level <= 1 ? 2 : level * level 
 export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
-const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0) + (boonOn(run, "fury") ? 60 : 0);
+const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0) + (boonOn(run, "fury") ? 60 : 0)
+  + (run.feats && run.hp * 2 < run.maxHp ? featVal(run, "berserk") : 0);
 const cdPct = (run: RunState) => imax(boonOn(run, "storm") ? 26 : 40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0) - (boonOn(run, "storm") ? 35 : 0));
 const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust") + (run.mods ? run.mods.area : 0);
-const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin") + (run.mods ? run.mods.crit : 0);
+const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin") + (run.mods ? run.mods.crit : 0) + featVal(run, "crit");
 const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0) - (boonOn(run, "storm") ? 3 : 0);
 /** Hero speed in sub-units per step. */
 const heroSpeed = (run: RunState) => {
@@ -630,15 +703,21 @@ export const RARE_PCT = 20;
 const POOL: { kind: "weapon" | "passive"; id: string }[] = [...WEAPONS.map((w) => ({ kind: "weapon" as const, id: w.id })), ...PASSIVES.map((p) => ({ kind: "passive" as const, id: p.id }))];
 
 /** The level-up offer: a shuffle drawn from (seed, level, reroll), then the first 3 cards you can take, in that order. */
-export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { mods?: Pick<RunMods, "locked"> | undefined }, level: number, reroll: number): Offer[] {
+export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> & { feats?: RunState["feats"]; mods?: Pick<RunMods, "locked" | "feats"> | undefined }, level: number, reroll: number): Offer[] {
   const locked = run.mods?.locked;
   const rng = stream(run.seed, OFFER, level, reroll);
-  const order = POOL.map((_, i) => i);
+  // class feats join the shuffle only in runs whose mods list them (the daily crypt's pool and order are unchanged)
+  const feats = run.mods?.feats;
+  const pool: { kind: "weapon" | "passive" | "feat"; id: string }[] = feats?.length ? [...POOL, ...feats.map((id) => ({ kind: "feat" as const, id }))] : POOL;
+  const order = pool.map((_, i) => i);
   for (let i = order.length - 1; i > 0; i--) { const j = below(rng, i + 1); const tmp = order[i]!; order[i] = order[j]!; order[j] = tmp; }
   const offers: Offer[] = [];
   for (const i of order) {
-    const entry = POOL[i]!;
-    if (entry.kind === "weapon") {
+    const entry = pool[i]!;
+    if (entry.kind === "feat") {
+      const owned = run.feats?.find((x) => x.id === entry.id);
+      if (!owned || owned.level < FEAT_MAX) offers.push({ kind: "feat", id: entry.id, level: owned ? owned.level + 1 : 1 });
+    } else if (entry.kind === "weapon") {
       const owned = run.weapons.find((w) => w.id === entry.id);
       if (owned ? owned.level < MAX_LEVEL : run.weapons.length < MAX_SLOTS && !locked?.includes(entry.id)) offers.push({ kind: "weapon", id: entry.id as WeaponId, level: owned ? owned.level + 1 : 1 });
     } else {
@@ -650,7 +729,7 @@ export function offersFor(run: Pick<RunState, "seed" | "weapons" | "passives"> &
   // rare cards: about one card in five skips a level (drawn after the shuffle, from the same stream, so the offer stays a pure
   // function of seed, level, reroll and what you hold)
   for (const offer of offers) {
-    if (below(rng, 100) < RARE_PCT && offer.level < MAX_LEVEL) { offer.level++; offer.rare = true; }
+    if (below(rng, 100) < RARE_PCT && offer.level < (offer.kind === "feat" ? FEAT_MAX : MAX_LEVEL)) { offer.level++; offer.rare = true; }
   }
   return offers;
 }
@@ -674,6 +753,15 @@ function awaken(run: RunState): void {
 }
 
 function grant(run: RunState, offer: Offer): void {
+  if (offer.kind === "feat") {
+    run.feats ??= [];
+    run.featState ??= { kills: 0, shieldAt: 0, pulseAt: run.tick + 12 * STEPS_PER_SECOND, novaAt: run.tick + 6 * STEPS_PER_SECOND, drain: 0 };
+    const owned = run.feats.find((x) => x.id === offer.id);
+    const def = featDef(offer.id)!;
+    if (def.fx === "maxhp") { const gained = def.vals[offer.level - 1]! - (owned ? def.vals[owned.level - 1]! : 0); run.maxHp += gained; heal(run, gained); }
+    if (owned) owned.level = offer.level; else run.feats.push({ id: offer.id, level: offer.level });
+    return;
+  }
   if (offer.kind === "weapon") {
     const owned = run.weapons.find((w) => w.id === offer.id);
     if (owned) owned.level = offer.level; else run.weapons.push({ id: offer.id, level: offer.level, cd: 10, awake: false });
@@ -749,12 +837,32 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
   if (m.boss && run.wards) dmg = imax(1, idiv(dmg, 5));
   m.hp -= dmg;
   run.dealt[w] = run.dealt[w]! + dmg;
+  if (run.feats && run.featState) {
+    const cut = featVal(run, "execute");
+    if (cut && m.hp > 0 && !m.elite && !m.boss && !m.ward && m.hp * 100 < m.maxHp * cut) m.hp = 0;
+    const per = featVal(run, "lifesteal");
+    if (per) { run.featState.drain += dmg; if (run.featState.drain >= per) { heal(run, idiv(run.featState.drain, per)); run.featState.drain %= per; } }
+  }
   if (m.hp <= 0) kill(run, m);
 }
 
+let bursting = false;
 function kill(run: RunState, m: Monster): void {
   m.dead = true;
   if (m.boss) { run.bossDown = true; run.bossTick = run.tick; return; }
+  if (run.feats && run.featState) {
+    const every = featVal(run, "killHeal");
+    if (every && ++run.featState.kills >= every) { run.featState.kills = 0; heal(run, 4); }
+    const burst = featVal(run, "explode");
+    // a kill's burst hurts the monsters around it, but a monster the burst kills does not burst again
+    if (burst && !bursting) {
+      bursting = true;
+      const w = WEAPON_INDEX.get(heroOf(run).weapon)!, reach = 60 * SUB;
+      near(run.monsters, m.x, m.y, reach + BIGGEST, (o) => { if (o === m || o.dead) return; const dx = o.x - m.x, dy = o.y - m.y, rr = reach + o.r; if (dx * dx + dy * dy <= rr * rr) hit(run, o, burst, w); });
+      run.effects.push({ k: "pulse", x: m.x, y: m.y, r: reach, d: 0, ttl: 6 });
+      bursting = false;
+    }
+  }
   if (m.ward) run.wards = imax(0, (run.wards ?? 0) - 1);
   if (run.mods && MONSTERS[m.k]!.skill === "burst") mark(run, m.x, m.y, 50 * SUB, m.dmg, 25);
   if (m.elite) {
@@ -786,6 +894,12 @@ function openChest(run: RunState, m: Monster): void {
 
 function hurtHero(run: RunState, dmg: number, by: string): void {
   if (dmg <= 0 || run.phase === "done") return;
+  if (run.feats && run.featState) {
+    const every = featVal(run, "shield");
+    if (every && run.tick >= run.featState.shieldAt) { run.featState.shieldAt = run.tick + every * STEPS_PER_SECOND; run.effects.push({ k: "ring", x: run.x, y: run.y, r: 40 * SUB, d: 0, ttl: 8 }); return; }
+    const dodge = featVal(run, "dodge");
+    if (dodge && below(stream(run.seed, FEAT, run.tick, run.hp), 100) < dodge) return;
+  }
   run.hp -= imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
   if (run.hp <= 0) { run.hp = 0; run.killedBy = by; }
 }
@@ -827,7 +941,11 @@ function fireWeapons(run: RunState): void {
   const cdScale = cdPct(run), area = areaPct(run);
   for (const owned of run.weapons) {
     const w = WEAPON_INDEX.get(owned.id)!;
-    const s = weaponStats(owned.id, owned.level, owned.awake);
+    let s = weaponStats(owned.id, owned.level, owned.awake);
+    if (run.feats) {
+      const more = featFor(run, "count", owned.id), pct = featFor(run, "wdmg", owned.id);
+      if (more || pct) s = { ...s, count: s.count + more, dmg: idiv(s.dmg * (100 + pct), 100) };
+    }
     const radius = idiv(s.area * SUB * area, 100);
     if (owned.id === "frost_orbit") { orbit(run, owned, w, s, radius); continue; }
     if (owned.cd > 0) { owned.cd--; continue; }
@@ -1134,6 +1252,8 @@ function touchHero(run: RunState): void {
     if (dx * dx + dy * dy > reach * reach) return;
     m.touch = run.tick + 30;
     hurtHero(run, m.boss ? idiv(m.dmg * enrage, 100) : m.dmg, m.boss ? run.boss : MONSTERS[m.k]!.id);
+    const thorns = run.feats ? featVal(run, "thorns") : 0;
+    if (thorns && !m.dead) hit(run, m, thorns, WEAPON_INDEX.get(heroOf(run).weapon)!);
   });
 }
 
@@ -1351,6 +1471,7 @@ export function step(run: RunState, stick: number): RunState {
   buildGrid(run.monsters);
   separate(run);
   fireWeapons(run);
+  if (run.feats) tickFeats(run); // after the grid is built (near)
   moveShots(run);
   touchHero(run);
   moveHazards(run);
@@ -1376,7 +1497,7 @@ export function step(run: RunState, stick: number): RunState {
 
 /** The RunState fields that belong to one hero. */
 const HERO_FIELDS = ["hero", "x", "y", "face", "moving", "slow", "hp", "maxHp", "regen", "level", "xp", "xpNext", "weapons", "passives", "offers",
-  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods"] as const;
+  "rerollsLeft", "rerolled", "alive", "killedBy", "dealt", "shots", "mods", "feats", "featState"] as const;
 type HeroFields = Pick<RunState, (typeof HERO_FIELDS)[number]>;
 export interface PartyMember extends HeroFields {
   name: string;
@@ -1479,7 +1600,7 @@ export function stepParty(party: PartyRun, inputs: (PartyInput | undefined)[]): 
     for (const m of members) {
       if (!m.alive) continue;
       const kills = run.kills + run.elites;
-      swapIn(run, m); fireWeapons(run); moveShots(run); touchHero(run); swapOut(run, m);
+      swapIn(run, m); fireWeapons(run); if (run.feats) tickFeats(run); moveShots(run); touchHero(run); swapOut(run, m);
       m.kills += run.kills + run.elites - kills;
     }
     // hazards fly once, then hit whoever they reach

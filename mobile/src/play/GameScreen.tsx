@@ -9,7 +9,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnim
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { BOSSES, ENGINE_VERSION, HEROES, MONSTERS, PASSIVES, WEAPONS, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
+import { BOSSES, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, PASSIVES, WEAPONS, featDef, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
 import { RAID_ART } from "./atlas-raid";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
 import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
@@ -23,7 +23,7 @@ import { clock, w, type WordKey } from "./words";
 import { ICONS, PORTRAITS, morePortraits } from "./art";
 import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
-import { cardChanges, heldOf, raised } from "./cards";
+import { cardChanges, featText, heldOf, raised } from "./cards";
 import { TITLE_FONT } from "./font";
 import { shrineDef, twistDef } from "../campaign/twists";
 
@@ -593,10 +593,10 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLev
 });
 
 function CoopCard({ lang, offer, disabled, onPick }: { lang: Lang; offer: Offer; disabled: boolean; onPick: () => void }) {
-  const def = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id) : PASSIVES.find((x) => x.id === offer.id);
+  const def = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id) : offer.kind === "feat" ? featDef(offer.id) : PASSIVES.find((x) => x.id === offer.id);
   return <Pressable onPress={onPick} disabled={disabled} accessibilityRole="button" accessibilityLabel={def?.name[lang] ?? offer.id}
     style={({ pressed }) => [styles.coopCard, offer.rare && styles.coopCardRare, disabled && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.95 }] }]}>
-    <Image source={ICONS[offer.id]} style={styles.coopCardIcon} />
+    <Image source={cardIcon(offer)} style={styles.coopCardIcon} />
     <Text style={styles.coopCardName} numberOfLines={2}>{def?.name[lang] ?? offer.id}</Text>
     <Text style={styles.coopCardLevel}>{offer.level > 1 ? w(lang, "levelN", { n: offer.level }) : w(lang, "newCard")}</Text>
   </Pressable>;
@@ -692,7 +692,41 @@ function Sheen({ delay, gold }: { delay: number; gold: boolean }) {
   </View>;
 }
 
-function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: { weapons: { id: string; level: number }[]; passives: { id: string; level: number }[] } }) {
+/** A card's icon: its own, or for a class feat without one yet, its weapon's or its class's portrait. */
+function cardIcon(offer: Offer): number | undefined {
+  if (ICONS[offer.id]) return ICONS[offer.id];
+  const def = offer.kind === "feat" ? featDef(offer.id) : undefined;
+  return def ? (def.weapon ? ICONS[def.weapon] : PORTRAITS[def.hero]) : undefined;
+}
+
+/** A class feat (Trash Pull campaign): the class's colour, three pips, its rule with the number it changes. */
+function FeatCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: RunState }) {
+  const def = featDef(offer.id)!, hero = HEROES.find((h) => h.id === def.hero)!;
+  const had = owned.feats?.find((x) => x.id === offer.id)?.level ?? 0;
+  const text = featText(offer.id, offer.level, lang, had);
+  return <Animated.View entering={FadeInDown.duration(200).delay(40 + index * 60)}>
+    <Pressable onPress={onPick} accessibilityRole="button" accessibilityLabel={`${def.name[lang]}. ${text}`} style={({ pressed }) => [styles.card, { borderColor: hero.color, backgroundColor: "rgba(30,22,14,0.96)" }, pressed && styles.cardPressed]}>
+      <Sheen delay={400 + index * 60} gold />
+      <Image source={cardIcon(offer)} style={[styles.cardIcon, { borderColor: hero.color }]} />
+      <View style={{ flex: 1 }}>
+        <View style={styles.cardHead}>
+          <Text style={[styles.cardKind, { color: hero.color }]}>{lang === "fr" ? `Don de ${hero.name.fr}` : `${hero.name.en} feat`}</Text>
+          <View style={styles.badges}>
+            {offer.rare ? <Text style={[styles.cardBadge, styles.cardBadgeRare]}>{w(lang, "rare")}</Text> : null}
+            <Text style={[styles.cardBadge, !had && styles.cardBadgeNew]}>{had ? w(lang, "levelN", { n: offer.level }) : w(lang, "newItem")}</Text>
+          </View>
+        </View>
+        <Text style={[styles.cardName, { color: QUALITY.legendary }]} numberOfLines={1}>{def.name[lang]}</Text>
+        <Text style={styles.cardChange} numberOfLines={2}>{text}</Text>
+        <View style={styles.pips}>{Array.from({ length: FEAT_MAX }, (_, i) => i + 1).map((n) =>
+          <View key={n} style={[styles.pip, n <= had && styles.pipOn, n > had && n <= offer.level && styles.pipRare]} />)}</View>
+      </View>
+    </Pressable>
+  </Animated.View>;
+}
+
+function OfferCard({ lang, offer, index, onPick, owned }: { lang: Lang; offer: Offer; index: number; onPick: () => void; owned: RunState }) {
+  if (offer.kind === "feat") return <FeatCard lang={lang} offer={offer} index={index} onPick={onPick} owned={owned} />;
   const weapon = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id)! : null;
   const passive = offer.kind === "passive" ? PASSIVES.find((x) => x.id === offer.id)! : null;
   // a weapon at level 5 awakens once its relic is held (the engine's awaken rule)

@@ -13,7 +13,7 @@ export type StepEvent =
   | { k: "hurt"; amount: number }
   | { k: "heal"; amount: number }
   | { k: "hit"; id: number; x: number; y: number; amount: number; big: boolean }
-  | { k: "kill"; x: number; y: number; monster: string; size: number; elite: boolean; boss: boolean }
+  | { k: "kill"; id: number; x: number; y: number; monster: string; size: number; elite: boolean; boss: boolean }
   | { k: "shard"; count: number }
   | { k: "levelup"; level: number }
   | { k: "boss" }
@@ -41,7 +41,7 @@ export function eventsOf(before: Before, run: RunState): StepEvent[] {
     // gone from the list: slain (the engine only removes the dead), with the last blow's damage shown too
     if (hp > 0) out.push({ k: "hit", id, x, y, amount: hp, big: rank > 0 });
     const def = MONSTERS[kind];
-    out.push({ k: "kill", x, y, monster: rank === 2 ? "boss" : def?.id ?? "?", size: def?.radius ?? 12, elite: rank === 1, boss: rank === 2 });
+    out.push({ k: "kill", id, x, y, monster: rank === 2 ? "boss" : def?.id ?? "?", size: def?.radius ?? 12, elite: rank === 1, boss: rank === 2 });
   }
   const picked = before.shards - run.shards.length;
   // shards collected: the xp went up (a level-up spends xp, so count the drop of the shard list instead)

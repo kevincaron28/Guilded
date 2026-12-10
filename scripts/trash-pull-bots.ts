@@ -52,6 +52,7 @@ export function kiter(run: RunState): number {
 
 export function greedyPick(run: RunState): number {
   const value = (offer: Offer) => {
+    if (offer.kind === "feat") return 36; // a class feat (campaign): about as good as a strong relic
     if (offer.kind === "weapon") {
       const owned = run.weapons.find((w) => w.id === offer.id);
       if (owned) return 50 + owned.level * 4 + (offer.level === 5 ? 20 : 0);

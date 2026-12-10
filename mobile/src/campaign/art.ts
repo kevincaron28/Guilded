@@ -4,6 +4,7 @@
 import type { ImageSourcePropType } from "react-native";
 import { PORTRAITS, morePortraits } from "../play/art";
 import { LOOKS } from "./content";
+import "./featArt";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const CAMPAIGN_PORTRAITS: Record<string, number> = {

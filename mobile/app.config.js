@@ -8,7 +8,7 @@ const { GAME_ADMOB_APP_ID } = require('./game-admob.js');
 // APP_VARIANT=game builds the standalone Daily Dungeon Run game from this same code (docs/plans/DAILY_DUNGEON_RUN.md
 // section 9): its own name, store id and Expo project, no Guilded links or push. Name chosen by the owner on 7 December 2026:
 // "Trash Pull" (Play title "Trash Pull: Raid Time Killer", 30 characters at most). The package id is permanent once uploaded to Play.
-const GAME = { name: 'Trash Pull', slug: 'trash-pull', package: 'top.kcaron.trashpull', version: '0.9.0', versionCode: 1, background: '#140c22' };
+const GAME = { name: 'Trash Pull', slug: 'trash-pull', package: 'top.kcaron.trashpull', version: '0.10.0', versionCode: 1, background: '#140c22' };
 module.exports = ({ config }) => (process.env.APP_VARIANT === 'game' ? gameVariant(guildedConfig({ ...config, extra: { ...config.extra, eas: undefined } }, process.env.EAS_GAME_PROJECT_ID || '')) : guildedConfig(config));
 
 function gameVariant(config) {

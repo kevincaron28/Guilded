@@ -71,7 +71,12 @@ const H: Record<string, { en: string; fr: string }> = {
   renownUp: { en: "Renown {n}!", fr: "Renommée {n} !" },
   unlocked: { en: "Unlocked", fr: "Débloqué" },
   bestHeat: { en: "Best Heat on this stage: {n}", fr: "Meilleure chaleur sur cette étape : {n}" },
-  heatTag: { en: "Heat {n}", fr: "Chaleur {n}" }
+  heatTag: { en: "Heat {n}", fr: "Chaleur {n}" },
+  bountiesTitle: { en: "Today's bounties", fr: "Primes du jour" },
+  bountiesNote: { en: "New ones every day. All three: +{n} embers more.", fr: "Des nouvelles chaque jour. Les trois : +{n} braises de plus." },
+  bountiesAll: { en: "All done for today. Back tomorrow for new ones.", fr: "Tout est fait pour aujourd'hui. Reviens demain pour des nouvelles." },
+  bountyDone: { en: "Bounty done", fr: "Prime remplie" },
+  bountyBonus: { en: "All three bounties: +{n} embers", fr: "Les trois primes : +{n} braises" }
 };
 
 export function hw(lang: Lang, key: string, vars?: Record<string, string | number>): string {

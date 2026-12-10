@@ -7,6 +7,7 @@
 // None of it ever touches the daily crypt: that board stays equal for everyone (only runs with mods read it).
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { RunMods, SpawnEvent } from "../play/engine";
+import { dayKey, parseBountyDay, trackBounties, type BountyDay, type BountyPaid } from "./bounties";
 
 export interface Account {
   v: 1;
@@ -18,6 +19,8 @@ export interface Account {
   heat: Record<string, number>;
   /** The highest Heat each stage was won at. */
   bestHeat: Record<string, number>;
+  /** Today's bounties and how far along they are (campaign/bounties.ts). */
+  bounty?: BountyDay;
 }
 
 export const newAccount = (): Account => ({ v: 1, renown: 0, embers: 0, hall: {}, heat: {}, bestHeat: {} });
@@ -143,20 +146,29 @@ export function heatWaves(waves: SpawnEvent[], heat: Record<string, number>): Sp
 
 // ---- after a run ----
 
-export interface AccountGain { renown: number; embers: number; levelBefore: number; levelAfter: number; unlocked: Unlock[]; heat: number; bestHeat: boolean }
+export interface AccountGain { renown: number; embers: number; levelBefore: number; levelAfter: number; unlocked: Unlock[]; heat: number; bestHeat: boolean; bounties: BountyPaid[]; bountyBonus: number }
+/** What a finished run brings to the account (a RunState fits). */
+export interface RunTally { kills: number; elites: number; mods?: { twist?: string } | null; shrines?: { got: boolean }[]; feats?: { level: number }[] }
 
 /** Renown and embers for a finished campaign or co-op run (wins count most; a loss still moves you on). */
-export function grantRun(a: Account, run: { kills: number; elites: number }, stage: { id: string; level: number; kind: string }, won: boolean, heat: number): AccountGain {
+export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = dayKey(new Date())): AccountGain {
   const kind = stage.kind === "dungeon" ? 1.6 : stage.kind === "zone" ? 1.3 : stage.kind === "elite" ? 1.15 : 1;
   const heatK = 1 + 0.1 * heat;
   const renown = Math.round((run.kills * 0.6 + run.elites * 25 + (won ? 120 + stage.level * 4 : 40) * kind) * heatK);
   const embers = Math.round((4 + run.kills / 30 + run.elites * 2 + (won ? 10 + stage.level / 3 : 0) * kind) * heatK);
   const levelBefore = renownLevel(a.renown).level;
-  a.renown += renown; a.embers += embers;
+  // today's bounties: what this run counts toward, paid in embers once done
+  const b = trackBounties(a.bounty, day, levelBefore, {
+    kills: run.kills, elites: run.elites, won, twist: !!run.mods?.twist, shrines: run.shrines?.filter((s) => s.got).length ?? 0,
+    feats: run.feats?.reduce((n, f) => n + f.level, 0) ?? 0, big: stage.kind === "zone" || stage.kind === "dungeon", heat
+  });
+  a.bounty = b.state;
+  const bountyEmbers = b.paid.reduce((n, p) => n + p.embers, 0) + b.bonus;
+  a.renown += renown; a.embers += embers + bountyEmbers;
   const levelAfter = renownLevel(a.renown).level;
   const bestHeat = won && heat > (a.bestHeat[stage.id] ?? 0);
   if (bestHeat) a.bestHeat[stage.id] = heat;
-  return { renown, embers, levelBefore, levelAfter, unlocked: unlocksBetween(levelBefore, levelAfter), heat, bestHeat };
+  return { renown, embers, levelBefore, levelAfter, unlocked: unlocksBetween(levelBefore, levelAfter), heat, bestHeat, bounties: b.paid, bountyBonus: b.bonus };
 }
 /** Heat's share of experience and gold: +5% a point. */
 export const heatRewardPct = (heat: number): number => 5 * heat;
@@ -174,7 +186,8 @@ export function parseAccount(text: string | null): Account {
     const raw = JSON.parse(text ?? "null") as Partial<Account> | null;
     if (!raw || raw.v !== 1) return newAccount();
     const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
-    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat) };
+    const bounty = parseBountyDay(raw.bounty);
+    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), ...(bounty ? { bounty } : {}) };
   } catch { return newAccount(); }
 }
 export async function readAccount(): Promise<Account> { try { return parseAccount(await AsyncStorage.getItem(KEY)); } catch { return newAccount(); } }

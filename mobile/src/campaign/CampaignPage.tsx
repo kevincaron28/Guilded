@@ -29,7 +29,8 @@ import { readCampaign, writeCampaign } from "./save";
 import { QUALITY_COLOR, effectiveIlvl, gearTier } from "./gear";
 import { HERO_LOOK } from "../play/looks";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
-import { HallPage, RenownBar, UnlockRow } from "./HallPage";
+import { BountyBoard, HallPage, RenownBar, UnlockRow } from "./HallPage";
+import { bountyText } from "./bounties";
 import { hw } from "./hallWords";
 import { c } from "./words";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
@@ -234,6 +235,7 @@ function RoadPage({ lang, save, account, onHall, hero, heroic, setHeroic, onZone
     <HeroBar lang={lang} save={save} hero={hero} onCharacter={onCharacter} onHeroes={onHeroes} />
     <Pressable onPress={onHeroes} hitSlop={6} accessibilityRole="button" style={styles.switchRow}><Text style={styles.switchText}>{c(lang, "switchCharacter")} ›</Text></Pressable>
     <RenownBar lang={lang} account={account} onOpen={onHall} />
+    <BountyBoard lang={lang} account={account} />
     <View style={styles.modeRow}>
       {([false, true] as const).map((hard) => <Pressable key={String(hard)} onPress={() => (hard && !canHeroic ? undefined : setHeroic(hard))} accessibilityRole="button"
         style={[styles.modeBtn, heroic === hard && styles.modeOn, hard && !canHeroic && { opacity: 0.45 }]}>
@@ -436,6 +438,10 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
           <Text style={styles.renownGain}>{hw(lang, "gainLine", { r: finished.account.renown, e: finished.account.embers })}</Text></View>
         {finished.account.levelAfter > finished.account.levelBefore ? <Animated.Text entering={ZoomIn.delay(1500).springify().damping(8)} style={styles.renownUp}>{hw(lang, "renownUp", { n: finished.account.levelAfter })}</Animated.Text> : null}
         {finished.account.bestHeat ? <Text style={styles.small}>{hw(lang, "bestHeat", { n: finished.account.heat })}</Text> : null}
+        {finished.account.bounties.map((b, i) => <Animated.View key={`b-${b.kind}`} entering={ZoomIn.delay(1600 + i * 250).springify().damping(12)} style={styles.rewardRow}>
+          <Text style={styles.small}>✓ {hw(lang, "bountyDone")}: {bountyText(lang, b)}</Text><Text style={styles.renownGain}>+{b.embers} 🔥</Text>
+        </Animated.View>)}
+        {finished.account.bountyBonus ? <Animated.Text entering={ZoomIn.delay(1700 + finished.account.bounties.length * 250).springify().damping(10)} style={styles.renownUp}>{hw(lang, "bountyBonus", { n: finished.account.bountyBonus })}</Animated.Text> : null}
         {finished.account.unlocked.length ? <Text style={styles.rewardLabel}>{hw(lang, "unlocked").toUpperCase()}</Text> : null}
         {finished.account.unlocked.map((u, i) => <Animated.View key={`${u.kind}-${u.id}`} entering={ZoomIn.delay(1700 + i * 250).springify().damping(10)}><UnlockRow lang={lang} unlock={u} open /></Animated.View>)}
       </Animated.View> : null}

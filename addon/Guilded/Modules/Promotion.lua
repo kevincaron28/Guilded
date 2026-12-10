@@ -959,22 +959,14 @@ function module.refresh()
     if manual and item.rankIndex then row.done:Show() else row.done:Hide() end
   end
   -- (9 Dec 2026) "Nobody is ready" is the list's first line, so it no longer sits on top of the first waiting row.
-  if ready and #ready == 0 then
+  -- (10 Dec 2026) New members in the Alt rank come right after the ready rows, before the waiting list: the alert's
+  -- "N ready" counts them, and with 60 waiting rows above them the panel read "Nobody is ready" with 6 left.
+  local news = ready and module.newMembers() or {}
+  if ready and #ready == 0 and #news == 0 then
     local row = readyRow(1); used = 1
     place(row, y, 4); y = y - LINE
     row.item = nil; row.label:SetText(L("Nobody is ready to promote yet.")); showRow(row, true); row.button:Hide(); row.done:Hide()
   end
-  -- Members who are not ready yet follow, without a button.
-  local waitShown = math.min(#waiting, WAITING_MAX)
-  for i = 1, waitShown do
-    local row = readyRow(used + i)
-    place(row, y, 4); y = y - LINE
-    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
-  end
-  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
-  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
-  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
-  if #waiting > WAITING_MAX then y = y - 18 end
   local actionable = 0
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
   if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
@@ -988,7 +980,6 @@ function module.refresh()
     window.tip:SetText(L("Tip: bind a key in Key Bindings > Guilded"))
   end
   -- New members in the Alt rank (2 Dec 2026): their own section, between the promotion rows and the alts.
-  local news = ready and module.newMembers() or {}
   window.newHead:ClearAllPoints(); window.newHead:SetPoint("TOPLEFT", 18, y - 4)
   window.newHead:SetText(#news > 0 and string.format(L("New members in the Alt rank -> move to %s"), tostring(module.rule().fromRank)) or "")
   if #news > 0 then y = y - 22 end
@@ -1000,6 +991,18 @@ function module.refresh()
     row.item = item; showRow(row, true); row.button:Show()
   end
   for i = #news + 1, #newRows do newRows[i].item = nil; showRow(newRows[i], false) end
+  -- Members who are not ready yet follow the new members, without a button.
+  if #news > 0 then y = y - 6 end
+  local waitShown = math.min(#waiting, WAITING_MAX)
+  for i = 1, waitShown do
+    local row = readyRow(used + i)
+    place(row, y, 4); y = y - LINE
+    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
+  end
+  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
+  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
+  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
+  if #waiting > WAITING_MAX then y = y - 18 end
   -- Alts and main changes, below: one button per row (the next rank change).
   local swaps = ready and module.swaps() or {}
   local alts, altDone = {}, 0

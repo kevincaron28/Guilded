@@ -17,7 +17,7 @@ Recettes, carte de guilde, présence, butin et classements EP/GP sont partagés 
 
 ## Guilded en jeu, en images
 
-Capturé dans WoW Forever (Guilded 9.0.7 et plus). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
+Capturé dans WoW Forever (Guilded 9.0.7 à 9.6). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
 
 ### Les fenêtres de Guilded
 
@@ -34,6 +34,10 @@ Capturé dans WoW Forever (Guilded 9.0.7 et plus). Les fenêtres sont montrées 
 <figure><a href="/images/addon/11-duels.webp"><img src="/images/addon/11-duels.webp" alt="Fenêtre Guilded en jeu : Duels" width="778" height="585" loading="lazy"></a><figcaption><strong>Duels.</strong> Le classement des duels de la guilde : victoires, défaites et séries.</figcaption></figure>
 <figure><a href="/images/addon/13-info-and-data.webp"><img src="/images/addon/13-info-and-data.webp" alt="Fenêtre Guilded en jeu : Infos et données" width="778" height="585" loading="lazy"></a><figcaption><strong>Infos et données.</strong> L’état de la synchronisation, du relais et des versions, avec les outils d’officier.</figcaption></figure>
 <figure><a href="/images/addon/14-settings.webp"><img src="/images/addon/14-settings.webp" alt="Fenêtre Guilded en jeu : Réglages" width="778" height="585" loading="lazy"></a><figcaption><strong>Réglages.</strong> Activez ou désactivez les modules et lancez les diagnostics.</figcaption></figure>
+<figure><a href="/images/addon/18-calendar.webp"><img src="/images/addon/18-calendar.webp" alt="Fenêtre Guilded en jeu : Calendrier des officiers" width="778" height="585" loading="lazy"></a><figcaption><strong>Calendrier des officiers.</strong> Les raids de Discord deviennent des événements du calendrier de guilde, et les réponses données en jeu retournent sur Discord.</figcaption></figure>
+<figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Fenêtre Guilded en jeu : Guilde locale" width="778" height="585" loading="lazy"></a><figcaption><strong>Guilde locale.</strong> Gérez les équipes de raid, les règles de butin et l’EP/GP en jeu, sans Discord.</figcaption></figure>
+<figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Fenêtre Guilded en jeu : Dans les fenêtres du jeu" width="778" height="449" loading="lazy"></a><figcaption><strong>Dans les fenêtres du jeu.</strong> Un onglet Guilded sur la fenêtre de guilde ouvre les mêmes pages.</figcaption></figure>
+<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Fenêtre Guilded en jeu : Saison de donjons" width="420" height="488" loading="lazy"></a><figcaption><strong>Saison de donjons.</strong> Votre score de saison, vos meilleures parties et la prochaine amélioration, donjon par donjon.</figcaption></figure>
 </div>
 
 ### Clavardage, appel à l’aide et carte
@@ -63,21 +67,19 @@ Les cartes que le bot publie dans Discord, avec des données fictives (guilde «
 
 ## Sur votre téléphone
 
-L’application Android montre les classements, votre guilde, vos raids et vos badges, et inclut Guilded Clash, un jeu de cartes. Captures d’un exemple de guilde (données fictives).
+L’application Android gratuite garde votre guilde dans votre poche : raids et réponses en un geste, préparation de raid, absences, membres, groupes, sondages et candidatures. Captures d’un exemple de guilde (données fictives).
 
 <div class="phone-gallery">
-<figure><a href="/images/phone/app-guild-roster.webp"><img src="/images/phone/app-guild-roster.webp" alt="Roster de la guilde (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Roster de la guilde.</strong> Les membres de votre guilde et leurs personnages.</figcaption></figure>
-<figure><a href="/images/phone/app-guild-raids.webp"><img src="/images/phone/app-guild-raids.webp" alt="Raids (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Raids.</strong> Les raids à venir et vos inscriptions.</figcaption></figure>
-<figure><a href="/images/phone/app-me-badges.webp"><img src="/images/phone/app-me-badges.webp" alt="Album de badges (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Album de badges.</strong> Les badges que vous avez débloqués.</figcaption></figure>
-<figure><a href="/images/phone/app-alerts.webp"><img src="/images/phone/app-alerts.webp" alt="Rappels de raid (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Rappels de raid.</strong> Un rappel sur votre téléphone avant chaque raid.</figcaption></figure>
-<figure><a href="/images/phone/clash-play.webp"><img src="/images/phone/clash-play.webp" alt="Guilded Clash (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Guilded Clash.</strong> Un jeu de cartes pour votre guilde : contre l’IA ou vos coéquipiers.</figcaption></figure>
-<figure><a href="/images/phone/clash-gauntlet.webp"><img src="/images/phone/clash-gauntlet.webp" alt="Gauntlet de donjon (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Gauntlet de donjon.</strong> Cinq boss à vaincre, l’un après l’autre.</figcaption></figure>
-<figure><a href="/images/phone/clash-board.webp"><img src="/images/phone/clash-board.webp" alt="Le plateau (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Le plateau.</strong> Cartes en jeu, votre main et l’effet de zone.</figcaption></figure>
-<figure><a href="/images/phone/clash-collection.webp"><img src="/images/phone/clash-collection.webp" alt="Collection (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Collection.</strong> Collectionnez des cartes par classe et par rareté.</figcaption></figure>
-<figure><a href="/images/phone/clash-pack-open.webp"><img src="/images/phone/clash-pack-open.webp" alt="Ouverture d’un paquet (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Ouverture d’un paquet.</strong> Ouvrez des paquets pour trouver de nouvelles cartes.</figcaption></figure>
-<figure><a href="/images/phone/clash-pvp-01-guild.webp"><img src="/images/phone/clash-pvp-01-guild.webp" alt="Défis de guilde (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Défis de guilde.</strong> Défiez un coéquipier pour un match amical.</figcaption></figure>
-<figure><a href="/images/phone/clash-pvp-07-ranked.webp"><img src="/images/phone/clash-pvp-07-ranked.webp" alt="Échelle classée (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Échelle classée.</strong> Montez de division contre des joueurs de tous les serveurs Guilded.</figcaption></figure>
-<figure><a href="/images/phone/clash-pvp-10-ladder.webp"><img src="/images/phone/clash-pvp-10-ladder.webp" alt="Classement mondial (exemple, données fictives)" width="360" height="740" loading="lazy"></a><figcaption><strong>Classement mondial.</strong> Le classement du mois, mondial ou pour votre serveur.</figcaption></figure>
+<figure><a href="/images/phone/app-guild-raids-fr.webp"><img src="/images/phone/app-guild-raids-fr.webp" alt="Raids (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Raids.</strong> Prochain raid, réinitialisation et appels à l’aide dans l’onglet Guilde.</figcaption></figure>
+<figure><a href="/images/phone/app-raid-answer-fr.webp"><img src="/images/phone/app-raid-answer-fr.webp" alt="Réponse en un geste (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Réponse en un geste.</strong> Présent, Peut-être ou Absent, En retard, et un lien pour partager le raid.</figcaption></figure>
+<figure><a href="/images/phone/app-raid-prep-fr.webp"><img src="/images/phone/app-raid-prep-fr.webp" alt="Préparation de raid (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Préparation de raid.</strong> Les accès et ce qu’il manque à chacun de vos personnages.</figcaption></figure>
+<figure><a href="/images/phone/app-absences-fr.webp"><img src="/images/phone/app-absences-fr.webp" alt="Planificateur d’absences (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Planificateur d’absences.</strong> Prévenez vos officiers de vos absences et voyez qui d’autre est absent.</figcaption></figure>
+<figure><a href="/images/phone/app-raid-record-fr.webp"><img src="/images/phone/app-raid-record-fr.webp" alt="Mon bilan de raid (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Mon bilan de raid.</strong> Votre présence, votre série et vos habitudes de raid.</figcaption></figure>
+<figure><a href="/images/phone/app-members-fr.webp"><img src="/images/phone/app-members-fr.webp" alt="Membres (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Membres.</strong> Votre guilde par classe, rang et niveau.</figcaption></figure>
+<figure><a href="/images/phone/app-group-finder-fr.webp"><img src="/images/phone/app-group-finder-fr.webp" alt="Recherche de groupe (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Recherche de groupe.</strong> Groupes de donjon et de JcJ avec les rôles libres.</figcaption></figure>
+<figure><a href="/images/phone/app-polls-fr.webp"><img src="/images/phone/app-polls-fr.webp" alt="Sondages (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Sondages.</strong> Les votes de la guilde, depuis votre téléphone.</figcaption></figure>
+<figure><a href="/images/phone/app-applications-fr.webp"><img src="/images/phone/app-applications-fr.webp" alt="Candidatures (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Candidatures.</strong> Les officiers examinent les candidatures à la guilde.</figcaption></figure>
+<figure><a href="/images/phone/app-alerts-fr.webp"><img src="/images/phone/app-alerts-fr.webp" alt="Notifications (exemple, données fictives)" width="360" height="640" loading="lazy"></a><figcaption><strong>Notifications.</strong> Les rappels de raid et les alertes de votre choix.</figcaption></figure>
 </div>
 
 {{PLAY_BADGE}}

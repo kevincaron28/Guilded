@@ -17,7 +17,7 @@ Recipes, the guild map, attendance, loot and EP/GP standings, shared with your g
 
 ## Guilded in game, in pictures
 
-Captured in WoW Forever (Guilded 9.0.7 and later). Click a picture to enlarge it.
+Captured in WoW Forever (Guilded 9.0.7 to 9.6). Click a picture to enlarge it.
 
 ### The Guilded window
 
@@ -34,6 +34,10 @@ Captured in WoW Forever (Guilded 9.0.7 and later). Click a picture to enlarge it
 <figure><a href="/images/addon/11-duels.webp"><img src="/images/addon/11-duels.webp" alt="Guilded in game : Duels" width="778" height="585" loading="lazy"></a><figcaption><strong>Duels.</strong> The guild duel leaderboard, with wins, losses and streaks.</figcaption></figure>
 <figure><a href="/images/addon/13-info-and-data.webp"><img src="/images/addon/13-info-and-data.webp" alt="Guilded in game : Info and data" width="778" height="585" loading="lazy"></a><figcaption><strong>Info and data.</strong> Status of the data sync, relay and versions, with the officer tools.</figcaption></figure>
 <figure><a href="/images/addon/14-settings.webp"><img src="/images/addon/14-settings.webp" alt="Guilded in game : Settings" width="778" height="585" loading="lazy"></a><figcaption><strong>Settings.</strong> Switch parts on or off and run diagnostics.</figcaption></figure>
+<figure><a href="/images/addon/18-calendar.webp"><img src="/images/addon/18-calendar.webp" alt="Guilded in game : Officer calendar" width="778" height="585" loading="lazy"></a><figcaption><strong>Officer calendar.</strong> Raids from Discord become guild calendar events, and the answers given in game go back to Discord.</figcaption></figure>
+<figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Guilded in game : Local guild" width="778" height="585" loading="lazy"></a><figcaption><strong>Local guild.</strong> Run raid cores, loot rules and EP/GP right in game, with no Discord at all.</figcaption></figure>
+<figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Guilded in game : In the game's own windows" width="778" height="449" loading="lazy"></a><figcaption><strong>In the game's own windows.</strong> A Guilded tab on the guild window opens the same pages.</figcaption></figure>
+<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Guilded in game : Dungeon season" width="420" height="488" loading="lazy"></a><figcaption><strong>Dungeon season.</strong> Your season score, your best runs and the next improvement, dungeon by dungeon.</figcaption></figure>
 </div>
 
 ### Chat, call for help and the map
@@ -63,21 +67,19 @@ The cards the bot posts in Discord, shown with made-up data (a guild called “E
 
 ## On your phone
 
-The Android app shows the leaderboards, your guild, your raids and your badges, and includes Guilded Clash, a card game. Screenshots from a sample guild (made-up data).
+The free Android app keeps your guild in your pocket: raids and one-tap answers, raid prep, absences, members, groups, polls and guild applications. Screenshots from a sample guild (made-up data).
 
 <div class="phone-gallery">
-<figure><a href="/images/phone/app-guild-roster.webp"><img src="/images/phone/app-guild-roster.webp" alt="Guild roster (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Guild roster.</strong> Your guild’s members and their characters.</figcaption></figure>
-<figure><a href="/images/phone/app-guild-raids.webp"><img src="/images/phone/app-guild-raids.webp" alt="Raids (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Raids.</strong> Upcoming raids and your sign-ups.</figcaption></figure>
-<figure><a href="/images/phone/app-me-badges.webp"><img src="/images/phone/app-me-badges.webp" alt="Badge album (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Badge album.</strong> The badges you have unlocked.</figcaption></figure>
-<figure><a href="/images/phone/app-alerts.webp"><img src="/images/phone/app-alerts.webp" alt="Raid reminders (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Raid reminders.</strong> A reminder on your phone before each raid.</figcaption></figure>
-<figure><a href="/images/phone/clash-play.webp"><img src="/images/phone/clash-play.webp" alt="Guilded Clash (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Guilded Clash.</strong> A card game for your guild: play the AI or your guildmates.</figcaption></figure>
-<figure><a href="/images/phone/clash-gauntlet.webp"><img src="/images/phone/clash-gauntlet.webp" alt="Dungeon gauntlet (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Dungeon gauntlet.</strong> Five bosses to beat, one after the other.</figcaption></figure>
-<figure><a href="/images/phone/clash-board.webp"><img src="/images/phone/clash-board.webp" alt="The board (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>The board.</strong> Cards in play, your hand and the zone effect.</figcaption></figure>
-<figure><a href="/images/phone/clash-collection.webp"><img src="/images/phone/clash-collection.webp" alt="Collection (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Collection.</strong> Collect cards by class and rarity.</figcaption></figure>
-<figure><a href="/images/phone/clash-pack-open.webp"><img src="/images/phone/clash-pack-open.webp" alt="Opening a pack (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Opening a pack.</strong> Open packs to find new cards.</figcaption></figure>
-<figure><a href="/images/phone/clash-pvp-01-guild.webp"><img src="/images/phone/clash-pvp-01-guild.webp" alt="Guild challenges (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Guild challenges.</strong> Challenge a guildmate to a friendly match.</figcaption></figure>
-<figure><a href="/images/phone/clash-pvp-07-ranked.webp"><img src="/images/phone/clash-pvp-07-ranked.webp" alt="Ranked ladder (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Ranked ladder.</strong> Climb divisions against players from every Guilded server.</figcaption></figure>
-<figure><a href="/images/phone/clash-pvp-10-ladder.webp"><img src="/images/phone/clash-pvp-10-ladder.webp" alt="Global ladder (sample, made-up data)" width="360" height="740" loading="lazy"></a><figcaption><strong>Global ladder.</strong> The monthly ladder, global or for your server.</figcaption></figure>
+<figure><a href="/images/phone/app-guild-raids.webp"><img src="/images/phone/app-guild-raids.webp" alt="Raids (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Raids.</strong> Next raid, raid reset and calls for help on the Guild tab.</figcaption></figure>
+<figure><a href="/images/phone/app-raid-answer.webp"><img src="/images/phone/app-raid-answer.webp" alt="One-tap answers (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>One-tap answers.</strong> I'm in, Maybe or Can't come, Running late, and a link to share the raid.</figcaption></figure>
+<figure><a href="/images/phone/app-raid-prep.webp"><img src="/images/phone/app-raid-prep.webp" alt="Raid prep (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Raid prep.</strong> Attunements and what each of your characters still needs.</figcaption></figure>
+<figure><a href="/images/phone/app-absences.webp"><img src="/images/phone/app-absences.webp" alt="Absence planner (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Absence planner.</strong> Tell your officers when you're away; see who else is.</figcaption></figure>
+<figure><a href="/images/phone/app-raid-record.webp"><img src="/images/phone/app-raid-record.webp" alt="My raid record (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>My raid record.</strong> Your attendance, streak and raid habits.</figcaption></figure>
+<figure><a href="/images/phone/app-members.webp"><img src="/images/phone/app-members.webp" alt="Members (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Members.</strong> Your guild by class, rank and level.</figcaption></figure>
+<figure><a href="/images/phone/app-group-finder.webp"><img src="/images/phone/app-group-finder.webp" alt="Group finder (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Group finder.</strong> Dungeon and PvP groups with open role slots.</figcaption></figure>
+<figure><a href="/images/phone/app-polls.webp"><img src="/images/phone/app-polls.webp" alt="Polls (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Polls.</strong> Guild votes, right from your phone.</figcaption></figure>
+<figure><a href="/images/phone/app-applications.webp"><img src="/images/phone/app-applications.webp" alt="Guild applications (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Guild applications.</strong> Officers review applications to the guild.</figcaption></figure>
+<figure><a href="/images/phone/app-alerts.webp"><img src="/images/phone/app-alerts.webp" alt="Notifications (sample, made-up data)" width="360" height="640" loading="lazy"></a><figcaption><strong>Notifications.</strong> Raid reminders and the alerts you choose.</figcaption></figure>
 </div>
 
 {{PLAY_BADGE}}

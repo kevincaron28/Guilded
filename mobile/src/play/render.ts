@@ -305,16 +305,18 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
 
   // ---- light: the floor goes dark outside the torches and the hero's own light (units are drawn after, so they stay readable) ----
   const flicker = lowEnd ? 1 : 0.94 + 0.06 * Math.sin(t * 13) * Math.sin(t * 7.3);
-  const theme = themeOf(run.arena), dark = theme.dark;
+  // stage twists (campaign/twists.ts): a blood moon turns the night red; fog closes in around the hero in grey
+  const twist = run.mods?.twist, fog = twist === "fog", bloodMoon = twist === "blood_moon";
+  const theme = themeOf(run.arena), dark = fog ? Math.max(0.86, theme.dark) : bloodMoon ? Math.max(0.5, Math.min(0.75, theme.dark + 0.08)) : theme.dark;
   const lights: [number, number, number][] = [];
-  lights.push([heroX, heroY, 230 + (lantern ? 70 : 0)]);
+  lights.push([heroX, heroY, (fog ? 165 : 230) + (lantern ? 70 : 0)]);
   for (const tc of run.torches) lights.push([tc.x / SUB, tc.y / SUB, (tc.r / SUB) * 1.15 * flicker]);
   for (const s of run.shots) if (!s.ground && WEAPONS[s.w]!.id === "ember_bolt") lights.push([s.x / SUB, s.y / SUB, 80]);
   for (const h of run.hazards) if (h.k === "fire" || h.k === "hex") lights.push([h.x / SUB, h.y / SUB, 70]);
   const enraged = run.tick >= (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : 300 * STEPS_PER_SECOND);
   // one full-screen pass of a small shader (no offscreen layer): the night colour, opened up around each light
   const lit = pickLights(lights, onScreen);
-  const night = enraged ? [0.08, 0.01, 0.02] : theme.night;
+  const night = enraged ? [0.08, 0.01, 0.02] : fog ? [0.2, 0.22, 0.25] : bloodMoon ? [0.32, 0.02, 0.03] : theme.night;
   const darkness = (amount: number) => {
     k.fill.setColor(c4(1, 1, 1, 1)); // the paint's alpha would scale the shader's
     k.fill.setShader(darkShader(night, amount, lit));
@@ -666,7 +668,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   k.glow.setShader(null);
 
   // ---- light over everything, lighter: monsters in the dark stay readable (a dark crypt keeps a little mood, a sunny vale none) ----
-  if (dark * 0.22 > 0.02) darkness(dark * 0.22);
+  // (fog: much more over the units too, so a monster out of the hero's light is a shape in the mist until it comes close)
+  const over = fog ? 0.72 : dark * 0.22;
+  if (over > 0.02) darkness(over);
 
   // warm torch glow and the torches themselves
   const torches = batch(k.rects);

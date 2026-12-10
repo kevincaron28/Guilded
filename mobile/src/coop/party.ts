@@ -5,6 +5,7 @@ import { createPartyRun, type HeroId, type PartyRun, type RunMods, type SpawnEve
 import { RAIDS, ZONES, ensureCampaignContent, stageById, type StageDef, type ZoneDef } from "../campaign/content";
 import { heroPower, stageMods, stageWaves, type HeroSave } from "../campaign/progress";
 import { heatWaves, withAccount, type SeatAccount } from "../campaign/account";
+import { stageTwist, type TwistId } from "../campaign/twists";
 import { heroDef } from "../play/engine";
 
 export const MAX_PARTY = 5;
@@ -22,8 +23,8 @@ export const RAID_SCALE = { foeHp: 0.4, bossHp: 0.9, count: 0.15 };
 const scaleOf = (stage: StageDef) => (stage.kind === "raid" ? RAID_SCALE : PARTY_SCALE);
 
 /** The world's mods for a party: the monsters for the party's average level, made tougher for each extra hero. */
-export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean): RunMods {
-  const per = seats.map((s) => stageMods(s.hero, s.save, stage, heroic));
+export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean, twist?: TwistId): RunMods {
+  const per = seats.map((s) => stageMods(s.hero, s.save, stage, heroic, twist));
   const avg = (k: "foeHp" | "foeDmg" | "foeSpeed" | "bossHp" | "bossDmg") => Math.round(per.reduce((n, m) => n + m[k], 0) / per.length);
   const extra = seats.length - 1;
   const base = per[0]!;
@@ -35,9 +36,9 @@ export function partyWorld(stage: StageDef, seats: Seat[], heroic: boolean): Run
 }
 
 /** The spawn schedule: the dungeon's own, with more monsters for each extra hero. */
-export function partyWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean, size: number): SpawnEvent[] {
+export function partyWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean, size: number, twist?: TwistId): SpawnEvent[] {
   const k = 1 + scaleOf(stage).count * (size - 1);
-  return stageWaves(zone, stage, seed, heroic).map((e) => (e.n > 1 || e.p === "ring" ? { ...e, n: Math.max(1, Math.round(e.n * k)) } : e));
+  return stageWaves(zone, stage, seed, heroic, twist).map((e) => (e.n > 1 || e.p === "ring" ? { ...e, n: Math.max(1, Math.round(e.n * k)) } : e));
 }
 
 /** The party run every phone builds from the same seed and seats. */
@@ -46,15 +47,17 @@ export function partyRun(dungeonStageId: string, seats: Seat[], seed: number, he
   const found = stageById(dungeonStageId);
   if (!found || (found.stage.kind !== "dungeon" && found.stage.kind !== "raid")) throw new Error("No such dungeon.");
   const { zone, stage } = found;
+  // the stage twist (campaign/twists.ts) comes from the shared seed, so every phone rolls the same one
+  const twist = stageTwist(stage, seed);
   // the party's Heat on the world; each hero's own Hall and unlocked cards on their own mods
-  const world = withAccount(partyWorld(stage, seats, heroic), 0, {}, 1_000_000, heat);
+  const world = withAccount(partyWorld(stage, seats, heroic, twist), 0, {}, 1_000_000, heat);
   delete world.locked;
   const memberMods = (s: Seat) => {
-    const own = stageMods(s.hero, s.save, stage, heroic);
+    const own = stageMods(s.hero, s.save, stage, heroic, twist);
     const mods = withAccount(own, heroDef(s.hero)!.hp, s.account?.hall ?? {}, s.account?.renown ?? 0, heat);
     return { ...mods, foeHp: world.foeHp, foeDmg: world.foeDmg, foeSpeed: world.foeSpeed, bossHp: world.bossHp, bossDmg: world.bossDmg };
   };
-  const party = createPartyRun(seed, { arena: stage.arena, boss: stage.boss!, waves: heatWaves(partyWaves(zone, stage, seed, heroic, seats.length), heat), mods: world },
+  const party = createPartyRun(seed, { arena: stage.arena, boss: stage.boss!, waves: heatWaves(partyWaves(zone, stage, seed, heroic, seats.length, twist), heat), mods: world },
     seats.map((s) => ({ name: s.name, hero: s.hero, mods: memberMods(s) })));
   party.members.forEach((m, i) => {
     const p = heroPower(seats[i]!.hero, seats[i]!.save);

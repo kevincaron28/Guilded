@@ -304,6 +304,9 @@ export interface RunMods {
   locked?: string[];
   /** Trash Pull's objective stages: reach the gate across the map, or claim the rune stones; the boss comes only after. */
   goal?: "gate" | "relics";
+  /** Trash Pull's stage twist (campaign/twists.ts): already folded into the numbers above and the waves; the renderer reads it
+   * for the light (a red moon, fog), the screens for its name. The engine itself never looks at it. */
+  twist?: string;
 }
 
 export interface RunState {

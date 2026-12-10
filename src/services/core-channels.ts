@@ -457,6 +457,8 @@ export async function renameCoreDiscord(guild: DiscordGuild, core: CoreLike, lan
   await rename(core.voiceChannelId, names.voice);
   await rename(core.attendanceChannelId, names.attendance);
   await rename(core.officerChannelId ?? null, names.officers);
+  // the opt-in applications channel too (it kept the old name, 10 Dec 2026)
+  await rename(core.applicationChannelId ?? null, coreApplicationChannelName(core.name, language));
 }
 
 // Creates the channels of a new (or pre-5.0) core and moves its roster message there. Never

@@ -7,7 +7,7 @@ import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffec
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
-import { stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
+import { stageShrines, stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
 export function layoutFor(zone: ZoneDef, stage: StageDef): readonly string[] | undefined {
@@ -270,12 +270,12 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
-  const twist = stageTwist(stage, seed);
+  const twist = stageTwist(stage, seed), shrines = stageShrines(stage, seed);
   const base = stageMods(hero, h, stage, heroic, twist);
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
     arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic, twist), heat), layout: layoutFor(zone, stage),
-    mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base
+    mods: { ...(account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base), ...(shrines.length ? { shrines } : {}) }
   });
   const p = heroPower(hero, h);
   run.rerollsLeft += p.rerolls + (account ? hallBonus(account.hall).reroll : 0);

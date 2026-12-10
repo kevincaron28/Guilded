@@ -10,7 +10,10 @@ import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
-import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState } from "./engine";
+import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState, type ShrineKind } from "./engine";
+
+/** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
+const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
 import type { Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
@@ -671,6 +674,38 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   // (fog: much more over the units too, so a monster out of the hero's light is a shape in the mist until it comes close)
   const over = fog ? 0.72 : dark * 0.22;
   if (over > 0.02) darkness(over);
+
+  // shrines (solo campaign), over the light so fog and night never hide them: a pillar of their colour while they stand, fading in its last five seconds, and an arrow when off screen
+  for (const sh of run.shrines ?? []) {
+    if (sh.got || run.tick < sh.at || run.tick >= sh.at + SHRINE_LIFE) continue;
+    const [r, g, b] = SHRINE_RGB[sh.k], x = sh.x / SUB, y = sh.y / SUB;
+    const left = sh.at + SHRINE_LIFE - run.tick, fade = Math.min(1, left / (5 * STEPS_PER_SECOND)) * (left < 5 * STEPS_PER_SECOND ? 0.6 + 0.4 * Math.sin(t * 14) : 1);
+    if (onScreen(x, y, 300)) {
+      radial(canvas, k.glow, x, y, 70, [c4(r, g, b, 0.5 * fade), c4(r, g, b, 0)], null);
+      k.glow.setShader(Skia.Shader.MakeLinearGradient(Skia.Point(x, y - 240), Skia.Point(x, y), [c4(r, g, b, 0), c4(r, g, b, 0.45 * fade), c4(1, 1, 1, 0.75 * fade)], [0, 0.8, 1], TileMode.Clamp));
+      canvas.drawRect(Skia.XYWHRect(x - 9, y - 240, 18, 240), k.glow);
+      k.glow.setShader(null);
+      k.stroke.setColor(c4(r, g, b, 0.8 * fade)); k.stroke.setStrokeWidth(3);
+      canvas.drawCircle(x, y, 40 + 6 * Math.sin(t * 4), k.stroke);
+      k.fill.setColor(c4(Math.min(1, r + 0.3), Math.min(1, g + 0.3), Math.min(1, b + 0.3), 0.95 * fade));
+      canvas.drawCircle(x, y - 28 - 5 * Math.sin(t * 3), 9, k.fill);
+    }
+    if (run.alive && !onScreen(x, y, -20)) {
+      const ang = Math.atan2(y - heroY, x - heroX), ax = heroX + Math.cos(ang) * 74, ay = heroY - 10 + Math.sin(ang) * 74;
+      const tip = (d: number, a: number): [number, number] => [ax + Math.cos(ang + a) * d, ay + Math.sin(ang + a) * d];
+      const [x1, y1] = tip(14, 0), [x2, y2] = tip(10, 2.5), [x3, y3] = tip(10, -2.5);
+      k.fill.setColor(c4(r, g, b, 0.95 * fade));
+      const pb = Skia.PathBuilder.Make(); pb.moveTo(x1, y1); pb.lineTo(x2, y2); pb.lineTo(x3, y3); pb.close();
+      canvas.drawPath(pb.detach(), k.fill);
+    }
+  }
+  // a shrine's deal on the hero: a ring of its colour under the feet while it lasts
+  if (run.boon && run.tick < run.boon.until) {
+    const [r, g, b] = SHRINE_RGB[run.boon.k];
+    radial(canvas, k.glow, heroX, heroY + 4, 46, [c4(r, g, b, 0.38 + 0.1 * Math.sin(t * 6)), c4(r, g, b, 0)], null);
+    k.glow.setShader(null);
+  }
+
 
   // warm torch glow and the torches themselves
   const torches = batch(k.rects);

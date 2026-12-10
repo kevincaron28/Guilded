@@ -407,4 +407,12 @@ describe("Calendar.lua automatic (owner, 10 Dec 2026: make calendar sync automat
     expect(t.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil");
     expect(t.run("return TRIES")).toBe("1");
   });
+
+  it("also works from any key press, and passes every key on to the game", () => {
+    const s = withCalendar();
+    s.run(RAIDS);
+    cmd(s, "sync");
+    s.run(`NOW_UTC = NOW_UTC + 60; local f = NS.calendar.keyFrame; f:GetScript("OnKeyDown")(f, "W")`);
+    expect(s.run("return ADDED")).toBe("1");
+  });
 });

@@ -44,7 +44,7 @@ const words = {
   checkForm: { en: "Add a question and at least two different options.", fr: "Ajoute une question et au moins deux options différentes." }
 } as const;
 type Word = keyof typeof words;
-const w = (key: Word, lang: Lang, n?: string | number) => words[key][lang].replace("{n}", String(n ?? ""));
+const w = (key: Word, lang: Lang, n?: string | number) => words[key][lang].replace(/\{(n|when)\}/g, String(n ?? ""));
 
 const isList = (data: unknown): data is Poll[] => Array.isArray(data);
 const SAMPLE = (lang: Lang): Poll[] => lang === "fr" ? [

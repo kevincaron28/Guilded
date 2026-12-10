@@ -25,7 +25,7 @@ import { asLang, t, type Lang } from "../i18n.js";
 //   companion    optional companion steps (Sign in with Discord), explicitly requested
 //   paircode     a one-use code for companions older than 7.2, only when asked for
 //   steps   a personal checklist of the three above
-// With the rules gate on, games and pairing wait until the rules are accepted, and the applicant
+// With the rules gate on, pairing waits until the rules are accepted (games never do), and the applicant
 // role is given at that moment instead of on join. Button ids carry the server id so the same
 // buttons work in a private message.
 
@@ -246,7 +246,8 @@ export async function handleOnboardingInteraction(interaction: ButtonInteraction
     return;
   }
 
-  if (await rulesPending(guild.id, settings, member.id)) {
+  // Picking games never waits for the rules (owner, 10 December 2026); linking a character still does.
+  if (action !== "games" && action !== "pick" && await rulesPending(guild.id, settings, member.id)) {
     await interaction.editReply(rulesPrompt(settings, discordGuild.id, lang, true));
     return;
   }

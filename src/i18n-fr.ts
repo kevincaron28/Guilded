@@ -601,7 +601,7 @@ export const FR_TEXT: Record<string, string> = {
   "Removed the game roles from the welcome.": "Rôles de jeu retirés de la bienvenue.",
   "Pick the rules channel first (third menu).": "Choisis d'abord le salon des règles (troisième menu).",
   "Rules are no longer required first. The applicant role is given on join again.": "Les règles ne sont plus exigées d'abord. Le rôle de candidat est de nouveau donné à l'arrivée.",
-  "Rules are required first: nobody picks a game or links a character before accepting them, and the applicant role is given on acceptance.": "Règles exigées d'abord : personne ne choisit un jeu ni ne lie un personnage avant de les accepter, et le rôle de candidat est donné à l'acceptation.",
+  "Rules are required first: nobody links a character before accepting them, and the applicant role is given on acceptance. Games can be picked any time.": "Règles exigées d'abord : personne ne lie un personnage avant de les accepter, et le rôle de candidat est donné à l'acceptation. Les jeux se choisissent en tout temps.",
   "Reminder off.": "Rappel désactivé.",
   "Reminder on: someone who has not finished a day after joining gets one private message, once.": "Rappel activé : une personne qui n'a pas terminé un jour après son arrivée reçoit un seul message privé.",
   "Pinned welcome panel": "Panneau de bienvenue épinglé",

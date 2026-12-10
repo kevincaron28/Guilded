@@ -1,0 +1,17 @@
+{
+ "guilds": {
+  "Québec Gold": "1323321076478119967"
+ },
+ "messages": [
+  {
+   "guild": "Québec Gold",
+   "channel": "🎮choix-de-jeu",
+   "id": "1571843813335629855",
+   "expect": "Accepte les règles",
+   "set": {
+    "content": "👋 **Tu ne vois pas les salons de ton jeu ?**\nClique sur ton jeu juste au-dessus : World of Warcraft, Path of Exile 2 ou Diablo. Tu peux en choisir plusieurs.\nLes salons de ton jeu apparaissent tout de suite."
+   }
+  }
+ ],
+ "topics": []
+}

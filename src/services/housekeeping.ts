@@ -10,7 +10,7 @@ import { isPermissionRole, type Permission } from "../permissions.js";
 import { currentGuildScope } from "./guild-scope.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { linkedCharactersRow } from "./companion-link-dm.js";
-import { onboardingButtons, rulesGateActive, rulesPending, rulesPrompt } from "./onboarding.js";
+import { onboardingButtons, rulesGateActive } from "./onboarding.js";
 import { findWowRoleId } from "./invite-channel.js";
 import { selfRoleProblem } from "./selfrole.js";
 
@@ -196,10 +196,8 @@ export async function handleWelcomeRoleButton(interaction: ButtonInteraction): P
     await interaction.editReply({ content: `You're not in ${discordGuild.name} anymore.` });
     return;
   }
-  if (loaded && settings && await rulesPending(loaded.guild.id, settings, member.id).catch(() => false)) {
-    await interaction.editReply(rulesPrompt(settings, discordGuild.id, asLang(settings.language), true));
-    return;
-  }
+  // Game roles never wait for the rules (owner, 10 December 2026): a member who picks a game sees its channels at
+  // once. The rules gate still holds back the applicant role and character linking.
   const had = member.roles.cache.has(role.id);
   try {
     if (had) await member.roles.remove(role, "Welcome role button");

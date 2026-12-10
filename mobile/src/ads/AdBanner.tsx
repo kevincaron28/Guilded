@@ -5,6 +5,7 @@ import * as Updates from "expo-updates";
 import { countSession } from "../review";
 import { t, type Lang } from "../i18n";
 import { buyRemoveAds, useRemoveAds } from "./removeAds";
+import { prepareAdFreeVideo, useAdFreeDay, watchForAdFreeDay } from "./useAdFreeDay";
 import { prepareAds, type AdsReady } from "./consent";
 import { adsNativePresent, loadAds } from "./native";
 import { BANNER_GAP, BANNER_RESERVE, adsConfigOn, adsRemoteOn, bannerAllowed, bannerUnitFor, type AdTab } from "./policy";
@@ -35,6 +36,7 @@ function remoteSwitch(origin: string): Promise<boolean> {
  * purchase was only in Me > Settings). It sits apart from the ad, never on it, so a tap meant for one never lands on the other. */
 export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lang = "en" }: { tab: AdTab; guildOpen: boolean; intro: boolean; origin: string; supporter?: boolean; lang?: Lang }) {
   const removeAds = useRemoveAds();
+  const adFree = useAdFreeDay();
   const nativeReady = adsNativePresent();
   const configOn = adsConfigOn(Constants.expoConfig?.extra);
   const [sessions, setSessions] = useState(0);
@@ -51,7 +53,8 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lan
     return () => { active = false; };
   }, [nativeReady, configOn, origin]);
 
-  const allowed = bannerAllowed({ tab, guildOpen, intro, sessions, nativeReady, configOn, remoteOn, supporter });
+  // a watched "No ads for 24 h" video counts like supporting for its 24 hours (adFreeDay.ts)
+  const allowed = bannerAllowed({ tab, guildOpen, intro, sessions, nativeReady, configOn, remoteOn, supporter: supporter || adFree.active });
   // Consent is asked the first time a screen may hold the banner, never earlier.
   useEffect(() => {
     if (!allowed || ready) return;
@@ -63,13 +66,19 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lan
   useEffect(() => { setFailed(false); }, [tab]);
 
   const ads = allowed && ready ? loadAds() : null;
+  useEffect(() => { if (ads && ready) prepareAdFreeVideo(ready.personalized); }, [ads, ready]);
   if (!ads || !ready || failed) return null;
   const { BannerAd, BannerAdSize } = ads;
   const offer = removeAds.price && !removeAds.owned ? t(lang, "removeAdsBuy", { price: removeAds.price }) : null;
   return <>
-    {offer ? <Pressable onPress={() => void buyRemoveAds()} disabled={removeAds.busy} accessibilityRole="button" accessibilityLabel={offer} hitSlop={4} style={styles.remove}>
-      <Text style={styles.removeText}>{offer}</Text>
-    </Pressable> : null}
+    {offer || adFree.ready ? <View style={styles.offers}>
+      {adFree.ready ? <Pressable onPress={() => void watchForAdFreeDay()} disabled={adFree.busy} accessibilityRole="button" accessibilityLabel={t(lang, "adFreeWatch")} hitSlop={4} style={styles.remove}>
+        <Text style={styles.removeText}>{t(lang, "adFreeWatch")}</Text>
+      </Pressable> : null}
+      {offer ? <Pressable onPress={() => void buyRemoveAds()} disabled={removeAds.busy} accessibilityRole="button" accessibilityLabel={offer} hitSlop={4} style={styles.remove}>
+        <Text style={styles.removeText}>{offer}</Text>
+      </Pressable> : null}
+    </View> : null}
     <View style={[styles.slot, { height }]} accessibilityLabel={lang === "fr" ? "Publicité" : "Advertisement"}>
     <BannerAd
       unitId={bannerUnitFor({ channel: Updates.channel, dev: __DEV__ })}
@@ -85,6 +94,7 @@ export function AdBanner({ tab, guildOpen, intro, origin, supporter = false, lan
 
 const styles = StyleSheet.create({
   slot: { alignItems: "center", justifyContent: "center", overflow: "hidden", marginBottom: BANNER_GAP },
-  remove: { alignSelf: "flex-end", marginRight: 12, marginBottom: 10, paddingHorizontal: 6, paddingVertical: 2 },
+  offers: { flexDirection: "row", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginRight: 12, marginBottom: 10 },
+  remove: { paddingHorizontal: 6, paddingVertical: 2 },
   removeText: { color: "#a9a2b6", fontSize: 11, textDecorationLine: "underline" }
 });

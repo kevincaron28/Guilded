@@ -89,6 +89,9 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 
 _Empty. Format: item id, PR link, who._
 
+## Done 10 December 2026
+- Raid-night boss approvals, second pass (10 Dec, about 15:30 UTC): nothing approved, nothing held. The production database has no raid kill at all (0 `RaidKill` rows, 0 unknown bosses, 0 `RaidBossKnown` rows), so no member upload has stored a kill since raids opened 9 Dec 23:00 UTC. Worth checking: whether raiders' addons record kills (`/guilded raidprogress`) and their companions upload them, or whether uploads are refused (`unknown-boss`, `not-guild-raid`, `no-known-member`). Approve with `/guilded-raidkills unknown` then `approve` once kills arrive.
+
 ## Done 7 December 2026
 - Published 9.6.1 (bot 173f45fc, 00:3x UTC) and 9.6.2 (GitHub v9.6.2, about 13:40 UTC, site #1507). CurseForge 9.6.1 pointers #1504.
 - Bot deploys: a12acbc3 (15:06), 0daa3942 (15:54), 7b68d820 (16:25), 0251547d (16:36), c9b3dab1 (17:32), each with a dump in `~/guilded-recovery/`.

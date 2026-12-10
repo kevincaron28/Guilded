@@ -2561,11 +2561,9 @@ local function buildPanel()
   edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
   if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
   local rule = panel:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -60); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -60); rule:SetHeight(1)
-  if rule.SetGradient and CreateColor then
-    if rule.SetColorTexture then rule:SetColorTexture(1, 1, 1, 1) end
-    pcall(rule.SetGradient, rule, "HORIZONTAL", CreateColor(0.85, 0.65, 0.2, 0.6), CreateColor(0.85, 0.65, 0.2, 0))
-  elseif rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
+  rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
+  -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
+  if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
   ui.headerRule = rule
   local logo = panel:CreateTexture(nil, "ARTWORK")
   logo:SetSize(26, 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -16); logo:SetTexture(ICON)

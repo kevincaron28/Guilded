@@ -60,6 +60,20 @@ export async function headAndShoulders(mainRaw: Buffer): Promise<Buffer | null> 
 
 const PROXY_SIZE = 400;
 
+/** Height of the full-body figure on website character pages. */
+export const FIGURE_HEIGHT = 560;
+
+/**
+ * The whole character for a website profile (10 Dec 2026): the full-body render with its empty transparent border trimmed, scaled to
+ * FIGURE_HEIGHT and kept transparent, as WebP. Null when the picture has no figure.
+ */
+export async function fullFigure(mainRaw: Buffer): Promise<Buffer | null> {
+  const input = { limitInputPixels: 4_000_000 } as const;
+  const trimmed = await sharp(mainRaw, input).ensureAlpha().trim({ threshold: 10 }).toBuffer({ resolveWithObject: true }).catch(() => null);
+  if (!trimmed || trimmed.info.height < 80 || trimmed.info.width < 20) return null;
+  return sharp(trimmed.data).resize({ height: FIGURE_HEIGHT, fit: "inside", withoutEnlargement: true }).webp({ quality: 82, alphaQuality: 90 }).toBuffer();
+}
+
 /** One head crop at a time: decoding a render takes tens of MB and several cards used to do it together. */
 let portraitChain: Promise<unknown> = Promise.resolve();
 export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
@@ -71,18 +85,18 @@ export function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
 /** Disk copy of a finished 256 px crop (a few tens of KB): each character is fetched and decoded once a week. */
 const DISK_TTL_MS = 7 * 24 * 3_600_000;
 export const defaultPortraitDir = (): string => resolve(process.cwd(), "backups", "portraits");
-async function readDisk(dir: string, id: bigint, now: number): Promise<Buffer | null> {
+async function readDisk(dir: string, id: bigint, now: number, suffix = ".png"): Promise<Buffer | null> {
   try {
-    const file = join(dir, `${id}.png`);
+    const file = join(dir, `${id}${suffix}`);
     const info = await stat(file);
     if (now - info.mtimeMs > DISK_TTL_MS) return null;
     return await readFile(file);
   } catch { return null; }
 }
-async function writeDisk(dir: string, id: bigint, image: Buffer): Promise<void> {
+async function writeDisk(dir: string, id: bigint, image: Buffer, suffix = ".png"): Promise<void> {
   try {
     await mkdir(dir, { recursive: true });
-    const file = join(dir, `${id}.png`), temp = `${file}.${process.pid}.tmp`;
+    const file = join(dir, `${id}${suffix}`), temp = `${file}.${process.pid}.tmp`;
     await writeFile(temp, image);
     await rename(temp, file);
   } catch { /* best effort: the next card draws it again */ }
@@ -125,9 +139,22 @@ export function createCharacterPortraits(deps: PortraitDeps = {}) {
     return image;
   }
 
+  async function buildFigure(id: bigint): Promise<Buffer | null> {
+    const onDisk = deps.cacheDir ? await readDisk(deps.cacheDir, id, now(), "-full.webp") : null;
+    if (onDisk) return onDisk;
+    const figure = await oneAtATime(async () => {
+      const full = await fetchImage(portraitUrl(id, "main-raw.png")).catch(() => null);
+      return full ? await fullFigure(full).catch(() => null) : null;
+    });
+    if (figure && deps.cacheDir) await writeDisk(deps.cacheDir, id, figure, "-full.webp");
+    return figure;
+  }
+
   return {
     /** The picture for a known Armory character id. */
     forId: (id: bigint) => cached(`id:${id}`, () => build(id)),
+    /** The whole character (trimmed full-body render, WebP) for a known Armory character id; null when Blizzard has none. */
+    figureForId: (id: bigint) => cached(`figure:${id}`, () => buildFigure(id)),
     /** The picture found by exact full name (needs the Battle.net client); null without it. */
     forName: (fullName: string) => {
       const slug = characterSlug(fullName);

@@ -109,6 +109,8 @@ export interface LeaderboardStore {
   run?(id: string): Promise<LeaderRun | null>;
   runs(query: RunQuery): Promise<LeaderRun[]>;
   characterRuns(character: string, realm: string | null): Promise<LeaderRun[]>;
+  /** The Blizzard character id (from the addon's GUID) of a linked character with this exact name, or null when none or several match. */
+  characterWowId?(names: string[]): Promise<bigint | null>;
   /** Guilds that publish their runs; slug is their public guild page, when published. */
   guilds(): Promise<PublicGuild[]>;
   guildRuns(guildId: string, query: RunQuery): Promise<LeaderRun[]>;
@@ -585,6 +587,17 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
         { character: { startsWith: `${character} `, mode: "insensitive" } }];
       return (await every({ status: "ACCEPTED", players: { some: { OR: names, ...(realm !== null ? { realm: { equals: realm, mode: "insensitive" } } : {}) } } })).sort(newestFirst);
     },
+    async characterWowId(names) {
+      const wanted = [...new Set(names.map((n) => n.trim()).filter((n) => n.length >= 2))].slice(0, 4);
+      if (!wanted.length) return null;
+      const rows = await database.character.findMany({
+        where: { wowId: { not: null }, gameEdition: currentEdition(), OR: wanted.flatMap((n) => [{ name: { equals: n, mode: "insensitive" as const } }, { displayName: { equals: n, mode: "insensitive" as const } }]) },
+        select: { wowId: true }, take: 5
+      });
+      const ids = [...new Set(rows.map((row) => row.wowId!.toString()))];
+      // Two different characters answer to the name: show no picture rather than the wrong one.
+      return ids.length === 1 ? BigInt(ids[0]!) : null;
+    },
     async guilds() {
       // One load at a time per edition: concurrent cold requests share it.
       const edition = currentEdition();
@@ -703,13 +716,16 @@ table.dense td,table.dense th{padding:5px 8px;font-size:14px;white-space:nowrap}
 thead th{position:sticky;top:0;background:var(--bg);z-index:1}
 .bracket-switch{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.bracket-switch a{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:var(--text)}.bracket-switch a.on{background:var(--gold);color:#111;border-color:var(--gold)}
 .class-name{font-weight:600}
+.char-top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.char-top>div{flex:1 1 260px;min-width:0}.char-figure{margin:0;flex:0 0 auto;text-align:center;background:radial-gradient(ellipse at 50% 60%,#2a2a22 0%,transparent 70%);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.char-figure img{display:block;height:280px;width:auto;max-width:100%;margin:0 auto}.char-figure figcaption{color:var(--muted);font-size:12px;max-width:240px;margin-top:6px}
 @media(max-width:480px){.table-wrap:has(>table.rank-cards){overflow-x:visible}table.rank-cards,table.rank-cards tbody,table.rank-cards tr,table.rank-cards td{display:block;width:auto;white-space:normal}table.rank-cards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}table.rank-cards tr{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 8px}table.rank-cards td{border:0;padding:2px 0}table.rank-cards td.num{text-align:left}}</style>`;
 
 export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalStore | null; now?: () => Date; cacheMs?: number;
   /** The owner's season calendar (official-seasons.ts); the seeded Season 1 when left out. */
   calendar?: () => Promise<OfficialWindow[]>;
   /** Reloads the in-memory season calendar (season-calendar.ts) before a page is served, so a restart never shows a later season under the first one's name. */
-  refreshSeasons?: () => Promise<void> }
+  refreshSeasons?: () => Promise<void>;
+  /** Blizzard's full-body character picture by character id (character-portrait.ts figureForId); no picture without it. */
+  figures?: (id: bigint) => Promise<Buffer | null> }
 
 export { clearLeaderboardCaches } from "./leaderboard-cache-hooks.js";
 
@@ -1432,7 +1448,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       { shareImage: "/images/social/og-dungeons.jpg", description: t("WoW Forever dungeon scores and leaderboards by season, week, level bracket, dungeon, class, role and realm.", "Scores et classements des donjons WoW Forever par saison, semaine, niveaux, donjon, classe, rôle et royaume.") });
   }
 
-  async function character(ctx: WebContext, kit: WebKit, raw: string, image = false): Promise<WebResponse> {
+  async function character(ctx: WebContext, kit: WebKit, raw: string, image: false | "card" | "figure" = false): Promise<WebResponse> {
     const { t, lang } = ctx;
     let decoded: string;
     try { decoded = decodeURIComponent(raw).trim(); } catch { decoded = ""; }
@@ -1473,6 +1489,16 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const seasonRuns = inPeriod(season);
     const current = mine(characterScores(seasonRuns, periodRules(season)));
     const imagePath = link(`/leaderboards/character/${raw}/card.png`, lang);
+    // Blizzard's picture of the character (10 Dec 2026): only for a character with a public page, through the id the addon reported.
+    const figureNames = me ? [...new Set([me.displayName, me.character].filter((n): n is string => !!n && n.includes(" ")))] : [];
+    const wowId = me && !me.hidden && deps.figures && deps.store.characterWowId && figureNames.length
+      ? await cached(`wowid:${figureNames.join("|").toLowerCase()}`, () => deps.store.characterWowId!(figureNames)).catch(() => null) : null;
+    if (image === "figure") {
+      const bytes = wowId ? await deps.figures!(wowId).catch(() => null) : null;
+      const headers = { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" };
+      if (!bytes) return { status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" }, body: "" };
+      return ctx.request.method === "HEAD" ? { status: 200, headers, body: "" } : { status: 200, headers, body: "", binaryBody: bytes };
+    }
     if (image) {
       if (!runs.length) return kit.page(404, t("Not found", "Introuvable"), "", { noindex: true });
       const scoreStats: CardStat[] = current.length ? current.slice(0, 2).map(row => ({ label: bracketName(ctx, row.bracket), value: String(row.points), note: t("Season score", "Score de saison") }))
@@ -1555,6 +1581,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const myGuild = me ? guildOf(ctx, me) : null;
     const guildArmory = myGuild ? armoryGuildUrl(myGuild.name, lang) : null;
     const external = (href: string, text: string) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    const figureHtml = wowId ? `<figure class="char-figure"><img src="${link(`/leaderboards/character/${raw}/figure.webp`, lang)}" alt="${escapeHtml(t(`${fullName} in game`, `${fullName} en jeu`))}" height="280" loading="lazy" decoding="async"><figcaption>${t("Character picture from the WoW Forever armory · © Blizzard Entertainment", "Image du personnage tirée de l'armurerie WoW Forever · © Blizzard Entertainment")}${armory ? ` · ${external(armory, t("Open the armory ↗", "Ouvrir l'armurerie ↗"))}` : ""}</figcaption></figure>` : "";
     const charCard = me ? characterCardHtml({ name: fullName, className: me.className, classLabel: me.className ? classLabel(me.className, lang) : null, level: me.level, guild: me.guild ?? myGuild?.name ?? null, armoryUrl: armory }, t) : "";
     const profileLinks = myGuild ? `<p class="muted">${[
       myGuild ? `${t("Guild", "Guilde")} ${guildLink(ctx, myGuild)}${guildArmory ? ` (${external(guildArmory, t("guild armory ↗", "armurerie de la guilde ↗"))})` : ""}` : ""].filter(Boolean).join(" · ")}</p>` : "";
@@ -1564,7 +1591,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>`
       + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>`
-      + charCard + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
+      + (figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
         + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${scoreTier(row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
         + roles + guidance
         + `<h2>${t("Routes", "Parcours")}</h2><p class="muted">${t(`${best.size} ${best.size === 1 ? "dungeon" : "dungeons"} with a public best time.`, `${best.size} ${best.size === 1 ? "donjon" : "donjons"} avec un meilleur temps public.`)}</p>`
@@ -2072,7 +2099,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       season: periodName(ctx, period), seasonId: period.id, seasons: periods.map((p) => ({ id: p.id, label: periodName(ctx, p) })),
       brackets: rules.brackets.map((b) => ({
         key: b.key, name: bracketName(ctx, b.key),
-        characters: scores.filter((row) => row.bracket === b.key).slice(0, 10).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row) })),
+        characters: scores.filter((row) => row.bracket === b.key).slice(0, 10).map((row, i) => ({ rank: i + 1, name: (row.player as LeaderPlayer).displayName || row.player.character, realm: row.player.realm || null, className: row.player.className ?? null, role: row.player.role ?? null, points: row.points, roles: roleScoresOf(row), guild: guildOf(ctx, row.player as LeaderPlayer)?.name ?? null })),
         guilds: ranks.filter((r) => r.bracket === b.key).slice(0, 10).map((r, i) => ({ rank: i + 1, id: r.guild.id, name: r.guild.name, slug: r.guild.slug ?? null, path: guildPath(ctx, r.guild), points: r.points, rated: r.rated }))
       }))
     });
@@ -2218,7 +2245,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     if (path === "/leaderboards/summary.json" && ["GET", "HEAD"].includes(ctx.request.method)) return summary(ctx);
     if (path === "/leaderboards/boards.json" && ["GET", "HEAD"].includes(ctx.request.method)) return boardsJson(ctx);
     const card = /^\/leaderboards\/character\/([^/]{1,200})\/card\.png$/.exec(path);
-    if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, true);
+    if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, "card");
+    const figure = /^\/leaderboards\/character\/([^/]{1,200})\/figure\.webp$/.exec(path);
+    if (figure && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, figure[1]!, "figure");
     const run = /^\/leaderboards\/run\/([A-Za-z0-9_-]{1,40})(\/card\.png)?$/.exec(path);
     if (run && ["GET", "HEAD"].includes(ctx.request.method)) return runPage(ctx, kit, run[1]!, !!run[2]);
     // The bare address is the landing page; any filter keeps the dungeon board it always showed.

@@ -2,7 +2,7 @@ import { ApiError, getJsonBounded } from "./api";
 
 // Public, read-only data: the same ratings and guild pages the website shows. No credential is sent.
 
-export interface BoardCharacter { rank: number; name: string; realm: string | null; className: string | null; role: string | null; points: number }
+export interface BoardCharacter { rank: number; name: string; realm: string | null; className: string | null; role: string | null; points: number; /** The character's guild (server 9.6.5+); null when unknown or older servers. */ guild: string | null }
 export interface BoardGuild { rank: number; id: string; name: string; slug: string | null; points: number; rated: number }
 export interface BoardBracket { key: string; name: string; characters: BoardCharacter[]; guilds: BoardGuild[] }
 export interface SeasonChoice { id: string; label: string }
@@ -38,7 +38,7 @@ export function parseBoards(body: unknown): Boards {
       if (!b || !str(b.key)) return [];
       return [{
         key: str(b.key)!, name: str(b.name) ?? str(b.key)!,
-        characters: arr(b.characters).flatMap((r) => { const c = obj(r); return c && str(c.name) ? [{ rank: num(c.rank), name: str(c.name)!, realm: str(c.realm), className: str(c.className), role: str(c.role), points: num(c.points) }] : []; }),
+        characters: arr(b.characters).flatMap((r) => { const c = obj(r); return c && str(c.name) ? [{ rank: num(c.rank), name: str(c.name)!, realm: str(c.realm), className: str(c.className), role: str(c.role), points: num(c.points), guild: str(c.guild) }] : []; }),
         guilds: arr(b.guilds).flatMap((r) => { const g = obj(r); return g && str(g.id) && str(g.name) ? [{ rank: num(g.rank), id: str(g.id)!, name: str(g.name)!, slug: str(g.slug), points: num(g.points), rated: num(g.rated) }] : []; })
       }];
     })

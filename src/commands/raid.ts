@@ -28,6 +28,8 @@ import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { SIGNUP_CHARACTER_SELECT, loadClassEmojis, cleanCharacterName, displayCharacterName } from "../services/character-display.js";
+import { guildLockouts, raidInstanceOf } from "../services/raid-progress.js";
+import { characterKey } from "../../companion/character-identity.mjs";
 import { signupLayout } from "../services/signup-layout.js";
 import { syncRaidTempRole } from "../services/raid-temp-role.js";
 import { dpsKind, signupSpec, specsForRole } from "../services/dps-kind.js";
@@ -247,6 +249,20 @@ async function signupMenus(raidId: string, guildId: string, memberId: string, la
 
 const closedText = (lang: Lang, error: SignupsClosedError) => t(lang, "reply.signupsClosed", { when: `<t:${Math.floor(error.closedAt.getTime() / 1000)}:R>` });
 
+/** "Thrall 3/8" for each named character saved to the sign-up's raid with at least one boss dead this reset. */
+async function savedForRaid(guildId: string, title: string, coreSize: number | null, names: readonly (string | null)[]): Promise<string[]> {
+  const instanceId = raidInstanceOf(title, coreSize);
+  if (!instanceId) return [];
+  const lockouts = await guildLockouts(prisma, guildId);
+  if (!lockouts.size) return [];
+  const out: string[] = [];
+  for (const name of new Set(names.filter((value): value is string => !!value).map((name) => cleanCharacterName(name)))) {
+    const row = lockouts.get(String(characterKey(name, "", "forever")))?.find((entry) => entry.instanceId === instanceId && entry.killed > 0);
+    if (row) out.push(`${name} ${row.killed}/${row.total}`);
+  }
+  return out;
+}
+
 const failedSignupSyncs = new Map<string, Set<string>>();
 export const pendingSignupRaidIds = (guildId: string): string[] => [...(failedSignupSyncs.get(guildId) ?? [])];
 
@@ -265,7 +281,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const declined = await prisma.raidSignup.findMany({ where: { raidId, status: "CANCELLED" }, orderBy: { cancelledAt: "desc" }, take: 100,
       select: { memberId: true, characterName: true, role: true, member: { select: { displayName: true } } } });
     const core = raid.coreId
-      ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, members: { select: { memberId: true, characterId: true, backups: { select: { characterId: true, role: true, character: { select: { name: true } } } }, role: true, bench: true, member: { select: { displayName: true } }, character: { select: SIGNUP_CHARACTER_SELECT } } } } })
+      ? await prisma.raidCore.findUnique({ where: { id: raid.coreId }, select: { name: true, raidSize: true, members: { select: { memberId: true, characterId: true, backups: { select: { characterId: true, role: true, character: { select: { name: true } } } }, role: true, bench: true, member: { select: { displayName: true } }, character: { select: SIGNUP_CHARACTER_SELECT } } } } })
       : null;
     // A core raid shows the character each core member brings to this core ("Kevin · Thrall").
     const coreLabel = new Map(core?.members.map((m) => [m.memberId, coreSpotLabel(m)]) ?? []);
@@ -276,9 +292,13 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const leaderName = raid.leaderMemberId
       ? leaderRow ? label(leaderRow) : (await prisma.member.findUnique({ where: { id: raid.leaderMemberId }, select: { displayName: true } }))?.displayName ?? null
       : null;
+    // (10 Dec 2026) Who is already saved to this raid this reset, from their addon's lockouts (a raid named in the title or the core's size).
+    const saved = await savedForRaid(guildId, raid.title, core?.raidSize ?? null, everyone.map((signup) => signup.characterName ?? (signup.character?.memberId === signup.memberId ? signup.character.name : null)))
+      .catch((error: unknown) => { console.warn("Raid lockouts not read", error); return []; });
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
       ...(raid.calendarUnlinked?.length ? { gameOnly: raid.calendarUnlinked } : {}),
+      ...(saved.length ? { saved } : {}),
       ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootLabel(lang, raid.lootMethod), leader: leaderName } } : {}),
       signups: everyone.map((signup) => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;

@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- minimal in-memory database fakes */
 import { describe, expect, it, vi } from "vitest";
-import { applyRaidKills, bossAllowed, buildRaidBoard, checkRaidKill, DEVICE_KILLS_PER_GUILD_PER_DAY, killCode, knownNamesIn, parseRaidKills, plainText, publicBoardKills, RAID_CATALOG, raidBoardBody, raidBoardJson, RAIDS_OPEN_AT,
+import { applyRaidKills, applyRaidLockouts, applyRaidPulls, guildLockouts, lockoutText, parseRaidLockouts, parseRaidPulls, raidInstanceOf, bossAllowed, buildRaidBoard, checkRaidKill, DEVICE_KILLS_PER_GUILD_PER_DAY, killCode, knownNamesIn, parseRaidKills, plainText, publicBoardKills, RAID_CATALOG, raidBoardBody, raidBoardJson, RAIDS_OPEN_AT,
   setRaidKillVoid, unknownRaidBosses, type BoardGuild, type BoardKill, type RaidKillUpload } from "../src/services/raid-progress.js";
-import { exportRaidKills } from "../companion/lua-export-content.mjs";
+import { exportRaidKills, exportRaidLockouts, exportRaidPulls } from "../companion/lua-export-content.mjs";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const at = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
@@ -72,9 +72,32 @@ function fakeDb(roster: string[] = ["alice", "bea", "cara"], linked: string[] = 
         for (const [field, value] of Object.entries(data)) r[field] = (value as any)?.increment !== undefined ? r[field] + (value as any).increment : value;
       },
       create: async ({ data }: any) => { rows.push({ id: `kill000${rows.length}abcdef`, reporters: 1, valid: true, ...data }); }
-    }
+    },
+    raidKillRefusal: {
+      upsert: async ({ where, create, update }: any) => {
+        const id = where.guildId_instanceId_encounterId_reason;
+        const found = refusals.find((r) => r.guildId === id.guildId && r.instanceId === id.instanceId && r.encounterId === id.encounterId && r.reason === id.reason);
+        if (found) { found.count += update.count.increment; found.lastAt = update.lastAt; } else refusals.push({ ...create });
+      }
+    },
+    raidPull: {
+      findUnique: async ({ where }: any) => { const id = where.guildId_instanceId_encounterId_difficultyId; return pulls.find((p) => p.guildId === id.guildId && p.instanceId === id.instanceId && p.encounterId === id.encounterId && p.difficultyId === id.difficultyId) ?? null; },
+      upsert: async ({ where, create, update }: any) => {
+        const id = where.guildId_instanceId_encounterId_difficultyId;
+        const found = pulls.find((p) => p.guildId === id.guildId && p.instanceId === id.instanceId && p.encounterId === id.encounterId && p.difficultyId === id.difficultyId);
+        if (found) Object.assign(found, update); else pulls.push({ ...create });
+      }
+    },
+    raidLockout: {
+      findFirst: async ({ where }: any) => lockouts.find((l) => l.guildId === where.guildId && l.characterKey === where.characterKey && l.seenAt > where.seenAt.gt) ?? null,
+      deleteMany: async ({ where }: any) => { for (let i = lockouts.length - 1; i >= 0; i -= 1) { const l = lockouts[i]; if (l.guildId === where.guildId && (where.characterKey ? l.characterKey === where.characterKey : l.resetAt < where.resetAt.lt)) lockouts.splice(i, 1); } return { count: 0 }; },
+      create: async ({ data }: any) => { lockouts.push({ ...data }); },
+      findMany: async ({ where }: any) => lockouts.filter((l) => l.guildId === where.guildId && l.resetAt > where.resetAt.gt)
+    },
+    $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops)
   };
-  return { db: db as any, rows };
+  const refusals: any[] = [], pulls: any[] = [], lockouts: any[] = [];
+  return { db: db as any, rows, refusals, pulls, lockouts };
 }
 
 describe("applying kills", () => {
@@ -249,3 +272,63 @@ describe("raid board wiring", () => {
     expect(readFileSync("scripts/build-site.mjs", "utf8")).toContain('"leaderboards/raids/"');
   });
 });
+
+describe("refusals, pulls and lockouts (10 Dec 2026)", () => {
+  it("keeps why kills were refused, counted per boss and reason", async () => {
+    const { db, refusals } = fakeDb();
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ guildCount: 3 }), kill({ ref: "RK-x", guildCount: 3 })], now: NOW });
+    expect(refusals).toHaveLength(1);
+    expect(refusals[0]).toMatchObject({ guildId: "g", reason: "not-guild-raid", count: 2 });
+    await applyRaidKills(db, { guildId: "g", trust: "member", kills: [kill({ guildCount: 3 })], now: NOW });
+    expect(refusals[0].count).toBe(3);
+  });
+  it("stores a guild's wipes as the most any report saw, the longest pull and the lowest boss health", async () => {
+    const { db, pulls } = fakeDb();
+    const base = { instanceId: 3052, instance: "Barrow Deeps", encounterId: 3491, boss: "x", difficultyId: 3, groupSize: 10, guildCount: 8, guildNames: ["Alice", "Bea"],
+      firstAt: at("2026-12-10T09:00:00Z"), lastAt: at("2026-12-10T10:00:00Z") };
+    expect(await applyRaidPulls(db, { guildId: "g", trust: "member", pulls: parseRaidPulls([{ ...base, wipes: 4, longestSec: 200, bestPct: 0.3 }]), now: NOW })).toBe(1);
+    await applyRaidPulls(db, { guildId: "g", trust: "member", pulls: parseRaidPulls([{ ...base, wipes: 3, longestSec: 260, bestPct: 0.45 }]), now: NOW });
+    expect(pulls[0]).toMatchObject({ wipes: 4, longestSec: 260, bestPct: 0.3, bossName: "Chillhowl" });
+    // Not a guild raid, or nobody the guild knows: not stored.
+    expect(await applyRaidPulls(db, { guildId: "g", trust: "member", pulls: parseRaidPulls([{ ...base, encounterId: 3486, wipes: 2, guildCount: 2 }]), now: NOW })).toBe(0);
+    expect(await applyRaidPulls(db, { guildId: "g", trust: "member", pulls: parseRaidPulls([{ ...base, encounterId: 3486, wipes: 2, guildNames: ["Mallory"] }]), now: NOW })).toBe(0);
+  });
+  it("replaces a guild character's lockouts, keeps only known raids, and a device only for its own characters", async () => {
+    const { db } = fakeDb();
+    const reset = at("2026-12-15T15:00:00Z");
+    const upload = parseRaidLockouts([{ character: "Alice", at: at("2026-12-10T10:00:00Z"), rows: [
+      { instanceId: 249, instance: "Onyxia's Lair", killed: 1, total: 1, resetAt: reset }, { instanceId: 409, instance: "Molten Core", killed: 2, total: 10, resetAt: reset }] },
+      { character: "Mallory", at: at("2026-12-10T10:00:00Z"), rows: [{ instanceId: 249, instance: "x", killed: 1, total: 1, resetAt: reset }] }]);
+    expect(await applyRaidLockouts(db, { guildId: "g", trust: "member", lockouts: upload, now: NOW })).toBe(1);
+    const map = await guildLockouts(db, "g", NOW);
+    expect(lockoutText(map.get("alice")!)).toBe("Onyxia's Lair 1/1");
+    expect(map.has("mallory")).toBe(false);
+    // A later report with nothing saved: the character reported, no lockout.
+    await applyRaidLockouts(db, { guildId: "g", trust: "member", lockouts: parseRaidLockouts([{ character: "Alice", at: at("2026-12-10T10:30:00Z"), rows: [] }]), now: NOW });
+    expect((await guildLockouts(db, "g", NOW)).get("alice")).toEqual([]);
+    expect(await applyRaidLockouts(db, { guildId: "g", trust: "device", reporterKeys: new Set(["bea"]), lockouts: upload, now: NOW })).toBe(0);
+  });
+  it("finds a sign-up's raid from its title or its core's size", () => {
+    expect(raidInstanceOf("Ony tonight 20h")).toBe(249);
+    expect(raidInstanceOf("Barrow Deeps full clear")).toBe(3052);
+    expect(raidInstanceOf("Hyjal prog")).toBe(2981);
+    expect(raidInstanceOf("Raid night", 10)).toBe(3052);
+    expect(raidInstanceOf("Phony event")).toBeNull();
+  });
+});
+
+describe("companion export of pulls and lockouts", () => {
+  it("exports well-formed pulls and lockouts and drops the rest, and the bot parses them", () => {
+    const pulls = exportRaidPulls({ raidProgress: { pulls: {
+      a: { instanceId: 249, instance: "Onyxia's Lair", encounterId: 1084, boss: "Onyxia", difficultyId: 9, wipes: 3, longestSec: 240, bestPct: 0.1234, firstAt: at("2026-12-10T09:00:00Z"), lastAt: at("2026-12-10T10:00:00Z"), groupSize: 40, guildCount: 30, guildNames: ["Alice"] },
+      b: { instanceId: 249, instance: "x", encounterId: 1084, wipes: 0, firstAt: 1, lastAt: 1, groupSize: 40, guildCount: 30 }
+    } } });
+    expect(pulls).toHaveLength(1);
+    expect(pulls[0]).toMatchObject({ wipes: 3, bestPct: 0.123, longestSec: 240 });
+    expect(parseRaidPulls(pulls)).toHaveLength(1);
+    const lockouts = exportRaidLockouts({ raidProgress: { lockouts: { Alice: { at: at("2026-12-10T10:00:00Z"), rows: { 1: { instanceId: 249, instance: "Onyxia's Lair", killed: 1, total: 1, resetAt: at("2026-12-15T15:00:00Z") }, 2: { instanceId: 249, killed: 3, total: 1 } } } } } });
+    expect(lockouts).toEqual([{ character: "Alice", at: at("2026-12-10T10:00:00Z"), rows: [{ instanceId: 249, instance: "Onyxia's Lair", difficultyId: 0, killed: 1, total: 1, resetAt: at("2026-12-15T15:00:00Z") }] }]);
+    expect(parseRaidLockouts(lockouts)[0]!.rows).toHaveLength(1);
+  });
+});
+

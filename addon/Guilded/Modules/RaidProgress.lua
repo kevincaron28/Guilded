@@ -8,7 +8,12 @@
 -- members are in my guild (their names and count), and (9.5.12) the group's make-up: how many of each class and of each role
 -- (tank, healer, damage) the game reports for the whole raid, as `comp`. Nothing is sent from here: the rows are in the saved variables
 -- (raidProgress.kills) and the companion carries them to the bot, which ranks guilds on the public Raid progress board.
--- Plain reads only: no combat log, no protected call, and no chat output.
+--
+-- (10 Dec 2026) Also: one chat line after each recorded kill (so a raider knows it was seen, and whether the guild board can take it);
+-- wipes per boss in raidProgress.pulls (how many, the longest pull and the lowest boss health a wipe reached, sampled once a second
+-- from the boss frames while the fight lasts; skipped when the game hides the value); and this character's raid lockouts in
+-- raidProgress.lockouts[name] (RequestRaidInfo / GetSavedInstanceInfo), for the sign-up posts and the officers' sheet.
+-- Plain reads only: no combat log and no protected call.
 local _, ns = ...
 local rp = {}
 ns.raidProgress = rp
@@ -39,6 +44,8 @@ local function store()
   db.raidProgress = type(db.raidProgress) == "table" and db.raidProgress or {}
   local s = db.raidProgress
   s.kills = type(s.kills) == "table" and s.kills or {}
+  s.pulls = type(s.pulls) == "table" and s.pulls or {}
+  s.lockouts = type(s.lockouts) == "table" and s.lockouts or {}
   return s
 end
 
@@ -73,6 +80,11 @@ local function guildGroup()
   end
   return total, inGuild, names, known and { classes = classes, roles = roles } or nil
 end
+
+-- The bot's rule for a guild raid (src/services/raid-progress.ts): at least 3 guild members and 40 % of the group.
+local MIN_GUILD, MIN_SHARE = 3, 0.4
+local function guildRaid(inGuild, size) return inGuild >= MIN_GUILD and inGuild >= math.ceil(size * MIN_SHARE) end
+rp.guildRaid = guildRaid
 
 local function prune(s, at)
   local rows = {}
@@ -123,7 +135,139 @@ function rp.record(encounterId, name, difficultyId, groupSize)
   if started and at >= started and at - started < 6 * 3600 then row.durationSec = at - started end
   s.kills[ref] = row
   prune(s, at)
+  rp.receipt(row)
+  if rp.requestLockouts then rp.requestLockouts() end
   return row
+end
+
+-- One chat line per recorded kill: what was saved and whether the guild's raid board can take it.
+function rp.receipt(row)
+  local say = ns.message
+  if not say or not row then return end
+  local boss = row.boss ~= "" and row.boss or tostring(row.encounterId)
+  if guildRaid(row.guildCount, row.groupSize) then
+    say(string.format(L("Guilded recorded %s (%d of %d in the guild). Your companion sends it to Discord."), boss, row.guildCount, row.groupSize))
+  else
+    say(string.format(L("Guilded recorded %s, but only %d of %d players are in the guild: Discord's raid board needs at least 3 and 40%% of the raid."), boss, row.guildCount, row.groupSize))
+  end
+end
+
+-- Wipes ------------------------------------------------------------------------------------------------------------------------
+local fight = nil -- { encounterId, low } while a raid boss fight lasts
+local function bossHealthLow()
+  if not fight or type(UnitExists) ~= "function" or type(UnitHealth) ~= "function" or type(UnitHealthMax) ~= "function" then return end
+  for i = 1, 5 do
+    local unit = "boss" .. i
+    local okE, exists = pcall(UnitExists, unit)
+    if okE and exists == true then
+      local okH, health = pcall(UnitHealth, unit)
+      local okM, max = pcall(UnitHealthMax, unit)
+      if okH and okM and not secret(health) and not secret(max) and type(health) == "number" and type(max) == "number" and max > 0 then
+        local pct = health / max
+        if pct >= 0 and pct <= 1 and (not fight.low or pct < fight.low) then fight.low = pct end
+      end
+    end
+  end
+end
+
+local function stopFight()
+  if fight and fight.ticker and fight.ticker.Cancel then pcall(fight.ticker.Cancel, fight.ticker) end
+  local done = fight
+  fight = nil
+  return done
+end
+
+function rp.startFight(encounterId)
+  stopFight()
+  fight = { encounterId = encounterId }
+  if C_Timer and C_Timer.NewTicker then
+    local ok, ticker = pcall(C_Timer.NewTicker, 1, function() pcall(bossHealthLow) end)
+    if ok then fight.ticker = ticker end
+  end
+end
+
+-- Records one wipe of a raid boss (ENCOUNTER_END without success) for the guild raid group, keyed by raid, boss and difficulty.
+function rp.recordWipe(encounterId, name, difficultyId, groupSize)
+  if secret(encounterId) or not tonumber(encounterId) then stopFight(); return nil end
+  encounterId = tonumber(encounterId)
+  pcall(bossHealthLow)
+  local done = stopFight()
+  local instance = raidInstance()
+  local s = store()
+  if not instance or not s then return nil end
+  local total, inGuild, names = guildGroup()
+  local size = tonumber(groupSize)
+  if secret(groupSize) or not size or size < 1 then size = total end
+  if not guildRaid(inGuild, size) then return nil end
+  local at = epoch()
+  local diff = tonumber(difficultyId) or instance.difficultyId or 0
+  local key = instance.id .. ":" .. encounterId .. ":" .. diff
+  local known = rp.KNOWN[instance.id]
+  local row = s.pulls[key] or { instanceId = instance.id, encounterId = encounterId, difficultyId = diff, wipes = 0, firstAt = at }
+  local boss = (not secret(name)) and plain(name, 60) or ""
+  if boss == "" and known and known.bosses[encounterId] then boss = known.bosses[encounterId] end
+  local instanceName = plain(instance.name, 60)
+  if instanceName == "" and known then instanceName = known.name end
+  row.boss = boss ~= "" and boss or row.boss or ""
+  row.instance = instanceName ~= "" and instanceName or row.instance or ""
+  row.wipes = (tonumber(row.wipes) or 0) + 1
+  row.lastAt = at
+  row.groupSize, row.guildCount, row.guildNames = size, inGuild, names
+  local started = pulls[encounterId]
+  pulls[encounterId] = nil
+  if started and at >= started and at - started < 6 * 3600 and at - started > (tonumber(row.longestSec) or 0) then row.longestSec = at - started end
+  if done and done.encounterId == encounterId and type(done.low) == "number" then
+    local low = math.floor(done.low * 1000 + 0.5) / 1000
+    if not row.bestPct or low < row.bestPct then row.bestPct = low end
+  end
+  s.pulls[key] = row
+  -- At most 100 bosses, newest kept; a boss not pulled for 60 days is dropped.
+  local list = {}
+  for k, r in pairs(s.pulls) do
+    if type(r) ~= "table" or type(r.lastAt) ~= "number" or at - r.lastAt > 60 * 86400 then s.pulls[k] = nil else list[#list + 1] = { k = k, at = r.lastAt } end
+  end
+  if #list > 100 then
+    table.sort(list, function(a, b) return a.at > b.at end)
+    for i = 101, #list do s.pulls[list[i].k] = nil end
+  end
+  return row
+end
+
+-- Lockouts ---------------------------------------------------------------------------------------------------------------------
+local knownByName = {}
+for id, raid in pairs(rp.KNOWN) do knownByName[string.lower(raid.name)] = id end
+
+-- Reads this character's raid lockouts (the game answers RequestRaidInfo with UPDATE_INSTANCE_INFO). Only raids still locked are kept.
+function rp.readLockouts()
+  local s = store()
+  if not s or type(GetNumSavedInstances) ~= "function" or type(GetSavedInstanceInfo) ~= "function" then return nil end
+  local okN, count = pcall(GetNumSavedInstances)
+  if not okN or secret(count) or type(count) ~= "number" then return nil end
+  local at = epoch()
+  local rows = {}
+  for i = 1, math.min(count, 40) do
+    local ok, name, _, reset, difficultyId, locked, _, _, isRaid, _, _, numEncounters, progress, _, instanceId = pcall(GetSavedInstanceInfo, i)
+    if ok and isRaid and locked and not secret(name) and type(reset) == "number" and not secret(reset) and reset > 0 then
+      local id = tonumber(instanceId)
+      if (not id or id < 1) and type(name) == "string" then id = knownByName[string.lower(name)] end
+      local total, killed = tonumber(numEncounters), tonumber(progress)
+      if id and total and total >= 1 and killed and killed >= 0 and killed <= total and #rows < 20 then
+        rows[#rows + 1] = { instanceId = id, instance = plain(name, 60), difficultyId = tonumber(difficultyId) or 0, killed = killed, total = total, resetAt = at + math.floor(reset) }
+      end
+    end
+  end
+  local me = ns.playerName and ns.playerName() or nil
+  if type(me) ~= "string" or me == "" or secret(me) then return nil end
+  s.lockouts[plain(me, 40)] = { at = at, rows = rows }
+  -- Characters not seen for 14 days are dropped.
+  for name, entry in pairs(s.lockouts) do
+    if type(entry) ~= "table" or type(entry.at) ~= "number" or at - entry.at > 14 * 86400 then s.lockouts[name] = nil end
+  end
+  return rows
+end
+
+function rp.requestLockouts()
+  if type(RequestRaidInfo) == "function" then pcall(RequestRaidInfo) end
 end
 
 function rp.list()
@@ -137,11 +281,17 @@ end
 local function onEvent(event, ...)
   if event == "ENCOUNTER_START" then
     local encounterId = ...
-    if not secret(encounterId) and tonumber(encounterId) and raidInstance() then pulls[tonumber(encounterId)] = epoch() end
+    if not secret(encounterId) and tonumber(encounterId) and raidInstance() then pulls[tonumber(encounterId)] = epoch(); rp.startFight(tonumber(encounterId)) end
   elseif event == "ENCOUNTER_END" then
     local encounterId, name, difficultyId, groupSize, success = ...
-    if secret(success) or success ~= 1 then pulls[tonumber(encounterId) or 0] = nil; return end
+    if secret(success) then stopFight(); pulls[tonumber(encounterId) or 0] = nil; return end
+    if success ~= 1 then rp.recordWipe(encounterId, name, difficultyId, groupSize); pulls[tonumber(encounterId) or 0] = nil; return end
+    stopFight()
     rp.record(encounterId, name, difficultyId, groupSize)
+  elseif event == "UPDATE_INSTANCE_INFO" then
+    rp.readLockouts()
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    rp.requestLockouts()
   elseif event == "BOSS_KILL" then
     local encounterId, name = ...
     rp.record(encounterId, name)
@@ -152,10 +302,14 @@ ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["raidprogress"] = function()
   local rows = rp.list()
   local say = ns.message or function() end
-  if #rows == 0 then say(ns.L and ns.L("No raid boss kills recorded yet. Guilded records them when a boss dies in a raid.") or "No raid boss kills recorded yet.") return end
+  if #rows == 0 then say(ns.L and ns.L("No raid boss kills recorded yet. Guilded records them when a boss dies in a raid.") or "No raid boss kills recorded yet.") end
   for i = 1, math.min(#rows, 8) do
     local row = rows[i]
     say(string.format(L("%s - %s (%d/%d in guild)"), row.instance, row.boss ~= "" and row.boss or tostring(row.encounterId), row.guildCount, row.groupSize))
+  end
+  local s = store()
+  for _, pull in pairs(s and s.pulls or {}) do
+    say(string.format(L("%s - %s: %d wipes so far"), pull.instance or "?", (pull.boss and pull.boss ~= "") and pull.boss or tostring(pull.encounterId), tonumber(pull.wipes) or 0))
   end
 end
 ns.commandHelp = ns.commandHelp or {}
@@ -168,6 +322,8 @@ end
 if ns.compat and ns.compat.registerEvent then
   ns.compat.registerEvent(frame, "BOSS_KILL", true)
   ns.compat.registerEvent(frame, "ENCOUNTER_START", true)
+  ns.compat.registerEvent(frame, "UPDATE_INSTANCE_INFO", true)
+  ns.compat.registerEvent(frame, "PLAYER_ENTERING_WORLD", true)
 end
 frame:SetScript("OnEvent", function(_, event, ...)
   local ok, err = pcall(onEvent, event, ...)

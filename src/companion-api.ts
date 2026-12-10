@@ -49,7 +49,7 @@ import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
 import { applyPvpEvents, parsePvpEvents } from "./services/world-pvp-events.js";
 import { applyDeviceMemberLanes } from "./services/device-member.js";
-import { applyRaidKills, createRaidProgressWeb, parseRaidKills } from "./services/raid-progress.js";
+import { applyRaidKills, applyRaidLockouts, applyRaidPulls, createRaidProgressWeb, parseRaidKills, parseRaidLockouts, parseRaidPulls, setRaidBossAlert } from "./services/raid-progress.js";
 import { createLevelBoardWeb } from "./services/public-levels.js";
 import { scheduleBgLadderRefresh } from "./services/pvp-board-refresh.js";
 import { applyGuildMapUpload, guildMapFor, parseGuildMapUpload, setMapSharing } from "./services/guild-map.js";
@@ -713,6 +713,11 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
   const autoApplyImport = (input: Omit<AutoApplyInput, "client">) => autoApplyImportWith({ ...input, client });
   const retryApplyLater = (input: Omit<Parameters<typeof retryApplyLaterWith>[0], "client">) => retryApplyLaterWith({ ...input, client });
   const site = createSiteApp(client);
+  // A raid boss no catalog knows, killed by two guilds, is told in the owner's log channel (raid-progress.ts setRaidBossAlert).
+  setRaidBossAlert(async (text) => {
+    const target = await ownerLogTarget(client ?? null);
+    if (target) await target.channel.send({ content: text.slice(0, 1900), allowedMentions: { parse: [] } });
+  });
   const kofiWebhook = createKofiWebhook(client);
   const databaseAnswers = createDatabaseCheck(() => prisma.$queryRaw`SELECT 1`);
   const apiErrors = createErrorReportService(prisma);
@@ -937,13 +942,17 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         try {
           const answered = await handleDeviceUpload(devices, device, deviceBody, { allows: (id) => hostedPilot.allows(id),
             newCharacterBudget: (guildId) => deviceNewCharacters(`${networkKey(address)}|${guildId}`),
-            applyRaidKills: async (kills, source) => {
+            applyRaidKills: async (kills, source, extras) => {
               const target = await prisma.guild.findFirst({ where: { discordId: source.discordId, scopeKey: "default" }, select: { id: true } });
               if (!target) return;
               // A device a member of this guild signed in (Discord) speaks as that member. Any other device stays a device: its kills
               // need three of the guild's own characters, its own among them, and never reach the public board (raid-progress.ts).
               const claimed = source.claimedMemberId ? await prisma.member.findFirst({ where: { id: source.claimedMemberId, guildId: target.id }, select: { id: true } }) : null;
-              await applyRaidKills(prisma, { guildId: target.id, trust: claimed ? "member" : "device", reporterKeys: new Set(source.names), kills: parseRaidKills(kills) });
+              const trust = claimed ? "member" as const : "device" as const;
+              const reporterKeys = new Set(source.names);
+              if (kills.length) await applyRaidKills(prisma, { guildId: target.id, trust, reporterKeys, kills: parseRaidKills(kills) });
+              if (extras?.pulls.length) await applyRaidPulls(prisma, { guildId: target.id, trust, reporterKeys, pulls: parseRaidPulls(extras.pulls) });
+              if (extras?.lockouts.length) await applyRaidLockouts(prisma, { guildId: target.id, trust, reporterKeys, lockouts: parseRaidLockouts(extras.lockouts) });
             },
             applyExternalDuels: async (duels, source) => {
               await prisma.$transaction((tx) => recordGlobalDuels(tx, { reporterKey: `install:device:${source.deviceId}`, deviceId: source.deviceId }, duels));
@@ -1907,10 +1916,15 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           } });
         }
         // Raid progress: the boss kills this member's addon recorded (raid-progress.ts checks each one again).
-        if (uploadSnapshot.raidKills.length) {
+        if (uploadSnapshot.raidKills.length || uploadSnapshot.raidPulls.length || uploadSnapshot.raidLockouts.length) {
           laneBoard.push({ name: "raid-kills", payload: true, onError: (error) => console.warn("Raid kills upload failed", error), run: async () => {
-            const stored = await applyRaidKills(prisma, { guildId: guild.id, trust: "member", kills: parseRaidKills(uploadSnapshot.raidKills) });
-            if (stored.stored) markGuildChanged(guild.id);
+            if (uploadSnapshot.raidKills.length) {
+              const stored = await applyRaidKills(prisma, { guildId: guild.id, trust: "member", kills: parseRaidKills(uploadSnapshot.raidKills) });
+              if (stored.stored) markGuildChanged(guild.id);
+            }
+            // (10 Dec 2026) Wipes and lockouts: the same member trust as the kills.
+            if (uploadSnapshot.raidPulls.length) await applyRaidPulls(prisma, { guildId: guild.id, trust: "member", pulls: parseRaidPulls(uploadSnapshot.raidPulls) });
+            if (uploadSnapshot.raidLockouts.length) await applyRaidLockouts(prisma, { guildId: guild.id, trust: "member", lockouts: parseRaidLockouts(uploadSnapshot.raidLockouts) });
           } });
         }
         // Kills and deaths with their place: stored per event (no enemy name), shown by zone on the public PvP map of guilds that publish.

@@ -81,6 +81,8 @@ export function deviceUploadBody(full, options = {}) {
   const probes = full?.probes && typeof full.probes === "object" && Object.keys(full.probes).length ? full.probes : null;
   // (Raid progress) Boss kills the addon recorded, already whitelisted by the export; an older bot ignores the field.
   const raidKills = Array.isArray(full?.raidKills) ? full.raidKills.slice(0, 60) : [];
+  const raidPulls = Array.isArray(full?.raidPulls) ? full.raidPulls.slice(0, 60) : [];
+  const raidLockouts = Array.isArray(full?.raidLockouts) ? full.raidLockouts.slice(0, 20) : [];
   // (E2E check 3 Dec 2026) Duels against players outside the guild that one of this PC's characters fought, for the global ladder. The bot has
   // accepted them from a device since 9.4.2 (deviceUploadSchema.externalDuels, checked like a signed upload's) and hands out the #1340 proof
   // challenge, but this body never carried them, and the addon does not hand its own duels to a carrier while a companion runs.
@@ -90,7 +92,7 @@ export function deviceUploadBody(full, options = {}) {
   // (9.5.12) This PC's own world PvP counters and PvP map events, its guild duels (one of its characters on a side) and its characters'
   // milestones, newest first and capped: the bot applies them for the reported characters as it does for a signed-in member.
   const lanes = options.memberLanes === true ? memberLanes(full, characters) : {};
-  return { guild: splitGuildKey(full?.wowGuild), characters, ...(options.includeScore === true ? { includeScore: true } : {}), ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...lanes, ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
+  return { guild: splitGuildKey(full?.wowGuild), characters, ...(options.includeScore === true ? { includeScore: true } : {}), ...(dungeonRuns.length ? { dungeonRuns } : {}), ...(raidKills.length ? { raidKills } : {}), ...(raidPulls.length ? { raidPulls } : {}), ...(raidLockouts.length ? { raidLockouts } : {}), ...(externalDuels.length ? { externalDuels } : {}), ...lanes, ...(carriedRecords.length ? { carriedRecords } : {}), ...(probes ? { probes } : {}), ...(options.server ? { server: String(options.server) } : {}) };
 }
 
 /** (9.5.12) The member lanes of an unsigned upload: only what this PC's own characters did. Empty fields are left out. */

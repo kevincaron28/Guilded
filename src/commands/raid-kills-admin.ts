@@ -3,7 +3,7 @@ import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { createAuditService } from "../services/audit.js";
 import { postToLogChannel } from "../services/housekeeping.js";
-import { approveRaidBoss, killCode, RAID_NAME_HINTS, raidKillLine, recentRaidKills, setRaidKillVoid, unknownRaidBosses, type VoidResult } from "../services/raid-progress.js";
+import { approveRaidBoss, guildRaidPulls, killCode, RAID_NAME_HINTS, raidKillLine, raidKillRefusals, recentRaidKills, REFUSAL_TEXT, setRaidKillVoid, unknownRaidBosses, type RaidKillRefusal, type VoidResult } from "../services/raid-progress.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { botOwnerId } from "./owner-season.js";
 
@@ -37,6 +37,20 @@ function voidReply(result: VoidResult, restore: boolean, lang: Lang): string {
       `Annulée : ${what}. Elle a quitté les classements de raid; un nouvel envoi n'y change rien. Rétablis-la avec le même code.`);
 }
 
+/** "Onyxia · Onyxia's Lair: 3× too few guild members (last <t:..:R>)" */
+export function refusalLine(row: { bossName: string; instanceName: string; instanceId: number; encounterId: number; reason: string; count: number; lastAt: Date }, lang: Lang): string {
+  const why = REFUSAL_TEXT[row.reason as RaidKillRefusal | "room"]?.[lang] ?? row.reason;
+  return `${row.bossName} · ${row.instanceName} [${row.instanceId}:${row.encounterId}]: ${row.count}× ${why} (<t:${Math.floor(row.lastAt.getTime() / 1000)}:R>)`;
+}
+
+/** "Chillhowl: 7 wipes, longest 4:12, best 18 %" */
+export function pullLine(row: { bossName: string; wipes: number; longestSec: number | null; bestPct: number | null }, lang: Lang): string {
+  const parts = [pick(lang, `${row.wipes} wipe${row.wipes === 1 ? "" : "s"}`, `${row.wipes} wipe${row.wipes === 1 ? "" : "s"}`)];
+  if (row.longestSec) parts.push(pick(lang, "longest", "plus long") + ` ${Math.floor(row.longestSec / 60)}:${String(row.longestSec % 60).padStart(2, "0")}`);
+  if (row.bestPct != null) parts.push(pick(lang, "best", "meilleur") + ` ${Math.round(row.bestPct * 100)} %`);
+  return `${row.bossName}: ${parts.join(", ")}`;
+}
+
 /** /lead raid-kills: the officers of this server, for this server's kills only. */
 export async function executeRaidKillsAdmin(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);
@@ -49,9 +63,13 @@ export async function executeRaidKillsAdmin(interaction: ChatInputCommandInterac
   }
   const subcommand = interaction.options.getSubcommand();
   if (subcommand === "list") {
-    const [rows, approved] = await Promise.all([recentRaidKills(prisma, context.guildId), prisma.raidBossKnown.findMany()]);
-    await answer(rows.length ? rows.map((row) => raidKillLine(row, lang, approved)).join("\n")
-      : pick(lang, "No raid kill recorded for this server yet.", "Aucune victoire en raid enregistrée pour ce serveur."));
+    const [rows, approved, refused, pulls] = await Promise.all([recentRaidKills(prisma, context.guildId), prisma.raidBossKnown.findMany(),
+      raidKillRefusals(prisma, context.guildId, 8), guildRaidPulls(prisma, context.guildId)]);
+    const lines = rows.length ? rows.map((row) => raidKillLine(row, lang, approved))
+      : [pick(lang, "No raid kill recorded for this server yet.", "Aucune victoire en raid enregistrée pour ce serveur.")];
+    if (pulls.length) lines.push("", pick(lang, "**Pulls (wipes)**", "**Essais (wipes)**"), ...pulls.slice(0, 10).map((row) => pullLine(row, lang)));
+    if (refused.length) lines.push("", pick(lang, "**Kills the bot refused, and why**", "**Victoires refusées par le bot, et pourquoi**"), ...refused.map((row) => refusalLine(row, lang)));
+    await answer(lines.join("\n"));
     return;
   }
   const restore = subcommand === "restore";
@@ -76,6 +94,7 @@ export const ownerRaidKillsCommand = new SlashCommandBuilder()
   .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((sub) => sub.setName("list").setDescription("Latest raid kills of every guild, with their codes"))
   .addSubcommand((sub) => sub.setName("unknown").setDescription("Bosses killed that the public board does not know yet"))
+  .addSubcommand((sub) => sub.setName("refused").setDescription("Raid kills the checks refused, and why"))
   .addSubcommand((sub) => sub.setName("approve").setDescription("Confirm a raid boss for the public board (or forget it)")
     .addIntegerOption((o) => o.setName("instance").setDescription("Raid instance id").setRequired(true).setMinValue(1).setMaxValue(1_000_000))
     .addIntegerOption((o) => o.setName("boss").setDescription("Boss encounter id").setRequired(true).setMinValue(1).setMaxValue(10_000_000))
@@ -99,6 +118,12 @@ export async function executeOwnerRaidKills(interaction: ChatInputCommandInterac
     const [rows, approved] = await Promise.all([recentRaidKills(prisma, null, 20), prisma.raidBossKnown.findMany()]);
     const guilds = new Map((await prisma.guild.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.guildId))] } }, select: { id: true, name: true } })).map((guild) => [guild.id, guild.name]));
     await answer(rows.length ? rows.map((row) => `${raidKillLine(row, "en", approved)} · ${guilds.get(row.guildId) ?? row.guildId}`).join("\n") : "No raid kill recorded yet.");
+    return;
+  }
+  if (subcommand === "refused") {
+    const rows = await raidKillRefusals(prisma, null, 20);
+    const guilds = new Map((await prisma.guild.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.guildId))] } }, select: { id: true, name: true } })).map((guild) => [guild.id, guild.name]));
+    await answer(rows.length ? rows.map((row) => `${refusalLine(row, "en")} · ${guilds.get(row.guildId) ?? row.guildId}`).join("\n") : "No raid kill was refused.");
     return;
   }
   if (subcommand === "unknown") {

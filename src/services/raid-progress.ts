@@ -217,14 +217,21 @@ export async function applyRaidKills(db: PrismaClient, input: { guildId: string;
   const now = input.now ?? new Date();
   const result: ApplyRaidKills = { stored: 0, confirmed: 0, refused: 0, reasons: {} };
   if (!input.kills.length) return result;
-  const refuse = (reason: RaidKillRefusal | "room") => { result.refused += 1; result.reasons[reason] = (result.reasons[reason] ?? 0) + 1; };
+  const refusals = new Map<string, { kill: RaidKillUpload; reason: RaidKillRefusal | "room"; count: number }>();
+  const refuse = (reason: RaidKillRefusal | "room", kill: RaidKillUpload) => {
+    result.refused += 1; result.reasons[reason] = (result.reasons[reason] ?? 0) + 1;
+    const id = `${kill.instanceId}:${kill.encounterId}:${reason}`;
+    const entry = refusals.get(id);
+    if (entry) entry.count += 1; else refusals.set(id, { kill, reason, count: 1 });
+  };
   const known = await guildKnownNames(db as unknown as KnownNamesDb, input.guildId);
   const dayStart = new Date(now.getTime() - 86_400_000);
   const cap = input.trust === "member" ? KILLS_PER_GUILD_PER_DAY : DEVICE_KILLS_PER_GUILD_PER_DAY;
+  const stored: RaidKillUpload[] = [];
   let room = Math.max(0, cap - await db.raidKill.count({ where: { guildId: input.guildId, trust: input.trust, createdAt: { gte: dayStart } } }));
   for (const kill of input.kills) {
     const verdict = checkRaidKill(kill, now, input.trust, input.reporterKeys, known, input.opensAt);
-    if (!verdict.ok) { refuse(verdict.reason); continue; }
+    if (!verdict.ok) { refuse(verdict.reason, kill); continue; }
     const killedAt = new Date(kill.at * 1000);
     const near = await db.raidKill.findFirst({ where: { guildId: input.guildId, instanceId: kill.instanceId, encounterId: kill.encounterId, difficultyId: kill.difficultyId,
       killedAt: { gte: new Date(killedAt.getTime() - SAME_KILL_MS), lte: new Date(killedAt.getTime() + SAME_KILL_MS) } }, select: { id: true, killedAt: true, trust: true, durationSec: true, composition: true } });
@@ -244,16 +251,26 @@ export async function applyRaidKills(db: PrismaClient, input: { guildId: string;
       }
       continue;
     }
-    if (room <= 0) { refuse("room"); continue; }
+    if (room <= 0) { refuse("room", kill); continue; }
     room -= 1;
     await db.raidKill.create({ data: {
       guildId: input.guildId, instanceId: kill.instanceId, instanceName: kill.instance, encounterId: kill.encounterId, bossName: kill.boss || String(kill.encounterId),
       difficultyId: kill.difficultyId, difficultyName: kill.difficulty ?? null, killedAt, durationSec: kill.durationSec ?? null, groupSize: kill.groupSize,
       guildCount: kill.guildCount, members: [...new Set(kill.guildNames.map(key))].filter(Boolean).slice(0, 40), trust: input.trust,
       ...(kill.comp ? { composition: compositionJson(kill.comp) } : {})
-    } }).then(() => { result.stored += 1; }, (error: { code?: string }) => { if (error?.code !== "P2002") throw error; });
+    } }).then(() => { result.stored += 1; stored.push(kill); }, (error: { code?: string }) => { if (error?.code !== "P2002") throw error; });
   }
   if (result.stored || result.confirmed) clearRaidBoardCache();
+  // Why kills were refused, counted per boss and reason, so /guilded-raidkills can say why a guild's kills are missing (no names kept).
+  for (const { kill, reason, count } of refusals.values()) {
+    await db.raidKillRefusal.upsert({
+      where: { guildId_instanceId_encounterId_reason: { guildId: input.guildId, instanceId: kill.instanceId, encounterId: kill.encounterId, reason } },
+      create: { guildId: input.guildId, instanceId: kill.instanceId, encounterId: kill.encounterId, instanceName: kill.instance, bossName: kill.boss || String(kill.encounterId), reason, count, lastAt: now },
+      update: { count: { increment: count }, lastAt: now }
+    }).catch((error: unknown) => console.warn("Raid kill refusal not saved", error));
+  }
+  if (result.refused) console.info(`Raid kills refused for guild ${input.guildId} (${input.trust}): ${Object.entries(result.reasons).map(([reason, count]) => `${reason} ${count}`).join(", ")}`);
+  if (input.trust === "member") for (const kill of stored) await tellNewBoss(db, kill).catch((error: unknown) => console.warn("New raid boss alert failed", error));
   return result;
 }
 
@@ -433,6 +450,189 @@ export async function approveRaidBoss(db: Pick<PrismaClient, "raidBossKnown">, i
     update: { instanceName, bossName, approvedBy: input.actorId } });
   clearRaidBoardCache();
   return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// New raid bosses, refusals, pulls (wipes) and lockouts (10 December 2026)
+
+/** How the owner hears that a boss no catalog knows has kills from two guilds (set by the bot: a message in the owner's log channel). */
+let newBossAlert: ((text: string) => Promise<void> | void) | null = null;
+export function setRaidBossAlert(alert: ((text: string) => Promise<void> | void) | null): void { newBossAlert = alert; }
+/** Guilds needed before a new boss is told to the owner (the boss stays off the public board until approved). */
+export const NEW_BOSS_GUILDS = 2;
+const toldBosses = new Set<string>();
+
+/** After a stored member kill: a boss no catalog or approval knows, now killed by NEW_BOSS_GUILDS guilds, is told to the owner once. */
+async function tellNewBoss(db: PrismaClient, kill: RaidKillUpload): Promise<void> {
+  if (!newBossAlert) return;
+  const id = `${kill.instanceId}:${kill.encounterId}`;
+  if (toldBosses.has(id) || RAID_CATALOG[kill.instanceId]?.bosses[kill.encounterId]) return;
+  if (await db.raidBossKnown.findUnique({ where: { instanceId_encounterId: { instanceId: kill.instanceId, encounterId: kill.encounterId } } })) return;
+  const guilds = await db.raidKill.findMany({ where: { instanceId: kill.instanceId, encounterId: kill.encounterId, valid: true, trust: "member" }, distinct: ["guildId"], select: { guildId: true }, take: NEW_BOSS_GUILDS + 1 });
+  if (guilds.length < NEW_BOSS_GUILDS) return;
+  toldBosses.add(id);
+  const hint = RAID_NAME_HINTS[kill.instanceId];
+  const boss = hint?.bosses[kill.encounterId] ?? (kill.boss || String(kill.encounterId));
+  const raid = hint?.name ?? kill.instance;
+  await newBossAlert(`🐉 New raid boss seen: **${plainText(boss, 60)}** in ${plainText(raid, 60)} [${kill.instanceId}:${kill.encounterId}], killed by ${guilds.length} guilds. It stays off the public board until you approve it: \`/guilded-raidkills approve instance:${kill.instanceId} boss:${kill.encounterId}\``);
+}
+
+export const REFUSAL_TEXT: Record<RaidKillRefusal | "room", { en: string; fr: string }> = {
+  future: { en: "time in the future (PC clock)", fr: "heure dans le futur (horloge du PC)" },
+  old: { en: "older than 45 days", fr: "plus de 45 jours" },
+  "before-open": { en: "before raids opened", fr: "avant l'ouverture des raids" },
+  "unknown-boss": { en: "boss id not in the raid's list", fr: "id de boss absent de la liste du raid" },
+  "not-guild-raid": { en: "too few guild members in the group (3 and 40 % needed)", fr: "trop peu de membres de la guilde (3 et 40 % requis)" },
+  "reporter-not-in-kill": { en: "the PC's own character was not in the kill", fr: "le personnage du PC n'était pas dans le kill" },
+  "no-known-member": { en: "no character the guild knows (roster or linked)", fr: "aucun personnage connu de la guilde (roster ou lié)" },
+  room: { en: "daily limit reached", fr: "limite du jour atteinte" }
+};
+
+/** Refused kills (counts per boss and reason) of one guild, or of every guild, newest first. */
+export async function raidKillRefusals(db: Pick<PrismaClient, "raidKillRefusal">, guildId: string | null, take = 15) {
+  return db.raidKillRefusal.findMany({ where: guildId ? { guildId } : {}, orderBy: { lastAt: "desc" }, take,
+    select: { guildId: true, instanceId: true, encounterId: true, instanceName: true, bossName: true, reason: true, count: true, lastAt: true } });
+}
+
+const pullSchema = z.object({
+  instanceId: z.number().int().min(1).max(1_000_000),
+  instance: clean(60).transform((value) => plainText(value, 60)).refine((value) => value.length > 0),
+  encounterId: z.number().int().min(1).max(10_000_000),
+  boss: z.string().trim().max(60).optional().default("").transform((value) => plainText(value, 60)),
+  difficultyId: z.number().int().min(0).max(1000).optional().default(0),
+  wipes: z.number().int().min(0).max(1000),
+  longestSec: z.number().int().min(1).max(21_600).optional(),
+  bestPct: z.number().min(0).max(1).optional(),
+  firstAt: z.number().int().min(1_600_000_000).max(4_000_000_000),
+  lastAt: z.number().int().min(1_600_000_000).max(4_000_000_000),
+  groupSize: z.number().int().min(1).max(40),
+  guildCount: z.number().int().min(0).max(40),
+  guildNames: z.array(z.string().trim().min(1).max(40)).max(40).optional().default([])
+    .transform((names) => names.map((name) => plainText(name, 40)).filter(Boolean))
+}).refine((pull) => pull.firstAt <= pull.lastAt);
+export type RaidPullUpload = z.infer<typeof pullSchema>;
+
+export function parseRaidPulls(raw: unknown[]): RaidPullUpload[] {
+  return raw.slice(0, 60).flatMap((row) => { const parsed = pullSchema.safeParse(row); return parsed.success ? [parsed.data] : []; });
+}
+
+/**
+ * Stores a guild's pulls of raid bosses: the same checks as a kill (a guild raid group, a believable time, a listed boss, the guild's
+ * own names), then the most wipes and the longest pull any report saw, and the lowest boss health a wipe reached.
+ */
+export async function applyRaidPulls(db: PrismaClient, input: { guildId: string; trust: RaidKillTrust; reporterKeys?: ReadonlySet<string>; pulls: RaidPullUpload[]; now?: Date; opensAt?: Date }): Promise<number> {
+  if (!input.pulls.length) return 0;
+  const now = input.now ?? new Date();
+  const known = await guildKnownNames(db as unknown as KnownNamesDb, input.guildId);
+  let saved = 0;
+  for (const pull of input.pulls) {
+    if (pull.wipes < 1) continue;
+    const asKill: RaidKillUpload = { ref: "pull", instanceId: pull.instanceId, instance: pull.instance, encounterId: pull.encounterId, boss: pull.boss, difficultyId: pull.difficultyId,
+      groupSize: pull.groupSize, guildCount: pull.guildCount, guildNames: pull.guildNames, at: pull.lastAt };
+    if (!checkRaidKill(asKill, now, input.trust, input.reporterKeys, known, input.opensAt).ok) continue;
+    const where = { guildId_instanceId_encounterId_difficultyId: { guildId: input.guildId, instanceId: pull.instanceId, encounterId: pull.encounterId, difficultyId: pull.difficultyId } };
+    const old = await db.raidPull.findUnique({ where });
+    const firstAt = new Date(Math.max(pull.firstAt * 1000, (input.opensAt ?? RAIDS_OPEN_AT).getTime()));
+    const lastAt = new Date(pull.lastAt * 1000);
+    const data = {
+      instanceName: pull.instance, bossName: RAID_CATALOG[pull.instanceId]?.bosses[pull.encounterId]?.en ?? RAID_NAME_HINTS[pull.instanceId]?.bosses[pull.encounterId] ?? (pull.boss || String(pull.encounterId)),
+      wipes: Math.max(old?.wipes ?? 0, pull.wipes),
+      longestSec: Math.max(old?.longestSec ?? 0, pull.longestSec ?? 0) || null,
+      bestPct: old?.bestPct != null && pull.bestPct != null ? Math.min(old.bestPct, pull.bestPct) : (old?.bestPct ?? pull.bestPct ?? null),
+      firstPullAt: old && old.firstPullAt < firstAt ? old.firstPullAt : firstAt,
+      lastPullAt: old && old.lastPullAt > lastAt ? old.lastPullAt : lastAt
+    };
+    await db.raidPull.upsert({ where, create: { guildId: input.guildId, instanceId: pull.instanceId, encounterId: pull.encounterId, difficultyId: pull.difficultyId, ...data }, update: data });
+    saved += 1;
+  }
+  return saved;
+}
+
+/** A guild's pulls, for the progression lines and the sheet's Best Pull % column. */
+export async function guildRaidPulls(db: Pick<PrismaClient, "raidPull">, guildId: string) {
+  return db.raidPull.findMany({ where: { guildId }, orderBy: [{ instanceId: "asc" }, { encounterId: "asc" }], take: 200 });
+}
+
+const lockoutRowSchema = z.object({
+  instanceId: z.number().int().min(1).max(1_000_000),
+  instance: clean(60).transform((value) => plainText(value, 60)).refine((value) => value.length > 0),
+  difficultyId: z.number().int().min(0).max(1000).optional().default(0),
+  killed: z.number().int().min(0).max(40),
+  total: z.number().int().min(1).max(40),
+  resetAt: z.number().int().min(1_600_000_000).max(4_000_000_000)
+}).refine((row) => row.killed <= row.total);
+const lockoutSchema = z.object({
+  character: z.string().trim().min(1).max(40).transform((value) => plainText(value, 40)).refine((value) => value.length > 0),
+  at: z.number().int().min(1_600_000_000).max(4_000_000_000),
+  rows: z.array(z.unknown()).max(20).transform((rows) => rows.flatMap((row) => { const parsed = lockoutRowSchema.safeParse(row); return parsed.success ? [parsed.data] : []; }))
+});
+export type RaidLockoutUpload = z.infer<typeof lockoutSchema>;
+
+export function parseRaidLockouts(raw: unknown[]): RaidLockoutUpload[] {
+  return raw.slice(0, 20).flatMap((row) => { const parsed = lockoutSchema.safeParse(row); return parsed.success ? [parsed.data] : []; });
+}
+
+/** A raid the bot knows (catalog, name hints or a known size): lockouts of anything else (old-world raids, junk) are not kept. */
+const knownRaid = (instanceId: number) => !!(RAID_CATALOG[instanceId] || RAID_NAME_HINTS[instanceId] || RAID_SIZES[instanceId]);
+
+/**
+ * Replaces the lockouts of each character an upload reports: only the guild's own characters (in-game roster or linked), and for an
+ * unsigned device only its own characters. A newer report of the same character wins; expired lockouts are dropped.
+ */
+export async function applyRaidLockouts(db: PrismaClient, input: { guildId: string; trust: RaidKillTrust; reporterKeys?: ReadonlySet<string>; lockouts: RaidLockoutUpload[]; now?: Date }): Promise<number> {
+  if (!input.lockouts.length) return 0;
+  const now = input.now ?? new Date();
+  const known = await guildKnownNames(db as unknown as KnownNamesDb, input.guildId);
+  const own = new Set([...(input.reporterKeys ?? [])].map(key));
+  let saved = 0;
+  for (const lockout of input.lockouts) {
+    const seenAt = new Date(lockout.at * 1000);
+    if (seenAt.getTime() > now.getTime() + MAX_FUTURE_MS || seenAt.getTime() < now.getTime() - 8 * 86_400_000) continue;
+    const [characterKey] = knownNamesIn({ guildNames: [lockout.character] }, known);
+    if (!characterKey) continue;
+    if (input.trust === "device" && !own.has(key(lockout.character))) continue;
+    const newer = await db.raidLockout.findFirst({ where: { guildId: input.guildId, characterKey, seenAt: { gt: seenAt } }, select: { id: true } });
+    if (newer) continue;
+    const rows = lockout.rows.filter((row) => knownRaid(row.instanceId) && row.resetAt * 1000 > now.getTime());
+    await db.$transaction([
+      db.raidLockout.deleteMany({ where: { guildId: input.guildId, characterKey } }),
+      // Instance 0 marks "this character reported its lockouts" (so the sheet can say Not saved); it lasts one raid week.
+      db.raidLockout.create({ data: { guildId: input.guildId, characterKey, instanceId: 0, difficultyId: 0, instanceName: "", killed: 0, total: 1,
+        resetAt: new Date(seenAt.getTime() + 7 * 86_400_000), seenAt } }),
+      ...rows.map((row) => db.raidLockout.create({ data: { guildId: input.guildId, characterKey, instanceId: row.instanceId, difficultyId: row.difficultyId,
+        instanceName: RAID_CATALOG[row.instanceId]?.name.en ?? RAID_NAME_HINTS[row.instanceId]?.name ?? row.instance, killed: row.killed, total: row.total,
+        resetAt: new Date(row.resetAt * 1000), seenAt } }))
+    ]);
+    saved += 1;
+  }
+  await db.raidLockout.deleteMany({ where: { guildId: input.guildId, resetAt: { lt: now } } });
+  return saved;
+}
+
+/** The guild's current lockouts by character key (lowercase name); a character that reported none this week has an empty list. */
+export async function guildLockouts(db: Pick<PrismaClient, "raidLockout">, guildId: string, now = new Date()): Promise<Map<string, { instanceId: number; instanceName: string; killed: number; total: number; resetAt: Date }[]>> {
+  const rows = await db.raidLockout.findMany({ where: { guildId, resetAt: { gt: now } }, orderBy: { instanceId: "asc" }, take: 2000,
+    select: { characterKey: true, instanceId: true, instanceName: true, killed: true, total: true, resetAt: true } });
+  const out = new Map<string, { instanceId: number; instanceName: string; killed: number; total: number; resetAt: Date }[]>();
+  for (const { characterKey, ...row } of rows) out.set(characterKey, [...(out.get(characterKey) ?? []), ...(row.instanceId ? [row] : [])]);
+  return out;
+}
+
+/** "Onyxia's Lair 1/1, Barrow Deeps 3/8" */
+export const lockoutText = (rows: readonly { instanceName: string; killed: number; total: number }[]): string =>
+  rows.map((row) => `${row.instanceName} ${row.killed}/${row.total}`).join(", ");
+
+/** The raid (instance id) a sign-up is for: a raid name in its title, else the size of its core. Null when neither says. */
+export function raidInstanceOf(title: string, coreSize?: number | null): number | null {
+  const text = title.toLowerCase();
+  const names: [number, string][] = [
+    ...Object.entries(RAID_CATALOG).flatMap(([id, raid]) => [[Number(id), raid.name.en], [Number(id), raid.name.fr]] as [number, string][]),
+    ...Object.entries(RAID_NAME_HINTS).map(([id, raid]) => [Number(id), raid.name] as [number, string]),
+    [249, "onyxia"], [249, "ony"], [3052, "barrow"], [2981, "hyjal"]
+  ];
+  for (const [id, name] of names) if (new RegExp(`(^|[^a-z])${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "u").test(text)) return id;
+  if (coreSize) for (const [id, size] of Object.entries(RAID_SIZES)) if (size === coreSize) return Number(id);
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------

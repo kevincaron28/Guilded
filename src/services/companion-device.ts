@@ -134,6 +134,8 @@ export const deviceUploadSchema = z.object({
   carriedRecords: z.array(z.unknown()).max(200).default([]),
   /** Raid boss kills the addon recorded (services/raid-progress.ts); validated row by row when applied. Absent from older companions. */
   raidKills: z.array(z.unknown()).max(60).default([]),
+  raidPulls: z.array(z.unknown()).max(60).default([]),
+  raidLockouts: z.array(z.unknown()).max(20).default([]),
   /**
    * (9.4.2) Duels against players outside the guild, for the global ladder: the same schema and ingest path as the signed-in upload
    * (recordGlobalDuels, which verifies and holds suspect records). Only a duel one of this device's own characters took part in is applied.
@@ -370,7 +372,7 @@ export async function handleDeviceUpload(store: DeviceStore, device: DeviceRow, 
   /** (9.3.2) Applies the records this upload carries; answers their receipts (keys the lane has dealt with). */
   applyCarried?: (records: unknown[], carrier: { deviceId: string; names: string[] }) => Promise<string[]>;
   /** Raid progress: stores the boss kills of a synced upload for the server the device is on (the server's Discord id). */
-  applyRaidKills?: (kills: unknown[], source: { deviceId: string; discordId: string; names: string[]; /** The member who signed this device in (claimDevice), if any. */ claimedMemberId?: string | null }) => Promise<void>;
+  applyRaidKills?: (kills: unknown[], source: { deviceId: string; discordId: string; names: string[]; /** The member who signed this device in (claimDevice), if any. */ claimedMemberId?: string | null }, extras?: { pulls: unknown[]; lockouts: unknown[] }) => Promise<void>;
   /** (9.4.2) Duels against outsiders, for the global ladder (already filtered to the device's own characters). */
   applyExternalDuels?: (duels: unknown[], source: { deviceId: string; discordId: string | null; names: string[] }) => Promise<void>;
   /**
@@ -410,8 +412,9 @@ async function handleDeviceUploadLanes(store: DeviceStore, device: DeviceRow, bo
         .catch((error: unknown) => console.warn("Device PvP and milestones upload failed", error));
     }
   }
-  if (parsed.success && applyRaidKills && answer.status === "synced" && parsed.data.raidKills.length && parsed.data.runsOnly !== true) {
-    await applyRaidKills(parsed.data.raidKills, { deviceId: device.id, discordId: answer.server.discordId, names: parsed.data.characters.map((character) => key(character.name)), claimedMemberId: device.claimedMemberId }).catch((error: unknown) => console.warn("Raid kills upload failed", error));
+  if (parsed.success && applyRaidKills && answer.status === "synced" && (parsed.data.raidKills.length || parsed.data.raidPulls.length || parsed.data.raidLockouts.length) && parsed.data.runsOnly !== true) {
+    await applyRaidKills(parsed.data.raidKills, { deviceId: device.id, discordId: answer.server.discordId, names: parsed.data.characters.map((character) => key(character.name)), claimedMemberId: device.claimedMemberId },
+      { pulls: parsed.data.raidPulls, lockouts: parsed.data.raidLockouts }).catch((error: unknown) => console.warn("Raid kills upload failed", error));
   }
   if (parsed.success && applyExternalDuels && parsed.data.externalDuels.length && parsed.data.runsOnly !== true) {
     const names = parsed.data.characters.map((character) => key(character.name));

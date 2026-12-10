@@ -137,11 +137,45 @@ describe("Calendar.lua reading the guild calendar", () => {
     const s = withCalendar();
     s.run(`fire_event("PLAYER_LOGIN")`);
     expect(s.run("return #DB.calendarEvents.events")).toBe("1");
+    expect(s.run("return tostring(CHAT_LOG)")).toBe("nil"); // the background scan says nothing
     s.run(`DB.calendarEvents = nil; fire_event("PLAYER_LOGIN")`); // too soon for another automatic scan
     expect(s.run("return tostring(DB.calendarEvents)")).toBe("nil");
+    s.run(`NOW_UTC = NOW_UTC + 301; fire_event("CALENDAR_UPDATE_GUILD_EVENTS")`); // a guild event changed, 5 minutes later
+    expect(s.run("return #DB.calendarEvents.events")).toBe("1");
     const m = withCalendar({ officer: false });
     m.run(`fire_event("PLAYER_LOGIN")`);
     expect(m.run("return tostring(DB.calendarEvents)")).toBe("nil");
+  });
+
+  it("scans by itself for a member whose companion sends to Discord, every 15 minutes", () => {
+    const s = withCalendar({ officer: false });
+    s.run(`NS.sendsToDiscord = function() return true end
+      TICKERS = {}; C_Timer.NewTicker = function(every, fn) TICKERS[#TICKERS + 1] = { every = every, fn = fn } end
+      fire_event("PLAYER_LOGIN")`);
+    expect(s.run("return DB.calendarEvents.events[1].invites[1].name")).toBe("Ann");
+    expect(s.run("return TICKERS[1].every")).toBe("900");
+    s.run(`DB.calendarEvents = nil; NOW_UTC = NOW_UTC + 900; TICKERS[1].fn()`);
+    expect(s.run("return #DB.calendarEvents.events")).toBe("1");
+  });
+
+  it("does not scan in combat or while the game's calendar window is open", () => {
+    const s = withCalendar();
+    s.run(`CalendarFrame = { IsShown = function() return true end }; fire_event("PLAYER_LOGIN")`);
+    expect(s.run("return tostring(DB.calendarEvents)")).toBe("nil");
+    s.run(`CalendarFrame = nil; InCombatLockdown = function() return true end; fire_event("PLAYER_LOGIN")`);
+    expect(s.run("return tostring(DB.calendarEvents)")).toBe("nil");
+  });
+
+  it("waits for the invite list after the event opens", () => {
+    const s = withCalendar();
+    // The game opens the event first, then sends the answers; a timer that never fires stands for "not yet".
+    s.run(`PENDING = {}; C_Timer.After = function(_, fn) PENDING[#PENDING + 1] = fn end
+      local open = C_Calendar.OpenEvent
+      C_Calendar.OpenEvent = function(m, d, i) open(m, d, i); FULL = OPENED.invites; OPENED.invites = {}; fire_event("CALENDAR_OPEN_EVENT") end`);
+    cmd(s, "sync");
+    expect(s.run("return tostring(DB.calendarEvents)")).toBe("nil");
+    s.run(`OPENED.invites = FULL; fire_event("CALENDAR_UPDATE_INVITE_LIST")`);
+    expect(s.run("return #DB.calendarEvents.events[1].invites")).toBe("4"); // Ann, Bob, Cy and Eve answered; Dee did not
   });
 });
 

@@ -1391,6 +1391,9 @@ model Raid {
   // The raid's own voice channel (open raids, 7 Dec 2026, services/open-raid-voice.ts): made 2 hours before the start with the
   // sign-up channel's audience, deleted once empty after the raid (at the latest 2 hours after it).
   tempVoiceChannelId String?
+  // Characters that answered the in-game calendar event but are not linked to a Discord member (9 Dec 2026,
+  // services/calendar-sync.ts): "Name" for coming, "Name?" for tentative. Shown on the sign-up post; replaced by each sync.
+  calendarUnlinked String[]       @default([])
 
   @@index([guildId, scheduledAt])
   @@index([guildId, status])

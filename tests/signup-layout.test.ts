@@ -121,6 +121,14 @@ describe("raid signup post (Components V2)", () => {
     expect(shown + more).toBe(40);
   });
 
+  it("lists in-game answers of characters not linked to Discord", () => {
+    const input: SignupLayoutInput = { ...raid({ tanks: 2, healers: 2, dps: 6 }), gameOnly: ["Frank Shifter", "Some_one?"] };
+    const { text } = render(input);
+    expect(text).toContain("ANSWERED IN GAME");
+    expect(text).toContain("Frank Shifter · Some\\_one?");
+    expect(text).toContain("not linked to Discord yet");
+  });
+
   it("renders an empty raid with every role block and no other sections", () => {
     const empty: SignupLayoutInput = { ...raid({ tanks: 2, healers: 4, dps: 14 }), signups: [], core: undefined, guild: undefined, eventUrl: null };
     const { texts, text } = render(empty);

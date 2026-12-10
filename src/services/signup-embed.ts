@@ -1,4 +1,4 @@
-import { EmbedBuilder } from "discord.js";
+import { EmbedBuilder, escapeMarkdown } from "discord.js";
 import type { RaidRole, RaidStatus } from "../generated/prisma/client.js";
 import { t, type Lang } from "../i18n.js";
 import { characterDisplayLine, hasStaleGear, staleGearNote, type ClassEmojis, type DisplayCharacter } from "./character-display.js";
@@ -28,6 +28,8 @@ export interface SignupEmbedInput {
   core?: { name: string; members: CoreRow[] } | undefined;
   // Open raids (services/open-raid.ts): the loot method's label and the leader's name (null: one is wanted).
   openRaid?: { open: boolean; loot: string | null; leader: string | null } | undefined;
+  // In-game calendar answers of characters not linked to Discord ("Name", "Name?" for tentative; services/calendar-sync.ts).
+  gameOnly?: readonly string[] | undefined;
 }
 
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
@@ -126,6 +128,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
     .map((s) => `${mark(s.memberId, s.characterId)}${label(s)} (${roleName(s.role)})`); // the store returns waitlisted players in order
   if (maybe.length) embed.addFields({ name: t(lang, "signup.maybe"), value: clip(maybe), inline: false });
   if (waitlist.length) embed.addFields({ name: t(lang, "signup.waitlist"), value: clip(waitlist), inline: false });
+  if (input.gameOnly?.length) embed.addFields({ name: `🎮 ${t(lang, "signup.section.gameOnly")} (${input.gameOnly.length})`, value: clip([input.gameOnly.map(name => escapeMarkdown(name)).join(" · "), `-# ${t(lang, "signup.gameOnlyNote")}`]), inline: false });
 
   if (core) {
     const answered = new Set(signups.map((s) => s.memberId));

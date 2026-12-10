@@ -22,6 +22,9 @@ export interface CalendarMatch {
   entries: { memberId: string; name: string; characterId?: string; availability: "AVAILABLE" | "MAYBE" }[];
   declined: number;
   unlinked: string[];
+  // Coming ("Name") and tentative ("Name?") answers of characters not linked to a member, for the sign-up post.
+  // Optional: plans queued before 9 Dec 2026 have none and leave the post's list as it was.
+  unlinkedAnswers?: string[];
 }
 
 export interface CalendarPlan {
@@ -55,10 +58,16 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
     // One entry per player: the best answer of any of their characters.
     const best = new Map<string, CalendarMatch["entries"][number]>();
     const unlinked = new Set<string>();
+    const unlinkedAnswers = new Map<string, string>();
     let declined = 0;
     for (const invite of event.invites) {
       const character = findCharacter(characters, invite.character, invite.realm);
-      if (!character) { unlinked.add(invite.character); continue; }
+      if (!character) {
+        unlinked.add(invite.character);
+        const name = invite.character.trim().slice(0, 40);
+        if (name && invite.status !== "DECLINED" && unlinkedAnswers.get(name) !== name) unlinkedAnswers.set(name, invite.status === "ACCEPTED" ? name : `${name}?`);
+        continue;
+      }
       if (invite.status === "DECLINED") { declined++; continue; }
       const availability = invite.status === "ACCEPTED" ? "AVAILABLE" : "MAYBE";
       const existing = best.get(character.memberId);
@@ -66,7 +75,8 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
         best.set(character.memberId, { memberId: character.memberId, name: invite.character, characterId: character.id, availability });
       }
     }
-    plan.matches.push({ ref: event.ref, title: event.title, raidId: raid.id, raidTitle: raid.title, entries: [...best.values()], declined, unlinked: [...unlinked] });
+    plan.matches.push({ ref: event.ref, title: event.title, raidId: raid.id, raidTitle: raid.title, entries: [...best.values()], declined, unlinked: [...unlinked],
+      unlinkedAnswers: [...unlinkedAnswers.values()].slice(0, 40) });
   }
   return plan;
 }
@@ -84,6 +94,8 @@ export interface CalendarSummary {
   changedRaidIds: string[];
 }
 
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
+
 // Applies the plan through the normal signup rules (role caps, waitlist, core priority).
 export async function runCalendarPlan(database: PrismaClient, guildId: string, plan: CalendarPlan): Promise<CalendarSummary> {
   const summary: CalendarSummary = {
@@ -94,8 +106,14 @@ export async function runCalendarPlan(database: PrismaClient, guildId: string, p
   for (const match of plan.matches) {
     summary.declined += match.declined;
     summary.unlinked.push(...match.unlinked);
-    const raid = await database.raid.findUnique({ where: { id: match.raidId }, select: { coreId: true } });
+    const raid = await database.raid.findUnique({ where: { id: match.raidId }, select: { coreId: true, calendarUnlinked: true } });
     let changed = false;
+    // Answers from characters with no Discord member go on the post as names (owner, 9 Dec 2026: in-game sign-ups
+    // missing from Discord). Each scan replaces the list, so a character linked since then moves into the sign-ups.
+    if (match.unlinkedAnswers && raid && !sameList(raid.calendarUnlinked ?? [], match.unlinkedAnswers)) {
+      await database.raid.update({ where: { id: match.raidId }, data: { calendarUnlinked: match.unlinkedAnswers } });
+      changed = true;
+    }
     for (const entry of match.entries) {
       const existing = await database.raidSignup.findUnique({ where: { raidId_memberId: { raidId: match.raidId, memberId: entry.memberId } } });
       // Discord wins: an existing signup, or a cancelled one, stays as it is.

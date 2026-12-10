@@ -105,9 +105,19 @@ describe("planCalendarSync", () => {
     const plan = await planCalendarSync(tx as never, "g1", event(), CHARACTERS, NOW);
     expect(plan.unmatched).toEqual([]);
     const match = plan.matches[0]!;
-    expect(match).toMatchObject({ raidId: "r2", raidTitle: "molten core", declined: 1, unlinked: ["Stranger"] });
+    expect(match).toMatchObject({ raidId: "r2", raidTitle: "molten core", declined: 1, unlinked: ["Stranger"], unlinkedAnswers: ["Stranger"] });
     // Ann accepted and her alt was tentative: she counts once, as available.
     expect(match.entries.map((entry) => `${entry.memberId}:${entry.availability}`).sort()).toEqual(["m1:AVAILABLE", "m2:MAYBE"]);
+  });
+
+  it("keeps unlinked coming and tentative answers for the sign-up post, not declined ones", async () => {
+    const more = event({ invites: [
+      { character: "Stranger", realm: "Forever", status: "TENTATIVE" }, { character: "Stranger", realm: "Forever", status: "ACCEPTED" },
+      { character: "Maybe", realm: "Forever", status: "TENTATIVE" }, { character: "Nope", realm: "Forever", status: "DECLINED" }
+    ] });
+    const match = (await planCalendarSync(tx as never, "g1", more, CHARACTERS, NOW)).matches[0]!;
+    expect(match.unlinkedAnswers).toEqual(["Stranger", "Maybe?"]);
+    expect(match.unlinked.sort()).toEqual(["Maybe", "Nope", "Stranger"]);
   });
 
   it("reports an event with no Discord raid, and ignores events long past", async () => {
@@ -136,11 +146,12 @@ describe("planCalendarSync", () => {
 function fakeDatabase(options: { existing?: string[]; caps?: Record<string, number | null>; core?: { coreId: string; roles: Record<string, string> } } = {}) {
   const signups = new Map<string, { memberId: string; role: string; status: string }>();
   for (const memberId of options.existing ?? []) signups.set(memberId, { memberId, role: "DPS", status: "SIGNED_UP" });
-  const raid = { id: "r2", guildId: "g1", status: "PLANNED", coreId: options.core?.coreId ?? null, tankLimit: null, healerLimit: null, dpsLimit: options.caps?.["DPS"] ?? null };
+  const raid = { id: "r2", guildId: "g1", status: "PLANNED", coreId: options.core?.coreId ?? null, tankLimit: null, healerLimit: null, dpsLimit: options.caps?.["DPS"] ?? null, calendarUnlinked: [] as string[] };
   const database = {
     raid: {
-      findUnique: async () => ({ coreId: raid.coreId }),
-      findFirst: async () => raid
+      findUnique: async () => ({ coreId: raid.coreId, calendarUnlinked: raid.calendarUnlinked }),
+      findFirst: async () => raid,
+      update: async ({ data }: { data: { calendarUnlinked: string[] } }) => { raid.calendarUnlinked = data.calendarUnlinked; return raid; }
     },
     raidSignup: {
       findUnique: async ({ where }: { where: { raidId_memberId: { memberId: string } } }) => signups.get(where.raidId_memberId.memberId) ?? null,
@@ -157,7 +168,7 @@ function fakeDatabase(options: { existing?: string[]; caps?: Record<string, numb
       findMany: async () => Object.keys(options.core?.roles ?? {}).map((memberId) => ({ memberId }))
     }
   };
-  return { database: withTransactionMock(database), signups };
+  return { database: withTransactionMock(database), signups, raid };
 }
 
 const plan = () => ({
@@ -191,6 +202,18 @@ describe("runCalendarPlan", () => {
     expect(signups.get("m1")?.role).toBe("TANK");
     expect(signups.get("m3")?.status).toBe("WAITLISTED");
     expect(summary.waitlisted).toBe(1);
+  });
+
+  it("puts unlinked in-game answers on the raid, and refreshes the post only when they change", async () => {
+    const { database, raid } = fakeDatabase({ existing: ["m1", "m2", "m3"] });
+    const withNames = () => ({ ...plan(), matches: plan().matches.map(match => ({ ...match, unlinkedAnswers: ["Frank Shifter", "Maybe?"] })) });
+    const first = await runCalendarPlan(database as never, "g1", withNames());
+    expect(raid.calendarUnlinked).toEqual(["Frank Shifter", "Maybe?"]);
+    expect(first.changedRaidIds).toEqual(["r2"]);
+    expect((await runCalendarPlan(database as never, "g1", withNames())).changedRaidIds).toEqual([]);
+    // A plan queued before this change has no list and leaves the raid's as it is.
+    await runCalendarPlan(database as never, "g1", plan());
+    expect(raid.calendarUnlinked).toEqual(["Frank Shifter", "Maybe?"]);
   });
 
   it("changes nothing when the plan is empty", async () => {

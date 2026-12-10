@@ -235,13 +235,18 @@ end
 -- Raids cancelled on Discord (GuildedCancelledRaids, written by the companion): an officer's scan removes their in-game
 -- events by itself (owner, 10 Dec 2026: "make auto delete in next update if cancelled"). Where the game refuses the call
 -- (ADDON_ACTION_BLOCKED), that is remembered for this client build and the officer gets one line per event to delete it by hand.
-local removeAttempt = false
+local removeAttempt, createAttempt = false, false
 local blockFrame = CreateFrame("Frame")
 blockFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 blockFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 blockFrame:SetScript("OnEvent", function(_, _, blockedAddon)
-  if removeAttempt and blockedAddon == addonName then removeAttempt = "refused" end
+  if blockedAddon ~= addonName then return end
+  if removeAttempt then removeAttempt = "refused" end
+  if createAttempt then createAttempt = "refused" end
 end)
+-- Events of raids cancelled on Discord, waiting for the officer's next click (the game removes an event only during one).
+local pendingRemovals = {}
+local lastScanAt = nil
 
 local function cancelledRaids()
   local set, any = {}, false
@@ -255,54 +260,26 @@ end
 
 local function removeCancelled(found)
   local cancelled = cancelledRaids()
+  pendingRemovals = {}
   if not cancelled or not (ns.isOfficer and ns.isOfficer()) then return end
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
   local canRemove = db.calendarRemoveRefused ~= build and has("ContextMenuSelectEvent") and has("ContextMenuEventRemove")
-    and not (InCombatLockdown and InCombatLockdown())
-  local targets = {}
-  for _, event in ipairs(found) do
-    if event.botRaidId and cancelled[event.botRaidId] and event.monthOffset then targets[#targets + 1] = event end
-  end
-  -- The last event of a day first, so the positions of the others on that day stay right.
-  table.sort(targets, function(a, b)
-    if a.monthOffset ~= b.monthOffset then return a.monthOffset > b.monthOffset end
-    if a.day ~= b.day then return a.day > b.day end
-    return a.index > b.index
-  end)
   db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
-  for _, event in ipairs(targets) do
-    local removed = false
-    if canRemove then
-      local allowed = true
-      if has("ContextMenuEventCanEdit") then
+  for _, event in ipairs(found) do
+    if event.botRaidId and cancelled[event.botRaidId] then
+      local allowed = canRemove
+      if allowed and has("ContextMenuEventCanEdit") and event.monthOffset then
         local ok, can = pcall(C_Calendar.ContextMenuEventCanEdit, event.monthOffset, event.day, event.index)
         allowed = ok and can and true or false
       end
       if allowed then
-        removeAttempt = true
-        ns.guardedCall = { name = "C_Calendar.ContextMenuEventRemove (raid cancelled on Discord)" }
-        local ok = pcall(function()
-          C_Calendar.ContextMenuSelectEvent(event.monthOffset, event.day, event.index)
-          C_Calendar.ContextMenuEventRemove()
-        end)
-        ns.guardedCall = nil
-        local refused = removeAttempt == "refused"
-        removeAttempt = false
-        if refused then db.calendarRemoveRefused = build; canRemove = false end
-        removed = ok and not refused
+        table.insert(pendingRemovals, { ref = event.ref, title = event.title })
+      elseif not db.calendarRemoveTold[event.ref] then
+        db.calendarRemoveTold[event.ref] = true
+        ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), event.title))
       end
     end
-    if removed then
-      event.removed = true
-      ns.message(string.format(L("Removed the in-game event %s: its raid was cancelled on Discord."), event.title))
-    elseif not db.calendarRemoveTold[event.ref] then
-      db.calendarRemoveTold[event.ref] = true
-      ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), event.title))
-    end
-  end
-  for i = #found, 1, -1 do
-    if found[i].removed then table.remove(found, i) end
   end
 end
 
@@ -365,6 +342,7 @@ local function scanEvents(done)
     pcall(function() openFrame:UnregisterEvent("CALENDAR_OPEN_EVENT") end)
     pcall(function() openFrame:UnregisterEvent("CALENDAR_UPDATE_INVITE_LIST") end)
     pcall(removeCancelled, found)
+    lastScanAt = serverNow()
     for _, event in ipairs(found) do
       event.monthOffset, event.day, event.index = nil, nil, nil
     end
@@ -683,6 +661,112 @@ autoFrame:SetScript("OnEvent", function(_, event)
   end
 end)
 
+-- Both ways without a command (owner, 10 Dec 2026: "make calendar sync automatic"). The game lets an addon add or remove
+-- a calendar event only during a real click or key press, so an officer's addon does the waiting work on the officer's
+-- next click in the game world: one Discord raid of the next two weeks added to the guild calendar, or one event of a raid
+-- cancelled on Discord removed, per click. Only once the calendar was read in this session (so a raid is never added
+-- twice), never in combat or with the calendar window open, and not again on a client build where the game refused it.
+-- /guilded calendar auto off turns it off for this player.
+local AUTO_CREATE_AHEAD = 14 * 86400
+local SCAN_FRESH = 20 * 60
+local CLICK_GAP = 10
+local lastClickWork = 0
+
+local function findEventLive(ref)
+  local target
+  pcall(function()
+    local now = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
+    if not now then local d = date("*t"); now = { year = d.year, month = d.month, monthDay = d.day } end
+    if has("SetAbsMonth") then C_Calendar.SetAbsMonth(now.month, now.year) end
+    for dayOffset = 0, SYNC_DAYS_AHEAD - 1 do
+      local day = addDays(now, dayOffset)
+      local monthOffset = (day.year - now.year) * 12 + (day.month - now.month)
+      for index = 1, (C_Calendar.GetNumDayEvents(monthOffset, day.monthDay) or 0) do
+        local event = C_Calendar.GetDayEvent(monthOffset, day.monthDay, index)
+        if event and tostring(event.eventID) == tostring(ref) then
+          target = { monthOffset, day.monthDay, index }
+          return
+        end
+      end
+    end
+  end)
+  return target
+end
+
+function calendar.autoWork()
+  if not (ns.isOfficer and ns.isOfficer()) or not autoAllowed() or scanning then return nil end
+  local db = ns.getDb and ns.getDb() or {}
+  if db.calendarAuto == false then return nil end
+  if not lastScanAt or serverNow() - lastScanAt > SCAN_FRESH then return nil end
+  if pendingRemovals[1] and has("ContextMenuSelectEvent") and has("ContextMenuEventRemove") then
+    return "remove", pendingRemovals[1]
+  end
+  local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  if db.calendarCreateRefused == build then return nil end
+  local cancelled = cancelledRaids() or {}
+  for _, raid in ipairs(calendar.discordRaids()) do
+    if raid.at - serverNow() <= AUTO_CREATE_AHEAD and not (raid.id ~= "" and cancelled[raid.id]) and not alreadyInGame(raid) then
+      return "create", raid
+    end
+  end
+  return nil
+end
+
+-- Runs inside the officer's click. Returns what it did, for the tests.
+function calendar.onWorldClick(now)
+  now = now or serverNow()
+  if now - lastClickWork < CLICK_GAP then return nil end
+  lastClickWork = now
+  local work, item = calendar.autoWork()
+  if not work then return nil end
+  local db = ns.getDb and ns.getDb() or {}
+  local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  if work == "remove" then
+    table.remove(pendingRemovals, 1)
+    local where = findEventLive(item.ref)
+    if not where then return nil end
+    removeAttempt = true
+    ns.guardedCall = { name = "C_Calendar.ContextMenuEventRemove (raid cancelled on Discord)" }
+    local ok = pcall(function()
+      C_Calendar.ContextMenuSelectEvent(where[1], where[2], where[3])
+      C_Calendar.ContextMenuEventRemove()
+    end)
+    ns.guardedCall = nil
+    local refused = removeAttempt == "refused"
+    removeAttempt = false
+    if refused or not ok then
+      db.calendarRemoveRefused = refused and build or db.calendarRemoveRefused
+      db.calendarRemoveTold = type(db.calendarRemoveTold) == "table" and db.calendarRemoveTold or {}
+      if not db.calendarRemoveTold[item.ref] then
+        db.calendarRemoveTold[item.ref] = true
+        ns.message(string.format(L("%s was cancelled on Discord: delete its in-game event (right-click it in the calendar)."), item.title))
+      end
+      return "remove-refused"
+    end
+    ns.message(string.format(L("Removed the in-game event %s: its raid was cancelled on Discord."), item.title))
+    return "removed"
+  end
+  createAttempt = true
+  ns.guardedCall = { name = "C_Calendar.AddEvent (Discord raid added by itself)" }
+  local ok, problem = calendar.createEvent(item)
+  ns.guardedCall = nil
+  local refused = createAttempt == "refused"
+  createAttempt = false
+  if refused then
+    db.calendarCreateRefused = build
+    ns.message(L("The game refused to add Discord raids to the calendar by itself. Use /guilded calendar create."))
+    return "create-refused"
+  end
+  if not ok then return nil, problem end
+  ns.message(string.format(L("Added %s to the guild calendar (from Discord)."), item.title))
+  if ns.onCalendarChange then pcall(ns.onCalendarChange) end
+  return "created"
+end
+
+if WorldFrame and WorldFrame.HookScript then
+  WorldFrame:HookScript("OnMouseDown", function() pcall(calendar.onWorldClick) end)
+end
+
 ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["calendar"] = function(args)
   local action = string.lower(args[1] or "check")
@@ -693,6 +777,12 @@ ns.commandHandlers["calendar"] = function(args)
     syncEvents(false)
   elseif action == "list" or action == "status" then
     ns.message(calendar.statusText())
+  elseif action == "auto" then
+    local db = ns.getDb and ns.getDb() or {}
+    local want = string.lower(args[2] or "")
+    if want == "off" then db.calendarAuto = false elseif want == "on" then db.calendarAuto = nil end
+    ns.message(db.calendarAuto == false and L("Automatic calendar: off. Add Discord raids with /guilded calendar create.")
+      or L("Automatic calendar: on. Officers add Discord raids to the game calendar on their next click in the game world."))
   elseif action == "create" then
     if not ns.isOfficer() then ns.message(L("Only officers can do that.")) return end
     calendar.createNext(args[2])
@@ -700,7 +790,7 @@ ns.commandHandlers["calendar"] = function(args)
     if not ns.isOfficer() then ns.message(L("Only officers can do that.")) return end
     calendar.createMissing()
   else
-    ns.message(L("/guilded calendar check | sync | list | create [n]"))
+    ns.message(L("/guilded calendar check | sync | list | create [n] | auto on|off"))
   end
 end
 ns.commandHelp = ns.commandHelp or {}

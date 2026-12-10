@@ -112,7 +112,7 @@ const TEXT: Record<Lang, Record<ChannelField, { name: string; topic: string }>> 
     coreChannelId: { name: "cores-de-raid", topic: "Compositions des cores de raid : les membres du core ont la priorité aux inscriptions" },
     raidLogChannelId: { name: "rapports-raid", topic: "Résumés de raid et Warcraft Logs, publiés après chaque raid" },
     lootChannelId: { name: "butin", topic: "Butin attribué et changements d'EP/GP" },
-    dungeonSignupChannelId: { name: "recherche-de-groupe", topic: "Groupes de donjon et de JcJ : publie avec le bouton épinglé (donjon, champ de bataille, arène ou JcJ en monde ouvert); rejoins comme tank, soigneur ou DPS. La montée de niveau a son salon" },
+    dungeonSignupChannelId: { name: "recherche-de-groupe", topic: "Groupes de donjon et de PvP : publie avec le bouton épinglé, rejoins comme tank, heal ou DPS. Le leveling a son salon" },
     dungeonLeaderboardChannelId: { name: "classement-donjons", topic: "Classement du défi des donjons, mis à jour automatiquement" },
     dungeonChannelId: { name: "donjons-termines", topic: "Donjons terminés et nouveaux records" },
     craftChannelId: { name: "tableau-artisanat", topic: "Demandes d'artisanat : appuie sur Demander un craft dans le message épinglé. Les artisans filtrent par métier et appuient sur Je le fabrique." },

@@ -8,9 +8,9 @@ export const APPLY_PREFIX = "apply-form:";
 
 // Opens the application form straight to one core (skips the "which core?"
 // picker), for that core's own roster message.
-export function applyToCoreButtonRow(core: { id: string; name: string }) {
+export function applyToCoreButtonRow(core: { id: string; name: string }, lang: "en" | "fr" = "en") {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(`${APPLY_PREFIX}roster:${core.id}`).setLabel(`Apply to ${core.name}`.slice(0, 80)).setEmoji("📋").setStyle(ButtonStyle.Primary)
+    new ButtonBuilder().setCustomId(`${APPLY_PREFIX}roster:${core.id}`).setLabel(`${lang === "fr" ? "Postuler à" : "Apply to"} ${core.name}`.slice(0, 80)).setEmoji("📋").setStyle(ButtonStyle.Primary)
   );
 }
 

@@ -15,8 +15,8 @@ const TITLES = { en: "⚡ Install Guilded in 1 minute", fr: "⚡ Installer Guild
 const OWNED_TITLES = new Set<string>(Object.values(TITLES));
 
 const BODY = {
-  en: "**1. Addon (required).** Pick the file for your WoW version. Close WoW before you install.\n**2. Companion (optional, Windows).** Sends your saved game data to Discord and the website. Latest from the Microsoft Store, or a direct download that updates itself.\n**3. Sign in with Discord.** One click; pairing and sync are then automatic. The 1-minute guide has every step.",
-  fr: "**1. Addon (obligatoire).** Choisis le fichier de ta version de WoW. Ferme WoW avant d'installer.\n**2. Compagnon (facultatif, Windows).** Envoie tes données de jeu enregistrées vers Discord et le site. Dernière version du Microsoft Store, ou un téléchargement direct qui se met à jour seul.\n**3. Connecte-toi avec Discord.** Un clic; le lien et la synchronisation sont ensuite automatiques. Le guide d'une minute détaille chaque étape."
+  en: "**1. Addon (required).** Close WoW, then install it from CurseForge.\n**2. Companion (optional, Windows).** Sends your game data to Discord. Microsoft Store, or the direct download.\n**3. Link your character.** DM the bot its full name (First Last), or sign in with Discord in the companion.",
+  fr: "**1. Addon (obligatoire).** Ferme WoW, puis installe-le depuis CurseForge.\n**2. Compagnon (facultatif, Windows).** Envoie tes données de jeu vers Discord. Microsoft Store, ou le téléchargement direct.\n**3. Lie ton perso.** Envoie son nom complet (Prénom Nom) au bot en MP, ou connecte-toi avec Discord dans le compagnon."
 } as const;
 
 const label = (lang: Lang, en: string, fr: string) => (lang === "fr" ? fr : en);

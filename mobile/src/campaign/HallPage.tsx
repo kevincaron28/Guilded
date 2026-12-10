@@ -16,6 +16,7 @@ import { styles as cs } from "./CampaignPage";
 import { HEAT_ICON, UPGRADE_ICON } from "./uiArt";
 import { hw } from "./hallWords";
 import { EmberCacheOffer } from "../ads/RewardOffers";
+import { BOUNTY_BONUS, bountyDay, bountyText, dayKey } from "./bounties";
 
 type Tab = "hall" | "heat" | "unlocks";
 
@@ -33,6 +34,30 @@ export function RenownBar({ lang, account, onOpen }: { lang: Lang; account: Acco
       <Text style={st.hallLink}>{hw(lang, "hall")} ›</Text>
     </View>
   </Pressable>;
+}
+
+/** Today's three bounties with their progress (the road and the Hall). */
+export function BountyBoard({ lang, account }: { lang: Lang; account: Account }) {
+  const day = bountyDay(account.bounty, dayKey(new Date()), renownLevel(account.renown).level);
+  const all = day.paid.every(Boolean);
+  return <View style={st.bounties}>
+    <View style={st.bountyHead}>
+      <Text style={st.bountyTitle}>{hw(lang, "bountiesTitle").toUpperCase()}</Text>
+      <Text style={st.bountyCount}>{day.paid.filter(Boolean).length}/3</Text>
+    </View>
+    {day.list.map((b, i) => {
+      const done = day.paid[i], got = done ? b.need : Math.min(b.need, day.got[i] ?? 0);
+      return <View key={`${b.kind}-${i}`} style={st.bountyRow}>
+        <Text style={[st.bountyCheck, done && { color: "#7be07b" }]}>{done ? "✓" : "○"}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[st.bountyText, done && st.bountyTextDone]}>{bountyText(lang, b)}</Text>
+          {!done && b.need > 1 ? <View style={st.track}><View style={[st.fill, { width: `${Math.round((100 * got) / b.need)}%` }]} /></View> : null}
+        </View>
+        <Text style={[st.bountyPay, done && { opacity: 0.5 }]}>{!done && b.need > 1 ? `${got}/${b.need}  ` : ""}🔥 {b.embers}</Text>
+      </View>;
+    })}
+    <Text style={cs.small}>{all ? hw(lang, "bountiesAll") : hw(lang, "bountiesNote", { n: BOUNTY_BONUS })}</Text>
+  </View>;
 }
 
 export function HallPage({ lang, account, changed, onBack }: { lang: Lang; account: Account; changed: () => void; onBack: () => void }) {
@@ -54,6 +79,7 @@ export function HallPage({ lang, account, changed, onBack }: { lang: Lang; accou
       </View>
       <Text style={st.embers}>🔥 {account.embers.toLocaleString()}</Text>
     </View>
+    <BountyBoard lang={lang} account={account} />
     <EmberCacheOffer lang={lang} renownLevel={r.level} onGranted={(embers) => { account.embers += embers; changed(); }} />
     <View style={cs.modeRow}>
       {(["hall", "heat", "unlocks"] as const).map((t) => <Pressable key={t} onPress={() => setTab(t)} style={[cs.modeBtn, tab === t && cs.modeOn]} accessibilityRole="button">
@@ -126,6 +152,15 @@ export function UnlockRow({ lang, unlock, open }: { lang: Lang; unlock: Unlock; 
 
 const shadow = { textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } } as const;
 const st = StyleSheet.create({
+  bounties: { backgroundColor: "#1a1008", borderRadius: 14, borderWidth: 1, borderColor: "#6b4a1e", padding: 10, marginTop: 10, gap: 6 },
+  bountyHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  bountyTitle: { color: "#ffb46a", fontWeight: "900", fontSize: 12, letterSpacing: 1 },
+  bountyCount: { color: "#ffb46a", fontWeight: "900", fontSize: 12, fontVariant: ["tabular-nums"] },
+  bountyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  bountyCheck: { color: "#8a7a66", fontWeight: "900", fontSize: 15, width: 16, textAlign: "center" },
+  bountyText: { color: "#f3e9ff", fontWeight: "700", fontSize: 14 },
+  bountyTextDone: { color: "#8a7a66", textDecorationLine: "line-through" },
+  bountyPay: { color: "#ffb46a", fontWeight: "800", fontSize: 13, fontVariant: ["tabular-nums"] },
   bar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#1a1008", borderRadius: 14, borderWidth: 1, borderColor: "#6b4a1e", padding: 10, marginTop: 10 },
   badge: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#2a1b08", borderWidth: 2, borderColor: "#ff9a3c", alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#ffcf8a", fontWeight: "900", fontSize: 16 },

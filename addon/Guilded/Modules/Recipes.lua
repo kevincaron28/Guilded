@@ -850,6 +850,31 @@ function recipes.browse()
   return groups
 end
 
+-- What the guild's shared recipes add up to, for the Crafting page's empty pane:
+-- { recipes = distinct recipes, crafters = guildmates with any (you not counted), online = those online now }.
+function recipes.stats()
+  local b = book()
+  local result = { recipes = 0, crafters = 0, online = 0 }
+  if not b then return result end
+  local me = ns.playerName and ns.playerName()
+  local online = onlineSet()
+  local keys = {}
+  for player, professions in pairs(b.people) do
+    local any = false
+    for _, entry in pairs(professions) do
+      for _, key in ipairs(type(entry) == "table" and entry.keys or {}) do
+        any = true
+        if not keys[key] then keys[key] = true; result.recipes = result.recipes + 1 end
+      end
+    end
+    if any and player ~= me then
+      result.crafters = result.crafters + 1
+      if online[player] == true then result.online = result.online + 1 end
+    end
+  end
+  return result
+end
+
 -- Search for the Crafting page: a name (or part of one), a shift-clicked item link or an item id.
 -- Returns { { key, name, crafters = { { name, shown, online, me, seenAt, profession } } } }, matches
 -- (at most `limit` entries; crafters: you first, then online, then the most recently seen).

@@ -1186,7 +1186,7 @@ end
 local function buildCraftingPage(page)
   if not (ns.craftOrders and ns.craftOrders.buildCraftingPage) then return end
   ns.craftOrders.buildCraftingPage(page, { newLabel = newLabel, newButton = newButton, newEdit = newEdit, at = at, width = PAGE_WIDTH,
-    placeholder = placeholder, itemBox = itemBox, run = run, ui = ui,
+    placeholder = placeholder, itemBox = itemBox, run = run, ui = ui, skinNav = skinNav,
     relayout = function() if ui.relayoutCrafting then ui.relayoutCrafting() end end })
 end
 

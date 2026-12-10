@@ -429,6 +429,43 @@ describe("the Crafting page: search and Request", () => {
     buildPage();
   }
 
+  it("10 Dec polish: Enter picks the top match, Escape empties the box, a click on a crafter asks that one", () => {
+    withCrafters();
+    // Nothing picked: a how-to and what the guild knows.
+    expect(s!.run("return VIEW.note.text")).toContain("How it works");
+    expect(s!.run("return VIEW.note.text")).toContain("3 recipes from 1 crafters");
+    search("linen");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
+    expect(s!.run("return tostring(VIEW.clearButton.shown)")).toBe("true");
+    // The crafter rows are clickable: Ann asked, a second click asks anyone again.
+    s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
+    expect(s!.run("return VIEW.askButton.text")).toBe("Ask: Ann Walker");
+    expect(crafters().split("\n")[0]).toContain("> ");
+    s!.run("local hit = VIEW.dCrafterHits[1]; hit.scripts.OnClick(hit)");
+    expect(s!.run("return VIEW.askButton.text")).toBe("Ask: anyone");
+    // Escape with text empties the search.
+    s!.run("VIEW.box.scripts.OnEscapePressed(VIEW.box)");
+    expect(s!.run("return VIEW.box:GetText() .. '|' .. tostring(VIEW.query)")).toBe("|");
+  });
+
+  it("10 Dec polish: picking a recipe already in Recent leaves the list in place", () => {
+    withCrafters();
+    s!.run(`NS.craftOrders.addRecent({ key = 7026, name = "Linen Belt" }); NS.craftOrders.addRecent({ key = 2580, name = "Brown Linen Shirt" })`);
+    s!.run("NS.craftOrders.refresh()");
+    expect(found().split("\n").slice(0, 3).join("|")).toMatch(/Recent \(2\).*\|.*Brown Linen Shirt.*\|.*Linen Belt/);
+    pick(3);   // Linen Belt, second in Recent
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Linen Belt");
+    expect(found().split("\n").slice(0, 3).join("|")).toMatch(/Brown Linen Shirt.*\|.*Linen Belt/);
+  });
+
+  it("10 Dec polish: an empty My requests offers a way to request something", () => {
+    withCrafters();
+    tab("mine");
+    expect(s!.run("return tostring(VIEW.goRequest.shown)")).toBe("true");
+    s!.run("VIEW.goRequest.scripts.OnClick(VIEW.goRequest)");
+    expect(s!.run("return VIEW.sub .. tostring(VIEW.box.shown)")).toBe("requesttrue");
+  });
+
   it("shows who can craft the item you typed, you first", () => {
     withCrafters();
     expect(found()).toContain("Tailoring (3)");   // nothing typed: the professions, closed
@@ -468,8 +505,9 @@ describe("the Crafting page: search and Request", () => {
 
   it("takes quantity, a note and one asked crafter from the detail pane, and drops an asked name that cannot craft it", () => {
     withCrafters();
-    search("linen");   // Brown Linen Shirt (Ann can make it) and Linen Belt (only you)
-    expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("falsefalse");   // nothing picked yet
+    // Typed (not Enter): Brown Linen Shirt (Ann can make it) and Linen Belt (only you), nothing picked yet.
+    s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
+    expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("falsefalse");
     pick(1);
     expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("truetrue");
     s!.run(`VIEW.qtyBox:SetText("3"); VIEW.noteBox:SetText("Tip | 5g")

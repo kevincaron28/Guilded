@@ -17,7 +17,7 @@ Recettes, carte de guilde, présence, butin et classements EP/GP sont partagés 
 
 ## Guilded en jeu, en images
 
-Capturé dans WoW Forever (Guilded 9.0.7 et plus). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
+Capturé dans WoW Forever (Guilded 9.0.7 à 9.6). Les fenêtres sont montrées en anglais. Cliquez une image pour l’agrandir.
 
 ### Les fenêtres de Guilded
 
@@ -34,6 +34,10 @@ Capturé dans WoW Forever (Guilded 9.0.7 et plus). Les fenêtres sont montrées 
 <figure><a href="/images/addon/11-duels.webp"><img src="/images/addon/11-duels.webp" alt="Fenêtre Guilded en jeu : Duels" width="778" height="585" loading="lazy"></a><figcaption><strong>Duels.</strong> Le classement des duels de la guilde : victoires, défaites et séries.</figcaption></figure>
 <figure><a href="/images/addon/13-info-and-data.webp"><img src="/images/addon/13-info-and-data.webp" alt="Fenêtre Guilded en jeu : Infos et données" width="778" height="585" loading="lazy"></a><figcaption><strong>Infos et données.</strong> L’état de la synchronisation, du relais et des versions, avec les outils d’officier.</figcaption></figure>
 <figure><a href="/images/addon/14-settings.webp"><img src="/images/addon/14-settings.webp" alt="Fenêtre Guilded en jeu : Réglages" width="778" height="585" loading="lazy"></a><figcaption><strong>Réglages.</strong> Activez ou désactivez les modules et lancez les diagnostics.</figcaption></figure>
+<figure><a href="/images/addon/18-calendar.webp"><img src="/images/addon/18-calendar.webp" alt="Fenêtre Guilded en jeu : Calendrier des officiers" width="778" height="585" loading="lazy"></a><figcaption><strong>Calendrier des officiers.</strong> Les raids de Discord deviennent des événements du calendrier de guilde, et les réponses données en jeu retournent sur Discord.</figcaption></figure>
+<figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Fenêtre Guilded en jeu : Guilde locale" width="778" height="585" loading="lazy"></a><figcaption><strong>Guilde locale.</strong> Gérez les équipes de raid, les règles de butin et l’EP/GP en jeu, sans Discord.</figcaption></figure>
+<figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Fenêtre Guilded en jeu : Dans les fenêtres du jeu" width="778" height="449" loading="lazy"></a><figcaption><strong>Dans les fenêtres du jeu.</strong> Un onglet Guilded sur la fenêtre de guilde ouvre les mêmes pages.</figcaption></figure>
+<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Fenêtre Guilded en jeu : Saison de donjons" width="420" height="488" loading="lazy"></a><figcaption><strong>Saison de donjons.</strong> Votre score de saison, vos meilleures parties et la prochaine amélioration, donjon par donjon.</figcaption></figure>
 </div>
 
 ### Clavardage, appel à l’aide et carte

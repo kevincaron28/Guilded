@@ -17,7 +17,7 @@ Recipes, the guild map, attendance, loot and EP/GP standings, shared with your g
 
 ## Guilded in game, in pictures
 
-Captured in WoW Forever (Guilded 9.0.7 and later). Click a picture to enlarge it.
+Captured in WoW Forever (Guilded 9.0.7 to 9.6). Click a picture to enlarge it.
 
 ### The Guilded window
 
@@ -34,6 +34,10 @@ Captured in WoW Forever (Guilded 9.0.7 and later). Click a picture to enlarge it
 <figure><a href="/images/addon/11-duels.webp"><img src="/images/addon/11-duels.webp" alt="Guilded in game : Duels" width="778" height="585" loading="lazy"></a><figcaption><strong>Duels.</strong> The guild duel leaderboard, with wins, losses and streaks.</figcaption></figure>
 <figure><a href="/images/addon/13-info-and-data.webp"><img src="/images/addon/13-info-and-data.webp" alt="Guilded in game : Info and data" width="778" height="585" loading="lazy"></a><figcaption><strong>Info and data.</strong> Status of the data sync, relay and versions, with the officer tools.</figcaption></figure>
 <figure><a href="/images/addon/14-settings.webp"><img src="/images/addon/14-settings.webp" alt="Guilded in game : Settings" width="778" height="585" loading="lazy"></a><figcaption><strong>Settings.</strong> Switch parts on or off and run diagnostics.</figcaption></figure>
+<figure><a href="/images/addon/18-calendar.webp"><img src="/images/addon/18-calendar.webp" alt="Guilded in game : Officer calendar" width="778" height="585" loading="lazy"></a><figcaption><strong>Officer calendar.</strong> Raids from Discord become guild calendar events, and the answers given in game go back to Discord.</figcaption></figure>
+<figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Guilded in game : Local guild" width="778" height="585" loading="lazy"></a><figcaption><strong>Local guild.</strong> Run raid cores, loot rules and EP/GP right in game, with no Discord at all.</figcaption></figure>
+<figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Guilded in game : In the game's own windows" width="778" height="449" loading="lazy"></a><figcaption><strong>In the game's own windows.</strong> A Guilded tab on the guild window opens the same pages.</figcaption></figure>
+<figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Guilded in game : Dungeon season" width="420" height="488" loading="lazy"></a><figcaption><strong>Dungeon season.</strong> Your season score, your best runs and the next improvement, dungeon by dungeon.</figcaption></figure>
 </div>
 
 ### Chat, call for help and the map

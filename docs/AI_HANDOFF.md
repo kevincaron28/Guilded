@@ -58,7 +58,7 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 - Play apps: production rollout of Cardstead 4.9.0; on-phone `remove_ads` purchase checks. Kevin: a payout bank method and the 15% service fee enrollment.
 - Goblin Ledger went public on 6 Dec: Play production access approved, 1.4.0 (10400) sent for production review (full rollout, 178 countries plus rest of world, managed publishing off, so it goes live when Google approves); the public `v1.4.0` tag is pushed. Name kept as Goblin Ledger by Kevin's choice although Play has Utilia's "Goblin Ledger - WoW AH Tracker" (com.utilia.wow_ah); fallback names researched: Coinmonger, Goldwyrm, Goblin Bourse. Roadmap: an in-game addon replacing TSM (Trading-Wow `docs/plans/ADDON_TSM_REPLACEMENT.md`).
 - Goblin Ledger: the November monthly recap needs a manual "Post recap" run (house 113, monthly, 2026-11). It posts to Discord, so Kevin says when.
-- Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
+- Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved). The first run found no raid kill at all (see Done 10 December); `-2` checks again.
 - Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace). `docs/RAID_LAUNCH_CHECKLIST_2026-12-09.md` steps 1-2 are done (Season 2 activated 5 Dec).
 - Release signing: enforcement is on from 9.6.0 (#1472). Left: cover the installer and addon zips themselves.
 - 9.6.0 in-game check (6 Dec) passed: the To invite window scrolls with 400 names, search works and it sits above the action bars (#1474); the guild tab opens Guild overview (#1463); profession buttons OK. Owed: #1469 leave detection needs a real `/gquit`; the Dungeons-only score (#1417) needs a second PC. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
@@ -88,6 +88,9 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 ## In progress
 
 _Empty. Format: item id, PR link, who._
+
+## Done 10 December 2026
+- Raid-night boss approvals (scheduled task `raid-night-approve-bosses`, first run): nothing approved, nothing held. The production database has 0 raid kills (all time, none stored or refused in the bot log since 9 Dec 22:00 UTC) while dungeon runs keep arriving (54 in 36 h), so no member's companion has uploaded a raid boss kill yet. `RaidBossKnown` is empty: only RAID_CATALOG bosses (Barrow Deeps, Onyxia) can reach the public board until an approval.
 
 ## Done 7 December 2026
 - Published 9.6.1 (bot 173f45fc, 00:3x UTC) and 9.6.2 (GitHub v9.6.2, about 13:40 UTC, site #1507). CurseForge 9.6.1 pointers #1504.

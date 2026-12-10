@@ -474,7 +474,7 @@ async function tellNewBoss(db: PrismaClient, kill: RaidKillUpload): Promise<void
   const hint = RAID_NAME_HINTS[kill.instanceId];
   const boss = hint?.bosses[kill.encounterId] ?? (kill.boss || String(kill.encounterId));
   const raid = hint?.name ?? kill.instance;
-  await newBossAlert(`🐉 New raid boss seen: **${plainText(boss, 60)}** in ${plainText(raid, 60)} [${kill.instanceId}:${kill.encounterId}], killed by ${guilds.length} guilds. It stays off the public board until you approve it: \`/guilded-raidkills approve instance:${kill.instanceId} boss:${kill.encounterId}\``);
+  await newBossAlert(`🐉 New raid boss seen: **${plainText(boss, 60)}** in ${plainText(raid, 60)} [${kill.instanceId}:${kill.encounterId}], killed by ${guilds.length} guilds. It stays off the public board until you approve it: \`guilded-raidkills approve instance:${kill.instanceId} boss:${kill.encounterId}\``);
 }
 
 export const REFUSAL_TEXT: Record<RaidKillRefusal | "room", { en: string; fr: string }> = {

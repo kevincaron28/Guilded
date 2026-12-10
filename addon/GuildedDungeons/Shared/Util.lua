@@ -1827,18 +1827,21 @@ function util.optionsPage(opts)
 end
 
 -- Item and spell lookups that work with either the C_Item / C_Spell namespaces or the older globals.
+-- Varargs only (never a table + unpack): GetItemInfo returns nils between values, and unpack of a table with holes loses them.
+local function legacyItemInfo(item)
+  if type(GetItemInfo) ~= "function" then return nil end
+  local function strip(ok, ...) if ok then return ... end return nil end
+  return strip(pcall(GetItemInfo, item))
+end
 function util.getItemInfo(item)
   if item == nil then return nil end
   local fn = C_Item and C_Item.GetItemInfo
-  if type(fn) == "function" then
-    local r = { pcall(fn, item) }
-    if r[1] and r[2] ~= nil then return unpack(r, 2) end
+  if type(fn) ~= "function" then return legacyItemInfo(item) end
+  local function pass(ok, ...)
+    if ok and (...) ~= nil then return ... end
+    return legacyItemInfo(item)
   end
-  if type(GetItemInfo) == "function" then
-    local r = { pcall(GetItemInfo, item) }
-    if r[1] then return unpack(r, 2) end
-  end
-  return nil
+  return pass(pcall(fn, item))
 end
 
 function util.getSpellName(id)

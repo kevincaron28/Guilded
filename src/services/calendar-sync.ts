@@ -36,12 +36,18 @@ export const emptyCalendarPlan = (): CalendarPlan => ({ matches: [], unmatched: 
 
 type Tx = Pick<Prisma.TransactionClient, "raid">;
 
+// An in-game event the addon renamed after its raid was cancelled on Discord ("CANCELLED - title" in the client's
+// language; WoW Forever refuses to delete events, 10 Dec 2026). Nothing to sync and nothing to warn about.
+const CANCELLED_TITLE = /^\s*(cancelled|canceled|annul[eé]e?|abgesagt|cancelad[ao])\s*[-–:]/i;
+export const isCancelledCalendarTitle = (title: string) => CANCELLED_TITLE.test(title);
+
 // Reads only: which Discord raid each upcoming calendar event is, and who answered what.
 export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCalendarEvent[], characters: LinkedCharacter[], now = new Date()): Promise<CalendarPlan> {
   const plan = emptyCalendarPlan();
   for (const event of events) {
     // Only events that have not ended long ago: old answers change nothing worth changing.
     if (event.startsAt.getTime() < now.getTime() - 2 * 3_600_000) continue;
+    if (isCancelledCalendarTitle(event.title)) continue;
     const start = event.startsAt.getTime();
     const candidates = await tx.raid.findMany({
       where: { guildId, isTest: false, status: "PLANNED", ...(event.botRaidId ? { id: event.botRaidId } : { scheduledAt: { gte: new Date(start - MATCH_WINDOW_MS), lte: new Date(start + MATCH_WINDOW_MS) } }) },
@@ -52,6 +58,12 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
     // Legacy events require a unique title, not just proximity to another core's raid.
     const eligible = event.botRaidId ? candidates.filter(row => row.id === event.botRaidId) : candidates.filter(row => same(row.title) || same(row.title.slice(0, 30)));
     const raid = eligible.length === 1 ? eligible[0] : undefined;
+    if (!raid && event.botRaidId && eligible.length === 0) {
+      // The linked raid still exists but is no longer open (cancelled, finished, a test): the event is left over in
+      // the game's calendar, which the addon cannot delete. Skipped quietly instead of warning the officers each sync.
+      const leftover = await tx.raid.findMany({ where: { guildId, id: event.botRaidId }, select: { id: true } });
+      if (leftover.length > 0) continue;
+    }
     if (!raid) { plan.unmatched.push({ title: event.title, startsAt: event.startsAt,
       ...(eligible.length > 1 ? { reason: "Multiple matching raids; recreate the calendar event from Discord to link its identity." } : event.botRaidId ? { reason: "Linked raid unavailable in this guild; no other raid was selected." } : {}) }); continue; }
 

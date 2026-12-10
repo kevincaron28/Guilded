@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
-import { cancelledRaidsForAddon, describeCalendar, planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
+import { cancelledRaidsForAddon, describeCalendar, isCancelledCalendarTitle, planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
 
 // ---------- what the companion sends ----------
 
@@ -112,7 +112,7 @@ describe("planCalendarSync", () => {
     { id: "r1", title: "Blackwing Lair", scheduledAt: new Date("2026-10-02T18:30:00Z") },
     { id: "r2", title: "molten core", scheduledAt: new Date("2026-10-02T19:10:00Z") }
   ];
-  const tx = { raid: { findMany: async () => raids } };
+  const tx = { raid: { findMany: async ({ where }: { where?: { id?: string } } = {}) => where?.id ? raids.filter((raid) => raid.id === where.id) : raids } };
 
   it("matches the raid at the same time (the same title first), one answer per player, and lists strangers", async () => {
     const plan = await planCalendarSync(tx as never, "g1", event(), CHARACTERS, NOW);
@@ -145,6 +145,20 @@ describe("planCalendarSync", () => {
     const stale = await planCalendarSync(tx as never, "g1", event({ botRaidId: "foreign-raid" }), CHARACTERS, NOW);
     expect(stale.matches).toEqual([]);
     expect(stale.unmatched[0]?.reason).toMatch(/unavailable/);
+  });
+  it("skips quietly an event whose linked raid was cancelled, and an event renamed CANCELLED or ANNULÉ", async () => {
+    // The linked raid exists but is no longer PLANNED: the planned-raid query finds nothing, the id lookup finds it.
+    const cancelled = { raid: { findMany: async ({ where }: { where: { id?: string; status?: string } }) => where.status ? [] : [{ id: "r9" }] } };
+    const leftover = await planCalendarSync(cancelled as never, "g1", event({ botRaidId: "r9", title: "CANCELLED - TEST" }), CHARACTERS, NOW);
+    expect(leftover).toEqual({ matches: [], unmatched: [] });
+    const stillLinked = await planCalendarSync(cancelled as never, "g1", event({ botRaidId: "r9", title: "TEST calendar" }), CHARACTERS, NOW);
+    expect(stillLinked.unmatched).toEqual([]);
+    const none = { raid: { findMany: async () => [] } };
+    for (const title of ["CANCELLED - Molten Core", "ANNULÉ - Molten Core", "Annule - MC", "ABGESAGT - MC", "CANCELADA - MC"]) {
+      expect((await planCalendarSync(none as never, "g1", event({ title }), CHARACTERS, NOW)).unmatched).toEqual([]);
+    }
+    expect(isCancelledCalendarTitle("Cancelled raids talk")).toBe(false);
+    expect(isCancelledCalendarTitle("Molten Core")).toBe(false);
   });
   it("does not guess between simultaneous cores or an unrelated nearby raid", async () => {
     const ambiguous = { raid: { findMany: async () => [raids[1], { ...raids[1], id: "other-core" }] } };

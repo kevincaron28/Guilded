@@ -17,7 +17,7 @@ describe("raid core channels", () => {
     expect(coreSlug("Équipe  #2 — Naxx!")).toBe("equipe-2-naxx");
     expect(coreSlug("⚔️")).toBe("core");
     expect(coreChannelNames("Tuesday MC")).toEqual({
-      category: "⚔️ Tuesday MC", roster: "tuesday-mc-roster", signups: "tuesday-mc-signups", loot: "tuesday-mc-butin", reports: "tuesday-mc-rapports", chat: "tuesday-mc-chat", attendance: "tuesday-mc-presences", officers: "tuesday-mc-officiers", voice: "🔊 Tuesday MC"
+      category: "⚔️ Tuesday MC", roster: "tuesday-mc-roster", signups: "tuesday-mc-signups", loot: "tuesday-mc-butin", reports: "tuesday-mc-rapports", raidLog: "tuesday-mc-journal", chat: "tuesday-mc-chat", attendance: "tuesday-mc-presences", officers: "tuesday-mc-officiers", voice: "🔊 Tuesday MC"
     });
   });
 

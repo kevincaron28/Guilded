@@ -9,7 +9,7 @@ import { describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../s
 import { executeCoreItems } from "./core-items.js";
 import { executeCoreSheet } from "./core-sheet.js";
 import { coreSpotLabel, createRaidCoreService, ensureCoreDiscord, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
-import { coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
+import { compactCoreChannels, coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
 import { setCoreOfficer } from "../services/core-officers.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { fillCoreWeeklyRaids, saveCoreWeeklySchedule } from "../services/core-weekly-raids.js";
@@ -89,6 +89,9 @@ export const coreCommand = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName("rename").setDescription("Rename a core (Raid Leaders). Its raids, prices and roster follow.")
     .addStringOption(coreOption)
     .addStringOption((o) => o.setName("name").setDescription("New name").setMinLength(2).setMaxLength(50).setRequired(true)))
+  .addSubcommand((sub) => sub.setName("compact").setDescription("Merge a core's channels into signups, raid log and officers (Raid Leaders).")
+    .setDescriptionLocalizations({ fr: "Regrouper les salons d'un core : inscriptions, journal, officiers (RL)." })
+    .addStringOption(coreOption))
   .addSubcommand((sub) => sub.setName("officer").setDescription("Give or take a core's officer role (Officers). They manage that core only.")
     .setDescriptionLocalizations({ fr: "Donner ou retirer le rôle officier d'un core (officiers). Il gère ce core seulement." })
     .addStringOption(coreOption)
@@ -124,7 +127,7 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
   const guildId = context.guildId;
   const subcommand = interaction.options.getSubcommand();
   // Only leadership changes a core; members join through the Apply button on its roster.
-  if (["setup", "edit", "create", "add", "remove", "character", "post", "delete", "rules", "rename"].includes(subcommand)) await requireCoreManager(interaction, guildId, subcommand);
+  if (["setup", "edit", "create", "add", "remove", "character", "post", "delete", "rules", "rename", "compact"].includes(subcommand)) await requireCoreManager(interaction, guildId, subcommand);
   if (subcommand === "officer") {
     // Who manages a core is the guild's decision: Officers and Guild Masters only.
     if (!interaction.member || !hasPermission(interaction.member as GuildMember, "officer")) {
@@ -204,6 +207,25 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     if (interaction.guild) await renameCoreDiscord(interaction.guild, renamed, await coreChannelLanguage(prisma, guildId), before.name);
     await syncCoreRoster(interaction.guild, prisma, guildId, renamed.id);
     await interaction.editReply({ content: `Renamed **${before.name}** to **${renamed.name}**. In game the new name arrives with the next companion upload.` });
+    return;
+  }
+
+  if (subcommand === "compact") {
+    if (!interaction.guild) throw new Error("Server only.");
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const target = await coreService.byIdOrName(guildId, interaction.options.getString("core", true));
+    const result = await compactCoreChannels(interaction.guild, prisma, target.id, () => syncCoreRoster(interaction.guild, prisma, guildId, target.id));
+    const fr = (await coreChannelLanguage(prisma, guildId)) === "fr";
+    const say = (en: string, french: string) => (fr ? french : en);
+    const lines = [result.alreadyCompact
+      ? say(`**${target.name}** already uses the compact channels.`, `**${target.name}** utilise déjà les salons regroupés.`)
+      : say(`**${target.name}** now uses 3 channels besides chat and voice.`, `**${target.name}** utilise maintenant 3 salons en plus du chat et de la voix.`),
+    say(`Signups and roster: <#${result.kept.signups}>${result.rosterReposted ? " (roster re-posted and pinned)" : ""}`, `Inscriptions et roster : <#${result.kept.signups}>${result.rosterReposted ? " (roster republié et épinglé)" : ""}`),
+    say(`Raid log and loot: <#${result.kept.raidLog}>`, `Journal et butin : <#${result.kept.raidLog}>`),
+    say(`Officers, attendance and applications: <#${result.kept.officers}>`, `Officiers, présences et candidatures : <#${result.kept.officers}>`)];
+    if (result.deleted.length) lines.push(say(`Deleted (only bot messages): ${result.deleted.join(", ")}`, `Supprimés (messages du bot seulement) : ${result.deleted.join(", ")}`));
+    if (result.renamedOld.length) lines.push(say(`Kept because people wrote in them, renamed: ${result.renamedOld.map((row) => `<#${row.id}>`).join(", ")}`, `Gardés car des gens y ont écrit, renommés : ${result.renamedOld.map((row) => `<#${row.id}>`).join(", ")}`));
+    await interaction.editReply({ content: lines.join("\n").slice(0, 1990) });
     return;
   }
 

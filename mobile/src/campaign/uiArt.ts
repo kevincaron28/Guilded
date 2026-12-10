@@ -45,4 +45,65 @@ export const KIND_ICON: Record<string, number> = {
   gate: require("../../assets/play/ui/kind-gate.webp"),
   relics: require("../../assets/play/ui/kind-relics.webp"),
 };
+/** One painted icon per item base, in BASES order (gear.ts); itemIcon falls back to the slot icon. */
+export const ITEM_ICON: Record<string, number[]> = {
+  weapon: [
+    require("../../assets/play/ui/item-weapon-blade.webp"),
+    require("../../assets/play/ui/item-weapon-warhammer.webp"),
+    require("../../assets/play/ui/item-weapon-longbow.webp"),
+    require("../../assets/play/ui/item-weapon-staff.webp"),
+    require("../../assets/play/ui/item-weapon-axe.webp"),
+    require("../../assets/play/ui/item-weapon-dagger.webp"),
+    require("../../assets/play/ui/item-weapon-scepter.webp"),
+    require("../../assets/play/ui/item-weapon-spear.webp"),
+  ],
+  head: [
+    require("../../assets/play/ui/item-head-helm.webp"),
+    require("../../assets/play/ui/item-head-hood.webp"),
+    require("../../assets/play/ui/item-head-circlet.webp"),
+    require("../../assets/play/ui/item-head-cap.webp"),
+  ],
+  shoulders: [
+    require("../../assets/play/ui/item-shoulders-pauldrons.webp"),
+    require("../../assets/play/ui/item-shoulders-mantle.webp"),
+    require("../../assets/play/ui/item-shoulders-shoulderguards.webp"),
+    require("../../assets/play/ui/item-shoulders-epaulets.webp"),
+  ],
+  chest: [
+    require("../../assets/play/ui/item-chest-breastplate.webp"),
+    require("../../assets/play/ui/item-chest-robe.webp"),
+    require("../../assets/play/ui/item-chest-jerkin.webp"),
+    require("../../assets/play/ui/item-chest-hauberk.webp"),
+  ],
+  hands: [
+    require("../../assets/play/ui/item-hands-gauntlets.webp"),
+    require("../../assets/play/ui/item-hands-gloves.webp"),
+    require("../../assets/play/ui/item-hands-grips.webp"),
+    require("../../assets/play/ui/item-hands-handwraps.webp"),
+  ],
+  legs: [
+    require("../../assets/play/ui/item-legs-legplates.webp"),
+    require("../../assets/play/ui/item-legs-leggings.webp"),
+    require("../../assets/play/ui/item-legs-trousers.webp"),
+    require("../../assets/play/ui/item-legs-kilt.webp"),
+  ],
+  feet: [
+    require("../../assets/play/ui/item-feet-sabatons.webp"),
+    require("../../assets/play/ui/item-feet-boots.webp"),
+    require("../../assets/play/ui/item-feet-treads.webp"),
+    require("../../assets/play/ui/item-feet-sandals.webp"),
+  ],
+  trinket: [
+    require("../../assets/play/ui/item-trinket-charm.webp"),
+    require("../../assets/play/ui/item-trinket-idol.webp"),
+    require("../../assets/play/ui/item-trinket-talisman.webp"),
+    require("../../assets/play/ui/item-trinket-totem.webp"),
+  ],
+};
 /* eslint-enable @typescript-eslint/no-require-imports */
+
+/** The icon of an item's own base (a longbow, a robe), or its slot's icon. */
+export const itemIcon = (item: { slot: string; base: number }): number => {
+  const list = ITEM_ICON[item.slot];
+  return list?.length ? list[item.base % list.length]! : SLOT_ICON[item.slot]!;
+};

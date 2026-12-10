@@ -11,7 +11,7 @@ import { MAX_FORGE, QUALITY_COLOR, SETS, SLOTS, SLOT_NAME, forgePrice, sellPrice
 import { BAG_SIZE, equip, forge, heroPower, heroSave, learn, resetTalents, sell, sellGreys, type CampaignSave } from "./progress";
 import { EFFECT_TEXT, PER_RANK, ROW_POINTS, TREES, canLearn, resetPrice, spentPoints, talentPoints, treePoints } from "./talents";
 import { ItemLine, Money, effectsText } from "./bits";
-import { SLOT_ICON } from "./uiArt";
+import { SLOT_ICON, itemIcon } from "./uiArt";
 import { c } from "./words";
 
 type Tab = "gear" | "bag" | "talents";
@@ -61,7 +61,7 @@ export function CharacterSheet({ lang, save, hero, changed, onBack }: { lang: La
       const it = h.gear[slot];
       return <Animated.View key={slot} entering={FadeInDown.delay(i * 30)} style={styles.row}>
         <View style={styles.rowIn}>
-          <Image source={SLOT_ICON[slot]} accessibilityLabel={SLOT_NAME[slot][lang]} style={[styles.icon, it ? { borderWidth: 2, borderColor: QUALITY_COLOR[it.quality] } : { opacity: 0.35 }]} />
+          <Image source={it ? itemIcon(it) : SLOT_ICON[slot]} accessibilityLabel={SLOT_NAME[slot][lang]} style={[styles.icon, it ? { borderWidth: 2, borderColor: QUALITY_COLOR[it.quality] } : { opacity: 0.35 }]} />
           <View style={{ flex: 1 }}>
             <Text style={styles.slot}>{SLOT_NAME[slot][lang].toUpperCase()}</Text>
             {it ? <Pressable onPress={() => setOpen(open === it.uid ? null : it.uid)} accessibilityRole="button">
@@ -134,7 +134,7 @@ function BagItem({ lang, save, item, worn, level, open, onToggle, onEquip, onSel
 }) {
   return <View style={[styles.row, open && { borderColor: QUALITY_COLOR[item.quality] }]}>
     <View style={styles.rowIn}>
-      <Image source={SLOT_ICON[item.slot]} accessibilityLabel={SLOT_NAME[item.slot][lang]} style={[styles.icon, { borderWidth: 2, borderColor: QUALITY_COLOR[item.quality] }]} />
+      <Image source={itemIcon(item)} accessibilityLabel={SLOT_NAME[item.slot][lang]} style={[styles.icon, { borderWidth: 2, borderColor: QUALITY_COLOR[item.quality] }]} />
       <View style={{ flex: 1 }}>
         <Text style={styles.slot}>{SLOT_NAME[item.slot][lang].toUpperCase()}</Text>
         <Pressable onPress={onToggle} accessibilityRole="button"><ItemLine lang={lang} item={item} compare={worn} level={level} /></Pressable>

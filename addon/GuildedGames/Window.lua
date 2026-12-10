@@ -9,6 +9,8 @@ function ns.open()
   if not window then
     window = CreateFrame("Frame", "GuildedGamesWindow", UIParent, "BasicFrameTemplateWithInset")
     window:SetSize(620, 600); window:SetPoint("CENTER"); window:SetMovable(true); window:EnableMouse(true)
+    -- Above the action bars (seen in game 10 Dec 2026: they covered the History button) and kept on screen.
+    window:SetFrameStrata("DIALOG"); window:SetClampedToScreen(true)
     window:RegisterForDrag("LeftButton")
     window:SetScript("OnDragStart", function(self) self:StartMoving() end)
     window:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)

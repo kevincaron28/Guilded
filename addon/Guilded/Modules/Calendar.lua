@@ -671,7 +671,7 @@ end)
 
 -- Both ways without a command (owner, 10 Dec 2026: "make calendar sync automatic"). The game lets an addon add or remove
 -- a calendar event only during a real click or key press, so an officer's addon does the waiting work on the officer's
--- next click in the game world: one Discord raid of the next two weeks added to the guild calendar, or one event of a raid
+-- next click in the game world or key press: one Discord raid of the next two weeks added to the guild calendar, or one event of a raid
 -- cancelled on Discord removed, per click. Only once the calendar was read in this session (so a raid is never added
 -- twice), never in combat or with the calendar window open, and not again on a client build where the game refused it.
 -- /guilded calendar auto off turns it off for this player.
@@ -787,6 +787,16 @@ end
 if WorldFrame and WorldFrame.HookScript then
   WorldFrame:HookScript("OnMouseDown", function() pcall(calendar.onWorldClick) end)
 end
+-- Any key press counts too (owner, 10 Dec 2026: "make this automatic without clicks"; seen in game the same day: a
+-- calendar change from a timer is refused, "Interface action failed because of an AddOn"). The officer walking or
+-- casting is enough: this frame only listens and passes every key on to the game.
+local keyFrame = CreateFrame("Frame", nil, UIParent)
+if keyFrame.EnableKeyboard and keyFrame.SetPropagateKeyboardInput then
+  keyFrame:EnableKeyboard(true)
+  keyFrame:SetPropagateKeyboardInput(true)
+  keyFrame:SetScript("OnKeyDown", function() pcall(calendar.onWorldClick) end)
+end
+calendar.keyFrame = keyFrame
 
 ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["calendar"] = function(args)

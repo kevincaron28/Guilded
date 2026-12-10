@@ -72,8 +72,98 @@ export interface ArmoryClient {
   fetchForeverGuildSummary(slug: string): Promise<ArmoryGuildSummary | null>;
   /** A character's picture links by Armory slug (full name, lower case, no realm), or null. Keys: avatar, avatar-sd, main-raw, main-sd-raw. */
   fetchForeverCharacterMedia(slug: string): Promise<ArmoryCharacterMedia | null>;
+  /** The whole character sheet (profile, gear, talents, stats, professions, PvP); null when the character is unknown. */
+  fetchForeverCharacterProfile?(slug: string): Promise<ArmoryProfile | null>;
+  /** Item level and icon of a static Forever item. */
+  fetchForeverItemInfo?(itemId: number): Promise<ArmoryItemInfo | null>;
 }
 export interface ArmoryCharacterMedia { id: bigint | null; assets: Record<string, string> }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Character sheet (10 Dec 2026). Probed on the server that day: with an EMPTY realm segment (`character//<slug>`) Forever answers
+// the profile, equipment, specializations, statistics, professions and pvp-summary routes. Item levels come back empty on
+// equipment, so they are read from the static item (`level`). Every parser is defensive: an unknown shape gives an empty part.
+
+export interface ArmoryGearItem { slot: string; slotName: string | null; itemId: number; name: string; quality: string; enchants: string[] }
+export interface ArmoryTalent { name: string; rank: number; spellId: number | null }
+export interface ArmorySpec { name: string; points: number; talents: ArmoryTalent[] }
+export interface ArmoryStat { key: string; value: number }
+export interface ArmoryProfession { name: string; skill: number | null; max: number | null }
+export interface ArmoryProfile {
+  id: bigint | null; name: string; level: number | null; className: string | null; race: string | null; gender: string | null; faction: string | null; guild: string | null;
+  gear: ArmoryGearItem[]; specs: ArmorySpec[]; stats: ArmoryStat[]; professions: ArmoryProfession[];
+  pvp: { honorableKills: number | null; rank: number | null } | null;
+}
+export interface ArmoryItemInfo { level: number | null; requiredLevel: number | null; icon: string | null }
+
+const characterPath = (slug: string, part = "") => `${API}/profile/wow/character//${encodeURIComponent(slug)}${part ? `/${part}` : ""}?namespace=${ARMORY_NAMESPACE}&locale=en_US`;
+const STATIC_NAMESPACE = "static-forever-us";
+const name = (value: unknown, max = 60) => text(at(value, "name"), max) ?? text(value, max);
+const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
+
+export function parseEquipment(body: unknown): ArmoryGearItem[] {
+  const list = at(body, "equipped_items");
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 30).flatMap((row): ArmoryGearItem[] => {
+    const slot = text(at(row, "slot", "type"), 30), itemId = int(at(row, "item", "id"), 1, 10_000_000), itemName = text(at(row, "name"), 80);
+    if (!slot || !itemId || !itemName) return [];
+    const enchants = Array.isArray(at(row, "enchantments")) ? (at(row, "enchantments") as unknown[]).slice(0, 4).flatMap((e) => text(at(e, "display_string"), 80) ?? []) : [];
+    return [{ slot, slotName: text(at(row, "slot", "name"), 30), itemId, name: itemName, quality: (text(at(row, "quality", "type"), 20) ?? "COMMON").toUpperCase(), enchants }];
+  });
+}
+
+/** Talent trees: the active group's specializations with points spent and each talent's rank (Classic shape; tolerant). */
+export function parseSpecializations(body: unknown): ArmorySpec[] {
+  const groups = at(body, "specialization_groups");
+  if (!Array.isArray(groups) || !groups.length) return [];
+  const active = groups.find((g) => at(g, "is_active") === true) ?? groups[0];
+  const specs = at(active, "specializations");
+  if (!Array.isArray(specs)) return [];
+  return specs.slice(0, 5).flatMap((spec): ArmorySpec[] => {
+    const specName = text(at(spec, "specialization_name"), 40) ?? name(at(spec, "specialization"), 40);
+    if (!specName) return [];
+    const talents = Array.isArray(at(spec, "talents")) ? (at(spec, "talents") as unknown[]).slice(0, 40).flatMap((t): ArmoryTalent[] => {
+      const talentName = text(at(t, "spell_tooltip", "spell", "name"), 60) ?? name(at(t, "talent"), 60);
+      return talentName ? [{ name: talentName, rank: int(at(t, "talent_rank"), 0, 10) ?? 1, spellId: int(at(t, "spell_tooltip", "spell", "id"), 1, 10_000_000) }] : [];
+    }) : [];
+    const points = int(at(spec, "spent_points"), 0, 100) ?? talents.reduce((sum, t) => sum + t.rank, 0);
+    return [{ name: specName, points, talents }];
+  });
+}
+
+const STAT_KEYS = ["health", "power", "strength", "agility", "stamina", "intellect", "spirit", "armor", "attack_power", "melee_crit", "ranged_crit", "spell_crit", "dodge", "parry", "block", "spell_power", "mana_regen"];
+export function parseStatistics(body: unknown): ArmoryStat[] {
+  return STAT_KEYS.flatMap((key): ArmoryStat[] => {
+    const raw = at(body, key);
+    const value = num(raw) ?? num(at(raw, "effective")) ?? num(at(raw, "value"));
+    return value === null ? [] : [{ key, value: Math.round(value * 100) / 100 }];
+  });
+}
+
+export function parseProfessions(body: unknown): ArmoryProfession[] {
+  const rows = [...(Array.isArray(at(body, "primaries")) ? at(body, "primaries") as unknown[] : []), ...(Array.isArray(at(body, "secondaries")) ? at(body, "secondaries") as unknown[] : [])];
+  return rows.slice(0, 10).flatMap((row): ArmoryProfession[] => {
+    const professionName = name(at(row, "profession"), 40);
+    if (!professionName) return [];
+    const tier = Array.isArray(at(row, "tiers")) ? (at(row, "tiers") as unknown[])[0] : row;
+    return [{ name: professionName, skill: int(at(tier, "skill_points"), 0, 1000), max: int(at(tier, "max_skill_points"), 0, 1000) }];
+  });
+}
+
+export function parseCharacterProfile(body: unknown): Omit<ArmoryProfile, "gear" | "specs" | "stats" | "professions" | "pvp"> | null {
+  const characterName = text(at(body, "name"), 40);
+  if (!characterName) return null;
+  const rawId = at(body, "id");
+  return { id: typeof rawId === "number" && Number.isSafeInteger(rawId) && rawId > 0 ? BigInt(rawId) : null, name: characterName,
+    level: int(at(body, "level"), 1, 100), className: name(at(body, "character_class"), 30), race: name(at(body, "race"), 30),
+    gender: text(at(body, "gender", "type"), 10), faction: faction(at(body, "faction")), guild: name(at(body, "guild"), 80) };
+}
+
+export function parseItemInfo(item: unknown, media: unknown): ArmoryItemInfo {
+  const assets = at(media, "assets");
+  const icon = Array.isArray(assets) ? assets.map((a) => (at(a, "key") === "icon" ? text(at(a, "value"), 300) : null)).find(Boolean) ?? null : null;
+  return { level: int(at(item, "level"), 0, 1000), requiredLevel: int(at(item, "required_level"), 0, 1000), icon };
+}
 
 /** A character's Armory slug: the full name, lower case, spaces to hyphens (Forever has no realm segment). */
 export const characterSlug = guildSlug;
@@ -143,7 +233,23 @@ export function createArmoryClient(options: ArmoryClientOptions): ArmoryClient {
   return {
     async fetchForeverGuildRoster(slug) { return parseRoster(await get(rosterUrl(slug), "guild roster")); },
     async fetchForeverGuildSummary(slug) { return parseSummary(await get(summaryUrl(slug), "guild summary")); },
-    async fetchForeverCharacterMedia(slug) { return parseCharacterMedia(await get(characterMediaUrl(slug), "character media")); }
+    async fetchForeverCharacterMedia(slug) { return parseCharacterMedia(await get(characterMediaUrl(slug), "character media")); },
+    async fetchForeverCharacterProfile(slug) {
+      const base = parseCharacterProfile(await get(characterPath(slug), "character profile"));
+      if (!base) return null;
+      const [gear, specs, stats, professions, pvp] = await Promise.all([
+        get(characterPath(slug, "equipment"), "character equipment"), get(characterPath(slug, "specializations"), "character talents"),
+        get(characterPath(slug, "statistics"), "character statistics"), get(characterPath(slug, "professions"), "character professions"),
+        get(characterPath(slug, "pvp-summary"), "character pvp")
+      ]);
+      return { ...base, gear: parseEquipment(gear), specs: parseSpecializations(specs), stats: parseStatistics(stats), professions: parseProfessions(professions),
+        pvp: pvp ? { honorableKills: int(at(pvp, "honorable_kills"), 0, 100_000_000), rank: int(at(pvp, "pvp_rank"), 0, 20) ?? int(at(pvp, "pvp_rank", "id"), 0, 20) } : null };
+    },
+    async fetchForeverItemInfo(itemId) {
+      if (!Number.isInteger(itemId) || itemId <= 0) return null;
+      const [item, media] = await Promise.all([get(`${API}/data/wow/item/${itemId}?namespace=${STATIC_NAMESPACE}&locale=en_US`, "item"), get(`${API}/data/wow/media/item/${itemId}?namespace=${STATIC_NAMESPACE}&locale=en_US`, "item media")]);
+      return item || media ? parseItemInfo(item, media) : null;
+    }
   };
 }
 

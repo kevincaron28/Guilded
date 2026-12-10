@@ -1,5 +1,19 @@
 # Changelog
 
+## 9.6.5 — 10 December 2026
+
+Window look, calendar and Ready to promote. Release notes: docs/V9_6_5_RELEASE_NOTES.md. Checks: docs/V9_6_5_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- A native WoW Forever look for the Guilded window: one sidebar row per section with a game icon and a gold marker on the open one, flat tabs with a gold underline, the Guilded logo by the title (#1577).
+- The in-game calendar is read by itself, quietly, for officers and for members with the companion: after login, when guild events change and every 15 minutes, never in combat or with the calendar open (#1559).
+- An officer's calendar removes the in-game event of a raid cancelled on Discord; if the game refuses, the officer gets one line per event to delete it by hand (#1560).
+- Ready to promote: new members in the Alt rank come right after the ready rows, before the waiting list (#1571), and are no longer moved from Alt to Member when Initiate is the bottom rank (#1575).
+
+Companion: writes the cancelled raid ids for the addon (#1560).
+
+Bot: in-game answers of unlinked characters show on the sign-up post under "Answered in game" (#1559, migration 20270419090000_raid_calendar_unlinked); cancelled raids in the standings feed (#1560); raid speed scoring (#1564); open raid voice channels in the server's voice category (#1558).
+
 ## 9.6.4 — 9 December 2026
 
 Ready to promote follow-up. Release notes: docs/V9_6_4_RELEASE_NOTES.md. Checks: docs/V9_6_4_RELEASE_ACCEPTANCE.md.

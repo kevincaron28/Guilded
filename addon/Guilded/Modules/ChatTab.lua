@@ -233,6 +233,7 @@ end
 -- What Guilded shows in its tab for a system line: { parsed, entry, byEntry } or nil (nothing: not a guild
 -- event, switched off, or a presence line of someone who is not a guildmate / not an officer when that is set).
 function module.plan(text)
+  if ns.isSecret and ns.isSecret(text) then return nil end
   if not module.enabled() then return nil end
   local parsed = module.parse(text)
   if not parsed or not parsed.name or not module.eventEnabled(parsed.kind) then return nil end
@@ -250,6 +251,7 @@ end
 
 -- Called for every system line; returns true when a line was added to the tab.
 function module.onSystem(text)
+  if ns.isSecret and ns.isSecret(text) then return false end
   local frame = module.frame(false)
   if not (frame and frame.AddMessage) then return false end
   local plan = module.plan(text)

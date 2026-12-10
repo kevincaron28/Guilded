@@ -323,7 +323,8 @@ function ms.share()
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   -- Marked while it runs: a refusal raised inside is named in the diagnostic (Core.lua), not "UNKNOWN()".
   ns.guardedCall = { name = "SendChatMessage (milestone Share)" }
-  local ok, err = pcall(send, text, "GUILD")
+  local ok, err = true, false
+  if not ns.util.chatLocked() then ok, err = pcall(send, text, "GUILD") end
   ns.guardedCall = nil
   if ok and err ~= false then
     table.remove(queue, 1)

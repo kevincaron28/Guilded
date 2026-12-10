@@ -615,8 +615,10 @@ end
 -- ---------------------------------------------------------------------
 -- Requests made in game (9.2): "item -> who can craft it", a Request button, and the two lists.
 -- ---------------------------------------------------------------------
-local LEFT_ROWS = 14     -- rows of the recipe list (matches, or Favourites, Recent and the professions)
+local LEFT_ROWS = 14     -- rows of the recipe list (matches, or Favourites, Recent and the professions) when the window's height is unknown
+local MIN_LEFT_ROWS, MAX_LEFT_ROWS = 8, 30   -- the list grows to fill the window's height, so a whole list shows without scrolling
 local LEFT_ROW_H = 22
+local FOOTER_H, SOURCE_X = 30, 284   -- the footer line (Share my recipes, Advanced, then the source text)
 local LEFT_W = 250
 local LIST_W = LEFT_W - 22   -- the rows; the scroll buttons take the strip on the right
 local SEARCH_LIMIT = 80      -- recipes a search keeps (the list scrolls)
@@ -1272,17 +1274,18 @@ function orders.buildCraftingPage(page, helpers)
   local function arrow(template, steps)
     local b = CreateFrame("Button", nil, page, template)
     b:SetWidth(18); b:SetHeight(18)
-    b:SetScript("OnClick", function() view.scrollBy(steps) end)
+    b:SetScript("OnClick", function() view.scrollBy(steps()) end)
     return b
   end
-  view.scrollUp = arrow("UIPanelScrollUpButtonTemplate", -LEFT_ROWS + 1)
-  view.scrollDown = arrow("UIPanelScrollDownButtonTemplate", LEFT_ROWS - 1)
+  -- A page is the rows that are visible now, less one so the last row stays in view.
+  view.scrollUp = arrow("UIPanelScrollUpButtonTemplate", function() return -(view.visibleRows or LEFT_ROWS) + 1 end)
+  view.scrollDown = arrow("UIPanelScrollDownButtonTemplate", function() return (view.visibleRows or LEFT_ROWS) - 1 end)
   tip(view.scrollUp, function() return L("Previous page of recipes") end)
   tip(view.scrollDown, function() return L("Next page of recipes") end)
 
   -- The left list: matches, or Favourites, Recent and the professions. A row picks the recipe; its star favourites it.
   view.resultRows = {}
-  for i = 1, LEFT_ROWS do
+  for i = 1, MAX_LEFT_ROWS do
     local frame = CreateFrame("Button", nil, page)
     frame:SetWidth(LIST_W)
     frame:SetHeight(LEFT_ROW_H - 2)
@@ -1549,7 +1552,7 @@ function orders.buildCraftingPage(page, helpers)
 
   view.shareButton = newButton(page, "Share my recipes", 150, function() if helpers.run then helpers.run("recipes share") end end, 22)
   view.sourceLabel = newLabel(page, "", "GameFontDisableSmall")
-  view.sourceLabel:SetWidth(width - 160)
+  view.sourceLabel:SetWidth(math.max(120, width - SOURCE_X - 6))
 
   -- Advanced: my professions, cooldowns, order alerts (collapsed).
   view.advancedButton = newButton(page, "Advanced", 120, function() view.advanced = not view.advanced; orders.refresh(true) end, 22)
@@ -1564,6 +1567,13 @@ function orders.buildCraftingPage(page, helpers)
 
   function view.height()
     return view.contentHeight or 600
+  end
+  -- The height of the area that shows the page (the main window's scroll frame), or nil when unknown.
+  function view.viewport()
+    local scroll = helpers.ui and helpers.ui.guildScroll
+    local height = scroll and scroll.GetHeight and scroll:GetHeight()
+    if type(height) == "number" and height >= 200 then return height end
+    return nil
   end
 
   page:HookScript("OnShow", function() view.browse = nil; orders.refresh(true) end)
@@ -1738,14 +1748,26 @@ local function renderRequest(view, page, y, off)
   view.onlineButton:Show()
   y = y - 34
   local top = y
-  -- Left list.
+  -- Left list. It takes the window's whole height under the search line, less the footer (Share and Advanced on one
+  -- line) and the page's padding, so the window itself never needs a scrollbar for it; with the whole list fitting,
+  -- it has no scroll arrows and no "Showing a-b of n" line either (seen with 24 items on 14 rows, 10 Dec 2026).
   local items, mode = orders.requestItems(view)
-  local maxOffset = math.max(0, #items - LEFT_ROWS)
+  local rows = LEFT_ROWS
+  local viewport = view.viewport and view.viewport()
+  if viewport then
+    local room = viewport - (-y) - FOOTER_H - 24 - 12 - 6   -- 24: the page's scroll padding, 12 + 6: the margins under the list
+    local fitAll = math.floor(room / LEFT_ROW_H)
+    if #items <= fitAll then rows = fitAll
+    else rows = math.floor((room - 16) / LEFT_ROW_H) end   -- 16: the "Showing a-b of n" line
+    rows = math.max(MIN_LEFT_ROWS, math.min(MAX_LEFT_ROWS, rows))
+  end
+  view.visibleRows = rows
+  local maxOffset = math.max(0, #items - rows)
   view.offset = math.max(0, math.min(view.offset or 0, maxOffset))
   local listTop = y
   local shown = 0
   for i, row in ipairs(view.resultRows) do
-    local item = items[view.offset + i]
+    local item = i <= rows and items[view.offset + i] or nil
     row.item = item
     if item then
       shown = shown + 1
@@ -1784,11 +1806,11 @@ local function renderRequest(view, page, y, off)
     end
   end
   -- Scroll buttons (right of the rows) and the "Showing a-b of n" line appear only when the list is longer than the rows.
-  local scrolls = #items > LEFT_ROWS
+  local scrolls = #items > rows
   setShown(view.scrollUp, scrolls); setShown(view.scrollDown, scrolls)
   if scrolls then
     place(view.scrollUp, page, LIST_W + 2, listTop)
-    place(view.scrollDown, page, LIST_W + 2, listTop - (LEFT_ROWS - 1) * LEFT_ROW_H)
+    place(view.scrollDown, page, LIST_W + 2, listTop - (rows - 1) * LEFT_ROW_H)
   end
   if #items == 0 then
     local message
@@ -1977,13 +1999,12 @@ function orders.render(view)
   if sub == "mine" then y = renderMine(view, page, y, off)
   elseif sub == "craft" then y = renderCraft(view, page, y, off, mine)
   else y = renderRequest(view, page, y, off) end
-  -- Share, source, Advanced.
+  -- Share, Advanced and the source, on one line (they were two lines: 30 px of the window for nothing).
   place(view.shareButton, page, 0, y)
+  place(view.advancedButton, page, 156, y)
   view.sourceLabel:SetText(orders.sourceText(current))
-  place(view.sourceLabel, page, 160, y - 5)
-  y = y - 30
-  place(view.advancedButton, page, 0, y)
-  y = y - 28
+  place(view.sourceLabel, page, SOURCE_X, y - 2)
+  y = y - math.max(FOOTER_H, textHeight(view.sourceLabel) + 8)
   for _, widget in ipairs({ view.alertsButton, view.professions, view.mineLabel, view.cooldowns, view.cooldownLabel }) do setShown(widget, view.advanced) end
   if view.advanced then
     view.alertsButton:SetText(orders.alertsOn() and L("Order alerts: on") or L("Order alerts: off"))

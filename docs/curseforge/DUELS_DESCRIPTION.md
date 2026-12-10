@@ -10,7 +10,7 @@ Guilded Duels records your duels, keeps a rating that starts at 1000 each season
 - A guild duel ladder by rating, wins, losses, win rate and streak, with a season filter, "my class only" and your record against each player.
 - A card after each of your duels, with the result, your record, the rating change, your guild rank and your streak. `/gduels card off` turns it off.
 - Duels with players outside your guild are kept for the global duel ladder.
-- Optional online sync to your Discord's duel ladder and the [public duel ladder](https://guildedwow.com/leaderboards/duels/).
+- Optional online sync to your Discord's duel ladder and the [public duel ladder](https://guildedwow.com/forever/leaderboards/duels/).
 
 ## Install and connect
 

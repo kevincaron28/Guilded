@@ -9,6 +9,8 @@ import { styles as cs } from "../campaign/CampaignPage";
 import { stageById } from "../campaign/content";
 import type { CoopLink, Friend } from "../coop/relay";
 import { useLink } from "./shared";
+import { QrCode } from "./QrCode";
+import { friendLinkUrl } from "./friendLink";
 import { ago, ow, type OnlineWord } from "./words";
 
 const RANK = { lobby: 0, on: 1, run: 2, off: 3 } as const;
@@ -31,9 +33,10 @@ export function statusLine(lang: Lang, f: Friend): string {
 }
 const dot = (f: Friend) => (f.st === "lobby" || f.st === "on" ? "#5fd45f" : f.st === "run" ? "#e0a040" : "#5b5068");
 
-export function FriendsPage({ lang, onExit, onJoin }: { lang: Lang; onExit: () => void; onJoin: (room: string) => void }) {
+export function FriendsPage({ lang, onExit, onJoin, initialCode }: { lang: Lang; onExit: () => void; onJoin: (room: string) => void; initialCode?: string }) {
   const link = useLink();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialCode ?? "");
+  const [qr, setQr] = useState(false);
   const me = link.me;
   const friends = sortFriends(link.friends.filter((f) => f.state === "friend"));
   const incoming = link.friends.filter((f) => f.state === "in");
@@ -53,16 +56,26 @@ export function FriendsPage({ lang, onExit, onJoin }: { lang: Lang; onExit: () =
           <Text style={[cs.small, { marginTop: 6 }]}>{ow(lang, "yourCode").toUpperCase()}</Text>
           <Text style={st.code} selectable>{me.code}</Text>
         </View>
-        <Pressable onPress={() => void Share.share({ message: ow(lang, "shareText", { code: me.code }) }).catch(() => {})} style={st.small} accessibilityRole="button">
-          <Text style={cs.ghostText}>{ow(lang, "shareCode")}</Text>
-        </Pressable>
+        <View style={{ gap: 8 }}>
+          <Pressable onPress={() => void Share.share({ message: ow(lang, "shareText", { code: me.code, link: friendLinkUrl(me.code) }) }).catch(() => {})} style={st.small} accessibilityRole="button">
+            <Text style={cs.ghostText}>{ow(lang, "shareCode")}</Text>
+          </Pressable>
+          <Pressable onPress={() => setQr(!qr)} style={st.small} accessibilityRole="button" accessibilityState={{ expanded: qr }}>
+            <Text style={cs.ghostText}>{ow(lang, "showQr")}</Text>
+          </Pressable>
+        </View>
       </View>
+      {qr ? <View style={{ alignItems: "center", marginTop: 12, gap: 8 }}>
+        <QrCode text={friendLinkUrl(me.code)} size={200} label={ow(lang, "qrLabel")} />
+        <Text style={[cs.muted, { textAlign: "center" }]}>{ow(lang, "qrHint")}</Text>
+      </View> : null}
       <Text style={cs.section}>{ow(lang, "addTitle").toUpperCase()}</Text>
       <View style={st.row}>
         <TextInput value={code} onChangeText={(t) => setCode(t.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6))} placeholder={ow(lang, "addHint")} placeholderTextColor="#6d6380"
           autoCapitalize="characters" autoCorrect={false} style={st.input} maxLength={6} onSubmitEditing={add} />
         <Pressable onPress={add} disabled={code.length < 6} style={[cs.ghostBtn, st.btn, code.length < 6 && { opacity: 0.4 }]} accessibilityRole="button"><Text style={cs.ghostText}>{ow(lang, "add")}</Text></Pressable>
       </View>
+      {initialCode && code === initialCode ? <Text style={[cs.muted, { marginTop: 4 }]}>{ow(lang, "linkCode")}</Text> : null}
       <HubError lang={lang} link={link} />
       {incoming.length ? <>
         <Text style={cs.section}>{ow(lang, "requests").toUpperCase()} · {incoming.length}</Text>

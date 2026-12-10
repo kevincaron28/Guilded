@@ -33,6 +33,17 @@
     "draft": false
   },
   {
+    "source": "trash-pull-friend.md",
+    "sourceFr": "trash-pull-friend.fr.md",
+    "path": "trash-pull-friend/",
+    "title": "Add a friend in Trash Pull",
+    "titleFr": "Ajouter un ami dans Trash Pull",
+    "description": "A Trash Pull friend link: open the game with your friend's code filled in, or get it on Google Play.",
+    "descriptionFr": "Un lien ami Trash Pull : ouvrez le jeu avec le code de votre ami déjà rempli, ou obtenez-le sur Google Play.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "trash-pull-privacy.md",
     "sourceFr": "trash-pull-privacy.fr.md",
     "path": "trash-pull-privacy/",

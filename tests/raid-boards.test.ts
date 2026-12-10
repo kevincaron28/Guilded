@@ -210,3 +210,34 @@ describe("per-raid page wiring", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 });
+
+describe("raid speed (Warcraft Logs style, 10 Dec 2026)", () => {
+  it("takes the 5th fastest guild as the reference once five guilds have a time, never below a quarter of the median", async () => {
+    const { raidSpeedReference, raidSpeedPoints } = await import("../src/services/raid-boards.js");
+    expect(raidSpeedReference([])).toBeNull();
+    expect(raidSpeedReference([300, 200])).toBe(200);
+    expect(raidSpeedReference([1, 200, 210, 220, 230, 240])).toBe(230);
+    expect(raidSpeedReference([1, 400, 400])).toBe(100);
+    expect(raidSpeedPoints(200, 200)).toBe(100);
+    expect(raidSpeedPoints(100, 200)).toBe(150);
+    expect(raidSpeedPoints(10_000, 200)).toBe(20);
+  });
+
+  it("scores each guild's best time and keeps progression as the ranking", async () => {
+    const { buildPerRaidBoards } = await import("../src/services/raid-boards.js");
+    const at = (h: number) => new Date(Date.UTC(2026, 11, 10, h));
+    const kill = (guildId: string, encounterId: number, h: number, durationSec: number) =>
+      ({ guildId, instanceId: 3052, instanceName: "Barrow Deeps", encounterId, bossName: `Boss ${encounterId}`, killedAt: at(h), durationSec, reporters: 1 });
+    const guilds = new Map([["a", { name: "Alpha" }], ["b", { name: "Beta" }]]);
+    const [board] = buildPerRaidBoards([
+      kill("a", 1, 1, 300), kill("a", 1, 5, 150), kill("a", 2, 2, 200),
+      kill("b", 1, 3, 150), kill("b", 2, 4, 100)
+    ], guilds, new Map([[3052, 2]]));
+    const [alpha, beta] = board!.rows;
+    expect(alpha!.guild.name).toBe("Alpha");
+    expect(alpha!.kills[0]).toMatchObject({ durationSec: 300, bestSec: 150, speed: 100 });
+    expect(alpha!.kills[1]).toMatchObject({ bestSec: 200, speed: 50 });
+    expect(alpha!.speed).toBe(75);
+    expect(beta!.speed).toBe(100);
+  });
+});

@@ -3,7 +3,7 @@
 // The idea is Vampire Survivors' stage gimmicks and Hades' room modifiers: a twist changes the monsters, the hero or the
 // light, and the harder ones pay more experience and gold. Campaign and co-op only (the daily crypt has no mods, no twist).
 // A twist is a pure function of the seed, so every member of a co-op party rolls the same one.
-import type { RunMods, SpawnEvent, Text } from "../play/engine";
+import type { RunMods, ShrineKind, SpawnEvent, Text } from "../play/engine";
 import type { StageDef } from "./content";
 
 export type TwistId = "blood_moon" | "elite_pack" | "frenzy" | "hulking" | "glass_cannon" | "swarm_night" | "ambush" | "gold_rush" | "blessed" | "fog";
@@ -83,4 +83,29 @@ export function twistReward(twist: string | undefined): { xp: number; gold: numb
   const d = twistDef(twist);
   if (!d) return { xp: 1, gold: 1 };
   return { xp: 1 + d.bonus / 100, gold: 1 + (d.bonus + (d.gold ?? 0)) / 100 };
+}
+
+// ---- shrines (Trash Pull 0.10, part B): a deal in the middle of the fight, taken or left (Hades' Chaos gates) ----
+
+export const SHRINES: { id: ShrineKind; name: Text; text: Text; color: string }[] = [
+  { id: "fury", name: t("Shrine of Fury", "Autel de la fureur"), text: t("+60% damage for 25 s, but you take 40% more", "+60 % de dégâts pendant 25 s, mais tu en subis 40 % de plus"), color: "#ff5a3a" },
+  { id: "storm", name: t("Shrine of Storms", "Autel des tempêtes"), text: t("Spells 35% faster for 25 s, but 3 less armour", "Sorts 35 % plus rapides pendant 25 s, mais 3 d'armure en moins"), color: "#6fb8ff" },
+  { id: "greed", name: t("Shrine of Greed", "Autel de l'avidité"), text: t("Double experience for 30 s, and a ring of monsters now", "Expérience doublée pendant 30 s, et un cercle de monstres tout de suite"), color: "#f2c94c" },
+  { id: "blood", name: t("Blood Shrine", "Autel du sang"), text: t("Lose 30% of your Health, gain a level now", "Perds 30 % de ta Santé, gagne un niveau tout de suite"), color: "#d0304a" },
+  { id: "chance", name: t("Shrine of Chance", "Autel du hasard"), text: t("Heads: a full heal and a chest. Tails: an elite", "Pile : soin complet et un coffre. Face : une élite"), color: "#b06cff" }
+];
+export const shrineDef = (id: string): (typeof SHRINES)[number] | undefined => SHRINES.find((x) => x.id === id);
+
+/** The shrines a solo run of this stage raises, from its seed: none in the first two stages or raids; one, two in a zone
+ * boss's stage or a dungeon; never the same kind twice. Co-op runs have none (party.ts never asks). */
+export function stageShrines(stage: Pick<StageDef, "id" | "kind">, seed: number): ShrineKind[] {
+  if (stage.kind === "raid") return [];
+  const [zoneId, step] = stage.id.split("-");
+  if (zoneId === "brightvale" && Number(step) <= 2) return [];
+  const rng = rngOf((seed ^ 0x5e1f3) >>> 0);
+  const pool = SHRINES.map((x) => x.id);
+  const n = stage.kind === "zone" || stage.kind === "dungeon" ? 2 : 1;
+  const out: ShrineKind[] = [];
+  for (let i = 0; i < n; i++) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]!);
+  return out;
 }

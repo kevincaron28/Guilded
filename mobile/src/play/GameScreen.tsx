@@ -25,7 +25,7 @@ import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, heldOf, raised } from "./cards";
 import { TITLE_FONT } from "./font";
-import { twistDef } from "../campaign/twists";
+import { shrineDef, twistDef } from "../campaign/twists";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -138,6 +138,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // the stage twist (campaign/twists.ts): its name and rule, big, as the fight starts; then a small chip under the clock
   const twist = twistDef(session.run.mods?.twist);
   const [twistIntro, setTwistIntro] = useState(false);
+  // shrines (solo campaign): the deal when one rises, and the deal the hero carries (shrineDef ids)
+  const [shrineNote, setShrineNote] = useState<string | null>(null);
+  const [boonOn, setBoonOn] = useState<string | null>(null);
+  const shrineSeen = useRef<number[]>([]);
+  const boonRef = useRef<string | null>(null);
   const twistShown = useRef(false);
   useEffect(() => {
     if (!twist || ui !== "play" || twistShown.current) return;
@@ -322,6 +327,13 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
               : (fr ? `Pierre runique ${got}/${run.objs.length}` : `Rune stone ${got}/${run.objs.length}`));
           }
         }
+        (run.shrines ?? []).forEach((sh, i) => {
+          const seen = shrineSeen.current[i] ?? 0;
+          if (seen === 0 && run.tick > sh.at) { shrineSeen.current[i] = 1; setShrineNote(sh.k); setTimeout(() => setShrineNote(null), 4200); sound.play("horn"); }
+          else if (seen === 1 && sh.got) { shrineSeen.current[i] = 2; setShrineNote(null); sound.play("chest"); }
+        });
+        const boonNow = run.boon && run.tick < run.boon.until ? run.boon.k : null;
+        if (boonNow !== boonRef.current) { boonRef.current = boonNow; setBoonOn(boonNow); }
         if ((run.wards ?? 0) > wardsSeen.current) { warn(fr ? "Brise les cristaux de garde !" : "Break the ward crystals!"); sound.play("horn"); }
         wardsSeen.current = run.wards ?? 0;
         if (now - mechAt.current > 2500) {
@@ -452,6 +464,15 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     </Animated.View> : null}
     {twist && !twistIntro && ui === "play" ? <Animated.View entering={FadeIn.duration(400)} style={[styles.twistChip, { top: insets.top + 96, borderColor: twist.color }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
+    </Animated.View> : null}
+
+    {shrineNote && shrineDef(shrineNote) && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 150 }]} pointerEvents="none">
+      <Text style={[styles.twistName, { color: shrineDef(shrineNote)!.color, fontSize: 28 }]}>{shrineDef(shrineNote)!.name[lang]}</Text>
+      <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
+      <Text style={[styles.twistText, { color: "#c8bca8", fontSize: 13 }]}>{lang === "fr" ? "Marche dessus pour accepter (suis la flèche)" : "Step on it to take the deal (follow the arrow)"}</Text>
+    </Animated.View> : null}
+    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, { top: insets.top + (twist ? 124 : 96), borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
+      <Text style={[styles.twistChipText, { color: shrineDef(boonOn)!.color }]}>{shrineDef(boonOn)!.name[lang]}</Text>
     </Animated.View> : null}
 
     {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">

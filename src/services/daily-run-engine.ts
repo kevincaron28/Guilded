@@ -106,7 +106,7 @@ const below = (rng: Rng, n: number): number => next(rng) % n;
 /** A stream derived from the day's seed: "map", "wave", "offer", "chest" and "fx" never share numbers. */
 const stream = (seed: number, salt: number, a = 0, b = 0): Rng =>
   ({ s: (seed ^ Math.imul(salt + 1, 0x9e3779b1) ^ Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) >>> 0 });
-const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6;
+const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6, SHRINE = 7;
 
 // ---- content ----
 
@@ -307,7 +307,15 @@ export interface RunMods {
   /** Trash Pull's stage twist (campaign/twists.ts): already folded into the numbers above and the waves; the renderer reads it
    * for the light (a red moon, fog), the screens for its name. The engine itself never looks at it. */
   twist?: string;
+  /** Trash Pull's shrines (solo campaign only, never a party or the daily crypt): one rises at even times before the boss for
+   * each kind listed, stands for SHRINE_LIFE steps, and grants its deal to the hero who steps on it. */
+  shrines?: ShrineKind[];
 }
+
+/** A shrine's deal: fury (+60% damage, take 40% more, 25 s), storm (spells 35% faster, 3 less armour, 25 s), greed (double
+ * experience for 30 s, and a ring of monsters now), blood (lose 30% Health, gain a level now), chance (a full heal and a chest,
+ * or an elite). */
+export type ShrineKind = "fury" | "storm" | "greed" | "blood" | "chance";
 
 export interface RunState {
   v: number;
@@ -359,6 +367,10 @@ export interface RunState {
   objs?: { k: "gate" | "relic"; x: number; y: number; got: boolean }[];
   /** Ward crystals standing (a boss's shield). */
   wards?: number;
+  /** Shrines (mods.shrines): when each rises (step), where (placed as it rises, 170-280 units from the hero, mostly on screen), and whether it was taken. */
+  shrines?: { k: ShrineKind; at: number; x: number; y: number; got: boolean }[];
+  /** A shrine's timed deal and the step it ends. */
+  boon?: { k: ShrineKind; until: number };
 }
 
 const CELL_SHIFT = 10; // 64 units * 16 = 1024 sub-units
@@ -475,7 +487,58 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
   run.maxHp += stage.mods.hp;
   run.hp = run.maxHp;
   if (stage.mods.goal) placeGoal(run, stage.mods.goal);
+  const kinds = stage.mods.shrines ?? [];
+  if (kinds.length) {
+    const span = imin(stage.mods.bossAt, stage.mods.endAt);
+    run.shrines = kinds.map((k, i) => ({ k, at: imax(10 * STEPS_PER_SECOND, idiv(span * (i + 1), kinds.length + 1)), x: 0, y: 0, got: false }));
+  }
   return run;
+}
+
+/** How long a shrine stands, and how long fury, storm and greed last. */
+export const SHRINE_LIFE = 20 * STEPS_PER_SECOND;
+export const BOON_LIFE: Record<ShrineKind, number> = { fury: 25 * STEPS_PER_SECOND, storm: 25 * STEPS_PER_SECOND, greed: 30 * STEPS_PER_SECOND, blood: 0, chance: 0 };
+const boonOn = (run: RunState, k: ShrineKind): boolean => run.boon !== undefined && run.boon.k === k && run.tick < run.boon.until;
+/** Raise a shrine at its time (170-280 units from the hero, on a free cell), and give its deal to a hero who steps on it. */
+function tickShrines(run: RunState): void {
+  if (!run.shrines) return;
+  run.shrines.forEach((sh, i) => {
+    if (sh.got) return;
+    if (run.tick === sh.at) {
+      const rng = stream(run.seed, SHRINE, i);
+      const a = below(rng, 64), d = (170 + below(rng, 110)) * SUB;
+      const x = clamp(run.x + ((COS(a) * d) >> 10), 2 << CELL_SHIFT, ARENA - (2 << CELL_SHIFT)), y = clamp(run.y + ((SINE(a) * d) >> 10), 2 << CELL_SHIFT, ARENA - (2 << CELL_SHIFT));
+      [sh.x, sh.y] = freeCell(run, x >> CELL_SHIFT, y >> CELL_SHIFT);
+      run.effects.push({ k: "ring", x: sh.x, y: sh.y, r: GOAL_R * 2, d: 0, ttl: 12 });
+      return;
+    }
+    if (run.tick < sh.at || run.tick >= sh.at + SHRINE_LIFE) return;
+    const dx = run.x - sh.x, dy = run.y - sh.y;
+    if (dx * dx + dy * dy > GOAL_R * GOAL_R) return;
+    sh.got = true;
+    run.effects.push({ k: "ring", x: sh.x, y: sh.y, r: GOAL_R * 3, d: 0, ttl: 14 });
+    if (BOON_LIFE[sh.k]) run.boon = { k: sh.k, until: run.tick + BOON_LIFE[sh.k] };
+    if (sh.k === "greed") {
+      const m = run.waves.length ? run.waves[0]!.m : 0;
+      for (let j = 0; j < 18; j++) { const b = idiv(64 * j, 18); spawnMonster(run, m, run.x + ((COS(b) * 300 * SUB) >> 10), run.y + ((SINE(b) * 300 * SUB) >> 10), 40); }
+    } else if (sh.k === "blood") {
+      run.hp = imax(1, run.hp - idiv(run.maxHp * 30, 100));
+      run.effects.push({ k: "pulse", x: run.x, y: run.y, r: GOAL_R * 2, d: 0, ttl: 12 });
+      run.xp += run.xpNext; // the step's end deals the cards
+    } else if (sh.k === "chance") {
+      const rng = stream(run.seed, SHRINE, i, 1);
+      if (below(rng, 2) === 0) {
+        run.hp = run.maxHp;
+        openChest(run, { x: sh.x, y: sh.y } as Monster);
+      } else {
+        let k = -1;
+        for (const e of run.waves) if (MONSTERS[e.m]!.tier === 4) { k = e.m; break; }
+        if (k < 0) for (const e of run.waves) if (MONSTERS[e.m]!.tier === 3) { k = e.m; break; }
+        if (k >= 0) spawnMonster(run, k, sh.x, sh.y - 120 * SUB);
+        run.effects.push({ k: "warn", x: sh.x, y: sh.y, r: GOAL_R * 2, d: 1, ttl: 20 });
+      }
+    }
+  });
 }
 
 const GOAL_R = 52 * SUB;
@@ -545,11 +608,11 @@ export const xpFor = (level: number): number => (level <= 1 ? 2 : level * level 
 export const PASSIVE_STEP: Record<PassiveId, number> = { whetstone: 15, hourglass: 10, swift_boots: 10, heart_charm: 20, iron_skin: 1, lodestone: 25, grave_dust: 15, lucky_coin: 4 };
 const passiveLevel = (run: RunState, id: PassiveId): number => { for (const p of run.passives) if (p.id === id) return p.level; return 0; };
 const heroOf = (run: RunState): HeroDef => heroDef(run.hero)!;
-const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0);
-const cdPct = (run: RunState) => imax(40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0));
+const dmgPct = (run: RunState) => 100 + PASSIVE_STEP.whetstone * passiveLevel(run, "whetstone") + (run.mods ? run.mods.dmg : 0) + (boonOn(run, "fury") ? 60 : 0);
+const cdPct = (run: RunState) => imax(boonOn(run, "storm") ? 26 : 40, 100 - heroOf(run).haste - PASSIVE_STEP.hourglass * passiveLevel(run, "hourglass") - (run.mods ? run.mods.haste : 0) - (boonOn(run, "storm") ? 35 : 0));
 const areaPct = (run: RunState) => 100 + PASSIVE_STEP.grave_dust * passiveLevel(run, "grave_dust") + (run.mods ? run.mods.area : 0);
 const critPct = (run: RunState) => heroOf(run).crit + PASSIVE_STEP.lucky_coin * passiveLevel(run, "lucky_coin") + (run.mods ? run.mods.crit : 0);
-const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0);
+const armour = (run: RunState) => heroOf(run).armour + PASSIVE_STEP.iron_skin * passiveLevel(run, "iron_skin") + (run.mods ? run.mods.armour : 0) - (boonOn(run, "storm") ? 3 : 0);
 /** Hero speed in sub-units per step. */
 const heroSpeed = (run: RunState) => {
   const base = idiv(120 * SUB * heroOf(run).speed * (100 + PASSIVE_STEP.swift_boots * passiveLevel(run, "swift_boots")), 30 * 100 * 100);
@@ -723,7 +786,7 @@ function openChest(run: RunState, m: Monster): void {
 
 function hurtHero(run: RunState, dmg: number, by: string): void {
   if (dmg <= 0 || run.phase === "done") return;
-  run.hp -= imax(1, dmg - armour(run));
+  run.hp -= imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
   if (run.hp <= 0) { run.hp = 0; run.killedBy = by; }
 }
 
@@ -1250,7 +1313,7 @@ function collectShards(run: RunState): void {
   const range = pickup(run), r2 = range * range, grab = SHARD_R + HERO_R, pull = idiv(360 * SUB, STEPS_PER_SECOND);
   for (const s of run.shards) {
     const dx = run.x - s.x, dy = run.y - s.y, d2 = dx * dx + dy * dy;
-    if (d2 <= grab * grab) { run.xp += s.v; s.v = 0; continue; }
+    if (d2 <= grab * grab) { run.xp += boonOn(run, "greed") ? 2 * s.v : s.v; s.v = 0; continue; }
     if (!s.pull && d2 <= r2) s.pull = true;
     if (s.pull) { const d = imax(1, isqrt(d2)); s.x += idiv(dx * pull, d); s.y += idiv(dy * pull, d); }
   }
@@ -1281,6 +1344,7 @@ export function step(run: RunState, stick: number): RunState {
   moveHero(run, stick);
   regenerate(run);
   if (run.objs) claimGoals(run, [run.x, run.y]);
+  if (run.shrines) tickShrines(run);
   spawnWaves(run);
   if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
   moveMonsters(run);

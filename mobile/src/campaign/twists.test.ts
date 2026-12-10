@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ZONES, ensureCampaignContent, stageById } from "./content";
 import { newHero, stageRun, stageWaves } from "./progress";
-import { TWISTS, stageTwist, twistMods, twistReward } from "./twists";
+import { SHRINES, TWISTS, stageShrines, stageTwist, twistMods, twistReward } from "./twists";
+import { SHRINE_LIFE, createRun, step, type RunState } from "../play/engine";
 
 const stage = (id: string) => stageById(id)!.stage;
 
@@ -48,5 +49,53 @@ describe("stage twists", () => {
     expect(twistReward("blood_moon")).toEqual({ xp: 1.5, gold: 1.5 });
     expect(twistReward("gold_rush")).toEqual({ xp: 1, gold: 2 });
     expect(twistReward(undefined)).toEqual({ xp: 1, gold: 1 });
+  });
+});
+
+describe("shrines", () => {
+  const run = (seed: number, kind: "fury" | "blood" | "greed") => {
+    let r = stageRun("warrior", { ...newHero("warrior"), level: 12 }, "harrowfields-1", seed);
+    r.mods!.shrines = [kind];
+    r = { ...r, shrines: [{ k: kind, at: 60, x: 0, y: 0, got: false }] };
+    return r;
+  };
+  const go = (r: RunState, until: number) => { while (r.tick < until && r.phase === "play") step(r, 0); return r; };
+
+  it("rise near the hero and give their deal to the hero who steps on them", () => {
+    const r = go(run(5, "fury"), 61);
+    const sh = r.shrines![0]!;
+    expect(sh.x).toBeGreaterThan(0);
+    const d = Math.hypot(sh.x - r.x, sh.y - r.y) / 16;
+    expect(d).toBeGreaterThan(150); expect(d).toBeLessThan(520);
+    r.x = sh.x; r.y = sh.y;
+    go(r, 62);
+    expect(sh.got).toBe(true);
+    expect(r.boon).toMatchObject({ k: "fury" });
+  });
+
+  it("fade if left alone", () => {
+    const r = go(run(6, "blood"), 61 + SHRINE_LIFE + 1);
+    if (r.phase === "play") expect(r.shrines![0]!.got).toBe(false);
+  });
+
+  it("cost Health and give a level (blood)", () => {
+    const r = go(run(7, "blood"), 61);
+    const hp = r.hp, level = r.level;
+    r.x = r.shrines![0]!.x; r.y = r.shrines![0]!.y;
+    step(r, 0);
+    expect(r.hp).toBeLessThan(hp);
+    expect(r.level).toBe(level + 1);
+  });
+
+  it("are rolled per stage: none in the first two stages or raids, two in dungeons, never twice the same", () => {
+    expect(stageShrines(stageById("brightvale-2")!.stage, 3)).toEqual([]);
+    expect(stageShrines(stageById("searingdepths-1")!.stage, 3)).toEqual([]);
+    expect(stageShrines(stageById("brightvale-3")!.stage, 3)).toHaveLength(1);
+    for (let seed = 1; seed < 50; seed++) { const two = stageShrines(stageById("gloamwood-9")!.stage, seed); expect(two).toHaveLength(2); expect(two[0]).not.toBe(two[1]); }
+    expect(SHRINES).toHaveLength(5);
+  });
+
+  it("never appear in the daily crypt", () => {
+    expect(createRun(9, "mage").shrines).toBeUndefined();
   });
 });

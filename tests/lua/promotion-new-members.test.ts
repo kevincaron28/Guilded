@@ -103,6 +103,19 @@ describe("new members in the Alt rank", () => {
     expect(s.run('return DB.rankSince["Nia-Realm"].rank .. ":" .. DB.rankSince["Nia-Realm"].since')).toBe("Initiate:1000");
     expect(s.run('return tostring(DB.rankSince["Mem-Realm"].since ~= 1000)')).toBe("true");
   });
+  it("offers nothing when the starting rank is below the Alt rank (10 Dec 2026: the 8 Dec ladder puts Initiate at the bottom)", () => {
+    setup();
+    // ... Member 5, Alt 6, Mute 7, Initiate 8: one /gpromote from Alt would land in Member, past the Initiate rule.
+    s.run('RANKNAMES = { "Guild Master", "Co-GM", "Officer", "Raider", "Veteran", "Member", "Alt", "Mute", "Initiate" }; CLOCK=200; fire_event("GUILD_ROSTER_UPDATE")');
+    expect(names()).toBe("");
+  });
+
+  it("without a rank named like the starting rank, still offers the next real rank up", () => {
+    setup();
+    s.run('RANKNAMES = { "Guild Master", "Co-GM", "Officer", "Veteran", "Member", "Recruit", "Alt" }; CLOCK=200; fire_event("GUILD_ROSTER_UPDATE")');
+    expect(s.run("local n = NS.promotion.newMembers()[1]; return n and (n.name .. ':' .. n.target) or ''")).toBe("Nia-Realm:5");
+  });
+
   it("promotionToLua writes newMembers and drops malformed rows", async () => {
     const { promotionToLua } = await import("../../companion/standings-format.mjs");
     const lua = promotionToLua({ updatedAt: "2026-12-02T12:00:00Z", fromRank: "Initiate", minDays: 7, minLevel: 0, ready: [], waiting: [],

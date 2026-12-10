@@ -666,16 +666,17 @@ describe("core roster and signups channels are readable by the whole guild", () 
     expect(chat.created?.find((entry) => entry.id === "member")).toBeUndefined();
   });
 
-  it("keeps the core's attendance channel to officers: not the core, raid leaders or @everyone", async () => {
+  it("keeps the core's officers channel to the Guild Master and the core's own officers: not guild officers, raid leaders, the core or @everyone", async () => {
     const { guild, database, channels, roles } = withGuildRoles(true);
     roles.set("leader", { id: "leader", name: "Raid Leader", mentionable: true });
     await setupCoreDiscord(guild as never, database as never, "k1", async () => undefined);
     const attendance = [...channels.values()].find((channel) => channel.name === "tuesday-mc-officiers")!;
     expect(database.row["attendanceChannelId"]).toBe(attendance.id);
     expect(attendance.created?.find((entry) => entry.id === "everyone")?.deny).toContain(view);
-    expect(attendance.created?.find((entry) => entry.id === "officer")?.allow).toContain(view);
+    const coreOfficers = database.row["officerRoleId"] as string;
+    expect(attendance.created?.find((entry) => entry.id === coreOfficers)?.allow).toContain(view);
     const coreRole = database.row["roleId"] as string;
-    for (const id of [coreRole, "leader", "member"]) expect(attendance.created?.find((entry) => entry.id === id)).toBeUndefined();
+    for (const id of [coreRole, "officer", "leader", "member"]) expect(attendance.created?.find((entry) => entry.id === id)).toBeUndefined();
   });
 
   it("on an open server, @everyone reads them too", async () => {

@@ -19,9 +19,9 @@ import { BRAND } from "../brand.js";
 // the core with
 //   #<core>-signups  roster message (pinned) and raid signup posts   visible to the guild, only the bot posts
 //   #<core>-raid-log loot awards and raid reports (FR journal)       visible to the guild, only the bot posts
-//   #<core>-officers attendance, applications, officers' chat        officers only (Guild Master, Officer, the core's officers)
-//   #<core>-chat     the core's own chat                             core role + leadership only
-//   🔊 <core>        voice                                           core role + leadership only
+//   #<core>-officers attendance, applications, officers' chat        Guild Master + the core's officer role (its raid leaders)
+//   #<core>-chat     the core's own chat                             core role, its officers, Guild Master
+//   🔊 <core>        voice                                           core role, its officers, Guild Master
 // Since 10 December 2026 a new core has these four text channels: several RaidCore columns point at
 // the same channel (roster = signups, loot = raid log, attendance = officers = applications). Cores
 // made earlier keep their separate channels until /core compact merges them (compactCoreChannels).
@@ -233,9 +233,62 @@ export async function guildViewerRoleIds(guild: DiscordGuild, database: Db, guil
 // True when the server shows channels to @everyone by default (no role needed to read).
 const openServer = (guild: DiscordGuild) => guild.roles.everyone.permissions.has(PermissionFlagsBits.ViewChannel);
 
+// Who (besides the core's own roles and the bot) reads a core channel. Standard since 10 December
+// 2026 (owner): a core's chat, voice and officers channels are the core's own: its members (chat and
+// voice), its officer role (= its raid leaders) and the Guild Master; guild-wide Officers and Raid
+// Leaders no longer see them. A core without an officer role keeps guild Officers on the officers
+// channel so someone besides the Guild Master can run it. Public channels keep all of leadership.
+function coreAccessRoles(access: "public" | "private" | "officers", officerRoleId: string | null, guild: DiscordGuild): Permission[] {
+  if (access === "public") return LEADERSHIP;
+  const hasOfficerRole = !!officerRoleId && guild.roles.cache.has(officerRoleId);
+  return access === "officers" && !hasOfficerRole ? ["guildMaster", "officer"] : ["guildMaster"];
+}
+
+// Applies that standard to a core's existing chat, voice and officers channels: takes back the
+// read given to guild-wide Officer, Raid Leader and other leadership roles (other than the Guild
+// Master), and makes sure the core's role, officer role, the Guild Master and the bot are in.
+// Overwrites of other roles or members an officer added by hand stay. Never throws.
+export async function restrictCorePrivateChannels(guild: DiscordGuild, core: Pick<CoreLike, "roleId" | "chatChannelId" | "voiceChannelId"> & Partial<Pick<CoreLike, "officerChannelId" | "officerRoleId" | "attendanceChannelId" | "applicationChannelId">>): Promise<number> {
+  let changed = 0;
+  const leadership = new Set(guild.roles.cache.filter(role => GUILD_ROLES.some(permission => isPermissionRole(permission, role))).map(role => role.id));
+  const targets: [string | null | undefined, "private" | "officers"][] = [[core.chatChannelId, "private"], [core.voiceChannelId, "private"],
+    [core.officerChannelId, "officers"], [core.attendanceChannelId, "officers"], [core.applicationChannelId, "officers"]];
+  const seen = new Set<string>();
+  for (const [id, access] of targets) {
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    try {
+      const channel = await guild.channels.fetch(id).catch(() => null);
+      if (!channel || !("permissionOverwrites" in channel)) continue;
+      const wanted = overwrites(guild, core.roleId ?? guild.roles.everyone.id, access, [], false, [], core.officerRoleId ?? null);
+      const keep = new Set(wanted.map(entry => String(entry.id)));
+      let touched = false;
+      for (const entry of channel.permissionOverwrites.cache.values()) {
+        if (keep.has(entry.id) || !leadership.has(entry.id)) continue;
+        if (await channel.permissionOverwrites.delete(entry.id, `${BRAND.name}: raid core channels are the core's own`).then(() => true, () => false)) touched = true;
+      }
+      for (const entry of wanted) {
+        const roleOrMember = String(entry.id);
+        if (roleOrMember === guild.roles.everyone.id || (roleOrMember === core.roleId && access === "officers")) continue;
+        const current = channel.permissionOverwrites.cache.get(roleOrMember);
+        if (current?.allow.has(PermissionFlagsBits.ViewChannel)) continue;
+        if (await channel.permissionOverwrites.edit(roleOrMember, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ...(channel.type === ChannelType.GuildVoice ? { Connect: true, Speak: true } : {}) },
+          { reason: `${BRAND.name}: raid core channels` }).then(() => true, () => false)) touched = true;
+      }
+      const everyone = channel.permissionOverwrites.cache.get(guild.roles.everyone.id);
+      if (!everyone?.deny.has(PermissionFlagsBits.ViewChannel)) {
+        if (await channel.permissionOverwrites.edit(guild.roles.everyone.id, { ViewChannel: false }).then(() => true, () => false)) touched = true;
+      }
+      if (touched) changed++;
+    } catch (error) {
+      console.error("Failed to restrict a core's private channel", error);
+    }
+  }
+  return changed;
+}
+
 function overwrites(guild: DiscordGuild, roleId: string, access: "public" | "private" | "officers", viewers: string[] = [], restricted = false, denied: string[] = [], officerRoleId: string | null = null): OverwriteResolvable[] {
-  // Officers-only channels leave out raid leaders and the core's own role.
-  const leadership: Permission[] = access === "officers" ? ["guildMaster", "officer"] : LEADERSHIP;
+  const leadership = coreAccessRoles(access, officerRoleId, guild);
   const leaders = guild.roles.cache.filter((role) => leadership.some((permission) => isPermissionRole(permission, role)));
   const me = guild.members.me;
   const list: OverwriteResolvable[] = [];
@@ -274,8 +327,8 @@ export const coreApplicationChannelName = (name: string, language: string | null
 // one) and the bot. Not the core role itself: applicants are never shown each other's forms.
 export function applicationChannelOverwrites(guild: DiscordGuild, officerRoleId: string | null): OverwriteResolvable[] {
   // The "officers" layout lists only @everyone (denied), Guild Master / Officer and the bot.
-  const filtered = overwrites(guild, guild.roles.everyone.id, "officers");
-  if (officerRoleId && guild.roles.cache.has(officerRoleId)) {
+  const filtered = overwrites(guild, guild.roles.everyone.id, "officers", [], false, [], officerRoleId);
+  if (officerRoleId && guild.roles.cache.has(officerRoleId) && !filtered.some(entry => entry.id === officerRoleId)) {
     filtered.push({ id: officerRoleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
   }
   return [...new Map(filtered.map(entry => [entry.id, entry])).values()];
@@ -354,6 +407,7 @@ export async function createCoreChannels(guild: DiscordGuild, database: Db, core
   });
   // Channels made before the officer role (older cores) let it in too.
   await grantCoreOfficerChannels(guild, { officerRoleId, attendanceChannelId, applicationChannelId: core.applicationChannelId, officerChannelId, chatChannelId, voiceChannelId });
+  await restrictCorePrivateChannels(guild, { roleId, officerRoleId, chatChannelId, voiceChannelId, officerChannelId, attendanceChannelId, applicationChannelId: core.applicationChannelId });
   await openCoreChannels(guild, database, core.guildId, [categoryId, rosterChannelId, signupChannelId, lootChannelId, raidLogChannelId]);
   await syncCoreLogChannels(guild, { categoryId, lootChannelId, raidLogChannelId });
   return created;

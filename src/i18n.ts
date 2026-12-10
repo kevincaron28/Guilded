@@ -58,6 +58,8 @@ const STRINGS = {
   "signup.section.declined": { en: "DECLINED", fr: "ABSENTS" },
   "signup.section.pending": { en: "PENDING", fr: "SANS RÉPONSE" },
   "signup.section.gameOnly": { en: "ANSWERED IN GAME", fr: "RÉPONSE EN JEU" },
+  "signup.section.saved": { en: "ALREADY SAVED THIS WEEK", fr: "DÉJÀ SAUVEGARDÉ CETTE SEMAINE" },
+  "signup.savedNote": { en: "raid lockout reported by their addon: bosses already killed this reset", fr: "verrouillage de raid lu par leur addon : boss déjà tués depuis la réinitialisation" },
   "signup.gameOnlyNote": { en: "not linked to Discord yet: link the character to count (? = tentative)", fr: "pas encore lié à Discord : lie le personnage pour compter (? = peut-être)" },
   "signup.section.openSpots": { en: "OPEN SPOTS", fr: "PLACES LIBRES" },
   "signup.waitlistOrder": { en: "first in line gets the next free spot", fr: "le premier de la file prend la prochaine place" },

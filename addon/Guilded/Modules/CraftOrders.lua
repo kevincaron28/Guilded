@@ -575,8 +575,8 @@ end
 local function itemText(order)
   local name = tostring(order.item or "?")
   local key = tonumber(order.key)
-  if key and key > 0 and GetItemInfo then
-    local ok, _, _, quality = pcall(GetItemInfo, key)
+  if key and key > 0 then
+    local ok, _, _, quality = pcall(ns.util.getItemInfo, key)
     if ok and quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality] and ITEM_QUALITY_COLORS[quality].hex then
       return ITEM_QUALITY_COLORS[quality].hex .. name .. "|r"
     end
@@ -1021,10 +1021,10 @@ function orders.localName(entry)
     pcall(function()
       if key > 0 then
         if C_Item and C_Item.GetItemNameByID then name = C_Item.GetItemNameByID(key) end
-        if (not name or name == "") and GetItemInfo then name = GetItemInfo(key) end
+        if (not name or name == "") then name = ns.util.getItemInfo(key) end
       else
         if C_Spell and C_Spell.GetSpellName then name = C_Spell.GetSpellName(-key) end
-        if (not name or name == "") and GetSpellInfo then name = GetSpellInfo(-key) end
+        if (not name or name == "") then name = ns.util.getSpellName(-key) end
       end
     end)
   end

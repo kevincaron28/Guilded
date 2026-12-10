@@ -155,6 +155,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   const coreMembers = [...(core?.members ?? [])].sort(byName);
   list("🪑", "signup.section.bench", coreMembers.filter(m => m.bench && !answered.has(m.memberId)).map(m => player(m, true)));
   list("🚫", "signup.section.declined", signups.filter(s => s.status === "CANCELLED").sort(byName).map(s => player(s)));
+  list("🔒", "signup.section.saved", (input.saved ?? []).map(name => escapeMarkdown(name)), t(lang, "signup.savedNote"));
   list("🎮", "signup.section.gameOnly", (input.gameOnly ?? []).map(name => escapeMarkdown(name)), t(lang, "signup.gameOnlyNote"));
   list("⏳", "signup.section.pending", coreMembers.filter(m => !m.bench && !answered.has(m.memberId)).map(m => player(m, true)));
   // Not enough core members for tonight: anyone in the guild can take the free seats.

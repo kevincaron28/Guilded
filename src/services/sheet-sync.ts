@@ -3,7 +3,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterKey } from "../../companion/character-identity.mjs";
 import { displayCharacterName } from "./character-display.js";
 import { a1, type SheetsClient } from "./google-sheets.js";
-import { RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
+import { guildLockouts, lockoutText, RAID_CATALOG, RAID_NAME_HINTS, RAID_SIZES } from "./raid-progress.js";
 
 // Raid sheet sync (owner, 6 December 2026: "Bot writes the sheet"). An officer links a Google Sheet laid out like the
 // "Raid Cores" template (tabs Roster & Gear, Attendance & Bench, Loot & Wishlist, Boss Progression, Teams & Config) with
@@ -62,11 +62,11 @@ export async function sheetHasCode(client: SheetsClient, spreadsheetId: string, 
 
 export const TABLES = {
   roster: { tab: "Roster & Gear", anchor: "Character Name", keys: ["Character Name", "Raid Core"],
-    columns: ["Roster Status", "Class", "Spec", "Role", "Armor Type", "Equipped iLvl", "Enchants & Gems", "Consumables Ready", "Attunement / Vault", "Attendance %", "Active Flag"],
+    columns: ["Roster Status", "Class", "Spec", "Role", "Armor Type", "Equipped iLvl", "Enchants & Gems", "Consumables Ready", "Attunement / Vault", "Attendance %", "Active Flag", "Lockout"],
     stale: { "Active Flag": 0 } },
   attendance: { tab: "Attendance & Bench", anchor: "Raid Date", keys: ["Raid Date", "Raid Core", "Character Name"], columns: ["Role", "Attendance Status", "Notes"] },
   loot: { tab: "Loot & Wishlist", anchor: "Item Name", keys: ["Date", "Item Name", "Character Name"], columns: ["Raid Core", "Boss", "Priority/Status"] },
-  bosses: { tab: "Boss Progression", anchor: "Boss Name", keys: ["Raid Core", "Raid Instance", "Boss Name"], columns: ["Status", "Kills", "First Kill Date"] },
+  bosses: { tab: "Boss Progression", anchor: "Boss Name", keys: ["Raid Core", "Raid Instance", "Boss Name"], columns: ["Status", "Kills", "First Kill Date", "Best Pull %"] },
   teams: { tab: "Teams & Config", anchor: "Core Name", keys: ["Core Name"], columns: ["Target Size", "Raid Days", "Status"] }
 } satisfies Record<string, TableSpec>;
 
@@ -216,7 +216,7 @@ export function dayIn(date: Date, timeZone: string): string {
   }
 }
 
-type Db = Pick<PrismaClient, "raidCore" | "raid" | "inspectedCharacterSnapshot" | "characterAttunement" | "lootAward" | "wishlistEntry" | "raidKill" | "raidBossKnown" | "guildSettings">;
+type Db = Pick<PrismaClient, "raidCore" | "raid" | "inspectedCharacterSnapshot" | "characterAttunement" | "lootAward" | "wishlistEntry" | "raidKill" | "raidBossKnown" | "guildSettings" | "raidPull" | "raidLockout">;
 
 const ATTENDED = new Set(["PRESENT", "LATE", "BENCHED"]);
 const STATUS: Record<string, string> = { PRESENT: "Present", LATE: "Late", ABSENT: "Absent", BENCHED: "Benched" };
@@ -239,7 +239,7 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
   const characterIds = [...new Set(spots.map((s) => s.character?.id).filter((id): id is string => Boolean(id)))];
   const coreIds = cores.map((core) => core.id);
 
-  const [raids, snapshots, attunements, loot, wishes, kills, approved] = await Promise.all([
+  const [raids, snapshots, attunements, loot, wishes, kills, approved, pulls, lockouts] = await Promise.all([
     db.raid.findMany({
       where: { guildId, isTest: false, coreId: { in: coreIds }, status: { not: "CANCELLED" }, scheduledAt: { gte: new Date(now.getTime() - 120 * DAY), lte: now } },
       include: { attendance: true, signups: true },
@@ -256,7 +256,9 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
     }),
     db.wishlistEntry.findMany({ where: { characterId: { in: characterIds } }, orderBy: { createdAt: "asc" } }),
     db.raidKill.findMany({ where: { guildId, valid: true }, orderBy: { killedAt: "asc" } }),
-    db.raidBossKnown.findMany()
+    db.raidBossKnown.findMany(),
+    db.raidPull.findMany({ where: { guildId } }),
+    guildLockouts(db, guildId, now)
   ]);
 
   const name = (character: { name: string; displayName?: string | null; realm?: string | null } | null | undefined) => character ? displayCharacterName(character) : null;
@@ -294,7 +296,9 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
       "Consumables Ready": snapshot ? (needs.length ? `Needs ${needs.join("/")}` : "Ready") : null,
       "Attunement / Vault": attune ? (attune.every(Boolean) ? "Complete" : "In Progress") : null,
       "Attendance %": stats.total ? percent(stats.attended, stats.total) : null,
-      "Active Flag": s.spot.bench ? 0 : 1
+      "Active Flag": s.spot.bench ? 0 : 1,
+      // This raid week's lockouts the character's addon reported ("Onyxia's Lair 1/1"), "Not saved", or unknown (no report).
+      Lockout: (() => { const rows = lockouts.get(String(characterKey(s.character.name, "", "forever"))); return rows ? (rows.length ? lockoutText(rows) : "Not saved") : null; })()
     });
   }
 
@@ -365,6 +369,7 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
     const entry = tally.get(key);
     tally.set(key, { kills: (entry?.kills ?? 0) + 1, first: entry && entry.first < kill.killedAt ? entry.first : kill.killedAt });
   }
+  const pulled = (instanceId: number, boss: string) => pulls.find((pull) => pull.instanceId === instanceId && pull.bossName.toLowerCase() === boss.toLowerCase() && pull.wipes > 0);
   const bossRows: SheetRow[] = [];
   for (const core of activeCores) {
     const instance = coreInstance.get(core.id);
@@ -373,7 +378,9 @@ export async function loadSheetTables(db: Db, guildId: string, now: Date): Promi
       const done = tally.get(`${core.id}|${boss.toLowerCase()}`);
       bossRows.push({
         "Raid Core": core.name, "Raid Instance": raidName(instance), "Boss Name": boss,
-        Status: done ? "Killed" : { value: "Not Started", ifEmpty: true }, Kills: done?.kills ?? 0, "First Kill Date": done ? dayIn(done.first, zone) : null
+        Status: done ? "Killed" : pulled(instance, boss) ? "In Progress" : { value: "Not Started", ifEmpty: true }, Kills: done?.kills ?? 0, "First Kill Date": done ? dayIn(done.first, zone) : null,
+        // The lowest boss health a wipe reached (0 once killed), from the addon's pulls.
+        "Best Pull %": done ? 0 : pulled(instance, boss)?.bestPct ?? null
       });
     }
   }

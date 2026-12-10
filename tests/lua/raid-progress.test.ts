@@ -75,4 +75,40 @@ describe("raid progress", () => {
     s!.run(`NS.commandHandlers.raidprogress()`);
     expect(s!.run(`return #MSGS`)).toBe("1");
   });
+  it("says in chat what it recorded, and when the guild board cannot take it", () => {
+    setup();
+    s!.run(`fire_event("ENCOUNTER_END", 3, "Boss", 14, 12, 1)`);
+    expect(s!.run(`return MSGS[#MSGS]`)).toBe("Guilded recorded Boss (10 of 12 in the guild). Your companion sends it to Discord.");
+    s!.run(`for i = 3, 10 do MEMBERS[i].inGuild = false end; EPOCH = EPOCH + 700; fire_event("ENCOUNTER_END", 4, "Other", 14, 12, 1)`);
+    expect(s!.run(`return MSGS[#MSGS]`)).toContain("only 2 of 12 players are in the guild");
+  });
+  it("counts wipes of a guild raid with the longest pull and the lowest boss health", () => {
+    setup();
+    s!.run(`BOSS = { health = 1000, max = 1000 }
+      function UnitExists(unit) return unit == "boss1" end
+      function UnitHealth() return BOSS.health end
+      function UnitHealthMax() return BOSS.max end
+      fire_event("ENCOUNTER_START", 3491, "Chillhowl", 3, 12); EPOCH = EPOCH + 120; BOSS.health = 400
+      fire_event("ENCOUNTER_END", 3491, "Chillhowl", 3, 12, 0)
+      BOSS.health = 1000; fire_event("ENCOUNTER_START", 3491, "Chillhowl", 3, 12); EPOCH = EPOCH + 60; BOSS.health = 700
+      fire_event("ENCOUNTER_END", 3491, "Chillhowl", 3, 12, 0)`);
+    expect(s!.run(`local p = DB.raidProgress.pulls["9001:3491:3"]; return p.wipes .. "|" .. p.longestSec .. "|" .. p.bestPct .. "|" .. p.guildCount .. "|" .. p.boss`)).toBe("2|120|0.4|10|Chillhowl");
+    expect(s!.run(`return #NS.raidProgress.list()`)).toBe("0");
+    // A group that is not a guild raid, or a secret health value, is not counted.
+    s!.run(`for i = 3, 10 do MEMBERS[i].inGuild = false end; fire_event("ENCOUNTER_END", 3491, "Chillhowl", 3, 12, 0)`);
+    expect(s!.run(`return DB.raidProgress.pulls["9001:3491:3"].wipes`)).toBe("2");
+  });
+  it("reads this character's raid lockouts when the game answers", () => {
+    setup();
+    s!.run(`REQUESTED = 0; function RequestRaidInfo() REQUESTED = REQUESTED + 1 end
+      function GetNumSavedInstances() return 2 end
+      function GetSavedInstanceInfo(i)
+        if i == 1 then return "Onyxia's Lair", 1, 3600, 9, true, false, 0, true, 40, "40", 1, 1, false, 249 end
+        return "Deadmines", 2, 3600, 1, true, false, 0, false, 5, "5", 5, 2, false, 36
+      end
+      fire_event("PLAYER_ENTERING_WORLD"); fire_event("UPDATE_INSTANCE_INFO")`);
+    expect(s!.run(`return REQUESTED`)).toBe("1");
+    expect(s!.run(`local e = DB.raidProgress.lockouts["Guildy1"]; local r = e.rows[1]; return #e.rows .. "|" .. r.instanceId .. "|" .. r.killed .. "/" .. r.total .. "|" .. (r.resetAt - EPOCH)`)).toBe("1|249|1/1|3600");
+  });
 });
+

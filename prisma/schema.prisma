@@ -155,6 +155,9 @@ model Guild {
   worldPvpWeeks WorldPvpWeek[]
   worldPvpEvents WorldPvpEvent[]
   raidKills RaidKill[]
+  raidKillRefusals RaidKillRefusal[]
+  raidPulls RaidPull[]
+  raidLockouts RaidLockout[]
   duelResults DuelResult[]
   memberMilestones MemberMilestone[]
   recurringRecaps RecurringRecap[]
@@ -4685,6 +4688,64 @@ model RaidKill {
   @@unique([guildId, instanceId, encounterId, difficultyId, killedAt])
   @@index([guildId, killedAt])
   @@index([instanceId, encounterId, difficultyId, killedAt])
+}
+
+// (10 Dec 2026) Raid kills an upload sent that the checks refused, counted per guild, boss and reason (raid-progress.ts), so
+// /guilded-raidkills can say why a guild's kills are missing. Only counts and the last time: no names.
+model RaidKillRefusal {
+  id           String   @id @default(cuid())
+  guildId      String
+  instanceId   Int
+  encounterId  Int
+  instanceName String
+  bossName     String
+  reason       String
+  count        Int      @default(1)
+  lastAt       DateTime @default(now())
+  guild        Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, instanceId, encounterId, reason])
+  @@index([lastAt])
+}
+
+// (10 Dec 2026) A guild's pulls of one raid boss (raid-progress.ts): wipes and the longest pull, the most any member's addon saw
+// (members of one raid report the same wipes, so reports are never added up), and the lowest boss health a wipe reached (0..1).
+model RaidPull {
+  id           String   @id @default(cuid())
+  guildId      String
+  instanceId   Int
+  encounterId  Int
+  difficultyId Int      @default(0)
+  instanceName String
+  bossName     String
+  wipes        Int      @default(0)
+  longestSec   Int?
+  bestPct      Float?
+  firstPullAt  DateTime
+  lastPullAt   DateTime
+  updatedAt    DateTime @updatedAt
+  guild        Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, instanceId, encounterId, difficultyId])
+}
+
+// (10 Dec 2026) A guild character's raid lockout as its own addon read it (GetSavedInstanceInfo): which raid, how many bosses
+// are dead this lockout and when it resets. Replaced on each upload of that character; expired rows are ignored and pruned.
+model RaidLockout {
+  id           String   @id @default(cuid())
+  guildId      String
+  characterKey String
+  instanceId   Int
+  difficultyId Int      @default(0)
+  instanceName String
+  killed       Int
+  total        Int
+  resetAt      DateTime
+  seenAt       DateTime
+  guild        Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, characterKey, instanceId, difficultyId])
+  @@index([guildId, resetAt])
 }
 
 // (December 2026, audit #1) Raid bosses the bot owner confirmed with /guilded-raidkills approve, beside RAID_CATALOG in raid-progress.ts.

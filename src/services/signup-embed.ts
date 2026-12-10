@@ -30,6 +30,8 @@ export interface SignupEmbedInput {
   openRaid?: { open: boolean; loot: string | null; leader: string | null } | undefined;
   // In-game calendar answers of characters not linked to Discord ("Name", "Name?" for tentative; services/calendar-sync.ts).
   gameOnly?: readonly string[] | undefined;
+  // (10 Dec 2026) Signed-up characters already saved to this raid this reset, from their addon ("Thrall 3/8"; raid-progress.ts lockouts).
+  saved?: readonly string[] | undefined;
 }
 
 const ROLES: RaidRole[] = ["TANK", "HEALER", "DPS"];
@@ -128,6 +130,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
     .map((s) => `${mark(s.memberId, s.characterId)}${label(s)} (${roleName(s.role)})`); // the store returns waitlisted players in order
   if (maybe.length) embed.addFields({ name: t(lang, "signup.maybe"), value: clip(maybe), inline: false });
   if (waitlist.length) embed.addFields({ name: t(lang, "signup.waitlist"), value: clip(waitlist), inline: false });
+  if (input.saved?.length) embed.addFields({ name: `🔒 ${t(lang, "signup.section.saved")} (${input.saved.length})`, value: clip([input.saved.map(name => escapeMarkdown(name)).join(" · "), `-# ${t(lang, "signup.savedNote")}`]), inline: false });
   if (input.gameOnly?.length) embed.addFields({ name: `🎮 ${t(lang, "signup.section.gameOnly")} (${input.gameOnly.length})`, value: clip([input.gameOnly.map(name => escapeMarkdown(name)).join(" · "), `-# ${t(lang, "signup.gameOnlyNote")}`]), inline: false });
 
   if (core) {

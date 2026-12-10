@@ -34,6 +34,7 @@ import { hw } from "./hallWords";
 import { c } from "./words";
 import { PAGE_BANNER, PageBanner } from "./PageBanner";
 import { DoubleGoldOffer } from "../ads/RewardOffers";
+import { stageTwist, twistDef, type TwistId } from "./twists";
 import { useCues } from "../play/sound";
 
 type Page = "heroes" | "map" | "zone" | "character" | "hall";
@@ -49,6 +50,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const [zoneId, setZoneId] = useState<string>(ZONES[0]!.id);
   const [heroic, setHeroic] = useState(false);
   const [stageCard, setStageCard] = useState<string | null>(null);
+  // the run's seed is drawn when the briefing opens, so the briefing can name the stage's twist (twists.ts) before the fight
+  const cardSeed = useMemo(() => (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1, [stageCard]);
   const [game, setGame] = useState<{ init: SessionInit; key: number; stageId: string; heroic: boolean; title: string } | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
@@ -86,11 +89,11 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
   const hero = save.hero;
   const h = save.heroes[hero];
 
-  const startStage = (stageId: string, hard: boolean) => {
+  const startStage = (stageId: string, hard: boolean, chosenSeed?: number) => {
     const found = stageById(stageId);
     if (!found) return;
     const hs = heroSave(save, hero);
-    const seed = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
+    const seed = chosenSeed ?? ((Math.floor(Math.random() * 0xffffffff) >>> 0) || 1);
     const run = stageRun(hero, hs, stageId, seed, hard, account);
     const p = heroPower(hero, hs);
     HERO_LOOK.tier = gearTier(hs.gear); HERO_LOOK.weapon = hs.gear.weapon?.quality ?? -1;
@@ -138,7 +141,7 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
 
   return <View style={{ flex: 1 }}>
     {body}
-    {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic)} /> : null}
+    {stageCard ? <StageCard lang={lang} save={save} hero={hero} stageId={stageCard} heroic={heroic} twist={stageById(stageCard) ? stageTwist(stageById(stageCard)!.stage, cardSeed) : undefined} onClose={() => setStageCard(null)} onStart={() => startStage(stageCard, heroic, cardSeed)} /> : null}
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={null} submit={null} practiceBest={0} onExit={closeGame} onPracticeAgain={() => undefined}
         onScore={() => undefined} onFinish={onFinish} heroLevel={heroSave(save, hero).level} title={game.title} tutorial={tutorial} /> : null}
@@ -323,7 +326,8 @@ function ZonePage({ lang, save, hero, zone, heroic, onBack, onStage }: { lang: L
 
 // ---- the stage card (before a run) ----
 
-function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { lang: Lang; save: CampaignSave; hero: HeroId; stageId: string; heroic: boolean; onClose: () => void; onStart: () => void }) {
+function StageCard({ lang, save, hero, stageId, heroic, twist, onClose, onStart }: { lang: Lang; save: CampaignSave; hero: HeroId; stageId: string; heroic: boolean; twist?: TwistId; onClose: () => void; onStart: () => void }) {
+  const tw = twistDef(twist);
   const found = stageById(stageId)!;
   const { zone, stage } = found;
   const h = heroSave(save, hero);
@@ -344,6 +348,10 @@ function StageCard({ lang, save, hero, stageId, heroic, onClose, onStart }: { la
           {portrait ? <Animated.Image entering={FadeIn.duration(200)} source={portrait} style={styles.cardBoss} /> : null}
           <Text style={styles.story}>{stage.story[lang]}</Text>
           <View style={styles.goal}><Text style={styles.goalText}>{goal}</Text></View>
+          {tw ? <Animated.View entering={FadeIn.delay(250).duration(300)} style={[styles.twist, { borderColor: tw.color }]}>
+            <Text style={[styles.twistLabel, { color: tw.color }]}>{c(lang, "twist")} · {tw.name[lang]}</Text>
+            <Text style={styles.twistText}>{tw.text[lang]}</Text>
+          </Animated.View> : null}
           <Text style={styles.rules}>{c(lang, "starRules")}</Text>
           <Text style={[styles.small, { marginTop: 8 }]}>{c(lang, "recommended", { n: level })}</Text>
           {gap >= 3 ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "tooLow", { n: gap })}</Text> : null}
@@ -524,6 +532,9 @@ export const styles = StyleSheet.create({
   story: { color: "#e0d4ee", fontSize: 14, lineHeight: 20, fontStyle: "italic", marginTop: 6 },
   goal: { marginTop: 12, borderRadius: 10, backgroundColor: "#22182e", padding: 10, borderLeftWidth: 3, borderLeftColor: colors.gold },
   goalText: { color: "#fff6e0", fontWeight: "700" },
+  twist: { marginTop: 10, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: "rgba(255,255,255,0.04)" },
+  twistLabel: { fontWeight: "900", fontSize: 13, letterSpacing: 0.4, textTransform: "uppercase" },
+  twistText: { color: "#e8dcc8", fontSize: 13, marginTop: 3 },
   rules: { color: "#ffd36a", fontSize: 11, marginTop: 8 },
   startBtn: { marginTop: 14, backgroundColor: colors.gold, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
   startText: { color: colors.ink, fontWeight: "900", fontSize: 17, fontFamily: TITLE_FONT },

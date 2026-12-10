@@ -7,6 +7,7 @@ import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffec
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
+import { stageTwist, twistMods, twistReward, twistWaves, type TwistId } from "./twists";
 
 /** A stage's hand-made map: the zone's dungeon layout for its dungeon, the zone's own for the rest (raids keep a random room). */
 export function layoutFor(zone: ZoneDef, stage: StageDef): readonly string[] | undefined {
@@ -162,7 +163,7 @@ const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.85, zon
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
 const EXPECTED_GEAR = 1.25;
 
-export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean): RunMods {
+export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: boolean, twist?: TwistId): RunMods {
   const p = heroPower(hero, h);
   const zoneIndex = ZONES.findIndex((z) => z.stages.includes(stage));
   const stageLevel = heroic ? HEROIC_LEVEL : stage.level;
@@ -176,13 +177,14 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
   const levelK = Math.pow(1.05, gap);
   const growth = 1 + Math.min(0.25, zoneIndex * 0.035); // later zones bring meaner monsters, with gear to match
   const foe = Math.round(100 * diff * levelK * EXPECTED_GEAR * growth);
-  return {
+  const mods: RunMods = {
     hp: Math.round((heroDef(hero)!.hp * p.hp) / 100), dmg: p.dmg, haste: p.haste, crit: p.crit, armour: p.armour, regen: p.regen, speed: p.speed, area: p.area, pickup: p.pickup,
     foeHp: foe, foeDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth), foeSpeed: 100 + Math.min(14, zoneIndex * 2) + (heroic ? 5 : 0),
     bossHp: Math.round(foe * BOSS_SHARE[stage.kind]), bossDmg: Math.round(100 * (0.7 + 0.3 * diff) * levelK * EXPECTED_GEAR * growth * BOSS_HIT[stage.kind]),
     bossAt: stage.kind === "hold" ? 1_000_000 : stage.bossAt * STEPS_PER_SECOND, endAt: stage.length * STEPS_PER_SECOND,
     ...(goalOf(stage) ? { goal: goalOf(stage) } : {})
   };
+  return twistMods(mods, twist, heroDef(hero)!.hp + mods.hp);
 }
 
 /** Objective stages (engine 3.1): a zone's third and seventh stages cross the map to a gate, its sixth claims four rune stones;
@@ -202,7 +204,7 @@ export const SWARM_HP = 34;
 export const SWARM_MAX = 42;
 
 /** A stage's waves, like the daily crypt's: fodder first, fighters from the first minute, heavies from the second, elites. */
-export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean): SpawnEvent[] {
+export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic: boolean, twist?: TwistId): SpawnEvent[] {
   const rng = rngFor(seed);
   const pick = <T,>(a: T[]): T => a[Math.floor(rng() * a.length)]!;
   const tier = (n: 1 | 2 | 3) => zone.pool[n].map(monsterIndex);
@@ -237,7 +239,7 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
     }
   }
   // elites: none in the first three stages of the first zone; then one a stage, two in elite and boss stages, three in dungeons
-  const eliteCount = zoneIndex === 0 && step <= 3 ? 0 : stage.kind === "dungeon" ? 3 : stage.kind === "hunt" || stage.kind === "hold" ? 1 : 2;
+  const eliteCount = (zoneIndex === 0 && step <= 3 ? 0 : stage.kind === "dungeon" ? 3 : stage.kind === "hunt" || stage.kind === "hold" ? 1 : 2) + (twist === "elite_pack" ? 2 : 0);
   const elites = zone.pool.elite.map(monsterIndex);
   for (let i = 0; i < eliteCount; i++) {
     const second = Math.round((end / STEPS_PER_SECOND * (i + 1)) / (eliteCount + 1.5));
@@ -248,8 +250,9 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   // a few. Only every third one drops a shard (engine SpawnEvent.h), so level-ups keep their pace. Drawn after the elites so
   // the rest of the schedule is the same as before.
   const swarmEnd = (stage.kind === "hold" ? end : bossAt) - 5 * STEPS_PER_SECOND;
-  for (let i = 1; i * 20 * STEPS_PER_SECOND < swarmEnd; i++) {
-    const at = i * 20 * STEPS_PER_SECOND, minute = Math.floor(at / (60 * STEPS_PER_SECOND));
+  const every = twist === "swarm_night" ? 12 : 20;
+  for (let i = 1; i * every * STEPS_PER_SECOND < swarmEnd; i++) {
+    const at = i * every * STEPS_PER_SECOND, minute = Math.floor(at / (60 * STEPS_PER_SECOND));
     const n = Math.min(SWARM_MAX, Math.round((10 + 5 * minute + 2 * Math.min(zoneIndex, 4)) * density));
     events.push({ t: at, m: pick(t1), n, g: Math.floor(rng() * 4), o: 300 + Math.floor(rng() * 1000), p: i % 3 === 0 ? "ring" : "pack", h: SWARM_HP });
   }
@@ -258,7 +261,7 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   for (const e of events) { if (e.t < bossAt && e.n > 1) e.n = Math.max(1, Math.round(e.n * thin)); e.t = toReal(e.t); }
   // an opening pull two seconds in: a ring of trash around the hero, so a stage starts with a fight, not a walk to the edge
   events.push({ t: 2 * STEPS_PER_SECOND, m: t1[0]!, n: Math.round(8 * density), g: 0, o: 500, p: "ring", h: SWARM_HP });
-  return events.sort((a, b) => a.t - b.t || a.m - b.m);
+  return twistWaves(events, twist).sort((a, b) => a.t - b.t || a.m - b.m);
 }
 
 /** A run of a stage for a hero. */
@@ -267,10 +270,11 @@ export function stageRun(hero: HeroId, h: HeroSave, stageId: string, seed: numbe
   const found = stageById(stageId);
   if (!found) throw new Error("No such stage.");
   const { zone, stage } = found;
-  const base = stageMods(hero, h, stage, heroic);
+  const twist = stageTwist(stage, seed);
+  const base = stageMods(hero, h, stage, heroic, twist);
   const heat = account?.heat ?? {};
   const run = createStageRun(seed, hero, {
-    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic), heat), layout: layoutFor(zone, stage),
+    arena: stage.arena, boss: stage.boss ?? zone.stages.find((s) => s.boss)!.boss!, waves: heatWaves(stageWaves(zone, stage, seed, heroic, twist), heat), layout: layoutFor(zone, stage),
     mods: account ? withAccount(base, heroDef(hero)!.hp, account.hall, account.renown, heat) : base
   });
   const p = heroPower(hero, h);
@@ -289,7 +293,7 @@ export function judge(run: RunState, stage: StageDef): StageResult {
   const won = stage.kind === "hold" ? run.alive && run.phase === "done" : run.bossDown && run.alive;
   if (!won) return { won: false, stars: 0, timeLeft: 0 };
   const half = run.hp * 2 >= run.maxHp;
-  const quick = stage.kind === "hold" ? run.hp * 4 >= run.maxHp * 3 : run.bossTick - (stage.bossAt * STEPS_PER_SECOND) <= 60 * STEPS_PER_SECOND;
+  const quick = stage.kind === "hold" ? run.hp * 4 >= run.maxHp * 3 : run.bossTick - (run.mods?.bossAt ?? stage.bossAt * STEPS_PER_SECOND) <= 60 * STEPS_PER_SECOND;
   return { won: true, stars: 1 + (half ? 1 : 0) + (half && quick ? 1 : 0), timeLeft: Math.max(0, stage.length * STEPS_PER_SECOND - run.tick) };
 }
 
@@ -349,9 +353,10 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
   const span = (zone.levels[1] - zone.levels[0]) / zone.stages.length;
   const base = xpToLevel(Math.max(1, Math.min(MAX_HERO_LEVEL - 1, level))) * span * 0.6 * KIND_XP[stage.kind];
   const share = !result.won ? 0.08 : firstClear ? 1 : 0.25;
-  const xp = Math.round(base * share * grey * (1 + p.xp / 100) * (1 + 0.1 * (result.stars - 1)) + (run.kills * xpToLevel(level) * span) / 2500);
+  const tw = twistReward(run.mods?.twist);
+  const xp = Math.round(tw.xp * base * share * grey * (1 + p.xp / 100) * (1 + 0.1 * (result.stars - 1)) + (run.kills * xpToLevel(level) * span) / 2500);
   // gold: copper from every kill, more from elites and the boss
-  const gold = Math.round(((run.kills * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1));
+  const gold = Math.round(((run.kills * (1 + level * 0.6)) + run.elites * level * 30 + (result.won ? level * level * 4 * KIND_XP[stage.kind] : 0)) * (1 + p.gold / 100) * (heroic ? 1.5 : 1) * tw.gold);
   const items: Item[] = [];
   let bagFull = false;
   if (result.won) {

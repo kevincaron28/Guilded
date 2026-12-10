@@ -25,6 +25,7 @@ import { cooldownLeft, targetOf, yell, type Target } from "./hud";
 import { QUALITY } from "./heroes";
 import { cardChanges, heldOf, raised } from "./cards";
 import { TITLE_FONT } from "./font";
+import { twistDef } from "../campaign/twists";
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro needs literal require() paths */
 const ATLAS_PNG = require("../../assets/play/atlas.png") as number;
@@ -134,6 +135,18 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [size, setSize] = useState({ width: 0, height: 0 });
   const stick = useRef<StickState>(idleStick());
   const [ui, setUi] = useState<Ui>("countdown");
+  // the stage twist (campaign/twists.ts): its name and rule, big, as the fight starts; then a small chip under the clock
+  const twist = twistDef(session.run.mods?.twist);
+  const [twistIntro, setTwistIntro] = useState(false);
+  const twistShown = useRef(false);
+  useEffect(() => {
+    if (!twist || ui !== "play" || twistShown.current) return;
+    twistShown.current = true;
+    if (session.run.tick > 90) return;
+    setTwistIntro(true); sound.play("horn");
+    // no cleanup: a level-up during the intro must not leave it stuck on (a set after unmount does nothing)
+    setTimeout(() => setTwistIntro(false), 3900);
+  }, [twist, ui, session, sound]);
   const uiRef = useRef<Ui>("countdown");
   const setPhase = useCallback((next: Ui) => { uiRef.current = next; setUi(next); }, []);
   const [count, setCount] = useState(3);
@@ -148,6 +161,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   // objective stages and boss mechanics (engine 3.1): what the banner last said
   const goalSeen = useRef(-1), mechAt = useRef(0), wardsSeen = useRef(0);
   const [banner, setBanner] = useState<string | null>(null);
+
   const [offers, setOffers] = useState<Offer[]>([]);
   // the moment between the level-up and its cards (the level reached, 0 when none) and a weapon that just awakened
   const [levelBeat, setLevelBeat] = useState(0);
@@ -430,6 +444,14 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
     {showHint && ui === "play" ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
       <Text style={styles.hintText}>{w(lang, showHint)}</Text>
+    </Animated.View> : null}
+
+    {twist && twistIntro && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 220 }]} pointerEvents="none">
+      <Text style={[styles.twistName, { color: twist.color }]}>{twist.name[lang]}</Text>
+      <Text style={styles.twistText}>{twist.text[lang]}</Text>
+    </Animated.View> : null}
+    {twist && !twistIntro && ui === "play" ? <Animated.View entering={FadeIn.duration(400)} style={[styles.twistChip, { top: insets.top + 96, borderColor: twist.color }]} pointerEvents="none">
+      <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
     </Animated.View> : null}
 
     {banner ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 300 }]} pointerEvents="none">
@@ -749,6 +771,10 @@ const styles = StyleSheet.create({
   hint: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20 },
   hintText: { color: "#fff", fontSize: 14, fontWeight: "600" },
   banner: { position: "absolute", left: 16, right: 16, alignItems: "center" },
+  twistName: { fontSize: 34, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 16, letterSpacing: 0.5 },
+  twistText: { marginTop: 6, color: "#f4ead8", fontSize: 15, fontWeight: "700", textAlign: "center", textShadowColor: "#000", textShadowRadius: 8, maxWidth: 320 },
+  twistChip: { position: "absolute", alignSelf: "center", backgroundColor: "rgba(10,6,14,0.7)", borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
+  twistChipText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" },
   bannerText: { color: "#ffcf9a", fontSize: 26, fontWeight: "800", textAlign: "center", fontFamily: TITLE_FONT, textShadowColor: "#6a0a00", textShadowRadius: 14, letterSpacing: 0.5 },
   stageTitle: { color: "#ffd36a", fontSize: 26, fontWeight: "900", fontFamily: TITLE_FONT, textAlign: "center", textShadowColor: "#000", textShadowRadius: 10, marginBottom: 8, paddingHorizontal: 20 },
   count: { color: colors.gold, fontSize: 96, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#000", textShadowRadius: 18 },

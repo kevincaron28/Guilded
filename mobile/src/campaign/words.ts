@@ -30,6 +30,7 @@ const C = {
   stars: { en: "{n} / {max} stars", fr: "{n} / {max} étoiles" },
   dungeon: { en: "Dungeon", fr: "Donjon" },
   kind_hunt: { en: "Hunt", fr: "Chasse" },
+  twist: { en: "Twist", fr: "Variante" },
   kind_hold: { en: "Hold", fr: "Tenir" },
   kind_elite: { en: "Elite", fr: "Élite" },
   kind_zone: { en: "Zone boss", fr: "Boss de zone" },

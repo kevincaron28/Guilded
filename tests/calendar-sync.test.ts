@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
-import { describeCalendar, planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
+import { cancelledRaidsForAddon, describeCalendar, planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
 
 // ---------- what the companion sends ----------
 
@@ -56,6 +56,19 @@ describe("the raid list written for the addon", () => {
     expect(lua).toContain("GuildedRaids = {");
     expect(lua).toContain('{ id = "r1", title = "MC \\"night\\"", at = "2026-10-02T18:00:00.000Z", core = "Tuesday", note = "" },');
     expect(standingsToLua({ ...base, raids: [] })).toContain("GuildedRaids = nil");
+  });
+
+  it("writes the raids cancelled on Discord for the addon, ids only", () => {
+    const base = { updatedAt: "2026-10-01T00:00:00Z", baseGp: 0, standings: [], nextRaid: null };
+    expect(standingsToLua({ ...base, cancelledRaids: ["cmx1", "bad id\"", "cmx-2"] })).toContain('GuildedCancelledRaids = { "cmx1", "cmx-2" }');
+    expect(standingsToLua(base)).toContain("GuildedCancelledRaids = nil");
+  });
+
+  it("reads cancelled real raids from a day ago to three weeks ahead", async () => {
+    let where: Record<string, unknown> = {};
+    const database = { raid: { findMany: async (args: { where: Record<string, unknown> }) => { where = args.where; return [{ id: "c1" }]; } } };
+    expect(await cancelledRaidsForAddon(database as never, "g1", new Date("2026-10-01T00:00:00Z"))).toEqual(["c1"]);
+    expect(where).toMatchObject({ guildId: "g1", isTest: false, status: "CANCELLED", scheduledAt: { gte: new Date("2026-09-30T00:00:00Z"), lte: new Date("2026-10-22T00:00:00Z") } });
   });
 
   it("collects planned, real raids of the next three weeks", async () => {

@@ -26,7 +26,7 @@ import {
   type CampaignSave, type Reward, type StageResult
 } from "./progress";
 import { readCampaign, writeCampaign } from "./save";
-import { effectiveIlvl } from "./gear";
+import { QUALITY_COLOR, effectiveIlvl } from "./gear";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, writeAccount, type Account, type AccountGain } from "./account";
 import { HallPage, RenownBar, UnlockRow } from "./HallPage";
 import { hw } from "./hallWords";
@@ -431,7 +431,10 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
       </Animated.View> : null}
       {result.won ? <Animated.View entering={FadeInUp.delay(1500)} style={styles.rewardBox}>
         <Text style={styles.rewardLabel}>{c(lang, "loot").toUpperCase()}</Text>
-        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={ZoomIn.delay(1700 + i * 350).springify().damping(10)}><ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
+        {r.items.length ? r.items.map((it, i) => <Animated.View key={it.uid} entering={FadeInDown.delay(1700 + i * 350).duration(260)}
+          style={it.quality >= 3 || it.set !== undefined || it.unique ? [styles.lootGlow, { borderColor: QUALITY_COLOR[it.quality], shadowColor: QUALITY_COLOR[it.quality], backgroundColor: `${QUALITY_COLOR[it.quality]}1f` }] : undefined}>
+          {it.unique || it.set !== undefined || it.quality === 4 ? <Text style={[styles.lootTag, { color: QUALITY_COLOR[it.quality] }]}>{c(lang, it.unique ? "bossItem" : it.set !== undefined ? "setPiece" : "epicDrop").toUpperCase()}</Text> : null}
+          <ItemLine lang={lang} item={it} compare={h.gear[it.slot]} level={h.level} /></Animated.View>)
           : <Text style={styles.muted}>{c(lang, "noLoot")}</Text>}
         {r.bagFull ? <Text style={[styles.small, { color: colors.red }]}>{c(lang, "bagFull")}</Text> : null}
       </Animated.View> : null}
@@ -448,6 +451,8 @@ export function ResultOverlay({ lang, save, hero, finished, onRetry, onNext, onD
 }
 
 export const styles = StyleSheet.create({
+  lootGlow: { borderWidth: 1, borderRadius: 8, padding: 6, marginVertical: 3, shadowOpacity: 0.8, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
+  lootTag: { fontSize: 10, fontWeight: "900", letterSpacing: 1.5, marginBottom: 2 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   page: { padding: 16, paddingBottom: 48 },
   back: { color: colors.gold, fontSize: 16, fontWeight: "700", marginBottom: 8 },

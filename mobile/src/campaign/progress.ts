@@ -3,7 +3,7 @@
 // into experience, gold and loot. Plain data, saved as JSON (save.ts).
 import { HEROES, STEPS_PER_SECOND, createStageRun, heroDef, monsterIndex, type HeroId, type RunMods, type RunState, type SpawnEvent } from "../play/engine";
 import { WAVE_PACE, ZONES, ensureCampaignContent, stageById, type StageDef, type StageKind, type ZoneDef } from "./content";
-import { MAX_FORGE, SLOTS, forgePrice, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
+import { MAX_FORGE, SETS, SET_SLOTS, SLOTS, effectiveIlvl, forgePrice, gearEffects, itemStats, lootRng, makeItem, seenUid, sellPrice, type Item, type Quality, type Slot, type Stat } from "./gear";
 import { canLearn, resetPrice, talentTotals, type Ranks } from "./talents";
 import { hallBonus, heatWaves, withAccount, type Account } from "./account";
 import { MAPS } from "./maps";
@@ -36,6 +36,8 @@ export interface CampaignSave {
   heroes: Partial<Record<HeroId, HeroSave>>;
   /** The hero last played. */
   hero: HeroId;
+  /** Dungeon and raid drops since the last epic (bad-luck protection). */
+  dry?: number;
 }
 
 export const newHero = (hero: HeroId): HeroSave => {
@@ -58,7 +60,7 @@ export function parseSave(text: string | null): CampaignSave {
   try {
     const raw = JSON.parse(text) as Partial<CampaignSave>;
     if (raw.v !== 1 || typeof raw.gold !== "number" || !Array.isArray(raw.bag) || typeof raw.heroes !== "object" || !raw.heroes) return newSave();
-    const save: CampaignSave = { v: 1, gold: Math.max(0, Math.floor(raw.gold)), bag: raw.bag.filter(isItem).slice(0, BAG_SIZE), heroes: {}, hero: heroDef(String(raw.hero)) ? raw.hero as HeroId : "warrior" };
+    const save: CampaignSave = { v: 1, gold: Math.max(0, Math.floor(raw.gold)), bag: raw.bag.filter(isItem).slice(0, BAG_SIZE), heroes: {}, hero: heroDef(String(raw.hero)) ? raw.hero as HeroId : "warrior", dry: clampInt(raw.dry ?? 0, 0, 1000) };
     for (const h of HEROES) {
       const r = (raw.heroes as Record<string, Partial<HeroSave>>)[h.id];
       if (!r || typeof r.level !== "number") continue;
@@ -132,6 +134,8 @@ export function heroPower(hero: HeroId, h: HeroSave): Power {
   for (const it of Object.values(h.gear)) if (it) for (const [k, v] of Object.entries(itemStats(it))) stats[k as Stat] += v ?? 0;
   const c = h.level + 10;
   const tal = talentTotals(hero, h.talents);
+  // set bonuses and boss items count like talents
+  for (const [k, v] of Object.entries(gearEffects(h.gear))) tal[k as keyof typeof tal] += v ?? 0;
   return {
     dmg: Math.round((stats.power * 9) / c) + tal.dmg,
     hp: Math.round((stats.stamina * 11) / c) + tal.hp,
@@ -289,6 +293,39 @@ export function judge(run: RunState, stage: StageDef): StageResult {
   return { won: true, stars: 1 + (half ? 1 : 0) + (half && quick ? 1 : 0), timeLeft: Math.max(0, stage.length * STEPS_PER_SECOND - run.tick) };
 }
 
+/** Dungeon and raid drops without an epic before the next one is sure to be. */
+export const DRY_EPIC = 8;
+/** Chance a rare or better drop from a zone's elite, great foe or dungeon is a piece of the zone's set. */
+const SET_CHANCE = 0.35;
+/** Chance a won zone, dungeon or raid boss leaves its own item (once you own it, much less). */
+const UNIQUE_CHANCE: Partial<Record<StageKind, number>> = { zone: 0.12, dungeon: 0.18, raid: 0.25 };
+
+/** Every item the save holds (bag and every hero's gear). */
+const allItems = (save: CampaignSave): Item[] => [...save.bag, ...Object.values(save.heroes).flatMap((x) => Object.values(x?.gear ?? {}) as Item[])];
+
+/** Which slot a drop fills, and whether it is a set piece or the boss's own item. Smart loot: half the drops go to the slot the
+ *  hero is weakest in (empty, or the lowest item level), and set pieces fill the set's missing slots first. */
+export function pickLoot(save: CampaignSave, h: HeroSave, stage: StageDef, zoneIndex: number, quality: Quality, rng: () => number): { slot: Slot; set?: number; unique?: string } {
+  const owned = allItems(save);
+  const chance = UNIQUE_CHANCE[stage.kind];
+  if (quality === 4 && stage.boss && chance) {
+    const have = owned.some((it) => it.unique === stage.boss);
+    if (rng() < (have ? chance / 4 : chance)) return { slot: rng() < 0.5 ? "weapon" : "trinket", unique: stage.boss };
+  }
+  if (quality >= 3 && zoneIndex >= 0 && SETS[zoneIndex] && (stage.kind === "elite" || stage.kind === "zone" || stage.kind === "dungeon") && rng() < SET_CHANCE) {
+    const worn = SET_SLOTS.filter((s) => h.gear[s]?.set === zoneIndex);
+    const missing = SET_SLOTS.filter((s) => !worn.includes(s));
+    const from = missing.length ? missing : SET_SLOTS;
+    return { slot: from[Math.floor(rng() * from.length)]!, set: zoneIndex };
+  }
+  if (rng() < 0.5) {
+    let worst: Slot = SLOTS[0]!, low = Infinity;
+    for (const s of SLOTS) { const it = h.gear[s]; const v = it ? effectiveIlvl(it) + it.quality * 2 : -1; if (v < low || (v === low && rng() < 0.5)) { low = v; worst = s; } }
+    return { slot: worst };
+  }
+  return { slot: SLOTS[Math.floor(rng() * SLOTS.length)]! };
+}
+
 export interface Reward { xp: number; gold: number; items: Item[]; levels: number; firstClear: boolean; bagFull: boolean }
 
 const KIND_XP: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 1.15, zone: 1.3, dungeon: 1.6, raid: 2.2 };
@@ -320,6 +357,7 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
   if (result.won) {
     const rng = lootRng((run.seed ^ (run.tick * 2654435761)) >>> 0);
     const drops = stage.kind === "raid" ? 3 : stage.kind === "dungeon" ? 2 : firstClear || stage.kind !== "hunt" && stage.kind !== "hold" ? 1 : rng() < 0.45 ? 1 : 0;
+    const zoneIndex = ZONES.indexOf(zone);
     for (let i = 0; i < drops; i++) {
       const odds = QUALITY_ODDS[stage.kind].slice();
       // luck and heroic move chances from the low qualities to the high ones
@@ -327,9 +365,16 @@ export function reward(save: CampaignSave, hero: HeroId, stageId: string, run: R
       for (let q = 0; q < 4 && shift > 0; q++) { const moved = Math.min(odds[q]!, (odds[q]! * shift) / 100); odds[q]! -= moved; odds[q + 1]! += moved; }
       let roll = rng() * 100, quality: Quality = 0;
       for (let q = 0; q < 5; q++) { roll -= odds[q]!; if (roll <= 0) { quality = q as Quality; break; } quality = q as Quality; }
-      const slot = SLOTS[Math.floor(rng() * SLOTS.length)]!;
-      const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : stage.kind === "raid" ? 6 : 0);
-      const item = makeItem(slot, quality, ilvl, ZONES.indexOf(zone), rng);
+      // bad-luck protection: a dungeon or raid drop is an epic after DRY_EPIC drops without one
+      if (stage.kind === "dungeon" || stage.kind === "raid") {
+        if (quality < 4 && (save.dry ?? 0) >= DRY_EPIC) quality = 4;
+        save.dry = quality === 4 ? 0 : (save.dry ?? 0) + 1;
+      }
+      const pick = pickLoot(save, h, stage, zoneIndex, quality, rng);
+      const ilvl = level + [-3, -1, 0, 2, 4][quality]! + (heroic ? 8 : 0) + (stage.kind === "dungeon" ? 2 : stage.kind === "raid" ? 6 : 0) + (pick.unique ? 2 : 0);
+      const item = makeItem(pick.slot, quality, ilvl, zoneIndex, rng);
+      if (pick.set !== undefined) item.set = pick.set;
+      if (pick.unique) item.unique = pick.unique;
       if (save.bag.length >= BAG_SIZE) { bagFull = true; save.gold += sellPrice(item); } else save.bag.push(item);
       items.push(item);
     }

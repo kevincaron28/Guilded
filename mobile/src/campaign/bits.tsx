@@ -2,7 +2,8 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { QUALITY_COLOR, STATS, STAT_NAME, effectiveIlvl, itemName, itemScore, itemStats, type Item } from "./gear";
+import { QUALITY_COLOR, SETS, STATS, STAT_NAME, effectiveIlvl, itemName, itemScore, itemStats, uniquePerk, type Item } from "./gear";
+import { EFFECT_TEXT, type Effect } from "./talents";
 import { c } from "./words";
 
 const COIN = { g: "#ffd36a", s: "#d6d9de", c: "#d08a4c" } as const;
@@ -20,6 +21,10 @@ export function Money({ copper, small }: { copper: number; small?: boolean }) {
   </View>;
 }
 
+/** Talent-style effects as one line ("+6% max Health, +6 Health a minute"). */
+export const effectsText = (e: Partial<Record<Effect, number>>, lang: Lang): string =>
+  Object.entries(e).filter(([, v]) => v).map(([k, v]) => EFFECT_TEXT[k as Effect](v!)[lang]).join(", ");
+
 /** An item: name in its quality colour, item level, stats, and how it compares with what is worn in its slot. */
 export function ItemLine({ lang, item, compare, level }: { lang: Lang; item: Item; compare?: Item; level: number }) {
   const stats = itemStats(item);
@@ -32,6 +37,8 @@ export function ItemLine({ lang, item, compare, level }: { lang: Lang; item: Ite
     </View>
     <Text style={styles.ilvl}>{c(lang, "itemLevel", { n: effectiveIlvl(item) })}{item.forged ? ` · ${c(lang, "forged", { n: item.forged })}` : ""}{effectiveIlvl(item) < level - 8 ? " ·  ↓" : ""}</Text>
     <Text style={styles.stats}>{STATS.filter((s) => stats[s]).map((s) => `+${stats[s]} ${STAT_NAME[s][lang]}`).join("   ")}</Text>
+    {item.unique ? <Text style={styles.perk}>{c(lang, "bossItem")} · {effectsText(uniquePerk(item.unique), lang)}</Text> : null}
+    {item.set !== undefined && SETS[item.set] ? <Text style={styles.set}>{c(lang, "setOf", { name: SETS[item.set]!.name[lang] })} · 2: {effectsText(SETS[item.set]!.two, lang)} · 4: {effectsText(SETS[item.set]!.four, lang)}</Text> : null}
     {delta !== null && delta !== 0 ? <Text style={[styles.delta, { color: delta > 0 ? "#1eff00" : colors.red }]}>{delta > 0 ? "+" : ""}{delta}</Text> : null}
   </View>;
 }
@@ -47,5 +54,7 @@ const styles = StyleSheet.create({
   up: { color: "#1eff00", fontSize: 11, fontWeight: "800" },
   ilvl: { color: "#ffd36a", fontSize: 11 },
   stats: { color: "#e8e8e8", fontSize: 12, marginTop: 1 },
-  delta: { fontSize: 11, fontWeight: "800" }
+  delta: { fontSize: 11, fontWeight: "800" },
+  perk: { color: "#ff9f2e", fontSize: 11, fontWeight: "700", marginTop: 1 },
+  set: { color: "#4fd1c5", fontSize: 11, marginTop: 1 }
 });

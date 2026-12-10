@@ -1,6 +1,6 @@
 # Guilded Mobile
 
-Android and iOS share this Expo SDK 58 project. Mobile version **1.0.0**
+Android and iOS share this Expo SDK 58 project. Mobile version **1.1.0**
 (the Android versionCode is kept and raised by EAS on each store build) is separate from the bot,
 addon and Windows companion version. Both store identifiers are
 `top.kcaron.guilded`; the Expo slug is `guilded-mobile`.
@@ -31,6 +31,8 @@ bot, addon and Windows companion version). Store identifiers are
 - **Me**: my characters (with Make main and Unlink), what I still need to be promoted, badges (album), wishlist, language and sign-out.
 - **Alerts**: raid reminders on this phone (24 hours, 2 hours and 60 minutes before), and push for help calls and raid spots.
 - **News**: Wowhead headlines and the Blizzard news link. Public.
+
+**1.1.0** (10 December 2026): an opt-in "No ads for 24 h" rewarded video beside the banner (one video = 24 hours without the banner on this phone; never offered to Remove ads owners), a "Remove ads · price" link above the banner, and the listing's in-app purchase line.
 
 **1.0.0** (December 2026, owner: "do all 8 and a polish run and we are officially at version 1.0"; a store build, so a new runtime
 version): Guild > More gets Groups (dungeon, PvP and PUG groups: join, leave, post), Announcements (officers write, members get a push on the

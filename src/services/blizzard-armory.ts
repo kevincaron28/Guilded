@@ -93,11 +93,14 @@ export interface ArmoryProfile {
   id: bigint | null; name: string; level: number | null; className: string | null; race: string | null; gender: string | null; faction: string | null; guild: string | null;
   gear: ArmoryGearItem[]; specs: ArmorySpec[]; stats: ArmoryStat[]; professions: ArmoryProfession[];
   pvp: { honorableKills: number | null; rank: number | null } | null;
+  /** Blizzard's full-body picture (character-media "main-raw"), when it has one. */
+  figureUrl?: string | null;
 }
 export interface ArmoryItemInfo { level: number | null; requiredLevel: number | null; icon: string | null }
 
 const characterPath = (slug: string, part = "") => `${API}/profile/wow/character//${encodeURIComponent(slug)}${part ? `/${part}` : ""}?namespace=${ARMORY_NAMESPACE}&locale=en_US`;
 const STATIC_NAMESPACE = "static-forever-us";
+const CLASSIC_NAMESPACE = "static-classic1x-us";
 const name = (value: unknown, max = 60) => text(at(value, "name"), max) ?? text(value, max);
 const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
 
@@ -162,7 +165,7 @@ export function parseCharacterProfile(body: unknown): Omit<ArmoryProfile, "gear"
 export function parseItemInfo(item: unknown, media: unknown): ArmoryItemInfo {
   const assets = at(media, "assets");
   const icon = Array.isArray(assets) ? assets.map((a) => (at(a, "key") === "icon" ? text(at(a, "value"), 300) : null)).find(Boolean) ?? null : null;
-  return { level: int(at(item, "level"), 0, 1000), requiredLevel: int(at(item, "required_level"), 0, 1000), icon };
+  return { level: int(at(item, "level"), 0, 1000) ?? int(at(item, "preview_item", "level", "value"), 0, 1000), requiredLevel: int(at(item, "required_level"), 0, 1000), icon };
 }
 
 /** A character's Armory slug: the full name, lower case, spaces to hyphens (Forever has no realm segment). */
@@ -237,18 +240,27 @@ export function createArmoryClient(options: ArmoryClientOptions): ArmoryClient {
     async fetchForeverCharacterProfile(slug) {
       const base = parseCharacterProfile(await get(characterPath(slug), "character profile"));
       if (!base) return null;
-      const [gear, specs, stats, professions, pvp] = await Promise.all([
+      const [gear, specs, stats, professions, pvp, media] = await Promise.all([
         get(characterPath(slug, "equipment"), "character equipment"), get(characterPath(slug, "specializations"), "character talents"),
         get(characterPath(slug, "statistics"), "character statistics"), get(characterPath(slug, "professions"), "character professions"),
-        get(characterPath(slug, "pvp-summary"), "character pvp")
+        get(characterPath(slug, "pvp-summary"), "character pvp"), get(characterPath(slug, "character-media"), "character media")
       ]);
+      const assets = parseCharacterMedia(media)?.assets ?? {};
+      const figure = [assets["main-raw"], assets["main-sd-raw"]].find((url) => typeof url === "string" && /^https:\/\/render\.worldofwarcraft\.com\//.test(url)) ?? null;
       return { ...base, gear: parseEquipment(gear), specs: parseSpecializations(specs), stats: parseStatistics(stats), professions: parseProfessions(professions),
-        pvp: pvp ? { honorableKills: int(at(pvp, "honorable_kills"), 0, 100_000_000), rank: int(at(pvp, "pvp_rank"), 0, 20) ?? int(at(pvp, "pvp_rank", "id"), 0, 20) } : null };
+        figureUrl: figure, pvp: pvp ? { honorableKills: int(at(pvp, "honorable_kills"), 0, 100_000_000), rank: int(at(pvp, "pvp_rank"), 0, 20) ?? int(at(pvp, "pvp_rank", "id"), 0, 20) } : null };
     },
     async fetchForeverItemInfo(itemId) {
       if (!Number.isInteger(itemId) || itemId <= 0) return null;
       const [item, media] = await Promise.all([get(`${API}/data/wow/item/${itemId}?namespace=${STATIC_NAMESPACE}&locale=en_US`, "item"), get(`${API}/data/wow/media/item/${itemId}?namespace=${STATIC_NAMESPACE}&locale=en_US`, "item media")]);
-      return item || media ? parseItemInfo(item, media) : null;
+      let info = item || media ? parseItemInfo(item, media) : null;
+      // 10 Dec 2026: older items came back without an item level in the Forever namespace; the Classic Era copy of the same item has it.
+      if (!info?.level) {
+        const classic = await get(`${API}/data/wow/item/${itemId}?namespace=${CLASSIC_NAMESPACE}&locale=en_US`, "classic item");
+        const level = classic ? parseItemInfo(classic, null).level : null;
+        if (level) info = { level, requiredLevel: info?.requiredLevel ?? parseItemInfo(classic, null).requiredLevel, icon: info?.icon ?? null };
+      }
+      return info;
     }
   };
 }

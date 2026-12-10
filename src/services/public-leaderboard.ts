@@ -761,6 +761,8 @@ export interface LeaderboardDeps { store: LeaderboardStore; personal: PersonalSt
   refreshSeasons?: () => Promise<void>;
   /** Blizzard's full-body character picture by character id (character-portrait.ts figureForId); no picture without it. */
   figures?: (id: bigint) => Promise<Buffer | null>;
+  /** The same picture from the address Blizzard's character-media gave (the Armory sheet's figureUrl). */
+  figureFromUrl?: (url: string) => Promise<Buffer | null>;
   /** Blizzard Armory character sheets and item icons (armory-profile.ts); no sheet without it. */
   sheets?: { forName(fullName: string): Promise<CharacterSheet | null>; icon(key: string): Promise<Buffer | null> } }
 
@@ -1535,12 +1537,13 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const wowId = linkedId ?? (sheet?.id && /^\d{1,20}$/.test(sheet.id) && deps.figures ? BigInt(sheet.id) : null);
     if (image === "sheet") {
       // The phone app's character view (10 Dec 2026): the same public sheet, plus picture and icon addresses on this site.
-      const body = JSON.stringify(sheet ? { ...sheet, figure: wowId ? `/leaderboards/character/${raw}/figure.webp` : null,
+      const body = JSON.stringify(sheet ? { ...sheet, figure: wowId || sheet.figureUrl ? `/leaderboards/character/${raw}/figure.webp` : null,
         gear: sheet.gear.map((g) => ({ ...g, iconUrl: g.icon ? `/leaderboards/icon/${encodeURIComponent(g.icon)}.jpg` : null })) } : { sheet: null });
       return { status: sheet ? 200 : 404, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
     }
     if (image === "figure") {
-      const bytes = wowId ? await deps.figures!(wowId).catch(() => null) : null;
+      const fromMedia = sheet?.figureUrl && deps.figureFromUrl ? await deps.figureFromUrl(sheet.figureUrl).catch(() => null) : null;
+      const bytes = fromMedia ?? (wowId ? await deps.figures!(wowId).catch(() => null) : null);
       const headers = { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" };
       if (!bytes) return { status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" }, body: "" };
       return ctx.request.method === "HEAD" ? { status: 200, headers, body: "" } : { status: 200, headers, body: "", binaryBody: bytes };
@@ -1637,7 +1640,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>`
       + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>`
-      + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
+      + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
           iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
         : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
         + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${scoreTier(row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)

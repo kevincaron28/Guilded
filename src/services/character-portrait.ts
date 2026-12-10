@@ -150,7 +150,21 @@ export function createCharacterPortraits(deps: PortraitDeps = {}) {
     return figure;
   }
 
+  async function buildFigureFromUrl(url: string): Promise<Buffer | null> {
+    const id = /\/(\d{1,20})-main(?:-sd)?-raw\.png$/.exec(url)?.[1];
+    const onDisk = deps.cacheDir && id ? await readDisk(deps.cacheDir, BigInt(id), now(), "-full.webp") : null;
+    if (onDisk) return onDisk;
+    const figure = await oneAtATime(async () => {
+      const full = await fetchImage(url).catch(() => null);
+      return full ? await fullFigure(full).catch(() => null) : null;
+    });
+    if (figure && deps.cacheDir && id) await writeDisk(deps.cacheDir, BigInt(id), figure, "-full.webp");
+    return figure;
+  }
+
   return {
+    /** The whole character from the picture address Blizzard's character-media gave (render.worldofwarcraft.com only). */
+    figureForUrl: (url: string) => /^https:\/\/render\.worldofwarcraft\.com\//.test(url) ? cached(`figure-url:${url}`, () => buildFigureFromUrl(url)) : Promise.resolve(null),
     /** The picture for a known Armory character id. */
     forId: (id: bigint) => cached(`id:${id}`, () => build(id)),
     /** The whole character (trimmed full-body render, WebP) for a known Armory character id; null when Blizzard has none. */
@@ -162,6 +176,13 @@ export function createCharacterPortraits(deps: PortraitDeps = {}) {
       return cached(`name:${slug}`, async () => {
         const media = await deps.armory!.fetchForeverCharacterMedia(slug);
         if (!media) return null;
+        // 10 Dec 2026: Forever render folders are not <id % 256> (a real one: /character/6934/42/<id>-main-raw.png), so the address
+        // Blizzard gives is used as it is; the guessed one only stays as a fallback.
+        const raw = media.assets["main-raw"];
+        if (raw && /^https:\/\/render\.worldofwarcraft\.com\//.test(raw)) {
+          const cut = await oneAtATime(async () => { const full = await fetchImage(raw).catch(() => null); return full ? await headAndShoulders(full).catch(() => null) : null; });
+          if (cut) return cut;
+        }
         if (media.id) return build(media.id);
         const url = media.assets["main-raw"] ?? media.assets["avatar-sd"] ?? media.assets["avatar"];
         return url ? await fetchImage(url).catch(() => null) : null;

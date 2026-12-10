@@ -79,7 +79,7 @@ export function createCharacterSheets(deps: SheetDeps) {
 
   async function itemInfo(id: number): Promise<ArmoryItemInfo | null> {
     if (items.has(id)) return items.get(id)!;
-    const file = dir ? join(dir, "items", `${id}.json`) : null;
+    const file = dir ? join(dir, "items-v2", `${id}.json`) : null;
     const onDisk = file ? await readJson<ArmoryItemInfo>(file, ITEM_MS, now()) : null;
     if (onDisk) { items.set(id, onDisk); return onDisk; }
     const info = await deps.client?.fetchForeverItemInfo?.(id).catch(() => null) ?? null;
@@ -100,7 +100,7 @@ export function createCharacterSheets(deps: SheetDeps) {
     if (running) return running;
     const work = build(slug).then(async (sheet) => {
       if (sheet || !memory.has(slug)) { if (memory.size > 500) memory.delete(memory.keys().next().value as string); memory.set(slug, { at: now(), sheet }); }
-      if (sheet && dir) await writeAtomic(join(dir, `${slug}.json`), JSON.stringify(sheet));
+      if (sheet && dir) await writeAtomic(join(dir, `${slug}.v2.json`), JSON.stringify(sheet));
       return sheet;
     }).finally(() => inFlight.delete(slug));
     inFlight.set(slug, work);
@@ -115,7 +115,7 @@ export function createCharacterSheets(deps: SheetDeps) {
       if (!slug || !slug.includes("-")) return null;
       let held = memory.get(slug);
       if (!held && dir) {
-        const disk = await readJson<CharacterSheet>(join(dir, `${slug}.json`), SHEET_MAX_MS, now());
+        const disk = await readJson<CharacterSheet>(join(dir, `${slug}.v2.json`), SHEET_MAX_MS, now());
         if (disk) { held = { at: Date.parse(disk.fetchedAt) || 0, sheet: disk }; memory.set(slug, held); }
       }
       if (held && now() - held.at < SHEET_FRESH_MS) return held.sheet;

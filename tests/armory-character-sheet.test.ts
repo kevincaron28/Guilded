@@ -139,3 +139,24 @@ describe("full-body picture", () => {
     expect(meta.width).toBe(60);
   });
 });
+
+describe("item levels and pictures from Blizzard's own addresses", () => {
+  it("falls back to the Classic Era item when Forever has none, and uses character-media's picture address", async () => {
+    const { createArmoryClient } = await import("../src/services/blizzard-armory.js");
+    const seen: string[] = [];
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    const client = createArmoryClient({ clientId: "id", clientSecret: "secret", sleep: async () => {}, retries: 0, log: () => {}, fetch: async (url) => {
+      seen.push(url);
+      if (url.includes("oauth")) return json({ access_token: "t", expires_in: 3600 });
+      if (url.includes("/data/wow/item/6461") && url.includes("static-forever-us")) return json({}, 404);
+      if (url.includes("/data/wow/item/6461") && url.includes("static-classic1x-us")) return json({ level: 27, required_level: 22 });
+      if (url.includes("/media/item/6461")) return json({ assets: [{ key: "icon", value: "https://render.worldofwarcraft.com/forever-us/icons/56/135036.jpg" }] });
+      if (url.includes("/character-media")) return json({ character: { id: 102718762 }, assets: [{ key: "main-raw", value: "https://render.worldofwarcraft.com/forever-us/character/6934/42/102718762-main-raw.png" }] });
+      if (/character\/\/weskil/.test(url) && !/character\/\/[^/?]+\//.test(url)) return json({ id: 102718762, name: "Weskilé", level: 20 });
+      return json({});
+    } });
+    expect(await client.fetchForeverItemInfo!(6461)).toEqual({ level: 27, requiredLevel: 22, icon: "https://render.worldofwarcraft.com/forever-us/icons/56/135036.jpg" });
+    const profile = await client.fetchForeverCharacterProfile!("weskilé-leptitbum");
+    expect(profile?.figureUrl).toBe("https://render.worldofwarcraft.com/forever-us/character/6934/42/102718762-main-raw.png");
+  });
+});

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { weekKeyOf, weekRange, type WorldPvpStanding } from "../src/services/world-pvp.js";
 import {
   clean, deliverWeeklyRecap, extrasFields, extrasSwitches, hotZones, knownNameSet, loadWeekCalls, mostWanted, recapText,
-  scheduleWeeklyRecap, weekRecap, pvpPostChannelId, type WeekCall
+  scheduleWeeklyRecap, weekRecap, pvpPostChannelId, pvpRecapChannelId, type WeekCall
 } from "../src/services/world-pvp-extras.js";
 
 const at = (iso: string) => new Date(iso);
@@ -79,6 +79,10 @@ describe("recap and board lines", () => {
     expect(pvpPostChannelId({ dungeonSignupChannelId: "f", bgGroupsChannelId: "g", bgStatsChannelId: "l" })).toBe("f");
     expect(pvpPostChannelId({ unifiedGroupFinder: false, dungeonSignupChannelId: "f", bgGroupsChannelId: "g" })).toBe("g");
     expect(pvpPostChannelId({ bgStatsChannelId: "l" })).toBe("l");
+  });
+  it("posts the weekly recap in the PvP ladder channel, else where calls go", () => {
+    expect(pvpRecapChannelId({ dungeonSignupChannelId: "f", bgGroupsChannelId: "g", bgStatsChannelId: "l" })).toBe("l");
+    expect(pvpRecapChannelId({ dungeonSignupChannelId: "f", bgGroupsChannelId: "g" })).toBe("f");
   });
   it("loads the newest 500 calls of a busy week", async () => {
     const findMany = vi.fn(async () => []);

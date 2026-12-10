@@ -453,6 +453,21 @@ describe("the Crafting page: search and Request", () => {
     expect(s!.run("return VIEW.box:GetText() .. '|' .. tostring(VIEW.query)")).toBe("|");
   });
 
+  it("10 Dec polish: long enchant names keep the part that tells them apart", () => {
+    setup();
+    expect(s!.run(`return NS.craftOrders.shortName("Enchant Bracer - Greater Stamina", 25)`)).toBe("Bracer - Greater Stamina");
+    expect(s!.run(`return NS.craftOrders.shortName("Brown Linen Shirt", 25)`)).toBe("Brown Linen Shirt");
+  });
+
+  it("10 Dec polish: typing never hides the search box (a hidden EditBox loses the keyboard)", () => {
+    withCrafters();
+    s!.run(`HIDES = 0; local hide = VIEW.box.Hide; VIEW.box.Hide = function(self) HIDES = HIDES + 1; hide(self) end
+      for _, text in ipairs({ "l", "li", "lin", "line" }) do VIEW.box:SetText(text); VIEW.box.scripts.OnTextChanged(VIEW.box, true) end`);
+    expect(s!.run("return HIDES")).toBe("0");
+    tab("mine");
+    expect(s!.run("return tostring(VIEW.box.shown)")).toBe("false");
+  });
+
   it("10 Dec polish: picking a recipe already in Recent leaves the list in place", () => {
     withCrafters();
     s!.run(`NS.craftOrders.addRecent({ key = 7026, name = "Linen Belt" }); NS.craftOrders.addRecent({ key = 2580, name = "Brown Linen Shirt" })`);

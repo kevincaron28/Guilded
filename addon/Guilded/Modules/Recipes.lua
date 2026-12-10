@@ -91,11 +91,22 @@ local function reagentName(id, fallbackName)
     local ok, value = pcall(GetItemInfo, id)
     if ok and type(value) == "string" and value ~= "" and not (ns.isSecret and ns.isSecret(value)) then name = value end
   end
+  if not name and C_Item and C_Item.GetItemNameByID then
+    local ok, value = pcall(C_Item.GetItemNameByID, id)
+    if ok and type(value) == "string" and value ~= "" and not (ns.isSecret and ns.isSecret(value)) then name = value end
+  end
   if name then return name end
-  if type(fallbackName) == "string" and fallbackName ~= "" then return fallbackName end
+  -- A saved "item 2840" is a placeholder from a scan before the item was cached, not a name.
+  if type(fallbackName) == "string" and fallbackName ~= "" and not string.match(fallbackName, "^item %d+$") then return fallbackName end
   local data = ns.reagentData
-  return data and data.names and data.names[id] or ("item " .. tostring(id))
+  local shipped = data and data.names and data.names[id]
+  if shipped then return shipped end
+  -- Not in this client's item cache yet: ask the game for it; the Crafting page redraws when it arrives.
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  return "item " .. tostring(id)
 end
+
+recipes.reagentName = reagentName
 
 -- The shipped reagents of a recipe key as { { id, count, name }, ... } plus how many one craft makes, or nil.
 function recipes.shippedMats(key)

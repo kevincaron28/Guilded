@@ -288,7 +288,9 @@ function orders.reagents(order)
   for _, mat in ipairs(mats) do
     local need = (tonumber(mat.count) or 1) * math.max(1, tonumber(order.qty) or 1)
     local have = orders.haveCount(mat.id)
-    rows[#rows + 1] = { id = mat.id, name = mat.name or ("item " .. tostring(mat.id)), need = need, have = have }
+    -- The game's name when it knows the item (a scan saved "item 2840" before the item was cached).
+    local name = ns.recipes and ns.recipes.reagentName and ns.recipes.reagentName(mat.id, mat.name) or mat.name
+    rows[#rows + 1] = { id = mat.id, name = name or ("item " .. tostring(mat.id)), need = need, have = have }
   end
   return rows
 end
@@ -972,6 +974,17 @@ function orders.favourites()
   local list = {}
   for _, fav in ipairs(s and s.favourites or {}) do if type(fav) == "table" and type(fav.name) == "string" then list[#list + 1] = fav end end
   return list
+end
+
+-- A long "Enchant Bracer - Greater Stamina" keeps the part that tells recipes apart: "Bracer - Greater Stamina"
+-- (the row's icon already says it is an enchant; the full name is in the tooltip and the detail pane).
+function orders.shortName(name, max)
+  name = tostring(name or "?")
+  if #name <= max then return name end
+  local head, tail = string.match(name, "^(.-)%s+%-%s+(.+)$")
+  if not head then return name end
+  local last = string.match(head, "(%S+)$") or head
+  return last .. " - " .. tail
 end
 
 function orders.guildStats()
@@ -1755,7 +1768,7 @@ local function renderRequest(view, page, y, off)
         local count = entry.crafterCount or entry.crafters and #entry.crafters
         -- A green count of guildmates online who can craft it now (grey 0 when nobody is).
         local tail = count and (" |cff" .. (online > 0 and "20ff20" or "808080") .. "(" .. online .. ")|r") or ""
-        row.text:SetText((selected and "|cffffd100" or "|cffffffff") .. clip(tostring(orders.localName(entry) or "?"), 25) .. "|r" .. tail)
+        row.text:SetText((selected and "|cffffd100" or "|cffffffff") .. clip(orders.shortName(orders.localName(entry), 25), 25) .. "|r" .. tail)
         local prof = entry.prof or entry.profession or (entry.crafters and entry.crafters[1] and entry.crafters[1].profession)
         if row.icon.SetTexture then row.icon:SetTexture(orders.recipeIcon(entry.key, prof)) end
         row.icon:Show()
@@ -1955,7 +1968,10 @@ function orders.render(view)
   -- Everything of the other sub-tabs is hidden first.
   for _, widget in ipairs(view.requestWidgets) do widget:Hide() end
   for _, row in ipairs(view.dReagents) do row.frame:Hide() end
-  for _, widget in ipairs({ view.box, view.searchButton,
+  -- The search box is never hidden while the Request sub-tab is open: hiding an EditBox drops its keyboard focus, so
+  -- each letter typed re-drew the page and the next letter went nowhere (seen in game, 10 Dec 2026).
+  if sub ~= "request" then view.box:Hide(); view.searchButton:Hide() end
+  for _, widget in ipairs({
     view.mineHeader, view.mineEmpty, view.goRequest, view.forMeHeader, view.forMeEmpty, view.allButton, view.hint, view.shopHeader, view.shopNote }) do widget:Hide() end
   for _, list in ipairs({ view.resultRows, view.mineRows, view.forMeRows, view.shopRows }) do for _, row in ipairs(list) do row.frame:Hide() end end
   if sub == "mine" then y = renderMine(view, page, y, off)
@@ -2001,9 +2017,19 @@ ns.onOrdersChange = orders.refresh
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("CHAT_MSG_ADDON")
+frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 local started = false
+local itemRedraw = false
 frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
   local ok, err = pcall(function()
+    if event == "GET_ITEM_INFO_RECEIVED" then
+      -- An item name or icon the page asked for arrived: one redraw shortly after (many arrive together).
+      local view = orders.ui
+      if itemRedraw or not (view and view.page and view.page.IsShown and view.page:IsShown()) then return end
+      itemRedraw = true
+      if C_Timer and C_Timer.After then C_Timer.After(0.3, function() itemRedraw = false; orders.refresh() end) else itemRedraw = false end
+      return
+    end
     if event == "PLAYER_ENTERING_WORLD" then
       if ns.comm and ns.comm.register then ns.comm.register(PREFIX) end
       if started then return end

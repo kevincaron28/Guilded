@@ -14,7 +14,7 @@ import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, S
 
 /** Each shrine's light (campaign/twists.ts SHRINES has the same colours for the words). */
 const SHRINE_RGB: Record<ShrineKind, [number, number, number]> = { fury: [1, 0.35, 0.23], storm: [0.44, 0.72, 1], greed: [0.95, 0.79, 0.3], blood: [0.82, 0.19, 0.29], chance: [0.69, 0.42, 1] };
-import type { Fx } from "./fx";
+import { HIT_MS, type Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
@@ -444,12 +444,26 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     items.push({ y, key, x, dy: y - 6 - 3 * Math.sin(t * 4 + i * 1.7), units: unitsOf(key), anchor: 0.5, a: 0, flash: false });
   });
   const boss = BOSSES.find((b) => b.id === run.boss)!;
+  const frameDt = fx.lastFrame ? Math.min(0.05, Math.max(0, (now - fx.lastFrame) / 1000)) : 0;
+  fx.lastFrame = now;
+  const ease = 1 - Math.exp(-frameDt * 28);
+  if (fx.shown.size > 600) for (const [id, s] of fx.shown) if (now - s.seen > 1000) fx.shown.delete(id);
   for (const m of run.monsters) {
     const prev = session.prevMonsters.get(m.id);
-    const x = (prev ? lerp(prev[0]!, m.x, alpha) : m.x) / SUB, y = (prev ? lerp(prev[1]!, m.y, alpha) : m.y) / SUB;
+    const tx = (prev ? lerp(prev[0]!, m.x, alpha) : m.x) / SUB, ty = (prev ? lerp(prev[1]!, m.y, alpha) : m.y) / SUB;
+    // drawn a hair behind the engine, eased: the crowd's push-apart no longer shivers; a jump (charge, a new run) snaps
+    let shown = fx.shown.get(m.id);
+    if (!shown || Math.abs(tx - shown.x) + Math.abs(ty - shown.y) > 60) { shown = { x: tx, y: ty, side: shown?.side ?? (m.vx < 0 ? "l" : "r"), wantAt: now, seen: now }; fx.shown.set(m.id, shown); }
+    else { shown.x += (tx - shown.x) * ease; shown.y += (ty - shown.y) * ease; shown.seen = now; }
+    // it turns only once it has wanted to for 140 ms (beside the hero the engine flips its step every tick)
+    const want = m.vx < 0 ? "l" : m.vx > 0 ? "r" : shown.side;
+    if (want === shown.side) shown.want = undefined;
+    else if (shown.want !== want) { shown.want = want; shown.wantAt = now; }
+    else if (now - shown.wantAt > 140) { shown.side = want; shown.want = undefined; }
+    const x = shown.x, y = shown.y;
     const r = m.r / SUB;
     if (!onScreen(x, y, r * 3)) continue;
-    const side = m.vx < 0 ? "l" : "r";
+    const side = shown.side;
     const id = m.boss ? boss.id : MONSTERS[m.k]!.id;
     const fr = frameOf(t, m.boss ? 3 : 7, 2, m.id * 0.37);
     // a raid boss with its own sheet shows its wind-up while the warning circles grow, and the blow as they land
@@ -461,12 +475,13 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const hop = m.boss ? 0 : moving ? Math.abs(Math.sin(t * 9 + m.id)) * 1.5 : 0;
     const flashEnd = fx.flashes.get(m.id) ?? 0, hitNow = flashEnd > now;
     // alive: a waddle while walking, breathing while still, a recoil away from the blow when struck
-    const hitF = hitNow ? (flashEnd - now) / 90 : 0;
+    // hitF runs 1 -> 0 over the hit; kick rises and falls back (a smooth bump, not a jump out and a snap back)
+    const hitF = hitNow ? (flashEnd - now) / HIT_MS : 0, kick = hitNow ? Math.sin(Math.PI * (1 - hitF)) : 0;
     const away = hitNow ? fx.recoil.get(m.id) : undefined;
-    const push = m.boss ? 2 : 7;
-    let ox = away ? away[0] * push * hitF : 0;
-    const oy = away ? away[1] * push * hitF : 0;
-    let a = (moving ? Math.sin(t * 9 + m.id) * (m.boss ? 0.035 : 0.08) : 0) + (away ? Math.sign(away[0] || 1) * 0.2 * hitF : 0);
+    const push = m.boss ? 1.5 : 4;
+    let ox = away ? away[0] * push * kick : 0;
+    const oy = away ? away[1] * push * kick : 0;
+    let a = (moving ? Math.sin(t * 9 + m.id) * (m.boss ? 0.035 : 0.06) : 0) + (away ? Math.sign(away[0] || 1) * 0.12 * kick : 0);
     let breathe = 1 + (m.boss ? 0.035 : 0.025) * Math.sin(t * 2.6 + m.id);
     let tint: SkColor | undefined;
     if (m.boss) {
@@ -479,7 +494,7 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     const drop = enter < 1 ? (1 - enter) * (1 - enter) * 140 : 0;
     const grow = enter < 1 ? 1 + 0.35 * Math.sin(enter * Math.PI) : 1;
     // a struck monster swells for a moment (the painted sprites read the hit better with a punch than a flash alone)
-    items.push({ y, key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (hitNow ? 1.12 : 1) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint, rim: m.elite && !m.boss ? 2 : 1 });
+    items.push({ y, key, x: x + ox, dy: y - r * 0.25 - hop - drop + oy, units: units * (m.elite ? 1.1 : 1) * (1 + 0.08 * kick) * grow * breathe, anchor: 0.5, a, flash: hitNow || (enter < 1 && enter > 0.85) || !!tint, tint: tint ?? (hitNow ? c4(1, 1, 1, 0.85 * hitF) : undefined), rim: m.elite && !m.boss ? 2 : 1 });
   }
   {
     const side = Math.cos((run.face / 64) * Math.PI * 2) < -0.05 ? "l" : "r";
@@ -503,20 +518,22 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
   }
   // the fallen: they topple away from the hero, sink and fade (a boss slowly, with a last flash)
   const corpses = batch(k.rects), corpseFlash = batch(k.rects);
-  fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 800 : 520));
+  fx.corpses = fx.corpses.filter((c) => now - c.at < (c.boss ? 1600 : c.big ? 950 : 650));
   for (const c of fx.corpses) {
     if (!onScreen(c.x, c.y, 80)) continue;
-    const dur = c.boss ? 1600 : c.big ? 800 : 520, p = (now - c.at) / dur;
+    const dur = c.boss ? 1600 : c.big ? 950 : 650, p = (now - c.at) / dur;
     const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
     const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, fallen ? "d" : 0);
     const units = (natural ?? 40) * (c.big && !c.boss ? 1.1 : 1);
-    const fall = Math.min(1, p * (c.boss ? 1.4 : 2.2)), ease = 1 - (1 - fall) * (1 - fall);
+    const fall = Math.min(1, p * (c.boss ? 1.4 : 1.7)), ease = 1 - (1 - fall) * (1 - fall) * (1 - fall);
     const ang = fallen ? 0 : (c.side === "r" ? -1 : 1) * (Math.PI / 2) * ease;
     const shake = c.boss && p < 0.5 ? Math.sin(now * 0.08) * 2 * (1 - p * 2) : 0;
-    const fade = p < 0.55 ? 1 : 1 - (p - 0.55) / 0.45;
+    const q = Math.max(0, (p - 0.5) / 0.5), fade = 1 - q * q * (3 - 2 * q); // holds, then eases out to nothing
     const cy = fallen ? c.y - units * 0.2 : c.y - units * 0.15 * (1 - ease) + 6 * p;
     corpses.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, fade));
-    if (now - c.at < (c.boss ? 260 : 90)) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.9));
+    // the death flash fades out over 160 ms (300 for a boss) instead of blinking on and off
+    const flashMs = c.boss ? 300 : 160, fl = 1 - (now - c.at) / flashMs;
+    if (fl > 0) corpseFlash.fit(key, c.x + shake, cy, units, ang, c4(1, 1, 1, 0.8 * fl * fl));
   }
   const ghosts = batch(k.rects);
   // co-op partners: solid, with a ring in their class colour; a fallen one lies faded with the raise filling around them

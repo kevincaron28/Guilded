@@ -146,12 +146,15 @@ export function heroPower(hero: HeroId, h: HeroSave): Power {
 }
 
 /** How hard a kind of stage is (percent of the daily crypt's monsters before levels and expected gear). */
-const DIFFICULTY: Record<StageKind, number> = { hunt: 64, hold: 80, elite: 76, zone: 82, dungeon: 88, raid: 90 };
+const DIFFICULTY: Record<StageKind, number> = { hunt: 64, hold: 72, elite: 66, zone: 66, dungeon: 60, raid: 90 };
+// balance 10 Dec 2026: elite 76 -> 66, zone 82 -> 66, dungeon 88 -> 60, hold 80 -> 72: the sim's bot won only 48%, 38% and 24% of them (targets 60-75, 55-70, 45-60)
 /** The named foe's Health as a share of the stage's monsters' scale (a hunt's foe comes with fewer cards in hand). */
 // dungeon 0.82 -> 0.66 with the shorter runs (9 Dec 2026): its boss fight was the longest, about 54 s
-const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.7, zone: 0.68, dungeon: 0.66, raid: 1.9 };
+// balance 10 Dec 2026: elite 0.7 -> 0.5, zone 0.68 -> 0.45, dungeon 0.66 -> 0.35: boss fights took 45 s of a 140 s run and killed the bot
+const BOSS_SHARE: Record<StageKind, number> = { hunt: 0.52, hold: 1, elite: 0.5, zone: 0.45, dungeon: 0.35, raid: 1.9 };
 /** The named foe's damage as a share (a zone's great foe hits hard enough already). */
-const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.9, zone: 0.82, dungeon: 0.95, raid: 0.9 };
+// balance 10 Dec 2026: elite 0.9 -> 0.85, zone 0.82 -> 0.75, dungeon 0.95 -> 0.8: dungeon deaths were 181 of 229 losses
+const BOSS_HIT: Record<StageKind, number> = { hunt: 1, hold: 1, elite: 0.85, zone: 0.75, dungeon: 0.8, raid: 0.9 };
 /** Gear an on-level hero is expected to wear (all green): the monsters are this much tougher, so gear above it is a gain. */
 const EXPECTED_GEAR = 1.25;
 
@@ -161,7 +164,8 @@ export function stageMods(hero: HeroId, h: HeroSave, stage: StageDef, heroic: bo
   const stageLevel = heroic ? HEROIC_LEVEL : stage.level;
   // the first zone teaches the game: much easier, getting harder stage by stage, and the second zone a little easier
   const step = Number(stage.id.split("-")[1]);
-  const firstSteps = zoneIndex === 0 ? 0.62 + 0.03 * step : zoneIndex === 1 ? 0.88 + 0.012 * step : 1;
+  // balance 10 Dec 2026: zone two 0.88 -> 0.74: Harrowfields was the sim's worst zone (38% first-try, stages 2, 5, 9 under 25%)
+  const firstSteps = zoneIndex === 0 ? 0.62 + 0.03 * step : zoneIndex === 1 ? 0.74 + 0.012 * step : 1;
   const diff = (DIFFICULTY[stage.kind] / 100) * firstSteps * (heroic ? 1.3 : 1);
   // a level gap: 5% a level either way, at most ten levels
   const gap = Math.max(-10, Math.min(10, stageLevel - h.level));
@@ -201,7 +205,8 @@ export function stageWaves(zone: ZoneDef, stage: StageDef, seed: number, heroic:
   const [t1, t2, t3] = [tier(1), tier(2), tier(3)];
   const zoneIndex = ZONES.indexOf(zone);
   const step = Number(stage.id.split("-")[1]);
-  const density = (stage.kind === "hold" ? 1.5 : stage.kind === "dungeon" ? 1.15 : 1) * (zoneIndex === 0 ? 0.75 + 0.05 * step : 1) * (heroic ? 1.15 : 1);
+  // balance 10 Dec 2026: hold density 1.5 -> 1.35: holds were lost 4 times in 10 after the pace squeeze
+  const density = (stage.kind === "hold" ? 1.35 : stage.kind === "dungeon" ? 1.15 : 1) * (zoneIndex === 0 ? 0.75 + 0.05 * step : 1) * (heroic ? 1.15 : 1);
   // The schedule is written on the 0.9 timeline (virtual steps) and squeezed before the boss by WAVE_PACE (content.ts).
   const pace = WAVE_PACE[stage.kind];
   const realEnd = stage.length * STEPS_PER_SECOND, realBoss = stage.kind === "hold" ? realEnd : stage.bossAt * STEPS_PER_SECOND;

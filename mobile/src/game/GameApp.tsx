@@ -25,6 +25,7 @@ import { Hub } from "./Hub";
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
 import { FriendsPage } from "../online/FriendsPage";
+import { friendCodeFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
 import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
@@ -83,6 +84,14 @@ export function GameApp({ origin }: { origin: string }) {
     void snapshot().then((data) => { if (data && data !== lastUpload.current) { lastUpload.current = data; link.saveCloud(data); } });
   }, [page, link, link.me]);
   const joinParty = (room: string) => { setJoinCode(room); setPage("coop"); };
+  // a friend link or QR (trashpull://f/CODE) opens Friends with the code filled in
+  const [friendCode, setFriendCode] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const open = (url: string | null | undefined) => { const code = friendCodeFromUrl(url); if (code) { setFriendCode(code); setPage("friends"); } };
+    void Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener("url", ({ url }) => open(url));
+    return () => sub.remove();
+  }, []);
   useBack(page !== "home", () => setPage(page === "signIn" ? "settings" : "home"));
 
   // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
@@ -102,7 +111,7 @@ export function GameApp({ origin }: { origin: string }) {
   if (page === "daily") body = <PlayTab lang={lang} guild={guild} />;
   else if (page === "campaign") body = <CampaignPage key={start ?? "map"} lang={lang} start={start} onExit={() => { setStart(undefined); setPage("home"); }} />;
   else if (page === "coop") body = <CoopPage key={joinCode ?? "coop"} lang={lang} joinCode={joinCode} onExit={() => { setJoinCode(undefined); setPage("home"); }} />;
-  else if (page === "friends") body = <FriendsPage lang={lang} onExit={() => setPage("home")} onJoin={joinParty} />;
+  else if (page === "friends") body = <FriendsPage key={friendCode ?? "friends"} lang={lang} initialCode={friendCode} onExit={() => { setFriendCode(undefined); setPage("home"); }} onJoin={joinParty} />;
   else if (page === "world") body = <WorldPage lang={lang} world={world} reload={loadWorld} />;
   else if (page === "signIn") body = <SignIn lang={lang} setLang={guild.setLang} originDraft={guild.originDraft} setOriginDraft={guild.setOriginDraft} defaultOrigin={origin}
     onSession={(session) => { guild.acceptSession(session); setPage("settings"); }} onPreview={() => { guild.startPreview(); setPage("home"); }} />;

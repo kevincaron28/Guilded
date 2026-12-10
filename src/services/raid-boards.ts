@@ -43,8 +43,14 @@ export function cleanComposition(value: unknown): RaidComposition | undefined {
 
 export interface PerRaidKillInput { guildId: string; instanceId: number; instanceName: string; encounterId: number; bossName: string; killedAt: Date; durationSec?: number | null; composition?: unknown; reporters: number }
 /** A guild's first kill of one boss in a raid. */
-export interface RaidBossLine { encounterId: number; bossName: string; killedAt: Date; durationSec: number | null; composition: RaidComposition | null; reporters: number }
-export interface PerRaidRow<G> { guild: G; bosses: number; kills: RaidBossLine[]; /** When the last known boss fell, or null before a full clear. */ fullClearAt: Date | null; /** When the guild reached its boss count. */ progressAt: Date }
+export interface RaidBossLine {
+  encounterId: number; bossName: string; killedAt: Date; durationSec: number | null; composition: RaidComposition | null; reporters: number;
+  /** The guild's fastest kill of this boss (seconds), any week. */
+  bestSec?: number | null;
+  /** Speed points for bestSec (raidSpeedPoints): 100 = the board's reference time, more is faster. */
+  speed?: number | null;
+}
+export interface PerRaidRow<G> { guild: G; bosses: number; kills: RaidBossLine[]; /** Mean speed points over its timed bosses (Warcraft Logs style), or null with too few. */ speed?: number | null; /** When the last known boss fell, or null before a full clear. */ fullClearAt: Date | null; /** When the guild reached its boss count. */ progressAt: Date }
 export interface PerRaidBoard<G> { instanceId: number; instanceName: string; /** Bosses Guilded knows in this raid (the full clear count). */ knownBosses: number; rows: PerRaidRow<G>[] }
 
 /**
@@ -62,11 +68,14 @@ export function buildPerRaidBoards<G extends { name: string }>(kills: readonly P
     const mine = raid.perGuild.get(kill.guildId) ?? new Map<number, RaidBossLine>();
     raid.perGuild.set(kill.guildId, mine);
     const own = mine.get(kill.encounterId);
+    const timed = kill.durationSec && kill.durationSec > 0 ? kill.durationSec : null;
     const line: RaidBossLine = { encounterId: kill.encounterId, bossName: kill.bossName, killedAt: kill.killedAt, durationSec: kill.durationSec ?? null,
-      composition: cleanComposition(kill.composition) ?? null, reporters: kill.reporters };
+      composition: cleanComposition(kill.composition) ?? null, reporters: kill.reporters, bestSec: timed };
     if (!own) { mine.set(kill.encounterId, line); continue; }
     const [first, later] = line.killedAt < own.killedAt ? [line, own] : [own, line];
-    mine.set(kill.encounterId, { ...first, durationSec: first.durationSec ?? later.durationSec, composition: first.composition ?? later.composition });
+    const best = [own.bestSec, timed].filter((n): n is number => typeof n === "number");
+    mine.set(kill.encounterId, { ...first, durationSec: first.durationSec ?? later.durationSec, composition: first.composition ?? later.composition,
+      bestSec: best.length ? Math.min(...best) : null });
   }
   return [...raids.entries()].sort((a, b) => a[1].first - b[1].first || a[0] - b[0]).map(([instanceId, raid]): PerRaidBoard<G> => {
     const known = knownBosses.get(instanceId) ?? 0;
@@ -74,12 +83,55 @@ export function buildPerRaidBoards<G extends { name: string }>(kills: readonly P
       const lines = [...mine.values()].sort((a, b) => a.killedAt.getTime() - b.killedAt.getTime() || a.encounterId - b.encounterId);
       const progressAt = lines[lines.length - 1]!.killedAt;
       return { guild: guilds.get(guildId)!, bosses: lines.length, kills: lines, fullClearAt: known > 0 && lines.length >= known ? progressAt : null, progressAt };
-    }).sort((a, b) => b.bosses - a.bosses
+    });
+    scoreRaidSpeed(rows, known);
+    rows.sort((a, b) => b.bosses - a.bosses
       || (a.fullClearAt?.getTime() ?? Infinity) - (b.fullClearAt?.getTime() ?? Infinity)
       || a.progressAt.getTime() - b.progressAt.getTime()
       || a.guild.name.localeCompare(b.guild.name));
     return { instanceId, instanceName: raid.name, knownBosses: Math.max(known, ...rows.map((row) => row.bosses)), rows };
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Raid speed (owner, 10 December 2026: raid scoring like Raider.IO and Warcraft Logs). Progression stays the ranking, as on
+// Raider.IO (bosses killed, then the earlier clear); speed is Warcraft Logs' guild speed idea from the fight lengths Guilded
+// already has: each boss's reference time is the 5th fastest guild once five guilds have a timed kill (so one forged
+// 1-second kill cannot set it), else the fastest, and never below a quarter of the median kill. Points = 100 x reference /
+// the guild's best time, kept between 20 and 150. A guild's raid speed is the mean over its timed bosses, shown once it has
+// timed at least half the raid's known bosses. Design: /mnt/project-files/roadmap-2026-12-10/20b-raid-scoring.md.
+
+export const SPEED_MIN = 20, SPEED_MAX = 150;
+
+/** The reference time of one boss from every guild's best time (seconds), or null with none. */
+export function raidSpeedReference(bestTimes: readonly number[]): number | null {
+  const times = bestTimes.filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  if (!times.length) return null;
+  const median = times.length % 2 ? times[(times.length - 1) / 2]! : (times[times.length / 2 - 1]! + times[times.length / 2]!) / 2;
+  const pick = times.length >= 5 ? times[4]! : times[0]!;
+  return Math.max(pick, median * 0.25);
+}
+
+/** Speed points of one time against the reference: 100 at the reference, more is faster, 20 to 150. */
+export function raidSpeedPoints(seconds: number, reference: number): number {
+  return Math.min(SPEED_MAX, Math.max(SPEED_MIN, Math.round((100 * reference) / seconds)));
+}
+
+/** Fills each kill's `speed` and each row's `speed` (see above). */
+export function scoreRaidSpeed<G>(rows: PerRaidRow<G>[], knownBosses: number): void {
+  const perBoss = new Map<number, number[]>();
+  for (const row of rows) for (const kill of row.kills) if (kill.bestSec) perBoss.set(kill.encounterId, [...(perBoss.get(kill.encounterId) ?? []), kill.bestSec]);
+  const reference = new Map([...perBoss].map(([id, times]) => [id, raidSpeedReference(times)]));
+  const needed = Math.max(1, Math.ceil(Math.max(knownBosses, 1) / 2));
+  for (const row of rows) {
+    const points: number[] = [];
+    for (const kill of row.kills) {
+      const ref = reference.get(kill.encounterId);
+      kill.speed = kill.bestSec && ref ? raidSpeedPoints(kill.bestSec, ref) : null;
+      if (kill.speed !== null) points.push(kill.speed);
+    }
+    row.speed = points.length >= needed ? Math.round(points.reduce((a, b) => a + b, 0) / points.length) : null;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
@@ -132,9 +184,9 @@ export function perRaidJson<G extends { name: string; slug: string | null; facti
     instanceId: board.instanceId, instance: board.instanceName, knownBosses: board.knownBosses, path: raidBoardPath(board.instanceId),
     guilds: board.rows.slice(0, 100).map((row, index) => ({
       rank: index + 1, name: row.guild.name, slug: row.guild.slug, faction: row.guild.faction ?? null, bosses: row.bosses,
-      fullClearAt: row.fullClearAt?.toISOString() ?? null, progressAt: row.progressAt.toISOString(),
+      fullClearAt: row.fullClearAt?.toISOString() ?? null, progressAt: row.progressAt.toISOString(), speed: row.speed ?? null,
       kills: row.kills.map((kill) => ({ encounterId: kill.encounterId, boss: kill.bossName, killedAt: kill.killedAt.toISOString(), durationSec: kill.durationSec,
-        composition: kill.composition, confirmedBy: kill.reporters }))
+        bestSec: kill.bestSec ?? null, speed: kill.speed ?? null, composition: kill.composition, confirmedBy: kill.reporters }))
     }))
   }));
 }
@@ -149,7 +201,8 @@ export function perRaidEmbedFields<G extends { id: string; name: string }>(board
   const date = (d: Date) => `<t:${Math.floor(d.getTime() / 1000)}:d>`;
   const clean = (text: string) => text.replace(/[*_~`|>\\[\]<@#]/gu, " ").replace(/\s+/gu, " ").trim();
   const guildLine = (row: PerRaidRow<G>, rank: number, knownBosses: number) => `${rank}. **${clean(row.guild.name)}** ${row.bosses}/${knownBosses}`
-    + (row.fullClearAt ? ` · ${fr ? "nettoyé le" : "cleared"} ${date(row.fullClearAt)}` : ` · ${date(row.progressAt)}`);
+    + (row.fullClearAt ? ` · ${fr ? "nettoyé le" : "cleared"} ${date(row.fullClearAt)}` : ` · ${date(row.progressAt)}`)
+    + (row.speed ? ` · ${fr ? "vitesse" : "speed"} ${row.speed}` : "");
   return boards.slice(0, options.maxRaids ?? 8).map((board) => {
     const lines = board.rows.slice(0, top).map((row, index) => guildLine(row, index + 1, board.knownBosses));
     const ownIndex = options.ownGuildId ? board.rows.findIndex((row) => row.guild.id === options.ownGuildId) : -1;
@@ -157,7 +210,7 @@ export function perRaidEmbedFields<G extends { id: string; name: string }>(board
     if (ownIndex >= 0) {
       lines.push(fr ? "__Ta guilde__" : "__Your guild__");
       for (const kill of board.rows[ownIndex]!.kills) {
-        const length = fightLength(kill.durationSec);
+        const length = fightLength(kill.bestSec ?? kill.durationSec);
         lines.push(`• ${clean(kill.bossName)} · ${date(kill.killedAt)}${length ? ` · ${length}` : ""}`);
       }
     }

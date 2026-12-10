@@ -1,0 +1,13 @@
+// Friend links (friends research, 9 Dec 2026): a shared link or a scanned QR opens Trash Pull on the Friends page with the
+// code filled in. The web page (site/pages/trash-pull-friend.md, site.js) hands it to the app with an Android intent link
+// and falls back to the Play listing; the app reads trashpull://f/CODE (or the https link itself).
+import { DEFAULT_WEB_ORIGIN } from "../links";
+
+export const friendLinkUrl = (code: string) => `${DEFAULT_WEB_ORIGIN}/trash-pull-friend/?c=${encodeURIComponent(code)}`;
+
+/** The 6-letter friend code in a link the app was opened with, or null. */
+export function friendCodeFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = /^trashpull:\/\/f\/([A-Za-z]{6})\b/.exec(url) ?? /\/trash-pull-friend\/?\?(?:.*&)?c=([A-Za-z]{6})\b/.exec(url);
+  return m ? m[1]!.toUpperCase() : null;
+}

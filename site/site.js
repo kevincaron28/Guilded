@@ -247,3 +247,14 @@ for (const image of document.querySelectorAll('img.guide-shot-img')) {
   image.addEventListener('load', present);
   if (image.complete && image.naturalWidth === 0 && image.currentSrc) missing();
 }
+
+// Trash Pull friend links (/trash-pull-friend/?c=CODE, 10 December 2026): show the code and hand it to the game with an
+// Android intent link (Chrome opens the app, or Google Play when it is not installed).
+for (const box of document.querySelectorAll('[data-trashpull-friend]')) {
+  const code = (new URLSearchParams(document.location.search).get('c') || '').toUpperCase();
+  if (!/^[A-Z]{6}$/.test(code)) continue;
+  for (const node of box.querySelectorAll('[data-friend-code]')) node.textContent = code;
+  const play = 'https://play.google.com/store/apps/details?id=top.kcaron.trashpull';
+  const open = box.querySelector('[data-friend-open]');
+  if (open && /android/i.test(navigator.userAgent)) open.href = `intent://f/${code}#Intent;scheme=trashpull;package=top.kcaron.trashpull;S.browser_fallback_url=${encodeURIComponent(play)};end`;
+}

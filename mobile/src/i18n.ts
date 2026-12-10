@@ -162,6 +162,7 @@ const copy = {
   removeAdsTitle: { en: "Remove ads", fr: "Retirer les publicités" },
   removeAdsIntro: { en: "Pay once on Google Play to remove the ad banner on every phone with this Google account. Every feature stays free.", fr: "Payez une seule fois sur Google Play pour retirer la bannière sur chaque téléphone de ce compte Google. Toutes les fonctions restent gratuites." },
   removeAdsBuy: { en: "Remove ads · {price}", fr: "Retirer les publicités · {price}" },
+  adFreeWatch: { en: "No ads for 24 h · watch a video", fr: "Aucune pub pendant 24 h · regarder une vidéo" },
   removeAdsRestore: { en: "Restore purchase", fr: "Restaurer l'achat" },
   removeAdsOwned: { en: "Ads are removed. Thank you for supporting Guilded!", fr: "Les publicités sont retirées. Merci de soutenir Guilded!" },
   removeAdsSupporter: { en: "Ads are off for your account. Thank you for supporting Guilded!", fr: "Les publicités sont retirées pour votre compte. Merci de soutenir Guilded!" },

@@ -36,7 +36,7 @@ const same = (name: string) => ({ en: name, fr: name });
 /**
  * Raid and boss names the bot knows by id (the Forever client's achievement data, build 1.60.1.71139:
  * docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md). A raid listed here refuses every encounter id it does not list, so a raid is listed
- * only once every one of its encounter ids is known. Kills in a raid not listed yet (Hyjal Summit, 2981: 7 of 13 ids known) are stored
+ * only once every one of its encounter ids is known. Kills in a raid not listed yet (Hyjal Summit, 2981: 10 of 13 ids known on 10 Dec 2026; Bandalar, Ancient of Decay and Tracker Stillwind are among 3337/3343/3344) are stored
  * but kept off the public board until the owner approves the boss (/guilded-raidkills approve), which needs no deploy.
  * If a hotfix renumbers a listed raid, its kills show as "unknown-boss" refusals: remove the raid here and approve by hand.
  */
@@ -55,7 +55,9 @@ export const RAID_CATALOG: Record<number, { name: { en: string; fr: string }; bo
 export const RAID_NAME_HINTS: Record<number, { name: string; bosses: Record<number, string> }> = {
   2981: { name: "Hyjal Summit", bosses: {
     3339: "Time-Lost Battalion", 3340: "Sylvestris Dusksong", 3342: "Elder Minderel", 3345: "Gharalis the Abyssal",
-    3347: "Council of Thorns", 3348: "Nythus the Dreambound", 3349: "The Wild King"
+    3347: "Council of Thorns", 3348: "Nythus the Dreambound", 3349: "The Wild King",
+    // 10 Dec 2026 audit: third-party progress links (wowforeverprogress.com) and Warcraft Logs' Forever site; confirm on a first kill
+    3338: "Old Gloomlurker", 3341: "Anara Chillwind", 3346: "Kathris the Haunted"
   } }
 };
 
@@ -524,18 +526,18 @@ export function singleRaidBody(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick
   const name = escapeHtml(raidTitle(raid, lang));
   let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow"><a href="${escapeHtml(link("/leaderboards/raids/", lang))}">${t("Raid progress", "Progression en raid")}</a></p><h1>${name}</h1>`
     + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}</p>`
-    + `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th><th>${t("Latest boss", "Dernier boss")}</th></tr></thead><tbody>`
-    + raid.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${row.bosses}/${raid.knownBosses}</td><td>${clearCell(row, lang)}</td><td>${utcDateTime(row.progressAt, lang)}</td></tr>`).join("")
+    + `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th><th>${t("Latest boss", "Dernier boss")}</th><th>${t("Speed", "Vitesse")}</th></tr></thead><tbody>`
+    + raid.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${row.bosses}/${raid.knownBosses}</td><td>${clearCell(row, lang)}</td><td>${utcDateTime(row.progressAt, lang)}</td><td>${row.speed ?? "—"}</td></tr>`).join("")
     + `</tbody></table></div>`;
   for (const row of raid.rows.slice(0, 25)) {
     body += `<h2>${guildCell(row.guild, lang)}</h2><div class="table-wrap"><table><thead><tr><th>${t("Boss", "Boss")}</th><th>${t("First kill", "Première victoire")}</th><th>${t("Fight", "Combat")}</th><th>${t("Raid group", "Groupe de raid")}</th></tr></thead><tbody>`
       + row.kills.map((kill) => {
         const group = [rolesText(kill.composition, lang), classesText(kill.composition, lang)].filter(Boolean).map((part) => escapeHtml(part!));
-        return `<tr><td>${escapeHtml(bossTitle(raid.instanceId, kill.encounterId, kill.bossName, lang))}</td><td>${utcDateTime(kill.killedAt, lang)}</td><td>${fightLength(kill.durationSec) ?? "—"}</td><td>${group.length ? group.join("<br><span class=\"muted\">") + (group.length > 1 ? "</span>" : "") : "—"}</td></tr>`;
+        return `<tr><td>${escapeHtml(bossTitle(raid.instanceId, kill.encounterId, kill.bossName, lang))}</td><td>${utcDateTime(kill.killedAt, lang)}</td><td>${fightLength(kill.durationSec) ?? "—"}${kill.bestSec && kill.bestSec !== kill.durationSec ? `<br><span class="muted">${t("best", "meilleur")} ${fightLength(kill.bestSec)}</span>` : ""}</td><td>${group.length ? group.join("<br><span class=\"muted\">") + (group.length > 1 ? "</span>" : "") : "—"}</td></tr>`;
       }).join("")
       + `</tbody></table></div>`;
   }
-  return body + `<p class="muted">${t("The fight length is the pull time the addon measured, and the group is the raid's classes and roles at the kill; older addons send neither. Only guilds that share their runs publicly are listed.", "La durée du combat est celle mesurée par l'addon, et le groupe donne les classes et les rôles du raid à la victoire ; les anciens addons n'envoient ni l'un ni l'autre. Seules les guildes qui partagent publiquement leurs parcours sont listées.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
+  return body + `<p class="muted">${t("The fight length is the pull time the addon measured, and the group is the raid's classes and roles at the kill; older addons send neither. Speed is 100 for the reference time of each boss (the 5th fastest guild, or the fastest while fewer than five have a time), more is faster, from each guild's best fight; it shows once half the bosses have a time. Only guilds that share their runs publicly are listed.", "La durée du combat est celle mesurée par l'addon, et le groupe donne les classes et les rôles du raid à la victoire ; les anciens addons n'envoient ni l'un ni l'autre. La vitesse vaut 100 au temps de référence de chaque boss (la 5e guilde la plus rapide, ou la plus rapide tant que moins de cinq ont un temps), plus c'est rapide, plus elle monte, d'après le meilleur combat de chaque guilde ; elle s'affiche quand la moitié des boss ont un temps. Seules les guildes qui partagent publiquement leurs parcours sont listées.")} <a href="${link("/leaderboards/raids.json", lang)}">JSON</a></p>`
     + `<p><a href="${link("/leaderboards/raids/", lang)}">${t("All raids →", "Tous les raids →")}</a></p>`;
 }
 

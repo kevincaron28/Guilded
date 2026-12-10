@@ -39,7 +39,7 @@ const heroic = process.argv.includes("--heroic");
 const zoneRows: Record<string, { tries: number; wins: number; first: number; stages: number; levelEnd: number[]; seconds: number }> = {};
 let seed = 1;
 const per: Record<string, [number, number]> = {};
-const kinds: Record<string, { tries: number; wins: number; gap: number; timeouts?: number; deaths?: number }> = {};
+const kinds: Record<string, { tries: number; wins: number; gap: number; timeouts?: number; deaths?: number; f1n?: number; f1w?: number; wonSec?: number; wonN?: number; bossSec?: number; bossN?: number }> = {};
 for (const def of HEROES) {
   if (only && !only.includes(def.id)) continue;
   const save = newSave();
@@ -59,7 +59,7 @@ for (const def of HEROES) {
         seconds += run.tick / 30 + 20; row.seconds += run.tick / 30 + 20;
         row.tries++;
         const st = per[stage.id] ??= [0, 0]; st[0]++; if (result.won) st[1]++;
-        const k = kinds[stage.kind] ??= { tries: 0, wins: 0, gap: 0 }; k.tries++; if (result.won) k.wins++; k.gap += h.level - stage.level; if (!result.won) { if (run.alive) k.timeouts = (k.timeouts ?? 0) + 1; else k.deaths = (k.deaths ?? 0) + 1; }
+        const k = kinds[stage.kind] ??= { tries: 0, wins: 0, gap: 0 }; k.tries++; if (result.won) k.wins++; k.gap += h.level - stage.level; if (tries === 1) { k.f1n = (k.f1n ?? 0) + 1; if (result.won) k.f1w = (k.f1w ?? 0) + 1; } if (result.won) { k.wonSec = (k.wonSec ?? 0) + run.tick / 30; k.wonN = (k.wonN ?? 0) + 1; if (run.bossDown) { k.bossSec = (k.bossSec ?? 0) + (run.bossTick - stage.bossAt * 30) / 30; k.bossN = (k.bossN ?? 0) + 1; } } if (!result.won) { if (run.alive) k.timeouts = (k.timeouts ?? 0) + 1; else k.deaths = (k.deaths ?? 0) + 1; }
         if (result.won) { row.wins++; if (tries === 1) row.first++; break; }
         if (tries >= 12) { console.log(`${hero} stuck on ${stage.id} (${stage.kind}) at level ${h.level}`); break; }
       }
@@ -76,6 +76,6 @@ for (const zone of ZONES) {
   const avg = r.levelEnd.reduce((a, b) => a + b, 0) / Math.max(1, r.levelEnd.length);
   console.log(`${zone.id.padEnd(13)} levels ${zone.levels.join("-").padEnd(6)} first-try ${Math.round(100 * r.first / r.stages)}%  win ${Math.round(100 * r.wins / r.tries)}%  tries/stage ${(r.tries / r.stages).toFixed(2)}  level at end ${avg.toFixed(1)}  ${Math.round(r.seconds / 60 / Math.max(1, r.levelEnd.length))} min`);
 }
-for (const [k, r] of Object.entries(kinds)) console.log(`${k.padEnd(8)} win ${Math.round(100 * r.wins / r.tries)}%  level over stage ${(r.gap / r.tries).toFixed(1)}  deaths ${r.deaths ?? 0} timeouts ${r.timeouts ?? 0}`);
+for (const [k, r] of Object.entries(kinds)) console.log(`${k.padEnd(8)} win ${Math.round(100 * r.wins / r.tries)}% first-try ${Math.round(100 * (r.f1w ?? 0) / Math.max(1, r.f1n ?? 0))}%  level over stage ${(r.gap / r.tries).toFixed(1)}  deaths ${r.deaths ?? 0} timeouts ${r.timeouts ?? 0}  won-run ${((r.wonSec ?? 0) / Math.max(1, r.wonN ?? 0)).toFixed(0)}s  boss ${((r.bossSec ?? 0) / Math.max(1, r.bossN ?? 0)).toFixed(0)}s`);
 console.log(Object.entries(per).sort((a, b) => a[1][1] / a[1][0] - b[1][1] / b[1][0]).slice(0, 14).map(([id, [n, w]]) => `${id} ${Math.round(100 * w / n)}%`).join("  "));
-void heroic; void ARENA; void SUB; void WEAPONS; void dirOf;
+void heroic;

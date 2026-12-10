@@ -38,7 +38,7 @@
     "qrcode-generator": "2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-android-widget": "0.26.1",
     "react-native-google-mobile-ads": "~17.4.0",
     "react-native-reanimated": "^4.7.1",

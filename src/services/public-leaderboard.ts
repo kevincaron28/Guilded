@@ -1485,7 +1485,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       { shareImage: "/images/social/og-dungeons.jpg", description: t("WoW Forever dungeon scores and leaderboards by season, week, level bracket, dungeon, class, role and realm.", "Scores et classements des donjons WoW Forever par saison, semaine, niveaux, donjon, classe, rôle et royaume.") });
   }
 
-  async function character(ctx: WebContext, kit: WebKit, raw: string, image: false | "card" | "figure" = false): Promise<WebResponse> {
+  async function character(ctx: WebContext, kit: WebKit, raw: string, image: false | "card" | "figure" | "sheet" = false): Promise<WebResponse> {
     const { t, lang } = ctx;
     let decoded: string;
     try { decoded = decodeURIComponent(raw).trim(); } catch { decoded = ""; }
@@ -1533,6 +1533,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // The Armory sheet (gear, talents, stats) of the same public character, by its full name; its id also finds the picture.
     const sheet = me && !me.hidden && deps.sheets && figureNames[0] && image !== "card" ? await deps.sheets.forName(figureNames[0]).catch(() => null) : null;
     const wowId = linkedId ?? (sheet?.id && /^\d{1,20}$/.test(sheet.id) && deps.figures ? BigInt(sheet.id) : null);
+    if (image === "sheet") {
+      // The phone app's character view (10 Dec 2026): the same public sheet, plus picture and icon addresses on this site.
+      const body = JSON.stringify(sheet ? { ...sheet, figure: wowId ? `/leaderboards/character/${raw}/figure.webp` : null,
+        gear: sheet.gear.map((g) => ({ ...g, iconUrl: g.icon ? `/leaderboards/icon/${encodeURIComponent(g.icon)}.jpg` : null })) } : { sheet: null });
+      return { status: sheet ? 200 : 404, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
+    }
     if (image === "figure") {
       const bytes = wowId ? await deps.figures!(wowId).catch(() => null) : null;
       const headers = { "content-type": "image/webp", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" };
@@ -2307,6 +2313,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       if (!bytes) return { status: 404, headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=600" }, body: "" };
       return ctx.request.method === "HEAD" ? { status: 200, headers, body: "" } : { status: 200, headers, body: "", binaryBody: bytes };
     }
+    const sheetJson = /^\/leaderboards\/character\/([^/]{1,200})\/sheet\.json$/.exec(path);
+    if (sheetJson && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, sheetJson[1]!, "sheet");
     const figure = /^\/leaderboards\/character\/([^/]{1,200})\/figure\.webp$/.exec(path);
     if (figure && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, figure[1]!, "figure");
     const run = /^\/leaderboards\/run\/([A-Za-z0-9_-]{1,40})(\/card\.png)?$/.exec(path);

@@ -119,6 +119,58 @@ export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: str
 };
 export const fetchPublicGuild = async (origin: string, slug: string): Promise<PublicGuild> => parsePublicGuild(await getJson(`${origin}/g/${encodeURIComponent(slug)}/guild.json`));
 
+export const SHEET_SLOTS = ["HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "SHIRT", "TABARD", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2", "MAIN_HAND", "OFF_HAND", "RANGED"] as const;
+export type SheetSlot = typeof SHEET_SLOTS[number];
+export const SHEET_QUALITIES = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"] as const;
+export type SheetQuality = typeof SHEET_QUALITIES[number];
+export const SHEET_STATS = ["health", "power", "strength", "agility", "stamina", "intellect", "spirit", "armor", "attack_power", "melee_crit", "ranged_crit", "spell_crit", "dodge", "parry", "block", "spell_power", "mana_regen"] as const;
+export type SheetStatKey = typeof SHEET_STATS[number];
+export interface SheetItem { slot: SheetSlot; itemId: number; name: string; quality: SheetQuality; enchants: string[]; level: number | null; icon: string | null; iconUrl: string | null }
+export interface SheetTalent { name: string; rank: number; spellId: number | null }
+export interface SheetSpec { name: string; points: number; talents: SheetTalent[] }
+export interface SheetStat { key: SheetStatKey; value: number }
+export interface SheetProfession { name: string; skill: number; max: number }
+/** The WoW Forever armory "character sheet" (GET /leaderboards/character/<name>/sheet.json). `figure` and item `iconUrl` are site-relative paths. */
+export interface CharacterSheet {
+  id: string | null; name: string; level: number | null; className: string | null; race: string | null; gender: string | null; faction: string | null; guild: string | null; fetchedAt: string | null;
+  figure: string | null; gear: SheetItem[]; specs: SheetSpec[]; stats: SheetStat[]; professions: SheetProfession[]; pvp: { honorableKills: number; rank: number | null } | null;
+}
+const optNum = (v: unknown): number | null => typeof v === "number" && Number.isFinite(v) ? v : null;
+const sitePath = (v: unknown): string | null => { const s = str(v); return s && s.startsWith("/") && !s.startsWith("//") ? s : null; };
+
+/** Defensive read of the armory sheet: malformed rows are dropped and every list is capped. Null when the body is not a sheet. */
+export function parseCharacterSheet(body: unknown): CharacterSheet | null {
+  const data = obj(body);
+  const sheet = data && "sheet" in data ? obj(data.sheet) : data;
+  if (!sheet || !str(sheet.name)) return null;
+  const pvp = obj(sheet.pvp);
+  return {
+    id: str(sheet.id), name: str(sheet.name)!, level: optNum(sheet.level), className: str(sheet.className), race: str(sheet.race), gender: str(sheet.gender), faction: str(sheet.faction), guild: str(sheet.guild), fetchedAt: str(sheet.fetchedAt),
+    figure: sitePath(sheet.figure),
+    gear: arr(sheet.gear).slice(0, 40).flatMap((raw) => {
+      const g = obj(raw);
+      if (!g || !str(g.name) || !(SHEET_SLOTS as readonly string[]).includes(String(g.slot))) return [];
+      const quality = (SHEET_QUALITIES as readonly string[]).includes(String(g.quality)) ? g.quality as SheetQuality : "COMMON";
+      return [{ slot: g.slot as SheetSlot, itemId: num(g.itemId), name: str(g.name)!, quality, enchants: arr(g.enchants).flatMap((e) => str(e) ? [str(e)!] : []).slice(0, 6), level: optNum(g.level), icon: str(g.icon), iconUrl: sitePath(g.iconUrl) }];
+    }),
+    specs: arr(sheet.specs).slice(0, 5).flatMap((raw) => {
+      const s = obj(raw);
+      if (!s || !str(s.name)) return [];
+      return [{ name: str(s.name)!, points: num(s.points), talents: arr(s.talents).slice(0, 60).flatMap((t) => { const k = obj(t); return k && str(k.name) ? [{ name: str(k.name)!, rank: num(k.rank), spellId: optNum(k.spellId) }] : []; }) }];
+    }),
+    stats: arr(sheet.stats).slice(0, 40).flatMap((raw) => { const s = obj(raw); return s && (SHEET_STATS as readonly string[]).includes(String(s.key)) && optNum(s.value) !== null ? [{ key: s.key as SheetStatKey, value: s.value as number }] : []; }),
+    professions: arr(sheet.professions).slice(0, 10).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ name: str(p.name)!, skill: num(p.skill), max: num(p.max) }] : []; }),
+    pvp: pvp ? { honorableKills: num(pvp.honorableKills), rank: optNum(pvp.rank) } : null
+  };
+}
+/** Null when the character has no armory sheet (the server answers 404). */
+export async function fetchCharacterSheet(origin: string, name: string): Promise<CharacterSheet | null> {
+  try { return parseCharacterSheet(await getJson(`${origin}/leaderboards/character/${encodeURIComponent(name)}/sheet.json`)); }
+  catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error; }
+}
+/** A site-relative path (figure, item icon) as a full address. */
+export const siteUrl = (origin: string, path: string | null): string | null => path ? `${origin}${path}` : null;
+
 /** WoW class colours, so names read like the game. */
 export function classColor(className: string | null): string {
   const key = (className ?? "").toLowerCase().replace(/[^a-z]/g, "");

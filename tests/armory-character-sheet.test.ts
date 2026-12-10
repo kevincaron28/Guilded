@@ -97,6 +97,10 @@ describe("character page with the Armory sheet and picture", () => {
     expect((await get("/leaderboards/icon/classic-us~inv_helmet_31.jpg")).status).toBe(200);
     expect((await get("/leaderboards/icon/classic-us~nope.jpg")).status).toBe(404);
     expect((await get("/leaderboards/character/Nobody%20Here-Doomhowl/figure.webp")).status).toBe(404);
+    const json = await get("/leaderboards/character/Lebowski%20Holyroller-Doomhowl/sheet.json");
+    expect(json.status).toBe(200);
+    expect(JSON.parse(json.body)).toMatchObject({ name: "Lebowski", figure: "/leaderboards/character/Lebowski%20Holyroller-Doomhowl/figure.webp", gear: [{ iconUrl: "/leaderboards/icon/classic-us~inv_helmet_31.jpg" }] });
+    expect((await get("/leaderboards/character/Nobody%20Here-Doomhowl/sheet.json")).status).toBe(404);
   });
 });
 

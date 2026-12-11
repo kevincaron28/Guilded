@@ -19,5 +19,6 @@ Books.lua
 Stock.lua
 Import.lua
 Auction.lua
+Routine.lua
 Tooltip.lua
 Window.lua

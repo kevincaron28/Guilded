@@ -768,6 +768,7 @@ end
 -- Driving everything from the core's ticker.
 local acc = 0
 function ns.onTick(elapsed)
+  if ns.routineTick then ns.routineTick(elapsed) end
   acc = acc + (elapsed or 0)
   if ns.fullScanStep and full then ns.fullScanStep() end
   if acc < 0.1 then return end

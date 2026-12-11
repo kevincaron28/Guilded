@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Tooltip.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -413,6 +413,37 @@ describe("GoldCandle", () => {
     expect(run(`return CALLS[#CALLS][1]`)).toBe("CancelPurchase");
   });
 
+  it("daily run: one key walks cancel, post and buy, then sums the run up and keeps it", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }
+      for _, id in ipairs({2589, 2592, 4306}) do GoldCandleDB.items["i:" .. id] = "Cloth"; NS.recordScan(id, {{price=1000,qty=100}}) end
+      OWNED = { { auctionID = 100, itemKey = { itemID = 2589 }, status = 0, quantity = 10, buyoutAmount = 1000 } }
+      LISTINGS[2589] = { {950, 5, 101}, {1000, 10, 100, 10} }
+      LISTINGS[2592] = { {600, 4, 201} }
+      LISTINGS[4306] = {}
+      BAGS[0][1] = { 4306, 10 }
+      fire_event("AUCTION_HOUSE_SHOW"); NS.openView("today"); NS.redraw()
+      GoldCandle_Next(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    expect(run(`return NS.routineKind() .. "," .. NS.currentRow().reason`)).toBe("cancel,undercut");
+    run(`GoldCandle_Next(); fire_event("AUCTION_CANCELED", 100); NS.redraw()`);
+    expect(run(`return CALLS[1][1]`)).toBe("CancelAuction");
+    // Nothing left to click: the step moves on by itself after a short pause.
+    run(`OWNED = {}; NS.routineTick(1); serve()`);
+    expect(run(`return NS.routineKind() .. "," .. NS.currentRow().id`)).toBe("post,4306");
+    run(`GoldCandle_Next(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 9); NS.redraw()`);
+    // The key also moves on without waiting.
+    run(`GoldCandle_Next(); serve()`);
+    expect(run(`return NS.routineKind() .. "," .. NS.currentRow().id`)).toBe("buy,2592");
+    run(`GoldCandle_Next(); fire_event("COMMODITY_PRICE_UPDATED", 600, 2400); GoldCandle_Next(); fire_event("COMMODITY_PURCHASE_SUCCEEDED"); NS.redraw()`);
+    run(`GoldCandle_Next()`);
+    expect(run(`return tostring(NS.routineActive())`)).toBe("false");
+    expect(run(`local r = GoldCandleDB.runs[1]; return r.cancel .. "," .. r.post .. "," .. r.buy .. "," .. r.spent`)).toBe("1,1,1,2400");
+    expect(s.chat().join("\n")).toMatch(/Daily run done in .*: cancelled 1, posted 1 worth .*, bought 1 for/);
+    // The Today page draws its numbers.
+    run(`NS.redraw()`);
+    expect(run(`local t = NS.todayStats(); return t.totals.boughtCount .. "," .. tostring(t.lastRun ~= nil)`)).toBe("4,true");
+  });
+
   it("gear is searched by browse then item search and priced per variant", () => {
     setup();
     run(`GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"; NS.recordScan(15012, {{price=20000,qty=10}})`);
@@ -488,7 +519,7 @@ describe("GoldCandle", () => {
   it("builds the window, its tabs and the tooltip lines without errors", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; NS.recordScan(2589, {{price=100,qty=10}})`);
-    run(`NS.toggleWindow(); for _, v in ipairs({"post","cancel","buy","vendor","ledger","groups"}) do NS.selectView(v) end`);
+    run(`NS.toggleWindow(); for _, v in ipairs({"today","post","cancel","buy","vendor","ledger","stock","groups"}) do NS.selectView(v) end`);
     expect(run(`return tostring(NS.stockValue() >= 0)`)).toBe("true");
     run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.redraw(); NS.runTimers()`);
     expect(run(`local n = 0; for _, l in ipairs(NS.tooltipLines(2589)) do n = n + 1 end; return n`)).toBe("4");

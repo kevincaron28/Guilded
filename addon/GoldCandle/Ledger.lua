@@ -294,6 +294,7 @@ end
 local function finish(reason)
   local s = ns.mailSummary
   opening = nil
+  ns.char().mailAt = ns.now()
   if s then
     ns.tell(string.format(L("Mail collected: %s from %d sales, %d items, %d expired."), ns.money(s.money), s.sales, s.items, s.expired) .. (reason and (" " .. reason) or ""))
   end

@@ -8,7 +8,7 @@ local BG = { 0.05, 0.06, 0.09, 0.97 }
 local ROW_H, ROWS = 22, 15
 local WIDTH, HEIGHT = 470, 540
 
-local window, tabs, view, list, footer = nil, {}, "post", nil, {}
+local window, tabs, view, list, footer = nil, {}, "today", nil, {}
 local ledgerView, ledgerPeriod, ledgerFilter = "resale", 30, ""
 local groupOpen = nil
 local stockFilter, stockChar = "all", nil
@@ -245,9 +245,9 @@ local function actionLabel(row)
   return string.format(L("Buy %d %s for %s"), row.qty or 1, name, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
-local function drawScan()
+local function drawScan(kindOverride)
   local scan = ns.scan
-  local kind = view
+  local kind = kindOverride or view
   setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), (kind == "buy" or kind == "vendor") and L("Profit") or L("Status"))
   data = {}
   local status
@@ -293,6 +293,73 @@ local function drawScan()
   footer.full:SetLabel(ready and L("Scan whole house") or string.format(L("Whole house in %d min"), math.ceil((wait or 0) / 60)))
   local last = ns.house().lastFullScan
   footer.note:SetText((kind == "buy" or kind == "vendor") and (L("Whole house: ") .. ns.ago(last)) or "")
+  return status
+end
+
+-- Today: the daily run, and what needs doing.
+local STEP_LABEL = { cancel = "Cancel", post = "Post", buy = "Buy" }
+local function drawToday()
+  local r = ns.routine
+  if ns.routineActive() then
+    local kind = ns.routineKind()
+    local status = drawScan(kind) or ""
+    footer.status:SetText(string.format(L("Daily run, step %d of %d: %s."), r.step, #ns.ROUTINE_STEPS, L(STEP_LABEL[kind])) .. "  " .. status)
+    footer.scan:SetLabel(L("Next step"))
+    footer.full:SetShown(true)
+    footer.full:SetLabel(L("Stop the run"))
+    local steps = {}
+    for k, step in ipairs(ns.ROUTINE_STEPS) do
+      local mark = k < r.step and "|cff40c040" or (k == r.step and "|cffd4b038" or "|cff9d9d9d")
+      steps[#steps + 1] = mark .. L(STEP_LABEL[step]) .. "|r"
+    end
+    footer.note:SetText(table.concat(steps, " > "))
+    footer.progress:SetShown(true)
+    local stepFrac = 0
+    if ns.scan and ns.scan.total > 0 then stepFrac = ns.scan.searched / ns.scan.total * 0.5 end
+    footer.progress:SetValue(((r.step - 1) + stepFrac) / #ns.ROUTINE_STEPS)
+    return
+  end
+  data = {}
+  setHeaders("", "", "", L("Today"))
+  local st = ns.todayStats()
+  local function line(name, value, onClick, hint)
+    data[#data + 1] = { noIcon = true, indent = 8, name = name, c = value or "", onClick = onClick, hint = hint }
+  end
+  local function head(text) data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. text .. "|r" } end
+  head(L("Daily run"))
+  if ns.ahOpen then
+    line(L("Press the gold button or your GoldCandle key: cancel, post, then buy."), "", nil,
+      L("Each step scans by itself. The same key does every click and moves to the next step when a step is done. Click a row to do it next, Skip passes it."))
+  else
+    line(L("Open the auction house to start the daily run."), "")
+  end
+  local run = st.lastRun
+  if run then
+    line(string.format(L("Last run %s, %s"), ns.ago(run.t), ns.duration(run.dur)), string.format(L("%d cancelled, %d posted, %d bought"), run.cancel or 0, run.post or 0, run.buy or 0))
+  end
+  head(L("Last 24 hours"))
+  local t = st.totals
+  line(string.format(L("Sold %d"), t.soldCount), ns.money(t.net))
+  line(string.format(L("Bought %d"), t.boughtCount), ns.money(t.bought))
+  line(L("Profit on what sold"), ns.signedMoney(t.profit))
+  head(L("Before you start"))
+  local mail = st.mail[1]
+  line(L("Mail"), mail and string.format(L("collected %s on %s"), ns.ago(mail[2]), shortChar(mail[1])) or L("not collected yet"), nil,
+    L("Sales gold, expired and cancelled items wait in the mailbox: Open all there first so the ledger and your bags are up to date."))
+  line(string.format(L("Ready to post in your bags: %d items"), st.ready), st.readyQty > 0 and (st.readyQty .. " " .. L("units")) or "")
+  line(string.format(L("Your auctions up: %d"), st.auctions), "")
+  local fresh = st.fullScan and ns.now() - st.fullScan < 6 * 3600
+  line(L("Whole house scan"), (fresh and "|cff40c040" or "|cffe0a040") .. ns.ago(st.fullScan) .. "|r", function() if ns.ahOpen then ns.startFullScan(); ns.refresh() end end,
+    L("Market values come from it. Click to scan the whole house (once every 15 minutes) before the run when it is older than a few hours."))
+  line(L("Dead stock"), st.dead > 0 and ("|cffe05050" .. string.format(L("%d items, %s"), st.dead, ns.money(st.deadValue)) .. "|r") or ("|cff40c040" .. L("none") .. "|r"),
+    function() stockFilter = "dead"; ns.selectView("stock") end, L("Click to see them in Stock."))
+  footer.status:SetText("")
+  footer.scan:SetShown(false)
+  footer.full:SetShown(false)
+  footer.skip:SetShown(false)
+  footer.action:SetShown(ns.ahOpen)
+  footer.action:SetLabel(L("Start the daily run"))
+  list.emptyText = ""
 end
 
 -- Ledger --------------------------------------------------------------------------------
@@ -705,14 +772,15 @@ function ns.redraw()
     t.text:SetTextColor(key == view and GOLD[1] or 0.75, key == view and GOLD[2] or 0.75, key == view and GOLD[3] or 0.75)
   end
   local scanTab = view == "post" or view == "cancel" or view == "buy" or view == "vendor"
-  for _, f in ipairs(footer.scanOnly) do f:SetShown(scanTab and ns.ahOpen) end
+  for _, f in ipairs(footer.scanOnly) do f:SetShown((scanTab or view == "today") and ns.ahOpen) end
   for _, f in ipairs(footer.ledgerOnly) do f:SetShown(view == "ledger") end
   for _, f in ipairs(footer.stockOnly) do f:SetShown(view == "stock") end
   footer.search:SetShown(view == "ledger" or view == "stock")
   for _, f in ipairs(footer.groupsOnly) do f:SetShown(view == "groups") end
   footer.progress:SetShown(false)
   footer.note:SetText("")
-  if scanTab then drawScan()
+  if view == "today" then drawToday()
+  elseif scanTab then drawScan()
   elseif view == "ledger" then drawLedger()
   elseif view == "stock" then drawStock()
   else drawGroups() end
@@ -732,6 +800,7 @@ ns.selectView = selectView
 -- Building the window -----------------------------------------------------------------------
 
 local function startScan()
+  if view == "today" then ns.routineNextStep(); ns.refresh(); return end
   local scan = ns.scan
   if scan and scan.kind == view and not scan.finished then ns.stopScan(); return end
   if view == "post" then ns.startPost()
@@ -772,13 +841,13 @@ local function build()
   local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
 
-  local tabDefs = { { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
+  local tabDefs = { { "today", "Daily" }, { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
   local tabW = (WIDTH - 20) / #tabDefs
   for i, def in ipairs(tabDefs) do
     local t = CreateFrame("Button", nil, window)
     t:SetSize(tabW, 26)
     t:SetPoint("TOPLEFT", 10 + (i - 1) * tabW, -40)
-    t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     t.text:SetPoint("CENTER")
     t.text:SetText(L(def[2]))
     t.line = t:CreateTexture(nil, "ARTWORK")
@@ -818,7 +887,10 @@ local function build()
   footer.progress:SetStatusBarColor(color(GOLD))
   footer.progress:SetMinMaxValues(0, 1)
 
-  footer.action = flatButton(window, "", WIDTH - 24 - 84, 34, function() ns.nextAction(); ns.refresh() end)
+  footer.action = flatButton(window, "", WIDTH - 24 - 84, 34, function()
+    if view == "today" then ns.routineKey() else ns.nextAction() end
+    ns.refresh()
+  end)
   footer.action:SetPoint("BOTTOMLEFT", 12, 36)
   setBackdrop(footer.action, { 0.30, 0.23, 0.05, 1 }, GOLD)
   footer.action.text:SetFontObject("GameFontNormal")
@@ -827,7 +899,10 @@ local function build()
   footer.skip:SetPoint("BOTTOMRIGHT", -12, 36)
   footer.scan = flatButton(window, L("Scan"), 140, 22, startScan)
   footer.scan:SetPoint("BOTTOMLEFT", 12, 10)
-  footer.full = flatButton(window, L("Scan whole house"), 150, 22, function() ns.startFullScan(); ns.refresh() end)
+  footer.full = flatButton(window, L("Scan whole house"), 150, 22, function()
+    if view == "today" then ns.stopRoutine() else ns.startFullScan() end
+    ns.refresh()
+  end)
   footer.full:SetPoint("LEFT", footer.scan, "RIGHT", 8, 0)
   footer.scanOnly = { footer.action, footer.skip, footer.scan, footer.full }
 
@@ -956,7 +1031,7 @@ function ns.showDocked()
     window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -80)
     window.docked = true
   end
-  if view == "ledger" or view == "groups" then view = "post" end
+  if view == "ledger" or view == "groups" or view == "stock" then view = "today" end
   window:Show()
   ns.redraw()
 end
@@ -1015,8 +1090,10 @@ end)
 -- post, buy or cancel, like the big button. A key press counts as a click for the auction house.
 BINDING_HEADER_GOLDCANDLE = "GoldCandle"
 BINDING_NAME_GOLDCANDLE_NEXT = L("Do the next post, buy or cancel")
+-- The key binding: the next click of the scan on screen, or of the daily run (which it starts
+-- when there is nothing else to click).
 function GoldCandle_Next()
   if not ns.ahOpen then return end
-  ns.nextAction()
+  if view == "today" or ns.routineActive() or not ns.currentRow() then ns.routineKey() else ns.nextAction() end
   ns.refresh()
 end

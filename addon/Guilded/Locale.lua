@@ -1947,6 +1947,7 @@ local DE = {
   ["Guilded dungeon score: %d (%d dungeons)"] = "Guilded-Dungeon-Wertung: %d (%d Dungeons)",
   ["Guilded dungeons"] = "Guilded-Dungeons",
   ["Guilded is free. A coffee helps pay for hosting: kcaron.top/support"] = "Guilded ist kostenlos. Ein Kaffee hilft bei den Hostingkosten: kcaron.top/support",
+  ["Get the phone app (Android, Google Play):"] = "Hol dir die Handy-App (Android, Google Play):",
   ["Guilded only knows the materials of recipes you know yourself. Open the profession window, then try again."] = "Guilded kennt nur die Materialien deiner eigenen Rezepte. \195\150ffne das Berufsfenster und versuche es erneut.",
   ["Guilded read your %s recipes (%d). Your guild can now see who can craft what."] = "Guilded hat deine Rezepte f\195\188r %s gelesen (%d). Deine Gilde sieht nun, wer was herstellen kann.",
   ["Guilded saved %s's %s recipes (%d) from the window you opened."] = "Guilded hat die Rezepte von %s f\195\188r %s (%d) aus dem ge\195\182ffneten Fenster gespeichert.",
@@ -4646,6 +4647,7 @@ local ES = {
   ["Guilded dungeon score: %d (%d dungeons)"] = "Puntuaci\195\179n de mazmorra de Guilded: %d (%d mazmorras)",
   ["Guilded dungeons"] = "Mazmorras de Guilded",
   ["Guilded is free. A coffee helps pay for hosting: kcaron.top/support"] = "Guilded es gratis. Un caf\195\169 ayuda a pagar el alojamiento: kcaron.top/support",
+  ["Get the phone app (Android, Google Play):"] = "Consigue la app m\195\179vil (Android, Google Play):",
   ["Guilded only knows the materials of recipes you know yourself. Open the profession window, then try again."] = "Guilded solo conoce los materiales de las recetas que t\195\186 conoces. Abre la ventana de profesi\195\179n e int\195\169ntalo de nuevo.",
   ["Guilded read your %s recipes (%d). Your guild can now see who can craft what."] = "Guilded ha le\195\173do tus recetas de %s (%d). Tu hermandad ya puede ver qui\195\169n fabrica cada cosa.",
   ["Guilded saved %s's %s recipes (%d) from the window you opened."] = "Guilded ha guardado las recetas de %s de %s (%d) desde la ventana que abriste.",
@@ -7177,6 +7179,7 @@ FR["Tank: %d | Healer: %d | DPS: %d"] = "Tank : %d | Heal : %d | DPS : %d"
 FR["Guilded - copy the link into your browser"] = "Guilded - copie le lien dans ton navigateur"
 FR["Shows the standings as a table to copy (Ctrl+C) and paste into Excel or Google Sheets. /guilded sheet loot|attendance|raids|dungeons for the others."] = "Affiche le classement en tableau \195\160 copier (Ctrl+C) et coller dans Excel ou Google Sheets. /guilded sheet loot|attendance|raids|dungeons pour les autres."
 FR["Guilded is free. A coffee helps pay for hosting: kcaron.top/support"] = "Guilded est gratuit. Un caf\195\169 aide \195\160 payer l'h\195\169bergement : kcaron.top/support"
+FR["Get the phone app (Android, Google Play):"] = "Obtiens l'appli mobile (Android, Google Play) :"
 
 -- 7.3: Raid page notes, templates and the attendance report (/guilded raids report).
 FR["Note"] = "Note"

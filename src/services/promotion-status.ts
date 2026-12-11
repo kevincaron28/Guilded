@@ -2,7 +2,7 @@ import { EmbedBuilder } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterName, cleanCharacterName } from "./character-display.js";
 import { RANK_MAX_AGE_MS } from "./rank-roles.js";
-import { PROMOTION_VOICE_DAYS, formatVoiceDuration, isAltRank, newMemberInAltRank, ruleFrom, type PromotionRule } from "./promotion.js";
+import { formatVoiceDuration, promotionVoiceSince, isAltRank, newMemberInAltRank, ruleFrom, type PromotionRule } from "./promotion.js";
 
 // A member's own progress toward the promotion rule (services/promotion.ts), shown privately by `/promotion status` and by
 // the "Where am I?" button under the officers' announcement (`/officer promotion post`). Read-only.
@@ -30,7 +30,7 @@ export interface PromotionProgress {
   newMember?: boolean;
 }
 
-/** Pure: one member's progress from their linked characters (alts included) and their voice minutes over the last 7 days. */
+/** Pure: one member's progress from their linked characters (alts included) and their voice minutes in total. */
 export function evaluateProgress(input: { rule: PromotionRule; characters: readonly ProgressCharacter[]; voiceMinutes: number; now: Date }): PromotionProgress {
   const { rule, characters, now } = input;
   const linked = characters.length > 0;
@@ -80,7 +80,7 @@ export function formatProgress(p: PromotionProgress, lang: Lang, inviteChannelId
   } else if (p.days === null) lines.push(`❌ ${t(`Days as ${rule.fromRank}: not in the guild roster yet (the bot sees you after an officer's roster upload).`, `Jours comme ${rule.fromRank} : pas encore dans le roster de la guilde (le bot te voit après le téléversement d'un officier).`)}`);
   else lines.push(`${p.days >= rule.minDays ? "✅" : "❌"} ${t(`Days as ${rule.fromRank}`, `Jours comme ${rule.fromRank}`)}: ${p.days} / ${rule.minDays}`);
   if (rule.minLevel) lines.push(`${p.level !== null && p.level >= rule.minLevel ? "✅" : "❌"} ${t("Level", "Niveau")}: ${p.level ?? "?"} / ${rule.minLevel}`);
-  if (rule.minVoiceMinutes > 0) lines.push(`${p.voiceMinutes >= rule.minVoiceMinutes ? "✅" : "❌"} ${t(`Voice, last ${PROMOTION_VOICE_DAYS} days`, `Vocal, ${PROMOTION_VOICE_DAYS} derniers jours`)}: ${formatVoiceDuration(p.voiceMinutes)} / ${formatVoiceDuration(rule.minVoiceMinutes)} ${t("(solo time counts)", "(seul, ça compte)")}`);
+  if (rule.minVoiceMinutes > 0) lines.push(`${p.voiceMinutes >= rule.minVoiceMinutes ? "✅" : "❌"} ${t("Voice, in total", "Vocal, au total")}: ${formatVoiceDuration(p.voiceMinutes)} / ${formatVoiceDuration(rule.minVoiceMinutes)} ${t("(solo time counts)", "(seul, ça compte)")}`);
   if (p.newMember) {
     const rest = (p.days ?? 0) >= rule.minDays && (rule.minLevel === null || (p.level !== null && p.level >= rule.minLevel)) && (rule.minVoiceMinutes <= 0 || p.voiceMinutes >= rule.minVoiceMinutes) && (!rule.requireLink || p.linked);
     lines.push("", rest ? t(`🎉 Once you're ${rule.fromRank}, you're on the list for the next rank right away.`, `🎉 Une fois ${rule.fromRank}, tu es tout de suite sur la liste pour le rang suivant.`)
@@ -103,7 +103,7 @@ export async function promotionProgressFor(db: Db, guildId: string, discordUserI
   });
   let voiceMinutes = 0;
   if (member && rule.enabled && rule.minVoiceMinutes > 0) {
-    const sum = await db.memberVoiceHour.aggregate({ where: { guildId, userId: discordUserId, hour: { gte: new Date(now.getTime() - PROMOTION_VOICE_DAYS * DAY) } }, _sum: { seconds: true } });
+    const sum = await db.memberVoiceHour.aggregate({ where: { guildId, userId: discordUserId, ...promotionVoiceSince(now) }, _sum: { seconds: true } });
     voiceMinutes = Math.floor((sum._sum.seconds ?? 0) / 60);
   }
   const characters = (member?.characters ?? []).map((c) => ({ name: c.name, displayName: c.displayName, level: c.level, guildRankName: c.guildRankName, guildRankAt: c.guildRankAt, since: c.rankSeen?.since ?? null, isMain: c.isMain }));
@@ -120,7 +120,7 @@ export function promotionAnnouncement(rule: PromotionRule, lang: Lang, custom: {
   const num = () => marks[steps.length]!;
   if (rule.requireLink) steps.push(`${num()} ${t("Link your character: ", "Lie ton perso : ")}${linkHow(lang, custom.inviteChannelId)}`);
   steps.push(`${num()} ${t(`Stay ${rule.fromRank}${rule.requireLink ? " and linked" : ""} for ${rule.minDays} days.`, `Reste ${rule.fromRank}${rule.requireLink ? " lié" : ""} pendant ${rule.minDays} jours.`)}`);
-  if (rule.minVoiceMinutes > 0) steps.push(`${num()} ${t(`Spend at least ${formatVoiceDuration(rule.minVoiceMinutes)} in voice every week (even alone in a channel, it counts).`, `Passe au moins ${formatVoiceDuration(rule.minVoiceMinutes)} dans le vocal par semaine (même seul dans un channel, ça compte).`)}`);
+  if (rule.minVoiceMinutes > 0) steps.push(`${num()} ${t(`Spend at least ${formatVoiceDuration(rule.minVoiceMinutes)} in voice in total (even alone in a channel, it counts; the hours add up).`, `Passe au moins ${formatVoiceDuration(rule.minVoiceMinutes)} dans le vocal au total (même seul dans un channel, ça compte; les heures s'additionnent).`)}`);
   const opening = intro?.trim() || t("We want an active guild, not just a list of names.", "On veut une guilde vivante, pas juste une liste de noms.");
   return new EmbedBuilder().setColor(0xd4af37)
     .setTitle(title?.trim() || t("📣 How to get promoted", "📣 Comment être promu"))

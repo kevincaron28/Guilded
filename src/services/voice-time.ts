@@ -2,14 +2,15 @@ import type { Guild } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { guildWhere } from "./guild-scope.js";
 
-// Raw voice time per member and hour, for the promotion rule (services/promotion.ts, "3 h in voice over the last 7 days").
+// Raw voice time per member and hour, for the promotion rule (services/promotion.ts, "3 h in voice in total").
 // Owner decision (19 Nov 2026): solo time counts. So this is NOT the participation or achievement rule (those need a second
 // person, configured channels, undeafened members and a daily cap). Here a member counts for every minute connected to any voice
 // channel except the server's AFK channel; bots never count. Numbers only (member, hour, seconds), no channel ids.
 // Hourly buckets give an exact rolling 7-day window; rows older than 10 days are pruned.
 
 export const VOICE_TIME_TICK_MS = 60_000;
-export const VOICE_TIME_KEEP_DAYS = 10;
+// (11 Dec 2026) The promotion rule's voice hours add up (no 7-day window), so a year is kept instead of 10 days.
+export const VOICE_TIME_KEEP_DAYS = 366;
 const HOUR = 3_600_000;
 type Db = Pick<PrismaClient, "guild" | "memberVoiceHour">;
 

@@ -103,6 +103,16 @@ describe("new members in the Alt rank", () => {
     expect(s.run('return DB.rankSince["Nia-Realm"].rank .. ":" .. DB.rankSince["Nia-Realm"].since')).toBe("Initiate:1000");
     expect(s.run('return tostring(DB.rankSince["Mem-Realm"].since ~= 1000)')).toBe("true");
   });
+  it("lists nobody once Initiate is the bottom rank: joiners land in Initiate, so an Alt-rank character is a real alt (11 Dec 2026)", () => {
+    setup();
+    // The owner's ladder since 9 Dec: Guild Master 0 ... Member 5, Alt 6, Mute 7, Initiate 8.
+    s.run(`RANKNAMES = { "Guild Master", "Co-GM", "Officer", "Raider", "Veteran", "Member", "Alt", "Mute", "Initiate" }
+      ROWS[7].rank = 8; CLOCK = 110; fire_event("GUILD_ROSTER_UPDATE")`);
+    expect(names()).toBe("");
+    expect(s.run("return tostring(NS.promotion.updateAlert())")).toBe("0");
+    s.run("NS.promotion.open()");
+    expect(s.run("return TEXTS()")).not.toContain("New members in the Alt rank");
+  });
   it("promotionToLua writes newMembers and drops malformed rows", async () => {
     const { promotionToLua } = await import("../../companion/standings-format.mjs");
     const lua = promotionToLua({ updatedAt: "2026-12-02T12:00:00Z", fromRank: "Initiate", minDays: 7, minLevel: 0, ready: [], waiting: [],

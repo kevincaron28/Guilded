@@ -22,8 +22,9 @@ export { ALT_RANK_NAMES, MUTE_RANK_NAMES, isAltRank, isMuteRank, isNeverPromoted
 // On by default (owner decision, 6 November 2026); officers switch it off with /officer promotion.
 
 // Owner decision (19 Nov 2026): "link your character, stay linked 7 days, be present on Discord and in voice". Ready also needs
-// a linked character (reported counts like confirmed; detached characters are not linked) and, by default, 3 hours of voice in
-// the last 7 days. Both switch off per server: requireLink false, minVoiceMinutes 0.
+// a linked character (reported counts like confirmed; detached characters are not linked) and, by default, 3 hours of voice.
+// Owner decision (11 Dec 2026): the voice hours add up over time (all the voice time kept, VOICE_TIME_KEEP_DAYS), no longer
+// "within the last 7 days". Both switch off per server: requireLink false, minVoiceMinutes 0.
 export interface PromotionRule { enabled: boolean; fromRank: string; minDays: number; minLevel: number | null; requireLink: boolean; /** 0 = no voice condition. */ minVoiceMinutes: number }
 export const DEFAULT_PROMOTION_RULE: PromotionRule = { enabled: true, fromRank: "Initiate", minDays: 7, minLevel: null, requireLink: true, minVoiceMinutes: 180 };
 /**
@@ -58,8 +59,10 @@ export function stepsFrom(value: unknown): PromotionStep[] {
 /** One step's lists: who is ready for `step.toRank`, and who is at `step.fromRank` but not yet. */
 export interface PromotionStepPlan { step: PromotionStep; ready: ReadyToPromote[]; waiting: PromotionPlan["waiting"] }
 
-/** Voice window for the rule, in days (today included). */
-export const PROMOTION_VOICE_DAYS = 7;
+/** Voice window for the rule, in days: 0 = all the voice time kept (cumulative, owner 11 Dec 2026). The phone reads it (voiceDays). */
+export const PROMOTION_VOICE_DAYS = 0;
+/** The voice rows the rule counts: everything kept, or the last PROMOTION_VOICE_DAYS days. */
+export const promotionVoiceSince = (now: Date): { hour?: { gte: Date } } => PROMOTION_VOICE_DAYS > 0 ? { hour: { gte: new Date(now.getTime() - PROMOTION_VOICE_DAYS * DAY) } } : {};
 /** Compact reason codes the feed carries to the addon: "link" and "voice:<have minutes>:<need minutes>", comma separated. */
 export function formatVoiceDuration(minutes: number): string {
   const h = Math.floor(minutes / 60), m = minutes % 60;
@@ -80,7 +83,7 @@ export function describeReason(reason: string | undefined, lang: "en" | "fr"): s
 }
 
 export interface PromotionCharacter { /** The name the addon sees in the guild roster. */ addon?: string; name: string; level: number | null; rankName: string | null; /** The guild roster's rank index (0 = Guild Master), when known. */ rankIndex?: number | null; rankAt: Date | null; since: Date | null; isMain: boolean; /** True only when a member or officer CHOSE this main (Character.mainChosenAt). isMain alone is often just the first linked character. */ mainChosen?: boolean }
-export interface PromotionPerson { discordUserId: string; displayName: string; inDiscord: boolean; /** Voice minutes over the last 7 days, shared by all the member's characters. Missing counts as 0. */ voiceMinutes?: number; /** Guild raids attended in the last PROMOTION_RAID_DAYS days (present, late or benched). Missing counts as 0. */ raids?: number; /** On a raid core's roster (not on trial). */ inCore?: boolean; characters: readonly PromotionCharacter[] }
+export interface PromotionPerson { discordUserId: string; displayName: string; inDiscord: boolean; /** Voice minutes in total (all kept), shared by all the member's characters. Missing counts as 0. */ voiceMinutes?: number; /** Guild raids attended in the last PROMOTION_RAID_DAYS days (present, late or benched). Missing counts as 0. */ raids?: number; /** On a raid core's roster (not on trial). */ inCore?: boolean; characters: readonly PromotionCharacter[] }
 export interface ReadyToPromote { discordUserId: string; displayName: string; character: string; /** The in-game roster name (addonName). */ addon?: string | undefined; days: number; level: number | null }
 export interface PromotionPlan {
   ready: ReadyToPromote[];
@@ -147,6 +150,21 @@ export function newMemberInAltRank<C extends { rankName: string | null; rankInde
   return pick && !knownOfficerLevel(pick.rankName, pick.rankIndex) ? pick : undefined;
 }
 
+/**
+ * Is the Alt rank where WoW puts new members (11 Dec 2026, owner)? Only when it is the guild's lowest rank. Once a real rank
+ * sits below it (Initiate at the bottom, the owner's ladder since 9 Dec), joiners land there and every Alt-rank character was
+ * put there on purpose, so nobody is a "new member in the Alt rank". Decided from the rank indexes the roster reported; with
+ * no Alt-rank index known, the old behaviour stays (the addon checks the real rank list again before showing anything).
+ */
+export function altIsJoinRank(people: readonly PromotionPerson[], now: number): boolean {
+  let alt = -1, other = -1;
+  for (const p of people) for (const c of p.characters) {
+    if (c.rankIndex == null || c.rankName === null || c.rankAt === null || now - c.rankAt.getTime() > RANK_MAX_AGE_MS) continue;
+    if (isAltRank(c.rankName)) alt = Math.max(alt, c.rankIndex); else other = Math.max(other, c.rankIndex);
+  }
+  return alt < 0 || other <= alt;
+}
+
 export function planAlts(people: readonly PromotionPerson[], now: number): Pick<PromotionPlan, "alts" | "swaps" | "mainAway"> {
   const out: Pick<PromotionPlan, "alts" | "swaps" | "mainAway"> = { alts: [], swaps: [], mainAway: [] };
   const inGuild = (c: PromotionCharacter) => c.rankName !== null && c.rankAt !== null && now - c.rankAt.getTime() <= RANK_MAX_AGE_MS;
@@ -209,10 +227,11 @@ export function planPromotions(input: { people: readonly PromotionPerson[]; uncl
   // Never promote out of an alt or mute rank, whatever the rule says.
   if (isNeverPromotedRank(input.rule.fromRank)) return plan;
   const key = (n: string | undefined) => cleanCharacterName(n ?? "").trim().toLowerCase();
+  const altJoins = altIsJoinRank(input.people, now);
   const linkedNames = new Set(input.people.flatMap((p) => p.characters.flatMap((c) => [key(c.name), key(c.addon)])).filter(Boolean));
   for (const person of input.people) {
     if (swapped.has(person.discordUserId)) continue; // the swap suggestion replaces any promotion for this member
-    const joined = newMemberInAltRank(person.characters, now);
+    const joined = altJoins ? newMemberInAltRank(person.characters, now) : undefined;
     if (joined) {
       // Their days count from joining: observeRanks and dateRanksFromLog keep the Alt rank's date when they move up (keepsDate).
       const days = Math.max(0, Math.floor((now - (joined.since?.getTime() ?? now)) / DAY));
@@ -241,7 +260,7 @@ export function planPromotions(input: { people: readonly PromotionPerson[]; uncl
     const name = characterName(row as { name: string; displayName?: string | null });
     if (same(row.rankName, input.rule.fromRank) && !isAltRank(row.rankName)) plan.unclaimed.push({ name, addon: row.addon, level: row.level });
     // An unclaimed roster character in an alt rank that is no linked member's character: a new member nobody has linked yet.
-    else if (isAltRank(row.rankName) && !knownOfficerLevel(row.rankName, null) && !linkedNames.has(key(name)) && !linkedNames.has(key(row.addon)))
+    else if (altJoins && isAltRank(row.rankName) && !knownOfficerLevel(row.rankName, null) && !linkedNames.has(key(name)) && !linkedNames.has(key(row.addon)))
       plan.newMembers.push({ displayName: null, character: name, addon: row.addon, level: row.level, days: null, readyAfterMove: false });
   }
   plan.ready.sort((a, b) => b.days - a.days || a.displayName.localeCompare(b.displayName));
@@ -291,10 +310,10 @@ export async function loadPromotionPlan(db: Db, discordGuild: Pick<DiscordGuild,
     }),
     db.unclaimedCharacter.findMany({ where: { guildId, gameEdition: edition, guildRankName: { not: null } }, select: { name: true, realm: true, displayName: true, level: true, guildRankName: true, guildRankAt: true } })
   ]);
-  // Raw voice time over the last 7 days (services/voice-time.ts: solo time counts, the AFK channel does not); a Discord account's alts share it.
+  // Raw voice time, all of it kept (services/voice-time.ts: solo time counts, the AFK channel does not); a Discord account's alts share it.
   const voice = new Map<string, number>();
   if (rule.minVoiceMinutes > 0 && people.length && db.memberVoiceHour) {
-    const rows = await db.memberVoiceHour.groupBy({ by: ["userId"], where: { guildId, userId: { in: people.map((p) => p.discordUserId) }, hour: { gte: new Date(now.getTime() - PROMOTION_VOICE_DAYS * DAY) } }, _sum: { seconds: true } });
+    const rows = await db.memberVoiceHour.groupBy({ by: ["userId"], where: { guildId, userId: { in: people.map((p) => p.discordUserId) }, ...promotionVoiceSince(now) }, _sum: { seconds: true } });
     for (const row of rows) voice.set(row.userId, Math.floor((row._sum.seconds ?? 0) / 60));
   }
   // Guild raids attended over the last 30 days (present, late or benched; test raids never count), for the ladder's raid steps.
@@ -323,7 +342,7 @@ export async function loadPromotionPlan(db: Db, discordGuild: Pick<DiscordGuild,
 export function formatPromotionPlan(plan: PromotionPlan, rule: PromotionRule, lang: "en" | "fr"): string {
   const t = (en: string, fr: string) => lang === "fr" ? fr : en;
   const list = (items: string[], empty = "—") => items.length ? items.slice(0, 20).join("\n") + (items.length > 20 ? `\n+${items.length - 20}` : "") : empty;
-  const rule1 = t(`Rule: rank **${rule.fromRank}** for ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}, in Discord with a linked character${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice over the last 7 days` : ""}.`, `Règle : rang **${rule.fromRank}** depuis ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}, dans Discord avec un personnage lié${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal sur les 7 derniers jours` : ""}.`);
+  const rule1 = t(`Rule: rank **${rule.fromRank}** for ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}, in Discord with a linked character${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice in total` : ""}.`, `Règle : rang **${rule.fromRank}** depuis ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}, dans Discord avec un personnage lié${rule.minVoiceMinutes > 0 ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal au total` : ""}.`);
   return [rule1, "",
     `**${t("Ready to promote", "Prêts à être promus")}** (${plan.ready.length})`, list(plan.ready.map((r) => `• ${r.displayName} — ${cleanCharacterName(r.character)}${r.level ? ` ${r.level}` : ""} · ${r.days} ${t("days", "jours")}`)), "",
     ...(plan.newMembers.length ? [`**${t(`New members in the Alt rank → move to ${rule.fromRank}`, `Nouveaux membres au rang Alt → passer à ${rule.fromRank}`)}** (${plan.newMembers.length})`,

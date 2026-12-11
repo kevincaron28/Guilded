@@ -6,7 +6,7 @@ import { promotionToLua, standingsToLua } from "../companion/standings-format.mj
 const NOW = new Date("2026-11-20T12:00:00Z");
 const days = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
 const row = (name: string, since: Date, over: Record<string, unknown> = {}) => ({ name, realm: "Realm", displayName: null, level: 30, guildRankName: "Initiate", guildRankAt: days(1), isMain: true, rankSeen: { since }, ...over });
-// Voice seconds per Discord user over the last 7 days; everybody has plenty unless a test says otherwise.
+// Voice seconds per Discord user, in total; everybody has plenty unless a test says otherwise.
 const db = (people: unknown[], settings: unknown = null, voiceSeconds: Record<string, number> = {}, unclaimed: unknown[] = []) => ({
   memberVoiceHour: { groupBy: async () => (people as { discordUserId: string }[]).map(p => ({ userId: p.discordUserId, _sum: { seconds: voiceSeconds[p.discordUserId] ?? 10 * 3600 } })) },
   guildSettings: { findUnique: async () => settings }, character: { findMany: async () => [] }, characterRankSeen: { upsert: async () => ({}) },

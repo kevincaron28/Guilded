@@ -18,7 +18,7 @@ export const promotionCommand = new SlashCommandBuilder()
     .addIntegerOption((o) => o.setName("days").setDescription("Days at rank").setMinValue(0).setMaxValue(365))
     .addIntegerOption((o) => o.setName("level").setDescription("Min level, 0 = none").setMinValue(0).setMaxValue(100))
     .addBooleanOption((o) => o.setName("link").setDescription("Link needed"))
-    .addIntegerOption((o) => o.setName("voice").setDescription("Voice min per 7 days").setMinValue(0).setMaxValue(2000))
+    .addIntegerOption((o) => o.setName("voice").setDescription("Voice minutes in total").setMinValue(0).setMaxValue(2000))
     .addBooleanOption((o) => o.setName("weekly").setDescription("Weekly list"))
     .addBooleanOption((o) => o.setName("congrats").setDescription("Cheer promotions"))
     .addChannelOption((o) => o.setName("channel").setDescription("List channel").addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)));
@@ -61,7 +61,7 @@ export async function executePromotion(interaction: ChatInputCommandInteraction)
   const rule = ruleFrom({ ...settings, ...data });
   const weekly = (data.promotionWeeklyEnabled ?? settings?.promotionWeeklyEnabled) !== false;
   const where = data.promotionChannelId ?? settings?.promotionChannelId ?? settings?.logChannelId;
-  await reply(`${rule.enabled ? t("Promotion panel: **on**.", "Panneau de promotion : **actif**.") : t("Promotion panel: **off**.", "Panneau de promotion : **désactivé**.")} ${t(`Rank **${rule.fromRank}**, ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}${rule.requireLink ? ", linked" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice (7 days, solo counts)` : ""}.`, `Rang **${rule.fromRank}**, ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}${rule.requireLink ? ", lié" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal (7 jours, seul compte)` : ""}.`)} ${weekly && where ? t(`Weekly list in <#${where}> when someone is ready.`, `Liste hebdomadaire dans <#${where}> quand quelqu'un est prêt.`) : weekly ? t("Weekly list: no channel yet (set `channel:` or the log channel).", "Liste hebdomadaire : aucun salon (indique `channel:` ou le salon de journal).") : t("Weekly list: off.", "Liste hebdomadaire : désactivée.")}`);
+  await reply(`${rule.enabled ? t("Promotion panel: **on**.", "Panneau de promotion : **actif**.") : t("Promotion panel: **off**.", "Panneau de promotion : **désactivé**.")} ${t(`Rank **${rule.fromRank}**, ${rule.minDays}+ days${rule.minLevel ? `, level ${rule.minLevel}+` : ""}${rule.requireLink ? ", linked" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} in voice in total (solo counts)` : ""}.`, `Rang **${rule.fromRank}**, ${rule.minDays}+ jours${rule.minLevel ? `, niveau ${rule.minLevel}+` : ""}${rule.requireLink ? ", lié" : ""}${rule.minVoiceMinutes ? `, ${formatVoiceDuration(rule.minVoiceMinutes)} en vocal au total (seul compte)` : ""}.`)} ${weekly && where ? t(`Weekly list in <#${where}> when someone is ready.`, `Liste hebdomadaire dans <#${where}> quand quelqu'un est prêt.`) : weekly ? t("Weekly list: no channel yet (set `channel:` or the log channel).", "Liste hebdomadaire : aucun salon (indique `channel:` ou le salon de journal).") : t("Weekly list: off.", "Liste hebdomadaire : désactivée.")}`);
 }
 
 // `/promotion status` (every member): the member's own progress, private.

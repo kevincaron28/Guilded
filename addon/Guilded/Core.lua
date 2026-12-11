@@ -1081,9 +1081,25 @@ local function showCharacterExport(text, title, anchor, onNext)
   exportFrame.box:SetText(text)
   exportFrame.scroll:SetVerticalScroll(0)
   -- Beside a window that asked (the invite list): just below it, so the rows stay visible. Otherwise back in the centre.
+  -- (11 Dec 2026) A tall window (Ready to promote) leaves no room below it: the box was clamped back over the list. It now
+  -- goes on the first side with room (below, above, left, right), else on the side with the most room.
   if type(anchor) == "table" and anchor.GetBottom and exportFrame.ClearAllPoints then
     exportFrame:ClearAllPoints()
-    exportFrame:SetPoint("TOP", anchor, "BOTTOM", 0, -4)
+    local function size(frame, method) local fn = frame and frame[method]; local v = fn and fn(frame); return type(v) == "number" and v or nil end
+    local w, h = size(exportFrame, "GetWidth") or 520, size(exportFrame, "GetHeight") or 114
+    local sw, sh = size(UIParent, "GetWidth") or 0, size(UIParent, "GetHeight") or 0
+    local top, bottom = size(anchor, "GetTop"), size(anchor, "GetBottom")
+    local left, right = size(anchor, "GetLeft"), size(anchor, "GetRight")
+    local sides = {
+      { room = bottom and bottom / h or 1, point = "TOP", rel = "BOTTOM", x = 0, y = -4 },
+      { room = top and sh > 0 and (sh - top) / h or 0, point = "BOTTOM", rel = "TOP", x = 0, y = 4 },
+      { room = left and left / w or 0, point = "RIGHT", rel = "LEFT", x = -4, y = 0 },
+      { room = right and sw > 0 and (sw - right) / w or 0, point = "LEFT", rel = "RIGHT", x = 4, y = 0 } }
+    local pick
+    for _, side in ipairs(sides) do if side.room >= 1 then pick = side; break end end
+    if not pick then pick = sides[1]; for _, side in ipairs(sides) do if side.room > pick.room then pick = side end end end
+    exportFrame:SetPoint(pick.point, anchor, pick.rel, pick.x, pick.y)
+    exportFrame.side = pick.point
     exportFrame.anchored = true
   elseif exportFrame.anchored and exportFrame.ClearAllPoints then
     exportFrame:ClearAllPoints()

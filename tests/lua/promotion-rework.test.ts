@@ -381,7 +381,7 @@ describe("manual helper and the alt rank in the way (19 Nov 2026)", () => {
   it("the panel sits above the Roster admin window and shows the rule from the feed", () => {
     setup(FEED(', minVoice = 180, requireLink = true')); roster();
     s.run("NS.promotion.open()");
-    expect(s.run("return TEXTS()")).toContain("Promotions need a linked character, 7 days at Initiate, 3 h of voice a week.");
+    expect(s.run("return TEXTS()")).toContain("Promotions need a linked character, 7 days at Initiate, 3 h of voice in total.");
     expect(s.run("for _, f in ipairs(FRAMES) do if f.strata == 'DIALOG' then return 'DIALOG' end end return 'none'")).toBe("DIALOG");
   });
   it("a waiting row shows the bot's reason, not 0 days left (bot feed -> companion writer -> addon text)", async () => {

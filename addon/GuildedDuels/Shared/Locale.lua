@@ -586,6 +586,7 @@ local DE = {
   ["Get the companion"] = "Begleiter holen",
   ["Get the Windows companion"] = "Windows-Begleiter holen",
   ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "Das Spiel kann keine Webseiten \195\182ffnen. Dr\195\188cke Strg+C, um den Link zu kopieren, und f\195\188ge ihn (Strg+V) in deinem Browser ein.",
+  ["Press %s to promote %s (one key press each)."] = "Dr\195\188cke %s, um %s zu bef\195\182rdern (ein Tastendruck pro Mitglied).",
   ["rank %s to the next rank up (linked to Discord)"] = "Rang %s zum n\195\164chsth\195\182heren Rang (mit Discord verkn\195\188pft)",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notizen",
@@ -1127,6 +1128,7 @@ local ES = {
   ["Get the companion"] = "Obtener el acompa\195\177ante",
   ["Get the Windows companion"] = "Obtener el acompa\195\177ante de Windows",
   ["The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."] = "El juego no puede abrir p\195\161ginas web. Pulsa Ctrl+C para copiar el enlace y p\195\169galo (Ctrl+V) en tu navegador.",
+  ["Press %s to promote %s (one key press each)."] = "Pulsa %s para ascender a %s (una pulsaci\195\179n por miembro).",
   ["rank %s to the next rank up (linked to Discord)"] = "del rango %s al siguiente rango (vinculado a Discord)",
   -- Roster admin sections (9.1)
   ["Notes"] = "Notas",
@@ -1589,6 +1591,7 @@ FR["Copy with Ctrl+C, then paste in chat"] = "Copie avec Ctrl+C, puis colle dans
 FR["Type %s to invite them."] = "Tape %s pour l'inviter."
 FR["The game would not send the invite. Invite them by hand."] = "Le jeu n'a pas envoy\195\169 l'invitation. Invite le joueur \195\160 la main."
 -- 9.1 officer notes, promotions and greeting (Modules/OfficerNotes.lua).
+FR["Press %s to promote %s (one key press each)."] = "Appuie sur %s pour promouvoir %s (une touche par membre)."
 
 -- 9.1 guild bank requests and low stock (Modules/GuildBank.lua).
 -- Guild overview page (ROADMAP item 17, Modules/GuildOverview.lua).

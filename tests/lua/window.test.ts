@@ -239,6 +239,18 @@ describe("the tools window (sidebar and Home page)", () => {
     expect(s.run('for _,f in ipairs(FRAMES) do if f.frameName=="GuildedCharacterExport" then return f.scroll.height..":"..f.box.text end end')).toBe("24:GGRM1:fixture");
   });
 
+  it("puts the copy box beside a tall window instead of over it (11 Dec 2026)", () => {
+    const s = openWindow(1);
+    s.run(`UIParent.GetWidth = function() return 1920 end; UIParent.GetHeight = function() return 1080 end
+      PANEL = { GetTop = function() return 1000 end, GetBottom = function() return 60 end, GetLeft = function() return 700 end, GetRight = function() return 1220 end }`);
+    s.run('NS.showCopyText("/gpromote Nia", "Copy", PANEL)');
+    const side = () => s.run('for _,f in ipairs(FRAMES) do if f.frameName=="GuildedCharacterExport" then return tostring(f.side) end end');
+    expect(side()).toBe("RIGHT"); // no room below or above: to the left of the window
+    s.run("PANEL.GetBottom = function() return 400 end");
+    s.run('NS.showCopyText("/gpromote Nia", "Copy", PANEL)');
+    expect(side()).toBe("TOP"); // room below: just below, as before
+  });
+
   it("puts the officer pages in one Officer tab, for officers only", () => {
     const s = openWindow(1);
     s.run(`NS.windowState().groupButtons.Officer.scripts.OnClick()`);

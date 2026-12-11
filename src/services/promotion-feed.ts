@@ -8,7 +8,7 @@ import { loadPromotionPlan } from "./promotion.js";
 // re-shares to every guildmate); the officer's companion writes it to the addon as GuildedPromotion.
 
 export interface PromotionFeed {
-  updatedAt: string; fromRank: string; minDays: number; /** Minimum level, 0 = none. */ minLevel: number; /** Optional: minutes of voice a week the rule asks for (0 = none), and whether a Discord link is required. */ minVoiceMinutes?: number; requireLink?: boolean;
+  updatedAt: string; fromRank: string; minDays: number; /** Minimum level, 0 = none. */ minLevel: number; /** Optional: minutes of voice in total the rule asks for (0 = none), and whether a Discord link is required. */ minVoiceMinutes?: number; requireLink?: boolean;
   /** The only members the officer's addon may offer for promotion: the bot rule says they are ready. */
   ready: string[];
   /** Linked members at the starting rank that are not ready yet (the panel shows them as waiting). */

@@ -45,6 +45,12 @@ describe("my characters data", () => {
 });
 
 describe("promotion status", () => {
+  it("labels the voice line 'in total' when the bot sends voiceDays 0 (cumulative voice, 11 Dec 2026)", () => {
+    const [server] = parsePromotion({ servers: [{ serverName: "Q", guildDiscordId: "1", state: "progress", linked: true, fromRank: "Initiate", minDays: 7, minVoiceMinutes: 180, voiceDays: 0, days: 3, voiceMinutes: 60 }] });
+    expect(server!.voiceDays).toBe(0);
+    expect(promotionChecklist(server!, "en").find((l) => l.key === "voice")?.label).toBe("Voice, in total");
+    expect(promotionChecklist(server!, "fr").find((l) => l.key === "voice")?.label).toBe("Vocal, au total");
+  });
   it("parses per-server numbers", () => {
     const [server] = parsePromotion({ servers: [{ serverName: "Québec Gold", guildDiscordId: "1", state: "progress", linked: true, character: "Aria", fromRank: "Initiate", minDays: 7, minLevel: null, requireLink: true, minVoiceMinutes: 180, voiceDays: 7, days: 3, level: 42, voiceMinutes: 60, ready: false }, { nope: 1 }] });
     expect(parsePromotion({ servers: [{ nope: 1 }] })).toEqual([]);

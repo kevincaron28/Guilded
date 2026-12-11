@@ -2,6 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterReference, realmKey } from "../../companion/character-identity.mjs";
 import { MemberAnswerError } from "./member-answer.js";
 import { sameRealm } from "./realm-check.js";
+import { displayCharacterName } from "./character-display.js";
 
 type Db = Pick<PrismaClient, "character">;
 // Thrown from services that do not know the guild's language, so it carries both.
@@ -11,7 +12,7 @@ export const CHARACTER_REQUIRED = `${REQUIRED_EN} / ${REQUIRED_FR}`;
 const CHARACTER_AMBIGUOUS = `${REQUIRED_EN} Name the character and its realm. / ${REQUIRED_FR} Précise le personnage et son royaume.`;
 
 type Owned = { name: string; displayName?: string | null; realm: string; isMain?: boolean | null };
-const listOf = (characters: Owned[]) => characters.slice(0, 10).map(character => `${character.displayName || character.name} (${character.realm})`).join(", ");
+const listOf = (characters: Owned[]) => characters.slice(0, 10).map(character => `${displayCharacterName(character)} (${character.realm})`).join(", ");
 
 // When an officer picks for someone else (/core add), several matches are narrowed instead of
 // refused: the core's realm first, then the member's main. Signups by the member still ask.

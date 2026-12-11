@@ -101,7 +101,22 @@ const W = {
   done: { en: "Done", fr: "Terminé" },
   again: { en: "Practice again", fr: "Encore un entraînement" },
   refused: { en: "Guilded did not accept this run: {why}", fr: "Guilded n'a pas accepté cette partie : {why}" },
-  couldNotResume: { en: "That saved run can no longer be played.", fr: "Cette partie enregistrée ne peut plus être jouée." }
+  couldNotResume: { en: "That saved run can no longer be played.", fr: "Cette partie enregistrée ne peut plus être jouée." },
+  // the crypt rush (engine 4): the one-minute daily crypt
+  rushLine: { en: "One minute. Chain kills for a multiplier, then the Crypt Lord wakes.", fr: "Une minute. Enchaîne les victimes pour un multiplicateur, puis le Seigneur de la crypte s'éveille." },
+  omen: { en: "Today's omen", fr: "Présage du jour" },
+  whyBotBehind: { en: "The one-minute crypt opens here as soon as your guild's Guilded is updated. Practice is open.", fr: "La crypte d'une minute ouvre ici dès que le Guilded de ta guilde est à jour. L'entraînement est ouvert." },
+  combo: { en: "{n} combo", fr: "Combo {n}" },
+  frenzy: { en: "FRENZY! Double points", fr: "FRÉNÉSIE ! Points doublés" },
+  frenzyEarly: { en: "The Crypt Lord falls: frenzy until the crypt shuts!", fr: "Le Seigneur tombe : frénésie jusqu'à la fermeture !" },
+  roar: { en: "Its roar shatters the swarm!", fr: "Son rugissement pulvérise l'essaim !" },
+  lastTen: { en: "10 seconds left!", fr: "Plus que 10 secondes !" },
+  killPoints: { en: "Kill points", fr: "Points de victimes" },
+  bestCombo: { en: "Best combo", fr: "Meilleur combo" },
+  lordBonus: { en: "Crypt Lord", fr: "Seigneur de la crypte" },
+  aliveBonus: { en: "Still standing", fr: "Toujours debout" },
+  share: { en: "Share my crypt", fr: "Partager ma crypte" },
+  playStreak: { en: "{n}-day crypt streak", fr: "Série de {n} jours de crypte" }
 } as const;
 
 export type WordKey = keyof typeof W;

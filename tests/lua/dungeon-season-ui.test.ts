@@ -117,3 +117,40 @@ describe("dungeon season page layout", () => {
     }
   });
 });
+
+// 9.6.8 (owner, 11 December 2026): a misclick on Dungeons in the Guilded window left no way back but the minimap
+// icon or a command. The page is now part of the Guilded window, and the group finder's copy has a way back.
+describe("moving between the Guilded window and the group finder", () => {
+  it("builds the Guilded window's page without a Close button, with Group finder in More on every tab", () => {
+    const s = panel();
+    s.run(`E = NS.dungeonScorePanel.embed(UIParent, 576, 490); E.mode = "season"; E:Refresh()
+      function EMENU() local t = {} for _, b in ipairs(E.more.items) do if b.wanted then t[#t + 1] = b.text end end return table.concat(t, ",") end`);
+    expect(s.run("return E.width .. ' ' .. tostring(E.embedded) .. ' ' .. tostring(NS.dungeonScorePanel.embedded == E)")).toBe("576 true true");
+    expect(s.run("return EMENU()")).toContain("Group finder");
+    s.run("CLICK(E.runTab)");
+    expect(s.run("return EMENU()")).toBe("Start now,Complete,Abandon,Group finder");
+    expect(s.run("return tostring(rawget(E, 'guildedButton'))")).toBe("nil"); // the window's own sidebar is the way around
+    // A second call gives the same page, not a second one.
+    expect(s.run("return tostring(NS.dungeonScorePanel.embed(UIParent, 576, 490) == E)")).toBe("true");
+  });
+
+  it("opens the same tab in the group finder and steps the Guilded window aside", () => {
+    const s = panel();
+    s.run(`GuildedPanel = CreateFrame(); GuildedPanel:Show()
+      E = NS.dungeonScorePanel.embed(UIParent, 576, 490); E.mode = "season"; E:Refresh()
+      NS.dungeonScorePanel.open = function(mode) OPENED = mode; NS.dungeonScorePanel.window = P; P:Show() end
+      CLICK(E.tabs.board); CLICK(E.finderButton)`);
+    expect(s.run("return tostring(OPENED) .. ' ' .. NS.dungeonScorePanel.tabOf(P) .. ' ' .. tostring(GuildedPanel:IsShown())")).toBe("season board false");
+  });
+
+  it("gives the finder's page a Guilded button back to the window, except in Guilded Dungeons alone", () => {
+    const s = panel();
+    s.run(`F = NS.dungeonScorePanel.build(UIParent, true)
+      NS.openGuildedWindow = function() BACK = (BACK or 0) + 1 end`);
+    expect(s.run("return F.guildedButton.text")).toBe("< Guilded");
+    s.run("CLICK(F.guildedButton)");
+    expect(s.run("return tostring(BACK)")).toBe("1");
+    s.run("NS.standalone = true; G = NS.dungeonScorePanel.build(UIParent, true); NS.standalone = nil");
+    expect(s.run("return tostring(rawget(G, 'guildedButton'))")).toBe("nil");
+  });
+});

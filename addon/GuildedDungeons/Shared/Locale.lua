@@ -9,9 +9,11 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
+  ["Who in the guild can craft the selected recipe."] = "Qui dans la guilde peut fabriquer la recette choisie.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "R\195\169sultats de duels, une cote qui part de 1000 \195\160 chaque saison et les bilans face \195\160 face. /gduels ouvre la fen\195\170tre.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Une petite carte avec le r\195\169sultat, le bilan et le changement de rang apr\195\168s chacun de tes duels.",
   ["One line in your own chat after each of your duels: who won. Only you see it."] = "Une ligne dans ta propre discussion apr\195\168s chacun de tes duels : qui a gagn\195\169. Toi seul la vois.",
@@ -314,7 +316,7 @@ local FR = {
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded est install\195\169 et enregistre tes donjons : utilise /guilded dungeon. Guilded Dungeons reste silencieux.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
   -- In-game guild board (9.1)
-  ["Guild board"] = "Tableau de guilde",
+  ["Guild board"] = "Classement",
   ["officers' news and open polls, vote from the game"] = "nouvelles des officiers et sondages ouverts, vote depuis le jeu",
   ["Guild news"] = "Nouvelles de la guilde",
   ["Open polls"] = "Sondages ouverts",
@@ -341,8 +343,10 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["Who in the guild can craft the selected recipe."] = "Wer in der Gilde das gew\195\164hlte Rezept herstellen kann.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Duellergebnisse, eine Wertung, die jede Saison bei 1000 beginnt, und direkte Bilanzen. /gduels \195\182ffnet das Fenster.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Eine kleine Karte mit Ergebnis, Bilanz und Rang\195\164nderung nach jedem deiner Duelle.",
   ["One line in your own chat after each of your duels: who won. Only you see it."] = "Eine Zeile in deinem eigenen Chat nach jedem deiner Duelle: wer gewonnen hat. Nur du siehst sie.",
@@ -905,6 +909,9 @@ local DE = {
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Gib oben ein, was du brauchst. Die Treffer zeigen, wer es herstellen kann; Anfragen fragt die Gilde.",
   ["Fewer options"] = "Weniger Optionen",
   ["Open dungeons window"] = "Dungeon-Fenster \195\182ffnen",
+  ["Back to the Guilded window."] = "Zur\195\188ck zum Guilded-Fenster.",
+  ["Group finder"] = "Gruppensuche",
+  ["Shows this page in the game's group finder instead."] = "Zeigt diese Seite stattdessen in der Gruppensuche des Spiels.",
   ["+%d points"] = "+%d Punkte",
   ["Duel card: %s. /guilded duels card on | off | test"] = "Duellkarte: %s. /guilded duels card on | off | test",
   ["30 days"] = "30 Tage",
@@ -1032,8 +1039,10 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
+  ["Who in the guild can craft the selected recipe."] = "Qui\195\169n de la hermandad puede fabricar la receta elegida.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Resultados de duelos, una puntuaci\195\179n que empieza en 1000 cada temporada y los historiales cara a cara. /gduels abre la ventana.",
   ["A small card with the result, the record and the rank change after each of your duels."] = "Una peque\195\177a tarjeta con el resultado, el historial y el cambio de puesto tras cada uno de tus duelos.",
   ["One line in your own chat after each of your duels: who won. Only you see it."] = "Una l\195\173nea en tu propio chat tras cada uno de tus duelos: qui\195\169n gan\195\179. Solo t\195\186 la ves.",
@@ -1503,7 +1512,7 @@ local ES = {
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded est\195\161 instalado y registra tus mazmorras: usa /guilded dungeon. Guilded Dungeons permanece en silencio.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
   -- In-game guild board (9.1)
-  ["Guild board"] = "Tabl\195\179n de la hermandad",
+  ["Guild board"] = "Clasificaci\195\179n",
   ["officers' news and open polls, vote from the game"] = "noticias de los oficiales y encuestas abiertas, vota desde el juego",
   ["Guild news"] = "Noticias de la hermandad",
   ["Open polls"] = "Encuestas abiertas",
@@ -1596,6 +1605,9 @@ local ES = {
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Escribe arriba lo que necesitas. Los resultados muestran qui\195\169n puede fabricarlo; Pedir se lo pide a la hermandad.",
   ["Fewer options"] = "Menos opciones",
   ["Open dungeons window"] = "Abrir la ventana de mazmorras",
+  ["Back to the Guilded window."] = "Volver a la ventana de Guilded.",
+  ["Group finder"] = "Buscador de grupos",
+  ["Shows this page in the game's group finder instead."] = "Muestra esta p\195\161gina en el buscador de grupos del juego.",
   ["+%d points"] = "+%d puntos",
   ["Duel card: %s. /guilded duels card on | off | test"] = "Tarjeta de duelo: %s. /guilded duels card on | off | test",
   ["30 days"] = "30 d\195\173as",
@@ -2123,6 +2135,9 @@ FR["Dungeon data is not loaded yet. Try again in a moment, or /reload."] = "Les 
 FR["The dungeon command failed. /guilded diag shows the details."] = "La commande de donjon a \195\169chou\195\169. /guilded diag montre les d\195\169tails."
 FR["Guilded Dungeons %s is installed next to Guilded %s. Guilded records your runs; update Guilded Dungeons with the Guilded Companion (or remove it)."] = "Guilded Dungeons %s est install\195\169 \195\160 c\195\180t\195\169 de Guilded %s. Guilded enregistre tes donjons ; mets Guilded Dungeons \195\160 jour avec le Guilded Companion (ou retire-le)."
 FR["Open dungeons window"] = "Ouvrir la fen\195\170tre des donjons"
+FR["Back to the Guilded window."] = "Retour \195\160 la fen\195\170tre Guilded."
+FR["Group finder"] = "Recherche de groupe"
+FR["Shows this page in the game's group finder instead."] = "Affiche plut\195\180t cette page dans la recherche de groupe du jeu."
 
 -- Duel leaderboard page and end-of-duel card (9.2.x). Accents as byte escapes (the validator rejects non-ASCII).
 FR["+%d points"] = "+%d points"

@@ -36,7 +36,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
   lang: Lang; logo: number; save: CampaignSave | null; account: Account | null;
   onPlay: () => void; onHeroes: () => void; onSettings: () => void; onHall: () => void;
   /** Today's crypt, the hub's second call to action. */
-  crypt: { arena: string; boss: string; portrait: number; left: string; onPress: () => void };
+  crypt: { arena: string; boss: string; omen?: string; portrait: number; left: string; onPress: () => void };
   tiles: Tile[];
 }) {
   const fresh = !!save && Object.keys(save.heroes).length === 0;
@@ -116,6 +116,7 @@ export function Hub({ lang, logo, save, account, onPlay, onHeroes, onSettings, o
           <Text style={st.kicker}>{g(lang, "daily").toUpperCase()}</Text>
           <Text style={st.cryptName} numberOfLines={1}>{crypt.arena}</Text>
           <Text style={st.small} numberOfLines={1}>{crypt.boss}</Text>
+          {crypt.omen ? <Text style={st.omen} numberOfLines={1}>{lang === "fr" ? `1 minute · ${crypt.omen}` : `1 minute · ${crypt.omen}`}</Text> : null}
           <Text style={st.timer}>{g(lang, "newCryptIn", { time: crypt.left })}</Text>
         </View>
         <Text style={st.chev}>›</Text>
@@ -184,6 +185,7 @@ const st = StyleSheet.create({
   playText: { fontFamily: TITLE_FONT, color: "#1a1206", fontSize: 30, fontWeight: "900", letterSpacing: 3 },
   playSub: { color: "#3a2608", fontSize: 13, fontWeight: "700", marginTop: -2 },
   crypt: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 12, borderRadius: 16, borderWidth: 1.5, borderColor: "#6b5326", backgroundColor: "rgba(20,10,30,0.85)" },
+  omen: { color: "#ffb48a", fontSize: 12, fontWeight: "800", marginTop: 1 },
   cryptBoss: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: GOLD },
   cryptName: { fontFamily: TITLE_FONT, color: "#fff", fontSize: 18, fontWeight: "800" },
   kicker: { color: GOLD, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },

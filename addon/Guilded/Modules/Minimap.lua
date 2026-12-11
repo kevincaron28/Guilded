@@ -1805,9 +1805,24 @@ local function buildSettingsPage(page)
   if general.HookScript then general:HookScript("OnShow", function() if ui.refreshQuick then ui.refreshQuick() end end) end
 end
 
--- Dungeons (9.2): the runs and boards live in their own window (inside the game's group finder). This page
--- stays in the Guilded window so the tab you clicked is the page you see; the button opens that window.
+-- Dungeons (9.6.8, owner 11 December 2026): the runs and boards are a page of the Guilded window, so a click on
+-- Dungeons never leaves the window. The same page still lives in the game's group finder (the minimap menu, /gdg):
+-- its "< Guilded" button comes back here, and this page's More menu has "Open in group finder".
 local function buildDungeonsPage(page)
+  local panelView = ns.dungeonScorePanel
+  if panelView and panelView.embed then
+    local pane = panelView.embed(page, PAGE_WIDTH, PANEL_HEIGHT - 110)
+    -- The pane hides itself when the dungeon modules are off: this line says why instead of an empty page.
+    local off = at(newLabel(page, L("The dungeons window is turned off. /guilded modules on dungeon turns it on."), "GameFontHighlight"), page, 0, 0)
+    off:SetWidth(PAGE_WIDTH)
+    off:SetJustifyH("LEFT")
+    page:HookScript("OnShow", function()
+      pane:Show()
+      pane:Refresh()
+      if pane:IsShown() then off:Hide() else off:Show() end
+    end)
+    return
+  end
   local intro = at(newLabel(page, L("Your dungeon runs, your season score and the guild's dungeon boards open in their own window."), "GameFontHighlight"), page, 0, 0)
   intro:SetWidth(PAGE_WIDTH)
   intro:SetJustifyH("LEFT")
@@ -1837,14 +1852,7 @@ local TAB_DEFS = {
   { name = "Officer tools", label = "Tools", hint = "guild log, prospects, guild bank, imports", group = "Officer", officer = true, build = buildOfficerToolsPage },
   { name = "Loot", hint = "bids and loot", group = "Raids", lootModes = { EPGP = true }, officer = true, usesPlayer = true, build = buildLootPage },
   { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
-  { name = "Dungeons", hint = "your runs and the guild's dungeon boards", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage,
-    link = function()
-      if not ns.dungeonScorePanel then return end
-      ns.dungeonScorePanel.open("run")
-      -- 9.5.5: the dungeons window and the main window drew over each other (its side icons over the crafting list): the main one steps aside.
-      local main = _G.GuildedPanel
-      if main and main.IsShown and main:IsShown() and not (InCombatLockdown and InCombatLockdown()) then main:Hide() end
-    end },
+  { name = "Dungeons", hint = "your runs and the guild's dungeon boards", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
   { name = "Duels", hint = "guild duel leaderboard", group = "Guild", module = "duels", build = function(page) if ns.duels and ns.duels.buildPage then ns.duels.buildPage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
   { name = "Tools", label = "Settings", hint = "switch parts on or off, announcements, diagnostics, advanced", group = "Settings", build = buildSettingsPage }
 }
@@ -2793,19 +2801,17 @@ selectTabByNameNow = function(name)
     local mode = ns.loot.mode()
     if mode == "RESERVE" then name = "Reserves" elseif mode == "COUNCIL" or mode == "PRIORITY" then name = "Council" end
   end
-  if name == "Season" or name == "Scores" then
-    if ns.dungeonScorePanel then
-      -- The Guilded panel stays open: the dungeons page opens in the group finder beside it.
-      ns.dungeonScorePanel.open("season")
-    end
-    return
-  end
+  -- 9.6.8: the old season names open the Dungeons page of this window on My season.
+  local dungeonTab
+  if name == "Season" or name == "Scores" then name, dungeonTab = "Dungeons", "season" end
   for i, tab in ipairs(ui.tabs) do
     if tab.name == name then
       if not panel:IsShown() then panel:Show(); ui.lastOfficer = nil; refresh() end
-      -- 9.5.4: Dungeons and Roster admin are windows of their own; the entry opens the window, there is no page in between.
+      -- 9.5.4: Roster admin is a window of its own; the entry opens the window, there is no page in between (Dungeons is a page again since 9.6.8).
       if tab.link and tabListed(tab, ns.isOfficer()) then tab.link(); return end
       if tab.visible then selectTab(i) end
+      local pane = dungeonTab and ns.dungeonScorePanel and ns.dungeonScorePanel.embedded
+      if pane and pane.setTab then pane.setTab(dungeonTab) end
       return
     end
   end
@@ -2816,6 +2822,14 @@ function ns.openAdvancedSettings()
   if InCombatLockdown and InCombatLockdown() then return end
   ns.openToolsPage("Tools")
   if ui.showAdvanced then ui.showAdvanced(true) end
+end
+
+-- Opens the Guilded window on the page it showed last (the dungeons page's "< Guilded" button uses it).
+function ns.openGuildedWindow()
+  if InCombatLockdown and InCombatLockdown() then return end
+  if not panel then buildPanel() end
+  local tab = ui.tabs[ui.currentTab or 1]
+  ns.openToolsPage(tab and tab.name or "Home")
 end
 
 -- Opens one page of the tools by name (the setup window's "Set up my guild" uses it).

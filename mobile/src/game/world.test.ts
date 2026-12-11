@@ -24,7 +24,7 @@ describe("Trash Pull world board", () => {
     let asked = "";
     const ok = (async (url: string) => { asked = url; return { ok: true, json: async () => ({ day: "2026-12-07", world: [] }) }; }) as unknown as typeof fetch;
     expect((await fetchWorld("https://guildedwow.com/", ok))?.rows).toEqual([]);
-    expect(asked).toBe("https://guildedwow.com/leaderboards/daily-run.json");
+    expect(asked).toBe("https://guildedwow.com/leaderboards/daily-run.json?v=4");
     const down = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
     expect(await fetchWorld("https://guildedwow.com", down)).toBeNull();
   });

@@ -3,6 +3,7 @@ import type { AddonCalendarEvent } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
 import { addonSignupRows } from "./signup-answers.js";
+import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
 
 // The in-game guild calendar -> Discord. The addon reads the guild's calendar events and who
 // answered each one; here they fill in signups of the Discord raid at the same time.
@@ -27,9 +28,126 @@ export interface CalendarMatch {
   unlinkedAnswers?: string[];
 }
 
+/** A Discord raid to make from an in-game event. */
+export interface GameRaidCreate {
+  ref: string;
+  title: string;
+  startsAt: Date;
+  description?: string;
+  coreId?: string;
+  coreName?: string;
+  lootMethod?: OpenRaidLoot;
+  leaderMemberId?: string;
+  leaderName?: string;
+  preset?: string;
+  entries: CalendarMatch["entries"];
+  unlinkedAnswers: string[];
+}
+
+/** What the calendar scan changes in the raids the bot made from in-game events. Optional: plans queued before have none. */
+export interface GamePlan {
+  // When the addon read the calendar (the upload time for companions that do not send it).
+  scanAt: Date;
+  // The companion sent the read time: only then can a missing event be told from a calendar that was not read.
+  confirmed: boolean;
+  creates: GameRaidCreate[];
+  edits: { raidId: string; title?: string; startsAt?: Date }[];
+  seen: string[];
+  // now: the event was renamed "CANCELLED - ..." in game (no second read needed).
+  missing: { raidId: string; title: string; now?: boolean }[];
+}
+
 export interface CalendarPlan {
   matches: CalendarMatch[];
   unmatched: { title: string; startsAt: Date; reason?: string }[];
+  game?: GamePlan;
+}
+
+/** The scan's details for planCalendarSync's game part; leave out to only match and report (the pre-11 Dec behaviour). */
+export interface GameScan {
+  scanAt: Date;
+  confirmed: boolean;
+  cores: { id: string; name: string }[];
+}
+
+// A scan older than this makes no raid (a member's companion uploading an old file could bring back a deleted event).
+const FRESH_SCAN_MS = 12 * 3_600_000;
+// Events this close to now are not made into raids (Discord refuses a raid in the past).
+const CREATE_LEAD_MS = 5 * 60_000;
+// The addon reads 30 days ahead; a raid further than this from the read is never treated as missing.
+const MISSING_HORIZON_MS = 28 * 86_400_000;
+// A Discord raid within this long of an in-game event with another title is taken as the same raid: no second one is made.
+const NEARBY_MS = 30 * 60_000;
+/** Two reads missing the event this far apart cancel its raid. */
+export const MISSING_CONFIRM_MS = 10 * 60_000;
+
+// The raid presets the event's raid (or a raid named in its title) picks; services/raid-presets.ts.
+const PRESET_WORDS: [RegExp, string][] = [[/barrow/i, "barrow"], [/hyjal/i, "hyjal"], [/onyxia/i, "onyxia"]];
+
+const LOOT_WORDS: [RegExp, OpenRaidLoot][] = [
+  [/\+\s*1|plus\s*one|plus\s*1/i, "MS_OS_PLUS1"], [/soft|\bsr\b|r[ée]serv/i, "SOFT_RES"], [/council|\blc\b|conseil/i, "LOOT_COUNCIL"],
+  [/master|\bml\b|ma[iî]tre/i, "MASTER_LOOT"], [/group|need before greed|groupe/i, "GROUP_LOOT"], [/ms\s*[>/]\s*os|main\s*spec|need|besoin/i, "MS_OS"]
+];
+
+const keyword = (text: string, names: string) => new RegExp(`(?:^|[\\n,;|\\[])\\s*(?:${names})\\s*[:=]\\s*([^\\n,;|\\]]+)`, "i").exec(text)?.[1]?.trim() ?? "";
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Core, loot method and leader an in-game event asks for: Guilded's panel first, then words in its title or description. */
+export function readEventChoices(event: Pick<AddonCalendarEvent, "title" | "description" | "core" | "loot" | "lead" | "creator">, cores: readonly { id: string; name: string }[]):
+  { core?: { id: string; name: string }; loot?: OpenRaidLoot; lead?: string } {
+  const text = `${event.title}\n${event.description ?? ""}`;
+  const named = (value: string) => {
+    const wanted = value.trim().toLowerCase();
+    if (!wanted) return undefined;
+    const exact = cores.filter(core => core.name.trim().toLowerCase() === wanted);
+    if (exact.length === 1) return exact[0];
+    const starts = cores.filter(core => core.name.trim().toLowerCase().startsWith(wanted));
+    return starts.length === 1 ? starts[0] : undefined;
+  };
+  let core = event.core ? named(event.core) : undefined;
+  if (!core) { const typed = keyword(text, "core"); if (typed) core = named(typed); }
+  if (!core && !event.core) {
+    // A core's whole name written anywhere in the title or description (one core only, names of 3 letters or more).
+    const mentioned = cores.filter(row => row.name.trim().length >= 3 && new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegex(row.name.trim())}($|[^\\p{L}\\p{N}])`, "iu").test(text));
+    if (mentioned.length === 1) core = mentioned[0];
+  }
+  const lootText = event.loot ?? keyword(text, "loot|butin");
+  const loot = isOpenRaidLoot(event.loot) ? event.loot : lootText ? LOOT_WORDS.find(([pattern]) => pattern.test(lootText))?.[1] : undefined;
+  const lead = (event.lead ?? keyword(text, "lead|leader|meneur")) || event.creator || undefined;
+  return { ...(core ? { core } : {}), ...(loot ? { loot } : {}), ...(lead ? { lead: lead.trim().slice(0, 40) } : {}) };
+}
+
+/** The raid preset for the raid the officer picked in the event window, else a raid named in the title. */
+export function eventPreset(event: Pick<AddonCalendarEvent, "title" | "instance">): string | undefined {
+  for (const text of [event.instance ?? "", event.title]) {
+    const hit = PRESET_WORDS.find(([pattern]) => pattern.test(text));
+    if (hit) return hit[1];
+  }
+  return undefined;
+}
+
+// One entry per player (the best answer of any of their characters), and the answers of characters nobody linked.
+function readAnswers(event: AddonCalendarEvent, characters: LinkedCharacter[]) {
+  const best = new Map<string, CalendarMatch["entries"][number]>();
+  const unlinked = new Set<string>();
+  const unlinkedAnswers = new Map<string, string>();
+  let declined = 0;
+  for (const invite of event.invites) {
+    const character = findCharacter(characters, invite.character, invite.realm);
+    if (!character) {
+      unlinked.add(invite.character);
+      const name = invite.character.trim().slice(0, 40);
+      if (name && invite.status !== "DECLINED" && unlinkedAnswers.get(name) !== name) unlinkedAnswers.set(name, invite.status === "ACCEPTED" ? name : `${name}?`);
+      continue;
+    }
+    if (invite.status === "DECLINED") { declined++; continue; }
+    const availability = invite.status === "ACCEPTED" ? "AVAILABLE" : "MAYBE";
+    const existing = best.get(character.memberId);
+    if (!existing || (existing.availability === "MAYBE" && availability === "AVAILABLE")) {
+      best.set(character.memberId, { memberId: character.memberId, name: invite.character, characterId: character.id, availability });
+    }
+  }
+  return { entries: [...best.values()], declined, unlinked: [...unlinked], unlinkedAnswers: [...unlinkedAnswers.values()].slice(0, 40) };
 }
 
 export const emptyCalendarPlan = (): CalendarPlan => ({ matches: [], unmatched: [] });
@@ -42,12 +160,42 @@ const CANCELLED_TITLE = /^\s*(cancelled|canceled|annul[eé]e?|abgesagt|cancelad[
 export const isCancelledCalendarTitle = (title: string) => CANCELLED_TITLE.test(title);
 
 // Reads only: which Discord raid each upcoming calendar event is, and who answered what.
-export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCalendarEvent[], characters: LinkedCharacter[], now = new Date()): Promise<CalendarPlan> {
+export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCalendarEvent[], characters: LinkedCharacter[], now = new Date(), scan?: GameScan): Promise<CalendarPlan> {
   const plan = emptyCalendarPlan();
+  const game: GamePlan | undefined = scan ? { scanAt: scan.scanAt, confirmed: scan.confirmed, creates: [], edits: [], seen: [], missing: [] } : undefined;
+  // The raids the bot made from in-game events, by event id (recent and future ones; cancelled ones too, so they never come back).
+  const gameRaids = scan ? (await tx.raid.findMany({
+    where: { guildId, gameEventRef: { not: null }, scheduledAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } },
+    select: { id: true, title: true, scheduledAt: true, status: true, isTest: true, gameEventRef: true }
+  })).filter(row => typeof row.gameEventRef === "string") : [];
+  const byRef = new Map(gameRaids.map(row => [row.gameEventRef as string, row]));
+  const presentRefs = new Set<string>();
+  const fresh = !!scan && now.getTime() - scan.scanAt.getTime() <= FRESH_SCAN_MS;
   for (const event of events) {
     // Only events that have not ended long ago: old answers change nothing worth changing.
     if (event.startsAt.getTime() < now.getTime() - 2 * 3_600_000) continue;
-    if (isCancelledCalendarTitle(event.title)) continue;
+    const linked = byRef.get(event.ref);
+    if (isCancelledCalendarTitle(event.title)) {
+      // Renamed "CANCELLED - ..." in game: the raid the bot made from it is cancelled too.
+      if (game && linked && linked.status === "PLANNED") game.missing.push({ raidId: linked.id, title: linked.title, now: true });
+      if (linked) presentRefs.add(event.ref);
+      continue;
+    }
+    if (linked) {
+      presentRefs.add(event.ref);
+      if (linked.status !== "PLANNED" || linked.isTest) continue; // cancelled, started or ended: nothing to follow
+      game?.seen.push(linked.id);
+      const title = event.title.trim();
+      const moved = Math.abs(linked.scheduledAt.getTime() - event.startsAt.getTime()) > 60_000;
+      if (game && fresh && (title !== linked.title || moved) && event.startsAt.getTime() > now.getTime() + CREATE_LEAD_MS) {
+        game.edits.push({ raidId: linked.id, ...(title !== linked.title && title.length >= 3 ? { title } : {}), ...(moved ? { startsAt: event.startsAt } : {}) });
+      }
+      const answers = readAnswers(event, characters);
+      plan.matches.push({ ref: event.ref, title: event.title, raidId: linked.id, raidTitle: title, entries: answers.entries, declined: answers.declined, unlinked: answers.unlinked, unlinkedAnswers: answers.unlinkedAnswers });
+      continue;
+    }
+    // A meeting, a dungeon run or a PvP night is not a raid: no Discord raid, nothing to report (older addons send no type).
+    if (scan && event.kind && event.kind.toUpperCase() !== "RAID") continue;
     const start = event.startsAt.getTime();
     const candidates = await tx.raid.findMany({
       where: { guildId, isTest: false, status: "PLANNED", ...(event.botRaidId ? { id: event.botRaidId } : { scheduledAt: { gte: new Date(start - MATCH_WINDOW_MS), lte: new Date(start + MATCH_WINDOW_MS) } }) },
@@ -64,34 +212,54 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
       const leftover = await tx.raid.findMany({ where: { guildId, id: event.botRaidId }, select: { id: true } });
       if (leftover.length > 0) continue;
     }
+    if (!raid && game && scan && !event.botRaidId && eligible.length === 0) {
+      if (fresh && start > now.getTime() + CREATE_LEAD_MS && start < scan.scanAt.getTime() + 31 * 86_400_000) {
+        // A Discord raid at the same time under another title is most likely this raid: never make a second one.
+        const nearby = candidates.filter(row => Math.abs(row.scheduledAt.getTime() - start) <= NEARBY_MS);
+        if (nearby.length > 0) {
+          plan.unmatched.push({ title: event.title, startsAt: event.startsAt,
+            reason: `Discord raid "${nearby[0]!.title}" starts at the same time, so no second raid was made. Give both the same title to link them.` });
+          continue;
+        }
+        const choices = readEventChoices(event, scan.cores);
+        const leader = choices.lead ? findCharacter(characters, choices.lead, "") : undefined;
+        const preset = eventPreset(event);
+        const answers = readAnswers(event, characters);
+        const description = (event.description ?? "").trim().slice(0, 500);
+        game.creates.push({
+          ref: event.ref, title: event.title.trim(), startsAt: event.startsAt,
+          ...(description ? { description } : {}),
+          ...(choices.core ? { coreId: choices.core.id, coreName: choices.core.name } : { lootMethod: choices.loot ?? DEFAULT_OPEN_RAID_LOOT }),
+          ...(leader ? { leaderMemberId: leader.memberId, leaderName: leader.name } : {}),
+          ...(preset ? { preset } : {}),
+          entries: answers.entries, unlinkedAnswers: answers.unlinkedAnswers
+        });
+        presentRefs.add(event.ref);
+        continue;
+      }
+    }
     if (!raid) { plan.unmatched.push({ title: event.title, startsAt: event.startsAt,
       ...(eligible.length > 1 ? { reason: "Multiple matching raids; recreate the calendar event from Discord to link its identity." } : event.botRaidId ? { reason: "Linked raid unavailable in this guild; no other raid was selected." } : {}) }); continue; }
 
-    // One entry per player: the best answer of any of their characters.
-    const best = new Map<string, CalendarMatch["entries"][number]>();
-    const unlinked = new Set<string>();
-    const unlinkedAnswers = new Map<string, string>();
-    let declined = 0;
-    for (const invite of event.invites) {
-      const character = findCharacter(characters, invite.character, invite.realm);
-      if (!character) {
-        unlinked.add(invite.character);
-        const name = invite.character.trim().slice(0, 40);
-        if (name && invite.status !== "DECLINED" && unlinkedAnswers.get(name) !== name) unlinkedAnswers.set(name, invite.status === "ACCEPTED" ? name : `${name}?`);
-        continue;
-      }
-      if (invite.status === "DECLINED") { declined++; continue; }
-      const availability = invite.status === "ACCEPTED" ? "AVAILABLE" : "MAYBE";
-      const existing = best.get(character.memberId);
-      if (!existing || (existing.availability === "MAYBE" && availability === "AVAILABLE")) {
-        best.set(character.memberId, { memberId: character.memberId, name: invite.character, characterId: character.id, availability });
-      }
-    }
-    plan.matches.push({ ref: event.ref, title: event.title, raidId: raid.id, raidTitle: raid.title, entries: [...best.values()], declined, unlinked: [...unlinked],
-      unlinkedAnswers: [...unlinkedAnswers.values()].slice(0, 40) });
+    const answers = readAnswers(event, characters);
+    plan.matches.push({ ref: event.ref, title: event.title, raidId: raid.id, raidTitle: raid.title, entries: answers.entries, declined: answers.declined, unlinked: answers.unlinked,
+      unlinkedAnswers: answers.unlinkedAnswers });
   }
+  if (game && scan?.confirmed) {
+    // Raids whose event this read did not find: deleted in game (a second read confirms it before the raid is cancelled).
+    const lost = gameRaids.filter(row => row.status === "PLANNED" && !row.isTest && !presentRefs.has(row.gameEventRef as string)
+      && row.scheduledAt.getTime() > scan.scanAt.getTime() + MISSING_CONFIRM_MS && row.scheduledAt.getTime() < scan.scanAt.getTime() + MISSING_HORIZON_MS
+      && !game.missing.some(item => item.raidId === row.id));
+    // A read that found no event at all while several are expected is most likely a calendar that had not loaded: ignored.
+    const readSomething = events.some(event => event.startsAt.getTime() >= now.getTime() - 2 * 3_600_000);
+    if (readSomething || lost.length < 2) game.missing.push(...lost.map(row => ({ raidId: row.id, title: row.title })));
+  }
+  if (game && (game.creates.length || game.edits.length || game.seen.length || game.missing.length)) plan.game = game;
   return plan;
 }
+
+/** Does this plan change anything (signups, or the raids made from in-game events)? */
+export const calendarPlanHasWork = (plan: CalendarPlan) => plan.matches.length > 0 || !!plan.game && (plan.game.creates.length + plan.game.edits.length + plan.game.missing.length > 0);
 
 export interface CalendarSummary {
   matched: number;
@@ -104,6 +272,11 @@ export interface CalendarSummary {
   unlinked: string[];
   unmatched: { title: string; startsAt: Date; reason?: string }[];
   changedRaidIds: string[];
+  // Raids made, moved or cancelled from in-game events (11 Dec 2026). Optional for callers built before.
+  created?: { raidId: string; title: string; startsAt: Date; core?: string; loot?: string; leader?: string }[];
+  edited?: string[];
+  cancelled?: string[];
+  createFailed?: string[];
 }
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
@@ -115,7 +288,15 @@ export async function runCalendarPlan(database: PrismaClient, guildId: string, p
     unlinked: [], unmatched: plan.unmatched, changedRaidIds: []
   };
   const raids = createRaidService(database);
-  for (const match of plan.matches) {
+  const matches = [...plan.matches];
+  if (plan.game) {
+    const game = await applyGamePlan(database, guildId, plan.game, raids);
+    summary.created = game.created; summary.edited = game.edited; summary.cancelled = game.cancelled; summary.createFailed = game.createFailed;
+    summary.changedRaidIds.push(...game.changedRaidIds);
+    matches.push(...game.matches);
+    summary.matched += game.matches.length;
+  }
+  for (const match of matches) {
     summary.declined += match.declined;
     summary.unlinked.push(...match.unlinked);
     const raid = await database.raid.findUnique({ where: { id: match.raidId }, select: { coreId: true, calendarUnlinked: true } });
@@ -144,16 +325,93 @@ export async function runCalendarPlan(database: PrismaClient, guildId: string, p
         summary.failed++;
       }
     }
-    if (changed) summary.changedRaidIds.push(match.raidId);
+    if (changed && !summary.changedRaidIds.includes(match.raidId)) summary.changedRaidIds.push(match.raidId);
   }
   summary.unlinked = [...new Set(summary.unlinked)];
   return summary;
 }
 
+const dateOf = (value: Date | string) => value instanceof Date ? value : new Date(value);
+
+// Makes, moves and cancels the raids of in-game events. Safe to run twice with the same plan (the upload's follow-up and its
+// queued job both do): the event id is unique per server, a read older than the raid's last one changes nothing, and the
+// second read of a missing event must be a later one.
+export async function applyGamePlan(database: PrismaClient, guildId: string, game: GamePlan, raids: Pick<ReturnType<typeof createRaidService>, "create" | "edit" | "cancel">) {
+  const scanAt = dateOf(game.scanAt);
+  const out = { created: [] as NonNullable<CalendarSummary["created"]>, edited: [] as string[], cancelled: [] as string[], createFailed: [] as string[], changedRaidIds: [] as string[], matches: [] as CalendarMatch[] };
+  for (const edit of game.edits) {
+    const raid = await database.raid.findFirst({ where: { id: edit.raidId, guildId, status: "PLANNED" }, select: { title: true, gameEventSeenAt: true } });
+    if (!raid || (raid.gameEventSeenAt && raid.gameEventSeenAt.getTime() > scanAt.getTime())) continue;
+    try {
+      const saved = await raids.edit(edit.raidId, guildId, { ...(edit.title ? { title: edit.title } : {}), ...(edit.startsAt ? { scheduledAt: dateOf(edit.startsAt) } : {}) });
+      out.edited.push(saved.title);
+      out.changedRaidIds.push(edit.raidId);
+    } catch (error) {
+      console.warn(`Calendar: raid ${edit.raidId} not moved with its in-game event: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (game.seen.length) {
+    await database.raid.updateMany({ where: { id: { in: game.seen }, guildId, OR: [{ gameEventSeenAt: null }, { gameEventSeenAt: { lte: scanAt } }] },
+      data: { gameEventSeenAt: scanAt, gameEventMissingAt: null } });
+  }
+  for (const create of game.creates) {
+    if (await database.raid.findFirst({ where: { guildId, gameEventRef: create.ref }, select: { id: true } })) continue;
+    const leader = create.leaderMemberId ? await database.member.findFirst({ where: { id: create.leaderMemberId, guildId }, select: { discordUserId: true } }) : null;
+    let raid: { id: string; title: string; scheduledAt: Date };
+    try {
+      raid = await raids.create({
+        guildId, title: create.title, scheduledAt: dateOf(create.startsAt), createdBy: leader?.discordUserId ?? "calendar",
+        ...(create.description ? { description: create.description } : {}),
+        ...(create.coreId ? { coreId: create.coreId } : { open: true, lootMethod: create.lootMethod ?? DEFAULT_OPEN_RAID_LOOT, ...(leader && create.leaderMemberId ? { leaderMemberId: create.leaderMemberId } : {}) }),
+        ...(create.preset ? { preset: create.preset } : {}),
+        gameEventRef: create.ref, gameEventSeenAt: scanAt
+      });
+    } catch (error) {
+      // Another run made it a moment ago (the event id is unique per server).
+      if ((error as { code?: string } | null)?.code === "P2002") continue;
+      out.createFailed.push(create.title);
+      console.warn(`Calendar: no Discord raid made for in-game event "${create.title}": ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    out.created.push({ raidId: raid.id, title: raid.title, startsAt: raid.scheduledAt, ...(create.coreName ? { core: create.coreName } : {}),
+      ...(create.coreId ? {} : { loot: create.lootMethod ?? DEFAULT_OPEN_RAID_LOOT }), ...(leader && create.leaderName ? { leader: create.leaderName } : {}) });
+    out.changedRaidIds.push(raid.id);
+    out.matches.push({ ref: create.ref, title: create.title, raidId: raid.id, raidTitle: raid.title, entries: create.entries, declined: 0, unlinked: [], unlinkedAnswers: create.unlinkedAnswers });
+  }
+  for (const missing of game.missing) {
+    const raid = await database.raid.findFirst({ where: { id: missing.raidId, guildId, status: "PLANNED", gameEventRef: { not: null } },
+      select: { title: true, gameEventSeenAt: true, gameEventMissingAt: true } });
+    if (!raid || (raid.gameEventSeenAt && raid.gameEventSeenAt.getTime() >= scanAt.getTime())) continue;
+    if (!missing.now) {
+      if (!raid.gameEventMissingAt || raid.gameEventMissingAt.getTime() > scanAt.getTime()) {
+        await database.raid.update({ where: { id: missing.raidId }, data: { gameEventMissingAt: scanAt } });
+        continue;
+      }
+      if (scanAt.getTime() - raid.gameEventMissingAt.getTime() < MISSING_CONFIRM_MS) continue;
+    }
+    try {
+      await raids.cancel(missing.raidId, guildId);
+      out.cancelled.push(raid.title);
+      out.changedRaidIds.push(missing.raidId);
+    } catch (error) {
+      console.warn(`Calendar: raid ${missing.raidId} not cancelled: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return out;
+}
+
 export function describeCalendar(summary: CalendarSummary | null): string {
-  if (!summary || (summary.matched === 0 && summary.unmatched.length === 0)) return "";
+  const gameWork = (summary?.created?.length ?? 0) + (summary?.edited?.length ?? 0) + (summary?.cancelled?.length ?? 0) + (summary?.createFailed?.length ?? 0);
+  if (!summary || (summary.matched === 0 && summary.unmatched.length === 0 && gameWork === 0)) return "";
   const parts: string[] = [];
-  if (summary.matched > 0) {
+  for (const raid of summary.created ?? []) {
+    const how = raid.core ? `for the **${raid.core}** core` : `as an open raid, loot: ${lootLabel("en", raid.loot) ?? raid.loot ?? "-"}, leader: ${raid.leader ?? "wanted (👑 Lead button)"}`;
+    parts.push(`Made Discord raid **${raid.title}** (<t:${Math.floor(dateOf(raid.startsAt).getTime() / 1000)}:f>) from the in-game calendar, ${how}. Change it with /lead edit.`);
+  }
+  for (const title of summary.edited ?? []) parts.push(`Moved Discord raid **${title}** with its in-game event (new title or time).`);
+  for (const title of summary.cancelled ?? []) parts.push(`Cancelled Discord raid **${title}**: its in-game event was deleted or marked cancelled.`);
+  for (const title of summary.createFailed ?? []) parts.push(`In-game event "${title}": the Discord raid could not be made; create it with /raid open or /lead create.`);
+  if (summary.matched > 0 && (summary.signedUp + summary.maybe + summary.waitlisted + summary.alreadyOnDiscord + summary.declined > 0 || gameWork === 0)) {
     parts.push(`${summary.matched} in-game event(s) matched a Discord raid: ${summary.signedUp} signed up, ${summary.maybe} maybe, ${summary.waitlisted} on the waitlist`
       + `${summary.alreadyOnDiscord ? `, ${summary.alreadyOnDiscord} already answered on Discord (unchanged)` : ""}${summary.declined ? `, ${summary.declined} declined` : ""}.`);
   }
@@ -179,7 +437,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
     select: {
-      id: true, title: true, scheduledAt: true, description: true, core: { select: { name: true } },
+      id: true, title: true, scheduledAt: true, description: true, core: { select: { name: true } }, gameEventRef: true,
       // Open raids (services/open-raid.ts): the loot method and the leader's character, for the addon's Signups page.
       open: true, lootMethod: true, leaderMemberId: true,
       leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
@@ -201,7 +459,10 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     // (owner, 8 Dec 2026: the in-game event showed him Confirmed while Discord said Absent).
     const out = near ? cancelledNames(raid.signups ?? []) : [];
     return {
-      id: raid.id, title: raid.title.slice(0, 30), at: raid.scheduledAt.toISOString(),
+      // A raid made from an in-game event keeps the event's whole title (up to the game's 31 letters), so an officer's addon finds
+      // that event by title and never makes a second one; gref names the event for addons from 11 Dec 2026 on.
+      id: raid.id, title: raid.title.slice(0, raid.gameEventRef ? 40 : 30), at: raid.scheduledAt.toISOString(),
+      ...(raid.gameEventRef ? { gref: raid.gameEventRef.slice(0, 80) } : {}),
       core: raid.core?.name ?? null, note: (raid.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
       ...(signups.length ? { signups } : {}),
       ...(out.length ? { out } : {}),

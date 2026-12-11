@@ -302,6 +302,26 @@ end)
 
 -- Opens each guild event in turn (the calendar loads an event asynchronously), reads who
 -- answered, and saves the list. `done(events)` is called when finished.
+-- Enum.CalendarEventType (Raid 0, Dungeon 1, PvP 2, Meeting 3, Other 4, Heroic 5): the bot makes Discord raids for RAID only.
+local EVENT_KINDS = { [0] = "RAID", [1] = "DUNGEON", [2] = "PVP", [3] = "MEETING", [4] = "OTHER", [5] = "DUNGEON" }
+
+-- The event's maker, description (without Guilded's own raid tag) and the raid chosen in the event window, read from the
+-- open event (C_Calendar.GetEventInfo). Every field is guarded: a client without one just leaves it out.
+function calendar.readDetails(event, info)
+  local creator = type(info.creator) == "string" and info.creator or nil
+  if creator and creator ~= "" then event.creator = creator:match("^([^%-]+)") or creator end
+  local text = tostring(info.description or ""):gsub("%[Guilded raid:[%w_-]+%]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if text ~= "" then event.description = string.sub(text, 1, 500) end
+  local kind = EVENT_KINDS[tonumber(info.eventType) or -1]
+  if kind then event.kind = kind end
+  if kind == "RAID" and has("EventGetTextures") and tonumber(info.textureIndex) then
+    local ok, textures = pcall(C_Calendar.EventGetTextures, info.eventType)
+    local texture = ok and type(textures) == "table" and textures[tonumber(info.textureIndex)] or nil
+    local name = type(texture) == "table" and texture.title or nil
+    if type(name) == "string" and name ~= "" then event.instance = string.sub(name, 1, 80) end
+  end
+end
+
 local function scanEvents(done)
   if scanning then return end
   if not (C_Calendar and has("GetNumDayEvents") and has("GetDayEvent")) then
@@ -330,6 +350,8 @@ local function scanEvents(done)
             table.insert(found, {
               ref = tostring(event.eventID or (tostring(event.title) .. "|" .. at)),
               title = tostring(event.title or "?"), startsAt = at, invites = {},
+              -- (11 Dec 2026) The event type the officer picked: the bot makes a Discord raid only for a raid.
+              kind = EVENT_KINDS[tonumber(event.eventType) or -1],
               monthOffset = monthOffset, day = day.monthDay, index = index
             })
           end
@@ -379,6 +401,9 @@ local function scanEvents(done)
         local okInfo, info = pcall(C_Calendar.GetEventInfo)
         if okInfo and type(info) == "table" then
           event.botRaidId = tostring(info.description or ""):match("%[Guilded raid:([%w_-]+)%]")
+          -- (11 Dec 2026) For the Discord raid the bot makes from an event with no raid: who made it, its description (the
+          -- Core / Loot / Lead line of Guilded's panel is in it), the raid picked in the event window and the event type.
+          pcall(calendar.readDetails, event, info)
         end
       end
       event.invites, event.me = readInvites()
@@ -476,6 +501,8 @@ function calendar.discordRaids()
       -- Open raids (December 2026): open, the loot method code and the leader's character name (nil when nobody leads yet).
       local lead = type(raid.lead) == "string" and raid.lead ~= "" and raid.lead or nil
       table.insert(out, { id = tostring(raid.id or ""), title = tostring(raid.title or "Raid"), at = at, core = core, note = note,
+        -- (11 Dec 2026) The bot made this raid from an in-game event: that event's id, so it is never made in game a second time.
+        gref = type(raid.gref) == "string" and raid.gref ~= "" and raid.gref or nil,
         signups = type(raid.signups) == "table" and raid.signups or nil,
         open = raid.open == true or nil, loot = type(raid.loot) == "string" and raid.loot or nil, lead = lead,
         -- Who said "can't come" on Discord (names; 8 Dec 2026, missing from an older companion).
@@ -492,6 +519,7 @@ local function alreadyInGame(raid)
   local scan = db and db.calendarEvents
   local linked = {}
   for _, event in ipairs(scan and scan.events or {}) do
+    if raid.gref and tostring(event.ref) == raid.gref then return true end
     if event.botRaidId then
       linked[tostring(event.ref)] = event.botRaidId
       if raid.id ~= "" and event.botRaidId == raid.id then return true end
@@ -508,6 +536,7 @@ local function alreadyInGame(raid)
       if event and (event.calendarType == "GUILD_EVENT" or event.calendarType == "GUILD_ANNOUNCEMENT") then
         local at = eventEpoch(event.startTime or {}, serverOffset())
         local identity = linked[tostring(event.eventID)]
+        if raid.gref and tostring(event.eventID) == raid.gref then return true end
         if identity then
           if identity == raid.id then return true end
         elseif at and math.abs(at - raid.at) <= 30 * 60 and string.lower(event.title or "") == string.lower(raid.title) then return true end
@@ -797,6 +826,180 @@ if keyFrame.EnableKeyboard and keyFrame.SetPropagateKeyboardInput then
   keyFrame:SetScript("OnKeyDown", function() pcall(calendar.onWorldClick) end)
 end
 calendar.keyFrame = keyFrame
+
+-- ---------------------------------------------------------------------
+-- Guilded's panel beside the game's Create Event window (11 Dec 2026, owner: "add an option in the addon to link cores, loot
+-- system etc when creating in game raids"). The bot makes the Discord raid of a guild event that has none; this panel picks
+-- what it is: a raid core's raid, or an open raid with its loot method and leader. The choice is written as one line in the
+-- event's description ("Core: Pull Before Ready | Loot: MS > OS +1 | Lead: Kevin"), so every guildmate's calendar read carries
+-- it to the bot, raiders see it in game, and officers without Guilded can type the same words. Plain buttons that cycle through
+-- the choices (no dropdown menus, which taint), and the panel never touches the window's buttons: the game's own Create click
+-- still makes the event.
+local LOOT_CHOICES = {
+  { code = "MS_OS_PLUS1", text = "MS > OS +1" }, { code = "MS_OS", text = "MS > OS" }, { code = "SOFT_RES", text = "Soft reserve" },
+  { code = "GROUP_LOOT", text = "Group loot" }, { code = "MASTER_LOOT", text = "Master looter" }, { code = "LOOT_COUNCIL", text = "Loot council" }
+}
+calendar.LOOT_CHOICES = LOOT_CHOICES
+local CHOICE_LINE = "^%s*[Cc]ore%s*:"
+
+-- The raid cores the bot wrote for the addon (GuildedLoot.cores), by name.
+function calendar.coreNames()
+  local names = {}
+  local cores = type(GuildedLoot) == "table" and type(GuildedLoot.cores) == "table" and GuildedLoot.cores or {}
+  for _, core in ipairs(cores) do
+    if type(core) == "table" and type(core.name) == "string" and core.name ~= "" then table.insert(names, core.name) end
+  end
+  return names
+end
+
+-- The line written into the description. state = { core = name|nil, loot = index, lead = true (me) | false (a volunteer) }.
+function calendar.choiceLine(state, me)
+  if state.core then return "Core: " .. state.core end
+  local loot = LOOT_CHOICES[state.loot or 1] or LOOT_CHOICES[1]
+  return "Core: none | Loot: " .. loot.text .. " | Lead: " .. ((state.lead ~= false and me and me ~= "") and me or "volunteer")
+end
+
+-- The description with its choice line replaced (or added at the end).
+function calendar.withChoiceLine(text, line)
+  local kept = {}
+  for row in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+    if not row:match(CHOICE_LINE) then table.insert(kept, row) end
+  end
+  while #kept > 0 and kept[#kept]:match("^%s*$") do table.remove(kept) end
+  table.insert(kept, line)
+  return table.concat(kept, "\n")
+end
+
+-- What an existing description already says (an event opened for editing).
+function calendar.readChoiceLine(text, cores)
+  local state = { loot = 1, lead = true }
+  for row in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+    if row:match(CHOICE_LINE) then
+      local core = row:match("[Cc]ore%s*:%s*([^|\n]+)")
+      core = core and core:gsub("%s+$", "") or nil
+      for _, name in ipairs(cores or {}) do if core and string.lower(name) == string.lower(core) then state.core = name end end
+      local loot = row:match("[Ll]oot%s*:%s*([^|\n]+)")
+      if loot then
+        loot = loot:gsub("%s+$", "")
+        for index, choice in ipairs(LOOT_CHOICES) do if string.lower(choice.text) == string.lower(loot) then state.loot = index end end
+      end
+      local lead = row:match("[Ll]ead%s*:%s*([^|\n]+)")
+      if lead and lead:gsub("%s+$", "") == "volunteer" then state.lead = false end
+    end
+  end
+  return state
+end
+
+-- The window's description box, in the older (CalendarCreateEventDescriptionEdit) and newer (ScrollingEditBox) layouts.
+local function descriptionBox()
+  local box = _G.CalendarCreateEventDescriptionEdit
+  if box and box.GetText and box.SetText then return box end
+  local frame = _G.CalendarCreateEventFrame
+  local container = _G.CalendarCreateEventDescriptionContainer or (frame and frame.DescriptionContainer)
+  local scrolling = container and container.ScrollingEditBox
+  if scrolling and scrolling.GetEditBox then
+    local ok, inner = pcall(scrolling.GetEditBox, scrolling)
+    if ok and inner and inner.GetText then return inner end
+  end
+  return nil
+end
+calendar.descriptionBox = descriptionBox
+
+local panel, panelState
+local function myName() return UnitName and UnitName("player") or nil end
+
+local function refreshPanel()
+  if not panel then return end
+  local cores = calendar.coreNames()
+  panel.core:SetText(L("Core") .. ": " .. (panelState.core or L("none (open raid)")))
+  local loot = LOOT_CHOICES[panelState.loot] or LOOT_CHOICES[1]
+  panel.loot:SetText(L("Loot") .. ": " .. L(loot.text))
+  panel.lead:SetText(L("Leader") .. ": " .. (panelState.lead ~= false and (myName() or L("me")) or L("a volunteer (Lead button)")))
+  local open = panelState.core == nil
+  if panel.loot.SetEnabled then panel.loot:SetEnabled(open); panel.lead:SetEnabled(open) end
+  panel.cores = cores
+end
+
+-- Writes the choice line into the description box; when the window has none the officer gets the line to paste.
+local function writeChoice()
+  local line = calendar.choiceLine(panelState, myName())
+  local box = descriptionBox()
+  if box then
+    local ok = pcall(function() box:SetText(calendar.withChoiceLine(box:GetText(), line)) end)
+    if ok then return end
+  end
+  if type(ns.showCopyText) == "function" then ns.showCopyText(line, L("Paste this line in the event description:")) else ns.message(L("Add this line to the event description:") .. " " .. line) end
+end
+
+local function cycle(which)
+  if which == "core" then
+    local cores = calendar.coreNames()
+    local at = 0
+    for index, name in ipairs(cores) do if name == panelState.core then at = index end end
+    panelState.core = cores[at + 1]
+  elseif which == "loot" then
+    panelState.loot = (panelState.loot or 1) % #LOOT_CHOICES + 1
+  else
+    panelState.lead = panelState.lead == false
+  end
+  refreshPanel()
+  writeChoice()
+end
+calendar.cyclePanel = cycle
+
+local function buildPanel(window)
+  if panel or not CreateFrame then return end
+  panel = CreateFrame("Frame", "GuildedCalendarPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  panel:SetSize(220, 150)
+  panel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
+  if panel.SetBackdrop then
+    pcall(panel.SetBackdrop, panel, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+      tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+  end
+  local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOP", 0, -10)
+  title:SetText(L("Guilded: Discord raid"))
+  local function button(y, which)
+    local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    b:SetSize(200, 22)
+    b:SetPoint("TOP", 0, y)
+    b:SetScript("OnClick", function() cycle(which) end)
+    return b
+  end
+  panel.core = button(-30, "core")
+  panel.loot = button(-56, "loot")
+  panel.lead = button(-82, "lead")
+  local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  hint:SetPoint("TOP", 0, -110)
+  hint:SetWidth(200)
+  hint:SetText(L("Click to change. The bot makes the Discord raid from this event."))
+end
+
+function calendar.showPanel(window)
+  if not window then return end
+  buildPanel(window)
+  if not panel then return end
+  local box = descriptionBox()
+  local text = ""
+  if box then pcall(function() text = box:GetText() or "" end) end
+  panelState = calendar.readChoiceLine(text, calendar.coreNames())
+  refreshPanel()
+  panel:Show()
+end
+
+-- The game's calendar loads on demand: hook its Create Event window when it arrives (HookScript leaves its own scripts alone).
+local panelFrame = CreateFrame("Frame")
+panelFrame:RegisterEvent("ADDON_LOADED")
+panelFrame:SetScript("OnEvent", function(_, _, name)
+  if name ~= "Blizzard_Calendar" and name ~= "Blizzard_GroupCalendar" then return end
+  local window = _G.CalendarCreateEventFrame
+  if not (window and window.HookScript) or calendar.panelHooked then return end
+  calendar.panelHooked = true
+  window:HookScript("OnShow", function(self)
+    if ns.moduleActive and not ns.moduleActive("calendar") then return end
+    pcall(calendar.showPanel, self)
+  end)
+end)
 
 ns.commandHandlers = ns.commandHandlers or {}
 ns.commandHandlers["calendar"] = function(args)

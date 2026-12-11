@@ -85,3 +85,32 @@ Raid-Helper and similar bots put the loot rules in the event description and let
 raids most often use need-before-greed with main spec over off spec, or soft reserves. Guilded keeps the loot method a fixed choice
 (so the addon and the phone can show it in every language) and makes the leader a seat of its own with real duties: invites,
 filling seats, attendance.
+
+## Raids made from in-game events (11 December 2026)
+
+Kevin: "can the bot create those events and cancel them automatically in Discord so everything is sync". Before, an in-game guild
+event with no Discord raid only gave the officers a "create one with /lead create" line. Now (`services/calendar-sync.ts`):
+
+- **Made.** A guild event of type Raid (or of no known type, from older addons) with no Discord raid at the same time gets one,
+  from a calendar read at most 12 hours old, for an event starting more than 5 minutes ahead. A core's raid when the event names
+  a core; otherwise an open raid with the loot method picked (default **MS > OS +1**) and the event's maker as leader when their
+  character is linked (else the 👑 Lead button). The raid preset comes from the raid picked in the event window (Onyxia, Hyjal,
+  Barrow Deeps), else a raid named in the title. The event's in-game answers sign people up as before. Officers get one
+  "Made Discord raid ..." line instead of the old "create it" alert.
+- **Never twice.** The raid keeps the event's id (`Raid.gameEventRef`, unique per server; migration
+  `20270421090000_raid_game_events`). A Discord raid within 30 minutes under another title blocks it (reported instead). The
+  addon never makes an in-game copy of such a raid (`gref` in `GuildedRaids`, whole title kept).
+- **Followed.** A new title or time on the event moves the Discord raid (only raids made this way; raids made on Discord stay
+  Discord's). A read older than the raid's last one changes nothing.
+- **Cancelled.** An event deleted in game cancels its raid once two calendar reads at least 10 minutes apart both missed it
+  (`calendarScannedAt`, sent by companions from this release on; older companions cancel nothing). An empty read while two or more
+  made raids are expected is ignored (a calendar that had not loaded). An event renamed "CANCELLED - ..." cancels at once.
+- **Choosing core, loot and leader in game.** Guilded's panel beside the game's Create Event window (`Calendar.lua`, plain cycling
+  buttons, no dropdowns) writes one line into the event description: `Core: Pull Before Ready` or
+  `Core: none | Loot: MS > OS +1 | Lead: Kevin`. Officers without Guilded can type the same words (`Core:`, `Loot:` with SR, +1,
+  MS > OS, group, master, council, `Lead:`); a core's whole name in the title or description also counts.
+- Other tools checked first: Raid-Helper (Bridge, Calendar Helper) and Guilds of WoW go Discord/website → game with import
+  strings; none picks a core or loot rule while making the event in game.
+
+Loot (Kevin, 11 December 2026): open raids default to **MS > OS +1** (a player who already won a main-spec item that night rolls
+after those who have not); raids made before keep MS > OS. Soft reserve stays an option (`/loot reserve`).

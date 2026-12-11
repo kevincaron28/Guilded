@@ -218,7 +218,17 @@ export const addonCalendarEventSchema = z.object({
     character: z.string().min(1),
     realm: z.string().default(""),
     status: z.enum(["ACCEPTED", "TENTATIVE", "DECLINED"])
-  })).max(200).default([])
+  })).max(200).default([]),
+  // (11 Dec 2026, all optional; older addons send none) What the bot needs to make the Discord raid by itself: the event type the
+  // officer picked (RAID, DUNGEON, PVP, MEETING, OTHER), who made it, its description (Guilded's own tag removed), the raid the
+  // officer picked in the event window and Guilded's Core / Loot / Leader choices from the panel beside it.
+  kind: z.string().max(20).optional(),
+  creator: z.string().max(60).optional(),
+  description: z.string().max(500).optional(),
+  instance: z.string().max(80).optional(),
+  core: z.string().max(80).optional(),
+  loot: z.string().max(30).optional(),
+  lead: z.string().max(60).optional()
 });
 
 export type AddonCalendarEvent = z.infer<typeof addonCalendarEventSchema>;
@@ -268,6 +278,9 @@ export const addonSnapshotSchema = z.object({
   consumeScan: addonConsumeScanSchema.optional(),
   reserves: addonReservesSchema.optional(),
   calendarEvents: z.array(addonCalendarEventSchema).max(100).default([]),
+  // (11 Dec 2026) When the addon last read the calendar. Sent even when it found no event, so the bot can tell an event deleted in
+  // game from a calendar that was not read. Optional: older companions send none (and then no raid is cancelled from a scan).
+  calendarScannedAt: z.coerce.date().optional(),
   signupAnswers: z.array(addonSignupAnswerSchema).max(100).default([]),
   recipes: z.array(addonRecipeSetSchema).max(800).default([]),
   recipeNames: z.record(z.string(), z.string().max(100)).default({}),

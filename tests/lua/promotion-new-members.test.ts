@@ -122,12 +122,16 @@ describe("new members in the Alt rank", () => {
       function GetBindingKey(action) if action == "GUILDED_PROMOTE_NEXT" then return "CTRL-SHIFT-P" end end
       function SetOverrideBindingMacro(owner, prio, key, name) OVERRIDES[key] = name end
       function ClearOverrideBindings() OVERRIDES = {} end
+      local orig2 = CreateFrame
+      function CreateFrame(...) local f = orig2(...); f.attrs = {}; f.SetAttribute = function(self, k, v) self.attrs[k] = v end; return f end
       NS.promotion.open()`);
     const texts = s.run("return TEXTS()");
     expect(texts).toContain("Press CTRL-SHIFT-P to promote Ini-Realm.");
     expect(texts).not.toContain("Copy command");
     expect(texts).not.toContain("Copy next command");
     expect(s.run('return FRAME("Copy command") == nil and "none" or "found"')).toBe("none");
+    // a click on the panel's secure button runs the same macro (a click is a hardware event like the key)
+    expect(s.run('local p = NS.promotion.panel.press; return p and (p.attrs and p.attrs.type or "?") .. ":" .. tostring(p.shown) .. ":" .. p.text or "no button"')).toBe("macro:true:Promote Ini-Realm");
   });
   it("promotionToLua writes newMembers and drops malformed rows", async () => {
     const { promotionToLua } = await import("../../companion/standings-format.mjs");

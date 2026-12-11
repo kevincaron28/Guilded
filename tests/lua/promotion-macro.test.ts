@@ -64,6 +64,14 @@ describe("one-key promote macro (copy mode)", () => {
     s.run("NS.promotion.syncMacro()");
     const text = body();
     for (const n of ["Ivy-Realm", "Ann-Realm", "Mel-Realm"]) expect(text).toContain(`/gpromote ${n}`);
+    // (11 Dec 2026, owner: "make sure the promotions go with the proper ranks") /gpromote moves one rank per line, so each member
+    // gets exactly the lines that land on the target: Initiate (8) -> Member (5) passes Mute and Alt = 3; Member -> Veteran = 1.
+    const count = (n: string) => text.split("\n").filter((l) => l === `/gpromote ${n}`).length;
+    expect([count("Ivy-Realm"), count("Ann-Realm"), count("Mel-Realm")]).toEqual([3, 3, 1]);
+    // each member's lines are together, and the macro ends with the Done line
+    expect(text.split("\n").slice(1, -1).map((l) => l.replace("/gpromote ", ""))).toEqual(
+      text.split("\n").slice(1, -1).map((l) => l.replace("/gpromote ", "")).sort((a, b) => text.indexOf(a) - text.indexOf(b)));
+    expect(text.split("\n").at(-1)).toBe("/run GuildedPromoteMacro_Done()");
     expect(text.length).toBeLessThanOrEqual(255);
     expect(s.run("return tostring(#NS.promotion.macroState.items)")).toBe("3");
     expect(s.run("return NS.promotion.macroTip()")).toMatch(/^Press CTRL-SHIFT-P once to promote .+ and 2 more\.$/);
@@ -71,6 +79,17 @@ describe("one-key promote macro (copy mode)", () => {
     expect(s.run("return SAID[#SAID]")).toContain("Promoted with the key: ");
     for (const n of ["Ivy-Realm", "Ann-Realm", "Mel-Realm"]) expect(s.run("return SAID[#SAID]")).toContain(n);
     expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil"); // nobody left: the key is the plain binding again
+  });
+  it("never lists a Mute or Alt member, and a second press before the roster updates promotes nobody twice", () => {
+    setup();
+    s.run(`ROWS[#ROWS + 1] = { name = "Mute-Realm", rank = 7, guid = "mute" }; ROWS[#ROWS + 1] = { name = "Alty-Realm", rank = 6, guid = "alty" }
+      GuildedPromotion.ready = { "Ivy-Realm", "Mute-Realm", "Alty-Realm" }; CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    const text = body();
+    expect(text).not.toContain("Mute-Realm");
+    expect(text).not.toContain("Alty-Realm");
+    s.run("GuildedPromoteMacro_Done()"); // roster has not changed yet: Ivy is marked, so the rebuilt macro leaves Ivy out
+    expect(body()).toBe(""); // nobody left: the macro is emptied, so another press or click does nothing
+    expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil");
   });
   it("keeps whole members inside WoW's 255 characters and leaves the rest for the next press", () => {
     setup();

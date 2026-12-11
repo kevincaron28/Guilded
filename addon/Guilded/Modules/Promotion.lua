@@ -991,8 +991,15 @@ function module.refresh()
   if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
   if keyed then
     window.all:Hide()
+    if window.press and outOfCombat() then
+      local items = module.macroState.items
+      window.press:SetText(#items > 1 and string.format(L("Promote %s and %d more"), tostring(items[1].display), #items - 1)
+        or string.format(L("Promote %s"), tostring(items[1].display)))
+      window.press:Show()
+    end
     window.tip:SetText(L("Each press promotes everyone it lists; the list updates when the roster changes."))
   elseif manual then
+    if window.press and outOfCombat() then window.press:Hide() end
     window.all:Show()
     window.all:SetText(actionable > 0 and string.format(L("Copy next command (%d left)"), actionable) or L("Nothing to promote"))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
@@ -1001,6 +1008,7 @@ function module.refresh()
       or (key and string.format(L("When someone is ready, press %s once to promote them."), key))
       or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
   else
+    if window.press and outOfCombat() then window.press:Hide() end
     window.all:Show()
     window.all:SetText(string.format(L("Promote next (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
@@ -1109,6 +1117,19 @@ function module.open()
     if ok then module.refresh() end
   end)
   f.all = all
+  -- (11 Dec 2026, owner: "can I have a button instead of Ctrl+Shift+P") A click is a hardware event like the key: a secure
+  -- button that runs the same GuildedPromote macro. Made only out of combat (a secure frame cannot be set up in combat).
+  if outOfCombat() then
+    local ok, press = pcall(CreateFrame, "Button", "GuildedPromotePressButton", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    if ok and press and press.SetAttribute then
+      press:SetPoint("TOPLEFT", 18, -82); press:SetSize(300, 24)
+      if press.RegisterForClicks then press:RegisterForClicks("AnyUp", "AnyDown") end -- newer clients fire on either edge
+      press:SetAttribute("type", "macro")
+      press:SetAttribute("macro", module.MACRO_NAME or "GuildedPromote")
+      press:Hide()
+      f.press = press
+    end
+  end
   -- The list: a scroll frame whose child holds every row; x positions inside it match the window's.
   local scroll = CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 0, -LIST_TOP); scroll:SetSize(PANEL_W - 30, LIST_MAX_H)
@@ -1208,6 +1229,14 @@ local function clearKeys()
   if macro.keys then pcall(ClearOverrideBindings, macroOwner) end
   macro.keys, macro.item, macro.items = nil, nil, nil
 end
+-- (11 Dec 2026) Like GRM's reset: once a press ran, or nobody is left, the macro is emptied, so a second click of the panel
+-- button (or the macro dragged to a bar) can never repeat a promotion before the roster shows the new ranks.
+local function blankMacro()
+  if not outOfCombat() or type(GetMacroIndexByName) ~= "function" then return end
+  local index = GetMacroIndexByName(module.MACRO_NAME) or 0
+  if index > 0 then pcall(EditMacro, index, module.MACRO_NAME, nil, "") end
+  macro.body = nil
+end
 local function nextMacroItems()
   local out = {}
   local _, ready = module.actionable()
@@ -1224,7 +1253,7 @@ function module.syncMacro()
   local keys = bindingKeys()
   local body, items
   if #keys > 0 then body, items = module.macroBody(nextMacroItems()) end
-  if not body then clearKeys(); return false end
+  if not body then clearKeys(); if macro.body ~= nil then blankMacro() end; return false end
   local index = GetMacroIndexByName(module.MACRO_NAME) or 0
   if index == 0 then
     pcall(CreateMacro, module.MACRO_NAME, MACRO_ICON, body, true)
@@ -1245,7 +1274,7 @@ end
 function GuildedPromoteMacro_Done()
   local items = macro.items or {}
   clearKeys() -- a second press before the rebuild must not promote the same members again
-  macro.body = nil
+  blankMacro()
   local names = {}
   for _, item in ipairs(items) do
     if item.rankIndex and item.target then setMark(item) end

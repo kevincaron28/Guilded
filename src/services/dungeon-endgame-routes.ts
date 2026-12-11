@@ -15,7 +15,9 @@ import { ENDGAME_WINGS } from "./dungeon-rating.js";
 // Krol'dok Stronghold (map 3039, final boss Overseer Mugg) and Alcaz Prison (map 2994, final boss Blazeroar) come from real guild runs
 // of 19 November 2026 (6 and 1 runs); their targets are generous guesses, measured runs take over through the usual formula.
 // Krol'dok Stronghold: Blizzard's corrected range is 40-45 (Sep 2026). A rated band must sit inside its bracket (bracketPlanProblems), and 45 belongs to the 45-59 bracket, so the band is 40-44 in "30-44"; a level-45 character is rated in the 45-59 bracket.
-// NOT included, because no map id is known and none is invented: Blackmaw Hold, Shaper's Terrace (`SEASON2_WAITING`). Add them to the reviewed rules file once a real run reports their map id, before Season 2 starts.
+// NOT included: Blackmaw Hold (map 2974) and Shaper's Terrace (map 3001) (`SEASON2_WAITING`). Their map ids were unknown when Season 2 started
+// (9 December 2026); the client tables gave them on 11 December (data/dungeons/encounters.csv, boss lists in dungeon-bosses.ts), but a
+// running current-v2 season cannot gain routes, so they are rated from the next season unless the owner decides otherwise.
 export const ENDGAME_RUN_REF = "season-2-endgame-2026-11-16";
 
 export interface EndgameRoute {
@@ -46,7 +48,7 @@ export const SEASON2_ENDGAME_ROUTES: readonly EndgameRoute[] = [
 
 /** Plan dungeons of levels 30-60 whose map id nobody has observed yet: no route can exist for them (a rated route needs its map id). */
 export const SEASON2_WAITING: readonly { id: string; reason: string }[] = ["blackmaw-hold", "shapers-terrace"]
-  .map(id => ({ id, reason: "Map id not known yet: add it to the reviewed rules before Season 2 starts" }));
+  .map(id => ({ id, reason: "Map id known only after Season 2 started: rated from the next season" }));
 
 /** Names of the last boss of a wing route, from ENDGAME_WINGS. */
 const wingBosses = (route: EndgameRoute): readonly string[] => {

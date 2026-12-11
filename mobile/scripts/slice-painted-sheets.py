@@ -63,6 +63,36 @@ def cut_out(im, tol=42):
     return im
 
 
+def clear_holes(im, tol=22, min_px=600):
+    """Clear enclosed background pockets (inside a bowstring or a swoosh) that the border flood fill cannot reach:
+    regions close to the background colour and bigger than min_px pixels."""
+    w, h = im.size
+    px = im.load()
+    border = [px[x, y][:3] for x in range(w) for y in (0, h - 1)]
+    bg = tuple(sorted(c[i] for c in border)[len(border) // 2] for i in range(3))
+    seen = bytearray(w * h)
+    alpha = im.getchannel("A")
+    a = alpha.load()
+    for y0 in range(h):
+        for x0 in range(w):
+            i0 = y0 * w + x0
+            if seen[i0] or a[x0, y0] == 0 or sum(abs(px[x0, y0][i] - bg[i]) for i in range(3)) > tol:
+                continue
+            comp, st = [], [(x0, y0)]
+            seen[i0] = 1
+            while st:
+                x, y = st.pop(); comp.append((x, y))
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and a[nx, ny] and sum(abs(px[nx, ny][i] - bg[i]) for i in range(3)) <= tol:
+                        seen[ny * w + nx] = 1; st.append((nx, ny))
+            if len(comp) >= min_px:
+                for x, y in comp:
+                    a[x, y] = 0
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.6))
+    im.putalpha(alpha)
+    return im
+
+
 def drop_specks(im, keep=0.03):
     """Clear small islands (bits of the next picture in the grid) smaller than keep x the largest one."""
     a = im.getchannel("A").point(lambda v: 255 if v > 24 else 0)
@@ -123,6 +153,17 @@ for hero in HEROES:
     for name, part in zip(["atk", "t1", "t2", "t3"], q):
         fit(drop_specks(cut_out(part)), 256).save(os.path.join(painted, f"hero-{hero}-{name}.png"), optimize=True)
     report.append(f"hero {hero} <- {os.path.basename(f)}")
+
+# gear looks' attack poses (Gemini, 11 Dec 2026): a 2x2 sheet, TL the base attack (kept as reference), TR/BL/BR = t1/t2/t3 attacking
+for hero in HEROES:
+    f = newest(f"tp-gearatk-{hero}*.png")
+    if not f:
+        report.append(f"MISSING gear attack {hero}"); continue
+    q = quads(Image.open(f))
+    for n, part in zip((1, 2, 3), q[1:]):
+        part = part.convert("RGB")
+        fit(drop_specks(clear_holes(cut_out(part))), 256).save(os.path.join(painted, f"hero-{hero}-t{n}-atk.png"), optimize=True)
+    report.append(f"gear attack {hero} <- {os.path.basename(f)}")
 
 for n, (a, b) in BOSS_PAIRS.items():
     f = newest(f"tp-boss-pair{n}b*.png") or newest(f"tp-boss-pair{n}*.png")

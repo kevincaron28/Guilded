@@ -416,3 +416,57 @@ describe("Calendar.lua automatic (owner, 10 Dec 2026: make calendar sync automat
     expect(s.run("return ADDED")).toBe("1");
   });
 });
+
+// (11 Dec 2026) The bot makes the Discord raid of an in-game event with none: the scan carries the event's details, and
+// Guilded's panel beside the game's Create Event window writes the core / loot / leader line into the description.
+describe("Calendar.lua event details and the Create Event panel", () => {
+  it("reads the event type, maker, description and the raid chosen in the event window", () => {
+    const s = withCalendar();
+    s.run(`C_Calendar.GetEventInfo = function() return { description = "[Guilded raid:x1] ", creator = "Kevin-Forever", eventType = 0, textureIndex = 2 } end
+      C_Calendar.EventGetTextures = function(kind) return kind == 0 and { { title = "Barrow Deeps" }, { title = "Onyxia's Lair" } } or {} end
+      EVENTS[2][1].eventType = 0`);
+    cmd(s, "sync");
+    expect(s.run("local e = DB.calendarEvents.events[1]; return e.kind .. '|' .. e.creator .. '|' .. e.instance .. '|' .. tostring(e.description)")).toBe("RAID|Kevin|Onyxia's Lair|nil");
+    s.run(`C_Calendar.GetEventInfo = function() return { description = "Bring fire resist\\nCore: none | Loot: Soft reserve | Lead: volunteer", eventType = 3 } end`);
+    cmd(s, "sync");
+    expect(s.run("local e = DB.calendarEvents.events[1]; return e.kind .. '|' .. e.description")).toBe("MEETING|Bring fire resist\nCore: none | Loot: Soft reserve | Lead: volunteer");
+  });
+
+  it("writes one choice line, replacing the one already there, and reads it back", () => {
+    const s = withCalendar();
+    s.run(`GuildedLoot = { cores = { { name = "Pull Before Ready" }, { name = "Tuesday" } } }`);
+    expect(s.run('return NS.calendar.choiceLine({ loot = 1, lead = true }, "Kevin")')).toBe("Core: none | Loot: MS > OS +1 | Lead: Kevin");
+    expect(s.run('return NS.calendar.choiceLine({ loot = 3, lead = false }, "Kevin")')).toBe("Core: none | Loot: Soft reserve | Lead: volunteer");
+    expect(s.run('return NS.calendar.choiceLine({ core = "Tuesday" }, "Kevin")')).toBe("Core: Tuesday");
+    expect(s.run('return NS.calendar.withChoiceLine("Bring flasks\\nCore: Tuesday\\n", "Core: none | Loot: MS > OS | Lead: Kevin")'))
+      .toBe("Bring flasks\nCore: none | Loot: MS > OS | Lead: Kevin");
+    expect(s.run('return NS.calendar.withChoiceLine("", "Core: Tuesday")')).toBe("Core: Tuesday");
+    expect(s.run('local st = NS.calendar.readChoiceLine("x\\nCore: tuesday", NS.calendar.coreNames()); return tostring(st.core)')).toBe("Tuesday");
+    expect(s.run('local st = NS.calendar.readChoiceLine("Core: none | Loot: Soft reserve | Lead: volunteer", {}); return tostring(st.core) .. st.loot .. tostring(st.lead)')).toBe("nil3false");
+  });
+
+  it("the panel's buttons cycle the choices and write them into the window's description box", () => {
+    const s = withCalendar();
+    s.run(`GuildedLoot = { cores = { { name = "Pull Before Ready" } } }
+      function UnitName() return "Kevin" end
+      BOX_TEXT = "Bring flasks"
+      CalendarCreateEventDescriptionEdit = { GetText = function() return BOX_TEXT end, SetText = function(_, t) BOX_TEXT = t end }
+      WINDOW = CreateFrame("Frame")
+      NS.calendar.showPanel(WINDOW)`);
+    s.run('NS.calendar.cyclePanel("loot")');
+    expect(s.run("return BOX_TEXT")).toBe("Bring flasks\nCore: none | Loot: MS > OS | Lead: Kevin");
+    s.run('NS.calendar.cyclePanel("lead")');
+    expect(s.run("return BOX_TEXT")).toBe("Bring flasks\nCore: none | Loot: MS > OS | Lead: volunteer");
+    s.run('NS.calendar.cyclePanel("core")');
+    expect(s.run("return BOX_TEXT")).toBe("Bring flasks\nCore: Pull Before Ready");
+    s.run('NS.calendar.cyclePanel("core")');
+    expect(s.run("return BOX_TEXT")).toBe("Bring flasks\nCore: none | Loot: MS > OS | Lead: volunteer");
+  });
+
+  it("never makes in game the Discord raid the bot made from an in-game event", () => {
+    const s = withCalendar();
+    s.run(`GuildedRaids = { { id = "g1", title = "Other title", at = "2026-10-02T18:00:00.000Z", core = "", note = "", gref = "501" } }`);
+    cmd(s, "sync");
+    expect(s.run("local r = NS.calendar.discordRaids()[1]; return tostring(NS.calendar.alreadyInGame(r))")).toBe("true");
+  });
+});

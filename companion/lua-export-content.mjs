@@ -101,6 +101,18 @@ export function readDatabase(lua, name = "GuildedDB") {
   return evaluate(assignment.init[0]);
 }
 
+// The optional details of an in-game calendar event (addon Modules/Calendar.lua, 11 Dec 2026): text fields only, trimmed to the
+// bot's limits, left out when empty.
+const CALENDAR_DETAIL_LIMITS = { kind: 20, creator: 60, description: 500, instance: 80, core: 80, loot: 30, lead: 60 };
+function calendarDetails(event) {
+  const out = {};
+  for (const [key, limit] of Object.entries(CALENDAR_DETAIL_LIMITS)) {
+    const value = typeof event[key] === "string" ? event[key].trim().slice(0, limit) : "";
+    if (value) out[key] = value;
+  }
+  return out;
+}
+
 export function parseAddonExportText(text, realm) {
   return parseAddonExportDatabase(readDatabase(text.replace(/^\uFEFF/, "")), realm);
 }
@@ -299,11 +311,16 @@ export function parseAddonExportDatabase(database, realm) {
       ...(typeof event.botRaidId === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(event.botRaidId) ? { botRaidId: event.botRaidId } : {}),
       title: String(event.title).slice(0, 100),
       startsAt: new Date(Number(event.startsAt) * 1000).toISOString(),
+      // (11 Dec 2026) Event details for the raid the bot makes by itself; absent from older addons.
+      ...calendarDetails(event),
       invites: Object.values(event.invites ?? {})
         .filter((invite) => invite?.name && ["ACCEPTED", "TENTATIVE", "DECLINED"].includes(invite.status))
         .slice(0, 200)
         .map((invite) => ({ character: String(invite.name), realm, status: String(invite.status) }))
     }));
+
+  const calendarScannedAt = typeof database.calendarEvents?.scannedAt === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(database.calendarEvents.scannedAt)
+    ? database.calendarEvents.scannedAt : null;
 
   // Raid answers given in game (addon Modules/RaidSignup.lua): Sign up / Tentative / Can't per raid.
   const signupAnswers = Object.entries(database.signupAnswers ?? {})
@@ -378,6 +395,7 @@ export function parseAddonExportDatabase(database, realm) {
     ...(recipeData.recipes.length ? { recipes: recipeData.recipes, recipeNames: recipeData.recipeNames } : {}),
     ...(recipeData.cooldowns.length ? { cooldowns: recipeData.cooldowns } : {}),
     ...(calendarEvents.length ? { calendarEvents } : {}),
+    ...(calendarScannedAt ? { calendarScannedAt } : {}),
     ...(signupAnswers.length ? { signupAnswers } : {}),
     raids,
     loot,

@@ -140,7 +140,8 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     const plan = payload["plan"] as unknown as import("./calendar-sync.js").CalendarPlan;
     const planned = await prisma.raid.findMany({ where: { guildId: job.guildId, status: "PLANNED", isTest: false, id: { in: plan.matches.map(match => match.raidId) } }, select: { id: true } });
     const eligible = new Set(planned.map(raid => raid.id));
-    const summary = await runCalendarPlan(prisma, job.guildId, { ...plan, matches: plan.matches.filter(match => eligible.has(match.raidId)), unmatched: plan.unmatched.map(event => ({ ...event, startsAt: new Date(event.startsAt) })) });
+    // The raids of in-game events are made only by the upload's own follow-up (it tells the officers); a later scan retries.
+    const summary = await runCalendarPlan(prisma, job.guildId, { matches: plan.matches.filter(match => eligible.has(match.raidId)), unmatched: plan.unmatched.map(event => ({ ...event, startsAt: new Date(event.startsAt) })) });
     for (const raidId of summary.changedRaidIds) await enqueueDiscordJob(prisma, job.guildId, `raid:${raidId}`, "RAID_POST", { raidId });
     if (summary.failed) throw new Error("Calendar signup retry required");
   } else if (job.kind === "SIGNUP_ANSWERS") {

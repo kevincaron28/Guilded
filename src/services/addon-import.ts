@@ -486,8 +486,13 @@ export function createAddonImportService(database: PrismaClient) {
 
         sec("reserves-prices-recipes");
         // In-game calendar events -> which Discord raid, who answered (the signups are made after this commits).
+        // (11 Dec 2026) Events with no Discord raid get one made by the bot (a core's when the event names one, else an open raid).
+        const calendarScan = snapshot.calendarEvents.length > 0 || snapshot.calendarScannedAt ? {
+          scanAt: snapshot.calendarScannedAt ?? new Date(snapshot.exportedAt), confirmed: !!snapshot.calendarScannedAt,
+          cores: await tx.raidCore.findMany({ where: { guildId, archivedAt: null }, select: { id: true, name: true } })
+        } : undefined;
         const calendarPlan = await planCalendarSync(tx, guildId, snapshot.calendarEvents,
-          characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })));
+          characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })), new Date(), calendarScan);
 
         // Raid answers given in game (Signups page): only for the exporter's own characters, applied after
         // this commits. The latest change wins per member (services/signup-answers).

@@ -46,6 +46,7 @@ end
 local ROLE_TEXT = { TANK = "Tank", HEALER = "Healer", DPS = "DPS" }
 -- The loot methods of open raids (bot services/open-raid.ts OPEN_RAID_LOOT).
 local LOOT_TEXT = {
+  MS_OS_PLUS1 = "Need roll MS > OS, +1 (one MS item each first)",
   MS_OS = "Need roll, main spec > off spec", SOFT_RES = "Soft reserve", GROUP_LOOT = "Group loot (need before greed)",
   MASTER_LOOT = "Master looter", LOOT_COUNCIL = "Loot council"
 }

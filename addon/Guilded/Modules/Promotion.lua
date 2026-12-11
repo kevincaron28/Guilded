@@ -1070,7 +1070,7 @@ function module.refresh()
       local packed = module.altMacroState.entries
       local first = packed[1].swap and packed[1].swap.from.display or packed[1].alt.display
       window.altPress:SetText(#packed > 1 and string.format(L("Move %s and %d more to Alt"), tostring(first), #packed - 1) or string.format(L("Move %s to Alt"), tostring(first)))
-      window.altPress:ClearAllPoints(); window.altPress:SetPoint("TOPRIGHT", window.child, "TOPRIGHT", -8, y + 22)
+      window.altPress:ClearAllPoints(); window.altPress:SetPoint("TOPRIGHT", window.child, "TOPRIGHT", -22, y + 22)
       window.altPress:Show()
     else window.altPress:Hide() end
   end
@@ -1194,7 +1194,7 @@ function module.open()
   if outOfCombat() then
     local ok, altPress = pcall(CreateFrame, "Button", "GuildedAltPressButton", child, "SecureActionButtonTemplate,UIPanelButtonTemplate")
     if ok and altPress and altPress.SetAttribute then
-      altPress:SetSize(200, 22)
+      altPress:SetSize(310, 22)
       if altPress.RegisterForClicks then altPress:RegisterForClicks("AnyUp", "AnyDown") end
       altPress:SetAttribute("type", "macro")
       altPress:SetAttribute("macrotext", "")

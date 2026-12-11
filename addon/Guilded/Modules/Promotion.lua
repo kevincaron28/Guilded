@@ -954,6 +954,14 @@ function module.refresh()
   local waiting = ready and module.waiting() or {}
   local manual = module.manual(ready)
   window.manual = manual
+  -- (11 Dec 2026, owner: "still requires me to copy paste") Key first: while the promote key holds ready members, the panel shows
+  -- no copy buttons at all, only the key line at the top. Copy and paste stays only where the key cannot work (no free macro
+  -- slot, every key taken, the switch off, or in combat before the macro is rebuilt).
+  if manual and ready and module.syncMacro and outOfCombat() then pcall(module.syncMacro) end
+  local ms = module.macroState
+  local keyed = manual and ms and ms.keys and ms.keys[1] and type(ms.items) == "table" and #ms.items > 0 or false
+  window.keyed = keyed
+  if keyed then window.req:SetText("|cffffd100" .. tostring(module.macroTip()) .. "|r") end
   -- y runs down the scroll child, from its top.
   local y = -2
   local used = 0
@@ -965,8 +973,9 @@ function module.refresh()
       (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
       item.copied and (" - " .. L("copied, waiting")) or "",
       item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))
-    row.item = item; showRow(row, true); row.button:Show()
-    if manual and item.rankIndex then row.done:Show() else row.done:Hide() end
+    row.item = item; showRow(row, true)
+    if keyed then row.button:Hide(); row.done:Hide()
+    else row.button:Show(); if manual and item.rankIndex then row.done:Show() else row.done:Hide() end end
   end
   -- (9 Dec 2026) "Nobody is ready" is the list's first line, so it no longer sits on top of the first waiting row.
   -- (10 Dec 2026) New members in the Alt rank come right after the ready rows, before the waiting list: the alert's
@@ -980,7 +989,11 @@ function module.refresh()
   local actionable = 0
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
   if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
-  if manual then
+  if keyed then
+    window.all:Hide()
+    window.tip:SetText(L("Each press promotes everyone it lists; the list updates when the roster changes."))
+  elseif manual then
+    window.all:Show()
     window.all:SetText(actionable > 0 and string.format(L("Copy next command (%d left)"), actionable) or L("Nothing to promote"))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
     local key = actionable == 0 and module.macroEnabled and module.macroEnabled() and module.promoteKey and module.promoteKey()
@@ -988,6 +1001,7 @@ function module.refresh()
       or (key and string.format(L("When someone is ready, press %s once to promote them."), key))
       or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
   else
+    window.all:Show()
     window.all:SetText(string.format(L("Promote next (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
     window.tip:SetText(L("Tip: bind a key in Key Bindings > Guilded"))
@@ -1001,7 +1015,8 @@ function module.refresh()
     place(row, y, 2); y = y - LINE
     row.label:SetText(newMemberText(item))
     row.button:SetText(manual and L("Copy command") or L("Move up"))
-    row.item = item; showRow(row, true); row.button:Show()
+    row.item = item; showRow(row, true)
+    if keyed then row.button:Hide() else row.button:Show() end
   end
   for i = #news + 1, #newRows do newRows[i].item = nil; showRow(newRows[i], false) end
   -- Members who are not ready yet follow the new members, without a button.

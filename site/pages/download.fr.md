@@ -17,7 +17,7 @@
 
 <h2 id="discord" class="step">3. Bot Discord</h2><img class="step-art" src="/images/web/step-discord.webp" alt="" width="160" height="160" loading="lazy">
 <p>Pour la personne qui tient le serveur Discord.</p>
-<div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269718837849168">Ajouter à Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">Ce que les officiers règlent →</a></div>
+<div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Ajouter à Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">Ce que les officiers règlent →</a></div>
 
 <h2 id="phone">Téléphone</h2>
 <p>Guilded pour Android : votre guilde, les classements et vos rappels de raid. Sur iPhone, ouvrez <a href="/webapp/">guildedwow.com/webapp/</a> dans Safari, touchez <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong> (tout sauf les notifications).</p>

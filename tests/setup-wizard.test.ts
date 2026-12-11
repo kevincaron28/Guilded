@@ -192,7 +192,7 @@ describe("setup wizard in French", () => {
       }
       const first = await renderStep(0, guild as never, "g1", "");
       const labels = first.components.flatMap((row) => row.toJSON().components.map((c) => (c as { label?: string }).label));
-      expect(labels).toEqual(expect.arrayContaining(["English", "Français", "Commencer ▶"]));
+      expect(labels).toEqual(expect.arrayContaining(["English", "Français", "⚡ Tout configurer pour moi", "Étape par étape ▶"]));
       const roles = (await renderStep(1, guild as never, "g1", "")).embeds[0]!.toJSON().description ?? "";
       expect(roles).toContain("Maître de guilde");
       expect(roles).toContain("(facultatif)");
@@ -207,7 +207,7 @@ describe("setup wizard in French", () => {
   it("in English the first screen also offers the language buttons", async () => {
     const first = await renderStep(0, guild as never, "g1", "");
     const labels = first.components.flatMap((row) => row.toJSON().components.map((c) => (c as { label?: string }).label));
-    expect(labels).toEqual(expect.arrayContaining(["English", "Français", "Start ▶"]));
+    expect(labels).toEqual(expect.arrayContaining(["English", "Français", "⚡ Set it all up for me", "Step by step ▶"]));
   });
 });
 

@@ -17,7 +17,7 @@
 
 <h2 id="discord" class="step">3. Discord bot</h2><img class="step-art" src="/images/web/step-discord.webp" alt="" width="160" height="160" loading="lazy">
 <p>For the person who runs the Discord server. Guilded Lite works right away.</p>
-<div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269718837849168">Add to Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">What officers set up →</a></div>
+<div class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Add to Discord <span aria-hidden="true">↗</span></a><a class="text-link" href="/officers/">What officers set up →</a></div>
 
 <h2 id="phone">Phone</h2>
 <p>Guilded for Android: your guild, the leaderboards and raid reminders. On iPhone, open <a href="/webapp/">guildedwow.com/webapp/</a> in Safari and tap <strong>Share</strong>, then <strong>Add to Home Screen</strong> (everything except notifications).</p>

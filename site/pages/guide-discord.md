@@ -6,7 +6,7 @@ Guilded’s free Discord bot gives your WoW Forever guild raid signups, EP/GP st
 cards and a public guild page, in your own server. The addon works without it: add the bot only if your
 guild lives on Discord.
 
-<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269718837849168">Add Guilded to Discord ↗</a></p>
+<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Add Guilded to Discord ↗</a></p>
 
 ## What it does
 

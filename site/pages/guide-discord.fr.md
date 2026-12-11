@@ -6,7 +6,7 @@ Le bot Discord gratuit de Guilded donne à votre guilde WoW Forever les inscript
 EP/GP, les cartes de donjon et de duel et une page de guilde publique, dans votre propre serveur. L’addon
 fonctionne sans lui : ajoutez le bot seulement si votre guilde vit sur Discord.
 
-<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269718837849168">Ajouter Guilded à Discord ↗</a></p>
+<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Ajouter Guilded à Discord ↗</a></p>
 
 ## Ce qu’il fait
 

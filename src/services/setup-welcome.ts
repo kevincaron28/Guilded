@@ -11,6 +11,7 @@ import type { Lang } from "../i18n.js";
 export const ADDON_URL = "https://www.curseforge.com/wow/addons/guilded";
 export const STORE_URL = "https://apps.microsoft.com/detail/9N680XX3QFL9";
 export const START_URL = "https://guildedwow.com/start/";
+export const OFFICERS_URL = "https://guildedwow.com/officers/";
 /** Only a server the bot joined this recently is welcomed: the servers it was already in before this feature never are. */
 export const WELCOME_JOIN_WINDOW_MS = 60 * 60_000;
 /** The reminder waits this long after the welcome. */
@@ -62,23 +63,24 @@ export function setupWelcomeEmbed(input: WelcomeText): EmbedBuilder {
   const name = escapeMarkdown(input.serverName).slice(0, 100);
   const fr = input.lang === "fr";
   const reminder = input.kind === "reminder";
-  const start = fr ? `${START_URL}?lang=fr` : START_URL;
+  // Officers read the officer guide; /start is the players' page (fresh-install test, 11 December 2026).
+  const guide = fr ? `${OFFICERS_URL}?lang=fr` : OFFICERS_URL;
   const lines = fr ? [
     reminder
-      ? `Petit rappel : **${name}** n'a pas encore terminé la configuration de ${BRAND.name}. Ça prend 2 minutes.`
-      : `Merci d'avoir ajouté ${BRAND.name} à **${name}** ! Trois étapes pour commencer :`,
+      ? `Petit rappel : **${name}** n'a pas encore terminé la configuration de ${BRAND.name}. Ça prend une minute.`
+      : `Merci d'avoir ajouté ${BRAND.name} à **${name}** ! Trois étapes :`,
     "",
-    "**1. Lance `/setup start`** dans ton serveur (administrateurs). Un guide de 2 minutes, rien qu'avec des boutons : rôles, salons, message d'accueil. Tu peux le relancer en tout temps.",
-    `**2. Invite tes membres à installer l'addon et le compagnon.** L'addon enregistre leurs donjons et duels en jeu ([CurseForge](${ADDON_URL})); le compagnon Windows les envoie sur Discord ([Microsoft Store](${STORE_URL})). \`/character link\` leur explique comment.`,
-    `**3. Besoin d'aide ?** \`/help\` liste toutes les commandes, \`/report bug\` joint le développeur, et le [guide en 3 étapes](${start}) explique tout.`
+    "**1. Lance `/setup start`** (administrateurs) et appuie sur **⚡ Tout configurer pour moi** : rôles, salons et guides en une minute.",
+    `**2. Tes membres installent l'addon** ([CurseForge](${ADDON_URL})) pour leurs donjons et duels. Le compagnon Windows ([Microsoft Store](${STORE_URL})) les envoie sur Discord. \`/character link\` leur montre comment.`,
+    `**3. De l'aide ?** \`/help\`, \`/report bug\` ou le [guide des officiers](${guide}).`
   ] : [
     reminder
-      ? `A quick reminder: **${name}** hasn't finished setting up ${BRAND.name} yet. It takes 2 minutes.`
-      : `Thanks for adding ${BRAND.name} to **${name}**! Three steps to get going:`,
+      ? `A quick reminder: **${name}** hasn't finished setting up ${BRAND.name} yet. It takes a minute.`
+      : `Thanks for adding ${BRAND.name} to **${name}**! Three steps:`,
     "",
-    "**1. Run `/setup start`** in your server (admins). A 2-minute guide with buttons only: roles, channels, welcome message. Safe to run again any time.",
-    `**2. Invite your members to install the addon and the companion.** The addon records their dungeons and duels in game ([CurseForge](${ADDON_URL})); the Windows companion sends them to Discord ([Microsoft Store](${STORE_URL})). \`/character link\` shows them how.`,
-    `**3. Need help?** \`/help\` lists every command, \`/report bug\` reaches the developer, and the [3-step guide](${start}) explains everything.`
+    "**1. Run `/setup start`** (admins) and press **⚡ Set it all up for me**: roles, channels and guides in a minute.",
+    `**2. Your members install the addon** ([CurseForge](${ADDON_URL})) for their dungeons and duels. The Windows companion ([Microsoft Store](${STORE_URL})) sends them to Discord. \`/character link\` shows them how.`,
+    `**3. Need help?** \`/help\`, \`/report bug\` or the [officer guide](${guide}).`
   ];
   if (input.missingPermissions?.length) {
     const list = input.missingPermissions.map((permission) => `**${permission}**`).join(", ");

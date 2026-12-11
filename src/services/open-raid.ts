@@ -19,10 +19,12 @@ import { retryTransientTransaction, SHORT_TRANSACTION } from "./transaction-retr
 // (raidCommunityPoints below). "Showed up" means an attendance record (voice, the leader panel, /lead attendance) or the
 // addon's boss-kill roster naming their signed-up character.
 
-/** Loot methods, in the order the /raid open choice lists them. The first is the default. */
-export const OPEN_RAID_LOOT = ["MS_OS", "SOFT_RES", "GROUP_LOOT", "MASTER_LOOT", "LOOT_COUNCIL"] as const;
+/** Loot methods, in the order the /raid open choice lists them. The first is the default.
+ * MS_OS_PLUS1 (Kevin, 11 Dec 2026, the new default): need roll, main spec > off spec, and "+1": a player who already won a main-spec
+ * item tonight rolls after everyone who has not. Raids made before keep MS_OS (no +1). SOFT_RES: each player reserves items first. */
+export const OPEN_RAID_LOOT = ["MS_OS_PLUS1", "MS_OS", "SOFT_RES", "GROUP_LOOT", "MASTER_LOOT", "LOOT_COUNCIL"] as const;
 export type OpenRaidLoot = (typeof OPEN_RAID_LOOT)[number];
-export const DEFAULT_OPEN_RAID_LOOT: OpenRaidLoot = "MS_OS";
+export const DEFAULT_OPEN_RAID_LOOT: OpenRaidLoot = "MS_OS_PLUS1";
 export const isOpenRaidLoot = (value: unknown): value is OpenRaidLoot => typeof value === "string" && (OPEN_RAID_LOOT as readonly string[]).includes(value);
 
 export function lootLabel(lang: Lang, method: string | null | undefined): string | null {

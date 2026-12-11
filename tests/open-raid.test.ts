@@ -25,8 +25,8 @@ function leadDb(raid: ReturnType<typeof raidRow> | null, signup: { status: strin
 }
 
 describe("open raid loot methods", () => {
-  it("defaults to need roll, main spec over off spec, and names every method in English and French", () => {
-    expect(OPEN_RAID_LOOT[0]).toBe("MS_OS");
+  it("defaults to need roll, main spec over off spec with +1 (Kevin, 11 Dec 2026), and names every method in English and French", () => {
+    expect(OPEN_RAID_LOOT[0]).toBe("MS_OS_PLUS1");
     for (const method of OPEN_RAID_LOOT) {
       expect(lootLabel("en", method)).toBeTruthy();
       expect(lootLabel("fr", method)).toBeTruthy();

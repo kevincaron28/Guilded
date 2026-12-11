@@ -139,7 +139,7 @@ export async function followUpImport(discordGuild: DiscordGuild | null, guildId:
   if (refresh && (result.readinessSnapshots.length > 0 || result.consumables > 0)) await postReadinessBoard(discordGuild, guildId);
   // In-game calendar answers fill in the signups of the matching Discord raids.
   let calendar: CalendarSummary | null = null;
-  if (result.calendarPlan.matches.length > 0 || result.calendarPlan.unmatched.length > 0) {
+  if (result.calendarPlan.matches.length > 0 || result.calendarPlan.unmatched.length > 0 || result.calendarPlan.game) {
     calendar = await runCalendarPlan(prisma, guildId, result.calendarPlan).catch((error: unknown) => {
       console.error("Calendar sync failed", error);
       return null;
@@ -151,7 +151,8 @@ export async function followUpImport(discordGuild: DiscordGuild | null, guildId:
     // The same unmatched event comes back with every upload: each one is said once a day, not on every sync.
     if (calendar) calendar = { ...calendar, unmatched: freshUnmatched(guildId, calendar.unmatched) };
     const text = describeCalendar(calendar);
-    if (text && calendar && (calendar.signedUp + calendar.maybe + calendar.waitlisted > 0 || calendar.unmatched.length > 0)) {
+    const gameWork = calendar ? (calendar.created?.length ?? 0) + (calendar.edited?.length ?? 0) + (calendar.cancelled?.length ?? 0) + (calendar.createFailed?.length ?? 0) : 0;
+    if (text && calendar && (calendar.signedUp + calendar.maybe + calendar.waitlisted > 0 || calendar.unmatched.length > 0 || gameWork > 0)) {
       await notify(discordGuild, `📅 **Calendar sync**\n${text}`, "officer");
     }
   }

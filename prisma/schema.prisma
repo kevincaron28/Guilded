@@ -1397,7 +1397,13 @@ model Raid {
   // Characters that answered the in-game calendar event but are not linked to a Discord member (9 Dec 2026,
   // services/calendar-sync.ts): "Name" for coming, "Name?" for tentative. Shown on the sign-up post; replaced by each sync.
   calendarUnlinked String[]       @default([])
+  // (11 Dec 2026) A raid the bot made by itself from an in-game guild calendar event (services/calendar-sync.ts): the event's id
+  // in the game, when a calendar scan last saw it, and when a scan first missed it (two scans apart cancel the raid).
+  gameEventRef     String?
+  gameEventSeenAt  DateTime?
+  gameEventMissingAt DateTime?
 
+  @@unique([guildId, gameEventRef])
   @@index([guildId, scheduledAt])
   @@index([guildId, status])
   @@index([publicPug, status, scheduledAt])

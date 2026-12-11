@@ -66,6 +66,9 @@ export interface CreateRaidInput {
   open?: boolean;
   lootMethod?: string;
   leaderMemberId?: string;
+  // Made by the bot from an in-game guild calendar event (services/calendar-sync.ts): the event's id and when a scan saw it.
+  gameEventRef?: string;
+  gameEventSeenAt?: Date;
 }
 
 export type SignupAvailability = "AVAILABLE" | "MAYBE";
@@ -218,6 +221,7 @@ export function createRaidService(database: PrismaClient) {
           ...(input.open ? { open: true } : {}),
           ...(input.lootMethod ? { lootMethod: input.lootMethod } : {}),
           ...(input.leaderMemberId ? { leaderMemberId: input.leaderMemberId } : {}),
+          ...(input.gameEventRef ? { gameEventRef: input.gameEventRef, gameEventSeenAt: input.gameEventSeenAt ?? new Date() } : {}),
           ...(bosses.length > 0 ? {
             bosses: { create: bosses.map((name, sortOrder) => ({ name, sortOrder })) }
           } : {})

@@ -8,6 +8,16 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
+  ["Leader"] = "Meneur",
+  ["none (open raid)"] = "aucun (raid ouvert)",
+  ["me"] = "moi",
+  ["a volunteer (Lead button)"] = "un volontaire (bouton Mener)",
+  ["Guilded: Discord raid"] = "Guilded : raid Discord",
+  ["Click to change. The bot makes the Discord raid from this event."] = "Clique pour changer. Le bot cr\195\169e le raid Discord \195\160 partir de cet \195\169v\195\169nement.",
+  ["Paste this line in the event description:"] = "Colle cette ligne dans la description de l'\195\169v\195\169nement :",
+  ["Add this line to the event description:"] = "Ajoute cette ligne \195\160 la description de l'\195\169v\195\169nement :",
+  ["Group loot"] = "Group loot",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Loot: %s"] = "Butin : %s",
   ["Leader: %s"] = "Meneur : %s",
@@ -19,6 +29,7 @@ local FR = {
   ["You asked to lead %s. You send the invites and fill missing seats with pugs. It reaches Discord with the next companion upload."] = "Tu as demand\195\169 \195\160 mener %s. Tu envoies les invitations et tu compl\195\168tes les places libres avec des joueurs hors guilde. La demande arrive sur Discord au prochain envoi du compagnon.",
   ["Lead"] = "Mener",
   ["Need roll, main spec > off spec"] = "Jet Besoin, sp\195\169 principale > sp\195\169 secondaire",
+  ["Need roll MS > OS, +1 (one MS item each first)"] = "Jet Besoin MS > OS, +1 (un objet MS chacun d'abord)",
   ["Soft reserve"] = "R\195\169servation (soft res)",
   ["Group loot (need before greed)"] = "Butin de groupe (besoin avant cupidit\195\169)",
   ["Master looter"] = "Ma\195\174tre du butin",
@@ -1296,6 +1307,17 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
+  ["Leader"] = "Leiter",
+  ["none (open raid)"] = "keine (offener Schlachtzug)",
+  ["me"] = "ich",
+  ["a volunteer (Lead button)"] = "ein Freiwilliger (Leiten-Knopf)",
+  ["Guilded: Discord raid"] = "Guilded: Discord-Schlachtzug",
+  ["Click to change. The bot makes the Discord raid from this event."] = "Klicken zum \195\132ndern. Der Bot erstellt den Discord-Schlachtzug aus diesem Termin.",
+  ["Paste this line in the event description:"] = "F\195\188ge diese Zeile in die Terminbeschreibung ein:",
+  ["Add this line to the event description:"] = "F\195\188ge diese Zeile zur Terminbeschreibung hinzu:",
+  ["Group loot"] = "Gruppenpl\195\188ndern",
+  ["Need roll MS > OS, +1 (one MS item each first)"] = "Bedarfswurf MS > OS, +1 (erst ein MS-Gegenstand pro Spieler)",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Loot: %s"] = "Beute: %s",
   ["Leader: %s"] = "Leiter: %s",
@@ -4000,6 +4022,17 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
+  ["Leader"] = "L\195\173der",
+  ["none (open raid)"] = "ninguno (banda abierta)",
+  ["me"] = "yo",
+  ["a volunteer (Lead button)"] = "un voluntario (bot\195\179n Liderar)",
+  ["Guilded: Discord raid"] = "Guilded: banda de Discord",
+  ["Click to change. The bot makes the Discord raid from this event."] = "Haz clic para cambiar. El bot crea la banda de Discord a partir de este evento.",
+  ["Paste this line in the event description:"] = "Pega esta l\195\173nea en la descripci\195\179n del evento:",
+  ["Add this line to the event description:"] = "A\195\177ade esta l\195\173nea a la descripci\195\179n del evento:",
+  ["Group loot"] = "Bot\195\173n de grupo",
+  ["Need roll MS > OS, +1 (one MS item each first)"] = "Tirada de necesidad MS > OS, +1 (primero un objeto MS cada uno)",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Loot: %s"] = "Bot\195\173n: %s",
   ["Leader: %s"] = "L\195\173der: %s",

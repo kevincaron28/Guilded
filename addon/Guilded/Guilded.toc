@@ -71,6 +71,7 @@ Modules\WorldPvP.lua
 Modules\GuildOverview.lua
 Modules\CraftOrders.lua
 Modules\ClientTools.lua
+Modules\CrafterPanel.lua
 Modules\RosterTools.lua
 Modules\GRMMigration.lua
 Modules\RosterAdmin.lua

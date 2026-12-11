@@ -844,6 +844,35 @@ local function buildEntry(key, me, online, seen)
   return entry
 end
 
+-- (11 Dec 2026) Everyone who shared a profession, for the Guild crafters panel when no recipe is picked or nobody is known for
+-- the picked one: the same rows as recipes.entry's crafters (you first, then online, then the most recently shared).
+function recipes.professionCrafters(profession)
+  local b = book()
+  local list = {}
+  if not (b and type(profession) == "string" and profession ~= "") then return list end
+  local wanted = canon(profession)
+  local me = ns.playerName and ns.playerName()
+  local online, seen = onlineSet()
+  for player, professions in pairs(b.people) do
+    for prof, entry in pairs(professions) do
+      if canon(prof) == wanted and type(entry) == "table" and type(entry.keys) == "table" and #entry.keys > 0 then
+        local mine = player == me
+        list[#list + 1] = { name = player, shown = displayName(player), me = mine, online = mine or online[player] == true,
+          seenAt = seen[player], seen = entry.v, profession = prof, recipes = #entry.keys }
+        break
+      end
+    end
+  end
+  table.sort(list, function(x, y)
+    if x.me ~= y.me then return x.me end
+    if x.online ~= y.online then return x.online end
+    if (x.seen or 0) ~= (y.seen or 0) then return (x.seen or 0) > (y.seen or 0) end
+    return x.name < y.name
+  end)
+  return list
+end
+recipes.canon = canon
+
 function recipes.entry(key)
   if not key then return nil end
   local online, seen = onlineSet()

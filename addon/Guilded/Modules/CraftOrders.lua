@@ -2022,6 +2022,24 @@ function orders.render(view)
   view.contentHeight = -y + 12
 end
 
+-- (11 Dec 2026) The Guild crafters panel beside a profession window: opens the Request sub-tab on this recipe, with one
+-- crafter asked when given (askedName is the stored name, askedShown how the page writes it). False in combat or before the page exists.
+function orders.openRequest(entry, askedName, askedShown)
+  if type(entry) ~= "table" or not ns.openToolsPage then return false end
+  if InCombatLockdown and InCombatLockdown() then return false end
+  pcall(ns.openToolsPage, "Crafting")
+  local view = orders.ui
+  if not (view and view.select) then return false end
+  view.sub = "request"
+  view.browse = nil
+  view.select(entry)
+  if askedName then
+    view.asked, view.askedShown = askedName, askedShown or askedName
+    orders.refresh(true)
+  end
+  return true
+end
+
 function orders.refresh()
   local view = orders.ui
   if not view or (view.page and view.page.IsShown and not view.page:IsShown()) then return end

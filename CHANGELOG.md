@@ -1,5 +1,18 @@
 # Changelog
 
+## 9.6.7 — 11 December 2026
+
+Ready to promote fixes. Release notes: docs/V9_6_7_RELEASE_NOTES.md. Checks: docs/V9_6_7_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- Ready to promote: a new member in the Alt rank is no longer offered "Alt -> Initiate" when Initiate is the guild's bottom rank; the copy box opens beside the panel instead of over it; the panel's tip says which key promotes the ready members (#1606).
+- `/guilded companion` also prints the Google Play link of the Android phone app, in EN, FR, DE and ES (#1608).
+- Guilded Dungeons and Guilded Duels: shared locale only.
+
+Bot: the promotion rule's voice condition counts all voice time since 11 December 2026 instead of the last 7 days, and voice hours are kept for a year instead of 10 days (#1606); /help has a "Phone app (Android)" line (#1608).
+
+Companion: version only.
+
 ## 9.6.6 — 11 December 2026
 
 Crafting, calendar, ready check and raid tracking. Release notes: docs/V9_6_6_RELEASE_NOTES.md. Checks: docs/V9_6_6_RELEASE_ACCEPTANCE.md.

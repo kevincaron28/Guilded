@@ -283,3 +283,22 @@ describe("the Alt button (11 Dec 2026)", () => {
     expect(lines().filter((v) => v === "/gdemote Bob-Realm").length).toBe(1); // Member (5) -> Alt (6)
   });
 });
+
+describe("a main change like the owner's guild (11 Dec 2026)", () => {
+  it("gives the new main (in Alt) one rank up to Member, then moves the old main from Member to Alt, one line each", () => {
+    setup(null, '{ "Guild Master", "Co-GM", "Officer", "Raider", "Veteran", "Member", "Alt", "Mute", "Initiate" }');
+    s.run(String.raw`
+      ROWS = { { name = "Boss-Realm", rank = 1, guid = "boss", public = "", officer = "" },
+        { name = "Sysol Makhoj", rank = 6, guid = "mak", public = "", officer = "" },
+        { name = "Sysol Wildhoof", rank = 5, guid = "wil", public = "", officer = "" } }
+      NS.promotion.manual = function() return true end
+      ATTR = {}
+      BUTTON = { SetAttribute = function(_, k, v) ATTR[k] = v end }
+      GuildedPromotion = { updatedAt = "2026-12-11T12:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 0, ready = {}, waiting = {},
+        alts = {}, swaps = { { to = "Sysol Makhoj", from = "Sysol Wildhoof" } } }
+    `);
+    roster(200);
+    expect(s.run("return tostring(NS.promotion.syncAltButton(BUTTON))")).toBe("true");
+    expect(s.run("return ATTR.macrotext")).toBe("/stopmacro [combat]\n/gpromote Sysol Makhoj\n/gdemote Sysol Wildhoof\n/run GuildedAltMacro_Done()");
+  });
+});

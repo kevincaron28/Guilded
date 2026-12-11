@@ -1053,19 +1053,8 @@ function module.refresh()
     if keyed then row.button:Hide() else row.button:Show() end
   end
   for i = #news + 1, #newRows do newRows[i].item = nil; showRow(newRows[i], false) end
-  -- Members who are not ready yet follow the new members, without a button.
-  if #news > 0 then y = y - 6 end
-  local waitShown = math.min(#waiting, WAITING_MAX)
-  for i = 1, waitShown do
-    local row = readyRow(used + i)
-    place(row, y, 4); y = y - LINE
-    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
-  end
-  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
-  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
-  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
-  if #waiting > WAITING_MAX then y = y - 18 end
-  -- Alts and main changes, below: one button per row (the next rank change).
+  -- Alts and main changes: one button per row (the next rank change). (11 Dec 2026, owner: "are you sure nobody is ready
+  -- to move to alt?") Above the waiting list, so a pending move is never hidden under 60 waiting rows.
   local swaps = ready and module.swaps() or {}
   local alts, altDone = {}, 0
   if ready then alts, altDone = module.alts() end
@@ -1106,6 +1095,19 @@ function module.refresh()
   window.altMore:ClearAllPoints(); window.altMore:SetPoint("TOPLEFT", 18, y - 2)
   window.altMore:SetText(altDone > 0 and string.format(L("%d alts already in the Alt rank"), altDone) or "")
   if altDone > 0 then y = y - 18 end
+  if #entries > 0 or altDone > 0 then y = y - 6 end
+  -- Members who are not ready yet follow the new members, without a button.
+  if #news > 0 then y = y - 6 end
+  local waitShown = math.min(#waiting, WAITING_MAX)
+  for i = 1, waitShown do
+    local row = readyRow(used + i)
+    place(row, y, 4); y = y - LINE
+    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
+  end
+  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
+  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
+  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
+  if #waiting > WAITING_MAX then y = y - 18 end
   -- Size: the window grows with its rows, up to LIST_MAX_H of list; past that the list scrolls.
   local content = math.max(LINE, -y + 4)
   local list = math.min(content, LIST_MAX_H)

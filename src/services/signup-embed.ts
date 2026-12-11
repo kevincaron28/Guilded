@@ -11,7 +11,7 @@ import { DPS_KINDS, type DpsKind } from "./dps-kind.js";
 // missing. Pure, so it can be tested without Discord.
 
 // kind: melee or ranged for a DPS player whose spec is known (services/dps-kind.ts).
-export interface SignupRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; displayName: string; role: RaidRole; status: string; late?: boolean; kind?: DpsKind | null; }
+export interface SignupRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; displayName: string; role: RaidRole; status: string; late?: boolean; kind?: DpsKind | null; roleGuessed?: boolean; }
 export interface CoreRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; backupCharacterIds?: string[]; displayName: string; role: RaidRole; bench: boolean; kind?: DpsKind | null; }
 
 export interface SignupEmbedInput {
@@ -84,7 +84,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
   const { lang, raid, signups, core } = input;
   const now = input.now ?? new Date();
   const label = (row: SignupRow | CoreRow) => characterDisplayLine(row.displayName, row.character, lang, input.classEmojis, now)
-    + ("late" in row && row.late ? " ⏰" : "");
+    + ("late" in row && row.late ? " ⏰" : "") + ("roleGuessed" in row && row.roleGuessed ? " ❔" : "");
   const roleName = (role: RaidRole) => t(lang, `role.${role}` as const);
   const mark = coreMark(core);
   const caps: Record<RaidRole, number | null> = { TANK: raid.tankLimit, HEALER: raid.healerLimit, DPS: raid.dpsLimit };

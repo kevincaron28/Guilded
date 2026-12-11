@@ -1453,6 +1453,8 @@ model RaidSignup {
   cancelledAt DateTime?
   // The member's own "I'll be late" (the Late button). Attendance is still recorded separately.
   late        Boolean          @default(false)
+  // (11 Dec 2026) The role was guessed (addon: class and talents; a game calendar answer with no role), not picked by the player.
+  roleGuessed Boolean          @default(false)
   raid        Raid             @relation(fields: [raidId], references: [id], onDelete: Cascade)
   member      Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
   character   Character?       @relation(fields: [characterId], references: [id], onDelete: SetNull)

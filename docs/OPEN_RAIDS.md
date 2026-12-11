@@ -122,3 +122,11 @@ Discord Step down / Can't come; once the maker has any answer on the raid the ga
 PvP or Other by mistake still counts when its title or description says raid or names a raid.
 A maker whose character is linked to nobody shows as the lead by character name (🎮 Name on the post, "Name 👑" first
 in the Answered in game list); the first sync after they link the character makes them the real leader and signs them up.
+
+In-game sign-ups (Kevin, 11 December 2026): the game's own Accept / Tentative ask no role. Beside the game's event window the
+addon shows a Guilded sign-up panel: the role (Tank, Healer, Melee DPS, Ranged DPS) and Coming / Tentative / Can't, sent with the
+character being played. The role is guessed first (the character's last picked role, a damage-only class, else the talent tree with
+the most points) and shows "guessed" until the player clicks it; the panel says whether the character is linked to Discord. A player
+without the addon who answers in the game's calendar gets their core role, else the role they last picked themselves, else a guess
+from class and recorded spec. On Discord a guessed role has a ❔ after the name (`RaidSignup.roleGuessed`, migration
+20270422090000_signup_role_guessed); any sign-up the player makes on Discord clears it.

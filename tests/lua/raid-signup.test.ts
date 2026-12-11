@@ -325,3 +325,33 @@ describe("RaidSignup.lua open raids (December 2026)", () => {
     expect(s.run(`return tostring(DB.signupAnswers.r1.lead)`)).toBe("nil");
   });
 });
+
+describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 2026)", () => {
+  it("guesses the role from the talent tree with the most points, certain for damage-only classes, remembered once picked", () => {
+    const s = withSignup(`TALENTS = { 5, 0, 31 }
+      function GetTalentTabInfo(i) return i, "Tree", "", "icon", TALENTS[i] end`);
+    // A Restoration Shaman (newer return order: id, name, description, icon, points).
+    expect(s.run(`local p, g = NS.raidSignup.guessPick(); return p .. ":" .. tostring(g)`)).toBe("HEALER:true");
+    // Older clients answer name, icon, points.
+    s.run(`function GetTalentTabInfo(i) return "Tree", "icon", ({ 31, 0, 5 })[i] end`);
+    expect(s.run(`local p, g = NS.raidSignup.guessPick(); return p .. ":" .. tostring(g)`)).toBe("RANGED:true");
+    expect(s.run(`local p, g = NS.raidSignup.guessPick("ROGUE"); return p .. ":" .. tostring(g)`)).toBe("MELEE:false");
+    expect(s.run(`local p, g = NS.raidSignup.guessPick("WARRIOR"); return p .. ":" .. tostring(g)`)).toBe("MELEE:true");
+    s.run(`NS.raidSignup.rememberPick("TANK")`);
+    expect(s.run(`local p, g = NS.raidSignup.guessPick(); return p .. ":" .. tostring(g)`)).toBe("TANK:false");
+  });
+
+  it("finds the open event's raid, confirms the guess on the first click, cycles on the next, and answers with role and kind", () => {
+    const s = withSignup(`C_Calendar = { GetEventInfo = function() return { title = "molten core" } end }`);
+    s.run(`NS.raidSignup.showSignupPanel(CreateFrame("Frame"))`);
+    expect(s.run(`local p, g = NS.raidSignup.panelState(); return p .. ":" .. tostring(g)`)).toBe("MELEE:true");
+    // Answering while guessed sends the guess, marked.
+    s.run(`NS.raidSignup.panelAnswer("TENTATIVE")`);
+    expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role .. ":" .. a.kind .. ":" .. tostring(a.guessed)`)).toBe("TENTATIVE:DPS:M:true");
+    expect(s.run(`return NS.raidSignup.cyclePick()`)).toBe("MELEE");
+    expect(s.run(`local p, g = NS.raidSignup.panelState(); return tostring(g)`)).toBe("false");
+    expect(s.run(`return NS.raidSignup.cyclePick() .. NS.raidSignup.cyclePick()`)).toBe("RANGEDTANK");
+    s.run(`NS.raidSignup.panelAnswer("ACCEPTED")`);
+    expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role .. ":" .. tostring(a.kind) .. ":" .. tostring(a.guessed) .. ":" .. DB.signupPicks.Kev`)).toBe("ACCEPTED:TANK:nil:nil:TANK");
+  });
+});

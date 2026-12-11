@@ -3,7 +3,7 @@ import type { AddonSignupAnswer } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
 import { volunteerToLead } from "./open-raid.js";
-import { dpsKind } from "./dps-kind.js";
+import { dpsKind, specsForRole } from "./dps-kind.js";
 
 // In-game raid sign-up (9.0). A member answers Sign up / Tentative / Can't on the addon's Signups
 // page; the companion uploads the answer and the bot applies it to the Discord raid signup.
@@ -23,6 +23,10 @@ export interface SignupAnswerJob {
   at: string;
   /** Open raids: the member pressed Lead in game (services/open-raid.ts). */
   lead?: true;
+  /** (11 Dec 2026) The character that answered, melee or ranged for DPS, and a role the addon guessed. */
+  characterId?: string;
+  kind?: "M" | "R";
+  roleGuessed?: true;
 }
 
 export interface SignupAnswerSummary {
@@ -47,7 +51,8 @@ export function planSignupAnswers(answers: readonly AddonSignupAnswer[], charact
     // Two characters of one member answering the same raid: the later click is the member's answer.
     if (earlier && Date.parse(earlier.at) >= answer.at.getTime()) continue;
     jobs.set(key, { raidId: answer.raidId, memberId: character.memberId, status: answer.status, ...(answer.role ? { role: answer.role } : {}), at: answer.at.toISOString(),
-      ...(answer.lead === true && answer.status === "ACCEPTED" ? { lead: true as const } : {}) });
+      ...(answer.lead === true && answer.status === "ACCEPTED" ? { lead: true as const } : {}),
+      characterId: character.id, ...(answer.kind && answer.role === "DPS" ? { kind: answer.kind } : {}), ...(answer.roleGuessed ? { roleGuessed: true as const } : {}) });
   }
   return [...jobs.values()];
 }
@@ -59,6 +64,15 @@ export function lastSignupChange(signup: { status: string; signedUpAt: Date; can
 
 const ACTIVE = new Set(["SIGNED_UP", "WAITLISTED"]);
 export const LEAD_REQUEST_MS = 24 * 3_600_000;
+
+// Melee or ranged picked in game: a hybrid's damage spec of that kind is kept for this raid when the recorded spec says otherwise.
+async function pickDpsKind(database: PrismaClient, raids: ReturnType<typeof createRaidService>, raidId: string, guildId: string, memberId: string,
+  characterId: string | undefined, kind: "MELEE" | "RANGED") {
+  const character = characterId ? await database.character.findUnique({ where: { id: characterId }, select: { className: true, spec: true } }) : null;
+  if (!character || dpsKind(character.className, character.spec) === kind) return;
+  const spec = specsForRole(character.className, "DPS").find(row => dpsKind(character.className, row.name) === kind);
+  if (spec) await raids.setSignupSpec(raidId, guildId, memberId, spec.name).catch(() => undefined);
+}
 
 export async function applySignupAnswers(database: PrismaClient, guildId: string, jobs: readonly SignupAnswerJob[]): Promise<SignupAnswerSummary> {
   const summary: SignupAnswerSummary = { applied: 0, unchanged: 0, failed: 0, changedRaidIds: [] };
@@ -79,9 +93,12 @@ export async function applySignupAnswers(database: PrismaClient, guildId: string
       } else {
         const role = (job.role ?? existing?.role ?? "DPS") as RaidRole;
         const wantMaybe = job.status === "TENTATIVE";
-        const same = existing && existing.role === role && (wantMaybe ? existing.status === "MAYBE" : ACTIVE.has(existing.status));
+        const guessed = job.roleGuessed === true;
+        const same = existing && existing.role === role && (existing.roleGuessed ?? false) === guessed && !job.kind && (wantMaybe ? existing.status === "MAYBE" : ACTIVE.has(existing.status));
         if (same) { summary.unchanged++; continue; }
-        await raids.signup(job.raidId, guildId, job.memberId, role, wantMaybe ? "MAYBE" : "AVAILABLE", undefined, true);
+        const byCharacter = (await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } }))?.characterSignups ?? false;
+        await raids.signup(job.raidId, guildId, job.memberId, role, wantMaybe ? "MAYBE" : "AVAILABLE", byCharacter ? job.characterId : undefined, true, false, { roleGuessed: guessed });
+        if (role === "DPS" && job.kind) await pickDpsKind(database, raids, job.raidId, guildId, job.memberId, job.characterId, job.kind === "M" ? "MELEE" : "RANGED");
       }
       summary.applied++;
       summary.changedRaidIds.push(job.raidId);

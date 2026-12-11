@@ -243,7 +243,10 @@ export const addonSignupAnswerSchema = z.object({
   role: z.enum(["TANK", "HEALER", "DPS"]).optional(),
   at: z.coerce.date(),
   // Open raids (December 2026): the member pressed Lead in game. Optional; older addons never send it.
-  lead: z.boolean().optional()
+  lead: z.boolean().optional(),
+  // (11 Dec 2026) The sign-up panel: melee (M) or ranged (R) for DPS, and a role guessed by the addon that the player did not confirm.
+  kind: z.enum(["M", "R"]).optional(),
+  roleGuessed: z.boolean().optional()
 });
 
 export type AddonSignupAnswer = z.infer<typeof addonSignupAnswerSchema>;

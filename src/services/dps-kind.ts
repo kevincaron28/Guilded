@@ -55,3 +55,16 @@ function forever(spec: WowSpecialization): boolean {
 
 /** The spec that counts for a signup: the one picked for this raid, else the character's own. */
 export const signupSpec = (signup: { spec?: string | null }, character?: { spec?: string | null } | null) => signup.spec?.trim() || character?.spec || null;
+
+// Classes that can only deal damage (Classic / Forever): their role is certain.
+const DPS_ONLY = new Set<WowClass>(["Rogue", "Mage", "Warlock", "Hunter"]);
+
+/** (11 Dec 2026) The raid role of a player who picked none (a game calendar answer): the class when it can only deal damage
+ *  (certain), else the recorded spec's role, else DPS. `guessed` is false only when the class alone decides. */
+export function guessRaidRole(className: string | null | undefined, spec: string | null | undefined): { role: RaidRole; guessed: boolean } {
+  const name = canonicalClass(className);
+  if (name && DPS_ONLY.has(name)) return { role: "DPS", guessed: false };
+  const known = name ? canonicalSpecialization(name, spec) : undefined;
+  const role = known ? specRole(known) : null;
+  return { role: role === "TANK" || role === "HEALER" ? role : "DPS", guessed: true };
+}

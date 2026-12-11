@@ -332,7 +332,10 @@ export function parseAddonExportDatabase(database, realm) {
       ...(["TANK", "HEALER", "DPS"].includes(answer.role) ? { role: String(answer.role) } : {}),
       at: new Date(Number(answer.at) * 1000).toISOString(),
       // Open raids: Lead pressed in game (the addon drops it once the standings show a leader).
-      ...(answer.lead === true ? { lead: true } : {})
+      ...(answer.lead === true ? { lead: true } : {}),
+      // (11 Dec 2026) Melee or ranged picked on the sign-up panel, and a role the addon guessed (class, talents) the player has not confirmed.
+      ...(answer.kind === "M" || answer.kind === "R" ? { kind: answer.kind } : {}),
+      ...(answer.guessed === true ? { roleGuessed: true } : {})
     }));
 
   // Who can craft what, and profession cooldowns (addon Modules/Recipes.lua).

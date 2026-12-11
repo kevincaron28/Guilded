@@ -37,7 +37,8 @@ export interface PromotionStep { fromRank: string; toRank: string; minDays: numb
 export const DEFAULT_PROMOTION_STEPS: readonly PromotionStep[] = [
   // Owner (11 Dec 2026): "remove the level 60 character requirement just make it 30 days as a member" and "make sure they already
   // completed the member requirements" (a linked character, which every planned member has, and the first rule's voice time).
-  { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: null, minRaids: 0, requireFirstRule: true },
+  // Owner (11 Dec 2026 15:03): "make it so veterans is 90 days as member" (days in the Member rank, the rank-seen date).
+  { fromRank: "Member", toRank: "Veteran", minDays: 90, minLevel: null, minRaids: 0, requireFirstRule: true },
   { fromRank: "Veteran", toRank: "Raider", minDays: 0, minLevel: 60, minRaids: 0, requireCore: true }
 ];
 /** Raid window for a step's minRaids, in days. */

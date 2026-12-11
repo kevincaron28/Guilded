@@ -1,12 +1,12 @@
 # 9.6.8 release acceptance
 
-Status: prepared 11 December 2026.
+Status: published 11 December 2026 (GitHub, installer, CurseForge).
 
 | Provider | State |
 | --- | --- |
-| GitHub | to publish after the release PR merges |
-| Installer | server and R2 mirror |
-| CurseForge | upload Guilded, Guilded Dungeons, Guilded Duels; site pointer follows approval |
+| GitHub | v9.6.8 published (tag 51d7c239); site/releases.json signed with key 78a54941ce4398df and lists the Guilded, Guilded Dungeons and Guilded Duels zips. |
+| Installer | server (+ .prev-9.6.7) and R2 mirror, 122966691 bytes, sha256 6ff0edd8. |
+| CurseForge | uploaded, in review: Guilded 10220150, Guilded Dungeons 10220151, Guilded Duels 10220152; site pointer follows approval. |
 | Microsoft Store | 9.6.8.0 (companion changed) once 9.6.6.0 has passed certification |
 | Bot | deploy main after the release (backup first; migrations 20270421090000 and 20270422090000) |
 

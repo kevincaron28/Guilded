@@ -34,7 +34,13 @@ function ns.tooltipLines(id)
       parts[#parts + 1] = (key:match("^(.-) %- ") or key) .. " " .. n
     end
     lines[#lines + 1] = { string.format(L("You have %d"), total), table.concat(parts, ", ") }
+    local info = ns.stockInfo and ns.stockInfo(id)
+    if info and info.status ~= "fresh" then
+      lines[#lines + 1] = { L("Sitting"), string.format(L("%d d"), math.floor(info.avgAge + 0.5)) .. "  " .. ns.statusTag(info.status) }
+    end
   end
+  local lesson = ns.lesson and ns.lesson(id)
+  if lesson and lesson.grade ~= "new" then lines[#lines + 1] = { L("Flips"), ns.gradeTag(lesson.grade) } end
   local group = ns.groupOf(id)
   if group then lines[#lines + 1] = { L("Group"), (group:gsub("`", " > ")) } end
   return lines

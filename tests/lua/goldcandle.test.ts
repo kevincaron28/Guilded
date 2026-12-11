@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -526,6 +526,67 @@ describe("GoldCandle", () => {
     run(`NS.toggleWindow(); NS.selectView("ledger")
       for _, v in ipairs({ "resale", "chars", "sales", "buys", "gold" }) do NS.setLedgerView(v); NS.redraw() end
       NS.setLedgerView("item", 4306); NS.redraw(); NS.cycleLedgerChar(); NS.redraw(); NS.exportLedger()`);
+  });
+
+  it("stock: ages what the banker holds, flags dead stock and learns from past flips", () => {
+    setup();
+    run(`DAY = 86400; NOW = NS.now()
+      local B = "Lebowski Banker - PvP"
+      local L = GoldCandleDB.ledger
+      -- Silk: bought and sold often, each unit sold in about a day, good margin: a great flip.
+      for k = 1, 5 do
+        L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 100, c = B, t = NOW - 40 * DAY + k * 2 * DAY }
+        L.sales[#L.sales + 1] = { i = 4306, q = 10, p = 200, c = B, t = NOW - 40 * DAY + k * 2 * DAY + DAY, s = "Auction" }
+      end
+      -- 10 more Silk bought 20 days ago are still in the bank: twice the usual wait, dead stock.
+      L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 100, c = B, t = NOW - 20 * DAY }
+      -- Wool: bought, listed 12 times, sold once at a loss: avoid.
+      L.buys[#L.buys + 1] = { i = 2592, q = 4, p = 500, c = B, t = NOW - 30 * DAY }
+      L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 300, c = B, t = NOW - 25 * DAY, s = "Auction" }
+      L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 300, c = B, t = NOW - 24 * DAY, s = "Auction" }
+      L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 300, c = B, t = NOW - 23 * DAY, s = "Auction" }
+      L.expired[#L.expired + 1] = { i = 2592, q = 12, c = B, t = NOW - 22 * DAY }
+      GoldCandleDB.chars[B] = { bank = { [4306] = 10, [2592] = 1 } }
+      NS.recordScan(4306, {{price=180,qty=100}}); NS.recordScan(2592, {{price=280,qty=100}})`);
+    expect(run(`return NS.lesson(4306).grade`)).toBe("great");
+    expect(run(`return NS.lesson(2592).grade`)).toBe("avoid");
+    expect(run(`local i = NS.stockInfo(4306); return i.status .. "," .. math.floor(i.avgAge + 0.5) .. "," .. i.unitCost`)).toBe("dead,20,100");
+    expect(run(`return NS.stockList("dead")[1].id`)).toBe("4306");
+    expect(run(`return #NS.stockList("all", "Lebowski Banker - PvP")`)).toBe("2");
+    expect(run(`return #NS.stockList("all", "Lebowski - PvP")`)).toBe("0");
+    expect(run(`local ok, why = NS.lessonAllowsBuy(2592); return tostring(ok) .. "," .. why`)).toBe("false,avoid");
+    // Silk sells about 1.35 a day (50 since the first sale 37 days ago): hold two weeks of sales (19), 10 held.
+    expect(run(`local ok, why, room = NS.lessonAllowsBuy(4306); return tostring(ok) .. "," .. tostring(room)`)).toBe("true,9");
+    run(`GoldCandleDB.settings.lessons = false`);
+    expect(run(`return tostring(NS.lessonAllowsBuy(2592))`)).toBe("true");
+    run(`GoldCandleDB.settings.lessons = nil`);
+    // Units with no buy on record age from when GoldCandle first saw them.
+    run(`GoldCandleDB.chars["Lebowski - PvP"] = { bags = { [2589] = 5 } }; NS.trackStockSince(); GoldCandleDB.stockSince[2589] = NOW - 9 * DAY`);
+    expect(run(`local i = NS.stockInfo(2589); return i.status .. "," .. math.floor(i.avgAge + 0.5)`)).toBe("slow,9");
+    // A bound item is not stock.
+    run(`BAGS[0][1] = { 2589, 1, true }; BAGS[0][2] = { 4306, 3 }; NS.scanContainers("bags")`);
+    expect(run(`local c = GoldCandleDB.chars[NS.charKey()].bags; return tostring(c[2589]) .. "," .. c[4306]`)).toBe("nil,3");
+    // The window's stock view, its filters and the tooltip line draw without errors; the login line names the dead stock.
+    run(`NS.openView("stock"); for _, f in ipairs({ "all", "dead", "slow", "under" }) do NS.setStockFilter(f); NS.redraw() end
+      NS.cycleStockChar(); NS.redraw(); NS.setLedgerView("item", 4306); NS.selectView("ledger")`);
+    expect(run(`local n = 0; for _, l in ipairs(NS.tooltipLines(4306)) do if l[1] == "Sitting" or l[1] == "Flips" then n = n + 1 end end; return n`)).toBe("2");
+    run(`fire_event("PLAYER_LOGIN"); NS.runTimers(); NS.runTimers()`);
+    expect(s.chat().join("\n")).toMatch(/items are dead stock on your characters/);
+  });
+
+  it("buy scan follows the lessons: skips an avoid, caps a slow one, a click buys anyway", () => {
+    setup();
+    run(`DAY = 86400; NOW = NS.now()
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"
+      NS.recordScan(2592, {{price=1000,qty=100}})
+      local L = GoldCandleDB.ledger
+      L.buys[#L.buys + 1] = { i = 2592, q = 3, p = 900, t = NOW - 10 * DAY }
+      for k = 1, 3 do L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 600, t = NOW - 9 * DAY + k, s = "Auction" } end
+      LISTINGS[2592] = { { 500, 20, 1 } }
+      fire_event("AUCTION_HOUSE_SHOW"); NS.startBuy(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,avoid");
+    run(`NS.pickRow(rows()[1])`);
+    expect(run(`return rows()[1].state`)).toBe("todo");
   });
 
   it("records a post and its deposit once the house creates it, including posts from the game's own frame", () => {

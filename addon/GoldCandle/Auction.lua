@@ -372,7 +372,21 @@ function ns.startBuy()
     local p = ns.rulePrices(id, (ns.ruleOf(id)))
     if not p then return end
     local resell = p.market or p.normal
+    -- What this item's past flips taught: never buy an "avoid", and hold no more than you sell.
+    local ok, why, room = true, nil, nil
+    if ns.lessonAllowsBuy then ok, why, room = ns.lessonAllowsBuy(id) end
     for _, row in ipairs(ns.planBuy(id, rows, p.buy, function(price) return math.floor((resell or 0) * ns.CUT - price + 0.5) end)) do
+      if not ok then
+        row.state, row.reason = "skip", why
+      elseif room then
+        if room <= 0 then row.state, row.reason = "skip", "enough"
+        elseif row.commodity and row.qty > room then
+          row.profit = row.profit and math.floor(row.profit * room / row.qty + 0.5)
+          row.total = row.total and math.floor(row.total * room / row.qty + 0.5)
+          row.qty, row.reason = room, "lessoncap"
+        end
+        room = room - row.qty
+      end
       scan.rows[#scan.rows + 1] = row
     end
     sortRows(scan)
@@ -462,7 +476,8 @@ function ns.pickRow(row)
   for _, r in ipairs(scan.rows) do
     if r.state == "busy" or r.state == "confirm" then return end
   end
-  if row.state == "skip" and row.reason == "skipped" then row.state, row.reason = "todo", nil end
+  -- A row you skipped, or one a lesson held back (you decide), comes back on a click.
+  if row.state == "skip" and (row.reason == "skipped" or row.reason == "avoid" or row.reason == "enough") then row.state, row.reason = "todo", nil end
   if row.state ~= "todo" then return end
   scan.picked = row
   changed()

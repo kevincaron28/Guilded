@@ -11,6 +11,7 @@ local WIDTH, HEIGHT = 470, 540
 local window, tabs, view, list, footer = nil, {}, "post", nil, {}
 local ledgerView, ledgerPeriod, ledgerFilter = "resale", 30, ""
 local groupOpen = nil
+local stockFilter, stockChar = "all", nil
 local scrollOffset = 0
 
 local REASONS = {
@@ -19,6 +20,7 @@ local REASONS = {
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",
+  avoid = "Lesson: avoid (click to buy anyway)", enough = "You hold enough (click to buy anyway)", lessoncap = "Capped to what you sell",
 }
 
 local function color(t, a) return t[1], t[2], t[3], a or 1 end
@@ -373,7 +375,12 @@ local function drawItemPage()
   line(L("Cancelled"), function(r) return (r.cancelled or 0) > 0 and tostring(r.cancelled) or nil end)
   line(L("Days to sell"), function(r) return r.heldDays and string.format("%.1f", r.heldDays) or nil end)
   line(L("Listings"), function(r) return (r.posts or 0) > 0 and tostring(r.posts) or nil end)
-  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. string.format(L("Held now: %d"), page.total or 0) .. "|r" }
+  local info = ns.stockInfo(page.id)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. string.format(L("Held now: %d"), page.total or 0) .. "|r",
+    c = info and (ns.statusTag(info.status) .. "  " .. string.format(L("%d d"), math.floor(info.avgAge + 0.5))) or "" }
+  for _, text in ipairs(ns.lessonLines(ns.lesson(page.id), info)) do
+    data[#data + 1] = { noIcon = true, indent = 16, name = text }
+  end
   local chars = {}
   for key, where in pairs(page.where or {}) do chars[#chars + 1] = { key, where } end
   table.sort(chars, function(a, b) return a[1] < b[1] end)
@@ -533,6 +540,59 @@ function ns.exportLedger()
   ns.showCopy(L("Ledger CSV"), ns.ledgerCSV(kind, since, ledgerChar))
 end
 
+-- Stock: what your characters hold, how long it has sat, dead stock first.
+local function stockHint(info)
+  local lines = { ns.statusTag(info.status) }
+  lines[#lines + 1] = string.format(L("Held %d. Average age %.1f days, oldest %.1f days."), info.total, info.avgAge, info.oldest)
+  local chars = {}
+  for key, where in pairs(info.where or {}) do
+    local n = 0
+    for _, v in pairs(where) do n = n + v end
+    chars[#chars + 1] = shortChar(key) .. " " .. n
+  end
+  table.sort(chars)
+  if #chars > 0 then lines[#lines + 1] = table.concat(chars, ", ") end
+  if info.unitCost then lines[#lines + 1] = string.format(L("Cost %s each, market %s."), ns.money(info.unitCost), info.market and ns.money(info.market) or "?") end
+  for _, l in ipairs(ns.lessonLines(info.lesson, info)) do lines[#lines + 1] = l end
+  lines[#lines + 1] = "|cff9d9d9d" .. L("Click for the item's page.") .. "|r"
+  return table.concat(lines, "\n")
+end
+
+local function drawStock()
+  data = {}
+  setHeaders(L("Qty"), L("Age"), L("Value"))
+  local stock = ns.stockList(stockFilter, stockChar)
+  local total, deadN, deadValue = 0, 0, 0
+  for _, info in ipairs(ns.stockList("all", stockChar)) do
+    total = total + info.value
+    if info.status == "dead" then deadN, deadValue = deadN + 1, deadValue + info.value end
+  end
+  for _, info in ipairs(stock) do
+    if matches(info.id) then
+      local id = info.id
+      data[#data + 1] = { id = id, name = qualityName(id) .. "  " .. ns.statusTag(info.status), a = tostring(info.qty),
+        b = string.format(L("%d d"), math.floor(info.avgAge + 0.5)), c = info.value > 0 and ns.money(info.value) or "-",
+        hint = stockHint(info), mark = info.status == "dead",
+        onClick = function() ledgerView, itemOpen = "item", id; view = "ledger"; scrollOffset = 0; ns.redraw() end }
+    end
+  end
+  footer.status:SetText(string.format(L("Stock %s at market.   Dead: %d items, %s."), ns.money(total), deadN, ns.money(deadValue))
+    .. (stockChar and ("   |cffd4b038" .. shortChar(stockChar) .. "|r") or ""))
+  footer.stockChar:SetLabel(stockChar and shortChar(stockChar) or L("All characters"))
+  list.emptyText = stockFilter == "all" and L("Nothing held yet. Open each character's bank once so GoldCandle knows what is there.") or L("Nothing here. Good.")
+end
+
+function ns.cycleStockChar()
+  local chars = ns.stockCharacters()
+  local nextKey = nil
+  if not stockChar then nextKey = chars[1]
+  else for i, k in ipairs(chars) do if k == stockChar then nextKey = chars[i + 1] end end end
+  stockChar = nextKey
+  scrollOffset = 0
+  ns.redraw()
+end
+function ns.setStockFilter(f, char) stockFilter = f or "all"; if char ~= nil then stockChar = char or nil end; scrollOffset = 0 end
+
 -- Groups --------------------------------------------------------------------------------
 
 local function sortedGroups()
@@ -647,13 +707,17 @@ function ns.redraw()
   local scanTab = view == "post" or view == "cancel" or view == "buy" or view == "vendor"
   for _, f in ipairs(footer.scanOnly) do f:SetShown(scanTab and ns.ahOpen) end
   for _, f in ipairs(footer.ledgerOnly) do f:SetShown(view == "ledger") end
+  for _, f in ipairs(footer.stockOnly) do f:SetShown(view == "stock") end
+  footer.search:SetShown(view == "ledger" or view == "stock")
   for _, f in ipairs(footer.groupsOnly) do f:SetShown(view == "groups") end
   footer.progress:SetShown(false)
   footer.note:SetText("")
   if scanTab then drawScan()
   elseif view == "ledger" then drawLedger()
+  elseif view == "stock" then drawStock()
   else drawGroups() end
   for key, b in pairs(footer.ledgerTabs) do b:SetBackdropBorderColor(color(key == ledgerView and GOLD or { 0.35, 0.33, 0.28 }, key == ledgerView and 0.9 or 1)) end
+  for key, b in pairs(footer.stockFilters) do b:SetBackdropBorderColor(color(key == stockFilter and GOLD or { 0.35, 0.33, 0.28 }, key == stockFilter and 0.9 or 1)) end
   for key, b in pairs(footer.periods) do b:SetBackdropBorderColor(color(key == (ledgerPeriod or 0) and GOLD or { 0.35, 0.33, 0.28 }, key == (ledgerPeriod or 0) and 0.9 or 1)) end
   ns.drawList()
 end
@@ -708,7 +772,7 @@ local function build()
   local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
 
-  local tabDefs = { { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "groups", "Groups" } }
+  local tabDefs = { { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
   local tabW = (WIDTH - 20) / #tabDefs
   for i, def in ipairs(tabDefs) do
     local t = CreateFrame("Button", nil, window)
@@ -815,7 +879,25 @@ local function build()
     ns.refresh()
   end)
   search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  footer.ledgerOnly[#footer.ledgerOnly + 1] = search
+  footer.search = search
+
+  -- Stock controls.
+  footer.stockOnly, footer.stockFilters = {}, {}
+  x = 12
+  for _, def in ipairs({ { "all", "All" }, { "dead", "Dead stock" }, { "slow", "Slow" }, { "under", "Under water" } }) do
+    local b = flatButton(window, L(def[2]), 74, 22, function() stockFilter = def[1]; scrollOffset = 0; ns.redraw() end)
+    b:SetPoint("BOTTOMLEFT", x, 44)
+    x = x + 78
+    footer.stockFilters[def[1]] = b
+    footer.stockOnly[#footer.stockOnly + 1] = b
+  end
+  footer.stockChar = flatButton(window, L("All characters"), 456 - x, 22, function() ns.cycleStockChar() end)
+  footer.stockChar:SetPoint("BOTTOMLEFT", x + 2, 44)
+  footer.stockChar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  footer.stockChar:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then stockChar = nil; scrollOffset = 0; ns.redraw() else ns.cycleStockChar() end
+  end)
+  footer.stockOnly[#footer.stockOnly + 1] = footer.stockChar
 
   -- Groups controls.
   footer.groupsOnly = {}
@@ -846,6 +928,15 @@ function ns.toggleWindow()
     if not window.docked then view = (view == "post" or view == "cancel" or view == "buy" or view == "vendor") and not ns.ahOpen and "ledger" or view end
     window:Show()
   end
+end
+
+function ns.openView(key)
+  if ns.inCombat() then ns.tell(L("Open it after combat.")); return end
+  if not window then build() end
+  view = key
+  scrollOffset = 0
+  if not window:IsShown() then window:Show() end
+  ns.redraw()
 end
 
 function ns.showDocked()

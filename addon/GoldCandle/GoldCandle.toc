@@ -16,6 +16,7 @@ Prices.lua
 Inventory.lua
 Ledger.lua
 Books.lua
+Stock.lua
 Import.lua
 Auction.lua
 Tooltip.lua

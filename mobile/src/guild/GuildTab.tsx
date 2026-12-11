@@ -145,7 +145,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
       {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}
       <Raids shareGuild={session?.guildDiscordId ?? ""} lang={lang} hub={hub} manage={manage} standings={standings} answers={guild.answers} preview={preview} focusRaidId={focusRaid}
-        {...(!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? { officerSession: session } : {})}
+        {...(!preview && session && !session.personal ? { rosterSession: session } : {})}
         offerRaidId={guild.reminderOffer} offer={<ReminderOffer lang={lang} on={guild.remindersOn} sync={guild.reminderSync} onAnswer={guild.answerReminderOffer} />} {...(preview || (session && !session.personal) ? { onAnswer: guild.answerRaid, onLate: guild.markLate, onLead: guild.markLead } : {})} /></>) : null}
     {(manage?.raidLeader || hub?.raidLeader) ? <Text style={common.note}>{t(lang, "leaderNote")}</Text> : null}
   </Screen>;

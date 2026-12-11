@@ -4,8 +4,10 @@ import { cleanCharacterName } from "./character-display.js";
 import { claimNudge } from "./mobile-alerts.js";
 
 // Phone raid alerts, officer view (4 December 2026): who signed up for one raid, by role, who has not answered, and "Send a reminder".
-// The caller (companion-api.ts) has already checked the credential and the member's officer or raid leader permission in Discord
-// (companionAccess, the same check as the companion's officer pages); everything here is scoped to that one guild.
+// The caller (companion-api.ts) has already checked the credential and, for the reminder and the "has not answered" list, the member's
+// officer or raid leader permission in Discord (companionAccess, the same check as the companion's officer pages); everything here is
+// scoped to that one guild. Since 11 December 2026 every guild member sees who is coming (the same names the Discord sign-up post shows);
+// "has not answered", who has push and who was reminded stay officer-only (`officer: false` leaves them empty).
 //
 // "Has not answered" follows the Discord day-before nudge (raid-nudge.ts): the members a raid expects are its core's members; a raid
 // with no core expects every member of the guild's raid cores (the Raider role); a guild with no core at all expects the members who
@@ -31,6 +33,8 @@ export interface OfficerRaidRoster {
   expected: "core" | "cores" | "recent";
   /** How many of the unanswered a reminder would reach now (push on, this raid not reminded yet). */
   reachable: number;
+  /** False for a member: `unanswered` is empty and `reachable` 0 (officer-only). Added 11 December 2026; older phones ignore it. */
+  officer: boolean;
 }
 export type RosterResult = { status: "ok"; roster: OfficerRaidRoster } | { status: "invalid" } | { status: "gone" };
 export type ReminderResult = { status: "ok"; sent: number; alreadyReminded: number; withoutPhone: number } | { status: "invalid" } | { status: "gone" } | { status: "closed" };
@@ -74,12 +78,13 @@ const player = (signup: RaidRow["signups"][number]): RosterPlayer => ({
 });
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
-export async function officerRaidRoster(database: Db, guildId: string, raidId: unknown, now = new Date()): Promise<RosterResult> {
+export async function officerRaidRoster(database: Db, guildId: string, raidId: unknown, now = new Date(), { officer = true }: { officer?: boolean } = {}): Promise<RosterResult> {
   if (typeof raidId !== "string" || !RAID_ID.test(raidId)) return { status: "invalid" };
   const raid = await loadRaid(database, guildId, raidId);
   if (!raid || raid.status !== "PLANNED") return { status: "gone" };
   const answered = new Set(raid.signups.map(signup => signup.memberId));
-  const expected = await expectedMembers(database, guildId, raid, now);
+  // A member's view skips the "has not answered" work entirely: nothing of it is sent to them.
+  const expected = officer ? await expectedMembers(database, guildId, raid, now) : { from: "core" as const, members: new Map<string, string>() };
   const missing = [...expected.members].filter(([memberId]) => !answered.has(memberId));
   const ids = missing.map(([memberId]) => memberId);
   const [phones, reminded] = ids.length ? await Promise.all([
@@ -98,7 +103,8 @@ export async function officerRaidRoster(database: Db, guildId: string, raidId: u
     maybe: of("MAYBE"), waitlist: of("WAITLISTED"), cantCome: of("CANCELLED"),
     unanswered: unanswered.slice(0, MAX_LISTED),
     expected: expected.from,
-    reachable: unanswered.filter(row => row.phone && !row.reminded).length
+    reachable: unanswered.filter(row => row.phone && !row.reminded).length,
+    officer
   } };
 }
 

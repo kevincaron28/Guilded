@@ -9,8 +9,9 @@ import { colors } from "../ui";
 import { common } from "../ui/common";
 
 /**
- * Officers and raid leaders (raid alerts, December 2026): who signed up for one raid, by role, who has not answered, and "Send a reminder"
- * (one push to each member who has not answered, at most one per member and raid). Closed until tapped, so members' screens stay light.
+ * Who's coming (raid alerts, December 2026): who signed up for one raid, by role, for every guild member (11 Dec 2026). Officers and raid
+ * leaders also see who has not answered and "Send a reminder" (one push to each member who has not answered, at most one per member and
+ * raid); the server sends that part only to them. Closed until tapped, so members' screens stay light.
  */
 export function OfficerRaid({ lang, session, raidId }: { lang: Lang; session: Session; raidId: string }) {
   const [open, setOpen] = useState(false);
@@ -55,6 +56,7 @@ export function OfficerRaid({ lang, session, raidId }: { lang: Lang; session: Se
         <Text style={common.body}>{t(lang, "officerMaybe")}: <Text style={common.muted}>{names(roster.maybe)}</Text></Text>
         {roster.waitlist.length ? <Text style={common.body}>{t(lang, "officerWaitlist")}: <Text style={common.muted}>{names(roster.waitlist)}</Text></Text> : null}
         <Text style={common.body}>{t(lang, "officerCantCome")}: <Text style={common.muted}>{names(roster.cantCome)}</Text></Text>
+        {roster.officer ? <>
         <Text style={common.label}>{t(lang, "officerUnanswered")} ({roster.unanswered.length})</Text>
         <Text style={common.muted}>{t(lang, roster.expected === "core" ? "officerFromCore" : roster.expected === "cores" ? "officerFromCores" : "officerFromRecent")}</Text>
         {roster.unanswered.length ? <Text style={common.body}>{roster.unanswered.map((row) => `${row.name}${row.reminded ? ` (${t(lang, "officerReminded")})` : !row.phone ? ` (${t(lang, "officerNoPhone")})` : ""}`).join(", ")}</Text>
@@ -64,6 +66,7 @@ export function OfficerRaid({ lang, session, raidId }: { lang: Lang; session: Se
             <Text style={common.secondaryText}>{t(lang, "officerRemind", { count: roster.reachable })}</Text>
           </Pressable>
           <Text style={common.muted}>{t(lang, "officerRemindNote")}</Text>
+        </> : null}
         </> : null}
       </> : null}
       {notice ? <Text style={common.muted} accessibilityLiveRegion="polite">{notice}</Text> : null}

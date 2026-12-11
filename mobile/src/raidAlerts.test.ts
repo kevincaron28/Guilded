@@ -39,6 +39,8 @@ describe("officer view", () => {
     expect(roster?.signedUp.TANK).toEqual([{ name: "Ada", role: "TANK", late: true }]);
     expect(roster?.signedUp.DPS).toEqual([{ name: "Bo", role: "DPS", late: false }]);
     expect(roster?.unanswered).toEqual([{ name: "X", phone: true, reminded: false }]);
+    expect(roster?.officer).toBe(true);
+    expect(parseOfficerRoster({ raid: { id: RAID, at: "2026-12-09T23:00:00.000Z" }, unanswered: [], reachable: 0, officer: false })?.officer).toBe(false);
     expect(parseOfficerRoster({ raid: { id: RAID, at: "soon" } })).toBeNull();
     expect(seats(3, 4)).toBe("3/4");
     expect(seats(3, null)).toBe("3");

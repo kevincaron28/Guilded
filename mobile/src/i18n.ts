@@ -207,7 +207,7 @@ const copy = {
   nudgeLocal: { en: "Starts in 24 hours. You haven't answered yet.", fr: "Commence dans 24 heures. Tu n'as pas encore répondu." },
   raidFromAlert: { en: "FROM YOUR NOTIFICATION", fr: "DEPUIS TA NOTIFICATION" },
   raidGone: { en: "This raid is no longer listed. It may have been cancelled or already started.", fr: "Ce raid n'est plus affiché. Il a peut-être été annulé ou il a déjà commencé." },
-  officerOpen: { en: "Who's coming (officers)", fr: "Qui vient (officiers)" },
+  officerOpen: { en: "Who's coming", fr: "Qui vient" },
   officerClose: { en: "Hide the sign-ups", fr: "Masquer les inscriptions" },
   officerSignedUp: { en: "Signed up", fr: "Inscrits" },
   officerMaybe: { en: "Maybe", fr: "Peut-être" },

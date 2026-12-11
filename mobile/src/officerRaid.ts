@@ -1,5 +1,6 @@
 // Officer view of one raid (raid alerts, December 2026): GET /api/v1/mobile/raid-roster and POST /api/v1/mobile/raid-reminder.
-// The server checks the officer or raid leader role in Discord; the phone only hides the button from members (HubView.officer / raidLeader).
+// Every guild member can open who is coming (11 Dec 2026). The server checks the officer or raid leader role in Discord and sends
+// "has not answered" and the reminder count only to them (`officer`); the phone hides that part when `officer` is false.
 import type { RaidRoleName } from "./signups";
 
 export interface RosterPlayer { name: string; role: RaidRoleName; late: boolean }
@@ -13,6 +14,8 @@ export interface OfficerRoster {
   unanswered: UnansweredPlayer[];
   expected: "core" | "cores" | "recent";
   reachable: number;
+  /** False for a member's view: no "has not answered" list and no reminder. Missing (bots before 11 Dec 2026) means an officer answer. */
+  officer: boolean;
 }
 
 const ROLES: RaidRoleName[] = ["TANK", "HEALER", "DPS"];
@@ -50,7 +53,8 @@ export function parseOfficerRoster(body: unknown): OfficerRoster | null {
     maybe: players(row.maybe), waitlist: players(row.waitlist), cantCome: players(row.cantCome),
     unanswered,
     expected: row.expected === "cores" || row.expected === "recent" ? row.expected : "core",
-    reachable: count(row.reachable) ?? 0
+    reachable: count(row.reachable) ?? 0,
+    officer: row.officer !== false
   };
 }
 

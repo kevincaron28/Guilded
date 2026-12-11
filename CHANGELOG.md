@@ -1,5 +1,22 @@
 # Changelog
 
+## 9.6.6 — 11 December 2026
+
+Crafting, calendar, ready check and raid tracking. Release notes: docs/V9_6_6_RELEASE_NOTES.md. Checks: docs/V9_6_6_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- The Crafting page in the 9.6.5 window look; the recipe list fills the window's height and the footer is one line (#1582, #1593).
+- Calendar: an officer's next click or key press adds a Discord raid to the in-game calendar and marks a cancelled raid's event "CANCELLED", because WoW Forever refuses addon deletes and timer calendar changes (#1585, #1590, #1592).
+- Ready check and buff coverage: Classic consumable ids, raid buffs that count only with a caster for them, named missing lists (#1597).
+- Raids: a kill receipt, the reason a kill is refused, wipes and lockouts; addon API calls guarded for future client changes (#1598).
+- Guilded Dungeons and Guilded Duels: shared locale only.
+
+Companion: uploads raid buffs, pulls and lockouts (#1597, #1598).
+
+Bot: /craft list, mine and who buttons and request autocomplete (#1582); Armory character sheets with Blizzard's picture and Classic Era item levels (#1581, #1584); raid pulls, wipes, lockouts and a new-boss alert (#1598, migration 20270420090000_raid_pulls_lockouts); calendar sync skips cancelled raids and says an unmatched event once a day (#1596); World PvP recap card (#1591); shorter pinned guides and panels (#1586); install post says the addon is optional (#1594).
+
+Phone app 1.1.1: crafting polish and the character sheet card (#1582, #1581).
+
 ## 9.6.5 — 10 December 2026
 
 Window look, calendar and Ready to promote. Release notes: docs/V9_6_5_RELEASE_NOTES.md. Checks: docs/V9_6_5_RELEASE_ACCEPTANCE.md.

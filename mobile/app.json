@@ -11,7 +11,7 @@
     },
     "name": "Guilded",
     "slug": "guilded-mobile",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "android": {

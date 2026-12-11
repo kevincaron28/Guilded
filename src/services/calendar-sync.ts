@@ -5,6 +5,8 @@ import { createRaidService } from "./raid.js";
 import { addonSignupRows } from "./signup-answers.js";
 import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
 import { guessRaidRole } from "./dps-kind.js";
+import { localClassName } from "./character-display.js";
+import { t, type Lang } from "../i18n.js";
 
 // The in-game guild calendar -> Discord. The addon reads the guild's calendar events and who
 // answered each one; here they fill in signups of the Discord raid at the same time.
@@ -38,6 +40,8 @@ export interface GameRaidCreate {
   coreId?: string;
   coreName?: string;
   lootMethod?: OpenRaidLoot;
+  /** No loot picked on the panel or typed in the description: the default, marked as such. */
+  lootDefault?: true;
   leaderMemberId?: string;
   leaderName?: string;
   preset?: string;
@@ -144,15 +148,45 @@ export function unlinkedLeadName(event: AddonCalendarEvent, cores: readonly { id
 
 export const UNLINKED_LEAD_MARK = " \u{1F451}";
 
+// (11 Dec 2026) An in-game answer of a character linked to nobody keeps its class as " [WARRIOR]" (shown as a class and likely role).
+const CLASS_TAG = / \[([A-Z]{2,20})\]$/;
+const withClassTag = (name: string, className?: string) => className && /^[A-Z]{2,20}$/.test(className) ? `${name} [${className}]` : name;
+
+/** One stored in-game answer: the character's name, class file name, tentative mark and lead crown. */
+export function parseUnlinkedAnswer(entry: string): { name: string; className?: string; tentative: boolean; lead: boolean } {
+  let text = entry;
+  const lead = text.endsWith(UNLINKED_LEAD_MARK);
+  if (lead) text = text.slice(0, -UNLINKED_LEAD_MARK.length);
+  const tentative = text.endsWith("?");
+  if (tentative) text = text.slice(0, -1);
+  const tag = CLASS_TAG.exec(text);
+  if (tag) text = text.slice(0, tag.index);
+  return { name: text, ...(tag ? { className: tag[1] } : {}), tentative, lead };
+}
+
 // The unlinked lead heads the "answered in game" list, marked with a crown, whatever they answered in game.
-function withUnlinkedLead(list: string[], name: string): string[] {
-  const rest = list.filter(entry => entry !== name && entry !== `${name}?` && !entry.endsWith(UNLINKED_LEAD_MARK));
-  return [`${name}${UNLINKED_LEAD_MARK}`, ...rest].slice(0, 40);
+function withUnlinkedLead(list: string[], name: string, className?: string): string[] {
+  const own = list.map(parseUnlinkedAnswer).find(entry => entry.name === name);
+  const rest = list.filter(entry => { const parsed = parseUnlinkedAnswer(entry); return parsed.name !== name && !parsed.lead; });
+  return [`${withClassTag(name, className ?? own?.className)}${UNLINKED_LEAD_MARK}`, ...rest].slice(0, 40);
+}
+
+/** An in-game answer as the sign-up post shows it: "Name (Warrior, role ❔)", "Name (Mage, DPS)?", with the lead crown. */
+export function unlinkedAnswerText(entry: string, lang: Lang): string {
+  const parsed = parseUnlinkedAnswer(entry);
+  let text = parsed.name;
+  if (parsed.className) {
+    const guess = guessRaidRole(parsed.className, null);
+    text += ` (${localClassName(parsed.className, lang)}, ${guess.guessed ? t(lang, "signup.roleUnknown") : t(lang, "role.DPS")})`;
+  }
+  return `${text}${parsed.tentative ? "?" : ""}${parsed.lead ? UNLINKED_LEAD_MARK : ""}`;
 }
 
 /** The character name of an unlinked lead stored in a raid's in-game answers, if any. */
-export const unlinkedLeadOf = (calendarUnlinked: readonly string[] | null | undefined) =>
-  calendarUnlinked?.find(entry => entry.endsWith(UNLINKED_LEAD_MARK))?.slice(0, -UNLINKED_LEAD_MARK.length);
+export const unlinkedLeadOf = (calendarUnlinked: readonly string[] | null | undefined) => {
+  const entry = calendarUnlinked?.find(text => text.endsWith(UNLINKED_LEAD_MARK));
+  return entry ? parseUnlinkedAnswer(entry).name : undefined;
+};
 
 // The leader comes to the raid: signed up as coming unless they already answered "coming".
 function signUpLeader(entries: CalendarMatch["entries"], leader: LinkedCharacter) {
@@ -181,7 +215,8 @@ function readAnswers(event: AddonCalendarEvent, characters: LinkedCharacter[]) {
     if (!character) {
       unlinked.add(invite.character);
       const name = invite.character.trim().slice(0, 40);
-      if (name && invite.status !== "DECLINED" && unlinkedAnswers.get(name) !== name) unlinkedAnswers.set(name, invite.status === "ACCEPTED" ? name : `${name}?`);
+      const shown = withClassTag(name, invite.class);
+      if (name && invite.status !== "DECLINED" && unlinkedAnswers.get(name) !== shown) unlinkedAnswers.set(name, invite.status === "ACCEPTED" ? shown : `${shown}?`);
       continue;
     }
     if (invite.status === "DECLINED") { declined++; continue; }
@@ -243,7 +278,7 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
         signUpLeader(answers.entries, leader);
       }
       const gameLead = scan && linked.open && !linked.leaderMemberId && !leader ? unlinkedLeadName(event, scan.cores, characters) : undefined;
-      if (gameLead) answers.unlinkedAnswers = withUnlinkedLead(answers.unlinkedAnswers, gameLead);
+      if (gameLead) answers.unlinkedAnswers = withUnlinkedLead(answers.unlinkedAnswers, gameLead, gameLead === event.creator?.split("-")[0]?.trim() ? event.creatorClass : undefined);
       plan.matches.push({ ref: event.ref, title: event.title, raidId: linked.id, raidTitle: title, entries: answers.entries, declined: answers.declined, unlinked: answers.unlinked, unlinkedAnswers: answers.unlinkedAnswers });
       continue;
     }
@@ -282,12 +317,12 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
         const answers = readAnswers(event, characters);
         if (leader) signUpLeader(answers.entries, leader);
         const gameLead = !choices.core && !leader ? unlinkedLeadName(event, scan.cores, characters) : undefined;
-        if (gameLead) answers.unlinkedAnswers = withUnlinkedLead(answers.unlinkedAnswers, gameLead);
+        if (gameLead) answers.unlinkedAnswers = withUnlinkedLead(answers.unlinkedAnswers, gameLead, gameLead === event.creator?.split("-")[0]?.trim() ? event.creatorClass : undefined);
         const description = (event.description ?? "").trim().slice(0, 500);
         game.creates.push({
           ref: event.ref, title: event.title.trim(), startsAt: event.startsAt,
           ...(description ? { description } : {}),
-          ...(choices.core ? { coreId: choices.core.id, coreName: choices.core.name } : { lootMethod: choices.loot ?? DEFAULT_OPEN_RAID_LOOT }),
+          ...(choices.core ? { coreId: choices.core.id, coreName: choices.core.name } : { lootMethod: choices.loot ?? DEFAULT_OPEN_RAID_LOOT, ...(choices.loot ? {} : { lootDefault: true as const }) }),
           ...(leader ? { leaderMemberId: leader.memberId, leaderName: leader.name } : {}),
           ...(preset ? { preset } : {}),
           entries: answers.entries, unlinkedAnswers: answers.unlinkedAnswers
@@ -442,7 +477,7 @@ export async function applyGamePlan(database: PrismaClient, guildId: string, gam
       raid = await raids.create({
         guildId, title: create.title, scheduledAt: dateOf(create.startsAt), createdBy: leader?.discordUserId ?? "calendar",
         ...(create.description ? { description: create.description } : {}),
-        ...(create.coreId ? { coreId: create.coreId } : { open: true, lootMethod: create.lootMethod ?? DEFAULT_OPEN_RAID_LOOT, ...(leader && create.leaderMemberId ? { leaderMemberId: create.leaderMemberId } : {}) }),
+        ...(create.coreId ? { coreId: create.coreId } : { open: true, lootMethod: create.lootMethod ?? DEFAULT_OPEN_RAID_LOOT, ...(create.lootDefault ? { lootDefault: true } : {}), ...(leader && create.leaderMemberId ? { leaderMemberId: create.leaderMemberId } : {}) }),
         ...(create.preset ? { preset: create.preset } : {}),
         gameEventRef: create.ref, gameEventSeenAt: scanAt
       });

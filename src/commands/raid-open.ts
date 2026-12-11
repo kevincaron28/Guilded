@@ -58,6 +58,8 @@ export async function executeOpenRaid(interaction: ChatInputCommandInteraction, 
     createdBy: interaction.user.id,
     open: true,
     lootMethod,
+    // No loot option picked: the default, shown with "check with the raid leader".
+    ...(isOpenRaidLoot(loot) ? {} : { lootDefault: true }),
     ...(lead ? { leaderMemberId: context.memberId } : {}),
     ...(preset ? { preset } : {}),
     ...(description === null ? {} : { description }),

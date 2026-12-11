@@ -103,7 +103,7 @@ export function readDatabase(lua, name = "GuildedDB") {
 
 // The optional details of an in-game calendar event (addon Modules/Calendar.lua, 11 Dec 2026): text fields only, trimmed to the
 // bot's limits, left out when empty.
-const CALENDAR_DETAIL_LIMITS = { kind: 20, creator: 60, description: 500, instance: 80, core: 80, loot: 30, lead: 60 };
+const CALENDAR_DETAIL_LIMITS = { kind: 20, creator: 60, creatorClass: 20, description: 500, instance: 80, core: 80, loot: 30, lead: 60 };
 function calendarDetails(event) {
   const out = {};
   for (const [key, limit] of Object.entries(CALENDAR_DETAIL_LIMITS)) {
@@ -316,7 +316,9 @@ export function parseAddonExportDatabase(database, realm) {
       invites: Object.values(event.invites ?? {})
         .filter((invite) => invite?.name && ["ACCEPTED", "TENTATIVE", "DECLINED"].includes(invite.status))
         .slice(0, 200)
-        .map((invite) => ({ character: String(invite.name), realm, status: String(invite.status) }))
+        .map((invite) => ({ character: String(invite.name), realm, status: String(invite.status),
+          // (11 Dec 2026) The class file name (WARRIOR...), for answers from characters linked to nobody.
+          ...(typeof invite.class === "string" && /^[A-Z]{2,20}$/.test(invite.class) ? { class: invite.class } : {}) }))
     }));
 
   const calendarScannedAt = typeof database.calendarEvents?.scannedAt === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(database.calendarEvents.scannedAt)

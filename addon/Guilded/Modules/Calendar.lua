@@ -209,7 +209,7 @@ calendar.ANSWER = ANSWER
 -- answer, so it is left out of the list sent to Discord; the creator answers on Discord or with the Signups buttons.
 local CONFIRMED = 3
 local function readInvites()
-  local invites, mine, creator = {}, nil, nil
+  local invites, mine, creator, creatorClass = {}, nil, nil, nil
   local count = 0
   local player = UnitName and UnitName("player")
   pcall(function()
@@ -217,21 +217,23 @@ local function readInvites()
   end)
   for i = 1, math.min(count, 100) do
     pcall(function()
-      local first, _, _, _, status, modStatus, isMine = C_Calendar.EventGetInvite(i)
+      local first, _, _, classFile, status, modStatus, isMine = C_Calendar.EventGetInvite(i)
       local name, answer
-      if type(first) == "table" then name, answer, modStatus, isMine = first.name, first.inviteStatus, first.modStatus, first.inviteIsMine
+      if type(first) == "table" then name, answer, modStatus, isMine, classFile = first.name, first.inviteStatus, first.modStatus, first.inviteIsMine, first.classFilename
       else name, answer = first, status end
+      -- (11 Dec 2026) The class (e.g. WARRIOR): an answer from a character linked to nobody still shows its class and likely role.
+      classFile = type(classFile) == "string" and classFile:match("^%u+$") and classFile or nil
       local mapped = ANSWER[tonumber(answer) or -1]
       if isMine == true or (type(name) == "string" and player and (name == player or name:match("^([^-]+)") == player)) then mine = mapped or "NONE" end
       -- The maker's automatic Confirmed is not an answer, but who made the event is kept: the bot makes them the open raid's leader.
-      if modStatus == "CREATOR" and type(name) == "string" and name ~= "" then creator = ns.normalizeName and ns.normalizeName(name) or name end
+      if modStatus == "CREATOR" and type(name) == "string" and name ~= "" then creator, creatorClass = ns.normalizeName and ns.normalizeName(name) or name, classFile end
       if mapped and tonumber(answer) == CONFIRMED and modStatus == "CREATOR" then mapped = nil end
       if type(name) == "string" and name ~= "" and mapped then
-        table.insert(invites, { name = ns.normalizeName and ns.normalizeName(name) or name, status = mapped })
+        table.insert(invites, { name = ns.normalizeName and ns.normalizeName(name) or name, status = mapped, class = classFile })
       end
     end)
   end
-  return invites, mine, creator
+  return invites, mine, creator, creatorClass
 end
 
 -- Raids cancelled on Discord (GuildedCancelledRaids, written by the companion): an officer's scan removes their in-game
@@ -408,9 +410,10 @@ local function scanEvents(done)
           pcall(calendar.readDetails, event, info)
         end
       end
-      local creator
-      event.invites, event.me, creator = readInvites()
+      local creator, creatorClass
+      event.invites, event.me, creator, creatorClass = readInvites()
       if creator and not event.creator then event.creator = creator end
+      if creatorClass and event.creator == creator then event.creatorClass = creatorClass end
       pcall(function() if has("CloseEvent") then C_Calendar.CloseEvent() end end)
       nextEvent()
     end

@@ -31,6 +31,14 @@ export function lootLabel(lang: Lang, method: string | null | undefined): string
   return isOpenRaidLoot(method) ? t(lang, `openRaid.loot.${method}` as const) : null;
 }
 
+/** The loot line of a raid post: the method, and when nobody picked one, that it is the default to check with the raid leader
+ *  (owner, 11 Dec 2026). An open raid with no method at all shows the default too. */
+export function lootText(lang: Lang, method: string | null | undefined, isDefault = false, open = false): string | null {
+  const label = lootLabel(lang, method) ?? (open ? lootLabel(lang, DEFAULT_OPEN_RAID_LOOT) : null);
+  if (!label) return null;
+  return isDefault || !lootLabel(lang, method) ? `${label} ${t(lang, "openRaid.lootDefaultNote")}` : label;
+}
+
 /** Community points for showing up to a guild raid, and the leader's bonus on top (only when the leader showed up too). */
 export const OPEN_RAID_POINTS = { present: 15, leaderBonus: 15 } as const;
 // Anti-farming guards (coordinator review, 7 Dec 2026: "open a raid, mark friends present, end it at once"):

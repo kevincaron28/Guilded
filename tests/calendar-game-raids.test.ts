@@ -298,3 +298,30 @@ describe("the companion's part", () => {
     expect(standingsToLua({ ...base, raids: [{ id: "r1", title: "Onyxia", at: "2026-10-02T18:00:00.000Z", core: "", note: "", gref: "501" }] })).toContain('note = "", gref = "501"');
   });
 });
+
+describe("unlinked in-game answers and the loot default (11 Dec 2026)", () => {
+  it("keeps the class of characters linked to nobody and shows it with the likely role", async () => {
+    const { parseUnlinkedAnswer, unlinkedAnswerText } = await import("../src/services/calendar-sync.js");
+    const made = [{ id: "g-raid", title: "Raid", scheduledAt: new Date("2026-12-12T01:00:00Z"), gameEventRef: "e1", open: true, leaderMemberId: null }];
+    const plan = await planCalendarSync(tx(made) as never, "g1", events({ title: "Raid", creator: "Nekthrax", creatorClass: "WARRIOR",
+      invites: [{ character: "Bob", realm: "Forever", status: "TENTATIVE", class: "MAGE" }, { character: "Cy", realm: "Forever", status: "ACCEPTED" }] }), CHARACTERS, NOW, SCAN);
+    expect(plan.matches[0]?.unlinkedAnswers).toEqual(["Nekthrax [WARRIOR] \u{1F451}", "Bob [MAGE]?", "Cy"]);
+    expect(unlinkedLeadOf(plan.matches[0]?.unlinkedAnswers)).toBe("Nekthrax");
+    expect(parseUnlinkedAnswer("Bob [MAGE]?")).toEqual({ name: "Bob", className: "MAGE", tentative: true, lead: false });
+    expect(unlinkedAnswerText("Nekthrax [WARRIOR] \u{1F451}", "fr")).toBe("Nekthrax (Guerrier, rôle ❔) \u{1F451}");
+    expect(unlinkedAnswerText("Bob [MAGE]?", "en")).toBe("Bob (Mage, DPS)?");
+    expect(unlinkedAnswerText("Cy", "en")).toBe("Cy");
+  });
+
+  it("marks the loot method as the default when the event picked none, with a note to check with the leader", async () => {
+    const { lootText } = await import("../src/services/open-raid.js");
+    const plain = await planCalendarSync(tx([]) as never, "g1", events({ creator: "Kevin" }), CHARACTERS, NOW, SCAN);
+    expect(plain.game?.creates[0]).toMatchObject({ lootMethod: "MS_OS_PLUS1", lootDefault: true });
+    const picked = await planCalendarSync(tx([]) as never, "g1", events({ creator: "Kevin", description: "Loot: SR" }), CHARACTERS, NOW, SCAN);
+    expect(picked.game?.creates[0]?.lootDefault).toBeUndefined();
+    expect(lootText("en", "MS_OS_PLUS1", true, true)).toBe("Need roll MS > OS, +1 (one MS item each first) (default: check with the raid leader)");
+    expect(lootText("fr", null, false, true)).toMatch(/^Jet Besoin MS > OS, \+1 \(un objet MS chacun d.abord\) \(par défaut\s:\svérifie avec le meneur\)$/u);
+    expect(lootText("en", "SOFT_RES", false, true)).toBe("Soft reserve (/loot reserve)");
+    expect(lootText("en", null, false, false)).toBeNull();
+  });
+});

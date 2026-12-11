@@ -65,6 +65,8 @@ export interface CreateRaidInput {
   // Open raid (services/open-raid.ts): no core, a loot method, a volunteer leader.
   open?: boolean;
   lootMethod?: string;
+  /** Nobody picked the loot method: lootMethod is the default, shown with a note to check with the leader. */
+  lootDefault?: boolean;
   leaderMemberId?: string;
   // Made by the bot from an in-game guild calendar event (services/calendar-sync.ts): the event's id and when a scan saw it.
   gameEventRef?: string;
@@ -220,6 +222,7 @@ export function createRaidService(database: PrismaClient) {
           rangedLimit: input.rangedLimit ?? null,
           ...(input.open ? { open: true } : {}),
           ...(input.lootMethod ? { lootMethod: input.lootMethod } : {}),
+          ...(input.lootDefault ? { lootDefault: true } : {}),
           ...(input.leaderMemberId ? { leaderMemberId: input.leaderMemberId } : {}),
           ...(input.gameEventRef ? { gameEventRef: input.gameEventRef, gameEventSeenAt: input.gameEventSeenAt ?? new Date() } : {}),
           ...(bosses.length > 0 ? {

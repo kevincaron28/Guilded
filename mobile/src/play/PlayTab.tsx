@@ -10,11 +10,11 @@ import { ApiError, DailyRunRefused, GuildedClient } from "../api";
 import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
 import { playGamesCrypt } from "../game/playGames";
-import { ARENAS, BOSSES, ENGINE_VERSION, HEROES, createRun, dailySeed, dayKey, decodeLog, nextDayAt, stepsOf, STEPS_PER_SECOND, type HeroId } from "./engine";
+import { ARENAS, BOSSES, ENGINE_VERSION, HEROES, LEGACY_ENGINE, createDailyRun, dailySeed, dayKey, decodeLog, nextDayAt, omenDef, previousDay, stepsOf, STEPS_PER_SECOND, type HeroId } from "./engine";
 import { doorState, parseDaily, type DailyView, type DoorState } from "./daily";
 import type { GameScreen, Submit } from "./GameScreen";
 import { practiceSeed, type SessionInit } from "./session";
-import { readPracticeBest, readSavedRun, writePracticeBest } from "./save";
+import { readCryptStreak, readLastHero, readPracticeBest, readSavedRun, writeLastHero, writePracticeBest } from "./save";
 import { PORTRAITS } from "./art";
 import { TITLE_FONT } from "./font";
 import { loadGame } from "./skiaReady";
@@ -41,6 +41,8 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
   const [game, setGame] = useState<{ init: SessionInit; key: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState(0);
+  // the phone's own crypt streak (signed out too), shown when the guild's streak is not
+  const [localStreak, setLocalStreak] = useState(0);
   const [boardTab, setBoardTab] = useState<"today" | "week">("today");
   const [now, setNow] = useState(Date.now());
   const [Game, setGameScreen] = useState<{ screen: typeof GameScreen } | null>(null);
@@ -50,12 +52,16 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
     setLoading(true);
     setError(null);
     setBest(await readPracticeBest());
+    setLocalStreak((await readCryptStreak(dayKey(new Date()), previousDay)).current);
+    // the class last taken into the crypt: the next crypt is one tap away
+    const last = await readLastHero();
+    if (last && HEROES.some((h) => h.id === last)) setHero(last as HeroId);
     if (session && !preview) {
       void new GuildedClient(session.apiOrigin, session.companionCredential).meCharacters().then((body) => {
         const list = playableCharacters(parseMeCharacters(body));
         setChars(list);
         setPlayAs((current) => current ?? list[0] ?? null);
-        if (list[0]) setHero((current) => (current === "warrior" ? list[0]!.hero : current));
+        if (list[0]) void readLastHero().then((last) => { if (!last) setHero(list[0]!.hero); });
       }).catch(() => setChars([]));
     }
     if (!client || !guildId) {
@@ -65,7 +71,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
       return;
     }
     let answer: DailyView | null;
-    try { answer = parseDaily(await client.dailyRun(guildId)); } catch { answer = null; }
+    try { answer = parseDaily(await client.dailyRun(guildId, ENGINE_VERSION)); } catch { answer = null; }
     const local = await readSavedRun("daily");
     setView(answer);
     const state = doorState(answer, local && local.guild === guildId && local.day ? { day: local.day, log: local.log, hero: local.hero } : null);
@@ -79,7 +85,8 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
 
   const today = view?.day ?? dayKey(new Date(now));
   const dayOfRun = door?.kind === "resume" ? door.day : today;
-  const preview0 = useMemo(() => createRun(dailySeed(dayOfRun), "warrior"), [dayOfRun]);
+  const preview0 = useMemo(() => createDailyRun(dailySeed(dayOfRun), "warrior"), [dayOfRun]);
+  const omen = preview0.rush ? omenDef(preview0.rush.omen) : undefined;
   const arena = ARENAS.find((a) => a.id === preview0.arena)!;
   const boss = BOSSES.find((b) => b.id === preview0.boss)!;
   const nextAt = view?.nextDayAt ? Date.parse(view.nextDayAt) : nextDayAt(today);
@@ -89,7 +96,9 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
   const submit: Submit | null = client && guildId ? async (log, final) => {
     const day = game?.init.day ?? today;
     try {
-      return parseDaily(await client.submitDailyRun({ guild: guildId, day, engineVersion: ENGINE_VERSION, hero: game?.init.hero ?? hero, log, ...(final ? { final: true } : {}) }));
+      // the log's own version: a six-minute run begun on the old app (engine 3) still finishes as one
+      const engineVersion = decodeLog(log)?.v ?? LEGACY_ENGINE;
+      return parseDaily(await client.submitDailyRun({ guild: guildId, day, engineVersion, hero: game?.init.hero ?? hero, log, ...(final ? { final: true } : {}) }));
     } catch (e) {
       if (e instanceof DailyRunRefused) throw e;
       if (e instanceof ApiError && e.status === 0) return null;
@@ -99,17 +108,18 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
 
   const startDaily = () => {
     if (!door) return;
+    void writeLastHero(hero);
     try {
       if (door.kind === "start") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(today), day: today, hero, ghosts: view?.day === today ? view.ghosts : [] } });
       else if (door.kind === "resume") setGame({ key: Date.now(), init: { mode: "daily", seed: dailySeed(door.day), day: door.day, hero: door.hero as HeroId, log: door.log, ghosts: view?.day === door.day ? view.ghosts : [] } });
     } catch { setError(w(lang, "couldNotResume")); }
   };
-  const startPractice = () => setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } });
+  const startPractice = () => { void writeLastHero(hero); setGame({ key: Date.now(), init: { mode: "practice", seed: practiceSeed(), day: null, hero } }); };
   const exitGame = (score?: number) => { setGame(null); void (async () => { if (score && score > best) { await writePracticeBest(score); } await load(); })(); };
 
   const resumeSeconds = door?.kind === "resume" ? (() => { const log = decodeLog(door.log); return log ? Math.floor(stepsOf(log) / STEPS_PER_SECOND) : 0; })() : 0;
   const daily = door && (door.kind === "start" || door.kind === "resume" || door.kind === "done");
-  const why = door?.kind === "practice" ? ({ signedOut: "whySignedOut", sample: "whySample", personal: "whyPersonal", notMember: "whyNotMember", off: "whyOff", offline: "whyOffline", version: "whyVersion" } as const)[door.why] : null;
+  const why = door?.kind === "practice" ? ({ signedOut: "whySignedOut", sample: "whySample", personal: "whyPersonal", notMember: "whyNotMember", off: "whyOff", offline: "whyOffline", version: "whyVersion", botBehind: "whyBotBehind" } as const)[door.why] : null;
 
   return <Screen onRefresh={load}>
     <Animated.View entering={FadeIn.duration(300)}>
@@ -124,10 +134,19 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
           </View>
           <Image source={PORTRAITS[boss.id]} style={styles.bossImg} />
         </View>
+        {omen ? <View style={styles.omen}>
+          <Text style={styles.omenKicker}>{w(lang, "omen").toUpperCase()}</Text>
+          <Text style={styles.omenName}>{omen.name[lang]}</Text>
+          <Text style={styles.omenText}>{omen.text[lang]}</Text>
+          <Text style={styles.rushLine}>{w(lang, "rushLine")}</Text>
+        </View> : null}
         {view && view.member && view.streak.current > 0 ? <View style={styles.streak}>
           <Text style={styles.flame}>🔥</Text>
           <Text style={styles.streakText}>{w(lang, "streak", { n: view.streak.current })}</Text>
           <Text style={styles.streakBest}>{w(lang, "bestStreak", { n: view.streak.best })}</Text>
+        </View> : localStreak > 0 ? <View style={styles.streak}>
+          <Text style={styles.flame}>🔥</Text>
+          <Text style={styles.streakText}>{w(lang, "playStreak", { n: localStreak })}</Text>
         </View> : null}
       </ImageBackground>
     </Animated.View>
@@ -229,6 +248,11 @@ const styles = StyleSheet.create({
   bossLine: { color: "#d6cfbf", fontSize: 14, marginTop: 4 },
   timer: { color: colors.muted, fontSize: 12, marginTop: 8, fontVariant: ["tabular-nums"] },
   bossImg: { width: 92, height: 92 },
+  omen: { marginTop: 12, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: "rgba(60,10,20,0.55)", borderWidth: 1, borderColor: "#7a3a2a" },
+  omenKicker: { color: "#e8a07a", fontSize: 10, letterSpacing: 2, fontWeight: "800" },
+  omenName: { color: "#ffd7b0", fontSize: 18, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 1 },
+  omenText: { color: "#e6dccb", fontSize: 13, marginTop: 1 },
+  rushLine: { color: colors.muted, fontSize: 12, marginTop: 6 },
   streak: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, backgroundColor: "rgba(0,0,0,0.4)", alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
   flame: { fontSize: 16 },
   streakText: { color: "#ffcf8a", fontWeight: "800" },

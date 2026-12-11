@@ -1,7 +1,7 @@
 // One run on the phone: the engine at 30 steps a second behind a time accumulator, the positions of the step before (so the
 // picture can be drawn between two steps at 60 frames a second or more), the step events and when to save a checkpoint.
 import {
-  STEPS_PER_SECOND, choose, createRun, decodeLog, encodeLog, replay, reroll, step, type HeroId, type RunState
+  STEPS_PER_SECOND, choose, createDailyRun, decodeLog, encodeLog, replay, reroll, step, type HeroId, type RunState
 } from "./engine";
 import { eventsOf, snapshot, type StepEvent } from "./events";
 import { HERO_LOOK } from "./looks";
@@ -66,7 +66,7 @@ export class Session {
       const run = log && log.hero === init.hero ? replay(this.seed, log) : null;
       if (!run) throw new Error("That saved run can no longer be played.");
       this.run = run;
-    } else this.run = createRun(this.seed, init.hero);
+    } else this.run = createDailyRun(this.seed, init.hero); // daily and practice: the one-minute crypt rush (engine 4)
     this.prevX = this.run.x; this.prevY = this.run.y;
     this.savedTick = this.run.tick;
     this.ghosts = init.mode === "daily" && init.ghosts ? ghostsFor(this.seed, init.ghosts) : [];

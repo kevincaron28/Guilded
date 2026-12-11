@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
 import { music } from "../play/sound";
 import { readSoundOn, writeSoundOn } from "../play/save";
-import { ARENAS, BOSSES, createRun, dailySeed, dayKey, nextDayAt } from "../play/engine";
+import { ARENAS, BOSSES, createDailyRun, dailySeed, dayKey, nextDayAt, omenDef } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
 import { clock } from "../play/words";
@@ -156,7 +156,8 @@ function useCountdown(day: string, nextAt: string | null | undefined): string {
 function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign, online }: { lang: "en" | "fr"; world: WorldView | null | undefined; reload: () => Promise<void>; go: (page: Page) => void;
   friendsSub: string; save: CampaignSave | null; account: Account | null; openCampaign: (how: CampaignStart) => void; online: number }) {
   const today = world?.day ?? dayKey(new Date());
-  const run = createRun(dailySeed(today), "warrior");
+  const run = createDailyRun(dailySeed(today), "warrior");
+  const omen = run.rush ? omenDef(run.rush.omen) : undefined;
   const arena = ARENAS.find((a) => a.id === run.arena)!;
   const boss = BOSSES.find((b) => b.id === run.boss)!;
   const left = useCountdown(today, world?.nextDayAt);
@@ -166,7 +167,7 @@ function Home({ lang, world, reload, go, friendsSub, save, account, openCampaign
     <Hub lang={lang} logo={LOGO[lang]} save={save} account={account}
       onPlay={() => openCampaign(fresh ? "first" : "continue")} onHeroes={() => openCampaign(fresh ? "first" : "heroes")}
       onHall={() => openCampaign(fresh ? "first" : "hall")} onSettings={() => go("settings")}
-      crypt={{ arena: arena.name[lang], boss: boss.name[lang], portrait: PORTRAITS[boss.id], left, onPress: () => go("daily") }}
+      crypt={{ arena: arena.name[lang], boss: boss.name[lang], omen: omen?.name[lang], portrait: PORTRAITS[boss.id], left, onPress: () => go("daily") }}
       tiles={[
         { key: "campaign", title: g(lang, "campaign"), sub: g(lang, "campaignSub"), art: MENU_ART.campaign, onPress: () => openCampaign(fresh ? "first" : "heroes") },
         { key: "coop", title: g(lang, "coop"), sub: fresh ? g(lang, "coopNew") : g(lang, "coopSub"), art: MENU_ART.coop, onPress: () => go("coop") },

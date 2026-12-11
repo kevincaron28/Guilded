@@ -98,7 +98,8 @@ describe("the daily door", () => {
   it("offers practice, start, resume or done", () => {
     expect(doorState(null, null)).toEqual({ kind: "practice", why: "offline" });
     expect(doorState(parseDaily(body({ member: false })), null)).toEqual({ kind: "practice", why: "notMember" });
-    expect(doorState(parseDaily(body({ engineVersion: 1 })), null)).toEqual({ kind: "practice", why: "version" });
+    expect(doorState(parseDaily(body({ engineVersion: 3 })), null)).toEqual({ kind: "practice", why: "botBehind" });
+    expect(doorState(parseDaily(body({ engineVersion: 9 })), null)).toEqual({ kind: "practice", why: "version" });
     expect(doorState(parseDaily(body()), null)).toEqual({ kind: "start" });
     const mine = { day: "2026-12-06", finished: true, won: false, hero: "mage", score: 300, log: null, seconds: 200, kills: 90 };
     expect(doorState(parseDaily(body({ me: mine })), null).kind).toBe("done");

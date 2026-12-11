@@ -237,8 +237,11 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
       : await coreService.removeMember(guildId, interaction.options.getString("core", true), target.id);
     await syncCoreRoster(interaction.guild, prisma, guildId, core.id);
     // Being in several cores is fine: say where else they are, so nobody thinks it was a move.
-    const others = subcommand === "add" ? (await coreService.spotsOf(guildId, target.id)).filter((spot) => spot.coreId !== core.id) : [];
-    const character = interaction.options.getString("character");
+    const spots = subcommand === "add" ? await coreService.spotsOf(guildId, target.id) : [];
+    const others = spots.filter((spot) => spot.coreId !== core.id);
+    // Name the character the core got, also when the bot picked it (core's realm, then main).
+    const added = spots.find((spot) => spot.coreId === core.id)?.character;
+    const character = added ? displayCharacterName(added) : interaction.options.getString("character");
     await interaction.reply({
       content: subcommand === "add"
         ? `Added ${user.username} to **${core.name}**${character ? ` with ${character}` : ""}${interaction.options.getBoolean("bench") ? " (bench)" : ""}.`

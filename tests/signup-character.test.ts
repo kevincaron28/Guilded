@@ -56,3 +56,23 @@ describe("character identities in signups", () => {
     expect(result.find(o => o.id === "officer")!.allow).toBe(F.SendMessages);
   });
 });
+
+describe("an officer adding someone else to a core", () => {
+  const rows = [
+    { id: "a", name: "Lebowski", realm: "Doomhowl", isMain: true },
+    { id: "b", name: "Holyroller", realm: "Doomhowl", isMain: false },
+    { id: "c", name: "Dude", realm: "Soulseeker", isMain: false }
+  ];
+  const database = { character: { findMany: vi.fn().mockResolvedValue(rows) } };
+  it("takes the core's realm, then the main, instead of refusing a linked player", async () => {
+    expect((await ownedSignupCharacter(database as never, "g", "m", undefined, { realm: "Soulseeker" })).id).toBe("c");
+    expect((await ownedSignupCharacter(database as never, "g", "m", undefined, { realm: "Doomhowl" })).id).toBe("a");
+    expect((await ownedSignupCharacter(database as never, "g", "m", undefined, { realm: null })).id).toBe("a");
+    expect((await ownedSignupCharacter(database as never, "g", "m", "Holyroller", { realm: null })).id).toBe("b");
+  });
+  it("still asks a member signing up themselves, and names the choices", async () => {
+    await expect(ownedSignupCharacter(database as never, "g", "m")).rejects.toThrow(/royaume\. \(Lebowski \(Doomhowl\), Holyroller \(Doomhowl\), Dude \(Soulseeker\)\)/);
+    const noMain = { character: { findMany: vi.fn().mockResolvedValue(rows.map(row => ({ ...row, isMain: false }))) } };
+    await expect(ownedSignupCharacter(noMain as never, "g", "m", undefined, { realm: "Doomhowl" })).rejects.toThrow(/Lebowski \(Doomhowl\), Holyroller \(Doomhowl\)\)$/);
+  });
+});

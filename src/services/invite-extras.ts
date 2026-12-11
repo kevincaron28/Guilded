@@ -8,7 +8,7 @@ import { parseInviteName } from "./invite-queue.js";
 
 export interface InviteChannelCandidate { id: string; name: string; parentName: string | undefined; position: number }
 
-const WOW_CATEGORIES = new Set(categoryNames("raid"));
+const WOW_CATEGORIES = new Set([...categoryNames("info"), ...categoryNames("raid")]);
 
 /** The channel setup keeps: the one already in the WoW category, else the first by position. Null when there is none. */
 export function pickInviteChannel<T extends InviteChannelCandidate>(candidates: readonly T[]): T | null {

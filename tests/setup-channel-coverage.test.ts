@@ -45,7 +45,7 @@ describe("setup and reset channel coverage", () => {
     const everyone = created.permissionOverwrites.find(entry => entry.id === "everyone");
     expect(new PermissionsBitField(everyone?.allow).has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])).toBe(true);
     expect(new PermissionsBitField(everyone?.deny).has(PermissionFlagsBits.SendMessages)).toBe(true);
-    expect(channelSpec("notifyChannelId", "fr").category).toBe("raid");
+    expect(channelSpec("notifyChannelId", "fr").category).toBe("guild");
   });
   it("organizing game channels preserves their role restrictions", async () => {
     const signup = channel("raid", "inscriptions-raid", "category");
@@ -73,7 +73,7 @@ describe("setup follows the server's own layout", () => {
   const view = PermissionFlagsBits.ViewChannel;
   // Quebec Gold's shape: WoW channels in the server's own categories, hidden behind a "World of Warcraft" role.
   function gatedServer() {
-    const chat = channel("chat", "💬 Chat WoW", null, ChannelType.GuildCategory);
+    const chat = channel("chat", "Chat WoW", null, ChannelType.GuildCategory);
     const signup = channel("raid", "inscriptions-raid", "chat");
     signup.permissionOverwrites.cache.set("everyone", { id: "everyone", type: 0, allow: new PermissionsBitField(), deny: new PermissionsBitField(view) });
     signup.permissionOverwrites.cache.set("wow", { id: "wow", type: 0, allow: new PermissionsBitField(view), deny: new PermissionsBitField() });
@@ -99,11 +99,11 @@ describe("setup follows the server's own layout", () => {
 
   it("keeps today's defaults on a new server", async () => {
     const guild = fakeGuild([]);
-    guild.channels.create.mockResolvedValueOnce(channel("cat", "⚔️ Raids WoW", null, ChannelType.GuildCategory)).mockResolvedValueOnce(channel("roster", "cores-de-raid", "cat"));
+    guild.channels.create.mockResolvedValueOnce(channel("cat", "💬 Chat WoW", null, ChannelType.GuildCategory)).mockResolvedValueOnce(channel("roster", "cores-de-raid", "cat"));
     vi.spyOn(guildService, "getSettings").mockResolvedValue({} as never);
     vi.spyOn(guildService, "updateSettings").mockResolvedValue({} as never);
     await createSectionChannels(guild as never, "guild", ["coreChannelId"], "fr");
-    expect(guild.channels.create.mock.calls[0]?.[0]).toMatchObject({ name: "⚔️ Raids WoW", type: ChannelType.GuildCategory });
+    expect(guild.channels.create.mock.calls[0]?.[0]).toMatchObject({ name: "💬 Chat WoW", type: ChannelType.GuildCategory });
     const created = guild.channels.create.mock.calls[1]?.[0] as { parent: string; permissionOverwrites: { id: string; deny?: bigint[] }[] };
     expect(created.parent).toBe("cat");
     expect(new PermissionsBitField(created.permissionOverwrites.find((o) => o.id === "everyone")?.deny).has(view)).toBe(false);
@@ -111,9 +111,9 @@ describe("setup follows the server's own layout", () => {
 
   it("organize leaves channels in categories the server chose and moves loose ones next to them", async () => {
     const guild = gatedServer();
-    const loose = channel("notify", "guilded-annonces", null);
-    guild.channels.cache.set("notify", loose);
-    vi.spyOn(guildService, "getSettings").mockResolvedValue({ raidSignupChannelId: "raid", notifyChannelId: "notify" } as never);
+    const loose = channel("finder", "recherche-de-groupe", null);
+    guild.channels.cache.set("finder", loose);
+    vi.spyOn(guildService, "getSettings").mockResolvedValue({ raidSignupChannelId: "raid", dungeonSignupChannelId: "finder" } as never);
     const result = await organizeChannels(guild as never, "guild", "fr");
     expect(guild.channels.cache.get("raid")?.edit).not.toHaveBeenCalled();
     expect(loose.edit).toHaveBeenCalledWith(expect.objectContaining({ parent: "chat" }));

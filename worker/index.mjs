@@ -3,7 +3,7 @@ import { createOwnerResources } from "./private-resources.mjs";
 import { localizedAsset } from "./localized-assets.mjs";
 import { editionSection, splitEditionPath } from "../site/nav.mjs";
 import { POE_ENABLED } from "../companion/active-games.mjs";
-import { adsOn, adsTxtResponse, consentScriptResponse, withAds } from "./ads.mjs";
+import { adsConfigResponse, adsOn, adsTxtResponse, consentScriptResponse, withAds } from "./ads.mjs";
 import { countVisit } from "./visits.mjs";
 
 // WoW Forever's section (/forever/, /forever/leaderboards/...: site/nav.mjs). The cookie remembered a
@@ -500,6 +500,7 @@ async function route(request, env, ctx) {
     // ads.txt and app-ads.txt (AdMob, the phone app) answer on every host and is inert on its own (docs/plans/ADS_CONSENT.md); the consent script only while ads are on.
     if ((url.pathname === "/ads.txt" || url.pathname === "/app-ads.txt") && ["GET", "HEAD"].includes(request.method)) return adsTxtResponse(request);
     if (url.pathname === "/consent.js" && adsOn(env) && ["GET", "HEAD"].includes(request.method)) return consentScriptResponse(request);
+    if (url.pathname === "/ads-config.js" && adsOn(env) && ["GET", "HEAD"].includes(request.method)) return adsConfigResponse(request);
     const moved = canonicalRedirect(request, env, url);
     if (moved) return moved;
     // The French address of a bot-served public page (/fr/forever/leaderboards/...: the canonical and hreflang the bot

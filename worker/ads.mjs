@@ -55,6 +55,13 @@ export function adsCsp(policy) {
 export const adsTxtResponse = (request) => new Response(request.method === "HEAD" ? null : ADS_TXT, {
   headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" }
 });
+// Loaded synchronously in <head> before the AdSense loader: non-personalised ads unless the visitor accepted.
+export const ADS_CLIENT = "ca-pub-6948243189424271";
+export const ADS_CONFIG_SCRIPT = `(function(){var w=window,c=null;w.adsbygoogle=w.adsbygoogle||[];try{c=w.localStorage.getItem("guilded_ad_consent")}catch(e){}if(c!=="accept")w.adsbygoogle.requestNonPersonalizedAds=1;})();\n`;
+export const ADS_HEAD = `<script src="/ads-config.js"></script><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADS_CLIENT}" crossorigin="anonymous"></script>`;
+export const adsConfigResponse = (request) => new Response(request.method === "HEAD" ? null : ADS_CONFIG_SCRIPT, {
+  headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" }
+});
 export const consentScriptResponse = (request) => new Response(request.method === "HEAD" ? null : CONSENT_SCRIPT, {
   headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" }
 });
@@ -64,14 +71,16 @@ export const consentScriptResponse = (request) => new Response(request.method ==
 export const NO_ADS_COOKIE = "__Host-guilded_noads";
 export const supporterBrowser = (request) => new RegExp(`(?:^|;\\s*)${NO_ADS_COOKIE}=1(?:;|$)`).test(request.headers.get("cookie") ?? "");
 
-// A page view on an ad page gets the banner script and the wider CSP; everything else passes untouched.
+// A page view on an ad page gets the AdSense loader in <head> (non-personalised until Accept), the banner script and the
+// wider CSP; everything else passes untouched.
 export async function withAds(request, env, response, url = new URL(request.url)) {
   if (!adsOn(env) || request.method !== "GET" || response.status !== 200 || supporterBrowser(request)) return response;
   if (!(response.headers.get("content-type") ?? "").includes("text/html") || !adPage(url)) return response;
   const html = await response.text();
   if (NOINDEX.test(html)) return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
   const tag = '<script src="/consent.js" defer></script>';
-  const body = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${tag}</body>`) : html + tag;
+  const withHead = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, () => `${ADS_HEAD}</head>`) : ADS_HEAD + html;
+  const body = /<\/body>/i.test(withHead) ? withHead.replace(/<\/body>/i, () => `${tag}</body>`) : withHead + tag;
   const headers = new Headers(response.headers);
   headers.delete("content-length");
   headers.delete("etag");

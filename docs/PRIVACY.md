@@ -200,16 +200,19 @@ the creator page kcaron.top may show advertising from Google AdSense. Ads never 
 install, sign-in or account pages, in the addon or the companion. The Android phone app shows one banner from
 version 0.8.0 (see "Phone app" below).
 
-- **Your choice comes first.** Before you choose, nothing from Google loads. A banner asks you to **Accept** or
+- **Non-personalised until you accept.** On these pages Google's ad script loads with the page and shows
+  non-personalised ads (based on the page, not on you) until you choose. A banner asks you to **Accept** or
   **Decline**, with equal weight.
 - **If you accept**, Google loads its ad script in personalised mode, which may set or read advertising cookies and
   similar identifiers in your browser, and Google receives your IP address and page address to select and measure ads.
-- **If you decline**, nothing from Google loads: no ads, no Google cookies and nothing sent to Google from these pages
-  (since December 2026; before, declining showed non-personalised ads). Google acts as its own controller for the ads
-  it serves after you accept; see [Google's advertising policies](https://policies.google.com/technologies/ads).
+- **If you decline**, or before you choose, ads stay non-personalised: Google receives your IP address and the page
+  address to serve and measure them and may use cookies for frequency capping, fraud prevention and aggregate
+  reporting, but not to personalise ads (since 11 December 2026; from 3 to 11 December nothing from Google loaded
+  before an Accept). Google acts as its own controller for the ads it serves; see
+  [Google's advertising policies](https://policies.google.com/technologies/ads).
 - **Where the choice is kept:** only in your browser (local storage, key `guilded_ad_consent`). Guilded does not
   send it anywhere. Use **Cookie choices** at the bottom of a page to change your mind; withdrawing consent reloads
-  the page without the ad script. You can also clear the site's data in your browser.
+  the page with non-personalised ads only. You can also clear the site's data in your browser.
 - **Supporters:** a supporter's Discord ID is kept with a supporter mark (and, for a payment, the payment service's
   reference, never card details). When a supporter signs in, the website sets a `__Host-guilded_noads` cookie that
   only says "show no ads"; signing out removes it. Deleting your data removes the mark. See [Remove ads](https://guildedwow.com/supporter/).
@@ -497,18 +500,21 @@ n'apparaît sur les pages de téléchargement, du compagnon, d'installation, de 
 l'addon ou le compagnon. L'application Android affiche une bannière à partir de la version 0.8.0 (voir « Application
 mobile » plus bas).
 
-- **Votre choix passe d'abord.** Avant votre choix, rien de Google ne se charge. Une bannière vous demande
-  d'**Accepter** ou de **Refuser**, avec la même importance.
+- **Non personnalisées tant que vous n'acceptez pas.** Sur ces pages, le script publicitaire de Google se charge
+  avec la page et affiche des publicités non personnalisées (choisies selon la page, pas selon vous) jusqu'à votre
+  choix. Une bannière vous demande d'**Accepter** ou de **Refuser**, avec la même importance.
 - **Si vous acceptez**, Google charge son script publicitaire en mode personnalisé, qui peut déposer ou lire des
   témoins (cookies) et identifiants publicitaires dans votre navigateur, et Google reçoit votre adresse IP et
   l'adresse de la page pour choisir et mesurer les publicités.
-- **Si vous refusez**, rien de Google ne se charge : aucune publicité, aucun témoin de Google et rien n'est envoyé à
-  Google depuis ces pages (depuis décembre 2026; avant, un refus affichait des publicités non personnalisées). Google
-  agit à titre de responsable distinct pour les publicités qu'il sert après votre accord; voyez les
+- **Si vous refusez**, ou avant votre choix, les publicités restent non personnalisées : Google reçoit votre adresse
+  IP et l'adresse de la page pour les servir et les mesurer et peut utiliser des témoins pour limiter la répétition,
+  prévenir la fraude et produire des statistiques globales, mais pas pour personnaliser les publicités (depuis le
+  11 décembre 2026; du 3 au 11 décembre, rien de Google ne se chargeait avant un accord). Google agit à titre de
+  responsable distinct pour les publicités qu'il sert; voyez les
   [règles publicitaires de Google](https://policies.google.com/technologies/ads).
 - **Où le choix est conservé :** uniquement dans votre navigateur (stockage local, clé `guilded_ad_consent`).
   Guilded ne l'envoie nulle part. Utilisez **Choix de témoins** au bas d'une page pour changer d'avis; le retrait du
-  consentement recharge la page sans le script publicitaire. Vous pouvez aussi effacer les données du site dans votre
+  consentement recharge la page avec des publicités non personnalisées seulement. Vous pouvez aussi effacer les données du site dans votre
   navigateur.
 - **Soutien :** l'identifiant Discord d'une personne qui soutient Guilded est gardé avec une marque de soutien (et,
   pour un paiement, la référence du service de paiement, jamais de données de carte). À la connexion, le site place un

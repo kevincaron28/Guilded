@@ -41,17 +41,24 @@ local function numSlots(bag)
 end
 ns.numSlots = numSlots
 
+-- What sat in each bag slot at the last scan: a post hook reads it, because the item may already
+-- be gone from the slot when the hook runs.
+ns.slotMap = {}
+
 function ns.scanContainers(kind)
   local counts = {}
   for _, bag in ipairs(bagIDs(kind)) do
     for slot = 1, numSlots(bag) do
-      local id, count = slotInfo(bag, slot)
-      if id and not ns.secret(id) then
+      local id, count, bound, link = slotInfo(bag, slot)
+      if kind == "bags" then ns.slotMap[bag .. ":" .. slot] = id and { id = id, link = link, count = count or 1 } or nil end
+      -- Bound items can never be sold: they are not stock.
+      if id and not bound and not ns.secret(id) then
         counts[id] = (counts[id] or 0) + (count or 1)
       end
     end
   end
   ns.char()[kind] = counts
+  if ns.trackStockSince then ns.trackStockSince() end
   return counts
 end
 
@@ -85,6 +92,7 @@ function ns.scanMail()
     end
   end
   ns.char().mail = counts
+  if ns.trackStockSince then ns.trackStockSince() end
 end
 
 -- Owned auctions, kept as id -> quantity plus the full list for the cancel scan.
@@ -103,6 +111,7 @@ function ns.readOwnedAuctions()
   ns.char().auctions = counts
   ns.char().auctionsAt = ns.now()
   ns.ownedAuctions = list
+  if ns.trackStockSince then ns.trackStockSince() end
   return list
 end
 

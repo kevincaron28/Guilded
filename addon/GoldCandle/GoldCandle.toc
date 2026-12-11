@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cffd4b038GoldCandle|r
-## Notes: A lean auction house helper for WoW Forever: post, cancel, buy and vendor scans, open all mail, and a resale ledger across your characters.
-## Notes-frFR: Assistant d'hôtel des ventes pour WoW Forever : analyses de vente, d'annulation, d'achat et marchand, ouverture du courrier et registre de revente sur tous tes personnages.
+## Notes: Auction house helper for WoW Forever: a one-key daily run (cancel, post, buy), a full ledger with real profit per item and character, stock age and dead stock on every character, and lessons from your flips.
+## Notes-frFR: Assistant d'hôtel des ventes pour WoW Forever : une tournée du jour à une touche (annuler, vendre, acheter), un registre complet avec le vrai profit par objet et par personnage, l'âge du stock et le stock mort sur chaque personnage, et les leçons de tes flips.
 ## Author: Kevin Caron
-## Version: 0.2.0
+## Version: 0.3.0
 ## Category: Auction
 ## IconTexture: Interface\AddOns\GoldCandle\Media\Logo
 ## X-License: PolyForm-Noncommercial-1.0.0
@@ -15,7 +15,11 @@ Core.lua
 Prices.lua
 Inventory.lua
 Ledger.lua
+Books.lua
+Stock.lua
 Import.lua
 Auction.lua
+Routine.lua
+Settings.lua
 Tooltip.lua
 Window.lua

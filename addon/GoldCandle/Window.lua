@@ -8,9 +8,10 @@ local BG = { 0.05, 0.06, 0.09, 0.97 }
 local ROW_H, ROWS = 22, 15
 local WIDTH, HEIGHT = 470, 540
 
-local window, tabs, view, list, footer = nil, {}, "post", nil, {}
+local window, tabs, view, list, footer = nil, {}, "today", nil, {}
 local ledgerView, ledgerPeriod, ledgerFilter = "resale", 30, ""
 local groupOpen = nil
+local stockFilter, stockChar = "all", nil
 local scrollOffset = 0
 
 local REASONS = {
@@ -19,6 +20,7 @@ local REASONS = {
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",
+  avoid = "Lesson: avoid (click to buy anyway)", enough = "You hold enough (click to buy anyway)", lessoncap = "Capped to what you sell",
 }
 
 local function color(t, a) return t[1], t[2], t[3], a or 1 end
@@ -69,10 +71,15 @@ local function buildList(parent)
     ns.drawList()
   end)
   l.header = {}
+  local cols = { "name", "a", "b", "c" }
   for i, spec in ipairs({ { "LEFT", 28 }, { "RIGHT", -214 }, { "RIGHT", -124 }, { "RIGHT", -4 } }) do
     local h = l:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     h:SetPoint(spec[1], l, "TOP" .. spec[1], spec[2], 8)
     l.header[i] = h
+    local hit = CreateFrame("Button", nil, l)
+    hit:SetSize(i == 1 and 160 or 90, 14)
+    hit:SetPoint(spec[1], l, "TOP" .. spec[1], spec[2], 8)
+    hit:SetScript("OnClick", function() if ns.sortColumn then ns.sortColumn(cols[i]) end end)
   end
   l.rows = {}
   for i = 1, ROWS do
@@ -185,6 +192,28 @@ function ns.drawList()
   end
 end
 
+-- Sortable lists: a click on a column title sorts by it, a second click reverses.
+local sortBy = {}
+local function sortKeyName() return view == "ledger" and ("ledger:" .. ledgerView) or view end
+function ns.sortColumn(col)
+  local key = sortKeyName()
+  local cur = sortBy[key]
+  if cur and cur.col == col then cur.desc = not cur.desc else sortBy[key] = { col = col, desc = col ~= "name" } end
+  scrollOffset = 0
+  ns.redraw()
+end
+local function applySort()
+  local cur = sortBy[sortKeyName()]
+  if not cur then return end
+  table.sort(data, function(x, y)
+    local a, b = x.sort and x.sort[cur.col], y.sort and y.sort[cur.col]
+    if a == nil or b == nil then return a ~= nil and b == nil end
+    if a == b then return (x.id or 0) < (y.id or 0) end
+    if cur.desc then return a > b end
+    return a < b
+  end)
+end
+
 local function setHeaders(a, b, c, name)
   list.header[1]:SetText(name or L("Item"))
   list.header[2]:SetText(a or ""); list.header[3]:SetText(b or ""); list.header[4]:SetText(c or "")
@@ -243,9 +272,9 @@ local function actionLabel(row)
   return string.format(L("Buy %d %s for %s"), row.qty or 1, name, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
-local function drawScan()
+local function drawScan(kindOverride)
   local scan = ns.scan
-  local kind = view
+  local kind = kindOverride or view
   setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), (kind == "buy" or kind == "vendor") and L("Profit") or L("Status"))
   data = {}
   local status
@@ -291,6 +320,73 @@ local function drawScan()
   footer.full:SetLabel(ready and L("Scan whole house") or string.format(L("Whole house in %d min"), math.ceil((wait or 0) / 60)))
   local last = ns.house().lastFullScan
   footer.note:SetText((kind == "buy" or kind == "vendor") and (L("Whole house: ") .. ns.ago(last)) or "")
+  return status
+end
+
+-- Today: the daily run, and what needs doing.
+local STEP_LABEL = { cancel = "Cancel", post = "Post", buy = "Buy" }
+local function drawToday()
+  local r = ns.routine
+  if ns.routineActive() then
+    local kind = ns.routineKind()
+    local status = drawScan(kind) or ""
+    footer.status:SetText(string.format(L("Daily run, step %d of %d: %s."), r.step, #ns.ROUTINE_STEPS, L(STEP_LABEL[kind])) .. "  " .. status)
+    footer.scan:SetLabel(L("Next step"))
+    footer.full:SetShown(true)
+    footer.full:SetLabel(L("Stop the run"))
+    local steps = {}
+    for k, step in ipairs(ns.ROUTINE_STEPS) do
+      local mark = k < r.step and "|cff40c040" or (k == r.step and "|cffd4b038" or "|cff9d9d9d")
+      steps[#steps + 1] = mark .. L(STEP_LABEL[step]) .. "|r"
+    end
+    footer.note:SetText(table.concat(steps, " > "))
+    footer.progress:SetShown(true)
+    local stepFrac = 0
+    if ns.scan and ns.scan.total > 0 then stepFrac = ns.scan.searched / ns.scan.total * 0.5 end
+    footer.progress:SetValue(((r.step - 1) + stepFrac) / #ns.ROUTINE_STEPS)
+    return
+  end
+  data = {}
+  setHeaders("", "", "", L("Today"))
+  local st = ns.todayStats()
+  local function line(name, value, onClick, hint)
+    data[#data + 1] = { noIcon = true, indent = 8, name = name, c = value or "", onClick = onClick, hint = hint }
+  end
+  local function head(text) data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. text .. "|r" } end
+  head(L("Daily run"))
+  if ns.ahOpen then
+    line(L("Press the gold button or your GoldCandle key: cancel, post, then buy."), "", nil,
+      L("Each step scans by itself. The same key does every click and moves to the next step when a step is done. Click a row to do it next, Skip passes it."))
+  else
+    line(L("Open the auction house to start the daily run."), "")
+  end
+  local run = st.lastRun
+  if run then
+    line(string.format(L("Last run %s, %s"), ns.ago(run.t), ns.duration(run.dur)), string.format(L("%d cancelled, %d posted, %d bought"), run.cancel or 0, run.post or 0, run.buy or 0))
+  end
+  head(L("Last 24 hours"))
+  local t = st.totals
+  line(string.format(L("Sold %d"), t.soldCount), ns.money(t.net))
+  line(string.format(L("Bought %d"), t.boughtCount), ns.money(t.bought))
+  line(L("Profit on what sold"), ns.signedMoney(t.profit))
+  head(L("Before you start"))
+  local mail = st.mail[1]
+  line(L("Mail"), mail and string.format(L("collected %s on %s"), ns.ago(mail[2]), shortChar(mail[1])) or L("not collected yet"), nil,
+    L("Sales gold, expired and cancelled items wait in the mailbox: Open all there first so the ledger and your bags are up to date."))
+  line(string.format(L("Ready to post in your bags: %d items"), st.ready), st.readyQty > 0 and (st.readyQty .. " " .. L("units")) or "")
+  line(string.format(L("Your auctions up: %d"), st.auctions), "")
+  local fresh = st.fullScan and ns.now() - st.fullScan < 6 * 3600
+  line(L("Whole house scan"), (fresh and "|cff40c040" or "|cffe0a040") .. ns.ago(st.fullScan) .. "|r", function() if ns.ahOpen then ns.startFullScan(); ns.refresh() end end,
+    L("Market values come from it. Click to scan the whole house (once every 15 minutes) before the run when it is older than a few hours."))
+  line(L("Dead stock"), st.dead > 0 and ("|cffe05050" .. string.format(L("%d items, %s"), st.dead, ns.money(st.deadValue)) .. "|r") or ("|cff40c040" .. L("none") .. "|r"),
+    function() stockFilter = "dead"; ns.selectView("stock") end, L("Click to see them in Stock."))
+  footer.status:SetText("")
+  footer.scan:SetShown(false)
+  footer.full:SetShown(false)
+  footer.skip:SetShown(false)
+  footer.action:SetShown(ns.ahOpen)
+  footer.action:SetLabel(L("Start the daily run"))
+  list.emptyText = ""
 end
 
 -- Ledger --------------------------------------------------------------------------------
@@ -302,23 +398,33 @@ local function matches(id, name)
 end
 
 -- What a flipper wants to know about one item, on hover in the resale view.
+local function pct(v) return math.floor(100 * v + 0.5) .. "%" end
+local function signed(copper) return (copper >= 0 and "|cff40c040" or "|cffe05050-") .. ns.money(math.abs(copper)) .. "|r" end
+ns.signedMoney = signed
+local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
+ns.shortChar = shortChar
+
 local function resaleHint(r)
   local lines = {}
   local market = ns.market(r.id)
-  if r.unitCost and r.avgSell then
-    local margin = math.floor(r.avgSell * ns.CUT - r.unitCost + 0.5)
-    local pct = r.unitCost > 0 and math.floor(100 * margin / r.unitCost + 0.5) or 0
-    lines[#lines + 1] = string.format(L("Margin per item: %s (%d%%) after the house's cut."), (margin >= 0 and "" or "-") .. ns.money(math.abs(margin)), pct)
+  if r.soldQty > 0 then
+    lines[#lines + 1] = string.format(L("Sold %d for %s, the house kept %s: %s in."), r.soldQty, ns.money(r.gross), ns.money(r.fees), ns.money(r.net))
+    if r.costQty > 0 then
+      lines[#lines + 1] = string.format(L("Those units cost %s (oldest first): profit %s, %s per unit."), ns.money(r.cost), ns.money(r.profit), ns.money(math.floor(r.profit / r.soldQty + 0.5)))
+    end
+    if (r.noCost or 0) > 0 then lines[#lines + 1] = string.format(L("%d sold with no buy on record (crafted, farmed or older than the ledger): counted at no cost."), r.noCost) end
   end
-  local listed = r.soldQty + r.expired + r.cancelled
-  if listed > 0 then
-    lines[#lines + 1] = string.format(L("Sell-through: %d%% (%d sold, %d expired, %d cancelled)."), math.floor(100 * r.soldQty / listed + 0.5), r.soldQty, r.expired, r.cancelled)
+  if r.heldDays then lines[#lines + 1] = string.format(L("A sold unit waited %.1f days on average."), r.heldDays) end
+  if r.sellThrough then
+    lines[#lines + 1] = string.format(L("Sell-through: %s (%d sold, %d expired, %d cancelled)."), pct(r.sellThrough), r.soldQty, r.expired, r.cancelled)
   end
+  if (r.lostDeposits or 0) > 0 then lines[#lines + 1] = string.format(L("Deposits lost on listings that did not sell: %s."), ns.money(r.lostDeposits)) end
   if (r.stock or 0) > 0 then
     lines[#lines + 1] = string.format(L("In stock on your characters: %d"), r.stock) .. (market and string.format(L(", worth %s at market."), ns.money(market * r.stock)) or ".")
   end
   if market then lines[#lines + 1] = string.format(L("Market now: %s."), ns.money(market)) end
   lines[#lines + 1] = string.format(L("Last buy or sale: %s."), ns.ago(r.last))
+  lines[#lines + 1] = "|cff9d9d9d" .. L("Click for the item's page.") .. "|r"
   return table.concat(lines, "\n")
 end
 
@@ -339,25 +445,111 @@ function ns.stockValue()
   return math.floor(total + 0.5)
 end
 
+local ledgerChar, itemOpen = nil, nil
+
+-- One item's page: three columns (7 days, 30 days, all time), then where it is, then its history.
+local function drawItemPage()
+  local page = ns.itemPage(itemOpen, ledgerChar)
+  setHeaders(L("7 days"), L("30 days"), L("All"), "")
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038< " .. L("Back to resale") .. "|r", onClick = function() itemOpen = nil; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
+  data[#data + 1] = { id = page.id, name = qualityName(page.id), c = page.market and (L("Market") .. " " .. ns.money(page.market)) or "" }
+  local w = page.windows
+  local function line(label, fn)
+    data[#data + 1] = { noIcon = true, indent = 12, name = "|cffb0b0b0" .. label .. "|r", a = fn(w[1]) or "-", b = fn(w[2]) or "-", c = fn(w[3]) or "-" }
+  end
+  line(L("Bought"), function(r) return r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or nil end)
+  line(L("Sold"), function(r) return r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or nil end)
+  line(L("House cut"), function(r) return (r.fees or 0) > 0 and ns.money(r.fees) or nil end)
+  line(L("Cost of sold"), function(r) return (r.cost or 0) > 0 and ns.money(r.cost) or nil end)
+  line(L("Profit"), function(r) return (r.soldQty > 0) and signed(r.profit) or nil end)
+  line(L("Per unit"), function(r) return (r.soldQty > 0) and signed(math.floor(r.profit / r.soldQty + 0.5)) or nil end)
+  line(L("Margin"), function(r) return (r.cost or 0) > 0 and pct(r.profit / r.cost) or nil end)
+  line(L("Sell-through"), function(r) return r.sellThrough and pct(r.sellThrough) or nil end)
+  line(L("Expired"), function(r) return (r.expired or 0) > 0 and tostring(r.expired) or nil end)
+  line(L("Cancelled"), function(r) return (r.cancelled or 0) > 0 and tostring(r.cancelled) or nil end)
+  line(L("Days to sell"), function(r) return r.heldDays and string.format("%.1f", r.heldDays) or nil end)
+  line(L("Listings"), function(r) return (r.posts or 0) > 0 and tostring(r.posts) or nil end)
+  local info = ns.stockInfo(page.id)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. string.format(L("Held now: %d"), page.total or 0) .. "|r",
+    c = info and (ns.statusTag(info.status) .. "  " .. string.format(L("%d d"), math.floor(info.avgAge + 0.5))) or "" }
+  for _, text in ipairs(ns.lessonLines(ns.lesson(page.id), info)) do
+    data[#data + 1] = { noIcon = true, indent = 16, name = text }
+  end
+  -- Your own say over this item.
+  local itemID = page.id
+  local o = ns.override(itemID) or {}
+  local rule, ruleName = ns.ruleOf(itemID)
+  local p = ns.rulePrices(itemID, rule)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Your control") .. "|r", c = ruleName and (L("Rule") .. " " .. ruleName .. ", " .. (ns.groupOf(itemID) or ""):gsub("`", " > ")) or L("in no group") }
+  if p then
+    data[#data + 1] = { noIcon = true, indent = 16, name = L("Floor") .. " / " .. L("Usual") .. " / " .. L("Highest"), c = ns.money(p.floor) .. " / " .. ns.money(p.normal) .. " / " .. ns.money(p.max),
+      hint = L("Set your own with /gc price <item> floor 1g (or max, buy; off to clear).") }
+    data[#data + 1] = { noIcon = true, indent = 16, name = L("Buy under"), c = ns.money(p.buy) }
+  end
+  data[#data + 1] = { noIcon = true, indent = 16, name = L("Never post it"), c = o.noPost and ("|cffe05050" .. L("On") .. "|r") or L("Off"),
+    onClick = function() ns.setOverride(itemID, "noPost"); ns.refresh() end, hint = L("Click to switch. The post scan leaves it in your bags.") }
+  data[#data + 1] = { noIcon = true, indent = 16, name = L("Never buy it"), c = o.noBuy and ("|cffe05050" .. L("On") .. "|r") or L("Off"),
+    onClick = function() ns.setOverride(itemID, "noBuy"); ns.refresh() end, hint = L("Click to switch. The buy scan leaves it alone.") }
+  if ns.setPreviewItem then ns.setPreviewItem(itemID) end
+  local chars = {}
+  for key, where in pairs(page.where or {}) do chars[#chars + 1] = { key, where } end
+  table.sort(chars, function(a, b) return a[1] < b[1] end)
+  for _, c in ipairs(chars) do
+    local parts = {}
+    for _, place in ipairs({ "bags", "bank", "mail", "auctions" }) do
+      if c[2][place] then parts[#parts + 1] = c[2][place] .. " " .. L(place) end
+    end
+    data[#data + 1] = { noIcon = true, indent = 16, name = shortChar(c[1]), c = table.concat(parts, ", ") }
+  end
+  for _, lot in ipairs(page.lots or {}) do
+    data[#data + 1] = { noIcon = true, indent = 16, name = "|cff9d9d9d" .. string.format(L("%d bought %s"), lot.q, ns.ago(lot.t)) .. "|r", b = ns.money(lot.p), c = shortChar(lot.c) }
+  end
+  if #page.history > 0 then data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("History") .. "|r" } end
+  local KIND = { sales = "Sold", buys = "Bought", expired = "Expired", cancelled = "Cancelled", posts = "Listed" }
+  for i, h in ipairs(page.history) do
+    if i > 60 then break end
+    local r = h.row
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(KIND[h.kind]) .. " x" .. (r.q or 1) .. "  |cff9d9d9d" .. ns.ago(r.t) .. "|r",
+      b = r.p and ns.money(r.p) or "", c = "|cffb0b0b0" .. shortChar(r.c) .. "|r" }
+  end
+  list.emptyText = ""
+end
+
 local function drawLedger()
   data = {}
   local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
-  local totals = ns.ledgerTotals(since)
-  footer.status:SetText(string.format(L("Sales %s   Buys %s   Profit %s"), ns.money(totals.sales), ns.money(totals.buys), (totals.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(totals.profit, true) .. "|r"))
+  local totals = ns.flipTotals(since, ledgerChar)
+  footer.status:SetText(string.format(L("In %s   Spent %s   Profit %s   Cut %s"), ns.money(totals.net), ns.money(totals.bought), signed(totals.profit), ns.money(totals.fees))
+    .. (ledgerChar and ("   |cffd4b038" .. shortChar(ledgerChar) .. "|r") or ""))
+  if footer.charButton then footer.charButton:SetLabel(ledgerChar and shortChar(ledgerChar) or L("All characters")) end
+  if ledgerView == "item" and itemOpen then return drawItemPage() end
   if ledgerView == "resale" then
     setHeaders(L("Bought"), L("Sold"), L("Profit"))
-    for _, r in ipairs(ns.resale(since)) do
+    for _, r in ipairs(ns.flipReport(since, ledgerChar)) do
       if matches(r.id) then
+        local id = r.id
         data[#data + 1] = {
-          id = r.id, name = qualityName(r.id),
+          id = id, name = qualityName(id),
           a = r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or "-",
           b = r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or "-",
-          c = (r.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(r.profit) .. "|r",
+          c = r.soldQty > 0 and signed(r.profit) or "|cff9d9d9d" .. L("unsold") .. "|r",
           hint = resaleHint(r),
+          onClick = function() itemOpen = id; ledgerView = "item"; scrollOffset = 0; ns.redraw() end,
+          sort = { name = ns.itemName(id) or "", a = r.boughtCost, b = r.soldQty, c = r.profit },
         }
       end
     end
+    applySort()
     list.emptyText = L("No buys or sales in this period yet.")
+  elseif ledgerView == "chars" then
+    setHeaders(L("In"), L("Spent"), L("Profit"), L("Character"))
+    for _, t in ipairs(ns.characterReport(since)) do
+      local key = t.key
+      data[#data + 1] = { noIcon = true, indent = 8, name = shortChar(key), a = ns.money(t.net), b = ns.money(t.bought), c = signed(t.profit),
+        hint = string.format(L("%d sold, %d bought. House cut %s. Click to see only this character."), t.soldCount, t.boughtCount, ns.money(t.fees)),
+        onClick = function() ledgerChar = key; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
+    end
+    list.emptyText = L("Nothing recorded in this period yet.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
     setHeaders(L("Qty"), L("Price"), ledgerView == "sales" and L("Buyer") or L("Seller"))
     local rows = ns.db().ledger[ledgerView]
@@ -365,9 +557,10 @@ local function drawLedger()
       local r = rows[i]
       if since and (r.t or 0) < since then break end
       local id = r.i or ns.idFromName(r.n)
-      if matches(id, r.n) then
+      if matches(id, r.n) and (not ledgerChar or r.c == ledgerChar) then
         data[#data + 1] = { id = id, name = id and qualityName(id, r.n) or (r.n or "?"), a = "x" .. (r.q or 1), b = ns.money(r.p),
-          c = "|cffb0b0b0" .. tostring(r.o or r.s or "") .. "|r", hint = string.format("%s, %s", (r.c or ""):match("^(.-) %- ") or r.c or "", ns.ago(r.t)) }
+          c = "|cffb0b0b0" .. tostring(r.o or r.s or "") .. "|r", hint = string.format("%s, %s", shortChar(r.c), ns.ago(r.t)),
+          onClick = id and function() itemOpen = id; ledgerView = "item"; scrollOffset = 0; ns.redraw() end or nil }
       end
       if #data >= 500 then break end
     end
@@ -400,6 +593,119 @@ local function drawLedger()
     list.emptyText = L("Gold is recorded as you play each character.")
   end
 end
+
+-- Next character filter: all, then each character with ledger rows.
+function ns.cycleLedgerChar()
+  local chars = ns.ledgerCharacters()
+  local nextKey = nil
+  if not ledgerChar then nextKey = chars[1]
+  else
+    for i, k in ipairs(chars) do if k == ledgerChar then nextKey = chars[i + 1] end end
+  end
+  ledgerChar = nextKey
+  scrollOffset = 0
+  ns.redraw()
+end
+function ns.setLedgerView(viewName, id, char)
+  ledgerView, itemOpen = viewName, id
+  if char ~= nil then ledgerChar = char or nil end
+  scrollOffset = 0
+end
+
+-- A box with text to copy (Ctrl+C), for the CSV export.
+local copyBox
+function ns.showCopy(title, text)
+  if not copyBox then
+    copyBox = CreateFrame("Frame", "GoldCandleCopy", UIParent, "BackdropTemplate")
+    copyBox:SetSize(440, 300)
+    copyBox:SetPoint("CENTER")
+    copyBox:SetFrameStrata("DIALOG")
+    setBackdrop(copyBox)
+    copyBox:EnableMouse(true)
+    copyBox.title = copyBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    copyBox.title:SetPoint("TOPLEFT", 12, -10)
+    local close = CreateFrame("Button", nil, copyBox, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    local scroll = CreateFrame("ScrollFrame", nil, copyBox, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 12, -32)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 12)
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetFontObject("ChatFontNormal")
+    edit:SetWidth(390)
+    edit:SetAutoFocus(false)
+    edit:SetScript("OnEscapePressed", function() copyBox:Hide() end)
+    scroll:SetScrollChild(edit)
+    copyBox.edit = edit
+    if UISpecialFrames then table.insert(UISpecialFrames, "GoldCandleCopy") end
+  end
+  copyBox.title:SetText(title .. "  |cff9d9d9d" .. L("Ctrl+C to copy") .. "|r")
+  copyBox.edit:SetText(text)
+  copyBox:Show()
+  copyBox.edit:SetFocus()
+  copyBox.edit:HighlightText()
+end
+
+function ns.exportLedger()
+  local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
+  local kind = ledgerView == "resale" and "resale" or "all"
+  ns.showCopy(L("Ledger CSV"), ns.ledgerCSV(kind, since, ledgerChar))
+end
+
+-- Stock: what your characters hold, how long it has sat, dead stock first.
+local function stockHint(info)
+  local lines = { ns.statusTag(info.status) }
+  lines[#lines + 1] = string.format(L("Held %d. Average age %.1f days, oldest %.1f days."), info.total, info.avgAge, info.oldest)
+  local chars = {}
+  for key, where in pairs(info.where or {}) do
+    local n = 0
+    for _, v in pairs(where) do n = n + v end
+    chars[#chars + 1] = shortChar(key) .. " " .. n
+  end
+  table.sort(chars)
+  if #chars > 0 then lines[#lines + 1] = table.concat(chars, ", ") end
+  if info.unitCost then lines[#lines + 1] = string.format(L("Cost %s each, market %s."), ns.money(info.unitCost), info.market and ns.money(info.market) or "?") end
+  for _, l in ipairs(ns.lessonLines(info.lesson, info)) do lines[#lines + 1] = l end
+  lines[#lines + 1] = "|cff9d9d9d" .. L("Click for the item's page.") .. "|r"
+  return table.concat(lines, "\n")
+end
+
+local function drawStock()
+  data = {}
+  setHeaders(L("Qty"), L("Age"), L("Value"))
+  local stock = ns.stockList(stockFilter, stockChar)
+  local total, deadN, deadValue = 0, 0, 0
+  for _, info in ipairs(ns.stockList("all", stockChar)) do
+    total = total + info.value
+    if info.status == "dead" then deadN, deadValue = deadN + 1, deadValue + info.value end
+  end
+  for _, info in ipairs(stock) do
+    if matches(info.id) then
+      local id = info.id
+      data[#data + 1] = { id = id, name = qualityName(id) .. "  " .. ns.statusTag(info.status), a = tostring(info.qty),
+        b = string.format(L("%d d"), math.floor(info.avgAge + 0.5)), c = info.value > 0 and ns.money(info.value) or "-",
+        hint = stockHint(info), mark = info.status == "dead",
+        onClick = function() ledgerView, itemOpen = "item", id; view = "ledger"; scrollOffset = 0; ns.redraw() end,
+        sort = { name = ns.itemName(id) or "", a = info.qty, b = info.avgAge, c = info.value } }
+    end
+  end
+  applySort()
+  footer.status:SetText(string.format(L("Stock %s at market.   Dead: %d items, %s."), ns.money(total), deadN, ns.money(deadValue))
+    .. (stockChar and ("   |cffd4b038" .. shortChar(stockChar) .. "|r") or ""))
+  footer.stockChar:SetLabel(stockChar and shortChar(stockChar) or L("All characters"))
+  list.emptyText = stockFilter == "all" and L("Nothing held yet. Open each character's bank once so GoldCandle knows what is there.") or L("Nothing here. Good.")
+end
+
+function ns.cycleStockChar()
+  local chars = ns.stockCharacters()
+  local nextKey = nil
+  if not stockChar then nextKey = chars[1]
+  else for i, k in ipairs(chars) do if k == stockChar then nextKey = chars[i + 1] end end end
+  stockChar = nextKey
+  scrollOffset = 0
+  ns.redraw()
+end
+function ns.setStockFilter(f, char) stockFilter = f or "all"; if char ~= nil then stockChar = char or nil end; scrollOffset = 0 end
 
 -- Groups --------------------------------------------------------------------------------
 
@@ -451,7 +757,18 @@ function ns.deleteGroup(path)
   ns.db().groups[path] = nil
 end
 
+function ns.dropItemOnSettings()
+  if not (CursorHasItem and CursorHasItem()) or not GetCursorInfo then return false end
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" then return false end
+  previewID = id
+  if ClearCursor then ClearCursor() end
+  ns.refresh()
+  return true
+end
+
 function ns.dropItem()
+  if view == "settings" then ns.dropItemOnSettings(); return end
   if not (GetCursorInfo and groupOpen) then return end
   local kind, id = GetCursorInfo()
   if kind == "item" and id then
@@ -487,10 +804,73 @@ local function drawGroups()
         onRightClick = function() ns.cycleRule(path) end,
       }
     end
-    list.emptyText = L("No groups yet. Import them from TradeSkillMaster, or make one with /gc group <name>.")
+    list.emptyText = L("No groups yet. Press Group my flips, import them from TradeSkillMaster, or make one below.")
     local imported = ns.db().settings.importedTSM
     footer.status:SetText(imported and (L("Imported from TSM ") .. ns.ago(imported)) or "")
   end
+end
+
+-- Settings: rules (click raises, right-click lowers, Shift for big steps), a live price
+-- preview for one item, and the switches.
+local settingsRule, previewID = "Flip", nil
+function ns.setPreviewItem(id) previewID = ns.itemID(id) end
+
+local function drawSettings()
+  data = {}
+  local db = ns.db()
+  if not db.rules[settingsRule] then settingsRule = "Flip" end
+  local rule = db.rules[settingsRule]
+  setHeaders("", "", L("Value"), L("Rule"))
+  local names = {}
+  for name in pairs(db.rules) do names[#names + 1] = name end
+  table.sort(names)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. settingsRule .. "|r  |cff9d9d9d" .. string.format(L("(%d of %d, click for the next rule)"), (function() for k, n in ipairs(names) do if n == settingsRule then return k end end return 1 end)(), #names) .. "|r",
+    onClick = function()
+      local nextName = names[1]
+      for k, n in ipairs(names) do if n == settingsRule then nextName = names[k % #names + 1] end end
+      settingsRule = nextName
+      ns.refresh()
+    end }
+  for _, step in ipairs(ns.RULE_STEPS) do
+    local field = step[1]
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(step[2]), c = "|cffffffff" .. ns.ruleValueText(rule, field) .. "|r", hint = L(step[3]) .. "\n|cff9d9d9d" .. L("Click raises, right-click lowers, Shift for bigger steps.") .. "|r",
+      onClick = function() ns.stepRule(settingsRule, field, 1, IsShiftKeyDown and IsShiftKeyDown()) end,
+      onRightClick = function() ns.stepRule(settingsRule, field, -1, IsShiftKeyDown and IsShiftKeyDown()) end }
+  end
+  -- Preview: what this rule gives one item right now.
+  local pid = previewID
+  if pid then
+    local p = ns.rulePrices(pid, rule)
+    data[#data + 1] = { id = pid, name = qualityName(pid), c = L("Preview"), hint = L("Drop another item here to preview it.") }
+    if p then
+      data[#data + 1] = { noIcon = true, indent = 16, name = L("Floor") .. " / " .. L("Usual") .. " / " .. L("Highest"), c = ns.money(p.floor) .. " / " .. ns.money(p.normal) .. " / " .. ns.money(p.max) }
+      data[#data + 1] = { noIcon = true, indent = 16, name = L("Buy under"), c = ns.money(p.buy) }
+      if p.overridden then data[#data + 1] = { noIcon = true, indent = 16, name = "|cffe0a040" .. ns.describeOverride(pid) .. "|r" } end
+    else
+      data[#data + 1] = { noIcon = true, indent = 16, name = L("No price known yet: scan the whole house.") }
+    end
+  else
+    data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. L("Drop an item here to see what this rule gives it.") .. "|r" }
+  end
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Switches") .. "|r" }
+  for _, sw in ipairs(ns.SWITCHES) do
+    local key, default = sw[1], sw[3]
+    local on = ns.switchOn(key, default)
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(sw[2]), c = on and ("|cff40c040" .. L("On") .. "|r") or ("|cffe05050" .. L("Off") .. "|r"),
+      onClick = function() ns.toggleSwitch(key, default) end }
+  end
+  footer.status:SetText(ns.describeRule(settingsRule))
+  list.emptyText = ""
+end
+
+local headerCache, headerAt = nil, 0
+function ns.headerText()
+  local nowT = GetTime and GetTime() or 0
+  if not headerCache or nowT - headerAt > 30 then
+    local t = ns.flipTotals(ns.now() - 86400, nil)
+    headerCache, headerAt = ns.money(ns.totalGold()) .. "   " .. ns.signedMoney(t.profit) .. " |cff9d9d9d" .. L("24 h") .. "|r", nowT
+  end
+  return headerCache
 end
 
 -- Refresh ---------------------------------------------------------------------------------
@@ -513,15 +893,23 @@ function ns.redraw()
     t.text:SetTextColor(key == view and GOLD[1] or 0.75, key == view and GOLD[2] or 0.75, key == view and GOLD[3] or 0.75)
   end
   local scanTab = view == "post" or view == "cancel" or view == "buy" or view == "vendor"
-  for _, f in ipairs(footer.scanOnly) do f:SetShown(scanTab and ns.ahOpen) end
+  for _, f in ipairs(footer.scanOnly) do f:SetShown((scanTab or view == "today") and ns.ahOpen) end
   for _, f in ipairs(footer.ledgerOnly) do f:SetShown(view == "ledger") end
+  for _, f in ipairs(footer.stockOnly) do f:SetShown(view == "stock") end
+  for _, f in ipairs(footer.settingsOnly) do f:SetShown(view == "settings") end
+  if window.header then window.header:SetText(ns.headerText()) end
+  footer.search:SetShown(view == "ledger" or view == "stock")
   for _, f in ipairs(footer.groupsOnly) do f:SetShown(view == "groups") end
   footer.progress:SetShown(false)
   footer.note:SetText("")
-  if scanTab then drawScan()
+  if view == "today" then drawToday()
+  elseif scanTab then drawScan()
   elseif view == "ledger" then drawLedger()
+  elseif view == "stock" then drawStock()
+  elseif view == "settings" then drawSettings()
   else drawGroups() end
   for key, b in pairs(footer.ledgerTabs) do b:SetBackdropBorderColor(color(key == ledgerView and GOLD or { 0.35, 0.33, 0.28 }, key == ledgerView and 0.9 or 1)) end
+  for key, b in pairs(footer.stockFilters) do b:SetBackdropBorderColor(color(key == stockFilter and GOLD or { 0.35, 0.33, 0.28 }, key == stockFilter and 0.9 or 1)) end
   for key, b in pairs(footer.periods) do b:SetBackdropBorderColor(color(key == (ledgerPeriod or 0) and GOLD or { 0.35, 0.33, 0.28 }, key == (ledgerPeriod or 0) and 0.9 or 1)) end
   ns.drawList()
 end
@@ -536,6 +924,7 @@ ns.selectView = selectView
 -- Building the window -----------------------------------------------------------------------
 
 local function startScan()
+  if view == "today" then ns.routineNextStep(); ns.refresh(); return end
   local scan = ns.scan
   if scan and scan.kind == view and not scan.finished then ns.stopScan(); return end
   if view == "post" then ns.startPost()
@@ -575,14 +964,19 @@ local function build()
   title:SetTextColor(color(GOLD))
   local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
+  local gear = flatButton(window, L("Settings"), 70, 20, function() selectView(view == "settings" and "today" or "settings") end)
+  gear:SetPoint("TOPRIGHT", -30, -10)
+  window.header = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  window.header:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+  window.header:SetJustifyH("RIGHT")
 
-  local tabDefs = { { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "groups", "Groups" } }
+  local tabDefs = { { "today", "Daily" }, { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
   local tabW = (WIDTH - 20) / #tabDefs
   for i, def in ipairs(tabDefs) do
     local t = CreateFrame("Button", nil, window)
     t:SetSize(tabW, 26)
     t:SetPoint("TOPLEFT", 10 + (i - 1) * tabW, -40)
-    t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     t.text:SetPoint("CENTER")
     t.text:SetText(L(def[2]))
     t.line = t:CreateTexture(nil, "ARTWORK")
@@ -622,7 +1016,10 @@ local function build()
   footer.progress:SetStatusBarColor(color(GOLD))
   footer.progress:SetMinMaxValues(0, 1)
 
-  footer.action = flatButton(window, "", WIDTH - 24 - 84, 34, function() ns.nextAction(); ns.refresh() end)
+  footer.action = flatButton(window, "", WIDTH - 24 - 84, 34, function()
+    if view == "today" then ns.routineKey() else ns.nextAction() end
+    ns.refresh()
+  end)
   footer.action:SetPoint("BOTTOMLEFT", 12, 36)
   setBackdrop(footer.action, { 0.30, 0.23, 0.05, 1 }, GOLD)
   footer.action.text:SetFontObject("GameFontNormal")
@@ -631,7 +1028,10 @@ local function build()
   footer.skip:SetPoint("BOTTOMRIGHT", -12, 36)
   footer.scan = flatButton(window, L("Scan"), 140, 22, startScan)
   footer.scan:SetPoint("BOTTOMLEFT", 12, 10)
-  footer.full = flatButton(window, L("Scan whole house"), 150, 22, function() ns.startFullScan(); ns.refresh() end)
+  footer.full = flatButton(window, L("Scan whole house"), 150, 22, function()
+    if view == "today" then ns.stopRoutine() else ns.startFullScan() end
+    ns.refresh()
+  end)
   footer.full:SetPoint("LEFT", footer.scan, "RIGHT", 8, 0)
   footer.scanOnly = { footer.action, footer.skip, footer.scan, footer.full }
 
@@ -639,10 +1039,10 @@ local function build()
   footer.ledgerTabs, footer.periods = {}, {}
   footer.ledgerOnly = {}
   local x = 12
-  for _, def in ipairs({ { "resale", "Resale" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" } }) do
-    local b = flatButton(window, L(def[2]), 70, 22, function() ledgerView = def[1]; scrollOffset = 0; ns.redraw() end)
+  for _, def in ipairs({ { "resale", "Resale" }, { "chars", "Characters" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" } }) do
+    local b = flatButton(window, L(def[2]), def[1] == "chars" and 72 or 58, 22, function() ledgerView = def[1]; itemOpen = nil; scrollOffset = 0; ns.redraw() end)
     b:SetPoint("BOTTOMLEFT", x, 44)
-    x = x + 74
+    x = x + (def[1] == "chars" and 76 or 62)
     footer.ledgerTabs[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
@@ -654,8 +1054,23 @@ local function build()
     footer.periods[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
+  footer.charButton = flatButton(window, L("All characters"), 456 - x, 22, function() ns.cycleLedgerChar() end)
+  footer.charButton:SetPoint("BOTTOMLEFT", x + 2, 44)
+  footer.charButton:SetScript("OnEnter", function(self)
+    self:SetBackdropBorderColor(color(GOLD, 0.9))
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L("Click: next character. Right-click: all characters."), 1, 1, 1, true); GameTooltip:Show() end
+  end)
+  footer.charButton:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.35, 0.33, 0.28, 1); if GameTooltip then GameTooltip:Hide() end end)
+  footer.charButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  footer.charButton:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then ledgerChar = nil; scrollOffset = 0; ns.redraw() else ns.cycleLedgerChar() end
+  end)
+  footer.ledgerOnly[#footer.ledgerOnly + 1] = footer.charButton
+  local export = flatButton(window, L("Export"), 58, 22, function() ns.exportLedger() end)
+  export:SetPoint("BOTTOMLEFT", 288, 12)
+  footer.ledgerOnly[#footer.ledgerOnly + 1] = export
   local search = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
-  search:SetSize(150, 20)
+  search:SetSize(100, 20)
   search:SetPoint("BOTTOMRIGHT", -14, 13)
   search:SetAutoFocus(false)
   local searchHint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -668,15 +1083,39 @@ local function build()
     ns.refresh()
   end)
   search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  footer.ledgerOnly[#footer.ledgerOnly + 1] = search
+  footer.search = search
+
+  -- Stock controls.
+  footer.stockOnly, footer.stockFilters = {}, {}
+  x = 12
+  for _, def in ipairs({ { "all", "All" }, { "dead", "Dead stock" }, { "slow", "Slow" }, { "under", "Under water" } }) do
+    local b = flatButton(window, L(def[2]), 74, 22, function() stockFilter = def[1]; scrollOffset = 0; ns.redraw() end)
+    b:SetPoint("BOTTOMLEFT", x, 44)
+    x = x + 78
+    footer.stockFilters[def[1]] = b
+    footer.stockOnly[#footer.stockOnly + 1] = b
+  end
+  footer.stockChar = flatButton(window, L("All characters"), 456 - x, 22, function() ns.cycleStockChar() end)
+  footer.stockChar:SetPoint("BOTTOMLEFT", x + 2, 44)
+  footer.stockChar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  footer.stockChar:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then stockChar = nil; scrollOffset = 0; ns.redraw() else ns.cycleStockChar() end
+  end)
+  footer.stockOnly[#footer.stockOnly + 1] = footer.stockChar
 
   -- Groups controls.
   footer.groupsOnly = {}
-  local import = flatButton(window, L("Import from TSM"), 140, 22, function() ns.importTSM() end)
+  local import = flatButton(window, L("Import from TSM"), 110, 22, function() ns.importTSM() end)
   import:SetPoint("BOTTOMLEFT", 12, 12)
   footer.groupsOnly[1] = import
+  local mine = flatButton(window, L("Group my flips"), 110, 22, function()
+    ns.tell(string.format(L("%d items you flipped were added to your groups."), ns.groupMyFlips(true)))
+    ns.refresh()
+  end)
+  mine:SetPoint("BOTTOMLEFT", 12, 44)
+  footer.groupsOnly[4] = mine
   local newName = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
-  newName:SetSize(140, 20)
+  newName:SetSize(120, 20)
   newName:SetPoint("LEFT", import, "RIGHT", 14, 0)
   newName:SetAutoFocus(false)
   newName:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -687,6 +1126,21 @@ local function build()
   add:SetPoint("LEFT", newName, "RIGHT", 8, 0)
   newName:SetScript("OnEnterPressed", function() add:Click() end)
   footer.groupsOnly[2], footer.groupsOnly[3] = newName, add
+
+  -- Settings controls.
+  footer.settingsOnly = {}
+  local newRule = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
+  newRule:SetSize(140, 20)
+  newRule:SetPoint("BOTTOMLEFT", 18, 13)
+  newRule:SetAutoFocus(false)
+  newRule:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  local copy = flatButton(window, L("Copy rule as"), 110, 22, function()
+    local name = (newRule:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if ns.copyRule(settingsRule, name) then settingsRule = name; newRule:SetText(""); newRule:ClearFocus(); ns.refresh() end
+  end)
+  copy:SetPoint("LEFT", newRule, "RIGHT", 8, 0)
+  newRule:SetScript("OnEnterPressed", function() copy:Click() end)
+  footer.settingsOnly[1], footer.settingsOnly[2] = newRule, copy
 
   window:SetScript("OnShow", function() ns.redraw() end)
   window:Hide()
@@ -699,6 +1153,15 @@ function ns.toggleWindow()
     if not window.docked then view = (view == "post" or view == "cancel" or view == "buy" or view == "vendor") and not ns.ahOpen and "ledger" or view end
     window:Show()
   end
+end
+
+function ns.openView(key)
+  if ns.inCombat() then ns.tell(L("Open it after combat.")); return end
+  if not window then build() end
+  view = key
+  scrollOffset = 0
+  if not window:IsShown() then window:Show() end
+  ns.redraw()
 end
 
 function ns.showDocked()
@@ -718,7 +1181,7 @@ function ns.showDocked()
     window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -80)
     window.docked = true
   end
-  if view == "ledger" or view == "groups" then view = "post" end
+  if view == "ledger" or view == "groups" or view == "stock" then view = "today" end
   window:Show()
   ns.redraw()
 end
@@ -777,8 +1240,10 @@ end)
 -- post, buy or cancel, like the big button. A key press counts as a click for the auction house.
 BINDING_HEADER_GOLDCANDLE = "GoldCandle"
 BINDING_NAME_GOLDCANDLE_NEXT = L("Do the next post, buy or cancel")
+-- The key binding: the next click of the scan on screen, or of the daily run (which it starts
+-- when there is nothing else to click).
 function GoldCandle_Next()
   if not ns.ahOpen then return end
-  ns.nextAction()
+  if view == "today" or ns.routineActive() or not ns.currentRow() then ns.routineKey() else ns.nextAction() end
   ns.refresh()
 end

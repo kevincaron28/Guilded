@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.2.0"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.3.0"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -57,7 +57,7 @@ function ns.db()
     end
   end
   db.ledger = type(db.ledger) == "table" and db.ledger or {}
-  for _, kind in ipairs({ "sales", "buys", "expired", "cancelled" }) do
+  for _, kind in ipairs({ "sales", "buys", "expired", "cancelled", "posts" }) do
     db.ledger[kind] = type(db.ledger[kind]) == "table" and db.ledger[kind] or {}
   end
   db.gold = type(db.gold) == "table" and db.gold or {}
@@ -305,6 +305,8 @@ function ns.inCombat() return InCombatLockdown and InCombatLockdown() end
 local function help()
   ns.tell(L("/gc opens the window. /gc import copies your TradeSkillMaster groups, rules and history (TSM must be enabled)."))
   ns.tell(L("/gc rule <Flip|Gear> <field> <value> changes a rule, /gc rules lists them, /gc group <name> makes a group, /gc tooltip turns the tooltip lines on or off."))
+  ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
+  ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
 end
 
 function ns.setRule(name, field, value)
@@ -358,6 +360,23 @@ SlashCmdList.GOLDCANDLE = function(input)
   local cmd = (args[1] or ""):lower()
   if cmd == "" or cmd == "show" then
     if ns.toggleWindow then ns.toggleWindow() end
+  elseif cmd == "stock" then
+    if ns.openView then ns.openView("stock") end
+  elseif cmd == "ledger" then
+    if ns.openView then ns.openView("ledger") end
+  elseif cmd == "lessons" then
+    local db = ns.db()
+    db.settings.lessons = db.settings.lessons == false
+    ns.tell(db.settings.lessons and L("The buy scan follows your flip lessons.") or L("The buy scan ignores your flip lessons."))
+  elseif cmd == "price" then
+    local ok, text = ns.priceCommand(tostring(input or ""):gsub("^%s*%S+%s*", ""))
+    ns.tell(text)
+    if ns.refresh then ns.refresh() end
+  elseif cmd == "settings" or cmd == "options" then
+    if ns.openView then ns.openView("settings") end
+  elseif cmd == "autogroup" then
+    ns.tell(string.format(L("%d items you flipped were added to your groups."), ns.groupMyFlips(true)))
+    if ns.refresh then ns.refresh() end
   elseif cmd == "import" then
     if ns.importTSM then ns.importTSM(args[2]) end
   elseif cmd == "rule" and args[2] and args[3] and args[4] then

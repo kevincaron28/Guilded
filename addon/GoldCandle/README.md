@@ -1,10 +1,9 @@
 # GoldCandle - development preview
 
-A lean auction house helper for WoW Forever. It does a few things and no more: post, cancel, buy and
-vendor scans, Open all in the mailbox, and a ledger that shows what each flip earned, across every
-character. It needs no other addon.
-
-GoldCandle shares its name with the GoldCandle phone app for WoW Forever auction prices.
+An auction house helper for WoW Forever, made to replace TradeSkillMaster and Auctionator for flipping:
+a one-key daily run, a full ledger with the real profit of every item and character, the age of
+everything your characters hold (dead stock flagged), and lessons from your own flips that the buy
+scan follows. It needs no other addon.
 
 ## Coming from Guilded Market
 
@@ -15,17 +14,33 @@ AddOns > GoldCandle).
 
 ## First use
 
-1. Keep TradeSkillMaster enabled for one login, then type `/gc import` (or Groups > Import from TSM).
-   Your groups, the numbers of your Auctioning and Shopping operations, your sales, buys, expired and
-   cancelled history, gold logs and what each alt holds are copied. TSM can be disabled afterwards.
-   Importing again only adds what is new.
-2. Open the auction house: the GoldCandle panel opens beside it. Press **Scan whole house** once
-   (allowed every 15 minutes) so every item has a market value.
+- **Coming from TSM:** keep TradeSkillMaster enabled for one login. GoldCandle copies your groups, the
+  numbers of your Auctioning and Shopping operations, your sales, buys, expired and cancelled history,
+  gold logs and what each alt holds (or type `/gc import`). TSM can be disabled afterwards.
+- **Without TSM:** at the first login GoldCandle makes starter groups from everything you bought and sold
+  again ("Flips", and "Gear" for gear). **Group my flips** (Groups tab) or `/gc autogroup` does it again.
+  Drop any item on a group to add it.
+- Open each character's bank once, so the Stock tab knows what sits there.
+- At the auction house, press **Scan whole house** once (allowed every 15 minutes) so every item has a
+  market value.
 
-## The four scans
+## The daily run (Daily tab)
+
+1. At a mailbox, **Open all**: sale gold, expired and cancelled items come back and the ledger records
+   them.
+2. At the auction house, the Daily tab opens. Press the gold button or your GoldCandle key, again and
+   again: GoldCandle runs **Cancel**, then **Post**, then **Buy**. Each step scans by itself; a step with
+   nothing left to click moves on. Click a row to do it next, **Skip** passes it, **Next step** and
+   **Stop the run** are there when you want them.
+3. The run ends with a summary in chat (time, cancelled, posted and its value, bought, spent, expected
+   profit), kept in the last 60 runs.
+
+The Daily page also shows the last run, the last 24 hours, when the mail was collected, what is ready
+to post, your auctions up, how old the whole house scan is and your dead stock.
+
+## The scans
 
 The big gold button does one thing per click, as the game requires: post, cancel or buy the next row.
-**Skip** passes a row.
 
 - **Post**: your grouped items in your bags. Price: the cheapest listing of someone else, matched, never
   undercut (the house sells the newest listing first at equal prices). Under your floor it stays in your
@@ -33,39 +48,56 @@ The big gold button does one thing per click, as the game requires: post, cancel
   merchant pays, after the house's cut, plus 20%.
 - **Cancel**: your auctions that someone listed cheaper, or newer at your price, when reposting stays at
   or above your floor; and auctions that can be reposted at least the repost gain (1g) higher.
-- **Buy**: your grouped items listed at or under their buy price (by default the larger of 75% of the
-  market and 95% of the vendor price). Commodities take two clicks: buy, then confirm the final price.
-  If the price went above the buy price in between, the row is skipped.
+- **Buy**: your grouped items listed at or under their buy price. It follows your lessons: an item
+  graded "avoid" is skipped, a slow one is capped to what you sell in a few days (a click on the row
+  buys anyway; `/gc lessons` turns this off). Commodities take two clicks: buy, then confirm the final
+  price. If the price went above the buy price in between, the row is skipped.
 - **Vendor**: anything listed below what a merchant pays for it (uses the whole house scan).
-
-## Rules
-
-A group uses one rule. Two come built in and imported TSM operations add theirs:
-
-| Rule | Duration | Up to | Floor | Usual | Highest |
-|------|----------|-------|-------|-------|---------|
-| Flip | 8 h | 20 | 85% of market, cost +15%, vendor floor | 115% of market | 300% of market |
-| Gear | 24 h | 2 listings | 85% of market, cost +25%, vendor floor | 120% of market | 300% of market |
-
-"Market" is a 14 day average of the cheap end of each scan, "cost" what the units you hold cost you
-(your newest buys). Change a number with `/gc rule Flip cap 30`, `/gc rule Flip floorMarket 90`,
-`/gc rule Gear duration 24`, `/gc rule Flip repostGain 50s`; `/gc rules` lists them.
 
 ## Ledger
 
-- **Resale**: per item, what you bought and sold, at what average, and the profit after the house's cut.
-- **Sales** and **Buys**: every row, newest first, with a search box.
-- **Gold**: all characters together, day by day, and each character's gold.
+- **Resale**: per item, bought, sold and the real profit: what the sales brought in after the house's
+  cut (the cut each sale mail names), minus what those units cost (oldest units are sold first) and the
+  deposits of listings that did not sell. Click a column title to sort. Click an item for its page.
+- **Item page**: 7 days, 30 days and all time side by side (bought, sold, house cut, cost, profit, per
+  unit, margin, sell-through, expired, cancelled, days to sell, listings), where it is now on each
+  character, the lots you still hold with their age and cost, its lesson, your own prices and
+  switches, and its history.
+- **Characters**: what each character brought in, spent and made. Click one, or use the character
+  button, to see only that character everywhere in the ledger.
+- **Sales** and **Buys**: every row, newest first, with a search box. **Gold**: all characters, day by
+  day, and gold + stock at market.
+- **Export**: the period as CSV (one line per item on Resale, every row elsewhere) to copy.
 - Periods: today, 7 days, 30 days, all.
 
 Sales are read from the sale mails (Open all, or taking the gold by hand). Buys are recorded when the
-house confirms them, including merchant buys.
+house confirms them, including merchant buys. Posts are recorded with their deposit when the house
+creates the listing, also from the game's own Sell frame.
+
+## Stock
+
+Everything your characters hold (bags, bank, mail, auctions; bound items left out), oldest problems
+first: **Dead stock** (older than twice the time it usually takes you to sell it, or two weeks with no
+sale), **Slow**, **Under water** (the market after the cut pays less than it cost) and **Fresh**. Filter
+by status or by character (your banker in one click). The age comes from your buys (the newest lots
+that add up to what you hold) or, for crafted or farmed items, from when GoldCandle first saw them.
+Hover for the lesson: past flips, profit per unit, days to sell, sell-through, how many you sell a day,
+and advice. A line at login says when you have dead stock (once a day).
+
+## Your control (Settings)
+
+- **Rules**: every number of a rule in one page: click raises, right-click lowers, Shift for bigger
+  steps. Drop an item on the page to preview its floor, usual, highest and buy price. **Copy rule as**
+  makes a new rule from the one shown; right-click a group in Groups to change its rule.
+- **One item**: on its page, **Never post it** and **Never buy it**, and its own prices with
+  `/gc price <item> floor 1g`, `max 5g`, `buy 50s`, `off` to clear one, `clear` for all.
+- **Switches**: lessons in the buy scan, tooltip lines, the dead stock line at login.
 
 ## Commands
 
-`/gc` (or `/goldcandle`) opens the window. `import [profile]`, `rule`, `rules`, `group <name>`, `tooltip`,
-`debug`.
+`/gc` (or `/goldcandle`) opens the window. `stock`, `ledger`, `settings`, `price`, `autogroup`,
+`lessons`, `import [profile]`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
 
-Preview 0.2.0 needs real-client checks on WoW Forever: searching, posting, cancelling and buying through
-the modern auction house functions, the whole house scan, sale mails, and the window beside the auction
-house. Automated Lua tests do not establish those.
+Preview 0.3.0 needs real-client checks on WoW Forever: the daily run, posts and their deposits from the
+game's own Sell frame, the sale mail's house cut and quantity, the stock ages after a bank visit, and the
+new pages. Automated Lua tests do not establish those.

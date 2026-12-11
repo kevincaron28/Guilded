@@ -266,7 +266,7 @@ end
 
 function ns.startPost()
   local scan = newScan("post")
-  local items = ns.bagItems(function(id) return ns.groupOf(id) ~= nil end)
+  local items = ns.bagItems(function(id) return ns.groupOf(id) ~= nil and (not ns.mayPost or ns.mayPost(id)) end)
   local ids = {}
   for id in pairs(items) do ids[#ids + 1] = id end
   table.sort(ids)
@@ -364,7 +364,7 @@ function ns.startBuy()
     local id = ns.itemID(key)
     local p = ns.rulePrices(id, (ns.ruleOf(id)))
     local min = ns.minBuyout(id)
-    if p and p.buy > 0 and (not fresh or (min and min <= p.buy)) then ids[#ids + 1] = id end
+    if p and p.buy > 0 and (not ns.mayBuy or ns.mayBuy(id)) and (not fresh or (min and min <= p.buy)) then ids[#ids + 1] = id end
   end
   table.sort(ids)
   scan.fromFullScan = fresh
@@ -372,7 +372,21 @@ function ns.startBuy()
     local p = ns.rulePrices(id, (ns.ruleOf(id)))
     if not p then return end
     local resell = p.market or p.normal
+    -- What this item's past flips taught: never buy an "avoid", and hold no more than you sell.
+    local ok, why, room = true, nil, nil
+    if ns.lessonAllowsBuy then ok, why, room = ns.lessonAllowsBuy(id) end
     for _, row in ipairs(ns.planBuy(id, rows, p.buy, function(price) return math.floor((resell or 0) * ns.CUT - price + 0.5) end)) do
+      if not ok then
+        row.state, row.reason = "skip", why
+      elseif room then
+        if room <= 0 then row.state, row.reason = "skip", "enough"
+        elseif row.commodity and row.qty > room then
+          row.profit = row.profit and math.floor(row.profit * room / row.qty + 0.5)
+          row.total = row.total and math.floor(row.total * room / row.qty + 0.5)
+          row.qty, row.reason = room, "lessoncap"
+        end
+        room = room - row.qty
+      end
       scan.rows[#scan.rows + 1] = row
     end
     sortRows(scan)
@@ -462,7 +476,8 @@ function ns.pickRow(row)
   for _, r in ipairs(scan.rows) do
     if r.state == "busy" or r.state == "confirm" then return end
   end
-  if row.state == "skip" and row.reason == "skipped" then row.state, row.reason = "todo", nil end
+  -- A row you skipped, or one a lesson held back (you decide), comes back on a click.
+  if row.state == "skip" and (row.reason == "skipped" or row.reason == "avoid" or row.reason == "enough") then row.state, row.reason = "todo", nil end
   if row.state ~= "todo" then return end
   scan.picked = row
   changed()
@@ -557,7 +572,50 @@ function ns.skipRow()
   done(row, "skip", "skipped")
 end
 
+-- Posts: whoever posts (this window or the game's own Sell frame), the listing and its deposit are
+-- recorded once the house creates it. The hook reads the item before the bags update.
+local pendingPosts = {}
+local function locationSlot(loc)
+  if type(loc) ~= "table" then return nil end
+  if loc.GetBagAndSlot then
+    local ok, bag, slot = pcall(loc.GetBagAndSlot, loc)
+    if ok and bag then return bag, slot end
+  end
+  return loc.bagID or loc.bag, loc.slotIndex or loc.slot
+end
+local function notePost(loc, duration, qty, unitPrice, commodity)
+  local id, link
+  if C_Item and C_Item.GetItemID then
+    local ok, v = pcall(C_Item.GetItemID, loc)
+    if ok and type(v) == "number" and not ns.secret(v) then id = v end
+  end
+  local bag, slot = locationSlot(loc)
+  local known = bag and ns.slotMap[bag .. ":" .. tostring(slot)]
+  if not id and known then id = known.id end
+  if known and known.id == id then link = known.link end
+  if not id then return end
+  local deposit
+  if AH then
+    local ok, v
+    if commodity and AH.CalculateCommodityDeposit then ok, v = pcall(AH.CalculateCommodityDeposit, id, duration, qty)
+    elseif AH.CalculateItemDeposit then ok, v = pcall(AH.CalculateItemDeposit, loc, duration, qty) end
+    if ok and type(v) == "number" and not ns.secret(v) then deposit = v end
+  end
+  local nowT = GetTime and GetTime() or 0
+  while pendingPosts[1] and nowT - pendingPosts[1].at > 30 do table.remove(pendingPosts, 1) end
+  pendingPosts[#pendingPosts + 1] = { id = id, qty = qty or 1, price = unitPrice, duration = duration, deposit = deposit, at = nowT }
+end
+if hooksecurefunc and AH then
+  pcall(hooksecurefunc, AH, "PostCommodity", function(loc, duration, qty, unitPrice) notePost(loc, duration, qty, unitPrice, true) end)
+  pcall(hooksecurefunc, AH, "PostItem", function(loc, duration, qty, bid, buyout) notePost(loc, duration, qty, buyout or bid, false) end)
+end
+
+-- A refused post: the oldest waiting one is dropped so the next listing is not given its details.
+ns.on("AUCTION_HOUSE_SHOW_ERROR", function() table.remove(pendingPosts, 1) end)
+
 ns.on("AUCTION_HOUSE_AUCTION_CREATED", function()
+  local p = table.remove(pendingPosts, 1)
+  if p and ns.recordPost then ns.recordPost(p.id, p.qty, p.price or 0, p.duration, p.deposit) end
   local row = current()
   if row and row.kind == "post" and row.state == "busy" then done(row, "done") end
 end)
@@ -710,6 +768,7 @@ end
 -- Driving everything from the core's ticker.
 local acc = 0
 function ns.onTick(elapsed)
+  if ns.routineTick then ns.routineTick(elapsed) end
   acc = acc + (elapsed or 0)
   if ns.fullScanStep and full then ns.fullScanStep() end
   if acc < 0.1 then return end

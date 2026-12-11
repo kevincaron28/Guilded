@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Settings.lua", "Tooltip.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -413,6 +413,37 @@ describe("GoldCandle", () => {
     expect(run(`return CALLS[#CALLS][1]`)).toBe("CancelPurchase");
   });
 
+  it("daily run: one key walks cancel, post and buy, then sums the run up and keeps it", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }
+      for _, id in ipairs({2589, 2592, 4306}) do GoldCandleDB.items["i:" .. id] = "Cloth"; NS.recordScan(id, {{price=1000,qty=100}}) end
+      OWNED = { { auctionID = 100, itemKey = { itemID = 2589 }, status = 0, quantity = 10, buyoutAmount = 1000 } }
+      LISTINGS[2589] = { {950, 5, 101}, {1000, 10, 100, 10} }
+      LISTINGS[2592] = { {600, 4, 201} }
+      LISTINGS[4306] = {}
+      BAGS[0][1] = { 4306, 10 }
+      fire_event("AUCTION_HOUSE_SHOW"); NS.openView("today"); NS.redraw()
+      GoldCandle_Next(); fire_event("OWNED_AUCTIONS_UPDATED"); serve()`);
+    expect(run(`return NS.routineKind() .. "," .. NS.currentRow().reason`)).toBe("cancel,undercut");
+    run(`GoldCandle_Next(); fire_event("AUCTION_CANCELED", 100); NS.redraw()`);
+    expect(run(`return CALLS[1][1]`)).toBe("CancelAuction");
+    // Nothing left to click: the step moves on by itself after a short pause.
+    run(`OWNED = {}; NS.routineTick(1); serve()`);
+    expect(run(`return NS.routineKind() .. "," .. NS.currentRow().id`)).toBe("post,4306");
+    run(`GoldCandle_Next(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 9); NS.redraw()`);
+    // The key also moves on without waiting.
+    run(`GoldCandle_Next(); serve()`);
+    expect(run(`return NS.routineKind() .. "," .. NS.currentRow().id`)).toBe("buy,2592");
+    run(`GoldCandle_Next(); fire_event("COMMODITY_PRICE_UPDATED", 600, 2400); GoldCandle_Next(); fire_event("COMMODITY_PURCHASE_SUCCEEDED"); NS.redraw()`);
+    run(`GoldCandle_Next()`);
+    expect(run(`return tostring(NS.routineActive())`)).toBe("false");
+    expect(run(`local r = GoldCandleDB.runs[1]; return r.cancel .. "," .. r.post .. "," .. r.buy .. "," .. r.spent`)).toBe("1,1,1,2400");
+    expect(s.chat().join("\n")).toMatch(/Daily run done in .*: cancelled 1, posted 1 worth .*, bought 1 for/);
+    // The Today page draws its numbers.
+    run(`NS.redraw()`);
+    expect(run(`local t = NS.todayStats(); return t.totals.boughtCount .. "," .. tostring(t.lastRun ~= nil)`)).toBe("4,true");
+  });
+
   it("gear is searched by browse then item search and priced per variant", () => {
     setup();
     run(`GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"; NS.recordScan(15012, {{price=20000,qty=10}})`);
@@ -432,7 +463,7 @@ describe("GoldCandle", () => {
     setup();
     run(`AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"; AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
       MAILS = {
-        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, cod = 0, items = {}, invoice = { "seller", "Silk Cloth", "Bob", 10000, 10000, 0, 500, 0, 0, 10 } },
+        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, cod = 0, items = {}, invoice = { "seller", "Silk Cloth", "Bob", 10000, 10000, 0, 500, 0, 0, 0, 10 } },
         { sender = "Amy", subject = "Pay me", money = 0, cod = 500, items = { {2589, 1} } },
         { sender = "Auction House", subject = "Auction expired: Linen Cloth", money = 0, cod = 0, items = { {2589, 20} } },
       }
@@ -448,6 +479,7 @@ describe("GoldCandle", () => {
     run(`loadaddon("GoldCandle", [====[${addonSource("../GoldCandle/Ledger.lua")}]====], NS)`);
     run(`NS.openAll(); for _ = 1, 20 do NS.runTimers() end`);
     expect(run(`local s = GoldCandleDB.ledger.sales[1]; return s.i .. "," .. s.q .. "," .. s.p .. "," .. s.o`)).toBe("4306,10,1000,Bob");
+    expect(run(`return GoldCandleDB.ledger.sales[1].f`)).toBe("500");
     expect(run(`return #GoldCandleDB.ledger.expired`)).toBe("1");
     expect(run(`return MAILS[2].cod .. "," .. #MAILS[2].items`)).toBe("500,1");
     expect(s.chat().join("\n")).toMatch(/Mail collected: .* from 1 sales, 1 items, 1 expired/);
@@ -487,11 +519,156 @@ describe("GoldCandle", () => {
   it("builds the window, its tabs and the tooltip lines without errors", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; NS.recordScan(2589, {{price=100,qty=10}})`);
-    run(`NS.toggleWindow(); for _, v in ipairs({"post","cancel","buy","vendor","ledger","groups"}) do NS.selectView(v) end`);
+    run(`NS.toggleWindow(); for _, v in ipairs({"today","post","cancel","buy","vendor","ledger","stock","groups"}) do NS.selectView(v) end`);
     expect(run(`return tostring(NS.stockValue() >= 0)`)).toBe("true");
     run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.redraw(); NS.runTimers()`);
     expect(run(`local n = 0; for _, l in ipairs(NS.tooltipLines(2589)) do n = n + 1 end; return n`)).toBe("4");
     expect(run(`return NS.tooltipLines(2589)[4][2]`)).toBe("Cloth");
+  });
+
+  it("books: oldest units sold first, the real house cut, deposits, per character and CSV", () => {
+    setup();
+    run(`DAY = 86400; T0 = NS.now() - 20 * DAY
+      local A, B = "Lebowski - PvP", "Lebowski Banker - PvP"
+      local L = GoldCandleDB.ledger
+      L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 100, c = A, t = T0 }
+      L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 200, c = A, t = T0 + DAY }
+      -- 15 sold: 10 from the 100c lot, 5 from the 200c lot. The mail said the cut was 300c.
+      L.sales[#L.sales + 1] = { i = 4306, q = 15, p = 400, c = B, t = T0 + 3 * DAY, s = "Auction", f = 300 }
+      L.posts[#L.posts + 1] = { i = 4306, q = 20, p = 400, d = 2, dep = 60, c = B, t = T0 + 2 * DAY }
+      L.expired[#L.expired + 1] = { i = 4306, q = 5, c = B, t = T0 + 4 * DAY }
+      GoldCandleDB.chars[B] = { bank = { [4306] = 5 } }`);
+    run(`r = NS.flipReport(nil)[1]`);
+    expect(run(`return r.id .. "," .. r.soldQty .. "," .. r.gross .. "," .. r.fees .. "," .. r.net`)).toBe("4306,15,6000,300,5700");
+    // Cost of the 15 sold: 10 x 100 + 5 x 200 = 2000. Lost deposits: 5 of 20 listed expired -> 15c.
+    expect(run(`return r.cost .. "," .. r.lostDeposits .. "," .. r.profit`)).toBe("2000,15,3685");
+    expect(run(`return string.format("%.2f,%.2f", r.sellThrough, r.heldDays)`)).toBe("0.75,2.67");
+    // What is left: the 5 newest units at 200c, a day after T0.
+    expect(run(`local l = NS.heldLots(4306); return #l .. "," .. l[1].q .. "," .. l[1].p .. "," .. (l[1].t - T0)`)).toBe("1,5,200,86400");
+    // Per character: the banker sold, the main bought.
+    expect(run(`local t = NS.flipTotals(nil, "Lebowski Banker - PvP"); return t.net .. "," .. t.bought`)).toBe("5700,0");
+    expect(run(`local t = NS.flipTotals(nil, "Lebowski - PvP"); return t.net .. "," .. t.bought`)).toBe("0,3000");
+    expect(run(`return #NS.characterReport(nil)`)).toBe("2");
+    expect(run(`local p = NS.itemPage(4306); return p.total .. "," .. #p.history .. "," .. p.windows[3].soldQty .. "," .. p.windows[1].soldQty`)).toBe("5,5,15,0");
+    const csv = run(`return NS.ledgerCSV("resale")`);
+    expect(csv.split("\n")[1]).toMatch(/^Silk Cloth,4306,20,3000,15,6000,300,5700,2000,3685,20,5,0,0.75,2.7,5$/);
+    expect(run(`return NS.ledgerCSV("all")`).split("\n").length).toBe(6);
+    // The window's ledger views draw without errors.
+    run(`NS.toggleWindow(); NS.selectView("ledger")
+      for _, v in ipairs({ "resale", "chars", "sales", "buys", "gold" }) do NS.setLedgerView(v); NS.redraw() end
+      NS.setLedgerView("item", 4306); NS.redraw(); NS.cycleLedgerChar(); NS.redraw(); NS.exportLedger()`);
+  });
+
+  it("stock: ages what the banker holds, flags dead stock and learns from past flips", () => {
+    setup();
+    run(`DAY = 86400; NOW = NS.now()
+      local B = "Lebowski Banker - PvP"
+      local L = GoldCandleDB.ledger
+      -- Silk: bought and sold often, each unit sold in about a day, good margin: a great flip.
+      for k = 1, 5 do
+        L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 100, c = B, t = NOW - 40 * DAY + k * 2 * DAY }
+        L.sales[#L.sales + 1] = { i = 4306, q = 10, p = 200, c = B, t = NOW - 40 * DAY + k * 2 * DAY + DAY, s = "Auction" }
+      end
+      -- 10 more Silk bought 20 days ago are still in the bank: twice the usual wait, dead stock.
+      L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 100, c = B, t = NOW - 20 * DAY }
+      -- Wool: bought, listed 12 times, sold once at a loss: avoid.
+      L.buys[#L.buys + 1] = { i = 2592, q = 4, p = 500, c = B, t = NOW - 30 * DAY }
+      L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 300, c = B, t = NOW - 25 * DAY, s = "Auction" }
+      L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 300, c = B, t = NOW - 24 * DAY, s = "Auction" }
+      L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 300, c = B, t = NOW - 23 * DAY, s = "Auction" }
+      L.expired[#L.expired + 1] = { i = 2592, q = 12, c = B, t = NOW - 22 * DAY }
+      GoldCandleDB.chars[B] = { bank = { [4306] = 10, [2592] = 1 } }
+      NS.recordScan(4306, {{price=180,qty=100}}); NS.recordScan(2592, {{price=280,qty=100}})`);
+    expect(run(`return NS.lesson(4306).grade`)).toBe("great");
+    expect(run(`return NS.lesson(2592).grade`)).toBe("avoid");
+    expect(run(`local i = NS.stockInfo(4306); return i.status .. "," .. math.floor(i.avgAge + 0.5) .. "," .. i.unitCost`)).toBe("dead,20,100");
+    expect(run(`return NS.stockList("dead")[1].id`)).toBe("4306");
+    expect(run(`return #NS.stockList("all", "Lebowski Banker - PvP")`)).toBe("2");
+    expect(run(`return #NS.stockList("all", "Lebowski - PvP")`)).toBe("0");
+    expect(run(`local ok, why = NS.lessonAllowsBuy(2592); return tostring(ok) .. "," .. why`)).toBe("false,avoid");
+    // Silk sells about 1.35 a day (50 since the first sale 37 days ago): hold two weeks of sales (19), 10 held.
+    expect(run(`local ok, why, room = NS.lessonAllowsBuy(4306); return tostring(ok) .. "," .. tostring(room)`)).toBe("true,9");
+    run(`GoldCandleDB.settings.lessons = false`);
+    expect(run(`return tostring(NS.lessonAllowsBuy(2592))`)).toBe("true");
+    run(`GoldCandleDB.settings.lessons = nil`);
+    // Units with no buy on record age from when GoldCandle first saw them.
+    run(`GoldCandleDB.chars["Lebowski - PvP"] = { bags = { [2589] = 5 } }; NS.trackStockSince(); GoldCandleDB.stockSince[2589] = NOW - 9 * DAY`);
+    expect(run(`local i = NS.stockInfo(2589); return i.status .. "," .. math.floor(i.avgAge + 0.5)`)).toBe("slow,9");
+    // A bound item is not stock.
+    run(`BAGS[0][1] = { 2589, 1, true }; BAGS[0][2] = { 4306, 3 }; NS.scanContainers("bags")`);
+    expect(run(`local c = GoldCandleDB.chars[NS.charKey()].bags; return tostring(c[2589]) .. "," .. c[4306]`)).toBe("nil,3");
+    // The window's stock view, its filters and the tooltip line draw without errors; the login line names the dead stock.
+    run(`NS.openView("stock"); for _, f in ipairs({ "all", "dead", "slow", "under" }) do NS.setStockFilter(f); NS.redraw() end
+      NS.cycleStockChar(); NS.redraw(); NS.setLedgerView("item", 4306); NS.selectView("ledger")`);
+    expect(run(`local n = 0; for _, l in ipairs(NS.tooltipLines(4306)) do if l[1] == "Sitting" or l[1] == "Flips" then n = n + 1 end end; return n`)).toBe("2");
+    run(`fire_event("PLAYER_LOGIN"); NS.runTimers(); NS.runTimers()`);
+    expect(s.chat().join("\n")).toMatch(/items are dead stock on your characters/);
+  });
+
+  it("buy scan follows the lessons: skips an avoid, caps a slow one, a click buys anyway", () => {
+    setup();
+    run(`DAY = 86400; NOW = NS.now()
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"
+      NS.recordScan(2592, {{price=1000,qty=100}})
+      local L = GoldCandleDB.ledger
+      L.buys[#L.buys + 1] = { i = 2592, q = 3, p = 900, t = NOW - 10 * DAY }
+      for k = 1, 3 do L.sales[#L.sales + 1] = { i = 2592, q = 1, p = 600, t = NOW - 9 * DAY + k, s = "Auction" } end
+      LISTINGS[2592] = { { 500, 20, 1 } }
+      fire_event("AUCTION_HOUSE_SHOW"); NS.startBuy(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,avoid");
+    run(`NS.pickRow(rows()[1])`);
+    expect(run(`return rows()[1].state`)).toBe("todo");
+  });
+
+  it("records a post and its deposit once the house creates it, including posts from the game's own frame", () => {
+    setup();
+    run(`C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, qty) return 3 * qty end
+      BAGS[0][1] = { 4306, 20 }; NS.scanContainers("bags")
+      C_AuctionHouse.PostCommodity({ bag = 0, slot = 1 }, 2, 20, 450)
+      fire_event("AUCTION_HOUSE_AUCTION_CREATED", 77)`);
+    expect(run(`local p = GoldCandleDB.ledger.posts[1]; return p.i .. "," .. p.q .. "," .. p.p .. "," .. p.d .. "," .. p.dep`)).toBe("4306,20,450,2,60");
+    // A refused post is not recorded.
+    run(`C_AuctionHouse.PostCommodity({ bag = 0, slot = 1 }, 2, 20, 450); fire_event("AUCTION_HOUSE_SHOW_ERROR"); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 78)`);
+    expect(run(`return #GoldCandleDB.ledger.posts`)).toBe("1");
+  });
+
+  it("settings: item overrides, rule steps, groups from your own flips, without TSM", () => {
+    setup();
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    // Your own floor and buy price win over the rule; never below the vendor floor.
+    run(`SlashCmdList.GOLDCANDLE("price Silk Cloth floor 12s")`);
+    run(`SlashCmdList.GOLDCANDLE("price Silk Cloth buy 5s")`);
+    expect(run(`local p = NS.rulePrices(4306, GoldCandleDB.rules.Flip); return p.floor .. "," .. p.normal .. "," .. p.buy`)).toBe("1200,1200,500");
+    run(`NS.setOverride(4306, "floor", 1)`);
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("188");
+    expect(s.chat().join("\n")).toContain("Silk Cloth: floor 12s, buy under 5s");
+    run(`SlashCmdList.GOLDCANDLE("price Silk Cloth clear")`);
+    expect(run(`return tostring(NS.override(4306))`)).toBe("nil");
+    // Never post / never buy: the scans leave the item alone.
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:4306"] = "Cloth"; BAGS[0][1] = { 4306, 10 }; LISTINGS[4306] = { {100, 5, 1} }`);
+    run(`NS.setOverride(4306, "noPost"); NS.setOverride(4306, "noBuy"); fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); serve()`);
+    expect(run(`return #rows()`)).toBe("0");
+    run(`NS.startBuy(); serve()`);
+    expect(run(`return #rows()`)).toBe("0");
+    // Rule steps: click up, right-click down, shift for big steps; duration and "above" cycle.
+    run(`NS.stepRule("Flip", "cap", 1); NS.stepRule("Flip", "cap", 1, true); NS.stepRule("Flip", "floorMarket", -1); NS.stepRule("Flip", "duration", 1); NS.stepRule("Flip", "above", 1)`);
+    expect(run(`local r = GoldCandleDB.rules.Flip; return r.cap .. "," .. r.floorMarket .. "," .. r.duration .. "," .. r.above`)).toBe("31,0.8,3,normal");
+    expect(run(`return tostring(NS.copyRule("Flip", "Slow mats")) .. "," .. GoldCandleDB.rules["Slow mats"].cap`)).toBe("true,31");
+    // Without TSM: everything bought and sold again goes in a group of its own.
+    run(`local L = GoldCandleDB.ledger
+      L.buys[#L.buys + 1] = { i = 2592, q = 5, p = 100, t = 1 }; L.sales[#L.sales + 1] = { i = 2592, q = 5, p = 200, t = 2 }
+      L.buys[#L.buys + 1] = { i = 15012, q = 1, p = 100, t = 1 }; L.sales[#L.sales + 1] = { i = 15012, q = 1, p = 900, t = 2 }`);
+    expect(run(`return NS.groupMyFlips()`)).toBe("2");
+    expect(run(`return GoldCandleDB.items["i:2592"] .. "," .. GoldCandleDB.items["i:15012"] .. "," .. GoldCandleDB.groups.Gear.rule`)).toBe("Flips,Gear,Gear");
+    // The settings page, the item page's control rows and a sorted list draw without errors.
+    run(`NS.setPreviewItem(4306); NS.openView("settings"); NS.redraw(); NS.setLedgerView("item", 4306); NS.selectView("ledger"); NS.setLedgerView("resale"); NS.sortColumn("c"); NS.sortColumn("c"); NS.redraw()`);
+  });
+
+  it("makes starter groups at the first login when TSM is not there", () => {
+    setup(`GoldCandleDB = { ledger = { buys = { { i = 2592, q = 5, p = 100, t = 1 } }, sales = { { i = 2592, q = 5, p = 200, t = 2 } } } }`);
+    run(`NS.runTimers()`);
+    expect(run(`return GoldCandleDB.items["i:2592"]`)).toBe("Flips");
+    expect(s.chat().join("\n")).toMatch(/starter groups \(1 items/);
   });
 
   it("speaks French on a French client", () => {
@@ -499,6 +676,17 @@ describe("GoldCandle", () => {
     run(`GetLocale = function() return "frFR" end`);
     expect(run(`return NS.L("Open all")`)).toBe("Tout ouvrir");
     expect(run(`return NS.L("not translated")`)).toBe("not translated");
+  });
+
+  it("has a French line for every L(\"...\") text and no key twice", () => {
+    const locale = addonSource("../GoldCandle/Locale.lua");
+    const keys = [...locale.matchAll(/^\s*\["((?:[^"\\]|\\.)*)"\]\s*=/gm)].map((m) => m[1] ?? "");
+    expect(keys.length).toBe(new Set(keys).size);
+    const missing: string[] = [];
+    for (const file of FILES.filter((f) => f !== "Locale.lua")) {
+      for (const m of addonSource(`../GoldCandle/${file}`).matchAll(/\bL\("((?:[^"\\]|\\.)*)"\)/g)) if (!keys.includes(m[1] ?? "")) missing.push(m[1] ?? "");
+    }
+    expect(missing).toEqual([]);
   });
 
   describe("coming from Guilded Market", () => {

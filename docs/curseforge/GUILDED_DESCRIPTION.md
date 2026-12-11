@@ -39,7 +39,7 @@ Season 2 starts on 9 December with the raid launch: dungeons, duels, battlegroun
 
 ### Links
 
-[Website](https://guildedwow.com/) · [Get started](https://guildedwow.com/guide/start/) · [Companion download](https://guildedwow.com/companion/) · [Leaderboards](https://guildedwow.com/forever/leaderboards/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
+[Website](https://guildedwow.com/) · [Get started](https://guildedwow.com/guide/start/) · [Companion download](https://guildedwow.com/companion/) · [Android app](https://play.google.com/store/apps/details?id=top.kcaron.guilded) · [Leaderboards](https://guildedwow.com/forever/leaderboards/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
 
 Found a bug? In Discord, type `/report bug`. Independent fan project, not affiliated with Blizzard.
 
@@ -84,6 +84,6 @@ La saison 2 commence le 9 décembre avec le lancement des raids : donjons, duels
 
 ### Liens
 
-[Site](https://guildedwow.com/) · [Commencer](https://guildedwow.com/guide/start/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Classements](https://guildedwow.com/forever/leaderboards/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
+[Site](https://guildedwow.com/) · [Commencer](https://guildedwow.com/guide/start/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Appli Android](https://play.google.com/store/apps/details?id=top.kcaron.guilded) · [Classements](https://guildedwow.com/forever/leaderboards/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
 
 Un bug ? Dans Discord, tape `/report bug`. Projet indépendant de fans, non affilié à Blizzard.

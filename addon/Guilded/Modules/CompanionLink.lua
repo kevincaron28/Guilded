@@ -17,6 +17,8 @@ ns.companionLink = module
 module.SHORT = "https://guildedwow.com/companion/"
 -- The website serves the installer (R2 mirror, then the bot server, then GitHub): members never need GitHub.
 module.DIRECT = "https://guildedwow.com/downloads/Guilded.Companion.Setup.exe"
+-- The Android phone app (Guild Sync Companion on Google Play), shown as text to copy in /guilded companion only.
+module.PHONE = "https://play.google.com/store/apps/details?id=top.kcaron.guilded"
 local WEEK = 7 * 24 * 3600
 
 local function L(text) return ns.L and ns.L(text) or text end
@@ -230,6 +232,7 @@ ns.commandHandlers["companion"] = function(args)
     if ns.util and ns.util.COMPANION_STORE then ns.message(ns.util.COMPANION_STORE) end
     ns.message(module.SHORT)
     ns.message(module.DIRECT)
+    ns.message(L("Get the phone app (Android, Google Play):") .. " " .. module.PHONE)
   end
 end
 ns.commandHelp = ns.commandHelp or {}

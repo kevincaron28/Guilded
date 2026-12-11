@@ -98,12 +98,13 @@ export function welcomePanel(settings: StepSettings, discordGuild: Pick<DiscordG
 }
 
 const PANEL_TITLES = new Set([t("en", "onboard.panel.title"), t("fr", "onboard.panel.title")]);
-type PanelMessage = { embeds: { title: string | null; description: string | null }[]; components: unknown[] };
+type PanelMessage = { embeds: { title: string | null; description: string | null; image?: { url: string } | null }[]; components: unknown[] };
 const buttonCount = (row: unknown) => (row as { components?: unknown[] } | undefined)?.components?.length;
 const isPanel = (message: PanelMessage) => message.embeds.some((embed) => !!embed.title && PANEL_TITLES.has(embed.title));
 function panelIsCurrent(message: PanelMessage, panel: ReturnType<typeof welcomePanel>): boolean {
   return message.embeds[0]?.title === panel.embeds[0]?.data.title
     && message.embeds[0]?.description === panel.embeds[0]?.data.description
+    && (message.embeds[0]?.image?.url ?? null) === (panel.embeds[0]?.data.image?.url ?? null)
     && buttonCount(message.components[0]) === panel.components[0]?.components.length;
 }
 

@@ -103,6 +103,20 @@ describe("the pinned guide in the invite channel", () => {
     expect(edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("Envie de rejoindre") }));
     expect(send).toHaveBeenCalledTimes(1);
   });
+  it("gives an older guide with the right text its painted banner", async () => {
+    const edit = vi.fn(async () => undefined);
+    const content = guideText("fr", []);
+    const old = { id: "p1", editable: true, content, components: [{}], embeds: [], edit };
+    const channel = { guildId: "d1", isTextBased: () => true, send: vi.fn(), messages: { fetch: vi.fn(async () => old) } };
+    const db = { guildSettings: { findUnique: vi.fn(async () => ({ inviteChannelId: "c", inviteGuideMessageId: "p1", inviteQuestions: [], language: "fr" })), update: vi.fn() } };
+    await ensureInviteGuide({ channels: { fetch: async () => channel } } as never, db as never, "g");
+    const sent = (edit.mock.calls[0] as unknown as [{ embeds: Array<{ data: { image?: { url: string } } }> }])[0];
+    expect(sent.embeds[0]!.data.image?.url).toContain("panel-invite");
+    edit.mockClear();
+    old.embeds = [{ image: { url: sent.embeds[0]!.data.image!.url } }] as never;
+    await ensureInviteGuide({ channels: { fetch: async () => channel } } as never, db as never, "g");
+    expect(edit).not.toHaveBeenCalled();
+  });
   it("the guide has the one-line invitation, the request button and the questions", async () => {
     expect(guideText("en", [])).toContain("Press the button or type your full character name (first and last).");
     const send = vi.fn(async () => ({ id: "p1", pin: vi.fn(async () => undefined) }));

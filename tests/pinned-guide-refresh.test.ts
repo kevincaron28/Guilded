@@ -7,8 +7,8 @@ import { executeHelp } from "../src/commands/help.js";
 import { CURRENT_VERSION } from "../src/services/version-announce.js";
 
 beforeEach(() => { mocks.language = "en"; });
-function pinned(title: string, description: string, author = "bot", footer?: string) {
-  const data = { title, description, ...(footer ? { footer: { text: footer } } : {}) };
+function pinned(title: string, description: string, author = "bot", footer?: string, image?: string) {
+  const data = { title, description, ...(footer ? { footer: { text: footer } } : {}), ...(image ? { image: { url: image } } : {}) };
   return { author: { id: author }, editable: true, embeds: [{ ...data, toJSON: () => data }], edit: vi.fn<(body: unknown) => Promise<void>>().mockResolvedValue(undefined) };
 }
 const channel = (pins: ReturnType<typeof pinned>[]) => ({ client: { user: { id: "bot" } }, messages: { fetchPins: vi.fn(async () => ({ items: pins.map(message => ({ message })) })) }, send: vi.fn() });
@@ -27,8 +27,11 @@ describe("existing Discord guide maintenance", () => {
   });
   it("leaves current pins alone and never posts a missing guide on startup", async () => {
     const current = gettingStartedPost("en").data;
-    const guide = pinned(current.title!, current.description!, "bot", current.footer!.text);
+    const guide = pinned(current.title!, current.description!, "bot", current.footer!.text, current.image!.url);
     expect(await refreshPinnedBotGuides(channel([guide]) as never, "en")).toBe(0);
+    // The same text without the painted banner is outdated (a guide pinned before the banners existed).
+    const bare = pinned(current.title!, current.description!, "bot", current.footer!.text);
+    expect(await refreshPinnedBotGuides(channel([bare]) as never, "en")).toBe(1);
     expect(guide.edit).not.toHaveBeenCalled();
     const empty = channel([]);
     expect(await refreshPinnedBotGuides(empty as never, "en")).toBe(0);

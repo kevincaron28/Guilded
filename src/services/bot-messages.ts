@@ -35,7 +35,9 @@ export function gettingStartedPost(lang: Lang): EmbedBuilder {
 const GUIDE_TITLES = new Set([t("en", "guide.title"), t("fr", "guide.title")]);
 const isOwnedGuide = (message: Message, channel: GuildTextBasedChannel) => message.author.id === channel.client.user?.id && message.embeds.some(embed => GUIDE_TITLES.has(embed.title ?? ""));
 const guideMatches = (message: Message, guide: EmbedBuilder) => message.embeds[0]?.title === guide.data.title
-  && message.embeds[0]?.description === guide.data.description && message.embeds[0]?.footer?.text === guide.data.footer?.text;
+  && message.embeds[0]?.description === guide.data.description && message.embeds[0]?.footer?.text === guide.data.footer?.text
+  // An older guide without the painted banner is outdated too (Québec Gold, 11 December 2026).
+  && (message.embeds[0]?.image?.url ?? null) === (guide.data.image?.url ?? null);
 
 /** Refresh existing pins only. Never post new guides or rewrite guild announcements at startup. */
 export async function refreshPinnedBotGuides(channel: GuildTextBasedChannel, lang: Lang): Promise<number> {

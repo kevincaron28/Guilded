@@ -46,7 +46,7 @@ export function guideText(lang: Lang, questions: readonly string[]): string {
 }
 
 /** Keeps the pinned guide message in the invite channel current; returns its ID (null when it could not be posted). */
-type GuideMessage = { id: string; editable?: boolean; content?: string; components?: unknown[]; author?: { id: string } | null; pin?: () => Promise<unknown>; edit: (options: object) => Promise<unknown> };
+type GuideMessage = { id: string; editable?: boolean; content?: string; components?: unknown[]; embeds?: { image?: { url: string } | null }[]; author?: { id: string } | null; pin?: () => Promise<unknown>; edit: (options: object) => Promise<unknown> };
 
 export async function ensureInviteGuide(client: Pick<Client, "channels">, database: Pick<PrismaClient, "guildSettings">, guildId: string,
   log: (line: string) => void = (line) => console.log(line)): Promise<string | null> {
@@ -59,7 +59,10 @@ export async function ensureInviteGuide(client: Pick<Client, "channels">, databa
   const discordGuildId = "guildId" in channel && typeof channel.guildId === "string" ? channel.guildId : "";
   const components = discordGuildId ? [requestInviteRow(lang, discordGuildId)] : [];
   const refresh = async (message: GuideMessage): Promise<string> => {
-    if (message.editable && (message.content !== content || (components.length > 0 && !message.components?.length))) await message.edit({ content, components, allowedMentions: { parse: [] } });
+    // A guide posted before the painted banner gets it on its next refresh (Québec Gold, 11 December 2026).
+    const banner = panelArtEmbed("invite");
+    const hasBanner = message.embeds?.some((embed) => embed.image?.url === banner.data.image?.url) ?? false;
+    if (message.editable && (message.content !== content || !hasBanner || (components.length > 0 && !message.components?.length))) await message.edit({ content, embeds: [banner], components, allowedMentions: { parse: [] } });
     return message.id;
   };
   const existing = settings.inviteGuideMessageId ? await channel.messages.fetch(settings.inviteGuideMessageId).catch(() => null) : null;

@@ -4,6 +4,7 @@ local _, ns = ...
 
 local DAY = 86400
 local MARKET_DAYS, HISTORY_DAYS = 14, 60
+local CURRENT_MAX_AGE, HISTORY_MAX_AGE = 3600, 14 * DAY
 
 -- One value from a scan's listings: the average of the cheap end of the market, so a single
 -- bargain or a wall of overpriced stock does not move it.
@@ -63,7 +64,7 @@ function ns.recordScan(id, listings, when)
       if not minPrice or l.price < minPrice then minPrice = l.price end
     end
   end
-  if not e then e = {}; prices[id] = e end
+  if type(e) ~= "table" then e = {}; prices[id] = e end
   e.seen, e.min, e.qty = when, minPrice, qty
   if not value then return e end
   local d = today(when)
@@ -72,10 +73,15 @@ function ns.recordScan(id, listings, when)
     e.mb, e.hb, e.day = e.m, e.h, d
   end
   local function blend(base, days)
-    if not base then return value end
+    if type(base) ~= "number" or base <= 0 then return value end
     local a = 2 / (days + 1)
     return math.floor(base * (1 - a) + value * a + 0.5)
   end
+  if e.lastSampleDay ~= d then
+    e.samples = (type(e.samples) == "number" and e.samples or 0) + 1
+    e.lastSampleDay = d
+  end
+  e.lastSample = when
   e.m, e.h = blend(e.mb, MARKET_DAYS), blend(e.hb, HISTORY_DAYS)
   return e
 end
@@ -86,7 +92,7 @@ function ns.recordSearch(id, listings, when)
   id = ns.itemID(id)
   if not id then return end
   local e = ns.house().prices[id]
-  if not e or not e.m then return ns.recordScan(id, listings, when) end
+  if type(e) ~= "table" or type(e.m) ~= "number" then return ns.recordScan(id, listings, when) end
   local minPrice, qty = nil, 0
   for _, l in ipairs(listings or {}) do
     if type(l.price) == "number" and l.price > 0 then
@@ -102,12 +108,15 @@ end
 -- the averages stay.
 function ns.markMissing(seenIDs, when)
   for id, e in pairs(ns.house().prices) do
-    if not seenIDs[id] then e.min, e.qty = nil, 0 end
+    if type(e) == "table" and not seenIDs[id] then e.min, e.qty = nil, 0 end
   end
   ns.house().lastFullScan = when or ns.now()
 end
 
-function ns.priceEntry(id) return ns.house().prices[ns.itemID(id) or 0] end
+function ns.priceEntry(id)
+  local entry = ns.house().prices[ns.itemID(id) or 0]
+  return type(entry) == "table" and entry or nil
+end
 -- Until this house is scanned, Auctionator's last seen price stands in when Auctionator is loaded.
 function ns.auctionatorPrice(id)
   local api = type(Auctionator) == "table" and type(Auctionator.API) == "table" and Auctionator.API.v1
@@ -116,12 +125,34 @@ function ns.auctionatorPrice(id)
   if ok and type(price) == "number" and price > 0 then return price end
   return nil
 end
-function ns.market(id) local e = ns.priceEntry(id); return (e and (e.m or e.min)) or ns.auctionatorPrice(id) end
-function ns.historical(id) local e = ns.priceEntry(id); return (e and (e.h or e.m or e.min)) or ns.auctionatorPrice(id) end
+local function ageOf(stamp)
+  if type(stamp) == "number" then return math.max(0, ns.now() - stamp) end
+end
+function ns.priceConfidence(id)
+  local e = ns.priceEntry(id)
+  local age = e and ageOf(e.seen)
+  local historyAge = e and ageOf(e.lastSample or (type(e.day) == "number" and e.day * DAY))
+  local min = e and type(e.min) == "number" and e.min > 0 and e.min or nil
+  local market = e and type(e.m) == "number" and e.m > 0 and e.m or min
+  if market then
+    return {source="GoldCandle", age=age, historyAge=historyAge, qty=e.qty, samples=e.samples,
+      market=market, min=min, stale=not (historyAge and historyAge <= HISTORY_MAX_AGE),
+      current=age and age <= CURRENT_MAX_AGE}
+  end
+  local external = ns.auctionatorPrice(id)
+  return {source=external and "Auctionator" or nil, market=external, stale=true}
+end
+function ns.market(id) return ns.priceConfidence(id).market end
+function ns.historical(id)
+  local e = ns.priceEntry(id)
+  if e and type(e.h) == "number" and e.h > 0 then return e.h end
+  return ns.market(id)
+end
 function ns.minBuyout(id) local e = ns.priceEntry(id); return e and e.min end
--- The cautious market value: the lower of the recent and long averages.
 function ns.safeMarket(id)
-  local m, h = ns.market(id), ns.historical(id)
+  local confidence = ns.priceConfidence(id)
+  if confidence.stale then return nil end
+  local m, h = confidence.market, ns.historical(id)
   if m and h then return math.min(m, h) end
   return m or h
 end
@@ -129,7 +160,7 @@ end
 function ns.vendorFloor(id)
   local sell = ns.vendorSell(id)
   if not sell or sell <= 0 then return 0 end
-  return math.floor(sell / ns.CUT + sell * 0.2 + 0.5)
+  return math.ceil(sell * 1.2 / ns.CUT)
 end
 
 -- The prices a rule gives an item. Returns nil when nothing is known about it yet.
@@ -139,9 +170,12 @@ function ns.rulePrices(id, rule)
   id = ns.itemID(id)
   rule = type(rule) == "table" and rule or ns.DEFAULT_RULES.Flip
   local cost = ns.costBasis and ns.costBasis(id) or nil
-  local market, safe = ns.market(id), ns.safeMarket(id)
+  local confidence = ns.priceConfidence(id)
+  local market = not confidence.stale and confidence.market or nil
+  local safe = ns.safeMarket(id)
   local vfloor = ns.vendorFloor(id)
-  local vendor = ns.vendorSell(id) or 0
+  local vendor, vendorKnown = ns.vendorSell(id)
+  vendor = vendor or 0
   if not cost and not market and vfloor == 0 then return nil end
   local function best(...)
     local top = 0
@@ -159,7 +193,7 @@ function ns.rulePrices(id, rule)
   if p.normal < p.floor then p.normal = p.floor end
   if p.max < p.normal then p.max = p.normal end
   p.buy = best(vendor * rule.buyVendor, safe and safe * rule.buyMarket)
-  p.cost, p.market, p.vendor = cost, market, vendor
+  p.cost, p.market, p.vendor, p.vendorKnown, p.confidence = cost, market, vendor, vendorKnown, confidence
   return p
 end
 
@@ -173,7 +207,7 @@ function ns.ruleOf(id)
   local group = ns.groupOf(id)
   if not group then return nil end
   local g = db.groups[group]
-  local name = (g and g.rule) or "Flip"
+  local name = (type(g) == "table" and g.rule) or "Flip"
   return db.rules[name] or db.rules.Flip, name
 end
 

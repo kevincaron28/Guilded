@@ -5,10 +5,9 @@
 local _, ns = ...
 local L = ns.L
 
-local function split(text, sep)
-  local out = {}
-  for part in (text .. sep):gmatch("(.-)" .. sep) do out[#out + 1] = part end
-  return out
+local function uint(value, minimum)
+  local number=tonumber(value)
+  if number and number>=minimum and number<=1e15 and number%1==0 then return number end
 end
 
 -- TSM keys look like "p@<profile>@userData@groups" or "s@<char> - <faction> - <realm>@internalData@money".
@@ -22,40 +21,44 @@ local function profiles(tsm)
       list[#list + 1] = { name = profile, items = n }
     end
   end
-  table.sort(list, function(a, b) return a.items > b.items end)
+  table.sort(list, function(a, b) return a.items > b.items or a.items == b.items and a.name < b.name end)
   return list
 end
 ns.tsmProfiles = profiles
 
--- Reads a percentage that multiplies a price source in a TSM price text, e.g. "85% safemarket".
+-- Translate only a standalone multiplier. Complex formulas must be reviewed
+-- against the original operation, so their source fields stay at safe defaults.
 local function percentOf(text, ...)
   if type(text) ~= "string" then return nil end
-  text = text:lower()
-  for i = 1, select("#", ...) do
-    local source = select(i, ...)
-    local pct = text:match("(%d+%.?%d*)%%%s*" .. source)
-    if pct then return tonumber(pct) / 100 end
+  local pct, source=text:lower():match("^%s*(%d+%.?%d*)%%%s*([%a%d]+)%s*$")
+  if not pct then return nil end
+  for i=1,select("#",...) do
+    if source==select(i,...) then
+      local factor=tonumber(pct)/100
+      if factor>=0 and factor<=100 then return factor end
+    end
   end
-  return nil
 end
-ns.percentOf = percentOf
+ns.percentOf=percentOf
 
 -- Turns a TSM auctioning operation (and the group's shopping operation) into a rule.
 function ns.ruleFromTSM(op, shop, base)
   local rule = ns.copy(base or ns.DEFAULT_RULES.Flip)
   if type(op) ~= "table" then return rule end
-  if tonumber(op.duration) then rule.duration = math.max(1, math.min(3, tonumber(op.duration))) end
-  if tonumber(op.postCap) then rule.cap = math.max(1, tonumber(op.postCap)) end
+  local duration = uint(op.duration, 1)
+  if duration and duration <= 3 then rule.duration = duration end
+  local cap = uint(op.postCap, 1)
+  if cap then rule.cap = math.min(cap, 1000) end
   if op.aboveMax == "normalPrice" then rule.above = "normal" elseif op.aboveMax == "maxPrice" then rule.above = "max" end
   local gain = ns.parseMoney(op.cancelRepostThreshold)
   if gain then rule.repostGain = gain end
-  rule.floorCost = percentOf(op.minPrice, "costbasis", "first%(smartavgbuy", "smartavgbuy") or rule.floorCost
-  rule.floorMarket = percentOf(op.minPrice, "safemarket", "min%(dbmarket", "dbmarket") or rule.floorMarket
-  rule.normalCost = percentOf(op.normalPrice, "costbasis", "first%(smartavgbuy", "smartavgbuy") or rule.normalCost
-  rule.normalMarket = percentOf(op.normalPrice, "first%(dbmarket", "dbmarket", "minprice") or rule.normalMarket
+  rule.floorCost = percentOf(op.minPrice, "costbasis", "smartavgbuy") or rule.floorCost
+  rule.floorMarket = percentOf(op.minPrice, "safemarket", "dbmarket") or rule.floorMarket
+  rule.normalCost = percentOf(op.normalPrice, "costbasis", "smartavgbuy") or rule.normalCost
+  rule.normalMarket = percentOf(op.normalPrice, "dbmarket", "minprice") or rule.normalMarket
   rule.normalVendor = percentOf(op.normalPrice, "vendorfloor") or rule.normalVendor
-  rule.maxCost = percentOf(op.maxPrice, "costbasis", "first%(smartavgbuy", "smartavgbuy") or rule.maxCost
-  rule.maxMarket = percentOf(op.maxPrice, "first%(dbmarket", "dbmarket", "minprice") or rule.maxMarket
+  rule.maxCost = percentOf(op.maxPrice, "costbasis", "smartavgbuy") or rule.maxCost
+  rule.maxMarket = percentOf(op.maxPrice, "dbmarket", "minprice") or rule.maxMarket
   rule.maxVendor = percentOf(op.maxPrice, "vendorfloor", "vendorsell") or rule.maxVendor
   if type(shop) == "table" then
     rule.buyMarket = percentOf(shop.maxPrice, "safemarket", "minprice", "dbmarket") or rule.buyMarket
@@ -65,21 +68,41 @@ function ns.ruleFromTSM(op, shop, base)
 end
 
 local function parseCSV(text)
-  if type(text) ~= "string" then return {} end
-  local lines = split(text:gsub("\r", ""), "\n")
-  local header = split(lines[1] or "", ",")
-  local rows = {}
-  for i = 2, #lines do
-    if lines[i] ~= "" then
-      local cells = split(lines[i], ",")
-      local row = {}
-      for k, name in ipairs(header) do row[name] = cells[k] end
-      rows[#rows + 1] = row
-    end
+  if type(text)~="string" or #text>16*1024*1024 then return {} end
+  local records, header, row, field = {}, nil, {}, {}
+  local quoted, i = false, 1
+  local function pushField()
+    row[#row+1]=table.concat(field)
+    field={}
   end
-  return rows
+  local function pushRow()
+    pushField()
+    if not header then
+      header=row
+    elseif #row==#header then
+      local record={}
+      for k,name in ipairs(header) do record[name]=row[k] end
+      records[#records+1]=record
+    end
+    row={}
+  end
+  while i<=#text do
+    local ch=text:sub(i,i)
+    if quoted then
+      if ch=='"' then
+        if text:sub(i+1,i+1)=='"' then field[#field+1]=ch; i=i+1
+        else quoted=false end
+      else field[#field+1]=ch end
+    elseif ch=='"' and #field==0 then quoted=true
+    elseif ch=="," then pushField()
+    elseif ch=="\n" then pushRow()
+    elseif ch~="\r" then field[#field+1]=ch end
+    i=i+1
+  end
+  if not quoted and (#row>0 or #field>0) then pushRow() end
+  return records
 end
-ns.parseCSV = parseCSV
+ns.parseCSV=parseCSV
 
 -- Which characters TSM knew, keyed the way this addon keys them ("Name - Realm").
 local function tsmCharKey(scopeKey)
@@ -94,53 +117,76 @@ local function rowKey(kind, r) return table.concat({ kind, tostring(r.i or r.n),
 local FLIPPED = "Flipped, not in a TSM group"
 ns.FLIPPED_GROUP = FLIPPED
 
-function ns.importTSM(profileName, tsm)
+local function stage(profileName, tsm, replace)
   tsm = tsm or TradeSkillMasterDB
   if type(tsm) ~= "table" then
-    ns.tell(L("TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gc import, then you can disable it."))
-    return nil
+    return nil, "missing"
   end
-  local db = ns.db()
+  local current=ns.db()
+  local db={}
+  for _, field in ipairs({"rules","groups","items","ledger","gold","chars","settings"}) do
+    db[field]=ns.copy(current[field])
+  end
   local list = profiles(tsm)
   local profile
   for _, p in ipairs(list) do if profileName and p.name:lower() == profileName:lower() then profile = p.name end end
+  if profileName and not profile then return nil,"profile" end
   profile = profile or (list[1] and list[1].name)
-  if not profile then ns.tell(L("No TradeSkillMaster groups found.")); return nil end
-  local result = { profile = profile, groups = 0, items = 0, rules = 0, sales = 0, buys = 0, expired = 0, cancelled = 0, chars = 0 }
+  if not profile then return nil,"empty" end
+  local result = { profile = profile, groups = 0, items = 0, rules = 0, sales = 0, buys = 0, expired = 0, cancelled = 0, chars = 0, conflicts = 0, skipped = 0, approximated = 0 }
 
-  -- Rules from the operations the groups use.
-  local ops = tsm["p@" .. profile .. "@userData@operations"] or {}
-  local auctioning, shopping = ops.Auctioning or {}, ops.Shopping or {}
-  local groups = tsm["p@" .. profile .. "@userData@groups"] or {}
-  local ruleNames = {}
-  for path, g in pairs(groups) do
-    if type(path) == "string" and path ~= "" and type(g) == "table" then
-      local opName = type(g.Auctioning) == "table" and g.Auctioning[1]
-      local shopName = type(g.Shopping) == "table" and g.Shopping[1]
+  local function object(value) return type(value)=="table" and value or {} end
+  local ops=object(tsm["p@"..profile.."@userData@operations"])
+  local auctioning, shopping=object(ops.Auctioning),object(ops.Shopping)
+  local groups=object(tsm["p@"..profile.."@userData@groups"])
+  local ruleNames={}
+  for path,g in pairs(groups) do
+    if type(path)=="string" and path~="" and type(g)=="table" then
+      local opName,shopName=object(g.Auctioning)[1],object(g.Shopping)[1]
+      local auction=type(opName)=="string" and auctioning[opName]
+      local shop=type(shopName)=="string" and shopping[shopName]
       local ruleName
-      if opName and type(auctioning[opName]) == "table" and not opName:match("^#") then
-        ruleName = opName
+      if type(auction)=="table" and not opName:match("^#") then
+        ruleName="TSM: "..opName
+        if type(shop)=="table" then ruleName=ruleName.." / "..shopName end
         if not ruleNames[ruleName] then
-          local base = (opName:lower():find("gear") and ns.DEFAULT_RULES.Gear) or ns.DEFAULT_RULES.Flip
-          db.rules[ruleName] = ns.ruleFromTSM(auctioning[opName], shopName and shopping[shopName], base)
-          ruleNames[ruleName] = true
-          result.rules = result.rules + 1
+          ruleNames[ruleName]=true
+          local base=opName:lower():find("gear",1,true) and ns.DEFAULT_RULES.Gear or ns.DEFAULT_RULES.Flip
+          for _, value in ipairs({auction.minPrice or "", auction.normalPrice or "", auction.maxPrice or "",
+            type(shop)=="table" and shop.maxPrice or ""}) do
+            if type(value)=="string" and value~="" and not percentOf(value,"costbasis","smartavgbuy","safemarket",
+              "dbmarket","minprice","vendorsell","vendorfloor") then result.approximated=result.approximated+1 end
+          end
+          if not db.rules[ruleName] or replace then
+            db.rules[ruleName]=ns.ruleFromTSM(auction,shop,base)
+            result.rules=result.rules+1
+          else result.conflicts=result.conflicts+1 end
         end
       end
-      local existing = db.groups[path] or {}
-      existing.rule = ruleName or existing.rule or ((path:lower():find("gear") or path:lower():find("recipe")) and "Gear" or "Flip")
-      db.groups[path] = existing
-      result.groups = result.groups + 1
+      if not db.groups[path] then
+        local gear=path:lower():find("gear",1,true) or path:lower():find("recipe",1,true)
+        db.groups[path]={rule=ruleName or (gear and "Gear" or "Flip")}
+        result.groups=result.groups+1
+      elseif ruleName and db.groups[path].rule~=ruleName then
+        result.conflicts=result.conflicts+1
+        if replace then db.groups[path].rule=ruleName end
+      end
     end
   end
-  local function addItem(key, path)
-    if db.items[key] == nil then result.items = result.items + 1 end
-    db.items[key] = path
-    if not db.groups[path] then db.groups[path] = { rule = "Flip" }; result.groups = result.groups + 1 end
+  local function addItem(key,path)
+    local previous=db.items[key]
+    if previous and previous~=path then
+      result.conflicts=result.conflicts+1
+      if not replace then return end
+    end
+    if not previous then result.items=result.items+1 end
+    db.items[key]=path
+    if not db.groups[path] then db.groups[path]={rule="Flip"}; result.groups=result.groups+1 end
   end
-  for itemString, path in pairs(tsm["p@" .. profile .. "@userData@items"] or {}) do
-    local key = ns.itemKey(itemString)
-    if key and type(path) == "string" and path ~= "" then addItem(key, path) end
+  for itemString,path in pairs(object(tsm["p@"..profile.."@userData@items"])) do
+    local key=ns.itemKey(itemString)
+    if key and type(path)=="string" and path~="" then addItem(key,path)
+    else result.skipped=result.skipped+1 end
   end
   -- Items only another TSM profile groups: into the same group here, or the group with the same
   -- number under the same parent ("Forever Flipping`1 - ..."), or their own group.
@@ -156,7 +202,7 @@ function ns.importTSM(profileName, tsm)
   end
   for _, other in ipairs(list) do
     if other.name ~= profile then
-      for itemString, path in pairs(tsm["p@" .. other.name .. "@userData@items"] or {}) do
+      for itemString, path in pairs(object(tsm["p@" .. other.name .. "@userData@items"])) do
         local key = ns.itemKey(itemString)
         if key and type(path) == "string" and path ~= "" and not db.items[key] then
           addItem(key, sameGroup(path))
@@ -167,15 +213,18 @@ function ns.importTSM(profileName, tsm)
   end
 
   -- History: added once, whatever the number of imports.
-  local seen = {}
+  local seen, encountered = {}, {}
   for kind, rows in pairs(db.ledger) do
-    for _, r in ipairs(rows) do seen[rowKey(kind, r)] = true end
+    for _, r in ipairs(rows) do
+      local k=rowKey(kind,r)
+      seen[k]=(seen[k] or 0)+1
+    end
   end
   local imported = {}
   local function take(kind, row)
     local k = rowKey(kind, row)
-    if seen[k] then return end
-    seen[k] = true
+    encountered[k]=(encountered[k] or 0)+1
+    if encountered[k]<=(seen[k] or 0) then return end
     imported[kind] = imported[kind] or {}
     table.insert(imported[kind], row)
     result[kind] = result[kind] + 1
@@ -185,23 +234,25 @@ function ns.importTSM(profileName, tsm)
     local scope = type(key) == "string" and key:match("^s@(.-)@internalData@")
     if scope then local ck, _, name = tsmCharKey(scope); charOf[name or scope] = ck end
   end
+  local realm=(current.settings and current.settings.realm) or "Unknown"
   local function char(name)
     if not name or name == "" then return nil end
-    return charOf[name] or (name .. " - " .. ns.realmName())
+    return charOf[name] or (name .. " - " .. realm)
   end
   for key, value in pairs(tsm) do
     local kind = type(key) == "string" and key:match("^r@.-@internalData@csv(%a+)$")
     local target = ({ Sales = "sales", Buys = "buys", Expired = "expired", Cancelled = "cancelled" })[kind or ""]
     if target then
       for _, r in ipairs(parseCSV(value)) do
-        local id = ns.itemID(r.itemString)
-        if id then
-          local row = { i = id, q = tonumber(r.quantity) or 1, c = char(r.player), t = tonumber(r.time) }
-          if target == "sales" or target == "buys" then
-            row.p, row.o, row.s = tonumber(r.price) or 0, r.otherPlayer, r.source
-          end
-          take(target, row)
-        end
+        local id=uint(ns.itemID(r.itemString),1)
+        local quantity, stamp=uint(r.quantity,1),uint(r.time,1)
+        local money=target=="sales" or target=="buys"
+        local price=not money and 0 or uint(r.price,0)
+        if id and quantity and stamp and price then
+          local row={i=id,q=quantity,c=char(r.player),t=stamp}
+          if money then row.p,row.o,row.s=price,r.otherPlayer,r.source end
+          take(target,row)
+        else result.skipped=result.skipped+1 end
       end
     end
   end
@@ -209,6 +260,12 @@ function ns.importTSM(profileName, tsm)
     local all = db.ledger[kind]
     for _, r in ipairs(rows) do all[#all + 1] = r end
     table.sort(all, function(a, b) return (a.t or 0) < (b.t or 0) end)
+    local limit=ns.ledgerLimit or 20000
+    if #all>limit then
+      local kept={}
+      for j=#all-limit+1,#all do kept[#kept+1]=all[j] end
+      db.ledger[kind]=kept
+    end
   end
 
   -- Items bought and sold again (a flip) that no group holds: one group, so post and cancel scans see them.
@@ -217,7 +274,7 @@ function ns.importTSM(profileName, tsm)
     local count, top, best = {}, 0, "Flip"
     for _, g in pairs(db.groups) do
       local r = g.rule
-      if r and not r:lower():find("gear") then
+      if type(r) == "string" and not r:lower():find("gear", 1, true) then
         count[r] = (count[r] or 0) + 1
         if count[r] > top then top, best = count[r], r end
       end
@@ -225,8 +282,8 @@ function ns.importTSM(profileName, tsm)
     return best
   end
   local bought, sold = {}, {}
-  for _, r in ipairs(db.ledger.buys) do bought[r.i] = true end
-  for _, r in ipairs(db.ledger.sales) do sold[r.i] = true end
+  for _, r in ipairs(db.ledger.buys) do if r.i then bought[r.i] = true end end
+  for _, r in ipairs(db.ledger.sales) do if r.i then sold[r.i] = true end end
   for id in pairs(bought) do
     local key = "i:" .. id
     if sold[id] and not db.items[key] then
@@ -243,14 +300,15 @@ function ns.importTSM(profileName, tsm)
     local scope, field = (type(key) == "string" and key or ""):match("^s@(.-)@internalData@(%a+)$")
     if scope then
       local ck, faction, name, realm = tsmCharKey(scope)
-      local c = ns.char(ck)
+      local c=db.chars[ck] or {}
+      db.chars[ck]=c
       if not c.name then c.name, c.realm, c.faction = name, realm, faction; result.chars = result.chars + 1 end
       if field == "goldLog" then
         for _, r in ipairs(parseCSV(value)) do
-          local minute, copper = tonumber(r.minute), tonumber(r.copper)
-          if minute and copper then ns.recordGold(ck, copper, minute * 60) end
+          local minute,copper=uint(r.minute,1),uint(r.copper,0)
+          if minute and copper then ns.recordGold(ck,copper,minute*60,db) end
         end
-      elseif field == "money" and type(value) == "number" and not c.seen then
+      elseif field == "money" and uint(value,0) and not c.seen then
         c.money = value
       elseif not c.seen and type(value) == "table" then
         local where = ({ bagQuantity = "bags", bankQuantity = "bank", reagentBankQuantity = "bank", mailQuantity = "mail", auctionQuantity = "auctions" })[field]
@@ -258,29 +316,54 @@ function ns.importTSM(profileName, tsm)
           if not touched[ck .. where] then touched[ck .. where] = true; c[where] = {} end
           for itemString, qty in pairs(value) do
             local id = ns.itemID(itemString)
-            if id and type(qty) == "number" then c[where][id] = (c[where][id] or 0) + qty end
+            if uint(id,1) and uint(qty,0) then c[where][id] = (c[where][id] or 0) + qty end
           end
         end
       end
     end
   end
 
-  db.settings.importedTSM = ns.now()
+  return {result=result, db=db}
+end
+
+local approvedPlans=setmetatable({}, {__mode="k"})
+function ns.previewTSM(profileName, tsm)
+  tsm=tsm or TradeSkillMasterDB
+  local ok, staged, reason=pcall(stage,profileName,tsm,false)
+  if not ok then return nil,"invalid" end
+  if not staged then return nil,reason end
+  local plan={result=staged.result}
+  approvedPlans[plan]={tsm=tsm,profile=staged.result.profile}
+  return plan
+end
+
+function ns.commitTSM(plan,replace)
+  local source=approvedPlans[plan]
+  if not source then return nil,"preview" end
+  local ok, staged, reason=pcall(stage,source.profile,source.tsm,replace==true)
+  if not ok then return nil,"invalid" end
+  if not staged then return nil,reason end
+  local db=ns.db()
+  staged.db.settings.importedTSM=ns.now()
+  for field,value in pairs(staged.db) do db[field]=value end
+  approvedPlans[plan]=nil
+  if ns.pendingTSM==plan then ns.pendingTSM=nil end
+  local result=staged.result
   ns.tell(string.format(L("Imported from TSM profile %s: %d groups, %d items, %d rules, %d sales, %d buys, %d expired, %d cancelled."),
-    profile, result.groups, result.items, result.rules, result.sales, result.buys, result.expired, result.cancelled))
-  if (result.flipped or 0) > 0 then
-    ns.tell(string.format(L("%d items you bought and sold again were in no group: they are in \"%s\"."), result.flipped, FLIPPED))
-  end
+    result.profile,result.groups,result.items,result.rules,result.sales,result.buys,result.expired,result.cancelled))
   if ns.refresh then ns.refresh() end
   return result
 end
 
--- Set up like TSM out of the box: the first login with TradeSkillMaster enabled imports everything once.
-ns.on("PLAYER_LOGIN", function()
-  ns.after(3, function()
-    local db = ns.db()
-    if not db.settings.importedTSM and type(TradeSkillMasterDB) == "table" and #ns.tsmProfiles(TradeSkillMasterDB) > 0 then
-      ns.importTSM()
-    end
-  end)
-end)
+function ns.importTSM(profileName,tsm)
+  local plan,reason=ns.previewTSM(profileName,tsm)
+  ns.pendingTSM=plan
+  if plan and ns.openImportPreview then
+    ns.openImportPreview(plan)
+  elseif not plan then
+    if reason=="missing" then
+      ns.tell(L("TradeSkillMaster's data is not loaded. Enable TradeSkillMaster, log in, run /gc import, then you can disable it."))
+    else ns.tell(L("No TradeSkillMaster groups found.")) end
+  end
+  return plan,reason
+end

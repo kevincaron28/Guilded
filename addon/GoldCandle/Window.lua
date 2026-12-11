@@ -5,7 +5,7 @@ local L = ns.L
 
 local GOLD = { 0.83, 0.69, 0.22 }
 local BG = { 0.05, 0.06, 0.09, 0.97 }
-local ROW_H, ROWS = 22, 15
+local ROW_H, ROWS = 22, 14
 local WIDTH, HEIGHT = 470, 540
 
 local window, tabs, view, list, footer = nil, {}, "post", nil, {}
@@ -19,6 +19,9 @@ local REASONS = {
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",
+  stale = "Refresh the market price", budget = "Spending limit reached", priceunavailable = "Price unavailable",
+  postwarning = "Confirm the post", unknownoutcome = "Outcome unknown · check the auction house",
+  changeditem = "Item changed · scan again",
 }
 
 local function color(t, a) return t[1], t[2], t[3], a or 1 end
@@ -209,6 +212,7 @@ local function rowFor(r)
   local d = { id = r.id, link = r.link, name = qualityName(r.id, r.name), dim = r.state == "skip" or r.state == "done", mark = r == ns.currentRow() }
   d.onClick = function() ns.pickRow(r); ns.refresh() end
   local reason = r.reason and L(REASONS[r.reason] or r.reason) or ""
+  if r.state == "busy" then reason = L("Waiting for the auction house...") end
   if r.kind == "post" then
     d.a = r.qty and ("x" .. r.qty) or ""
     d.b = r.price and ns.money(r.price) or (r.lowest and ns.money(r.lowest) or "")
@@ -226,7 +230,16 @@ local function rowFor(r)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
-    d.hint = string.format(L("Total %s. Expected profit %s."), ns.money(r.total or (r.price or 0) * (r.qty or 1)), ns.money(r.profit or 0))
+    d.hint = string.format(L("Total %s · estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
+    if r.maxPrice then d.hint = d.hint .. "\n" .. string.format(L("Limit per unit %s"), ns.money(r.maxPrice)) end
+  end
+  if reason ~= "" and not d.hint then d.hint = reason end
+  if r.floor or r.deposit or r.cancelCost then
+    local costs = {}
+    if r.floor then costs[#costs + 1] = string.format(L("Floor %s"), ns.money(r.floor)) end
+    if r.deposit then costs[#costs + 1] = string.format(L("Deposit %s"), ns.money(r.deposit)) end
+    if r.cancelCost then costs[#costs + 1] = string.format(L("Estimated cancel cost %s"), ns.money(r.cancelCost)) end
+    d.hint = (d.hint and d.hint .. "\n" or "") .. table.concat(costs, " · ")
   end
   return d
 end
@@ -234,13 +247,13 @@ end
 local function actionLabel(row)
   if not row then return nil end
   if row.state == "busy" then return L("Waiting for the auction house...") end
-  -- Short enough that the price always shows on the button.
-  local name = ns.itemName(row.id) or "?"
-  if #name > 26 then name = name:sub(1, 24) .. "..." end
-  if row.kind == "post" then return string.format(L("Post %d %s at %s"), row.qty or 1, name, ns.money(row.price, true)) end
-  if row.kind == "cancel" then return string.format(L("Cancel %d %s"), row.qty or 1, name) end
+  if row.kind == "post" and row.state == "confirm" then
+    return string.format(L("Confirm post · %s per unit"), ns.money(row.price, true))
+  end
+  if row.kind == "post" then return string.format(L("Post %d · %s per unit"), row.qty or 1, ns.money(row.price, true)) end
+  if row.kind == "cancel" then return string.format(L("Cancel %d"), row.qty or 1) end
   if row.state == "confirm" then return string.format(L("Confirm: %d for %s"), row.qty or 1, ns.money(row.confirmTotal or row.total or 0, true)) end
-  return string.format(L("Buy %d %s for %s"), row.qty or 1, name, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
+  return string.format(L("Buy %d for %s"), row.qty or 1, ns.money(row.total or (row.price or 0) * (row.qty or 1), true))
 end
 
 local function drawScan()
@@ -264,7 +277,13 @@ local function drawScan()
     local todo, doneN, skip, failed, value = scanSummary(scan)
     if scan.finished then
       status = string.format(L("%d to do, %d done, %d kept, %d failed."), todo, doneN, skip, failed)
-      if (kind == "buy" or kind == "vendor") and todo > 0 then status = status .. " " .. string.format(L("Profit %s."), ns.money(value)) end
+      if (kind == "buy" or kind == "vendor") and todo > 0 then
+        status = status .. " " .. string.format(L("Estimated gain %s"), ns.money(value))
+      end
+      if scan.stopped then status = L("Scan stopped") .. " · " .. status end
+      if (scan.failedSearches or 0) > 0 then
+        status = status .. " · " .. string.format(L("%d searches incomplete"), scan.failedSearches)
+      end
     else
       status = string.format(L("Searching %d of %d..."), scan.searched, scan.total)
     end
@@ -281,16 +300,37 @@ local function drawScan()
   footer.progress:SetShown(ns.ahOpen and (full ~= nil or (scan ~= nil and scan.kind == kind and not scan.finished)))
   local running = scan and scan.kind == kind and not scan.finished
   footer.scan:SetLabel(running and L("Stop") or (scan and scan.kind == kind and L("Scan again") or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
-  footer.scan:SetShown(true)
+  footer.scan:SetShown(ns.ahOpen)
   local row = scan and scan.kind == kind and ns.currentRow() or nil
   footer.action:SetShown(row ~= nil)
-  footer.skip:SetShown(row ~= nil)
-  if row then footer.action:SetLabel(actionLabel(row)) end
+  footer.skip:SetShown(row ~= nil and row.state ~= "busy")
+  footer.action:SetEnabled(row ~= nil and row.state ~= "busy")
+  footer.skip:SetEnabled(row ~= nil and row.state ~= "busy")
+  if row then
+    footer.action:SetLabel(actionLabel(row))
+    local hint = rowFor(row).hint or ""
+    local confidence = ns.priceConfidence and ns.priceConfidence(row.id)
+    if confidence and confidence.source then
+      local age = confidence.age and ns.ago(ns.now() - confidence.age) or L("age unknown")
+      hint = hint .. string.format(" · %s (%s)", confidence.source, age)
+    end
+    footer.review:SetText((row.name or ns.itemName(row.id)) .. "  ·  " .. hint:gsub("\n", " · "))
+    footer.review:Show()
+  end
   local ready, wait = ns.fullScanReady()
-  footer.full:SetShown(kind == "buy" or kind == "vendor")
+  local shopping = kind == "buy" or kind == "vendor"
+  footer.full:SetShown(shopping and ns.ahOpen)
+  footer.full:SetEnabled(ready == true)
+  footer.budget:SetShown(shopping and ns.ahOpen)
+  footer.budget:SetEnabled(not scan or scan.stopped == true or (scan.finished and ns.currentRow() == nil))
   footer.full:SetLabel(ready and L("Scan whole house") or string.format(L("Whole house in %d min"), math.ceil((wait or 0) / 60)))
   local last = ns.house().lastFullScan
-  footer.note:SetText((kind == "buy" or kind == "vendor") and (L("Whole house: ") .. ns.ago(last)) or "")
+  footer.note:SetText(shopping and not row and not full and (L("Whole house: ") .. ns.ago(last)) or "")
+  if shopping and scan and scan.kind == kind and scan.budget then
+    footer.budget:SetLabel(string.format(L("Limit %s / %s"), ns.money(scan.spent or 0, true), ns.money(scan.budget, true)))
+  else
+    footer.budget:SetLabel(L("Spend limits"))
+  end
 end
 
 -- Ledger --------------------------------------------------------------------------------
@@ -310,6 +350,7 @@ local function resaleHint(r)
     local pct = r.unitCost > 0 and math.floor(100 * margin / r.unitCost + 0.5) or 0
     lines[#lines + 1] = string.format(L("Margin per item: %s (%d%%) after the house's cut."), (margin >= 0 and "" or "-") .. ns.money(math.abs(margin)), pct)
   end
+  if (r.unmatchedQty or 0) > 0 then lines[#lines + 1] = string.format(L("Cost unknown for %d sold units"), r.unmatchedQty) end
   local listed = r.soldQty + r.expired + r.cancelled
   if listed > 0 then
     lines[#lines + 1] = string.format(L("Sell-through: %d%% (%d sold, %d expired, %d cancelled)."), math.floor(100 * r.soldQty / listed + 0.5), r.soldQty, r.expired, r.cancelled)
@@ -324,26 +365,24 @@ end
 
 -- Everything the characters hold, at market value.
 function ns.stockValue()
-  local seen, total = {}, 0
-  for _, c in pairs(ns.db().chars) do
-    for _, where in ipairs({ "bags", "bank", "mail", "auctions" }) do
-      for id in pairs(type(c[where]) == "table" and c[where] or {}) do
-        if not seen[id] then
-          seen[id] = true
-          local m = ns.market(id)
-          if m then total = total + m * (ns.holdings(id)) end
-        end
-      end
+  local total, priced, unpriced = 0, 0, 0
+  for id, quantity in pairs(ns.houseStock()) do
+    local market = ns.market(id)
+    if market then
+      total, priced = total + market * quantity, priced + quantity
+    else
+      unpriced = unpriced + quantity
     end
   end
-  return math.floor(total + 0.5)
+  return math.floor(total + 0.5), priced, unpriced
 end
 
 local function drawLedger()
   data = {}
   local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
   local totals = ns.ledgerTotals(since)
-  footer.status:SetText(string.format(L("Sales %s   Buys %s   Profit %s"), ns.money(totals.sales), ns.money(totals.buys), (totals.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(totals.profit, true) .. "|r"))
+  footer.status:SetText(string.format(L("Sales %s · buys %s · cash flow %s"),
+    ns.money(totals.sales, true), ns.money(totals.buys, true), ns.money(totals.cashFlow, true)))
   if ledgerView == "resale" then
     setHeaders(L("Bought"), L("Sold"), L("Profit"))
     for _, r in ipairs(ns.resale(since)) do
@@ -352,21 +391,21 @@ local function drawLedger()
           id = r.id, name = qualityName(r.id),
           a = r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or "-",
           b = r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or "-",
-          c = (r.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(r.profit) .. "|r",
+          c = r.profit and ((r.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(r.profit) .. "|r")
+            or L("Cost unknown"),
           hint = resaleHint(r),
         }
       end
     end
     list.emptyText = L("No buys or sales in this period yet.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
-    setHeaders(L("Qty"), L("Price"), ledgerView == "sales" and L("Buyer") or L("Seller"))
+    setHeaders(L("Qty"), L("Total"), ledgerView == "sales" and L("Buyer") or L("Seller"))
     local rows = ns.db().ledger[ledgerView]
     for i = #rows, 1, -1 do
       local r = rows[i]
-      if since and (r.t or 0) < since then break end
       local id = r.i or ns.idFromName(r.n)
-      if matches(id, r.n) then
-        data[#data + 1] = { id = id, name = id and qualityName(id, r.n) or (r.n or "?"), a = "x" .. (r.q or 1), b = ns.money(r.p),
+      if (not since or (r.t or 0) >= since) and matches(id, r.n) then
+        data[#data + 1] = { id = id, name = id and qualityName(id, r.n) or (r.n or "?"), a = r.quantityUnknown and "?" or "x" .. (r.q or 1), b = ns.money(r.gross or r.total or (r.p and r.p * (r.q or 1))),
           c = "|cffb0b0b0" .. tostring(r.o or r.s or "") .. "|r", hint = string.format("%s, %s", (r.c or ""):match("^(.-) %- ") or r.c or "", ns.ago(r.t)) }
       end
       if #data >= 500 then break end
@@ -392,10 +431,10 @@ local function drawLedger()
     local first = history[1]
     footer.status:SetText(string.format(L("All characters: %s"), ns.money(ns.totalGold())) .. (first and string.format(L("   %d days: %s"), days, ns.money(ns.totalGold() - first)) or ""))
     for _, c in ipairs(chars) do data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. c[1] .. "|r", c = ns.money(c[2]) } end
-    local stock = ns.stockValue()
-    if stock > 0 then
-      table.insert(data, 1, { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Gold + stock at market") .. "|r", c = "|cffd4b038" .. ns.money(ns.totalGold() + stock) .. "|r",
-        hint = string.format(L("Gold %s, items on all your characters %s at today's market."), ns.money(ns.totalGold()), ns.money(stock)) })
+    local stock, priced, unpriced = ns.stockValue()
+    if priced > 0 or unpriced > 0 then
+      table.insert(data, 1, { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Stock in this market") .. "|r", c = "|cffd4b038" .. ns.money(stock) .. "|r",
+        hint = string.format(L("Recorded snapshots · %d priced units · %d unpriced"), priced, unpriced) })
     end
     list.emptyText = L("Gold is recorded as you play each character.")
   end
@@ -417,18 +456,6 @@ local function groupItems(path)
   return ids
 end
 
-function ns.cycleRule(path)
-  local g = ns.db().groups[path]
-  if not g then return end
-  local names = {}
-  for name in pairs(ns.db().rules) do names[#names + 1] = name end
-  table.sort(names)
-  local pos = 1
-  for i, name in ipairs(names) do if name == g.rule then pos = i end end
-  g.rule = names[(pos % #names) + 1]
-  ns.refresh()
-end
-
 function ns.addToGroup(id, path)
   local key = ns.itemKey(id)
   if not key or not path or not ns.db().groups[path] then return false end
@@ -440,9 +467,9 @@ function ns.removeFromGroup(id)
   if key then ns.db().items[key] = nil end
 end
 function ns.newGroup(name)
-  if type(name) ~= "string" then return nil end
+  if type(name) ~= "string" or ns.secret(name) then return nil end
   name = name:gsub("^%s+", ""):gsub("%s+$", "")
-  if name == "" then return nil end
+  if name == "" or #name > 80 or name:find("[%c|]") then return nil end
   ns.db().groups[name] = ns.db().groups[name] or { rule = "Flip" }
   return name
 end
@@ -467,13 +494,15 @@ local function drawGroups()
     setHeaders("", L("Market"), L("Rule"), L("Drop an item here to add it. Right-click removes."))
     local rule = ns.db().groups[groupOpen].rule
     footer.status:SetText(ns.describeRule(rule))
+    footer.rule:Show()
     data[1] = { noIcon = true, indent = 8, name = "|cffd4b038< " .. L("All groups") .. "|r", onClick = function() groupOpen = nil; scrollOffset = 0; ns.refresh() end }
     for _, id in ipairs(groupItems(groupOpen)) do
       data[#data + 1] = { id = id, name = qualityName(id), b = ns.money(ns.market(id)), c = "", onRightClick = function(d) ns.removeFromGroup(d.id); ns.refresh() end }
     end
     list.emptyText = ""
   else
-    setHeaders(L("Items"), "", L("Rule (click to change)"), L("Group"))
+    footer.rule:Hide()
+    setHeaders(L("Items"), "", L("Rule"), L("Group"))
     local counts = {}
     for _, p in pairs(ns.db().items) do counts[p] = (counts[p] or 0) + 1 end
     for _, path in ipairs(sortedGroups()) do
@@ -482,9 +511,9 @@ local function drawGroups()
       data[#data + 1] = {
         noIcon = true, indent = 8 + depth * 14, name = (depth == 0 and "|cffd4b038" or "") .. label .. (depth == 0 and "|r" or ""),
         a = tostring(counts[path] or 0), c = "|cff9fd0ff" .. (ns.db().groups[path].rule or "Flip") .. "|r",
-        hint = L("Click to see its items. Right-click changes its rule."),
+        hint = L("Click to see items · right-click to edit the rule"),
         onClick = function() groupOpen = path; scrollOffset = 0; ns.refresh() end,
-        onRightClick = function() ns.cycleRule(path) end,
+        onRightClick = function() ns.openRule(path) end,
       }
     end
     list.emptyText = L("No groups yet. Import them from TradeSkillMaster, or make one with /gc group <name>.")
@@ -518,6 +547,7 @@ function ns.redraw()
   for _, f in ipairs(footer.groupsOnly) do f:SetShown(view == "groups") end
   footer.progress:SetShown(false)
   footer.note:SetText("")
+  footer.review:Hide()
   if scanTab then drawScan()
   elseif view == "ledger" then drawLedger()
   else drawGroups() end
@@ -548,6 +578,10 @@ end
 local function build()
   window = CreateFrame("Frame", "GoldCandleWindow", UIParent, "BackdropTemplate")
   window:SetSize(WIDTH, HEIGHT)
+  local parentWidth, parentHeight = UIParent:GetWidth(), UIParent:GetHeight()
+  if parentWidth > 0 and parentHeight > 0 then
+    window:SetScale(math.max(0.2, math.min(1, (parentWidth - 24) / WIDTH, (parentHeight - 24) / HEIGHT)))
+  end
   local saved = ns.db().settings.pos
   if type(saved) == "table" and saved[1] then window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4]) else window:SetPoint("CENTER") end
   window:SetFrameStrata("HIGH")
@@ -609,14 +643,20 @@ local function build()
 
   -- Footer: status, progress, buttons.
   footer.status = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  footer.status:SetPoint("BOTTOMLEFT", 12, 84)
-  footer.status:SetPoint("BOTTOMRIGHT", -12, 84)
+  footer.status:SetPoint("BOTTOMLEFT", 12, 110)
+  footer.status:SetPoint("BOTTOMRIGHT", -12, 110)
   footer.status:SetJustifyH("LEFT")
   footer.note = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  footer.note:SetPoint("BOTTOMRIGHT", -12, 16)
+  footer.note:SetPoint("BOTTOMRIGHT", -12, 82)
+  footer.review = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  footer.review:SetPoint("BOTTOMLEFT", 12, 74)
+  footer.review:SetPoint("BOTTOMRIGHT", -12, 74)
+  footer.review:SetHeight(28)
+  footer.review:SetJustifyH("LEFT")
+  footer.review:SetJustifyV("TOP")
   footer.progress = CreateFrame("StatusBar", nil, window)
-  footer.progress:SetPoint("BOTTOMLEFT", 12, 76)
-  footer.progress:SetPoint("BOTTOMRIGHT", -12, 76)
+  footer.progress:SetPoint("BOTTOMLEFT", 12, 98)
+  footer.progress:SetPoint("BOTTOMRIGHT", -12, 98)
   footer.progress:SetHeight(3)
   footer.progress:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8")
   footer.progress:SetStatusBarColor(color(GOLD))
@@ -629,11 +669,13 @@ local function build()
   footer.action:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(color(GOLD, 0.55)) end)
   footer.skip = flatButton(window, L("Skip"), 78, 34, function() ns.skipRow(); ns.refresh() end)
   footer.skip:SetPoint("BOTTOMRIGHT", -12, 36)
-  footer.scan = flatButton(window, L("Scan"), 140, 22, startScan)
+  footer.scan = flatButton(window, L("Scan"), 118, 22, startScan)
   footer.scan:SetPoint("BOTTOMLEFT", 12, 10)
   footer.full = flatButton(window, L("Scan whole house"), 150, 22, function() ns.startFullScan(); ns.refresh() end)
   footer.full:SetPoint("LEFT", footer.scan, "RIGHT", 8, 0)
-  footer.scanOnly = { footer.action, footer.skip, footer.scan, footer.full }
+  footer.budget = flatButton(window, L("Spend limits"), 158, 22, function() ns.openBudget() end)
+  footer.budget:SetPoint("LEFT", footer.full, "RIGHT", 8, 0)
+  footer.scanOnly = { footer.action, footer.skip, footer.scan, footer.full, footer.budget }
 
   -- Ledger controls.
   footer.ledgerTabs, footer.periods = {}, {}
@@ -672,7 +714,15 @@ local function build()
 
   -- Groups controls.
   footer.groupsOnly = {}
-  local import = flatButton(window, L("Import from TSM"), 140, 22, function() ns.importTSM() end)
+  local import = flatButton(window, L("Import from TSM"), 140, 22, function()
+    local plan, reason = ns.previewTSM()
+    if plan then
+      ns.pendingTSM = plan
+      ns.openImportPreview(plan)
+    else
+      footer.status:SetText(L(reason or "No import available"))
+    end
+  end)
   import:SetPoint("BOTTOMLEFT", 12, 12)
   footer.groupsOnly[1] = import
   local newName = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
@@ -687,9 +737,216 @@ local function build()
   add:SetPoint("LEFT", newName, "RIGHT", 8, 0)
   newName:SetScript("OnEnterPressed", function() add:Click() end)
   footer.groupsOnly[2], footer.groupsOnly[3] = newName, add
+  footer.rule = flatButton(window, L("Edit group rule"), 138, 24, function()
+    if groupOpen then ns.openRule(groupOpen) end
+  end)
+  footer.rule:SetPoint("BOTTOMLEFT", 12, 42)
+  footer.groupsOnly[4] = footer.rule
 
   window:SetScript("OnShow", function() ns.redraw() end)
+  window:SetScript("OnHide", function() if window.modal then window.modal:Hide() end end)
   window:Hide()
+end
+
+-- The editor is staged locally. Closing the dialog discards proposed changes.
+local function dialog(title, height)
+  local frame = window.modal
+  if not frame then
+    frame = CreateFrame("Frame", nil, window, "BackdropTemplate")
+    window.modal = frame
+  end
+  for _, control in ipairs(frame.controls or {}) do control:Hide() end
+  frame.controlIndex, frame.editIndex = 0, 0
+  frame.controls = frame.controls or {}
+  frame:ClearAllPoints()
+  frame:SetPoint("CENTER")
+  frame:SetSize(WIDTH - 30, height)
+  frame:SetFrameStrata("DIALOG")
+  frame:EnableMouse(true)
+  setBackdrop(frame)
+  local heading = frame.heading or frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  frame.heading = heading
+  heading:SetPoint("TOPLEFT", 14, -14)
+  heading:SetText(title)
+  local close = frame.close or CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+  frame.close = close
+  close:SetPoint("TOPRIGHT", 0, 0)
+  close:SetScript("OnClick", function() frame:Hide() end)
+  local body = frame.body or frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  frame.body = body
+  body:SetPoint("TOPLEFT", 14, -46)
+  body:SetPoint("TOPRIGHT", -14, -46)
+  body:SetJustifyH("LEFT")
+  frame:Show()
+  return frame, body
+end
+
+local function input(parent, width, x, y)
+  parent.editIndex = (parent.editIndex or 0) + 1
+  parent.edits = parent.edits or {}
+  local edit = parent.edits[parent.editIndex]
+  if not edit then
+    edit = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    parent.edits[parent.editIndex] = edit
+    parent.controls[#parent.controls + 1] = edit
+  end
+  edit:ClearFocus()
+  edit:SetScript("OnTextChanged", nil)
+  edit:ClearAllPoints()
+  edit:SetSize(width, 24)
+  edit:SetPoint("TOPLEFT", x, y)
+  edit:SetAutoFocus(false)
+  edit:SetMaxLetters(40)
+  edit:SetScript("OnEscapePressed", function() parent:Hide() end)
+  edit:Show()
+  return edit
+end
+
+local function modalButton(frame, label, width, height, onClick)
+  frame.controlIndex = frame.controlIndex + 1
+  frame.buttons = frame.buttons or {}
+  local button = frame.buttons[frame.controlIndex]
+  if not button then
+    button = flatButton(frame, label, width, height, onClick)
+    frame.buttons[frame.controlIndex] = button
+    frame.controls[#frame.controls + 1] = button
+  end
+  button:ClearAllPoints()
+  button:SetSize(width, height)
+  button.text:SetWidth(width - 12)
+  button:SetLabel(label)
+  button:SetScript("OnClick", onClick)
+  button:Show()
+  return button
+end
+
+local function closeDialogs()
+  if window.modal then window.modal:Hide() end
+end
+
+function ns.openBudget()
+  if ns.inCombat() then return end
+  closeDialogs()
+  local frame, body = dialog(L("Spend limits"), 186)
+  local settings = ns.db().settings
+  local money = input(frame, 128, 16, -91)
+  local quantity = input(frame, 128, 208, -91)
+  money:SetText(ns.money(settings.buyBudget or 1000000, true))
+  quantity:SetText(tostring(settings.buyQuantity or 200))
+  body:SetText(L("Gold per scan (for example 100g) · maximum units per item"))
+  local apply = modalButton(frame, L("Apply"), 120, 25, function()
+    if ns.inCombat() then return end
+    local cap, units = ns.parseMoney(money:GetText()), tonumber(quantity:GetText())
+    if not cap or cap < 1 or cap > 10000000000 or not units or units < 1 or units > 10000 or units % 1 ~= 0 then
+      body:SetText(L("Enter 1 copper to 1,000,000 gold and 1 to 10,000 units."))
+      return
+    end
+    settings.buyBudget, settings.buyQuantity = cap, units
+    frame:Hide()
+    ns.refresh()
+  end)
+  apply:SetPoint("BOTTOMRIGHT", -14, 14)
+end
+
+local fieldLabels = {
+  duration = "Duration", cap = "Listing cap", above = "Above maximum strategy", repostGain = "Minimum repost gain",
+  floorCost = "Floor · cost", floorMarket = "Floor · market",
+  normalCost = "Usual · cost", normalMarket = "Usual · market", normalVendor = "Usual · vendor",
+  maxCost = "Maximum · cost", maxMarket = "Maximum · market", maxVendor = "Maximum · vendor",
+  buyMarket = "Buy ceiling · market", buyVendor = "Buy ceiling · vendor",
+}
+function ns.openRule(path)
+  if ns.inCombat() then return end
+  local db = ns.db()
+  local group = db.groups[path]
+  if not group then return end
+  closeDialogs()
+  local frame, body = dialog(L("Edit group rule"), 246)
+  local names = {}
+  for name in pairs(db.rules) do names[#names + 1] = name end
+  table.sort(names)
+  local rulePosition = 1
+  for i, name in ipairs(names) do if name == group.rule then rulePosition = i end end
+  local fieldPosition = 1
+  local edit = input(frame, 141, 278, -127)
+  local nextRule, nextField
+  local sample = groupItems(path)[1]
+  local function show()
+    local name, field = names[rulePosition], ns.RULE_FIELDS[fieldPosition]
+    local trial = ns.copy(db.rules[name])
+    local value, err = ns.parseRuleValue(field, edit:GetText())
+    if value ~= nil then trial[field] = value end
+    nextRule:SetLabel(name)
+    nextField:SetLabel(L(fieldLabels[field] or field))
+    local summary = tostring(path):gsub("`", " > ") .. "\n" .. (err or L("Applies to every group using this rule."))
+    if sample then
+      local prices = ns.rulePrices(sample, trial)
+      summary = summary .. "\n" .. ns.itemName(sample) .. "  ·  "
+        .. (prices and string.format(L("Floor %s · usual %s · buy %s"),
+          ns.money(prices.floor, true), ns.money(prices.normal, true), ns.money(prices.buy, true)) or L("No eligible price for the sample item."))
+    end
+    body:SetText(summary)
+  end
+  local function loadField()
+    local field = ns.RULE_FIELDS[fieldPosition]
+    local value = db.rules[names[rulePosition]][field]
+    if field == "duration" then value = ns.DURATION_HOURS[value] or 24
+    elseif field == "repostGain" then value = ns.money(value, true)
+    elseif field ~= "cap" and field ~= "above" then value = string.format("%.3f%%", value * 100) end
+    edit:SetText(tostring(value))
+    show()
+  end
+  nextRule = modalButton(frame, "", 246, 24, function()
+    rulePosition = rulePosition % #names + 1
+    loadField()
+  end)
+  nextRule:SetPoint("TOPLEFT", 14, -99)
+  nextField = modalButton(frame, "", 246, 24, function()
+    fieldPosition = fieldPosition % #ns.RULE_FIELDS + 1
+    loadField()
+  end)
+  nextField:SetPoint("TOPLEFT", 14, -127)
+  edit:SetScript("OnTextChanged", show)
+  local apply = modalButton(frame, L("Apply rule edit"), 138, 26, function()
+    if ns.inCombat() or ns.db().groups[path] ~= group then return end
+    local ok, err = ns.setRule(names[rulePosition], ns.RULE_FIELDS[fieldPosition], edit:GetText())
+    if not ok then body:SetText(err); return end
+    group.rule = names[rulePosition]
+    frame:Hide()
+    ns.refresh()
+  end)
+  apply:SetPoint("BOTTOMRIGHT", -14, 14)
+  local assign = modalButton(frame, L("Assign only"), 124, 26, function()
+    if ns.inCombat() or ns.db().groups[path] ~= group then return end
+    group.rule = names[rulePosition]
+    frame:Hide()
+    ns.refresh()
+  end)
+  assign:SetPoint("RIGHT", apply, "LEFT", -8, 0)
+  loadField()
+end
+
+function ns.openImportPreview(plan)
+  if ns.inCombat() or type(plan) ~= "table" or type(plan.result) ~= "table" then return end
+  if not window then build() end
+  selectView("groups")
+  window:Show()
+  closeDialogs()
+  local frame, body = dialog(L("TradeSkillMaster import preview"), 208)
+  local result = plan.result
+  body:SetText(string.format(L("%s\n%d groups · %d items · %d rules\n%d sales · %d buys · %d alts\n%d conflicts · %d skipped · %d approximated"),
+    tostring(result.profile or ""), result.groups or 0, result.items or 0, result.rules or 0,
+    result.sales or 0, result.buys or 0, result.chars or 0,
+    result.conflicts or 0, result.skipped or 0, result.approximated or 0))
+  local apply = modalButton(frame, L("Import · keep conflicts"), 186, 26, function()
+    if ns.inCombat() then return end
+    local applied, reason = ns.commitTSM(plan)
+    if not applied then body:SetText(L(reason or "Import unavailable")); return end
+    ns.pendingTSM = nil
+    frame:Hide()
+    ns.refresh()
+  end)
+  apply:SetPoint("BOTTOMRIGHT", -14, 14)
 end
 
 function ns.toggleWindow()
@@ -710,8 +967,15 @@ function ns.showDocked()
     window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
     window.docked = true
   elseif AuctionHouseFrame and AuctionHouseFrame:IsShown() then
-    window:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, 0)
-    window:SetHeight(math.max(HEIGHT, AuctionHouseFrame:GetHeight() or HEIGHT))
+    local width = WIDTH * window:GetScale() + 4
+    local right, left = AuctionHouseFrame:GetRight(), AuctionHouseFrame:GetLeft()
+    if right and right + width <= UIParent:GetWidth() then
+      window:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, 0)
+    elseif left and left >= width then
+      window:SetPoint("TOPRIGHT", AuctionHouseFrame, "TOPLEFT", -4, 0)
+    else
+      window:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -12, -76)
+    end
     window.docked = true
   else
     -- Another addon replaced the auction house window: stand at the left edge until dragged.
@@ -742,7 +1006,8 @@ watcher:SetScript("OnUpdate", function(_, elapsed)
   since = since + (elapsed or 0)
   if since < 0.25 then return end
   since = 0
-  if window and window:IsShown() and (ns.searching() or ns.fullScanState) then ns.redraw() end
+  local scanView = view == "post" or view == "cancel" or view == "buy" or view == "vendor"
+  if scanView and window and window:IsShown() and (ns.searching() or ns.fullScanState) then ns.redraw() end
 end)
 
 -- Mailbox -------------------------------------------------------------------------------------
@@ -779,6 +1044,7 @@ BINDING_HEADER_GOLDCANDLE = "GoldCandle"
 BINDING_NAME_GOLDCANDLE_NEXT = L("Do the next post, buy or cancel")
 function GoldCandle_Next()
   if not ns.ahOpen then return end
+  if window and window.modal and window.modal:IsVisible() then return end
   ns.nextAction()
   ns.refresh()
 end

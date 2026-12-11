@@ -351,7 +351,7 @@ export function createRaidService(database: PrismaClient) {
     // respectDeadline: a member signing up themselves (buttons, /raid signup). Imports and
     // calendar sync record what already happened in game, so they pass false.
     // classOnly (the signup buttons): a member with no saved character may sign up even where signups name a character.
-    async signup(raidId: string, guildId: string, memberId: string, role: RaidRole, availability: SignupAvailability = "AVAILABLE", characterValue?: string | null, respectDeadline = false, classOnly = false) {
+    async signup(raidId: string, guildId: string, memberId: string, role: RaidRole, availability: SignupAvailability = "AVAILABLE", characterValue?: string | null, respectDeadline = false, classOnly = false, options: { roleGuessed?: boolean } = {}) {
       return locked(raidId, async tx => {
         const raid = await getRaid(raidId, guildId, tx);
         if (raid.status !== "PLANNED") throw new Error("Signups are closed for this raid.");
@@ -407,8 +407,8 @@ export function createRaidService(database: PrismaClient) {
         }
         const saved = await tx.raidSignup.upsert({
           where: { raidId_memberId: { raidId, memberId } },
-          create: { raidId, memberId, role, status, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm } : {}) },
-          update: { status, role, spec, signedUpAt: new Date(), cancelledAt: null, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm }
+          create: { raidId, memberId, role, status, roleGuessed: options.roleGuessed ?? false, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm } : {}) },
+          update: { status, role, spec, roleGuessed: options.roleGuessed ?? false, signedUpAt: new Date(), cancelledAt: null, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm }
             // A character that is no longer theirs does not stay on a class-only signup.
             : noCharacter ? { characterId: null, characterName: null, characterRealm: null } : {}) }
         });

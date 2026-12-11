@@ -238,7 +238,10 @@ function M.events()
   for _, raid in ipairs(raids) do
     if raid.id ~= "" and not raid.id:find("^discord:") then
       local link, game
-      for _, event in ipairs(scan) do if event.botRaidId == raid.id then link, game = event.ref, event.me end end
+      -- (11 Dec 2026) A raid the bot made from an in-game event names that event (gref).
+      for _, event in ipairs(scan) do
+        if event.botRaidId == raid.id or (raid.gref and tostring(event.ref) == raid.gref) then link, game = event.ref, event.me end
+      end
       local rows = M.merge(raid.signups, answerFor(raid.id), myName, stamp)
       local counts = M.counts(rows)
       local mine
@@ -330,7 +333,8 @@ function M.lead(entry)
 end
 
 -- Saves a click: status ACCEPTED, TENTATIVE or DECLINED for this raid/event. Returns true when saved.
-function M.answer(entry, status, role)
+-- `extra` (11 Dec 2026, the sign-up panel): { kind = "M"|"R" for DPS, guessed = true when the role is the addon's guess }.
+function M.answer(entry, status, role, extra)
   if not active() or type(entry) ~= "table" then return false end
   if status ~= "ACCEPTED" and status ~= "TENTATIVE" and status ~= "DECLINED" then return false end
   role = role or M.role()
@@ -339,7 +343,9 @@ function M.answer(entry, status, role)
   if entry.raidId then
     -- "Can't" drops a pending Lead request; another answer keeps it.
     local previous = answerFor(entry.raidId)
-    answers()[entry.raidId] = { status = status, role = role, at = at, name = me(), lead = status ~= "DECLINED" and previous and previous.lead or nil }
+    answers()[entry.raidId] = { status = status, role = role, at = at, name = me(), lead = status ~= "DECLINED" and previous and previous.lead or nil,
+      kind = type(extra) == "table" and role == "DPS" and (extra.kind == "M" or extra.kind == "R") and extra.kind or nil,
+      guessed = type(extra) == "table" and extra.guessed == true or nil }
     M.setRole(role)
   elseif entry.calendarRef then
     calendarAnswers()[entry.calendarRef] = { status = status, at = at }
@@ -492,3 +498,189 @@ table.insert(ns.commandHelp, "/guilded signups lead N - lead open raid N: you se
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:SetScript("OnEvent", function() pcall(M.prune) end)
+
+-- ---------------------------------------------------------------------
+-- Sign-up panel beside the game's event window (11 Dec 2026)
+-- ---------------------------------------------------------------------
+-- The game's own Accept / Tentative ask nothing. Beside the event window Guilded offers the role (Tank, Healer, Melee DPS,
+-- Ranged DPS) and the answer, sent to Discord with this character. The role is guessed first: the character's last picked
+-- role, a damage-only class (certain), else the talent tree with the most points, shown "guessed" until the player clicks it.
+
+local PICKS = { "TANK", "HEALER", "MELEE", "RANGED" }
+local PICK_TEXT = { TANK = "Tank", HEALER = "Healer", MELEE = "Melee DPS", RANGED = "Ranged DPS" }
+local DPS_ONLY = { ROGUE = "MELEE", MAGE = "RANGED", WARLOCK = "RANGED", HUNTER = "RANGED" }
+-- The role of each talent tree, in the game's tab order (Classic and WoW Forever).
+local TAB_ROLE = {
+  WARRIOR = { "MELEE", "MELEE", "TANK" }, PALADIN = { "HEALER", "TANK", "MELEE" }, PRIEST = { "HEALER", "HEALER", "RANGED" },
+  DRUID = { "RANGED", "MELEE", "HEALER" }, SHAMAN = { "RANGED", "MELEE", "HEALER" }
+}
+local CLASS_PICK = { WARRIOR = "MELEE", PALADIN = "MELEE", PRIEST = "RANGED", DRUID = "MELEE", SHAMAN = "MELEE" }
+
+local function playerClass()
+  if not UnitClass then return nil end
+  local ok, _, file = pcall(UnitClass, "player")
+  return ok and type(file) == "string" and file or nil
+end
+
+-- Points in talent tree i: old clients answer name, icon, points; newer ones id, name, description, icon, points.
+local function tabPoints(index)
+  if not GetTalentTabInfo then return 0 end
+  local r = { pcall(GetTalentTabInfo, index) }
+  if not r[1] then return 0 end
+  if type(r[2]) == "number" and type(r[6]) == "number" then return r[6] end
+  return type(r[4]) == "number" and r[4] or 0
+end
+
+function M.pickParts(pick)
+  if pick == "TANK" or pick == "HEALER" then return pick, nil end
+  return "DPS", pick == "RANGED" and "R" or "M"
+end
+
+-- The role this character last picked on the panel (confirmed), if any.
+local function savedPick()
+  local d = db()
+  local name = me()
+  local pick = d and d.signupPicks and name and d.signupPicks[name]
+  return PICK_TEXT[pick or ""] and pick or nil
+end
+
+-- pick, guessed: the remembered pick, a damage-only class, else the talent tree with the most points, else the class.
+function M.guessPick(class)
+  local saved = savedPick()
+  if saved then return saved, false end
+  class = class or playerClass()
+  if class and DPS_ONLY[class] then return DPS_ONLY[class], false end
+  local tabs = class and TAB_ROLE[class]
+  if tabs then
+    local best, most = nil, 0
+    for index = 1, 3 do
+      local points = tabPoints(index)
+      if points > most then best, most = tabs[index], points end
+    end
+    if best then return best, true end
+  end
+  return (class and CLASS_PICK[class]) or "MELEE", true
+end
+
+function M.rememberPick(pick)
+  local d = db()
+  local name = me()
+  if not (d and name and PICK_TEXT[pick]) then return end
+  d.signupPicks = d.signupPicks or {}
+  d.signupPicks[name] = pick
+end
+
+-- The Guilded entry (Discord raid or calendar event) of the event open in the game's window.
+function M.entryForOpenEvent()
+  if not (C_Calendar and C_Calendar.GetEventInfo) then return nil end
+  local ok, info = pcall(C_Calendar.GetEventInfo)
+  if not ok or type(info) ~= "table" then return nil end
+  local id = info.eventID and tostring(info.eventID)
+  local at = ns.calendar and ns.calendar.eventEpoch and info.startTime and ns.calendar.eventEpoch(info.startTime) or nil
+  local title = string.lower(tostring(info.title or ""))
+  local best, gap
+  for _, entry in ipairs(M.events()) do
+    if id and entry.calendarRef and tostring(entry.calendarRef) == id then return entry end
+    if string.lower(tostring(entry.title or "")) == title then
+      local distance = at and entry.at and math.abs(entry.at - at) or 0
+      if distance <= 5400 and (not gap or distance < gap) then best, gap = entry, distance end
+    end
+  end
+  return best
+end
+
+local signupPanel
+local panelPick, panelGuessed
+
+local function linkLine()
+  local link = ns.companionLink
+  local state = link and link.linkedState and link.linkedState() or nil
+  if state and state.confirmed then return string.format(L("Linked to Discord as %s"), state.name) end
+  return L("Not linked to Discord yet: /guilded companion to link this character.")
+end
+
+local function refreshSignupPanel()
+  if not signupPanel then return end
+  local text = L(PICK_TEXT[panelPick] or "DPS")
+  signupPanel.role:SetText(L("Role") .. ": " .. text .. (panelGuessed and (" (" .. L("guessed") .. ")") or ""))
+  signupPanel.hint:SetText((panelGuessed and (L("Click the role to confirm or change it.") .. "\n") or "") .. linkLine())
+  local entry = signupPanel.entry
+  signupPanel.note:SetText(entry and entry.raidId and L("Your answer goes to the Discord raid too.")
+    or L("No Discord raid for this event yet: your answer is kept for it."))
+end
+
+function M.cyclePick()
+  if panelGuessed then
+    panelGuessed = false
+  else
+    local at = 1
+    for index, pick in ipairs(PICKS) do if pick == panelPick then at = index end end
+    panelPick = PICKS[at % #PICKS + 1]
+  end
+  M.rememberPick(panelPick)
+  refreshSignupPanel()
+  return panelPick
+end
+
+function M.panelAnswer(status)
+  local entry = signupPanel and signupPanel.entry
+  if not entry then say(L("This event is not known to Guilded yet. Read the calendar, then try again.")) return false end
+  local role, kind = M.pickParts(panelPick)
+  return M.answer(entry, status, role, { kind = kind, guessed = panelGuessed or nil })
+end
+
+-- For tests: the panel's current pick.
+function M.panelState() return panelPick, panelGuessed end
+
+local function buildSignupPanel(window)
+  if signupPanel or not CreateFrame then return end
+  signupPanel = CreateFrame("Frame", "GuildedSignupPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  signupPanel:SetSize(220, 190)
+  signupPanel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
+  if signupPanel.SetBackdrop then
+    pcall(signupPanel.SetBackdrop, signupPanel, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+      tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+  end
+  local title = signupPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOP", 0, -10)
+  title:SetText(L("Guilded: sign up"))
+  local function button(y, width, x, label, onClick)
+    local b = CreateFrame("Button", nil, signupPanel, "UIPanelButtonTemplate")
+    b:SetSize(width, 22)
+    b:SetPoint("TOP", x, y)
+    if label then b:SetText(label) end
+    b:SetScript("OnClick", onClick)
+    return b
+  end
+  signupPanel.role = button(-30, 200, 0, nil, function() M.cyclePick() end)
+  button(-58, 64, -68, L("Coming"), function() M.panelAnswer("ACCEPTED") end)
+  button(-58, 64, 0, L("Tentative"), function() M.panelAnswer("TENTATIVE") end)
+  button(-58, 64, 68, L("Can't"), function() M.panelAnswer("DECLINED") end)
+  signupPanel.hint = signupPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  signupPanel.hint:SetPoint("TOP", 0, -88)
+  signupPanel.hint:SetWidth(200)
+  signupPanel.note = signupPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  signupPanel.note:SetPoint("TOP", 0, -140)
+  signupPanel.note:SetWidth(200)
+end
+
+function M.showSignupPanel(window)
+  if not window or not active() then return end
+  buildSignupPanel(window)
+  if not signupPanel then return end
+  signupPanel.entry = M.entryForOpenEvent()
+  panelPick, panelGuessed = M.guessPick()
+  refreshSignupPanel()
+  signupPanel:Show()
+end
+
+-- The game's calendar loads on demand: hook its event window (guild events players answer) when it arrives.
+local hookFrame = CreateFrame("Frame")
+hookFrame:RegisterEvent("ADDON_LOADED")
+hookFrame:SetScript("OnEvent", function(_, _, name)
+  if name ~= "Blizzard_Calendar" and name ~= "Blizzard_GroupCalendar" then return end
+  local window = _G.CalendarViewEventFrame
+  if not (window and window.HookScript) or M.signupHooked then return end
+  M.signupHooked = true
+  window:HookScript("OnShow", function(self) pcall(M.showSignupPanel, self) end)
+end)

@@ -82,7 +82,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
     const issues = freshGearCheck(row.character, now)?.issues ?? 0;
     const name = row.character?.name ? characterName({ name: row.character.name, displayName: row.character.displayName ?? null }) : row.displayName;
     return `${"bench" in row ? "" : mark(row.memberId, row.characterId)}${withRole ? `${rowIcon(row)} ` : ""}${icon ? `${icon} ` : ""}`
-      + `${escapeMarkdown(clip(name, 64))}${lateMark && "late" in row && row.late ? " ⏰" : ""}${issues ? ` \`⚠️ ${issues}\`` : ""}`;
+      + `${escapeMarkdown(clip(name, 64))}${lateMark && "late" in row && row.late ? " ⏰" : ""}${"roleGuessed" in row && row.roleGuessed ? " ❔" : ""}${issues ? ` \`⚠️ ${issues}\`` : ""}`;
   };
 
   const active = signups.filter(s => s.status !== "CANCELLED");

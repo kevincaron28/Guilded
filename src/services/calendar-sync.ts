@@ -4,6 +4,7 @@ import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
 import { addonSignupRows } from "./signup-answers.js";
 import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
+import { guessRaidRole } from "./dps-kind.js";
 
 // The in-game guild calendar -> Discord. The addon reads the guild's calendar events and who
 // answered each one; here they fill in signups of the Discord raid at the same time.
@@ -339,6 +340,16 @@ export interface CalendarSummary {
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
 
+/** The role of a calendar answer: the role the player last picked themselves for a raid (with this character when known), else
+ *  the class (certain for damage-only classes) and recorded spec, marked as a guess. */
+export async function rememberedRole(database: Pick<PrismaClient, "raidSignup" | "character">, memberId: string, characterId?: string | null): Promise<{ role: RaidRole; guessed: boolean }> {
+  const past = await Promise.resolve().then(() => database.raidSignup.findFirst({ where: { memberId, roleGuessed: false, ...(characterId ? { OR: [{ characterId }, { characterId: null }] } : {}) },
+    orderBy: { signedUpAt: "desc" }, select: { role: true } })).catch(() => null);
+  if (past) return { role: past.role, guessed: false };
+  const character = characterId ? await Promise.resolve().then(() => database.character.findUnique({ where: { id: characterId }, select: { className: true, spec: true } })).catch(() => null) : null;
+  return character ? guessRaidRole(character.className, character.spec) : { role: "DPS", guessed: true };
+}
+
 // Applies the plan through the normal signup rules (role caps, waitlist, core priority).
 export async function runCalendarPlan(database: PrismaClient, guildId: string, plan: CalendarPlan): Promise<CalendarSummary> {
   const summary: CalendarSummary = {
@@ -374,7 +385,11 @@ export async function runCalendarPlan(database: PrismaClient, guildId: string, p
         : undefined;
       try {
         const settings = await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } });
-        const saved = await raids.signup(match.raidId, guildId, entry.memberId, (coreRole ?? "DPS") as RaidRole, entry.availability, settings?.characterSignups ? entry.characterId ?? entry.name : undefined);
+        // No role is picked in the game's calendar: the core role, else the role this player last picked themselves, else a
+        // guess from the class and recorded spec (owner, 11 Dec 2026: "somebody that doesnt use the addon ... the right role").
+        const picked = coreRole ? { role: coreRole as RaidRole, guessed: false } : await rememberedRole(database, entry.memberId, entry.characterId);
+        const saved = await raids.signup(match.raidId, guildId, entry.memberId, picked.role, entry.availability, settings?.characterSignups ? entry.characterId ?? entry.name : undefined, false, false,
+          { roleGuessed: picked.guessed });
         if (saved.status === "WAITLISTED") summary.waitlisted++;
         else if (saved.status === "MAYBE") summary.maybe++;
         else summary.signedUp++;

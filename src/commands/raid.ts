@@ -309,7 +309,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
         const declared = !owned && !signup.member.characters.length && signup.member.signupClass ? { className: signup.member.signupClass, spec: null } : null;
         const shown = owned ?? declared;
         const character = shown ? { ...shown, spec: signupSpec(signup, shown) } : null;
-        return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late,
+        return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late, roleGuessed: signup.roleGuessed,
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
       }),
       core: core ? { name: core.name, members: core.members.map((m) => {

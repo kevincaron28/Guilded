@@ -1,10 +1,13 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
-import { ENGINE_VERSION, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, type HeroId, type RunLog } from "./daily-run-engine.js";
+import { ENGINE_VERSION, ENGINE_VERSIONS, LEGACY_ENGINE, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, type HeroId, type RunLog } from "./daily-run-engine.js";
 import type { WebContext, WebRoute } from "./web-app.js";
 
 // Daily Dungeon Run on the bot (docs/plans/DAILY_DUNGEON_RUN.md section 6): today's seed, the member's stored run, streak and the
 // guild's boards (GET /api/v1/me/daily-run), and a run's log (POST). The bot never trusts a score: it replays the log with the
-// shared engine (ENGINE_VERSION, 3 since the pacing rework: moves, picks and the reroll; rounds = seconds survived, rooms = monsters slain, won = boss down). The caller (companion-api.ts) has already turned the phone's credential into a Discord user id.
+// shared engine (ENGINE_VERSION; rounds = seconds survived, rooms = monsters slain, won = boss down). The caller (companion-api.ts) has already turned the phone's credential into a Discord user id.
+// Two crypt versions are scored side by side (ENGINE_VERSIONS): 3, the six-minute crypt of phones not yet updated, and 4, the
+// one-minute crypt rush. Each has its own boards and ghosts (a 6-minute score never sits beside a 1-minute one); a phone names
+// its version with ?v= (none: 3, the phones from before the rush), so the bot can go live before or after the app updates.
 
 const GUILD_ID = /^\d{5,30}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,6 +54,12 @@ export type DailyRunSubmit =
   | { status: "ok"; answer: DailyRunAnswer }
   | { status: "invalid" | "gone" | "version" | "closed" | "conflict"; message: string };
 
+/** The crypt version a request names (?v= or the submission's engineVersion): one the bot scores, else 3 (the phones from before the rush). */
+export const versionOf = (value: unknown): number => {
+  const v = typeof value === "string" ? Number(value) : value;
+  return typeof v === "number" && ENGINE_VERSIONS.includes(v) ? v : LEGACY_ENGINE;
+};
+
 const memberName = (member: { displayName: string; characters: { name: string }[] }) => member.characters[0]?.name ?? member.displayName;
 const NAME_SELECT = { displayName: true, characters: { where: { isMain: true }, select: { name: true }, take: 1 } } as const;
 
@@ -66,10 +75,10 @@ type WorldDb = Pick<PrismaClient, "dailyDungeonRun" | "publicProfileHidden">;
  * has no main character to show, is left out; a player in two guilds appears once, with the better run. Names are main
  * character names, never Discord names.
  */
-export async function worldBoard(database: WorldDb, day: string, discordUserId: string | null = null): Promise<DailyRunWorldRow[]> {
+export async function worldBoard(database: WorldDb, day: string, discordUserId: string | null = null, version: number = LEGACY_ENGINE): Promise<DailyRunWorldRow[]> {
   if (!DAY.test(day)) return [];
   const rows = await database.dailyDungeonRun.findMany({
-    where: { day, finished: true, engineVersion: ENGINE_VERSION, member: { isTest: false }, guild: { isTestServer: false, settings: { publicDungeonRuns: true } } },
+    where: { day, finished: true, engineVersion: version, member: { isTest: false }, guild: { isTestServer: false, settings: { publicDungeonRuns: true } } },
     orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: WORLD_READ,
     select: { score: true, won: true, hero: true, rounds: true, rooms: true, guild: { select: { name: true } },
       member: { select: { discordUserId: true, characters: { where: { isMain: true }, select: { name: true }, take: 1 } } } }
@@ -89,11 +98,11 @@ export async function worldBoard(database: WorldDb, day: string, discordUserId: 
   return world;
 }
 
-/** The world board for anyone, signed in or not (GET /api/v1/daily-run/world): today's crypt and its best runs. */
-export async function publicDailyWorld(database: WorldDb, now = new Date()) {
+/** The world board for anyone, signed in or not (GET /leaderboards/daily-run.json[?v=4]): today's crypt and its best runs of that version. */
+export async function publicDailyWorld(database: WorldDb, now = new Date(), version: number = LEGACY_ENGINE) {
   const day = dayKey(now);
-  return { enabled: dailyRunEnabled(), day, seed: dailySeed(day), engineVersion: ENGINE_VERSION, nextDayAt: new Date(nextDayAt(day)).toISOString(),
-    world: dailyRunEnabled() ? await worldBoard(database, day) : [] };
+  return { enabled: dailyRunEnabled(), day, seed: dailySeed(day), engineVersion: version, nextDayAt: new Date(nextDayAt(day)).toISOString(),
+    world: dailyRunEnabled() ? await worldBoard(database, day, null, version) : [] };
 }
 
 async function memberOf(database: Db, discordUserId: string, guildDiscordId: unknown, allows: (id: string) => boolean) {
@@ -129,10 +138,10 @@ type StoredRun = { day: string; picks: number[]; log: string | null; finished: b
 const mineOf = (row: StoredRun): DailyRunMine =>
   ({ day: row.day, picks: row.picks, finished: row.finished, won: row.won, rooms: row.rooms, hero: row.hero, score: row.score, log: row.log, seconds: row.rounds, kills: row.rooms });
 
-export async function dailyRunFor(database: Db, discordUserId: string, guildDiscordId: unknown, allows: (id: string) => boolean = () => true, now = new Date()): Promise<DailyRunAnswer> {
+export async function dailyRunFor(database: Db, discordUserId: string, guildDiscordId: unknown, allows: (id: string) => boolean = () => true, now = new Date(), version: number = LEGACY_ENGINE): Promise<DailyRunAnswer> {
   const day = dayKey(now);
   const answer: DailyRunAnswer = {
-    enabled: dailyRunEnabled(), member: false, day, seed: dailySeed(day), engineVersion: ENGINE_VERSION, nextDayAt: new Date(nextDayAt(day)).toISOString(),
+    enabled: dailyRunEnabled(), member: false, day, seed: dailySeed(day), engineVersion: version, nextDayAt: new Date(nextDayAt(day)).toISOString(),
     me: null, streak: { current: 0, best: 0 }, board: [], week: [], ghosts: []
   };
   if (!answer.enabled) return answer;
@@ -146,12 +155,12 @@ export async function dailyRunFor(database: Db, discordUserId: string, guildDisc
     database.dailyDungeonRun.findUnique({ where: { memberId_day: { memberId: member.id, day: previousDay(day) } } }),
     database.dailyDungeonRun.findMany({ where: { memberId: member.id, finished: true }, orderBy: { day: "desc" }, take: STREAK_ROWS, select: { day: true } }),
     database.dailyDungeonRun.findMany({
-      where: { guildId: member.guildId, day, finished: true }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: BOARD_ROWS,
+      where: { guildId: member.guildId, day, finished: true, engineVersion: version }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: BOARD_ROWS,
       select: { memberId: true, score: true, won: true, rooms: true, rounds: true, hero: true, member: { select: NAME_SELECT } }
     }),
     database.dailyDungeonRun.findMany({ where: { guildId: member.guildId, day: { in: weekDays }, finished: true }, take: 5_000, select: { memberId: true, score: true, member: { select: NAME_SELECT } } }),
     database.dailyDungeonRun.findMany({
-      where: { guildId: member.guildId, day, finished: true, engineVersion: ENGINE_VERSION }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: GHOSTS + 1,
+      where: { guildId: member.guildId, day, finished: true, engineVersion: version }, orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: GHOSTS + 1,
       select: { memberId: true, score: true, hero: true, log: true, member: { select: NAME_SELECT } }
     })
   ]);
@@ -182,7 +191,7 @@ export function extendsLog(stored: RunLog, next: RunLog): boolean {
   return stored.rerolls.every((value, index) => next.rerolls[index] === value);
 }
 
-const emptyLog = (hero: HeroId): RunLog => ({ hero, moves: [], picks: [], rerolls: [] });
+const emptyLog = (hero: HeroId, v: number): RunLog => (v === LEGACY_ENGINE ? { hero, moves: [], picks: [], rerolls: [] } : { hero, moves: [], picks: [], rerolls: [], v });
 
 /**
  * Start, checkpoint or finish today's run. The first submission of the day claims it with a hero; later ones must extend the
@@ -195,18 +204,18 @@ export async function submitDailyRun(database: Db, discordUserId: string, body: 
   if (typeof day !== "string" || !DAY.test(day)) return { status: "invalid", message: "That run is not valid." };
   const member = await memberOf(database, discordUserId, guild, allows);
   if (!member) return { status: "gone", message: "You are not a member of that guild." };
-  if (engineVersion !== ENGINE_VERSION) return { status: "version", message: "Update the Guilded app to play today's run." };
+  if (typeof engineVersion !== "number" || !ENGINE_VERSIONS.includes(engineVersion)) return { status: "version", message: "Update the Guilded app to play today's run." };
   if (typeof hero !== "string" || !heroDef(hero)) return { status: "invalid", message: "That run is not valid." };
   if (text !== undefined && (typeof text !== "string" || text.length > MAX_LOG_BYTES)) return { status: "invalid", message: "That run is not valid." };
-  const log = text === undefined ? emptyLog(hero as HeroId) : decodeLog(text);
-  if (!log || log.hero !== hero) return { status: "invalid", message: "That run is not valid." };
+  const log = text === undefined ? emptyLog(hero as HeroId, engineVersion) : decodeLog(text);
+  if (!log || log.hero !== hero || (log.v ?? LEGACY_ENGINE) !== engineVersion) return { status: "invalid", message: "That run is not valid." };
   const existing = await database.dailyDungeonRun.findUnique({ where: { memberId_day: { memberId: member.id, day } } });
   if (!openDay(day, now, existing)) return { status: "closed", message: "That Dungeon day is over." };
-  if (existing && existing.engineVersion !== ENGINE_VERSION) return { status: "version", message: "This run was started with another version of the game." };
+  if (existing && existing.engineVersion !== engineVersion) return { status: "version", message: "This run was started with another version of the game." };
   if (existing) {
-    const stored = decodeLog(existing.log) ?? emptyLog((existing.hero ?? hero) as HeroId);
+    const stored = decodeLog(existing.log) ?? emptyLog((existing.hero ?? hero) as HeroId, engineVersion);
     const same = existing.log === encodeLog(log);
-    if (existing.finished) return same ? { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) } : { status: "conflict", message: "Today's run is already over." };
+    if (existing.finished) return same ? { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now, engineVersion) } : { status: "conflict", message: "Today's run is already over." };
     if (!extendsLog(stored, log)) return { status: "conflict", message: "Today's run was started with other moves or choices." };
   }
   const run = replay(dailySeed(day), log);
@@ -218,10 +227,10 @@ export async function submitDailyRun(database: Db, discordUserId: string, body: 
   };
   await database.dailyDungeonRun.upsert({
     where: { memberId_day: { memberId: member.id, day } },
-    create: { guildId: member.guildId, memberId: member.id, day, engineVersion: ENGINE_VERSION, startedAt: now, ...data },
+    create: { guildId: member.guildId, memberId: member.id, day, engineVersion, startedAt: now, ...data },
     update: data
   });
-  return { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now) };
+  return { status: "ok", answer: await dailyRunFor(database, discordUserId, guild, allows, now, engineVersion) };
 }
 
 /**
@@ -231,7 +240,7 @@ export async function submitDailyRun(database: Db, discordUserId: string, body: 
 export async function scoreAbandonedDailyRuns(database: Pick<PrismaClient, "dailyDungeonRun">, now = new Date()): Promise<number> {
   if (!dailyRunEnabled()) return 0;
   const today = dayKey(now);
-  const rows = await database.dailyDungeonRun.findMany({ where: { finished: false, engineVersion: ENGINE_VERSION, day: { lt: today } }, take: 500, select: { id: true, day: true, log: true } });
+  const rows = await database.dailyDungeonRun.findMany({ where: { finished: false, engineVersion: { in: [...ENGINE_VERSIONS] }, day: { lt: today } }, take: 500, select: { id: true, day: true, log: true } });
   let scored = 0;
   for (const row of rows) {
     if (now.getTime() < nextDayAt(row.day) + DAILY_RUN_GRACE_MS) continue;
@@ -272,12 +281,15 @@ export async function dailyRunWeekWinner(database: Pick<PrismaClient, "dailyDung
  * Read at most once a minute per bot (the answer is the same for everyone).
  */
 export function createDailyWorldWeb(database: WorldDb): { route: WebRoute } {
-  let cached: { at: number; day: string; text: string } | null = null;
+  const cache = new Map<number, { at: number; day: string; text: string }>();
   const route: WebRoute = async (ctx: WebContext) => {
     if (ctx.request.path !== "/leaderboards/daily-run.json" || !["GET", "HEAD"].includes(ctx.request.method)) return null;
     const now = ctx.now.getTime();
     const day = dayKey(ctx.now);
-    if (!cached || cached.day !== day || now - cached.at >= 60_000) cached = { at: now, day, text: JSON.stringify(await publicDailyWorld(database, ctx.now)) };
+    const version = versionOf(ctx.request.query.get("v"));
+    const hit = cache.get(version);
+    if (!hit || hit.day !== day || now - hit.at >= 60_000) cache.set(version, { at: now, day, text: JSON.stringify(await publicDailyWorld(database, ctx.now, version)) });
+    const cached = cache.get(version)!;
     return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "access-control-allow-origin": "*", "x-content-type-options": "nosniff" },
       body: ctx.request.method === "HEAD" ? "" : cached.text };
   };

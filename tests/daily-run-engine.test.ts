@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  BOSSES, ENGINE_VERSION, END_AT, HEROES, MAX_SLOTS, MONSTERS, PASSIVES, WEAPONS, choose, createRun, dailySeed, dayKey, decodeLog, encodeLog,
+  BOSSES, ENGINE_VERSION, END_AT, LEGACY_ENGINE, HEROES, MAX_SLOTS, MONSTERS, PASSIVES, WEAPONS, choose, createRun, dailySeed, dayKey, decodeLog, encodeLog,
   isqrt, nextDayAt, offersFor, xpFor, previousDay, replay, reroll, scoreOf, sprites, step, type HeroId, type RunState
 } from "../src/services/daily-run-engine.js";
 
@@ -210,7 +210,8 @@ describe("Daily Dungeon Run engine v3", () => {
   });
 
   it("keeps a known run stable (raise ENGINE_VERSION when this has to change)", () => {
-    expect(ENGINE_VERSION).toBe(3);
+    expect(LEGACY_ENGINE).toBe(3);
+    expect(ENGINE_VERSION).toBe(4);
     const run = play(dailySeed("2026-12-07"), "warrior", 120 * 30);
     expect({ tick: run.tick, level: run.level, kills: run.kills, hp: run.hp, score: scoreOf(run) }).toEqual({ tick: 3600, level: 7, kills: 140, hp: 98, score: 1900 });
   });

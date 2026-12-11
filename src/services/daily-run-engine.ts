@@ -1,4 +1,4 @@
-// Daily Dungeon Run engine, version 3: a survivors-like (docs/plans/DAILY_DUNGEON_RUN.md sections 1 to 5).
+// Daily Dungeon Run engine, version 4 (the one-minute crypt rush; version 3's six-minute crypt still replays): a survivors-like (docs/plans/DAILY_DUNGEON_RUN.md sections 1 to 5).
 // Pure and deterministic: a fixed step of 1/30 s, integers only (positions in 1/16 units, directions from a 64-entry sine table,
 // distances compared squared, square roots by integer Newton), the random numbers (mulberry32) live in the run state, and nothing
 // reads a clock, Math.random or a float function. A run is fully described by { seed, hero, moves, picks, rerolls }.
@@ -6,7 +6,11 @@
 // (tests/daily-run-engine.test.ts checks it); edit only this file, then sync.
 // Raise ENGINE_VERSION whenever a change can alter the result of the same log.
 
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
+/** Engine 3's six-minute crypt: its logs ("3.…") still replay unchanged, so phones not yet updated keep their own board. */
+export const LEGACY_ENGINE = 3;
+/** Every crypt version the bot scores. */
+export const ENGINE_VERSIONS: readonly number[] = [LEGACY_ENGINE, ENGINE_VERSION];
 /** A Dungeon day starts at 10:00 UTC (5:00 in Montréal in winter), so a morning and that evening's raid are the same day. */
 export const DAY_START_UTC_HOUR = 10;
 export const STEPS_PER_SECOND = 30;
@@ -25,6 +29,12 @@ export const MAX_SLOTS = 4;
 export const MAX_LEVEL = 5;
 /** A log is refused above this size (the bot's POST limit). */
 export const MAX_LOG_BYTES = 64 * 1024;
+/** Engine 4, the crypt rush: the Crypt Lord wakes at 0:38, the frenzy (double points, enraged monsters) starts at 0:50, the crypt shuts at 1:00. */
+export const RUSH_BOSS_AT = 38 * STEPS_PER_SECOND;
+export const RUSH_FRENZY_AT = 50 * STEPS_PER_SECOND;
+export const RUSH_END_AT = 60 * STEPS_PER_SECOND;
+/** A kill within this many steps of the last one keeps the combo going. */
+export const COMBO_STEPS = 2 * STEPS_PER_SECOND;
 
 /** sin(i * 2pi / 64) * 1024. Index 0 points east, 16 south (y grows downwards), 32 west, 48 north. */
 export const SIN: readonly number[] = [
@@ -106,7 +116,7 @@ const below = (rng: Rng, n: number): number => next(rng) % n;
 /** A stream derived from the day's seed: "map", "wave", "offer", "chest" and "fx" never share numbers. */
 const stream = (seed: number, salt: number, a = 0, b = 0): Rng =>
   ({ s: (seed ^ Math.imul(salt + 1, 0x9e3779b1) ^ Math.imul(a + 1, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35)) >>> 0 });
-const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6, SHRINE = 7, FEAT = 8;
+const MAP = 1, WAVE = 2, OFFER = 3, CHEST = 4, FX = 5, GOAL = 6, SHRINE = 7, FEAT = 8, OMEN = 9;
 
 // ---- content ----
 
@@ -333,9 +343,11 @@ export interface Effect { k: "swing" | "ring" | "pulse" | "chain" | "warn" | "ch
  * "trash": that share of their Health (in %), 60% of their bite, and only every third one drops a shard, so big swarms melt without flooding
  * the level-ups.
  */
-export interface SpawnEvent { t: number; m: number; n: number; g: number; o: number; p: "gate" | "ring" | "row" | "pack"; h?: number }
+export interface SpawnEvent { t: number; m: number; n: number; g: number; o: number; p: "gate" | "ring" | "row" | "pack" | "arc"; h?: number }
 export interface Obstacle { x: number; y: number; w: number; h: number; k: "pillar" | "grave" }
-export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[] }
+export interface RunLog { hero: HeroId; moves: number[]; picks: number[]; rerolls: number[];
+  /** The crypt version the log was played on (absent: 3, the six-minute crypt). */
+  v?: number }
 
 /**
  * Trash Pull's campaign (never the daily crypt, whose runs have no mods): the hero's bonuses from level, gear and talents, and
@@ -423,7 +435,16 @@ export interface RunState {
    * heal and burst, damage toward a siphoned point of Health. */
   feats?: { id: string; level: number }[];
   featState?: { kills: number; shieldAt: number; pulseAt: number; novaAt: number; drain: number };
+  /** Engine 4's crypt rush only (the daily crypt): the day's omen, the kill combo and the points it has earned. */
+  rush?: RushState;
 }
+
+/**
+ * The crypt rush's score keeping. `combo` kills in a row, each within COMBO_STEPS of the last (a hit halves it); `mult` the
+ * multiplier in tenths (10 = x1 up to 50 = x5, +0.5 every 8 kills); `points` what the kills earned so far; `lost` the Health
+ * lost in each 10 seconds (for the share strip).
+ */
+export interface RushState { omen: OmenId; combo: number; comboUntil: number; best: number; mult: number; points: number; lost: number[] }
 
 const CELL_SHIFT = 10; // 64 units * 16 = 1024 sub-units
 const CELLS = 25;
@@ -515,7 +536,7 @@ export function createRun(seed: number, hero: HeroId): RunState {
   const def = heroDef(hero);
   if (!def) throw new Error("No such hero.");
   const run: RunState = {
-    v: ENGINE_VERSION, seed: seed >>> 0, hero, ...buildMap(seed >>> 0), waves: buildWaves(seed >>> 0), wave: 0, tick: 0, phase: "play",
+    v: LEGACY_ENGINE, seed: seed >>> 0, hero, ...buildMap(seed >>> 0), waves: buildWaves(seed >>> 0), wave: 0, tick: 0, phase: "play",
     x: ARENA >> 1, y: ARENA >> 1, face: 0, moving: false, slow: 0, hp: def.hp, maxHp: def.hp, regen: 0, level: 1, xp: 0, xpNext: xpFor(1),
     weapons: def.weapon2 ? [{ id: def.weapon, level: 1, cd: 15, awake: false }, { id: def.weapon2, level: 1, cd: 30, awake: false }] : [{ id: def.weapon, level: 1, cd: 15, awake: false }], passives: [], offers: [], rerollsLeft: 1, rerolled: false,
     monsters: [], shots: [], hazards: [], shards: [], effects: [], nextId: 1, fx: stream(seed >>> 0, FX).s, chests: 0, kills: 0, elites: 0,
@@ -545,6 +566,137 @@ export function createStageRun(seed: number, hero: HeroId, stage: { arena: strin
     run.shrines = kinds.map((k, i) => ({ k, at: imax(10 * STEPS_PER_SECOND, idiv(span * (i + 1), kinds.length + 1)), x: 0, y: 0, got: false }));
   }
   return run;
+}
+
+// ---- engine 4: the crypt rush (the daily crypt in one minute) ----
+
+export type OmenId = "blood_moon" | "glass_cannon" | "rat_king" | "golden_tithe" | "bone_storm" | "elite_night" | "quickening" | "iron_vigil";
+/**
+ * The day's omen: one rule for everyone, drawn from the seed. `mods` replace values of the rush's base mods (RUSH_MODS), `hpPct` the hero's Health,
+ * `points` adds to every kill's points (percent), `xp` to every shard (percent); `rats` makes every swarm crypt rats (two more
+ * each), `elites` adds elites at these seconds.
+ */
+export interface OmenDef { id: OmenId; name: Text; text: Text; mods?: Partial<RunMods>; hpPct?: number; points?: number; xp?: number; rats?: boolean; elites?: number[] }
+export const OMENS: OmenDef[] = [
+  { id: "blood_moon", name: t("Blood Moon", "Lune de sang"), text: t("Monsters run faster, every kill is worth half again", "Les monstres courent plus vite, chaque victime vaut moitié plus"), mods: { foeSpeed: 125 }, points: 50 },
+  { id: "glass_cannon", name: t("Glass Cannon", "Canon de verre"), text: t("Your spells hit far harder, but your Health is low", "Tes sorts frappent bien plus fort, mais ta Santé est basse"), mods: { dmg: 60 }, hpPct: -40 },
+  { id: "rat_king", name: t("The Rat King", "Le Roi des rats"), text: t("Every swarm is rats, and there are more of them", "Chaque essaim est fait de rats, et ils sont plus nombreux"), rats: true },
+  { id: "golden_tithe", name: t("Golden Tithe", "Dîme dorée"), text: t("Shards give double experience: more cards", "Les éclats donnent le double d'expérience : plus de cartes"), xp: 100 },
+  { id: "bone_storm", name: t("Bone Storm", "Tempête d'os"), text: t("Bigger spells, tougher monsters", "Des sorts plus grands, des monstres plus coriaces"), mods: { area: 40, foeHp: 130 }, points: 20 },
+  { id: "elite_night", name: t("Night of Elites", "Nuit des élites"), text: t("Two more elites, two more chests", "Deux élites de plus, deux coffres de plus"), elites: [12, 30] },
+  { id: "quickening", name: t("The Quickening", "L'Accélération"), text: t("You and your spells are faster, so are they", "Toi et tes sorts êtes plus rapides, eux aussi"), mods: { speed: 30, haste: 20, foeSpeed: 115 } },
+  { id: "iron_vigil", name: t("Iron Vigil", "Veille de fer"), text: t("Two more armour, but the Crypt Lord is tougher", "Deux d'armure de plus, mais le Seigneur de la crypte est plus coriace"), mods: { armour: 2, bossHp: 21 }, points: 20 }
+];
+export const omenDef = (id: string): OmenDef | undefined => OMENS.find((o) => o.id === id);
+/** The day's omen: the same for every player of that day's crypt. */
+export const omenOf = (seed: number): OmenDef => OMENS[below(stream(seed >>> 0, OMEN), OMENS.length)]!;
+
+/** Experience from level n to n + 1 in the crypt rush: a first card at about 0:05, then four or five more in the minute. */
+export const rushXpFor = (level: number): number => (level <= 1 ? 2 : 12 * level - 8);
+/** The rush's mods before the omen: a little stronger hero, a Crypt Lord sized for a minute. */
+const RUSH_MODS: RunMods = { hp: 20, dmg: 0, haste: 0, crit: 0, armour: 0, regen: 0, speed: 0, area: 0, pickup: 60, foeHp: 100, foeDmg: 80, foeSpeed: 100,
+  bossHp: 18, bossDmg: 70, bossAt: RUSH_BOSS_AT, endAt: RUSH_END_AT };
+/** The rush's shrine (one, at 0:20): fury, greed or chance, from the seed. */
+const RUSH_SHRINES: ShrineKind[] = ["fury", "greed", "chance"];
+
+/**
+ * Today's crypt for a crypt version: 3 is the six-minute crypt (createRun, unchanged), 4 the one-minute crypt rush. The seed
+ * lays out the arena, the boss, the swarms, the cards, the omen and the shrine, so every player of a day plays the same crypt.
+ */
+export function createDailyRun(seed: number, hero: HeroId, version: number = ENGINE_VERSION): RunState {
+  if (version === LEGACY_ENGINE) return createRun(seed, hero);
+  if (version !== ENGINE_VERSION) throw new Error("No such crypt version.");
+  const run = createRun(seed >>> 0, hero);
+  const omen = omenOf(seed);
+  run.v = ENGINE_VERSION;
+  run.log.v = ENGINE_VERSION;
+  run.mods = { ...RUSH_MODS, ...omen.mods };
+  run.maxHp += run.mods.hp;
+  if (omen.hpPct) run.maxHp = imax(30, run.maxHp + idiv(run.maxHp * omen.hpPct, 100));
+  run.hp = run.maxHp;
+  run.waves = buildRushWaves(seed >>> 0, omen);
+  run.xpNext = rushXpFor(1);
+  run.shrines = [{ k: RUSH_SHRINES[below(stream(seed >>> 0, SHRINE, 99), RUSH_SHRINES.length)]!, at: 20 * STEPS_PER_SECOND, x: 0, y: 0, got: false }];
+  run.rush = { omen: omen.id, combo: 0, comboUntil: 0, best: 0, mult: 10, points: 0, lost: [0, 0, 0, 0, 0, 0] };
+  return run;
+}
+
+/**
+ * The rush's swarms: a ring around the hero at once, then a crowd every second from just off screen (bigger as the minute goes,
+ * tougher monsters from 0:15 and 0:28), a big swarm every 8 seconds, an elite at 0:22 (its chest), quieter while the Crypt Lord
+ * stands. The frenzy's rings come from rushTick.
+ */
+function buildRushWaves(seed: number, omen: OmenDef): SpawnEvent[] {
+  const rng = stream(seed, WAVE, 4);
+  const S = STEPS_PER_SECOND;
+  const tiers = [0, 1, 2, 3].map((tier) => MONSTERS.map((m, i) => ({ m, i })).filter((e) => e.m.tier === tier && !e.m.zone).map((e) => e.i));
+  const rat = MONSTER_INDEX.get("crypt_rat")!;
+  const swarm = (): number => (omen.rats ? rat : [...tiers[0]!, ...tiers[1]!][below(rng, tiers[0]!.length + tiers[1]!.length)]!);
+  const more = omen.rats ? 2 : 0;
+  const events: SpawnEvent[] = [];
+  events.push({ t: 10, m: omen.rats ? rat : tiers[1]![below(rng, tiers[1]!.length)]!, n: 10 + more, g: 0, o: 0, p: "ring", h: 60 });
+  for (let s = 1; s < 50; s++) {
+    const boss = s >= 38;
+    if (boss && s % 2) continue;
+    const pool = s < 15 ? tiers[1]! : s < 28 ? [...tiers[1]!, ...tiers[2]!] : [...tiers[2]!, ...tiers[3]!];
+    const tough = !omen.rats && (s >= 15 && (s & 1) === 0);
+    const m = tough ? pool[below(rng, pool.length)]! : omen.rats ? rat : pool[below(rng, pool.length)]!;
+    const n = boss ? 2 : 3 + idiv(s, 7) + more;
+    events.push({ t: s * S + 5, m, n, g: 0, o: below(rng, 64), p: "arc", h: tough ? 0 : 55 });
+  }
+  for (const s of [8, 16, 24, 32]) events.push({ t: s * S + 15, m: swarm(), n: 16 + (s >> 1) + more, g: 0, o: below(rng, 64), p: "arc", h: 40 });
+  const elites = [MONSTER_INDEX.get("ogre_brute")!, MONSTER_INDEX.get("mire_hag")!];
+  for (const s of [22, ...(omen.elites ?? [])]) events.push({ t: s * S, m: elites[below(rng, 2)]!, n: 1, g: 0, o: below(rng, 64), p: "arc" });
+  return events.sort((a, b) => a.t - b.t || a.m - b.m);
+}
+
+/** The combo multiplier (tenths) of a combo: x1, then +0.5 every 8 kills, up to x5. */
+export const comboMult = (combo: number): number => imin(50, 10 + 5 * idiv(combo, 8));
+
+/** When the frenzy starts: 0:50, or sooner when the Crypt Lord falls sooner (a fast kill buys a longer frenzy). */
+export const frenzyAt = (run: Pick<RunState, "bossDown" | "bossTick">): number => (run.bossDown ? imin(run.bossTick, RUSH_FRENZY_AT) : RUSH_FRENZY_AT);
+const FRENZY_EVERY = 75;
+
+/** The rush's own step: during the frenzy, a ring of trash around the hero every 2.5 seconds (rats on the Rat King's day). */
+function rushTick(run: RunState): void {
+  const at = frenzyAt(run);
+  if (run.tick < at || (run.tick - at) % FRENZY_EVERY !== 0 || run.tick >= RUSH_END_AT - STEPS_PER_SECOND) return;
+  const omen = omenDef(run.rush!.omen)!;
+  const rng = stream(run.seed, WAVE, 5, run.tick);
+  const pool = MONSTERS.map((m, i) => ({ m, i })).filter((e) => (e.m.tier === 0 || e.m.tier === 1) && !e.m.zone).map((e) => e.i);
+  const k = omen.rats ? MONSTER_INDEX.get("crypt_rat")! : pool[below(rng, pool.length)]!, n = 14 + (omen.rats ? 2 : 0);
+  for (let i = 0; i < n; i++) { const a = idiv(64 * i, n); spawnMonster(run, k, run.x + ((COS(a) * 300 * SUB) >> 10), run.y + ((SINE(a) * 300 * SUB) >> 10), 35); }
+}
+
+/** A kill in the rush: the combo grows (or starts again), and the kill earns its points times the multiplier (doubled in the frenzy). */
+function rushKill(run: RunState, m: Monster): void {
+  const r = run.rush!;
+  r.combo = run.tick <= r.comboUntil ? r.combo + 1 : 1;
+  r.comboUntil = run.tick + COMBO_STEPS;
+  if (r.combo > r.best) r.best = r.combo;
+  r.mult = comboMult(r.combo);
+  const base = m.boss ? 0 : m.elite ? 250 : m.trash ? 10 : 10 * MONSTERS[m.k]!.xp;
+  const bonus = 100 + (omenDef(r.omen)!.points ?? 0);
+  r.points += idiv(base * r.mult * bonus * (run.tick >= frenzyAt(run) ? 2 : 1), 1000);
+}
+
+/** A hit in the rush halves the combo and counts toward the 10-second strip. */
+function rushHurt(run: RunState, lost: number): void {
+  const r = run.rush!;
+  r.lost[imin(5, idiv(run.tick, 10 * STEPS_PER_SECOND))]! += lost;
+  r.combo >>= 1;
+  r.mult = comboMult(r.combo);
+}
+
+/**
+ * The rush's score: kill points, the Crypt Lord (2,500 plus 40 a second before 1:00; the run goes on in a frenzy until then),
+ * 500 for being alive when the crypt shuts.
+ */
+function rushScore(run: RunState): number {
+  let score = run.rush!.points;
+  if (run.bossDown) score += 2500 + 40 * idiv(RUSH_END_AT - run.bossTick, STEPS_PER_SECOND);
+  if (run.phase === "done" && run.alive) score += 500;
+  return score;
 }
 
 /** Class feats that act on a timer: a heal every 12 s, a burst around the hero every 6 s (frost also slows). */
@@ -695,7 +847,7 @@ const pickup = (run: RunState) => idiv(100 * SUB * (100 + PASSIVE_STEP.lodestone
 /** When the boss comes, when the run ends and when the monsters enrage (the daily crypt: 4:00, 6:00, 5:00). */
 const bossAtOf = (run: RunState) => (run.mods ? (goalDone(run) ? (run.objs ? run.mods.bossAt >> 1 : run.mods.bossAt) : 1_000_000_000) : BOSS_AT);
 const endAtOf = (run: RunState) => (run.mods ? run.mods.endAt : END_AT);
-const enrageAtOf = (run: RunState) => (run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : ENRAGE_AT);
+const enrageAtOf = (run: RunState) => (run.rush ? frenzyAt(run) : run.mods ? run.mods.endAt - 60 * STEPS_PER_SECOND : ENRAGE_AT);
 
 // ---- offers ----
 
@@ -740,7 +892,7 @@ function checkLevel(run: RunState): void {
   while (run.phase === "play" && run.xp >= run.xpNext) {
     run.xp -= run.xpNext;
     run.level++;
-    run.xpNext = xpFor(run.level);
+    run.xpNext = run.rush ? rushXpFor(run.level) : xpFor(run.level);
     run.rerolled = false;
     run.offers = offersFor(run, run.level, 0);
     if (run.offers.length) { run.phase = "levelup"; run.effects.push({ k: "levelup", x: run.x, y: run.y, r: 0, d: 0, ttl: 20 }); }
@@ -849,6 +1001,7 @@ function hit(run: RunState, m: Monster, base: number, w: number): void {
 let bursting = false;
 function kill(run: RunState, m: Monster): void {
   m.dead = true;
+  if (run.rush) rushKill(run, m);
   if (m.boss) { run.bossDown = true; run.bossTick = run.tick; return; }
   if (run.feats && run.featState) {
     const every = featVal(run, "killHeal");
@@ -900,7 +1053,9 @@ function hurtHero(run: RunState, dmg: number, by: string): void {
     const dodge = featVal(run, "dodge");
     if (dodge && below(stream(run.seed, FEAT, run.tick, run.hp), 100) < dodge) return;
   }
-  run.hp -= imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
+  const lost = imax(1, (boonOn(run, "fury") ? idiv(dmg * 140, 100) : dmg) - armour(run));
+  run.hp -= lost;
+  if (run.rush) rushHurt(run, lost);
   if (run.hp <= 0) { run.hp = 0; run.killedBy = by; }
 }
 
@@ -1111,6 +1266,12 @@ function spawnWaves(run: RunState): void {
         const [x, y] = gatePoint(e.g, 100 + idiv(1400 * i, imax(1, e.n - 1)));
         spawnMonster(run, e.m, x, y, h);
       }
+    } else if (e.p === "arc") {
+      // engine 4's crypt rush: a crowd on a quarter circle just off screen, centred on direction o (0-63), so it arrives in seconds
+      for (let i = 0; i < e.n; i++) {
+        const a = (e.o + idiv(16 * i, imax(1, e.n - 1)) - 8) & 63, d = (300 + 18 * (i & 3)) * SUB;
+        spawnMonster(run, e.m, run.x + ((COS(a) * d) >> 10), run.y + ((SINE(a) * d) >> 10), h);
+      }
     } else if (e.p === "pack") {
       // a crowd five abreast, rank behind rank, pouring in from one edge toward the middle
       const [gx, gy] = gatePoint(e.g, clamp(e.o, 120, ARENA_UNITS - 120));
@@ -1272,6 +1433,13 @@ function spawnBoss(run: RunState): void {
     id: run.nextId++, k: -1, x: run.objs?.[0]?.k === "gate" ? run.objs[0].x : ARENA >> 1, y: run.objs?.[0]?.k === "gate" ? run.objs[0].y : 60 * SUB, vx: 0, vy: 0, hp, maxHp: hp, dmg, spd: idiv(def.speed * SUB, STEPS_PER_SECOND),
     r: def.radius * SUB, touch: 0, hitAt: WEAPONS.map(() => 0), slowUntil: 0, shotAt: 0, elite: false, boss: true, dead: false, act: 0, actAt: run.tick + 90, tx: 0, ty: 0
   };
+  // the crypt rush has no time for a walk: the Crypt Lord rises a short way from the hero, on the side with more room
+  // and its roar shatters the swarm (every monster but the elites falls, and counts toward the combo), leaving a duel
+  if (run.rush) {
+    m.x = run.x; m.y = clamp(run.y + (run.y > ARENA >> 1 ? -240 : 240) * SUB, m.r, ARENA - m.r);
+    for (const o of run.monsters) if (!o.dead && !o.elite) { o.hp = 0; kill(run, o); }
+    run.effects.push({ k: "pulse", x: run.x, y: run.y, r: 400 * SUB, d: 1, ttl: 18 });
+  }
   run.monsters.push(m);
   run.bossSpawned = true;
   run.effects.push({ k: "warn", x: m.x, y: m.y, r: m.r, d: 0, ttl: 45 });
@@ -1433,7 +1601,7 @@ function collectShards(run: RunState): void {
   const range = pickup(run), r2 = range * range, grab = SHARD_R + HERO_R, pull = idiv(360 * SUB, STEPS_PER_SECOND);
   for (const s of run.shards) {
     const dx = run.x - s.x, dy = run.y - s.y, d2 = dx * dx + dy * dy;
-    if (d2 <= grab * grab) { run.xp += boonOn(run, "greed") ? 2 * s.v : s.v; s.v = 0; continue; }
+    if (d2 <= grab * grab) { run.xp += (boonOn(run, "greed") ? 2 * s.v : s.v) * (run.rush && run.rush.omen === "golden_tithe" ? 2 : 1); s.v = 0; continue; }
     if (!s.pull && d2 <= r2) s.pull = true;
     if (s.pull) { const d = imax(1, isqrt(d2)); s.x += idiv(dx * pull, d); s.y += idiv(dy * pull, d); }
   }
@@ -1466,6 +1634,7 @@ export function step(run: RunState, stick: number): RunState {
   if (run.objs) claimGoals(run, [run.x, run.y]);
   if (run.shrines) tickShrines(run);
   spawnWaves(run);
+  if (run.rush) rushTick(run);
   if (!run.bossSpawned && run.tick >= bossAtOf(run)) spawnBoss(run);
   moveMonsters(run);
   buildGrid(run.monsters);
@@ -1482,9 +1651,9 @@ export function step(run: RunState, stick: number): RunState {
   run.tick++;
 
   if (run.hp <= 0) { run.alive = false; run.phase = "done"; }
-  else if (run.bossDown) { run.won = true; run.phase = "done"; }
-  else if (run.tick >= endAtOf(run)) run.phase = "done";
-  else checkLevel(run);
+  else if (run.bossDown && !run.rush) { run.won = true; run.phase = "done"; }
+  else if (run.tick >= endAtOf(run)) { run.won = run.bossDown; run.phase = "done"; }
+  else { if (run.bossDown) run.won = true; checkLevel(run); }
   return run;
 }
 
@@ -1688,6 +1857,7 @@ export const secondsOf = (run: Pick<RunState, "tick">): number => idiv(imin(run.
  * and 1,000 for being alive at the end. A run still going scores what it has so far, without the end bonus.
  */
 export function scoreOf(run: RunState): number {
+  if (run.rush) return rushScore(run);
   let score = 10 * secondsOf(run) + 5 * run.kills + 100 * run.elites;
   if (run.bossDown) score += 3000 + 10 * idiv(END_AT - run.bossTick, STEPS_PER_SECOND);
   if (run.phase === "done" && run.alive) score += 1000;
@@ -1706,28 +1876,36 @@ export function bestWeapon(run: RunState): WeaponId | null {
 const HERO_CODE: Record<HeroId, string> = { warrior: "w", paladin: "p", hunter: "h", rogue: "r", priest: "i", shaman: "s", mage: "m", warlock: "k", druid: "d" };
 const HERO_OF_CODE: Record<string, HeroId> = Object.fromEntries(Object.entries(HERO_CODE).map(([hero, code]) => [code, hero as HeroId]));
 
-/** "3.<hero>.<moves>.<picks>.<rerolls>": moves as a direction letter (A still, B-Q) and a base-36 step count, picks as digits. */
+/**
+ * "<version>.<hero>.<moves>.<picks>.<rerolls>": the crypt version (3 or 4), moves as a direction letter (A still, B-Q) and a
+ * base-36 step count, picks as digits.
+ */
 export function encodeLog(log: RunLog): string {
   let moves = "";
   for (let i = 0; i < log.moves.length; i += 2) moves += String.fromCharCode(65 + log.moves[i]!) + log.moves[i + 1]!.toString(36);
-  return `${ENGINE_VERSION}.${HERO_CODE[log.hero]}.${moves}.${log.picks.join("")}.${log.rerolls.join(",")}`;
+  return `${log.v ?? LEGACY_ENGINE}.${HERO_CODE[log.hero]}.${moves}.${log.picks.join("")}.${log.rerolls.join(",")}`;
 }
 
-const LOG_SHAPE = /^3\.([wphrismkd])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
+const LOG_SHAPE = /^([34])\.([wphrismkd])\.((?:[A-Q][0-9a-z]{1,4})*)\.([0-2]*)\.(\d{0,4})$/;
+/** The last step of a crypt version. */
+export const endOfVersion = (version: number): number => (version === ENGINE_VERSION ? RUSH_END_AT : END_AT);
 
-/** The log of an encoded string, or null when it is not a well-formed version 3 log. */
+/** The log of an encoded string, or null when it is not a well-formed version 3 or 4 log. */
 export function decodeLog(text: unknown): RunLog | null {
   if (typeof text !== "string" || text.length > MAX_LOG_BYTES) return null;
   const match = LOG_SHAPE.exec(text);
   if (!match) return null;
+  const v = Number(match[1]), end = endOfVersion(v);
   const moves: number[] = [];
   const pairs = /([A-Q])([0-9a-z]{1,4})/g;
-  for (let m = pairs.exec(match[2]!); m; m = pairs.exec(match[2]!)) {
+  for (let m = pairs.exec(match[3]!); m; m = pairs.exec(match[3]!)) {
     const count = parseInt(m[2]!, 36);
-    if (!(count > 0) || count > END_AT) return null;
+    if (!(count > 0) || count > end) return null;
     moves.push(m[1]!.charCodeAt(0) - 65, count);
   }
-  return { hero: HERO_OF_CODE[match[1]!]!, moves, picks: match[3]!.split("").map(Number), rerolls: match[4] ? [Number(match[4])] : [] };
+  const log: RunLog = { hero: HERO_OF_CODE[match[2]!]!, moves, picks: match[4]!.split("").map(Number), rerolls: match[5] ? [Number(match[5])] : [] };
+  if (v !== LEGACY_ENGINE) log.v = v;
+  return log;
 }
 
 /** Step count of a log. */
@@ -1738,8 +1916,9 @@ export const stepsOf = (log: RunLog): number => { let n = 0; for (let i = 1; i <
  * (a move after the end or during a level-up without a pick, a pick that does not exist, a reroll out of place, or picks left over).
  */
 export function replay(seed: number, log: RunLog): RunState | null {
-  if (!heroDef(log.hero) || stepsOf(log) > END_AT || log.rerolls.length > 1) return null;
-  const run = createRun(seed, log.hero);
+  const v = log.v ?? LEGACY_ENGINE;
+  if (!heroDef(log.hero) || !ENGINE_VERSIONS.includes(v) || stepsOf(log) > endOfVersion(v) || log.rerolls.length > 1) return null;
+  const run = createDailyRun(seed, log.hero, v);
   let pick = 0;
   const choosePending = (): boolean => {
     while (run.phase === "levelup") {

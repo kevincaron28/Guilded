@@ -11,9 +11,9 @@ const char = (over: Partial<PromotionCharacter> = {}): PromotionCharacter => ({ 
 const person = (id: string, characters: PromotionCharacter[], over: Partial<PromotionPerson> = {}): PromotionPerson => ({ discordUserId: id, displayName: id.toUpperCase(), inDiscord: true, characters, ...over });
 
 describe("the default ladder", () => {
-  it("is Member -> Veteran (30 days, level 60), then Veteran -> Raider (level 60, raid core)", () => {
+  it("is Member -> Veteran (30 days, still meeting the first rule; no level since 11 Dec 2026), then Veteran -> Raider (level 60, raid core)", () => {
     expect(DEFAULT_PROMOTION_STEPS).toEqual([
-      { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: 60, minRaids: 0 },
+      { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: null, minRaids: 0, requireFirstRule: true },
       { fromRank: "Veteran", toRank: "Raider", minDays: 0, minLevel: 60, minRaids: 0, requireCore: true }]);
     expect(stepsFrom(undefined)).toEqual(DEFAULT_PROMOTION_STEPS);
     expect(stepsFrom([])).toEqual([]);
@@ -30,11 +30,13 @@ describe("the default ladder", () => {
 });
 
 describe("planSteps", () => {
-  it("offers Members of 30+ days at level 60 for Veteran, and says what the others still need", () => {
-    const [vet] = planSteps([person("a", [char()]), person("b", [char({ name: "Bob", addon: "Bob", since: days(10) })]), person("c", [char({ name: "Cy", addon: "Cy", level: 52 })]),
-      person("gone", [char({ name: "Dee", addon: "Dee" })], { inDiscord: false })], DEFAULT_PROMOTION_STEPS.slice(0, 1), NOW.getTime());
-    expect(vet!.ready.map((r) => r.addon)).toEqual(["Amy"]);
-    expect(vet!.waiting).toEqual([{ displayName: "C", character: "Cy", addon: "Cy", daysLeft: 0, reason: "level:52:60" }, { displayName: "B", character: "Bob", addon: "Bob", daysLeft: 20 }]);
+  it("offers Members of 30+ days who still meet the first rule (3 h of voice in total) for Veteran, at any level (owner, 11 Dec 2026)", () => {
+    const voice = { voiceMinutes: 200 };
+    const [vet] = planSteps([person("a", [char()], voice), person("b", [char({ name: "Bob", addon: "Bob", since: days(10) })], voice), person("c", [char({ name: "Cy", addon: "Cy", level: 52 })], voice),
+      person("e", [char({ name: "Eve", addon: "Eve" })], { voiceMinutes: 30 }),
+      person("gone", [char({ name: "Dee", addon: "Dee" })], { inDiscord: false, voiceMinutes: 999 })], DEFAULT_PROMOTION_STEPS.slice(0, 1), NOW.getTime());
+    expect(vet!.ready.map((r) => r.addon)).toEqual(["Amy", "Cy"]);
+    expect(vet!.waiting).toEqual([{ displayName: "E", character: "Eve", addon: "Eve", daysLeft: 0, reason: "voice:30:180" }, { displayName: "B", character: "Bob", addon: "Bob", daysLeft: 20 }]);
   });
   it("needs a raid core for Raider", () => {
     const [, raider] = planSteps([person("a", [char({ rankName: "Veteran" })], { inCore: true }), person("b", [char({ name: "Bob", addon: "Bob", rankName: "Veteran" })])], DEFAULT_PROMOTION_STEPS, NOW.getTime());
@@ -50,7 +52,7 @@ describe("planSteps", () => {
     expect(vet!.waiting).toEqual([]);
   });
   it("stays in game: the officers' Discord list keeps only the first rule (owner, 8 Dec 2026)", () => {
-    const plan = planPromotions({ now: NOW, rule: DEFAULT_PROMOTION_RULE, unclaimed: [], steps: DEFAULT_PROMOTION_STEPS, people: [person("a", [char()])] });
+    const plan = planPromotions({ now: NOW, rule: DEFAULT_PROMOTION_RULE, unclaimed: [], steps: DEFAULT_PROMOTION_STEPS, people: [person("a", [char()], { voiceMinutes: 200 })] });
     expect(plan.steps?.[0]?.ready.map((r) => r.addon)).toEqual(["Amy"]);
     const text = formatPromotionPlan(plan, DEFAULT_PROMOTION_RULE, "en");
     expect(text).not.toContain("Veteran");
@@ -73,10 +75,10 @@ describe("the feed and the companion", () => {
     const feed = await promotionForAddon(db([{ id: "m1", discordUserId: "a", displayName: "a", characters: [row("Amy", "Member", days(40))] },
       { id: "m2", discordUserId: "b", displayName: "b", characters: [row("Bob", "Veteran", days(5))] }], ["m2"]), discord, "g1", "forever", NOW);
     expect(feed?.steps).toEqual([
-      { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: 60, minRaids: 0, ready: ["Amy"], waiting: [] },
+      { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: 0, minRaids: 0, ready: ["Amy"], waiting: [] },
       { fromRank: "Veteran", toRank: "Raider", minDays: 0, minLevel: 60, minRaids: 0, requireCore: true, ready: ["Bob"], waiting: [] }]);
     const lua = promotionToLua({ ...feed, steps: [...feed!.steps!, { fromRank: "Bad\nRank", toRank: "X", ready: [] }] }).join("\n");
-    expect(lua).toContain('{ fromRank = "Member", toRank = "Veteran", minDays = 30, minLevel = 60, minRaids = 0,');
+    expect(lua).toContain('{ fromRank = "Member", toRank = "Veteran", minDays = 30, minLevel = 0, minRaids = 0,');
     expect(lua).toContain('ready = { "Amy", }');
     expect(lua).toContain("requireCore = true");
     expect(lua).not.toContain("Bad");

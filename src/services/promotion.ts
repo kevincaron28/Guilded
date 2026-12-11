@@ -33,9 +33,11 @@ export const DEFAULT_PROMOTION_RULE: PromotionRule = { enabled: true, fromRank: 
  * `minRaids` guild raids in the last PROMOTION_RAID_DAYS days. Officer ranks are never a step (refused by the command), and the
  * Alt and Mute ranks never are. In game the addon offers a step only when the guild has a rank named `toRank` above the member.
  */
-export interface PromotionStep { fromRank: string; toRank: string; minDays: number; minLevel: number | null; minRaids: number; /** Owner (8 Dec 2026, Raider): the member must be on a raid core's roster (not on trial, core not archived). */ requireCore?: boolean }
+export interface PromotionStep { fromRank: string; toRank: string; minDays: number; minLevel: number | null; minRaids: number; /** Owner (8 Dec 2026, Raider): the member must be on a raid core's roster (not on trial, core not archived). */ requireCore?: boolean; /** Owner (11 Dec 2026, Veteran): the member must still meet the first rule's voice time (the link is always required), for anyone put in the rank by hand. */ requireFirstRule?: boolean }
 export const DEFAULT_PROMOTION_STEPS: readonly PromotionStep[] = [
-  { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: 60, minRaids: 0 },
+  // Owner (11 Dec 2026): "remove the level 60 character requirement just make it 30 days as a member" and "make sure they already
+  // completed the member requirements" (a linked character, which every planned member has, and the first rule's voice time).
+  { fromRank: "Member", toRank: "Veteran", minDays: 30, minLevel: null, minRaids: 0, requireFirstRule: true },
   { fromRank: "Veteran", toRank: "Raider", minDays: 0, minLevel: 60, minRaids: 0, requireCore: true }
 ];
 /** Raid window for a step's minRaids, in days. */
@@ -52,7 +54,7 @@ export function stepsFrom(value: unknown): PromotionStep[] {
     if (!fromRank || !toRank || fromRank.toLowerCase() === toRank.toLowerCase() || isNeverPromotedRank(fromRank) || isNeverPromotedRank(toRank) || OFFICER_NAME.test(toRank) || OFFICER_NAME.test(fromRank)) continue;
     const int = (v: unknown, max: number) => typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
     const minLevel = int(s["minLevel"], 100);
-    out.push({ fromRank, toRank, minDays: int(s["minDays"], 365), minLevel: minLevel || null, minRaids: int(s["minRaids"], 50), ...(s["requireCore"] === true ? { requireCore: true } : {}) });
+    out.push({ fromRank, toRank, minDays: int(s["minDays"], 365), minLevel: minLevel || null, minRaids: int(s["minRaids"], 50), ...(s["requireCore"] === true ? { requireCore: true } : {}), ...(s["requireFirstRule"] === true ? { requireFirstRule: true } : {}) });
   }
   return out.slice(0, MAX_PROMOTION_STEPS);
 }
@@ -191,7 +193,7 @@ export function planAlts(people: readonly PromotionPerson[], now: number): Pick<
  * The rest of the ladder (8 Dec 2026). Like the first rule: only a member in Discord, only their main when they chose one, the
  * character that has held the step's rank longest decides; a member in a pending main swap is skipped. Alt and Mute ranks never.
  */
-export function planSteps(people: readonly PromotionPerson[], steps: readonly PromotionStep[], now: number, skip: ReadonlySet<string> = new Set()): PromotionStepPlan[] {
+export function planSteps(people: readonly PromotionPerson[], steps: readonly PromotionStep[], now: number, skip: ReadonlySet<string> = new Set(), rule: Pick<PromotionRule, "minVoiceMinutes"> = DEFAULT_PROMOTION_RULE): PromotionStepPlan[] {
   const fresh = (at: Date | null) => at !== null && now - at.getTime() <= RANK_MAX_AGE_MS;
   return steps.filter((step) => !isNeverPromotedRank(step.fromRank) && !isNeverPromotedRank(step.toRank)).map((step) => {
     const out: PromotionStepPlan = { step, ready: [], waiting: [] };
@@ -206,9 +208,11 @@ export function planSteps(people: readonly PromotionPerson[], steps: readonly Pr
       const levelOk = step.minLevel === null || (best.level !== null && best.level >= step.minLevel);
       const raidsOk = raids >= step.minRaids;
       const coreOk = step.requireCore !== true || person.inCore === true;
-      if (days >= step.minDays && levelOk && raidsOk && coreOk) out.ready.push({ discordUserId: person.discordUserId, displayName: person.displayName, character: characterName(best), addon: best.addon, days, level: best.level });
+      const voice = Math.max(0, Math.floor(person.voiceMinutes ?? 0));
+      const voiceOk = step.requireFirstRule !== true || rule.minVoiceMinutes <= 0 || voice >= rule.minVoiceMinutes;
+      if (days >= step.minDays && levelOk && raidsOk && coreOk && voiceOk) out.ready.push({ discordUserId: person.discordUserId, displayName: person.displayName, character: characterName(best), addon: best.addon, days, level: best.level });
       else {
-        const reason = [levelOk ? "" : `level:${best.level ?? 0}:${step.minLevel}`, raidsOk ? "" : `raids:${raids}:${step.minRaids}`, coreOk ? "" : "core"].filter(Boolean).join(",");
+        const reason = [levelOk ? "" : `level:${best.level ?? 0}:${step.minLevel}`, raidsOk ? "" : `raids:${raids}:${step.minRaids}`, coreOk ? "" : "core", voiceOk ? "" : `voice:${voice}:${rule.minVoiceMinutes}`].filter(Boolean).join(",");
         out.waiting.push({ displayName: person.displayName, character: characterName(best), addon: best.addon, daysLeft: Math.max(0, step.minDays - days), ...(reason ? { reason } : {}) });
       }
     }
@@ -223,7 +227,7 @@ export function planPromotions(input: { people: readonly PromotionPerson[]; uncl
   const fresh = (at: Date | null) => at !== null && now - at.getTime() <= RANK_MAX_AGE_MS;
   const plan: PromotionPlan = { ready: [], left: [], unclaimed: [], waiting: [], newMembers: [], ...planAlts(input.people, now) };
   const swapped = new Set(plan.swaps.map((w) => w.discordUserId));
-  if (input.steps?.length) plan.steps = planSteps(input.people, input.steps, now, swapped);
+  if (input.steps?.length) plan.steps = planSteps(input.people, input.steps, now, swapped, input.rule);
   // Never promote out of an alt or mute rank, whatever the rule says.
   if (isNeverPromotedRank(input.rule.fromRank)) return plan;
   const key = (n: string | undefined) => cleanCharacterName(n ?? "").trim().toLowerCase();
@@ -365,7 +369,8 @@ export function stepRuleText(step: PromotionStep, lang: "en" | "fr"): string {
   const t = (en: string, fr: string) => lang === "fr" ? fr : en;
   const parts = [step.minDays > 0 ? t(`${step.minDays}+ days`, `${step.minDays}+ jours`) : "", step.minLevel ? t(`level ${step.minLevel}+`, `niveau ${step.minLevel}+`) : "",
     step.minRaids > 0 ? t(`${step.minRaids} raids in ${PROMOTION_RAID_DAYS} days`, `${step.minRaids} raids en ${PROMOTION_RAID_DAYS} jours`) : "",
-    step.requireCore ? t("on a raid core", "dans un core de raid") : ""].filter(Boolean);
+    step.requireCore ? t("on a raid core", "dans un core de raid") : "",
+    step.requireFirstRule ? t("still meets the first rule (link, voice)", "remplit encore la première règle (lien, vocal)") : ""].filter(Boolean);
   return parts.length ? parts.join(", ") : t("officer's choice", "au choix des officiers");
 }
 

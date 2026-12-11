@@ -109,13 +109,14 @@ function tools.snapshot()
   if type(count) ~= "number" or count < 1 or count > 1000 or type(ranks) ~= "number" or ranks < 2 or ranks > 20 or type(GetGuildRosterInfo) ~= "function" then return nil, "A complete readable guild roster is required." end
   local rows, me = {}, nil
   for index = 1, count do
-    local ok, name, rankName, rank, _, _, _, public, officer, _, _, _, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, index)
+    local ok, name, rankName, rank, level, _, _, public, officer, _, _, classFile, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, index)
     if not ok or not text(name, 160) or name == "" or secret(rank) or type(rank) ~= "number" or rank < 0 or rank >= ranks then return nil, "A complete readable guild roster is required." end
     local key = ns.normalizeName(name)
     if not key or rows[key] then return nil, "Ambiguous character identity." end
     local display = ns.displayName and ns.displayName(name) or name
     rows[key] = { key = key, name = name, display = display, rank = rank, rankName = text(rankName, 120) and rankName or "?", public = text(public, 500) and public or nil,
-      officer = tools.canViewPrivate() and text(officer, 500) and officer or nil, guid = text(guid, 100) and guid or nil, index = index }
+      officer = tools.canViewPrivate() and text(officer, 500) and officer or nil, guid = text(guid, 100) and guid or nil, index = index,
+      level = not secret(level) and type(level) == "number" and level or nil, classFile = text(classFile, 20) and classFile or nil }
     if key == ns.playerName() then me = rows[key] end
   end
   if not me then return nil, "Your character is missing from the roster." end

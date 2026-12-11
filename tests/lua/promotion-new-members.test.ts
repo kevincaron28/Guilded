@@ -113,6 +113,26 @@ describe("new members in the Alt rank", () => {
     s.run("NS.promotion.open()");
     expect(s.run("return TEXTS()")).not.toContain("New members in the Alt rank");
   });
+  it("key first: while the promote key holds ready members, the panel shows the key line and no copy buttons (11 Dec 2026)", () => {
+    setup(`GuildedPromotion = { updatedAt = "2026-12-11T12:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 0, ready = { "Ini-Realm" }, waiting = {} }`);
+    s.run(String.raw`MACROS = {}; OVERRIDES = {}
+      function GetMacroIndexByName(n) for i, m in ipairs(MACROS) do if m.name == n then return i end end return 0 end
+      function CreateMacro(n, icon, body) MACROS[#MACROS + 1] = { name = n, body = body }; return #MACROS end
+      function EditMacro(i, n, icon, body) MACROS[i].body = body end
+      function GetBindingKey(action) if action == "GUILDED_PROMOTE_NEXT" then return "CTRL-SHIFT-P" end end
+      function SetOverrideBindingMacro(owner, prio, key, name) OVERRIDES[key] = name end
+      function ClearOverrideBindings() OVERRIDES = {} end
+      local orig2 = CreateFrame
+      function CreateFrame(...) local f = orig2(...); f.attrs = {}; f.SetAttribute = function(self, k, v) self.attrs[k] = v end; return f end
+      NS.promotion.open()`);
+    const texts = s.run("return TEXTS()");
+    expect(texts).toContain("Press CTRL-SHIFT-P to promote Ini-Realm.");
+    expect(texts).not.toContain("Copy command");
+    expect(texts).not.toContain("Copy next command");
+    expect(s.run('return FRAME("Copy command") == nil and "none" or "found"')).toBe("none");
+    // a click on the panel's secure button runs the same macro (a click is a hardware event like the key)
+    expect(s.run('local p = NS.promotion.panel.press; return p and (p.attrs and p.attrs.type or "?") .. ":" .. tostring(p.shown) .. ":" .. p.text or "no button"')).toBe("macro:true:Promote Ini-Realm");
+  });
   it("promotionToLua writes newMembers and drops malformed rows", async () => {
     const { promotionToLua } = await import("../../companion/standings-format.mjs");
     const lua = promotionToLua({ updatedAt: "2026-12-02T12:00:00Z", fromRank: "Initiate", minDays: 7, minLevel: 0, ready: [], waiting: [],

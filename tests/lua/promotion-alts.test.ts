@@ -228,3 +228,75 @@ describe("the payload reaches the addon", () => {
     expect(s.run("return #NS.promotion.ready() .. ':' .. #NS.promotion.swaps() .. ':' .. #(NS.promotion.alts())")).toContain("1:0:");
   });
 });
+
+// 11 Dec 2026 (owner: "make sure we have a button to change people to alt"): on WoW Forever one secure click runs the rank lines.
+// The owner's ladder: an alt that joined sits in Initiate (below Alt) and moves UP; one in a higher rank moves down; Mute stays.
+describe("the Alt button (11 Dec 2026)", () => {
+  const LADDER = '{ "Guild Master", "Co-GM", "Officer", "Raider", "Veteran", "Member", "Alt", "Mute", "Initiate" }';
+  const ALT_FEED = `GuildedPromotion = { updatedAt = "2026-12-11T12:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 0, ready = {}, waiting = {},
+    alts = { { name = "Ann-Realm", main = "Boo" }, { name = "Bob-Realm", main = "Boo" }, { name = "Cat-Realm", main = "Boo" } },
+    swaps = { { to = "New-Realm", from = "Old-Realm" } } }`;
+  function ladder() {
+    setup(null, LADDER);
+    s.run(String.raw`
+      ROWS = { { name = "Boss-Realm", rank = 0, guid = "boss", public = "", officer = "" },
+        { name = "Ann-Realm", rank = 8, guid = "ann", public = "", officer = "" },
+        { name = "Bob-Realm", rank = 5, guid = "bob", public = "", officer = "" },
+        { name = "Cat-Realm", rank = 7, guid = "cat", public = "", officer = "" },
+        { name = "Old-Realm", rank = 3, guid = "old", public = "", officer = "" },
+        { name = "New-Realm", rank = 8, guid = "new", public = "", officer = "" } }
+      DB.settings = { officerRanks = { [0] = true, [1] = true, [2] = true } }
+      NS.promotion.manual = function() return true end
+      ATTR = {}
+      BUTTON = { SetAttribute = function(_, k, v) ATTR[k] = v end }
+    `);
+    s.run(ALT_FEED);
+    roster(200);
+  }
+  const lines = () => s.run("return ATTR.macrotext or ''").split("\n");
+  it("moves every alt ONE rank per click (a second line for the same character acts on the old rank), never a Mute, the new main first", () => {
+    ladder();
+    expect(s.run("return tostring(NS.promotion.syncAltButton(BUTTON))")).toBe("true");
+    const l = lines();
+    expect(l[0]).toBe("/stopmacro [combat]");
+    expect(l.at(-1)).toBe("/run GuildedAltMacro_Done()");
+    expect(l.slice(1, -1)).toEqual(["/gpromote New-Realm", "/gdemote Old-Realm", "/gpromote Ann-Realm", "/gdemote Bob-Realm"]);
+    expect(l.join("\n")).not.toContain("Cat-Realm"); // Mute: put there on purpose
+  });
+  it("waits for the roster after a click, then offers only the next step, through Mute up to Alt, and stops at Alt", () => {
+    ladder();
+    s.run("NS.promotion.syncAltButton(BUTTON); GuildedAltMacro_Done()");
+    expect(s.run("return ATTR.macrotext")).toBe("");
+    // Roster not updated yet: nothing is offered again.
+    roster(300); s.run("NS.promotion.syncAltButton(BUTTON)");
+    expect(s.run("return ATTR.macrotext")).toBe("");
+    // Ann is now in Mute (one step), Old a Veteran, New a Guild... Veteran -> the next click has one line each, Ann from Mute.
+    s.run("ROWS[2].rank = 7; ROWS[5].rank = 4; ROWS[6].rank = 7; ROWS[3].rank = 6"); roster(400);
+    s.run("NS.promotion.syncAltButton(BUTTON)");
+    const l = lines();
+    expect(l.filter((v) => v === "/gpromote Ann-Realm").length).toBe(1); // Mute (7) -> Alt (6): offered because the button moved her
+    expect(l.join("\n")).not.toContain("Bob-Realm"); // Bob reached Alt
+    expect(l.join("\n")).not.toContain("Cat-Realm"); // a Mute the button never moved stays
+    s.run("GuildedAltMacro_Done(); ROWS[2].rank = 6"); roster(500);
+    expect(s.run("return NS.promotion.altsText()")).not.toContain("Ann-Realm - alt of");
+  });
+});
+
+describe("a main change like the owner's guild (11 Dec 2026)", () => {
+  it("gives the new main (in Alt) one rank up to Member, then moves the old main from Member to Alt, one line each", () => {
+    setup(null, '{ "Guild Master", "Co-GM", "Officer", "Raider", "Veteran", "Member", "Alt", "Mute", "Initiate" }');
+    s.run(String.raw`
+      ROWS = { { name = "Boss-Realm", rank = 1, guid = "boss", public = "", officer = "" },
+        { name = "Sysol Makhoj", rank = 6, guid = "mak", public = "", officer = "" },
+        { name = "Sysol Wildhoof", rank = 5, guid = "wil", public = "", officer = "" } }
+      NS.promotion.manual = function() return true end
+      ATTR = {}
+      BUTTON = { SetAttribute = function(_, k, v) ATTR[k] = v end }
+      GuildedPromotion = { updatedAt = "2026-12-11T12:00:00Z", fromRank = "Initiate", minDays = 7, minLevel = 0, ready = {}, waiting = {},
+        alts = {}, swaps = { { to = "Sysol Makhoj", from = "Sysol Wildhoof" } } }
+    `);
+    roster(200);
+    expect(s.run("return tostring(NS.promotion.syncAltButton(BUTTON))")).toBe("true");
+    expect(s.run("return ATTR.macrotext")).toBe("/stopmacro [combat]\n/gpromote Sysol Makhoj\n/gdemote Sysol Wildhoof\n/run GuildedAltMacro_Done()");
+  });
+});

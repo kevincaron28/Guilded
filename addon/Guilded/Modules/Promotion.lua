@@ -184,6 +184,37 @@ local function movable(snapshot, row, officer, dest)
     and not officerNamed(row.rankName) and row.rank < dest
 end
 
+-- (11 Dec 2026, owner: "a button to change people to alt") An alt that joined lands in the guild's lowest rank (Initiate,
+-- below Alt): it moves UP to Alt, one /gpromote per rank. Never from a Mute rank (put there on purpose) or an officer rank.
+local function belowAlt(snapshot, row, officer, dest)
+  local tools = ns.rosterTools
+  return officer ~= nil and dest ~= nil and row.key ~= snapshot.actor.key and row.rank > dest and row.rank > officer
+    and not officerNamed(row.rankName) and (not (tools.isMuteRank and tools.isMuteRank(row.rankName)) or module.altMoving(row.key))
+end
+-- Moves sent by the Alt button wait here until the roster shows the Alt rank (or 10 minutes pass): a roster that shows
+-- a half-done move (one rank of three) must never offer the rest again and push the character past the Alt rank.
+local ALT_WAIT = 600
+local function altSentStore()
+  local d = db()
+  if type(d) ~= "table" then return {} end
+  if type(d.altMoves) ~= "table" then d.altMoves = {} end
+  return d.altMoves
+end
+-- A character the Alt button moved: waits while the roster still shows the rank it had (one step per click). Once the rank
+-- changed, the next step is offered. `through` keeps for a day that this character was moved on purpose, so an alt left in a
+-- Mute rank on its way up to Alt is still offered (a Mute rank is otherwise never touched).
+function module.altPending(key, row)
+  local m = altSentStore()[key]
+  if type(m) ~= "table" then return false end
+  local age = nowSeconds() - (tonumber(m.at) or 0)
+  if age > 86400 or (row and row.rank == m.to) then altSentStore()[key] = nil; return false end
+  if row and row.rank ~= m.from then return false end
+  return age <= ALT_WAIT
+end
+function module.altMoving(key)
+  local m = altSentStore()[key]
+  return type(m) == "table" and nowSeconds() - (tonumber(m.at) or 0) <= 86400
+end
 -- Pairs still to do: { { to = row, from = row, rankName, rankIndex, needGive } }. Nothing when there is no Alt rank, the old
 -- main is outside the allowed ranks or already in the Alt rank, or either character is the officer's own.
 function module.swaps()
@@ -196,7 +227,7 @@ function module.swaps()
     if type(e) == "table" and type(e.to) == "string" and type(e.from) == "string" then
       local toRow, fromRow = snapshot.rows[bare(e.to) or e.to], snapshot.rows[bare(e.from) or e.from]
       if toRow and fromRow and toRow.key ~= fromRow.key and toRow.key ~= snapshot.actor.key and movable(snapshot, fromRow, fromIdx, dest)
-        and toRow.rank > snapshot.actor.rank then
+        and toRow.rank > snapshot.actor.rank and not module.altPending(fromRow.key, fromRow) and not module.altPending(toRow.key, toRow) then
         out[#out + 1] = { to = toRow, from = fromRow, rankName = fromRow.rankName, rankIndex = fromRow.rank, needGive = toRow.rank > fromRow.rank }
       end
     end
@@ -220,8 +251,10 @@ function module.alts()
       local main = map[key]
       local hint = main == nil and (noteSaysAlt(row.public) or noteSaysAlt(row.officer))
       if main ~= nil and dest ~= nil and row.rank == dest then done = done + 1
-      elseif main ~= nil and movable(snapshot, row, fromIdx, dest) then
-        out[#out + 1] = { key = key, name = row.name, display = row.display, main = main, hint = false, rankName = row.rankName }
+      elseif main ~= nil and module.altPending(key, row) then -- sent, waiting for the roster: not listed, not counted
+      elseif main ~= nil and (movable(snapshot, row, fromIdx, dest) or belowAlt(snapshot, row, fromIdx, dest)) then
+        out[#out + 1] = { key = key, name = row.name, display = row.display, main = main, hint = false, rankName = row.rankName,
+          rankIndex = row.rank, steps = math.abs(dest - row.rank), up = row.rank > dest }
       elseif hint and row.rank > snapshot.actor.rank and (dest == nil or row.rank < dest) then
         out[#out + 1] = { key = key, name = row.name, display = row.display, hint = true, rankName = row.rankName }
       end
@@ -492,6 +525,9 @@ function module.ready()
     local row = snapshot.rows[key]
     if type(m) ~= "table" or not row or at - (m.at or 0) > COPY_DAYS * DAY or row.rank <= (m.to or -1) or row.rank > (m.from or 0) then marks()[key] = nil
     elseif row.rank < m.from and not m.done then
+      -- (11 Dec 2026, owner: "make sure the promotions go with the proper ranks") A key press or button click sent EVERY step
+      -- at once (m.sent): a roster that shows the member half way (Mute or Alt) is only late, so the rest is not offered again
+      -- for SENT_WAIT, or a second press would push the member past the rank asked for. Copied lines go one by one, as before.
       out[#out + 1] = { key = key, name = row.name, display = row.display, days = 0, rank = row.rankName, fromBot = false, exhausted = false, continuing = true,
         rankIndex = row.rank, target = m.to, steps = row.rank - m.to, copied = false }
     end
@@ -544,7 +580,7 @@ function module.waiting()
     if type(entry) == "table" and type(entry.name) == "string" then
       local row = snapshot.rows[bare(entry.name) or entry.name]
       if row and row.rankName:lower() == rule.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
-        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil }
+        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, classFile = row.classFile }
       end
     end
   end
@@ -553,13 +589,60 @@ function module.waiting()
     for _, entry in ipairs(step.waiting) do
       local row = type(entry) == "table" and type(entry.name) == "string" and snapshot.rows[bare(entry.name) or entry.name]
       if row and row.rankName:lower() == step.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
-        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, toRank = step.toRank }
+        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, toRank = step.toRank, classFile = row.classFile }
       end
     end
   end
   table.sort(out, function(a, b) if a.daysLeft ~= b.daysLeft then return a.daysLeft < b.daysLeft end return a.display < b.display end)
   return out
 end
+
+-- (11 Dec 2026, owner: "a long ungrouped list ... more stats and better visually") The waiting members in groups by what they
+-- still need, the closest first. A group with no link is last and starts folded: it is the longest and the officer cannot
+-- act on it in game. { { id, title, rows } }, empty groups left out.
+local WAIT_GROUPS = {
+  { id = "time", title = "Needs more days" }, { id = "voice", title = "Needs voice time" }, { id = "level", title = "Needs a higher level" },
+  { id = "core", title = "Needs a raid core" }, { id = "rule", title = "Waiting for the Discord check" }, { id = "link", title = "Needs a Discord link" },
+}
+local function waitGroupOf(row)
+  local r = tostring(row.reason or "")
+  if r:find("link", 1, true) then return "link" end
+  if r:find("voice:", 1, true) then return "voice" end
+  if r:find("level:", 1, true) then return "level" end
+  if r:find("core", 1, true) or r:find("raids:", 1, true) then return "core" end
+  if (row.daysLeft or 0) > 0 then return "time" end
+  return "rule"
+end
+function module.waitingGroups(waiting)
+  local by = {}
+  for _, row in ipairs(waiting or {}) do
+    local id = waitGroupOf(row)
+    by[id] = by[id] or {}
+    by[id][#by[id] + 1] = row
+  end
+  local out = {}
+  for _, g in ipairs(WAIT_GROUPS) do if by[g.id] then out[#out + 1] = { id = g.id, title = L(g.title), rows = by[g.id] } end end
+  return out
+end
+function module.isFolded(id)
+  local d = db()
+  local folded = type(d) == "table" and type(d.promotionFolded) == "table" and d.promotionFolded or {}
+  if folded[id] == nil then return id == "link" end
+  return folded[id] == true
+end
+function module.toggleFold(id)
+  local d = db(); if type(d) ~= "table" then return end
+  d.promotionFolded = type(d.promotionFolded) == "table" and d.promotionFolded or {}
+  d.promotionFolded[id] = not module.isFolded(id)
+end
+-- A name in its class colour (the roster's class file), plain when the game has no colour for it.
+local function classColored(display, classFile)
+  local colors = (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)
+  local c = classFile and type(colors) == "table" and colors[classFile]
+  if type(c) == "table" and c.r then return string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, display) end
+  return display
+end
+module.classColored = classColored
 
 -- How many members one-click promotion can still offer (the alert count).
 function module.actionable()
@@ -628,6 +711,7 @@ function module.altCommand(entry)
     return "/gpromote " .. display, row and math.max(1, row.rank - entry.swap.rankIndex) or 1
   end
   local dest = snapshot and tools.altRankIndex and tools.altRankIndex(snapshot)
+  if row and dest and row.rank > dest then return "/gpromote " .. display, row.rank - dest end
   return "/gdemote " .. display, row and dest and math.max(1, dest - row.rank) or 1
 end
 -- "Done": the officer promoted the member another way; hide the row until the roster says otherwise.
@@ -898,6 +982,19 @@ local function newRow(i)
   newRows[i] = row
   return row
 end
+-- A waiting group's header: a click folds or opens the group (11 Dec 2026).
+local waitHeads = {}
+local function waitHead(i)
+  if waitHeads[i] then return waitHeads[i] end
+  local head = CreateFrame("Button", nil, window.child)
+  head:SetSize(PANEL_W - 60, 20)
+  local text = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  text:SetPoint("LEFT", 4, 0); text:SetJustifyH("LEFT")
+  head.label = text
+  head:SetScript("OnClick", function(self) if self.id then module.toggleFold(self.id); module.refresh() end end)
+  waitHeads[i] = head
+  return head
+end
 -- Alts and main changes (20 Nov 2026).
 local function altRow(i)
   if altRows[i] then return altRows[i] end
@@ -954,8 +1051,28 @@ function module.refresh()
   local waiting = ready and module.waiting() or {}
   local manual = module.manual(ready)
   window.manual = manual
+  -- (11 Dec 2026, owner: "still requires me to copy paste") Key first: while the promote key holds ready members, the panel shows
+  -- no copy buttons at all, only the key line at the top. Copy and paste stays only where the key cannot work (no free macro
+  -- slot, every key taken, the switch off, or in combat before the macro is rebuilt).
+  if manual and ready and module.syncMacro and outOfCombat() then pcall(module.syncMacro) end
+  local ms = module.macroState
+  local keyed = manual and ms and ms.keys and ms.keys[1] and type(ms.items) == "table" and #ms.items > 0 or false
+  window.keyed = keyed
+  if keyed then window.req:SetText("|cffffd100" .. tostring(module.macroTip()) .. "|r") end
   -- y runs down the scroll child, from its top.
   local y = -2
+  -- (11 Dec 2026, owner: "more stats") One summary line: ready, rank changes to make, waiting.
+  if window.summary then
+    local nReady, nAlt = 0, 0
+    for _, item in ipairs(ready or {}) do if not item.exhausted and not item.copied then nReady = nReady + 1 end end
+    if ready then
+      nReady = nReady + #module.newMembers()
+      nAlt = #module.altEntries()
+    end
+    window.summary:ClearAllPoints(); window.summary:SetPoint("TOPLEFT", 18, y - 2)
+    window.summary:SetText(ready and string.format(L("|cff40ff40%d ready|r     |cffffd100%d rank changes|r     |cffa0a0a0%d waiting|r"), nReady, nAlt, #waiting) or "")
+    if ready then y = y - 22 end
+  end
   local used = 0
   for i, item in ipairs(ready or {}) do
     local row = readyRow(i); used = i
@@ -965,8 +1082,9 @@ function module.refresh()
       (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
       item.copied and (" - " .. L("copied, waiting")) or "",
       item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))
-    row.item = item; showRow(row, true); row.button:Show()
-    if manual and item.rankIndex then row.done:Show() else row.done:Hide() end
+    row.item = item; showRow(row, true)
+    if keyed then row.button:Hide(); row.done:Hide()
+    else row.button:Show(); if manual and item.rankIndex then row.done:Show() else row.done:Hide() end end
   end
   -- (9 Dec 2026) "Nobody is ready" is the list's first line, so it no longer sits on top of the first waiting row.
   -- (10 Dec 2026) New members in the Alt rank come right after the ready rows, before the waiting list: the alert's
@@ -980,7 +1098,18 @@ function module.refresh()
   local actionable = 0
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
   if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
-  if manual then
+  if keyed then
+    window.all:Hide()
+    if window.press and outOfCombat() then
+      local items = module.macroState.items
+      window.press:SetText(#items > 1 and string.format(L("Promote %s and %d more"), tostring(items[1].display), #items - 1)
+        or string.format(L("Promote %s"), tostring(items[1].display)))
+      window.press:Show()
+    end
+    window.tip:SetText(L("Each press promotes everyone it lists; the list updates when the roster changes."))
+  elseif manual then
+    if window.press and outOfCombat() then window.press:Hide() end
+    window.all:Show()
     window.all:SetText(actionable > 0 and string.format(L("Copy next command (%d left)"), actionable) or L("Nothing to promote"))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
     local key = actionable == 0 and module.macroEnabled and module.macroEnabled() and module.promoteKey and module.promoteKey()
@@ -988,6 +1117,8 @@ function module.refresh()
       or (key and string.format(L("When someone is ready, press %s once to promote them."), key))
       or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
   else
+    if window.press and outOfCombat() then window.press:Hide() end
+    window.all:Show()
     window.all:SetText(string.format(L("Promote next (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
     window.tip:SetText(L("Tip: bind a key in Key Bindings > Guilded"))
@@ -1001,22 +1132,12 @@ function module.refresh()
     place(row, y, 2); y = y - LINE
     row.label:SetText(newMemberText(item))
     row.button:SetText(manual and L("Copy command") or L("Move up"))
-    row.item = item; showRow(row, true); row.button:Show()
+    row.item = item; showRow(row, true)
+    if keyed then row.button:Hide() else row.button:Show() end
   end
   for i = #news + 1, #newRows do newRows[i].item = nil; showRow(newRows[i], false) end
-  -- Members who are not ready yet follow the new members, without a button.
-  if #news > 0 then y = y - 6 end
-  local waitShown = math.min(#waiting, WAITING_MAX)
-  for i = 1, waitShown do
-    local row = readyRow(used + i)
-    place(row, y, 4); y = y - LINE
-    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
-  end
-  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
-  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
-  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
-  if #waiting > WAITING_MAX then y = y - 18 end
-  -- Alts and main changes, below: one button per row (the next rank change).
+  -- Alts and main changes: one button per row (the next rank change). (11 Dec 2026, owner: "are you sure nobody is ready
+  -- to move to alt?") Above the waiting list, so a pending move is never hidden under 60 waiting rows.
   local swaps = ready and module.swaps() or {}
   local alts, altDone = {}, 0
   if ready then alts, altDone = module.alts() end
@@ -1026,6 +1147,17 @@ function module.refresh()
   window.altHead:ClearAllPoints(); window.altHead:SetPoint("TOPLEFT", 18, y - 4)
   window.altHead:SetText((#entries > 0 or altDone > 0) and L("Alts and main changes") or "")
   if #entries > 0 or altDone > 0 then y = y - 22 end
+  local altKeyed = manual and window.altPress and outOfCombat() and module.syncAltButton(window.altPress) or false
+  if window.altPress and outOfCombat() then
+    if altKeyed then
+      local packed = module.altMacroState.entries
+      local first = packed[1].swap and packed[1].swap.from.display or packed[1].alt.display
+      window.altPress:SetText(#packed > 1 and string.format(L("Move %s and %d more to Alt"), tostring(first), #packed - 1) or string.format(L("Move %s to Alt"), tostring(first)))
+      window.altPress:ClearAllPoints(); window.altPress:SetPoint("TOPRIGHT", window.child, "TOPRIGHT", -22, y + 22)
+      window.altPress:Show()
+    else window.altPress:Hide() end
+  end
+  window.altKeyed = altKeyed
   for i, e in ipairs(entries) do
     local row = altRow(i)
     place(row, y, 2); y = y - LINE
@@ -1034,18 +1166,49 @@ function module.refresh()
       local s = e.swap
       row.label:SetText(string.format(L("%s is now the main (was %s): give rank %s, then move %s to Alt"), s.to.display, s.from.display, tostring(s.rankName), s.from.display) .. (s.needGive and " (1/2)" or " (2/2)"))
       row.button:SetText(manual and L("Copy command") or (s.needGive and L("Give rank") or (module.isArmed(s.from.name) and L("Confirm") or L("Move to Alt"))))
-      row.button:Show()
+      if altKeyed then row.button:Hide() else row.button:Show() end
     else
       local a = e.alt
       row.label:SetText(a.hint and string.format(L("%s - maybe an alt (note says alt) (%s)"), a.display, tostring(a.rankName)) or string.format(L("%s - alt of %s (%s)"), a.display, tostring(a.main), tostring(a.rankName)))
       row.button:SetText(manual and L("Copy command") or (module.isArmed(a.name) and L("Confirm") or L("Move to Alt")))
-      if a.hint then row.button:Hide() else row.button:Show() end
+      if a.hint or altKeyed then row.button:Hide() else row.button:Show() end
     end
   end
   for i = #entries + 1, #altRows do altRows[i].item = nil; showRow(altRows[i], false) end
   window.altMore:ClearAllPoints(); window.altMore:SetPoint("TOPLEFT", 18, y - 2)
   window.altMore:SetText(altDone > 0 and string.format(L("%d alts already in the Alt rank"), altDone) or "")
   if altDone > 0 then y = y - 18 end
+  if #entries > 0 or altDone > 0 then y = y - 6 end
+  -- Members who are not ready yet follow the new members, without a button.
+  if #news > 0 then y = y - 6 end
+  -- (11 Dec 2026, owner) Waiting members in groups by what they still need, each with a header that folds it (click).
+  local groups = module.waitingGroups(waiting)
+  local waitShown, hidden = 0, 0
+  for gi, g in ipairs(groups) do
+    local head = waitHead(gi)
+    head.id = g.id
+    head:ClearAllPoints(); head:SetPoint("TOPLEFT", 14, y - 2)
+    local folded = module.isFolded(g.id)
+    head.label:SetText(string.format("%s %s |cffa0a0a0(%d)|r", folded and "+" or "-", g.title, #g.rows))
+    head:Show(); y = y - 22
+    if not folded then
+      for _, w in ipairs(g.rows) do
+        if waitShown >= WAITING_MAX then hidden = hidden + 1
+        else
+          waitShown = waitShown + 1
+          local row = readyRow(used + waitShown)
+          place(row, y, 4); y = y - LINE
+          local shown = { display = classColored(w.display, w.classFile), daysLeft = w.daysLeft, reason = w.reason, toRank = w.toRank }
+          row.item = nil; row.label:SetText("   " .. waitingText(shown)); showRow(row, true); row.button:Hide(); row.done:Hide()
+        end
+      end
+    end
+  end
+  for i = #groups + 1, #waitHeads do waitHeads[i]:Hide() end
+  for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
+  window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
+  window.more:SetText(hidden > 0 and string.format(L("+%d more"), hidden) or "")
+  if hidden > 0 then y = y - 18 end
   -- Size: the window grows with its rows, up to LIST_MAX_H of list; past that the list scrolls.
   local content = math.max(LINE, -y + 4)
   local list = math.min(content, LIST_MAX_H)
@@ -1094,6 +1257,19 @@ function module.open()
     if ok then module.refresh() end
   end)
   f.all = all
+  -- (11 Dec 2026, owner: "can I have a button instead of Ctrl+Shift+P") A click is a hardware event like the key: a secure
+  -- button that runs the same GuildedPromote macro. Made only out of combat (a secure frame cannot be set up in combat).
+  if outOfCombat() then
+    local ok, press = pcall(CreateFrame, "Button", "GuildedPromotePressButton", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    if ok and press and press.SetAttribute then
+      press:SetPoint("TOPLEFT", 18, -82); press:SetSize(300, 24)
+      if press.RegisterForClicks then press:RegisterForClicks("AnyUp", "AnyDown") end -- newer clients fire on either edge
+      press:SetAttribute("type", "macro")
+      press:SetAttribute("macro", module.MACRO_NAME or "GuildedPromote")
+      press:Hide()
+      f.press = press
+    end
+  end
   -- The list: a scroll frame whose child holds every row; x positions inside it match the window's.
   local scroll = CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 0, -LIST_TOP); scroll:SetSize(PANEL_W - 30, LIST_MAX_H)
@@ -1112,9 +1288,22 @@ function module.open()
     t:SetWidth(PANEL_W - 50); t:SetJustifyH("LEFT"); return t
   end
   f.more = listText("GameFontDisableSmall")
+  f.summary = listText("GameFontHighlight")
   f.newHead = listText("GameFontNormal")
   f.altHead = listText("GameFontNormal")
   f.altMore = listText("GameFontDisableSmall")
+  -- (11 Dec 2026, owner) The Alt button: one secure click moves the listed alts to the Alt rank (module.syncAltButton).
+  if outOfCombat() then
+    local ok, altPress = pcall(CreateFrame, "Button", "GuildedAltPressButton", child, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    if ok and altPress and altPress.SetAttribute then
+      altPress:SetSize(310, 22)
+      if altPress.RegisterForClicks then altPress:RegisterForClicks("AnyUp", "AnyDown") end
+      altPress:SetAttribute("type", "macro")
+      altPress:SetAttribute("macrotext", "")
+      altPress:Hide()
+      f.altPress = altPress
+    end
+  end
   f:SetScript("OnShow", function(self) if self.Raise then self:Raise() end; module.refresh() end)
   module.refresh()
   if ns.util and ns.util.placeBeside then ns.util.placeBeside(f) end
@@ -1155,7 +1344,10 @@ function module.macroBody(items)
   for _, item in ipairs(items) do
     if type(item) ~= "table" or not item.display or item.display == "" or tostring(item.display):find("[\r\n]") then break end
     local mine = {}
-    for _ = 1, math.max(1, math.min(tonumber(item.steps) or 1, 8)) do mine[#mine + 1] = module.promoteLine(item) end
+    -- (11 Dec 2026, seen in game) ONE line per member per press: two /gpromote lines for the same member in one macro both
+    -- act on the rank the server had before the first one ("promoted X to Mute" twice), so a member never passes a rank in
+    -- one press. The next step is offered once the roster shows the new rank (the "continuing" rows in module.ready()).
+    mine[1] = module.promoteLine(item)
     local size = 0
     for _, line in ipairs(mine) do size = size + #line + 1 end
     if used + size > 255 then break end
@@ -1193,6 +1385,14 @@ local function clearKeys()
   if macro.keys then pcall(ClearOverrideBindings, macroOwner) end
   macro.keys, macro.item, macro.items = nil, nil, nil
 end
+-- (11 Dec 2026) Like GRM's reset: once a press ran, or nobody is left, the macro is emptied, so a second click of the panel
+-- button (or the macro dragged to a bar) can never repeat a promotion before the roster shows the new ranks.
+local function blankMacro()
+  if not outOfCombat() or type(GetMacroIndexByName) ~= "function" then return end
+  local index = GetMacroIndexByName(module.MACRO_NAME) or 0
+  if index > 0 then pcall(EditMacro, index, module.MACRO_NAME, nil, "") end
+  macro.body = nil
+end
 local function nextMacroItems()
   local out = {}
   local _, ready = module.actionable()
@@ -1209,7 +1409,7 @@ function module.syncMacro()
   local keys = bindingKeys()
   local body, items
   if #keys > 0 then body, items = module.macroBody(nextMacroItems()) end
-  if not body then clearKeys(); return false end
+  if not body then clearKeys(); if macro.body ~= nil then blankMacro() end; return false end
   local index = GetMacroIndexByName(module.MACRO_NAME) or 0
   if index == 0 then
     pcall(CreateMacro, module.MACRO_NAME, MACRO_ICON, body, true)
@@ -1230,10 +1430,10 @@ end
 function GuildedPromoteMacro_Done()
   local items = macro.items or {}
   clearKeys() -- a second press before the rebuild must not promote the same members again
-  macro.body = nil
+  blankMacro()
   local names = {}
   for _, item in ipairs(items) do
-    if item.rankIndex and item.target then setMark(item) end
+    if item.rankIndex and item.target then setMark(item).sent = nowSeconds() end
     names[#names + 1] = tostring(item.display)
   end
   if #names > 0 and ns.message then
@@ -1241,6 +1441,85 @@ function GuildedPromoteMacro_Done()
   end
   if ns.rosterTools and ns.rosterTools.requestRoster then pcall(ns.rosterTools.requestRoster) end
   if C_Timer and C_Timer.After then C_Timer.After(0.3, function() pcall(module.syncMacro) end) else pcall(module.syncMacro) end
+end
+-- (11 Dec 2026, owner: "make sure we have a button to change people to alt") The Alt button: a secure click, like the Promote
+-- button, runs the rank lines for the alts the bot knows (a main chosen on Discord) and the old mains of main changes. One
+-- line per rank: /gdemote from a higher rank, /gpromote from a rank below Alt (a joiner in Initiate). The new main of a
+-- main change gets the old main's rank first. Packed into one 255-character macro like the promote key; the rest wait for
+-- the next click. The text is emptied after each click and the moved characters wait until the roster shows them in Alt.
+local ALT_DONE = "/run GuildedAltMacro_Done()"
+local altMacro = { entries = nil, text = nil }
+module.altMacroState = altMacro
+local function entryLines(entry, dest)
+  local lines = {}
+  -- One line per character per click (11 Dec 2026, seen in game: a second line for the same character acts on the old rank).
+  local function add(cmd, display, n) if (tonumber(n) or 0) >= 1 then lines[#lines + 1] = cmd .. " " .. display end end
+  if entry.swap then
+    local s = entry.swap
+    if s.needGive then add("/gpromote", s.to.display, s.to.rank - s.rankIndex) end
+    add("/gdemote", s.from.display, dest - s.from.rank)
+  elseif entry.alt and not entry.alt.hint then
+    add(entry.alt.up and "/gpromote" or "/gdemote", entry.alt.display, entry.alt.steps)
+  else return nil end
+  for _, line in ipairs(lines) do if line:find("[\r\n]") then return nil end end
+  return lines
+end
+function module.altMacroBody(entries, dest)
+  if type(entries) ~= "table" or type(dest) ~= "number" then return nil end
+  local lines, packed = { "/stopmacro [combat]" }, {}
+  local used = #lines[1] + 1 + #ALT_DONE
+  for _, entry in ipairs(entries) do
+    local mine = entryLines(entry, dest)
+    if mine then
+      local size = 0
+      for _, line in ipairs(mine) do size = size + #line + 1 end
+      if used + size > 255 then break end
+      used = used + size
+      for _, line in ipairs(mine) do lines[#lines + 1] = line end
+      packed[#packed + 1] = entry
+    end
+  end
+  if #packed == 0 then return nil end
+  lines[#lines + 1] = ALT_DONE
+  return table.concat(lines, "\n"), packed
+end
+-- The entries of the alt section, swaps first (the same order as the rows).
+function module.altEntries()
+  local entries = {}
+  for _, s in ipairs(module.swaps()) do entries[#entries + 1] = { swap = s } end
+  for _, a in ipairs((module.alts())) do if not a.hint then entries[#entries + 1] = { alt = a } end end
+  return entries
+end
+-- Points the Alt button at the next alts. Out of combat only (a secure button cannot change in combat). True when a click acts.
+function module.syncAltButton(button)
+  if not button or not button.SetAttribute or not outOfCombat() then return false end
+  local tools = ns.rosterTools
+  local snapshot = tools and tools.authorized and tools.authorized() and tools.snapshot()
+  local dest = snapshot and tools.altRankIndex(snapshot)
+  local text, packed
+  if dest and module.manual() and ns.isOfficer and ns.isOfficer() then text, packed = module.altMacroBody(module.altEntries(), dest) end
+  if text ~= altMacro.text then pcall(button.SetAttribute, button, "macrotext", text or "") end
+  altMacro.text, altMacro.entries, altMacro.dest, altMacro.button = text, packed, dest, button
+  return text ~= nil
+end
+function GuildedAltMacro_Done()
+  local entries, dest = altMacro.entries or {}, altMacro.dest
+  local button = altMacro.button or (module.panel and module.panel.altPress)
+  if button and button.SetAttribute and outOfCombat() then pcall(button.SetAttribute, button, "macrotext", "") end
+  altMacro.text, altMacro.entries = nil, nil -- a second click before the roster updates does nothing
+  local names = {}
+  for _, entry in ipairs(entries) do
+    local row = entry.swap and entry.swap.from or entry.alt
+    if row and row.key and dest then altSentStore()[row.key] = { from = row.rank or row.rankIndex, to = dest, at = nowSeconds() } end
+    local give = entry.swap and entry.swap.needGive and entry.swap.to
+    if give and give.key then altSentStore()[give.key] = { from = give.rank, to = entry.swap.rankIndex, at = nowSeconds() } end
+    names[#names + 1] = tostring(row and row.display)
+  end
+  if #names > 0 and ns.message then
+    ns.message(string.format(L("Moved to the Alt rank: %s. The list updates when the roster changes."), table.concat(names, ", ")))
+  end
+  if ns.rosterTools and ns.rosterTools.requestRoster then pcall(ns.rosterTools.requestRoster) end
+  if C_Timer and C_Timer.After then C_Timer.After(0.3, function() if module.panel and module.panel:IsShown() then pcall(module.refresh) end end) end
 end
 -- The key a press would use (the officer's binding, else the first free default key), for the panel's idle tip.
 function module.promoteKey() local keys = bindingKeys(); return keys[1] end

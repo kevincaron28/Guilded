@@ -55,8 +55,8 @@ describe("one-key promote macro (copy mode)", () => {
     expect(text.split("\n")[0]).toBe("/stopmacro [combat]");
     expect(text).toContain("/run GuildedPromoteMacro_Done()");
     const name = s.run("return NS.promotion.macroState.item.display");
-    // An Initiate passes Mute and Alt on the way to Member: three /gpromote lines.
-    if (name !== "Mel-Realm") expect(text.split("\n").filter((l) => l === `/gpromote ${name}`).length).toBe(3);
+    // (11 Dec 2026, seen in game) one line per member per press: a second line for the same member acts on the old rank.
+    expect(text.split("\n").filter((l) => l === `/gpromote ${name}`).length).toBe(1);
     expect(s.run("return NS.promotion.macroTip()")).toContain(`Press CTRL-SHIFT-P once to promote ${name}`);
   });
   it("one press promotes every ready member that fits in the macro, like GRM's Macro Tool, then never the same member twice (11 Dec 2026)", () => {
@@ -64,6 +64,14 @@ describe("one-key promote macro (copy mode)", () => {
     s.run("NS.promotion.syncMacro()");
     const text = body();
     for (const n of ["Ivy-Realm", "Ann-Realm", "Mel-Realm"]) expect(text).toContain(`/gpromote ${n}`);
+    // (11 Dec 2026, seen in game) two /gpromote lines for one member in one macro both acted on the old rank ("promoted to Mute"
+    // twice), so a press moves every member exactly one rank; the next press continues once the roster shows it.
+    const count = (n: string) => text.split("\n").filter((l) => l === `/gpromote ${n}`).length;
+    expect([count("Ivy-Realm"), count("Ann-Realm"), count("Mel-Realm")]).toEqual([1, 1, 1]);
+    // each member's lines are together, and the macro ends with the Done line
+    expect(text.split("\n").slice(1, -1).map((l) => l.replace("/gpromote ", ""))).toEqual(
+      text.split("\n").slice(1, -1).map((l) => l.replace("/gpromote ", "")).sort((a, b) => text.indexOf(a) - text.indexOf(b)));
+    expect(text.split("\n").at(-1)).toBe("/run GuildedPromoteMacro_Done()");
     expect(text.length).toBeLessThanOrEqual(255);
     expect(s.run("return tostring(#NS.promotion.macroState.items)")).toBe("3");
     expect(s.run("return NS.promotion.macroTip()")).toMatch(/^Press CTRL-SHIFT-P once to promote .+ and 2 more\.$/);
@@ -71,6 +79,17 @@ describe("one-key promote macro (copy mode)", () => {
     expect(s.run("return SAID[#SAID]")).toContain("Promoted with the key: ");
     for (const n of ["Ivy-Realm", "Ann-Realm", "Mel-Realm"]) expect(s.run("return SAID[#SAID]")).toContain(n);
     expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil"); // nobody left: the key is the plain binding again
+  });
+  it("never lists a Mute or Alt member, and a second press before the roster updates promotes nobody twice", () => {
+    setup();
+    s.run(`ROWS[#ROWS + 1] = { name = "Mute-Realm", rank = 7, guid = "mute" }; ROWS[#ROWS + 1] = { name = "Alty-Realm", rank = 6, guid = "alty" }
+      GuildedPromotion.ready = { "Ivy-Realm", "Mute-Realm", "Alty-Realm" }; CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    const text = body();
+    expect(text).not.toContain("Mute-Realm");
+    expect(text).not.toContain("Alty-Realm");
+    s.run("GuildedPromoteMacro_Done()"); // roster has not changed yet: Ivy is marked, so the rebuilt macro leaves Ivy out
+    expect(body()).toBe(""); // nobody left: the macro is emptied, so another press or click does nothing
+    expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil");
   });
   it("keeps whole members inside WoW's 255 characters and leaves the rest for the next press", () => {
     setup();
@@ -83,7 +102,7 @@ describe("one-key promote macro (copy mode)", () => {
     const firstCount = Number(s.run("return tostring(#NS.promotion.macroState.items)"));
     expect(firstCount).toBeGreaterThan(0);
     expect(firstCount).toBeLessThan(8);
-    for (const line of first.split("\n").filter((l) => l.startsWith("/gpromote"))) expect(first.split("\n").filter((l) => l === line).length).toBe(3); // all steps of each member
+    for (const line of first.split("\n").filter((l) => l.startsWith("/gpromote"))) expect(first.split("\n").filter((l) => l === line).length).toBe(1); // one step per member per press
     s.run("GuildedPromoteMacro_Done()");
     const second = body();
     for (const line of second.split("\n").filter((l) => l.startsWith("/gpromote"))) expect(first).not.toContain(line);

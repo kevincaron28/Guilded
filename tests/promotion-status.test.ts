@@ -38,13 +38,15 @@ describe("promotion status", () => {
     expect(p.state).toBe("above");
     expect(formatProgress(p, "en")).toBe("You're already Member. Nothing left to do.");
   });
-  it("reads the member's own rows and the last 7 days of voice", async () => {
+  it("reads the member's own rows and all their voice time: the hours add up (11 Dec 2026)", async () => {
     const aggregate = vi.fn(async () => ({ _sum: { seconds: 3 * 3600 } }));
     const db = { guildSettings: { findUnique: async () => null }, memberVoiceHour: { aggregate },
       member: { findFirst: async () => ({ characters: [{ name: "Amy Smith", displayName: null, level: 20, guildRankName: "Initiate", guildRankAt: days(1), isMain: true, rankSeen: { since: days(8) } }] }) } } as never;
     const result = await promotionProgressFor(db, "g1", "u1", "forever", NOW);
     expect(result.progress.ready).toBe(true);
     expect((aggregate.mock.calls as unknown as [unknown][])[0]![0]).toMatchObject({ where: { guildId: "g1", userId: "u1" } });
+    expect((aggregate.mock.calls as unknown as [{ where: object }][])[0]![0].where).not.toHaveProperty("hour");
+    expect(formatProgress(result.progress, "en")).toContain("Voice, in total");
   });
   it("announcement follows the rule and the officer's own wording; the button id is fixed and the commands exist", () => {
     const embed = promotionAnnouncement(DEFAULT_PROMOTION_RULE, "fr", { intro: "Bubble etait seul.", title: "Comment devenir Membre" }).toJSON();

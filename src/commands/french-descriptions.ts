@@ -758,7 +758,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Days at rank": "Jours au rang",
   "Min level, 0 = none": "Niveau min., 0 = aucun",
   "Link needed": "Lien requis",
-  "Voice min per 7 days": "Minutes de vocal par 7 jours",
+  "Voice minutes in total": "Minutes de vocal au total",
   "Weekly list": "Liste hebdomadaire",
   "Cheer promotions": "Applaudir les promotions",
   "List channel": "Salon de la liste",

@@ -1130,7 +1130,7 @@ model GuildSettings {
   promotionFromRank        String  @default("Initiate")
   promotionMinDays         Int     @default(7)
   promotionMinLevel        Int?
-  // 19 Nov 2026: ready also needs a linked character and this much voice over the last 7 days (0 = no voice condition).
+  // 19 Nov 2026: ready also needs a linked character and this much voice in total (cumulative since 11 Dec 2026) (0 = no voice condition).
   promotionRequireLink     Boolean @default(true)
   promotionMinVoiceMinutes Int     @default(180)
   promotionWeeklyEnabled   Boolean @default(true)
@@ -3809,7 +3809,7 @@ model CharacterRankSeen {
 }
 
 // Raw voice time per member and hour (services/voice-time.ts): solo time counts, the AFK channel does not. Feeds the promotion
-// rule's "voice over the last 7 days". Rows older than 10 days are deleted.
+// rule's voice hours. Rows older than a year are deleted (cumulative voice rule, 11 Dec 2026).
 model MemberVoiceHour {
   guildId String
   userId  String

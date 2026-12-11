@@ -92,7 +92,7 @@ local function ruleLine(rule)
 end
 
 -- The rule in one line, from the feed's values (nothing hardcoded): "Promotions need a linked character, 7 days at
--- Initiate and 3 h of voice a week." Only the parts the feed carries are named.
+-- Initiate and 3 h of voice in total." Only the parts the feed carries are named.
 local function requirementLine(rule)
   if not rule.fromBot then return "" end
   local parts = {}
@@ -100,7 +100,7 @@ local function requirementLine(rule)
   parts[#parts + 1] = string.format(L("%d days at %s"), rule.minDays, rule.fromRank)
   if rule.minVoice and rule.minVoice > 0 then
     local m = rule.minVoice
-    parts[#parts + 1] = (m % 60 == 0) and string.format(L("%d h of voice a week"), m / 60) or string.format(L("%d min of voice a week"), m)
+    parts[#parts + 1] = (m % 60 == 0) and string.format(L("%d h of voice in total"), m / 60) or string.format(L("%d min of voice in total"), m)
   end
   return string.format(L("Promotions need %s."), table.concat(parts, ", "))
 end
@@ -246,6 +246,13 @@ end
 -- never in it. The panel offers to move each one up to the rule's starting rank (on WoW Forever: copy /gpromote, once per
 -- rank). Only rows still at an alt rank (isAltRank), below the officer ranks and the acting officer, not on the bot's alt
 -- list and without a note that says alt. Their days count from joining (module.observe and the bot keep the date).
+-- (11 Dec 2026, owner) Only when the Alt rank is the guild's LOWEST rank: that is the only case where WoW puts joiners there.
+-- Once Initiate is the bottom rank (the owner's ladder since 9 Dec), new members join straight into Initiate, and whoever sits
+-- in Alt was put there on purpose (an alt nobody linked yet): never "move to Initiate".
+local function joinRank(snapshot, row)
+  return type(snapshot.ranks) == "number" and row.rank == snapshot.ranks - 1
+end
+module.joinRank = joinRank
 local function fromRankIndex(snapshot)
   local want = tostring(module.rule().fromRank or ""):lower()
   for i = 0, (snapshot.ranks or 1) - 1 do
@@ -261,7 +268,7 @@ function module.newMembers()
   local officer, target, alts, at = officerMax(), fromRankIndex(snapshot), altMap(), nowSeconds()
   for _, e in ipairs(f.newMembers) do
     local row = type(e) == "table" and type(e.name) == "string" and snapshot.rows[bare(e.name) or e.name]
-    if row and row.key ~= snapshot.actor.key and tools.isAltRank(row.rankName) and row.rank > snapshot.actor.rank and row.rank > officer
+    if row and row.key ~= snapshot.actor.key and tools.isAltRank(row.rankName) and joinRank(snapshot, row) and row.rank > snapshot.actor.rank and row.rank > officer
       and not officerNamed(row.rankName) and alts[row.key] == nil and not noteSaysAlt(row.public) and not noteSaysAlt(row.officer) then
       local dest = target
       if dest == nil or dest >= row.rank then dest = tools.promoteTarget(snapshot, row) end

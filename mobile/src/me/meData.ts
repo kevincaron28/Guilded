@@ -39,7 +39,7 @@ export function parsePromotion(body: unknown): PromotionServer[] {
     if (!s || !str(s.serverName)) return [];
     const state = s.state === "off" || s.state === "above" ? s.state : "progress";
     return [{ serverName: str(s.serverName)!, guildDiscordId: str(s.guildDiscordId) ?? "", state, rank: str(s.rank), linked: s.linked === true, character: str(s.character),
-      fromRank: str(s.fromRank) ?? "", minDays: num(s.minDays), minLevel: numOrNull(s.minLevel), requireLink: s.requireLink !== false, minVoiceMinutes: num(s.minVoiceMinutes), voiceDays: num(s.voiceDays) || 7,
+      fromRank: str(s.fromRank) ?? "", minDays: num(s.minDays), minLevel: numOrNull(s.minLevel), requireLink: s.requireLink !== false, minVoiceMinutes: num(s.minVoiceMinutes), voiceDays: s.voiceDays === 0 ? 0 : num(s.voiceDays) || 7, // 0 = voice in total (11 Dec 2026)
       days: numOrNull(s.days), level: numOrNull(s.level), voiceMinutes: num(s.voiceMinutes), ready: s.ready === true }];
   });
 }
@@ -64,6 +64,6 @@ export function promotionChecklist(p: PromotionServer, lang: Lang): PromotionLin
     ? { key: "days", label: fr ? `Jours comme ${p.fromRank}` : `Days as ${p.fromRank}`, value: fr ? "pas encore dans la liste de la guilde" : "not in the guild roster yet", done: false }
     : { key: "days", label: fr ? `Jours comme ${p.fromRank}` : `Days as ${p.fromRank}`, value: `${p.days} / ${p.minDays}`, done: p.days >= p.minDays });
   if (p.minLevel) lines.push({ key: "level", label: fr ? "Niveau" : "Level", value: `${p.level ?? "?"} / ${p.minLevel}`, done: p.level !== null && p.level >= p.minLevel });
-  if (p.minVoiceMinutes > 0) lines.push({ key: "voice", label: fr ? `Vocal, ${p.voiceDays} derniers jours` : `Voice, last ${p.voiceDays} days`, value: `${formatMinutes(p.voiceMinutes)} / ${formatMinutes(p.minVoiceMinutes)}`, done: p.voiceMinutes >= p.minVoiceMinutes });
+  if (p.minVoiceMinutes > 0) lines.push({ key: "voice", label: p.voiceDays === 0 ? (fr ? "Vocal, au total" : "Voice, in total") : fr ? `Vocal, ${p.voiceDays} derniers jours` : `Voice, last ${p.voiceDays} days`, value: `${formatMinutes(p.voiceMinutes)} / ${formatMinutes(p.minVoiceMinutes)}`, done: p.voiceMinutes >= p.minVoiceMinutes });
   return lines;
 }

@@ -124,6 +124,6 @@ describe("phone app my characters and promotion routes", () => {
     expect(db.member.findMany.mock.calls[0]![0].where).toMatchObject({ discordUserId: "u1" });
     const body = await res.json() as { servers: Record<string, unknown>[] };
     expect(body.servers).toHaveLength(1);
-    expect(body.servers[0]).toMatchObject({ serverName: "Québec Gold", state: "progress", linked: true, days: 3, minDays: 7, voiceMinutes: 60, minVoiceMinutes: 180, voiceDays: 7, ready: false });
+    expect(body.servers[0]).toMatchObject({ serverName: "Québec Gold", state: "progress", linked: true, days: 3, minDays: 7, voiceMinutes: 60, minVoiceMinutes: 180, voiceDays: 0, ready: false });
   });
 });

@@ -81,6 +81,16 @@ describe("new members in the Alt rank", () => {
       { ...person("left", [alt({ name: "Left One", level: 40, since: days(9) })], false), voiceMinutes: 600 }] });
     expect(Object.fromEntries(plan.newMembers.map((n) => [n.displayName, n.readyAfterMove]))).toEqual({ LOW: false, QUIET: false, GOOD: true, LEFT: false });
   });
+  it("lists nobody once a real rank sits below Alt (Initiate at the bottom, 11 Dec 2026): joiners land there", () => {
+    // The owner's ladder since 9 Dec: ... Member 5, Alt 6, Mute 7, Initiate 8.
+    const plan = planPromotions({ now: NOW, rule: NO_VOICE, people: [
+      person("nia", [alt({ name: "Nia Main", since: days(9) })]),
+      person("ini", [char({ name: "Ini Tiate", rankName: "Initiate", rankIndex: 8, since: days(2) })])],
+      unclaimed: [{ name: "Una Known", addon: "Una Known", level: 5, rankName: "Alt", rankAt: days(1) }] });
+    expect(plan.newMembers).toEqual([]);
+    expect(plan.ready).toEqual([]);
+    expect(plan.waiting.map((w) => w.character)).toEqual(["Ini Tiate"]); // Nia stays an alt: never promoted out of Alt
+  });
   it("adds unclaimed roster characters in the Alt rank, never one of a linked member's characters", () => {
     const plan = planPromotions({ now: NOW, rule: NO_VOICE, people: [person("rex", [char({ name: "Rex Main", rankName: "Member", rankIndex: 4 })])],
       unclaimed: [{ name: "Una Known", addon: "Una Known", level: 5, rankName: "Alt", rankAt: days(1) }, { name: "Rex Main", level: 60, rankName: "Alt", rankAt: days(1) },

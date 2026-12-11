@@ -37,3 +37,14 @@ describe("raid presets", () => {
     expect(withEdition("forever", () => raidPreset("group20")?.raidSize)).toBe(20);
   });
 });
+
+describe("WoW Forever raid role splits", () => {
+  // What the first clearing guilds brought (docs/RAID_ROLE_SPLITS.md).
+  it("matches the researched tank / healer / DPS split of each raid", () => {
+    const split = (id: string) => withEdition("forever", () => { const p = raidPreset(id)!; return [p.tankLimit, p.healerLimit, p.dpsLimit]; });
+    expect(split("barrow")).toEqual([2, 2, 6]);
+    expect(split("hyjal")).toEqual([2, 5, 13]);
+    expect(split("onyxia")).toEqual([3, 8, 29]);
+    expect(split("group20")).toEqual([2, 4, 14]);
+  });
+});

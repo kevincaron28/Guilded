@@ -624,6 +624,7 @@ export const FR_TEXT: Record<string, string> = {
   "It is labelled unverified.": "Elle est marquée non vérifiée.",
   "No active crafter offers.": "Aucune offre d'artisan active.",
   "welcome panel": "panneau de bienvenue",
+  "invite guide": "guide d'invitation de guilde",
   // 8.5 track C
   // 8.5 batch 3: the guild-invite channel and retiring an old channel.
   "Guild invites channel": "Salon d’invitations de guilde",

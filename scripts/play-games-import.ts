@@ -1,5 +1,5 @@
 // Builds Trash Pull's Play Games achievements import (Play Console > Play Games Services > Achievements > Import):
-// AchievementsMetadata.csv, AchievementsLocalizations.csv (French), AchievementsIconMappings.csv and one 512 x 512 icon per
+// AchievementsMetadata.csv, AchievementsLocalizations.csv (French), AchievementsIconsMappings.csv and one 512 x 512 icon per
 // achievement, made from the game's own painted art in a gold ring. Format: support.google.com/googleplay/android-developer/answer/2990418
 // (no header rows, no commas in names or descriptions, points a multiple of 5).
 //   npx tsx scripts/play-games-import.ts <output folder>     then zip the folder's files (no subfolders) and import the zip.
@@ -58,5 +58,5 @@ for (const a of ACHIEVEMENTS) {
 }
 writeFileSync(join(out, "AchievementsMetadata.csv"), meta.join("\n") + "\n");
 writeFileSync(join(out, "AchievementsLocalizations.csv"), local.join("\n") + "\n");
-writeFileSync(join(out, "AchievementsIconMappings.csv"), icons.join("\n") + "\n");
+writeFileSync(join(out, "AchievementsIconsMappings.csv"), icons.join("\n") + "\n");
 console.log(`${ACHIEVEMENTS.length} achievements, ${ACHIEVEMENTS.reduce((n, a) => n + a.points, 0)} points, written to ${out}`);

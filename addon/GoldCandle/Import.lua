@@ -217,7 +217,8 @@ function ns.importTSM(profileName, tsm)
     local count, top, best = {}, 0, "Flip"
     for _, g in pairs(db.groups) do
       local r = g.rule
-      if r and not r:lower():find("gear") then
+      -- GoldCandle's own starter groups do not vote: the imported TSM groups decide.
+      if r and not g.starter and not r:lower():find("gear") then
         count[r] = (count[r] or 0) + 1
         if count[r] > top then top, best = count[r], r end
       end

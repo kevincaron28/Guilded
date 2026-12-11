@@ -266,7 +266,7 @@ end
 
 function ns.startPost()
   local scan = newScan("post")
-  local items = ns.bagItems(function(id) return ns.groupOf(id) ~= nil end)
+  local items = ns.bagItems(function(id) return ns.groupOf(id) ~= nil and (not ns.mayPost or ns.mayPost(id)) end)
   local ids = {}
   for id in pairs(items) do ids[#ids + 1] = id end
   table.sort(ids)
@@ -364,7 +364,7 @@ function ns.startBuy()
     local id = ns.itemID(key)
     local p = ns.rulePrices(id, (ns.ruleOf(id)))
     local min = ns.minBuyout(id)
-    if p and p.buy > 0 and (not fresh or (min and min <= p.buy)) then ids[#ids + 1] = id end
+    if p and p.buy > 0 and (not ns.mayBuy or ns.mayBuy(id)) and (not fresh or (min and min <= p.buy)) then ids[#ids + 1] = id end
   end
   table.sort(ids)
   scan.fromFullScan = fresh

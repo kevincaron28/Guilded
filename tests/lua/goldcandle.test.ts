@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Settings.lua", "Tooltip.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -632,6 +632,45 @@ describe("GoldCandle", () => {
     expect(run(`return #GoldCandleDB.ledger.posts`)).toBe("1");
   });
 
+  it("settings: item overrides, rule steps, groups from your own flips, without TSM", () => {
+    setup();
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    // Your own floor and buy price win over the rule; never below the vendor floor.
+    run(`SlashCmdList.GOLDCANDLE("price Silk Cloth floor 12s")`);
+    run(`SlashCmdList.GOLDCANDLE("price Silk Cloth buy 5s")`);
+    expect(run(`local p = NS.rulePrices(4306, GoldCandleDB.rules.Flip); return p.floor .. "," .. p.normal .. "," .. p.buy`)).toBe("1200,1200,500");
+    run(`NS.setOverride(4306, "floor", 1)`);
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("188");
+    expect(s.chat().join("\n")).toContain("Silk Cloth: floor 12s, buy under 5s");
+    run(`SlashCmdList.GOLDCANDLE("price Silk Cloth clear")`);
+    expect(run(`return tostring(NS.override(4306))`)).toBe("nil");
+    // Never post / never buy: the scans leave the item alone.
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:4306"] = "Cloth"; BAGS[0][1] = { 4306, 10 }; LISTINGS[4306] = { {100, 5, 1} }`);
+    run(`NS.setOverride(4306, "noPost"); NS.setOverride(4306, "noBuy"); fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); serve()`);
+    expect(run(`return #rows()`)).toBe("0");
+    run(`NS.startBuy(); serve()`);
+    expect(run(`return #rows()`)).toBe("0");
+    // Rule steps: click up, right-click down, shift for big steps; duration and "above" cycle.
+    run(`NS.stepRule("Flip", "cap", 1); NS.stepRule("Flip", "cap", 1, true); NS.stepRule("Flip", "floorMarket", -1); NS.stepRule("Flip", "duration", 1); NS.stepRule("Flip", "above", 1)`);
+    expect(run(`local r = GoldCandleDB.rules.Flip; return r.cap .. "," .. r.floorMarket .. "," .. r.duration .. "," .. r.above`)).toBe("31,0.8,3,normal");
+    expect(run(`return tostring(NS.copyRule("Flip", "Slow mats")) .. "," .. GoldCandleDB.rules["Slow mats"].cap`)).toBe("true,31");
+    // Without TSM: everything bought and sold again goes in a group of its own.
+    run(`local L = GoldCandleDB.ledger
+      L.buys[#L.buys + 1] = { i = 2592, q = 5, p = 100, t = 1 }; L.sales[#L.sales + 1] = { i = 2592, q = 5, p = 200, t = 2 }
+      L.buys[#L.buys + 1] = { i = 15012, q = 1, p = 100, t = 1 }; L.sales[#L.sales + 1] = { i = 15012, q = 1, p = 900, t = 2 }`);
+    expect(run(`return NS.groupMyFlips()`)).toBe("2");
+    expect(run(`return GoldCandleDB.items["i:2592"] .. "," .. GoldCandleDB.items["i:15012"] .. "," .. GoldCandleDB.groups.Gear.rule`)).toBe("Flips,Gear,Gear");
+    // The settings page, the item page's control rows and a sorted list draw without errors.
+    run(`NS.setPreviewItem(4306); NS.openView("settings"); NS.redraw(); NS.setLedgerView("item", 4306); NS.selectView("ledger"); NS.setLedgerView("resale"); NS.sortColumn("c"); NS.sortColumn("c"); NS.redraw()`);
+  });
+
+  it("makes starter groups at the first login when TSM is not there", () => {
+    setup(`GoldCandleDB = { ledger = { buys = { { i = 2592, q = 5, p = 100, t = 1 } }, sales = { { i = 2592, q = 5, p = 200, t = 2 } } } }`);
+    run(`NS.runTimers()`);
+    expect(run(`return GoldCandleDB.items["i:2592"]`)).toBe("Flips");
+    expect(s.chat().join("\n")).toMatch(/starter groups \(1 items/);
+  });
+
   it("speaks French on a French client", () => {
     setup();
     run(`GetLocale = function() return "frFR" end`);
@@ -641,11 +680,11 @@ describe("GoldCandle", () => {
 
   it("has a French line for every L(\"...\") text and no key twice", () => {
     const locale = addonSource("../GoldCandle/Locale.lua");
-    const keys = [...locale.matchAll(/^\s*\["((?:[^"\\]|\\.)*)"\]\s*=/gm)].map((m) => m[1]);
+    const keys = [...locale.matchAll(/^\s*\["((?:[^"\\]|\\.)*)"\]\s*=/gm)].map((m) => m[1] ?? "");
     expect(keys.length).toBe(new Set(keys).size);
     const missing: string[] = [];
     for (const file of FILES.filter((f) => f !== "Locale.lua")) {
-      for (const m of addonSource(`../GoldCandle/${file}`).matchAll(/\bL\("((?:[^"\\]|\\.)*)"\)/g)) if (!keys.includes(m[1])) missing.push(m[1]);
+      for (const m of addonSource(`../GoldCandle/${file}`).matchAll(/\bL\("((?:[^"\\]|\\.)*)"\)/g)) if (!keys.includes(m[1] ?? "")) missing.push(m[1] ?? "");
     }
     expect(missing).toEqual([]);
   });

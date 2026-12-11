@@ -71,10 +71,15 @@ local function buildList(parent)
     ns.drawList()
   end)
   l.header = {}
+  local cols = { "name", "a", "b", "c" }
   for i, spec in ipairs({ { "LEFT", 28 }, { "RIGHT", -214 }, { "RIGHT", -124 }, { "RIGHT", -4 } }) do
     local h = l:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     h:SetPoint(spec[1], l, "TOP" .. spec[1], spec[2], 8)
     l.header[i] = h
+    local hit = CreateFrame("Button", nil, l)
+    hit:SetSize(i == 1 and 160 or 90, 14)
+    hit:SetPoint(spec[1], l, "TOP" .. spec[1], spec[2], 8)
+    hit:SetScript("OnClick", function() if ns.sortColumn then ns.sortColumn(cols[i]) end end)
   end
   l.rows = {}
   for i = 1, ROWS do
@@ -185,6 +190,28 @@ function ns.drawList()
       list.bar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 6, -((h - thumb) * scrollOffset / math.max(1, #data - ROWS)))
     end
   end
+end
+
+-- Sortable lists: a click on a column title sorts by it, a second click reverses.
+local sortBy = {}
+local function sortKeyName() return view == "ledger" and ("ledger:" .. ledgerView) or view end
+function ns.sortColumn(col)
+  local key = sortKeyName()
+  local cur = sortBy[key]
+  if cur and cur.col == col then cur.desc = not cur.desc else sortBy[key] = { col = col, desc = col ~= "name" } end
+  scrollOffset = 0
+  ns.redraw()
+end
+local function applySort()
+  local cur = sortBy[sortKeyName()]
+  if not cur then return end
+  table.sort(data, function(x, y)
+    local a, b = x.sort and x.sort[cur.col], y.sort and y.sort[cur.col]
+    if a == nil or b == nil then return a ~= nil and b == nil end
+    if a == b then return (x.id or 0) < (y.id or 0) end
+    if cur.desc then return a > b end
+    return a < b
+  end)
 end
 
 local function setHeaders(a, b, c, name)
@@ -448,6 +475,22 @@ local function drawItemPage()
   for _, text in ipairs(ns.lessonLines(ns.lesson(page.id), info)) do
     data[#data + 1] = { noIcon = true, indent = 16, name = text }
   end
+  -- Your own say over this item.
+  local itemID = page.id
+  local o = ns.override(itemID) or {}
+  local rule, ruleName = ns.ruleOf(itemID)
+  local p = ns.rulePrices(itemID, rule)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Your control") .. "|r", c = ruleName and (L("Rule") .. " " .. ruleName .. ", " .. (ns.groupOf(itemID) or ""):gsub("`", " > ")) or L("in no group") }
+  if p then
+    data[#data + 1] = { noIcon = true, indent = 16, name = L("Floor") .. " / " .. L("Usual") .. " / " .. L("Highest"), c = ns.money(p.floor) .. " / " .. ns.money(p.normal) .. " / " .. ns.money(p.max),
+      hint = L("Set your own with /gc price <item> floor 1g (or max, buy; off to clear).") }
+    data[#data + 1] = { noIcon = true, indent = 16, name = L("Buy under"), c = ns.money(p.buy) }
+  end
+  data[#data + 1] = { noIcon = true, indent = 16, name = L("Never post it"), c = o.noPost and ("|cffe05050" .. L("On") .. "|r") or L("Off"),
+    onClick = function() ns.setOverride(itemID, "noPost"); ns.refresh() end, hint = L("Click to switch. The post scan leaves it in your bags.") }
+  data[#data + 1] = { noIcon = true, indent = 16, name = L("Never buy it"), c = o.noBuy and ("|cffe05050" .. L("On") .. "|r") or L("Off"),
+    onClick = function() ns.setOverride(itemID, "noBuy"); ns.refresh() end, hint = L("Click to switch. The buy scan leaves it alone.") }
+  if ns.setPreviewItem then ns.setPreviewItem(itemID) end
   local chars = {}
   for key, where in pairs(page.where or {}) do chars[#chars + 1] = { key, where } end
   table.sort(chars, function(a, b) return a[1] < b[1] end)
@@ -492,9 +535,11 @@ local function drawLedger()
           c = r.soldQty > 0 and signed(r.profit) or "|cff9d9d9d" .. L("unsold") .. "|r",
           hint = resaleHint(r),
           onClick = function() itemOpen = id; ledgerView = "item"; scrollOffset = 0; ns.redraw() end,
+          sort = { name = ns.itemName(id) or "", a = r.boughtCost, b = r.soldQty, c = r.profit },
         }
       end
     end
+    applySort()
     list.emptyText = L("No buys or sales in this period yet.")
   elseif ledgerView == "chars" then
     setHeaders(L("In"), L("Spent"), L("Profit"), L("Character"))
@@ -640,9 +685,11 @@ local function drawStock()
       data[#data + 1] = { id = id, name = qualityName(id) .. "  " .. ns.statusTag(info.status), a = tostring(info.qty),
         b = string.format(L("%d d"), math.floor(info.avgAge + 0.5)), c = info.value > 0 and ns.money(info.value) or "-",
         hint = stockHint(info), mark = info.status == "dead",
-        onClick = function() ledgerView, itemOpen = "item", id; view = "ledger"; scrollOffset = 0; ns.redraw() end }
+        onClick = function() ledgerView, itemOpen = "item", id; view = "ledger"; scrollOffset = 0; ns.redraw() end,
+        sort = { name = ns.itemName(id) or "", a = info.qty, b = info.avgAge, c = info.value } }
     end
   end
+  applySort()
   footer.status:SetText(string.format(L("Stock %s at market.   Dead: %d items, %s."), ns.money(total), deadN, ns.money(deadValue))
     .. (stockChar and ("   |cffd4b038" .. shortChar(stockChar) .. "|r") or ""))
   footer.stockChar:SetLabel(stockChar and shortChar(stockChar) or L("All characters"))
@@ -710,7 +757,18 @@ function ns.deleteGroup(path)
   ns.db().groups[path] = nil
 end
 
+function ns.dropItemOnSettings()
+  if not (CursorHasItem and CursorHasItem()) or not GetCursorInfo then return false end
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" then return false end
+  previewID = id
+  if ClearCursor then ClearCursor() end
+  ns.refresh()
+  return true
+end
+
 function ns.dropItem()
+  if view == "settings" then ns.dropItemOnSettings(); return end
   if not (GetCursorInfo and groupOpen) then return end
   local kind, id = GetCursorInfo()
   if kind == "item" and id then
@@ -746,10 +804,73 @@ local function drawGroups()
         onRightClick = function() ns.cycleRule(path) end,
       }
     end
-    list.emptyText = L("No groups yet. Import them from TradeSkillMaster, or make one with /gc group <name>.")
+    list.emptyText = L("No groups yet. Press Group my flips, import them from TradeSkillMaster, or make one below.")
     local imported = ns.db().settings.importedTSM
     footer.status:SetText(imported and (L("Imported from TSM ") .. ns.ago(imported)) or "")
   end
+end
+
+-- Settings: rules (click raises, right-click lowers, Shift for big steps), a live price
+-- preview for one item, and the switches.
+local settingsRule, previewID = "Flip", nil
+function ns.setPreviewItem(id) previewID = ns.itemID(id) end
+
+local function drawSettings()
+  data = {}
+  local db = ns.db()
+  if not db.rules[settingsRule] then settingsRule = "Flip" end
+  local rule = db.rules[settingsRule]
+  setHeaders("", "", L("Value"), L("Rule"))
+  local names = {}
+  for name in pairs(db.rules) do names[#names + 1] = name end
+  table.sort(names)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. settingsRule .. "|r  |cff9d9d9d" .. string.format(L("(%d of %d, click for the next rule)"), (function() for k, n in ipairs(names) do if n == settingsRule then return k end end return 1 end)(), #names) .. "|r",
+    onClick = function()
+      local nextName = names[1]
+      for k, n in ipairs(names) do if n == settingsRule then nextName = names[k % #names + 1] end end
+      settingsRule = nextName
+      ns.refresh()
+    end }
+  for _, step in ipairs(ns.RULE_STEPS) do
+    local field = step[1]
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(step[2]), c = "|cffffffff" .. ns.ruleValueText(rule, field) .. "|r", hint = L(step[3]) .. "\n|cff9d9d9d" .. L("Click raises, right-click lowers, Shift for bigger steps.") .. "|r",
+      onClick = function() ns.stepRule(settingsRule, field, 1, IsShiftKeyDown and IsShiftKeyDown()) end,
+      onRightClick = function() ns.stepRule(settingsRule, field, -1, IsShiftKeyDown and IsShiftKeyDown()) end }
+  end
+  -- Preview: what this rule gives one item right now.
+  local pid = previewID
+  if pid then
+    local p = ns.rulePrices(pid, rule)
+    data[#data + 1] = { id = pid, name = qualityName(pid), c = L("Preview"), hint = L("Drop another item here to preview it.") }
+    if p then
+      data[#data + 1] = { noIcon = true, indent = 16, name = L("Floor") .. " / " .. L("Usual") .. " / " .. L("Highest"), c = ns.money(p.floor) .. " / " .. ns.money(p.normal) .. " / " .. ns.money(p.max) }
+      data[#data + 1] = { noIcon = true, indent = 16, name = L("Buy under"), c = ns.money(p.buy) }
+      if p.overridden then data[#data + 1] = { noIcon = true, indent = 16, name = "|cffe0a040" .. ns.describeOverride(pid) .. "|r" } end
+    else
+      data[#data + 1] = { noIcon = true, indent = 16, name = L("No price known yet: scan the whole house.") }
+    end
+  else
+    data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. L("Drop an item here to see what this rule gives it.") .. "|r" }
+  end
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Switches") .. "|r" }
+  for _, sw in ipairs(ns.SWITCHES) do
+    local key, default = sw[1], sw[3]
+    local on = ns.switchOn(key, default)
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(sw[2]), c = on and ("|cff40c040" .. L("On") .. "|r") or ("|cffe05050" .. L("Off") .. "|r"),
+      onClick = function() ns.toggleSwitch(key, default) end }
+  end
+  footer.status:SetText(ns.describeRule(settingsRule))
+  list.emptyText = ""
+end
+
+local headerCache, headerAt = nil, 0
+function ns.headerText()
+  local nowT = GetTime and GetTime() or 0
+  if not headerCache or nowT - headerAt > 30 then
+    local t = ns.flipTotals(ns.now() - 86400, nil)
+    headerCache, headerAt = ns.money(ns.totalGold()) .. "   " .. ns.signedMoney(t.profit) .. " |cff9d9d9d" .. L("24 h") .. "|r", nowT
+  end
+  return headerCache
 end
 
 -- Refresh ---------------------------------------------------------------------------------
@@ -775,6 +896,8 @@ function ns.redraw()
   for _, f in ipairs(footer.scanOnly) do f:SetShown((scanTab or view == "today") and ns.ahOpen) end
   for _, f in ipairs(footer.ledgerOnly) do f:SetShown(view == "ledger") end
   for _, f in ipairs(footer.stockOnly) do f:SetShown(view == "stock") end
+  for _, f in ipairs(footer.settingsOnly) do f:SetShown(view == "settings") end
+  if window.header then window.header:SetText(ns.headerText()) end
   footer.search:SetShown(view == "ledger" or view == "stock")
   for _, f in ipairs(footer.groupsOnly) do f:SetShown(view == "groups") end
   footer.progress:SetShown(false)
@@ -783,6 +906,7 @@ function ns.redraw()
   elseif scanTab then drawScan()
   elseif view == "ledger" then drawLedger()
   elseif view == "stock" then drawStock()
+  elseif view == "settings" then drawSettings()
   else drawGroups() end
   for key, b in pairs(footer.ledgerTabs) do b:SetBackdropBorderColor(color(key == ledgerView and GOLD or { 0.35, 0.33, 0.28 }, key == ledgerView and 0.9 or 1)) end
   for key, b in pairs(footer.stockFilters) do b:SetBackdropBorderColor(color(key == stockFilter and GOLD or { 0.35, 0.33, 0.28 }, key == stockFilter and 0.9 or 1)) end
@@ -840,6 +964,11 @@ local function build()
   title:SetTextColor(color(GOLD))
   local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
+  local gear = flatButton(window, L("Settings"), 70, 20, function() selectView(view == "settings" and "today" or "settings") end)
+  gear:SetPoint("TOPRIGHT", -30, -10)
+  window.header = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  window.header:SetPoint("RIGHT", gear, "LEFT", -8, 0)
+  window.header:SetJustifyH("RIGHT")
 
   local tabDefs = { { "today", "Daily" }, { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
   local tabW = (WIDTH - 20) / #tabDefs
@@ -976,11 +1105,17 @@ local function build()
 
   -- Groups controls.
   footer.groupsOnly = {}
-  local import = flatButton(window, L("Import from TSM"), 140, 22, function() ns.importTSM() end)
+  local import = flatButton(window, L("Import from TSM"), 110, 22, function() ns.importTSM() end)
   import:SetPoint("BOTTOMLEFT", 12, 12)
   footer.groupsOnly[1] = import
+  local mine = flatButton(window, L("Group my flips"), 110, 22, function()
+    ns.tell(string.format(L("%d items you flipped were added to your groups."), ns.groupMyFlips(true)))
+    ns.refresh()
+  end)
+  mine:SetPoint("BOTTOMLEFT", 12, 44)
+  footer.groupsOnly[4] = mine
   local newName = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
-  newName:SetSize(140, 20)
+  newName:SetSize(120, 20)
   newName:SetPoint("LEFT", import, "RIGHT", 14, 0)
   newName:SetAutoFocus(false)
   newName:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -991,6 +1126,21 @@ local function build()
   add:SetPoint("LEFT", newName, "RIGHT", 8, 0)
   newName:SetScript("OnEnterPressed", function() add:Click() end)
   footer.groupsOnly[2], footer.groupsOnly[3] = newName, add
+
+  -- Settings controls.
+  footer.settingsOnly = {}
+  local newRule = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
+  newRule:SetSize(140, 20)
+  newRule:SetPoint("BOTTOMLEFT", 18, 13)
+  newRule:SetAutoFocus(false)
+  newRule:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  local copy = flatButton(window, L("Copy rule as"), 110, 22, function()
+    local name = (newRule:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if ns.copyRule(settingsRule, name) then settingsRule = name; newRule:SetText(""); newRule:ClearFocus(); ns.refresh() end
+  end)
+  copy:SetPoint("LEFT", newRule, "RIGHT", 8, 0)
+  newRule:SetScript("OnEnterPressed", function() copy:Click() end)
+  footer.settingsOnly[1], footer.settingsOnly[2] = newRule, copy
 
   window:SetScript("OnShow", function() ns.redraw() end)
   window:Hide()

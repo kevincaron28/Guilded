@@ -160,6 +160,7 @@ function ns.rulePrices(id, rule)
   if p.max < p.normal then p.max = p.normal end
   p.buy = best(vendor * rule.buyVendor, safe and safe * rule.buyMarket)
   p.cost, p.market, p.vendor = cost, market, vendor
+  if ns.applyOverride then ns.applyOverride(id, p) end
   return p
 end
 

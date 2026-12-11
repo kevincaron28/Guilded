@@ -41,7 +41,11 @@ export const FR_TEXT: Record<string, string> = {
   "◀ Back": "◀ Retour",
   "Next ▶": "Suivant ▶",
   "Finish ▶": "Terminer ▶",
-  "Start ▶": "Commencer ▶",
+  "⚡ Set it all up for me": "⚡ Tout configurer pour moi",
+  "Step by step ▶": "Étape par étape ▶",
+  "**⚡ Set it all up for me**: the officer roles (you get Guild Master), every {name} channel in tidy categories, read-only boards and the pinned guides. About a minute.": "**⚡ Tout configurer pour moi** : les rôles d'officiers (tu reçois Maître de guilde), tous les salons {name} rangés en catégories, les tableaux en lecture seule et les guides épinglés. Environ une minute.",
+  "**Step by step**: pick your own channels, the welcome message and EPGP.": "**Étape par étape** : choisis tes propres salons, le message d'accueil et l'EPGP.",
+  "Safe to run again any time: nothing is deleted, and every click is saved.": "Tu peux relancer en tout temps : rien n'est supprimé et chaque clic est enregistré.",
   "Just show me the checklist": "Afficher seulement la liste de vérification",
   "Close": "Fermer",
   "Last action": "Dernière action",
@@ -110,15 +114,6 @@ export const FR_TEXT: Record<string, string> = {
   "All done": "Terminé",
 
   // --- welcome screen
-  "This takes about **2 minutes**. Every step is buttons and menus — nothing to type.": "Cela prend environ **2 minutes**. Chaque étape utilise des boutons et des menus — rien à écrire.",
-  "**1. Roles** — who counts as Guild Master, Officer, Raid Leader, DKP Officer.": "**1. Rôles** — qui compte comme Maître de guilde, Officier, Chef de raid, Officier DKP.",
-  "**2. Channels** — where announcements, raid signups, raid logs, and officer logs go.": "**2. Salons** — où vont les annonces, les inscriptions aux raids, les rapports de raid et le journal des officiers.",
-  "**3. Raid team channels** — raid roster (cores), raid readiness (private), loot log, craft board (optional).": "**3. Salons de l'équipe de raid** — compositions (cores), préparation du raid (privé), butin, tableau d'artisanat (facultatif).",
-  "**4. Dungeon channels** — dungeon leaderboard, signups and runs (optional).": "**4. Salons de donjon** — classement, inscriptions et donjons terminés (facultatif).",
-  "**5. Welcome** — optional welcome message (in a channel or by DM) with buttons to pick game roles.": "**5. Bienvenue** — message de bienvenue facultatif (dans un salon ou en message privé) avec des boutons pour choisir des rôles de jeu.",
-  "**6. New member roles** — optional automatic Applicant / Member roles.": "**6. Rôles des nouveaux membres** — rôles automatiques Candidat / Membre (facultatif).",
-  "**7. EPGP, time & language** — point values, reminders, your timezone, English or French.": "**7. EPGP, heure et langue** — valeurs des points, rappels, ton fuseau horaire, anglais ou français.",
-  "You can **run /setup start again any time**: it shows what's already done and only changes what you click. Nothing gets deleted.": "Tu peux **relancer /setup start en tout temps** : il montre ce qui est déjà fait et ne change que ce sur quoi tu cliques. Rien n'est supprimé.",
   "Language: English for roles, channels and member messages.": "Langue : français pour les rôles, les salons et les messages aux membres.",
 
   // --- step 1
@@ -731,7 +726,6 @@ export const FR_TEXT: Record<string, string> = {
   "This server has reached Discord's limit of 500 channels. Delete channels you no longer use, then press the button again.": "Ce serveur a atteint la limite de 500 salons de Discord. Supprime les salons inutilisés, puis appuie de nouveau sur le bouton.",
   "Press the button again; if it keeps failing, tell the developer with /report bug.": "Appuie de nouveau sur le bouton; si ça échoue encore, préviens le développeur avec /report bug.",
   "⚠️ **I'm missing {permissions}.** I can't create roles or channels until you turn them on: Server Settings > Roles > {name}.": "⚠️ **Il me manque {permissions}.** Je ne peux pas créer de rôles ni de salons tant que tu ne les actives pas : Paramètres du serveur > Rôles > {name}.",
-  "Every click is saved right away, so you can stop and come back later.": "Chaque clic est enregistré tout de suite : tu peux arrêter et revenir plus tard.",
   "✅ **You're ready!** Everything required is set up. 🎉": "✅ **Tu es prêt !** Tout le nécessaire est configuré. 🎉",
   "**Almost there**: {count} required item(s) left. Fix the ❌ items below (each says how).": "**Presque terminé** : il reste {count} élément(s) nécessaire(s). Corrige les éléments ❌ ci-dessous (chacun explique comment).",
   "1. Members: press **Post a getting-started message for members** below; members use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players.": "1. Membres : appuie sur **Publier un message de démarrage pour les membres** ci-dessous; les membres utilisent les boutons d'accueil pour accepter les règles et choisir leurs jeux. Lier un personnage WoW ne concerne que les joueurs WoW.",

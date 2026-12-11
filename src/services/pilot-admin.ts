@@ -47,7 +47,8 @@ function invitation(source: string, guildId?: string): string {
     PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessagesInThreads,
     PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.ManageThreads, PermissionFlagsBits.ManageChannels,
     PermissionFlagsBits.ManageRoles, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.PinMessages,
-    PermissionFlagsBits.AddReactions, PermissionFlagsBits.CreateEvents, PermissionFlagsBits.Connect, PermissionFlagsBits.MoveMembers
+    PermissionFlagsBits.AddReactions, PermissionFlagsBits.CreateEvents, PermissionFlagsBits.ManageEvents, PermissionFlagsBits.ManageNicknames,
+    PermissionFlagsBits.Connect, PermissionFlagsBits.MoveMembers
   ]);
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({ client_id: appId, scope: "bot applications.commands", integration_type: "0",

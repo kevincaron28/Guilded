@@ -56,7 +56,7 @@ describe("the welcome when the bot joins a new server", () => {
     const text = description(dm).description!;
     expect(text).toContain("Thanks for adding Guilded to **DPS**");
     expect(text).toContain("**1. Run `/setup start`**");
-    expect(text).toContain("**2. Invite your members to install the addon and the companion.**");
+    expect(text).toContain("**2. Your members install the addon**");
     expect(text).toContain("**3. Need help?**");
     expect(description(post).description).toBe(text);
     expect(description(dm).footer?.text).toContain("you own DPS");
@@ -70,7 +70,7 @@ describe("the welcome when the bot joins a new server", () => {
     const text = description(dm).description!;
     expect(text).toContain("Merci d'avoir ajouté Guilded à **DPS**");
     expect(text).toContain("**1. Lance `/setup start`**");
-    expect(text).toContain("guildedwow.com/start/?lang=fr");
+    expect(text).toContain("guildedwow.com/officers/?lang=fr");
   });
 
   it("is sent once per server", async () => {

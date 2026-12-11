@@ -265,22 +265,14 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
   if (step === 0) {
     embed.setDescription([
       ...permissionWarning(guild, lang),
-      "🗣️ **Language / Langue** — choose with the buttons below / choisis avec les boutons ci-dessous. Roles, channels and messages will use it. / Les rôles, salons et messages l'utiliseront.",
+      "🗣️ **Language / Langue**: English or Français, with the buttons below / avec les boutons ci-dessous.",
       "",
-      T("This takes about **2 minutes**. Every step is buttons and menus — nothing to type."),
+      T("**⚡ Set it all up for me**: the officer roles (you get Guild Master), every {name} channel in tidy categories, read-only boards and the pinned guides. About a minute.", { name: BRAND.name }),
+      T("**Step by step**: pick your own channels, the welcome message and EPGP."),
       "",
-      publicSharingNotice(settings, lang),
+      T("Safe to run again any time: nothing is deleted, and every click is saved."),
       "",
-      T("**1. Roles** — who counts as Guild Master, Officer, Raid Leader, DKP Officer."),
-      T("**2. Channels** — where announcements, raid signups, raid logs, and officer logs go."),
-      T("**3. Raid team channels** — raid roster (cores), raid readiness (private), loot log, craft board (optional)."),
-      T("**4. Dungeon channels** — dungeon leaderboard, signups and runs (optional)."),
-      T("**5. Welcome** — optional welcome message (in a channel or by DM) with buttons to pick game roles."),
-      T("**6. New member roles** — optional automatic Applicant / Member roles."),
-      T("**7. EPGP, time & language** — point values, reminders, your timezone, English or French."),
-      "",
-      T("You can **run /setup start again any time**: it shows what's already done and only changes what you click. Nothing gets deleted."),
-      T("Every click is saved right away, so you can stop and come back later.")
+      publicSharingNotice(settings, lang)
     ].join("\n"));
     components.push(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -288,7 +280,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("lang-fr", "Français", lang === "fr" ? ButtonStyle.Success : ButtonStyle.Secondary)
       ),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
-        button("next", T("Start ▶"), ButtonStyle.Primary),
+        button("quick-setup", T("⚡ Set it all up for me"), ButtonStyle.Success),
+        button("next", T("Step by step ▶"), ButtonStyle.Primary),
         button("jump-summary", T("Just show me the checklist"))
       )
     );
@@ -616,6 +609,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     ));
     // Link an existing channel instead of creating one: pick which, then the channel.
     const plan = retirePlan(guildId);
+    const canRetire = Boolean(plan) || retiring.has(guildId) || RETIRED_CHANNELS.some((field) => Boolean(settings[field]))
+      || await (async () => (await prisma.gameEventBoard.count({ where: { guildId } })) > 0)().catch(() => false);
     const pending = plan || retiring.has(guildId) ? undefined : pendingField.get(guildId);
     if (plan) {
       components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -644,7 +639,8 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
         button("restart", T("Go through setup again")),
         button("bg-open", lang === "fr" ? "PvP (facultatif)" : "Battlegrounds (optional)"),
         button("close", T("Close"), ButtonStyle.Primary),
-        button("retire", T("Retire an old channel"), ButtonStyle.Secondary, Boolean(plan) || retiring.has(guildId)),
+        // Only where an old Guilded channel is left to retire: on a new server it sat where "Next" was a step earlier.
+        ...(canRetire ? [button("retire", T("Retire an old channel"), ButtonStyle.Secondary, Boolean(plan) || retiring.has(guildId))] : []),
         ...(hasWhosWhoPost(settings) ? [button("whos-ask", T("Old Who's who post"), ButtonStyle.Secondary)] : [])
       ));
   }
@@ -697,6 +693,13 @@ async function createClassLeaderRoles(guild: DiscordGuild, lang: Lang, classes: 
   return created.length ? tx(lang, "Created roles: {roles}. Now give them to your officers.", { roles: created.join(", ") }) : tx(lang, "All roles already existed.");
 }
 
+// Roles that use /lead (Discord shows it to Manage Events). DKP Officer awards points with other commands.
+const LEAD_ROLES: Permission[] = ["guildMaster", "officer", "raidLeader"];
+const botCanGrant = (guild: DiscordGuild, flag: bigint): boolean => {
+  const me = guild.members.me;
+  return Boolean(me && (me.permissions.has(PermissionFlagsBits.Administrator) || me.permissions.has(flag)));
+};
+
 async function createMissingRoles(guild: DiscordGuild, lang: Lang): Promise<string> {
   await guild.roles.fetch();
   const created: string[] = [];
@@ -705,7 +708,10 @@ async function createMissingRoles(guild: DiscordGuild, lang: Lang): Promise<stri
     if (guild.roles.cache.some((role) => isPermissionRole(permission, role))) continue;
     const scope = currentGuildScope();
     const name = (roleNamesFor(lang)[permission] + (scope?.permissionRoles ? ` · ${scope.guild.name}` : "")).slice(0, 100);
-    const role = await guild.roles.create({ name, reason: `${BRAND.name} /setup` });
+    // Leaders get Manage Events (when the bot may grant it), so Discord shows them /lead with no
+    // Server Settings > Integrations step. Other permissions stay as the server sets them.
+    const permissions = LEAD_ROLES.includes(permission) && botCanGrant(guild, PermissionFlagsBits.ManageEvents) ? [PermissionFlagsBits.ManageEvents] : [];
+    const role = await guild.roles.create({ name, permissions, reason: `${BRAND.name} /setup` });
     if (scope?.permissionRoles) {
       scope.permissionRoles[permission] = role.id;
       await prisma.wowGuild.update({ where: { scopeGuildId: scope.guild.id }, data: { permissionRoles: scope.permissionRoles } });
@@ -1049,6 +1055,71 @@ export async function organizeChannels(guild: DiscordGuild, guildId: string, lan
 export { ensureBotGuide };
 
 
+/** Re-posts or edits every pinned bot message (guides, install post, panels) to the current text. */
+async function refreshBotMessages(guild: DiscordGuild, guildId: string, lang: Lang): Promise<string> {
+  const settings = await guildService.getSettings(guildId);
+  if (!settings) return "";
+  return updateBotMessages(guild, settings, lang, {
+    craftGuide: async () => {
+      if (!settings.craftChannelId) return;
+      const forum = await guild.channels.fetch(settings.craftChannelId).catch(() => null);
+      if (forum?.type !== ChannelType.GuildForum) return;
+      const pinned = (await forum.threads.fetchActive().catch(() => null))?.threads.find((thread) => thread.flags.has("Pinned"));
+      const starter = pinned ? await pinned.fetchStarterMessage().catch(() => null) : null;
+      if (starter?.editable) { if (starter.content !== craftGuideText(lang)) await starter.edit({ content: craftGuideText(lang), components: craftGuideButtons(lang) }); }
+      else if (!pinned) await postBoardGuide(forum, lang);
+    },
+    leaderboard: () => updateDungeonLeaderboard(guild),
+    rosters: () => ensureAllCoresDiscord(guild, prisma, guildId)
+  });
+}
+
+/** Board channels the bot just made are read-only for members at once (fresh-install test, 11 December 2026). */
+async function withLockedBoards(guild: DiscordGuild, guildId: string, lang: Lang, created: string): Promise<string> {
+  const locked = await repairBoardPermissions(guild, prisma, guildId, lang).catch(() => "");
+  return [created, locked].filter(Boolean).join("\n");
+}
+
+/** Every channel /setup can make, the community, PvP and race boards, read-only boards and the pinned messages. */
+async function createEverything(guild: DiscordGuild, guildId: string, lang: Lang, userId: string): Promise<string> {
+  const channels = await createSectionChannels(guild, guildId, ALL_CHANNELS, lang);
+  const community = await ensureCommunitySetup(guild, prisma, guildId, lang, userId)
+    .catch((error: unknown) => `⚠️ ${tx(lang, "Community setup didn't finish: {error}", { error: error instanceof Error ? error.message : String(error) })}`);
+  const pvp = await ensurePvpModule(guild, prisma, guildId, lang, userId);
+  const race = await ensureRaceBoard(guild, guildId, lang);
+  const locked = await repairBoardPermissions(guild, prisma, guildId, lang).catch(() => "");
+  const messages = await refreshBotMessages(guild, guildId, lang).catch(() => "");
+  return [channels, community, pvp, race, locked, messages].filter(Boolean).join("\n");
+}
+
+/** Gives the person running setup the Guild Master role when they don't have it. Empty when nothing changed. */
+async function giveGuildMaster(guild: DiscordGuild, userId: string, lang: Lang): Promise<string> {
+  const role = guild.roles.cache.find((r) => isPermissionRole("guildMaster", r));
+  if (!role) return "";
+  const member = await guild.members.fetch(userId);
+  if (member.roles.cache.has(role.id)) return "";
+  await member.roles.add(role, `${BRAND.name} /setup`);
+  return tx(lang, "Gave you {role}.", { role: role.name });
+}
+
+/**
+ * The one-click setup on the first screen (fresh-install test, 11 December 2026): roles (Guild Master for
+ * whoever runs it), every channel in its category, read-only boards, the pinned guides, and the recommended
+ * EPGP values when none are set yet. Existing roles and channels are reused, so it is safe to press again.
+ */
+async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, userId: string): Promise<string> {
+  const roles = await createMissingRoles(guild, lang);
+  const gm = await giveGuildMaster(guild, userId, lang).catch(() => "");
+  const everything = await createEverything(guild, guildId, lang, userId);
+  const settings = await guildService.getSettings(guildId);
+  let epgp = "";
+  if (settings && settings.baseGp <= 0) {
+    await guildService.updateSettings(guildId, RECOMMENDED_EPGP);
+    epgp = tx(lang, "Recommended EPGP values saved.");
+  }
+  return [roles, gm, everything, epgp].filter(Boolean).join("\n");
+}
+
 // ---------------------------------------------------------------------
 // Command
 // ---------------------------------------------------------------------
@@ -1112,7 +1183,7 @@ export async function executeSetup(interaction: ChatInputCommandInteraction): Pr
       // the channels that were created.
       // Creating channels, roles and the community takes Discord several seconds per item: say so
       // before starting, or the screen looks stuck.
-      if (/^create-|^organize$|^lfg-roles$/.test(action)) {
+      if (/^create-|^organize$|^lfg-roles$|^quick-setup$/.test(action)) {
         await interaction.editReply(await renderStep(step, guild, guildId, `⏳ ${T("Working on it: creating everything can take up to 30 seconds...")}`)).catch(() => undefined);
       }
       const withCommunity = async (channels: string) => `${channels}
@@ -1157,18 +1228,16 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
         } else if (action === "create-roles") note = await createMissingRoles(guild, lang);
         else if (action === "create-optional-roles") note = await createOptionalRoles(guild, lang);
         else if (i.isStringSelectMenu() && action === "class-leaders") note = await createClassLeaderRoles(guild, lang, i.values);
-        else if (action === "give-gm") {
-          const role = guild.roles.cache.find((r) => isPermissionRole("guildMaster", r));
-          const member = await guild.members.fetch(i.user.id);
-          if (role) {
-            await member.roles.add(role, `${BRAND.name} /setup`);
-            note = T("Gave you {role}.", { role: role.name });
-          }
-        } else if (action === "create-channels") note = await withCommunity(await createSectionChannels(guild, guildId, CORE_CHANNELS, lang));
-        else if (action === "create-raidteam-channels") note = await createSectionChannels(guild, guildId, RAIDTEAM_CHANNELS, lang);
-        else if (action === "create-dungeon-channels") note = await createSectionChannels(guild, guildId, DUNGEON_CHANNELS, lang);
-        else if (action === "create-all-channels") note = [await withCommunity(await createSectionChannels(guild, guildId, ALL_CHANNELS, lang)), await ensurePvpModule(guild, prisma, guildId, lang, i.user.id), await ensureRaceBoard(guild, guildId, lang), await repairBoardPermissions(guild, prisma, guildId, lang).catch(() => "")].filter(Boolean).join("\n");
+        else if (action === "give-gm") note = await giveGuildMaster(guild, i.user.id, lang);
+        else if (action === "create-channels") note = await withCommunity(await createSectionChannels(guild, guildId, CORE_CHANNELS, lang));
+        else if (action === "create-raidteam-channels") note = await withLockedBoards(guild, guildId, lang, await createSectionChannels(guild, guildId, RAIDTEAM_CHANNELS, lang));
+        else if (action === "create-dungeon-channels") note = await withLockedBoards(guild, guildId, lang, await createSectionChannels(guild, guildId, DUNGEON_CHANNELS, lang));
+        else if (action === "create-all-channels") note = await createEverything(guild, guildId, lang, i.user.id);
         else if (action === "create-community") note = await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id);
+        else if (action === "quick-setup") {
+          note = await quickSetup(guild, guildId, lang, i.user.id);
+          step = SUMMARY_STEP;
+        }
         else if (action === "dungeon-guide") {
           const settings = await guildService.getSettings(guildId);
           const channel = settings?.dungeonSignupChannelId
@@ -1186,22 +1255,7 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const field = i.values[0] as ChannelField | undefined;
           if (field && (ALL_CHANNELS as string[]).includes(field)) pendingField.set(guildId, field);
         } else if (action === "update-messages") {
-          const settings = await guildService.getSettings(guildId);
-          if (settings) {
-            note = await updateBotMessages(guild, settings, lang, {
-              craftGuide: async () => {
-                if (!settings.craftChannelId) return;
-                const forum = await guild.channels.fetch(settings.craftChannelId).catch(() => null);
-                if (forum?.type !== ChannelType.GuildForum) return;
-                const pinned = (await forum.threads.fetchActive().catch(() => null))?.threads.find((thread) => thread.flags.has("Pinned"));
-                const starter = pinned ? await pinned.fetchStarterMessage().catch(() => null) : null;
-                if (starter?.editable) { if (starter.content !== craftGuideText(lang)) await starter.edit({ content: craftGuideText(lang), components: craftGuideButtons(lang) }); }
-                else if (!pinned) await postBoardGuide(forum, lang);
-              },
-              leaderboard: () => updateDungeonLeaderboard(guild),
-              rosters: () => ensureAllCoresDiscord(guild, prisma, guildId)
-            });
-          }
+          note = await refreshBotMessages(guild, guildId, lang);
         } else if (action === "lfg-roles") {
           await guild.roles.fetch();
           const created: string[] = [];

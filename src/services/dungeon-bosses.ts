@@ -184,6 +184,32 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [3418], name: "Katerina the Cleaner" },
     { ids: [3409], name: "Blazeroar", final: true }
   ] },
+  // Forever's two level 55-60 dungeons (owner request, 11 December 2026: every dungeon in the game). Not Season 2 routes: Season 2 started
+  // before their map ids were known and cannot gain routes. Bosses and ids from the client's DungeonEncounter table (build 1.60.1.71346);
+  // the final boss is the one the game's own "Kill ..." achievement names (Varrox Bleakhoof, Nanaya). Bosses after the final boss in the
+  // client's order, and the rares the game lists with other dungeons' rares (Cinder, King Op, Bolt, Snowtalon), are optional.
+  { key: "2974", instanceId: 2974, name: "Blackmaw Hold", unverified: true, bosses: [
+    { ids: [3315], name: "Withermaw" },
+    { ids: [3316], name: "Impaan the Imprisoner" },
+    { ids: [3327], name: "Elder Shaman Bloodmane" },
+    { ids: [3322], name: "Bonesnout the Unbroken" },
+    { ids: [3334], name: "Varrox Bleakhoof", final: true },
+    { ids: [3323], name: "Blackmaw Behemoth", optional: true },
+    { ids: [3336], name: "Unbound Spirit", optional: true }
+  ] },
+  { key: "3001", instanceId: 3001, name: "Shaper's Terrace", unverified: true, bosses: [
+    { ids: [3498], name: "Titanosaur" },
+    { ids: [3499], name: "Ravasaur Hunters" },
+    { ids: [3500], name: "Thunderhoof" },
+    { ids: [3501], name: "Venomridge" },
+    { ids: [3507], name: "Direhorn Matriarch" },
+    { ids: [3502], name: "Nanaya", final: true },
+    { ids: [3503], name: "Cinder", optional: true },
+    { ids: [3504], name: "King Op", optional: true },
+    { ids: [3597], name: "Snowtalon", optional: true },
+    { ids: [3505], name: "Bolt", optional: true },
+    { ids: [3600], name: "Vitrix", optional: true }
+  ] },
   // Season 2 endgame routes (owner decision, 30 November 2026: boss lists before 9 December). Written from the Classic dungeons; no Forever run
   // has recorded them yet, so they stay `unverified` (see RouteBosses); their ids come from the client's DungeonEncounter table. Required: the bosses every normal full clear of the
   // route fights. Optional: rares, summons, side wings and anything whose place on the route is doubtful (it never caps a clear).

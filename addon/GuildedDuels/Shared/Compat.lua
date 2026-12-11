@@ -206,7 +206,9 @@ local finalBossFallbacks = {
   [33] = 2755, [34] = 2760, [43] = 592, [47] = 2778, [48] = { 2910, 2767 }, [70] = 554, [90] = 2772, [129] = 2785,
   [2959] = 3303, [2998] = 3482, [2999] = 3354,
   [209] = 600, [349] = 429, [109] = { 3584, 493 }, [230] = 2790, [289] = 2801,
-  [229] = { 275, 3069 }, [429] = { 346, 361, 368 }, [329] = { 478, 484 }
+  [229] = { 275, 3069 }, [429] = { 346, 361, 368 }, [329] = { 478, 484 },
+  [2974] = 3334, -- Blackmaw Hold: Varrox Bleakhoof (the game's "Kill Varrox Bleakhoof" achievement)
+  [3001] = 3502  -- Shaper's Terrace: Nanaya ("Kill Nanaya")
 }
 
 -- Forever reports its own encounter ids (Ragefire Chasm 2732-2735, not the Classic Era
@@ -246,7 +248,10 @@ local foreverFinalBossNames = {
   [289] = { "Darkmaster Gandling", "Sombre Ma\195\174tre Gandling" },
   [229] = { "Overlord Wyrmthalak", "General Drakkisath", "Seigneur Wyrmthalak", "G\195\169n\195\169ral Drakkisath" },
   [429] = { "Alzzin the Wildshaper", "Prince Tortheldrin", "King Gordok", "Alzzin le Modeleur", "Roi Gordok" },
-  [329] = { "Balnazzar", "Baron Rivendare" }
+  [329] = { "Balnazzar", "Baron Rivendare" },
+  -- Forever's level 55-60 dungeons (11 Dec 2026, from the client tables; English names until a French client reports them).
+  [2974] = { "Varrox Bleakhoof" },
+  [3001] = { "Nanaya" }
 }
 
 local function lowerName(value)

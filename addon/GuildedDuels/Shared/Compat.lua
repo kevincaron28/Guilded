@@ -199,7 +199,14 @@ local finalBossFallbacks = {
   [3065] = 3496,
   [2970] = 3479,  -- Min'loth the Serpent, last in both full clears of the Drowned City (10-14 Nov 2026)
   [3039] = 3451, -- Overseer Mugg, last boss in every complete Krol'dok Stronghold run (19 Nov 2026)
-  [2994] = 3409  -- Blazeroar, last boss of the Alcaz Prison run (19 Nov 2026)
+  [2994] = 3409, -- Blazeroar, last boss of the Alcaz Prison run (19 Nov 2026)
+  -- From the client's own DungeonEncounter table (build 1.60.1.71346, data/dungeons/encounters.csv, 11 Dec 2026): the last boss of
+  -- each dungeon, so a run ends on the id in any client language. Several ids: the same boss under each difficulty the client lists;
+  -- a wing map lists the last boss of every wing (the same bosses as foreverFinalBossNames below).
+  [33] = 2755, [34] = 2760, [43] = 592, [47] = 2778, [48] = { 2910, 2767 }, [70] = 554, [90] = 2772, [129] = 2785,
+  [2959] = 3303, [2998] = 3482, [2999] = 3354,
+  [209] = 600, [349] = 429, [109] = { 3584, 493 }, [230] = 2790, [289] = 2801,
+  [229] = { 275, 3069 }, [429] = { 346, 361, 368 }, [329] = { 478, 484 }
 }
 
 -- Forever reports its own encounter ids (Ragefire Chasm 2732-2735, not the Classic Era
@@ -283,7 +290,13 @@ function compat.isDungeonFinalBoss(instanceId, encounterId, name, difficultyId)
   if ns.util.isForever() and foreverFinalName(instanceId, name) then return true end
   local boss = ns.util.isForever() and finalBossFallbacks[instanceId] or nil
   if not boss then return false end
-  return not secret(encounterId) and tonumber(encounterId) == boss
+  if secret(encounterId) then return false end
+  local id = tonumber(encounterId)
+  if type(boss) == "table" then
+    for _, known in ipairs(boss) do if known == id then return true end end
+    return false
+  end
+  return id == boss
 end
 
 -- List of { id = dungeonEncounterId, name } for the current instance, in

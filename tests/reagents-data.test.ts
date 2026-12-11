@@ -31,6 +31,11 @@ describe("Reagents.lua", () => {
     expect(built.text).toContain("[2454]={1,2449,1,765,1,3371,1},");
     expect(built.text).toMatch(/\n\[-\d+\]=\{1,/); // an enchant, keyed by minus its spell id
   });
+  it("has WoW Forever's crafts on the gathering skills, like the Fish Bowl the game listed on 11 December 2026", () => {
+    const built = buildReagents();
+    for (const profession of ["Fishing", "Herbalism", "Skinning"]) expect((built.perProfession as Record<string, number>)[profession], profession).toBe(3);
+    expect(built.text).toContain("[279967]={1,6291,1,3371,1},"); // Fish Bowl: Raw Brilliant Smallfish + Empty Vial
+  });
 });
 
 describe("adding or changing a recipe", () => {

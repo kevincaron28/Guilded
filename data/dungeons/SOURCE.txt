@@ -1,0 +1,3 @@
+Extracted by scripts/extract-dungeons.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build 1.60.1.71346).
+Tables: Map, DungeonEncounter. 57 instances (15 raids), 377 encounters.
+Not in the client tables: loot (server data) and the encounters of The Barrow Deeps (3052) and Hyjal Summit (2981), which this build hides.

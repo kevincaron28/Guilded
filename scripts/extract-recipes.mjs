@@ -17,9 +17,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : undefined; };
 
-// Skill lines that have a profession window (SkillLine.db2). Engraving (runes) and the gathering skills are not recipes.
+// Skill lines that have a profession window (SkillLine.db2). Engraving (runes) is not recipes. WoW Forever added a few crafts to
+// the gathering skills (Fishing: Fish Bowl, Fishing Rack, Fishing Hut; Herbalism: Incense Candle, Greenhouse, Seed Hybridizer;
+// Skinning: Camp Chair, Field Guide, Trapper's Workbench), so Fishing, Herbalism and Skinning are read too (build 1.60.1.71346).
 export const PROFESSIONS = { 171: "Alchemy", 164: "Blacksmithing", 333: "Enchanting", 202: "Engineering", 165: "Leatherworking",
-  197: "Tailoring", 185: "Cooking", 129: "First Aid", 40: "Poisons", 186: "Mining" };
+  197: "Tailoring", 185: "Cooking", 129: "First Aid", 40: "Poisons", 186: "Mining", 356: "Fishing", 182: "Herbalism", 393: "Skinning" };
 // SpellEffect.Effect values that make an item (key = item id) or enchant one (key = minus the spell id, like Recipes.lua).
 const MAKES_ITEM = new Set([24, 157, 59]);
 const ENCHANTS = new Set([53, 54, 92]);
@@ -97,14 +99,17 @@ async function main() {
       key, profession, spell: Number(spell), count,
       name: made ? (itemName.get(String(key)) || spellName.get(spell) || "") : (spellName.get(spell) || ""),
       reagents: list.map(([id, n]) => `${id}:${n}`).join(";"),
-      reagentNames: list.map(([id, n]) => `${itemName.get(String(id)) || `item ${id}`} x${n}`).join("; ")
+      reagentNames: list.map(([id, n]) => `${itemName.get(String(id)) || `item ${id}`} x${n}`).join("; "),
+      // Skill where the recipe turns yellow and grey (SkillLineAbility). The rank that learns it is not in the client tables
+      // (trainers are server data; MinSkillLineRank is 1 for almost every recipe), so it is not written.
+      yellow: Number(a.TrivialSkillLineRankLow) || 0, grey: Number(a.TrivialSkillLineRankHigh) || 0
     };
     const old = out.get(key);
     if (!old || row.spell < old.spell) out.set(key, row); // two spells for one item: keep the older spell
   }
   const rows = [...out.values()].sort((x, y) => x.profession.localeCompare(y.profession) || x.name.localeCompare(y.name) || x.key - y.key);
-  const lines = ["key,profession,spell,count,name,reagents,reagent_names"];
-  for (const r of rows) lines.push([r.key, r.profession, r.spell, r.count, csvField(r.name), r.reagents, csvField(r.reagentNames)].join(","));
+  const lines = ["key,profession,spell,count,name,reagents,reagent_names,yellow,grey"];
+  for (const r of rows) lines.push([r.key, r.profession, r.spell, r.count, csvField(r.name), r.reagents, csvField(r.reagentNames), r.yellow, r.grey].join(","));
   const reagentIds = [...new Set(rows.flatMap((r) => r.reagents.split(";").map((p) => Number(p.split(":")[0]))))].sort((x, y) => x - y);
   mkdirSync(join(root, "data", "recipes"), { recursive: true });
   writeFileSync(join(root, "data", "recipes", "items.csv"),

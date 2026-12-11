@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.3.0"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.4.0"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -39,31 +39,78 @@ local function copy(t)
 end
 ns.copy = copy
 
+local MAX_COPPER = 1000000000000
+local function between(v, lo, hi)
+  return not secret(v) and type(v) == "number" and v >= lo and v <= hi
+end
+local function validRuleField(field, value)
+  if field == "above" then return value == "max" or value == "normal" end
+  if field == "duration" then return between(value, 1, 3) and value % 1 == 0 end
+  if field == "cap" then return between(value, 1, 10000) and value % 1 == 0 end
+  if field == "repostGain" then return between(value, 0, MAX_COPPER) and value % 1 == 0 end
+  return between(value, 0, 10)
+end
+
+local normalized, fallback
 function ns.db()
   local db = GoldCandleDB
-  if type(db) ~= "table" then db = {}; GoldCandleDB = db end
-  db.version = 1
-  db.realms = type(db.realms) == "table" and db.realms or {}
-  db.chars = type(db.chars) == "table" and db.chars or {}
-  db.groups = type(db.groups) == "table" and db.groups or {}
-  db.items = type(db.items) == "table" and db.items or {}
-  db.rules = type(db.rules) == "table" and db.rules or {}
-  for name, rule in pairs(ns.DEFAULT_RULES) do
-    if type(db.rules[name]) ~= "table" then db.rules[name] = copy(rule) end
+  if type(db) == "table" and db == normalized then return db end
+  local function quarantine(key, value)
+    if type(db.recovery) ~= "table" then db.recovery = {} end
+    db.recovery[key] = value
   end
-  for _, rule in pairs(db.rules) do
-    for _, field in ipairs(ns.RULE_FIELDS) do
-      if rule[field] == nil then rule[field] = ns.DEFAULT_RULES.Flip[field] end
+  if type(db) ~= "table" then
+    local old = db
+    db = {}
+    GoldCandleDB = db
+    if old ~= nil then quarantine("database", old) end
+  elseif db.version ~= nil and db.version ~= 1 and db.version ~= 2 then
+    -- Work from a session-only store rather than rewriting a newer SavedVariables schema.
+    fallback = fallback or {}
+    if normalized == fallback then return fallback end
+    db = fallback
+  end
+  db.version = 2
+  for _, key in ipairs({"realms", "chars", "groups", "items", "rules", "ledger", "gold", "names", "settings"}) do
+    if type(db[key]) ~= "table" then
+      if db[key] ~= nil then quarantine(key, db[key]) end
+      db[key] = {}
     end
   end
-  db.ledger = type(db.ledger) == "table" and db.ledger or {}
-  for _, kind in ipairs({ "sales", "buys", "expired", "cancelled", "posts" }) do
-    db.ledger[kind] = type(db.ledger[kind]) == "table" and db.ledger[kind] or {}
+  local invalidRules = {}
+  for name, rule in pairs(db.rules) do
+    if type(name) ~= "string" or type(rule) ~= "table" then
+      invalidRules[name] = rule
+      db.rules[name] = nil
+    else
+      local defaults = ns.DEFAULT_RULES[name] or ns.DEFAULT_RULES.Flip
+      for _, field in ipairs(ns.RULE_FIELDS) do
+        if not validRuleField(field, rule[field]) then
+          if rule[field] ~= nil then
+            invalidRules[name] = invalidRules[name] or {}
+            invalidRules[name][field] = rule[field]
+          end
+          rule[field] = defaults[field]
+        end
+      end
+    end
   end
-  db.gold = type(db.gold) == "table" and db.gold or {}
-  db.names = type(db.names) == "table" and db.names or {}
-  db.settings = type(db.settings) == "table" and db.settings or {}
+  if next(invalidRules) then quarantine("rules.rows", invalidRules) end
+  for name, rule in pairs(ns.DEFAULT_RULES) do
+    if not db.rules[name] then db.rules[name] = copy(rule) end
+  end
+  for _, kind in ipairs({"sales", "buys", "expired", "cancelled", "posts"}) do
+    if type(db.ledger[kind]) ~= "table" then
+      if db.ledger[kind] ~= nil then quarantine("ledger." .. kind, db.ledger[kind]) end
+      db.ledger[kind] = {}
+    end
+  end
+  if type(db.settings.realmByCharacter) ~= "table" then db.settings.realmByCharacter = {} end
+  normalized = db
   return db
+end
+function ns.unsupportedSchema()
+  return ns.db() == fallback
 end
 
 function ns.now() return (GetServerTime and GetServerTime()) or time() end
@@ -78,27 +125,62 @@ function ns.playerName()
   if usable(last) then return first .. " " .. last end
   return first
 end
--- Forever's realm label can come back blank: then the last one seen, else the realm the known
--- characters (imported from TSM) use.
-function ns.realmName()
+-- A blank Forever realm may be resolved from a previously verified mapping for this GUID.
+local function playerGUID()
+  local guid = UnitGUID and UnitGUID("player")
+  return usable(guid) and guid or nil
+end
+local function clientRealm()
   local realm = GetRealmName and GetRealmName()
   if not usable(realm) and GetNormalizedRealmName then realm = GetNormalizedRealmName() end
-  local db = GoldCandleDB
-  local settings = type(db) == "table" and type(db.settings) == "table" and db.settings or nil
-  if usable(realm) then
-    if settings and settings.realm ~= realm then settings.realm = realm end
-    return realm
+  if not usable(realm) and UnitFullName then
+    local _, fullRealm = UnitFullName("player")
+    realm = fullRealm
   end
-  if settings and usable(settings.realm) then return settings.realm end
-  local count, top, best = {}, 0, nil
-  for _, c in pairs(type(db) == "table" and type(db.chars) == "table" and db.chars or {}) do
+  return usable(realm) and realm ~= "Unknown" and realm or nil
+end
+local function legacyRealm()
+  local db = GoldCandleDB
+  if type(db) ~= "table" then return nil end
+  local settings = type(db.settings) == "table" and db.settings or {}
+  if usable(settings.realm) and settings.realm ~= "Unknown" then return settings.realm end
+  local only
+  for _, c in pairs(type(db.chars) == "table" and db.chars or {}) do
     local r = type(c) == "table" and c.realm
     if usable(r) and r ~= "Unknown" then
-      count[r] = (count[r] or 0) + 1
-      if count[r] > top then top, best = count[r], r end
+      if only and only ~= r then return nil end
+      only = r
     end
   end
-  return best or "Unknown"
+  return only
+end
+function ns.realmName()
+  local realm, guid = clientRealm(), playerGUID()
+  local saved = ns.db().settings.realmByCharacter
+  if realm and guid then saved[guid] = realm end
+  if not realm and guid and usable(saved[guid]) then realm = saved[guid] end
+  if not realm then
+    -- WoW Forever often names no realm. Data saved before 0.3 used the realm last named
+    -- (settings.realm) or the one TSM keyed every character with; keep using it so this
+    -- character's ledger and prices stay where they are. /gc realm changes it.
+    realm = legacyRealm()
+    if realm and guid then saved[guid] = realm end
+  end
+  return realm or "Unknown"
+end
+function ns.realmVerified()
+  return ns.realmName() ~= "Unknown"
+end
+function ns.assignRealm(realm)
+  local guid = playerGUID()
+  if clientRealm() or not guid or not usable(realm) or #realm > 80 or realm:find("[%c|]") or realm == "Unknown" then
+    return false
+  end
+  ns.db().settings.realmByCharacter[guid] = realm
+  ns.fixUnknownRealm()
+  local character = ns.char()
+  character.guid, character.name, character.realm, character.faction = guid, ns.playerName(), realm, ns.faction()
+  return true
 end
 function ns.faction()
   local faction = UnitFactionGroup and UnitFactionGroup("player")
@@ -135,8 +217,9 @@ end
 -- Every item is kept by its base id: "i:12345". Random suffixes and bonus ids are dropped so a
 -- group, a price and the resale ledger all talk about the same thing.
 function ns.itemID(value)
-  if type(value) == "number" then return value end
-  if type(value) ~= "string" or secret(value) then return nil end
+  if secret(value) then return nil end
+  if type(value) == "number" then return between(value, 1, 100000000) and value % 1 == 0 and value or nil end
+  if type(value) ~= "string" then return nil end
   local id = value:match("item:(%d+)") or value:match("^i:(%d+)") or value:match("^(%d+)$")
   return id and tonumber(id) or nil
 end
@@ -153,8 +236,14 @@ function ns.itemInfo(id)
   elseif GetItemInfo then
     name, link, quality, _, _, _, _, stack, _, icon, sell = GetItemInfo(id)
   end
+  if secret(name) then name = nil end
+  if secret(link) then link = nil end
+  if secret(quality) then quality = nil end
+  if secret(stack) then stack = nil end
+  if secret(icon) then icon = nil end
+  if secret(sell) then sell = nil end
   if not name and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-  if name then ns.db().names[name] = id end
+  if type(name) == "string" then ns.db().names[name] = id end
   return name, link, quality, stack, icon, sell
 end
 
@@ -167,12 +256,14 @@ end
 function ns.vendorSell(id)
   local db = ns.db()
   local _, _, _, _, _, sell = ns.itemInfo(id)
-  if type(sell) == "number" then
-    db.vendor = db.vendor or {}
-    db.vendor[id] = sell > 0 and sell or nil
-    return sell
+  if between(sell, 0, MAX_COPPER) and id ~= nil then
+    if type(db.vendor) ~= "table" then db.vendor = {} end
+    db.vendor[id] = sell
+    return sell, true
   end
-  return (db.vendor and db.vendor[id]) or 0
+  local cached = type(db.vendor) == "table" and db.vendor[id]
+  if between(cached, 0, MAX_COPPER) then return cached, true end
+  return 0, false
 end
 
 -- A sale mail names the item but not its id; names seen in bags, auctions and tooltips are remembered.
@@ -217,15 +308,21 @@ end
 -- Parses "1g 20s", "1g", "45s 3c", "12000" (copper) into copper.
 function ns.parseMoney(text)
   if type(text) ~= "string" then return nil end
-  text = text:lower():gsub("%s+", "")
-  if text:match("^%d+$") then return tonumber(text) end
-  local total, found = 0, false
-  for amount, unit in text:gmatch("(%d+%.?%d*)([gsc])") do
-    found = true
-    local n = tonumber(amount)
-    total = total + (unit == "g" and n * 10000 or unit == "s" and n * 100 or n)
+  text = text:lower():match("^%s*(.-)%s*$")
+  if text:match("^%d+$") then
+    local amount = tonumber(text)
+    return between(amount, 0, MAX_COPPER) and amount or nil
   end
-  return found and math.floor(total + 0.5) or nil
+  local total, units = 0, {}
+  while text ~= "" do
+    local amount, unit, rest = text:match("^(%d+[.,]?%d*)%s*([gsc])%s*(.*)$")
+    if not amount or units[unit] or amount:match("[.,]$") then return nil end
+    units[unit] = true
+    local n = tonumber((amount:gsub(",", ".")))
+    total = total + n * (unit == "g" and 10000 or unit == "s" and 100 or 1)
+    text = rest
+  end
+  if next(units) and between(total, 0, MAX_COPPER) then return math.floor(total + 0.5) end
 end
 
 function ns.ago(seconds)
@@ -309,33 +406,38 @@ local function help()
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
 end
 
-function ns.setRule(name, field, value)
-  local db = ns.db()
-  local rule = db.rules[name]
-  if not rule then return false, L("No rule with that name.") end
+function ns.parseRuleValue(field, value)
   local known = false
-  for _, f in ipairs(ns.RULE_FIELDS) do if f == field then known = true end end
-  if not known then return false, L("Unknown field.") end
+  for _, f in ipairs(ns.RULE_FIELDS) do if f == field then known = true; break end end
+  if not known then return nil, L("Unknown field.") end
+  value = tostring(value):lower():match("^%s*(.-)%s*$")
+  local parsed, message
   if field == "above" then
-    if value ~= "max" and value ~= "normal" then return false, L("Use max or normal.") end
-    rule.above = value
+    parsed, message = value, L("Use max or normal.")
   elseif field == "repostGain" then
-    local copper = ns.parseMoney(value)
-    if not copper then return false, L("Use an amount such as 1g or 50s.") end
-    rule.repostGain = copper
+    parsed, message = ns.parseMoney(value), L("Use an amount such as 1g or 50s.")
   elseif field == "duration" then
-    local hours = { ["2"] = 1, ["8"] = 2, ["24"] = 3, ["2h"] = 1, ["8h"] = 2, ["24h"] = 3 }
-    if not hours[value] then return false, L("Use 2, 8 or 24 hours.") end
-    rule.duration = hours[value]
+    local hours = {["2"] = 1, ["8"] = 2, ["24"] = 3, ["2h"] = 1, ["8h"] = 2, ["24h"] = 3}
+    parsed, message = hours[value], L("Use 2, 8 or 24 hours.")
   elseif field == "cap" then
-    local n = tonumber(value)
-    if not n or n < 1 or n > 10000 then return false, L("Use a number from 1.") end
-    rule.cap = math.floor(n)
+    parsed, message = tonumber(value), L("Use a number from 1.")
   else
-    local n = tonumber((tostring(value):gsub("%%", "")))
-    if not n or n < 0 then return false, L("Use a percentage such as 85.") end
-    rule[field] = n > 10 and n / 100 or n
+    local amount, percent = value:match("^(%d+[.,]?%d*)%s*(%%?)$")
+    local n = amount and tonumber((amount:gsub(",", ".")))
+    if n then parsed = (percent == "%" or n > 10) and n / 100 or n end
+    message = L("Use a percentage such as 85%.")
   end
+  if not validRuleField(field, parsed) then return nil, message end
+  return parsed
+end
+
+function ns.setRule(name, field, value)
+  if ns.unsupportedSchema() then return false, L("Saved data uses a newer GoldCandle version.") end
+  local rule = ns.db().rules[name]
+  if not rule then return false, L("No rule with that name.") end
+  local parsed, why = ns.parseRuleValue(field, value)
+  if parsed == nil then return false, why end
+  rule[field] = parsed
   return true
 end
 
@@ -389,6 +491,20 @@ SlashCmdList.GOLDCANDLE = function(input)
     local path = ns.newGroup and ns.newGroup(table.concat(args, " ", 2))
     if path then ns.tell(string.format(L("Group %s is ready: open Groups and drop items on it."), path)) end
     if ns.refresh then ns.refresh() end
+  elseif cmd == "legacy" then
+    local preview = ns.previewLegacy()
+    if args[2] == "apply" then
+      ns.tell(ns.mergeLegacy() and L("Legacy data copied. Existing values and the original were preserved.")
+        or L("No pending legacy migration."))
+    elseif preview then
+      ns.tell(preview .. " \194\183 /gc legacy apply")
+    else
+      ns.tell(L("No pending legacy migration."))
+    end
+  elseif cmd == "realm" then
+    local realm = #args > 1 and table.concat(args, " ", 2)
+    if realm and not ns.assignRealm(realm) then ns.tell(L("Realm could not be assigned.")) end
+    ns.tell(L("Auction house realm: ") .. ns.realmName())
   elseif cmd == "tooltip" then
     local db = ns.db()
     db.settings.tooltip = db.settings.tooltip == false
@@ -406,55 +522,116 @@ SlashCmdList.GOLDCANDLE = function(input)
   end
 end
 
--- Data saved before the realm was known (" - Unknown") moves to the real realm.
+-- Resolve only this player's data and only with a stable character identity.
 function ns.fixUnknownRealm()
   local db = ns.db()
-  local realm = ns.realmName()
-  if realm == "Unknown" then return end
-  for _, list in ipairs({ db.chars, db.gold }) do
-    for key in pairs(list) do
-      if type(key) == "string" and key:sub(-10) == " - Unknown" then list[key] = nil end
+  local realm, guid = ns.realmName(), playerGUID()
+  if realm == "Unknown" or not guid then return end
+  local unknownKey, realKey = ns.charKey(nil, "Unknown"), ns.charKey(nil, realm)
+  local unknown = db.chars[unknownKey]
+  if type(unknown) ~= "table" or unknown.guid ~= guid then return end
+  if not db.chars[realKey] then
+    db.chars[realKey] = copy(unknown)
+    db.chars[realKey].realm = realm
+    unknown.resolvedTo = realKey
+  end
+  if type(db.gold[unknownKey]) == "table" then
+    if db.gold[realKey] == nil then db.gold[realKey] = {} end
+    if type(db.gold[realKey]) ~= "table" then return end
+    for day, value in pairs(db.gold[unknownKey]) do
+      if db.gold[realKey][day] == nil then db.gold[realKey][day] = value end
     end
   end
-  for key, house in pairs(db.realms) do
-    local faction = type(key) == "string" and key:match("^Unknown %- (.+)$")
-    if faction then
-      local real = realm .. " - " .. faction
-      if type(db.realms[real]) ~= "table" then db.realms[real] = house end
-      db.realms[key] = nil
-    end
-  end
+  -- Unknown house prices have no trustworthy realm provenance and stay isolated.
 end
 
--- GoldCandle was called Guilded Market before 0.2.0. WoW keeps an addon's saved data in a file named
--- after its folder, so the old data is in GuildedMarket.lua: the small GuildedMarket addon shipped beside
--- GoldCandle loads it (first, see OptionalDeps), and GoldCandle takes it over once. Data GoldCandle
--- already has is never replaced; the old file then keeps only a note that the data moved.
 local function hasData(db)
   if type(db) ~= "table" then return false end
-  local function filled(t) return type(t) == "table" and next(t) ~= nil end
-  local ledger = type(db.ledger) == "table" and db.ledger or {}
-  return filled(db.items) or filled(db.chars) or filled(db.groups) or filled(ledger.sales) or filled(ledger.buys)
+  for _, key in ipairs({"realms", "chars", "groups", "items", "gold", "names"}) do
+    if type(db[key]) == "table" and next(db[key]) then return true end
+  end
+  if type(db.ledger) == "table" then
+    for _, rows in pairs(db.ledger) do
+      if type(rows) == "table" and next(rows) then return true end
+    end
+  end
+  for name, rule in pairs(type(db.rules) == "table" and db.rules or {}) do
+    local defaults = ns.DEFAULT_RULES[name]
+    if not defaults or type(rule) ~= "table" then return true end
+    for field, value in pairs(rule) do
+      if value ~= defaults[field] then return true end
+    end
+  end
+  return false
 end
+
+-- The migration stub loads the original SavedVariables without changing them.
 function ns.adoptOldData()
   local old = GuildedMarketDB
-  if type(old) ~= "table" or old.movedTo or not hasData(old) then return false end
-  if hasData(GoldCandleDB) then return false end
-  GoldCandleDB = old
-  GuildedMarketDB = { movedTo = "GoldCandle", at = ns.now() }
+  if ns.unsupportedSchema() or type(old) ~= "table" or old.movedTo or not hasData(old) then return false end
   local db = ns.db()
-  db.settings.movedFrom = "GuildedMarket"
-  ns.after(5, function() ns.tell(L("Guilded Market is now GoldCandle: your groups, rules, prices and ledger came along. /gc opens it.")) end)
+  if db.settings.movedFrom then return false end
+  local occupied = db.settings.nativeLogin == true or hasData(db) or (type(db.recovery) == "table" and next(db.recovery) ~= nil)
+  if occupied then return false, "conflict" end
+  GoldCandleDB = copy(old)
+  local adopted = ns.db()
+  adopted.settings.movedFrom = "GuildedMarket"
+  ns.after(5, function() ns.tell(L("Guilded Market data copied. Original history is available for recovery.")) end)
+  return true
+end
+
+function ns.previewLegacy()
+  local old = GuildedMarketDB
+  if not hasData(old) or old.movedTo then return nil end
+  local result = {}
+  for _, key in ipairs({"realms", "chars", "groups", "items", "rules", "gold"}) do
+    local count = 0
+    for _ in pairs(type(old[key]) == "table" and old[key] or {}) do count = count + 1 end
+    result[#result+1] = key .. "=" .. count
+  end
+  return table.concat(result, ", ")
+end
+
+function ns.mergeLegacy()
+  local old, db = GuildedMarketDB, ns.db()
+  if ns.unsupportedSchema() or not ns.previewLegacy() or db.settings.movedFrom then return false end
+  local staged = copy(db)
+  local function fill(target, source)
+    if type(source) ~= "table" then return end
+    for key, value in pairs(source) do
+      if target[key] == nil then target[key] = type(value) == "table" and copy(value) or value
+      elseif type(target[key]) == "table" and type(value) == "table" then fill(target[key], value) end
+    end
+  end
+  for _, key in ipairs({"realms", "chars", "groups", "items", "rules", "gold", "names"}) do
+    fill(staged[key], old[key])
+  end
+  -- Keep legacy ledger separately if both ledgers have history. Old entries lack stable IDs.
+  if type(old.ledger) == "table" then
+    staged.legacyLedger = copy(old.ledger)
+    for _, kind in ipairs({"sales", "buys", "expired", "cancelled", "posts"}) do
+      if #staged.ledger[kind] == 0 and type(old.ledger[kind]) == "table" then
+        staged.ledger[kind] = copy(old.ledger[kind])
+      end
+    end
+  end
+  staged.settings.movedFrom = "GuildedMarket"
+  GoldCandleDB = staged
+  ns.db()
   return true
 end
 ns.on("ADDON_LOADED", function(name) if name == addonName then ns.adoptOldData() end end)
 
 ns.on("PLAYER_LOGIN", function()
   ns.adoptOldData()
-  ns.db()
+  local db = ns.db()
+  if ns.unsupportedSchema() then
+    ns.tell(L("Saved data uses a newer GoldCandle version. Changes in this session will not be saved."))
+  end
+  db.settings.nativeLogin = true
   ns.fixUnknownRealm()
   local c = ns.char()
-  c.name, c.realm, c.faction = ns.playerName(), ns.realmName(), ns.faction()
+  c.name, c.realm, c.faction, c.guid = ns.playerName(), ns.realmName(), ns.faction(), playerGUID()
   local _, class = UnitClass("player")
   if not secret(class) then c.class = class end
   c.seen = ns.now()

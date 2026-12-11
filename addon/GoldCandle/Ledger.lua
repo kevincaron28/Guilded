@@ -4,6 +4,7 @@ local _, ns = ...
 local L = ns.L
 
 local MAX_ROWS = 20000
+ns.ledgerLimit = MAX_ROWS
 local GOLD_POINTS = 3000
 
 -- A ledger row: i = item id, q = quantity, p = price of one (copper), o = other player,
@@ -26,8 +27,9 @@ end
 function ns.recordPost(id, qty, unitPrice, duration, deposit, when)
   return add("posts", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, d = duration, dep = deposit, c = ns.charKey(), t = when or ns.now() })
 end
-function ns.recordBuy(id, qty, unitPrice, seller, source, when)
-  return add("buys", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, o = seller, c = ns.charKey(), t = when or ns.now(), s = source or "Auction" })
+function ns.recordBuy(id, qty, unitPrice, seller, source, when, exactTotal)
+  return add("buys", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, gross = exactTotal,
+    o = seller, c = ns.charKey(), t = when or ns.now(), s = source or "Auction" })
 end
 function ns.recordExpired(id, qty, when) return add("expired", { i = ns.itemID(id), q = qty or 1, c = ns.charKey(), t = when or ns.now() }) end
 function ns.recordCancelled(id, qty, when) return add("cancelled", { i = ns.itemID(id), q = qty or 1, c = ns.charKey(), t = when or ns.now() }) end
@@ -35,8 +37,8 @@ function ns.recordCancelled(id, qty, when) return add("cancelled", { i = ns.item
 -- Gold ------------------------------------------------------------------------
 
 -- One point per hour per character; points older than two weeks thin out to one a day.
-function ns.recordGold(key, copper, when)
-  local db = ns.db()
+function ns.recordGold(key, copper, when, store)
+  local db = store or ns.db()
   when = when or ns.now()
   local log = db.gold[key]
   if type(log) ~= "table" then log = {}; db.gold[key] = log end
@@ -49,7 +51,7 @@ function ns.recordGold(key, copper, when)
     while pos > 0 and log[pos][1] > hour do pos = pos - 1 end
     if pos > 0 and log[pos][1] == hour then log[pos][2] = copper else table.insert(log, pos + 1, { hour, copper }) end
   else log[#log + 1] = { hour, copper } end
-  if #log > GOLD_POINTS then ns.thinGold(log, when) end
+  if #log > GOLD_POINTS then ns.thinGold(log, ns.now()) end
 end
 
 function ns.thinGold(log, when)
@@ -104,6 +106,13 @@ end
 
 -- Cost and resale ---------------------------------------------------------------
 
+-- Keep exact invoice amounts when available. Legacy rows used unit price and an estimated cut.
+local function gross(row) return row.gross or (row.q or 1) * (row.p or 0) end
+local function net(row)
+  if row.net ~= nil then return row.net end
+  return math.floor(gross(row) * (row.s == "Vendor" and 1 or ns.CUT) + 0.5)
+end
+
 -- What the items held now cost: the newest buys that add up to what every character holds.
 -- With nothing held, the average of the last 30 days of buys. nil when never bought.
 function ns.costBasis(id)
@@ -117,7 +126,7 @@ function ns.costBasis(id)
       local b = buys[i]
       if b.i == id and (b.p or 0) > 0 then
         local take = math.min(b.q or 1, held - qty)
-        qty, total = qty + take, total + take * b.p
+        qty, total = qty + take, total + take * gross(b) / (b.q or 1)
         if qty >= held then break end
       end
     end
@@ -127,89 +136,109 @@ function ns.costBasis(id)
     for i = #buys, 1, -1 do
       local b = buys[i]
       if b.t and b.t < since then break end
-      if b.i == id and (b.p or 0) > 0 then qty, total = qty + (b.q or 1), total + (b.q or 1) * b.p end
+      if b.i == id and (b.p or 0) > 0 then qty, total = qty + (b.q or 1), total + gross(b) end
     end
   end
   if qty == 0 then return nil end
   return math.floor(total / qty + 0.5)
 end
 
--- The flipping view: per item, what was bought and sold in the period and the profit.
--- A sale's price is what the buyer paid; the profit counts the house's cut.
+-- Account-wide FIFO by base item ID. Earlier sales consume lots before the display
+-- period, and purchases after a sale never contribute to its cost basis.
 function ns.resale(sinceTime)
-  local db = ns.db()
-  local by = {}
+  local ledger = ns.db().ledger
+  local by, lots, entries = {}, {}, {}
   local function row(id)
-    local r = by[id]
-    if not r then r = { id = id, boughtQty = 0, boughtCost = 0, soldQty = 0, soldGross = 0, expired = 0, cancelled = 0 }; by[id] = r end
-    return r
+    if not by[id] then
+      by[id] = { id=id, boughtQty=0, boughtCost=0, soldQty=0, soldGross=0, soldNet=0,
+        matchedQty=0, unmatchedQty=0, matchedCost=0, expired=0, cancelled=0 }
+    end
+    return by[id]
   end
-  for _, b in ipairs(db.ledger.buys) do
-    if b.i and (not sinceTime or (b.t or 0) >= sinceTime) then
-      local r = row(b.i); r.boughtQty = r.boughtQty + (b.q or 1); r.boughtCost = r.boughtCost + (b.q or 1) * (b.p or 0)
-      if not r.last or (b.t or 0) > r.last then r.last = b.t end
+  for _, kind in ipairs({"buys", "sales"}) do
+    for _, e in ipairs(ledger[kind]) do
+      local id = e.i or ns.idFromName(e.n)
+      if id then entries[#entries+1] = { id=id, data=e, buy=kind=="buys", order=#entries+1 } end
     end
   end
-  for _, s in ipairs(db.ledger.sales) do
-    local id = s.i or ns.idFromName(s.n)
-    if id and (not sinceTime or (s.t or 0) >= sinceTime) then
-      local r = row(id); r.soldQty = r.soldQty + (s.q or 1)
-      local cut = (s.s == "Vendor") and 1 or ns.CUT
-      r.soldGross = r.soldGross + (s.q or 1) * (s.p or 0)
-      r.soldNet = (r.soldNet or 0) + (s.q or 1) * (s.p or 0) * cut
-      if not r.last or (s.t or 0) > r.last then r.last = s.t end
+  table.sort(entries, function(a,b)
+    local at, bt = a.data.t or 0, b.data.t or 0
+    if at ~= bt then return at < bt end
+    -- Legacy records only have second granularity. Treat same-second buys as
+    -- unconfirmed for that sale unless the ledger can establish their order.
+    if a.buy ~= b.buy then return not a.buy end
+    return a.order < b.order
+  end)
+  for _, entry in ipairs(entries) do
+    local id, e, buy = entry.id, entry.data, entry.buy
+    local q, t = e.q or 1, e.t or 0
+    local r = (not sinceTime or t >= sinceTime) and row(id) or nil
+    local queue = lots[id]
+    if not queue then queue={first=1,last=0}; lots[id]=queue end
+    if buy then
+      if t > 0 and q > 0 and gross(e) > 0 then
+        queue.last=queue.last+1
+        queue[queue.last]={quantity=q,unit=gross(e)/q}
+      end
+      if r then r.boughtQty=r.boughtQty+q; r.boughtCost=r.boughtCost+gross(e) end
+    else
+      local remaining, cost = q, 0
+      while not e.quantityUnknown and remaining > 0 and queue.first <= queue.last do
+        local lot = queue[queue.first]
+        local take = math.min(remaining, lot.quantity)
+        remaining, lot.quantity, cost = remaining-take, lot.quantity-take, cost+take*lot.unit
+        if lot.quantity == 0 then queue[queue.first]=nil; queue.first=queue.first+1 end
+      end
+      if r then
+        r.soldQty=r.soldQty+q
+        r.soldGross=r.soldGross+gross(e)
+        r.soldNet=r.soldNet+net(e)
+        r.matchedQty=r.matchedQty+q-remaining
+        r.unmatchedQty=r.unmatchedQty+remaining
+        r.matchedCost=r.matchedCost+cost
+      end
+    end
+    if r then r.last = math.max(r.last or 0,t) end
+  end
+  for _, kind in ipairs({"expired", "cancelled"}) do
+    for _, e in ipairs(ledger[kind]) do
+      if e.i and by[e.i] and (not sinceTime or (e.t or 0) >= sinceTime) then by[e.i][kind]=by[e.i][kind]+(e.q or 1) end
     end
   end
-  for _, kind in ipairs({ "expired", "cancelled" }) do
-    for _, e in ipairs(db.ledger[kind]) do
-      if e.i and by[e.i] and (not sinceTime or (e.t or 0) >= sinceTime) then by[e.i][kind] = by[e.i][kind] + (e.q or 1) end
-    end
-  end
-  local allBuy = {}
-  do
-    local q, c = {}, {}
-    for _, b in ipairs(db.ledger.buys) do
-      if b.i and by[b.i] and (b.p or 0) > 0 then q[b.i] = (q[b.i] or 0) + (b.q or 1); c[b.i] = (c[b.i] or 0) + (b.q or 1) * b.p end
-    end
-    for id, n in pairs(q) do allBuy[id] = c[id] / n end
-  end
-  local list = {}
+  local out = {}
   for _, r in pairs(by) do
-    r.soldNet = math.floor((r.soldNet or 0) + 0.5)
     r.avgBuy = r.boughtQty > 0 and math.floor(r.boughtCost / r.boughtQty + 0.5) or nil
     r.avgSell = r.soldQty > 0 and math.floor(r.soldGross / r.soldQty + 0.5) or nil
-    -- Profit on what was sold: net sales minus what those units cost. Units sold in the period
-    -- may have been bought before it, so the cost is the all-time average buy price.
-    local unitCost = allBuy[r.id]
-    if r.soldQty > 0 then
-      r.profit = r.soldNet - (unitCost and math.floor(r.soldQty * unitCost + 0.5) or 0)
-    else
-      r.profit = -r.boughtCost
-    end
-    r.unitCost = unitCost
+    r.unitCost = r.matchedQty > 0 and r.matchedCost / r.matchedQty or nil
+    r.matchedCost = math.floor(r.matchedCost + 0.5)
+    r.profit = r.soldQty > 0 and r.unmatchedQty == 0 and r.soldNet-r.matchedCost or nil
     r.stock = ns.holdings and ns.holdings(r.id) or 0
-    list[#list + 1] = r
+    out[#out+1] = r
   end
-  table.sort(list, function(a, b) return (a.profit or 0) > (b.profit or 0) end)
-  return list
+  table.sort(out, function(a,b)
+    if (a.profit ~= nil) ~= (b.profit ~= nil) then return a.profit ~= nil end
+    if a.profit ~= b.profit then return a.profit > b.profit end
+    return a.id < b.id
+  end)
+  return out
 end
 
 function ns.ledgerTotals(sinceTime)
-  local totals = { sales = 0, buys = 0, salesCount = 0, buysCount = 0 }
+  local totals = { sales=0, buys=0, salesCount=0, buysCount=0 }
   for _, s in ipairs(ns.db().ledger.sales) do
     if not sinceTime or (s.t or 0) >= sinceTime then
-      totals.sales = totals.sales + (s.q or 1) * (s.p or 0) * ((s.s == "Vendor") and 1 or ns.CUT)
-      totals.salesCount = totals.salesCount + 1
+      totals.sales=totals.sales+net(s)
+      totals.salesCount=totals.salesCount+1
     end
   end
   for _, b in ipairs(ns.db().ledger.buys) do
     if not sinceTime or (b.t or 0) >= sinceTime then
-      totals.buys = totals.buys + (b.q or 1) * (b.p or 0)
-      totals.buysCount = totals.buysCount + 1
+      totals.buys=totals.buys+gross(b)
+      totals.buysCount=totals.buysCount+1
     end
   end
-  totals.sales = math.floor(totals.sales + 0.5)
-  totals.profit = totals.sales - totals.buys
+  totals.cashFlow=totals.sales-totals.buys
+  totals.profit=totals.cashFlow -- Compatibility for existing consumers.
   return totals
 end
 
@@ -217,135 +246,268 @@ end
 
 local function subjectMatches(subject, format)
   if type(subject) ~= "string" or type(format) ~= "string" or format == "" then return false end
-  local prefix = format:match("^(.-)%%") or format
-  return prefix ~= "" and subject:sub(1, #prefix) == prefix
+  local first, last = format:find("%%[%d%$]*s")
+  if not first then return subject == format end
+  local prefix, suffix = format:sub(1, first-1), format:sub(last+1)
+  return #subject >= #prefix+#suffix and subject:sub(1,#prefix)==prefix
+    and (suffix=="" or subject:sub(-#suffix)==suffix)
 end
 ns.subjectMatches = subjectMatches
 
--- Reads a mail's meaning before it is emptied: a sale (money with an invoice) or an
--- expired or cancelled auction (items coming back).
-local recorded = {}
-function ns.readMail(index, takingMoney)
+local function plainNumber(value)
+  if not ns.secret(value) and type(value)=="number" and value>=0 and value<math.huge then return value end
+end
+local function readMail(index)
   if not GetInboxHeaderInfo then return end
-  local _, _, sender, subject, money, cod, daysLeft, itemCount = GetInboxHeaderInfo(index)
-  if ns.secret(subject) or ns.secret(sender) then return end
-  local key = table.concat({ tostring(sender), tostring(subject), tostring(money), tostring(daysLeft) }, "|")
-  local summary = ns.mailSummary
-  if takingMoney and money and money > 0 and not recorded[key] then
-    recorded[key] = true
-    local invoiceType, itemName, buyer, bid, consignment, count
-    if GetInboxInvoiceInfo then
-      local _
-      -- invoiceType, itemName, playerName, bid, buyout, deposit, consignment, moneyDelay, etaHour, etaMin, count
-      invoiceType, itemName, buyer, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
-    end
-    if invoiceType == "seller" and type(bid) == "number" and bid > 0 then
-      local qty = (type(count) == "number" and count > 0) and count or 1
-      local id = ns.idFromName(itemName)
-      local fee = (type(consignment) == "number" and consignment >= 0) and consignment or nil
-      ns.recordSale(id, qty, math.floor(bid / qty + 0.5), buyer, "Auction", nil, itemName, fee)
-      if summary then summary.sales = summary.sales + 1 end
-    end
-    if summary then summary.money = summary.money + money end
-  end
-  if not takingMoney and (itemCount or 0) > 0 and not recorded[key .. "|items"] then
-    local expired = subjectMatches(subject, AUCTION_EXPIRED_MAIL_SUBJECT)
-    local cancelled = subjectMatches(subject, AUCTION_REMOVED_MAIL_SUBJECT)
-    if expired or cancelled then
-      recorded[key .. "|items"] = true
-      for j = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
-        local _, id, _, count = GetInboxItem(index, j)
-        if id and expired then
-          ns.recordExpired(id, count)
-          if summary then summary.expired = summary.expired + 1 end
-        end
-      end
+  local _, _, sender, subject, money, cod, _, _, _, _, _, _, isGM = GetInboxHeaderInfo(index)
+  if ns.secret(subject) or ns.secret(sender) or ns.secret(cod) or ns.secret(isGM)
+    or type(subject)~="string" then return end
+  local mail = { money=plainNumber(money) or 0, blocked=(plainNumber(cod) or 0)>0 or isGM==true, items={} }
+  mail.key = tostring(sender) .. "\n" .. subject
+  if mail.money>0 and GetInboxInvoiceInfo then
+    local kind, name, buyer, bid, buyout, deposit, fee, _, _, _, quantity = GetInboxInvoiceInfo(index)
+    if not ns.secret(kind) and kind=="seller" and not ns.secret(name) and type(name)=="string" then
+      mail.sale={ name=name, buyer=not ns.secret(buyer) and buyer or nil, bid=plainNumber(bid),
+        buyout=plainNumber(buyout), deposit=plainNumber(deposit), fee=plainNumber(fee),
+        quantity=plainNumber(quantity) }
     end
   end
+  if GetInboxItem then
+    for slot=1,(ATTACHMENTS_MAX_RECEIVE or 16) do
+      local _, id, _, quantity = GetInboxItem(index,slot)
+      if plainNumber(id) and id>0 then mail.items[slot]={id=id, quantity=plainNumber(quantity) or 1} end
+    end
+  end
+  mail.expired=subjectMatches(subject,AUCTION_EXPIRED_MAIL_SUBJECT)
+  return mail
 end
 
--- Taking money or items by hand is recorded too.
-if hooksecurefunc then
-  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) ns.readMail(i, true) end) end
-  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", function(i) ns.readMail(i, true); ns.readMail(i, false) end) end
-  if TakeInboxItem then hooksecurefunc("TakeInboxItem", function(i) ns.readMail(i, false) end) end
+local mailbox, opening, pending = {}, nil, nil
+local function scanMailbox()
+  local snapshot = {}
+  for i=1,(GetInboxNumItems and GetInboxNumItems() or 0) do snapshot[i]=readMail(i) end
+  return snapshot
+end
+
+local function remaining(snapshot, key, id)
+  local count=0
+  for _, mail in pairs(snapshot) do
+    if mail.key==key then
+      if id then
+        for _, item in pairs(mail.items) do if item.id==id then count=count+item.quantity end end
+      else count=count+mail.money end
+    end
+  end
+  return count
 end
 
 local function freeBagSlots()
-  local free = 0
-  if C_Container and C_Container.GetContainerNumFreeSlots then
-    for _, bag in ipairs(ns.bagIDs("bags")) do free = free + (C_Container.GetContainerNumFreeSlots(bag) or 0) end
-  end
+  local reader=C_Container and C_Container.GetContainerNumFreeSlots or GetContainerNumFreeSlots
+  if not reader then return nil end
+  local free=0
+  for _, bag in ipairs(ns.bagIDs("bags")) do free=free+(reader(bag) or 0) end
   return free
 end
 ns.freeBagSlots = freeBagSlots
 
--- Open all: takes the gold and items of every mail, newest last, skipping cash on delivery
--- mails. One step every 0.3 s; stops when the bags are full or the mailbox closes.
-local opening = nil
+local function finish(reason)
+  opening=nil
+  ns.char().mailAt = ns.now()
+  local summary=ns.mailSummary
+  ns.mailSummary=nil
+  if summary then
+    ns.tell(string.format(L("Mail collected: %s from %d sales, %d items, %d expired."),
+      ns.money(summary.money),summary.sales,summary.items,summary.expired) .. (reason and (" " .. reason) or ""))
+  end
+  if ns.refreshMail then ns.refreshMail() end
+end
+
+local function confirmMail(action, snapshot)
+  local summary=ns.mailSummary
+  local mail=action.mail
+  if action.money then
+    local paid=action.money-remaining(snapshot,mail.key)
+    if paid < mail.money then return false end
+    local invoice=mail.sale
+    if invoice then
+      local q=invoice.quantity
+      -- If the client omits count, preserve the receipt with unknown quantity.
+      local knownQuantity=q and q>=1 and q%1==0
+      q=knownQuantity and q or 1
+      local total=(invoice.deposit and invoice.fee) and (mail.money-invoice.deposit+invoice.fee) or invoice.bid or invoice.buyout
+      local saleNet=invoice.deposit and math.max(0,mail.money-invoice.deposit) or nil
+      if total and total>0 then
+        local sale=add("sales",{ i=ns.idFromName(invoice.name), n=invoice.name, q=q,
+          p=math.floor(total/q+0.5), gross=total, net=saleNet, deposit=invoice.deposit, fee=invoice.fee,
+          quantityUnknown=not knownQuantity or nil, received=mail.money,
+          o=invoice.buyer, c=ns.charKey(), t=ns.now(), s="Auction" })
+        if summary and sale then summary.sales=summary.sales+1 end
+      end
+    end
+    if summary then summary.money=summary.money+mail.money end
+    action.money=nil
+  end
+  for id,item in pairs(action.items) do
+    if item.before-remaining(snapshot,mail.key,id)>=item.quantity then
+      if mail.expired then
+        ns.recordExpired(id,item.quantity)
+        if summary then summary.expired=summary.expired+1 end
+      end
+      if summary then summary.items=summary.items+item.attachments end
+      action.items[id]=nil
+    end
+  end
+  return next(action.items)==nil
+end
+
+local function reconcile()
+  mailbox=scanMailbox()
+  if pending and confirmMail(pending,mailbox) then
+    pending=nil
+    if opening then ns.after(0.3,ns.openStep) end
+  end
+end
+
+local function beginMail(index, takeMoney, slot)
+  if pending then return false end
+  local mail=mailbox[index]
+  if not mail or mail.blocked then return false end
+  local action={mail=mail, items={}}
+  if takeMoney and mail.money>0 then action.money=remaining(mailbox,mail.key) end
+  if slot then
+    for i,item in pairs(mail.items) do
+      if i==slot or slot=="all" then
+        local n=action.items[item.id]
+        if not n then n={before=remaining(mailbox,mail.key,item.id),quantity=0,attachments=0}; action.items[item.id]=n end
+        n.quantity=n.quantity+item.quantity
+        n.attachments=n.attachments+1
+      end
+    end
+  end
+  if not action.money and next(action.items)==nil then return false end
+  pending=action
+  ns.after(3,function()
+    if pending~=action then return end
+    reconcile()
+    if pending==action then
+      pending=nil
+      if opening then finish(L("A mail action could not be confirmed. Try again.")) end
+    end
+  end)
+  return true
+end
+
+-- Hand looting uses the last inbox snapshot as hooks run after the API call.
+if hooksecurefunc then
+  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney",function(i) beginMail(i,true) end) end
+  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem",function(i) beginMail(i,true,"all") end) end
+  if TakeInboxItem then hooksecurefunc("TakeInboxItem",function(i,j) beginMail(i,false,j) end) end
+end
+
 function ns.openAll()
-  if opening then return end
-  opening = { index = GetInboxNumItems and GetInboxNumItems() or 0 }
-  ns.mailSummary = { money = 0, sales = 0, expired = 0, items = 0 }
+  if opening or pending then return end
+  mailbox=scanMailbox()
+  opening={}
+  ns.mailSummary={money=0,sales=0,expired=0,items=0}
   ns.openStep()
   if ns.refreshMail then ns.refreshMail() end
 end
 
-local function finish(reason)
-  local s = ns.mailSummary
-  opening = nil
-  ns.char().mailAt = ns.now()
-  if s then
-    ns.tell(string.format(L("Mail collected: %s from %d sales, %d items, %d expired."), ns.money(s.money), s.sales, s.items, s.expired) .. (reason and (" " .. reason) or ""))
-  end
-  ns.mailSummary = nil
-  if ns.refreshMail then ns.refreshMail() end
-end
-
 function ns.openStep()
-  if not opening then return end
-  local i = opening.index
-  if i < 1 then return finish() end
-  local _, _, _, _, money, cod, _, itemCount, _, _, _, _, isGM = GetInboxHeaderInfo(i)
-  if (cod and cod > 0) or isGM then
-    opening.index = i - 1
-    return ns.after(0, ns.openStep)
-  end
-  if money and money > 0 then
-    ns.readMail(i, true)
-    TakeInboxMoney(i)
-    return ns.after(0.3, ns.openStep)
-  end
-  if itemCount and itemCount > 0 then
-    if freeBagSlots() < 1 then return finish(L("Your bags are full.")) end
-    for j = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
-      if GetInboxItem(i, j) then
-        ns.readMail(i, false)
-        TakeInboxItem(i, j)
-        if ns.mailSummary then ns.mailSummary.items = ns.mailSummary.items + 1 end
-        return ns.after(0.3, ns.openStep)
+  if not opening or pending then return end
+  for i=(GetInboxNumItems and GetInboxNumItems() or 0),1,-1 do
+    local mail=mailbox[i]
+    if mail and not mail.blocked then
+      if mail.money>0 and TakeInboxMoney and beginMail(i,true) then
+        TakeInboxMoney(i)
+        return
+      end
+      local slot=next(mail.items)
+      if slot and TakeInboxItem then
+        local free=freeBagSlots()
+        if free==0 then return finish(L("Your bags are full.")) end
+        if beginMail(i,false,slot) then
+          TakeInboxItem(i,slot)
+          return
+        end
       end
     end
   end
-  opening.index = i - 1
-  ns.after(0.1, ns.openStep)
+  finish()
 end
 
-function ns.isOpeningMail() return opening ~= nil end
+function ns.isOpeningMail() return opening~=nil end
 function ns.stopMail() if opening then finish() end end
-ns.on("MAIL_CLOSED", function() if opening then finish() end end)
+ns.on("MAIL_SHOW",reconcile)
+ns.on("MAIL_INBOX_UPDATE",reconcile)
+ns.on("MAIL_CLOSED",function()
+  if opening then finish() end
+  mailbox,pending={},nil
+end)
 
--- Merchant buys count as buys (vendor items bought to resell); sales to a merchant are not
--- part of flipping and are left out.
+-- A merchant call is a request. Confirm its actual bag and copper deltas before
+-- recording a buy so rejected and partially fulfilled requests cannot create phantom lots.
+local merchant, merchantBuy
+local function bagCount(id)
+  local read=C_Item and C_Item.GetItemCount or GetItemCount
+  return read and plainNumber(read(id,false,false,false,false)) or nil
+end
+local function merchantBalance()
+  return GetMoney and plainNumber(GetMoney()) or nil
+end
+local function merchantSnapshot()
+  if not (GetMerchantNumItems and GetMerchantItemLink) then return end
+  local counts={}
+  for index=1,GetMerchantNumItems() do
+    local id=ns.itemID(GetMerchantItemLink(index))
+    if id and counts[id]==nil then counts[id]=bagCount(id) end
+  end
+  merchant={counts=counts,balance=merchantBalance()}
+end
+local function confirmMerchantBuy()
+  local buy=merchantBuy
+  if not buy then return end
+  local count,balance=bagCount(buy.id),merchantBalance()
+  if not count or not balance then return end
+  local acquired,paid=count-buy.quantity,buy.balance-balance
+  if acquired<=0 or paid<=0 or paid*buy.batch~=acquired*buy.price then return end
+  merchantBuy=nil
+  ns.recordBuy(buy.id,acquired,math.floor(paid/acquired+0.5),L("Merchant"),"Vendor",nil,paid)
+  if merchant then
+    merchant.counts[buy.id],merchant.balance=count,balance
+  end
+end
+ns.on("MERCHANT_SHOW",merchantSnapshot)
+ns.on("MERCHANT_CLOSED",function() merchant=nil end)
+ns.on("PLAYER_MONEY",function()
+  if merchantBuy then confirmMerchantBuy()
+  elseif merchant then merchant.balance=merchantBalance() end
+end)
+ns.on("BAG_UPDATE_DELAYED",function()
+  if merchantBuy then confirmMerchantBuy()
+  elseif merchant then
+    for id in pairs(merchant.counts) do merchant.counts[id]=bagCount(id) end
+  end
+end)
 if hooksecurefunc and BuyMerchantItem then
-  hooksecurefunc("BuyMerchantItem", function(index, quantity)
-    if not GetMerchantItemInfo then return end
-    local _, _, price, stack = GetMerchantItemInfo(index)
-    local link = GetMerchantItemLink and GetMerchantItemLink(index)
-    local id = ns.itemID(link)
-    if id and type(price) == "number" and price > 0 then
-      local qty = quantity or stack or 1
-      ns.recordBuy(id, qty, math.floor(price / (stack or 1) + 0.5), L("Merchant"), "Vendor")
-    end
+  hooksecurefunc("BuyMerchantItem",function(index)
+    if merchantBuy then confirmMerchantBuy() end
+    if not merchant or merchantBuy or not (GetMerchantItemInfo and GetMerchantItemLink) then return end
+    local _, _, price, batch=GetMerchantItemInfo(index)
+    local id=ns.itemID(GetMerchantItemLink(index))
+    local count=id and merchant.counts[id]
+    if not count or not merchant.balance or not plainNumber(price) or price<=0
+      or not plainNumber(batch) or batch<=0 then return end
+    local buy={id=id,quantity=count,balance=merchant.balance,price=price,batch=batch}
+    merchantBuy=buy
+    confirmMerchantBuy()
+    ns.after(2,function()
+      if merchantBuy~=buy then return end
+      confirmMerchantBuy()
+      if merchantBuy==buy then
+        merchantBuy=nil
+        if merchant then merchantSnapshot() end
+      end
+    end)
   end)
 end

@@ -20,6 +20,8 @@ function hooksecurefunc(a, b, c)
 end
 function UnitFactionGroup() return "Horde" end
 function InCombatLockdown() return false end
+UIParent.GetWidth = function() return 1920 end
+UIParent.GetHeight = function() return 1080 end
 GOLD_NOW = 50000
 function GetMoney() return GOLD_NOW end
 -- Items: id -> { name, quality, stack, sell }
@@ -75,11 +77,11 @@ C_AuctionHouse = {
     local g = GEAR[key.itemID][i]
     return { itemKey = key, buyoutAmount = g[1], quantity = g[5] or 1, auctionID = g[2], containsOwnerItem = g[3] or false, itemLink = g[4] or ("|Hitem:" .. key.itemID .. "::::::::60:::::|h") }
   end,
-  QueryOwnedAuctions = function() OWNED_QUERIED = true end,
+  QueryOwnedAuctions = function() OWNED_QUERIED = true; if not HOLD_OWNED then fire_event("OWNED_AUCTIONS_UPDATED") end end,
   GetNumOwnedAuctions = function() return #OWNED end,
   GetOwnedAuctionInfo = function(i) return OWNED[i] end,
-  PostCommodity = function(loc, duration, qty, price) CALLS[#CALLS + 1] = { "PostCommodity", loc.bag, loc.slot, duration, qty, price } end,
-  PostItem = function(loc, duration, qty, bid, buyout) CALLS[#CALLS + 1] = { "PostItem", loc.bag, loc.slot, duration, qty, buyout } end,
+  PostCommodity = function(loc, duration, qty, price) CALLS[#CALLS + 1] = { "PostCommodity", loc.bag, loc.slot, duration, qty, price }; postedOwned(loc, qty, price) end,
+  PostItem = function(loc, duration, qty, bid, buyout) CALLS[#CALLS + 1] = { "PostItem", loc.bag, loc.slot, duration, qty, buyout }; postedOwned(loc, qty, buyout) end,
   CancelAuction = function(id) CALLS[#CALLS + 1] = { "CancelAuction", id } end,
   StartCommoditiesPurchase = function(id, qty) CALLS[#CALLS + 1] = { "Start", id, qty } end,
   ConfirmCommoditiesPurchase = function(id, qty) CALLS[#CALLS + 1] = { "Confirm", id, qty } end,
@@ -93,6 +95,12 @@ C_AuctionHouse = {
   end,
 }
 REPLICATE = {}
+-- A post shows up among the owned auctions, numbered in posting order (the house's AUCTION_CREATED id).
+function postedOwned(loc, qty, price)
+  POSTED = (POSTED or 0) + 1
+  local b = BAGS[loc.bag] and BAGS[loc.bag][loc.slot]
+  if b then OWNED[#OWNED + 1] = { auctionID = POSTED, itemKey = { itemID = b[1] }, status = 0, quantity = qty, buyoutAmount = price } end
+end
 -- Answers every query the addon sent, as the server would.
 function serve()
   for _ = 1, 50 do
@@ -223,21 +231,21 @@ describe("GoldCandle", () => {
       ["s@Lebowski Banker - Horde - PvP@internalData@bagQuantity"] = { ["i:2589"] = 40 },
       ["s@Lebowski Banker - Horde - PvP@internalData@bankQuantity"] = { ["i:2589"] = 60 },
     }`);
-    run(`r = NS.importTSM()`);
+    run(`r = NS.commitTSM(NS.previewTSM())`);
     expect(run(`return r.profile`)).toBe("Flipping");
     expect(run(`return r.items`)).toBe("3");
     expect(run(`return GoldCandleDB.items["i:15012"]`)).toContain("6 - Gear");
-    expect(run(`local g = GoldCandleDB.groups[GoldCandleDB.items["i:2589"]]; return g.rule`)).toBe("Best Flip");
-    run(`f = GoldCandleDB.rules["Best Flip"]`);
+    expect(run(`local g = GoldCandleDB.groups[GoldCandleDB.items["i:2589"]]; return g.rule`)).toBe("TSM: Best Flip / Best Shopping");
+    run(`f = GoldCandleDB.rules["TSM: Best Flip / Best Shopping"]`);
     expect(run(`return string.format("%g,%g,%g,%g,%g,%g,%g,%g,%g", f.duration, f.cap, f.floorCost, f.floorMarket, f.normalMarket, f.maxMarket, f.buyMarket, f.buyVendor, f.repostGain)`))
       .toBe("2,20,1.15,0.85,1.15,3,0.75,0.95,10000");
-    expect(run(`return GoldCandleDB.rules["Best Gear"].cap .. "," .. GoldCandleDB.rules["Best Gear"].duration`)).toBe("2,3");
+    expect(run(`return GoldCandleDB.rules["TSM: Best Gear / Best Shopping"].cap .. "," .. GoldCandleDB.rules["TSM: Best Gear / Best Shopping"].duration`)).toBe("2,3");
     expect(run(`return #GoldCandleDB.ledger.sales .. "," .. #GoldCandleDB.ledger.buys .. "," .. #GoldCandleDB.ledger.expired`)).toBe("2,2,1");
     expect(run(`return GoldCandleDB.ledger.sales[1].c`)).toBe("Lebowski Banker - PvP");
     expect(run(`return #GoldCandleDB.gold["Lebowski Banker - PvP"]`)).toBe("2");
     expect(run(`return (NS.holdings(2589))`)).toBe("100");
     // A second import adds nothing new and does not double the alts.
-    run(`r2 = NS.importTSM()`);
+    run(`r2 = NS.commitTSM(NS.previewTSM())`);
     expect(run(`return r2.sales .. "," .. r2.buys`)).toBe("0,0");
     expect(run(`return #GoldCandleDB.ledger.sales`)).toBe("2");
     expect(run(`return (NS.holdings(2589))`)).toBe("100");
@@ -248,7 +256,7 @@ describe("GoldCandle", () => {
     expect(run(`return NS.costBasis(2589)`)).toBe("50");
   });
 
-  it("fills groups from other TSM profiles and flipped items, and imports by itself at the first login", () => {
+  it("fills groups from other TSM profiles and flipped items, after a previewed import", () => {
     setup();
     const G = "Forever Flipping`";
     run(`TradeSkillMasterDB = {
@@ -259,34 +267,35 @@ describe("GoldCandle", () => {
       ["r@PvP@internalData@csvBuys"] = "itemString,stackSize,quantity,price,otherPlayer,player,time,source\\ni:9001,1,5,100,Amy,Lebowski Banker,1794400000,Auction\\ni:9002,1,1,100,Amy,Lebowski Banker,1794400000,Auction",
       ["r@PvP@internalData@csvSales"] = "itemString,stackSize,quantity,price,otherPlayer,player,time,source\\ni:9001,1,5,300,Bob,Lebowski Banker,1794486300,Auction",
     }`);
-    // Nothing imported yet: the next login does it once, by itself.
+    // A login imports nothing by itself: the import is previewed, then applied.
     run(`fire_event("PLAYER_LOGIN"); NS.runTimers()`);
+    expect(run(`return tostring(GoldCandleDB.settings.importedTSM)`)).toBe("nil");
+    run(`NS.commitTSM(NS.previewTSM())`);
     expect(run(`return tostring(GoldCandleDB.settings.importedTSM ~= nil)`)).toBe("true");
     // Another profile's item joins the group with the same number; one with no match keeps its own group.
     expect(run(`return GoldCandleDB.items["i:4306"]`)).toBe(`${G}1 - Scarce & Forever Mats`);
     expect(run(`return GoldCandleDB.items["i:777"] .. "," .. GoldCandleDB.groups["Old stuff"].rule`)).toBe("Old stuff,Flip");
     expect(run(`return GoldCandleDB.items["i:2589"]`)).toBe(`${G}1 - Scarce & Forever Mats`);
     // Bought and sold again but in no group: the flipped group with the flip rule. Only bought: left alone.
-    expect(run(`return GoldCandleDB.items["i:9001"] .. "," .. GoldCandleDB.groups[GoldCandleDB.items["i:9001"]].rule`)).toBe("Flipped, not in a TSM group,Best Flip");
+    expect(run(`return GoldCandleDB.items["i:9001"] .. "," .. GoldCandleDB.groups[GoldCandleDB.items["i:9001"]].rule`)).toBe("Flipped, not in a TSM group,TSM: Best Flip");
     expect(run(`return tostring(GoldCandleDB.items["i:9002"])`)).toBe("nil");
-    expect(s.chat().join("\n")).toContain("1 items you bought and sold again");
     // A later login does not import again.
     run(`GoldCandleDB.items["i:777"] = nil; fire_event("PLAYER_LOGIN"); NS.runTimers()`);
     expect(run(`return tostring(GoldCandleDB.items["i:777"])`)).toBe("nil");
   });
 
-  it("keys Forever characters by first and last name, and copes with a blank realm", () => {
+  it("keys Forever characters by first and last name, and keeps the realm saved before 0.3 when the game names none", () => {
     setup();
     // Saved by 0.1.0 with a blank realm and the first name only.
     run(`GoldCandleDB.chars["Lebowski - Unknown"] = { name = "Lebowski", realm = "Unknown", bags = {}, bank = {}, mail = {}, auctions = {} }`);
     run(`GoldCandleDB.gold["Lebowski - Unknown"] = { { 1, 2 } }; GoldCandleDB.realms["Unknown - Horde"] = { prices = { [2589] = { min = 5 } } }`);
     run(`GoldCandleDB.chars["Lebowski Banker - PvP"] = { name = "Lebowski Banker", realm = "PvP", bags = {}, bank = {}, mail = {}, auctions = {} }`);
-    run(`function UnitName() return "Lebowski", "Holyroller" end; function GetRealmName() return "" end; GoldCandleDB.settings.realm = nil; GoldCandleDB.chars["Tester - TestRealm"] = nil`);
+    run(`function UnitGUID() return "Player-1-00000001" end; function UnitName() return "Lebowski", "Holyroller" end; function GetRealmName() return "" end; GoldCandleDB.settings.realm = nil; GoldCandleDB.chars["Tester - TestRealm"] = nil`);
     expect(run(`return NS.charKey()`)).toBe("Lebowski Holyroller - PvP");
     run(`fire_event("PLAYER_LOGIN"); NS.runTimers()`);
-    expect(run(`return tostring(GoldCandleDB.chars["Lebowski - Unknown"]) .. "," .. tostring(GoldCandleDB.gold["Lebowski - Unknown"]) .. "," .. tostring(GoldCandleDB.realms["Unknown - Horde"])`)).toBe("nil,nil,nil");
     expect(run(`return GoldCandleDB.chars["Lebowski Holyroller - PvP"].name`)).toBe("Lebowski Holyroller");
-    expect(run(`return GoldCandleDB.realms["PvP - Horde"].prices[2589].min`)).toBe("5");
+    // Prices saved under an unknown realm stay apart: nobody can say which house they came from.
+    expect(run(`return tostring(GoldCandleDB.realms["PvP - Horde"])`)).toBe("nil");
     // A realm the game does name is remembered for the logins where it is blank.
     run(`function GetRealmName() return "Forever" end`);
     expect(run(`return NS.realmName()`)).toBe("Forever");
@@ -430,7 +439,7 @@ describe("GoldCandle", () => {
     // Nothing left to click: the step moves on by itself after a short pause.
     run(`OWNED = {}; NS.routineTick(1); serve()`);
     expect(run(`return NS.routineKind() .. "," .. NS.currentRow().id`)).toBe("post,4306");
-    run(`GoldCandle_Next(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 9); NS.redraw()`);
+    run(`GoldCandle_Next(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 1); NS.redraw()`);
     // The key also moves on without waiting.
     run(`GoldCandle_Next(); serve()`);
     expect(run(`return NS.routineKind() .. "," .. NS.currentRow().id`)).toBe("buy,2592");
@@ -447,13 +456,14 @@ describe("GoldCandle", () => {
   it("gear is searched by browse then item search and priced per variant", () => {
     setup();
     run(`GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"; NS.recordScan(15012, {{price=20000,qty=10}})`);
-    const bear = "|Hitem:15012:::::::1001::60:::::|h";
-    const monkey = "|Hitem:15012:::::::1002::60:::::|h";
+    const bear = "|Hitem:15012::::::1001:::60:::::|h";
+    const monkey = "|Hitem:15012::::::1002:::60:::::|h";
     run(`BAGS[0][1] = {15012, 1, false, "${bear}"}`);
+    // The random suffix (field 7 of the item link) tells "of the Bear" from "of the Monkey".
     // Forever reports a count of like listings as the quantity of a gear piece: one buy is still one item for the buyout.
     run(`GEAR[15012] = { {15000, 7, false, "${monkey}"}, {19000, 8, false, "${bear}", 37} }`);
     run(`fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); serve()`);
-    expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,19000,match");
+    expect(run(`local r = rows()[1]; return r.state .. "," .. tostring(r.price) .. "," .. tostring(r.reason)`)).toBe("todo,19000,match");
     expect(run(`return NS.auctionIndex[8].qty .. "," .. NS.auctionIndex[8].price`)).toBe("1,19000");
     run(`NS.nextAction()`);
     expect(run(`return CALLS[1][1] .. "," .. CALLS[1][4] .. "," .. CALLS[1][6]`)).toBe("PostItem,3,19000");
@@ -479,7 +489,7 @@ describe("GoldCandle", () => {
     run(`loadaddon("GoldCandle", [====[${addonSource("../GoldCandle/Ledger.lua")}]====], NS)`);
     run(`NS.openAll(); for _ = 1, 20 do NS.runTimers() end`);
     expect(run(`local s = GoldCandleDB.ledger.sales[1]; return s.i .. "," .. s.q .. "," .. s.p .. "," .. s.o`)).toBe("4306,10,1000,Bob");
-    expect(run(`return GoldCandleDB.ledger.sales[1].f`)).toBe("500");
+    expect(run(`return GoldCandleDB.ledger.sales[1].fee .. "," .. GoldCandleDB.ledger.sales[1].net`)).toBe("500,9500");
     expect(run(`return #GoldCandleDB.ledger.expired`)).toBe("1");
     expect(run(`return MAILS[2].cod .. "," .. #MAILS[2].items`)).toBe("500,1");
     expect(s.chat().join("\n")).toMatch(/Mail collected: .* from 1 sales, 1 items, 1 expired/);
@@ -695,13 +705,13 @@ describe("GoldCandle", () => {
       ledger = { sales = { { c = "Lebowski Banker - PvP", i = "i:2589", n = 20, p = 500, t = 1 } }, buys = {} },
       settings = { realm = "PvP", importedTSM = 1 } }`;
 
-    it("takes over the old saved data at the first login and leaves a note in the old file", () => {
+    it("copies the old saved data at the first login and keeps the old file for recovery", () => {
       setup(OLD);
       expect(run(`return GoldCandleDB.items["i:2589"] .. "," .. GoldCandleDB.groups.Mats.rule`)).toBe("Mats,Flip");
       expect(run(`return #GoldCandleDB.ledger.sales .. "," .. GoldCandleDB.ledger.sales[1].c`)).toBe("1,Lebowski Banker - PvP");
       expect(run(`return tostring(GoldCandleDB.settings.importedTSM)`)).toBe("1");
       expect(run(`return GoldCandleDB.settings.movedFrom`)).toBe("GuildedMarket");
-      expect(run(`return GuildedMarketDB.movedTo .. "," .. tostring(GuildedMarketDB.items)`)).toBe("GoldCandle,nil");
+      expect(run(`return GuildedMarketDB.items["i:2589"]`)).toBe("Mats");
       expect(run(`return tostring(NS.adoptOldData())`)).toBe("false");
     });
 

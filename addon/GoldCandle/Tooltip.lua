@@ -7,33 +7,50 @@ function ns.tooltipLines(id)
   id = ns.itemID(id)
   if not id then return {} end
   local lines = {}
-  local e = ns.priceEntry(id)
-  if e and (e.m or e.min) then
-    lines[#lines + 1] = { L("Market"), ns.money(e.m or e.min) }
-    if e.min then lines[#lines + 1] = { L("Lowest listed"), ns.money(e.min) .. "  |cff808080" .. ns.ago(e.seen) .. "|r" } end
+  local e = ns.priceConfidence and ns.priceConfidence(id) or ns.priceEntry(id)
+  if e and (e.market or e.m or e.min) then
+    local market = e.market or e.m
+    local age = e.age
+    local provenance = e.source or "GoldCandle"
+    if age then
+      provenance = provenance .. " \194\183 " .. ns.ago(ns.now() - age)
+    else
+      provenance = provenance .. " \194\183 " .. L("age unknown")
+    end
+    if e.stale then provenance = provenance .. " \194\183 " .. L("stale") end
+    if market then lines[#lines + 1] = { L("Market"), ns.money(market) .. "  |cff808080" .. provenance .. "|r" } end
+    if e.min then lines[#lines + 1] = { L("Lowest listed"), ns.money(e.min) .. "  |cff808080" .. provenance .. "|r" } end
   end
   local cost = ns.costBasis(id)
   if cost then lines[#lines + 1] = { L("Your cost"), ns.money(cost) } end
   local sell = ns.vendorSell(id)
   if sell and sell > 0 then lines[#lines + 1] = { L("Vendor"), ns.money(sell) } end
-  local total, by = ns.holdings(id)
+  local total, by, ages = ns.holdings(id)
   if total > 0 then
-    local parts = {}
     local keys = {}
-    for key in pairs(by) do keys[#keys + 1] = key end
-    table.sort(keys, function(a, b)
-      local ta, tb = 0, 0
-      for _, n in pairs(by[a]) do ta = ta + n end
-      for _, n in pairs(by[b]) do tb = tb + n end
-      return ta > tb
-    end)
-    for i, key in ipairs(keys) do
-      if i > 4 then parts[#parts + 1] = "..."; break end
-      local n = 0
-      for _, v in pairs(by[key]) do n = n + v end
-      parts[#parts + 1] = (key:match("^(.-) %- ") or key) .. " " .. n
+    for key, places in pairs(by) do
+      local quantity = 0
+      for _, n in pairs(places) do quantity = quantity + n end
+      keys[#keys + 1] = { key = key, quantity = quantity }
     end
-    lines[#lines + 1] = { string.format(L("You have %d"), total), table.concat(parts, ", ") }
+    table.sort(keys, function(a, b)
+      if a.quantity ~= b.quantity then return a.quantity > b.quantity end
+      return a.key < b.key
+    end)
+    local localTotal = ns.holdings(id, "house")
+    lines[#lines + 1] = { L("Recorded holdings"), string.format(L("%d in this market \194\183 %d across characters"), localTotal, total) }
+    for i, row in ipairs(keys) do
+      if i > 4 then lines[#lines + 1] = { L("Other characters"), tostring(#keys - 4) }; break end
+      local places = {}
+      for _, where in ipairs({ "bags", "bank", "mail", "auctions" }) do
+        local quantity = by[row.key][where]
+        if quantity then
+          local seen = ages[row.key][where]
+          places[#places + 1] = string.format("%s %d (%s)", L(where), quantity, seen and ns.ago(seen) or L("age unknown"))
+        end
+      end
+      lines[#lines + 1] = { row.key, table.concat(places, " \194\183 ") }
+    end
     local info = ns.stockInfo and ns.stockInfo(id)
     if info and info.status ~= "fresh" then
       lines[#lines + 1] = { L("Sitting"), string.format(L("%d d"), math.floor(info.avgAge + 0.5)) .. "  " .. ns.statusTag(info.status) }
@@ -48,14 +65,13 @@ end
 
 local function decorate(tooltip, id)
   if ns.inCombat() or not id or ns.secret(id) then return end
-  if ns.db().settings.tooltip == false then return end
-  local lines = ns.tooltipLines(id)
+  local lines = ns.db().settings.tooltip == false and {} or ns.tooltipLines(id)
   -- A GoldCandle row's own note (resale details, expected profit) goes with the item's lines,
   -- because the game rebuilds item tooltips and drops lines added after SetItemByID.
   local hint = tooltip == GameTooltip and ns.hoverHint
   if hint and hint.id ~= id then hint = nil end
   if #lines == 0 and not hint then return end
-  tooltip:AddLine("|cffd4b038GoldCandle|r")
+  if #lines > 0 then tooltip:AddLine("|cffd4b038GoldCandle|r") end
   for _, line in ipairs(lines) do tooltip:AddDoubleLine(line[1], line[2], 0.8, 0.8, 0.8, 1, 1, 1) end
   if hint then
     for text in (hint.text .. "\n"):gmatch("(.-)\n") do tooltip:AddLine(text, 0.95, 0.85, 0.5, true) end

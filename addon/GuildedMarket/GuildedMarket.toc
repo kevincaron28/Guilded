@@ -1,11 +1,12 @@
 ## Interface: 16001
 ## Title: GuildedMarket (moved to GoldCandle)
-## Notes: Guilded Market is now GoldCandle. This folder only loads the old saved data so GoldCandle can take it over at your next login. Delete it once GoldCandle shows your groups and ledger.
-## Notes-frFR: Guilded Market s'appelle maintenant GoldCandle. Ce dossier charge seulement les anciennes données pour que GoldCandle les reprenne à ta prochaine connexion. Supprime-le quand GoldCandle montre tes groupes et ton registre.
+## Notes: Guilded Market is now GoldCandle. This folder only loads the old saved data so GoldCandle can take it over at your next login. Keep your old SavedVariables as a backup.
+## Notes-frFR: Guilded Market s'appelle maintenant GoldCandle. Ce dossier charge seulement les anciennes données pour que GoldCandle les reprenne à ta prochaine connexion. Gardez vos anciennes donnees sauvegardees en copie de secours.
 ## Author: Kevin Caron
-## Version: 0.3.0
+## Version: 0.4.0
 ## Category: Auction
 ## X-License: PolyForm-Noncommercial-1.0.0
 ## SavedVariables: GuildedMarketDB
 
 Moved.lua
+

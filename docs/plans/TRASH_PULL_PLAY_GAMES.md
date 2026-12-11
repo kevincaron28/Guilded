@@ -35,7 +35,7 @@ Cardstead and GoldCandle are not listed as games on Play, and Play Games is buil
 Status 11 December 2026: steps 1 to 4 are done (project id 741995570686, Google Cloud project `trash-pull`, Android
 client for the app signing key, 35 achievements imported with French names and icons, 3 leaderboards, ids in
 `mobile/game-play-games.js`; the import zip's icons were JPEG to keep it small). The OAuth consent screen needs no
-extra scopes for Play Games v2 and stays in Testing until step 5. Steps 5 to 7 are still owed.
+extra scopes for Play Games v2 and is published (In production; no logo, so no verification). Steps 5 to 7 are still owed.
 
 1. Play Console > Trash Pull > Grow users > Play Games Services > Setup and management > Configuration: create a new
    Play Games Services project ("No, my game doesn't use Google APIs"), display name "Trash Pull".

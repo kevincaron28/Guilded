@@ -16,7 +16,7 @@ ns.crafterPanel = panelMod
 local function L(text) return ns.L and ns.L(text) or text end
 local function secret(value) return ns.isSecret and ns.isSecret(value) or false end
 
-local WIDTH = 440
+local WIDTH = 480
 local ROW_H = 36
 local VISIBLE_ROWS = 8
 local HEADER_H = 96
@@ -141,8 +141,16 @@ local function professionLabel(profession)
   return ns.util and ns.util.professionLabel and ns.util.professionLabel(profession) or profession
 end
 
--- The second line of a row: "online - Orgrimmar - Fishing 225" or "seen 3d ago - Fishing 225".
-function panelMod.statusText(row)
+-- "Fishing 225": the row's profession and skill, or nil.
+function panelMod.skillText(row)
+  local prof = professionLabel(row.profession)
+  if not prof then return nil end
+  return "|cffd8c08a" .. prof .. (row.skill and (" " .. row.skill) or "") .. "|r"
+end
+
+-- "online - Orgrimmar - Fishing 225" or "seen 3d ago - Fishing 225" (the row tooltip). withoutSkill: for the row's second
+-- line, which puts the skill first (one line each: a wrapped line ran into the next row, seen in game 11 Dec 2026).
+function panelMod.statusText(row, withoutSkill)
   local parts = {}
   if row.me then parts[#parts + 1] = GOLD .. L("you") .. "|r"
   elseif row.online then parts[#parts + 1] = GREEN .. L("online") .. "|r" .. (row.zone and (GREY .. " " .. row.zone .. "|r") or "")
@@ -150,8 +158,8 @@ function panelMod.statusText(row)
     local ago = ns.recipes and ns.recipes.lastSeenText and ns.recipes.lastSeenText(row.name, false, row.seenAt)
     parts[#parts + 1] = GREY .. (ago and string.format(L("seen %s ago"), ago) or L("last seen unknown")) .. "|r"
   end
-  local prof = professionLabel(row.profession)
-  if prof then parts[#parts + 1] = "|cffd8c08a" .. prof .. (row.skill and (" " .. row.skill) or "") .. "|r" end
+  local skill = not withoutSkill and panelMod.skillText(row)
+  if skill then parts[#parts + 1] = skill end
   return table.concat(parts, GREY .. "  -  |r")
 end
 
@@ -273,6 +281,10 @@ local function makeRow(parent, index)
   row.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.status:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -20)
   row.status:SetWidth(WIDTH - 40 - 3 * (BUTTON_W + 2) - 12); row.status:SetJustifyH("LEFT")
+  for _, text in ipairs({ row.name, row.status }) do
+    if text.SetWordWrap then pcall(text.SetWordWrap, text, false) end
+    if text.SetMaxLines then pcall(text.SetMaxLines, text, 1) end
+  end
   row.request = newButton(frame, "Request", BUTTON_W, function() panelMod.request(frame.row) end)
   row.request:SetPoint("RIGHT", frame, "RIGHT", -2, 0)
   tooltip(row.request, function() return { L("Request"), L("Opens a craft request for this recipe, asking this crafter. It reaches Discord with your next sync.") } end)
@@ -355,8 +367,10 @@ local function build()
   end)
   panelMod.onlineButton:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 18, 16)
   tooltip(panelMod.onlineButton, { L("Online only"), L("Shows only guildmates online now (and you).") })
+  -- "1-8 of 14 (scroll)" in the header's right corner: the footer has no room for it (seen in game).
   panelMod.position = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  panelMod.position:SetPoint("LEFT", panelMod.onlineButton, "RIGHT", 8, 0)
+  panelMod.position:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -84)
+  panelMod.position:SetJustifyH("RIGHT")
   panelMod.pageButton = newButton(panel, "Guilded crafting", 120, function()
     if ns.openToolsPage then pcall(ns.openToolsPage, "Crafting") end
   end)
@@ -419,8 +433,10 @@ function panelMod.render()
     local row = rows[offset + i]
     widgets.frame.row = row
     if row then
+      local skill = panelMod.skillText(row)
+      -- The skill leads the second line, so a long zone is what gets cut, never the skill (seen in game 11 Dec 2026).
       widgets.name:SetText(classColour(row.class) .. tostring(row.shown) .. "|r" .. (row.me and (GREY .. " (" .. L("you") .. ")|r") or ""))
-      widgets.status:SetText(panelMod.statusText(row))
+      widgets.status:SetText((skill and (skill .. GREY .. "  -  |r") or "") .. panelMod.statusText(row, true))
       local other = not row.me
       if other then widgets.whisper:Show(); widgets.invite:Show() else widgets.whisper:Hide(); widgets.invite:Hide() end
       if widgets.invite.setInvite then widgets.invite.setInvite(row.name) end

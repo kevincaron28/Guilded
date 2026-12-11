@@ -1,8 +1,9 @@
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { grantRun, newAccount, parseAccount } from "../campaign/account";
 import { ZONES } from "../campaign/content";
 import { heroSave, newSave } from "../campaign/progress";
-import { ACHIEVEMENTS, LEADERBOARDS, factsOf, parseSent, planSync } from "./playGamesProgress";
+import { ACHIEVEMENTS, CRYPT_BOARD, LEADERBOARDS, factsOf, parseSent, planSync } from "./playGamesProgress";
 
 describe("Play Games achievements", () => {
   it("has 30+ achievements with unique keys, bilingual names and Play Console limits", () => {
@@ -48,5 +49,15 @@ describe("Play Games achievements", () => {
     expect(parseAccount(JSON.stringify(a)).life).toEqual(a.life);
     expect(parseAccount(JSON.stringify({ ...a, life: { kills: "x" } })).life).toEqual({ runs: 0, wins: 0, kills: 0, elites: 0, shrines: 0, coopWins: 0, raidWins: 0, bountyDays: 0 });
     expect(LEADERBOARDS.map((l) => l.key)).toEqual(["renown", "stars"]);
+  });
+  it("has a Play Console id for every achievement and leaderboard the game reports", () => {
+    const ids = createRequire(import.meta.url)("../../game-play-games.js") as { PLAY_GAMES_PROJECT_ID: string; PLAY_GAMES_ACHIEVEMENTS: Record<string, string>; PLAY_GAMES_LEADERBOARDS: Record<string, string> };
+    expect(ids.PLAY_GAMES_PROJECT_ID).toMatch(/^\d{6,20}$/);
+    const boards = [...LEADERBOARDS.map((l) => l.key), CRYPT_BOARD];
+    for (const a of ACHIEVEMENTS) expect(ids.PLAY_GAMES_ACHIEVEMENTS[a.key], a.key).toMatch(/^CgkI[\w-]+$/);
+    for (const key of boards) expect(ids.PLAY_GAMES_LEADERBOARDS[key], key).toMatch(/^CgkI[\w-]+$/);
+    const all = [...Object.values(ids.PLAY_GAMES_ACHIEVEMENTS), ...Object.values(ids.PLAY_GAMES_LEADERBOARDS)];
+    expect(new Set(all).size).toBe(all.length);
+    expect(Object.keys(ids.PLAY_GAMES_ACHIEVEMENTS).sort()).toEqual(ACHIEVEMENTS.map((a) => a.key).sort());
   });
 });

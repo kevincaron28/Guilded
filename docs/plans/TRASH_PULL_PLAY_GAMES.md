@@ -32,12 +32,17 @@ Cardstead and GoldCandle are not listed as games on Play, and Play Games is buil
 
 ## Setup (once)
 
+Status 11 December 2026: steps 1 to 4 are done (project id 741995570686, Google Cloud project `trash-pull`, Android
+client for the app signing key, 35 achievements imported with French names and icons, 3 leaderboards, ids in
+`mobile/game-play-games.js`; the import zip's icons were JPEG to keep it small). The OAuth consent screen needs no
+extra scopes for Play Games v2 and stays in Testing until step 5. Steps 5 to 7 are still owed.
+
 1. Play Console > Trash Pull > Grow users > Play Games Services > Setup and management > Configuration: create a new
    Play Games Services project ("No, my game doesn't use Google APIs"), display name "Trash Pull".
 2. Google Cloud (the project Play Console creates or links): OAuth consent screen (external, scopes `games` and
    `games_lite`, published), then an **Android** OAuth client for `top.kcaron.trashpull` with the **App signing key
    SHA-1** from Play Console > Test and release > Setup > App signing. Add it as the credential in Play Console.
-3. Achievements: `npx tsx scripts/play-games-import.ts <folder>`, zip the folder's files (no subfolder) and import the
+3. Achievements: `npx tsx scripts/play-games-import.ts <folder>`, zip the folder's files (no subfolder; the mapping file must be named `AchievementsIconsMappings.csv`) and import the
    zip under Achievements. Leaderboards (create by hand): "Renown", "Campaign stars", "Daily crypt" (all: numeric,
    larger is better, no limits). French names: "Renommée", "Étoiles de campagne", "Crypte du jour".
 4. Copy the project id and every achievement and leaderboard id into `mobile/game-play-games.js` (keys = the `key` of

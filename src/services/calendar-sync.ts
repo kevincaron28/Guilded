@@ -52,6 +52,8 @@ export interface GamePlan {
   confirmed: boolean;
   creates: GameRaidCreate[];
   edits: { raidId: string; title?: string; startsAt?: Date }[];
+  // (11 Dec 2026) An open raid made from an event before its maker was known: its maker leads it now. Optional for older plans.
+  leads?: { raidId: string; memberId: string; name: string }[];
   seen: string[];
   // now: the event was renamed "CANCELLED - ..." in game (no second read needed).
   missing: { raidId: string; title: string; now?: boolean }[];
@@ -117,9 +119,27 @@ export function readEventChoices(event: Pick<AddonCalendarEvent, "title" | "desc
   return { ...(core ? { core } : {}), ...(loot ? { loot } : {}), ...(lead ? { lead: lead.trim().slice(0, 40) } : {}) };
 }
 
+/** Does the event say it is a raid (whatever type was picked in the game's window)? */
+export function looksLikeRaid(event: Pick<AddonCalendarEvent, "title" | "description" | "instance">): boolean {
+  return /\braids?\b/i.test(`${event.title}\n${event.description ?? ""}`) || !!eventPreset(event);
+}
+
+// The linked character who leads a raid made from this event: the Lead: word, else the event's maker.
+function eventLeader(event: AddonCalendarEvent, cores: readonly { id: string; name: string }[], characters: LinkedCharacter[]) {
+  const lead = readEventChoices(event, cores).lead;
+  return lead ? findCharacter(characters, lead, "") : undefined;
+}
+
+// The leader comes to the raid: signed up as coming unless they already answered "coming".
+function signUpLeader(entries: CalendarMatch["entries"], leader: LinkedCharacter) {
+  const existing = entries.find(entry => entry.memberId === leader.memberId);
+  if (existing) { existing.availability = "AVAILABLE"; return; }
+  entries.push({ memberId: leader.memberId, name: leader.name, characterId: leader.id, availability: "AVAILABLE" });
+}
+
 /** The raid preset for the raid the officer picked in the event window, else a raid named in the title. */
-export function eventPreset(event: Pick<AddonCalendarEvent, "title" | "instance">): string | undefined {
-  for (const text of [event.instance ?? "", event.title]) {
+export function eventPreset(event: Pick<AddonCalendarEvent, "title" | "instance" | "description">): string | undefined {
+  for (const text of [event.instance ?? "", event.title, event.description ?? ""]) {
     const hit = PRESET_WORDS.find(([pattern]) => pattern.test(text));
     if (hit) return hit[1];
   }
@@ -166,7 +186,7 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
   // The raids the bot made from in-game events, by event id (recent and future ones; cancelled ones too, so they never come back).
   const gameRaids = scan ? (await tx.raid.findMany({
     where: { guildId, gameEventRef: { not: null }, scheduledAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } },
-    select: { id: true, title: true, scheduledAt: true, status: true, isTest: true, gameEventRef: true }
+    select: { id: true, title: true, scheduledAt: true, status: true, isTest: true, gameEventRef: true, open: true, leaderMemberId: true }
   })).filter(row => typeof row.gameEventRef === "string") : [];
   const byRef = new Map(gameRaids.map(row => [row.gameEventRef as string, row]));
   const presentRefs = new Set<string>();
@@ -191,11 +211,20 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
         game.edits.push({ raidId: linked.id, ...(title !== linked.title && title.length >= 3 ? { title } : {}), ...(moved ? { startsAt: event.startsAt } : {}) });
       }
       const answers = readAnswers(event, characters);
+      // The event's maker leads an open raid that has no leader yet, and is signed up (owner, 11 Dec 2026: "he created the raid so
+      // will probably be the lead"; WoW's automatic Confirmed of the maker is not sent as an answer, PR 1535).
+      const leader = scan ? eventLeader(event, scan.cores, characters) : undefined;
+      if (game && leader && linked.open && !linked.leaderMemberId) {
+        (game.leads ??= []).push({ raidId: linked.id, memberId: leader.memberId, name: leader.name });
+        signUpLeader(answers.entries, leader);
+      }
       plan.matches.push({ ref: event.ref, title: event.title, raidId: linked.id, raidTitle: title, entries: answers.entries, declined: answers.declined, unlinked: answers.unlinked, unlinkedAnswers: answers.unlinkedAnswers });
       continue;
     }
     // A meeting, a dungeon run or a PvP night is not a raid: no Discord raid, nothing to report (older addons send no type).
-    if (scan && event.kind && event.kind.toUpperCase() !== "RAID") continue;
+    // Officers do pick the wrong type (11 Dec 2026: "Raid", "Barrow deep, soyez preparer." made as PvP), so an event whose title or
+    // description says raid, or names a raid, still counts.
+    if (scan && event.kind && event.kind.toUpperCase() !== "RAID" && !looksLikeRaid(event)) continue;
     const start = event.startsAt.getTime();
     const candidates = await tx.raid.findMany({
       where: { guildId, isTest: false, status: "PLANNED", ...(event.botRaidId ? { id: event.botRaidId } : { scheduledAt: { gte: new Date(start - MATCH_WINDOW_MS), lte: new Date(start + MATCH_WINDOW_MS) } }) },
@@ -222,9 +251,10 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
           continue;
         }
         const choices = readEventChoices(event, scan.cores);
-        const leader = choices.lead ? findCharacter(characters, choices.lead, "") : undefined;
+        const leader = choices.core ? undefined : eventLeader(event, scan.cores, characters);
         const preset = eventPreset(event);
         const answers = readAnswers(event, characters);
+        if (leader) signUpLeader(answers.entries, leader);
         const description = (event.description ?? "").trim().slice(0, 500);
         game.creates.push({
           ref: event.ref, title: event.title.trim(), startsAt: event.startsAt,
@@ -254,12 +284,12 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
     const readSomething = events.some(event => event.startsAt.getTime() >= now.getTime() - 2 * 3_600_000);
     if (readSomething || lost.length < 2) game.missing.push(...lost.map(row => ({ raidId: row.id, title: row.title })));
   }
-  if (game && (game.creates.length || game.edits.length || game.seen.length || game.missing.length)) plan.game = game;
+  if (game && (game.creates.length || game.edits.length || game.seen.length || game.missing.length || game.leads?.length)) plan.game = game;
   return plan;
 }
 
 /** Does this plan change anything (signups, or the raids made from in-game events)? */
-export const calendarPlanHasWork = (plan: CalendarPlan) => plan.matches.length > 0 || !!plan.game && (plan.game.creates.length + plan.game.edits.length + plan.game.missing.length > 0);
+export const calendarPlanHasWork = (plan: CalendarPlan) => plan.matches.length > 0 || !!plan.game && (plan.game.creates.length + plan.game.edits.length + plan.game.missing.length + (plan.game.leads?.length ?? 0) > 0);
 
 export interface CalendarSummary {
   matched: number;
@@ -275,6 +305,7 @@ export interface CalendarSummary {
   // Raids made, moved or cancelled from in-game events (11 Dec 2026). Optional for callers built before.
   created?: { raidId: string; title: string; startsAt: Date; core?: string; loot?: string; leader?: string }[];
   edited?: string[];
+  leads?: string[];
   cancelled?: string[];
   createFailed?: string[];
 }
@@ -291,7 +322,7 @@ export async function runCalendarPlan(database: PrismaClient, guildId: string, p
   const matches = [...plan.matches];
   if (plan.game) {
     const game = await applyGamePlan(database, guildId, plan.game, raids);
-    summary.created = game.created; summary.edited = game.edited; summary.cancelled = game.cancelled; summary.createFailed = game.createFailed;
+    summary.created = game.created; summary.edited = game.edited; summary.cancelled = game.cancelled; summary.createFailed = game.createFailed; summary.leads = game.leads;
     summary.changedRaidIds.push(...game.changedRaidIds);
     matches.push(...game.matches);
     summary.matched += game.matches.length;
@@ -338,7 +369,7 @@ const dateOf = (value: Date | string) => value instanceof Date ? value : new Dat
 // second read of a missing event must be a later one.
 export async function applyGamePlan(database: PrismaClient, guildId: string, game: GamePlan, raids: Pick<ReturnType<typeof createRaidService>, "create" | "edit" | "cancel">) {
   const scanAt = dateOf(game.scanAt);
-  const out = { created: [] as NonNullable<CalendarSummary["created"]>, edited: [] as string[], cancelled: [] as string[], createFailed: [] as string[], changedRaidIds: [] as string[], matches: [] as CalendarMatch[] };
+  const out = { created: [] as NonNullable<CalendarSummary["created"]>, edited: [] as string[], cancelled: [] as string[], createFailed: [] as string[], changedRaidIds: [] as string[], matches: [] as CalendarMatch[], leads: [] as string[] };
   for (const edit of game.edits) {
     const raid = await database.raid.findFirst({ where: { id: edit.raidId, guildId, status: "PLANNED" }, select: { title: true, gameEventSeenAt: true } });
     if (!raid || (raid.gameEventSeenAt && raid.gameEventSeenAt.getTime() > scanAt.getTime())) continue;
@@ -349,6 +380,13 @@ export async function applyGamePlan(database: PrismaClient, guildId: string, gam
     } catch (error) {
       console.warn(`Calendar: raid ${edit.raidId} not moved with its in-game event: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+  for (const lead of game.leads ?? []) {
+    // Only before the maker answered on the raid: once they stepped down or said they can't come, the game never undoes it
+    // (owner, 11 Dec 2026: "I want to be able to create events for the guild but not necessarily partake").
+    if (await database.raidSignup.findFirst({ where: { raidId: lead.raidId, memberId: lead.memberId }, select: { id: true } })) continue;
+    const set = await database.raid.updateMany({ where: { id: lead.raidId, guildId, status: "PLANNED", open: true, leaderMemberId: null }, data: { leaderMemberId: lead.memberId } });
+    if (set.count > 0) { out.leads.push(lead.name); out.changedRaidIds.push(lead.raidId); }
   }
   if (game.seen.length) {
     await database.raid.updateMany({ where: { id: { in: game.seen }, guildId, OR: [{ gameEventSeenAt: null }, { gameEventSeenAt: { lte: scanAt } }] },
@@ -401,13 +439,14 @@ export async function applyGamePlan(database: PrismaClient, guildId: string, gam
 }
 
 export function describeCalendar(summary: CalendarSummary | null): string {
-  const gameWork = (summary?.created?.length ?? 0) + (summary?.edited?.length ?? 0) + (summary?.cancelled?.length ?? 0) + (summary?.createFailed?.length ?? 0);
+  const gameWork = (summary?.created?.length ?? 0) + (summary?.edited?.length ?? 0) + (summary?.leads?.length ?? 0) + (summary?.cancelled?.length ?? 0) + (summary?.createFailed?.length ?? 0);
   if (!summary || (summary.matched === 0 && summary.unmatched.length === 0 && gameWork === 0)) return "";
   const parts: string[] = [];
   for (const raid of summary.created ?? []) {
     const how = raid.core ? `for the **${raid.core}** core` : `as an open raid, loot: ${lootLabel("en", raid.loot) ?? raid.loot ?? "-"}, leader: ${raid.leader ?? "wanted (👑 Lead button)"}`;
     parts.push(`Made Discord raid **${raid.title}** (<t:${Math.floor(dateOf(raid.startsAt).getTime() / 1000)}:f>) from the in-game calendar, ${how}. Change it with /lead edit.`);
   }
+  for (const name of summary.leads ?? []) parts.push(`**${name}** made the in-game event, so they now lead its open raid and are signed up.`);
   for (const title of summary.edited ?? []) parts.push(`Moved Discord raid **${title}** with its in-game event (new title or time).`);
   for (const title of summary.cancelled ?? []) parts.push(`Cancelled Discord raid **${title}**: its in-game event was deleted or marked cancelled.`);
   for (const title of summary.createFailed ?? []) parts.push(`In-game event "${title}": the Discord raid could not be made; create it with /raid open or /lead create.`);

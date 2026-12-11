@@ -151,7 +151,7 @@ export async function followUpImport(discordGuild: DiscordGuild | null, guildId:
     // The same unmatched event comes back with every upload: each one is said once a day, not on every sync.
     if (calendar) calendar = { ...calendar, unmatched: freshUnmatched(guildId, calendar.unmatched) };
     const text = describeCalendar(calendar);
-    const gameWork = calendar ? (calendar.created?.length ?? 0) + (calendar.edited?.length ?? 0) + (calendar.cancelled?.length ?? 0) + (calendar.createFailed?.length ?? 0) : 0;
+    const gameWork = calendar ? (calendar.created?.length ?? 0) + (calendar.edited?.length ?? 0) + (calendar.leads?.length ?? 0) + (calendar.cancelled?.length ?? 0) + (calendar.createFailed?.length ?? 0) : 0;
     if (text && calendar && (calendar.signedUp + calendar.maybe + calendar.waitlisted > 0 || calendar.unmatched.length > 0 || gameWork > 0)) {
       await notify(discordGuild, `📅 **Calendar sync**\n${text}`, "officer");
     }

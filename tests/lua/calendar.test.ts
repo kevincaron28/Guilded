@@ -432,6 +432,13 @@ describe("Calendar.lua event details and the Create Event panel", () => {
     expect(s.run("local e = DB.calendarEvents.events[1]; return e.kind .. '|' .. e.description")).toBe("MEETING|Bring fire resist\nCore: none | Loot: Soft reserve | Lead: volunteer");
   });
 
+  it("keeps who made the event from the invite list when the event info has no maker", () => {
+    const s = withCalendar();
+    s.run(`EVENTS[2][1].invites[1].modStatus = "CREATOR"; EVENTS[2][1].invites[1].inviteStatus = 3`);
+    cmd(s, "sync");
+    expect(s.run("return DB.calendarEvents.events[1].creator")).toBe("Ann");
+  });
+
   it("writes one choice line, replacing the one already there, and reads it back", () => {
     const s = withCalendar();
     s.run(`GuildedLoot = { cores = { { name = "Pull Before Ready" }, { name = "Tuesday" } } }`);

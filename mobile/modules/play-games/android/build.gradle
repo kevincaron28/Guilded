@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+// Google Play Games Services v2 for Trash Pull only (APP_VARIANT=game, app.config.js). The Guilded app links the same
+// module name with a stub that says "not available", so it carries no Play Games library and no games metadata.
+def trashPull = System.getenv('APP_VARIANT') == 'game'
+
+group = 'top.kcaron'
+version = '1.0.0'
+
+android {
+  namespace "top.kcaron.playgames"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  sourceSets {
+    main.java.srcDirs += (trashPull ? 'src/game/java' : 'src/stub/java')
+  }
+}
+
+dependencies {
+  if (trashPull) {
+    implementation 'com.google.android.gms:play-services-games-v2:21.0.0'
+  }
+}

@@ -9,6 +9,7 @@ import type { GuildState } from "../useGuild";
 import { ApiError, DailyRunRefused, GuildedClient } from "../api";
 import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
+import { playGamesCrypt } from "../game/playGames";
 import { ARENAS, BOSSES, ENGINE_VERSION, HEROES, createRun, dailySeed, dayKey, decodeLog, nextDayAt, stepsOf, STEPS_PER_SECOND, type HeroId } from "./engine";
 import { doorState, parseDaily, type DailyView, type DoorState } from "./daily";
 import type { GameScreen, Submit } from "./GameScreen";
@@ -213,7 +214,7 @@ export function PlayTab({ lang, guild }: { lang: Lang; guild?: GuildState }) {
 
     <Modal visible={game !== null} animationType="fade" onRequestClose={() => undefined} statusBarTranslucent supportedOrientations={["portrait"]}>
       {game && Game ? <Game.screen key={game.key} lang={lang} init={game.init} guild={guildId} submit={game.init.mode === "daily" ? submit : null}
-        practiceBest={best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()} onPracticeAgain={() => { setGame(null); setTimeout(startPractice, 50); }} onScore={(score) => { if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); } }} /> : null}
+        practiceBest={best} playerName={playAs && playAs.hero === game.init.hero ? playAs.name : null} onExit={() => exitGame()} onPracticeAgain={() => { setGame(null); setTimeout(startPractice, 50); }} onScore={(score) => { if (game.init.mode === "practice" && score > best) { setBest(score); void writePracticeBest(score); } void playGamesCrypt(score, game.init.mode === "daily"); }} /> : null}
     </Modal>
   </Screen>;
 }

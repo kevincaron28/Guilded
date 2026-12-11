@@ -7,6 +7,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Identity } from "../coop/relay";
 
 const KEY = "trashpull.online.v1";
+/** The account id last linked to Play Games on this phone (no Recall session is sent again for it). */
+const LINKED_KEY = "trashpull.playgames.linked.v1";
+/** How long the hello waits for Play Games before going on without it. */
+const RECALL_WAIT_MS = 5000;
 /** The co-op party name (coop/CoopPage.tsx): a new account starts with it. */
 export const NAME_KEY = "trashpull.coop.name";
 
@@ -28,7 +32,16 @@ export const phoneIdentity: Identity = {
   },
   async store(id, key) { await write(JSON.stringify({ id, key })); },
   async clear() { await write(null); },
-  async name() { try { return await AsyncStorage.getItem(NAME_KEY); } catch { return null; } }
+  async name() { try { return await AsyncStorage.getItem(NAME_KEY); } catch { return null; } },
+  async recall(id) {
+    if (Platform.OS !== "android") return null;
+    // Loaded on first use: Play Games pulls in Expo's native modules, which the online tests (Node) cannot load.
+    const { playGamesAvailable, playGamesRecallSession } = await import("../game/playGames");
+    if (!playGamesAvailable()) return null;
+    if (id && (await AsyncStorage.getItem(LINKED_KEY).catch(() => null)) === id) return null;
+    return Promise.race([playGamesRecallSession(), new Promise<null>((done) => setTimeout(() => done(null), RECALL_WAIT_MS))]);
+  },
+  async linked(id) { try { await AsyncStorage.setItem(LINKED_KEY, id); } catch { /* sent again next time */ } }
 };
 
 /** The recovery code shown in Settings: the account id and key, in groups of four. */

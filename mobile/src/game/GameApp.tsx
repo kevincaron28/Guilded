@@ -21,6 +21,8 @@ import { readCampaign } from "../campaign/save";
 import type { CampaignSave } from "../campaign/progress";
 import { readAccount, type Account } from "../campaign/account";
 import { Hub } from "./Hub";
+import { PlayGamesCard, PlayGamesBoardsButton } from "./PlayGamesCard";
+import { syncPlayGames } from "./playGames";
 
 type CampaignStart = "first" | "continue" | "hall" | "heroes";
 import { CoopPage } from "../coop/CoopPage";
@@ -29,7 +31,7 @@ import { friendCodeFromUrl } from "../online/friendLink";
 import { InviteBanner } from "../online/InviteBanner";
 import { OnlineCard } from "../online/OnlineCard";
 import { useLink } from "../online/shared";
-import { snapshot } from "../online/cloud";
+import { restore, snapshot } from "../online/cloud";
 import { ow } from "../online/words";
 import { RemoveAdsSection } from "../ads/RewardOffers";
 import { fetchWorld, type WorldView } from "./world";
@@ -68,7 +70,7 @@ export function GameApp({ origin }: { origin: string }) {
   useEffect(() => {
     if (page !== "home") return;
     let live = true;
-    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { if (live) { setSave(s); setAccount(a); } }).catch(() => {});
+    void Promise.all([readCampaign(), readAccount()]).then(([s, a]) => { void syncPlayGames(s, a); if (live) { setSave(s); setAccount(a); } }).catch(() => {});
     return () => { live = false; };
   }, [page]);
   const openCampaign = (how: CampaignStart) => { setStart(how); setPage("campaign"); };
@@ -79,8 +81,21 @@ export function GameApp({ origin }: { origin: string }) {
   const requests = link.friends.filter((f) => f.state === "in").length;
   // cloud save: back to the menu with changed heroes uploads them
   const lastUpload = useRef<string | null>(null);
+  // Play Games brought the account back from another phone (Recall): a phone with no heroes yet takes the cloud save by itself
+  const recalledId = link.recalled ? link.me?.id : undefined;
+  useEffect(() => { if (recalledId) link.loadCloud(); }, [recalledId, link]);
+  const cloudData = link.recalled ? link.cloud?.data : undefined;
   useEffect(() => {
-    if (page !== "home" || !link.me) return;
+    if (cloudData === undefined) return;
+    link.recalled = false;
+    if (!cloudData) return;
+    void readCampaign().then(async (s) => {
+      if (Object.keys(s.heroes).length) return;
+      if (await restore(cloudData)) { lastUpload.current = null; const [c, a] = await Promise.all([readCampaign(), readAccount()]); setSave(c); setAccount(a); }
+    });
+  }, [cloudData, link]);
+  useEffect(() => {
+    if (page !== "home" || !link.me || link.recalled) return;
     void snapshot().then((data) => { if (data && data !== lastUpload.current) { lastUpload.current = data; link.saveCloud(data); } });
   }, [page, link, link.me]);
   const joinParty = (room: string) => { setJoinCode(room); setPage("coop"); };
@@ -165,6 +180,7 @@ function WorldPage({ lang, world, reload }: { lang: "en" | "fr"; world: WorldVie
   return <Screen onRefresh={reload}>
     <Text style={styles.pageTitle}>{g(lang, "world")}</Text>
     <Text style={common.muted}>{g(lang, "worldNote")}</Text>
+    <PlayGamesBoardsButton lang={lang} />
     <Card style={{ marginTop: 12 }}>
       {world === undefined ? <ActivityIndicator color={colors.gold} /> : world === null ? <Text style={common.muted}>{g(lang, "worldOff")}</Text>
         : world.rows.length === 0 ? <Text style={common.muted}>{g(lang, "worldEmpty")}</Text>
@@ -213,6 +229,7 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
     </Card>
     <Text style={[common.label, { marginTop: 18 }]}>{ow(lang, "account").toUpperCase()}</Text>
     <OnlineCard lang={lang} />
+    <PlayGamesCard lang={lang} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "sound").toUpperCase()}</Text>
     <SegmentedTabs value={soundOn ? "on" : "off"} onChange={setSound} options={[{ value: "on", label: g(lang, "on") }, { value: "off", label: g(lang, "off") }]} />
     <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "credits").toUpperCase()}</Text>

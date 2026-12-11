@@ -42,6 +42,10 @@ export interface Identity {
   clear(): Promise<void>;
   /** The name a new account starts with. */
   name(): Promise<string | null>;
+  /** A Play Games Recall session id to send with the hello (null when Play Games is off or this account is already linked). */
+  recall?(id: string | null): Promise<string | null>;
+  /** The server stored the Play Games link for this account. */
+  linked?(id: string): Promise<void>;
 }
 
 type Socket = Pick<WebSocket, "send" | "close" | "readyState"> & {
@@ -70,6 +74,10 @@ export class CoopLink {
   hubError: HubError | null = null;
   /** A recovery code just restored or an account just made: set until the next sign-in finishes. */
   signingIn = false;
+  /** Play Games brought this phone's account back from another phone (Recall): the game offers the cloud save. */
+  recalled = false;
+  /** Play Games is linked to another account than this phone's: shown in Settings with Switch / Keep this one. */
+  recallOffer: { name: string; tag: string } | null = null;
   private queueMsg: Record<string, unknown> | null = null;
   private forgotten = false;
   private ws: Socket | null = null;
@@ -122,11 +130,26 @@ export class CoopLink {
     this.send({ t: "hello", id, key });
   }
 
+  /** Take the account Play Games is linked to (recallOffer): this phone forgets its own and signs in with Recall. */
+  async switchToRecalled(): Promise<void> {
+    if (!this.identity) return;
+    await this.identity.clear();
+    this.recallOffer = null; this.me = null; this.friends = []; this.signingIn = true; this.changed();
+    await this.hello();
+  }
+  /** Keep this phone's account: no more offers for it on this phone (Play Games stays linked to the other one). */
+  keepMine(): void {
+    if (this.me && this.identity?.linked) void this.identity.linked(this.me.id);
+    this.recallOffer = null; this.changed();
+  }
+
   private async hello(): Promise<void> {
     if (!this.identity || this.forgotten) return;
     const known = await this.identity.load().catch(() => null);
-    if (known) this.send({ t: "hello", id: known.id, key: known.key });
-    else { this.signingIn = true; this.send({ t: "hello", name: (await this.identity.name().catch(() => null)) ?? undefined }); }
+    const recall = this.identity.recall ? await this.identity.recall(known?.id ?? null).catch(() => null) : null;
+    const extra = recall ? { recall } : {};
+    if (known) this.send({ t: "hello", id: known.id, key: known.key, ...extra });
+    else { this.signingIn = true; this.send({ t: "hello", name: (await this.identity.name().catch(() => null)) ?? undefined, ...extra }); }
   }
 
   /** Re-render on any change (room, start, error, state); returns the unsubscribe. */
@@ -219,8 +242,11 @@ export class CoopLink {
         this.me = { id: String(msg["id"]), name: String(msg["name"]), tag: String(msg["tag"]), code: String(msg["code"]), hidden: msg["hidden"] === true };
         this.signingIn = false;
         if (typeof key === "string" && this.identity) void this.identity.store(this.me.id, key);
+        if (msg["recalled"] === true) this.recalled = true;
         break;
       }
+      case "linked": if (this.me && this.identity?.linked) void this.identity.linked(this.me.id); return;
+      case "recall-offer": this.recallOffer = { name: String(msg["name"]), tag: String(msg["tag"]) }; break;
       case "friends": this.friends = (msg["list"] as Friend[]) ?? []; break;
       case "pres": {
         const id = String(msg["id"]);

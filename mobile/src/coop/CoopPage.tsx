@@ -20,6 +20,7 @@ import { ZONE_BANNER, portraitOf } from "../campaign/art";
 import { ResultOverlay, styles as cs, type Finished } from "../campaign/CampaignPage";
 import { gainXp, heroSave, heroicOpen, judge, parseSave, reward, type CampaignSave, type HeroSave } from "../campaign/progress";
 import { grantRun, hallBonus, heatOf, heatRewardPct, readAccount, seatAccountOf, writeAccount, type Account } from "../campaign/account";
+import { dayKey as localDay } from "../campaign/bounties";
 import { hw } from "../campaign/hallWords";
 import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { readCampaign, writeCampaign } from "../campaign/save";
@@ -119,7 +120,7 @@ export function CoopPage({ lang, onExit, joinCode }: { lang: Lang; onExit: () =>
     h.stars = stars; h.heroic = heroicStars; // co-op clears never unlock campaign stages
     // the account: renown and embers; the Hall's and the party's Heat share of experience and gold
     const heat = heatOf(start.heat ?? {});
-    const gain = grantRun(account, run, found.stage, won, heat);
+    const gain = grantRun(account, run, found.stage, won, heat, localDay(new Date()), true);
     const hb = hallBonus(account.hall);
     const extraXp = Math.round((r.xp * (hb.xp + heatRewardPct(heat))) / 100), extraGold = Math.round((r.gold * (hb.gold + heatRewardPct(heat))) / 100);
     if (extraXp) { r.levels += gainXp(h, extraXp); r.xp += extraXp; }

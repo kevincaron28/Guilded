@@ -114,6 +114,8 @@ jobs:
             if ! grep -q "$own" "$RUNNER_TEMP/manifest.xml"; then echo "::error::The bundle does not carry the game's AdMob app id $own."; exit 1; fi
             if grep -q 'ca-app-pub-6948243189424271~3260674766' "$RUNNER_TEMP/manifest.xml"; then echo "::error::The bundle carries Guilded's AdMob app id."; exit 1; fi
           fi
+          pgs=$(node -p 'require("./mobile/game-play-games.js").PLAY_GAMES_PROJECT_ID')
+          if [ -n "$pgs" ] && ! grep -q 'com.google.android.gms.games.APP_ID' "$RUNNER_TEMP/manifest.xml"; then echo "::error::The bundle has no Play Games project id (game-play-games.js says $pgs)."; exit 1; fi
           cert=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
           if [ -z "$cert" ]; then echo "::error::The bundle is not signed."; exit 1; fi
           {

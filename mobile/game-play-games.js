@@ -1,0 +1,51 @@
+/* global module */
+// Trash Pull's Google Play Games Services ids (public, not secrets: they ship in every build). The project id is the number
+// at the top of Play Console > Grow users > Play Games Services > Configuration; the achievement and leaderboard ids
+// (CgkI...) come from the same pages once each one is created. Keys match src/game/playGames.ts (ACHIEVEMENTS,
+// LEADERBOARDS). An empty project id builds the game exactly as before: no Play Games metadata and the module says
+// "not available". A key without an id is skipped.
+module.exports = {
+  PLAY_GAMES_PROJECT_ID: '741995570686',
+  PLAY_GAMES_ACHIEVEMENTS: {
+    first_win: 'CgkI_suHk8wVEAIQAg',
+    kills_1000: 'CgkI_suHk8wVEAIQGg',
+    hero_10: 'CgkI_suHk8wVEAIQBw',
+    hall_first: 'CgkI_suHk8wVEAIQIw',
+    bounty_day: 'CgkI_suHk8wVEAIQCw',
+    crypt_first: 'CgkI_suHk8wVEAIQDA',
+    coop_win: 'CgkI_suHk8wVEAIQAw',
+    zone_brightvale: 'CgkI_suHk8wVEAIQEw',
+    zone_harrowfields: 'CgkI_suHk8wVEAIQIA',
+    zone_gloamwood: 'CgkI_suHk8wVEAIQHg',
+    zone_mirefen: 'CgkI_suHk8wVEAIQDQ',
+    zone_sunscar: 'CgkI_suHk8wVEAIQFg',
+    zone_frosthollow: 'CgkI_suHk8wVEAIQFA',
+    zone_cinderdeep: 'CgkI_suHk8wVEAIQBA',
+    zone_blightmarch: 'CgkI_suHk8wVEAIQIg',
+    hero_30: 'CgkI_suHk8wVEAIQCQ',
+    hero_60: 'CgkI_suHk8wVEAIQCA',
+    all_classes: 'CgkI_suHk8wVEAIQBQ',
+    three_sixties: 'CgkI_suHk8wVEAIQHA',
+    epic_gear: 'CgkI_suHk8wVEAIQDg',
+    stars_100: 'CgkI_suHk8wVEAIQFw',
+    heroic_open: 'CgkI_suHk8wVEAIQBg',
+    heroic_done: 'CgkI_suHk8wVEAIQGA',
+    renown_10: 'CgkI_suHk8wVEAIQDw',
+    renown_20: 'CgkI_suHk8wVEAIQGQ',
+    renown_40: 'CgkI_suHk8wVEAIQEQ',
+    hall_maxed: 'CgkI_suHk8wVEAIQGw',
+    heat_win: 'CgkI_suHk8wVEAIQIQ',
+    heat_max: 'CgkI_suHk8wVEAIQCg',
+    kills_10000: 'CgkI_suHk8wVEAIQAQ',
+    elites_100: 'CgkI_suHk8wVEAIQHw',
+    shrines_25: 'CgkI_suHk8wVEAIQHQ',
+    raid_win: 'CgkI_suHk8wVEAIQEg',
+    raid_10: 'CgkI_suHk8wVEAIQEA',
+    crypt_7: 'CgkI_suHk8wVEAIQFQ',
+  },
+  PLAY_GAMES_LEADERBOARDS: {
+    renown: 'CgkI_suHk8wVEAIQJA',
+    stars: 'CgkI_suHk8wVEAIQJQ',
+    crypt: 'CgkI_suHk8wVEAIQJg',
+  },
+};

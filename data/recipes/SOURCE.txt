@@ -1,2 +1,2 @@
-Extracted by scripts/extract-recipes.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build 1.60.1.71037).
-Tables: SkillLineAbility, SpellEffect, SpellReagents, SpellName, ItemSparse. 2502 recipes; 0 abilities without reagents and 139 without an item or enchant effect were skipped.
+Extracted by scripts/extract-recipes.mjs from the WoW Forever tables (wago.tools DB2 export, product wowf, build 1.60.1.71346).
+Tables: SkillLineAbility, SpellEffect, SpellReagents, SpellName, ItemSparse. 2512 recipes; 0 abilities without reagents and 173 without an item or enchant effect were skipped.

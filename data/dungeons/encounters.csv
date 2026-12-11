@@ -1,0 +1,390 @@
+instance,kind,instance_name,encounter,difficulty,order,name
+13,dungeon,Test Dungeon,3078,0,0,Rahuz
+29,dungeon,CashTest,,,,
+33,dungeon,Shadowfang Keep,2748,0,0,Rethilgore
+33,dungeon,Shadowfang Keep,2749,0,1000,Razorclaw the Butcher
+33,dungeon,Shadowfang Keep,2750,0,2000,Baron Silverlaine
+33,dungeon,Shadowfang Keep,2751,0,3000,Commander Springvale
+33,dungeon,Shadowfang Keep,2752,0,4000,Odo the Blindwatcher
+33,dungeon,Shadowfang Keep,2753,0,5000,Fenrus the Devourer
+33,dungeon,Shadowfang Keep,2754,0,6000,Wolf Master Nandos
+33,dungeon,Shadowfang Keep,2755,0,7000,Archmage Arugal
+34,dungeon,Stormwind Stockade,2756,0,0,Targorr the Dread
+34,dungeon,Stormwind Stockade,2757,0,1000,Kam Deepfury
+34,dungeon,Stormwind Stockade,2758,0,2000,Hamhock
+34,dungeon,Stormwind Stockade,2759,0,3000,Dextren Ward
+34,dungeon,Stormwind Stockade,2760,0,4000,Bazil Thredd
+36,dungeon,Deadmines,2741,0,0,Rhahk'Zor
+36,dungeon,Deadmines,2742,0,1000,Sneed
+36,dungeon,Deadmines,3676,0,1500,Miner Johnson
+36,dungeon,Deadmines,2743,0,2000,Gilnid
+36,dungeon,Deadmines,2744,0,3000,Captain Greenskin
+36,dungeon,Deadmines,2745,0,4000,Mr. Smite
+36,dungeon,Deadmines,2746,0,5000,Cookie
+36,dungeon,Deadmines,2747,0,6000,Edwin VanCleef
+43,dungeon,Wailing Caverns,585,0,0,Lady Anacondra
+43,dungeon,Wailing Caverns,586,0,1000,Lord Cobrahn
+43,dungeon,Wailing Caverns,587,0,2000,Kresh
+43,dungeon,Wailing Caverns,588,0,3000,Lord Pythas
+43,dungeon,Wailing Caverns,589,0,4000,Skum
+43,dungeon,Wailing Caverns,590,0,5000,Lord Serpentis
+43,dungeon,Wailing Caverns,591,0,6000,Verdan the Everliving
+43,dungeon,Wailing Caverns,592,0,7000,Mutanus the Devourer
+44,dungeon,<unused> Monastery,,,,
+47,dungeon,Razorfen Kraul,2773,0,0,Roogug
+47,dungeon,Razorfen Kraul,2774,0,1000,Aggem Thorncurse
+47,dungeon,Razorfen Kraul,2775,0,2000,Death Speaker Jargba
+47,dungeon,Razorfen Kraul,2776,0,3000,Overlord Ramtusk
+47,dungeon,Razorfen Kraul,2777,0,4000,Agathelos the Raging
+47,dungeon,Razorfen Kraul,2778,0,5000,Charlga Razorflank
+48,dungeon,Blackfathom Deeps,2916,0,-6000,Ghamoo-ra
+48,dungeon,Blackfathom Deeps,2915,0,-5000,Lady Sarevess
+48,dungeon,Blackfathom Deeps,2914,0,-4000,Geilhast
+48,dungeon,Blackfathom Deeps,2913,0,-3000,Lorgus Jett
+48,dungeon,Blackfathom Deeps,2912,1,-2000,Old Serra'kis
+48,dungeon,Blackfathom Deeps,2911,1,-1000,Twilight Lord Kelris
+48,dungeon,Blackfathom Deeps,2910,1,0,Aku'mai
+48,dungeon,Blackfathom Deeps,2694,198,0,Baron Aquanis
+48,dungeon,Blackfathom Deeps,2697,198,1000,Ghamoo-ra
+48,dungeon,Blackfathom Deeps,2699,198,2000,Lady Sarevess
+48,dungeon,Blackfathom Deeps,2704,198,3000,Gelihast
+48,dungeon,Blackfathom Deeps,2710,198,4000,Lorgus Jett
+48,dungeon,Blackfathom Deeps,2825,198,7000,Twilight Lord Kelris
+48,dungeon,Blackfathom Deeps,2891,198,8000,Aku'mai
+48,dungeon,Blackfathom Deeps,2761,201,0,Ghamoo-ra
+48,dungeon,Blackfathom Deeps,2762,201,1000,Lady Sarevess
+48,dungeon,Blackfathom Deeps,2763,201,2000,Geilhast
+48,dungeon,Blackfathom Deeps,2764,201,3000,Lorgus Jett
+48,dungeon,Blackfathom Deeps,2765,201,4000,Old Serra'kis
+48,dungeon,Blackfathom Deeps,2766,201,5000,Twilight Lord Kelris
+48,dungeon,Blackfathom Deeps,2767,201,6000,Aku'mai
+70,dungeon,Uldaman,547,0,0,Revelosh
+70,dungeon,Uldaman,548,0,1000,The Lost Dwarves
+70,dungeon,Uldaman,549,0,2000,Ironaya
+70,dungeon,Uldaman,1887,0,3000,Obsidian Sentinel
+70,dungeon,Uldaman,551,0,4000,Ancient Stone Keeper
+70,dungeon,Uldaman,552,0,5000,Galgann Firehammer
+70,dungeon,Uldaman,553,0,6000,Grimlok
+70,dungeon,Uldaman,554,0,7000,Archaedas
+90,dungeon,Gnomeregan,2769,0,1000,Viscous Fallout
+90,dungeon,Gnomeregan,2770,0,2000,Electrocutioner 6000
+90,dungeon,Gnomeregan,2771,0,3000,Crowd Pummeler 9-60
+90,dungeon,Gnomeregan,2772,0,4000,Mekgineer Thermaplugg
+90,dungeon,Gnomeregan,2768,1,0,Grubbis
+90,dungeon,Gnomeregan,2925,198,4000,Grubbis
+90,dungeon,Gnomeregan,2928,198,4500,Viscous Fallout
+90,dungeon,Gnomeregan,2899,198,5000,Crowd Pummeler 9-60
+90,dungeon,Gnomeregan,2927,198,6000,Electrocutioner 6000
+90,dungeon,Gnomeregan,2935,198,7000,Mechanical Menagerie
+90,dungeon,Gnomeregan,2940,198,8000,Mekgineer Thermaplugg
+109,dungeon,Sunken Temple,3582,0,0,Atal'alarion
+109,dungeon,Sunken Temple,3583,0,1000,Avatar of Hakkar
+109,dungeon,Sunken Temple,3584,0,2000,Shade of Eranikus
+109,dungeon,Sunken Temple,3585,0,3000,Hazzas
+109,dungeon,Sunken Temple,3586,0,4000,Morphaz
+109,dungeon,Sunken Temple,3587,0,5000,Weaver
+109,dungeon,Sunken Temple,3588,0,6000,Dreamscythe
+109,dungeon,Sunken Temple,3589,0,7000,Jammal'an the Prophet
+109,dungeon,Sunken Temple,492,201,-500,Avatar of Hakkar
+109,dungeon,Sunken Temple,488,201,500,Jammal'an the Prophet
+109,dungeon,Sunken Temple,486,201,1000,Dreamscythe
+109,dungeon,Sunken Temple,487,201,2000,Weaver
+109,dungeon,Sunken Temple,490,201,5000,Morphaz
+109,dungeon,Sunken Temple,491,201,6000,Hazzas
+109,dungeon,Sunken Temple,493,201,8000,Shade of Eranikus
+109,dungeon,Sunken Temple,2814,201,9000,Atal'alarion
+109,dungeon,Sunken Temple,2952,215,0,Atal'alarion
+109,dungeon,Sunken Temple,2953,215,1000,Festering Rotslime
+109,dungeon,Sunken Temple,2954,215,2000,Atal'ai Defenders
+109,dungeon,Sunken Temple,2955,215,3000,Dreamscythe and Weaver
+109,dungeon,Sunken Temple,2956,215,4000,Avatar of Hakkar
+109,dungeon,Sunken Temple,2957,215,5000,Jammal'an and Ogom
+109,dungeon,Sunken Temple,2958,215,6000,Morphaz and Hazzas
+109,dungeon,Sunken Temple,2959,215,7000,Shade of Eranikus
+129,dungeon,Razorfen Downs,2780,0,0,Tuten'kash
+129,dungeon,Razorfen Downs,2781,0,1000,Plaguemaw the Rotting
+129,dungeon,Razorfen Downs,2782,0,2000,Mordresh Fire Eye
+129,dungeon,Razorfen Downs,2783,0,3000,Ragglesnout
+129,dungeon,Razorfen Downs,2784,0,4000,Glutton
+129,dungeon,Razorfen Downs,2785,0,5000,Amnennar the Coldbringer
+169,raid,Emerald Dream,,,,
+189,dungeon,Scarlet Monastery,444,0,0,Interrogator Vishas
+189,dungeon,Scarlet Monastery,2779,0,1000,Bloodmage Thalnos
+189,dungeon,Scarlet Monastery,446,0,2000,Houndmaster Loksey
+189,dungeon,Scarlet Monastery,447,0,3000,Arcanist Doan
+189,dungeon,Scarlet Monastery,448,0,4000,Herod
+189,dungeon,Scarlet Monastery,449,0,5000,High Inquisitor Fairbanks
+189,dungeon,Scarlet Monastery,450,0,6000,High Inquisitor Whitemane
+209,dungeon,Zul'Farrak,593,0,0,Hydromancer Velratha
+209,dungeon,Zul'Farrak,594,0,1000,Gahz'rilla
+209,dungeon,Zul'Farrak,595,0,2000,Antu'sul
+209,dungeon,Zul'Farrak,596,0,3000,Theka the Martyr
+209,dungeon,Zul'Farrak,597,0,4000,Witch Doctor Zum'rah
+209,dungeon,Zul'Farrak,598,0,5000,Nekrum Gutchewer
+209,dungeon,Zul'Farrak,599,0,6000,Shadowpriest Sezz'ziz
+209,dungeon,Zul'Farrak,600,0,7000,Chief Ukorz Sandscalp
+229,dungeon,Blackrock Spire,267,0,0,Highlord Omokk
+229,dungeon,Blackrock Spire,268,0,1000,Shadow Hunter Vosh'gajin
+229,dungeon,Blackrock Spire,269,0,2000,War Master Voone
+229,dungeon,Blackrock Spire,270,0,3000,Mother Smolderweb
+229,dungeon,Blackrock Spire,271,0,4000,Urok Doomhowl
+229,dungeon,Blackrock Spire,272,0,5000,Quartermaster Zigris
+229,dungeon,Blackrock Spire,274,0,5500,Halycon
+229,dungeon,Blackrock Spire,273,0,6000,Gizrul the Slavener
+229,dungeon,Blackrock Spire,275,0,8000,Overlord Wyrmthalak
+229,dungeon,Blackrock Spire,3062,0,9000,Pyroguard Emberseer
+229,dungeon,Blackrock Spire,3063,0,10000,Warchief Rend Blackhand
+229,dungeon,Blackrock Spire,3068,0,11000,The Beast
+229,dungeon,Blackrock Spire,3069,0,12000,General Drakkisath
+229,dungeon,Blackrock Spire,3070,0,13000,Lord Valthalak
+229,dungeon,Blackrock Spire,3761,0,14000,Mor Grayhoof
+230,dungeon,Blackrock Depths,227,0,0,High Interrogator Gerstahn
+230,dungeon,Blackrock Depths,228,0,1000,Lord Roccor
+230,dungeon,Blackrock Depths,229,0,2000,Houndmaster Grebmar
+230,dungeon,Blackrock Depths,230,0,3000,Ring of Law
+230,dungeon,Blackrock Depths,3758,0,3500,Theldren
+230,dungeon,Blackrock Depths,231,0,4000,Pyromancer Loregrain
+230,dungeon,Blackrock Depths,232,0,5000,Lord Incendius
+230,dungeon,Blackrock Depths,233,0,6000,Warder Stilgiss
+230,dungeon,Blackrock Depths,234,0,7000,Fineous Darkvire
+230,dungeon,Blackrock Depths,235,0,8000,Bael'Gar
+230,dungeon,Blackrock Depths,236,0,9000,General Angerforge
+230,dungeon,Blackrock Depths,237,0,10000,Golem Lord Argelmach
+230,dungeon,Blackrock Depths,238,0,11000,Hurley Blackbreath
+230,dungeon,Blackrock Depths,239,0,12000,Phalanx
+230,dungeon,Blackrock Depths,240,0,13000,Ribbly Screwspigot
+230,dungeon,Blackrock Depths,241,0,14000,Plugger Spazzring
+230,dungeon,Blackrock Depths,2791,0,14500,The Vault
+230,dungeon,Blackrock Depths,242,0,15000,Ambassador Flamelash
+230,dungeon,Blackrock Depths,243,0,16000,The Seven
+230,dungeon,Blackrock Depths,244,0,17000,Magmus
+230,dungeon,Blackrock Depths,2789,0,18000,Princess Moira Bronzebeard
+230,dungeon,Blackrock Depths,2790,0,19000,Emperor Dagran Thaurissan
+249,raid,Onyxia's Lair,1084,0,0,Onyxia
+269,dungeon,Caverns of Time,,,,
+289,dungeon,Scholomance,2805,0,-1000,Kirtonos
+289,dungeon,Scholomance,2804,0,-500,Jandice Barov
+289,dungeon,Scholomance,2811,0,-250,Rattlegore
+289,dungeon,Scholomance,2809,0,-125,Marduk Blackpool
+289,dungeon,Scholomance,2813,0,-62,Vectus
+289,dungeon,Scholomance,3055,0,-46,Kormok
+289,dungeon,Scholomance,2810,0,-31,Ras Frostwhisperer
+289,dungeon,Scholomance,2803,0,-15,Instructor Malicia
+289,dungeon,Scholomance,2802,0,-7,Doctor Theolen Krastinov
+289,dungeon,Scholomance,2808,0,7000,Lorekeeper Polkelt
+289,dungeon,Scholomance,2812,0,11000,The Ravenian
+289,dungeon,Scholomance,2807,0,11250,Lord Alexei Barov
+289,dungeon,Scholomance,2806,0,11500,Lady Illucia Barov
+289,dungeon,Scholomance,2801,0,12000,Darkmaster Gandling
+309,raid,Zul'Gurub,785,0,-1000,High Priestess Jeklik
+309,raid,Zul'Gurub,784,0,0,High Priest Venoxis
+309,raid,Zul'Gurub,786,0,2000,High Priestess Mar'li
+309,raid,Zul'Gurub,787,0,3000,Bloodlord Mandokir
+309,raid,Zul'Gurub,788,0,4000,Edge of Madness
+309,raid,Zul'Gurub,789,0,5000,High Priest Thekal
+309,raid,Zul'Gurub,790,0,6000,Gahz'ranka
+309,raid,Zul'Gurub,791,0,7000,High Priestess Arlokk
+309,raid,Zul'Gurub,792,0,8000,Jin'do the Hexxer
+309,raid,Zul'Gurub,793,0,9000,Hakkar
+329,dungeon,Stratholme,473,0,1000,Hearthsinger Forresten
+329,dungeon,Stratholme,474,0,2000,Timmy the Cruel
+329,dungeon,Stratholme,476,0,2500,Malor the Zealous
+329,dungeon,Stratholme,475,0,3000,Cannon Master Willey
+329,dungeon,Stratholme,477,0,5000,Archivist Galford
+329,dungeon,Stratholme,478,0,6000,Balnazzar
+329,dungeon,Stratholme,472,0,6500,The Unforgiven
+329,dungeon,Stratholme,479,0,7000,Baroness Anastari
+329,dungeon,Stratholme,480,0,8000,Nerub'enkan
+329,dungeon,Stratholme,481,0,9000,Maleki the Pallid
+329,dungeon,Stratholme,482,0,10000,Magistrate Barthilas
+329,dungeon,Stratholme,483,0,11000,Ramstein the Gorger
+329,dungeon,Stratholme,484,0,12000,Baron Rivendare
+329,dungeon,Stratholme,2795,0,13000,Black Guard Swordsmith
+329,dungeon,Stratholme,2796,0,14000,Crimson Hammersmith
+329,dungeon,Stratholme,2797,0,15000,Ezra Grimm
+329,dungeon,Stratholme,2798,0,16000,Postmaster Malown
+329,dungeon,Stratholme,2799,0,17000,Skul
+329,dungeon,Stratholme,2800,0,18000,Stonespine
+329,dungeon,Stratholme,3760,0,19000,Jarien and Sothos
+349,dungeon,Maraudon,422,0,0,Noxxion
+349,dungeon,Maraudon,423,0,1000,Razorlash
+349,dungeon,Maraudon,427,0,1500,Tinkerer Gizlock
+349,dungeon,Maraudon,424,0,2000,Lord Vyletongue
+349,dungeon,Maraudon,425,0,3000,Celebras the Cursed
+349,dungeon,Maraudon,426,0,4000,Landslide
+349,dungeon,Maraudon,428,0,6000,Rotgrip
+349,dungeon,Maraudon,429,0,7000,Princess Theradras
+389,dungeon,Ragefire Chasm,2732,0,0,Oggleflint
+389,dungeon,Ragefire Chasm,2733,0,1000,Taragaman the Hungerer
+389,dungeon,Ragefire Chasm,2734,0,2000,Jergosh the Invoker
+389,dungeon,Ragefire Chasm,2735,0,3000,Bazzalan
+409,raid,Molten Core,663,0,0,Lucifron
+409,raid,Molten Core,664,0,1000,Magmadar
+409,raid,Molten Core,665,0,2000,Gehennas
+409,raid,Molten Core,666,0,3000,Garr
+409,raid,Molten Core,667,0,4000,Shazzrah
+409,raid,Molten Core,668,0,5000,Baron Geddon
+409,raid,Molten Core,669,0,6000,Sulfuron Harbinger
+409,raid,Molten Core,670,0,7000,Golemagg the Incinerator
+409,raid,Molten Core,671,0,8000,Majordomo Executus
+409,raid,Molten Core,672,0,9000,Ragnaros
+409,raid,Molten Core,3018,0,10000,The Molten Core
+429,dungeon,Dire Maul,343,0,0,Zevrim Thornhoof
+429,dungeon,Dire Maul,344,0,1000,Hydrospawn
+429,dungeon,Dire Maul,345,0,2000,Lethtendris
+429,dungeon,Dire Maul,2792,0,2500,Pusillin
+429,dungeon,Dire Maul,346,0,3000,Alzzin the Wildshaper
+429,dungeon,Dire Maul,3759,0,3250,Isalien
+429,dungeon,Dire Maul,350,0,3500,Tendris Warpwood
+429,dungeon,Dire Maul,347,0,4000,Illyanna Ravenoak
+429,dungeon,Dire Maul,348,0,5000,Magister Kalendris
+429,dungeon,Dire Maul,349,0,6000,Immol'thar
+429,dungeon,Dire Maul,361,0,7000,Prince Tortheldrin
+429,dungeon,Dire Maul,362,0,8000,Guard Mol'dar
+429,dungeon,Dire Maul,363,0,9000,Stomper Kreeg
+429,dungeon,Dire Maul,364,0,10000,Guard Fengus
+429,dungeon,Dire Maul,365,0,11000,Guard Slip'kik
+429,dungeon,Dire Maul,366,0,12000,Captain Kromcrush
+429,dungeon,Dire Maul,367,0,13000,Cho'Rush the Observer
+429,dungeon,Dire Maul,368,0,14000,King Gordok
+429,dungeon,Dire Maul,2793,0,15000,Lord Hel'nurath
+429,dungeon,Dire Maul,2794,0,16000,Tsu'zee
+469,raid,Blackwing Lair,610,0,0,Razorgore the Untamed
+469,raid,Blackwing Lair,611,0,1000,Vaelastrasz the Corrupt
+469,raid,Blackwing Lair,612,0,2000,Broodlord Lashlayer
+469,raid,Blackwing Lair,613,0,3000,Firemaw
+469,raid,Blackwing Lair,614,0,4000,Ebonroc
+469,raid,Blackwing Lair,615,0,5000,Flamegor
+469,raid,Blackwing Lair,616,0,6000,Chromaggus
+469,raid,Blackwing Lair,617,0,7000,Nefarian
+509,raid,Ruins of Ahn'Qiraj,718,0,0,Kurinnaxx
+509,raid,Ruins of Ahn'Qiraj,719,0,1000,General Rajaxx
+509,raid,Ruins of Ahn'Qiraj,720,0,2000,Moam
+509,raid,Ruins of Ahn'Qiraj,721,0,3000,Buru the Gorger
+509,raid,Ruins of Ahn'Qiraj,722,0,4000,Ayamiss the Hunter
+509,raid,Ruins of Ahn'Qiraj,723,0,5000,Ossirian the Unscarred
+531,raid,Ahn'Qiraj Temple,709,0,0,The Prophet Skeram
+531,raid,Ahn'Qiraj Temple,710,0,1000,Silithid Royalty
+531,raid,Ahn'Qiraj Temple,711,0,2000,Battleguard Sartura
+531,raid,Ahn'Qiraj Temple,712,0,3000,Fankriss the Unyielding
+531,raid,Ahn'Qiraj Temple,713,0,4000,Viscidus
+531,raid,Ahn'Qiraj Temple,714,0,5000,Princess Huhuran
+531,raid,Ahn'Qiraj Temple,715,0,6000,Twin Emperors
+531,raid,Ahn'Qiraj Temple,716,0,7000,Ouro
+531,raid,Ahn'Qiraj Temple,717,0,8000,C'thun
+533,raid,Naxxramas,1107,0,0,Anub'Rekhan
+533,raid,Naxxramas,1110,0,250,Grand Widow Faerlina
+533,raid,Naxxramas,1116,0,312,Maexxna
+533,raid,Naxxramas,1117,0,343,Noth the Plaguebringer
+533,raid,Naxxramas,1112,0,375,Heigan the Unclean
+533,raid,Naxxramas,1115,0,406,Loatheb
+533,raid,Naxxramas,1113,0,437,Instructor Razuvious
+533,raid,Naxxramas,1109,0,500,Gothik the Harvester
+533,raid,Naxxramas,1121,0,562,The Four Horsemen
+533,raid,Naxxramas,1118,0,625,Patchwerk
+533,raid,Naxxramas,1111,0,750,Grobbulus
+533,raid,Naxxramas,1108,0,1000,Gluth
+533,raid,Naxxramas,1120,0,1250,Thaddius
+533,raid,Naxxramas,1119,0,1500,Sapphiron
+533,raid,Naxxramas,1114,0,2000,Kel'Thuzad
+2720,dungeon,The Searing Basin,3025,0,0,Testwerk
+2784,dungeon,Demon Fall Canyon,3023,0,0,Grimroot
+2784,dungeon,Demon Fall Canyon,3028,0,500,Destructor's Wraith
+2784,dungeon,Demon Fall Canyon,3029,0,750,Zilbagob
+2784,dungeon,Demon Fall Canyon,3030,0,875,Pyranis
+2784,dungeon,Demon Fall Canyon,3024,0,1000,Diathorus the Seeker
+2784,dungeon,Demon Fall Canyon,3031,0,2000,Hellscream's Phantom
+2784,dungeon,Demon Fall Canyon,3080,0,3000,Azgaloth
+2789,raid,The Tainted Scar,3026,0,0,Lord Kazzak
+2791,raid,Storm Cliffs,3027,0,0,Azuregos
+2804,raid,The Crystal Vale,3079,0,0,Prince Thunderaan
+2806,dungeon,Shadow Hold,,,,
+2807,dungeon,Burning of Andorhal,,,,
+2817,dungeon,Starfall Barrow Den,,,,
+2832,raid,Nightmare Grove,3111,0,0,Emeriss
+2832,raid,Nightmare Grove,3112,0,1000,Lethon
+2832,raid,Nightmare Grove,3113,0,2000,Taerar
+2832,raid,Nightmare Grove,3114,0,3000,Ysondre
+2853,dungeon,Deadwind Pass,,,,
+2856,raid,Scarlet Enclave,3185,0,0,Balnazzar
+2856,raid,Scarlet Enclave,3187,0,500,Beatrix
+2856,raid,Scarlet Enclave,3196,0,875,Beastmaster
+2856,raid,Scarlet Enclave,3186,0,906,Solistrasza
+2856,raid,Scarlet Enclave,3197,0,937,Mason
+2856,raid,Scarlet Enclave,3188,0,2000,Reborn Council
+2856,raid,Scarlet Enclave,3190,0,2500,Lillian Voss
+2856,raid,Scarlet Enclave,3189,0,3000,Caldoran
+2875,dungeon,Karazhan Crypts,3141,0,0,Harbinger of Sin
+2875,dungeon,Karazhan Crypts,3146,0,250,Creeping Malison
+2875,dungeon,Karazhan Crypts,3144,0,500,Three Little Wolves
+2875,dungeon,Karazhan Crypts,3145,0,750,Dark Rider
+2875,dungeon,Karazhan Crypts,3143,0,1000,Kharon
+2875,dungeon,Karazhan Crypts,3152,0,2000,Unk'omon
+2875,dungeon,Karazhan Crypts,3168,0,3000,Hans and Greta
+2875,dungeon,Karazhan Crypts,3169,0,4000,The Ugly Goblin
+2875,dungeon,Karazhan Crypts,3170,0,5000,Kaigy Maryla
+2875,dungeon,Karazhan Crypts,3171,0,6000,Sairuh Maryla
+2875,dungeon,Karazhan Crypts,3172,0,7000,Barian Maryla
+2902,dungeon,The Scarab Dais,,,,
+2921,dungeon,Naxxramas,3296,0,0,Spirit of Mograine
+2959,dungeon,City of Dalaran,3298,0,0,Arcane Anomaly
+2959,dungeon,City of Dalaran,3299,0,1000,Fel Ancient
+2959,dungeon,City of Dalaran,3300,0,2000,Mana Devourer
+2959,dungeon,City of Dalaran,3301,0,3000,Mana Elemental
+2959,dungeon,City of Dalaran,3302,0,4000,Unstable Sentinel
+2959,dungeon,City of Dalaran,3310,0,6000,Lyn the Ignored
+2959,dungeon,City of Dalaran,3311,0,7000,Atrexis the Grave Knight
+2959,dungeon,City of Dalaran,3312,0,8000,Mana Wraith
+2959,dungeon,City of Dalaran,3303,0,9000,Shade of the Archmage
+2970,dungeon,The Drowned City,3474,0,0,Zul'Alai
+2970,dungeon,The Drowned City,3475,0,1000,Var'Taka
+2970,dungeon,The Drowned City,3476,0,2000,Captain Dreadrise
+2970,dungeon,The Drowned City,3478,0,3000,Deathless Guardians
+2970,dungeon,The Drowned City,3511,0,5000,Primeval Elemental
+2970,dungeon,The Drowned City,3479,0,6000,Min'loth the Serpent
+2974,dungeon,Blackmaw Hold,3315,0,0,Withermaw
+2974,dungeon,Blackmaw Hold,3316,0,1000,Impaan the Imprisoner
+2974,dungeon,Blackmaw Hold,3327,0,2000,Elder Shaman Bloodmane
+2974,dungeon,Blackmaw Hold,3322,0,3000,Bonesnout the Unbroken
+2974,dungeon,Blackmaw Hold,3334,0,4000,Varrox Bleakhoof
+2974,dungeon,Blackmaw Hold,3323,0,5000,Blackmaw Behemoth
+2974,dungeon,Blackmaw Hold,3336,0,6000,Unbound Spirit
+2981,raid,Hyjal Summit,,,,
+2994,dungeon,Alcaz Prison,3403,0,0,Overseer Wrex
+2994,dungeon,Alcaz Prison,3410,0,500,Tidemistress Ca'zass
+2994,dungeon,Alcaz Prison,3418,0,625,Katerina the Cleaner
+2994,dungeon,Alcaz Prison,3415,0,750,The Questioner
+2994,dungeon,Alcaz Prison,3409,0,1000,Blazeroar
+2998,dungeon,Excavation Site: Wetlands,3480,0,0,Saltspine
+2998,dungeon,Excavation Site: Wetlands,3481,0,1000,Shadetooth
+2998,dungeon,Excavation Site: Wetlands,3644,0,1500,Highland Horror
+2998,dungeon,Excavation Site: Wetlands,3482,0,2000,Relic Guardian
+2999,dungeon,Ruins of Lordaeron,3353,0,0,Witherfang
+2999,dungeon,Ruins of Lordaeron,3357,0,250,The Abandoned
+2999,dungeon,Ruins of Lordaeron,3355,0,500,The Butcher
+2999,dungeon,Ruins of Lordaeron,3408,0,2000,Lordaeron Captain
+2999,dungeon,Ruins of Lordaeron,3411,0,3000,Viktor the Vile
+2999,dungeon,Ruins of Lordaeron,3412,0,4000,Bjork
+2999,dungeon,Ruins of Lordaeron,3354,0,5000,Rath'mael
+3001,dungeon,The Shaper's Terrace,3498,0,0,Titanosaur
+3001,dungeon,The Shaper's Terrace,3499,0,1000,Ravasaur Hunters
+3001,dungeon,The Shaper's Terrace,3500,0,2000,Thunderhoof
+3001,dungeon,The Shaper's Terrace,3501,0,3000,Venomridge
+3001,dungeon,The Shaper's Terrace,3507,0,3500,Direhorn Matriarch
+3001,dungeon,The Shaper's Terrace,3503,0,5000,Cinder
+3001,dungeon,The Shaper's Terrace,3504,0,6000,King Op
+3001,dungeon,The Shaper's Terrace,3597,0,6500,Snowtalon
+3001,dungeon,The Shaper's Terrace,3505,0,7000,Bolt
+3001,dungeon,The Shaper's Terrace,3600,0,7500,Vitrix
+3001,dungeon,The Shaper's Terrace,3502,0,8000,Nanaya
+3039,dungeon,Krol'dok Stronghold,3450,0,1000,Slavecrusher Grox
+3039,dungeon,Krol'dok Stronghold,3452,0,1500,Twilight Commander Zarmok
+3039,dungeon,Krol'dok Stronghold,3453,0,4000,Handler Ashka
+3039,dungeon,Krol'dok Stronghold,3449,0,4500,Nar'gurk
+3039,dungeon,Krol'dok Stronghold,3451,0,5000,Overseer Mugg
+3052,raid,The Barrow Deeps,,,,
+3065,dungeon,The Hall of Thanes,3493,0,0,Faldrim Anvilmar
+3065,dungeon,The Hall of Thanes,3495,0,2000,Infurnus
+3065,dungeon,The Hall of Thanes,3494,0,2500,Plunder
+3065,dungeon,The Hall of Thanes,3496,0,3000,Durgen Dirgehammer
+3109,dungeon,Manor Mistmantle,,,,

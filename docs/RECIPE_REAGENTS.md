@@ -22,6 +22,16 @@ about the game, derived from the game's data; nothing is copied from a third-par
 (build 1.60.1.71037, 22 Nov 2026) gave 2502 recipes: Alchemy 192, Blacksmithing 506, Cooking 132, Enchanting 261, Engineering 274,
 First Aid 32, Leatherworking 590, Mining (smelting) 18, Poisons 26, Tailoring 471. 139 profession abilities were skipped because
 they make no item and enchant nothing (skill and tool spells). When two spells make the same item the older spell is kept.
+The extraction of 11 Dec 2026 (build 1.60.1.71346) gives 2512 recipes: WoW Forever added three crafts to each gathering skill
+(Fishing: Fish Bowl, Fishing Rack, Fishing Hut; Herbalism: Incense Candle, Greenhouse, Seed Hybridizer; Skinning: Camp Chair,
+Field Guide, Trapper's Workbench), Centaur Hoofwarmers (Leatherworking) is new, and four recipes changed reagents (Pincer Bites,
+Skywall Souffle, SAF-T Tabs, SAF-T Copper Bomb). `recipes.csv` also has `yellow` and `grey`, the skill where a recipe turns yellow
+and grey. The skill that learns a recipe is not in the client tables (trainers are server data), so it is not there.
+
+Dungeons: `npm run dungeons:extract` writes `data/dungeons/encounters.csv` (every dungeon and raid of the client with its boss
+encounter ids, from Map and DungeonEncounter). `tests/dungeon-encounters-data.test.ts` fails when a boss list in
+`src/services/dungeon-bosses.ts` misses a boss or id the client has, or when an addon final-boss id is not a list's final boss.
+Loot tables are server data and are not in the client; The Barrow Deeps and Hyjal Summit encounters are hidden in this build.
 
 ## Files in `data/recipes/`
 | File | What it is |

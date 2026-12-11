@@ -24,6 +24,7 @@
     "addon:verify-editions": "node scripts/verify-edition-zips.mjs",
     "dungeons:sync": "node scripts/build-dungeons-addon.mjs",
     "reagents:extract": "node scripts/extract-recipes.mjs",
+    "dungeons:extract": "node scripts/extract-dungeons.mjs",
     "reagents:build": "node scripts/build-reagents.mjs",
     "dungeons:zip": "node scripts/build-dungeons-addon.mjs --zip",
     "duels:sync": "node scripts/build-duels-addon.mjs",

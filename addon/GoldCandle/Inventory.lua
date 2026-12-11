@@ -41,11 +41,16 @@ local function numSlots(bag)
 end
 ns.numSlots = numSlots
 
+-- What sat in each bag slot at the last scan: a post hook reads it, because the item may already
+-- be gone from the slot when the hook runs.
+ns.slotMap = {}
+
 function ns.scanContainers(kind)
   local counts = {}
   for _, bag in ipairs(bagIDs(kind)) do
     for slot = 1, numSlots(bag) do
-      local id, count = slotInfo(bag, slot)
+      local id, count, _, link = slotInfo(bag, slot)
+      if kind == "bags" then ns.slotMap[bag .. ":" .. slot] = id and { id = id, link = link, count = count or 1 } or nil end
       if id and not ns.secret(id) then
         counts[id] = (counts[id] or 0) + (count or 1)
       end

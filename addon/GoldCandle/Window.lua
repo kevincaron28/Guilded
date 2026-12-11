@@ -302,23 +302,33 @@ local function matches(id, name)
 end
 
 -- What a flipper wants to know about one item, on hover in the resale view.
+local function pct(v) return math.floor(100 * v + 0.5) .. "%" end
+local function signed(copper) return (copper >= 0 and "|cff40c040" or "|cffe05050-") .. ns.money(math.abs(copper)) .. "|r" end
+ns.signedMoney = signed
+local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
+ns.shortChar = shortChar
+
 local function resaleHint(r)
   local lines = {}
   local market = ns.market(r.id)
-  if r.unitCost and r.avgSell then
-    local margin = math.floor(r.avgSell * ns.CUT - r.unitCost + 0.5)
-    local pct = r.unitCost > 0 and math.floor(100 * margin / r.unitCost + 0.5) or 0
-    lines[#lines + 1] = string.format(L("Margin per item: %s (%d%%) after the house's cut."), (margin >= 0 and "" or "-") .. ns.money(math.abs(margin)), pct)
+  if r.soldQty > 0 then
+    lines[#lines + 1] = string.format(L("Sold %d for %s, the house kept %s: %s in."), r.soldQty, ns.money(r.gross), ns.money(r.fees), ns.money(r.net))
+    if r.costQty > 0 then
+      lines[#lines + 1] = string.format(L("Those units cost %s (oldest first): profit %s, %s per unit."), ns.money(r.cost), ns.money(r.profit), ns.money(math.floor(r.profit / r.soldQty + 0.5)))
+    end
+    if (r.noCost or 0) > 0 then lines[#lines + 1] = string.format(L("%d sold with no buy on record (crafted, farmed or older than the ledger): counted at no cost."), r.noCost) end
   end
-  local listed = r.soldQty + r.expired + r.cancelled
-  if listed > 0 then
-    lines[#lines + 1] = string.format(L("Sell-through: %d%% (%d sold, %d expired, %d cancelled)."), math.floor(100 * r.soldQty / listed + 0.5), r.soldQty, r.expired, r.cancelled)
+  if r.heldDays then lines[#lines + 1] = string.format(L("A sold unit waited %.1f days on average."), r.heldDays) end
+  if r.sellThrough then
+    lines[#lines + 1] = string.format(L("Sell-through: %s (%d sold, %d expired, %d cancelled)."), pct(r.sellThrough), r.soldQty, r.expired, r.cancelled)
   end
+  if (r.lostDeposits or 0) > 0 then lines[#lines + 1] = string.format(L("Deposits lost on listings that did not sell: %s."), ns.money(r.lostDeposits)) end
   if (r.stock or 0) > 0 then
     lines[#lines + 1] = string.format(L("In stock on your characters: %d"), r.stock) .. (market and string.format(L(", worth %s at market."), ns.money(market * r.stock)) or ".")
   end
   if market then lines[#lines + 1] = string.format(L("Market now: %s."), ns.money(market)) end
   lines[#lines + 1] = string.format(L("Last buy or sale: %s."), ns.ago(r.last))
+  lines[#lines + 1] = "|cff9d9d9d" .. L("Click for the item's page.") .. "|r"
   return table.concat(lines, "\n")
 end
 
@@ -339,25 +349,88 @@ function ns.stockValue()
   return math.floor(total + 0.5)
 end
 
+local ledgerChar, itemOpen = nil, nil
+
+-- One item's page: three columns (7 days, 30 days, all time), then where it is, then its history.
+local function drawItemPage()
+  local page = ns.itemPage(itemOpen, ledgerChar)
+  setHeaders(L("7 days"), L("30 days"), L("All"), "")
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038< " .. L("Back to resale") .. "|r", onClick = function() itemOpen = nil; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
+  data[#data + 1] = { id = page.id, name = qualityName(page.id), c = page.market and (L("Market") .. " " .. ns.money(page.market)) or "" }
+  local w = page.windows
+  local function line(label, fn)
+    data[#data + 1] = { noIcon = true, indent = 12, name = "|cffb0b0b0" .. label .. "|r", a = fn(w[1]) or "-", b = fn(w[2]) or "-", c = fn(w[3]) or "-" }
+  end
+  line(L("Bought"), function(r) return r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or nil end)
+  line(L("Sold"), function(r) return r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or nil end)
+  line(L("House cut"), function(r) return (r.fees or 0) > 0 and ns.money(r.fees) or nil end)
+  line(L("Cost of sold"), function(r) return (r.cost or 0) > 0 and ns.money(r.cost) or nil end)
+  line(L("Profit"), function(r) return (r.soldQty > 0) and signed(r.profit) or nil end)
+  line(L("Per unit"), function(r) return (r.soldQty > 0) and signed(math.floor(r.profit / r.soldQty + 0.5)) or nil end)
+  line(L("Margin"), function(r) return (r.cost or 0) > 0 and pct(r.profit / r.cost) or nil end)
+  line(L("Sell-through"), function(r) return r.sellThrough and pct(r.sellThrough) or nil end)
+  line(L("Expired"), function(r) return (r.expired or 0) > 0 and tostring(r.expired) or nil end)
+  line(L("Cancelled"), function(r) return (r.cancelled or 0) > 0 and tostring(r.cancelled) or nil end)
+  line(L("Days to sell"), function(r) return r.heldDays and string.format("%.1f", r.heldDays) or nil end)
+  line(L("Listings"), function(r) return (r.posts or 0) > 0 and tostring(r.posts) or nil end)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. string.format(L("Held now: %d"), page.total or 0) .. "|r" }
+  local chars = {}
+  for key, where in pairs(page.where or {}) do chars[#chars + 1] = { key, where } end
+  table.sort(chars, function(a, b) return a[1] < b[1] end)
+  for _, c in ipairs(chars) do
+    local parts = {}
+    for _, place in ipairs({ "bags", "bank", "mail", "auctions" }) do
+      if c[2][place] then parts[#parts + 1] = c[2][place] .. " " .. L(place) end
+    end
+    data[#data + 1] = { noIcon = true, indent = 16, name = shortChar(c[1]), c = table.concat(parts, ", ") }
+  end
+  for _, lot in ipairs(page.lots or {}) do
+    data[#data + 1] = { noIcon = true, indent = 16, name = "|cff9d9d9d" .. string.format(L("%d bought %s"), lot.q, ns.ago(lot.t)) .. "|r", b = ns.money(lot.p), c = shortChar(lot.c) }
+  end
+  if #page.history > 0 then data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("History") .. "|r" } end
+  local KIND = { sales = "Sold", buys = "Bought", expired = "Expired", cancelled = "Cancelled", posts = "Listed" }
+  for i, h in ipairs(page.history) do
+    if i > 60 then break end
+    local r = h.row
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(KIND[h.kind]) .. " x" .. (r.q or 1) .. "  |cff9d9d9d" .. ns.ago(r.t) .. "|r",
+      b = r.p and ns.money(r.p) or "", c = "|cffb0b0b0" .. shortChar(r.c) .. "|r" }
+  end
+  list.emptyText = ""
+end
+
 local function drawLedger()
   data = {}
   local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
-  local totals = ns.ledgerTotals(since)
-  footer.status:SetText(string.format(L("Sales %s   Buys %s   Profit %s"), ns.money(totals.sales), ns.money(totals.buys), (totals.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(totals.profit, true) .. "|r"))
+  local totals = ns.flipTotals(since, ledgerChar)
+  footer.status:SetText(string.format(L("In %s   Spent %s   Profit %s   Cut %s"), ns.money(totals.net), ns.money(totals.bought), signed(totals.profit), ns.money(totals.fees))
+    .. (ledgerChar and ("   |cffd4b038" .. shortChar(ledgerChar) .. "|r") or ""))
+  if footer.charButton then footer.charButton:SetLabel(ledgerChar and shortChar(ledgerChar) or L("All characters")) end
+  if ledgerView == "item" and itemOpen then return drawItemPage() end
   if ledgerView == "resale" then
     setHeaders(L("Bought"), L("Sold"), L("Profit"))
-    for _, r in ipairs(ns.resale(since)) do
+    for _, r in ipairs(ns.flipReport(since, ledgerChar)) do
       if matches(r.id) then
+        local id = r.id
         data[#data + 1] = {
-          id = r.id, name = qualityName(r.id),
+          id = id, name = qualityName(id),
           a = r.boughtQty > 0 and (r.boughtQty .. " @ " .. ns.money(r.avgBuy)) or "-",
           b = r.soldQty > 0 and (r.soldQty .. " @ " .. ns.money(r.avgSell)) or "-",
-          c = (r.profit >= 0 and "|cff40c040" or "|cffe05050") .. ns.money(r.profit) .. "|r",
+          c = r.soldQty > 0 and signed(r.profit) or "|cff9d9d9d" .. L("unsold") .. "|r",
           hint = resaleHint(r),
+          onClick = function() itemOpen = id; ledgerView = "item"; scrollOffset = 0; ns.redraw() end,
         }
       end
     end
     list.emptyText = L("No buys or sales in this period yet.")
+  elseif ledgerView == "chars" then
+    setHeaders(L("In"), L("Spent"), L("Profit"), L("Character"))
+    for _, t in ipairs(ns.characterReport(since)) do
+      local key = t.key
+      data[#data + 1] = { noIcon = true, indent = 8, name = shortChar(key), a = ns.money(t.net), b = ns.money(t.bought), c = signed(t.profit),
+        hint = string.format(L("%d sold, %d bought. House cut %s. Click to see only this character."), t.soldCount, t.boughtCount, ns.money(t.fees)),
+        onClick = function() ledgerChar = key; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
+    end
+    list.emptyText = L("Nothing recorded in this period yet.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
     setHeaders(L("Qty"), L("Price"), ledgerView == "sales" and L("Buyer") or L("Seller"))
     local rows = ns.db().ledger[ledgerView]
@@ -365,9 +438,10 @@ local function drawLedger()
       local r = rows[i]
       if since and (r.t or 0) < since then break end
       local id = r.i or ns.idFromName(r.n)
-      if matches(id, r.n) then
+      if matches(id, r.n) and (not ledgerChar or r.c == ledgerChar) then
         data[#data + 1] = { id = id, name = id and qualityName(id, r.n) or (r.n or "?"), a = "x" .. (r.q or 1), b = ns.money(r.p),
-          c = "|cffb0b0b0" .. tostring(r.o or r.s or "") .. "|r", hint = string.format("%s, %s", (r.c or ""):match("^(.-) %- ") or r.c or "", ns.ago(r.t)) }
+          c = "|cffb0b0b0" .. tostring(r.o or r.s or "") .. "|r", hint = string.format("%s, %s", shortChar(r.c), ns.ago(r.t)),
+          onClick = id and function() itemOpen = id; ledgerView = "item"; scrollOffset = 0; ns.redraw() end or nil }
       end
       if #data >= 500 then break end
     end
@@ -399,6 +473,64 @@ local function drawLedger()
     end
     list.emptyText = L("Gold is recorded as you play each character.")
   end
+end
+
+-- Next character filter: all, then each character with ledger rows.
+function ns.cycleLedgerChar()
+  local chars = ns.ledgerCharacters()
+  local nextKey = nil
+  if not ledgerChar then nextKey = chars[1]
+  else
+    for i, k in ipairs(chars) do if k == ledgerChar then nextKey = chars[i + 1] end end
+  end
+  ledgerChar = nextKey
+  scrollOffset = 0
+  ns.redraw()
+end
+function ns.setLedgerView(viewName, id, char)
+  ledgerView, itemOpen = viewName, id
+  if char ~= nil then ledgerChar = char or nil end
+  scrollOffset = 0
+end
+
+-- A box with text to copy (Ctrl+C), for the CSV export.
+local copyBox
+function ns.showCopy(title, text)
+  if not copyBox then
+    copyBox = CreateFrame("Frame", "GoldCandleCopy", UIParent, "BackdropTemplate")
+    copyBox:SetSize(440, 300)
+    copyBox:SetPoint("CENTER")
+    copyBox:SetFrameStrata("DIALOG")
+    setBackdrop(copyBox)
+    copyBox:EnableMouse(true)
+    copyBox.title = copyBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    copyBox.title:SetPoint("TOPLEFT", 12, -10)
+    local close = CreateFrame("Button", nil, copyBox, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    local scroll = CreateFrame("ScrollFrame", nil, copyBox, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 12, -32)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 12)
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetFontObject("ChatFontNormal")
+    edit:SetWidth(390)
+    edit:SetAutoFocus(false)
+    edit:SetScript("OnEscapePressed", function() copyBox:Hide() end)
+    scroll:SetScrollChild(edit)
+    copyBox.edit = edit
+    if UISpecialFrames then table.insert(UISpecialFrames, "GoldCandleCopy") end
+  end
+  copyBox.title:SetText(title .. "  |cff9d9d9d" .. L("Ctrl+C to copy") .. "|r")
+  copyBox.edit:SetText(text)
+  copyBox:Show()
+  copyBox.edit:SetFocus()
+  copyBox.edit:HighlightText()
+end
+
+function ns.exportLedger()
+  local since = ledgerPeriod and (ns.now() - ledgerPeriod * 86400) or nil
+  local kind = ledgerView == "resale" and "resale" or "all"
+  ns.showCopy(L("Ledger CSV"), ns.ledgerCSV(kind, since, ledgerChar))
 end
 
 -- Groups --------------------------------------------------------------------------------
@@ -639,10 +771,10 @@ local function build()
   footer.ledgerTabs, footer.periods = {}, {}
   footer.ledgerOnly = {}
   local x = 12
-  for _, def in ipairs({ { "resale", "Resale" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" } }) do
-    local b = flatButton(window, L(def[2]), 70, 22, function() ledgerView = def[1]; scrollOffset = 0; ns.redraw() end)
+  for _, def in ipairs({ { "resale", "Resale" }, { "chars", "Characters" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" } }) do
+    local b = flatButton(window, L(def[2]), def[1] == "chars" and 72 or 58, 22, function() ledgerView = def[1]; itemOpen = nil; scrollOffset = 0; ns.redraw() end)
     b:SetPoint("BOTTOMLEFT", x, 44)
-    x = x + 74
+    x = x + (def[1] == "chars" and 76 or 62)
     footer.ledgerTabs[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
@@ -654,8 +786,23 @@ local function build()
     footer.periods[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
+  footer.charButton = flatButton(window, L("All characters"), 456 - x, 22, function() ns.cycleLedgerChar() end)
+  footer.charButton:SetPoint("BOTTOMLEFT", x + 2, 44)
+  footer.charButton:SetScript("OnEnter", function(self)
+    self:SetBackdropBorderColor(color(GOLD, 0.9))
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L("Click: next character. Right-click: all characters."), 1, 1, 1, true); GameTooltip:Show() end
+  end)
+  footer.charButton:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.35, 0.33, 0.28, 1); if GameTooltip then GameTooltip:Hide() end end)
+  footer.charButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  footer.charButton:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then ledgerChar = nil; scrollOffset = 0; ns.redraw() else ns.cycleLedgerChar() end
+  end)
+  footer.ledgerOnly[#footer.ledgerOnly + 1] = footer.charButton
+  local export = flatButton(window, L("Export"), 58, 22, function() ns.exportLedger() end)
+  export:SetPoint("BOTTOMLEFT", 288, 12)
+  footer.ledgerOnly[#footer.ledgerOnly + 1] = export
   local search = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
-  search:SetSize(150, 20)
+  search:SetSize(100, 20)
   search:SetPoint("BOTTOMRIGHT", -14, 13)
   search:SetAutoFocus(false)
   local searchHint = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")

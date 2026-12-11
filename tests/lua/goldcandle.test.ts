@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Import.lua", "Auction.lua", "Tooltip.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -432,7 +432,7 @@ describe("GoldCandle", () => {
     setup();
     run(`AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"; AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
       MAILS = {
-        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, cod = 0, items = {}, invoice = { "seller", "Silk Cloth", "Bob", 10000, 10000, 0, 500, 0, 0, 10 } },
+        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, cod = 0, items = {}, invoice = { "seller", "Silk Cloth", "Bob", 10000, 10000, 0, 500, 0, 0, 0, 10 } },
         { sender = "Amy", subject = "Pay me", money = 0, cod = 500, items = { {2589, 1} } },
         { sender = "Auction House", subject = "Auction expired: Linen Cloth", money = 0, cod = 0, items = { {2589, 20} } },
       }
@@ -448,6 +448,7 @@ describe("GoldCandle", () => {
     run(`loadaddon("GoldCandle", [====[${addonSource("../GoldCandle/Ledger.lua")}]====], NS)`);
     run(`NS.openAll(); for _ = 1, 20 do NS.runTimers() end`);
     expect(run(`local s = GoldCandleDB.ledger.sales[1]; return s.i .. "," .. s.q .. "," .. s.p .. "," .. s.o`)).toBe("4306,10,1000,Bob");
+    expect(run(`return GoldCandleDB.ledger.sales[1].f`)).toBe("500");
     expect(run(`return #GoldCandleDB.ledger.expired`)).toBe("1");
     expect(run(`return MAILS[2].cod .. "," .. #MAILS[2].items`)).toBe("500,1");
     expect(s.chat().join("\n")).toMatch(/Mail collected: .* from 1 sales, 1 items, 1 expired/);
@@ -494,11 +495,67 @@ describe("GoldCandle", () => {
     expect(run(`return NS.tooltipLines(2589)[4][2]`)).toBe("Cloth");
   });
 
+  it("books: oldest units sold first, the real house cut, deposits, per character and CSV", () => {
+    setup();
+    run(`DAY = 86400; T0 = NS.now() - 20 * DAY
+      local A, B = "Lebowski - PvP", "Lebowski Banker - PvP"
+      local L = GoldCandleDB.ledger
+      L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 100, c = A, t = T0 }
+      L.buys[#L.buys + 1] = { i = 4306, q = 10, p = 200, c = A, t = T0 + DAY }
+      -- 15 sold: 10 from the 100c lot, 5 from the 200c lot. The mail said the cut was 300c.
+      L.sales[#L.sales + 1] = { i = 4306, q = 15, p = 400, c = B, t = T0 + 3 * DAY, s = "Auction", f = 300 }
+      L.posts[#L.posts + 1] = { i = 4306, q = 20, p = 400, d = 2, dep = 60, c = B, t = T0 + 2 * DAY }
+      L.expired[#L.expired + 1] = { i = 4306, q = 5, c = B, t = T0 + 4 * DAY }
+      GoldCandleDB.chars[B] = { bank = { [4306] = 5 } }`);
+    run(`r = NS.flipReport(nil)[1]`);
+    expect(run(`return r.id .. "," .. r.soldQty .. "," .. r.gross .. "," .. r.fees .. "," .. r.net`)).toBe("4306,15,6000,300,5700");
+    // Cost of the 15 sold: 10 x 100 + 5 x 200 = 2000. Lost deposits: 5 of 20 listed expired -> 15c.
+    expect(run(`return r.cost .. "," .. r.lostDeposits .. "," .. r.profit`)).toBe("2000,15,3685");
+    expect(run(`return string.format("%.2f,%.2f", r.sellThrough, r.heldDays)`)).toBe("0.75,2.67");
+    // What is left: the 5 newest units at 200c, a day after T0.
+    expect(run(`local l = NS.heldLots(4306); return #l .. "," .. l[1].q .. "," .. l[1].p .. "," .. (l[1].t - T0)`)).toBe("1,5,200,86400");
+    // Per character: the banker sold, the main bought.
+    expect(run(`local t = NS.flipTotals(nil, "Lebowski Banker - PvP"); return t.net .. "," .. t.bought`)).toBe("5700,0");
+    expect(run(`local t = NS.flipTotals(nil, "Lebowski - PvP"); return t.net .. "," .. t.bought`)).toBe("0,3000");
+    expect(run(`return #NS.characterReport(nil)`)).toBe("2");
+    expect(run(`local p = NS.itemPage(4306); return p.total .. "," .. #p.history .. "," .. p.windows[3].soldQty .. "," .. p.windows[1].soldQty`)).toBe("5,5,15,0");
+    const csv = run(`return NS.ledgerCSV("resale")`);
+    expect(csv.split("\n")[1]).toMatch(/^Silk Cloth,4306,20,3000,15,6000,300,5700,2000,3685,20,5,0,0.75,2.7,5$/);
+    expect(run(`return NS.ledgerCSV("all")`).split("\n").length).toBe(6);
+    // The window's ledger views draw without errors.
+    run(`NS.toggleWindow(); NS.selectView("ledger")
+      for _, v in ipairs({ "resale", "chars", "sales", "buys", "gold" }) do NS.setLedgerView(v); NS.redraw() end
+      NS.setLedgerView("item", 4306); NS.redraw(); NS.cycleLedgerChar(); NS.redraw(); NS.exportLedger()`);
+  });
+
+  it("records a post and its deposit once the house creates it, including posts from the game's own frame", () => {
+    setup();
+    run(`C_AuctionHouse.CalculateCommodityDeposit = function(id, duration, qty) return 3 * qty end
+      BAGS[0][1] = { 4306, 20 }; NS.scanContainers("bags")
+      C_AuctionHouse.PostCommodity({ bag = 0, slot = 1 }, 2, 20, 450)
+      fire_event("AUCTION_HOUSE_AUCTION_CREATED", 77)`);
+    expect(run(`local p = GoldCandleDB.ledger.posts[1]; return p.i .. "," .. p.q .. "," .. p.p .. "," .. p.d .. "," .. p.dep`)).toBe("4306,20,450,2,60");
+    // A refused post is not recorded.
+    run(`C_AuctionHouse.PostCommodity({ bag = 0, slot = 1 }, 2, 20, 450); fire_event("AUCTION_HOUSE_SHOW_ERROR"); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 78)`);
+    expect(run(`return #GoldCandleDB.ledger.posts`)).toBe("1");
+  });
+
   it("speaks French on a French client", () => {
     setup();
     run(`GetLocale = function() return "frFR" end`);
     expect(run(`return NS.L("Open all")`)).toBe("Tout ouvrir");
     expect(run(`return NS.L("not translated")`)).toBe("not translated");
+  });
+
+  it("has a French line for every L(\"...\") text and no key twice", () => {
+    const locale = addonSource("../GoldCandle/Locale.lua");
+    const keys = [...locale.matchAll(/^\s*\["((?:[^"\\]|\\.)*)"\]\s*=/gm)].map((m) => m[1]);
+    expect(keys.length).toBe(new Set(keys).size);
+    const missing: string[] = [];
+    for (const file of FILES.filter((f) => f !== "Locale.lua")) {
+      for (const m of addonSource(`../GoldCandle/${file}`).matchAll(/\bL\("((?:[^"\\]|\\.)*)"\)/g)) if (!keys.includes(m[1])) missing.push(m[1]);
+    }
+    expect(missing).toEqual([]);
   });
 
   describe("coming from Guilded Market", () => {

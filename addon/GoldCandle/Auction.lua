@@ -557,7 +557,50 @@ function ns.skipRow()
   done(row, "skip", "skipped")
 end
 
+-- Posts: whoever posts (this window or the game's own Sell frame), the listing and its deposit are
+-- recorded once the house creates it. The hook reads the item before the bags update.
+local pendingPosts = {}
+local function locationSlot(loc)
+  if type(loc) ~= "table" then return nil end
+  if loc.GetBagAndSlot then
+    local ok, bag, slot = pcall(loc.GetBagAndSlot, loc)
+    if ok and bag then return bag, slot end
+  end
+  return loc.bagID or loc.bag, loc.slotIndex or loc.slot
+end
+local function notePost(loc, duration, qty, unitPrice, commodity)
+  local id, link
+  if C_Item and C_Item.GetItemID then
+    local ok, v = pcall(C_Item.GetItemID, loc)
+    if ok and type(v) == "number" and not ns.secret(v) then id = v end
+  end
+  local bag, slot = locationSlot(loc)
+  local known = bag and ns.slotMap[bag .. ":" .. tostring(slot)]
+  if not id and known then id = known.id end
+  if known and known.id == id then link = known.link end
+  if not id then return end
+  local deposit
+  if AH then
+    local ok, v
+    if commodity and AH.CalculateCommodityDeposit then ok, v = pcall(AH.CalculateCommodityDeposit, id, duration, qty)
+    elseif AH.CalculateItemDeposit then ok, v = pcall(AH.CalculateItemDeposit, loc, duration, qty) end
+    if ok and type(v) == "number" and not ns.secret(v) then deposit = v end
+  end
+  local nowT = GetTime and GetTime() or 0
+  while pendingPosts[1] and nowT - pendingPosts[1].at > 30 do table.remove(pendingPosts, 1) end
+  pendingPosts[#pendingPosts + 1] = { id = id, qty = qty or 1, price = unitPrice, duration = duration, deposit = deposit, at = nowT }
+end
+if hooksecurefunc and AH then
+  pcall(hooksecurefunc, AH, "PostCommodity", function(loc, duration, qty, unitPrice) notePost(loc, duration, qty, unitPrice, true) end)
+  pcall(hooksecurefunc, AH, "PostItem", function(loc, duration, qty, bid, buyout) notePost(loc, duration, qty, buyout or bid, false) end)
+end
+
+-- A refused post: the oldest waiting one is dropped so the next listing is not given its details.
+ns.on("AUCTION_HOUSE_SHOW_ERROR", function() table.remove(pendingPosts, 1) end)
+
 ns.on("AUCTION_HOUSE_AUCTION_CREATED", function()
+  local p = table.remove(pendingPosts, 1)
+  if p and ns.recordPost then ns.recordPost(p.id, p.qty, p.price or 0, p.duration, p.deposit) end
   local row = current()
   if row and row.kind == "post" and row.state == "busy" then done(row, "done") end
 end)

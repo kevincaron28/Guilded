@@ -12,13 +12,19 @@ local function add(kind, row)
   local rows = ns.db().ledger[kind]
   rows[#rows + 1] = row
   if #rows > MAX_ROWS then table.remove(rows, 1) end
+  if ns.booksChanged then ns.booksChanged() end
   if ns.refresh then ns.refresh("ledger") end
   return row
 end
 ns.ledgerAdd = add
 
-function ns.recordSale(id, qty, unitPrice, buyer, source, when, name)
-  return add("sales", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, o = buyer, c = ns.charKey(), t = when or ns.now(), s = source or "Auction", n = (not id) and name or nil })
+-- fee = the house's cut actually taken (copper, whole sale), when the sale mail said it.
+function ns.recordSale(id, qty, unitPrice, buyer, source, when, name, fee)
+  return add("sales", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, o = buyer, c = ns.charKey(), t = when or ns.now(), s = source or "Auction", n = (not id) and name or nil, f = fee })
+end
+-- A listing put up: d = duration index (1 = 2 h, 2 = 8 h, 3 = 24 h), dep = deposit paid (copper, whole listing).
+function ns.recordPost(id, qty, unitPrice, duration, deposit, when)
+  return add("posts", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, d = duration, dep = deposit, c = ns.charKey(), t = when or ns.now() })
 end
 function ns.recordBuy(id, qty, unitPrice, seller, source, when)
   return add("buys", { i = ns.itemID(id), q = qty or 1, p = unitPrice or 0, o = seller, c = ns.charKey(), t = when or ns.now(), s = source or "Auction" })
@@ -227,15 +233,17 @@ function ns.readMail(index, takingMoney)
   local summary = ns.mailSummary
   if takingMoney and money and money > 0 and not recorded[key] then
     recorded[key] = true
-    local invoiceType, itemName, buyer, bid, count
+    local invoiceType, itemName, buyer, bid, consignment, count
     if GetInboxInvoiceInfo then
       local _
-      invoiceType, itemName, buyer, bid, _, _, _, _, _, count = GetInboxInvoiceInfo(index)
+      -- invoiceType, itemName, playerName, bid, buyout, deposit, consignment, moneyDelay, etaHour, etaMin, count
+      invoiceType, itemName, buyer, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(index)
     end
     if invoiceType == "seller" and type(bid) == "number" and bid > 0 then
       local qty = (type(count) == "number" and count > 0) and count or 1
       local id = ns.idFromName(itemName)
-      ns.recordSale(id, qty, math.floor(bid / qty + 0.5), buyer, "Auction", nil, itemName)
+      local fee = (type(consignment) == "number" and consignment >= 0) and consignment or nil
+      ns.recordSale(id, qty, math.floor(bid / qty + 0.5), buyer, "Auction", nil, itemName, fee)
       if summary then summary.sales = summary.sales + 1 end
     end
     if summary then summary.money = summary.money + money end

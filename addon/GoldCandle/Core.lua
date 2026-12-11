@@ -57,7 +57,7 @@ function ns.db()
     end
   end
   db.ledger = type(db.ledger) == "table" and db.ledger or {}
-  for _, kind in ipairs({ "sales", "buys", "expired", "cancelled" }) do
+  for _, kind in ipairs({ "sales", "buys", "expired", "cancelled", "posts" }) do
     db.ledger[kind] = type(db.ledger[kind]) == "table" and db.ledger[kind] or {}
   end
   db.gold = type(db.gold) == "table" and db.gold or {}

@@ -946,8 +946,11 @@ end
 function module.refresh()
   if not window then return end
   local ready, rule = module.ready()
-  window.status:SetText(ready and ruleLine(module.rule()) or tostring(rule))
-  window.req:SetText(requirementLine(module.rule()))
+  -- (11 Dec 2026, owner: "polished and clear") One rule line: the bot's full requirement line replaces the short local one.
+  local req = ready and requirementLine(module.rule()) or ""
+  local merged = req ~= "" and not ((module.rule().minLevel or 0) > 0) -- the requirement line has no level: keep both then
+  window.status:SetText(ready and (merged and req or ruleLine(module.rule())) or tostring(rule))
+  window.req:SetText(merged and "" or req)
   local waiting = ready and module.waiting() or {}
   local manual = module.manual(ready)
   window.manual = manual
@@ -978,9 +981,12 @@ function module.refresh()
   if ready then for _, item in ipairs(ready) do if not item.exhausted and not item.copied then actionable = actionable + 1 end end end
   if manual and ready then for _, item in ipairs(module.newMembers()) do if not item.copied then actionable = actionable + 1 end end end
   if manual then
-    window.all:SetText(string.format(L("Copy next command (%d left)"), actionable))
+    window.all:SetText(actionable > 0 and string.format(L("Copy next command (%d left)"), actionable) or L("Nothing to promote"))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
-    window.tip:SetText(module.macroTip and module.macroTip() or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
+    local key = actionable == 0 and module.macroEnabled and module.macroEnabled() and module.promoteKey and module.promoteKey()
+    window.tip:SetText(module.macroTip and module.macroTip()
+      or (key and string.format(L("When someone is ready, press %s once to promote them."), key))
+      or (L(MANUAL_LINE) .. " " .. L("Tip: bind a key in Key Bindings > Guilded")))
   else
     window.all:SetText(string.format(L("Promote next (%d left)"), actionable))
     if window.all.SetEnabled then window.all:SetEnabled(actionable > 0) end
@@ -1236,6 +1242,8 @@ function GuildedPromoteMacro_Done()
   if ns.rosterTools and ns.rosterTools.requestRoster then pcall(ns.rosterTools.requestRoster) end
   if C_Timer and C_Timer.After then C_Timer.After(0.3, function() pcall(module.syncMacro) end) else pcall(module.syncMacro) end
 end
+-- The key a press would use (the officer's binding, else the first free default key), for the panel's idle tip.
+function module.promoteKey() local keys = bindingKeys(); return keys[1] end
 -- The panel's tip line while the key is ready.
 function module.macroTip()
   if macro.item and macro.keys and macro.keys[1] then
@@ -1243,7 +1251,7 @@ function module.macroTip()
     if more > 0 then
       return string.format(L("Press %s once to promote %s and %d more."), macro.keys[1], tostring(macro.item.display), more)
     end
-    return string.format(L("Press %s to promote %s (one key press each)."), macro.keys[1], tostring(macro.item.display))
+    return string.format(L("Press %s to promote %s."), macro.keys[1], tostring(macro.item.display))
   end
   if macro.full then return L("No free character macro slot: copy the command instead.") end
   return nil

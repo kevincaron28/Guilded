@@ -1122,7 +1122,8 @@ async function ensureWowHub(guild: DiscordGuild, guildId: string, lang: Lang): P
   await guild.roles.fetch();
   await guild.channels.fetch();
   const settings = await guildService.getSettings(guildId);
-  const taken = new Set(guild.channels.cache.map((channel) => looseChannelName(channel.name)));
+  // Categories don't count: the "💬 Chat WoW" category must not stop #chat-wow (fresh-install test, 11 December 2026).
+  const taken = new Set(guild.channels.cache.filter((channel) => channel.type !== ChannelType.GuildCategory).map((channel) => looseChannelName(channel.name)));
   const scope = currentGuildScope();
   const gateRoles = scope?.memberRoleId ? [scope.memberRoleId] : serverLayout(guild, settings ?? {}, "raid").gateRoleIds;
   const made: string[] = [];

@@ -189,20 +189,32 @@ end
 local function belowAlt(snapshot, row, officer, dest)
   local tools = ns.rosterTools
   return officer ~= nil and dest ~= nil and row.key ~= snapshot.actor.key and row.rank > dest and row.rank > officer
-    and not officerNamed(row.rankName) and not (tools.isMuteRank and tools.isMuteRank(row.rankName))
+    and not officerNamed(row.rankName) and (not (tools.isMuteRank and tools.isMuteRank(row.rankName)) or module.altMoving(row.key))
 end
 -- Moves sent by the Alt button wait here until the roster shows the Alt rank (or 10 minutes pass): a roster that shows
 -- a half-done move (one rank of three) must never offer the rest again and push the character past the Alt rank.
-local altSent = {}
 local ALT_WAIT = 600
-function module.altPending(key, row)
-  local m = altSent[key]
-  if not m then return false end
-  if row and row.rank == m.to then altSent[key] = nil; return false end
-  if clock() - m.at > ALT_WAIT then altSent[key] = nil; return false end
-  return true
+local function altSentStore()
+  local d = db()
+  if type(d) ~= "table" then return {} end
+  if type(d.altMoves) ~= "table" then d.altMoves = {} end
+  return d.altMoves
 end
-module.altSent = altSent
+-- A character the Alt button moved: waits while the roster still shows the rank it had (one step per click). Once the rank
+-- changed, the next step is offered. `through` keeps for a day that this character was moved on purpose, so an alt left in a
+-- Mute rank on its way up to Alt is still offered (a Mute rank is otherwise never touched).
+function module.altPending(key, row)
+  local m = altSentStore()[key]
+  if type(m) ~= "table" then return false end
+  local age = nowSeconds() - (tonumber(m.at) or 0)
+  if age > 86400 or (row and row.rank == m.to) then altSentStore()[key] = nil; return false end
+  if row and row.rank ~= m.from then return false end
+  return age <= ALT_WAIT
+end
+function module.altMoving(key)
+  local m = altSentStore()[key]
+  return type(m) == "table" and nowSeconds() - (tonumber(m.at) or 0) <= 86400
+end
 -- Pairs still to do: { { to = row, from = row, rankName, rankIndex, needGive } }. Nothing when there is no Alt rank, the old
 -- main is outside the allowed ranks or already in the Alt rank, or either character is the officer's own.
 function module.swaps()
@@ -215,7 +227,7 @@ function module.swaps()
     if type(e) == "table" and type(e.to) == "string" and type(e.from) == "string" then
       local toRow, fromRow = snapshot.rows[bare(e.to) or e.to], snapshot.rows[bare(e.from) or e.from]
       if toRow and fromRow and toRow.key ~= fromRow.key and toRow.key ~= snapshot.actor.key and movable(snapshot, fromRow, fromIdx, dest)
-        and toRow.rank > snapshot.actor.rank and not module.altPending(fromRow.key, fromRow) then
+        and toRow.rank > snapshot.actor.rank and not module.altPending(fromRow.key, fromRow) and not module.altPending(toRow.key, toRow) then
         out[#out + 1] = { to = toRow, from = fromRow, rankName = fromRow.rankName, rankIndex = fromRow.rank, needGive = toRow.rank > fromRow.rank }
       end
     end
@@ -239,7 +251,7 @@ function module.alts()
       local main = map[key]
       local hint = main == nil and (noteSaysAlt(row.public) or noteSaysAlt(row.officer))
       if main ~= nil and dest ~= nil and row.rank == dest then done = done + 1
-      elseif main ~= nil and module.altPending(key, row) then done = done + 1
+      elseif main ~= nil and module.altPending(key, row) then -- sent, waiting for the roster: not listed, not counted
       elseif main ~= nil and (movable(snapshot, row, fromIdx, dest) or belowAlt(snapshot, row, fromIdx, dest)) then
         out[#out + 1] = { key = key, name = row.name, display = row.display, main = main, hint = false, rankName = row.rankName,
           rankIndex = row.rank, steps = math.abs(dest - row.rank), up = row.rank > dest }
@@ -509,11 +521,10 @@ function module.ready()
   end
   -- A copied promotion that passed through an alt rank on its way (two /gpromote steps): the member now sits in the alt rank,
   -- so the loop above skipped them. Offer the next step until they reach the rank asked for.
-  local SENT_WAIT = 600
   for key, m in pairs(marks()) do
     local row = snapshot.rows[key]
     if type(m) ~= "table" or not row or at - (m.at or 0) > COPY_DAYS * DAY or row.rank <= (m.to or -1) or row.rank > (m.from or 0) then marks()[key] = nil
-    elseif row.rank < m.from and not m.done and not (m.sent and at - m.sent < SENT_WAIT) then
+    elseif row.rank < m.from and not m.done then
       -- (11 Dec 2026, owner: "make sure the promotions go with the proper ranks") A key press or button click sent EVERY step
       -- at once (m.sent): a roster that shows the member half way (Mute or Alt) is only late, so the rest is not offered again
       -- for SENT_WAIT, or a second press would push the member past the rank asked for. Copied lines go one by one, as before.
@@ -1242,7 +1253,10 @@ function module.macroBody(items)
   for _, item in ipairs(items) do
     if type(item) ~= "table" or not item.display or item.display == "" or tostring(item.display):find("[\r\n]") then break end
     local mine = {}
-    for _ = 1, math.max(1, math.min(tonumber(item.steps) or 1, 8)) do mine[#mine + 1] = module.promoteLine(item) end
+    -- (11 Dec 2026, seen in game) ONE line per member per press: two /gpromote lines for the same member in one macro both
+    -- act on the rank the server had before the first one ("promoted X to Mute" twice), so a member never passes a rank in
+    -- one press. The next step is offered once the roster shows the new rank (the "continuing" rows in module.ready()).
+    mine[1] = module.promoteLine(item)
     local size = 0
     for _, line in ipairs(mine) do size = size + #line + 1 end
     if used + size > 255 then break end
@@ -1347,7 +1361,8 @@ local altMacro = { entries = nil, text = nil }
 module.altMacroState = altMacro
 local function entryLines(entry, dest)
   local lines = {}
-  local function add(cmd, display, n) for _ = 1, math.max(1, math.min(tonumber(n) or 1, 8)) do lines[#lines + 1] = cmd .. " " .. display end end
+  -- One line per character per click (11 Dec 2026, seen in game: a second line for the same character acts on the old rank).
+  local function add(cmd, display, n) if (tonumber(n) or 0) >= 1 then lines[#lines + 1] = cmd .. " " .. display end end
   if entry.swap then
     local s = entry.swap
     if s.needGive then add("/gpromote", s.to.display, s.to.rank - s.rankIndex) end
@@ -1404,7 +1419,9 @@ function GuildedAltMacro_Done()
   local names = {}
   for _, entry in ipairs(entries) do
     local row = entry.swap and entry.swap.from or entry.alt
-    if row and row.key and dest then altSent[row.key] = { to = dest, at = clock() } end
+    if row and row.key and dest then altSentStore()[row.key] = { from = row.rank or row.rankIndex, to = dest, at = nowSeconds() } end
+    local give = entry.swap and entry.swap.needGive and entry.swap.to
+    if give and give.key then altSentStore()[give.key] = { from = give.rank, to = entry.swap.rankIndex, at = nowSeconds() } end
     names[#names + 1] = tostring(row and row.display)
   end
   if #names > 0 and ns.message then

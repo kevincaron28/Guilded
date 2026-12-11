@@ -254,33 +254,31 @@ describe("the Alt button (11 Dec 2026)", () => {
     roster(200);
   }
   const lines = () => s.run("return ATTR.macrotext or ''").split("\n");
-  it("moves each alt to the Alt rank one rank per line, up from Initiate, down from Member, never a Mute, the new main ranked first", () => {
+  it("moves every alt ONE rank per click (a second line for the same character acts on the old rank), never a Mute, the new main first", () => {
     ladder();
     expect(s.run("return tostring(NS.promotion.syncAltButton(BUTTON))")).toBe("true");
     const l = lines();
     expect(l[0]).toBe("/stopmacro [combat]");
     expect(l.at(-1)).toBe("/run GuildedAltMacro_Done()");
-    const count = (x: string) => l.filter((v) => v === x).length;
-    expect(count("/gpromote New-Realm")).toBe(5); // Initiate (8) -> Raider (3), the old main's rank
-    expect(count("/gdemote Old-Realm")).toBe(3); // Raider (3) -> Alt (6)
-    expect(l.indexOf("/gpromote New-Realm")).toBeLessThan(l.indexOf("/gdemote Old-Realm")); // the new main is ranked first
-    expect(count("/gpromote Ann-Realm")).toBe(2); // Initiate (8) -> Mute (7) -> Alt (6)
+    expect(l.slice(1, -1)).toEqual(["/gpromote New-Realm", "/gdemote Old-Realm", "/gpromote Ann-Realm", "/gdemote Bob-Realm"]);
     expect(l.join("\n")).not.toContain("Cat-Realm"); // Mute: put there on purpose
-    expect(l.join("\n").length).toBeLessThanOrEqual(255);
-    expect(l.join("\n")).not.toContain("Bob-Realm"); // did not fit: waits for the next click
   });
-  it("empties the button after a click and never offers the rest of a move again while the roster is late", () => {
+  it("waits for the roster after a click, then offers only the next step, through Mute up to Alt, and stops at Alt", () => {
     ladder();
     s.run("NS.promotion.syncAltButton(BUTTON); GuildedAltMacro_Done()");
     expect(s.run("return ATTR.macrotext")).toBe("");
-    // The roster shows Ann half way (Mute) and Old still a Raider: neither is offered again; Bob is next.
-    s.run("ROWS[2].rank = 7"); roster(300);
+    // Roster not updated yet: nothing is offered again.
+    roster(300); s.run("NS.promotion.syncAltButton(BUTTON)");
+    expect(s.run("return ATTR.macrotext")).toBe("");
+    // Ann is now in Mute (one step), Old a Veteran, New a Guild... Veteran -> the next click has one line each, Ann from Mute.
+    s.run("ROWS[2].rank = 7; ROWS[5].rank = 4; ROWS[6].rank = 7; ROWS[3].rank = 6"); roster(400);
     s.run("NS.promotion.syncAltButton(BUTTON)");
-    const text = lines().join("\n");
-    expect(text).not.toContain("Ann-Realm");
-    expect(text).not.toContain("Old-Realm");
-    expect(text).not.toContain("New-Realm");
-    expect(lines().filter((v) => v === "/gdemote Bob-Realm").length).toBe(1); // Member (5) -> Alt (6)
+    const l = lines();
+    expect(l.filter((v) => v === "/gpromote Ann-Realm").length).toBe(1); // Mute (7) -> Alt (6): offered because the button moved her
+    expect(l.join("\n")).not.toContain("Bob-Realm"); // Bob reached Alt
+    expect(l.join("\n")).not.toContain("Cat-Realm"); // a Mute the button never moved stays
+    s.run("GuildedAltMacro_Done(); ROWS[2].rank = 6"); roster(500);
+    expect(s.run("return NS.promotion.altsText()")).not.toContain("Ann-Realm - alt of");
   });
 });
 

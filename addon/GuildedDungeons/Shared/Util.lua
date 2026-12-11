@@ -950,6 +950,8 @@ function util.rememberAddress(raw)
   local name = normalizeName(raw)
   if name then addresses[name] = raw end
   util.rememberDisplayName(raw)
+  -- Heard from, so online again: whispers to this name may go out.
+  if ns.comm and ns.comm.heardFrom then pcall(ns.comm.heardFrom, raw) end
 end
 function util.address(name)
   local key = normalizeName(name)
@@ -1143,8 +1145,100 @@ local function rawCall(prefix, text, channel, target, chat)
   return "sent"
 end
 
+-- ---- whispers to players who are not online ------------------------------------------------------------
+-- A whisper (addon message or chat line) to a name that is offline makes the game print "No player named 'X'
+-- is currently playing." (ERR_CHAT_PLAYER_NOT_FOUND_S). Guilded whispers guildmates and officers it heard earlier
+-- (ledger sums, carried records, dungeon summaries, replies), who may have logged off since: owner report,
+-- 11 December 2026. Every whisper Guilded sends is remembered for a few seconds; the game's answer about one of
+-- those names is hidden, and the name is skipped for a while (until it is heard again). One shared record and one
+-- chat filter for every Guilded addon loaded (Guilded, Guilded Dungeons, Guilded Duels).
+local WHISPER_ANSWER_SECONDS = 10 -- the game answers within a second or two; a little slack for lag
+local OFFLINE_SKIP_SECONDS = 300  -- a name the game called offline is not whispered again for this long
+
+local function whisperKey(name)
+  if type(name) ~= "string" or isSecret(name) or name == "" then return nil end
+  return string.lower(string.match(name, "^([^%-]+)") or name)
+end
+
+local function notFoundPattern()
+  local text = _G.ERR_CHAT_PLAYER_NOT_FOUND_S
+  if type(text) ~= "string" or text == "" or isSecret(text) then return nil end
+  local escaped = string.gsub(text, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+  local pattern, found = string.gsub(escaped, "%%%%s", "(.+)")
+  if found == 0 then return nil end
+  return "^" .. pattern .. "$"
+end
+
+-- The name in a "No player named" line when Guilded whispered it a moment ago, else nil.
+local function ourOfflineName(text)
+  if type(text) ~= "string" or isSecret(text) then return nil end
+  local pattern = notFoundPattern()
+  local who = pattern and string.match(text, pattern)
+  local key = whisperKey(who)
+  if not key then return nil end
+  local g, t = globalBudget(), nowSeconds()
+  local sent = g.whispers and g.whispers[key]
+  if not sent or t - sent.at > WHISPER_ANSWER_SECONDS then return nil end
+  return who, key, sent
+end
+
+-- Hides the line (in every chat window) and remembers the name as offline. Listeners (Carry counts a failed
+-- carrier) hear each line once, not once per chat window.
+function comm.onNotFoundLine(text, lineId)
+  local who, key, sent = ourOfflineName(text)
+  if not who then return false end
+  local g, t = globalBudget(), nowSeconds()
+  g.offline = g.offline or {}
+  local mark = g.offline[key]
+  if type(lineId) ~= "number" or isSecret(lineId) then lineId = 0 end
+  local fresh = not mark or (lineId > 0 and mark.line ~= lineId) or (lineId == 0 and t - mark.at > 1)
+  if mark and not fresh then return true end
+  g.offline[key] = { at = t, line = lineId }
+  if not mark or t - mark.at > OFFLINE_SKIP_SECONDS then
+    diag("SEND", string.format("%s is not online: hid the game's line (whispered by %s)", who, tostring(sent.who)))
+  end
+  for _, listener in ipairs(g.notFoundListeners or {}) do pcall(listener, who) end
+  return true
+end
+
+-- fn(name) runs once for each hidden "No player named" line about a name Guilded whispered.
+function comm.onNotFound(fn)
+  if type(fn) ~= "function" then return end
+  local g = globalBudget()
+  g.notFoundListeners = g.notFoundListeners or {}
+  table.insert(g.notFoundListeners, fn)
+end
+
+-- True while the game said this name is offline (a few minutes, or until the name is heard again).
+function comm.knownOffline(name)
+  local key = whisperKey(name)
+  local g = globalBudget()
+  local mark = key and g.offline and g.offline[key]
+  if not mark then return false end
+  if nowSeconds() - mark.at > OFFLINE_SKIP_SECONDS then g.offline[key] = nil; return false end
+  return true
+end
+
+function comm.heardFrom(name)
+  local key = whisperKey(name)
+  local g = globalBudget()
+  if key and g.offline then g.offline[key] = nil end
+end
+
+local function rememberWhisper(who, target, t)
+  local key = whisperKey(target)
+  if not key then return end
+  local g = globalBudget()
+  g.whispers = g.whispers or {}
+  g.whispers[key] = { at = t, who = who }
+  for name, entry in pairs(g.whispers) do
+    if t - entry.at > WHISPER_ANSWER_SECONDS * 6 then g.whispers[name] = nil end
+  end
+end
+
 local function rawSend(prefix, text, channel, target, chat)
   local g, t = globalBudget(), nowSeconds()
+  if channel == "WHISPER" then rememberWhisper(chat and "chat" or prefix, target, t) end
   g.lastSend = t
   g.recent = g.recent or {}
   remember(g.recent, { at = t, who = chat and "chat" or prefix })
@@ -1303,7 +1397,11 @@ do
   -- Once for both addons: two filters would each count the other's window as a repeat.
   if type(add) == "function" and not g.lineFilter then
     g.lineFilter = pcall(add, "CHAT_MSG_SYSTEM", function(window, _, text, ...)
-      local ok, hide = pcall(comm.hideThrottleLine, window, text, (select(10, ...)))
+      local lineId = (select(10, ...))
+      local ok, hide = pcall(comm.hideThrottleLine, window, text, lineId)
+      if ok and hide == true then return true end
+      -- "No player named" after one of Guilded's own whispers (see onNotFoundLine).
+      ok, hide = pcall(comm.onNotFoundLine, text, lineId)
       return ok and hide == true
     end)
   end
@@ -1456,6 +1554,11 @@ function comm.send(prefix, text, channel, target, guard, priority, onAbandon, on
   if not channel then return false end
   text = tostring(text)
   local b = bucket(prefix)
+  -- The game just said this player is offline: another whisper would only print "No player named" again.
+  if channel == "WHISPER" and comm.knownOffline(target) then
+    b.results.dropped = b.results.dropped + 1
+    return false
+  end
   if #text > MAX_ADDON_MESSAGE then
     b.results.oversized = b.results.oversized + 1
     diag("SEND", string.format("%s: rejected a %d-byte message (limit %d)", prefix, #text, MAX_ADDON_MESSAGE))

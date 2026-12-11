@@ -940,22 +940,30 @@ local function installFilters()
   if type(ERR_CHAT_PLAYER_NOT_FOUND_S) == "string" then
     pattern = "^" .. string.gsub(string.gsub(ERR_CHAT_PLAYER_NOT_FOUND_S, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"), "%%%%s", "(.+)") .. "$"
   end
+  -- Util.lua's shared filter usually hides the line first (every Guilded whisper); it tells this module through
+  -- comm.onNotFound, so the carrier still gets its failure. This filter stays for a whisper that filter missed.
   if pattern then
     pcall(ChatFrame_AddMessageEventFilter, "CHAT_MSG_SYSTEM", function(_, _, text)
       if type(text) ~= "string" or secret(text) then return false end
       local who = string.match(text, pattern)
       if not who then return false end
-      for name, at in pairs(carry.whispered) do
-        if now() - at <= 5 and sameName(name, who) then
-          local entry = carry.carriers[name]
-          if entry then entry.fails = entry.fails + 1; entry.lastFail = now() end
-          return true
-        end
-      end
-      return false
+      return carry.noteNotFound(who)
     end)
   end
 end
+
+-- The game said a player this module whispered a moment ago is offline: count it against that carrier.
+function carry.noteNotFound(who)
+  for name, at in pairs(carry.whispered) do
+    if now() - at <= 5 and sameName(name, who) then
+      local entry = carry.carriers[name]
+      if entry then entry.fails = entry.fails + 1; entry.lastFail = now() end
+      return true
+    end
+  end
+  return false
+end
+if ns.comm and ns.comm.onNotFound then ns.comm.onNotFound(function(who) carry.noteNotFound(who) end) end
 
 -- ---- status and commands ------------------------------------------------------------------------------------------------------------------
 

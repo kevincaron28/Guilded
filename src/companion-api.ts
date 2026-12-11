@@ -864,8 +864,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
       const isRenew = request.method === "POST" && url.pathname === "/api/v1/companion/renew";
       const isMobileReport = request.method === "POST" && url.pathname === "/api/v1/mobile/report";
       const isMobileDevice = ["GET", "POST"].includes(request.method ?? "") && url.pathname === "/api/v1/mobile/device";
-      // Phone raid alerts (4 Dec 2026), officers and raid leaders only: one raid's sign-ups by role and who has not answered, and
-      // "Send a reminder" (services/mobile-raid-officer.ts).
+      // Phone raid alerts (4 Dec 2026): one raid's sign-ups by role for every member; who has not answered and "Send a reminder"
+      // for officers and raid leaders only (services/mobile-raid-officer.ts).
       const isMobileRaidRoster = request.method === "GET" && url.pathname === "/api/v1/mobile/raid-roster";
       const isMobileRaidReminder = request.method === "POST" && url.pathname === "/api/v1/mobile/raid-reminder";
       // Phone officer tools (December 2026): raid templates, post a raid from one, start a raid, take attendance (services/mobile-raid-manage.ts).
@@ -1476,10 +1476,12 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         return;
       }
       if (isMobileRaidRoster || isMobileRaidReminder) {
-        // The same officer check as the companion's officer pages: a fresh Discord role read (companionAccess), never the phone's word.
-        if (!access.memberId || !(access.officer || access.raidLeader)) { json(response, 403, { error: "Only officers and raid leaders can see this." }); return; }
+        // Who is coming is open to every member of the guild (Kevin, 11 Dec 2026); "has not answered" and the reminder stay behind the same
+        // officer check as the companion's officer pages: a fresh Discord role read (companionAccess), never the phone's word.
+        const leads = Boolean(access.officer || access.raidLeader);
+        if (!access.memberId || (isMobileRaidReminder && !leads)) { json(response, 403, { error: "Only officers and raid leaders can see this." }); return; }
         if (isMobileRaidRoster) {
-          const outcome = await officerRaidRoster(prisma, guild.id, url.searchParams.get("raid"));
+          const outcome = await officerRaidRoster(prisma, guild.id, url.searchParams.get("raid"), new Date(), { officer: leads });
           if (outcome.status === "invalid") { json(response, 400, { error: "That raid is not valid." }); return; }
           if (outcome.status === "gone") { json(response, 404, { error: "That raid is no longer open." }); return; }
           privateJson(response, outcome.roster);

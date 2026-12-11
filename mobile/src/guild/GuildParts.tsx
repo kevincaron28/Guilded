@@ -73,7 +73,7 @@ export function Reserves({ lang, hub, error, session, onChanged }: { lang: Lang;
   </>;
 }
 
-export function Raids({ shareGuild, lang, hub, manage, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, officerSession = null }: {
+export function Raids({ shareGuild, lang, hub, manage, standings, error, answers, onAnswer, onLate, onLead, offerRaidId, offer, preview = false, focusRaidId = null, rosterSession = null }: {
   lang: Lang; hub: HubView | null; manage: ManageView | null; standings: StandingsView | null; error?: string;
   /** My answer per raid id and the way to give one (not given: the buttons stay off, e.g. a personal sign-in). */
   answers?: Record<string, MySignup>; onAnswer?: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>; preview?: boolean;
@@ -85,7 +85,7 @@ export function Raids({ shareGuild, lang, hub, manage, standings, error, answers
   /** The raid a tapped push named (new raid, reminder, "not answered"): shown first, with its answer buttons. */
   focusRaidId?: string | null;
   /** Officers and raid leaders: the sign-in that loads each raid's sign-ups and sends a reminder (the server checks the role again). */
-  officerSession?: Session | null;
+  rosterSession?: Session | null;
   /** The server's Discord id: each raid then gets a Share button (a guildedwow.com/app link that opens it). */
   shareGuild?: string;
 }) {
@@ -105,7 +105,7 @@ export function Raids({ shareGuild, lang, hub, manage, standings, error, answers
     const link = shareGuild ? raidShareUrl(shareGuild, id) : null;
     return link ? <ShareButton lang={lang} message={raidShareMessage(title, link, lang)} url={link} /> : null;
   };
-  const officerTools = (id: string) => officerSession && signable(id) ? <OfficerRaid lang={lang} session={officerSession} raidId={id} /> : null;
+  const rosterView = (id: string) => rosterSession && signable(id) ? <OfficerRaid lang={lang} session={rosterSession} raidId={id} /> : null;
   // The next raid is drawn in full above; the Upcoming list holds the others only (UX audit 6 Dec: it was listed twice).
   const later = standings.raids.filter((raid) => raid.id !== next?.id);
   // "Add to calendar" opens a filled-in event the member saves themselves (audit 3 Dec: raid night view).
@@ -126,7 +126,7 @@ export function Raids({ shareGuild, lang, hub, manage, standings, error, answers
         {shareRaid(focused.id, focused.title)}
         {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
         {offerRaidId === focused.id ? offer : null}
-        {officerTools(focused.id)}
+        {rosterView(focused.id)}
       </>}
     </View> : null}
     <Text style={common.intro}>{t(lang, "raidIntro")}</Text>
@@ -141,7 +141,7 @@ export function Raids({ shareGuild, lang, hub, manage, standings, error, answers
         {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
         {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
         {offerRaidId === next.id && next.id !== focused?.id ? offer : null}
-        {next.id !== focused?.id ? officerTools(next.id) : null}
+        {next.id !== focused?.id ? rosterView(next.id) : null}
       </>}
     </View>
     <Text style={common.label}>{t(lang, "upcoming")}</Text>
@@ -158,7 +158,7 @@ export function Raids({ shareGuild, lang, hub, manage, standings, error, answers
           {shareRaid(raid.id, raid.title)}
           {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
           {offerRaidId === raid.id && raid.id !== focused?.id ? offer : null}
-          {raid.id !== focused?.id ? officerTools(raid.id) : null}
+          {raid.id !== focused?.id ? rosterView(raid.id) : null}
         </View>
       </View>;
     })}

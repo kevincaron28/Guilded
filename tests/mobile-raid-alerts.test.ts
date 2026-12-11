@@ -141,8 +141,18 @@ describe("officer raid view", () => {
     expect(result.roster.cantCome.map(p => p.name)).toEqual(["Di"]);
     expect(result.roster.waitlist.map(p => p.name)).toEqual(["Ed"]);
     expect(result.roster.unanswered).toEqual([{ name: "X", phone: true, reminded: false }, { name: "Y", phone: false, reminded: false }]);
-    expect(result.roster).toMatchObject({ expected: "core", reachable: 1 });
+    expect(result.roster).toMatchObject({ expected: "core", reachable: 1, officer: true });
     expect(database.raidCoreMember.findMany.mock.calls[0]![0].where.coreId).toBe("core");
+  });
+  it("shows a member who is coming but never who has not answered, nor anyone's phone", async () => {
+    const { database } = fake();
+    const result = await officerRaidRoster(database as never, "g", RAID, now, { officer: false });
+    if (result.status !== "ok") throw new Error(result.status);
+    expect(result.roster.signedUp.TANK.map(p => p.name)).toEqual(["Ada"]);
+    expect(result.roster.cantCome.map(p => p.name)).toEqual(["Di"]);
+    expect(result.roster).toMatchObject({ unanswered: [], reachable: 0, officer: false });
+    expect(database.raidCoreMember.findMany).not.toHaveBeenCalled();
+    expect(database.mobileDevice.findMany).not.toHaveBeenCalled();
   });
   it("falls back to every core's members, then to recent raiders", async () => {
     expect(await officerRaidRoster(fake({ coreId: null }).database as never, "g", RAID, now)).toMatchObject({ roster: { expected: "cores" } });

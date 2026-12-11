@@ -16,3 +16,5 @@ Addon:
 Companion: exports the new calendar event and sign-up data for the bot (#1614, #1626). Use the new addon and companion together.
 
 Bot: migrations 20270421090000_raid_game_events and 20270422090000_signup_role_guessed; raid presets Hyjal 2/5/13, Onyxia 3/8/29 (#1625); every member sees who's coming on the phone (#1623); one-click "Set it all up for me" and Quebec Gold's layout for new servers (#1612, #1615); raid core journal private, /core add picks the character (#1611, #1613); painted banners on refreshed pins and the invite guide (#1618, #1621).
+
+Phone app 1.1.2: every guild member can open Who's coming on a raid (#1623); release builds use R8 (#1605).

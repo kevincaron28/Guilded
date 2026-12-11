@@ -702,6 +702,14 @@ describe("core roster and signups channels are readable by the whole guild", () 
     expect(signups.created?.find(entry => entry.id === "wow")?.allow).toContain(view);
     expect(signups.created?.find(entry => entry.id === "welcome")).toBeUndefined();
     expect(signups.created?.find(entry => entry.id === "member")).toBeUndefined();
+    // Owner, 11 December 2026: the core's own role reads its signups; the journal is the core's only.
+    const coreRole = database.row["roleId"] as string;
+    expect(signups.created?.find(entry => entry.id === coreRole)?.allow).toContain(view);
+    const journal = [...channels.values()].find(channel => channel.name === "tuesday-mc-journal")!;
+    expect(journal.created?.find(entry => entry.id === "everyone")?.deny).toContain(view);
+    expect(journal.created?.find(entry => entry.id === "wow")).toBeUndefined();
+    expect(journal.created?.find(entry => entry.id === coreRole)?.allow).toContain(view);
+    expect(journal.created?.find(entry => entry.id === coreRole)?.deny).toContain(PermissionFlagsBits.SendMessages);
     signups.permissionOverwrites.cache.set("everyone", permission("everyone", true, false));
     signups.permissionOverwrites.cache.set("welcome", permission("welcome", true, false));
     await openCoreChannels(guild as never, database as never, "g", [signups.id]);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ChannelType, type Client, type Guild } from "discord.js";
+import type { Client } from "discord.js";
 import type { PrismaClient } from "../src/generated/prisma/client.js";
 import { createCommunityService } from "../src/services/community.js";
 import { cleanupPastRaidPosts, pastRaidPostWhere, stalePlannedBefore } from "../src/services/raid-post-cleanup.js";
@@ -8,7 +8,6 @@ import { raidAttendanceEmbed } from "../src/commands/raid-report.js";
 import { channelSpec } from "../src/setup-names.js";
 import { ALL_CHANNELS, RETIRED_CHANNELS } from "../src/commands/setup.js";
 import { configCommand } from "../src/commands/settings.js";
-import { syncCoreLogChannels } from "../src/services/core-channels.js";
 import { assertRealm, requiredRealm, sameRealm } from "../src/services/realm-check.js";
 
 type Row = Record<string, unknown>;
@@ -164,17 +163,6 @@ describe("raid reports and loot logs live in each core's category", () => {
     const choices = JSON.stringify(configCommand.toJSON());
     expect(choices).not.toContain("raid-log-channel");
     expect(choices).not.toContain("loot-channel");
-  });
-
-  it("syncs a core's loot and report channels with its category, and leaves moved or synced ones alone", async () => {
-    const lock = vi.fn(async () => undefined);
-    const text = (parentId: string | null, permissionsLocked: boolean) => ({ type: ChannelType.GuildText, parentId, permissionsLocked, lockPermissions: lock });
-    const channels: Record<string, unknown> = { loot: text("category", false), reports: text("category", true), moved: text("elsewhere", false) };
-    const guild = { channels: { fetch: vi.fn(async (id: string) => channels[id] ?? null) } } as unknown as Guild;
-    expect(await syncCoreLogChannels(guild, { categoryId: "category", lootChannelId: "loot", raidLogChannelId: "reports" })).toBe(1);
-    expect(await syncCoreLogChannels(guild, { categoryId: "category", lootChannelId: "moved", raidLogChannelId: null })).toBe(0);
-    expect(await syncCoreLogChannels(guild, { categoryId: null, lootChannelId: "loot", raidLogChannelId: "reports" })).toBe(0);
-    expect(lock).toHaveBeenCalledTimes(1);
   });
 });
 

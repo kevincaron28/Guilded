@@ -203,6 +203,8 @@ local function buildMenu(pane, anchor)
     if menu.SetBackdropColor then menu:SetBackdropColor(0.05, 0.05, 0.07, 0.95) end
   end
   menu.items = {}
+  -- Items shown on every tab (keyed by button; frames carry no flags of their own).
+  menu.always = {}
   function menu:Add(text, action, hint)
     local b = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
     b:SetSize(MENU_WIDTH, 22)
@@ -259,13 +261,13 @@ local function buildRun(pane, width)
   run.action = action
   -- (5 Dec 2026) The three buttons in one tidy row at the top of the tab, not floating mid-panel below an empty area.
   local narrow = width < 500
-  run.last = tip(button(run, "Last result", 16, -6, narrow and 108 or 120, function() action("results") end), "Shows the result card of your last run.")
-  run.timer = tip(button(run, "Live timer", narrow and 130 or 142, -6, narrow and 150 or 170, function()
+  run.last = tip(button(run, "Last result", 16, -6, narrow and 108 or 136, function() action("results") end), "Shows the result card of your last run.")
+  run.timer = tip(button(run, "Live timer", narrow and 130 or 158, -6, narrow and 150 or 170, function()
     if not active("dungeon") then return end
     if ns.runResults then ns.runResults.setTimerEnabled(not ns.runResults.timerEnabled()) end
     pane:Refresh()
   end), "Shows the run clock and boss splits on screen while you are in a dungeon.")
-  run.cardArt = tip(button(run, "Card art", narrow and 286 or 318, -6, narrow and 138 or 150, function()
+  run.cardArt = tip(button(run, "Card art", narrow and 286 or 334, -6, narrow and 138 or 150, function()
     if not active("dungeon") then return end
     if ns.dungeonArt then ns.dungeonArt.setEnabled(not ns.dungeonArt.enabled()) end
     pane:Refresh()
@@ -335,18 +337,26 @@ function view.tabOf(pane)
   return (pane.guildRanking or pane.period == "week") and "board" or "season"
 end
 
-function view.build(parent, compact)
-  local width, columns = compact and 440 or 620, compact and 1 or 2
+-- compact: the page inside the game's group finder. opts.embedded (9.6.8): the Dungeons page of the Guilded window,
+-- opts.width wide, with no window chrome of its own (the Guilded window has the X, Esc and the sidebar).
+function view.build(parent, compact, opts)
+  opts = opts or {}
+  local embedded = opts.embedded and true or false
+  local width, columns = opts.width or (compact and 440 or 620), compact and 1 or 2
   local perPage = columns * 4
   local cardWidth = (width - 32 - (columns - 1) * 12) / columns
   local pane = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  pane:SetSize(width, 492); pane:EnableMouse(true)
+  pane:SetSize(width, opts.height or 492); pane:EnableMouse(true)
   pane.width = width
-  if not compact then pane:SetFrameStrata("DIALOG") end
+  pane.embedded = embedded
+  if not compact and not embedded then pane:SetFrameStrata("DIALOG") end
   pane:SetClampedToScreen(true)
-  local background = pane:CreateTexture(nil, "BACKGROUND")
-  background:SetAllPoints(); background:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble", "REPEAT", "REPEAT")
-  background:SetHorizTile(true); background:SetVertTile(true)
+  -- Inside the Guilded window the window's own backdrop shows through, like its other pages.
+  if not embedded then
+    local background = pane:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints(); background:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble", "REPEAT", "REPEAT")
+    background:SetHorizTile(true); background:SetVertTile(true)
+  end
   -- Inside the game's finder the emblem ring covers the pane's top-left corner: the heading
   -- starts to the right of it.
   pane.title = label(pane, compact and 64 or 16, -12, 200, "GameFontNormalLarge")
@@ -465,7 +475,7 @@ function view.build(parent, compact)
       if key == tab then b:LockHighlight() else b:UnlockHighlight() end
     end
     -- More menu items for this tab (each a real button, laid out when wanted).
-    for _, b in ipairs(self.more.items) do b.wanted = false end
+    for _, b in ipairs(self.more.items) do b.wanted = self.more.always[b] or false end
     if tab == "run" then
       self.runView:Show(); self.runView:Refresh()
       if self.detail then self.detail:Hide() end
@@ -552,9 +562,10 @@ function view.build(parent, compact)
         if ns.dungeonStats then
           local rgb = ns.dungeonStats.tier(share).rgb
           card.bar:SetColorTexture(rgb[1], rgb[2], rgb[3], 1)
-          card.stats = ns.dungeonStats.forCard(self.statsData, row)
+          -- A local, not a read back from the frame: a card without stats keeps false, never a missing field.
+          local s = ns.dungeonStats.forCard(self.statsData, row) or false
+          card.stats = s
           -- Runs and your best time on the card itself; the rest is in the tooltip and detail page.
-          local s = card.stats
           card.extra:SetText(s and s.runs > 0 and (string.format(s.runs == 1 and L("%d run") or L("%d runs"), s.runs) .. (s.rank and s.members > 1 and string.format("  #%d/%d", s.rank, s.members) or "")) or "")
         else card.stats = false; card.extra:SetText("") end
         if (row.points or 0) > 0 then card.bar:Show() else card.bar:Hide() end
@@ -714,7 +725,17 @@ function view.build(parent, compact)
   pane.periodButton:Hide()
   -- Inside the game's dungeon finder the finder's own X closes it (9.5.4: no second Close button there);
   -- the stand-alone window has no X, so it keeps Close.
-  if not compact then button(pane, "Close", width - 78, -8, 62, function()
+  -- 9.6.8 (owner, 11 December 2026: a misclick on Dungeons left no way back): the finder's page has a way back to the
+  -- Guilded window, and the Guilded window's page a way to the finder. Guilded Dungeons alone has no Guilded window.
+  if compact and not ns.standalone then
+    pane.guildedButton = tip(button(pane, "< Guilded", width - 98, -8, 90, function() view.backToGuilded() end), "Back to the Guilded window.")
+  end
+  if embedded then
+    pane.finderButton = pane.more:Add("Group finder", function() view.openInFinder(pane) end,
+      "Shows this page in the game's group finder instead.")
+    pane.more.always[pane.finderButton] = true
+  end
+  if not compact and not embedded then button(pane, "Close", width - 78, -8, 62, function()
     -- Close always works: hide this page first, then the finder; if the game's panel manager
     -- ignores the request (a window it does not track hides nothing), hide it directly.
     if view.chrome and view.chrome:IsShown() then
@@ -789,6 +810,44 @@ function view.open(mode)
   if finder and finder.IsShown and finder:IsShown() then ns.util.hideWindow(finder) end
   view.window:Show()
   view.window:Refresh()
+end
+
+-- 9.6.8: the Dungeons page of the Guilded window. One pane per window; it refreshes like the finder's page.
+function view.embed(parent, width, height)
+  if view.embedded then return view.embedded end
+  view.embedded = view.build(parent, false, { embedded = true, width = width, height = height })
+  view.embedded.mode = "season"
+  view.embedded:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  return view.embedded
+end
+
+-- Hides the game's group finder (and the Guilded page inside it). Out of combat only.
+local function hideFinder()
+  local finder = LFGParentFrame or PVEFrame or LFGFrame
+  if view.pane then view.pane:Hide() end
+  if view.chrome then view.chrome:Hide() end
+  if not finder then return end
+  ns.util.hideWindow(finder)
+  if finder.IsShown and finder:IsShown() then finder:Hide() end
+end
+
+-- "< Guilded" on the finder's page: the finder closes and the Guilded window opens on the page it last showed.
+function view.backToGuilded()
+  if (InCombatLockdown and InCombatLockdown()) or not ns.openGuildedWindow then return end
+  hideFinder()
+  ns.openGuildedWindow()
+end
+
+-- "Open in group finder" on the Guilded window's page: the same tab, in the finder; the Guilded window steps
+-- aside so the two do not draw over each other (9.5.5).
+function view.openInFinder(from)
+  if InCombatLockdown and InCombatLockdown() then return end
+  view.open(from and from.mode)
+  -- The finder's page opens on the tab this one showed (Guild board is a season tab with the ranking on).
+  local shown = view.pane or view.window
+  if from and shown and shown.setTab and shown:IsShown() then shown.setTab(view.tabOf(from)) end
+  local main = _G.GuildedPanel
+  if main and main.IsShown and main:IsShown() then main:Hide() end
 end
 
 -- Retry on load-on-demand UI loads; no polling or changes to queue behavior.
@@ -889,6 +948,7 @@ end
 
 function view.refreshVisible()
   if view.pane and view.pane:IsShown() then view.pane:Refresh() end
+  if view.embedded and view.embedded:IsShown() then view.embedded:Refresh() end
   if view.window and view.window:IsShown() then view.window:Refresh() end
 end
 
@@ -900,6 +960,7 @@ frame:SetScript("OnEvent", function()
   local ok, err = pcall(function()
     view.attach()
     if view.pane and view.pane:IsShown() then view.pane:Refresh() end
+    if view.embedded and view.embedded:IsShown() then view.embedded:Refresh() end
     if view.window and view.window:IsShown() then view.window:Refresh() end
   end)
   if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "score panel: " .. tostring(err)) end

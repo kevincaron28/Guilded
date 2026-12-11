@@ -314,7 +314,7 @@ local FR = {
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded est install\195\169 et enregistre tes donjons : utilise /guilded dungeon. Guilded Dungeons reste silencieux.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
   -- In-game guild board (9.1)
-  ["Guild board"] = "Tableau de guilde",
+  ["Guild board"] = "Classement",
   ["officers' news and open polls, vote from the game"] = "nouvelles des officiers et sondages ouverts, vote depuis le jeu",
   ["Guild news"] = "Nouvelles de la guilde",
   ["Open polls"] = "Sondages ouverts",
@@ -905,6 +905,9 @@ local DE = {
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Gib oben ein, was du brauchst. Die Treffer zeigen, wer es herstellen kann; Anfragen fragt die Gilde.",
   ["Fewer options"] = "Weniger Optionen",
   ["Open dungeons window"] = "Dungeon-Fenster \195\182ffnen",
+  ["Back to the Guilded window."] = "Zur\195\188ck zum Guilded-Fenster.",
+  ["Group finder"] = "Gruppensuche",
+  ["Shows this page in the game's group finder instead."] = "Zeigt diese Seite stattdessen in der Gruppensuche des Spiels.",
   ["+%d points"] = "+%d Punkte",
   ["Duel card: %s. /guilded duels card on | off | test"] = "Duellkarte: %s. /guilded duels card on | off | test",
   ["30 days"] = "30 Tage",
@@ -1503,7 +1506,7 @@ local ES = {
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded est\195\161 instalado y registra tus mazmorras: usa /guilded dungeon. Guilded Dungeons permanece en silencio.",
   ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
   -- In-game guild board (9.1)
-  ["Guild board"] = "Tabl\195\179n de la hermandad",
+  ["Guild board"] = "Clasificaci\195\179n",
   ["officers' news and open polls, vote from the game"] = "noticias de los oficiales y encuestas abiertas, vota desde el juego",
   ["Guild news"] = "Noticias de la hermandad",
   ["Open polls"] = "Encuestas abiertas",
@@ -1596,6 +1599,9 @@ local ES = {
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Escribe arriba lo que necesitas. Los resultados muestran qui\195\169n puede fabricarlo; Pedir se lo pide a la hermandad.",
   ["Fewer options"] = "Menos opciones",
   ["Open dungeons window"] = "Abrir la ventana de mazmorras",
+  ["Back to the Guilded window."] = "Volver a la ventana de Guilded.",
+  ["Group finder"] = "Buscador de grupos",
+  ["Shows this page in the game's group finder instead."] = "Muestra esta p\195\161gina en el buscador de grupos del juego.",
   ["+%d points"] = "+%d puntos",
   ["Duel card: %s. /guilded duels card on | off | test"] = "Tarjeta de duelo: %s. /guilded duels card on | off | test",
   ["30 days"] = "30 d\195\173as",
@@ -2123,6 +2129,9 @@ FR["Dungeon data is not loaded yet. Try again in a moment, or /reload."] = "Les 
 FR["The dungeon command failed. /guilded diag shows the details."] = "La commande de donjon a \195\169chou\195\169. /guilded diag montre les d\195\169tails."
 FR["Guilded Dungeons %s is installed next to Guilded %s. Guilded records your runs; update Guilded Dungeons with the Guilded Companion (or remove it)."] = "Guilded Dungeons %s est install\195\169 \195\160 c\195\180t\195\169 de Guilded %s. Guilded enregistre tes donjons ; mets Guilded Dungeons \195\160 jour avec le Guilded Companion (ou retire-le)."
 FR["Open dungeons window"] = "Ouvrir la fen\195\170tre des donjons"
+FR["Back to the Guilded window."] = "Retour \195\160 la fen\195\170tre Guilded."
+FR["Group finder"] = "Recherche de groupe"
+FR["Shows this page in the game's group finder instead."] = "Affiche plut\195\180t cette page dans la recherche de groupe du jeu."
 
 -- Duel leaderboard page and end-of-duel card (9.2.x). Accents as byte escapes (the validator rejects non-ASCII).
 FR["+%d points"] = "+%d points"

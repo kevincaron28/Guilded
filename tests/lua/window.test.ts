@@ -78,6 +78,18 @@ function openWindow(rank: number, extraLua = "", extraFiles: string[] = []): Lua
   return session;
 }
 
+// 9.6.8: a stand-in dungeons panel. The real one is tested in dungeon-season-ui; here only where its page lives.
+const DUNGEON_PANEL = String.raw`NS.dungeonScorePanel = { open = function(mode) openedMode = mode end }
+  NS.dungeonScorePanel.embed = function(page)
+    PANE = { shown = false, refreshed = 0, Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end,
+      IsShown = function(self) return self.shown end, Refresh = function(self) self.refreshed = self.refreshed + 1 end, setTab = function(tab) PANE.tab = tab end }
+    NS.dungeonScorePanel.embedded = PANE
+    return PANE
+  end
+  -- These mock frames do not run OnShow by themselves: the current page's is run by hand.
+  function SHOW_PAGE() local t = NS.windowState().tabs[NS.windowState().currentTab]; if t.page.scripts.OnShow then t.page.scripts.OnShow(t.page) end end
+  function GP() for _, f in ipairs(FRAMES) do if f.frameName == "GuildedPanel" then return f end end end`;
+
 const visibleTabs = (s: LuaSession) => s.run(`local n = {}; for _, t in ipairs(NS.windowState().tabs) do if t.visible then n[#n + 1] = t.name end end; return table.concat(n, ",")`);
 const homeText = (s: LuaSession, field: string) => s.run(`return NS.windowState().${field}.text`);
 
@@ -128,25 +140,32 @@ describe("the five member tabs", () => {
   });
 
   it("keeps every old page name working", () => {
-    const s = openWindow(5, `NS.dungeonScorePanel = { open = function(mode) openedMode = mode end }`);
+    const s = openWindow(5, DUNGEON_PANEL);
     for (const [name, group] of [["Home", "Home"], ["Me", "Home"], ["Crafting", "Crafting"], ["Open raids", "Raids"], ["Signups", "Raids"], ["Duels", "Guild"], ["Tools", "Settings"], ["Announcements", "Settings"], ["Info", "Settings"]]) {
       s.run(`NS.windowState().selectTabByName("${name}")`);
       expect(s.run(`return NS.windowState().tabs[NS.windowState().currentTab].group`), name).toBe(group);
     }
+    // 9.6.8 (owner, 11 December 2026: a misclick on Dungeons left the window): Dungeons is a page of this window again.
     s.run(`NS.windowState().selectTabByName("Dungeons")`);
-    expect(s.run("return tostring(openedMode)")).toBe("run"); // 9.5.4: the entry opens the dungeons window directly, no page in between
-    expect(s.run(`return NS.windowState().tabs[NS.windowState().currentTab].group`)).toBe("Settings");
+    expect(s.run("return tostring(openedMode)")).toBe("nil");
+    expect(s.run(`return NS.windowState().tabs[NS.windowState().currentTab].name`)).toBe("Dungeons");
+    s.run("SHOW_PAGE()");
+    expect(s.run("return tostring(PANE.shown) .. ' ' .. tostring(PANE.refreshed > 0)")).toBe("true true");
   });
 
   it("opens Standings from the Guild page and Dungeons from its tab", () => {
-    const s = openWindow(5, `NS.dungeonScorePanel = { open = function(mode) openedMode = mode end }`);
+    const s = openWindow(5, DUNGEON_PANEL);
     s.run(`NS.windowState().groupButtons.Guild.scripts.OnClick()`);
     s.run(`for _, t in ipairs(NS.windowState().tabs) do if t.name == "Standings" then t.button.scripts.OnClick() end end`);
     expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Standings");
     s.run(`NS.windowState().groupButtons.Dungeons.scripts.OnClick()`);
-    // 9.5.4: the Dungeons entry opens the dungeons window itself; the Guilded window keeps the page it showed.
-    expect(s.run("return openedMode")).toBe("run");
-    expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Standings");
+    // 9.6.8: the Dungeons entry shows its page in this window; nothing opens in the group finder.
+    expect(s.run("return tostring(openedMode)")).toBe("nil");
+    expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Dungeons");
+    expect(s.run("return tostring(GP():IsShown())")).toBe("true");
+    // "< Guilded" in the finder brings the window back on the page it showed last.
+    s.run(`GP():Hide(); NS.openGuildedWindow()`);
+    expect(s.run("return tostring(GP():IsShown()) .. ' ' .. NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("true Dungeons");
   });
   it("shows the raid-night tools to a raid leader or officer under Raids, not hidden until a raid starts", () => {
     const s = openWindow(1);
@@ -220,12 +239,13 @@ describe("the section row split and the save wording", () => {
 
 describe("the tools window (sidebar and Home page)", () => {
   it("routes dungeon shortcuts to one pane and keeps calendar administration officer-only", () => {
-    const s = openWindow(5);
-    s.run(`NS.dungeonScorePanel = { open = function(mode) openedMode = mode end }
-      NS.windowState().selectTabByName("Scores")`);
-    expect(s.run("return openedMode")).toBe("season");
+    const s = openWindow(5, DUNGEON_PANEL);
+    s.run(`NS.windowState().selectTabByName("Scores")`);
+    // 9.6.8: the old season names open this window's Dungeons page on My season, not the group finder.
+    expect(s.run("return tostring(openedMode) .. ' ' .. tostring(PANE.tab)")).toBe("nil season");
+    expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Dungeons");
     s.run(`NS.windowState().selectTabByName("Calendar")`);
-    expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Home");
+    expect(s.run("return NS.windowState().tabs[NS.windowState().currentTab].name")).toBe("Dungeons"); // a member stays where they were
     expect(s.run(`local n = {}; for _, t in ipairs(NS.windowState().tabs) do n[#n+1]=t.name end; return table.concat(n,",")`)).not.toMatch(/Season|Scores/);
     expect(s.run('return tostring(NS.windowState().homeSave == NS.windowState().sidebarSave)')).toBe("true");
   });

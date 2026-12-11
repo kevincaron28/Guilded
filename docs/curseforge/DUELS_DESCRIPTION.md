@@ -26,7 +26,7 @@ Guilded Duels records your duels and keeps score. It is the small standalone add
 
 ## Links
 
-[Website](https://guildedwow.com/) · [Companion download](https://guildedwow.com/companion/) · [Leaderboards](https://guildedwow.com/forever/leaderboards/duels/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
+[Website](https://guildedwow.com/) · [Companion download](https://guildedwow.com/companion/) · [Android app](https://play.google.com/store/apps/details?id=top.kcaron.guilded) · [Leaderboards](https://guildedwow.com/forever/leaderboards/duels/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
 
 Found a bug? In Discord, type /report bug. Independent fan project, not affiliated with Blizzard.
 
@@ -58,6 +58,6 @@ Guilded Duels enregistre tes duels et tient le score. C'est le petit addon auton
 
 ### Liens
 
-[Site](https://guildedwow.com/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Classements](https://guildedwow.com/forever/leaderboards/duels/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
+[Site](https://guildedwow.com/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Appli Android](https://play.google.com/store/apps/details?id=top.kcaron.guilded) · [Classements](https://guildedwow.com/forever/leaderboards/duels/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
 
 Un bug ? Dans Discord, tape /report bug. Projet indépendant de fans, non affilié à Blizzard.

@@ -1125,7 +1125,7 @@ module.MACRO_NAME = "GuildedPromote"
 local MACRO_ICON = 134400
 local MACRO_DONE = "/run GuildedPromoteMacro_Done()"
 local macroOwner = CreateFrame("Frame")
-local macro = { item = nil, keys = nil, body = nil, pending = false }
+local macro = { item = nil, items = nil, keys = nil, body = nil, pending = false }
 module.macroState = macro
 
 local function macroApi()
@@ -1137,15 +1137,29 @@ function module.macroEnabled()
   if type(d) == "table" and d.promoteMacro == false then return false end
   return macroApi() and module.manual()
 end
--- The macro text for one ready member (nil when it would not fit WoW's 255-character macro).
-function module.macroBody(item)
-  if type(item) ~= "table" or not item.display or item.display == "" or tostring(item.display):find("[\r\n]") then return nil end
-  local lines = { "/stopmacro [combat]" }
-  for _ = 1, math.max(1, math.min(tonumber(item.steps) or 1, 8)) do lines[#lines + 1] = module.promoteLine(item) end
+-- The macro text for the next ready members (nil when not even the first fits WoW's 255-character macro), and the members it
+-- holds. (11 Dec 2026, owner: "make sure this is the final and optimal one") Like Guild Roster Manager's Macro Tool, one press
+-- promotes as many members as fit in one macro, each with all of their /gpromote lines (one per rank step); the rest wait for
+-- the next press. `items` is one item or a list.
+function module.macroBody(items)
+  if type(items) == "table" and items.display ~= nil then items = { items } end
+  if type(items) ~= "table" then return nil end
+  local lines, packed = { "/stopmacro [combat]" }, {}
+  local used = #lines[1] + 1 + #MACRO_DONE
+  for _, item in ipairs(items) do
+    if type(item) ~= "table" or not item.display or item.display == "" or tostring(item.display):find("[\r\n]") then break end
+    local mine = {}
+    for _ = 1, math.max(1, math.min(tonumber(item.steps) or 1, 8)) do mine[#mine + 1] = module.promoteLine(item) end
+    local size = 0
+    for _, line in ipairs(mine) do size = size + #line + 1 end
+    if used + size > 255 then break end
+    used = used + size
+    for _, line in ipairs(mine) do lines[#lines + 1] = line end
+    packed[#packed + 1] = item
+  end
+  if #packed == 0 then return nil end
   lines[#lines + 1] = MACRO_DONE
-  local body = table.concat(lines, "\n")
-  if #body > 255 then return nil end
-  return body
+  return table.concat(lines, "\n"), packed
 end
 -- (9 Dec 2026, owner: "can this be done automatically") With no key bound by the officer, the first of these keys that the
 -- game leaves free is used. It is an override binding: never saved in the officer's key bindings, and it exists only while
@@ -1171,13 +1185,14 @@ local function bindingKeys()
 end
 local function clearKeys()
   if macro.keys then pcall(ClearOverrideBindings, macroOwner) end
-  macro.keys, macro.item = nil, nil
+  macro.keys, macro.item, macro.items = nil, nil, nil
 end
-local function nextMacroItem()
+local function nextMacroItems()
+  local out = {}
   local _, ready = module.actionable()
-  if not ready then return nil end
-  for _, item in ipairs(ready) do if not item.exhausted and not item.copied then return item end end
-  for _, item in ipairs(module.newMembers()) do if not item.copied then return item end end -- new members in the Alt rank
+  for _, item in ipairs(ready or {}) do if not item.exhausted and not item.copied then out[#out + 1] = item end end
+  for _, item in ipairs(module.newMembers()) do if not item.copied then out[#out + 1] = item end end -- new members in the Alt rank
+  return out
 end
 -- Keeps the macro and the key pointed at the next ready member. Returns true when a key press promotes someone.
 function module.syncMacro()
@@ -1186,8 +1201,8 @@ function module.syncMacro()
   macro.pending = false
   if not (module.macroEnabled() and ns.isOfficer and ns.isOfficer()) then clearKeys(); return false end
   local keys = bindingKeys()
-  local item = #keys > 0 and nextMacroItem() or nil
-  local body = item and module.macroBody(item)
+  local body, items
+  if #keys > 0 then body, items = module.macroBody(nextMacroItems()) end
   if not body then clearKeys(); return false end
   local index = GetMacroIndexByName(module.MACRO_NAME) or 0
   if index == 0 then
@@ -1202,17 +1217,21 @@ function module.syncMacro()
   macro.full = nil
   pcall(ClearOverrideBindings, macroOwner)
   for _, key in ipairs(keys) do pcall(SetOverrideBindingMacro, macroOwner, false, key, module.MACRO_NAME) end
-  macro.keys, macro.item = keys, item
+  macro.keys, macro.item, macro.items = keys, items[1], items
   return true
 end
--- The macro's last line: the member is marked like a copied line (the roster confirms it) and the key moves to the next one.
+-- The macro's last line: the members are marked like copied lines (the roster confirms them) and the key moves to the next ones.
 function GuildedPromoteMacro_Done()
-  local item = macro.item
-  clearKeys() -- a second press before the rebuild must not promote the same member again
+  local items = macro.items or {}
+  clearKeys() -- a second press before the rebuild must not promote the same members again
   macro.body = nil
-  if item then
+  local names = {}
+  for _, item in ipairs(items) do
     if item.rankIndex and item.target then setMark(item) end
-    if ns.message then ns.message(string.format(L("Promoted with the key: %s. The list updates when the roster changes."), tostring(item.display))) end
+    names[#names + 1] = tostring(item.display)
+  end
+  if #names > 0 and ns.message then
+    ns.message(string.format(L("Promoted with the key: %s. The list updates when the roster changes."), table.concat(names, ", ")))
   end
   if ns.rosterTools and ns.rosterTools.requestRoster then pcall(ns.rosterTools.requestRoster) end
   if C_Timer and C_Timer.After then C_Timer.After(0.3, function() pcall(module.syncMacro) end) else pcall(module.syncMacro) end
@@ -1220,6 +1239,10 @@ end
 -- The panel's tip line while the key is ready.
 function module.macroTip()
   if macro.item and macro.keys and macro.keys[1] then
+    local more = macro.items and #macro.items - 1 or 0
+    if more > 0 then
+      return string.format(L("Press %s once to promote %s and %d more."), macro.keys[1], tostring(macro.item.display), more)
+    end
     return string.format(L("Press %s to promote %s (one key press each)."), macro.keys[1], tostring(macro.item.display))
   end
   if macro.full then return L("No free character macro slot: copy the command instead.") end

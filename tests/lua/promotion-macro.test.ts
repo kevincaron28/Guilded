@@ -57,21 +57,36 @@ describe("one-key promote macro (copy mode)", () => {
     const name = s.run("return NS.promotion.macroState.item.display");
     // An Initiate passes Mute and Alt on the way to Member: three /gpromote lines.
     if (name !== "Mel-Realm") expect(text.split("\n").filter((l) => l === `/gpromote ${name}`).length).toBe(3);
-    expect(s.run("return NS.promotion.macroTip()")).toContain(`Press CTRL-SHIFT-P to promote ${name}`);
+    expect(s.run("return NS.promotion.macroTip()")).toContain(`Press CTRL-SHIFT-P once to promote ${name}`);
   });
-  it("after a press marks the member and moves the key to the next one, never the same member twice", () => {
+  it("one press promotes every ready member that fits in the macro, like GRM's Macro Tool, then never the same member twice (11 Dec 2026)", () => {
     setup();
     s.run("NS.promotion.syncMacro()");
-    const seen = new Set<string>();
-    for (let i = 0; i < 3; i++) {
-      const name = s.run("return NS.promotion.macroState.item.display");
-      expect(seen.has(name)).toBe(false);
-      seen.add(name);
-      s.run("GuildedPromoteMacro_Done()");
-    }
-    expect(seen).toEqual(new Set(["Ivy-Realm", "Ann-Realm", "Mel-Realm"]));
+    const text = body();
+    for (const n of ["Ivy-Realm", "Ann-Realm", "Mel-Realm"]) expect(text).toContain(`/gpromote ${n}`);
+    expect(text.length).toBeLessThanOrEqual(255);
+    expect(s.run("return tostring(#NS.promotion.macroState.items)")).toBe("3");
+    expect(s.run("return NS.promotion.macroTip()")).toMatch(/^Press CTRL-SHIFT-P once to promote .+ and 2 more\.$/);
+    s.run("GuildedPromoteMacro_Done()");
+    expect(s.run("return SAID[#SAID]")).toContain("Promoted with the key: ");
+    for (const n of ["Ivy-Realm", "Ann-Realm", "Mel-Realm"]) expect(s.run("return SAID[#SAID]")).toContain(n);
     expect(s.run('return tostring(OVERRIDES["CTRL-SHIFT-P"])')).toBe("nil"); // nobody left: the key is the plain binding again
-    expect(s.run("return SAID[#SAID]")).toContain("Promoted with the key");
+  });
+  it("keeps whole members inside WoW's 255 characters and leaves the rest for the next press", () => {
+    setup();
+    const names = Array.from({ length: 8 }, (_, i) => `Longname${i}abcdefgh-Realm`);
+    s.run(`for i, n in ipairs({ ${names.map((n) => `"${n}"`).join(", ")} }) do ROWS[#ROWS + 1] = { name = n, rank = 8, guid = "x" .. i } end
+      GuildedPromotion.ready = { ${names.map((n) => `"${n}"`).join(", ")} }; GuildedPromotion.steps = nil
+      CLOCK = 300; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    const first = body();
+    expect(first.length).toBeLessThanOrEqual(255);
+    const firstCount = Number(s.run("return tostring(#NS.promotion.macroState.items)"));
+    expect(firstCount).toBeGreaterThan(0);
+    expect(firstCount).toBeLessThan(8);
+    for (const line of first.split("\n").filter((l) => l.startsWith("/gpromote"))) expect(first.split("\n").filter((l) => l === line).length).toBe(3); // all steps of each member
+    s.run("GuildedPromoteMacro_Done()");
+    const second = body();
+    for (const line of second.split("\n").filter((l) => l.startsWith("/gpromote"))) expect(first).not.toContain(line);
   });
   it("uses a free default key when the officer bound none, never one the game already uses", () => {
     setup("nil");

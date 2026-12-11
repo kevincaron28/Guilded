@@ -6,17 +6,33 @@ local _, ns = ...
 local L = ns.L
 local DAY = 86400
 
--- What a sale brought in after the house's cut: the cut the sale mail named, else 5%.
+-- A row's whole amount: the exact invoice total when the mail gave one, else quantity x unit price.
+function ns.rowGross(r) return r.gross or (r.q or 1) * (r.p or 0) end
+local function saleCut(s)
+  if type(s.fee) == "number" then return s.fee end
+  if type(s.f) == "number" then return s.f end
+end
+-- What a sale brought in after the house's cut: the amounts the sale mail named, else 5%.
 function ns.saleNet(s)
-  local gross = (s.q or 1) * (s.p or 0)
+  local gross = ns.rowGross(s)
   if s.s == "Vendor" then return gross end
-  if type(s.f) == "number" then return gross - s.f end
+  if type(s.net) == "number" then return s.net end
+  local cut = saleCut(s)
+  if cut then return gross - cut end
   return gross * ns.CUT
 end
 function ns.saleFee(s)
   if s.s == "Vendor" then return 0 end
-  if type(s.f) == "number" then return s.f end
-  return (s.q or 1) * (s.p or 0) * (1 - ns.CUT)
+  local cut = saleCut(s)
+  if cut then return cut end
+  if type(s.net) == "number" then return math.max(0, ns.rowGross(s) - s.net) end
+  return ns.rowGross(s) * (1 - ns.CUT)
+end
+-- One unit's cost on a buy row (an exact total wins over the unit price).
+local function unitCost(b)
+  local q = b.q or 1
+  if b.gross and q > 0 then return b.gross / q end
+  return b.p or 0
 end
 
 local function saleID(s) return s.i or ns.idFromName(s.n) end
@@ -48,7 +64,7 @@ local function build()
     for _, s in ipairs(it.sales) do
       while it.buys[bi] and (it.buys[bi].t or 0) <= (s.t or 0) do
         local b = it.buys[bi]
-        queue[#queue + 1] = { t = b.t or 0, q = b.q or 1, p = b.p or 0, c = b.c }
+        queue[#queue + 1] = { t = b.t or 0, q = b.q or 1, p = unitCost(b), c = b.c }
         bi = bi + 1
       end
       local need, cost, costQty, held = s.q or 1, 0, 0, 0
@@ -64,7 +80,7 @@ local function build()
     end
     while it.buys[bi] do
       local b = it.buys[bi]
-      queue[#queue + 1] = { t = b.t or 0, q = b.q or 1, p = b.p or 0, c = b.c }
+      queue[#queue + 1] = { t = b.t or 0, q = b.q or 1, p = unitCost(b), c = b.c }
       bi = bi + 1
     end
     for i = qi, #queue do if queue[i].q > 0 then it.lots[#it.lots + 1] = queue[i] end end
@@ -118,7 +134,7 @@ function ns.flipReport(since, char)
   local function touch(r, t) if not r.last or (t or 0) > r.last then r.last = t end end
   for _, b in ipairs(db.ledger.buys) do
     if b.i and inPeriod(b.t, since) and forChar(b.c, char) then
-      local r = row(b.i); r.boughtQty = r.boughtQty + (b.q or 1); r.boughtCost = r.boughtCost + (b.q or 1) * (b.p or 0); touch(r, b.t)
+      local r = row(b.i); r.boughtQty = r.boughtQty + (b.q or 1); r.boughtCost = r.boughtCost + ns.rowGross(b); touch(r, b.t)
     end
   end
   for id, it in pairs(ns.books()) do
@@ -127,7 +143,7 @@ function ns.flipReport(since, char)
       if inPeriod(s.t, since) and forChar(s.c, char) then
         local r = row(id)
         r.soldQty = r.soldQty + (s.q or 1)
-        r.gross = r.gross + (s.q or 1) * (s.p or 0)
+        r.gross = r.gross + ns.rowGross(s)
         r.fees = r.fees + ns.saleFee(s)
         r.net = r.net + ns.saleNet(s)
         r.cost, r.costQty, r.heldSum = r.cost + sc.cost, r.costQty + sc.costQty, r.heldSum + sc.held
@@ -268,7 +284,7 @@ function ns.ledgerCSV(kind, since, char)
     for _, x in ipairs(rows) do
       local r = x.r
       local id = (x.k == "sales") and saleID(r) or r.i
-      lines[#lines + 1] = csvLine({ stamp(r.t), x.k, id and ns.itemName(id) or r.n or "", id or "", r.q or 1, r.p or "", r.f or "", r.dep or "", r.c or "", r.o or "", r.s or "" })
+      lines[#lines + 1] = csvLine({ stamp(r.t), x.k, id and ns.itemName(id) or r.n or "", id or "", r.q or 1, r.p or "", r.fee or r.f or "", r.dep or "", r.c or "", r.o or "", r.s or "" })
     end
   end
   return table.concat(lines, "\n")

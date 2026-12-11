@@ -8,15 +8,18 @@ scan follows. It needs no other addon.
 ## Coming from Guilded Market
 
 GoldCandle was called Guilded Market up to 0.1.0. The download also holds a small `GuildedMarket`
-folder: keep it enabled for one login and GoldCandle takes over your groups, rules, prices, ledger and
-alts by itself. `/gmarket` and `/gmk` still work. Set the key binding again (Options > Keybindings >
+folder: keep it enabled for one login and a new GoldCandle copies your groups, rules, prices, ledger and
+alts by itself; the old file stays as it was, for recovery. When GoldCandle already has data, `/gc legacy`
+shows what the old file holds and `/gc legacy apply` copies what is missing (your values win).
+`/gmarket` and `/gmk` still work. Set the key binding again (Options > Keybindings >
 AddOns > GoldCandle).
 
 ## First use
 
-- **Coming from TSM:** keep TradeSkillMaster enabled for one login. GoldCandle copies your groups, the
-  numbers of your Auctioning and Shopping operations, your sales, buys, expired and cancelled history,
-  gold logs and what each alt holds (or type `/gc import`). TSM can be disabled afterwards.
+- **Coming from TSM:** keep TradeSkillMaster enabled, open **Groups** and press **Import from TSM** (or
+  type `/gc import`). A preview shows what will come over: your groups, the numbers of your Auctioning
+  and Shopping operations, your sales, buys, expired and cancelled history, gold logs and what each alt
+  holds. Apply it, then TSM can be disabled.
 - **Without TSM:** at the first login GoldCandle makes starter groups from everything you bought and sold
   again ("Flips", and "Gear" for gear). **Group my flips** (Groups tab) or `/gc autogroup` does it again.
   Drop any item on a group to add it.
@@ -93,11 +96,26 @@ and advice. A line at login says when you have dead stock (once a day).
   `/gc price <item> floor 1g`, `max 5g`, `buy 50s`, `off` to clear one, `clear` for all.
 - **Switches**: lessons in the buy scan, tooltip lines, the dead stock line at login.
 
+## Safety
+
+- Every buy is checked against the final price the house quotes: a quote above your buy price, or
+  older than a few seconds, is not bought. Each scan has a spending limit and a per-item quantity
+  limit (**Spend limits** on the Buy and Vendor tabs).
+- Gear is compared by its random suffix and bonus ids, so "of the Bear" is never priced from
+  "of the Monkey", and a bag item is checked again just before it is posted.
+- A scan the house stops answering can be retried; a post or buy whose outcome is unknown stops the
+  scan until you look at the auction house.
+- Sale mails are checked against the inbox before they are recorded, and a sale's amounts come from
+  its invoice (total, house cut, deposit).
+- WoW Forever often names no realm: GoldCandle keeps the realm your data was saved under. `/gc realm`
+  shows it; `/gc realm <name>` changes it for this character.
+
 ## Commands
 
 `/gc` (or `/goldcandle`) opens the window. `stock`, `ledger`, `settings`, `price`, `autogroup`,
-`lessons`, `import [profile]`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
+`lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
 
-Preview 0.3.0 needs real-client checks on WoW Forever: the daily run, posts and their deposits from the
+0.4.0 joins 0.3.1 (published on CurseForge on 9 December) with the ledger, stock and daily run work.
+It needs real-client checks on WoW Forever: the daily run, posts and their deposits from the
 game's own Sell frame, the sale mail's house cut and quantity, the stock ages after a bank visit, and the
 new pages. Automated Lua tests do not establish those.

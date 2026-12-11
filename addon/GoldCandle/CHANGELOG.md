@@ -1,0 +1,22 @@
+# GoldCandle 0.4.0 beta
+
+- One-key daily run: cancel, post, then buy, with a summary of every run.
+- A full ledger: what every unit really cost (oldest bought first), the house cut each sale mail names, deposits of listings that did not sell, per character, an item page and CSV export.
+- Stock: how long everything on every character has sat, dead and slow stock, and lessons from your own flips that the buy scan follows.
+- Settings: rules edited by click, per-item prices and never post / never buy, starter groups without TSM, sortable columns.
+- Keeps the realm your data was saved under when WoW Forever names none, and the TSM vendor floor (merchant price / 0.95 + 20%).
+
+# GoldCandle 0.3.1 beta
+
+- Use the documented suffix and bonus fields to compare gear variants, and verify the full item payload before posting from a bag.
+
+# GoldCandle 0.3.0 beta
+
+- Review scan decisions with their quantity, spend, rule limits and price provenance. Stale estimates remain visible for reference.
+- Strengthen scan cancellation, quote validation and exact item checks. Buying has per-scan and per-item limits.
+- Reconcile collected mail from inbox updates. Store invoice totals and show unmatched sale cost separately from realized profit.
+- Preview TSM imports before applying changes. Record Guilded Market migration without replacing the original SavedVariables.
+- Keep realm and faction holdings separate and retain the last usable inventory snapshot when a container cannot be read.
+- Edit rule values in the addon window and inspect a sample calculation before applying.
+
+This is a beta for WoW Forever 1.60.1. Live auction and mail behavior depends on the exact game build and requires testing alongside other auction addons.

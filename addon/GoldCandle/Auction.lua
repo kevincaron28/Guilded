@@ -8,6 +8,30 @@ local AH = C_AuctionHouse
 local SEARCH_TIMEOUT = 6
 local FULL_SCAN_COOLDOWN = 15 * 60
 local FRESH = 20 * 60
+local ROW_FRESH = 120
+local QUOTE_FRESH = 12
+local FULL_SCAN_TIMEOUT = 15
+local ACTION_TIMEOUT = 8
+local DEFAULT_BUY_BUDGET = 100 * 10000
+local DEFAULT_BUY_QUANTITY = 200
+local MAX_PRICE = 9007199254740991
+local request, ownedRequest, full
+local outcomeUnknown = false
+local postedDeposits = {}
+local insideAuctionCall
+
+local function clock() return GetTime and GetTime() or 0 end
+local function integer(n, minimum, maximum)
+  return not ns.secret(n) and type(n) == "number" and n >= minimum and n <= maximum and n % 1 == 0
+end
+local function settingsLimit(key, default)
+  local value = ns.db().settings[key]
+  return integer(value, 1, MAX_PRICE) and value or default
+end
+local function apiCall(fn, ...)
+  if type(fn) ~= "function" then return false end
+  return pcall(fn, ...)
+end
 
 ns.ahOpen = false
 ns.auctionIndex = {} -- auctionID -> { id, qty, price }
@@ -19,17 +43,24 @@ end
 
 -- The variant of a piece of gear (random suffix or bonus ids), so "of the Bear" is not priced
 -- against "of the Monkey". Plain items have only their id.
+local function itemPayload(link)
+  if ns.secret(link) or type(link) ~= "string" then return nil end
+  return link:match("item:(%d+[%-%d:]*)")
+end
+
 function ns.variant(link)
-  if type(link) ~= "string" or ns.secret(link) then return nil end
-  local body = link:match("item:([%-%d:]+)")
+  local body = itemPayload(link)
   if not body then return nil end
-  local f = {}
-  for part in (body .. ":"):gmatch("([^:]*):") do f[#f + 1] = part end
-  local parts = { f[1], f[8] or "" }
-  local nBonus = tonumber(f[14] or "")
-  if nBonus and nBonus > 0 then
+  local fields = {}
+  for part in (body .. ":"):gmatch("([^:]*):") do fields[#fields + 1] = part end
+  -- Item payload fields 2\226\128\1477 are enchants, gems and the random suffix. The unique ID
+  -- in position 8 and link level in 9 must not split comparable listings.
+  local parts = {fields[1]}
+  for i = 2, 7 do parts[i] = tonumber(fields[i]) or 0 end
+  local count = tonumber(fields[13] or "")
+  if count and count > 0 and count <= #fields - 13 then
     local bonus = {}
-    for i = 1, nBonus do bonus[#bonus + 1] = f[14 + i] or "" end
+    for i = 1, count do bonus[i] = fields[13 + i] end
     table.sort(bonus)
     parts[#parts + 1] = table.concat(bonus, ".")
   end
@@ -49,16 +80,16 @@ end
 -- Search queue ------------------------------------------------------------------
 
 local queue, pending = {}, nil
+local insideSearchCall
 
 local function readCommodity(id)
   local rows = {}
   for i = 1, AH.GetNumCommoditySearchResults(id) or 0 do
     local r = AH.GetCommoditySearchResultInfo(id, i)
-    if type(r) == "table" and r.unitPrice then
-      local own = r.numOwnerItems or 0
+    if type(r) == "table" and integer(r.unitPrice, 1, MAX_PRICE) and integer(r.quantity, 1, MAX_PRICE) then
+      local own = integer(r.numOwnerItems, 0, r.quantity) and r.numOwnerItems or 0
       if own > 0 then rows[#rows + 1] = { price = r.unitPrice, qty = own, auctionID = r.auctionID, mine = true } end
       if (r.quantity or 0) - own > 0 then rows[#rows + 1] = { price = r.unitPrice, qty = r.quantity - own, auctionID = r.auctionID, mine = false } end
-      ns.auctionIndex[r.auctionID] = { id = id, qty = r.quantity, price = r.unitPrice }
     end
   end
   return rows
@@ -67,12 +98,12 @@ end
 local function readItems(itemKey, rows)
   for i = 1, AH.GetNumItemSearchResults(itemKey) or 0 do
     local r = AH.GetItemSearchResultInfo(itemKey, i)
-    if type(r) == "table" and r.buyoutAmount and r.buyoutAmount > 0 then
+    if type(r) == "table" and integer(r.buyoutAmount, 1, MAX_PRICE) and integer(r.auctionID, 1, MAX_PRICE) then
       -- On WoW Forever an item that does not stack (gear, recipes) reports how many such listings
       -- there are as its quantity, while one buy gets one item for the whole buyout (seen in game:
       -- "x37" for 29s 98c bought one recipe for 29s 98c). Only a stacking item's buyout is shared.
       local _, _, _, stack = ns.itemInfo(itemKey.itemID)
-      local qty = ((stack or 1) > 1) and (r.quantity or 1) or 1
+      local qty = ((stack or 1) > 1 and integer(r.quantity, 1, MAX_PRICE)) and r.quantity or 1
       rows[#rows + 1] = { price = math.floor(r.buyoutAmount / qty + 0.5), total = r.buyoutAmount, qty = qty, auctionID = r.auctionID, mine = r.containsOwnerItem and true or false, link = r.itemLink, variant = ns.variant(r.itemLink) }
       ns.auctionIndex[r.auctionID] = { id = itemKey.itemID, qty = qty, price = r.buyoutAmount }
     end
@@ -89,19 +120,24 @@ local function finishSearch(rows)
   end
 end
 
+local function requestSearch(fn, ...)
+  insideSearchCall = true
+  local ok, err = apiCall(fn, ...)
+  insideSearchCall = false
+  if not ok then error(err or "Unsupported auction search") end
+end
+
 local function send(p)
-  p.sentAt = GetTime and GetTime() or 0
+  p.sentAt = clock()
   if p.commodity then
-    AH.SendSearchQuery(AH.MakeItemKey(p.id), sorts(), true)
+    requestSearch(AH.SendSearchQuery, AH.MakeItemKey(p.id), sorts(), true)
   elseif p.keys then
-    -- Second step for gear: one search per variant the browse found.
-    p.keyIndex = (p.keyIndex or 0) + 1
-    AH.SendSearchQuery(p.keys[p.keyIndex], sorts(), true)
+    requestSearch(AH.SendSearchQuery, p.keys[p.keyIndex], sorts(), true)
   else
     local name = ns.itemInfo(p.id)
     if not name then finishSearch(nil); return end
     p.browsing = true
-    AH.SendBrowseQuery({ searchString = name, sorts = sorts(), filters = {}, itemClassFilters = {} })
+    requestSearch(AH.SendBrowseQuery, { searchString = name, sorts = sorts(), filters = {}, itemClassFilters = {} })
   end
 end
 
@@ -112,26 +148,30 @@ function ns.clearSearches() queue = {}; pending = nil end
 function ns.searching() return pending ~= nil or #queue > 0 end
 
 local function throttleReady()
-  if AH and AH.IsThrottledMessageSystemReady then
-    local ok, ready = pcall(AH.IsThrottledMessageSystemReady)
-    return not ok or ready
-  end
-  return true
+  if not AH or not AH.IsThrottledMessageSystemReady then return true end
+  local ok, ready = pcall(AH.IsThrottledMessageSystemReady)
+  return ok and ready == true
 end
 
 local function pump()
-  if not ns.ahOpen or not AH then return end
-  local nowT = GetTime and GetTime() or 0
+  if not ns.ahOpen or not AH or full or request then return end
   if pending then
-    if nowT - (pending.sentAt or nowT) > SEARCH_TIMEOUT then
-      if not pending.retried then
-        pending.retried = true
-        pending.browsing, pending.keys, pending.keyIndex, pending.rows = nil, nil, nil, nil
-        if throttleReady() then send(pending) end
-      else
+    if clock() - pending.sentAt > SEARCH_TIMEOUT then
+      if pending.retried or pending.page then
         ns.debug("search timed out", pending.id)
         finishSearch(nil)
+        return
       end
+      pending.retried = true
+      pending.advance = function() send(pending) end
+      pending.sentAt = clock()
+    end
+    if pending.advance and throttleReady() then
+      local advance = pending.advance
+      pending.advance = nil
+      pending.sentAt = clock()
+      local ok, err = pcall(advance)
+      if not ok then ns.debug("search send", err); finishSearch(nil) end
     end
     return
   end
@@ -143,31 +183,93 @@ local function pump()
 end
 ns.pumpSearches = pump
 
-ns.on("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
-  if pending and pending.commodity and pending.id == id then finishSearch(readCommodity(id)) end
-end)
-ns.on("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function()
-  if not (pending and pending.browsing) then return end
-  pending.browsing = false
-  local keys = {}
-  for _, r in ipairs(AH.GetBrowseResults() or {}) do
-    if r.itemKey and r.itemKey.itemID == pending.id then keys[#keys + 1] = r.itemKey end
+local function completePage(hasFull, requestMore, key)
+  if type(hasFull) ~= "function" then return true end
+  local ok, complete
+  if key == nil then ok, complete = apiCall(hasFull) else ok, complete = apiCall(hasFull, key) end
+  if not ok or type(complete) ~= "boolean" then finishSearch(nil); return false end
+  if complete then return true end
+  if type(requestMore) ~= "function" then finishSearch(nil); return false end
+  if not pending.advance then
+    local p = pending
+    p.page = true
+    p.advance = function()
+      if key == nil then requestSearch(requestMore) else requestSearch(requestMore, key) end
+    end
+    p.sentAt = clock()
+  end
+  return false
+end
+
+local function keyIdentity(key)
+  if type(key) ~= "table" or ns.secret(key) or not integer(key.itemID, 1, MAX_PRICE) then return nil end
+  local parts = {key.itemID}
+  for _, field in ipairs({"itemLevel", "itemSuffix", "battlePetSpeciesID"}) do
+    local value = key[field]
+    if value ~= nil and not integer(value, -MAX_PRICE, MAX_PRICE) then return nil end
+    parts[#parts+1] = value or 0
+  end
+  return table.concat(parts, ":")
+end
+
+local function commodityResults(id)
+  local p = pending
+  if not (p and p.commodity and not ns.secret(id) and p.id == id and not p.advance) then return end
+  if completePage(AH.HasFullCommoditySearchResults, AH.RequestMoreCommoditySearchResults, id) then
+    finishSearch(readCommodity(id))
+  end
+end
+local function browseResults()
+  local p = pending
+  if not (p and p.browsing and not p.advance) then return end
+  if not completePage(AH.HasFullBrowseResults, AH.RequestMoreBrowseResults) then return end
+  local keys, seen = {}, {}
+  for _, result in ipairs(AH.GetBrowseResults() or {}) do
+    local key = result.itemKey
+    local identity = keyIdentity(key)
+    if identity and key.itemID == p.id and not seen[identity] then
+      seen[identity] = true
+      keys[#keys+1] = key
+    end
   end
   if #keys == 0 then finishSearch({}); return end
-  pending.keys, pending.rows = keys, {}
-  local ok, err = pcall(send, pending)
-  if not ok then ns.debug("search send", err); finishSearch(pending.rows) end
-end)
-ns.on("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
-  if not (pending and pending.keys and itemKey and itemKey.itemID == pending.id) then return end
-  readItems(itemKey, pending.rows)
-  if pending.keyIndex < #pending.keys then
-    local ok = pcall(send, pending)
-    if not ok then finishSearch(pending.rows) end
+  p.browsing, p.keys, p.keyIndex, p.rows, p.page = nil, keys, 1, {}, nil
+  p.advance = function() send(p) end
+  p.sentAt = clock()
+end
+local function itemResults(itemKey)
+  local p = pending
+  if not (p and p.keys and not p.advance) then return end
+  local expected = keyIdentity(p.keys[p.keyIndex])
+  if not expected or keyIdentity(itemKey) ~= expected then return end
+  if not completePage(AH.HasFullItemSearchResults, AH.RequestMoreItemSearchResults, itemKey) then return end
+  readItems(itemKey, p.rows)
+  if p.keyIndex < #p.keys then
+    p.keyIndex, p.page = p.keyIndex + 1, nil
+    p.advance = function() send(p) end
+    p.sentAt = clock()
   else
-    finishSearch(pending.rows)
+    finishSearch(p.rows)
   end
+end
+ns.on("COMMODITY_SEARCH_RESULTS_UPDATED", commodityResults)
+ns.on("COMMODITY_SEARCH_RESULTS_ADDED", commodityResults)
+ns.on("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", browseResults)
+ns.on("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", browseResults)
+ns.on("AUCTION_HOUSE_BROWSE_FAILURE", function()
+  if pending and pending.browsing and not pending.advance then finishSearch(nil) end
 end)
+ns.on("ITEM_SEARCH_RESULTS_UPDATED", itemResults)
+ns.on("ITEM_SEARCH_RESULTS_ADDED", itemResults)
+
+if hooksecurefunc and AH then
+  local function competingSearch()
+    if not insideSearchCall and pending then finishSearch(nil) end
+  end
+  for _, method in ipairs({"SendBrowseQuery", "SendSearchQuery", "SendSellSearchQuery", "SearchForItemKeys"}) do
+    apiCall(hooksecurefunc, AH, method, competingSearch)
+  end
+end
 
 -- Scans -------------------------------------------------------------------------
 
@@ -178,32 +280,21 @@ ns.scan = nil
 local function changed() if ns.refresh then ns.refresh("scan") end end
 
 local function newScan(kind)
-  ns.clearSearches()
-  ns.scan = { kind = kind, rows = {}, total = 0, searched = 0, started = ns.now() }
+  ns.stopScan()
+  ns.scan = {
+    kind = kind, rows = {}, total = 0, searched = 0, started = ns.now(),
+    failedSearches = 0, spent = 0, boughtByID = {},
+    budget = settingsLimit("buyBudget", DEFAULT_BUY_BUDGET),
+    buyQuantity = settingsLimit("buyQuantity", DEFAULT_BUY_QUANTITY),
+  }
   changed()
   return ns.scan
-end
-
-local function searchAll(scan, ids, onResult)
-  scan.total = #ids
-  if #ids == 0 then scan.finished = true; changed(); return end
-  for _, id in ipairs(ids) do
-    ns.search(id, function(rows)
-      if ns.scan ~= scan then return end
-      scan.searched = scan.searched + 1
-      if rows then ns.recordSearch(id, rows) end
-      onResult(id, rows)
-      if scan.searched >= scan.total then scan.finished = true end
-      changed()
-    end)
-  end
-  changed()
 end
 
 local function lowestOther(rows, variant)
   local low
   for _, r in ipairs(rows or {}) do
-    if not r.mine and (not variant or not r.variant or r.variant == variant) and (not low or r.price < low) then low = r.price end
+    if not r.mine and (not variant or r.variant == variant) and (not low or r.price < low) then low = r.price end
   end
   return low
 end
@@ -226,6 +317,27 @@ local function sortRows(scan)
     if (a.profit or 0) ~= (b.profit or 0) then return (a.profit or 0) > (b.profit or 0) end
     return (a.name or "") < (b.name or "")
   end)
+end
+
+local function searchAll(scan, ids, onResult)
+  if ns.scan ~= scan or scan.stopped or not ns.ahOpen then return end
+  scan.total = #ids
+  if #ids == 0 then scan.finished = true; changed(); return end
+  for _, id in ipairs(ids) do
+    ns.search(id, function(rows)
+      if ns.scan ~= scan or scan.stopped then return end
+      scan.searched = scan.searched + 1
+      if rows then ns.recordSearch(id, rows) else scan.failedSearches = scan.failedSearches + 1 end
+      local previous = #scan.rows
+      onResult(id, rows)
+      local observedAt = clock()
+      for i = previous + 1, #scan.rows do scan.rows[i].observedAt = observedAt end
+      sortRows(scan)
+      if scan.searched >= scan.total then scan.finished = true end
+      changed()
+    end)
+  end
+  changed()
 end
 
 -- Post scan: every grouped item in the bags, at the price its rule gives.
@@ -252,7 +364,9 @@ function ns.planPost(id, rows, bag, commodity)
     local room = (rule and rule.cap or 0) - (listings[id] or 0)
     for _, slot in ipairs(bag.slots) do
       local variant = ns.variant(slot.link)
-      local price, reason = ns.postPrice(p, lowestOther(rows, variant), rule)
+      local price, reason
+      if variant then price, reason = ns.postPrice(p, lowestOther(rows, variant), rule)
+      else reason = "changeditem" end
       if price and room > 0 then
         room = room - 1
         out[#out + 1] = { kind = "post", id = id, name = name, state = "todo", reason = reason, qty = 1, price = price, commodity = false, bag = slot.bag, slot = slot.slot, link = slot.link, duration = rule.duration, rule = ruleName, floor = p.floor }
@@ -270,11 +384,12 @@ function ns.startPost()
   local ids = {}
   for id in pairs(items) do ids[#ids + 1] = id end
   table.sort(ids)
-  ns.queryOwned(function()
+  ns.queryOwned(function(list)
+    if ns.scan ~= scan or scan.stopped then return end
+    if not list then scan.finished, scan.failedSearches = true, #ids; changed(); return end
     searchAll(scan, ids, function(id, rows)
       local commodity = ns.isCommodity(id)
       for _, row in ipairs(ns.planPost(id, rows, items[id], commodity)) do scan.rows[#scan.rows + 1] = row end
-      sortRows(scan)
     end)
   end)
 end
@@ -287,12 +402,13 @@ function ns.planCancel(a, rows)
   local p = ns.rulePrices(a.id, rule)
   local variant = ns.variant(a.link)
   local row = { kind = "cancel", id = a.id, name = ns.itemName(a.id), auctionID = a.auctionID, qty = a.qty, price = a.price, link = a.link, rule = ruleName, state = "skip" }
+  row.cancelCost = postedDeposits[a.auctionID]
   if not rows then row.reason = "nosearch"; return row end
-  if not p then row.reason = "noprice"; return row end
+  if not p or not rule then row.reason = "noprice"; return row end
   local low = lowestOther(rows, variant)
   local newer = false
   for _, r in ipairs(rows) do
-    if not r.mine and r.price == a.price and (r.auctionID or 0) > (a.auctionID or 0) and (not variant or not r.variant or r.variant == variant) then newer = true end
+    if not r.mine and r.price == a.price and (r.auctionID or 0) > (a.auctionID or 0) and (not variant or r.variant == variant) then newer = true end
   end
   row.lowest, row.floor = low, p.floor
   if low and (low < (a.price or 0) or newer) then
@@ -300,7 +416,8 @@ function ns.planCancel(a, rows)
     else row.state, row.reason, row.newPrice = "todo", (low < a.price) and "undercut" or "newer", low end
   else
     local target = ns.postPrice(p, low, rule)
-    if target and rule.repostGain > 0 and target - (a.price or 0) >= rule.repostGain then
+    if target and rule.repostGain > 0 and target - (a.price or 0) >= rule.repostGain
+      and (target - (a.price or 0)) * a.qty * (ns.CUT or 0.95) > (row.cancelCost or 0) then
       row.state, row.reason, row.newPrice = "todo", "raise", target
     else
       row.reason = "ok"
@@ -312,6 +429,8 @@ end
 function ns.startCancel()
   local scan = newScan("cancel")
   ns.queryOwned(function(list)
+    if ns.scan ~= scan or scan.stopped then return end
+    if not list then scan.finished, scan.failedSearches = true, 1; changed(); return end
     local byID, ids = {}, {}
     for _, a in ipairs(list) do
       if ns.groupOf(a.id) then
@@ -321,21 +440,29 @@ function ns.startCancel()
     end
     searchAll(scan, ids, function(id, rows)
       for _, a in ipairs(byID[id]) do scan.rows[#scan.rows + 1] = ns.planCancel(a, rows) end
-      sortRows(scan)
     end)
   end)
 end
 
 -- Buy scan: grouped items listed under the rule's buy price. With a fresh full scan, only the
 -- items it saw that cheap are searched.
-function ns.planBuy(id, rows, maxPrice, profitOf)
+function ns.planBuy(id, rows, maxPrice, profitOf, quantityLimit, budget)
   local out = {}
   if not rows or not maxPrice or maxPrice <= 0 then return out end
   local name = ns.itemName(id)
+  quantityLimit = quantityLimit or DEFAULT_BUY_QUANTITY
+  budget = budget or DEFAULT_BUY_BUDGET
   if ns.isCommodity(id) then
     local qty, cost, top = 0, 0, 0
-    for _, r in ipairs(rows) do
-      if not r.mine and r.price <= maxPrice then qty, cost, top = qty + r.qty, cost + r.qty * r.price, math.max(top, r.price) end
+    local offers = {}
+    for _, row in ipairs(rows) do
+      if not row.mine and row.price <= maxPrice then offers[#offers+1] = row end
+    end
+    table.sort(offers, function(a, b) return a.price < b.price end)
+    for _, row in ipairs(offers) do
+      local take = math.min(row.qty, quantityLimit - qty, math.floor((budget - cost) / row.price))
+      if take <= 0 then break end
+      qty, cost, top = qty + take, cost + take * row.price, row.price
     end
     if qty > 0 then
       local avg = math.floor(cost / qty + 0.5)
@@ -343,7 +470,7 @@ function ns.planBuy(id, rows, maxPrice, profitOf)
     end
   else
     for _, r in ipairs(rows) do
-      if not r.mine and r.price <= maxPrice then
+      if not r.mine and integer(r.total, 1, MAX_PRICE) and r.total <= r.qty * maxPrice and r.total <= budget and r.qty <= quantityLimit then
         out[#out + 1] = { kind = "buy", id = id, name = name, state = "todo", qty = r.qty, price = r.price, total = r.total, auctionID = r.auctionID, link = r.link, commodity = false, profit = profitOf(r.price) * r.qty, maxPrice = maxPrice }
       end
     end
@@ -353,18 +480,18 @@ end
 
 local function freshFullScan()
   local last = ns.house().lastFullScan
-  return last and ns.now() - last < FRESH
+  local age = last and (ns.now() - last)
+  return age and age >= 0 and age < FRESH
 end
 
 function ns.startBuy()
   local scan = newScan("buy")
   local ids = {}
-  local fresh = freshFullScan()
+  local fresh = freshFullScan() -- Used as context, not a filter for newly listed bargains.
   for key in pairs(ns.db().items) do
     local id = ns.itemID(key)
     local p = ns.rulePrices(id, (ns.ruleOf(id)))
-    local min = ns.minBuyout(id)
-    if p and p.buy > 0 and (not ns.mayBuy or ns.mayBuy(id)) and (not fresh or (min and min <= p.buy)) then ids[#ids + 1] = id end
+    if p and p.buy > 0 and (not ns.mayBuy or ns.mayBuy(id)) then ids[#ids + 1] = id end
   end
   table.sort(ids)
   scan.fromFullScan = fresh
@@ -375,21 +502,19 @@ function ns.startBuy()
     -- What this item's past flips taught: never buy an "avoid", and hold no more than you sell.
     local ok, why, room = true, nil, nil
     if ns.lessonAllowsBuy then ok, why, room = ns.lessonAllowsBuy(id) end
-    for _, row in ipairs(ns.planBuy(id, rows, p.buy, function(price) return math.floor((resell or 0) * ns.CUT - price + 0.5) end)) do
+    local limit = scan.buyQuantity or DEFAULT_BUY_QUANTITY
+    local capped = room and room > 0 and room < limit
+    if capped then limit = room end
+    for _, row in ipairs(ns.planBuy(id, rows, p.buy, function(price) return math.floor((resell or 0) * ns.CUT - price + 0.5) end, limit, scan.budget)) do
       if not ok then
         row.state, row.reason = "skip", why
       elseif room then
         if room <= 0 then row.state, row.reason = "skip", "enough"
-        elseif row.commodity and row.qty > room then
-          row.profit = row.profit and math.floor(row.profit * room / row.qty + 0.5)
-          row.total = row.total and math.floor(row.total * room / row.qty + 0.5)
-          row.qty, row.reason = room, "lessoncap"
-        end
+        elseif capped and row.commodity and row.qty >= room then row.reason = "lessoncap" end
         room = room - row.qty
       end
       scan.rows[#scan.rows + 1] = row
     end
-    sortRows(scan)
   end)
 end
 
@@ -414,49 +539,59 @@ function ns.startVendor()
   searchAll(scan, ids, function(id, rows)
     local sell = ns.vendorSell(id)
     if sell <= 0 then return end
-    for _, row in ipairs(ns.planBuy(id, rows, sell - 1, function(price) return sell - price end)) do
+    for _, row in ipairs(ns.planBuy(id, rows, sell - 1, function(price) return sell - price end, scan.buyQuantity, scan.budget)) do
       row.kind = "vendor"
       scan.rows[#scan.rows + 1] = row
     end
-    sortRows(scan)
   end)
+end
+
+local function cancelQuote()
+  if request and (request.stage == "quote" or request.stage == "confirm") then
+    local row = request.row
+    local commodity = row.commodity and row.kind ~= "post"
+    request = nil
+    row.state, row.reason = "skip", "stale"
+    if commodity and AH and AH.CancelCommoditiesPurchase then pcall(AH.CancelCommoditiesPurchase) end
+  end
 end
 
 function ns.stopScan()
   ns.clearSearches()
   if ns.scan then ns.scan.finished = true; ns.scan.stopped = true end
+  cancelQuote()
   changed()
 end
 
--- Owned auctions -----------------------------------------------------------------
-
-local ownedWaiters = {}
-function ns.queryOwned(callback)
-  if not AH or not AH.QueryOwnedAuctions then callback(ns.ownedAuctions or {}); return end
-  ownedWaiters[#ownedWaiters + 1] = callback
-  if #ownedWaiters == 1 then
-    pcall(AH.QueryOwnedAuctions, {})
-    ns.after(5, function()
-      -- No answer: carry on with what is known.
-      if #ownedWaiters > 0 then
-        local waiting = ownedWaiters; ownedWaiters = {}
-        for _, fn in ipairs(waiting) do fn(ns.ownedAuctions or {}) end
-      end
-    end)
+-- Owned responses are shared with Blizzard's UI. Reject fallback data for posting/cancelling.
+local function finishOwned(list)
+  local run = ownedRequest
+  ownedRequest = nil
+  if run then
+    for _, callback in ipairs(run.callbacks) do callback(list) end
   end
 end
+
+function ns.queryOwned(callback)
+  if not AH or not AH.QueryOwnedAuctions or not ns.ahOpen then callback(nil); return end
+  if ownedRequest then
+    ownedRequest.callbacks[#ownedRequest.callbacks+1] = callback
+    return
+  end
+  local run = {callbacks = {callback}}
+  ownedRequest = run
+  if not pcall(AH.QueryOwnedAuctions, {}) then finishOwned(nil); return end
+  ns.after(5, function() if ownedRequest == run then finishOwned(nil) end end)
+end
 ns.on("OWNED_AUCTIONS_UPDATED", function()
-  local list = ns.readOwnedAuctions()
-  local waiting = ownedWaiters
-  ownedWaiters = {}
-  for _, fn in ipairs(waiting) do fn(list) end
+  if ns.ahOpen then finishOwned(ns.readOwnedAuctions()) end
 end)
 
 -- The big button -------------------------------------------------------------------
 
 local function current()
   local scan = ns.scan
-  if not scan then return nil end
+  if not scan or scan.stopped or outcomeUnknown then return nil end
   for _, row in ipairs(scan.rows) do
     if row.state == "busy" or row.state == "confirm" then return row end
   end
@@ -472,7 +607,7 @@ ns.currentRow = current
 -- A click on a row makes it the next one the big button does (a kept row comes back).
 function ns.pickRow(row)
   local scan = ns.scan
-  if not scan or not row then return end
+  if not scan or scan.stopped or not row or request then return end
   for _, r in ipairs(scan.rows) do
     if r.state == "busy" or r.state == "confirm" then return end
   end
@@ -492,8 +627,8 @@ local function summarize(scan)
     if r.state == "todo" or r.state == "busy" or r.state == "confirm" then return end
     if r.state == "done" then
       n = n + 1
-      value = value + (r.total or (r.price or 0) * (r.qty or 1))
-      profit = profit + (r.profit or 0)
+      value = value + (r.actualTotal or r.total or (r.price or 0) * (r.qty or 1))
+      profit = profit + (r.actualProfit or r.profit or 0)
     end
   end
   if n == 0 then return end
@@ -501,65 +636,206 @@ local function summarize(scan)
   ns.tell(string.format(L(VERB[scan.kind] or VERB.buy), n, ns.money(value, true), ns.money(profit, true)))
 end
 
-local function done(row, state, reason)
+local function done(row, state, reason, scan)
   row.state = state
   if reason then row.reason = reason end
   row.busySince = nil
-  if ns.scan then sortRows(ns.scan); summarize(ns.scan) end
+  scan = scan or ns.scan
+  if scan then sortRows(scan); summarize(scan) end
   changed()
 end
 
 local function findInBags(row)
-  if row.bag then
-    local id = ns.slotInfo(row.bag, row.slot)
-    if id == row.id then return row.bag, row.slot end
+  local expected = row.link and itemPayload(row.link)
+  if row.bag and expected then
+    local id, _, bound, link = ns.slotInfo(row.bag, row.slot)
+    if id == row.id and bound == false and itemPayload(link) == expected then return row.bag, row.slot end
   end
   local items = ns.bagItems(function(id) return id == row.id end)
-  local f = items[row.id]
-  if not f then return nil end
-  for _, s in ipairs(f.slots) do
-    if not row.link or ns.variant(s.link) == ns.variant(row.link) then return s.bag, s.slot, f.qty end
+  local found = items[row.id]
+  if not found then return nil end
+  for _, slot in ipairs(found.slots) do
+    if row.commodity or (expected and itemPayload(slot.link) == expected) then
+      return slot.bag, slot.slot, found.qty
+    end
   end
 end
 
--- Called from the big button's click. Does one thing: posts, cancels or buys the next row.
+local function activeRequest(kind, stage)
+  local t = request
+  if t and (not kind or t.kind == kind) and (not stage or t.stage == stage) then return t end
+end
+
+local function complete(t, state, reason)
+  if request ~= t then return end
+  request = nil
+  done(t.row, state, reason, t.scan)
+end
+
+local function sendAction(t, method, ...)
+  insideAuctionCall = method
+  local ok, result = apiCall(AH[method], ...)
+  insideAuctionCall = nil
+  if not ok then complete(t, "failed", "refused") end
+  return ok, result
+end
+
+local function begin(scan, row, kind, stage)
+  local t = {scan = scan, row = row, kind = kind, stage = stage, at = clock()}
+  request = t
+  row.state, row.busySince = "busy", t.at
+  return t
+end
+
+local function abortCommodity(t, reason)
+  complete(t, "skip", reason)
+  if AH.CancelCommoditiesPurchase then pcall(AH.CancelCommoditiesPurchase) end
+end
+
+local function budgetAllows(scan, row, total)
+  if not integer(total, 1, MAX_PRICE) or not integer(row.qty, 1, MAX_PRICE) then return false end
+  local budget = math.min(scan.budget, settingsLimit("buyBudget", DEFAULT_BUY_BUDGET))
+  local quantity = math.min(scan.buyQuantity, settingsLimit("buyQuantity", DEFAULT_BUY_QUANTITY))
+  local money = GetMoney and GetMoney()
+  return total <= budget - scan.spent and row.qty <= quantity - (scan.boughtByID[row.id] or 0)
+    and (not integer(money, 0, MAX_PRICE) or total <= money)
+end
+
+local function liveBuyLimit(row)
+  if row.kind == "vendor" then return ns.vendorSell(row.id) - 1 end
+  local rule = ns.ruleOf(row.id)
+  if not rule then return nil end
+  local prices = ns.rulePrices(row.id, rule)
+  if not prices then return nil end
+  if ns.realmVerified and not ns.realmVerified() then
+    return math.min(prices.buy, math.floor(ns.vendorSell(row.id) * (rule.buyVendor or 0)))
+  end
+  return prices.buy
+end
+
+local function pricedWithin(row, unit, total)
+  local limit = liveBuyLimit(row)
+  if not integer(limit, 1, MAX_PRICE) or not integer(row.maxPrice, 1, MAX_PRICE) then return false end
+  local max = math.min(row.maxPrice, limit)
+  return integer(unit, 1, max) and integer(total, 1, MAX_PRICE)
+    and total >= row.qty and total / row.qty <= max
+end
+
+local function updateOwnedAfterPost(row, id)
+  if integer(id, 1, MAX_PRICE) then
+    row.createdAuctionID = id
+    postedDeposits[id] = row.deposit
+  end
+  ns.ownedAuctions = ns.ownedAuctions or {}
+  for _, owned in ipairs(ns.ownedAuctions) do
+    if id and owned.auctionID == id then return end
+  end
+  ns.ownedAuctions[#ns.ownedAuctions+1] = {auctionID = id, id = row.id, qty = row.qty, link = row.link, price = row.price}
+end
+
+local function post(scan, row, confirmation)
+  local bag, slot, have = findInBags(row)
+  if not bag then
+    if confirmation then complete(confirmation, "failed", "changeditem") else done(row, "failed", "changeditem") end
+    return
+  end
+  local rule = ns.ruleOf(row.id)
+  local prices = rule and ns.rulePrices(row.id, rule)
+  local units, listings = ownedCounts()
+  local already = row.commodity and units[row.id] or listings[row.id]
+  local cap = rule and rule.cap
+  if not prices or rule.duration ~= row.duration or not integer(row.price, prices.floor, prices.max)
+    or not integer(cap, 1, MAX_PRICE) or row.qty > cap - (already or 0)
+    or (row.commodity and (not have or row.qty > have)) then
+    if confirmation then complete(confirmation, "skip", "stale") else done(row, "skip", "stale") end
+    return
+  end
+  local location = ItemLocation and ItemLocation.CreateFromBagAndSlot and ItemLocation:CreateFromBagAndSlot(bag, slot)
+  if not location then
+    if confirmation then complete(confirmation, "failed", "gone") else done(row, "failed", "gone") end
+    return
+  end
+  local t = confirmation or begin(scan, row, "post", "submit")
+  if confirmation then
+    t.stage, t.at, row.state = "submit", clock(), "busy"
+  end
+  local method
+  local ok, needsConfirmation
+  if row.commodity then
+    method = confirmation and "ConfirmPostCommodity" or "PostCommodity"
+    local available, deposit = apiCall(AH.CalculateCommodityDeposit, row.id, row.duration, row.qty)
+    row.deposit = available and integer(deposit, 0, MAX_PRICE) and deposit or nil
+    ok, needsConfirmation = sendAction(t, method, location, row.duration, row.qty, row.price)
+  else
+    method = confirmation and "ConfirmPostItem" or "PostItem"
+    local available, deposit = apiCall(AH.CalculateItemDeposit, location, row.duration, row.qty)
+    row.deposit = available and integer(deposit, 0, MAX_PRICE) and deposit or nil
+    ok, needsConfirmation = sendAction(t, method, location, row.duration, 1, nil, row.price)
+  end
+  if ok and request == t and not confirmation and needsConfirmation == true then
+    t.stage, t.at, row.state, row.reason = "confirm", clock(), "confirm", "postwarning"
+  end
+end
+
+local function savePurchase(t, total)
+  local row, scan = t.row, t.scan
+  row.actualTotal = total
+  row.actualProfit = (row.profit or 0) + (row.total - total)
+  scan.spent = scan.spent + total
+  scan.boughtByID[row.id] = (scan.boughtByID[row.id] or 0) + row.qty
+  ns.recordBuy(row.id, row.qty, math.floor(total / row.qty + 0.5), nil, "Auction", nil, total)
+  complete(t, "done")
+end
+
+-- Each protected action and confirmation is initiated from a separate click.
 function ns.nextAction()
-  local row = current()
-  if not row or not ns.ahOpen or not AH then return end
-  if row.state == "busy" then return end
-  if row.kind == "post" then
-    local bag, slot, have = findInBags(row)
-    if not bag then return done(row, "failed", "gone") end
-    -- Never below what a merchant pays (after the house's cut).
-    if row.price < ns.vendorFloor(row.id) then return done(row, "skip", "belowvendor") end
-    local location = ItemLocation and ItemLocation.CreateFromBagAndSlot and ItemLocation:CreateFromBagAndSlot(bag, slot)
-    row.state, row.busySince = "busy", GetTime and GetTime() or 0
-    local ok
-    if row.commodity then
-      local qty = math.min(row.qty, have or row.qty)
-      row.qty = qty
-      ok = pcall(AH.PostCommodity, location, row.duration, qty, row.price)
-    else
-      ok = pcall(AH.PostItem, location, row.duration, 1, nil, row.price)
-    end
-    if not ok then return done(row, "failed", "refused") end
-    ns.lastPosted = row
-  elseif row.kind == "cancel" then
-    row.state, row.busySince = "busy", GetTime and GetTime() or 0
-    if not pcall(AH.CancelAuction, row.auctionID) then return done(row, "failed", "refused") end
-  elseif row.kind == "buy" or row.kind == "vendor" then
-    if row.commodity then
-      if row.state == "confirm" then
-        row.state, row.busySince = "busy", GetTime and GetTime() or 0
-        if not pcall(AH.ConfirmCommoditiesPurchase, row.id, row.qty) then return done(row, "failed", "refused") end
-      else
-        row.state, row.busySince = "busy", GetTime and GetTime() or 0
-        row.waitingPrice = true
-        if not pcall(AH.StartCommoditiesPurchase, row.id, row.qty) then return done(row, "failed", "refused") end
+  local scan, row = ns.scan, current()
+  if not row or not ns.ahOpen or not AH or outcomeUnknown or full or row.state == "busy" then return end
+  if not row.observedAt or clock() - row.observedAt > ROW_FRESH then
+    if request and request.row == row then cancelQuote() else done(row, "skip", "stale") end
+    changed()
+    return
+  end
+  if not throttleReady() then return end
+  if request then
+    local t = request
+    if t.scan ~= scan or t.row ~= row or t.stage ~= "confirm" then return end
+    if clock() - t.at > QUOTE_FRESH then cancelQuote(); changed(); return end
+    if t.kind == "post" then
+      post(scan, row, t)
+    elseif t.kind == "commodity" then
+      local hasRemaining, remaining = apiCall(AH.GetQuoteDurationRemaining)
+      if hasRemaining and (ns.secret(remaining) or type(remaining) ~= "number" or remaining <= 0) then
+        return abortCommodity(t, "priceunavailable")
       end
+      if not pricedWithin(row, t.unit, t.total) then return abortCommodity(t, "pricemoved") end
+      if not budgetAllows(scan, row, t.total) then return abortCommodity(t, "budget") end
+      t.stage, t.at, row.state = "submit", clock(), "busy"
+      sendAction(t, "ConfirmCommoditiesPurchase", row.id, row.qty)
+    end
+  elseif row.kind == "post" then
+    post(scan, row)
+  elseif row.kind == "cancel" then
+    local currentAuction
+    for _, owned in ipairs(ns.ownedAuctions or {}) do
+      if owned.auctionID == row.auctionID then currentAuction = owned; break end
+    end
+    local supported, canCancel = apiCall(AH.CanCancelAuction, row.auctionID)
+    if not currentAuction or currentAuction.id ~= row.id or currentAuction.price ~= row.price
+      or currentAuction.qty ~= row.qty or (supported and canCancel == false) then
+      return done(row, "failed", "gone")
+    end
+    local t = begin(scan, row, "cancel", "submit")
+    sendAction(t, "CancelAuction", row.auctionID)
+  elseif row.kind == "buy" or row.kind == "vendor" then
+    if not pricedWithin(row, row.price, row.total) then return done(row, "skip", "pricemoved") end
+    if not budgetAllows(scan, row, row.total) then return done(row, "skip", "budget") end
+    if row.commodity then
+      local t = begin(scan, row, "commodity", "quote")
+      sendAction(t, "StartCommoditiesPurchase", row.id, row.qty)
     else
-      row.state, row.busySince = "busy", GetTime and GetTime() or 0
-      if not pcall(AH.PlaceBid, row.auctionID, row.total) then return done(row, "failed", "refused") end
+      local t = begin(scan, row, "listing", "submit")
+      sendAction(t, "PlaceBid", row.auctionID, row.total)
     end
   end
   changed()
@@ -567,13 +843,48 @@ end
 
 function ns.skipRow()
   local row = current()
-  if not row then return end
-  if row.state == "confirm" and AH and AH.CancelCommoditiesPurchase then pcall(AH.CancelCommoditiesPurchase) end
+  if not row or row.state == "busy" then return end
+  if request and request.row == row then
+    if request.kind == "commodity" then return abortCommodity(request, "skipped") end
+    request = nil
+  end
   done(row, "skip", "skipped")
 end
 
+ns.on("AUCTION_HOUSE_POST_WARNING", function()
+  local t = activeRequest("post", "submit")
+  if not t then return end
+  t.stage, t.at, t.row.state, t.row.reason = "confirm", clock(), "confirm", "postwarning"
+  changed()
+end)
+ns.on("AUCTION_HOUSE_POST_ERROR", function()
+  local t = activeRequest("post")
+  if t then complete(t, "failed", "refused") end
+end)
+ns.on("AUCTION_HOUSE_AUCTION_CREATED", function(auctionID)
+  local t = activeRequest("post", "submit")
+  if not t or not integer(auctionID, 1, MAX_PRICE) then return end
+  if insideAuctionCall and (insideAuctionCall:find("Post", 1, true)) then
+    updateOwnedAfterPost(t.row, auctionID)
+    complete(t, "done")
+    return
+  end
+  ns.queryOwned(function(owned)
+    if request ~= t then return end
+    for _, auction in ipairs(owned or {}) do
+      local row = t.row
+      if auction.auctionID == auctionID and auction.id == row.id and auction.qty == row.qty
+        and (row.commodity or ns.variant(row.link) == ns.variant(auction.link)) then
+        updateOwnedAfterPost(row, auctionID)
+        complete(t, "done")
+        return
+      end
+    end
+  end)
+end)
+
 -- Posts: whoever posts (this window or the game's own Sell frame), the listing and its deposit are
--- recorded once the house creates it. The hook reads the item before the bags update.
+-- recorded in the ledger once the house creates it. The hook reads the item before the bags update.
 local pendingPosts = {}
 local function locationSlot(loc)
   if type(loc) ~= "table" then return nil end
@@ -590,7 +901,7 @@ local function notePost(loc, duration, qty, unitPrice, commodity)
     if ok and type(v) == "number" and not ns.secret(v) then id = v end
   end
   local bag, slot = locationSlot(loc)
-  local known = bag and ns.slotMap[bag .. ":" .. tostring(slot)]
+  local known = bag and ns.slotMap and ns.slotMap[bag .. ":" .. tostring(slot)]
   if not id and known then id = known.id end
   if known and known.id == id then link = known.link end
   if not id then return end
@@ -609,124 +920,173 @@ if hooksecurefunc and AH then
   pcall(hooksecurefunc, AH, "PostCommodity", function(loc, duration, qty, unitPrice) notePost(loc, duration, qty, unitPrice, true) end)
   pcall(hooksecurefunc, AH, "PostItem", function(loc, duration, qty, bid, buyout) notePost(loc, duration, qty, buyout or bid, false) end)
 end
-
 -- A refused post: the oldest waiting one is dropped so the next listing is not given its details.
 ns.on("AUCTION_HOUSE_SHOW_ERROR", function() table.remove(pendingPosts, 1) end)
-
+ns.on("AUCTION_HOUSE_POST_ERROR", function() table.remove(pendingPosts, 1) end)
 ns.on("AUCTION_HOUSE_AUCTION_CREATED", function()
   local p = table.remove(pendingPosts, 1)
   if p and ns.recordPost then ns.recordPost(p.id, p.qty, p.price or 0, p.duration, p.deposit) end
-  local row = current()
-  if row and row.kind == "post" and row.state == "busy" then done(row, "done") end
 end)
+
 
 ns.on("AUCTION_CANCELED", function(auctionID)
-  local info
-  for _, a in ipairs(ns.ownedAuctions or {}) do if a.auctionID == auctionID then info = a end end
-  if info then ns.recordCancelled(info.id, info.qty) end
-  local row = current()
-  if row and row.kind == "cancel" and row.state == "busy" and (not auctionID or row.auctionID == auctionID) then done(row, "done") end
+  local t = activeRequest("cancel", "submit")
+  if not integer(auctionID, 1, MAX_PRICE) then return end
+  for position, auction in ipairs(ns.ownedAuctions or {}) do
+    if auction.auctionID == auctionID then
+      if not t or t.row.auctionID ~= auctionID then ns.recordCancelled(auction.id, auction.qty) end
+      table.remove(ns.ownedAuctions, position)
+      break
+    end
+  end
+  postedDeposits[auctionID] = nil
+  if t and t.row.auctionID == auctionID then
+    ns.recordCancelled(t.row.id, t.row.qty)
+    complete(t, "done")
+  end
 end)
 
--- Buying: whoever starts it (this window or the game's own), the buy is recorded once it succeeds.
-local purchase = nil
+-- Native purchases are also tracked when the game returns enough context.
+local purchase, bid
 if hooksecurefunc and AH then
-  pcall(hooksecurefunc, AH, "StartCommoditiesPurchase", function(id, qty) purchase = { id = id, qty = qty } end)
-  pcall(hooksecurefunc, AH, "ConfirmCommoditiesPurchase", function(id, qty)
-    purchase = purchase and purchase.id == id and purchase or { id = id }
-    purchase.qty, purchase.confirmed = qty, true
+  apiCall(hooksecurefunc, AH, "StartCommoditiesPurchase", function(id, qty)
+    if insideAuctionCall == "StartCommoditiesPurchase" then return end
+    local t = activeRequest("commodity")
+    if t then
+      if t.stage == "submit" then outcomeUnknown = true end
+      complete(t, "failed", "unknownoutcome")
+    end
+    purchase = {id = id, qty = qty, at = clock()}
   end)
-  pcall(hooksecurefunc, AH, "PlaceBid", function(auctionID, amount) ns.pendingBid = { auctionID = auctionID, amount = amount } end)
+  apiCall(hooksecurefunc, AH, "ConfirmCommoditiesPurchase", function(id, qty)
+    if insideAuctionCall == "ConfirmCommoditiesPurchase" then return end
+    local t = activeRequest("commodity")
+    if t then
+      if t.stage == "submit" then outcomeUnknown = true end
+      complete(t, "failed", "unknownoutcome")
+    end
+    if purchase and purchase.id == id and purchase.qty == qty then purchase.confirmed = true end
+  end)
+  apiCall(hooksecurefunc, AH, "PlaceBid", function(auctionID, amount)
+    if insideAuctionCall ~= "PlaceBid" then bid = {auctionID = auctionID, amount = amount, at = clock()} end
+  end)
 end
 
 ns.on("COMMODITY_PRICE_UPDATED", function(unitPrice, totalPrice)
-  if purchase then purchase.unit, purchase.total = unitPrice, totalPrice end
-  local row = current()
-  if row and row.commodity and row.waitingPrice then
-    row.waitingPrice = nil
-    row.confirmUnit, row.confirmTotal = unitPrice, totalPrice
-    -- The price can move between the search and the purchase; above the buy limit, stop.
-    if unitPrice and row.maxPrice and unitPrice > row.maxPrice then
-      if AH.CancelCommoditiesPurchase then pcall(AH.CancelCommoditiesPurchase) end
-      return done(row, "skip", "pricemoved")
-    end
-    row.state = "confirm"
+  local t = activeRequest("commodity")
+  if t and (t.stage == "quote" or t.stage == "confirm") then
+    if t.scan ~= ns.scan or t.scan.stopped then return abortCommodity(t, "stale") end
+    local row = t.row
+    if not pricedWithin(row, unitPrice, totalPrice) then return abortCommodity(t, "pricemoved") end
+    if not budgetAllows(t.scan, row, totalPrice) then return abortCommodity(t, "budget") end
+    t.unit, t.total, t.stage, t.at = unitPrice, totalPrice, "confirm", clock()
+    row.confirmUnit, row.confirmTotal, row.state = unitPrice, totalPrice, "confirm"
     changed()
+  elseif purchase and integer(unitPrice, 1, MAX_PRICE) and integer(totalPrice, 1, MAX_PRICE) then
+    purchase.total = totalPrice
   end
 end)
-
+ns.on("COMMODITY_PRICE_UNAVAILABLE", function()
+  purchase = nil
+  local t = activeRequest("commodity")
+  if t and t.stage ~= "submit" then complete(t, "failed", "priceunavailable") end
+end)
 ns.on("COMMODITY_PURCHASE_SUCCEEDED", function()
-  if purchase and purchase.qty and purchase.qty > 0 then
-    local total = purchase.total or 0
-    ns.recordBuy(purchase.id, purchase.qty, math.floor(total / purchase.qty + 0.5), nil, "Auction")
+  local t = activeRequest("commodity", "submit")
+  if t then
+    purchase = nil
+    savePurchase(t, t.total)
+  elseif purchase and purchase.confirmed and integer(purchase.qty, 1, MAX_PRICE)
+    and integer(purchase.total, 1, MAX_PRICE) and clock() - purchase.at <= QUOTE_FRESH then
+    ns.recordBuy(purchase.id, purchase.qty, math.floor(purchase.total / purchase.qty + 0.5), nil, "Auction", nil, purchase.total)
   end
   purchase = nil
-  local row = current()
-  if row and row.commodity and row.state == "busy" then done(row, "done") end
 end)
 ns.on("COMMODITY_PURCHASE_FAILED", function()
   purchase = nil
-  local row = current()
-  if row and row.commodity then done(row, "failed", "refused") end
+  local t = activeRequest("commodity")
+  if t then complete(t, "failed", "refused") end
 end)
 ns.on("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
-  local bid = ns.pendingBid
-  local info = ns.auctionIndex[auctionID]
-  if bid and bid.auctionID == auctionID and info then
-    local qty = info.qty or 1
-    ns.recordBuy(info.id, qty, math.floor((bid.amount or info.price or 0) / qty + 0.5), nil, "Auction")
+  if not integer(auctionID, 1, MAX_PRICE) then return end
+  local t = activeRequest("listing", "submit")
+  if t and auctionID == t.row.auctionID then
+    savePurchase(t, t.row.total)
+  elseif bid and bid.auctionID == auctionID then
+    local info = ns.auctionIndex[auctionID]
+    if info and integer(bid.amount, 1, MAX_PRICE) and clock() - bid.at <= ACTION_TIMEOUT then
+      ns.recordBuy(info.id, info.qty, math.floor(bid.amount / info.qty + 0.5), nil, "Auction", nil, bid.amount)
+    end
+    bid = nil
   end
-  ns.pendingBid = nil
-  local row = current()
-  if row and not row.commodity and row.state == "busy" and row.auctionID == auctionID then done(row, "done") end
 end)
 
--- A refused action shows in the game's error frame; the row does not wait forever.
 function ns.checkBusy()
-  local row = current()
-  local nowT = GetTime and GetTime() or 0
-  if row and row.state == "busy" and row.busySince and nowT - row.busySince > 8 then done(row, "failed", "noanswer") end
+  local t = request
+  if not t then return end
+  local limit = t.stage == "confirm" and QUOTE_FRESH or ACTION_TIMEOUT
+  if clock() - t.at <= limit then return end
+  if t.stage == "submit" then
+    outcomeUnknown = true
+    complete(t, "failed", "unknownoutcome")
+    ns.stopScan()
+  elseif t.kind == "commodity" then
+    abortCommodity(t, "priceunavailable")
+  else
+    complete(t, "failed", "noanswer")
+  end
 end
 
 -- Full scan ------------------------------------------------------------------------
 
-local full = nil
 function ns.fullScanReady()
   local last = ns.db().settings.lastReplicate
-  return not last or ns.now() - last >= FULL_SCAN_COOLDOWN, last and (last + FULL_SCAN_COOLDOWN - ns.now())
+  local remaining = last and math.max(0, last + FULL_SCAN_COOLDOWN - ns.now()) or 0
+  return not full and remaining == 0, remaining
 end
 
 function ns.startFullScan(after)
-  if not ns.ahOpen or not AH or not AH.ReplicateItems then return false end
+  if not ns.ahOpen or not AH or not AH.ReplicateItems or request or full or ns.searching() or ownedRequest then return false end
   local ready = ns.fullScanReady()
   if not ready then
     ns.tell(L("The whole house can be scanned once every 15 minutes."))
     return false
   end
-  ns.db().settings.lastReplicate = ns.now()
-  full = { stage = "waiting", after = after, byID = {}, index = 0 }
-  ns.fullScanState = full
-  pcall(AH.ReplicateItems)
+  if not throttleReady() then return false end
+  local run = {stage = "waiting", after = after, byID = {}, index = 0, askedAt = clock(), vendorDeals = {}}
+  full, ns.fullScanState = run, run
+  if not pcall(AH.ReplicateItems) then
+    full, ns.fullScanState = nil, nil
+    changed()
+    return false
+  end
   changed()
   return true
 end
 
 ns.on("REPLICATE_ITEM_LIST_UPDATE", function()
   if full and full.stage == "waiting" then
-    full.stage, full.count = "reading", AH.GetNumReplicateItems() or 0
+    local ok, count = apiCall(AH.GetNumReplicateItems)
+    if not ok or not integer(count, 1, MAX_PRICE) then return end
+    ns.db().settings.lastReplicate = ns.now()
+    full.stage, full.count = "reading", count
     changed()
   end
 end)
 
 -- Reads the full scan a slice per frame, so a big house never freezes the game.
-local SLICE = 1500
+local SLICE = 600
 function ns.fullScanStep()
   if not full then return end
-  if full.stage == "reading" then
+  if full.stage == "waiting" and clock() - full.askedAt > FULL_SCAN_TIMEOUT then
+    full, ns.fullScanState = nil, nil
+    ns.tell(L("The auction house did not answer. You can retry the scan."))
+    changed()
+  elseif full.stage == "reading" then
     local last = math.min(full.count - 1, full.index + SLICE - 1)
     for i = full.index, last do
       local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = AH.GetReplicateItemInfo(i)
-      if id and buyout and buyout > 0 and (count or 0) > 0 then
+      if integer(id, 1, MAX_PRICE) and integer(buyout, 1, MAX_PRICE) and integer(count, 1, MAX_PRICE) then
         local list = full.byID[id]
         if not list then list = {}; full.byID[id] = list end
         list[#list + 1] = { price = math.floor(buyout / count + 0.5), qty = count }
@@ -742,18 +1102,18 @@ function ns.fullScanStep()
   elseif full.stage == "pricing" then
     local when = ns.now()
     local stop = math.min(#full.ids, full.pos + 400)
-    ns.vendorDeals = ns.vendorDeals or {}
     for k = full.pos + 1, stop do
       local id = full.ids[k]
       local e = ns.recordScan(id, full.byID[id], when)
       local sell = ns.vendorSell(id)
-      if e and e.min and sell > 0 and e.min < sell then ns.vendorDeals[id] = e.min else ns.vendorDeals[id] = nil end
+      if e and e.min and sell > 0 and e.min < sell then full.vendorDeals[id] = e.min end
     end
     full.pos = stop
     if full.pos >= #full.ids then
       local seen = {}
       for id in pairs(full.byID) do seen[id] = true end
       ns.markMissing(seen, when)
+      ns.vendorDeals = full.vendorDeals
       local after = full.after
       ns.tell(string.format(L("Whole house scanned: %d items."), #full.ids))
       full, ns.fullScanState = nil, nil
@@ -777,11 +1137,18 @@ function ns.onTick(elapsed)
   ns.checkBusy()
 end
 
-ns.on("AUCTION_HOUSE_SHOW", function() ns.ahOpen = true; ns.queryOwned(function() changed() end); if ns.showDocked then ns.showDocked() end end)
+ns.on("AUCTION_HOUSE_SHOW", function()
+  ns.ahOpen, outcomeUnknown = true, false
+  ns.queryOwned(function() changed() end)
+  if ns.showDocked then ns.showDocked() end
+end)
 ns.on("AUCTION_HOUSE_CLOSED", function()
   ns.ahOpen = false
-  ns.clearSearches()
+  ns.stopScan()
+  if request then complete(request, "failed", "unknownoutcome") end
+  ownedRequest, purchase, bid = nil, nil, nil
+  ns.auctionIndex = {}
+  postedDeposits = {}
   if full then full = nil; ns.fullScanState = nil end
-  if ns.scan then ns.scan.finished = true end
   if ns.hideDocked then ns.hideDocked() end
 end)

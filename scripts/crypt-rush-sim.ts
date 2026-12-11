@@ -3,7 +3,7 @@
 // the card screens (when they come), the best combo and the score, plus the replay time and log size the bot sees.
 // Usage: npm run crypt-rush:sim [-- --days 120] [--player greedy]
 import {
-  ARENA, HEROES, OMENS, RUSH_BOSS_AT, SUB, WEAPONS, choose, createDailyRun, dailySeed, decodeLog, dirOf, encodeLog, omenOf, replay, scoreOf, step,
+  ARENA, HEROES, OMENS, RUSH_BOSS_AT, SUB, WEAPONS, choose, createDailyRun, dailySeed, decodeLog, dirOf, encodeLog, replay, scoreOf, step,
   type HeroId, type Offer, type RunState
 } from "../src/services/daily-run-engine.js";
 
@@ -108,10 +108,10 @@ for (let d = 0; d < DAYS; d++) {
 console.log(`Crypt rush (engine 4), ${DAYS} days, every hero. Boss at ${RUSH_BOSS_AT / 30} s, crypt shuts at 60 s.\n`);
 console.log("player hero        median s  died<38s  boss down  boss at  alive@60  cards  1st card  median score  best combo");
 for (const [key, t] of tallies) {
-  const died = t.seconds.filter((s, i) => s < 38).length;
+  const died = t.seconds.filter((s) => s < 38).length;
   console.log(`${key.padEnd(18)} ${median(t.seconds).toFixed(0).padStart(5)}   ${pct(died, t.runs).padStart(6)}   ${pct(t.boss.length, t.runs).padStart(7)}   ${median(t.boss).toFixed(0).padStart(5)}   ${pct(t.alive, t.runs).padStart(6)}   ${(t.cards.reduce((a, c) => a + c.length, 0) / t.runs).toFixed(1).padStart(4)}   ${median(t.cards.map((c) => c[0] ?? 0)).toFixed(1).padStart(5)}   ${String(median(t.scores)).padStart(8)}   ${String(median(t.best)).padStart(6)}`);
 }
 console.log("\nBrave by omen: runs, average score, boss down, died");
 for (const o of OMENS) { const x = omens.get(o.id); if (x) console.log(`${o.id.padEnd(13)} ${String(x.runs).padStart(4)}  ${String(Math.round(x.score / x.runs)).padStart(6)}  ${pct(x.boss, x.runs).padStart(5)}  ${pct(x.died, x.runs).padStart(5)}`); }
 if (replayMs.length) console.log(`\nreplay: median ${median(replayMs).toFixed(1)} ms, worst ${Math.max(...replayMs).toFixed(1)} ms; log median ${median(logBytes)} bytes, largest ${Math.max(...logBytes)}`);
-void omenOf;
+

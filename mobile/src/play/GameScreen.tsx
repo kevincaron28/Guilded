@@ -471,7 +471,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <View style={StyleSheet.absoluteFill} {...touch} />
     {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
-    <HudLayer store={hudStore} lang={lang} hero={run.hero} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
+    <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} />
 
     {showHint && ui === "play" ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
@@ -486,9 +486,6 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={[styles.twistChipText, { color: twist.color }]}>{twist.name[lang]}</Text>
     </Animated.View> : null}
 
-    {omen && ui === "play" ? <View style={[styles.twistChip, { top: insets.top + 96, borderColor: "#c0704a" }]} pointerEvents="none">
-      <Text style={[styles.twistChipText, { color: "#ffb48a" }]}>{omen.name[lang]}</Text>
-    </View> : null}
     {shrineNote && shrineDef(shrineNote) && ui === "play" ? <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(400)} style={[styles.banner, { top: insets.top + 150 }]} pointerEvents="none">
       <Text style={[styles.twistName, { color: shrineDef(shrineNote)!.color, fontSize: 28 }]}>{shrineDef(shrineNote)!.name[lang]}</Text>
       <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
@@ -587,8 +584,8 @@ class HudStore {
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
 }
 
-const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom }: {
-  store: HudStore; lang: Lang; hero: HeroId; playerName: string | null; heroLevel?: number; enrageAt: number; ui: Ui; yellLine: string | null;
+const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom }: {
+  store: HudStore; lang: Lang; hero: HeroId; omenName: string | null; playerName: string | null; heroLevel?: number; enrageAt: number; ui: Ui; yellLine: string | null;
   pause: () => void; insetTop: number; insetBottom: number;
 }) {
   const hud = useSyncExternalStore(store.subscribe, store.get);
@@ -621,6 +618,10 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLev
       <TargetFrame target={hud.target} lang={lang} />
     </View> : null}
     {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {/* the omen's chip for the first ten seconds (the intro named it; after that the elites' and the Crypt Lord's frames need the room) */}
+    {omenName && hud.rush && hud.rush.left > 50 && !hud.target && ui === "play" ? <View style={[styles.twistChip, { top: insetTop + 96, borderColor: "#c0704a" }]} pointerEvents="none">
+      <Text style={[styles.twistChipText, { color: "#ffb48a" }]}>{omenName}</Text>
+    </View> : null}
     {hud.rush && hud.rush.combo >= 2 && ui === "play" ? <ComboMeter lang={lang} rush={hud.rush} bottom={insetBottom + 84} /> : null}
     {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insetBottom + 10} /> : null}
   </>;

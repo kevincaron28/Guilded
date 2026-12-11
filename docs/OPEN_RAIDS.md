@@ -120,3 +120,5 @@ in-game event leads its open raid and is signed up, also on an open raid already
 from the event, or from the invite list's CREATOR row). Opt out: the panel's Leader button "not me" (`Lead: volunteer`), or on
 Discord Step down / Can't come; once the maker has any answer on the raid the game never makes them lead again. An event picked as
 PvP or Other by mistake still counts when its title or description says raid or names a raid.
+A maker whose character is linked to nobody shows as the lead by character name (🎮 Name on the post, "Name 👑" first
+in the Answered in game list); the first sync after they link the character makes them the real leader and signs them up.

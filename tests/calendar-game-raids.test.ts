@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
-import { applyGamePlan, calendarPlanHasWork, describeCalendar, eventPreset, MISSING_CONFIRM_MS, planCalendarSync, readEventChoices, type GamePlan } from "../src/services/calendar-sync.js";
+import { applyGamePlan, calendarPlanHasWork, describeCalendar, eventPreset, MISSING_CONFIRM_MS, planCalendarSync, readEventChoices, unlinkedLeadOf, type GamePlan } from "../src/services/calendar-sync.js";
 import { DEFAULT_OPEN_RAID_LOOT, OPEN_RAID_LOOT, lootLabel } from "../src/services/open-raid.js";
 
 // (11 Dec 2026) In-game guild events with no Discord raid get one made by the bot; it follows the event and is cancelled with it.
@@ -167,6 +167,26 @@ describe("the event's maker (11 Dec 2026)", () => {
     expect(plan.matches[0]?.entries).toEqual([expect.objectContaining({ memberId: "m-nek", availability: "AVAILABLE" })]);
     const led = await planCalendarSync(tx([{ ...made[0]!, leaderMemberId: "m-ann" }]) as never, "g1", events({ title: "Raid", creator: "Nekthrax Doomfist" }), LINKED, NOW, SCAN);
     expect(led.game?.leads).toBeUndefined();
+  });
+
+  it("shows a maker linked to nobody as the lead by character name, until they link (then they lead for real)", async () => {
+    const made = [{ id: "g-raid", title: "Raid", scheduledAt: new Date("2026-12-12T01:00:00Z"), gameEventRef: "e1", open: true, leaderMemberId: null }];
+    const raid = events({ title: "Raid", creator: "Nekthrax-Forever", invites: [{ character: "Nekthrax", realm: "Forever", status: "TENTATIVE" }, { character: "Bob", realm: "Forever", status: "ACCEPTED" }] });
+    const plan = await planCalendarSync(tx(made) as never, "g1", raid, CHARACTERS, NOW, SCAN);
+    expect(plan.game?.leads).toBeUndefined();
+    expect(plan.matches[0]?.unlinkedAnswers).toEqual(["Nekthrax \u{1F451}", "Bob"]);
+    expect(unlinkedLeadOf(plan.matches[0]?.unlinkedAnswers)).toBe("Nekthrax");
+    const fresh = await planCalendarSync(tx([]) as never, "g1", events({ title: "Raid", creator: "Nekthrax" }), CHARACTERS, NOW, SCAN);
+    expect(fresh.game?.creates[0]).toMatchObject({ unlinkedAnswers: ["Nekthrax \u{1F451}"] });
+    expect(fresh.game?.creates[0]?.leaderMemberId).toBeUndefined();
+    // Linked later: a member leads, and the in-game list no longer names them.
+    const linked = await planCalendarSync(tx(made) as never, "g1", raid, [...CHARACTERS, { id: "c9", name: "Nekthrax", realm: "Forever", memberId: "m-nek" }], NOW, SCAN);
+    expect(linked.game?.leads).toEqual([{ raidId: "g-raid", memberId: "m-nek", name: "Nekthrax" }]);
+    expect(linked.matches[0]?.unlinkedAnswers).toEqual(["Bob"]);
+    // A raid that already has a leader, a core raid, or "Lead: volunteer" names nobody.
+    expect((await planCalendarSync(tx([{ ...made[0]!, leaderMemberId: "m-ann" }]) as never, "g1", raid, CHARACTERS, NOW, SCAN)).matches[0]?.unlinkedAnswers).toEqual(["Nekthrax?", "Bob"]);
+    expect((await planCalendarSync(tx([]) as never, "g1", events({ creator: "Nekthrax", description: "Core: Tuesday" }), CHARACTERS, NOW, SCAN)).game?.creates[0]?.unlinkedAnswers).toEqual([]);
+    expect((await planCalendarSync(tx([]) as never, "g1", events({ creator: "Nekthrax", description: "Lead: volunteer" }), CHARACTERS, NOW, SCAN)).game?.creates[0]?.unlinkedAnswers).toEqual([]);
   });
 
   it("skips a PvP or meeting event that does not say raid", async () => {

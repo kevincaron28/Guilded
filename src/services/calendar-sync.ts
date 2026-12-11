@@ -130,6 +130,29 @@ function eventLeader(event: AddonCalendarEvent, cores: readonly { id: string; na
   return lead ? findCharacter(characters, lead, "") : undefined;
 }
 
+// "Lead: volunteer" (the panel's "not me") or the same word in another language: nobody leads until someone presses Lead.
+const NO_LEAD = /^(volunteer|volontaire|b[eé]n[eé]vole|freiwillig|voluntario|none|aucun|personne|nobody)$/i;
+
+/** The maker (or Lead: name) of an event when that character is linked to nobody: shown as the lead by character name
+ *  until they link it (owner, 11 Dec 2026: "he doesnt seem linked so it should be done automatically"). */
+export function unlinkedLeadName(event: AddonCalendarEvent, cores: readonly { id: string; name: string }[], characters: LinkedCharacter[]): string | undefined {
+  const lead = readEventChoices(event, cores).lead?.split("-")[0]?.trim();
+  if (!lead || NO_LEAD.test(lead) || findCharacter(characters, lead, "")) return undefined;
+  return lead.slice(0, 36);
+}
+
+export const UNLINKED_LEAD_MARK = " \u{1F451}";
+
+// The unlinked lead heads the "answered in game" list, marked with a crown, whatever they answered in game.
+function withUnlinkedLead(list: string[], name: string): string[] {
+  const rest = list.filter(entry => entry !== name && entry !== `${name}?` && !entry.endsWith(UNLINKED_LEAD_MARK));
+  return [`${name}${UNLINKED_LEAD_MARK}`, ...rest].slice(0, 40);
+}
+
+/** The character name of an unlinked lead stored in a raid's in-game answers, if any. */
+export const unlinkedLeadOf = (calendarUnlinked: readonly string[] | null | undefined) =>
+  calendarUnlinked?.find(entry => entry.endsWith(UNLINKED_LEAD_MARK))?.slice(0, -UNLINKED_LEAD_MARK.length);
+
 // The leader comes to the raid: signed up as coming unless they already answered "coming".
 function signUpLeader(entries: CalendarMatch["entries"], leader: LinkedCharacter) {
   const existing = entries.find(entry => entry.memberId === leader.memberId);
@@ -218,6 +241,8 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
         (game.leads ??= []).push({ raidId: linked.id, memberId: leader.memberId, name: leader.name });
         signUpLeader(answers.entries, leader);
       }
+      const gameLead = scan && linked.open && !linked.leaderMemberId && !leader ? unlinkedLeadName(event, scan.cores, characters) : undefined;
+      if (gameLead) answers.unlinkedAnswers = withUnlinkedLead(answers.unlinkedAnswers, gameLead);
       plan.matches.push({ ref: event.ref, title: event.title, raidId: linked.id, raidTitle: title, entries: answers.entries, declined: answers.declined, unlinked: answers.unlinked, unlinkedAnswers: answers.unlinkedAnswers });
       continue;
     }
@@ -255,6 +280,8 @@ export async function planCalendarSync(tx: Tx, guildId: string, events: AddonCal
         const preset = eventPreset(event);
         const answers = readAnswers(event, characters);
         if (leader) signUpLeader(answers.entries, leader);
+        const gameLead = !choices.core && !leader ? unlinkedLeadName(event, scan.cores, characters) : undefined;
+        if (gameLead) answers.unlinkedAnswers = withUnlinkedLead(answers.unlinkedAnswers, gameLead);
         const description = (event.description ?? "").trim().slice(0, 500);
         game.creates.push({
           ref: event.ref, title: event.title.trim(), startsAt: event.startsAt,

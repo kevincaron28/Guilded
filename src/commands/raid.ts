@@ -41,6 +41,7 @@ import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-a
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
 import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
+import { unlinkedLeadOf } from "../services/calendar-sync.js";
 
 const raidService = createRaidService(prisma);
 
@@ -291,7 +292,8 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     const leaderRow = raid.leaderMemberId ? everyone.find(signup => signup.memberId === raid.leaderMemberId) : undefined;
     const leaderName = raid.leaderMemberId
       ? leaderRow ? label(leaderRow) : (await prisma.member.findUnique({ where: { id: raid.leaderMemberId }, select: { displayName: true } }))?.displayName ?? null
-      : null;
+      // A raid made from an in-game event whose maker is not linked yet shows that character as its lead (no Discord member to ping).
+      : raid.open ? (() => { const name = unlinkedLeadOf(raid.calendarUnlinked); return name ? `\u{1F3AE} ${name}` : null; })() : null;
     // (10 Dec 2026) Who is already saved to this raid this reset, from their addon's lockouts (a raid named in the title or the core's size).
     const saved = await savedForRaid(guildId, raid.title, core?.raidSize ?? null, everyone.map((signup) => signup.characterName ?? (signup.character?.memberId === signup.memberId ? signup.character.name : null)))
       .catch((error: unknown) => { console.warn("Raid lockouts not read", error); return []; });

@@ -98,6 +98,8 @@ const STRINGS = {
   // Open raids (services/open-raid.ts)
   "button.lead": { en: "👑 Lead", fr: "👑 Mener" },
   "signup.loot": { en: "Loot", fr: "Butin" },
+  "signup.roleUnknown": { en: "role ❔", fr: "rôle ❔" },
+  "openRaid.lootDefaultNote": { en: "(default: check with the raid leader)", fr: "(par défaut : vérifie avec le meneur)" },
   "signup.leader": { en: "Leader", fr: "Meneur" },
   "signup.leaderWanted": { en: "wanted: press 👑 Lead", fr: "recherché : appuie sur 👑 Mener" },
   "signup.openRaid": { en: "Open guild raid", fr: "Raid de guilde ouvert" },

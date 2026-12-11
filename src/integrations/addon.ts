@@ -217,13 +217,16 @@ export const addonCalendarEventSchema = z.object({
   invites: z.array(z.object({
     character: z.string().min(1),
     realm: z.string().default(""),
-    status: z.enum(["ACCEPTED", "TENTATIVE", "DECLINED"])
+    status: z.enum(["ACCEPTED", "TENTATIVE", "DECLINED"]),
+    // (11 Dec 2026) The character's class file name (WARRIOR...); older addons send none.
+    class: z.string().max(20).optional()
   })).max(200).default([]),
   // (11 Dec 2026, all optional; older addons send none) What the bot needs to make the Discord raid by itself: the event type the
   // officer picked (RAID, DUNGEON, PVP, MEETING, OTHER), who made it, its description (Guilded's own tag removed), the raid the
   // officer picked in the event window and Guilded's Core / Loot / Leader choices from the panel beside it.
   kind: z.string().max(20).optional(),
   creator: z.string().max(60).optional(),
+  creatorClass: z.string().max(20).optional(),
   description: z.string().max(500).optional(),
   instance: z.string().max(80).optional(),
   core: z.string().max(80).optional(),

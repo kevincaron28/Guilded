@@ -39,9 +39,9 @@ import { FOREVER_CLASSES } from "../wow-data.js";
 import { officerEntryButton } from "../services/officer-buttons.js";
 import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-attendance.js";
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
-import { OPEN_RAID_LOOT, lootLabel, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
+import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
-import { unlinkedLeadOf } from "../services/calendar-sync.js";
+import { unlinkedAnswerText, unlinkedLeadOf } from "../services/calendar-sync.js";
 
 const raidService = createRaidService(prisma);
 
@@ -299,9 +299,9 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       .catch((error: unknown) => { console.warn("Raid lockouts not read", error); return []; });
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
-      ...(raid.calendarUnlinked?.length ? { gameOnly: raid.calendarUnlinked } : {}),
+      ...(raid.calendarUnlinked?.length ? { gameOnly: raid.calendarUnlinked.map(entry => unlinkedAnswerText(entry, lang)) } : {}),
       ...(saved.length ? { saved } : {}),
-      ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootLabel(lang, raid.lootMethod), leader: leaderName } } : {}),
+      ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootText(lang, raid.lootMethod, raid.lootDefault, raid.open), leader: leaderName } } : {}),
       signups: everyone.map((signup) => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
         // A spec picked for this raid replaces the character's own spec (icon and melee/ranged).

@@ -439,6 +439,16 @@ describe("Calendar.lua event details and the Create Event panel", () => {
     expect(s.run("return DB.calendarEvents.events[1].creator")).toBe("Ann");
   });
 
+  it("keeps each answer's class and the maker's class (11 Dec 2026)", () => {
+    const s = withCalendar();
+    s.run(`EVENTS[2][1].invites[1].modStatus = "CREATOR"; EVENTS[2][1].invites[1].inviteStatus = 3; EVENTS[2][1].invites[1].classFilename = "WARRIOR"
+      EVENTS[2][1].invites[3].classFilename = "MAGE"; EVENTS[2][1].invites[4].classFilename = "not a class"`);
+    cmd(s, "sync");
+    expect(s.run("local e = DB.calendarEvents.events[1]; return e.creator .. '|' .. e.creatorClass")).toBe("Ann|WARRIOR");
+    expect(s.run("local out = {} for _, i in ipairs(DB.calendarEvents.events[1].invites) do out[#out + 1] = i.name .. ':' .. tostring(i.class) end return table.concat(out, ',')"))
+      .toBe("Bob:nil,Cy:MAGE,Eve:nil");
+  });
+
   it("writes one choice line, replacing the one already there, and reads it back", () => {
     const s = withCalendar();
     s.run(`GuildedLoot = { cores = { { name = "Pull Before Ready" }, { name = "Tuesday" } } }`);

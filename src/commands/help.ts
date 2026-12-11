@@ -26,6 +26,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
       "`/leaderboard` — dungeon rating; `board:` guild records, PvP, community points or EPGP",
       "`/raid progress` · `/raid report` — sign up with the buttons on raid posts",
       "`/report bug` — tell the developer about a problem · `/help` — this list",
+      "**Phone app (Android):** [Guild Sync Companion on Google Play](https://play.google.com/store/apps/details?id=top.kcaron.guilded) — raids, reserves, standings and reminders",
       "Also there when you need them: `/dungeon` · `/bank` · `/community` · `/epgp` · `/loot` · `/apply` · `/team` · `/bg` · `/participation` · `/tag` · `/poe`"
     ],
     fr: [
@@ -36,6 +37,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
       "`/leaderboard` — cote des donjons ; `board:` records de la guilde, PvP, points de communauté ou EPGP",
       "`/raid progress` · `/raid report` — inscris-toi avec les boutons des annonces de raid",
       "`/report bug` — signaler un problème au développeur · `/help` — cette liste",
+      "**Appli mobile (Android) :** [Guild Sync Companion sur Google Play](https://play.google.com/store/apps/details?id=top.kcaron.guilded) — raids, réserves, classements et rappels",
       "Aussi là au besoin : `/dungeon` · `/bank` · `/community` · `/epgp` · `/loot` · `/apply` · `/team` · `/bg` · `/participation` · `/tag` · `/poe`"
     ]
   },

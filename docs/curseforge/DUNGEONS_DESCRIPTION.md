@@ -28,7 +28,7 @@ Season 2 starts on 9 December with the raid launch, and the endgame dungeons are
 
 ### Links
 
-[Website](https://guildedwow.com/) · [Companion download](https://guildedwow.com/companion/) · [Leaderboards](https://guildedwow.com/forever/leaderboards/dungeons/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
+[Website](https://guildedwow.com/) · [Companion download](https://guildedwow.com/companion/) · [Android app](https://play.google.com/store/apps/details?id=top.kcaron.guilded) · [Leaderboards](https://guildedwow.com/forever/leaderboards/dungeons/) · [Install guide](https://guildedwow.com/guide/install/) · [Quick reference](https://guildedwow.com/reference/) · [Discord help](https://discord.gg/YjzFwtP64V)
 
 Found a bug? In Discord, type `/report bug`. Independent fan project, not affiliated with Blizzard.
 
@@ -62,6 +62,6 @@ La saison 2 commence le 9 décembre avec le lancement des raids, et les donjons 
 
 ### Liens
 
-[Site](https://guildedwow.com/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Classements](https://guildedwow.com/forever/leaderboards/dungeons/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
+[Site](https://guildedwow.com/) · [Télécharger le compagnon](https://guildedwow.com/companion/) · [Appli Android](https://play.google.com/store/apps/details?id=top.kcaron.guilded) · [Classements](https://guildedwow.com/forever/leaderboards/dungeons/) · [Guide d'installation](https://guildedwow.com/guide/install/) · [Référence rapide](https://guildedwow.com/reference/) · [Aide sur Discord](https://discord.gg/YjzFwtP64V)
 
 Un bug ? Dans Discord, tape `/report bug`. Projet indépendant de fans, non affilié à Blizzard.

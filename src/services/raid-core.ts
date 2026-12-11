@@ -97,9 +97,13 @@ export function createRaidCoreService(database: Db) {
       const core = await byIdOrName(guildId, value);
       const settings = await database.guildSettings?.findUnique({ where: { guildId }, select: { characterSignups: true } });
       const existing = core.members.find(spot => spot.memberId === memberId);
+      // An officer adds someone else: with several linked characters, take the one on the
+      // core's realm, then their main, instead of refusing (Kevin, 11 Dec 2026).
+      const others = core.members.filter(spot => spot.memberId !== memberId);
+      const prefer = { realm: requiredRealm(core.realm, others.flatMap(spot => [spot.character?.realm, ...spot.backups.map(backup => backup.character.realm)])) };
       const character = settings?.characterSignups
-        ? await ownedSignupCharacter(database, guildId, memberId, characterName ?? existing?.characterId)
-        : characterName ? await ownedSignupCharacter(database, guildId, memberId, characterName) : undefined;
+        ? await ownedSignupCharacter(database, guildId, memberId, characterName ?? existing?.characterId, prefer)
+        : characterName ? await ownedSignupCharacter(database, guildId, memberId, characterName, prefer) : undefined;
       const characterId = character?.id;
       if (character && character.id !== existing?.characterId) checkCoreRealm(core, memberId, character);
       const spot = await database.raidCoreMember.upsert({

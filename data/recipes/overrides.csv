@@ -2,3 +2,4 @@
 # a new key ADDS a recipe, and profession "-" REMOVES one. Then run: npm run reagents:build   (docs/RECIPE_REAGENTS.md)
 # key,profession,spell,count,name,reagents,reagent_names
 key,profession,spell,count,name,reagents,reagent_names
+279967,Fishing,,1,Fish Bowl,6291:1;3371:1,"Raw Brilliant Smallfish x1; Empty Vial x1"

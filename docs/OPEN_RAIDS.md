@@ -114,3 +114,11 @@ event with no Discord raid only gave the officers a "create one with /lead creat
 
 Loot (Kevin, 11 December 2026): open raids default to **MS > OS +1** (a player who already won a main-spec item that night rolls
 after those who have not); raids made before keep MS > OS. Soft reserve stays an option (`/loot reserve`).
+
+Event maker (Kevin, 11 December 2026: "make the raid creator lead by default with option to not be lead"): the maker of the
+in-game event leads its open raid and is signed up, also on an open raid already made with no leader (the addon reads the maker
+from the event, or from the invite list's CREATOR row). Opt out: the panel's Leader button "not me" (`Lead: volunteer`), or on
+Discord Step down / Can't come; once the maker has any answer on the raid the game never makes them lead again. An event picked as
+PvP or Other by mistake still counts when its title or description says raid or names a raid.
+A maker whose character is linked to nobody shows as the lead by character name (🎮 Name on the post, "Name 👑" first
+in the Answered in game list); the first sync after they link the character makes them the real leader and signs them up.

@@ -209,7 +209,7 @@ calendar.ANSWER = ANSWER
 -- answer, so it is left out of the list sent to Discord; the creator answers on Discord or with the Signups buttons.
 local CONFIRMED = 3
 local function readInvites()
-  local invites, mine = {}, nil
+  local invites, mine, creator = {}, nil, nil
   local count = 0
   local player = UnitName and UnitName("player")
   pcall(function()
@@ -223,13 +223,15 @@ local function readInvites()
       else name, answer = first, status end
       local mapped = ANSWER[tonumber(answer) or -1]
       if isMine == true or (type(name) == "string" and player and (name == player or name:match("^([^-]+)") == player)) then mine = mapped or "NONE" end
+      -- The maker's automatic Confirmed is not an answer, but who made the event is kept: the bot makes them the open raid's leader.
+      if modStatus == "CREATOR" and type(name) == "string" and name ~= "" then creator = ns.normalizeName and ns.normalizeName(name) or name end
       if mapped and tonumber(answer) == CONFIRMED and modStatus == "CREATOR" then mapped = nil end
       if type(name) == "string" and name ~= "" and mapped then
         table.insert(invites, { name = ns.normalizeName and ns.normalizeName(name) or name, status = mapped })
       end
     end)
   end
-  return invites, mine
+  return invites, mine, creator
 end
 
 -- Raids cancelled on Discord (GuildedCancelledRaids, written by the companion): an officer's scan removes their in-game
@@ -406,7 +408,9 @@ local function scanEvents(done)
           pcall(calendar.readDetails, event, info)
         end
       end
-      event.invites, event.me = readInvites()
+      local creator
+      event.invites, event.me, creator = readInvites()
+      if creator and not event.creator then event.creator = creator end
       pcall(function() if has("CloseEvent") then C_Calendar.CloseEvent() end end)
       nextEvent()
     end
@@ -852,7 +856,9 @@ function calendar.coreNames()
   return names
 end
 
--- The line written into the description. state = { core = name|nil, loot = index, lead = true (me) | false (a volunteer) }.
+-- The line written into the description. state = { core = name|nil, loot = index, lead = true (me) | false (not me) }.
+-- The maker leads and is signed up by default; "Lead: volunteer" makes an event for the guild without taking part (owner,
+-- 11 Dec 2026), and someone else presses Lead on Discord.
 function calendar.choiceLine(state, me)
   if state.core then return "Core: " .. state.core end
   local loot = LOOT_CHOICES[state.loot or 1] or LOOT_CHOICES[1]
@@ -914,7 +920,7 @@ local function refreshPanel()
   panel.core:SetText(L("Core") .. ": " .. (panelState.core or L("none (open raid)")))
   local loot = LOOT_CHOICES[panelState.loot] or LOOT_CHOICES[1]
   panel.loot:SetText(L("Loot") .. ": " .. L(loot.text))
-  panel.lead:SetText(L("Leader") .. ": " .. (panelState.lead ~= false and (myName() or L("me")) or L("a volunteer (Lead button)")))
+  panel.lead:SetText(L("Leader") .. ": " .. (panelState.lead ~= false and (myName() or L("me")) or L("not me (someone presses Lead)")))
   local open = panelState.core == nil
   if panel.loot.SetEnabled then panel.loot:SetEnabled(open); panel.lead:SetEnabled(open) end
   panel.cores = cores

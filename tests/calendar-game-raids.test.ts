@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
-import { applyGamePlan, calendarPlanHasWork, describeCalendar, eventPreset, MISSING_CONFIRM_MS, planCalendarSync, readEventChoices, type GamePlan } from "../src/services/calendar-sync.js";
+import { applyGamePlan, calendarPlanHasWork, describeCalendar, eventPreset, MISSING_CONFIRM_MS, planCalendarSync, readEventChoices, unlinkedLeadOf, type GamePlan } from "../src/services/calendar-sync.js";
 import { DEFAULT_OPEN_RAID_LOOT, OPEN_RAID_LOOT, lootLabel } from "../src/services/open-raid.js";
 
 // (11 Dec 2026) In-game guild events with no Discord raid get one made by the bot; it follows the event and is cancelled with it.
@@ -21,7 +21,7 @@ const events = (...rows: Record<string, unknown>[]) => parseAddonSnapshot({
   calendarEvents: rows.map((row, index) => ({ ref: `e${index + 1}`, title: "Onyxia", startsAt: "2026-12-12T01:00:00Z", invites: [], ...row }))
 }).calendarEvents;
 
-type Row = { id: string; title: string; scheduledAt: Date; status?: string; isTest?: boolean; gameEventRef?: string | null };
+type Row = { id: string; title: string; scheduledAt: Date; status?: string; isTest?: boolean; gameEventRef?: string | null; open?: boolean; leaderMemberId?: string | null };
 function tx(rows: Row[]) {
   return { raid: { findMany: async ({ where }: { where: Record<string, unknown> }) => {
     if ("gameEventRef" in where) return rows.filter(row => row.gameEventRef).map(row => ({ status: "PLANNED", isTest: false, ...row }));
@@ -59,7 +59,8 @@ describe("planning the raids of in-game events", () => {
     expect(plan.unmatched).toEqual([]);
     expect(plan.game?.creates).toEqual([expect.objectContaining({
       ref: "e1", title: "Onyxia", lootMethod: DEFAULT_OPEN_RAID_LOOT, leaderMemberId: "m-kevin", leaderName: "Kevin", preset: "onyxia", description: "Bring FR gear",
-      entries: [expect.objectContaining({ memberId: "m-ann", availability: "AVAILABLE" })], unlinkedAnswers: ["Stranger?"]
+      // The maker comes too: signed up with the answers.
+      entries: [expect.objectContaining({ memberId: "m-ann", availability: "AVAILABLE" }), expect.objectContaining({ memberId: "m-kevin", availability: "AVAILABLE" })], unlinkedAnswers: ["Stranger?"]
     })]);
     expect(plan.game?.creates[0]?.coreId).toBeUndefined();
     expect(calendarPlanHasWork(plan)).toBe(true);
@@ -76,7 +77,7 @@ describe("planning the raids of in-game events", () => {
     const near = await planCalendarSync(tx(discord) as never, "g1", events({}), CHARACTERS, NOW, SCAN);
     expect(near.game).toBeUndefined();
     expect(near.unmatched[0]?.reason).toMatch(/Ony night.*same time/);
-    expect((await planCalendarSync(tx([]) as never, "g1", events({ kind: "MEETING" }), CHARACTERS, NOW, SCAN))).toEqual({ matches: [], unmatched: [] });
+    expect((await planCalendarSync(tx([]) as never, "g1", events({ title: "Officer meeting", kind: "MEETING" }), CHARACTERS, NOW, SCAN))).toEqual({ matches: [], unmatched: [] });
     const stale = await planCalendarSync(tx([]) as never, "g1", events({}), CHARACTERS, NOW, { ...SCAN, scanAt: new Date("2026-12-10T12:00:00Z") });
     expect(stale.game).toBeUndefined();
     expect(stale.unmatched).toHaveLength(1);
@@ -113,6 +114,7 @@ describe("planning the raids of in-game events", () => {
 
 function fakeDb(raids: Record<string, { title: string; status: string; gameEventRef?: string; gameEventSeenAt?: Date | null; gameEventMissingAt?: Date | null; scheduledAt?: Date }>) {
   const calls: string[] = [];
+  const signedUp = new Set<string>();
   const database = {
     raid: {
       findFirst: async ({ where }: { where: { id?: string; gameEventRef?: string | { not: null }; status?: string } }) => {
@@ -121,9 +123,17 @@ function fakeDb(raids: Record<string, { title: string; status: string; gameEvent
         return raid && (!where.status || raid.status === where.status) ? raid : null;
       },
       update: async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => { Object.assign(raids[where.id]!, data); calls.push(`update:${where.id}`); return raids[where.id]; },
-      updateMany: async ({ where, data }: { where: { id: { in: string[] } }; data: Record<string, unknown> }) => { for (const id of where.id.in) Object.assign(raids[id]!, data); calls.push(`seen:${where.id.in.join(",")}`); return { count: where.id.in.length }; }
+      updateMany: async ({ where, data }: { where: { id: string | { in: string[] }; leaderMemberId?: null }; data: Record<string, unknown> }) => {
+        if (typeof where.id === "string") {
+          const raid = raids[where.id] as Record<string, unknown> | undefined;
+          if (!raid || raid["leaderMemberId"]) return { count: 0 };
+          Object.assign(raid, data); calls.push(`lead:${where.id}`); return { count: 1 };
+        }
+        for (const id of where.id.in) Object.assign(raids[id]!, data); calls.push(`seen:${where.id.in.join(",")}`); return { count: where.id.in.length };
+      }
     },
-    member: { findFirst: async () => ({ discordUserId: "111" }) }
+    member: { findFirst: async () => ({ discordUserId: "111" }) },
+    raidSignup: { findFirst: async ({ where }: { where: { raidId: string; memberId: string } }) => signedUp.has(`${where.raidId}:${where.memberId}`) ? { id: "s" } : null }
   };
   const service = {
     create: async (input: Record<string, unknown>) => {
@@ -136,10 +146,53 @@ function fakeDb(raids: Record<string, { title: string; status: string; gameEvent
     edit: async (id: string, _guild: string, input: { title?: string; scheduledAt?: Date }) => { calls.push(`edit:${id}:${input.title ?? ""}`); Object.assign(raids[id]!, input); return { title: raids[id]!.title }; },
     cancel: async (id: string) => { raids[id]!.status = "CANCELLED"; calls.push(`cancel:${id}`); return raids[id]; }
   };
-  return { database, service, calls, raids };
+  return { database, service, calls, raids, signedUp };
 }
 
 const gamePlan = (over: Partial<GamePlan> = {}): GamePlan => ({ scanAt: new Date("2026-12-11T11:55:00Z"), confirmed: true, creates: [], edits: [], seen: [], missing: [], ...over });
+
+describe("the event's maker (11 Dec 2026)", () => {
+  const LINKED = [...CHARACTERS, { id: "c9", name: "Nekthrax Doomfist", realm: "Forever", memberId: "m-nek" }];
+
+  it("signs the maker up on the raid made from the event, and leads it", async () => {
+    const plan = await planCalendarSync(tx([]) as never, "g1", events({ title: "Raid", creator: "Nekthrax Doomfist", description: "Barrow deep, soyez preparer.", kind: "PVP" }), LINKED, NOW, SCAN);
+    // Made as PvP in game by mistake, but it says raid and names Barrow Deeps: still a raid.
+    expect(plan.game?.creates[0]).toMatchObject({ leaderMemberId: "m-nek", preset: "barrow", entries: [{ memberId: "m-nek", availability: "AVAILABLE" }] });
+  });
+
+  it("makes the maker lead an open raid made before the maker was known, once", async () => {
+    const made = [{ id: "g-raid", title: "Raid", scheduledAt: new Date("2026-12-12T01:00:00Z"), gameEventRef: "e1", open: true, leaderMemberId: null }];
+    const plan = await planCalendarSync(tx(made) as never, "g1", events({ title: "Raid", creator: "Nekthrax Doomfist" }), LINKED, NOW, SCAN);
+    expect(plan.game?.leads).toEqual([{ raidId: "g-raid", memberId: "m-nek", name: "Nekthrax Doomfist" }]);
+    expect(plan.matches[0]?.entries).toEqual([expect.objectContaining({ memberId: "m-nek", availability: "AVAILABLE" })]);
+    const led = await planCalendarSync(tx([{ ...made[0]!, leaderMemberId: "m-ann" }]) as never, "g1", events({ title: "Raid", creator: "Nekthrax Doomfist" }), LINKED, NOW, SCAN);
+    expect(led.game?.leads).toBeUndefined();
+  });
+
+  it("shows a maker linked to nobody as the lead by character name, until they link (then they lead for real)", async () => {
+    const made = [{ id: "g-raid", title: "Raid", scheduledAt: new Date("2026-12-12T01:00:00Z"), gameEventRef: "e1", open: true, leaderMemberId: null }];
+    const raid = events({ title: "Raid", creator: "Nekthrax-Forever", invites: [{ character: "Nekthrax", realm: "Forever", status: "TENTATIVE" }, { character: "Bob", realm: "Forever", status: "ACCEPTED" }] });
+    const plan = await planCalendarSync(tx(made) as never, "g1", raid, CHARACTERS, NOW, SCAN);
+    expect(plan.game?.leads).toBeUndefined();
+    expect(plan.matches[0]?.unlinkedAnswers).toEqual(["Nekthrax \u{1F451}", "Bob"]);
+    expect(unlinkedLeadOf(plan.matches[0]?.unlinkedAnswers)).toBe("Nekthrax");
+    const fresh = await planCalendarSync(tx([]) as never, "g1", events({ title: "Raid", creator: "Nekthrax" }), CHARACTERS, NOW, SCAN);
+    expect(fresh.game?.creates[0]).toMatchObject({ unlinkedAnswers: ["Nekthrax \u{1F451}"] });
+    expect(fresh.game?.creates[0]?.leaderMemberId).toBeUndefined();
+    // Linked later: a member leads, and the in-game list no longer names them.
+    const linked = await planCalendarSync(tx(made) as never, "g1", raid, [...CHARACTERS, { id: "c9", name: "Nekthrax", realm: "Forever", memberId: "m-nek" }], NOW, SCAN);
+    expect(linked.game?.leads).toEqual([{ raidId: "g-raid", memberId: "m-nek", name: "Nekthrax" }]);
+    expect(linked.matches[0]?.unlinkedAnswers).toEqual(["Bob"]);
+    // A raid that already has a leader, a core raid, or "Lead: volunteer" names nobody.
+    expect((await planCalendarSync(tx([{ ...made[0]!, leaderMemberId: "m-ann" }]) as never, "g1", raid, CHARACTERS, NOW, SCAN)).matches[0]?.unlinkedAnswers).toEqual(["Nekthrax?", "Bob"]);
+    expect((await planCalendarSync(tx([]) as never, "g1", events({ creator: "Nekthrax", description: "Core: Tuesday" }), CHARACTERS, NOW, SCAN)).game?.creates[0]?.unlinkedAnswers).toEqual([]);
+    expect((await planCalendarSync(tx([]) as never, "g1", events({ creator: "Nekthrax", description: "Lead: volunteer" }), CHARACTERS, NOW, SCAN)).game?.creates[0]?.unlinkedAnswers).toEqual([]);
+  });
+
+  it("skips a PvP or meeting event that does not say raid", async () => {
+    expect((await planCalendarSync(tx([]) as never, "g1", events({ title: "Warsong premade", kind: "PVP" }), LINKED, NOW, SCAN)).game).toBeUndefined();
+  });
+});
 
 describe("applying the raids of in-game events", () => {
   it("makes the raid once (a second run, or a P2002 race, changes nothing), as an open raid led by the maker", async () => {
@@ -164,6 +217,29 @@ describe("applying the raids of in-game events", () => {
     const out = await applyGamePlan(db2 as never, "g1", gamePlan({ edits: [{ raidId: "r1", title: "Onyxia 2" }], seen: ["r1"] }), s2 as never);
     expect(c2).toEqual(["edit:r1:Onyxia 2", "seen:r1"]);
     expect(out.edited).toEqual(["Onyxia 2"]);
+  });
+
+  it("sets the maker as leader only while the open raid has none", async () => {
+    const { database, service, calls } = fakeDb({ r1: { title: "Raid", status: "PLANNED", gameEventRef: "e1" } });
+    const out = await applyGamePlan(database as never, "g1", gamePlan({ leads: [{ raidId: "r1", memberId: "m-nek", name: "Nekthrax Doomfist" }] }), service as never);
+    expect(out.leads).toEqual(["Nekthrax Doomfist"]);
+    expect(calls).toEqual(["lead:r1"]);
+    const again = await applyGamePlan(database as never, "g1", gamePlan({ leads: [{ raidId: "r1", memberId: "m-nek", name: "Nekthrax Doomfist" }] }), service as never);
+    expect(again.leads).toEqual([]);
+  });
+
+  it("never makes the maker lead again once they answered on the raid (stepped down, can't come)", async () => {
+    const { database, service, calls, signedUp } = fakeDb({ r1: { title: "Raid", status: "PLANNED", gameEventRef: "e1" } });
+    signedUp.add("r1:m-nek");
+    const out = await applyGamePlan(database as never, "g1", gamePlan({ leads: [{ raidId: "r1", memberId: "m-nek", name: "Nekthrax Doomfist" }] }), service as never);
+    expect(out.leads).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it("does not lead or sign up the maker who picked Not me in the panel", async () => {
+    const plan = await planCalendarSync(tx([]) as never, "g1", events({ creator: "Kevin", description: "Core: none | Loot: MS > OS +1 | Lead: volunteer" }), CHARACTERS, NOW, SCAN);
+    expect(plan.game?.creates[0]?.leaderMemberId).toBeUndefined();
+    expect(plan.game?.creates[0]?.entries).toEqual([]);
   });
 
   it("cancels the raid only after two reads at least ten minutes apart missed its event", async () => {

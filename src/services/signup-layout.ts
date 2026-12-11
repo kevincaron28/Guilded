@@ -168,6 +168,7 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   const footer = [
     raid.status === "PLANNED" ? t(lang, "signup.footer.open") : t(lang, "signup.footer.closed", { id: raid.id }),
     core ? t(lang, "signup.coreLegend") : "",
+    signups.some(row => row.fromGame) ? t(lang, "signup.gameLegend") : "",
     [...signups, ...(core?.members ?? [])].some(row => freshGearCheck(row.character, now)?.issues) ? t(lang, "signup.issuesLegend") : "",
     t(lang, "signup.fullRoster")
   ].filter(Boolean).map(line => `-# ${line}`).join("\n");

@@ -22,7 +22,7 @@ import { asLang, t, tx, type Lang } from "../i18n.js";
 import { siteUrl } from "../site-url.js";
 import { createRaidService, DpsKindFullError, SignupsClosedError } from "../services/raid.js";
 import { coreSpotLabel, createRaidCoreService } from "../services/raid-core.js";
-import { buildSignupEmbed, openKindSpots, openSpots } from "../services/signup-embed.js";
+import { buildSignupEmbed, openKindSpots, openSpots, type SignupRow } from "../services/signup-embed.js";
 import { hasCorePermission, hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
@@ -41,7 +41,7 @@ import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-a
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
 import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
-import { unlinkedAnswerText, unlinkedLeadOf } from "../services/calendar-sync.js";
+import { gameSignupRows, unlinkedLeadOf } from "../services/calendar-sync.js";
 
 const raidService = createRaidService(prisma);
 
@@ -299,10 +299,9 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
       .catch((error: unknown) => { console.warn("Raid lockouts not read", error); return []; });
     const input = {
       lang, raid, classEmojis: await loadClassEmojis(discordGuild),
-      ...(raid.calendarUnlinked?.length ? { gameOnly: raid.calendarUnlinked.map(entry => unlinkedAnswerText(entry, lang)) } : {}),
-      ...(saved.length ? { saved } : {}),
+            ...(saved.length ? { saved } : {}),
       ...(raid.open || raid.lootMethod ? { openRaid: { open: raid.open, loot: lootText(lang, raid.lootMethod, raid.lootDefault, raid.open), leader: leaderName } } : {}),
-      signups: everyone.map((signup) => {
+      signups: [...everyone.map((signup): SignupRow => {
         const owned = signup.character?.memberId === signup.memberId && signup.member.guildId === guildId ? signup.character : null;
         // A spec picked for this raid replaces the character's own spec (icon and melee/ranged).
         // With no saved character at all, the class picked under the signup reply.
@@ -311,7 +310,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
         const character = shown ? { ...shown, spec: signupSpec(signup, shown) } : null;
         return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late, roleGuessed: signup.roleGuessed,
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
-      }),
+      }), ...gameSignupRows(raid.calendarUnlinked)],
       core: core ? { name: core.name, members: core.members.map((m) => {
         const character = m.character?.memberId === m.memberId ? m.character : null;
         return { memberId: m.memberId, characterId: m.characterId, character, backupCharacterIds: m.backups.map(backup => backup.characterId), displayName: coreSpotLabel(m), role: m.role, bench: m.bench,

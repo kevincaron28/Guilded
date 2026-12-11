@@ -325,3 +325,15 @@ describe("unlinked in-game answers and the loot default (11 Dec 2026)", () => {
     expect(lootText("en", null, false, false)).toBeNull();
   });
 });
+
+describe("in-game sign-ups on the raid post (11 Dec 2026)", () => {
+  it("go in the role columns with their class, counted, marked 🎮 and ❔ when the role is a guess", async () => {
+    const { gameSignupRows } = await import("../src/services/calendar-sync.js");
+    expect(gameSignupRows(["Nekthrax [WARRIOR] \u{1F451}", "Bob [MAGE]?", "Cy"])).toEqual([
+      { memberId: "game:Nekthrax", characterId: null, character: { className: "WARRIOR" }, displayName: "Nekthrax 🎮 \u{1F451}", role: "DPS", status: "SIGNED_UP", roleGuessed: true, fromGame: true, kind: "MELEE" },
+      { memberId: "game:Bob", characterId: null, character: { className: "MAGE" }, displayName: "Bob 🎮", role: "DPS", status: "MAYBE", roleGuessed: false, fromGame: true, kind: "RANGED" },
+      { memberId: "game:Cy", characterId: null, character: null, displayName: "Cy 🎮", role: "DPS", status: "SIGNED_UP", roleGuessed: true, fromGame: true, kind: null }
+    ]);
+    expect(gameSignupRows(null)).toEqual([]);
+  });
+});

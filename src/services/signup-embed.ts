@@ -11,7 +11,7 @@ import { DPS_KINDS, type DpsKind } from "./dps-kind.js";
 // missing. Pure, so it can be tested without Discord.
 
 // kind: melee or ranged for a DPS player whose spec is known (services/dps-kind.ts).
-export interface SignupRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; displayName: string; role: RaidRole; status: string; late?: boolean; kind?: DpsKind | null; roleGuessed?: boolean; }
+export interface SignupRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; displayName: string; role: RaidRole; status: string; late?: boolean; kind?: DpsKind | null; roleGuessed?: boolean; fromGame?: boolean; }
 export interface CoreRow { memberId: string; characterId?: string | null; character?: DisplayCharacter | null; backupCharacterIds?: string[]; displayName: string; role: RaidRole; bench: boolean; kind?: DpsKind | null; }
 
 export interface SignupEmbedInput {
@@ -146,6 +146,7 @@ export function buildSignupEmbed(input: SignupEmbedInput): EmbedBuilder {
       embed.addFields({ name: t(lang, "signup.openSpots"), value: free.map((spot) => `${ROLE_ICON[spot.role]} ${spot.open} ${roleName(spot.role)}`).join(" · "), inline: false });
     }
   }
+  if (signups.some(row => row.fromGame)) embed.setFooter({ text: `${embed.data.footer?.text ?? ""}\n${t(lang, "signup.gameLegend")}`.trim() });
   if (signups.some(row => row.late && row.status !== "CANCELLED")) {
     embed.setFooter({ text: `${embed.data.footer!.text}\n${t(lang, "signup.lateLegend")}` });
   }

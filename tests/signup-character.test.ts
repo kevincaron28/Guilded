@@ -43,7 +43,7 @@ describe("character identities in signups", () => {
     }
   });
   it("gives the WoW weekly report a managed read-only destination and recognizes the previous raid category", () => {
-    expect(channelSpec("weeklyReportChannelId", "fr")).toMatchObject({ name: "bilan-hebdo-wow", access: "readonly", category: "raid" });
+    expect(channelSpec("weeklyReportChannelId", "fr")).toMatchObject({ name: "bilan-hebdo-wow", access: "readonly", category: "boards" });
     expect(categoryNames("raid")).toContain("⚔️ Raids");
     expect(categoryNames("raid")).toContain("⚔️ Raids WoW");
   });

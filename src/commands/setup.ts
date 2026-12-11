@@ -46,7 +46,7 @@ import { botMessageFacts, ensureBotGuide, gettingStartedPost, updateBotMessages 
 import { dungeonGuideState, LFG_ROLE_NAMES } from "../services/dungeon-guide.js";
 import { guideButtons as craftGuideButtons, guideText as craftGuideText } from "./craft-board.js";
 import { asLang, tx, type Lang } from "../i18n.js";
-import { CATEGORY_NAMES, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
+import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
 import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
@@ -818,7 +818,7 @@ function overwritesFor(guild: DiscordGuild, access: Access, sharedSupport = fals
 // layout when setup adds or tidies channels. A new server has neither, so the defaults apply.
 const GAME_CHANNELS: ChannelField[] = ["raidSignupChannelId", "notifyChannelId", "weeklyReportChannelId", "coreChannelId",
   "dungeonSignupChannelId", "dungeonLeaderboardChannelId", "dungeonChannelId", "craftChannelId"];
-const SETUP_CATEGORY_NAMES = new Set((["guild", "raid", "dungeon", "craft", "officers"] as CategoryKey[]).flatMap((key) => categoryNames(key)));
+const SETUP_CATEGORY_NAMES = new Set((["guild", "info", "raid", "voice", "boards", "dungeon", "craft", "officers"] as CategoryKey[]).flatMap((key) => categoryNames(key)));
 const LEADERSHIP: Permission[] =["guildMaster", "officer", "raidLeader", "dkpOfficer", "lootLeader", "classLeader"];
 
 type SavedChannels = Partial<Record<ChannelField, string | null>>;
@@ -831,7 +831,7 @@ export function serverLayout(guild: DiscordGuild, saved: SavedChannels, key: Cat
   const siblings = [...ALL_CHANNELS, ...RETIRED_CHANNELS].filter((field) => channelSpec(field, "en").category === key);
   const home = siblings.map(live).find((channel) => channel?.parentId);
   let gateRoleIds: string[] = [];
-  if (key === "raid" || key === "dungeon" || key === "craft") {
+  if (key === "raid" || key === "boards" || key === "info" || key === "dungeon" || key === "craft") {
     const leadership = (name: string) => LEADERSHIP.some((permission) => isPermissionRoleName(permission, name));
     const gated = GAME_CHANNELS.map(live).find((channel) => channel?.permissionOverwrites.cache.get(guild.roles.everyone.id)?.deny.has(PermissionFlagsBits.ViewChannel));
     gateRoleIds = gated ? [...gated.permissionOverwrites.cache.values()]
@@ -881,6 +881,18 @@ export async function repairCraftBoardPermissions(guild: DiscordGuild, channelId
 
 // Creates only the channels in `fields` that aren't set yet, each in its own
 // category with the right permissions; never touches ones that are set.
+/** The go-live channel, in the Community category when the server has one (Québec Gold's layout). */
+async function createStreamsChannel(guild: DiscordGuild, lang: Lang) {
+  await guild.roles.fetch();
+  const community = guild.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && Object.values(COMMUNITY_CATEGORY_NAMES).includes(channel.name));
+  return guild.channels.create({
+    name: STREAM_CHANNEL_NAME[lang], type: ChannelType.GuildText, permissionOverwrites: overwritesFor(guild, "readonly", true) ?? [],
+    ...(community ? { parent: community.id } : {}),
+    topic: lang === "fr" ? "Nos membres en direct sur Twitch, Kick et YouTube. Ajoute ta chaîne avec le bouton épinglé." : "Our members live on Twitch, Kick and YouTube. Add your channel with the pinned button.",
+    reason: "Guilded setup: streams channel"
+  });
+}
+
 /** The Streams screen's buttons and menus. Returns the line shown above the screen. */
 async function streamsSetupAction(i: MessageComponentInteraction, guild: DiscordGuild, action: string, lang: Lang): Promise<string> {
   const fr = lang === "fr";
@@ -893,12 +905,7 @@ async function streamsSetupAction(i: MessageComponentInteraction, guild: Discord
     return ensureStreamPanel(channel, discordId).then(() => "", (error: unknown) => ` ${fr ? "Bouton non publié" : "Button not posted"}: ${error instanceof Error ? error.message : String(error)}`);
   };
   if (action === "st-create") {
-    await guild.roles.fetch();
-    const channel = await guild.channels.create({
-      name: STREAM_CHANNEL_NAME[lang], type: ChannelType.GuildText, permissionOverwrites: overwritesFor(guild, "readonly", true) ?? [],
-      topic: fr ? "Nos membres en direct sur Twitch, Kick et YouTube. Ajoute ta chaîne avec le bouton épinglé." : "Our members live on Twitch, Kick and YouTube. Add your channel with the pinned button.",
-      reason: "Guilded setup: streams channel"
-    });
+    const channel = await createStreamsChannel(guild, lang);
     await save({ channelId: channel.id, panelMessageId: null });
     return `${fr ? "Annonces des directs dans" : "Go-live posts go to"} <#${channel.id}>.${await postPanel(channel.id)}`;
   }
@@ -1107,17 +1114,110 @@ async function giveGuildMaster(guild: DiscordGuild, userId: string, lang: Lang):
  * whoever runs it), every channel in its category, read-only boards, the pinned guides, and the recommended
  * EPGP values when none are set yet. Existing roles and channels are reused, so it is safe to press again.
  */
+/**
+ * Québec Gold's plain WoW channels (owner, 11 December 2026): info, chat and voice, each in its category. Channels the
+ * server already has under either language's name (emoji ignored) are skipped; nothing is moved, renamed or deleted.
+ */
+async function ensureWowHub(guild: DiscordGuild, guildId: string, lang: Lang): Promise<string> {
+  await guild.roles.fetch();
+  await guild.channels.fetch();
+  const settings = await guildService.getSettings(guildId);
+  const taken = new Set(guild.channels.cache.map((channel) => looseChannelName(channel.name)));
+  const scope = currentGuildScope();
+  const gateRoles = scope?.memberRoleId ? [scope.memberRoleId] : serverLayout(guild, settings ?? {}, "raid").gateRoleIds;
+  const made: string[] = [];
+  for (const spec of WOW_HUB_CHANNELS) {
+    if (taken.has(looseChannelName(spec.en)) || taken.has(looseChannelName(spec.fr))) continue;
+    let overwrites = overwritesFor(guild, spec.access);
+    if (gateRoles.length && spec.access !== "officers") overwrites = withGameGate(overwrites ?? [], guild.roles.everyone.id, gateRoles);
+    const category = await ensureCategory(guild, spec.key, lang);
+    const channel = await guild.channels.create({
+      name: spec[lang], type: spec.voice ? ChannelType.GuildVoice : ChannelType.GuildText, parent: category.id,
+      ...(spec.topic && !spec.voice ? { topic: spec.topic[lang] } : {}),
+      ...(overwrites ? { permissionOverwrites: overwrites } : {}), reason: `${BRAND.name} /setup`
+    });
+    taken.add(looseChannelName(spec[lang]));
+    made.push(spec.voice ? `🔊 ${channel.name}` : `<#${channel.id}>`);
+  }
+  return made.length ? (lang === "fr" ? `Salons WoW ajoutés : ${made.join(", ")}.` : `WoW channels added: ${made.join(", ")}.`) : "";
+}
+
+/**
+ * Every board in one leaderboards category (Québec Gold's layout): the race to 60 board (made without a category) and the
+ * PvP boards (made in their own PvP category) move next to the dungeon boards. A board the server keeps in a category of its
+ * own stays there. The emptied PvP category is removed and the PvP module then makes new boards in the leaderboards category.
+ */
+async function arrangeBoards(guild: DiscordGuild, guildId: string, lang: Lang): Promise<string> {
+  const settings = await guildService.getSettings(guildId);
+  if (!settings) return "";
+  await guild.channels.fetch();
+  const pvpNames = [PVP_SETUP_NAMES.en.category, PVP_SETUP_NAMES.fr.category, BG_SETUP_NAMES.en.category, BG_SETUP_NAMES.fr.category];
+  const isPvpCategory = (name: string) => pvpNames.some((prefix) => name === prefix || name.startsWith(`${prefix} · `));
+  const home = serverLayout(guild, settings, "boards").categoryId;
+  const ownHome = home ? guild.channels.cache.get(home) : undefined;
+  const target = ownHome?.type === ChannelType.GuildCategory ? ownHome : await ensureCategory(guild, "boards", lang);
+  const boards = [settings.raceBoardChannelId, settings.bgStatsChannelId, settings.bgResultsChannelId, settings.duelBoardChannelId];
+  const moved: string[] = [];
+  for (const id of boards) {
+    const channel = id ? guild.channels.cache.get(id) : undefined;
+    if (!channel || channel.type !== ChannelType.GuildText || channel.parentId === target.id) continue;
+    const parent = channel.parentId ? guild.channels.cache.get(channel.parentId) : undefined;
+    if (parent && !SETUP_CATEGORY_NAMES.has(parent.name) && !isPvpCategory(parent.name)) continue;
+    await channel.setParent(target.id, { lockPermissions: false, reason: `${BRAND.name} /setup` });
+    moved.push(`<#${channel.id}>`);
+  }
+  const pvpCategory = settings.bgCategoryId ? guild.channels.cache.get(settings.bgCategoryId) : undefined;
+  if (pvpCategory?.type === ChannelType.GuildCategory && isPvpCategory(pvpCategory.name)
+    && !guild.channels.cache.some((channel) => channel.parentId === pvpCategory.id)) {
+    await pvpCategory.delete(`${BRAND.name} /setup: PvP boards moved to the leaderboards category`).catch(() => undefined);
+    await prisma.guildSettings.update({ where: { guildId }, data: { bgCategoryId: target.id } });
+  }
+  return moved.length ? (lang === "fr" ? `Classements regroupés : ${moved.join(", ")}.` : `Boards grouped: ${moved.join(", ")}.`) : "";
+}
+
+/**
+ * Puts setup's categories in Québec Gold's order: Community, Guilded, WoW info, WoW chat, WoW voice, leaderboards, crafting,
+ * officers. Skipped when the server keeps the raid sign-ups in a category of its own (its layout is its own).
+ */
+async function orderCategories(guild: DiscordGuild, guildId: string): Promise<void> {
+  const settings = await guildService.getSettings(guildId);
+  await guild.channels.fetch();
+  const signups = settings?.raidSignupChannelId ? guild.channels.cache.get(settings.raidSignupChannelId) : undefined;
+  const signupParent = signups?.parentId ? guild.channels.cache.get(signups.parentId) : undefined;
+  if (signupParent && !SETUP_CATEGORY_NAMES.has(signupParent.name)) return;
+  const groups: string[][] = [Object.values(COMMUNITY_CATEGORY_NAMES),
+    ...(["guild", "info", "raid", "voice", "boards", "dungeon", "craft", "officers"] as CategoryKey[]).map((key) => categoryNames(key))];
+  const categories = groups.map((names) => guild.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && names.includes(channel.name)))
+    .flatMap((channel) => channel?.type === ChannelType.GuildCategory ? [channel] : []);
+  if (categories.length < 2) return;
+  const base = Math.min(...categories.map((channel) => channel.position));
+  await guild.channels.setPositions(categories.map((channel, index) => ({ channel: channel.id, position: base + index })));
+}
+
 async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, userId: string): Promise<string> {
   const roles = await createMissingRoles(guild, lang);
   const gm = await giveGuildMaster(guild, userId, lang).catch(() => "");
   const everything = await createEverything(guild, guildId, lang, userId);
+  const hub = await ensureWowHub(guild, guildId, lang)
+    .catch((error: unknown) => `⚠️ ${lang === "fr" ? "Salons WoW incomplets" : "WoW channels didn't finish"}: ${error instanceof Error ? error.message : String(error)}`);
+  const streams = await (async () => {
+    const config = await prisma.streamAnnounceConfig.findUnique({ where: { discordId: guild.id } });
+    const named = guild.channels.cache.some((channel) => Object.values(STREAM_CHANNEL_NAME).includes(channel.name));
+    if (config?.channelId || named) return "";
+    const channel = await createStreamsChannel(guild, lang);
+    await prisma.streamAnnounceConfig.upsert({ where: { discordId: guild.id }, create: { discordId: guild.id, lang, channelId: channel.id }, update: { lang, channelId: channel.id, panelMessageId: null } });
+    await ensureStreamPanel(channel, guild.id).catch(() => undefined);
+    return `<#${channel.id}>`;
+  })().catch(() => "");
+  const boards = await arrangeBoards(guild, guildId, lang).catch(() => "");
+  await orderCategories(guild, guildId).catch((error: unknown) => console.warn("Setup: could not order categories", error));
   const settings = await guildService.getSettings(guildId);
   let epgp = "";
   if (settings && settings.baseGp <= 0) {
     await guildService.updateSettings(guildId, RECOMMENDED_EPGP);
     epgp = tx(lang, "Recommended EPGP values saved.");
   }
-  return [roles, gm, everything, epgp].filter(Boolean).join("\n");
+  return [roles, gm, everything, hub, streams && (lang === "fr" ? `Directs : ${streams}.` : `Live streams: ${streams}.`), boards, epgp].filter(Boolean).join("\n");
 }
 
 // ---------------------------------------------------------------------

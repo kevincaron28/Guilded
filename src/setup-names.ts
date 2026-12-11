@@ -15,11 +15,14 @@ export type ChannelField = "pugChannelId" | "notifyChannelId" | "raidSignupChann
 // "officers" hidden from everyone but Guild Master/Officer; "leaders" hidden
 // from everyone but the leadership roles; "board" the craft board forum.
 export type Access = "open" | "readonly" | "pinned" | "officers" | "leaders" | "board";
-export type CategoryKey = "guild" | "raid" | "dungeon" | "craft" | "officers";
+// Québec Gold's layout (owner, 11 December 2026): WoW info, WoW chat (sign-ups and the group finder), WoW voice and one
+// leaderboards category for every board. "raid" is the WoW chat category and "dungeon" is no longer used by new channels;
+// both keep their old names so servers set up earlier keep their categories.
+export type CategoryKey = "guild" | "info" | "raid" | "voice" | "boards" | "dungeon" | "craft" | "officers";
 
 export const CATEGORY_NAMES: Record<Lang, Record<CategoryKey, string>> = {
-  en: { guild: "⚜️ Guilded", raid: "⚔️ Raiding", dungeon: "🏰 Dungeons", craft: "🔨 Crafting", officers: "🔒 Officers" },
-  fr: { guild: "⚜️ Guilded", raid: "⚔️ Raids WoW", dungeon: "🏰 Donjons", craft: "🔨 Artisanat", officers: "🔒 Officiers" }
+  en: { guild: "⚜️ Guilded", info: "🛡️ World of Warcraft Forever", raid: "💬 WoW Chat", voice: "🔊 WoW Voice", boards: "🏆 Leaderboards", dungeon: "🏰 Dungeons", craft: "🔨 Crafting", officers: "🔒 Officers" },
+  fr: { guild: "⚜️ Guilded", info: "🛡️ World of Warcraft Forever", raid: "💬 Chat WoW", voice: "🔊 Vocal WoW", boards: "🏆 Classements", dungeon: "🏰 Donjons", craft: "🔨 Artisanat", officers: "🔒 Officiers" }
 };
 
 export interface ChannelSpec { name: string; topic: string; access: Access; category: CategoryKey; forum?: boolean }
@@ -52,15 +55,15 @@ export const communityChannelNames = (key: keyof (typeof COMMUNITY_CHANNEL_SPECS
 
 const ACCESS: Record<ChannelField, { access: Access; category: CategoryKey; forum?: boolean }> = {
   pugChannelId: { access: "readonly", category: "raid" },
-  notifyChannelId: { access: "readonly", category: "raid" },
-  weeklyReportChannelId: { access: "readonly", category: "raid" },
+  notifyChannelId: { access: "readonly", category: "guild" },
+  weeklyReportChannelId: { access: "readonly", category: "boards" },
   raidSignupChannelId: { access: "readonly", category: "raid" },
   coreChannelId: { access: "readonly", category: "raid" },
-  raidLogChannelId: { access: "readonly", category: "raid" },
-  lootChannelId: { access: "readonly", category: "raid" },
-  dungeonSignupChannelId: { access: "pinned", category: "dungeon" },
-  dungeonLeaderboardChannelId: { access: "readonly", category: "dungeon" },
-  dungeonChannelId: { access: "readonly", category: "dungeon" },
+  raidLogChannelId: { access: "readonly", category: "boards" },
+  lootChannelId: { access: "readonly", category: "boards" },
+  dungeonSignupChannelId: { access: "pinned", category: "raid" },
+  dungeonLeaderboardChannelId: { access: "readonly", category: "boards" },
+  dungeonChannelId: { access: "readonly", category: "boards" },
   craftChannelId: { access: "board", category: "craft", forum: true },
   // 9.1 (owner, 7 November 2026): the open requests at a glance, and the finished ones.
   craftOrdersChannelId: { access: "readonly", category: "craft" },
@@ -72,8 +75,8 @@ const ACCESS: Record<ChannelField, { access: Access; category: CategoryKey; foru
   attendanceChannelId: { access: "officers", category: "officers" },
   answerChannelId: { access: "open", category: "guild" },
   guideChannelId: { access: "pinned", category: "guild" },
-  // WoW category (roadmap 16): members who want in the guild are WoW players.
-  inviteChannelId: { access: "open", category: "raid" },
+  // WoW info category (roadmap 16, Québec Gold layout): members who want in the guild are WoW players.
+  inviteChannelId: { access: "open", category: "info" },
   // Optional (7 December 2026): GoldCandle's auction house recaps, created only from /setup's GoldCandle screen.
   goldCandleChannelId: { access: "readonly", category: "craft" }
 };
@@ -140,7 +143,7 @@ const LEGACY_NAMES: Partial<Record<ChannelField, string[]>> = { guideChannelId: 
 export const CHANNEL_FIELDS = Object.keys(TEXT.en) as ChannelField[];
 export const channelNames = (field: ChannelField): string[] => [TEXT.en[field].name, TEXT.fr[field].name, ...(LEGACY_NAMES[field] ?? [])];
 export const categoryNames = (key: CategoryKey): string[] => [...new Set([
-  CATEGORY_NAMES.en[key], CATEGORY_NAMES.fr[key], ...(key === "guild" ? ["⚜️ Guild", "⚜️ Guilde"] : key === "raid" ? ["⚔️ Raids"] : [])
+  CATEGORY_NAMES.en[key], CATEGORY_NAMES.fr[key], ...(key === "guild" ? ["⚜️ Guild", "⚜️ Guilde"] : key === "raid" ? ["⚔️ Raiding", "⚔️ Raids WoW", "⚔️ Raids"] : [])
 ])];
 
 // These channels are part of setup/reset even when an administrator renames them.
@@ -167,3 +170,30 @@ export const PVP_SETUP_NAMES = {
   en: { category: "⚔️ PvP", groups: "pvp-groups", results: "pvp-results", stats: "bg-ladder", duels: "duel-ladder", legacyStats: "pvp-ladder" },
   fr: { category: "⚔️ JcJ", groups: "groupes-pvp", results: "resultats-pvp", stats: "classement-cdb", duels: "classement-duels", legacyStats: "classement-pvp" }
 } as const;
+
+// The plain WoW channels the one-click setup adds (Québec Gold's layout, owner 11 December 2026): no bot posts in them, they are
+// where the guild talks. Each is skipped when the server already has a channel of that name in either language (emoji ignored).
+export interface HubChannel { key: "info" | "raid" | "voice"; access: "open" | "readonly" | "officers"; voice?: boolean; en: string; fr: string; topic?: { en: string; fr: string } }
+export const WOW_HUB_CHANNELS: HubChannel[] = [
+  { key: "info", access: "readonly", en: "wow-info", fr: "infos-wow", topic: { en: "The guild in short: raid nights, loot rules and who to ask.", fr: "La guilde en bref : soirées de raid, règles de butin et à qui demander." } },
+  { key: "info", access: "readonly", en: "wow-announcements", fr: "wow-annonces", topic: { en: "Guild announcements from the officers.", fr: "Annonces de la guilde par les officiers." } },
+  { key: "info", access: "readonly", en: "wow-rules", fr: "wow-règles", topic: { en: "Guild rules. Read them before your first raid.", fr: "Les règles de la guilde. Lis-les avant ton premier raid." } },
+  { key: "info", access: "readonly", en: "wow-patch-notes", fr: "wow-patch-notes", topic: { en: "WoW Forever patch notes and hotfixes.", fr: "Notes de mise à jour et correctifs de WoW Forever." } },
+  { key: "raid", access: "open", en: "wow-chat", fr: "chat-wow" },
+  { key: "raid", access: "open", en: "guild-chat", fr: "chat-guilde" },
+  { key: "raid", access: "open", en: "raid-chat", fr: "chat-raids" },
+  { key: "raid", access: "open", en: "wow-leveling", fr: "wow-leveling" },
+  { key: "raid", access: "open", en: "wow-help", fr: "wow-question-aide" },
+  { key: "raid", access: "open", en: "wow-media", fr: "wow-multimédia" },
+  { key: "raid", access: "open", en: "wow-pvp", fr: "wow-pvp" },
+  { key: "voice", access: "open", voice: true, en: "Guild WoW", fr: "Guilde WoW" },
+  { key: "voice", access: "open", voice: true, en: "Raid 1", fr: "Raid 1" },
+  { key: "voice", access: "open", voice: true, en: "Raid 2", fr: "Raid 2" },
+  { key: "voice", access: "open", voice: true, en: "Dungeon 1", fr: "Donjons 1" },
+  { key: "voice", access: "open", voice: true, en: "Dungeon 2", fr: "Donjons 2" },
+  { key: "voice", access: "open", voice: true, en: "Dungeon 3", fr: "Donjons 3" },
+  { key: "voice", access: "open", voice: true, en: "PvP", fr: "PvP" },
+  { key: "voice", access: "officers", voice: true, en: "Officers WoW", fr: "Officier WoW" }
+];
+/** A channel name without emoji, separators or case, so "📢・wow-annonces" matches "wow-annonces". */
+export const looseChannelName = (name: string): string => name.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "");

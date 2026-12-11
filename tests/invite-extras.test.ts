@@ -4,8 +4,8 @@ import { formatOpenInvitePosts, openInvitePosts, pickInviteChannel } from "../sr
 
 describe("invite channel placement (roadmap 16)", () => {
   it("lives in the WoW category, in both languages", () => {
-    expect(channelSpec("inviteChannelId", "en").category).toBe("raid");
-    expect(channelSpec("inviteChannelId", "fr").category).toBe("raid");
+    expect(channelSpec("inviteChannelId", "en").category).toBe("info");
+    expect(channelSpec("inviteChannelId", "fr").category).toBe("info");
     expect(channelSpec("inviteChannelId", "fr").name).toBe("invitation-guilde");
   });
   it("keeps the channel already in the WoW category when a server has two, under either name", () => {

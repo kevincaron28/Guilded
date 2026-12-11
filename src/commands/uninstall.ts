@@ -51,7 +51,7 @@ export const resetCommand = new SlashCommandBuilder().setName("reset").setDescri
 export const executeSetupReset = (interaction: ChatInputCommandInteraction) => executeUninstall(interaction, true);
 
 const PERMISSION_NAMES: Permission[] = ["guildMaster", "officer", "raidLeader", "dkpOfficer", "lootLeader", "classLeader"];
-const CATEGORY_KEYS: CategoryKey[] = ["guild", "raid", "dungeon", "craft", "officers"];
+const CATEGORY_KEYS: CategoryKey[] = ["guild", "info", "raid", "voice", "boards", "dungeon", "craft", "officers"];
 
 function canUninstall(interaction: ChatInputCommandInteraction): boolean {
   const member = interaction.member as GuildMember | null;

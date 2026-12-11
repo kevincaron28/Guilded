@@ -37,7 +37,11 @@ describe("mobile release links", () => {
     expect(eas.cli.appVersionSource).toBe("remote");
     expect(eas.build.production.autoIncrement).toBe(true);
     // Play asks new apps for API level 36 (Android 16) since 31 August 2026; pinned so an SDK change cannot move it.
-    expect(config.plugins).toContainEqual(["expo-build-properties", { android: { targetSdkVersion: 36 } }]);
+    const buildProperties = config.plugins.find((plugin: unknown) => Array.isArray(plugin) && plugin[0] === "expo-build-properties");
+    expect(buildProperties?.[1].android.targetSdkVersion).toBe(36);
+    // Play Console flags release bundles under 25% DEX optimization/obfuscation (11 December 2026, "fix by Feb 2027"):
+    // R8 stays on for store builds.
+    expect(buildProperties?.[1].android.enableMinifyInReleaseBuilds).toBe(true);
     const workflow = readFileSync(".github/workflows/mobile-update.yml", "utf8");
     expect(workflow).toMatch(/npx eas-cli@\d+\.\d+\.\d+ update/);
     expect(workflow).not.toMatch(/^\s+push:/m);

@@ -83,7 +83,9 @@
         "expo-build-properties",
         {
           "android": {
-            "targetSdkVersion": 36
+            "targetSdkVersion": 36,
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "-keep class top.kcaron.playgames.** { *; }\n-keepattributes SourceFile,LineNumberTable"
           }
         }
       ],

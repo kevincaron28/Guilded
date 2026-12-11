@@ -1,7 +1,7 @@
 import vm from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../worker/index.mjs";
-import { ADS_TXT, adPage, adsCsp, withAds } from "../worker/ads.mjs";
+import { ADS_CONFIG_SCRIPT, ADS_HEAD, ADS_TXT, adPage, adsCsp, withAds } from "../worker/ads.mjs";
 import { CONSENT_SCRIPT } from "../worker/consent-script.mjs";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -62,15 +62,18 @@ describe("switch on", () => {
     const out = await withAds(get("guildedwow.com", "/guide/dungeons/"), on, page());
     const html = await out.text();
     expect(html).toContain('<script src="/consent.js" defer></script></body>');
+    // The AdSense loader sits in <head> from the start, after the non-personalised config (AdSense review, 11 Dec 2026).
+    expect(html).toContain(`${ADS_HEAD}</head>`);
+    expect(ADS_HEAD).toBe('<script src="/ads-config.js"></script><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6948243189424271" crossorigin="anonymous"></script>');
     const csp = out.headers.get("content-security-policy")!;
     expect(csp).toContain("script-src 'self' https://pagead2.googlesyndication.com");
     expect(csp).toContain("frame-src https://googleads.g.doubleclick.net");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
     const noindex = await withAds(get("guildedwow.com", "/guide/dungeons/"), on, page('<meta name="robots" content="noindex,follow">'));
-    expect(await noindex.text()).not.toContain("consent.js");
+    expect(await noindex.text()).not.toContain("adsbygoogle");
     const refused = await withAds(get("guildedwow.com", "/download/"), on, page());
-    expect(await refused.text()).not.toContain("consent.js");
+    expect(await refused.text()).not.toContain("adsbygoogle");
     expect(refused.headers.get("content-security-policy")).toBe(STRICT);
   });
   it("leaves POSTs, errors and non-HTML alone", async () => {
@@ -92,12 +95,27 @@ describe("switch on", () => {
   it("serves the script and answers through the Worker on an allowed page and the creator page", async () => {
     const env = envWith(on);
     expect((await (await worker.fetch(get("guildedwow.com", "/consent.js"), env)).text())).toContain("guilded_ad_consent");
+    expect((await (await worker.fetch(get("guildedwow.com", "/ads-config.js"), env)).text())).toBe(ADS_CONFIG_SCRIPT);
     const creator = await worker.fetch(get("kcaron.top", "/"), env);
     expect(await creator.text()).toContain("consent.js");
   });
 });
 
-interface Fake { tag: string; className?: string; textContent?: string; src?: string; async?: boolean; crossOrigin?: string; children: Fake[]; listeners: Record<string, () => void>; style: object; parentNode: null; setAttribute(): void; appendChild(child: Fake): Fake; addEventListener(type: string, fn: () => void): void }
+describe("ads config script", () => {
+  const run = (stored: string | null, throws = false) => {
+    const win: Record<string, unknown> = { localStorage: throws ? { getItem() { throw new Error("blocked"); } } : { getItem: () => stored } };
+    vm.runInNewContext(ADS_CONFIG_SCRIPT, { window: win });
+    return (win["adsbygoogle"] as { requestNonPersonalizedAds?: number }).requestNonPersonalizedAds;
+  };
+  it("keeps ads non-personalised unless the visitor accepted", () => {
+    expect(run(null)).toBe(1);
+    expect(run("decline")).toBe(1);
+    expect(run(null, true)).toBe(1);
+    expect(run("accept")).toBeUndefined();
+  });
+});
+
+interface Fake { tag: string; className?: string; alt?: string; textContent?: string; src?: string; async?: boolean; crossOrigin?: string; children: Fake[]; listeners: Record<string, () => void>; style: object; parentNode: null; setAttribute(): void; appendChild(child: Fake): Fake; addEventListener(type: string, fn: () => void): void }
 describe("consent script", () => {
   function run(lang: string, stored: string | null, storageThrows = false) {
     const make = (tag: string): Fake => ({ tag, children: [], listeners: {}, style: {}, parentNode: null, setAttribute() {}, appendChild(child: Fake) { this.children.push(child); return child; }, addEventListener(type: string, fn: () => void) { this.listeners[type] = fn; } });
@@ -107,41 +125,40 @@ describe("consent script", () => {
     const document = { documentElement: { lang }, readyState: "complete", head, body, getElementById: () => null, createElement: make, querySelector: () => footer, addEventListener: (type: string, fn: (event: { detail: string }) => void) => { events[type] = fn; } };
     const win: Record<string, unknown> = {};
     const localStorage = storageThrows ? { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } } : { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) };
-    vm.runInNewContext(CONSENT_SCRIPT, { window: Object.assign(win, { localStorage, location: { reload: vi.fn() }, document }), document });
+    const reload = vi.fn();
+    vm.runInNewContext(CONSENT_SCRIPT, { window: Object.assign(win, { localStorage, location: { reload }, document }), document });
     const scripts = () => head.children.filter((c) => c.tag === "script");
     // The fake has no parentNode, so a closed banner stays in the list: the newest one is the shown one.
     const banner = () => [...body.children].reverse().find((c) => c.className === "gc-banner");
-    const buttons = () => banner()?.children[1]?.children ?? [];
+    const buttons = () => banner()?.children.find((c) => c.className === "gc-row")?.children ?? [];
     const click = (index: number) => buttons()[index]?.listeners["click"]?.();
-    return { footer, store, scripts, banner, buttons, click, win, events };
+    return { footer, store, scripts, banner, buttons, click, win, events, reload };
   }
-  it("loads nothing before a choice, and shows both buttons", () => {
-    const { scripts, buttons, footer } = run("en", null);
+  it("loads no script itself, shows both buttons and the chef mascot", () => {
+    const { scripts, buttons, footer, banner } = run("en", null);
     expect(scripts()).toHaveLength(0);
     expect(buttons().map((b) => b.textContent)).toEqual(["Accept", "Decline"]);
     expect(buttons()[0]?.className).toBe(buttons()[1]?.className);
+    const chef = banner()?.children[0];
+    expect(chef?.src).toBe("/images/web/cookie-chef.webp");
+    expect(chef?.alt).toBe("");
     expect(footer.children.length).toBe(1);
   });
   it("is French on a French page", () => {
     expect(run("fr-CA", null).buttons().map((b) => b.textContent)).toEqual(["Accepter", "Refuser"]);
   });
-  it("Accept loads AdSense personalised; Decline loads nothing from Google; the choice is remembered", () => {
+  it("remembers the choice and reloads only when personalisation changes", () => {
     const a = run("en", null);
     a.click(0);
-    const s = a.scripts()[0];
-    expect(s?.src).toBe("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6948243189424271");
-    expect(s?.async).toBe(true);
-    expect(s?.crossOrigin).toBe("anonymous");
     expect(a.store.get("guilded_ad_consent")).toBe("accept");
-    expect((a.win["adsbygoogle"] as { requestNonPersonalizedAds?: number }).requestNonPersonalizedAds).toBeUndefined();
+    expect(a.reload).toHaveBeenCalledTimes(1);
+    expect(a.scripts()).toHaveLength(0);
     const d = run("en", null);
     d.click(1);
-    expect(d.scripts()).toHaveLength(0);
-    expect(d.win["adsbygoogle"]).toBeUndefined();
     expect(d.store.get("guilded_ad_consent")).toBe("decline");
-    expect(run("en", "decline").scripts()).toHaveLength(0);
+    expect(d.reload).not.toHaveBeenCalled();
     expect(run("en", "decline").banner()).toBeUndefined();
-    expect(run("en", "accept").scripts()).toHaveLength(1);
+    expect(run("en", "accept").banner()).toBeUndefined();
   });
   it("follows the site's EN/FR switch (kc-language) without a reload", () => {
     const r = run("en", null);
@@ -158,9 +175,9 @@ describe("consent script", () => {
   });
   it("survives blocked storage", () => {
     const r = run("en", null, true);
-    expect(r.scripts()).toHaveLength(0);
+    expect(r.banner()).toBeDefined();
     r.click(0);
-    expect(r.scripts()).toHaveLength(1);
+    expect(r.reload).toHaveBeenCalledTimes(1);
   });
 });
 

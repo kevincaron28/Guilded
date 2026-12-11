@@ -13,12 +13,12 @@ import { deepenShallowClone } from "./git-history.mjs";
 import { buildDungeonThumbs } from "./dungeon-thumbs.mjs";
 import { rootAssets } from "./root-assets.mjs";
 import { CONSENT_SCRIPT } from "../worker/consent-script.mjs";
-import { ADS_TXT } from "../worker/ads.mjs";
+import { ADS_CONFIG_SCRIPT, ADS_TXT } from "../worker/ads.mjs";
 
 const guides = ["PRIVACY", "HOSTED_PILOT", "SUPPORT_GUILDED", "OWNER_WALKTHROUGH", "QUICK_START", "MEMBER_INSTALL", "DUNGEONS_GUIDE", "EPGP_GUIDE", "GUILD_OWNER_SETUP", "DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START"];
 // Self-hosting, setup-prompt and automation notes: still built so existing links work, but kept out of search
 // (noindex) and out of the sitemap, which lists only member-facing pages (audit 3 Dec 2026).
-const UNLISTED_GUIDES = new Set(["DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START"]);
+const UNLISTED_GUIDES = new Set(["DEPLOY_ORACLE", "AI_SETUP_HELP", "AUTOMATION_QUICK_START", "HOSTED_PILOT", "OWNER_WALKTHROUGH"]);
 // The public address written into canonical links, the sitemap and robots.txt (docs/plans/GUILDEDWOW_DOMAIN.md).
 // guildedwow.com is the main site (12 November 2026). SITE_ORIGIN (https only) overrides it; rollback = revert that PR.
 const OLD_ORIGIN = "https://guilded.kcaron.top";
@@ -228,6 +228,7 @@ writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<ur
 // The ad consent banner as a plain file (25 Nov 2026): served by Cloudflare's static assets, it no longer runs the Worker on
 // every ad page view. Pages name it only while GUILDED_ADS is on (worker/ads.mjs withAds); the Worker keeps its own copy.
 writeFileSync(`${out}/consent.js`, CONSENT_SCRIPT);
+writeFileSync(`${out}/ads-config.js`, ADS_CONFIG_SCRIPT);
 // app-ads.txt (1 Dec 2026): AdMob checks it on the developer website named on the Play listing (guildedwow.com) for the phone
 // app's banner. Same publisher line as ads.txt; the Worker answers it too.
 writeFileSync(`${out}/app-ads.txt`, ADS_TXT);

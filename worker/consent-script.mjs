@@ -1,18 +1,17 @@
 // The consent banner, served by the Worker as /consent.js on the pages that may carry ads (worker/ads.mjs).
-// Nothing from Google loads before a choice. Accept loads AdSense; Decline loads nothing from Google (audit of
-// 3 December 2026, accepted by the owner; until then Decline loaded non-personalised ads). LOAD_AFTER_DECLINE = true
-// would bring that back.
+// The AdSense loader is in the page's <head> from the start (owner decision, 11 December 2026: the AdSense reviewer
+// never clicks a banner, so a click-gated loader read as a site without ads). /ads-config.js, loaded just before it,
+// keeps ads non-personalised unless the stored choice is "accept". This banner only records the choice and reloads
+// the page when it switches between personalised and non-personalised. The mascot is an original fish-folk chef.
 export const CONSENT_SCRIPT = String.raw`(function () {
   "use strict";
   var KEY = "guilded_ad_consent";
-  var CLIENT = "ca-pub-6948243189424271";
-  var LOAD_AFTER_DECLINE = false;
   var TEXTS = { fr: {
-    text: "Guilded affiche de la publicité Google pour couvrir l'hébergement. Acceptez-vous les publicités et les témoins publicitaires de Google? Si vous refusez, rien de Google ne se charge sur ce site.",
+    text: "Guilded affiche de la publicité Google pour couvrir l'hébergement. Acceptez-vous les publicités personnalisées et les témoins publicitaires de Google? Si vous refusez, les publicités restent non personnalisées.",
     accept: "Accepter", decline: "Refuser", change: "Choix de témoins", more: "En savoir plus", label: "Publicité et témoins",
     remove: "Retirer les publicités"
   }, en: {
-    text: "Guilded shows Google ads to help pay for hosting. Do you accept Google's ads and advertising cookies? If you decline, nothing from Google loads on this site.",
+    text: "Guilded shows Google ads to help pay for hosting. Do you accept personalised Google ads and advertising cookies? If you decline, ads stay non-personalised.",
     accept: "Accept", decline: "Decline", change: "Cookie choices", more: "Learn more", label: "Advertising and cookies",
     remove: "Remove ads"
   } };
@@ -23,22 +22,9 @@ export const CONSENT_SCRIPT = String.raw`(function () {
   var memory = null;
   function read() { try { return window.localStorage.getItem(KEY); } catch (e) { return memory; } }
   function write(value) { memory = value; try { window.localStorage.setItem(KEY, value); } catch (e) { /* kept for this page only */ } }
-  function loadAds(personalised) {
-    if (document.getElementById("guilded-adsense")) return;
-    window.adsbygoogle = window.adsbygoogle || [];
-    if (!personalised) window.adsbygoogle.requestNonPersonalizedAds = 1;
-    var s = document.createElement("script");
-    s.id = "guilded-adsense"; s.async = true; s.crossOrigin = "anonymous";
-    s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + CLIENT;
-    document.head.appendChild(s);
-  }
-  function apply(choice) {
-    if (choice === "accept") loadAds(true);
-    else if (choice === "decline" && LOAD_AFTER_DECLINE) loadAds(false);
-  }
   var css = document.createElement("style");
   // Guilded's design tokens (site/design-tokens.css); the fallbacks are the same values, for bot-rendered pages.
-  css.textContent = ".gc-banner{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 20px;border:0;border-top:1px solid var(--kc-accent,#d9b66f);background:var(--kc-surface,#1a2023);color:var(--kc-text,#f3f0e8);font:14px/1.45 var(--kc-font,system-ui,sans-serif);box-shadow:0 -6px 24px rgba(0,0,0,.45)}.gc-banner p{margin:0;flex:1 1 360px}.gc-banner a{color:var(--kc-accent-hover,#e6c98e)}.gc-row{display:flex;gap:10px;flex:0 0 auto}.gc-btn{flex:0 0 auto;min-height:44px;padding:6px 22px;border:2px solid var(--kc-accent,#d9b66f);border-radius:var(--kc-radius-sm,6px);background:var(--kc-accent,#d9b66f);color:var(--kc-on-accent,#111416);font:inherit;font-weight:700;cursor:pointer}.gc-btn:hover{background:var(--kc-accent-hover,#e6c98e);border-color:var(--kc-accent-hover,#e6c98e)}.gc-btn:focus-visible,.gc-link:focus-visible{outline:3px solid var(--kc-focus,#9dc7f0);outline-offset:2px}.gc-link{min-height:44px;background:none;border:0;padding:4px 0;color:var(--kc-muted,#aab5ba);font:inherit;text-decoration:underline;cursor:pointer}";
+  css.textContent = ".gc-banner{position:fixed;left:0;right:0;bottom:0;z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px 20px;border:0;border-top:1px solid var(--kc-accent,#d9b66f);background:var(--kc-surface,#1a2023);color:var(--kc-text,#f3f0e8);font:14px/1.45 var(--kc-font,system-ui,sans-serif);box-shadow:0 -6px 24px rgba(0,0,0,.45)}.gc-banner p{margin:0;flex:1 1 360px}.gc-chef{flex:0 0 auto;width:56px;height:60px;margin:-18px 0 -4px}.gc-banner a{color:var(--kc-accent-hover,#e6c98e)}.gc-row{display:flex;gap:10px;flex:0 0 auto}.gc-btn{flex:0 0 auto;min-height:44px;padding:6px 22px;border:2px solid var(--kc-accent,#d9b66f);border-radius:var(--kc-radius-sm,6px);background:var(--kc-accent,#d9b66f);color:var(--kc-on-accent,#111416);font:inherit;font-weight:700;cursor:pointer}.gc-btn:hover{background:var(--kc-accent-hover,#e6c98e);border-color:var(--kc-accent-hover,#e6c98e)}.gc-btn:focus-visible,.gc-link:focus-visible{outline:3px solid var(--kc-focus,#9dc7f0);outline-offset:2px}.gc-link{min-height:44px;background:none;border:0;padding:4px 0;color:var(--kc-muted,#aab5ba);font:inherit;text-decoration:underline;cursor:pointer}";
   document.head.appendChild(css);
   var banner = null;
   function close() { if (banner && banner.parentNode) banner.parentNode.removeChild(banner); banner = null; if (document.body && document.body.style) document.body.style.paddingBottom = ""; }
@@ -46,13 +32,14 @@ export const CONSENT_SCRIPT = String.raw`(function () {
     var before = read();
     write(choice);
     close();
-    if (before === "accept" && choice !== "accept") { window.location.reload(); return; }
-    apply(choice);
+    // The head script read the old choice at load: reload when personalisation changes, so ads follow the new one.
+    if ((before === "accept") !== (choice === "accept")) window.location.reload();
   }
   function show() {
     if (banner) return;
     banner = document.createElement("div");
     banner.className = "gc-banner"; banner.setAttribute("role", "dialog"); banner.setAttribute("aria-label", T.label);
+    var chef = document.createElement("img"); chef.className = "gc-chef"; chef.src = "/images/web/cookie-chef.webp"; chef.alt = ""; chef.width = 56; chef.height = 60;
     var p = document.createElement("p"); p.textContent = T.text + " ";
     var a = document.createElement("a"); a.href = fr ? "/docs/PRIVACY?lang=fr#publicit%C3%A9-et-t%C3%A9moins" : "/docs/PRIVACY#advertising-and-cookies"; a.textContent = T.more; p.appendChild(a);
     var row = document.createElement("div"); row.className = "gc-row";
@@ -61,7 +48,7 @@ export const CONSENT_SCRIPT = String.raw`(function () {
       b.addEventListener("click", function () { choose(pair[0]); });
       row.appendChild(b);
     });
-    banner.appendChild(p); banner.appendChild(row);
+    banner.appendChild(chef); banner.appendChild(p); banner.appendChild(row);
     document.body.appendChild(banner);
     // The bar is fixed: keep the page bottom reachable while it is shown (also after a resize, when the text wraps).
     function room() { if (banner && document.body.style) document.body.style.paddingBottom = (banner.offsetHeight || 0) + "px"; }
@@ -92,7 +79,7 @@ export const CONSENT_SCRIPT = String.raw`(function () {
     footerLink();
     if (document.addEventListener) document.addEventListener("kc-language", function (event) { relabel(event && event.detail); });
     var saved = read();
-    if (saved === "accept" || saved === "decline") apply(saved); else show();
+    if (saved !== "accept" && saved !== "decline") show();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

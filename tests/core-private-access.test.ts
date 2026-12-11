@@ -9,14 +9,16 @@ const { restrictCorePrivateChannels } = await import("../src/services/core-chann
 // Raid Leaders lose the read an older version gave them; roles an officer added by hand stay.
 const view = PermissionFlagsBits.ViewChannel;
 type Entry = { id: string; allow: { has: (flag: bigint) => boolean }; deny: { has: (flag: bigint) => boolean } };
-const entry = (id: string, allow: boolean, deny = false): Entry => ({ id, allow: { has: (flag) => allow && flag === view }, deny: { has: (flag) => deny && flag === view } });
+const send = PermissionFlagsBits.SendMessages;
+const entry = (id: string, allow: boolean, deny = false, denySend = false): Entry => ({ id, allow: { has: (flag) => allow && flag === view },
+  deny: { has: (flag) => (deny && flag === view) || (denySend && flag === send) } });
 
 function channel(id: string, type: ChannelType, entries: Entry[]) {
   const cache = new Collection<string, Entry>(entries.map(e => [e.id, e]));
   const edits: [string, Record<string, boolean>][] = [];
   const deleted: string[] = [];
   return { id, type, edits, deleted, permissionOverwrites: { cache,
-    edit: async (target: string, perms: Record<string, boolean>) => { edits.push([target, perms]); cache.set(target, entry(target, perms["ViewChannel"] === true, perms["ViewChannel"] === false)); },
+    edit: async (target: string, perms: Record<string, boolean>) => { edits.push([target, perms]); cache.set(target, entry(target, perms["ViewChannel"] === true, perms["ViewChannel"] === false, perms["SendMessages"] === false)); },
     delete: async (target: string) => { deleted.push(target); cache.delete(target); } } };
 }
 
@@ -52,5 +54,25 @@ describe("restrictCorePrivateChannels", () => {
     await restrictCorePrivateChannels(guildWith([officers]) as never, { roleId: "core", officerRoleId: null, chatChannelId: null, voiceChannelId: null, officerChannelId: "officers" });
     expect(officers.deleted).toEqual(["rl"]);
     expect(officers.permissionOverwrites.cache.has("off")).toBe(true);
+  });
+
+  // Owner, 11 December 2026: the journal (raid log and loot) is the core's own; only signups stay guild-wide.
+  it("makes the journal the core's own: members read it, the core officers and Guild Master write, the old public reads go", async () => {
+    const journal = channel("journal", ChannelType.GuildText, [entry("everyone", true), entry("wow", true), entry("gm", true), entry("off", true), entry("rl", true)]);
+    const changed = await restrictCorePrivateChannels(guildWith([journal]) as never, { roleId: "core", officerRoleId: "coreoff", chatChannelId: null, voiceChannelId: null,
+      raidLogChannelId: "journal", lootChannelId: "journal", signupChannelId: "signups", categoryId: "category" });
+    expect(changed).toBe(1);
+    expect(journal.deleted.sort()).toEqual(["off", "rl", "wow"]);
+    expect(journal.permissionOverwrites.cache.get("everyone")?.deny.has(view)).toBe(true);
+    expect(journal.permissionOverwrites.cache.get("core")?.allow.has(view)).toBe(true);
+    expect(journal.permissionOverwrites.cache.get("core")?.deny.has(send)).toBe(true);
+    expect(journal.permissionOverwrites.cache.get("coreoff")?.allow.has(view)).toBe(true);
+    expect(journal.permissionOverwrites.cache.has("gm")).toBe(true);
+  });
+
+  it("leaves a journal alone when it is also the signups channel", async () => {
+    const shared = channel("signups", ChannelType.GuildText, [entry("everyone", true), entry("wow", true)]);
+    expect(await restrictCorePrivateChannels(guildWith([shared]) as never, { roleId: "core", chatChannelId: null, voiceChannelId: null, raidLogChannelId: "signups", signupChannelId: "signups" })).toBe(0);
+    expect(shared.deleted).toEqual([]);
   });
 });

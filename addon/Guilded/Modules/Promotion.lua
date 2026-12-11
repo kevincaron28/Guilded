@@ -580,7 +580,7 @@ function module.waiting()
     if type(entry) == "table" and type(entry.name) == "string" then
       local row = snapshot.rows[bare(entry.name) or entry.name]
       if row and row.rankName:lower() == rule.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
-        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil }
+        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, classFile = row.classFile }
       end
     end
   end
@@ -589,13 +589,60 @@ function module.waiting()
     for _, entry in ipairs(step.waiting) do
       local row = type(entry) == "table" and type(entry.name) == "string" and snapshot.rows[bare(entry.name) or entry.name]
       if row and row.rankName:lower() == step.fromRank:lower() and not altInvolved(snapshot, row) and not altSkip[row.key] then
-        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, toRank = step.toRank }
+        out[#out + 1] = { display = row.display, daysLeft = tonumber(entry.daysLeft) or 0, reason = type(entry.reason) == "string" and entry.reason or nil, toRank = step.toRank, classFile = row.classFile }
       end
     end
   end
   table.sort(out, function(a, b) if a.daysLeft ~= b.daysLeft then return a.daysLeft < b.daysLeft end return a.display < b.display end)
   return out
 end
+
+-- (11 Dec 2026, owner: "a long ungrouped list ... more stats and better visually") The waiting members in groups by what they
+-- still need, the closest first. A group with no link is last and starts folded: it is the longest and the officer cannot
+-- act on it in game. { { id, title, rows } }, empty groups left out.
+local WAIT_GROUPS = {
+  { id = "time", title = "Needs more days" }, { id = "voice", title = "Needs voice time" }, { id = "level", title = "Needs a higher level" },
+  { id = "core", title = "Needs a raid core" }, { id = "rule", title = "Waiting for the Discord check" }, { id = "link", title = "Needs a Discord link" },
+}
+local function waitGroupOf(row)
+  local r = tostring(row.reason or "")
+  if r:find("link", 1, true) then return "link" end
+  if r:find("voice:", 1, true) then return "voice" end
+  if r:find("level:", 1, true) then return "level" end
+  if r:find("core", 1, true) or r:find("raids:", 1, true) then return "core" end
+  if (row.daysLeft or 0) > 0 then return "time" end
+  return "rule"
+end
+function module.waitingGroups(waiting)
+  local by = {}
+  for _, row in ipairs(waiting or {}) do
+    local id = waitGroupOf(row)
+    by[id] = by[id] or {}
+    by[id][#by[id] + 1] = row
+  end
+  local out = {}
+  for _, g in ipairs(WAIT_GROUPS) do if by[g.id] then out[#out + 1] = { id = g.id, title = L(g.title), rows = by[g.id] } end end
+  return out
+end
+function module.isFolded(id)
+  local d = db()
+  local folded = type(d) == "table" and type(d.promotionFolded) == "table" and d.promotionFolded or {}
+  if folded[id] == nil then return id == "link" end
+  return folded[id] == true
+end
+function module.toggleFold(id)
+  local d = db(); if type(d) ~= "table" then return end
+  d.promotionFolded = type(d.promotionFolded) == "table" and d.promotionFolded or {}
+  d.promotionFolded[id] = not module.isFolded(id)
+end
+-- A name in its class colour (the roster's class file), plain when the game has no colour for it.
+local function classColored(display, classFile)
+  local colors = (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)
+  local c = classFile and type(colors) == "table" and colors[classFile]
+  if type(c) == "table" and c.r then return string.format("|cff%02x%02x%02x%s|r", c.r * 255, c.g * 255, c.b * 255, display) end
+  return display
+end
+module.classColored = classColored
 
 -- How many members one-click promotion can still offer (the alert count).
 function module.actionable()
@@ -935,6 +982,19 @@ local function newRow(i)
   newRows[i] = row
   return row
 end
+-- A waiting group's header: a click folds or opens the group (11 Dec 2026).
+local waitHeads = {}
+local function waitHead(i)
+  if waitHeads[i] then return waitHeads[i] end
+  local head = CreateFrame("Button", nil, window.child)
+  head:SetSize(PANEL_W - 60, 20)
+  local text = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  text:SetPoint("LEFT", 4, 0); text:SetJustifyH("LEFT")
+  head.label = text
+  head:SetScript("OnClick", function(self) if self.id then module.toggleFold(self.id); module.refresh() end end)
+  waitHeads[i] = head
+  return head
+end
 -- Alts and main changes (20 Nov 2026).
 local function altRow(i)
   if altRows[i] then return altRows[i] end
@@ -1001,6 +1061,18 @@ function module.refresh()
   if keyed then window.req:SetText("|cffffd100" .. tostring(module.macroTip()) .. "|r") end
   -- y runs down the scroll child, from its top.
   local y = -2
+  -- (11 Dec 2026, owner: "more stats") One summary line: ready, rank changes to make, waiting.
+  if window.summary then
+    local nReady, nAlt = 0, 0
+    for _, item in ipairs(ready or {}) do if not item.exhausted and not item.copied then nReady = nReady + 1 end end
+    if ready then
+      nReady = nReady + #module.newMembers()
+      nAlt = #module.altEntries()
+    end
+    window.summary:ClearAllPoints(); window.summary:SetPoint("TOPLEFT", 18, y - 2)
+    window.summary:SetText(ready and string.format(L("|cff40ff40%d ready|r     |cffffd100%d rank changes|r     |cffa0a0a0%d waiting|r"), nReady, nAlt, #waiting) or "")
+    if ready then y = y - 22 end
+  end
   local used = 0
   for i, item in ipairs(ready or {}) do
     local row = readyRow(i); used = i
@@ -1109,16 +1181,34 @@ function module.refresh()
   if #entries > 0 or altDone > 0 then y = y - 6 end
   -- Members who are not ready yet follow the new members, without a button.
   if #news > 0 then y = y - 6 end
-  local waitShown = math.min(#waiting, WAITING_MAX)
-  for i = 1, waitShown do
-    local row = readyRow(used + i)
-    place(row, y, 4); y = y - LINE
-    row.item = nil; row.label:SetText(waitingText(waiting[i])); showRow(row, true); row.button:Hide(); row.done:Hide()
+  -- (11 Dec 2026, owner) Waiting members in groups by what they still need, each with a header that folds it (click).
+  local groups = module.waitingGroups(waiting)
+  local waitShown, hidden = 0, 0
+  for gi, g in ipairs(groups) do
+    local head = waitHead(gi)
+    head.id = g.id
+    head:ClearAllPoints(); head:SetPoint("TOPLEFT", 14, y - 2)
+    local folded = module.isFolded(g.id)
+    head.label:SetText(string.format("%s %s |cffa0a0a0(%d)|r", folded and "+" or "-", g.title, #g.rows))
+    head:Show(); y = y - 22
+    if not folded then
+      for _, w in ipairs(g.rows) do
+        if waitShown >= WAITING_MAX then hidden = hidden + 1
+        else
+          waitShown = waitShown + 1
+          local row = readyRow(used + waitShown)
+          place(row, y, 4); y = y - LINE
+          local shown = { display = classColored(w.display, w.classFile), daysLeft = w.daysLeft, reason = w.reason, toRank = w.toRank }
+          row.item = nil; row.label:SetText("   " .. waitingText(shown)); showRow(row, true); row.button:Hide(); row.done:Hide()
+        end
+      end
+    end
   end
+  for i = #groups + 1, #waitHeads do waitHeads[i]:Hide() end
   for i = used + waitShown + 1, #rows do rows[i].item = nil; showRow(rows[i], false) end
   window.more:ClearAllPoints(); window.more:SetPoint("TOPLEFT", 18, y - 2)
-  window.more:SetText(#waiting > WAITING_MAX and string.format(L("+%d more"), #waiting - WAITING_MAX) or "")
-  if #waiting > WAITING_MAX then y = y - 18 end
+  window.more:SetText(hidden > 0 and string.format(L("+%d more"), hidden) or "")
+  if hidden > 0 then y = y - 18 end
   -- Size: the window grows with its rows, up to LIST_MAX_H of list; past that the list scrolls.
   local content = math.max(LINE, -y + 4)
   local list = math.min(content, LIST_MAX_H)
@@ -1198,6 +1288,7 @@ function module.open()
     t:SetWidth(PANEL_W - 50); t:SetJustifyH("LEFT"); return t
   end
   f.more = listText("GameFontDisableSmall")
+  f.summary = listText("GameFontHighlight")
   f.newHead = listText("GameFontNormal")
   f.altHead = listText("GameFontNormal")
   f.altMore = listText("GameFontDisableSmall")

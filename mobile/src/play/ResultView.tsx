@@ -1,12 +1,14 @@
 // The end of a run: victory, survived or fallen, the score counting up, the run's numbers, the best weapon, the guild board of
 // the day (daily runs) or the practice best, and the way out.
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { asGold } from "./hud";
-import { BOSSES, MONSTERS, WEAPONS, bestWeapon, secondsOf, type RunState } from "./engine";
+import { BOSSES, MONSTERS, RUSH_END_AT, STEPS_PER_SECOND, WEAPONS, bestWeapon, comboMult, dayKey, previousDay, secondsOf, type RunState } from "./engine";
+import { CELL_EMOJI, rushCells, rushShareText } from "./rushShare";
+import { markCryptDay } from "./save";
 import type { DailyView } from "./daily";
 import type { Mode } from "./session";
 import { ICONS } from "./art";
@@ -16,7 +18,9 @@ import { PAGE_BANNER, PageBanner } from "../campaign/PageBanner";
 import { useCues } from "./sound";
 
 
-export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number }
+export interface RunResult { run: RunState; score: number; gaveUp: boolean; mode: Mode; practiceBest: number;
+  /** The Dungeon day of a daily run (null in practice), for the share card. */
+  day?: string | null }
 
 export function ResultView({ lang, result, board, saveState, onRetry, onDone, onAgain, insetTop, insetBottom }: {
   lang: Lang; result: RunResult; board: DailyView | null; saveState: "idle" | "saving" | "saved" | "offline" | "refused";
@@ -47,9 +51,19 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
   const killer = run.alive ? null : run.killedBy === run.boss ? BOSSES.find((b) => b.id === run.boss)?.name[lang] : MONSTERS.find((m) => m.id === run.killedBy)?.name[lang];
   const newBest = mode === "practice" && score > result.practiceBest;
   const myRank = board ? board.board.findIndex((r) => r.me) + 1 : 0;
-  const rows: [string, string][] = [
+  const rush = run.rush;
+  const fmt = (n: number) => n.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
+  const lordBonus = run.bossDown ? 2500 + 40 * Math.floor((RUSH_END_AT - run.bossTick) / STEPS_PER_SECOND) : 0;
+  const rows: [string, string][] = rush ? [
+    [w(lang, "killPoints"), fmt(rush.points)], [w(lang, "bestCombo"), `${rush.best} (x${fmt(comboMult(rush.best) / 10)})`],
+    [w(lang, "lordBonus"), lordBonus ? `+${fmt(lordBonus)}` : "—"], [w(lang, "aliveBonus"), run.alive && !gaveUp ? "+500" : "—"]
+  ] : [
     [w(lang, "time"), clock(secondsOf(run))], [w(lang, "kills"), String(run.kills)], [w(lang, "elites"), String(run.elites)], [w(lang, "level"), String(run.level)]
   ];
+  // the phone's own crypt streak: a finished crypt (daily or practice) marks today
+  const [streak, setStreak] = useState(0);
+  useEffect(() => { if (!rush) return; void markCryptDay(result.day ?? dayKey(new Date()), previousDay).then((s) => setStreak(s.current)); }, [rush, result.day]);
+  const share = () => { void Share.share({ message: rushShareText(lang, run, score, result.day ?? null) }).catch(() => {}); };
 
   return <Animated.View entering={FadeIn.duration(300)} style={[StyleSheet.absoluteFill, styles.root]}>
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: insetTop + 28, paddingBottom: insetBottom + 24 }]}>
@@ -67,6 +81,11 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
         {newBest ? <Animated.Text entering={ZoomIn.delay(1500).springify()} style={styles.newBest}>{w(lang, "newBest")}</Animated.Text> : null}
         {myRank > 0 ? <Animated.Text entering={FadeIn.delay(1500)} style={styles.rank}>{w(lang, "rank", { n: myRank })}</Animated.Text> : null}
       </Animated.View>
+      {rush ? <Animated.View entering={FadeInDown.delay(320)} style={styles.stripBox}>
+        <Text style={styles.strip} accessibilityLabel={rushCells(run).join(", ")}>{rushCells(run).map((c) => CELL_EMOJI[c]).join(" ")}</Text>
+        {streak > 0 ? <Text style={styles.streak}>🔥 {w(lang, "playStreak", { n: streak })}</Text> : null}
+        <Pressable onPress={share} style={styles.shareBtn} accessibilityRole="button"><Text style={styles.shareText}>{w(lang, "share")}</Text></Pressable>
+      </Animated.View> : null}
       <View style={styles.grid}>
         {rows.map(([label, value], i) => <Animated.View key={label} entering={FadeInDown.delay(400 + i * 90)} style={styles.stat}>
           <Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text>
@@ -107,6 +126,11 @@ export function ResultView({ lang, result, board, saveState, onRetry, onDone, on
 }
 
 const styles = StyleSheet.create({
+  stripBox: { alignItems: "center", marginTop: 12, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
+  strip: { fontSize: 26, letterSpacing: 2 },
+  streak: { color: "#ffcf8a", fontWeight: "800", marginTop: 6 },
+  shareBtn: { marginTop: 10, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: "#5a4a28" },
+  shareText: { color: colors.gold, fontWeight: "800", fontSize: 15 },
   loot: { color: "#ffd24a", fontSize: 13, fontWeight: "800", marginTop: 2, fontVariant: ["tabular-nums"] },
   root: { backgroundColor: "rgba(5,5,9,0.9)" },
   content: { paddingHorizontal: 22, alignItems: "stretch" },

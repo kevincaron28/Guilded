@@ -803,8 +803,9 @@ export class GuildedClient {
   }
 
   /** The Daily Dungeon Run (src/play/daily.ts parses it): today's seed, my run, the streak and the guild boards. */
-  async dailyRun(guildDiscordId: string): Promise<unknown> {
-    const { status, body } = await this.call(`/api/v1/me/daily-run?guild=${encodeURIComponent(guildDiscordId)}`);
+  async dailyRun(guildDiscordId: string, engineVersion?: number): Promise<unknown> {
+    // engine 4 names its crypt version (?v=): a bot scoring two versions answers with that version's boards
+    const { status, body } = await this.call(`/api/v1/me/daily-run?guild=${encodeURIComponent(guildDiscordId)}${engineVersion ? `&v=${engineVersion}` : ""}`);
     if (status === 404 || status === 405) throw new ApiError("This Guilded address does not run the Daily Dungeon Run yet.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "Today's run could not be loaded."), status);
     return body;

@@ -43,7 +43,7 @@ import { albumFor } from "./services/companion-album.js";
 import { makeMainFor, mePromotionFor, meCharactersFor, unlinkFor } from "./services/me-api.js";
 import { mySignupsFor, signUpFor } from "./services/mobile-raid-signup.js";
 import { raidRecapFor } from "./services/mobile-raid-recap.js";
-import { createDailyWorldWeb, dailyRunFor, submitDailyRun } from "./services/daily-run.js";
+import { createDailyWorldWeb, dailyRunFor, submitDailyRun, versionOf } from "./services/daily-run.js";
 import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
@@ -1275,7 +1275,7 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
           return;
         }
         if (isMeSupporter) { privateJson(response, await supporterStatusFor(prismaSupporterStore(prisma), discordUserId, new Date())); return; }
-        if (isMeDailyRun) { privateJson(response, await dailyRunFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeDailyRun) { privateJson(response, await dailyRunFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id), new Date(), versionOf(url.searchParams.get("v")))); return; }
         if (isMeDailyRunSubmit) {
           if (!allowCompanionRevocation(`daily-run:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
           const body = await readBody(request).catch(() => null) as Record<string, unknown> | null;

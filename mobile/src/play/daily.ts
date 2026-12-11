@@ -56,7 +56,7 @@ export function parseDaily(body: unknown): DailyView | null {
 
 /** What the door offers today. */
 export type DoorState =
-  | { kind: "practice"; why: "signedOut" | "sample" | "personal" | "notMember" | "off" | "offline" | "version" }
+  | { kind: "practice"; why: "signedOut" | "sample" | "personal" | "notMember" | "off" | "offline" | "version" | "botBehind" }
   | { kind: "start" }
   /** day may be yesterday's, still open within the bot's grace: its seed is dailySeed(day). */
   | { kind: "resume"; day: string; log: string; hero: string }
@@ -70,6 +70,8 @@ export function doorState(view: DailyView | null, local: { day: string; log: str
   if (!view) return { kind: "practice", why: "offline" };
   if (!view.enabled) return { kind: "practice", why: "off" };
   if (!view.member) return { kind: "practice", why: "notMember" };
+  // a bot from before the crypt rush answers engine 3: the phone waits for it (practice), it does not ask for an update
+  if (view.engineVersion < ENGINE_VERSION) return { kind: "practice", why: "botBehind" };
   if (view.engineVersion !== ENGINE_VERSION) return { kind: "practice", why: "version" };
   const mine = view.me;
   if (mine?.finished) return { kind: "done", mine };

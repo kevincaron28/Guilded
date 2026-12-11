@@ -19,6 +19,7 @@
     "clash:sim": "tsx scripts/clash-sim.ts",
     "daily-run:sim": "tsx scripts/daily-run-sim.ts",
     "daily-run:sync": "node scripts/sync-daily-run-engine.mjs",
+    "crypt-rush:sim": "tsx scripts/crypt-rush-sim.ts",
     "addon:editions": "node scripts/build-addon-editions.mjs",
     "addon:verify-editions": "node scripts/verify-edition-zips.mjs",
     "dungeons:sync": "node scripts/build-dungeons-addon.mjs",

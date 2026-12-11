@@ -9,7 +9,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, ZoomIn, ZoomOut, useAnim
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
-import { BOSSES, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, PASSIVES, WEAPONS, featDef, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
+import { BOSSES, COMBO_STEPS, ENGINE_VERSION, FEAT_MAX, HEROES, MONSTERS, PASSIVES, RUSH_END_AT, RUSH_FRENZY_AT, WEAPONS, comboMult, featDef, frenzyAt, omenDef, scoreOf, secondsOf, type HeroId, type Offer, type RunState } from "./engine";
 import { RAID_ART } from "./atlas-raid";
 import { Fx, FrameMeter, FramePace, FrameWatch } from "./fx";
 import { VIEW_UNITS, decorFor, drawFrame, type Images } from "./render";
@@ -67,6 +67,16 @@ interface Hud {
   down?: boolean;
   seconds: number; kills: number; level: number; hp: number; maxHp: number; target: Target | null;
   bar: { id: string; level: number; awake: boolean; cd: number }[];
+  /** The crypt rush (engine 4): seconds left, the combo and its multiplier (tenths), the points so far, the frenzy, and how much
+   * of the combo's two-second window is left (0 to 1, in tenths). */
+  rush?: { left: number; combo: number; mult: number; score: number; frenzy: boolean; window: number };
+}
+function rushHud(run: RunState): Hud["rush"] {
+  const r = run.rush;
+  if (!r) return undefined;
+  const live = run.tick <= r.comboUntil ? r.combo : 0;
+  return { left: Math.max(0, Math.ceil((RUSH_END_AT - run.tick) / 30)), combo: live, mult: comboMult(live), score: scoreOf(run), frenzy: run.tick >= frenzyAt(run),
+    window: live ? Math.round(((r.comboUntil - run.tick) / COMBO_STEPS) * 10) / 10 : 0 };
 }
 function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = [], partners: Session["partners"] = []): Hud {
   return {
@@ -74,12 +84,14 @@ function hudOf(run: RunState, lang: Lang, ghosts: Session["ghosts"] = [], partne
       : ghosts.map((g) => ({ name: g.name, hero: g.hero, hp: g.run.hp, maxHp: g.run.maxHp, alive: g.alive })),
     down: partners.length ? !run.alive : false,
     seconds: secondsOf(run), kills: run.kills, level: run.level, hp: run.hp, maxHp: run.maxHp, target: targetOf(run, lang),
-    bar: run.weapons.map((x, i) => ({ id: x.id, level: x.level, awake: x.awake, cd: Math.round(cooldownLeft(run, i) * 20) / 20 }))
+    bar: run.weapons.map((x, i) => ({ id: x.id, level: x.level, awake: x.awake, cd: Math.round(cooldownLeft(run, i) * 20) / 20 })),
+    rush: rushHud(run)
   };
 }
+const sameRush = (a: Hud["rush"], b: Hud["rush"]) => a === b || (!!a && !!b && a.left === b.left && a.combo === b.combo && a.score === b.score && a.frenzy === b.frenzy && a.window === b.window);
 const sameHud = (a: Hud, b: Hud) => a.party.length === b.party.length && a.party.every((p, i) => p.hp === b.party[i]?.hp && p.alive === b.party[i]?.alive && p.raise === b.party[i]?.raise) && a.down === b.down && a.seconds === b.seconds && a.kills === b.kills && a.level === b.level && a.hp === b.hp && a.maxHp === b.maxHp
   && a.target?.key === b.target?.key && Math.round((a.target?.pct ?? 0) * 100) === Math.round((b.target?.pct ?? 0) * 100)
-  && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake);
+  && a.bar.length === b.bar.length && a.bar.every((x, i) => x.cd === b.bar[i]!.cd && x.level === b.bar[i]!.level && x.awake === b.bar[i]!.awake) && sameRush(a.rush, b.rush);
 
 /** A co-op session's cards (coop/session.ts): on screen while the fight goes on, picked through the relay. */
 interface CoopCards { offers: Offer[]; offersKey: string; waitingPick: boolean; behind: number }
@@ -126,7 +138,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const [meterText, setMeterText] = useState("");
   useEffect(() => { void readMeterOn().then((on) => { meterOnRef.current = on; setMeterOn(on); }); }, []);
   const atlas = useImage(ATLAS_PNG);
-  const atlas2 = useImage(session.run.mods ? CAMPAIGN_ATLAS_PNG : null);
+  // the campaign's sprite sheet: campaign and co-op only (the crypt rush has mods too, but only daily-crypt monsters)
+  const campaignArt = !!session.run.mods && !session.run.rush;
+  const atlas2 = useImage(campaignArt ? CAMPAIGN_ATLAS_PNG : null);
   const raidArt = RAID_ART.has(session.run.boss);
   const atlas3 = useImage(raidArt ? RAID_ATLAS_PNG : null);
   const floor = useImage(FLOORS[session.run.arena] ?? FLOORS.crypt!);
@@ -192,8 +206,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
   const downRef = useRef(false);
 
   const bossName = BOSSES.find((b) => b.id === session.run.boss)!.name[lang];
-  // the daily crypt enrages at 5:00; a campaign stage one minute before its end
-  const enrageAt = session.run.mods ? Math.round(session.run.mods.endAt / 30) - 60 : 300;
+  // the six-minute crypt enrages at 5:00; a campaign stage one minute before its end; the crypt rush at its frenzy (0:50)
+  const enrageAt = session.run.rush ? RUSH_FRENZY_AT / 30 : session.run.mods ? Math.round(session.run.mods.endAt / 30) - 60 : 300;
+  const omen = session.run.rush ? omenDef(session.run.rush.omen) : undefined;
 
   // ---- saving ----
   const saveLocal = useCallback(() => {
@@ -226,7 +241,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     if (onFinish) { onFinish(run, gaveUp); return; }
     saveLocal();
     const score = scoreOf(run);
-    setResult({ run, score, gaveUp, mode: session.mode, practiceBest });
+    setResult({ run, score, gaveUp, mode: session.mode, practiceBest, day: session.day });
     onScore(score);
     setPhase("result");
     void sendEnd();
@@ -271,7 +286,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
   // ---- the frame loop ----
   useEffect(() => {
-    if (!atlas || !floor || !wall || !size.width || (session.run.mods && !atlas2) || (raidArt && !atlas3)) return;
+    if (!atlas || !floor || !wall || !size.width || (campaignArt && !atlas2) || (raidArt && !atlas3)) return;
     const images: Images = { atlas, atlas2, atlas3, floor, wall };
     let raf = 0, last = 0, lastWork = 0;
     const pictures: SkPicture[] = [];
@@ -312,7 +327,12 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (m.elite && !seenElites.current.has(m.id)) { seenElites.current.add(m.id); warn(w(lang, "eliteComes", { name: MONSTERS[m.k]!.name[lang] })); sound.play("horn"); }
           if (m.boss && m.hp * 2 < m.maxHp) say("half");
         }
-        if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); warn(w(lang, "enrage")); }
+        if (run.bossSpawned && !run.bossDown && run.tick >= enrageAt * 30 && !said.current.has("enrage")) { say("enrage"); if (!run.rush) warn(w(lang, "enrage")); }
+        // the crypt rush: the frenzy (double points) at 0:50, or as soon as the Crypt Lord falls; the last ten seconds after an early frenzy
+        if (run.rush) {
+          if (run.tick >= frenzyAt(run) && !said.current.has("frenzy")) { said.current.add("frenzy"); warn(run.bossDown ? w(lang, "frenzyEarly") : w(lang, "frenzy")); sound.play("horn"); }
+          if (run.bossDown && run.tick >= RUSH_FRENZY_AT && frenzyAt(run) < RUSH_FRENZY_AT && !said.current.has("last")) { said.current.add("last"); warn(w(lang, "lastTen")); }
+        }
         const fr = lang === "fr";
         if (run.objs?.length) {
           const got = run.objs.filter((o) => o.got).length, gate = run.objs[0]!.k === "gate";
@@ -341,7 +361,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
           if (mech) { mechAt.current = now; warn(mech.k === "safe" ? (fr ? "Cours dans le cercle vert !" : "Get into the green circle!") : (fr ? "Tiens-toi dans le cercle doré !" : "Stand in the gold circle!")); }
         }
         for (const e of out.events) {
-          if (e.k === "boss") { warn(w(lang, "bossArrives", { name: bossName })); say("arrive"); }
+          if (e.k === "boss") { warn(run.rush ? `${w(lang, "bossArrives", { name: bossName })}\n${w(lang, "roar")}` : w(lang, "bossArrives", { name: bossName })); say("arrive"); }
           if (e.k === "kill" && e.boss) say("fall");
           // a heavy kill lands with a short slow motion (the rules do not change: only real time runs slower)
           if (e.k === "kill" && (e.elite || e.boss)) slowMo.current = e.boss ? 0.1 : 0.35;
@@ -396,7 +416,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [atlas, atlas2, atlas3, raidArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter]);
+  }, [atlas, atlas2, atlas3, raidArt, campaignArt, floor, wall, size, session, fx, decor, sound, watch, picture, insets.top, insets.bottom, lang, bossName, checkpoint, finish, setPhase, enrageAt, coop, hudStore, pace, meter]);
 
   // ---- touch: a floating stick anywhere on the screen ----
   const touch = {
@@ -449,9 +469,9 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
     <Canvas style={StyleSheet.absoluteFill}><Picture picture={picture} /></Canvas>
     {meterOn && meterText ? <View pointerEvents="none" style={[styles.meter, { top: insets.top + 78 }]}><Text style={styles.meterText}>{meterText}</Text></View> : null}
     <View style={StyleSheet.absoluteFill} {...touch} />
-    {!atlas || !floor || !wall || (session.run.mods && !atlas2) || (raidArt && !atlas3) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
+    {!atlas || !floor || !wall || (campaignArt && !atlas2) || (raidArt && !atlas3) ? <View style={[StyleSheet.absoluteFill, styles.center]}><Text style={styles.loading}>{w(lang, "loading")}</Text></View> : null}
 
-    <HudLayer store={hudStore} lang={lang} hero={run.hero} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
+    <HudLayer store={hudStore} lang={lang} hero={run.hero} omenName={omen?.name[lang] ?? null} playerName={playerName ?? null} heroLevel={heroLevel} enrageAt={enrageAt}
       ui={ui} yellLine={yellLine} pause={pause} insetTop={insets.top} insetBottom={insets.bottom} />
 
     {showHint && ui === "play" ? <Animated.View key={showHint} entering={FadeIn.delay(300)} exiting={FadeOut} style={[styles.hint, { bottom: insets.bottom + 80 }]} pointerEvents="none">
@@ -471,7 +491,7 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
       <Text style={styles.twistText}>{shrineDef(shrineNote)!.text[lang]}</Text>
       <Text style={[styles.twistText, { color: "#c8bca8", fontSize: 13 }]}>{lang === "fr" ? "Marche dessus pour accepter (suis la flèche)" : "Step on it to take the deal (follow the arrow)"}</Text>
     </Animated.View> : null}
-    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, { top: insets.top + (twist ? 124 : 96), borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
+    {boonOn && shrineDef(boonOn) && ui === "play" ? <Animated.View entering={FadeIn.duration(300)} exiting={FadeOut.duration(300)} style={[styles.twistChip, { top: insets.top + (twist || omen ? 124 : 96), borderColor: shrineDef(boonOn)!.color }]} pointerEvents="none">
       <Text style={[styles.twistChipText, { color: shrineDef(boonOn)!.color }]}>{shrineDef(boonOn)!.name[lang]}</Text>
     </Animated.View> : null}
 
@@ -513,6 +533,11 @@ export function GameScreen({ lang, init, guild, submit, onExit, onPracticeAgain,
 
     {ui === "countdown" ? <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
       {title ? <Animated.Text entering={FadeIn.duration(300)} style={styles.stageTitle}>{title}</Animated.Text> : null}
+      {omen && run.tick === 0 ? <Animated.View entering={FadeIn.duration(300)} style={styles.omenIntro}>
+        <Text style={styles.omenKicker}>{w(lang, "omen").toUpperCase()}</Text>
+        <Text style={styles.omenName}>{omen.name[lang]}</Text>
+        <Text style={styles.omenText}>{omen.text[lang]}</Text>
+      </Animated.View> : null}
       <Animated.Text key={count} entering={ZoomIn.springify().damping(9)} exiting={ZoomOut.duration(180)} style={styles.count}>{count > 0 ? String(count) : w(lang, "go")}</Animated.Text>
     </View> : null}
 
@@ -559,8 +584,8 @@ class HudStore {
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
 }
 
-const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom }: {
-  store: HudStore; lang: Lang; hero: HeroId; playerName: string | null; heroLevel?: number; enrageAt: number; ui: Ui; yellLine: string | null;
+const HudLayer = memo(function HudLayer({ store, lang, hero, omenName, playerName, heroLevel, enrageAt, ui, yellLine, pause, insetTop, insetBottom }: {
+  store: HudStore; lang: Lang; hero: HeroId; omenName: string | null; playerName: string | null; heroLevel?: number; enrageAt: number; ui: Ui; yellLine: string | null;
   pause: () => void; insetTop: number; insetBottom: number;
 }) {
   const hud = useSyncExternalStore(store.subscribe, store.get);
@@ -572,8 +597,13 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLev
         <UnitFrame lang={lang} hero={run.hero} name={playerName} level={heroLevel ?? hud.level} hp={hud.hp} maxHp={hud.maxHp} />
       </View>
       <View style={styles.topMid} pointerEvents="none">
-        <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
-        <Text style={styles.kills}>☠ {hud.kills}</Text>
+        {hud.rush ? <>
+          <Text style={[styles.clock, (hud.rush.frenzy || hud.rush.left <= 10) && styles.clockEnrage]}>{clock(hud.rush.left)}</Text>
+          <Text style={styles.rushScore}>{hud.rush.score.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA")}</Text>
+        </> : <>
+          <Text style={[styles.clock, hud.seconds >= enrageAt && styles.clockEnrage]}>{clock(hud.seconds)}</Text>
+          <Text style={styles.kills}>☠ {hud.kills}</Text>
+        </>}
       </View>
       <View style={[styles.topSide, { alignItems: "flex-end" }]}>
         <Pressable onPress={pause} accessibilityRole="button" accessibilityLabel={w(lang, "pause")} hitSlop={12} style={styles.pauseBtn}>
@@ -588,9 +618,31 @@ const HudLayer = memo(function HudLayer({ store, lang, hero, playerName, heroLev
       <TargetFrame target={hud.target} lang={lang} />
     </View> : null}
     {yellLine && ui === "play" ? <Animated.Text entering={FadeIn.duration(200)} exiting={FadeOut.duration(500)} style={[styles.yell, { top: insetTop + (hud.target ? 138 : 86) }]} pointerEvents="none" numberOfLines={3}>{yellLine}</Animated.Text> : null}
+    {/* the omen's chip for the first ten seconds (the intro named it; after that the elites' and the Crypt Lord's frames need the room) */}
+    {omenName && hud.rush && hud.rush.left > 50 && !hud.target && ui === "play" ? <View style={[styles.twistChip, { top: insetTop + 96, borderColor: "#c0704a" }]} pointerEvents="none">
+      <Text style={[styles.twistChipText, { color: "#ffb48a" }]}>{omenName}</Text>
+    </View> : null}
+    {hud.rush && hud.rush.combo >= 2 && ui === "play" ? <ComboMeter lang={lang} rush={hud.rush} bottom={insetBottom + 84} /> : null}
     {ui === "play" || ui === "paused" ? <ActionBar bar={hud.bar} bottom={insetBottom + 10} /> : null}
   </>;
 });
+
+/**
+ * The crypt rush's combo, above the action bar: the multiplier big and gold, the kill count under it, and a thin bar for the
+ * two seconds the next kill has to come in. Calm on purpose (owner, 9 December: motion that is too busy is hard to read): the
+ * multiplier only eases in when it changes, nothing shakes.
+ */
+function ComboMeter({ lang, rush, bottom }: { lang: Lang; rush: NonNullable<Hud["rush"]>; bottom: number }) {
+  const mult = (rush.mult / 10).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
+  const hot = rush.mult >= 30;
+  return <View style={[styles.combo, { bottom }]} pointerEvents="none">
+    <Animated.Text key={rush.mult} entering={FadeIn.duration(180)} style={[styles.comboMult, hot && styles.comboHot, rush.frenzy && styles.comboFrenzy]}>
+      x{mult}{rush.frenzy ? " ×2" : ""}
+    </Animated.Text>
+    <Text style={styles.comboCount}>{w(lang, "combo", { n: rush.combo })}</Text>
+    <View style={styles.comboTrack}><View style={[styles.comboFill, { width: `${Math.round(rush.window * 100)}%` }, hot && { backgroundColor: "#ff9a4a" }]} /></View>
+  </View>;
+}
 
 function CoopCard({ lang, offer, disabled, onPick }: { lang: Lang; offer: Offer; disabled: boolean; onPick: () => void }) {
   const def = offer.kind === "weapon" ? WEAPONS.find((x) => x.id === offer.id) : offer.kind === "feat" ? featDef(offer.id) : PASSIVES.find((x) => x.id === offer.id);
@@ -820,6 +872,18 @@ const styles = StyleSheet.create({
   meterText: { color: "#9fe870", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
   clock: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"], textShadowColor: "#000", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   clockEnrage: { color: "#ff8a6a" },
+  rushScore: { color: "#ffe2a0", fontSize: 15, fontWeight: "900", textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },
+  combo: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  comboMult: { color: "#ffd36a", fontSize: 34, fontWeight: "900", fontFamily: TITLE_FONT, textShadowColor: "#3a1a00", textShadowRadius: 10, fontVariant: ["tabular-nums"] },
+  comboHot: { color: "#ffb04a" },
+  comboFrenzy: { color: "#ff7a5a" },
+  comboCount: { color: "#f3e7d0", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, marginTop: -2 },
+  comboTrack: { width: 96, height: 4, borderRadius: 2, backgroundColor: "rgba(0,0,0,0.5)", marginTop: 4, overflow: "hidden" },
+  comboFill: { height: 4, borderRadius: 2, backgroundColor: "#ffd36a" },
+  omenIntro: { position: "absolute", top: "62%", left: 24, right: 24, alignItems: "center", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: "rgba(40,8,14,0.78)", borderWidth: 1, borderColor: "#7a3a2a" },
+  omenKicker: { color: "#e8a07a", fontSize: 11, letterSpacing: 2, fontWeight: "800" },
+  omenName: { color: "#ffd7b0", fontSize: 24, fontWeight: "800", fontFamily: TITLE_FONT, marginTop: 2, textAlign: "center" },
+  omenText: { color: "#e6dccb", fontSize: 14, marginTop: 2, textAlign: "center" },
   kills: { color: "#f3e7d0", fontSize: 13, fontWeight: "800", textShadowColor: "#000", textShadowRadius: 4, fontVariant: ["tabular-nums"] },
   pauseBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(0,0,0,0.45)", borderWidth: 1, borderColor: "rgba(213,173,87,0.5)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   pauseBar: { width: 5, height: 16, borderRadius: 2, backgroundColor: colors.gold },

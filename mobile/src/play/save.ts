@@ -51,3 +51,37 @@ export async function readMeterOn(): Promise<boolean> {
 export async function writeMeterOn(on: boolean): Promise<void> {
   try { await AsyncStorage.setItem(METER, on ? "on" : "off"); } catch { /* not kept */ }
 }
+
+const HERO = "guilded.play.hero";
+/** The class last taken into the crypt, so the next crypt is one tap away. */
+export async function readLastHero(): Promise<string | null> {
+  try { return await AsyncStorage.getItem(HERO); } catch { return null; }
+}
+export async function writeLastHero(hero: string): Promise<void> {
+  try { await AsyncStorage.setItem(HERO, hero); } catch { /* not kept */ }
+}
+
+const DAYS = "guilded.play.days";
+/**
+ * The phone's own crypt streak (signed out too): the Dungeon days a crypt run (daily or practice) was finished on, newest
+ * first, at most 60. Returns the streak counting today.
+ */
+export async function markCryptDay(day: string, previousDay: (d: string) => string): Promise<{ current: number; best: number }> {
+  let days: string[] = [];
+  try { const raw = JSON.parse((await AsyncStorage.getItem(DAYS)) ?? "[]") as unknown; if (Array.isArray(raw)) days = raw.filter((d): d is string => typeof d === "string"); } catch { days = []; }
+  if (!days.includes(day)) days = [day, ...days].sort().reverse().slice(0, 60);
+  try { await AsyncStorage.setItem(DAYS, JSON.stringify(days)); } catch { /* not kept */ }
+  return streakOfDays(days, day, previousDay);
+}
+export function streakOfDays(days: string[], today: string, previousDay: (d: string) => string): { current: number; best: number } {
+  const set = new Set(days);
+  let current = 0;
+  for (let at = set.has(today) ? today : previousDay(today); set.has(at); at = previousDay(at)) current++;
+  let best = current;
+  for (const d of set) { if (set.has(previousDay(d))) continue; let n = 0; let at = d; const next = (x: string) => new Date(Date.parse(`${x}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10); while (set.has(at)) { n++; at = next(at); } best = Math.max(best, n); }
+  return { current, best };
+}
+/** The phone's own crypt streak without marking a day (the door shows it). */
+export async function readCryptStreak(today: string, previousDay: (d: string) => string): Promise<{ current: number; best: number }> {
+  try { const raw = JSON.parse((await AsyncStorage.getItem(DAYS)) ?? "[]") as unknown; return streakOfDays(Array.isArray(raw) ? raw.filter((d): d is string => typeof d === "string") : [], today, previousDay); } catch { return { current: 0, best: 0 }; }
+}

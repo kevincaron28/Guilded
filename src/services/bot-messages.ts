@@ -150,7 +150,7 @@ export async function botMessageFacts(
 // in command files (the craft board guide, the leaderboard, the rosters). Returns a short note.
 export async function updateBotMessages(
   guild: DiscordGuild, settings: GuildSettings, lang: Lang,
-  extra: { craftGuide?: () => Promise<void>; leaderboard?: () => Promise<unknown>; rosters?: () => Promise<unknown> }
+  extra: { craftGuide?: () => Promise<void>; leaderboard?: () => Promise<unknown>; rosters?: () => Promise<unknown>; inviteGuide?: () => Promise<unknown> }
 ): Promise<string> {
   const done: string[] = [];
   const guideChannel = await textChannel(guild, settings.guideChannelId);
@@ -166,6 +166,8 @@ export async function updateBotMessages(
   if (extra.craftGuide) { await extra.craftGuide(); done.push(tx(lang, "craft board guide")); }
   const welcome = await textChannel(guild, settings.welcomeChannelId);
   if (welcome) { await ensureWelcomePanel(welcome, settings, lang); done.push(tx(lang, "welcome panel")); }
+  // The invite guide gets its painted banner here too, not only from the hourly invite sweep (Québec Gold, 11 December 2026).
+  if (extra.inviteGuide && settings.inviteChannelId && await extra.inviteGuide().catch(() => null)) done.push(tx(lang, "invite guide"));
   if (extra.leaderboard && settings.dungeonLeaderboardChannelId) { await extra.leaderboard(); done.push(tx(lang, "dungeon leaderboard")); }
   if (extra.rosters) { await extra.rosters(); done.push(tx(lang, "core rosters")); }
   return done.length ? tx(lang, "Updated: {list}.", { list: done.join(", ") }) + pinNote : tx(lang, "No bot message channel is set yet.");

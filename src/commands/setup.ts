@@ -61,6 +61,7 @@ import { REALMS, REGIONS, houseLabel, type Region } from "../services/goldcandle
 import { enabledPlatforms, ensureStreamPanel } from "./streams.js";
 import { PLATFORM_NAMES } from "../services/stream-alerts.js";
 import { channelIsGone, clearDanglingChannels } from "../services/dangling-channels.js";
+import { ensureInviteGuide } from "../services/recruiting-kit.js";
 
 // Guided first-time setup. One private message that walks an admin through
 // seven steps with buttons and dropdowns only (no IDs, no typing):
@@ -1077,7 +1078,8 @@ async function refreshBotMessages(guild: DiscordGuild, guildId: string, lang: La
       else if (!pinned) await postBoardGuide(forum, lang);
     },
     leaderboard: () => updateDungeonLeaderboard(guild),
-    rosters: () => ensureAllCoresDiscord(guild, prisma, guildId)
+    rosters: () => ensureAllCoresDiscord(guild, prisma, guildId),
+    inviteGuide: () => ensureInviteGuide(guild.client, prisma, guildId)
   });
 }
 

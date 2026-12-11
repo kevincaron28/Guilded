@@ -7,6 +7,7 @@ vi.mock("expo-secure-store", () => ({
   deleteItemAsync: async (key: string) => { bag.delete(key); }
 }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: async (k: string) => bag.get(k) ?? null, setItem: async (k: string, v: string) => { bag.set(k, v); }, removeItem: async (k: string) => { bag.delete(k); } } }));
+vi.mock("../game/playGames", () => ({ playGamesAvailable: () => false, playGamesRecallSession: async () => null }));
 import { ensureCampaignContent } from "../campaign/content";
 import { CoopLink } from "../coop/relay";
 import { parseRecovery, phoneIdentity, recoveryCode } from "./identity";

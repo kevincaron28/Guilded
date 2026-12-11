@@ -21,7 +21,12 @@ export interface Account {
   bestHeat: Record<string, number>;
   /** Today's bounties and how far along they are (campaign/bounties.ts). */
   bounty?: BountyDay;
+  /** Lifetime totals over every campaign and co-op run, for the Play Games achievements (game/playGamesProgress.ts). */
+  life?: Life;
 }
+export interface Life { runs: number; wins: number; kills: number; elites: number; shrines: number; coopWins: number; raidWins: number; bountyDays: number }
+export const LIFE_KEYS = ["runs", "wins", "kills", "elites", "shrines", "coopWins", "raidWins", "bountyDays"] as const satisfies readonly (keyof Life)[];
+export const newLife = (): Life => ({ runs: 0, wins: 0, kills: 0, elites: 0, shrines: 0, coopWins: 0, raidWins: 0, bountyDays: 0 });
 
 export const newAccount = (): Account => ({ v: 1, renown: 0, embers: 0, hall: {}, heat: {}, bestHeat: {} });
 
@@ -151,7 +156,7 @@ export interface AccountGain { renown: number; embers: number; levelBefore: numb
 export interface RunTally { kills: number; elites: number; mods?: { twist?: string } | null; shrines?: { got: boolean }[]; feats?: { level: number }[] }
 
 /** Renown and embers for a finished campaign or co-op run (wins count most; a loss still moves you on). */
-export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = dayKey(new Date())): AccountGain {
+export function grantRun(a: Account, run: RunTally, stage: { id: string; level: number; kind: string }, won: boolean, heat: number, day: string = dayKey(new Date()), coop = false): AccountGain {
   const kind = stage.kind === "dungeon" ? 1.6 : stage.kind === "zone" ? 1.3 : stage.kind === "elite" ? 1.15 : 1;
   const heatK = 1 + 0.1 * heat;
   const renown = Math.round((run.kills * 0.6 + run.elites * 25 + (won ? 120 + stage.level * 4 : 40) * kind) * heatK);
@@ -165,6 +170,11 @@ export function grantRun(a: Account, run: RunTally, stage: { id: string; level: 
   a.bounty = b.state;
   const bountyEmbers = b.paid.reduce((n, p) => n + p.embers, 0) + b.bonus;
   a.renown += renown; a.embers += embers + bountyEmbers;
+  const life = a.life ?? newLife();
+  life.runs++; life.kills += run.kills; life.elites += run.elites; life.shrines += run.shrines?.filter((s) => s.got).length ?? 0;
+  if (won) { life.wins++; if (coop) life.coopWins++; if (stage.kind === "raid") life.raidWins++; }
+  if (b.bonus > 0) life.bountyDays++;
+  a.life = life;
   const levelAfter = renownLevel(a.renown).level;
   const bestHeat = won && heat > (a.bestHeat[stage.id] ?? 0);
   if (bestHeat) a.bestHeat[stage.id] = heat;
@@ -187,7 +197,8 @@ export function parseAccount(text: string | null): Account {
     if (!raw || raw.v !== 1) return newAccount();
     const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
     const bounty = parseBountyDay(raw.bounty);
-    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), ...(bounty ? { bounty } : {}) };
+    const life = raw.life && typeof raw.life === "object" ? Object.fromEntries(LIFE_KEYS.map((k) => [k, num((raw.life as unknown as Record<string, unknown>)[k])])) as unknown as Life : null;
+    return { v: 1, renown: num(raw.renown), embers: num(raw.embers), hall: counts(raw.hall), heat: counts(raw.heat), bestHeat: counts(raw.bestHeat), ...(bounty ? { bounty } : {}), ...(life ? { life } : {}) };
   } catch { return newAccount(); }
 }
 export async function readAccount(): Promise<Account> { try { return parseAccount(await AsyncStorage.getItem(KEY)); } catch { return newAccount(); } }

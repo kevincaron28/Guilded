@@ -41,10 +41,10 @@ export function parseServiceAccount(text: string): ServiceAccount {
 const base64url = (input: string | Buffer) => Buffer.from(input).toString("base64url");
 
 /** The signed request for an access token (RFC 7523), valid for one hour from `now`. */
-export function signedAssertion(account: ServiceAccount, now: Date): string {
+export function signedAssertion(account: ServiceAccount, now: Date, scope: string = SCOPE): string {
   const iat = Math.floor(now.getTime() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claims = base64url(JSON.stringify({ iss: account.client_email, scope: SCOPE, aud: account.token_uri ?? TOKEN_URI, iat, exp: iat + 3600 }));
+  const claims = base64url(JSON.stringify({ iss: account.client_email, scope, aud: account.token_uri ?? TOKEN_URI, iat, exp: iat + 3600 }));
   const signer = createSign("RSA-SHA256");
   signer.update(`${header}.${claims}`);
   return `${header}.${claims}.${base64url(signer.sign(account.private_key))}`;

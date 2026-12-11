@@ -8,6 +8,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { HEROES } from "./daily-run-engine.js";
 import { CoopRelay, type RelayConn, type RoomInfo } from "./coop-relay.js";
 import type { Edge, HubStore, PlayerRow } from "./trash-pull-store.js";
+import type { RecallService } from "./play-games-recall.js";
 
 const HERO_IDS = new Set<string>(HEROES.map((h) => h.id));
 const ROLE_OF = new Map<string, "tank" | "healer" | "damage">(HEROES.map((h) => [h.id, h.role]));
@@ -46,10 +47,12 @@ interface Online { row: PlayerRow; conns: Set<RelayConn>; edges: Edge[]; pres: s
 interface ConnState {
   io: { message: (text: string) => void; closed: () => void };
   player: string | null; chain: Promise<void>; count: number; windowAt: number; made: boolean;
+  /** Play Games Recall sessions used on this connection (at most 3). */
+  recalls?: number;
 }
-interface HubMsg { t?: unknown; id?: unknown; key?: unknown; name?: unknown; code?: unknown; on?: unknown; hero?: unknown; save?: unknown; fights?: unknown; rules?: unknown; data?: unknown }
+interface HubMsg { t?: unknown; id?: unknown; key?: unknown; name?: unknown; code?: unknown; on?: unknown; hero?: unknown; save?: unknown; fights?: unknown; rules?: unknown; data?: unknown; recall?: unknown }
 
-export interface HubOptions { now?: () => number; random?: () => number; relay?: CoopRelay; log?: (msg: string, error?: unknown) => void }
+export interface HubOptions { now?: () => number; random?: () => number; relay?: CoopRelay; log?: (msg: string, error?: unknown) => void; recall?: RecallService | null }
 
 export class TrashPullHub {
   readonly relay: CoopRelay;
@@ -58,6 +61,7 @@ export class TrashPullHub {
   private tickets: Ticket[] = [];
   private readonly waits: Record<"tank" | "healer" | "damage", number[]> = { tank: [], healer: [], damage: [] };
   private readonly invited = new Map<string, number>();
+  private readonly recall: RecallService | null;
   private made: number[] = [];
   private lastPass = 0;
   private readonly now: () => number;
@@ -69,6 +73,7 @@ export class TrashPullHub {
     this.random = options.random ?? (() => randomBytes(4).readUInt32BE(0) / 2 ** 32);
     this.relay = options.relay ?? new CoopRelay({ now: this.now });
     this.log = options.log ?? ((m, e) => console.error(m, e));
+    this.recall = options.recall ?? null;
   }
 
   connect(conn: RelayConn): { message: (text: string) => void; closed: () => void } {
@@ -181,11 +186,21 @@ export class TrashPullHub {
   // ---- accounts ----
 
   private async hello(conn: RelayConn, state: ConnState, msg: HubMsg): Promise<void> {
-    let row: PlayerRow | null, key: string | null = null;
+    let row: PlayerRow | null = null, key: string | null = null, recalled = false;
+    // Play Games Recall (services/play-games-recall.ts): a phone signed in to Play Games sends a one-time session id
+    const recall = this.recall && (state.recalls ?? 0) < 3 && typeof msg.recall === "string" && msg.recall.length <= 512 ? msg.recall : null;
+    if (recall) state.recalls = (state.recalls ?? 0) + 1;
     if (typeof msg.id === "string" && typeof msg.key === "string") {
       row = /^[a-f0-9]{16}$/.test(msg.id) ? await this.store.player(msg.id) : null;
       if (!row || !sameHash(row.keyHash, hashKey(msg.key.slice(0, 128)))) return this.send(conn, { t: "err", e: "bad-key" });
-    } else {
+      if (recall) void this.knownRecall(conn, recall, row.id, msg.key.slice(0, 128));
+    } else if (recall) {
+      // a phone with no account yet: the account this Play Games player linked before, on any phone
+      const found = await this.recall!.find(recall).catch((error: unknown) => { this.log("Play Games Recall lookup failed", error); return null; });
+      const old = found ? await this.store.player(found.id) : null;
+      if (found && old && sameHash(old.keyHash, hashKey(found.key))) { row = old; key = found.key; recalled = true; }
+    }
+    if (!row) {
       // a new guest account: at most one per connection and 30 a minute for the whole server
       const now = this.now();
       this.made = this.made.filter((at) => now - at < 60_000);
@@ -199,19 +214,43 @@ export class TrashPullHub {
       await this.store.create(fresh);
       row = await this.store.player(id);
       if (!row) return this.send(conn, { t: "err", e: "server" });
+      if (recall) this.linkRecall(conn, recall, id, key);
     }
     if (state.player && state.player !== row.id) this.detach(conn, state);
     state.player = row.id;
     let me = this.online.get(row.id);
     if (!me) { me = { row, conns: new Set(), edges: await this.store.edges(row.id), pres: "", runCode: "" }; this.online.set(row.id, me); }
     me.conns.add(conn);
-    this.sendMe(me, conn, key);
+    this.sendMe(me, conn, key, recalled);
     await this.sendFriends(me, conn);
     this.presence();
   }
 
-  private sendMe(me: Online, only?: RelayConn, key?: string | null): void {
-    const msg = { t: "me", id: me.row.id, name: me.row.name, tag: me.row.tag, code: me.row.friendCode, hidden: me.row.hidden, ...(key ? { key } : {}) };
+  /**
+   * A phone with an account sent a Recall session. When this Play Games player is already linked to another live account
+   * (the phone made a guest account before Play Games answered, or holds a second account), nothing is replaced: the
+   * phone is told and asks the player which one to keep. Otherwise the link is stored.
+   */
+  private async knownRecall(conn: RelayConn, session: string, id: string, key: string): Promise<void> {
+    try {
+      const found = await this.recall!.find(session);
+      if (found && found.id !== id) {
+        const other = await this.store.player(found.id);
+        if (other && sameHash(other.keyHash, hashKey(found.key))) return this.send(conn, { t: "recall-offer", name: other.name, tag: other.tag });
+      }
+      this.linkRecall(conn, session, id, key);
+    } catch (error) { this.log("Play Games Recall lookup failed", error); }
+  }
+
+  /** Store the Play Games link in the background; the phone hears "linked" and stops sending Recall sessions. */
+  private linkRecall(conn: RelayConn, session: string, id: string, key: string): void {
+    void this.recall?.link(session, id, key)
+      .then((ok) => { if (ok) this.send(conn, { t: "linked" }); })
+      .catch((error: unknown) => this.log("Play Games Recall link failed", error));
+  }
+
+  private sendMe(me: Online, only?: RelayConn, key?: string | null, recalled = false): void {
+    const msg = { t: "me", id: me.row.id, name: me.row.name, tag: me.row.tag, code: me.row.friendCode, hidden: me.row.hidden, ...(key ? { key } : {}), ...(recalled ? { recalled: true } : {}) };
     if (only) this.send(only, msg); else for (const c of me.conns) this.send(c, msg);
   }
 

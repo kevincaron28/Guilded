@@ -40,6 +40,13 @@ export function OnlineCard({ lang }: { lang: Lang }) {
 
   return <Card>
     <Text style={common.muted}>{ow(lang, "accountNote")}</Text>
+    {link.recallOffer ? <View style={st.ask}>
+      <Text style={st.text}>{ow(lang, "recallOffer", { name: `${link.recallOffer.name}#${link.recallOffer.tag}` })}</Text>
+      <View style={[st.row, { marginTop: 8 }]}>
+        <Pressable onPress={() => void link.switchToRecalled()} style={[st.btn, st.danger]} accessibilityRole="button"><Text style={st.btnText}>{ow(lang, "recallSwitch")}</Text></Pressable>
+        <Pressable onPress={() => link.keepMine()} style={st.btn} accessibilityRole="button"><Text style={st.btnText}>{ow(lang, "recallKeep")}</Text></Pressable>
+      </View>
+    </View> : null}
     {!me ? <Text style={[common.muted, { marginTop: 8 }]}>{ow(lang, "notOnline")}</Text> : <>
       <Text style={[st.label, { marginTop: 12 }]}>{ow(lang, "name").toUpperCase()} · #{me.tag}</Text>
       <View style={st.row}>

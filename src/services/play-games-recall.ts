@@ -1,0 +1,116 @@
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { parseServiceAccount, signedAssertion, type Fetch, type ServiceAccount } from "./google-sheets.js";
+
+// Google Play Games Services Recall for Trash Pull (docs/plans/TRASH_PULL_PLAY_GAMES.md, developer.android.com/games/pgs/recall):
+// the phone signed in to Play Games sends a one-time Recall session id with its hello; the hub stores a link from that Play
+// Games player to the Trash Pull guest account, and a new phone signed in to the same Play Games player gets the account
+// back with no recovery code. The token kept at Google is the account id and key, encrypted with TRASH_PULL_RECALL_SECRET
+// (AES-256-GCM, so Google never holds anything readable, as the Recall terms ask); the persona is an HMAC of the id.
+// Signed in as the bot's Google service account (GOOGLE_SERVICE_ACCOUNT_FILE, the raid sheet one), which needs access to the
+// Trash Pull app in Play Console. Off (null) until both are set.
+
+const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
+const TOKEN_URI = "https://oauth2.googleapis.com/token";
+const API = "https://games.googleapis.com/games/v1/recall";
+const TIMEOUT_MS = 8_000;
+
+export interface RecallService {
+  /** The Trash Pull account linked to this session's Play Games player, if any. */
+  find(sessionId: string): Promise<{ id: string; key: string } | null>;
+  /** Link this session's Play Games player to the account (replacing an older link). True when Google stored it. */
+  link(sessionId: string, id: string, key: string): Promise<boolean>;
+}
+
+const cleanSession = (s: string) => /^[A-Za-z0-9._~+/=-]{8,512}$/.test(s);
+
+export function recallCodec(secret: string) {
+  const aesKey = createHash("sha256").update(`${secret}:trash-pull-recall-token`).digest();
+  return {
+    persona: (id: string) => createHmac("sha256", secret).update(`trash-pull-persona:${id}`).digest("hex"),
+    seal(id: string, key: string): string {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", aesKey, iv);
+      const body = Buffer.concat([cipher.update(`${id}:${key}`, "utf8"), cipher.final()]);
+      return Buffer.concat([iv, body, cipher.getAuthTag()]).toString("base64url");
+    },
+    open(token: string): { id: string; key: string } | null {
+      try {
+        const raw = Buffer.from(token, "base64url");
+        if (raw.length < 12 + 16 + 3) return null;
+        const decipher = createDecipheriv("aes-256-gcm", aesKey, raw.subarray(0, 12));
+        decipher.setAuthTag(raw.subarray(raw.length - 16));
+        const text = Buffer.concat([decipher.update(raw.subarray(12, raw.length - 16)), decipher.final()]).toString("utf8");
+        const m = /^([a-f0-9]{16}):([a-f0-9]{16,128})$/.exec(text);
+        return m ? { id: m[1]!, key: m[2]! } : null;
+      } catch { return null; }
+    }
+  };
+}
+
+export function createRecall(account: ServiceAccount, secret: string, fetcher: Fetch = fetch as unknown as Fetch, clock: () => Date = () => new Date()): RecallService {
+  const codec = recallCodec(secret);
+  let token: { value: string; expiresAt: number } | null = null;
+
+  async function accessToken(): Promise<string> {
+    const now = clock();
+    if (token && token.expiresAt - 60_000 > now.getTime()) return token.value;
+    const response = await fetcher(account.token_uri ?? TOKEN_URI, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signedAssertion(account, now, SCOPE) }).toString(),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (!response.ok) throw new Error(`Google refused the bot's sign-in for Play Games Recall (${response.status}).`);
+    const body = await response.json() as { access_token?: string; expires_in?: number };
+    if (!body.access_token) throw new Error("Google gave the bot no access token for Play Games Recall.");
+    token = { value: body.access_token, expiresAt: now.getTime() + (body.expires_in ?? 3600) * 1000 };
+    return token.value;
+  }
+
+  async function call(url: string, body?: unknown): Promise<unknown> {
+    const response = await fetcher(url, {
+      method: body ? "POST" : "GET",
+      headers: { authorization: `Bearer ${await accessToken()}`, ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (!response.ok) {
+      const text = (await response.text().catch(() => "")).slice(0, 200);
+      throw new Error(`Play Games Recall answered ${response.status}: ${text}`);
+    }
+    return response.json();
+  }
+
+  return {
+    async find(sessionId) {
+      if (!cleanSession(sessionId)) return null;
+      const body = await call(`${API}/tokens/${encodeURIComponent(sessionId)}`) as { tokens?: { token?: string }[] };
+      for (const t of body.tokens ?? []) {
+        const found = typeof t.token === "string" ? codec.open(t.token) : null;
+        if (found) return found;
+      }
+      return null;
+    },
+    async link(sessionId, id, key) {
+      if (!cleanSession(sessionId)) return false;
+      const body = await call(`${API}:linkPersona`, {
+        sessionId, persona: codec.persona(id), token: codec.seal(id, key),
+        cardinalityConstraint: "ONE_PERSONA_TO_ONE_PLAYER", conflictingLinksResolutionPolicy: "CREATE_NEW_LINK"
+      }) as { state?: string };
+      return body.state === "LINK_CREATED";
+    }
+  };
+}
+
+/** From the environment: GOOGLE_SERVICE_ACCOUNT_FILE and TRASH_PULL_RECALL_SECRET (32+ characters). Null when either is missing. */
+export function recallFromEnv(env: NodeJS.ProcessEnv = process.env): RecallService | null {
+  const file = env["GOOGLE_SERVICE_ACCOUNT_FILE"]?.trim();
+  const secret = env["TRASH_PULL_RECALL_SECRET"]?.trim();
+  if (!file || !secret) return null;
+  if (secret.length < 32) { console.error("TRASH_PULL_RECALL_SECRET is shorter than 32 characters: Play Games Recall stays off."); return null; }
+  try { return createRecall(parseServiceAccount(readFileSync(file, "utf8")), secret); } catch (error) {
+    console.error("Play Games Recall stays off: the Google service account file could not be read.", error);
+    return null;
+  }
+}

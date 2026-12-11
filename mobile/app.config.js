@@ -5,6 +5,8 @@
 const { existsSync } = require('node:fs');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { GAME_ADMOB_APP_ID } = require('./game-admob.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { PLAY_GAMES_PROJECT_ID, PLAY_GAMES_ACHIEVEMENTS, PLAY_GAMES_LEADERBOARDS } = require('./game-play-games.js');
 // APP_VARIANT=game builds the standalone Daily Dungeon Run game from this same code (docs/plans/DAILY_DUNGEON_RUN.md
 // section 9): its own name, store id and Expo project, no Guilded links or push. Name chosen by the owner on 7 December 2026:
 // "Trash Pull" (Play title "Trash Pull: Raid Time Killer", 30 characters at most). The package id is permanent once uploaded to Play.
@@ -31,6 +33,10 @@ function gameVariant(config) {
       if (name === 'expo-notifications') return [name, { ...plugin[1], enableRemoteNotifications: false }];
       return plugin;
     });
+  // Google Play Games Services (11 December 2026, owner): sign-in, achievements, leaderboards and Recall, once the game has
+  // its Play Games project (game-play-games.js). modules/play-games builds its real side only for APP_VARIANT=game.
+  const playGames = Boolean(PLAY_GAMES_PROJECT_ID);
+  if (playGames) plugins.push(['./plugins/with-play-games', { projectId: PLAY_GAMES_PROJECT_ID }]);
   return {
     ...config,
     name: GAME.name,
@@ -55,7 +61,10 @@ function gameVariant(config) {
     },
     ios: { ...ios, bundleIdentifier: GAME.package, buildNumber: String(GAME.versionCode) },
     web: { ...config.web, name: GAME.name, shortName: GAME.name, themeColor: GAME.background, backgroundColor: GAME.background, favicon: './assets/game/icon.png' },
-    extra: { ...config.extra, variant: 'game', ads: { android: ads } },
+    extra: {
+      ...config.extra, variant: 'game', ads: { android: ads },
+      ...(playGames ? { playGames: { achievements: PLAY_GAMES_ACHIEVEMENTS, leaderboards: PLAY_GAMES_LEADERBOARDS } } : {}),
+    },
   };
 }
 

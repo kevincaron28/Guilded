@@ -44,10 +44,13 @@ function tools.selectedRecipe(kind)
   local link = call(linkFn, index)
   return type(link) == "string" and link or nil
 end
-function tools.findCrafter(kind)
+function tools.findCrafter(kind, parent)
   if ns.moduleActive and not ns.moduleActive("recipes") then return false end
   if blocked() then return notice("Open this tool after combat.") end
   local query = tools.selectedRecipe(kind)
+  -- (11 Dec 2026) The Guild crafters panel beside the window (CrafterPanel.lua): who, online, skill, Whisper, Invite, Request.
+  -- With no recipe picked it lists the profession's crafters. The copy box below stays only for a build without the panel.
+  if ns.crafterPanel and ns.crafterPanel.toggle then ns.crafterPanel.toggle(kind, parent, query); return true end
   if query and ns.recipes and ns.recipes.whoText and ns.showCopyText then
     ns.showCopyText(ns.recipes.whoText(query), L("Guilded crafters")); return true
   end
@@ -78,12 +81,12 @@ function tools.attach()
       local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
       button:SetSize(150, 22); button:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -right - 6, bottom - 1)
       button:SetText(L("Guild crafters"))
-      button:SetScript("OnClick", function() tools.findCrafter(kind) end)
+      button:SetScript("OnClick", function() tools.findCrafter(kind, parent) end)
       local share = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
       share:SetSize(150, 22); share:SetPoint("RIGHT", button, "LEFT", -4, 0)
       share:SetText(L("Share my recipes"))
       share:SetScript("OnClick", function() tools.shareRecipes() end)
-      for _, b in ipairs({ { button, "Who in the guild can craft the selected recipe." }, { share, "Sends your recipes to guildmates, so they can find you as a crafter." } }) do
+      for _, b in ipairs({ { button, "Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request." }, { share, "Sends your recipes to guildmates, so they can find you as a crafter." } }) do
         b[1]:SetScript("OnEnter", function(self)
           if not GameTooltip then return end
           GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine("Guilded"); GameTooltip:AddLine(L(b[2]), 1, 1, 1, true); GameTooltip:Show()

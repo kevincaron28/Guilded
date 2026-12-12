@@ -251,6 +251,8 @@ local function enableWheel(scroll, getRange)
   if bar and bar.SetValueStep then bar:SetValueStep(1) end
   local function fullRange(self)
     local range = getRange()
+    -- A page that knows its exact height and fits (the Crafting Request form) never scrolls, whatever the game measured.
+    if range <= 1 and rawget(self, "exactFit") and self.exactFit() then return 0 end
     local real = self.GetVerticalScrollRange and self:GetVerticalScrollRange()
     -- Never stop short of the real end of the content: the larger of our estimate and the game's.
     if type(real) == "number" and real > range then range = real end
@@ -2763,6 +2765,20 @@ local function buildPanel()
   ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 44)
   enableWheel(ui.guildScroll, function() return ui.guildScrollRange or 0 end)
   ui.guildScroll:SetScript("OnSizeChanged", function() if updateGuildScroll then updateGuildScroll() end end)
+  -- The Crafting page knows its exact height: while it fits, the template must not show its bar again or keep the page
+  -- moved when the game re-measures a frame later (the bar stayed after the form shrank back, in-game test, 12 Dec 2026).
+  ui.guildScroll.exactFit = function()
+    local tab = ui.tabs and ui.tabs[ui.currentTab or 0]
+    return tab ~= nil and tab.name == "Crafting"
+  end
+  if ui.guildScroll.HookScript then
+    pcall(ui.guildScroll.HookScript, ui.guildScroll, "OnScrollRangeChanged", function(self)
+      if (ui.guildScrollRange or 0) > 1 or not self.exactFit() then return end
+      local bar = type(self.ScrollBar) == "table" and self.ScrollBar or nil
+      if bar and bar.Hide then bar:Hide() end
+      if (self:GetVerticalScroll() or 0) ~= 0 then self:SetVerticalScroll(0); ns.resetScrollWanted(self) end
+    end)
+  end
   ui.guildScroll:Hide()
 
   -- Shift-clicking an item normally inserts its link into chat; also put it

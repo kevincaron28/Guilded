@@ -301,6 +301,10 @@ describe("the tools window (sidebar and Home page)", () => {
     expect(s.run("return UI.guildScrollRange")).toBe("0");
     expect(s.run("return SET_H")).toBe("640");
     expect(s.run('return tostring(UI.guildScroll.ScrollBar.shown)')).toBe("false");
+    // The game re-measuring a larger range a frame later neither moves the page nor brings the bar back.
+    s.run(`UI.guildScroll.GetVerticalScrollRange = function() return 11 end
+      UI.guildScroll:GetScript("OnMouseWheel")(UI.guildScroll, -1)`);
+    expect(s.run("return UI.guildScroll:GetVerticalScroll()")).toBe("0");
     // A taller page (Advanced open) still scrolls, with the usual room under it.
     s.run(`UI.craftHeight = function() return 900 end; UI.relayoutCrafting()`);
     expect(Number(s.run("return UI.guildScrollRange"))).toBeGreaterThan(0);

@@ -24,11 +24,24 @@ facts the code changes rely on.
    | Zul'Farrak | Hydromancer Velratha | 4 / 14 | optional |
    | Maraudon | Tinkerer Gizlock | 4 / 18 | optional |
    | Maraudon | Rotgrip | 1 / 18 | optional |
+   | Ragefire Chasm | Jergosh the Invoker | 7 / 13 | optional |
    | Maraudon | Noxxion, Razorlash, Lord Vyletongue, Celebras | 12-14 / 18 | required |
+   | Sunken Temple | Dreamscythe, Weaver, Atal'alarion | 16, 16, 13 / 17 | required |
+   | Zul'Farrak | Shadowpriest Sezz'ziz | 14 / 14 | required |
+   | Stratholme Main Gate | The Unforgiven, Malor the Zealous | 7 / 7 | required |
+   | Stratholme Service Gate | Magistrate Barthilas | 15 / 15 | required |
 
-   Blackrock Depths (Emperor rushes vs 3-hour clears) and Ragefire's Jergosh (7 / 13) are left for Season 3. Scores are computed
-   from runs when read, so the change applies to every Season 2 run at the next bot deploy. Most capped runs go up; a Maraudon
-   Princess-only rush goes down (2 of 4 bosses was 100, now 2 of 6 is 67).
+   Kept optional although killed in 60% or more: Quartermaster Zigris (10/11), Gizrul the Slavener (11/11), Old Serra'kis (5/6) and
+   Obsidian Sentinel (4/6), because the skip cap would cut real clears that missed one (Lower Spire 285 to 175, Blackfathom 200 to 167)
+   until Season 3's softer skip rule; Hearthsinger Forresten, Ezra Grimm and the Black Guard Swordsmith do not always appear.
+
+   Rescoring the 190 rankable saved runs with the old and new lists: 59 change, 57 go up (Upper Spire 160 to 273-344, Zul'Farrak 167 to
+   up to 277, Alcaz 160 to 400, Ragefire, Sunken Temple, Maraudon full clears), 2 go down, both rushes: a 10-minute Sunken Temple
+   (Morphaz and Eranikus only, 100 to 67) and a 19-minute Maraudon Princess rush (100 to 67). An 18-minute Sunken Temple without
+   Atal'alarion goes from 150 to 167 instead of 400.
+
+   Blackrock Depths (Emperor rushes vs 3-hour clears) is left for Season 3. Scores are computed
+   from runs when read, so the change applies to every Season 2 run at the next bot deploy.
 
 2. In-game numbers. The addon's end-of-run card used an October 2026 table of 18 routes (every level 45-60 run showed "Unrated",
    15-44 used the old 10%-a-level penalty). The active season's board now carries `levelRule` and each catalog route's `bosses`
@@ -40,6 +53,6 @@ facts the code changes rely on.
 ## Not changed (Season 3 candidates)
 
 Skip runs as a time penalty instead of a 200 cap; split Maraudon and Blackrock Depths routes; measure endgame targets (Lower
-Spire's 70-minute target lets a 28-minute run score 400); hold runs under 40% of target for review; a softer curve
+Spire's 70-minute target lets a 28-minute run score 400, and Alcaz Prison's 60 minutes lets 15-25 minute clears score 400); hold runs under 40% of target for review; a softer curve
 (200 x (T/t)^0.75); percentile colours. The weekly "Top runs" list showing Scholomance 24:04 and 25:31 at 400, which the route page
 does not show, is unexplained.

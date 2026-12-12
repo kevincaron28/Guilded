@@ -170,6 +170,17 @@ describe("one-key promote macro (copy mode)", () => {
       CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
     expect(body()).not.toContain("Zed-Realm");
   });
+  it("offers a Fix that demotes a member Guilded pushed past the rank asked for, and stops at that rank (12 Dec 2026)", () => {
+    setup();
+    s.run(`GuildedPromotion.ready = { "Ivy-Realm" }; GuildedPromotion.steps = nil; CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    s.run("GuildedPromoteMacro_Done()"); // Ivy marked: Initiate -> Member
+    s.run('ROWS[2].rank = 4; CLOCK = 800; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()'); // an extra line typed: Veteran
+    expect(body()).toContain("/gdemote Ivy-Realm");
+    expect(body()).not.toContain("/gpromote Ivy-Realm");
+    expect(s.run("return NS.promotion.macroTip()")).toBe("Press CTRL-SHIFT-P to move Ivy-Realm back down to Member.");
+    s.run('GuildedPromoteMacro_Done(); ROWS[2].rank = 5; CLOCK = 801; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()');
+    expect(body()).not.toContain("Ivy-Realm"); // at Member: the row and the button are gone
+  });
   it("can be turned off, and stays off where the direct path is allowed", () => {
     setup();
     s.run("DB.promoteMacro = false");

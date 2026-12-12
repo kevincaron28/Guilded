@@ -684,6 +684,7 @@ local DE = {
   ["Stop the login summary."] = "Beendet die Login-Zusammenfassung.",
   ["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "Login-Zusammenfassung: was sich seit deinem letzten Login ge\195\164ndert hat. Hauptnamen: der Hauptname eines Alts im Gildenchat.",
   -- NEEDS NATIVE REVIEW (9.5.2): the nine promotion copy-mode lines below (Copy command ... paste it in chat) are machine-written.
+  ["%d steps"] = "%d Schritte",
   ["Open guild roster"] = "Gildenliste \195\182ffnen",
   ["An alt rank is in the way. Promote from the guild roster."] = "Ein Alt-Rang ist im Weg. In der Gildenliste bef\195\182rdern.",
   ["Invite"] = "Einladen",
@@ -1286,6 +1287,7 @@ local ES = {
   ["Stop the login summary."] = "Detiene el resumen de inicio.",
   ["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "Resumen de inicio: lo que cambi\195\179 desde tu \195\186ltima sesi\195\179n. Nombres de principales: el nombre del principal de un alt en el chat de hermandad.",
   -- NEEDS NATIVE REVIEW (9.5.2): the nine promotion copy-mode lines below (Copy command ... paste it in chat) are machine-written.
+  ["%d steps"] = "%d pasos",
   ["Open guild roster"] = "Abrir lista de la hermandad",
   ["An alt rank is in the way. Promote from the guild roster."] = "Un rango de alt est\195\161 en medio. Asciende desde la lista de la hermandad.",
   ["Invite"] = "Invitar",
@@ -1952,6 +1954,7 @@ do
   FR["Help is coming: %s"] = Q("C\195\162line, du renfort s'en vient : %s", "Du renfort s'en vient : %s")
   FR["%s is coming to help you"] = Q("%s s'en vient t'aider, c\195\162line !", "%s s'en vient t'aider !")
 end
+FR["%d steps"] = "%d \195\169tapes"
 FR["Login summary on"] = "R\195\169sum\195\169 de connexion activ\195\169"
 FR["Login summary off"] = "R\195\169sum\195\169 de connexion d\195\169sactiv\195\169"
 FR["Stop the login summary."] = "Arr\195\170te le r\195\169sum\195\169 de connexion."

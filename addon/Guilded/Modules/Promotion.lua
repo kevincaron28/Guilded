@@ -54,6 +54,12 @@ local function marks()
   d.promoCopied = type(d.promoCopied) == "table" and d.promoCopied or {}
   return d.promoCopied
 end
+-- (12 Dec 2026) Who the bot listed ready, and the rank they were going to: character key -> { from, to, at }.
+local function seenReady()
+  local d = db(); if type(d) ~= "table" then return {} end
+  d.promoSeen = type(d.promoSeen) == "table" and d.promoSeen or {}
+  return d.promoSeen
+end
 local function setMark(item, done)
   local m = marks()
   local old = m[item.key]
@@ -508,11 +514,13 @@ function module.ready()
       else
         stats.listed = stats.listed + 1
         local target = step and step.target or (tools.promoteTarget and tools.promoteTarget(snapshot, row)) or row.rank - 1
+        if listed then seenReady()[key] = { from = row.rank, to = target, at = at } end
         local m = marks()[key]
         if m and (m.from ~= row.rank or at - (m.at or 0) > COPY_DAYS * DAY) then marks()[key] = nil; m = nil end
         if m and m.done then stats.doneHidden = (stats.doneHidden or 0) + 1
         else
           out[#out + 1] = { key = key, name = row.name, display = row.display, days = days, level = level, rank = row.rankName, fromBot = listed, exhausted = (tried[key] or 0) >= module.MAX_TRIES,
+            toName = snapshot.rankNames and snapshot.rankNames[target + 1] or nil,
             altInWay = tools.altInWay and not tools.canSetRank() and tools.altInWay(snapshot, row) or false,
             rankIndex = row.rank, target = target, steps = math.max(1, row.rank - target), copied = m ~= nil, toRank = step and step.toRank or nil }
         end
@@ -529,7 +537,19 @@ function module.ready()
       -- at once (m.sent): a roster that shows the member half way (Mute or Alt) is only late, so the rest is not offered again
       -- for SENT_WAIT, or a second press would push the member past the rank asked for. Copied lines go one by one, as before.
       out[#out + 1] = { key = key, name = row.name, display = row.display, days = 0, rank = row.rankName, fromBot = false, exhausted = false, continuing = true,
-        rankIndex = row.rank, target = m.to, steps = row.rank - m.to, copied = false }
+        rankIndex = row.rank, target = m.to, steps = row.rank - m.to, copied = false, toName = snapshot.rankNames and snapshot.rankNames[m.to + 1] or nil }
+    end
+  end
+  -- (12 Dec 2026, owner: "I had to enter it manually 3 times") A member the bot listed ready who now sits half way, in an Alt or
+  -- Mute rank between the joiner rank and Member, because a step was typed by hand or a press was missed: nothing else offers
+  -- the rest of the climb (the bot lists only the joiner rank), so the remembered ready entry offers it, one step per press.
+  local skipped = tools.isSkippedRank or tools.isAltRank
+  for key, seen in pairs(seenReady()) do
+    local row = snapshot.rows[key]
+    if type(seen) ~= "table" or not row or at - (seen.at or 0) > COPY_DAYS * DAY or row.rank <= (seen.to or -1) or row.rank > (seen.from or 0) then seenReady()[key] = nil
+    elseif row.rank < seen.from and not marks()[key] and not altSkip[key] and skipped and skipped(row.rankName) and seen.to > snapshot.actor.rank then
+      out[#out + 1] = { key = key, name = row.name, display = row.display, days = 0, rank = row.rankName, fromBot = true, exhausted = false, continuing = true,
+        rankIndex = row.rank, target = seen.to, steps = row.rank - seen.to, copied = false, toName = snapshot.rankNames and snapshot.rankNames[seen.to + 1] or nil }
     end
   end
   table.sort(out, function(a, b)
@@ -1432,6 +1452,7 @@ end
 -- The macro's last line: the members are marked like copied lines (the roster confirms them) and the key moves to the next ones.
 function GuildedPromoteMacro_Done()
   local items = macro.items or {}
+  macro.pressedAt = clock()
   clearKeys() -- a second press before the rebuild must not promote the same members again
   blankMacro()
   local names = {}
@@ -1533,6 +1554,11 @@ function module.macroTip()
     if more > 0 then
       return string.format(L("Press %s once to promote %s and %d more."), macro.keys[1], tostring(macro.item.display), more)
     end
+    local steps = tonumber(macro.item.steps) or 1
+    if steps > 1 and macro.item.toName then
+      -- (12 Dec 2026) WoW moves a member one rank per /gpromote and refuses two for the same member in one press.
+      return string.format(L("Press %s to promote %s: %d presses to reach %s, the key stays ready between them."), macro.keys[1], tostring(macro.item.display), steps, tostring(macro.item.toName))
+    end
     return string.format(L("Press %s to promote %s."), macro.keys[1], tostring(macro.item.display))
   end
   if macro.full then return L("No free character macro slot: copy the command instead.") end
@@ -1547,7 +1573,8 @@ function GuildedPromoteNext_OnKey() return module.onKey() end
 -- current; a verified promotion refreshes at once.
 local function onRoster()
   local t = clock()
-  if t - lastUpdate < 3 then return end
+  -- (12 Dec 2026) Right after a key press the next step is wanted at once: 0.5 s instead of 3 s for a minute.
+  if t - lastUpdate < ((macro.pressedAt and t - macro.pressedAt < 60) and 0.5 or 3) then return end
   lastUpdate = t
   if t - lastScan >= 60 then lastScan = t; pcall(module.observe) end
   pcall(module.updateAlert)

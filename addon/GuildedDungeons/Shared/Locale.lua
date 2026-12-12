@@ -286,6 +286,7 @@ local FR = {
   ["Dungeon points - %s (from Discord)"] = "Points de donjon - %s (de Discord)",
   ["Dungeon points"] = "Points de donjon",
   ["No points yet. They come from Discord after an officer imports the runs."] = "Aucun point pour l'instant. Ils viennent de Discord apr\195\168s l'import par un officier.",
+  ["Player"] = "Joueur",
   ["Target"] = "Cible",
   ["Right-click: check my gear"] = "Clic droit : v\195\169rifier mon \195\169quipement",
   ["Top by PR (from Discord, %s):"] = "Meilleurs PR (Discord, %s) :",
@@ -623,6 +624,7 @@ local DE = {
   ["Export GRM archive"] = "GRM-Archiv exportieren",
   ["Failed attempt"] = "Fehlversuch",
   ["Fight not timed"] = "Kampf nicht gemessen",
+  ["Last season"] = "Letzte Saison",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "Fl\195\164schchen und Essen werden aus den St\195\164rkungszaubern jedes Spielers gelesen. Alle um Pr\195\188fung bitten aktualisiert auch Ausr\195\188stung und Verzauberungen.",
   ["Free"] = "Frei",
   ["Fri"] = "Fr",
@@ -758,6 +760,7 @@ local DE = {
   ["Paste tab-separated actions or a converted GGRM1 archive. Preview before confirming."] = "F\195\188ge tabulatorgetrennte Aktionen oder ein konvertiertes GGRM1-Archiv ein. Vor dem Best\195\164tigen Vorschau pr\195\188fen.",
   ["Per-dungeon breakdown unavailable in this snapshot."] = "Keine Aufschl\195\188sselung nach Dungeon in diesem Datenstand verf\195\188gbar.",
   ["Pick a raid core"] = "Raid-Stammgruppe w\195\164hlen",
+  ["Player"] = "Spieler",
   ["Post"] = "Posten",
   ["post a group to the guild, dungeon scores"] = "Gruppe in der Gilde ausschreiben, Dungeon-Wertungen",
   ["Potential providers"] = "M\195\182gliche Anbieter",
@@ -1074,6 +1077,7 @@ local DE = {
   -- 9.3.4 window polish
   ["%d run"] = "%d Lauf",
   ["Score"] = "Wertung",
+  ["Level"] = "Stufe",
   -- 9.3.4 window polish
   ["Unranked - no points"] = "Ohne Wertung - keine Punkte",
   -- 9.3.4 window polish
@@ -1375,6 +1379,7 @@ local ES = {
   ["Export GRM archive"] = "Exportar archivo GRM",
   ["Failed attempt"] = "Intento fallido",
   ["Fight not timed"] = "Combate sin cronometrar",
+  ["Last season"] = "Temporada pasada",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "El frasco y la comida se leen de los beneficios de cada jugador. Pedir que todos revisen tambi\195\169n actualiza el equipo y los encantamientos.",
   ["Free"] = "Libre",
   ["Fri"] = "Vie",
@@ -1510,6 +1515,7 @@ local ES = {
   ["Paste tab-separated actions or a converted GGRM1 archive. Preview before confirming."] = "Pega acciones separadas por tabuladores o un archivo GGRM1 convertido. Revisa la vista previa antes de confirmar.",
   ["Per-dungeon breakdown unavailable in this snapshot."] = "Esta instant\195\161nea no incluye el desglose por mazmorra.",
   ["Pick a raid core"] = "Elegir equipo de banda",
+  ["Player"] = "Jugador",
   ["Post"] = "Publicar",
   ["post a group to the guild, dungeon scores"] = "publicar un grupo en la hermandad, puntuaciones de mazmorra",
   ["Potential providers"] = "Posibles proveedores",
@@ -1826,6 +1832,7 @@ local ES = {
   -- 9.3.4 window polish
   ["%d run"] = "%d partida",
   ["Score"] = "Puntuaci\195\179n",
+  ["Level"] = "Nivel",
   -- 9.3.4 window polish
   ["Unranked - no points"] = "Sin clasificar - sin puntos",
   -- 9.3.4 window polish
@@ -1992,6 +1999,7 @@ FR["The dungeons window is not available."] = "La fen\195\170tre des donjons n'e
 -- 9.3.4 window polish.
 FR["%d run"] = "%d course"
 FR["Score"] = "Score"
+FR["Level"] = "Niveau"
 -- 9.3.4 window polish.
 FR["Unranked - no points"] = "Non class\195\169 - aucun point"
 -- 9.3.4 window polish.
@@ -2054,6 +2062,7 @@ FR["Updated %s%s."] = "Mis \195\160 jour %s%s."
 -- 6.3: ledger sync partners.
 
 -- 6.6: spreadsheet copy (/guilded sheet) and the support link.
+FR["Last season"] = "Saison pass\195\169e"
 
 -- 7.3: Raid page notes, templates and the attendance report (/guilded raids report).
 FR["Overall"] = "Global"
@@ -2156,6 +2165,7 @@ FR["Milestones: first dungeon clears"] = "Jalons : premiers donjons termin\195\1
 FR["Milestones: honorable kills"] = "Jalons : mises \195\160 mort honorables"
 FR["Milestones: duel wins"] = "Jalons : duels gagn\195\169s"
 FR["Milestones: profession skill"] = "Jalons : comp\195\169tence de m\195\169tier"
+FR["Player"] = "Joueur"
 FR["Wins"] = "Victoires"
 FR["Losses"] = "D\195\169faites"
 FR["Win rate"] = "Taux de victoire"

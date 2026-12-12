@@ -297,6 +297,13 @@ describe("duel leaderboard", () => {
     expect(lua.run(`return NS.duels.standings()[4].rank`)).toBe("4");
   });
 
+  it("hides a player who left the guild but keeps their duels", () => {
+    const lua = setup(); seed(lua);
+    lua.run(`GUILD_MEMBERS["Di Lee"] = nil`);
+    expect(names(lua, "NS.duels.standings()")).toBe("Cy Jones=1003/2-1 Kev Caron=999/1-1 Bob Smith=994/0-2");
+    expect(lua.run(`return #NS.duels.standings({ all = true })`)).toBe("4");
+  });
+
   it("keeps each season apart and ignores duels from before the ladders started", () => {
     const lua = setup(); seed(lua);
     // CLOCK is mid January 2027: the season is 2027-01. A December duel belongs to the first season, an October one to nothing.

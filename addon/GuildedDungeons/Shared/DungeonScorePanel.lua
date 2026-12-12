@@ -173,7 +173,7 @@ end
 -- the More menu (pane.more). Tab row y, and where each page's content starts.
 local TAB_Y, PAGE_Y = -38, -66
 -- Guild board rows (9.1): 12 per page under the comparison line, each with a points bar.
-local BOARD_ROWS, BOARD_ROW, BOARD_Y, BOARD_BAR_X = 12, 18, PAGE_Y - 48, 200
+local BOARD_ROWS, BOARD_ROW, BOARD_Y = 12, 18, PAGE_Y - 62
 local RUN_HINT = "Recording starts and ends by itself in a dungeon. Use these only to fix a run."
 
 local function tip(widget, text, anchor)
@@ -338,6 +338,56 @@ function view.tabOf(pane)
   return (pane.guildRanking or pane.period == "week") and "board" or "season"
 end
 
+-- The guild board's columns for a row `width` wide (9.6.10).
+function view.boardColumns(width)
+  local level = 48
+  return { name = { x = 4, w = 170 }, score = { x = 176, w = 50 }, week = { x = 240, w = 80 },
+    last = { x = 330, w = width - 330 - level - 16 }, level = { x = width - level, w = level } }
+end
+-- 9.6.10: what the client really has for every guildmate. The board relay carries only names and points (season, this
+-- week and past seasons), so the table shows those plus level and class from the live guild roster.
+local function pointsBy(rows, bracket)
+  local out = {}
+  for _, row in ipairs(type(rows) == "table" and rows or {}) do
+    if type(row) == "table" and row.name and (not bracket or not row.bracket or row.bracket == bracket) then
+      local key, points = ns.normalizeName(row.name), tonumber(row.points) or 0
+      if not out[key] or points > out[key] then out[key] = points end
+    end
+  end
+  return out
+end
+function view.boardExtras(model)
+  local season, bracket = model.season, model.bracket and model.bracket.key
+  local week = model.seasonIndex == 1 and type(season) == "table" and type(season.week) == "table" and season.week.rows
+  local past = type(model.seasons) == "table" and model.seasons[(model.seasonIndex or 1) + 1]
+  return { week = week and pointsBy(week, bracket) or nil, last = past and pointsBy(past.rows) or nil }
+end
+local rosterCache, rosterAt
+-- Level and class of a guild member, from the live roster (refreshed at most every 20 s), or nil.
+function view.rosterFacts(name)
+  local t = GetTime and GetTime() or 0
+  if not rosterCache or t - (rosterAt or 0) > 20 or t < (rosterAt or 0) then
+    rosterCache, rosterAt = {}, t
+    local okCount, count = pcall(function() return GetNumGuildMembers and GetNumGuildMembers() end)
+    for i = 1, math.min(okCount and tonumber(count) or 0, 1000) do
+      local ok, raw, _, _, level, _, _, _, _, _, _, classFile = pcall(GetGuildRosterInfo, i)
+      if ok and type(raw) == "string" then
+        rosterCache[ns.normalizeName(raw)] = { level = tonumber(level), class = type(classFile) == "string" and classFile or nil }
+      end
+    end
+  end
+  return rosterCache[ns.normalizeName(name)]
+end
+local function classColored(name, class)
+  local colors = rawget(_G, "RAID_CLASS_COLORS")
+  local c = class and type(colors) == "table" and colors[class]
+  if type(c) == "table" and tonumber(c.r) then
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255), name)
+  end
+  return name
+end
+view.classColored = classColored
+
 -- compact: the page inside the game's group finder. opts.embedded (9.6.8): the Dungeons page of the Guilded window,
 -- opts.width wide, with no window chrome of its own (the Guilded window has the X, Esc and the sidebar).
 function view.build(parent, compact, opts)
@@ -432,15 +482,31 @@ function view.build(parent, compact, opts)
     local row = CreateFrame("Frame", nil, pane.rankings)
     row:SetPoint("TOPLEFT", pane.rankings, "TOPLEFT", 0, -(i - 1) * BOARD_ROW); row:SetSize(width - 32, BOARD_ROW - 2)
     row.lit = row:CreateTexture(nil, "BACKGROUND"); row.lit:SetAllPoints(); row.lit:SetColorTexture(0.83, 0.69, 0.22, 0.16)
-    row.track = row:CreateTexture(nil, "BORDER"); row.track:SetColorTexture(0.1, 0.11, 0.14, 0.9)
-    row.track:SetPoint("TOPLEFT", row, "TOPLEFT", BOARD_BAR_X, -3); row.track:SetSize(width - 32 - BOARD_BAR_X, BOARD_ROW - 8)
-    row.fill = row:CreateTexture(nil, "ARTWORK"); row.fill:SetPoint("TOPLEFT", row, "TOPLEFT", BOARD_BAR_X, -3); row.fill:SetSize(1, BOARD_ROW - 8)
-    row.fill:SetColorTexture(0.83, 0.69, 0.22, 1)
-    row.label = label(row, 4, -3, BOARD_BAR_X - 8)
-    row.points = label(row, BOARD_BAR_X + 6, -3, 80)
-    row.barWidth = width - 32 - BOARD_BAR_X
+    -- 9.6.10 (owner, 12 December 2026: "the bars don't really represent anything"): a table of stats instead of a points
+    -- bar: score (coloured by share of the top score), points this week, last season's score and level. Alternate rows are shaded.
+    row.zebra = row:CreateTexture(nil, "BACKGROUND", nil, -1); row.zebra:SetAllPoints(); row.zebra:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0)
+    local cols = view.boardColumns(width - 32)
+    row.label = label(row, cols.name.x, -3, cols.name.w)
+    row.points = label(row, cols.score.x, -3, cols.score.w); row.points:SetJustifyH("RIGHT")
+    row.week = label(row, cols.week.x, -3, cols.week.w); row.week:SetJustifyH("RIGHT")
+    row.last = label(row, cols.last.x, -3, cols.last.w); row.last:SetJustifyH("RIGHT")
+    row.level = label(row, cols.level.x, -3, cols.level.w); row.level:SetJustifyH("CENTER")
+    if row.label.SetWordWrap then row.label:SetWordWrap(false) end
     pane.rankings.rows[i] = row
   end
+  -- The column titles, on the line the rules note uses on My season (hidden on the board).
+  pane.rankings.header = CreateFrame("Frame", nil, pane)
+  pane.rankings.header:SetPoint("TOPLEFT", pane, "TOPLEFT", 16, PAGE_Y - 44); pane.rankings.header:SetSize(width - 32, 14)
+  do
+    local cols = view.boardColumns(width - 32)
+    pane.rankings.heads = {}
+    for key, text in pairs({ name = "Player", score = "Score", week = "This week", last = "Last season", level = "Level" }) do
+      local head = label(pane.rankings.header, cols[key].x, 0, cols[key].w, "GameFontNormalSmall")
+      head:SetText(L(text)); pane.rankings.heads[key] = head
+      if key == "score" or key == "week" or key == "last" then head:SetJustifyH("RIGHT") elseif key == "level" then head:SetJustifyH("CENTER") end
+    end
+  end
+  pane.rankings.header:Hide()
   pane.rankings.empty = label(pane.rankings, 0, 0, width - 32)
   pane.rankings:Hide()
   local pagerY = cardsY - 4 * 51 - 4
@@ -586,6 +652,7 @@ function view.build(parent, compact, opts)
       else card.row = nil; card.stats = false; card.art:SetTexture(nil); card.art:Hide(); card:Hide() end
     end
     if ranking then
+      local extras = view.boardExtras(model)
       local top = 0
       for _, row in ipairs(model.rows) do top = math.max(top, tonumber(row.points) or 0) end
       local me = ns.normalizeName(name)
@@ -597,19 +664,23 @@ function view.build(parent, compact, opts)
           shown = shown + 1
           local points = tonumber(row.points) or 0
           line.text = string.format("%d. %s - %d", index, ns.displayName(row.name), points)
-          line.label:SetText(string.format("%d. %s", index, ns.displayName(row.name)))
-          line.points:SetText(tostring(points))
+          local key, roster = ns.normalizeName(row.name), view.rosterFacts(row.name)
+          line.label:SetText(string.format("%d. %s", index, classColored(ns.displayName(row.name), roster and roster.class)))
           local share = top > 0 and points / top or 0
-          local rgb = ns.dungeonStats and ns.dungeonStats.tier(share).rgb or { 0.83, 0.69, 0.22 }
-          line.fill:SetColorTexture(rgb[1], rgb[2], rgb[3], 0.85)
-          line.fill:SetWidth(math.max(1, line.barWidth * share))
+          line.points:SetText(ns.dungeonStats and ns.dungeonStats.colorize(points, share) or tostring(points))
+          local week = extras.week and extras.week[key]
+          line.week:SetText(week and week > 0 and ("|cff7fdc7f+" .. week .. "|r") or "|cff777777-|r")
+          local last = extras.last and extras.last[key]
+          line.last:SetText(last and tostring(last) or "|cff777777-|r")
+          line.level:SetText(roster and roster.level and tostring(roster.level) or "|cff777777-|r")
           if ns.normalizeName(row.name) == me then line.lit:Show() else line.lit:Hide() end
           line:Show()
         else line.text = false; line:Hide() end
       end
       self.rankings.empty:SetText(shown > 0 and "" or L(model.period == "week" and "No scores this week yet." or "No points recorded for this season."))
       self.rankings:Show()
-    else self.rankings:Hide() end
+      if shown > 0 then self.rankings.header:Show() else self.rankings.header:Hide() end
+    else self.rankings:Hide(); self.rankings.header:Hide() end
     self.pageLabel:SetText(string.format(L("Page %d / %d"), self.page, pages))
     if pages > 1 then self.prevButton:Show(); self.nextButton:Show(); self.pageLabel:Show()
     else self.prevButton:Hide(); self.nextButton:Hide(); self.pageLabel:Hide() end

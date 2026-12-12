@@ -581,9 +581,14 @@ describe("the Crafting page: search and Request", () => {
     // A shift-clicked link finds the item by its id.
     search("|cff1eff00|Hitem:7026::::::::60:|h[Linen Belt]|h|r");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Linen Belt");
-    // Nobody known: still requestable by name.
+    // Nobody known: Enter opens no empty form and keeps nothing in Recent (in-game test, 12 Dec 2026) ...
+    s!.run("VIEW.sel = nil");
     search("Mooncloth Bag");
+    expect(s!.run("return tostring(VIEW.sel)")).toBe("nil");
+    // ... but the results' "Request by name" row still opens it with a click, and Recent stays clean until a Request.
+    s!.run("local f = VIEW.hitRows[1].frame; f.scripts.OnClick(f)");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Mooncloth Bag");
+    expect(s!.run(`return tostring(NS.craftOrders.isRecent({ name = "Mooncloth Bag" }))`)).toBe("false");
     expect(crafters()).toContain("nobody known");
     expect(s!.run("return VIEW.dDelivery.text")).toContain("waits on Discord");
   });

@@ -6,6 +6,8 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Announce my stream when I go live.": "Annoncer mon stream quand je passe en direct.",
   "Channel link or Twitch name": "Lien de la chaîne ou nom Twitch",
   "Officers: someone else's stream": "Officiers : le stream de quelqu'un d'autre",
+  "Officers: a streamer who is not a member": "Officiers : un streamer qui n'est pas membre",
+  "Officers: a community streamer": "Officiers : un streamer de la communauté",
   "Stop announcing a stream.": "Arrêter d'annoncer un stream.",
   "Channel link or name (empty: all of them)": "Lien ou nom de la chaîne (vide : toutes)",
   "Streams this server announces.": "Les streams que ce serveur annonce.",

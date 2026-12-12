@@ -17,6 +17,18 @@ posts when they go live. Removing members who leave must be automatic.
 - Limits: 3 channels per member, 300 per server. A channel already added by someone else is refused (an officer can
   remove it).
 
+## Community streamers (11 December 2026)
+
+Owner request: well-known streamers who are not members (WoW Forever or Québec WoW streamers) in the same channel.
+Like MEE6 and Streamcord, which let admins follow any channel by name, officers add them with
+`/community stream add link:… community:True` and remove them with `/community stream remove link:… community:True`.
+
+- Saved as a stream under the stand-in user `community`, so leaving members, `/delete-my-data` and **Remove my stream**
+  never touch them. At most 25 per server, inside the 300 total.
+- Announced only while they stream WoW (Twitch and Kick report the game; YouTube does not, so it always passes).
+- The post names them in bold with "Community streamer" and never pings the notification role.
+- No migration: the table is unchanged.
+
 ## Why polling, not webhooks
 
 Twitch EventSub webhooks would need a public callback through the website Worker, which forwards only the headers it

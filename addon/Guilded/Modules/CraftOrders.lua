@@ -2014,6 +2014,8 @@ local function renderDetail(view, page, x, y, off)
   if view.dIcon.SetTexture then view.dIcon:SetTexture(orders.recipeIcon(detail.key, sel.prof)) end
   place(view.dIcon, page, x, y); view.dIcon:Show()
   view.dTitle:SetWidth(DETAIL_W - 64 - (back and 88 or 0))
+  -- Beside "< Results" the name stays on one line and ends in "..." (two lines took a reagent's room, 12 Dec 2026).
+  if view.dTitle.SetWordWrap then view.dTitle:SetWordWrap(not back) end
   local meta = ns.craftCatalog and ns.craftCatalog.data() and detail.key and ns.craftCatalog.data().items[detail.key]
   local colour = meta and ns.craftCatalog.QUALITY[meta[3]] or "ffffd100"
   view.dTitle:SetText("|c" .. colour .. tostring(orders.localName(detail) or "?") .. "|r")
@@ -2054,7 +2056,10 @@ local function renderDetail(view, page, x, y, off)
   if floor then
     -- Exact: the crafters take their header (16), five lines and the gap under them (4); 4 px under the reagents. A list
     -- that is cut spends its last row on the "N more" note (one line). Only when two rows do not fit does the list go lower.
-    local room = y - (floor + blockH) - 16 - 5 * CRAFTER_H - 4 - 4
+    -- Only as many crafter lines as there are crafters (up to five: four names and "N more"); a recipe with one or two
+    -- crafters gives the rest to its reagents (the flask showed 1 of 4 reagents over 60 px of nothing, 12 Dec 2026).
+    local crafterLines = math.min(5, math.max(1, #(detail.crafters or {})))
+    local room = y - (floor + blockH) - 16 - crafterLines * CRAFTER_H - 4 - 4
     local fitAll = math.floor(room / 19)
     if #reagents <= fitAll then reagentRows = math.max(1, #reagents)
     else reagentRows = math.max(1, math.min(reagentRows, math.floor((room - 1) / 19))) end

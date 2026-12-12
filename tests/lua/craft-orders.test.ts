@@ -1008,10 +1008,16 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
     setup();
     s!.run(`local book = NS.recipes.book()
       book.names[2580], book.names[7026], book.names[2584] = "Brown Linen Shirt", "Linen Belt", "Woolen Cape"
-      for i = 1, 21 do book.people["Crafter " .. i .. " Name"] = { Tailoring = { v = 1799990000, keys = { 2580, 7026 } } } end`);
+      for i = 1, 21 do book.people["Crafter " .. i .. " Name"] = { Tailoring = { v = 1799990000, keys = { 2580, 7026 } } } end
+      -- A flask with four reagents and one crafter: the crafter lines it does not need go to its reagents.
+      book.names[13511] = "Flask of Distilled Wisdom"
+      book.mats[13511] = { { id = 13463, count = 7, name = "Dreamfoil" }, { id = 13467, count = 3, name = "Icecap" },
+        { id = 8925, count = 1, name = "Crystal Vial" }, { id = 13468, count = 2, name = "Black Lotus" } }
+      book.people["Al Chemist"] = { Alchemy = { v = 1799990000, keys = { 13511 } } }`);
     buildPage();
     s!.run(`UI.guildScroll = { GetHeight = function() return 490 end }
-      VIEW.requestButton.SetPoint = function(self, _, _, _, x, y) self.y = y end; NS.craftOrders.refresh()`);
+      VIEW.requestButton.SetPoint = function(self, _, _, _, x, y) self.y = y end
+      VIEW.dTitle.SetWordWrap = function(self, on) self.wrapOn = on end; NS.craftOrders.refresh()`);
     const shown = () => s!.run(`local n = 0 for _, r in ipairs(VIEW.dReagents) do if r.frame.shown then n = n + 1 end end
       local c = 0 for _, l in ipairs(VIEW.dCrafters) do if l.shown and not string.find(l.text, "more crafters", 1, true) then c = c + 1 end end
       return n .. " reagents, " .. c .. " crafters, back " .. tostring(VIEW.backButton.shown)`);
@@ -1024,6 +1030,13 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
         expect(shown()).toBe(`2 reagents, 4 crafters, back ${fromResults}`);
         // Nothing runs under the pane's bottom (the footer row keeps its room).
         expect(Number(s!.run("return VIEW.requestButton.y")) - 24).toBeGreaterThanOrEqual(Number(s!.run("return VIEW.paneBottom")) - 1);
+        s!.run(`VIEW.select({ key = 13511, name = "Flask of Distilled Wisdom", prof = "Alchemy" })`);
+        if (mine) s!.run("VIEW.matsMine.scripts.OnClick(VIEW.matsMine)");
+        expect(shown()).toBe(`4 reagents, 1 crafters, back ${fromResults}`);
+        expect(s!.run("return tostring(VIEW.dReagentNote.shown)")).toBe("false");
+        expect(Number(s!.run("return VIEW.requestButton.y")) - 24).toBeGreaterThanOrEqual(Number(s!.run("return VIEW.paneBottom")) - 1);
+        // Beside "< Results" the name keeps to one line.
+        expect(s!.run("return tostring(VIEW.dTitle.wrapOn)")).toBe(String(!fromResults));
       }
     }
   });

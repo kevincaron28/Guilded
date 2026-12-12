@@ -6,8 +6,9 @@ Layer swap and crafting orders. Release notes: docs/V9_6_10_RELEASE_NOTES.md. Ch
 
 Addon:
 - Layer swap: after moving to the helper's layer you leave their group by yourself, and Guilded respects the game's invite and group limits (#1646).
-- Crafting orders browse by category and recipe, like Dragonflight's crafting orders (#1648). New file CraftCatalog.lua: restart the game after updating, /reload is not enough.
-- Guilded Dungeons and Guilded Duels: translations only (#1646).
+- Crafting orders browse by category and recipe, like Dragonflight's crafting orders (#1648), reworked after the in-game tests (#1653): rows light up on hover with a gold marker on the picked one, the whole "Guild can craft" line is clickable, a solid profession menu, one category open at a time, Projectiles (bullets and arrows) as its own category, search shows results across every category without opening a recipe, the mouse wheel moves a list 2 rows a notch with a gold position bar, the request form always fits the window with at least 4 crafters (online first) and "Ask anyone" beside the Crafters title, Favourites and Recent follow the profession filter, recipes without a level sort last. New file CraftCatalog.lua: restart the game after updating, /reload is not enough.
+- Guilded's own window look: a slim gold frame, painted sidebar icons and a new GUILDED crest; the window is regrouped (Home, Guild, Dungeons, Raids, Crafting, Layer, then Officer and Settings), the dungeon board moves under Guild as a stats table, Dungeons holds My season, Runs and Group finder, the Layer page explains how a swap works, players who left the guild are hidden from Duels and the guild Standings (data kept) (#1654, #1655). New textures: restart the game after updating.
+- Guilded Dungeons and Guilded Duels: the same window look and translations (#1646, #1654, #1655).
 
 Companion: version only.
 

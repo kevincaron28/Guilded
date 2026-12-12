@@ -30,6 +30,8 @@ Plan: [Marketing plan: Guilded, GoldCandle and guildedwow.com](https://claude.ai
 | 11 | Play listings: new screenshots after the app polish, a feature graphic per app, keyword pass on title and short description | Phone apps | Claude drafts, Kevin uploads | After app polish |
 | 12 | Monthly numbers check (installs, active devices, downloads, site visits) | All | Claude | First check mid-January |
 
+Handoff (12 December 2026): marketing moves to Kevin's separate "Marketing Team" project. The self-contained handoff (accounts, rules, pitches and their status, the weekly GoldCandle recap format, the calendar and what's owed) is `marketing/HANDOFF.md` in the project files.
+
 Targets for mid-January: Guild Sync 100 installs a month and 20 active devices; GoldCandle 100 installs a month; 10 more guilds with addon sync; site visits +50% on the Search Console baseline.
 
 Decisions asked of Kevin: shorten the server approval step (`HOSTED_AUTO_APPROVE_DAYS`, `HOSTED_GUILD_LIMIT`) so an officer can try the full bot the evening they find it; OK each public post as shown; sign in for top.gg, discordbotlist.com and Search Console.

@@ -50,6 +50,11 @@ const words = {
   notCancelled: { en: "That request was not cancelled.", fr: "Cette demande n'a pas été annulée." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
+/** (12 Dec 2026 polish) One-tap searches for what raiders ask crafters most, so the page is never a bare search box. */
+const QUICK: Record<Lang, { icon: string; q: string }[]> = {
+  en: [{ icon: "🧪", q: "Potion" }, { icon: "⚗️", q: "Flask" }, { icon: "🍷", q: "Elixir" }, { icon: "🩹", q: "Bandage" }, { icon: "🎒", q: "Bag" }, { icon: "🔫", q: "Shells" }, { icon: "🛡️", q: "Armor Kit" }, { icon: "🍖", q: "Feast" }],
+  fr: [{ icon: "🧪", q: "Potion" }, { icon: "⚗️", q: "Flacon" }, { icon: "🍷", q: "Élixir" }, { icon: "🩹", q: "Bandage" }, { icon: "🎒", q: "Sac" }, { icon: "🔫", q: "Balles" }, { icon: "🛡️", q: "Nécessaire" }, { icon: "🍖", q: "Festin" }]
+};
 
 /** `session` null: the sample guild (made-up crafters, nothing is sent). */
 export function CraftScreen({ lang, session }: { lang: Lang; session: Session | null }) {
@@ -141,7 +146,13 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
     {error ? <View><Text accessibilityRole="alert" style={common.error}>{error}</Text>
       <Pressable onPress={() => setReload((n) => n + 1)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={common.textButtonLabel}>{w("retry", lang)}</Text></Pressable></View> : null}
     {done ? <Text accessibilityRole="alert" style={[common.body, { color: colors.green }]}>{done}</Text> : null}
-    {typed === 0 ? <Text style={common.muted}>{w("idle", lang)}</Text> : null}
+    {typed === 0 ? <>
+      <Text style={common.muted}>{w("idle", lang)}</Text>
+      <View style={common.chips}>
+        {QUICK[lang].map((quick) => <Pressable key={quick.q} onPress={() => { setQuery(quick.q); setPicked(null); setDone(null); setProfession(null); }} accessibilityRole="button" style={common.chip}>
+          <Text style={common.chipText}>{quick.icon} {quick.q}</Text></Pressable>)}
+      </View>
+    </> : null}
     {typed > 0 && typed < MIN_SEARCH ? <Text style={common.muted}>{w("short", lang)}</Text> : null}
     {searching && loading ? <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><ActivityIndicator color={colors.gold} /><Text style={common.muted}>{w("searching", lang)}</Text></View> : null}
     {professions.length > 1 ? <View style={common.chips} accessibilityLabel={lang === "fr" ? "Métier" : "Profession"}>

@@ -168,6 +168,8 @@ export interface RaidEvent {
   note: string;
   /** Who answered, for the roster and role counts (raidCounts.ts). Optional: only the nearest bot raids carry it. */
   signups?: RaidSignupRow[];
+  /** Open guild raids (bots since December 2026): the loot method's code and the leader's in-game name (an unlinked maker included). */
+  open?: { loot: string | null; lead: string | null };
 }
 
 export interface NextRaidView {
@@ -411,7 +413,8 @@ function parseRaid(value: unknown): RaidEvent | null {
   const at = str(row?.at);
   if (!row || !id || !title || !at || Number.isNaN(Date.parse(at))) return null;
   const signups = parseSignupRows(row.signups);
-  return { id, title: title.slice(0, 80), at, core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}) };
+  const open = row.open === true ? { loot: str(row.loot)?.slice(0, 40) ?? null, lead: str(row.lead)?.slice(0, 40) ?? null } : null;
+  return { id, title: title.slice(0, 80), at, core: str(row.core), note: text(row.note, 400), ...(signups ? { signups } : {}), ...(open ? { open } : {}) };
 }
 
 export function parseStandings(body: unknown): StandingsView {

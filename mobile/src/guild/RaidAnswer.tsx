@@ -20,12 +20,14 @@ const chosen = (signup: MySignup | undefined): Choice | null =>
  * My answer on one raid: a role, then I'm in / Maybe / Can't come. The server applies the Discord post's own rules, so the
  * answer can come back as "waitlisted" or be refused (deadline, full role); the line under the buttons says which.
  */
-export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate, onLead }: {
+export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate, onLead, hideOpenInfo = false }: {
   lang: Lang; raidId: string; mine: MySignup | undefined; onAnswer: (raidId: string, choice: Choice, role?: RaidRoleName) => Promise<MySignup>;
   /** "Running late" (December 2026): flips my own late mark, also after the deadline. Not given: the button stays hidden. */
   onLate?: (raidId: string, late: boolean) => Promise<MySignup>;
   /** Open guild raids (December 2026): lead it or step down. Not given: no button, the leader line still shows. */
   onLead?: (raidId: string, lead: boolean) => Promise<MySignup>;
+  /** The raid post above already shows the loot and the leader (12 Dec 2026). */
+  hideOpenInfo?: boolean;
 }) {
   const [role, setRole] = useState<RaidRoleName | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +63,7 @@ export function RaidAnswer({ lang, raidId, mine, onAnswer, onLate, onLead }: {
     : mine?.status === "SIGNED_UP" ? t(lang, "signupDone", { role: roleLabel(mine.role ?? "DPS", lang) })
     : mine?.status === "MAYBE" ? t(lang, "signupMaybeDone") : mine?.status === "CANCELLED" ? t(lang, "signupNoDone") : null;
   return <View style={{ gap: 8, marginTop: 8 }}>
-    {open ? <Text style={common.muted}>{[open.loot ? t(lang, "openRaidLoot", { loot: open.loot }) : null,
+    {open && !hideOpenInfo ? <Text style={common.muted}>{[open.loot ? t(lang, "openRaidLoot", { loot: open.loot }) : null,
       open.leading ? t(lang, "openRaidYouLead") : open.leader ? t(lang, "openRaidLeader", { name: open.leader }) : t(lang, "openRaidWanted")].filter(Boolean).join("\n")}</Text> : null}
     {shut ? <Text style={common.muted}>{t(lang, "signupClosed")}</Text> : <>
       <View style={[common.langRow, wrap]} accessibilityRole="radiogroup" accessibilityLabel={t(lang, "signupRole")}>

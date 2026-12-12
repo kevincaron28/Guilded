@@ -621,7 +621,7 @@ local LEFT_ROW_H = 22
 local FOOTER_H, SOURCE_X = 30, 284   -- the footer line (Share my recipes, Advanced, then the source text)
 local LEFT_W = 210
 local MAX_HIT_ROWS = 30   -- rows of the results table (a category or a search), Auction House style
-local HIT_ROW_H = 20
+local HIT_ROW_H = 22
 local LIST_W = LEFT_W - 22   -- the rows; the scroll buttons take the strip on the right
 local DETAIL_W = 292      -- the detail pane (recomputed from the page width in buildCraftingPage; a margin stays for the scroll bar)
 local DETAIL_X = LEFT_W + 10
@@ -899,6 +899,39 @@ table.insert(ns.commandHelp, "/guilded orders [all | alerts on|off] - craft requ
 -- The Crafting page. Plain frames only: safe in combat.
 -- ---------------------------------------------------------------------
 local function setShown(widget, shown) if shown then widget:Show() else widget:Hide() end end
+
+-- (12 Dec 2026, owner after the in-game test: "things don't click nicely") Every clickable row of the Crafting page gets the
+-- window's own hover wash and a selected marker (Skin.lua's sidebar art when it is loaded, flat gold otherwise), so the
+-- mouse always shows what a click will pick and what is picked. Returns setSelected(on).
+local function rowStates(frame)
+  local skin = ns.skin
+  local sel, bar, hover
+  if skin and skin.navTexture then
+    sel = skin.navTexture(frame, "side", false, "BORDER")
+    hover = skin.navTexture(frame, "side", true, "HIGHLIGHT")
+    if sel and sel.SetAllPoints then sel:SetAllPoints(frame) end
+    if hover then
+      if hover.SetAllPoints then hover:SetAllPoints(frame) end
+      if hover.SetBlendMode then hover:SetBlendMode("ADD") end
+    end
+  end
+  if not sel then
+    sel = frame:CreateTexture(nil, "BORDER")
+    sel:SetAllPoints(frame)
+    if sel.SetColorTexture then sel:SetColorTexture(0.85, 0.62, 0.12, 0.28) end
+    bar = frame:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0); bar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    bar:SetWidth(3)
+    if bar.SetColorTexture then bar:SetColorTexture(1, 0.82, 0, 1) end
+  end
+  if not hover then pcall(frame.SetHighlightTexture, frame, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD") end
+  local function setSelected(on)
+    setShown(sel, on)
+    if bar then setShown(bar, on) end
+  end
+  setSelected(false)
+  return setSelected
+end
 
 -- Where a request of mine stands, from what this addon knows (no more): 1 sent (not on Discord yet), 2 on Discord,
 -- 3 claimed (and by whom), 4 done. Returns the stage and the crafter's name.
@@ -1230,12 +1263,16 @@ function orders.buildCraftingPage(page, helpers)
   if helpers.placeholder then helpers.placeholder(view.box, "Item or recipe: type a name, or shift-click an item") end
   local function search()
     local text = view.box:GetText() or ""
+    -- A new search looks in every category (the tree then shows where the matches are); picking a category afterwards narrows it.
+    if text ~= "" and (view.query or "") == "" then view.cat = nil end
     view.query = text
     view.offset, view.hitOffset = 0, 0
     if text ~= "" then view.sel = nil end
     orders.browseState(view)
-    -- One match (a shift-clicked item, or a name nobody knows yet): it is already the one picked.
-    if view.hits and #view.hits == 1 and #text >= 2 then
+    -- A shift-clicked item (or a typed item id) with one match is the one picked. A name being typed never jumps to the
+    -- order form under the keyboard: Enter or a click picks it (in-game test, 12 Dec 2026).
+    local exact = string.find(text, "|Hitem:", 1, true) or string.match(text, "^%s*%d+%s*$")
+    if exact and view.hits and #view.hits == 1 and not view.hits[1].nameOnly then
       local only = view.hits[1]
       view.sel = { key = tonumber(only.key), name = only.name, prof = only.prof }
       view.asked, view.askedShown = nil, nil
@@ -1247,7 +1284,7 @@ function orders.buildCraftingPage(page, helpers)
     self:ClearFocus(); search()
     -- Enter picks the top match (one match is already picked by the search).
     local first = view.hits and view.hits[1]
-    if first and #view.hits > 1 then view.select(first) end
+    if first and not view.sel then view.select(first) end
   end)
   local function clearSearch()
     view.box:SetText("")
@@ -1279,6 +1316,8 @@ function orders.buildCraftingPage(page, helpers)
   view.onlineButton.label = view.onlineButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   view.onlineButton.label:SetPoint("LEFT", view.onlineButton, "RIGHT", 2, 0)
   view.onlineButton.label:SetText(L("Crafter online now"))
+  -- The words beside a tick box click it too (only the 24 px box did).
+  if view.onlineButton.SetHitRectInsets then view.onlineButton:SetHitRectInsets(0, -130, 0, 0) end
   view.onlineButton:SetScript("OnClick", function() view.onlineOnly = not view.onlineOnly; view.browse = nil; view.offset = 0; orders.refresh(true) end)
   if view.onlineButton.SetScript then
     view.onlineButton:SetScript("OnEnter", function(self)
@@ -1295,6 +1334,7 @@ function orders.buildCraftingPage(page, helpers)
   view.guildButton.label = view.guildButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   view.guildButton.label:SetPoint("LEFT", view.guildButton, "RIGHT", 2, 0)
   view.guildButton.label:SetText(L("Guild can craft"))
+  if view.guildButton.SetHitRectInsets then view.guildButton:SetHitRectInsets(0, -110, 0, 0) end
   view.guildButton:SetScript("OnClick", function() view.guildOnly = not view.guildOnly; view.offset, view.hitOffset = 0, 0; orders.refresh(true) end)
   if view.guildButton.SetScript then
     view.guildButton:SetScript("OnEnter", function(self)
@@ -1305,23 +1345,57 @@ function orders.buildCraftingPage(page, helpers)
     end)
     view.guildButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
-  -- Profession: All, then each profession in turn (a click moves to the next one).
-  view.profButton = newButton(page, "Profession: All", 170, function()
-    local list = ns.craftCatalog and ns.craftCatalog.professions(view.entries or {}) or {}
-    local nextOne = list[1]
-    for i, prof in ipairs(list) do if prof == view.profession then nextOne = list[i + 1] end end
-    view.profession = nextOne
+  -- Profession: a menu of the professions (it was a button that moved to the next profession on each click).
+  function view.pickProfession(prof)
+    view.profession = prof
     view.offset, view.hitOffset = 0, 0
+    view.sel = nil
+    if view.profMenu then view.profMenu:Hide() end
     orders.refresh(true)
+  end
+  view.profButton = newButton(page, "Profession: All", 170, function()
+    if view.profMenu and view.profMenu:IsShown() then view.profMenu:Hide() else view.openProfMenu() end
   end, 22)
-  if view.profButton.SetScript and view.profButton.HookScript then
-    view.profButton:HookScript("OnEnter", function(self)
-      if not GameTooltip then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(L("Click for the next profession; after the last one, all professions again."), 1, 1, 1, true)
-      GameTooltip:Show()
-    end)
-    view.profButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  view.profMenu = CreateFrame("Frame", nil, page)
+  view.profMenu:SetWidth(170)
+  local pageLevel = page.GetFrameLevel and page:GetFrameLevel()
+  if type(pageLevel) ~= "number" then pageLevel = 1 end
+  if view.profMenu.SetFrameLevel then view.profMenu:SetFrameLevel(pageLevel + 30) end
+  if view.profMenu.EnableMouse then view.profMenu:EnableMouse(true) end
+  view.profMenu.back = view.profMenu:CreateTexture(nil, "BACKGROUND")
+  view.profMenu.back:SetAllPoints(view.profMenu)
+  if view.profMenu.back.SetColorTexture then view.profMenu.back:SetColorTexture(0.05, 0.05, 0.08, 0.96) end
+  if ns.skinned then ns.skinned("frame", view.profMenu, "panel", { noBackground = true }) end
+  view.profMenu.rows = {}
+  view.profMenu:Hide()
+  function view.openProfMenu()
+    local menu = view.profMenu
+    local list = { false }
+    for _, prof in ipairs(ns.craftCatalog and ns.craftCatalog.professions(view.entries or {}) or {}) do list[#list + 1] = prof end
+    for i, prof in ipairs(list) do
+      local b = menu.rows[i]
+      if not b then
+        b = CreateFrame("Button", nil, menu)
+        b:SetHeight(20); b:SetWidth(162)
+        b.setSelected = rowStates(b)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetWidth(16); b.icon:SetHeight(16); b.icon:SetPoint("LEFT", b, "LEFT", 4, 0)
+        if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.text:SetPoint("LEFT", b, "LEFT", 24, 0); b.text:SetWidth(134); b.text:SetJustifyH("LEFT")
+        b:SetScript("OnClick", function(self) view.pickProfession(rawget(self, "profValue") or nil) end)
+        menu.rows[i] = b
+      end
+      b.profValue = prof
+      b.text:SetText(prof and (ns.util and ns.util.professionLabel and ns.util.professionLabel(prof) or prof) or L("All professions"))
+      if b.icon.SetTexture then b.icon:SetTexture(prof and orders.professionIcon(prof) or "Interface\\Icons\\INV_Misc_Book_09") end
+      b.setSelected((view.profession or false) == prof)
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, -4 - (i - 1) * 20); b:Show()
+    end
+    for i = #list + 1, #menu.rows do menu.rows[i]:Hide() end
+    menu:SetHeight(8 + #list * 20)
+    menu:ClearAllPoints(); menu:SetPoint("TOPLEFT", view.profButton, "BOTTOMLEFT", 0, -2)
+    menu:Show()
   end
   view.note = newLabel(page, "", "GameFontHighlightSmall")           -- the detail pane's hint when no recipe is picked
   view.note:SetWidth(width - LEFT_W - 16)
@@ -1371,6 +1445,19 @@ function orders.buildCraftingPage(page, helpers)
   tip(view.scrollUp, function() return L("Previous page of recipes") end)
   tip(view.scrollDown, function() return L("Next page of recipes") end)
 
+  -- Wheel catchers under the two lists: the wheel scrolls a list anywhere over it, not only over a row (between rows, and
+  -- under a short list, it scrolled the whole window instead).
+  local function catcher(onWheel)
+    local c = CreateFrame("Frame", nil, page)
+    local level = page.GetFrameLevel and page:GetFrameLevel()
+    if c.SetFrameLevel and type(level) == "number" then c:SetFrameLevel(level) end
+    if c.EnableMouseWheel then c:EnableMouseWheel(true) end
+    c:SetScript("OnMouseWheel", function(_, delta) onWheel(delta) end)
+    c:Hide()
+    return c
+  end
+  view.leftWheel = catcher(function(delta) view.scrollBy(delta > 0 and -3 or 3) end)
+  view.hitWheel = catcher(function(delta) if view.scrollHits then view.scrollHits(delta > 0 and -3 or 3) end end)
   -- The left list: matches, or Favourites, Recent and the professions. A row picks the recipe; its star favourites it.
   view.resultRows = {}
   for i = 1, MAX_LEFT_ROWS do
@@ -1380,7 +1467,7 @@ function orders.buildCraftingPage(page, helpers)
     local row = { frame = frame, index = i }
     row.back = frame:CreateTexture(nil, "BACKGROUND")
     row.back:SetAllPoints(frame)
-    pcall(frame.SetHighlightTexture, frame, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.setSelected = rowStates(frame)
     row.icon = frame:CreateTexture(nil, "ARTWORK")
     row.icon:SetWidth(16); row.icon:SetHeight(16)
     row.icon:SetPoint("LEFT", frame, "LEFT", 4, 0)
@@ -1389,6 +1476,8 @@ function orders.buildCraftingPage(page, helpers)
     row.text:SetPoint("LEFT", frame, "LEFT", 24, 0)
     row.text:SetWidth(LIST_W - 46)
     row.text:SetJustifyH("LEFT")
+    -- One line, cut by its width with "..." (names were cut at 22 letters: "Bracer - Lesser Sta...").
+    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
     -- The star keeps the recipe in Favourites (gold = kept). The whole row picks the recipe.
     row.star = newStar(frame, 16, function()
       if row.item and row.item.entry then orders.toggleFavourite(row.item.entry); orders.refresh(true) end
@@ -1415,9 +1504,15 @@ function orders.buildCraftingPage(page, helpers)
       if not item then return end
       if item.kind == "cat" then
         -- A category shows its recipes on the right; a branch also opens (or closes, when it was already the one shown).
+        -- A closed branch opens and shows its recipes; a click on the open, shown branch closes it. One top category is
+        -- open at a time, so the list stays short and what is under the mouse does not move far (Auction House style).
         local node = item.node
         if not node.leaf then
-          if view.cat == node.id or not node.open then view.expanded[node.id] = not node.open end
+          local closing = node.open and view.cat == node.id
+          if node.depth == 0 and not closing then
+            for id in pairs(view.expanded) do if id ~= "Favourites" and id ~= "Recent" and id ~= node.id then view.expanded[id] = nil end end
+          end
+          view.expanded[node.id] = not closing
         end
         view.cat = node.id
         view.sel, view.hitOffset = nil, 0
@@ -1478,14 +1573,15 @@ function orders.buildCraftingPage(page, helpers)
     local row = { frame = frame, index = i }
     row.back = frame:CreateTexture(nil, "BACKGROUND")
     row.back:SetAllPoints(frame)
-    pcall(frame.SetHighlightTexture, frame, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.setSelected = rowStates(frame)
     row.icon = frame:CreateTexture(nil, "ARTWORK")
-    row.icon:SetWidth(16); row.icon:SetHeight(16)
-    row.icon:SetPoint("LEFT", frame, "LEFT", 2, 0)
+    row.icon:SetWidth(18); row.icon:SetHeight(18)
+    row.icon:SetPoint("LEFT", frame, "LEFT", 4, 0)
     if row.icon.SetTexCoord then row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     row.text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.text:SetPoint("LEFT", frame, "LEFT", 22, 0)
+    row.text:SetPoint("LEFT", frame, "LEFT", 26, 0)
     row.text:SetJustifyH("LEFT")
+    if row.text.SetWordWrap then row.text:SetWordWrap(false) end
     row.level = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.level:SetJustifyH("RIGHT")
     row.crafters = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1562,7 +1658,7 @@ function orders.buildCraftingPage(page, helpers)
     -- A click on a crafter asks that one (a second click: anyone again).
     local hit = CreateFrame("Button", nil, page)
     hit:SetWidth(DETAIL_W); hit:SetHeight(16)
-    pcall(hit.SetHighlightTexture, hit, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    hit.setSelected = rowStates(hit)
     hit:SetScript("OnClick", function(self)
       local crafter = self.crafter
       if not crafter or crafter.me then return end
@@ -1580,17 +1676,13 @@ function orders.buildCraftingPage(page, helpers)
     hit:Hide()
     view.dCrafterHits[i] = hit
   end
-  view.askButton = newButton(page, "Ask: anyone", 190, function()
-    local names = {}
-    for _, crafter in ipairs(orders.detail(view.sel) and orders.detail(view.sel).crafters or {}) do
-      if not crafter.me then names[#names + 1] = crafter end
-    end
-    local nextIndex = 1
-    for i, crafter in ipairs(names) do if view.asked == crafter.name then nextIndex = i + 1 end end
-    local chosen = names[nextIndex]
-    view.asked, view.askedShown = chosen and chosen.name or nil, chosen and chosen.shown or nil
+  -- Who is asked: a click on a crafter in the list asks that one; this button goes back to anyone (it used to cycle
+  -- through the crafters, one click each, without showing who came next).
+  view.askLine = newLabel(page, "", "GameFontHighlightSmall")
+  view.askButton = newButton(page, "Ask anyone", 110, function()
+    view.asked, view.askedShown = nil, nil
     orders.refresh(true)
-  end, 22)
+  end, 20)
   view.qtyLabel = newLabel(page, "Quantity", "GameFontNormalSmall")
   view.qtyBox = newEdit(page, 40, true)
   view.qtyBox:SetText("1")
@@ -1600,17 +1692,29 @@ function orders.buildCraftingPage(page, helpers)
   view.noteLabel = newLabel(page, "Note", "GameFontNormalSmall")
   view.noteBox = newEdit(page, DETAIL_W - 160)
   view.noteBox:SetMaxLetters(60)
-  view.matsButton = newButton(page, "Materials: crafter provides", DETAIL_W, function() view.mats = not view.mats; orders.refresh(true) end, 22)
+  -- Materials: two choices side by side, the chosen one lit (it was one button whose text flipped on each click).
+  view.matsLabel = newLabel(page, "Materials", "GameFontNormalSmall")
+  local function matsChoice(text, value)
+    local b = newButton(page, text, 120, function() view.mats = value; orders.refresh(true) end, 22)
+    if helpers.skinNav then helpers.skinNav(b, "tab") end
+    b.value = value
+    return b
+  end
+  view.matsMine = matsChoice("I bring them", true)
+  view.matsCrafter = matsChoice("Crafter provides", false)
   view.requestButton = newButton(page, "Request", 120, function() view.request() end, 24)
   view.requestWidgets = { view.onlineButton, view.guildButton, view.profButton, view.hitHeader, view.hitNote, view.hitMore, view.allCatsButton,
     view.hitUp, view.hitDown, view.backButton, view.dDelivery, view.tipLabel, view.tipBox, view.scrollUp, view.scrollDown, view.note, view.leftNote, view.more, view.dTitle, view.dIcon, view.dStar, view.dProf, view.dReagentHeader, view.dReagentNote,
-    view.dCraftersHeader, view.askButton, view.qtyLabel, view.qtyBox, view.noteLabel, view.noteBox, view.matsButton, view.requestButton, view.clearButton }
+    view.dCraftersHeader, view.askButton, view.qtyLabel, view.qtyBox, view.noteLabel, view.noteBox, view.matsLabel, view.matsMine, view.matsCrafter, view.askLine, view.requestButton, view.clearButton,
+    view.leftWheel, view.hitWheel }
   for _, label in ipairs(view.dCrafters) do view.requestWidgets[#view.requestWidgets + 1] = label end
   for _, hit in ipairs(view.dCrafterHits) do view.requestWidgets[#view.requestWidgets + 1] = hit end
   for _, col in ipairs(view.columns) do view.requestWidgets[#view.requestWidgets + 1] = col end
 
   function view.select(entry)
-    view.sel = entry and { key = tonumber(entry.key), name = entry.name, prof = entry.prof or entry.profession or (entry.crafters and entry.crafters[1] and entry.crafters[1].profession) } or nil
+    -- A name nobody is known for (the results' "Request by name" row) is picked as that name alone.
+    if entry and entry.nameOnly then entry = { name = entry.name } end
+    view.sel = entry and { key = tonumber(entry.key), name = entry.name, prof = entry.prof or entry.profession or (type(entry.crafters) == "table" and entry.crafters[1] and entry.crafters[1].profession) or nil } or nil
     view.asked, view.askedShown = nil, nil
     -- A recipe already in Recent stays where it is, so the list does not jump under the mouse; Request moves it up.
     if entry and not orders.isRecent(entry) then orders.addRecent(entry) end
@@ -1883,6 +1987,12 @@ local function renderDetail(view, page, x, y, off)
     y = y - textHeight(view.dReagentNote) - 4
   else view.dReagentNote:Hide() end
   y = y - 4
+  -- The order block (delivery, quantity and tip, note, materials, who is asked, Request) sits at the bottom of the pane,
+  -- always in the same place like the Auction House's Buy button; the crafters list takes the room between.
+  view.dDelivery:SetText(orders.deliveryText(detail, view.asked, view.mats))
+  local deliveryH = math.max(16, textHeight(view.dDelivery) + 4)
+  local blockH = deliveryH + 6 + 28 + 30 + 28 + 30
+  local floor = view.paneBottom   -- the lowest y the pane may use (nil when the window's height is unknown)
   -- Crafters: online state, last seen and profession.
   local crafters = detail.crafters or {}
   local others = 0
@@ -1890,39 +2000,46 @@ local function renderDetail(view, page, x, y, off)
   view.dCraftersHeader:SetText(string.format("%s (%d)", L("Crafters"), #crafters) .. (others > 0 and ("  |cff808080" .. L("click one to ask them") .. "|r") or ""))
   place(view.dCraftersHeader, page, x, y); view.dCraftersHeader:Show()
   y = y - 18
+  local room = #view.dCrafters
+  if floor then room = math.max(1, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
   for _, hit in ipairs(view.dCrafterHits) do hit:Hide(); hit.crafter = nil end
+  for _, label in ipairs(view.dCrafters) do label:Hide() end
   if #crafters == 0 then
     view.dCrafters[1]:SetText("|cff909090" .. L("nobody known") .. "|r")
     place(view.dCrafters[1], page, x, y); view.dCrafters[1]:Show()
     y = y - 16
   else
-    -- The asked crafter is listed first, so a click on someone far down the list stays visible.
+    -- The asked crafter is listed first, then the ones online, so the ones who can craft now are never cut off.
     local list = {}
-    for _, crafter in ipairs(crafters) do if view.asked and crafter.name == view.asked then table.insert(list, 1, crafter) else list[#list + 1] = crafter end end
-    for i, label in ipairs(view.dCrafters) do
-      local crafter = list[i]
-      if crafter then
-        local asked = view.asked and crafter.name == view.asked
-        label:SetText((asked and "|cffffd100> |r" or "") .. crafterLine(crafter))
-        place(label, page, x, y); label:Show()
-        local hit = view.dCrafterHits[i]
-        if hit and not crafter.me then hit.crafter = crafter; place(hit, page, x, y + 1); hit:Show() end
-        y = y - 16
+    for _, crafter in ipairs(crafters) do if view.asked and crafter.name == view.asked then list[#list + 1] = crafter end end
+    for _, crafter in ipairs(crafters) do if crafter.online and not (view.asked and crafter.name == view.asked) then list[#list + 1] = crafter end end
+    for _, crafter in ipairs(crafters) do if not crafter.online and not (view.asked and crafter.name == view.asked) then list[#list + 1] = crafter end end
+    local fits = #list <= room and #list or room - 1   -- the last line says how many more when they do not all fit
+    for i = 1, fits do
+      local crafter, label = list[i], view.dCrafters[i]
+      local asked = view.asked and crafter.name == view.asked
+      label:SetText((asked and "|cffffd100> |r" or "") .. crafterLine(crafter))
+      place(label, page, x + 4, y); label:Show()
+      local hit = view.dCrafterHits[i]
+      if hit and not crafter.me then
+        hit.crafter = crafter
+        if hit.setSelected then hit.setSelected(asked) end
+        place(hit, page, x, y + 1); hit:Show()
       end
+      y = y - 16
     end
-    if #crafters > #view.dCrafters then
-      -- The last label doubles as the "+N more" line when the list is longer than the pane.
-      local label = view.dCrafters[#view.dCrafters]
-      label:SetText(string.format(L("%d more crafters"), #crafters - #view.dCrafters + 1))
-      local hit = view.dCrafterHits[#view.dCrafterHits]
-      if hit then hit:Hide(); hit.crafter = nil end
+    if fits < #list then
+      local label = view.dCrafters[fits + 1]
+      label:SetText("|cff909090" .. string.format(L("%d more crafters"), #list - fits) .. "|r")
+      place(label, page, x + 4, y); label:Show()
+      y = y - 16
     end
   end
-  -- How it changes hands: face to face when a crafter is online, by mail otherwise.
-  view.dDelivery:SetText(orders.deliveryText(detail, view.asked, view.mats))
-  place(view.dDelivery, page, x, y - 2); view.dDelivery:Show()
-  y = y - math.max(16, textHeight(view.dDelivery) + 4) - 6
-  -- Quantity, tip, note, who brings the materials, ask one crafter, Request.
+  y = y - 6
+  if floor then y = math.min(y, floor + blockH) end
+  place(view.dDelivery, page, x, y); view.dDelivery:Show()
+  y = y - deliveryH - 6
+  -- Quantity and tip, then the note.
   place(view.qtyLabel, page, x, y - 5); view.qtyLabel:Show()
   place(view.qtyBox, page, x + 62, y - 1); view.qtyBox:Show()
   place(view.tipLabel, page, x + 112, y - 5); view.tipLabel:Show()
@@ -1932,16 +2049,27 @@ local function renderDetail(view, page, x, y, off)
   view.noteBox:SetWidth(math.max(60, DETAIL_W - 66))
   place(view.noteBox, page, x + 62, y - 1); view.noteBox:Show()
   y = y - 30
-  view.matsButton:SetText(view.mats and L("Materials: I bring them") or L("Materials: crafter provides"))
-  place(view.matsButton, page, x, y); view.matsButton:Show()
+  -- Materials: I bring them | Crafter provides (the chosen one lit).
+  place(view.matsLabel, page, x, y - 5); view.matsLabel:Show()
+  local choiceW = math.max(90, math.floor((DETAIL_W - 66 - 4) / 2))
+  for i, b in ipairs({ view.matsMine, view.matsCrafter }) do
+    b:SetWidth(choiceW)
+    if b.LockHighlight then if (view.mats and true or false) == b.value then b:LockHighlight() else b:UnlockHighlight() end end
+    place(b, page, x + 62 + (i - 1) * (choiceW + 4), y); b:Show()
+  end
   y = y - 28
-  view.askButton:SetText(view.askedShown and string.format(L("Ask: %s"), view.askedShown) or L("Ask: anyone"))
-  -- Ask shares the row with Request (120 wide, at DETAIL_W - 124): keep a 6 px gap however narrow the pane is.
-  view.askButton:SetWidth(math.max(100, math.min(190, DETAIL_W - 124 - 6)))
-  place(view.askButton, page, x, y); view.askButton:Show()
+  -- Who is asked, and Request on the right.
+  view.askLine:SetWidth(math.max(80, DETAIL_W - 124 - 8 - (view.asked and 114 or 0)))
+  view.askLine:SetText(view.askedShown and string.format(L("Asking %s"), "|cffffd100" .. tostring(view.askedShown) .. "|r")
+    or ("|cffaaaaaa" .. L("Asking anyone in the guild") .. "|r"))
+  place(view.askLine, page, x, y - 6); view.askLine:Show()
+  if view.asked then
+    view.askButton:SetText(L("Ask anyone"))
+    place(view.askButton, page, x + DETAIL_W - 124 - 114, y - 1); view.askButton:Show()
+  else view.askButton:Hide() end
   setShown(view.requestButton, not off)
   place(view.requestButton, page, x + DETAIL_W - 124, y - 2)
-  y = y - 34
+  y = y - 30
   return y
 end
 
@@ -1970,6 +2098,8 @@ local function renderResults(view, page, x, y, rows)
     place(b, page, x + c[1], y); b:Show()
   end
   y = y - 18
+  -- As many rows as the pane has room for above its bottom (less the "Showing a-b of n" line), else what the caller says.
+  if view.paneBottom then rows = math.floor((y - view.paneBottom - 18) / HIT_ROW_H) end
   local shownRows = math.max(4, math.min(MAX_HIT_ROWS, rows))
   view.hitRowsShown = shownRows
   local maxOffset = math.max(0, #hits - shownRows)
@@ -1985,7 +2115,7 @@ local function renderResults(view, page, x, y, rows)
       local name = entry.nameOnly and string.format(L("Request \"%s\" by name"), entry.name) or orders.shortName(orders.localName(entry), 40)
       local colour = entry.nameOnly and "ffffd100" or catalog.QUALITY[entry.quality or 1] or "ffffffff"
       row.text:SetWidth(DETAIL_W - 172)
-      row.text:SetText("|c" .. colour .. clip(name, 40) .. "|r" .. (entry.mine and " |cff808080(" .. L("you") .. ")|r" or ""))
+      row.text:SetText("|c" .. colour .. clip(name, 60) .. "|r" .. (entry.mine and " |cff808080(" .. L("you") .. ")|r" or ""))
       if row.icon.SetTexture then row.icon:SetTexture(entry.nameOnly and QUESTION or orders.recipeIcon(entry.key, entry.prof)) end
       row.level:SetText(entry.level and entry.level > 0 and tostring(entry.level) or "")
       row.crafters:SetText(entry.nameOnly and "" or entry.crafters > 0 and tostring(entry.crafters) or "|cff808080-|r")
@@ -1994,13 +2124,16 @@ local function renderResults(view, page, x, y, rows)
         label:ClearAllPoints(); label:SetWidth(cols[id][2]); label:SetPoint("LEFT", row.frame, "LEFT", cols[id][1], 0)
       end
       local selected = view.sel and entry.key and view.sel.key == entry.key
-      if row.back.SetColorTexture then row.back:SetColorTexture(1, 1, 1, selected and 0.18 or (i % 2 == 0 and 0.06 or 0.02)) end
+      if row.back.SetColorTexture then row.back:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0.015) end
+      row.setSelected(selected and true or false)
       place(row.frame, page, x, y); row.frame:Show()
       y = y - HIT_ROW_H
     else
       row.frame:Hide()
     end
   end
+  view.hitWheel:SetWidth(DETAIL_W); view.hitWheel:SetHeight(math.max(1, shownRows * HIT_ROW_H))
+  place(view.hitWheel, page, x, top); view.hitWheel:Show()
   local scrolls = #hits > shownRows
   setShown(view.hitUp, scrolls); setShown(view.hitDown, scrolls)
   if scrolls then
@@ -2050,8 +2183,10 @@ local function renderRequest(view, page, y, off)
   local items = orders.requestItems(view)
   local rows = LEFT_ROWS
   local viewport = view.viewport and view.viewport()
+  -- The lowest y the right pane may use: its order block is pinned there (nil when the window's height is unknown).
+  view.paneBottom = viewport and (y - (viewport - (-y) - FOOTER_H - 24 - 12 - 6 - 30)) or nil
   if viewport then
-    local room = viewport - (-y) - FOOTER_H - 24 - 12 - 6   -- 24: the page's scroll padding, 12 + 6: the margins under the list
+    local room = viewport - (-y) - FOOTER_H - 24 - 12 - 6 - 30   -- 24: the page's scroll padding, 12 + 6: the margins under the list, 30: the window's status line
     local fitAll = math.floor(room / LEFT_ROW_H)
     if #items <= fitAll then rows = fitAll
     else rows = math.floor((room - 16) / LEFT_ROW_H) end   -- 16: the "Showing a-b of n" line
@@ -2074,12 +2209,14 @@ local function renderRequest(view, page, y, off)
         local mark = node.leaf and "" or (node.open and "- " or "+ ")
         local on = view.cat == node.id
         local colour = on and "|cffffffff" or node.depth == 0 and "|cffffd100" or "|cffd8d8d8"
-        row.text:SetText(colour .. mark .. clip(node.label, 24) .. "|r |cff808080(" .. node.count .. ")|r")
+        row.text:SetText(colour .. mark .. clip(node.label, 40) .. "|r |cff808080(" .. node.count .. ")|r")
+        row.text:SetWidth(LIST_W - (node.depth == 0 and 28 or 14 + node.depth * 12))
+        row.setSelected(on)
         row.text:SetPoint("LEFT", row.frame, "LEFT", node.depth == 0 and 24 or 10 + node.depth * 12, 0)
         row.star:Hide()
         local icon = node.depth == 0 and CATEGORY_ICONS[node.id] or nil
         if icon and row.icon.SetTexture then row.icon:SetTexture(icon); row.icon:Show() else row.icon:Hide() end
-        if row.back.SetColorTexture then row.back:SetColorTexture(1, 0.82, 0, on and 0.22 or (node.depth == 0 and 0.08 or 0.02)) end
+        if row.back.SetColorTexture then row.back:SetColorTexture(1, 0.82, 0, node.depth == 0 and 0.06 or 0.0) end
       elseif item.kind == "header" then
         row.text:SetPoint("LEFT", row.frame, "LEFT", 24, 0)
         row.text:SetText("|cffffd100" .. (item.group and (item.open and "- " or "+ ") or "") .. item.label .. "|r")
@@ -2087,7 +2224,9 @@ local function renderRequest(view, page, y, off)
         local icon = (item.id == "Favourites" and "Interface\\Icons\\INV_Misc_Gem_Pearl_04") or (item.id == "Recent" and "Interface\\Icons\\INV_Misc_PocketWatch_01") or "Interface\\Icons\\INV_Misc_Book_09"
         if row.icon.SetTexture then row.icon:SetTexture(icon) end
         row.icon:Show()
-        if row.back.SetColorTexture then row.back:SetColorTexture(1, 1, 1, 0.12) end
+        if row.back.SetColorTexture then row.back:SetColorTexture(1, 1, 1, 0.10) end
+        row.text:SetWidth(LIST_W - 28)
+        row.setSelected(false)
       else
         row.text:SetPoint("LEFT", row.frame, "LEFT", 24, 0)
         local entry = item.entry
@@ -2099,13 +2238,15 @@ local function renderRequest(view, page, y, off)
         end
         -- A green count of guildmates online who can craft it now (grey 0 when nobody is).
         local tail = " |cff" .. (online > 0 and "20ff20" or "808080") .. "(" .. online .. ")|r"
-        row.text:SetText((selected and "|cffffd100" or "|cffffffff") .. clip(orders.shortName(orders.localName(entry), 22), 22) .. "|r" .. tail)
+        row.text:SetWidth(LIST_W - 46)
+        row.text:SetText((selected and "|cffffd100" or "|cffffffff") .. clip(orders.shortName(orders.localName(entry), 48), 48) .. "|r" .. tail)
+        row.setSelected(selected and true or false)
         local prof = entry.prof or entry.profession or (entry.crafters and entry.crafters[1] and entry.crafters[1].profession)
         if row.icon.SetTexture then row.icon:SetTexture(orders.recipeIcon(entry.key, prof)) end
         row.icon:Show()
         row.star.setOn(orders.isFavourite(entry))
         row.star:Show()
-        if row.back.SetColorTexture then row.back:SetColorTexture(1, 1, 1, selected and 0.18 or 0.04) end
+        if row.back.SetColorTexture then row.back:SetColorTexture(1, 1, 1, 0.03) end
       end
       place(row.frame, page, 0, y)
       row.frame:Show()
@@ -2115,6 +2256,8 @@ local function renderRequest(view, page, y, off)
     end
   end
   -- Scroll buttons (right of the rows) and the "Showing a-b of n" line appear only when the list is longer than the rows.
+  view.leftWheel:SetWidth(LIST_W); view.leftWheel:SetHeight(math.max(1, rows * LEFT_ROW_H))
+  place(view.leftWheel, page, 0, listTop); view.leftWheel:Show()
   local scrolls = #items > rows
   setShown(view.scrollUp, scrolls); setShown(view.scrollDown, scrolls)
   if scrolls then
@@ -2296,6 +2439,7 @@ function orders.render(view)
   end
   -- Everything of the other sub-tabs is hidden first.
   for _, widget in ipairs(view.requestWidgets) do widget:Hide() end
+  if view.profMenu then view.profMenu:Hide() end   -- any other click closes the profession menu
   for _, row in ipairs(view.dReagents) do row.frame:Hide() end
   -- The search box is never hidden while the Request sub-tab is open: hiding an EditBox drops its keyboard focus, so
   -- each letter typed re-drew the page and the next letter went nowhere (seen in game, 10 Dec 2026).
@@ -2326,7 +2470,10 @@ function orders.render(view)
     view.cooldownLabel:SetText(#shown > 0 and table.concat(shown, "\n") or ("|cff999999" .. L("No profession cooldowns are known. They are read when you open a profession window.") .. "|r"))
     place(view.cooldownLabel, page, 0, y); y = y - textHeight(view.cooldownLabel) - 8
   end
-  view.contentHeight = -y + 12
+  -- 30 px under the footer: the window's status line ("X left the guild") sits over the bottom of the page, and covered the
+  -- Share and Advanced buttons there (in-game test, 12 Dec 2026).
+  -- (The Request sub-tab already keeps that room free above the footer: its list and order block stop 30 px higher.)
+  view.contentHeight = -y + (sub == "request" and 12 or 42)
 end
 
 -- (11 Dec 2026) The Guild crafters panel beside a profession window: opens the Request sub-tab on this recipe, with one

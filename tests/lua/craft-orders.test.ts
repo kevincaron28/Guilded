@@ -525,9 +525,11 @@ describe("the Crafting page: search and Request", () => {
     // The crafter rows are clickable: Ann asked, a second click asks anyone again.
     s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
     expect(s!.run("return VIEW.askLine.text")).toContain("Asking |cffffd100Ann Walker|r");
-    expect(crafters().split("\n")[0]).toContain("> ");
+    // The asked crafter stays where they were (moving them to the top felt jumpy, 12 Dec 2026).
+    expect(crafters().split("\n")[1]).toContain("> ");
+    expect(crafters().split("\n")[0]).not.toContain("> ");
     expect(s!.run("return tostring(VIEW.askButton.shown)")).toBe("true");   // "Ask anyone" goes back
-    s!.run("local hit = VIEW.dCrafterHits[1]; hit.scripts.OnClick(hit)");
+    s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
     expect(s!.run("return VIEW.askLine.text")).toContain("Asking anyone");
     expect(s!.run("return tostring(VIEW.askButton.shown)")).toBe("false");
     // Escape with text empties the search.

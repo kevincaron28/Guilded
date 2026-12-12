@@ -2029,7 +2029,7 @@ local function renderDetail(view, page, x, y, off)
   local blockH = deliveryH + 6 + 28 + 30 + 28 + 30
   local floor = view.paneBottom   -- the lowest y the pane may use (nil when the window's height is unknown)
   local reagentRows = #view.dReagents
-  if floor then reagentRows = math.max(2, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 4 * 16 - 10) / 19))) end
+  if floor then reagentRows = math.max(2, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 5 * 16 - 10) / 19))) end
   local reagentsShown = #reagents <= reagentRows and #reagents or reagentRows - 1
   for i, row in ipairs(view.dReagents) do
     local mat = i <= reagentsShown and reagents[i] or nil
@@ -2058,11 +2058,18 @@ local function renderDetail(view, page, x, y, off)
   local crafters = detail.crafters or {}
   local others = 0
   for _, crafter in ipairs(crafters) do if not crafter.me then others = others + 1 end end
-  view.dCraftersHeader:SetText(string.format("%s (%d)", L("Crafters"), #crafters) .. (others > 0 and ("  |cff808080" .. L("click one to ask them") .. "|r") or ""))
+  view.dCraftersHeader:SetText(string.format("%s (%d)", L("Crafters"), #crafters) .. (others > 0 and not view.asked and ("  |cff808080" .. L("click one to ask them") .. "|r") or ""))
   place(view.dCraftersHeader, page, x, y); view.dCraftersHeader:Show()
+  -- "Ask anyone" sits on the Crafters line, so the "Asking X" line by Request has room for the whole name
+  -- (it was cut to "Asking Aeth...", in-game test, 12 Dec 2026).
+  if view.asked then
+    view.askButton:SetText(L("Ask anyone"))
+    place(view.askButton, page, x + DETAIL_W - 110, y + 3); view.askButton:Show()
+  else view.askButton:Hide() end
   y = y - 18
   local room = #view.dCrafters
-  if floor then room = math.max(4, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
+  -- At least four names and the "N more" line (only three names showed, in-game test, 12 Dec 2026).
+  if floor then room = math.max(5, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
   for _, hit in ipairs(view.dCrafterHits) do hit:Hide(); hit.crafter = nil end
   for _, label in ipairs(view.dCrafters) do label:Hide() end
   if #crafters == 0 then
@@ -2070,12 +2077,17 @@ local function renderDetail(view, page, x, y, off)
     place(view.dCrafters[1], page, x, y); view.dCrafters[1]:Show()
     y = y - 16
   else
-    -- The asked crafter is listed first, then the ones online, so the ones who can craft now are never cut off.
+    -- The ones online first, so the ones who can craft now are never cut off. Clicking a crafter does not move them
+    -- (moving the asked one to the top felt jumpy, 12 Dec 2026); only when they would be cut off do they take the last line.
     local list = {}
-    for _, crafter in ipairs(crafters) do if view.asked and crafter.name == view.asked then list[#list + 1] = crafter end end
-    for _, crafter in ipairs(crafters) do if crafter.online and not (view.asked and crafter.name == view.asked) then list[#list + 1] = crafter end end
-    for _, crafter in ipairs(crafters) do if not crafter.online and not (view.asked and crafter.name == view.asked) then list[#list + 1] = crafter end end
+    for _, crafter in ipairs(crafters) do if crafter.online then list[#list + 1] = crafter end end
+    for _, crafter in ipairs(crafters) do if not crafter.online then list[#list + 1] = crafter end end
     local fits = #list <= room and #list or room - 1   -- the last line says how many more when they do not all fit
+    if view.asked and fits >= 1 and fits < #list then
+      for i = fits + 1, #list do
+        if list[i].name == view.asked then table.insert(list, fits, table.remove(list, i)); break end
+      end
+    end
     for i = 1, fits do
       local crafter, label = list[i], view.dCrafters[i]
       local asked = view.asked and crafter.name == view.asked
@@ -2120,14 +2132,10 @@ local function renderDetail(view, page, x, y, off)
   end
   y = y - 28
   -- Who is asked, and Request on the right.
-  view.askLine:SetWidth(math.max(80, DETAIL_W - 124 - 8 - (view.asked and 114 or 0)))
+  view.askLine:SetWidth(math.max(80, DETAIL_W - 124 - 8))
   view.askLine:SetText(view.askedShown and string.format(L("Asking %s"), "|cffffd100" .. tostring(view.askedShown) .. "|r")
     or ("|cffaaaaaa" .. L("Asking anyone in the guild") .. "|r"))
   place(view.askLine, page, x, y - 6); view.askLine:Show()
-  if view.asked then
-    view.askButton:SetText(L("Ask anyone"))
-    place(view.askButton, page, x + DETAIL_W - 124 - 114, y - 1); view.askButton:Show()
-  else view.askButton:Hide() end
   setShown(view.requestButton, not off)
   place(view.requestButton, page, x + DETAIL_W - 124, y - 2)
   y = y - 30

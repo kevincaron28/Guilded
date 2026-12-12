@@ -2,6 +2,7 @@
 export { colors, type } from "./theme";
 export { Card } from "./Card";
 export { ClassName, shownName } from "./ClassName";
+export { ClassIcon } from "./ClassIcon";
 export { EmptyState } from "./EmptyState";
 export { Glyph, type GlyphName } from "./Glyph";
 export { LastUpdated } from "./LastUpdated";

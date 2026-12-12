@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+Phone app 1.2.0: raids look like the Discord sign-up post (start, signed-up and sign-up tiles, loot and leader, a team bar, Tanks/Healers/DPS columns with class crests and the 🎮 ❔ ⏰ 👑 marks, Maybe, Waiting list, Can't come), with in-game answers of unlinked characters listed; Crafting in the Guild bar and every other part on a labelled Tools grid instead of More; a guild hall banner, tab icons and one-tap crafting searches.
+
+Bot: the phone's raid list includes in-game answers of unlinked characters with class, role guess and the leader; an unlinked event maker is the raid's leader on the phone instead of "Leader wanted".
+
 ## 9.6.9 — 12 December 2026
 
 In-game sign-ups on the raid post. Release notes: docs/V9_6_9_RELEASE_NOTES.md. Checks: docs/V9_6_9_RELEASE_ACCEPTANCE.md.

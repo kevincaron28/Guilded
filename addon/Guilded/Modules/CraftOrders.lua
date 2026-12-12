@@ -1316,6 +1316,11 @@ function orders.buildCraftingPage(page, helpers)
   view.clearButton.art:SetTexture("Interface\\FriendsFrame\\ClearBroadcastIcon")
   if view.clearButton.art.SetAlpha then view.clearButton.art:SetAlpha(0.7) end
   view.clearButton:SetScript("OnClick", function() clearSearch(); view.box:ClearFocus() end)
+  -- The X sits inside the search box: above it, or the box takes the click and the text stays (in-game test, 12 Dec 2026).
+  do
+    local level = view.box.GetFrameLevel and view.box:GetFrameLevel()
+    if type(level) == "number" and view.clearButton.SetFrameLevel then view.clearButton:SetFrameLevel(level + 3) end
+  end
   local typed = view.box:GetScript("OnTextChanged")
   view.box:SetScript("OnTextChanged", function(self, user, ...)
     if type(typed) == "function" then typed(self, user, ...) end
@@ -2030,7 +2035,10 @@ local function renderDetail(view, page, x, y, off)
   local blockH = deliveryH + 6 + 28 + 30 + 28 + 30
   local floor = view.paneBottom   -- the lowest y the pane may use (nil when the window's height is unknown)
   local reagentRows = #view.dReagents
-  if floor then reagentRows = math.max(2, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 5 * 16 - 10) / 19))) end
+  -- The room left for reagents: the crafters header (18), five crafter lines (5 x 16) and the gaps (4 + 6 + 4). A cut list
+  -- spends its last row on the "N more" note, which is one pixel taller than a row: the "I bring them" hint (two lines) made
+  -- the form 11 px taller than the window (in-game test, 12 Dec 2026).
+  if floor then reagentRows = math.max(2, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 5 * 16 - 14 - 2) / 19))) end
   local reagentsShown = #reagents <= reagentRows and #reagents or reagentRows - 1
   for i, row in ipairs(view.dReagents) do
     local mat = i <= reagentsShown and reagents[i] or nil
@@ -2236,6 +2244,8 @@ local function renderRequest(view, page, y, off)
   setShown(view.box, true); setShown(view.searchButton, true)
   place(view.box, page, 6, y); place(view.searchButton, page, 344, y + 3)
   place(view.clearButton, page, 314, y - 4)
+  local boxLevel = view.box.GetFrameLevel and view.box:GetFrameLevel()
+  if type(boxLevel) == "number" and view.clearButton.SetFrameLevel then view.clearButton:SetFrameLevel(boxLevel + 3) end
   setShown(view.clearButton, (view.box:GetText() or "") ~= "")
   y = y - 28
   -- Filters: Guild can craft, Crafter online now, the profession.

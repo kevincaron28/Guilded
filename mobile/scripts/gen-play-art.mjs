@@ -52,6 +52,10 @@ function paintedFrame(kind, id, f, frames) {
   const [sx, sy, rot] = step;
   return ["", `<g transform="translate(50 97) rotate(${rot}) scale(${sx} ${sy}) translate(-50 -97)"><image href="data:image/png;base64,${b64}" x="4" y="5" width="92" height="92" preserveAspectRatio="xMidYMax meet"/></g>`];
 }
+/** A monster's walk frame: frame 1 is its own painted step (m-<id>-walk.png) when there is one, else the still squashed. */
+function monsterFrame(id, f) {
+  return (f === 1 && existsSync(join(PAINTED_DIR, `m-${id}-walk.png`)) ? paintedFrame("m", `${id}-walk`, 0, 2) : null) ?? paintedFrame("m", id, f, 2);
+}
 /** A painted still (assets/play/painted/<name>.png) filling a 100 x (100*aspect) box, feet on the bottom edge; null when missing. */
 function paintedStill(name, aspect = 1, shadow = false) {
   const file = join(PAINTED_DIR, `${name}.png`);
@@ -781,7 +785,12 @@ for (const id of Object.keys(HEROES)) for (const side of ["r", "l"]) {
   }
 }
 for (const [id, fn] of Object.entries(MONSTERS)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
-  const [d, b] = paintedFrame("m", id, f, 2) ?? fn(f); add(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(RADIUS[id] * (RADIUS[id] >= 24 ? 3.6 : 4.2)));
+  const [d, b] = monsterFrame(id, f) ?? fn(f); add(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(RADIUS[id] * (RADIUS[id] >= 24 ? 3.6 : 4.2)));
+}
+// a monster's painted attack and hurt poses (m-<id>-atk.png, -hurt.png, 12 Dec 2026), keys a and h, a touch bigger like the heroes'
+for (const [id] of Object.entries(MONSTERS)) for (const side of ["r", "l"]) for (const [pose, k] of [["atk", "a"], ["hurt", "h"]]) {
+  const fr = paintedFrame("m", `${id}-${pose}`, 0, 2);
+  if (fr) add(`m:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(RADIUS[id] * (RADIUS[id] >= 24 ? 3.6 : 4.2) * 1.08));
 }
 for (const [id, [fn, r]] of Object.entries(BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
   const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); add(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
@@ -862,15 +871,19 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     list.push({ name, svg: svg(w, h, defs, body, `0 0 100 ${100 * aspect}`), w, h });
   };
   for (const [id, fn] of Object.entries(C.MONSTERS)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
-    const [d, b] = paintedFrame("m", id, f, 2) ?? fn(f); put(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2)));
+    const [d, b] = monsterFrame(id, f) ?? fn(f); put(`m:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2)));
+  }
+  for (const [id] of Object.entries(C.MONSTERS)) for (const side of ["r", "l"]) for (const [pose, k] of [["atk", "a"], ["hurt", "h"]]) {
+    const fr = paintedFrame("m", `${id}-${pose}`, 0, 2);
+    if (fr) put(`m:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2) * 1.08));
   }
   for (const [id, [fn, r]] of Object.entries(C.BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
     const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); put(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
   }
-  // a named foe's wind-up and blow (boss-<id>-wind.png, -atk.png), shown while its warning circles grow and as they land
-  for (const [id, [, r]] of Object.entries(C.BOSSES)) for (const side of ["r", "l"]) for (const [pose, k] of [["wind", "w"], ["atk", "a"]]) {
+  // a named foe's wind-up, blow and fall (boss-<id>-wind.png, -atk.png, -dead.png): warning circles growing, landing, the kill
+  for (const [id, [, r]] of Object.entries(C.BOSSES)) for (const side of ["r", "l"]) for (const [pose, k] of [["wind", "w"], ["atk", "a"], ["dead", "d"]]) {
     const fr = paintedFrame("boss", `${id}-${pose}`, 0, 2);
-    if (fr) put(`boss:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(r * 3.4 * 1.1));
+    if (fr) put(`boss:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(r * 3.4 * (k === "d" ? 1.15 : 1.1)));
   }
   for (const a of C.ARENA_IDS) { put(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? C.pillar(a), 128, 1.4); put(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? C.grave(a), 64, 1.4); }
   // objective stages: the gate across the map and the rune stones (painted, all original)

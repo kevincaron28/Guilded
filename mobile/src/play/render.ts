@@ -474,11 +474,14 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     // a raid boss with its own sheet shows its wind-up while the warning circles grow, and the blow as they land
     const warnTtl = m.boss ? warnLeft : -1;
     const pose = warnTtl > 10 ? "w" : warnTtl >= 0 ? "a" : "";
-    const [key, natural] = pose && hasSprite(`boss:${id}:${side}${pose}`) ? unitKey(true, id, side, pose) : unitKey(m.boss, id, side, fr);
+    const flashEnd = fx.flashes.get(m.id) ?? 0, hitNow = flashEnd > now;
+    // a regular monster's painted poses: hurt while struck, its attack while it is on the hero (in bursts, not frozen mid-bite)
+    const mPose = m.boss ? "" : hitNow ? "h" : Math.hypot(x - heroX, y - heroY) < r + 18 && Math.sin(t * 7 + m.id) > -0.3 ? "a" : "";
+    const [key, natural] = pose && hasSprite(`boss:${id}:${side}${pose}`) ? unitKey(true, id, side, pose)
+      : mPose && hasSprite(`m:${id}:${side}${mPose}`) ? unitKey(false, id, side, mPose) : unitKey(m.boss, id, side, fr);
     const units = natural ?? r * 4;
     const moving = m.vx !== 0 || m.vy !== 0;
     const hop = m.boss ? 0 : moving ? Math.abs(Math.sin(t * 9 + m.id)) * 1.5 : 0;
-    const flashEnd = fx.flashes.get(m.id) ?? 0, hitNow = flashEnd > now;
     // alive: a waddle while walking, breathing while still, a recoil away from the blow when struck
     // hitF runs 1 -> 0 over the hit; kick rises and falls back (a smooth bump, not a jump out and a snap back)
     const hitF = hitNow ? (flashEnd - now) / HIT_MS : 0, kick = hitNow ? Math.sin(Math.PI * (1 - hitF)) : 0;
@@ -528,7 +531,9 @@ export function drawFrame(canvas: SkCanvas, input: FrameInput): void {
     if (!onScreen(c.x, c.y, 80)) continue;
     const dur = c.boss ? 1600 : c.big ? 950 : 650, p = (now - c.at) / dur;
     const fallen = c.boss && hasSprite(`boss:${boss.id}:${c.side}d`);
-    const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, fallen ? "d" : 0);
+    // a regular monster topples in its painted hurt pose when it has one
+    const hurt = !c.boss && hasSprite(`m:${c.monster}:${c.side}h`);
+    const [key, natural] = unitKey(c.boss, c.boss ? boss.id : c.monster, c.side, fallen ? "d" : hurt ? "h" : 0);
     const units = (natural ?? 40) * (c.big && !c.boss ? 1.1 : 1);
     const fall = Math.min(1, p * (c.boss ? 1.4 : 1.7)), ease = 1 - (1 - fall) * (1 - fall) * (1 - fall);
     const ang = fallen ? 0 : (c.side === "r" ? -1 : 1) * (Math.PI / 2) * ease;

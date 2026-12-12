@@ -38,6 +38,7 @@ Capturé dans WoW Forever (Guilded 9.0.7 à 9.6). Les fenêtres sont montrées e
 <figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Fenêtre Guilded en jeu : Guilde locale" width="778" height="585" loading="lazy"></a><figcaption><strong>Guilde locale.</strong> Gérez les équipes de raid, les règles de butin et l’EP/GP en jeu, sans Discord.</figcaption></figure>
 <figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Fenêtre Guilded en jeu : Dans les fenêtres du jeu" width="778" height="449" loading="lazy"></a><figcaption><strong>Dans les fenêtres du jeu.</strong> Un onglet Guilded sur la fenêtre de guilde ouvre les mêmes pages.</figcaption></figure>
 <figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Fenêtre Guilded en jeu : Saison de donjons" width="420" height="488" loading="lazy"></a><figcaption><strong>Saison de donjons.</strong> Votre score de saison, vos meilleures parties et la prochaine amélioration, donjon par donjon.</figcaption></figure>
+<figure><a href="/images/addon/22-dungeon-run-complete.webp"><img src="/images/addon/22-dungeon-run-complete.webp" alt="Guilded Dungeons en jeu : Donjon terminé" width="531" height="469" loading="lazy"></a><figcaption><strong>Donjon terminé.</strong> Juste après le dernier boss, Guilded Dungeons affiche le temps et le score, puis le compagnon l’envoie à votre guilde.</figcaption></figure>
 </div>
 
 ### Clavardage, appel à l’aide et carte

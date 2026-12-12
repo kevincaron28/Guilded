@@ -44,7 +44,7 @@ export function parseCsv(text) {
   return rows.filter((r) => r.length > 1).map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ""])));
 }
 
-async function table(name, build, dir) {
+export async function table(name, build, dir) {
   const file = join(dir, `${name}.csv`);
   if (!existsSync(file)) {
     const res = await fetch(`https://wago.tools/db2/${name}/csv?build=${build}`);
@@ -54,7 +54,7 @@ async function table(name, build, dir) {
   return parseCsv(readFileSync(file, "utf8"));
 }
 
-async function latestBuild() {
+export async function latestBuild() {
   const res = await fetch("https://wago.tools/api/builds");
   if (!res.ok) throw new Error(`builds: HTTP ${res.status}`);
   const builds = (await res.json()).wowf;

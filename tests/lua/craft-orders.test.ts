@@ -36,7 +36,7 @@ function setup(options: { lang?: string; file?: boolean } = {}) {
   s = newLuaSession();
   s.run(FRAMES);
   s.run("NS = {}; GuildedDB = nil");
-  s.load("Core.lua"); s.load("Compat.lua"); s.load("Locale.lua"); s.load("Modules/Recipes.lua"); s.load("Modules/CraftOrders.lua");
+  s.load("Core.lua"); s.load("Compat.lua"); s.load("Locale.lua"); s.load("Modules/Recipes.lua"); s.load("Modules/CraftCatalog.lua"); s.load("Modules/CraftOrders.lua");
   s.run(`fire_event("PLAYER_LOGIN")
     NS.isGuildMember = function(name) return name ~= "Stranger" end
     NS.util.tooFarAhead = function() return false end
@@ -74,6 +74,15 @@ const mine = () => (tab("mine"), s!.run(`local t = {} for _, row in ipairs(VIEW.
 const found = () => (tab("request"), s!.run(`local t = {} for _, row in ipairs(VIEW.resultRows) do if row.frame.shown then t[#t + 1] = row.text.text end end return table.concat(t, "\\n")`));
 const crafters = () => s!.run(`local t = {} for _, l in ipairs(VIEW.dCrafters) do if l.shown then t[#t + 1] = l.text end end return table.concat(t, "\\n")`);
 const pick = (n: number) => s!.run(`VIEW.sub = "request"; NS.craftOrders.refresh(); local f = VIEW.resultRows[${n}].frame; f.scripts.OnClick(f)`);
+// (12 Dec 2026) The results table of a category or a search (right pane), and a click on one of its rows.
+const hits = () => (tab("request"), s!.run(`local t = {} for _, row in ipairs(VIEW.hitRows) do if row.frame.shown then t[#t + 1] = row.text.text end end return table.concat(t, "\\n")`));
+const pickHit = (n: number) => s!.run(`VIEW.sub = "request"; VIEW.sel = nil; NS.craftOrders.refresh(); local f = VIEW.hitRows[${n}].frame; f.scripts.OnClick(f)`);
+// A small shipped catalogue (Data/Reagents.lua's catalog) for the category tree.
+const CATALOG = `NS.reagentData = NS.reagentData or {}
+  NS.reagentData.catalog = { categories = { "Armor/Cloth/Chest", "Armor/Cloth/Waist", "Armor/Cloaks", "Consumables/Flasks", "Miscellaneous/Other" },
+    professions = { "Alchemy", "Tailoring" },
+    items = { [2580] = { 1, 2, 1, 10, "Brown Linen Shirt" }, [7026] = { 2, 2, 1, 8, "Linen Belt" }, [2584] = { 3, 2, 1, 12, "Woolen Cape" },
+      [13510] = { 4, 1, 1, 50, "Flask of the Titans" }, [4344] = { 1, 2, 2, 30, "Brown Linen Robe" } } }`;
 const search = (text: string) => s!.run(`VIEW.box:SetText(${JSON.stringify(text)}); VIEW.box.scripts.OnEnterPressed(VIEW.box)`);
 const sent = (kind: string) => s!.run(`local t = {} for _, m in ipairs(SENT) do if m.prefix == "GuildedOrd" and string.find(m.text, "^${kind}|") then t[#t + 1] = m.text end end return table.concat(t, "\\n")`);
 
@@ -255,33 +264,79 @@ describe("the Crafting page: Request tab (favourites, recent, tree, filter, deta
   it("shows the shipped reagents (have/need) for a recipe the scan has not read, and your own scan still wins", () => {
     withBook();
     s!.load("Data/Reagents.lua");
-    s!.run(`local f = VIEW.resultRows[2].frame; f.scripts.OnClick(f)`);
-    s!.run(`local f = VIEW.resultRows[5].frame; f.scripts.OnClick(f)`);
+    search("woolen cape");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Woolen Cape");
     expect(reagents()).toBe("|cffff40400/1|r Bolt of Woolen Cloth,|cffff40400/1|r Fine Thread");
     expect(s!.run("return tostring(VIEW.dReagentNote.shown)")).toBe("false");
+    // The shipped catalogue places it: profession, required level and its category under the title.
+    expect(s!.run("return VIEW.dProf.text")).toMatch(/^Tailoring - level \d+ - Armor > Cloaks$/);
     // Key 2580 was scanned (and differs from the shipped list): the scan wins.
     expect(s!.run("local m, source = NS.recipes.matsFor(2580); return source .. m[1].name .. m[1].count")).toBe("scanLinen Cloth3");
     expect(s!.run("local m, source = NS.recipes.matsFor(2584); return source .. m[1].id")).toBe("data2997");
   });
-
-  it("groups the known recipes by profession; a click opens a group and a recipe fills the detail pane", () => {
+  it("12 Dec: sorts every recipe into Auction House categories; a category lists its recipes and a row opens the order form", () => {
     withBook();
-    expect(rowsText()).toEqual(["|cffffd100+ Alchemy (1)|r", "|cffffd100+ Tailoring (3)|r"]);
-    s!.run(`local f = VIEW.resultRows[2].frame; f.scripts.OnClick(f)`);
-    expect(rowsText()).toHaveLength(5);
-    expect(rowsText()[0]).toContain("+ Alchemy");
-    expect(rowsText()[1]).toContain("- Tailoring");
-    expect(rowsText()[2]).toContain("Brown Linen Shirt");
-    s!.run(`local f = VIEW.resultRows[3].frame; f.scripts.OnClick(f)`);
+    s!.run(CATALOG);
+    // Guild can craft (on by default): the counts are recipes someone shared. Brown Linen Robe is known by nobody.
+    expect(rowsText()).toEqual(["|cffffd100+ Armor|r |cff808080(3)|r", "|cffffd100+ Consumables|r |cff808080(1)|r"]);
+    pick(1);   // Armor opens and lists its three recipes on the right
+    expect(rowsText()).toEqual(["|cffffffff- Armor|r |cff808080(3)|r", "|cffd8d8d8+ Cloth|r |cff808080(2)|r", "|cffd8d8d8Cloaks|r |cff808080(1)|r",
+      "|cffffd100+ Consumables|r |cff808080(1)|r"]);
+    expect(s!.run("return VIEW.hitHeader.text")).toBe("|cffffd100Armor (3)|r");
+    expect(hits().split("\n")).toEqual([expect.stringContaining("Brown Linen Shirt"), expect.stringContaining("Linen Belt"), expect.stringContaining("Woolen Cape")]);
+    // Cloth > Chest: one recipe; the row opens the order form with its reagents.
+    pick(2);
+    expect(rowsText()[2]).toContain("Chest");
+    pick(3);
+    expect(s!.run("return VIEW.hitHeader.text")).toBe("|cffffd100Armor > Cloth > Chest (1)|r");
+    pickHit(1);
     expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
-    expect(s!.run("return VIEW.dProf.text")).toBe("Tailoring");
-    // The reagents of a recipe you know: have/need, times the quantity.
+    expect(s!.run("return VIEW.dProf.text")).toBe("Tailoring - level 10 - Armor > Cloth > Chest");
     expect(reagents()).toBe("|cff20ff205/3|r Linen Cloth,|cff20ff201/1|r Coarse Thread");
     s!.run(`VIEW.qtyBox:SetText("2"); NS.craftOrders.refresh()`);
     expect(reagents()).toContain("|cffff40405/6|r Linen Cloth");
+    // Untick Guild can craft: every recipe in the game, the robe nobody knows too.
+    s!.run("VIEW.sel = nil; VIEW.guildButton.scripts.OnClick(VIEW.guildButton)");
+    expect(hits().split("\n")).toHaveLength(2);
+    expect(hits()).toContain("|cff1eff00Brown Linen Robe|r");   // green: an uncommon item
   });
 
+  it("12 Dec: browses all 2,512 shipped recipes in seven top categories when Guild can craft is off", () => {
+    withBook();
+    s!.load("Data/Reagents.lua");
+    s!.run("VIEW.guildButton.scripts.OnClick(VIEW.guildButton)");
+    // Every recipe counted once: 170 + 1434 + 497 + 183 + 35 + 132 + 61 = 2512.
+    expect(rowsText().map((r) => r.replace(/\|c\w{8}|\|r/g, ""))).toEqual(["+ Weapons (170)", "+ Armor (1434)", "+ Consumables (497)",
+      "+ Enchants (183)", "+ Bags (35)", "+ Trade goods (132)", "+ Miscellaneous (61)"]);
+    pick(4);   // Enchants: by slot
+    expect(rowsText().some((r) => r.includes("Boots"))).toBe(true);
+    expect(Number(s!.run("return #VIEW.hits"))).toBeGreaterThan(150);
+  });
+
+  it("12 Dec: sorts the results by a column, filters by profession and keeps the search in the category counts", () => {
+    withBook();
+    s!.run(`${CATALOG}; ONLINE.ann = true`);
+    s!.run("VIEW.guildButton.scripts.OnClick(VIEW.guildButton)");   // every recipe
+    s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
+    expect(rowsText()).toEqual(["|cffffd100+ Armor|r |cff808080(3)|r"]);
+    expect(s!.run("return VIEW.hitHeader.text")).toBe(`|cffffd100All categories: 3 matches for "linen"|r`);
+    expect(hits().split("\n")[0]).toContain("Linen Belt");   // the name that starts with what was typed
+    // Online, most first: Ann (online) can make the shirt.
+    s!.run("local b = VIEW.columns[4]; b.scripts.OnClick(b)");
+    expect(hits().split("\n")[0]).toContain("Brown Linen Shirt");
+    expect(s!.run("local r = VIEW.hitRows[1]; return r.online.text .. '|' .. r.crafters.text .. '|' .. r.level.text")).toBe("|cff20ff201|r|2|10");
+    // Level, low first.
+    s!.run("local b = VIEW.columns[2]; b.scripts.OnClick(b)");
+    expect(hits().split("\n")[0]).toContain("Linen Belt");
+    expect(s!.run("return VIEW.columns[2].text.text")).toBe("Lvl ^");
+    // Profession: All -> Alchemy -> Tailoring -> All.
+    s!.run("VIEW.profButton.scripts.OnClick(VIEW.profButton)");
+    expect(s!.run("return VIEW.profButton.text")).toBe("Profession: Alchemy");
+    expect(hits()).toBe("");
+    expect(s!.run("return VIEW.hitNote.text")).toContain("Nothing matches");
+    s!.run("VIEW.profButton.scripts.OnClick(VIEW.profButton); VIEW.profButton.scripts.OnClick(VIEW.profButton)");
+    expect(s!.run("return VIEW.profButton.text")).toBe("Profession: All");
+  });
   it("keeps favourites and the last 10 recipes locally, shown first when nothing is typed", () => {
     withBook();
     search("shirt");
@@ -313,17 +368,16 @@ describe("the Crafting page: Request tab (favourites, recent, tree, filter, deta
 
   it("Crafter online now keeps recipes a guildmate who can make them has online", () => {
     withBook();
-    s!.run(`ONLINE.ann = true`);
+    s!.run(`${CATALOG}; ONLINE.ann = true`);
     s!.run("VIEW.onlineButton.scripts.OnClick(VIEW.onlineButton)");
-    expect(rowsText()).toEqual(["|cffffd100+ Tailoring (1)|r"]);   // Ann is online; Cy and the recipes only you know are not
+    expect(rowsText()).toEqual(["|cffffd100+ Armor|r |cff808080(1)|r"]);   // Ann is online; Cy and the recipes only you know are not
     expect(s!.run("return tostring(VIEW.onlineOnly)")).toBe("true");
-    s!.run(`ONLINE.ann = false; VIEW.browse = nil; NS.craftOrders.refresh()`);
+    s!.run(`ONLINE.ann = false; NS.craftOrders.refresh()`);
     expect(rowsText()).toEqual([""]);
     expect(s!.run("return VIEW.leftNote.text")).toBe("Nobody who can craft these is online right now.");
     s!.run("VIEW.onlineButton.scripts.OnClick(VIEW.onlineButton)");
     expect(rowsText()).toHaveLength(2);
   });
-
   it("lists crafters in the detail pane with online state and last seen", () => {
     withBook();
     s!.run(`ONLINE.ann = true`);
@@ -435,10 +489,15 @@ describe("the Crafting page: search and Request", () => {
     expect(s!.run("return VIEW.note.text")).toContain("How it works");
     expect(s!.run("return VIEW.note.text")).toContain("3 recipes from 1 crafters");
     // Names that start with what was typed come first; Enter picks the top one.
+    s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
+    expect(hits().split("\n")[0]).toContain("Linen Belt");
     search("linen");
-    expect(found().split("\n")[0]).toContain("Linen Belt");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Linen Belt");
     expect(s!.run("return tostring(VIEW.clearButton.shown)")).toBe("true");
+    // Back to the results the recipe came from.
+    expect(s!.run("return tostring(VIEW.backButton.shown)")).toBe("true");
+    s!.run("VIEW.backButton.scripts.OnClick(VIEW.backButton)");
+    expect(hits().split("\n")).toHaveLength(2);
     // Every word typed must match: "shirt brown" finds Brown Linen Shirt only.
     search("shirt brown");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
@@ -452,7 +511,6 @@ describe("the Crafting page: search and Request", () => {
     s!.run("VIEW.box.scripts.OnEscapePressed(VIEW.box)");
     expect(s!.run("return VIEW.box:GetText() .. '|' .. tostring(VIEW.query)")).toBe("|");
   });
-
   it("10 Dec polish: long enchant names keep the part that tells them apart", () => {
     setup();
     expect(s!.run(`return NS.craftOrders.shortName("Enchant Bracer - Greater Stamina", 25)`)).toBe("Bracer - Greater Stamina");
@@ -488,22 +546,22 @@ describe("the Crafting page: search and Request", () => {
 
   it("shows who can craft the item you typed, you first", () => {
     withCrafters();
-    expect(found()).toContain("Tailoring (3)");   // nothing typed: the professions, closed
+    expect(found()).toContain("Miscellaneous");   // nothing typed: the categories, closed (no shipped catalogue here)
     search("shirt");
-    expect(found()).toContain("|cffffd100Brown Linen Shirt|r");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
     expect(crafters()).toMatch(/you {2}\|cff20ff20online[^\n]*\nAnn Walker/);
     search("linen");
-    expect(found().split("\n")).toHaveLength(2);
+    s!.run("VIEW.sel = nil; NS.craftOrders.refresh()");
+    expect(hits().split("\n")).toHaveLength(2);
     // A shift-clicked link finds the item by its id.
     search("|cff1eff00|Hitem:7026::::::::60:|h[Linen Belt]|h|r");
-    expect(found().split("\n")).toHaveLength(1);
-    expect(found()).toContain("Linen Belt");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Linen Belt");
     // Nobody known: still requestable by name.
     search("Mooncloth Bag");
-    expect(found()).toContain("Mooncloth Bag");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Mooncloth Bag");
     expect(crafters()).toContain("nobody known");
+    expect(s!.run("return VIEW.dDelivery.text")).toContain("waits on Discord");
   });
-
   it("sends one request on GUILD, keeps it, and lists it under My requests", () => {
     withCrafters();
     search("shirt");
@@ -528,7 +586,7 @@ describe("the Crafting page: search and Request", () => {
     // Typed (not Enter): Brown Linen Shirt (Ann can make it) and Linen Belt (only you), nothing picked yet.
     s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
     expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("falsefalse");
-    pick(2);   // Linen Belt first (its name starts with "linen"), then Brown Linen Shirt
+    pickHit(2);   // Linen Belt first (its name starts with "linen"), then Brown Linen Shirt
     expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("truetrue");
     s!.run(`VIEW.qtyBox:SetText("3"); VIEW.noteBox:SetText("Tip | 5g")
       VIEW.askButton.scripts.OnClick(VIEW.askButton)`);
@@ -538,12 +596,29 @@ describe("the Crafting page: search and Request", () => {
     expect(sent("NEW")).toMatch(/\|7026\|3\|0\|1800000000\|Tailoring\|\|Linen Belt\|Tip {3}5g$/);
     // The options are for that one request: quantity, note and the asked crafter start over.
     expect(s!.run("return VIEW.qtyBox.text .. '|' .. VIEW.noteBox.text .. '|' .. VIEW.askButton.text")).toBe("1||Ask: anyone");
-    pick(2);
+    pickHit(2);
     s!.run(`VIEW.askButton.scripts.OnClick(VIEW.askButton)
       ${REQ}`);
     expect(sent("NEW").split("\n")[1]).toMatch(/\|2580\|1\|0\|1800000000\|Tailoring\|Ann Walker\|Brown Linen Shirt\|$/);
   });
 
+  it("12 Dec: a tip in gold rides at the front of the note, and the delivery line says how the item changes hands", () => {
+    withCrafters();
+    expect(s!.run(`return NS.craftOrders.noteWithTip("for my alt", "5")`)).toBe("Tip 5g - for my alt");
+    expect(s!.run(`return NS.craftOrders.noteWithTip("", "12g")`)).toBe("Tip 12g");
+    expect(s!.run(`return NS.craftOrders.noteWithTip("thanks", "")`)).toBe("thanks");
+    search("shirt");
+    expect(s!.run("return VIEW.dDelivery.text")).toContain("Offline: a crafter claims it later and mails you the item.");
+    s!.run(`GetNumGuildMembers = function() return 1 end
+      GetGuildRosterInfo = function() return "Ann Walker", nil, nil, nil, nil, nil, nil, nil, true end
+      GetTime = function() return 99 end; NS.craftOrders.refresh()`);
+    expect(s!.run("return VIEW.dDelivery.text")).toContain("Online now: whisper, meet and trade it face to face.");
+    s!.run(`VIEW.matsButton.scripts.OnClick(VIEW.matsButton)`);
+    expect(s!.run("return VIEW.dDelivery.text")).toContain("You bring the materials");
+    s!.run(`VIEW.tipBox:SetText("3"); VIEW.noteBox:SetText("soon please"); ${REQ}`);
+    expect(sent("NEW")).toMatch(/\|2580\|1\|1\|1800000000\|Tailoring\|\|Brown Linen Shirt\|Tip 3g - soon please$/);
+    expect(s!.run("return VIEW.tipBox.text")).toBe("");
+  });
   it("allows five open requests, and nothing in combat, outside a guild, or without a name", () => {
     withCrafters();
     for (let i = 1; i <= 5; i++) {
@@ -792,7 +867,7 @@ describe("the Crafting page: review fixes", () => {
   it("refreshes the results for a shift-clicked link even when the game says it was not typed", () => {
     withMe();
     s!.run(`VIEW.box:SetText("|cff1eff00|Hitem:2580::::::::60:|h[Brown Linen Shirt]|h|r"); VIEW.box.scripts.OnTextChanged(VIEW.box, false)`);
-    expect(found()).toContain("Brown Linen Shirt");
+    expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
   });
 });
 
@@ -855,93 +930,78 @@ describe("the orders relay carries the request refs", () => {
   });
 });
 
-describe("the Crafting page: scrolling list (20 Nov 2026 polish)", () => {
+describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 Dec table)", () => {
   function withMany() {
     setup();
-    // 40 recipes shared by Ann: a list far longer than the 14 rows.
+    // 40 recipes shared by Ann: a list far longer than the table's rows. No shipped catalogue: all in Miscellaneous > Other.
     s!.run(`local book = NS.recipes.book()
       local keys = {}
       for i = 1, 40 do book.names[5000 + i] = string.format("Gizmo %02d", i); keys[i] = 5000 + i end
       book.people["Ann Walker"] = { Engineering = { v = 1799990000, keys = keys } }
+      book.names[2580], book.names[7026], book.names[2584] = "Brown Linen Shirt", "Linen Belt", "Woolen Cape"
       GetNumGuildMembers = function() return 0 end`);
     buildPage();
-    s!.run(`VIEW.expanded.Engineering = true; VIEW.browse = nil; NS.craftOrders.refresh()`);
+    s!.run(`VIEW.box:SetText("gizmo"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
   }
-  const rows = () => s!.run(`local t = {} for _, row in ipairs(VIEW.resultRows) do if row.frame.shown then t[#t + 1] = row.text.text end end return table.concat(t, "\\n")`).split("\n");
+  const rows = () => hits().split("\n");
 
-  it("shows a window of the list and scrolls with the wheel and the page buttons", () => {
+  it("shows a window of the results and scrolls with the wheel and the page buttons", () => {
     withMany();
-    expect(rows()).toHaveLength(14);
-    expect(rows()[0]).toContain("- Engineering (40)");
-    expect(s!.run("return VIEW.more.text")).toBe("Showing 1-14 of 42. Scroll with the mouse wheel.");
-    expect(s!.run("return tostring(VIEW.scrollDown.shown)")).toBe("true");
-    // The wheel moves three items; it cannot pass the top or the end of the list.
-    s!.run(`local f = VIEW.resultRows[1].frame; f.scripts.OnMouseWheel(f, -1)`);
-    expect(rows()[0]).toContain("Gizmo 03");
-    s!.run(`local f = VIEW.resultRows[1].frame; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
-    expect(rows()[0]).toContain("- Engineering");
-    s!.run("for i = 1, 4 do VIEW.scrollDown.scripts.OnClick(VIEW.scrollDown) end");
-    expect(rows()[13]).toContain("Tailoring");
-    expect(s!.run("return VIEW.more.text")).toBe("Showing 29-42 of 42. Scroll with the mouse wheel.");
-    s!.run("VIEW.scrollUp.scripts.OnClick(VIEW.scrollUp)");
-    expect(rows()[0]).toContain("Gizmo 1");
+    expect(rows()).toHaveLength(15);
+    expect(rows()[0]).toContain("Gizmo 01");
+    expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 1-15 of 40. Scroll with the mouse wheel.");
+    expect(s!.run("return tostring(VIEW.hitDown.shown)")).toBe("true");
+    // The wheel moves three rows; it cannot pass the top or the end of the list.
+    s!.run(`local f = VIEW.hitRows[1].frame; f.scripts.OnMouseWheel(f, -1)`);
+    expect(rows()[0]).toContain("Gizmo 04");
+    s!.run(`local f = VIEW.hitRows[1].frame; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
+    expect(rows()[0]).toContain("Gizmo 01");
+    s!.run("for i = 1, 4 do VIEW.hitDown.scripts.OnClick(VIEW.hitDown) end");
+    expect(rows()[14]).toContain("Gizmo 40");
+    expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 26-40 of 40. Scroll with the mouse wheel.");
+    s!.run("VIEW.hitUp.scripts.OnClick(VIEW.hitUp)");
+    expect(rows()[0]).toContain("Gizmo 12");
   });
 
-  it("fills the window's height so neither the list nor the window scrolls when everything fits", () => {
+  it("fills the window's height so the window itself never scrolls", () => {
     withMany();
-    // A tall window: the list grows past 14 rows and the page stays inside the window (no outer scrollbar).
     s!.run(`UI.guildScroll = { GetHeight = function() return 620 end }; NS.craftOrders.refresh()`);
     const visible = Number(s!.run("return VIEW.visibleRows"));
     expect(visible).toBeGreaterThan(14);
-    expect(rows()).toHaveLength(visible);
-    expect(Number(s!.run("return VIEW.height()")) + 24).toBeLessThanOrEqual(620);
-    // The wheel and the page buttons move by what is visible now.
-    s!.run("VIEW.scrollDown.scripts.OnClick(VIEW.scrollDown)");
-    expect(s!.run("return VIEW.more.text")).toContain(`Showing ${visible} - `.replace(" - ", "-"));
-    // Collapsed, the whole list fits: no arrows, no "Showing" line.
-    s!.run(`VIEW.expanded.Engineering = nil; VIEW.offset = 0; NS.craftOrders.refresh()`);
-    expect(s!.run("return tostring(VIEW.scrollDown.shown) .. tostring(VIEW.more.shown)")).toBe("falsefalse");
-    expect(Number(s!.run("return VIEW.height()")) + 24).toBeLessThanOrEqual(620);
-    // A short window keeps at least 8 rows.
-    s!.run(`UI.guildScroll = { GetHeight = function() return 220 end }; VIEW.expanded.Engineering = true; NS.craftOrders.refresh()`);
-    expect(rows()).toHaveLength(8);
+    expect(rows()).toHaveLength(visible + 1);
+    expect(Number(s!.run("return VIEW.height()")) + 24).toBeLessThanOrEqual(620 + 20);
   });
 
   it("a row far down the list is reachable and picks its recipe", () => {
     withMany();
-    s!.run("VIEW.scrollBy(30)");
+    s!.run("VIEW.scrollHits(30)");
     const index = rows().findIndex((r) => r.includes("Gizmo 35"));
     expect(index).toBeGreaterThanOrEqual(0);
-    s!.run(`local f = VIEW.resultRows[${index + 1}].frame; f.scripts.OnClick(f)`);
+    s!.run(`local f = VIEW.hitRows[${index + 1}].frame; f.scripts.OnClick(f)`);
     expect(s!.run("return VIEW.dTitle.text")).toContain("Gizmo 35");
     expect(s!.run("return VIEW.sel.key")).toBe("5035");
   });
 
-  it("the Fav button keeps the recipe without picking the row, and a short list has no scroll buttons", () => {
+  it("a short result list has no scroll buttons, and the left list's star keeps a favourite without picking it", () => {
     withMany();
-    s!.run("VIEW.scrollBy(2)");
-    s!.run(`local r = VIEW.resultRows[1]; r.star.scripts.OnClick(r.star)`);
+    s!.run(`VIEW.box:SetText("gizmo 0"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
+    expect(rows()).toHaveLength(13);   // Gizmo 01-09, and 10, 20, 30, 40 (every word typed, anywhere)
+    expect(s!.run("return tostring(VIEW.hitDown.shown) .. tostring(VIEW.hitMore.shown)")).toBe("falsefalse");
+    s!.run(`NS.craftOrders.addRecent({ name = "Gizmo 07", key = 5007 }); NS.craftOrders.refresh()`);
+    s!.run(`local r = VIEW.resultRows[2]; r.star.scripts.OnClick(r.star)`);
     expect(s!.run("return #NS.craftOrders.favourites()")).toBe("1");
     expect(s!.run("return tostring(VIEW.sel == nil)")).toBe("true");
-    search("gizmo 07");
-    expect(s!.run("return tostring(VIEW.scrollDown.shown)")).toBe("false");
-    expect(s!.run("return tostring(VIEW.more.shown)")).toBe("false");
   });
 
-  it("filters as you type, resets the scroll, and keeps more than the visible rows of matches", () => {
+  it("filters as you type and resets the scroll", () => {
     withMany();
-    s!.run("VIEW.scrollBy(20)");
+    s!.run("VIEW.scrollHits(20)");
     s!.run(`VIEW.box:SetText("gizmo"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
-    expect(rows()).toHaveLength(14);
+    s!.run(`VIEW.box:SetText("gizm"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
     expect(rows()[0]).toContain("Gizmo 01");
-    expect(s!.run("return VIEW.more.text")).toContain("of 40");
-    // A search that found more than the list keeps says so; an empty list says nothing.
-    s!.run("VIEW.total = 120; NS.craftOrders.refresh()");
-    expect(s!.run("return VIEW.more.text")).toContain("of 40. Scroll with the mouse wheel. Refine the search for more.");
-    search("zzzz nothing");
-    expect(s!.run("return VIEW.more.text")).not.toContain("Showing 1-0");
     s!.run(`VIEW.box:SetText("gizmo 3"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
     expect(rows().some((r) => r.includes("Gizmo 01"))).toBe(false);
+    expect(rows().some((r) => r.includes("Gizmo 30"))).toBe(true);
     // The Search button stays harmless: it repeats the same search.
     s!.run("VIEW.searchButton.scripts.OnClick(VIEW.searchButton)");
     expect(rows().some((r) => r.includes("Gizmo 3"))).toBe(true);

@@ -154,6 +154,22 @@ describe("officer raid view", () => {
     expect(database.raidCoreMember.findMany).not.toHaveBeenCalled();
     expect(database.mobileDevice.findMany).not.toHaveBeenCalled();
   });
+  it("lists in-game answers of unlinked characters in their role column with class, and names the leader (12 Dec 2026)", async () => {
+    const { database, raid } = fake();
+    Object.assign(raid, { open: true, leaderMemberId: null, calendarUnlinked: ["Nekthrax [WARLOCK] \u{1F451}", "Tinyheals [PRIEST]?", "Ada [WARRIOR]", "Mystery"] });
+    raid.signups[1] = { ...raid.signups[1]!, character: { name: "Bo", displayName: null, className: "Mage" } } as never;
+    const result = await officerRaidRoster(database as never, "g", RAID, now, { officer: false });
+    if (result.status !== "ok") throw new Error(result.status);
+    expect(result.roster.signedUp.DPS).toEqual([
+      { name: "Bo", role: "DPS", late: false, className: "MAGE", kind: "RANGED" },
+      { name: "Mystery", role: "DPS", late: false, game: true, guessed: true },
+      { name: "Nekthrax", role: "DPS", late: false, game: true, className: "WARLOCK", kind: "RANGED", lead: true }
+    ]);
+    // A tentative in-game answer is a maybe; a name already on the post (Ada) is not doubled.
+    expect(result.roster.maybe.map(p => [p.name, p.game, p.guessed])).toEqual([["Cy", undefined, undefined], ["Tinyheals", true, true]]);
+    expect(result.roster.signedUp.TANK.map(p => p.name)).toEqual(["Ada"]);
+    expect(result.roster).toMatchObject({ leader: "Nekthrax", open: true });
+  });
   it("falls back to every core's members, then to recent raiders", async () => {
     expect(await officerRaidRoster(fake({ coreId: null }).database as never, "g", RAID, now)).toMatchObject({ roster: { expected: "cores" } });
     const recent = await officerRaidRoster(fake({ coreId: null, seats: [] }).database as never, "g", RAID, now);

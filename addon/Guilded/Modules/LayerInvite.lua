@@ -8,6 +8,7 @@
 --   /guilded layer auto on|off     (9.4, opt-in, off by default) a request on my continent is invited at once, with no
 --                                  click (alone or as party leader, out of combat and instances); a short notice says so
 --   /guilded layer direct on|off   (9.4) party Invite buttons invite directly (on by default); off shows the line to paste
+--   /guilded layer leave on|off    (9.6.10) leave the helper's group by itself once the game moved me (on by default)
 --
 -- WoW Forever 1.60.1 hotfix (realm ids in creature GUIDs obfuscated, realm APIs return "" or 0): unaffected. Nothing
 -- here reads a layer, a realm or a creature GUID; the flow relies only on "joining a group moves you to the leader's
@@ -46,7 +47,22 @@
 --   DONE|id                               the requester is in the group / gave up (unchanged)
 --   JOIN|id|continent|callId|target       (9.5) a defender asks for an invite to `target`'s group for call `callId`
 --   FULL|requester|id|continent           (9.5) the inviter's party is full (sent once per JOIN)
--- Saved data: db.layer = { helper = true|false|nil, auto = true|nil, lastAskAt = seconds, groupRefused = { leave|convert = build } }.
+-- (9.6.10) The swap itself, on the asker's side, after comparing with the most used Forever layer addon:
+--   * Auto leave (on by default, /guilded layer leave on|off): once the game moves me to the helper's layer (SHARD_TRANSFER while
+--     in the helper's group), Guilded leaves the group LEAVE_AFTER seconds later. On WoW Forever the new layer stays after
+--     leaving. Nothing leaves before the move: a group left early never moves anyone. LeaveParty from a timer is accepted by
+--     the game (it is not protected); a refusal is remembered per build like the Leave group button and falls back to /leave.
+--   * Same layer: if the helper turns out to be on my layer already (UnitPhaseReason nil for them while no move came), I am
+--     told, the group is left and I may ask again at once.
+--   * Moved back: if the game moves me again within BACK_SECONDS of the auto leave (no loading screen, no zone change), the
+--     usual cause is a preferred language/region different from the players around; I am told how to fix it or keep the group.
+--   * The hourly limit: the game moves a character at most MOVES_PER_HOUR times an hour in each zone. Each move is counted per
+--     character and zone; asking is refused while the zone's moves are used, and the last few are announced.
+--   * Asking also waits for death, a flight path and COMBAT_GRACE seconds after combat (the game refuses a move then).
+--   * Helpers pause when the game announces a world refresh (SHARD_TRANSFER_IMMINENT) for the last REFRESH_PAUSE seconds, and
+--     while dead: an invite then could not move anyone.
+-- Saved data: db.layer = { helper = true|false|nil, auto = true|nil, lastAskAt = seconds, groupRefused = { leave|convert = build },
+--   stay = true|nil (auto leave off), moves = { [character] = { [zone] = { seconds, ... } } } }.
 -- Levelling partners kept no data.
 local addonName, ns = ...
 ns = ns or {}
@@ -65,6 +81,15 @@ local JOIN_SECONDS = 120     -- a JOIN is open this long
 local JOIN_PACE = 10         -- one invite for a call's responders at a time, this many seconds apart
 local MAX_JOINS = 5          -- JOINs queued at the caller (oldest out)
 local JOIN_NOTICE_SECONDS = 12
+local LEAVE_AFTER = 5        -- (9.6.10) seconds after the move before the helper's group is left
+local MOVE_WAIT = 45         -- in the helper's group this long with no move: say what to check, once
+local SWAP_GIVEUP = 180      -- stop watching a swap group after this long
+local SAME_CHECK = 4         -- seconds in the group before "same layer" is judged
+local BACK_SECONDS = 10      -- a move this soon after the auto leave is the game moving me back
+local MOVES_PER_HOUR = 10    -- the game's moves per character, zone and hour
+local MOVES_WARN = 3         -- announce the last few
+local COMBAT_GRACE = 6       -- no ask this soon after combat
+local REFRESH_PAUSE = 30     -- helpers pause in the last seconds before an announced world refresh
 
 local module = {}
 ns.layerInvite = module
@@ -137,6 +162,51 @@ local function zoneName()
   return (zone:gsub("[|%c]", ""))
 end
 
+-- ---------------------------------------------------------------------
+-- (9.6.10) The game's hourly limit: MOVES_PER_HOUR moves per character and zone. Kept per character and zone, pruned.
+-- ---------------------------------------------------------------------
+
+local function zoneKey() local z = zoneName(); return z ~= "" and z or "?" end
+
+local function moveList(make)
+  local d = data()
+  local me = myName()
+  if type(d.moves) ~= "table" then if not make then return nil end; d.moves = {} end
+  local byZone = d.moves[me]
+  if type(byZone) ~= "table" then if not make then return nil end; byZone = {}; d.moves[me] = byZone end
+  local t = nowSeconds()
+  for zone, list in pairs(byZone) do
+    if type(list) ~= "table" then byZone[zone] = nil
+    else
+      for i = #list, 1, -1 do
+        if type(list[i]) ~= "number" or t - list[i] >= 3600 then table.remove(list, i) end
+      end
+    end
+  end
+  local key = zoneKey()
+  local list = byZone[key]
+  if type(list) ~= "table" then if not make then return nil end; list = {}; byZone[key] = list end
+  return list
+end
+
+-- Moves left in this zone this hour, and the seconds until the next one frees up (0 when some are left).
+function module.movesLeft()
+  local list = moveList(false) or {}
+  local left = MOVES_PER_HOUR - #list
+  if left > 0 then return left, 0 end
+  local oldest = list[1] or nowSeconds()
+  return 0, math.max(0, 3600 - (nowSeconds() - oldest))
+end
+function module.recordMove()
+  local list = moveList(true)
+  list[#list + 1] = nowSeconds()
+  while #list > MOVES_PER_HOUR do table.remove(list, 1) end
+end
+
+-- (9.6.10) Auto leave: on by default; /guilded layer leave off keeps the helper's group.
+function module.autoLeave() return data().stay ~= true end
+function module.setAutoLeave(on) data().stay = (not on) and true or nil end
+
 local function inInstance()
   local ok, inside = pcall(function() return IsInInstance and IsInInstance() end)
   return ok and inside and true or false
@@ -144,9 +214,42 @@ end
 
 local function inGroup() return IsInGroup and IsInGroup() and true or false end
 
--- A helper who is in a raid, a full party or an instance gets no window.
+-- (9.6.10) Game state read safely (pcall, secret values ignored).
+local function unitFlag(fn, unit)
+  if type(fn) ~= "function" then return false end
+  local ok, value = pcall(fn, unit)
+  return ok and not secret(value) and value and true or false
+end
+local function deadOrGhost() return unitFlag(UnitIsDeadOrGhost, "player") end
+local function onTaxi() return unitFlag(UnitOnTaxi, "player") end
+local function clock() return GetTime and GetTime() or 0 end
+
+local refreshAt              -- clock() of a world refresh the game announced (SHARD_TRANSFER_IMMINENT)
+local combatEndedAt = -1000  -- clock() of the last PLAYER_REGEN_ENABLED
+
+-- Seconds before the announced world refresh, or nil.
+function module.refreshIn()
+  if not refreshAt then return nil end
+  local left = refreshAt - clock()
+  if left < -5 then refreshAt = nil; return nil end
+  return math.max(0, left)
+end
+local function refreshSoon()
+  local left = module.refreshIn()
+  return left ~= nil and left <= REFRESH_PAUSE
+end
+local function evictionLeft()
+  if type(GetEvictionTimeRemaining) ~= "function" then return nil end
+  local ok, left = pcall(GetEvictionTimeRemaining)
+  if not ok or secret(left) or type(left) ~= "number" or left <= 0 then return nil end
+  return left
+end
+
+-- A helper who is in a raid, a full party or an instance gets no window; nor while dead or just before a world refresh,
+-- when an invite could not move anyone (9.6.10).
 local function canHelp()
   if inInstance() then return false end
+  if deadOrGhost() or refreshSoon() then return false end
   if IsInRaid and IsInRaid() then return false end
   local size = GetNumGroupMembers and GetNumGroupMembers() or 0
   return not (type(size) == "number" and size >= 5)
@@ -166,6 +269,9 @@ local joins, joinList = {}, {}     -- JOINs addressed to me or to my group (key 
 local joinBusyUntil = 0
 local myJoin                    -- the JOIN I sent as a responder: { id, target, callId, continent, at, sent, claimedBy }
 local attempt                   -- the last Leave group / Convert to raid click: { what, at }
+local tick                      -- the seconds tick (defined below)
+local swap                      -- (9.6.10) I joined a helper's group to swap: { host, joinedAt, movedAt, sameChecked, waitSaid }
+local back                      -- (9.6.10) right after the auto leave: { at = clock() }, to notice the game moving me back
 local toast, current, waiting = nil, nil, {}
 local autoBusyUntil = 0     -- one automatic invite at a time: the next waits until the first had time to join and leave
 local rows = {}
@@ -349,6 +455,20 @@ function module.ask()
     say(L("You can ask for a layer invite only outside combat, instances and groups."))
     return false
   end
+  -- (9.6.10) The game does not move a dead character, one on a flight path or one just out of combat.
+  if deadOrGhost() then say(L("You can ask for a layer invite once you are alive again.")); return false end
+  if onTaxi() then say(L("Land first: the game does not change your layer on a flight path.")); return false end
+  local since = clock() - combatEndedAt
+  if since >= 0 and since < COMBAT_GRACE then
+    say(string.format(L("You can ask again in %d seconds."), math.ceil(COMBAT_GRACE - since)))
+    return false
+  end
+  local movesLeft, freeIn = module.movesLeft()
+  if movesLeft <= 0 then
+    say(string.format(L("No layer swaps left in this zone: the game allows %d an hour. Next one in %d min, or ask from another zone."),
+      MOVES_PER_HOUR, math.max(1, math.ceil(freeIn / 60))))
+    return false
+  end
   local t = nowSeconds()
   local last = tonumber(data().lastAskAt) or 0
   if t - last < ASK_EVERY_SECONDS then
@@ -438,7 +558,8 @@ local function receiveClaim(sender, parts)
     -- I am the asker: only the first claim for my own open request, from a guildmate on my continent.
     if mine and mine.id == id and not mine.claimedBy and continent == mine.continent then
       mine.claimedBy, mine.claimedAt = bare(sender), nowSeconds()
-      say(string.format(L("%s will invite you. Accept the invite, then type /leave once the zone has reloaded."), display(sender)))
+      say(string.format(module.autoLeave() and L("%s will invite you. Accept the invite: Guilded leaves the group once the game has moved you.")
+        or L("%s will invite you. Accept the invite, then type /leave once the zone has reloaded."), display(sender)))
     elseif myJoin and myJoin.id == id and not myJoin.claimedBy and continent == myJoin.continent then
       -- I am a responder (On my way): someone on the caller's side is inviting me.
       myJoin.claimedBy, myJoin.claimedAt = bare(sender), nowSeconds()
@@ -614,7 +735,7 @@ local function groupRefused(what)
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
   return type(r) == "table" and r[what] ~= nil and r[what] == build
 end
-local function groupCall(what, fn, hint)
+local function groupCall(what, fn, hint, keepNotice)
   local c = callHelp()
   if combat() or groupRefused(what) or type(fn) ~= "function" then say(hint); return false end
   attempt = { what = what, at = GetTime and GetTime() or 0 }
@@ -622,11 +743,12 @@ local function groupCall(what, fn, hint)
   local ok = pcall(fn)
   ns.guardedCall = nil
   if not ok then say(hint); return false end
-  if c and c.clearNotice then c.clearNotice() end
+  if c and c.clearNotice and not keepNotice then c.clearNotice() end
   return true
 end
-function module.leaveGroup()
-  return groupCall("leave", (C_PartyInfo and C_PartyInfo.LeaveParty) or LeaveParty, L("Type /leave to leave the group."))
+-- keepNotice: the automatic leave after a swap (9.6.10) leaves the call window's notice alone.
+function module.leaveGroup(keepNotice)
+  return groupCall("leave", (C_PartyInfo and C_PartyInfo.LeaveParty) or LeaveParty, L("Type /leave to leave the group."), keepNotice)
 end
 function module.convertToRaid()
   return groupCall("convert", (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid, L("Right-click your portrait and choose Convert to Raid."))
@@ -647,8 +769,90 @@ function module.noteBlocked(named)
   return true
 end
 
+-- ---------------------------------------------------------------------
+-- (9.6.10) The swap: watch the helper's group until the game moves me, then leave it
+-- ---------------------------------------------------------------------
+
+-- "same" when the helper is on my layer (no phase reason), "apart" when the game shows them out of phase, nil if unknown.
+local function hostPhase(host)
+  if type(UnitPhaseReason) ~= "function" or not (UnitName and UnitExists) then return nil end
+  for i = 1, 4 do
+    local unit = "party" .. i
+    local okE, exists = pcall(UnitExists, unit)
+    if okE and exists and not secret(exists) then
+      local okN, name = pcall(UnitName, unit)
+      if okN and type(name) == "string" and not secret(name) and same(name, host) then
+        if unitFlag(UnitIsConnected, unit) == false and type(UnitIsConnected) == "function" then return nil end
+        local ok, reason = pcall(UnitPhaseReason, unit)
+        if not ok or secret(reason) then return nil end
+        return reason == nil and "same" or "apart"
+      end
+    end
+  end
+  return nil
+end
+
+function module.swapState() return swap end
+
+-- The game moved me (SHARD_TRANSFER).
+function module.noteMove()
+  refreshAt = nil
+  if not swap and mine and mine.claimedBy and inGroup() then tick() end   -- the move came before the roster event
+  local b = back
+  back = nil
+  if b and not inGroup() and clock() - b.at <= BACK_SECONDS then
+    say(L("The game moved you back to your old layer after you left the group. It does that when your language and region (Options, Languages) differ from most players around you: change them there, or type /guilded layer leave off to stay in the group after a swap."))
+    return
+  end
+  local w = swap
+  if not (w and not w.movedAt and inGroup()) then return end
+  w.movedAt = nowSeconds()
+  module.recordMove()
+  local left = module.movesLeft()
+  if left <= MOVES_WARN then
+    say(left == 0 and string.format(L("That was your last layer swap in this zone for now: the game allows %d an hour."), MOVES_PER_HOUR)
+      or string.format(L("%d layer swaps left in this zone this hour."), left))
+  end
+  if not module.autoLeave() then
+    say(L("You are on the new layer. Leave the group when you are ready."))
+    swap = nil
+  end
+end
+
+function module.watchSwap(t)
+  local w = swap
+  if not w then return end
+  if not inGroup() then swap = nil; return end                  -- left by hand, or the helper's group ended
+  if w.movedAt then
+    if t - w.movedAt < LEAVE_AFTER or combat() then return end   -- in combat: right after the fight
+    swap = nil
+    if module.leaveGroup(true) then
+      back = { at = clock() }
+      say(string.format(L("You are on %s's layer now. Guilded left the group."), display(w.host)))
+    end
+    return
+  end
+  if not w.sameChecked and t - w.joinedAt >= SAME_CHECK then
+    local phase = hostPhase(w.host)
+    if phase == "same" then
+      swap = nil
+      data().lastAskAt = nil                                    -- nothing moved: ask again at once
+      say(string.format(L("%s is on your layer already, so the game cannot move you. Ask again."), display(w.host)))
+      if module.autoLeave() then module.leaveGroup(true) end
+      return
+    elseif phase == "apart" then
+      w.sameChecked = true
+    end
+  end
+  if not w.waitSaid and t - w.joinedAt >= MOVE_WAIT then
+    w.waitSaid = true
+    say(L("The game has not moved you yet. If it offers to refresh the world, accept; otherwise leave the group and ask again."))
+  end
+  if t - w.joinedAt >= SWAP_GIVEUP then swap = nil end
+end
+
 -- Seconds tick: requests and claims run out; the asker is told when they are in the helper's group.
-local function tick()
+tick = function()
   local t = nowSeconds()
   if myJoin then
     if not myJoin.sent and not combat() then sendJoin() end
@@ -660,9 +864,15 @@ local function tick()
     end
   end
   module.processJoins()
+  module.watchSwap(t)
   if mine then
     if mine.claimedBy and inGroup() then
-      say(string.format(L("You are in %s's group. When the zone has reloaded, type /leave."), display(mine.claimedBy)))
+      if module.autoLeave() then
+        say(string.format(L("You are in %s's group. Guilded leaves it once the game has moved you to the new layer."), display(mine.claimedBy)))
+      else
+        say(string.format(L("You are in %s's group. When the zone has reloaded, type /leave."), display(mine.claimedBy)))
+      end
+      swap = { host = mine.claimedBy, joinedAt = t }
       send("DONE|" .. mine.id)
       mine = nil
     elseif mine.claimedBy and t - mine.claimedAt > CLAIM_SECONDS then
@@ -720,23 +930,37 @@ function module.buildPage(page, helpers)
   local autoBox = switch("Auto-invite layer requests on my continent", "Off by default. When a guildmate on your continent asks for a layer, Guilded invites them at once (only when you are alone or lead your party, out of combat and outside instances) and shows a short notice. If the game refuses, you get the Invite window instead.", -102, "auto", module.autoInvite)
   module.pageBoxes = { helper = helperBox, auto = autoBox }
   local autoHelp = at(newLabel(page, "Alone or party leader, out of combat and instances.", "GameFontDisableSmall"), page, 28, -124)
-  at(newLabel(page, "Open requests", "GameFontNormal"), page, 0, -146)
-  local empty = at(newLabel(page, "No open requests.", "GameFontHighlightSmall"), page, 0, -170)
+  -- (9.6.10) Auto leave, and what the game still allows here (moves left this hour, an announced world refresh).
+  local leaveBox = switch("Leave the group after a layer swap", "On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off.", -140, "leave", module.autoLeave)
+  module.pageBoxes.leave = leaveBox
+  local limits = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -166)
+  limits:SetWidth(width - 8)
+  at(newLabel(page, "Open requests", "GameFontNormal"), page, 0, -186)
+  local empty = at(newLabel(page, "No open requests.", "GameFontHighlightSmall"), page, 0, -210)
   -- What the empty list means and what to do next, under the line above.
-  local emptyHelp = at(newLabel(page, "When a guildmate on another layer asks to be invited, they appear here with an Invite button. Press Change layer to ask for an invite yourself.", "GameFontDisableSmall"), page, 0, -190)
+  local emptyHelp = at(newLabel(page, "When a guildmate on another layer asks to be invited, they appear here with an Invite button. Press Change layer to ask for an invite yourself.", "GameFontDisableSmall"), page, 0, -230)
   emptyHelp:SetWidth(width - 8)
   for i = 1, MAX_ROWS do
     local row = {}
-    row.label = at(newLabel(page, "", "GameFontHighlight"), page, 0, -170 - (i - 1) * 28)
+    row.label = at(newLabel(page, "", "GameFontHighlight"), page, 0, -210 - (i - 1) * 28)
     row.label:SetWidth(width - 110)
     row.invite = ns.util.inviteButton(page, "party", L("Invite"), 80, 22, function() if row.request then module.claim(row.request); module.refreshPage() end end)
-    row.invite:SetPoint("TOPLEFT", page, "TOPLEFT", width - 96, -166 - (i - 1) * 28)
+    row.invite:SetPoint("TOPLEFT", page, "TOPLEFT", width - 96, -206 - (i - 1) * 28)
     rows[i] = row
   end
   function module.refreshPage()
     helperBox:SetChecked(module.helper())
     autoBox:SetChecked(module.autoInvite())
-    if mine then
+    leaveBox:SetChecked(module.autoLeave())
+    local left, freeIn = module.movesLeft()
+    local line = left > 0 and string.format(L("Layer swaps left in this zone this hour: %d of %d."), left, MOVES_PER_HOUR)
+      or string.format(L("No layer swaps left in this zone: next one in %d min."), math.max(1, math.ceil(freeIn / 60)))
+    local refresh = module.refreshIn()
+    if refresh then line = line .. " " .. string.format(L("World refresh in %d s."), math.floor(refresh)) end
+    limits:SetText(line)
+    if swap then
+      status:SetText(swap.movedAt and L("Moved. Leaving the group...") or string.format(L("In %s's group, waiting for the game to move you..."), display(swap.host)))
+    elseif mine then
       status:SetText(mine.claimedBy and string.format(L("%s will invite you."), display(mine.claimedBy)) or L("Waiting for a guildmate to offer..."))
     else
       status:SetText("")
@@ -806,6 +1030,14 @@ ns.commandHandlers["layer"] = function(args)
     else
       say(L("/guilded layer direct on|off"))
     end
+  elseif what == "leave" then
+    local value = string.lower(args[3] or "")
+    if value == "on" or value == "off" then
+      module.setAutoLeave(value == "on")
+      say(value == "on" and L("After a layer swap, Guilded leaves the helper's group by itself.") or L("After a layer swap you stay in the helper's group."))
+    else
+      say(L("/guilded layer leave on|off"))
+    end
   elseif what == "helper" then
     local value = string.lower(args[3] or "")
     if value == "on" or value == "off" then
@@ -819,7 +1051,7 @@ ns.commandHandlers["layer"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - ask guildmates on your continent for a layer invite")
+table.insert(ns.commandHelp, "/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - ask guildmates on your continent for a layer invite")
 
 -- (9.5) The quick layer swap with no call for help: a key binding (Options > Keybindings > Guilded), next to Call for help.
 BINDING_NAME_GUILDED_ASK_LAYER = L("Ask for a layer invite")
@@ -841,6 +1073,12 @@ register("PLAYER_REGEN_ENABLED")
 register("PLAYER_REGEN_DISABLED")
 register("ADDON_ACTION_BLOCKED")
 register("ADDON_ACTION_FORBIDDEN")
+-- (9.6.10) The game's layer moves and world refresh; zone changes and loading screens end the "moved back" watch.
+register("SHARD_TRANSFER")
+register("SHARD_TRANSFER_IMMINENT")
+register("SHARD_TRANSFER_CANCELLED")
+register("ZONE_CHANGED_NEW_AREA")
+register("PLAYER_ENTERING_WORLD")
 local since = 0
 frame:SetScript("OnEvent", function(_, event, ...)
   local args = { ... }
@@ -866,6 +1104,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if request.state == "open" then table.insert(waiting, 1, request) end
       end
     elseif event == "PLAYER_REGEN_ENABLED" then
+      combatEndedAt = clock()
       presentNext()
       if myJoin and not myJoin.sent then sendJoin() end
       module.processJoins()                      -- the caller's first moment out of combat: invite the responders now
@@ -873,6 +1112,17 @@ frame:SetScript("OnEvent", function(_, event, ...)
       module.noteBlocked(args[2])
     elseif event == "GROUP_ROSTER_UPDATE" then
       if (mine and mine.claimedBy) or myJoin then tick() end
+    elseif event == "SHARD_TRANSFER" then
+      module.noteMove()
+    elseif event == "SHARD_TRANSFER_IMMINENT" or event == "SHARD_TRANSFER_CANCELLED" then
+      local left = evictionLeft()
+      refreshAt = left and (clock() + left) or nil
+    elseif event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_ENTERING_WORLD" then
+      back = nil
+      if event == "PLAYER_ENTERING_WORLD" and not refreshAt then
+        local left = evictionLeft()
+        if left then refreshAt = clock() + left end
+      end
     end
   end)
   if not ok and ns.logDiagnostic then ns.logDiagnostic("LUA_ERROR", "layer invite: " .. tostring(err)) end

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Text, View } from "react-native";
 import { shownEdition, t } from "../i18n";
 import type { GuildState } from "../useGuild";
 import type { GuildPart } from "../routes";
@@ -27,13 +27,29 @@ import { ApplicationsScreen } from "../v1/applications/ApplicationsScreen";
 import { RaidPrepScreen } from "../v1/prep/RaidPrepScreen";
 import { AbsencesScreen } from "../v1/absences/AbsencesScreen";
 import { RaidRecordScreen } from "../v1/record/RaidRecordScreen";
+import { ToolsHub, toolIcon, type ToolId } from "./ToolsHub";
 
-type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" | "bank" | "groups" | "polls" | "news" | "applications" | RaidPage;
-/** Pages opened from the Raids part (phone 1.0); Back returns to Raids. */
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a literal require() path for a bundled image
+const HALL = require("../../assets/signin-hero.webp");
+
+const styles = StyleSheet.create({
+  banner: { borderRadius: 16, overflow: "hidden", marginTop: 4, borderWidth: 1, borderColor: "#3a3424" },
+  bannerImage: { opacity: 0.55 },
+  bannerShade: { backgroundColor: "rgba(11,12,11,0.55)", paddingHorizontal: 18, paddingTop: 14, paddingBottom: 12, minHeight: 132, justifyContent: "flex-end" },
+  bannerTitle: { color: colors.text, fontSize: 30, lineHeight: 34, fontWeight: "800", letterSpacing: -0.6, marginTop: 4, textShadowColor: "rgba(0,0,0,0.8)", textShadowRadius: 8 },
+  bannerSub: { color: "#d8d2c0", fontSize: 13, marginTop: 2 },
+  toolHead: { marginTop: 8 },
+  toolTitle: { color: colors.text, fontSize: 22, fontWeight: "800", marginTop: 2 }
+});
+
+type Section = "roster" | "activity" | "crafting" | "map" | "raids" | "members" | "bank" | "groups" | "polls" | "news" | "applications" | "tools" | RaidPage;
+/** Pages opened from the Raids part (phone 1.0); Back returns to Raids, or to Tools when opened there. */
 type RaidPage = "raidPrep" | "away" | "raidRecord";
 const RAID_PAGES: Section[] = ["raidPrep", "away", "raidRecord"];
-/** The parts behind "More" (December 2026: Members and Bank joined, so the bar keeps five equal segments; 1.0 adds groups, polls, news). */
-const MORE_ALL: Section[] = ["groups", "news", "polls", "crafting", "bank", "activity", "applications"];
+/** The parts that live in the Tools grid (12 Dec 2026: replaces the second row of tabs behind More; Crafting moved to the bar). */
+const TOOL_PARTS: Section[] = ["groups", "map", "roster", "bank", "polls", "news", "activity", "applications"];
+const BAR = ["raids", "crafting", "members", "tools"] as const;
+const BAR_ICON: Record<typeof BAR[number], string> = { raids: "⚔️", crafting: "🔨", members: "👥", tools: "🧰" };
 
 /**
  * Guild tab: Raids | Loot (reserves, then my characters and raid teams) | Map | Crafting | Activity. Signed out, it is the sign-in screen.
@@ -42,16 +58,18 @@ const MORE_ALL: Section[] = ["groups", "news", "polls", "crafting", "bank", "act
  */
 export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; defaultOrigin: string; focus?: { part: GuildPart; n: number; raidId?: string; late?: true } | null }) {
   const [section, setSection] = useState<Section>(focus?.part ?? "raids");
+  // A raid page opened from the Tools grid goes back there, not to Raids.
+  const [fromTools, setFromTools] = useState(false);
   // The raid a tapped push named: shown first on the Raids part until another part is opened.
   const [focusRaid, setFocusRaid] = useState<string | null>(focus?.raidId ?? null);
   // An app link or a tapped reminder opens a given part (Raids for a raid reminder).
   useEffect(() => { if (focus) { setSection(focus.part); setFocusRaid(focus.raidId ?? null); } }, [focus]);
-  const pick = (next: Section) => { setSection(next); if (next !== "raids") setFocusRaid(null); };
+  const pick = (next: Section, viaTools = false) => { setSection(next); setFromTools(viaTools); if (next !== "raids") setFocusRaid(null); };
   const officerHere = Boolean(guild.snapshot?.hub?.officer);
-  // Applications: officers only (the server checks again).
-  const MORE = MORE_ALL.filter((part) => part !== "applications" || officerHere);
-  // Android Back from another part returns to Raids before it leaves the tab.
-  useBack(section !== "raids", () => pick("raids"));
+  const inTools = TOOL_PARTS.includes(section) || (fromTools && RAID_PAGES.includes(section));
+  const backTarget: Section = inTools ? "tools" : "raids";
+  // Android Back from an opened tool returns to the Tools grid, from any other part to Raids, before it leaves the tab.
+  useBack(section !== "raids", () => pick(section === "tools" ? "raids" : backTarget));
   const { lang, session, preview, snapshot } = guild;
   // "Running late" pressed on a reminder: mark me late on that raid once my answer is known (once per press).
   const lateDone = useRef<number | null>(null);
@@ -93,25 +111,34 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
   const standings = snapshot?.standings ?? null;
   return <Screen onRefresh={guild.refresh}>
     {preview ? <Text style={common.banner}>{t(lang, "sampleBanner")}</Text> : null}
-    <View>
-      <Text style={common.kicker}>{t(lang, "guildKicker")}</Text>
-      <Text style={common.title}>{guild.guildName || "Guild"}</Text>
-      <Text style={common.muted}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ")}</Text>
-      {/* Two guild servers (guilds.ts): switch to another one signed in on this phone, or add one. */}
-      {!preview && session ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
-        {guild.others.map((other) => <Pressable key={other.guildDiscordId} onPress={() => void guild.switchGuild(other.guildDiscordId)} disabled={guild.loading}
-          accessibilityRole="button" accessibilityLabel={t(lang, "switchServer", { name: guildLabel(other) })} style={common.textButton}>
-          <Text style={common.textButtonLabel}>⇄ {guildLabel(other)}</Text>
-        </Pressable>)}
-        <Pressable onPress={() => void guild.addGuild()} accessibilityRole="button" style={common.textButton}>
-          <Text style={common.textButtonLabel}>+ {t(lang, "addServer")}</Text>
-        </Pressable>
-      </View> : null}
-    </View>
-    {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
-    <SegmentedTabs fill options={(["raids", "members", "roster", "map", "more"] as const).map((value) => ({ value, label: t(lang, value) }))}
-      value={MORE.includes(section) ? "more" : RAID_PAGES.includes(section) ? "raids" : section as "raids" | "members" | "roster" | "map"} onChange={(next) => pick(next === "more" ? (MORE.includes(section) ? section : "groups") : next)} />
-    {MORE.includes(section) ? <SegmentedTabs options={MORE.map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} /> : null}
+    {/* The guild hall banner (12 Dec 2026 polish: the plain title read "too basic"). */}
+    <ImageBackground source={HALL} style={styles.banner} imageStyle={styles.bannerImage} resizeMode="cover" accessibilityRole="header">
+      <View style={styles.bannerShade}>
+        <Text style={common.kicker}>⚜️ {t(lang, "guildKicker")}</Text>
+        <Text style={styles.bannerTitle} numberOfLines={1}>{guild.guildName || "Guild"}</Text>
+        <Text style={styles.bannerSub} numberOfLines={1}>{[shownEdition(hub?.edition || standings?.edition), hub?.battleTag].filter(Boolean).join(" · ") || " "}</Text>
+        {!preview ? <LastUpdated lang={lang} savedAt={snapshot?.savedAt ?? null} stale={Boolean(snapshot?.stale)} /> : null}
+      </View>
+    </ImageBackground>
+    {/* Two guild servers (guilds.ts): switch to another one signed in on this phone, or add one. */}
+    {!preview && session ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
+      {guild.others.map((other) => <Pressable key={other.guildDiscordId} onPress={() => void guild.switchGuild(other.guildDiscordId)} disabled={guild.loading}
+        accessibilityRole="button" accessibilityLabel={t(lang, "switchServer", { name: guildLabel(other) })} style={common.textButton}>
+        <Text style={common.textButtonLabel}>⇄ {guildLabel(other)}</Text>
+      </Pressable>)}
+      <Pressable onPress={() => void guild.addGuild()} accessibilityRole="button" style={common.textButton}>
+        <Text style={common.textButtonLabel}>+ {t(lang, "addServer")}</Text>
+      </Pressable>
+    </View> : null}
+    <SegmentedTabs fill options={BAR.map((value) => ({ value, label: t(lang, value), icon: BAR_ICON[value] }))}
+      value={section === "tools" || inTools ? "tools" : RAID_PAGES.includes(section) ? "raids" : section as typeof BAR[number]} onChange={(next) => pick(next)} />
+    {section === "tools" ? <ToolsHub lang={lang} officer={officerHere} onOpen={(tool) => pick(tool, true)} /> : null}
+    {inTools ? <View style={styles.toolHead}>
+      <Pressable onPress={() => pick("tools")} accessibilityRole="button" style={common.textButton} hitSlop={6}>
+        <Text style={common.textButtonLabel}>‹ {t(lang, "backToTools")}</Text>
+      </Pressable>
+      <Text style={styles.toolTitle} accessibilityRole="header">{toolIcon(section as ToolId)} {t(lang, section as ToolId)}</Text>
+    </View> : null}
     {guild.loading && !snapshot ? <ActivityIndicator color={colors.gold} style={{ marginVertical: 24 }} /> : null}
     {section === "roster" ? <>
       {snapshot?.errors.hub && !hub ? <RetryCard lang={lang} message={snapshot.errors.hub} onRetry={() => void guild.refresh()} /> : <>
@@ -128,11 +155,11 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "polls" ? <PollsScreen lang={lang} session={preview ? null : session} officer={Boolean(hub?.officer)} /> : null}
     {section === "news" ? <AnnouncementsScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "applications" ? <ApplicationsScreen lang={lang} session={preview ? null : session} /> : null}
-    {RAID_PAGES.includes(section) ? <>
+    {RAID_PAGES.includes(section) && !inTools ? <>
       <Pressable onPress={() => pick("raids")} accessibilityRole="button" style={common.textButton}>
         <Text style={common.textButtonLabel}>‹ {t(lang, "backToRaids")}</Text>
       </Pressable>
-      <SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
+      <SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={(next) => pick(next)} />
     </> : null}
     {section === "raidPrep" ? <RaidPrepScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "away" ? <AbsencesScreen lang={lang} session={preview ? null : session} /> : null}
@@ -140,7 +167,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />
-      : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}<SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={pick} />
+      : <>{lateProblem ? <Text style={common.error} accessibilityRole="alert">{lateProblem}</Text> : null}<SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={(next) => pick(next)} />
       <TodayCard lang={lang} standings={standings} answers={guild.answers} session={preview ? null : session} preview={preview} onOpenMap={() => pick("map")} />
       <RecapCard lang={lang} session={preview ? null : session} preview={preview} />
       {!preview && session && !session.personal && (hub?.officer || hub?.raidLeader || manage?.raidLeader) ? <OfficerTools lang={lang} session={session} onChanged={() => void guild.refresh()} /> : null}

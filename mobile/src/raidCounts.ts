@@ -7,7 +7,9 @@ import { t, type Lang } from "./i18n";
 
 /** One sign-up row as the bot sends it for the addon's Signups page: role T/H/D, status S (signed up), M (maybe), W (waitlist). */
 /** `kind`: M (melee) or R (ranged) for a DPS row whose class or spec the bot knows (7 Dec 2026; older bots leave it out). */
-export interface RaidSignupRow { name: string; role: "T" | "H" | "D"; status: "S" | "M" | "W"; kind?: "M" | "R" }
+/** `className` the class file name ("MAGE") when the bot sent one; `game` (12 Dec 2026) an in-game answer of a character linked to nobody,
+ *  which the bot sends with `at: 0` (calendar-sync.ts withGameRows). */
+export interface RaidSignupRow { name: string; role: "T" | "H" | "D"; status: "S" | "M" | "W"; kind?: "M" | "R"; className?: string; game?: true }
 
 export interface RaidCounts { signed: number; tanks: number; healers: number; dps: number; melee: number; ranged: number; maybe: number; waitlist: number; capped: boolean }
 
@@ -24,7 +26,9 @@ export function parseSignupRows(value: unknown): RaidSignupRow[] | null {
     const role = row.role === "T" || row.role === "H" || row.role === "D" ? row.role : null;
     const status = row.status === "S" || row.status === "M" || row.status === "W" ? row.status : null;
     const kind = role === "D" && (row.kind === "M" || row.kind === "R") ? row.kind : null;
-    return name && role && status ? [{ name, role, status, ...(kind ? { kind } : {}) }] : [];
+    const className = typeof row.class === "string" ? row.class.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 20) : "";
+    const game = row.at === 0 || row.game === true;
+    return name && role && status ? [{ name, role, status, ...(kind ? { kind } : {}), ...(className ? { className } : {}), ...(game ? { game: true as const } : {}) }] : [];
   });
   return rows.length ? rows.slice(0, SIGNUP_ROW_CAP) : null;
 }

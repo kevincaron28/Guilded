@@ -7,13 +7,12 @@ import { signable, type Choice, type MySignup, type RaidRoleName } from "../sign
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { discordEventLink, withMine, type CoreBoard, type HubView, type ManageView, type StandingsView } from "../api";
-import { classLabel, formatPr, formatWhen, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
+import { classLabel, formatPr, lootModeLabel, roleLabel, shownEdition, specClassLabel, t, type Lang } from "../i18n";
 import { classesOf, filterCharacters, filterStandings, filtersActive, noFilters, type CharacterSort, type RosterFilters, type StandingSort } from "../rosterFilter";
 import { EmptyState, colors, shownName } from "../ui";
 import { common } from "../ui/common";
 import { RosterControls } from "./RosterControls";
-import { OfficerRaid } from "./OfficerRaid";
-import { countPlayers, countSignups, countsLine } from "../raidCounts";
+import { RaidPost } from "./RaidPost";
 import { raidCalendarLink, type CalendarRaid } from "../calendar";
 
 const CHARACTER_SORTS = [{ value: "name", label: "sortName" }, { value: "level", label: "sortLevel" }] as const;
@@ -105,63 +104,58 @@ export function Raids({ shareGuild, lang, hub, manage, standings, error, answers
     const link = shareGuild ? raidShareUrl(shareGuild, id) : null;
     return link ? <ShareButton lang={lang} message={raidShareMessage(title, link, lang)} url={link} /> : null;
   };
-  const rosterView = (id: string) => rosterSession && signable(id) ? <OfficerRaid lang={lang} session={rosterSession} raidId={id} /> : null;
   // The next raid is drawn in full above; the Upcoming list holds the others only (UX audit 6 Dec: it was listed twice).
   const later = standings.raids.filter((raid) => raid.id !== next?.id);
-  // "Add to calendar" opens a filled-in event the member saves themselves (audit 3 Dec: raid night view).
-  const whenLine = (raid: Omit<CalendarRaid, "guildName" | "discordLink">, note: string | undefined) => {
-    const url = raidCalendarLink({ ...raid, guildName: standings.guildName, discordLink: note ? discordEventLink(note) : null }, lang);
-    return <View style={common.titleRow}>
-      <Text style={[common.muted, { flex: 1 }]}>{formatWhen(raid.at, lang)}{raid.core ? ` · ${raid.core}` : ""}</Text>
-      {url ? <Pressable onPress={() => void Linking.openURL(url).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "addCalendar")}: ${raid.title}`} hitSlop={8}><Text style={common.textButtonLabel}>{t(lang, "addCalendar")}</Text></Pressable> : null}
-    </View>;
+  // "Add to calendar" opens a filled-in event the member saves themselves (audit 3 Dec: raid night view); "Discord" opens its event.
+  const links = (raid: Omit<CalendarRaid, "guildName" | "discordLink">, note: string | undefined) => {
+    const discord = note ? discordEventLink(note) : null;
+    const url = raidCalendarLink({ ...raid, guildName: standings.guildName, discordLink: discord }, lang);
+    if (!url && !discord) return undefined;
+    return <>
+      {url ? <Pressable onPress={() => void Linking.openURL(url).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "addCalendar")}: ${raid.title}`} style={common.textButton} hitSlop={6}><Text style={common.textButtonLabel}>📅 {t(lang, "addCalendar")}</Text></Pressable> : null}
+      {discord ? <Pressable onPress={() => void Linking.openURL(discord).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "openDiscord")}: ${raid.title}`} style={common.textButton} hitSlop={6}><Text style={common.textButtonLabel}>💬 {t(lang, "openDiscord")}</Text></Pressable> : null}
+    </>;
   };
+  // Open guild raids: the loot label and leader from my own answer (the bot's words), else the feed's leader (an unlinked event maker included).
+  const openOf = (id: string) => {
+    const mineOpen = answers?.[id]?.open;
+    const feed = standings.raids.find((raid) => raid.id === id)?.open;
+    if (!mineOpen && !feed) return undefined;
+    return { loot: mineOpen?.loot ?? null, leader: mineOpen?.leading ? t(lang, "you") : mineOpen?.leader ?? feed?.lead ?? null };
+  };
+  const answerOf = (id: string) => answers?.[id];
+  const reloadKey = (id: string) => { const mine = answerOf(id); return mine ? `${mine.status}-${mine.role}-${mine.late}-${mine.open?.leading ? 1 : 0}` : "none"; };
+  // My answer, the share button and the reminder offer, at the foot of each post.
+  const foot = (id: string, title: string) => <>
+    {onAnswer && answerable(id) ? <>
+      <Text style={[common.label, { marginTop: 10 }]}>{t(lang, "postYourAnswer").toUpperCase()}</Text>
+      <RaidAnswer lang={lang} raidId={id} mine={answerOf(id)} onAnswer={onAnswer} hideOpenInfo {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} />
+    </> : null}
+    {offerRaidId === id ? offer : null}
+    {shareRaid(id, title)}
+  </>;
   return <>
-    {focusRaidId ? <View style={[common.hero, { borderColor: colors.gold }]} accessibilityLiveRegion="polite">
+    {focusRaidId && !focused ? <View style={[common.hero, { borderColor: colors.gold }]} accessibilityLiveRegion="polite">
       <Text style={common.label}>{t(lang, "raidFromAlert")}</Text>
-      {!focused ? <Text style={common.muted}>{t(lang, "raidGone")}</Text> : <>
-        <Text style={common.heroTitle}>{focused.title}</Text>
-        {whenLine(focused, focused.note)}
-        {focused.signups ? <Text style={common.muted}>{countsLine(countSignups(focused.signups), lang)}</Text> : null}
-        {shareRaid(focused.id, focused.title)}
-        {onAnswer && answerable(focused.id) ? <RaidAnswer lang={lang} raidId={focused.id} mine={answers?.[focused.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
-        {offerRaidId === focused.id ? offer : null}
-        {rosterView(focused.id)}
-      </>}
+      <Text style={common.muted}>{t(lang, "raidGone")}</Text>
     </View> : null}
+    {focused ? <RaidPost lang={lang} raidId={focused.id} title={focused.title} at={focused.at} core={focused.core} rows={focused.signups} session={rosterSession}
+      openRaid={openOf(focused.id)} closesAt={answerOf(focused.id)?.closesAt} startOpen highlight kicker={t(lang, "raidFromAlert").toUpperCase()} reloadKey={reloadKey(focused.id)}
+      links={links(focused, focused.note)}>{foot(focused.id, focused.title)}</RaidPost> : null}
     <Text style={common.intro}>{t(lang, "raidIntro")}</Text>
-    <View style={common.hero}>
+    {!next ? <View style={common.hero}>
       <Text style={common.label}>{t(lang, "nextRaid")}</Text>
-      {!next ? <Text style={common.muted}>{t(lang, "noNextRaid")}</Text> : <>
-        <Text style={common.heroTitle}>{next.title}</Text>
-        {whenLine({ title: next.title, at: next.scheduledAt, core: next.core }, standings.raids.find((raid) => raid.id === next.id)?.note)}
-        <Text style={common.body}>{countsLine(countPlayers(next.players, next.maybe), lang)}</Text>
-        {shareRaid(next.id, next.title)}
-        {next.players.map((player) => <Text key={`${player.name}-${player.role}`} style={common.muted}>{player.name} · {roleLabel(player.role, lang)}</Text>)}
-        {next.maybe.length ? <Text style={common.muted}>{t(lang, "maybe")}: {next.maybe.join(", ")}</Text> : null}
-        {onAnswer && answerable(next.id) && next.id !== focused?.id ? <RaidAnswer lang={lang} raidId={next.id} mine={answers?.[next.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
-        {offerRaidId === next.id && next.id !== focused?.id ? offer : null}
-        {next.id !== focused?.id ? rosterView(next.id) : null}
-      </>}
-    </View>
+      <Text style={common.muted}>{t(lang, "noNextRaid")}</Text>
+    </View> : next.id !== focused?.id ? (() => {
+      const feed = standings.raids.find((raid) => raid.id === next.id);
+      return <RaidPost lang={lang} raidId={next.id} title={next.title} at={next.scheduledAt} core={next.core} rows={feed?.signups} next={{ players: next.players, maybe: next.maybe }}
+        session={rosterSession} openRaid={openOf(next.id)} closesAt={answerOf(next.id)?.closesAt} startOpen kicker={t(lang, "postNextKicker")} reloadKey={reloadKey(next.id)}
+        links={links({ title: next.title, at: next.scheduledAt, core: next.core }, feed?.note)}>{foot(next.id, next.title)}</RaidPost>;
+    })() : null}
     <Text style={common.label}>{t(lang, "upcoming")}</Text>
-    {later.length === 0 ? <Text style={common.muted}>{t(lang, "noUpcoming")}</Text> : later.map((raid) => {
-      const link = discordEventLink(raid.note);
-      return <View key={raid.id} style={common.row}>
-        <View style={{ flex: 1 }}>
-          <View style={common.titleRow}>
-            <Text style={[common.body, { flex: 1 }]}>{raid.title}</Text>
-            {link ? <Pressable onPress={() => void Linking.openURL(link).catch(() => {})} accessibilityRole="link" accessibilityLabel={`${t(lang, "openDiscord")}: ${raid.title}`} hitSlop={8}><Text style={common.textButtonLabel}>{t(lang, "openDiscord")}</Text></Pressable> : null}
-          </View>
-          {whenLine(raid, raid.note)}
-          {raid.signups ? <Text style={common.muted}>{countsLine(countSignups(raid.signups), lang)}</Text> : null}
-          {shareRaid(raid.id, raid.title)}
-          {onAnswer && answerable(raid.id) && raid.id !== focused?.id ? <RaidAnswer lang={lang} raidId={raid.id} mine={answers?.[raid.id]} onAnswer={onAnswer} {...(onLate ? { onLate } : {})} {...(onLead ? { onLead } : {})} /> : null}
-          {offerRaidId === raid.id && raid.id !== focused?.id ? offer : null}
-          {raid.id !== focused?.id ? rosterView(raid.id) : null}
-        </View>
-      </View>;
-    })}
+    {later.length === 0 ? <Text style={common.muted}>{t(lang, "noUpcoming")}</Text> : later.filter((raid) => raid.id !== focused?.id).map((raid) =>
+      <RaidPost key={raid.id} lang={lang} raidId={raid.id} title={raid.title} at={raid.at} core={raid.core} rows={raid.signups} session={rosterSession}
+        openRaid={openOf(raid.id)} closesAt={answerOf(raid.id)?.closesAt} reloadKey={reloadKey(raid.id)} links={links(raid, raid.note)}>{foot(raid.id, raid.title)}</RaidPost>)}
     <Text style={common.label}>{t(lang, "standings")}</Text>
     {searching ? <RosterControls lang={lang} search={search} onSearch={setSearch} sorts={STANDING_SORTS} sort={sort} onSort={setSort} /> : null}
     {rows.length ? <View style={[common.row, { borderTopWidth: 0, paddingVertical: 4 }]} accessible={false}>

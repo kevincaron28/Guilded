@@ -72,3 +72,27 @@ describe("adding or changing a recipe", () => {
     expect(luaString("Chasse-bébé \"X\"")).toBe('"Chasse-b\\195\\169b\\195\\169 \\"X\\""');
   });
 });
+
+// 12 Dec 2026: the crafting orders browser's Auction House style categories ship beside the reagents (and as JSON for the bot).
+describe("the recipe catalogue (crafting orders browser)", () => {
+  it("puts every shipped recipe in one category, the same list in Reagents.lua and catalog.json", async () => {
+    const built = buildReagents();
+    const { CATEGORIES } = await import("../scripts/recipe-catalog-categories.mjs");
+    const json = JSON.parse(built.catalogJson as string) as { categories: string[]; professions: string[]; items: [number, number, number, number, number, string][] };
+    expect(readFileSync("data/recipes/catalog.json", "utf8").replace(/\r\n/g, "\n")).toBe(built.catalogJson);
+    expect(json.items).toHaveLength(built.count);
+    expect(json.categories).toEqual(CATEGORIES.map((path: string[]) => path.join("/")));
+    const byName = new Map(json.items.map((row) => [row[5], json.categories[row[1] - 1]]));
+    expect(byName.get("Woolen Cape")).toBe("Armor/Cloaks");
+    expect(byName.get("Flask of the Titans")).toBe("Consumables/Flasks");
+    expect(byName.get("Enchant Boots - Greater Agility")).toBe("Enchants/Boots");
+    expect(byName.get("Arcanite Reaper")).toBe("Weapons/Two-handed");
+    expect(byName.get("Runecloth Bag")).toBe("Bags/Bags");
+    expect(byName.get("Heavy Linen Bandage")).toBe("Consumables/Bandages");
+    expect(byName.get("Alchemy Laboratory")).toBe("Miscellaneous/Stations and furniture");
+    // Nothing falls through to a vague bucket by accident: Miscellaneous > Other stays tiny.
+    expect(json.items.filter((row) => json.categories[row[1] - 1] === "Miscellaneous/Other").length).toBeLessThan(10);
+    expect(built.text).toContain("}, catalog = {");
+    expect(built.text).toMatch(/\n\[2584\]=\{\d+,\d+,\d+,\d+,"Woolen Cape"\},/);
+  });
+});

@@ -237,7 +237,7 @@ describe("layer invite: the first accept closes the request", () => {
     heard("Cy", "CLAIM|Kev|nope|12");
     expect(s!.run(`return NS.layerInvite.myRequest().claimedBy`)).toBe("Bo");
     s!.run(`GROUP = 2; fire_event("GROUP_ROSTER_UPDATE")`);
-    expect(msgs()).toContain("type /leave");
+    expect(msgs()).toContain("Guilded leaves it once the game has moved you");
     expect(s!.run(`return tostring(NS.layerInvite.myRequest())`)).toBe("nil");
     expect(sent()).toMatch(/DONE\|\d+$/);
   });
@@ -489,5 +489,117 @@ describe("layer auto-invite reset (9.5.4)", () => {
     s!.run(`NS.layerInvite.setAutoInvite(true)`);
     login();
     expect(s!.run(`return tostring(NS.layerInvite.autoInvite())`)).toBe("true");
+  });
+});
+
+// 9.6.10: the swap itself, after comparing with the most used Forever layer addon: leave the helper's group once the game moved
+// me (never before), notice a helper already on my layer, the game moving me back, and the game's 10 moves per zone and hour.
+describe("layer swap: auto leave and the game's limits", () => {
+  function joined() {
+    setup(12); login();
+    s!.run(`LEFT = 0; PHASE = 1; DEAD = false; TAXI = false; EVICT = nil
+      function LeaveParty() LEFT = LEFT + 1; GROUP = 1 end
+      function UnitExists(u) return u == "party1" and GROUP > 1 end
+      function UnitName(u) if u == "party1" then return "Bo" end return "Kev" end
+      function UnitIsConnected() return true end
+      function UnitPhaseReason(u) return PHASE end
+      function UnitIsDeadOrGhost() return DEAD end
+      function UnitOnTaxi() return TAXI end
+      function GetEvictionTimeRemaining() return EVICT end`);
+    s!.run(`NS.layerInvite.ask()`);
+    const id = s!.run(`return NS.layerInvite.myRequest().id`);
+    heard("Bo", `CLAIM|Kev|${id}|12`);
+    s!.run(`GROUP = 2; fire_event("GROUP_ROSTER_UPDATE")`);
+  }
+  const step = (seconds: number) => s!.run(`for _ = 1, ${seconds} do CLOCK = CLOCK + 1; NS.layerInvite.tick() end`);
+
+  it("leaves the helper's group a few seconds after the game moved me, never before", () => {
+    joined();
+    step(30);
+    expect(s!.run(`return tostring(LEFT)`)).toBe("0");
+    s!.run(`fire_event("SHARD_TRANSFER")`);
+    step(2);
+    expect(s!.run(`return tostring(LEFT)`)).toBe("0");
+    step(4);
+    expect(s!.run(`return tostring(LEFT)`)).toBe("1");
+    expect(msgs()).toContain("You are on Bo's layer now. Guilded left the group.");
+    expect(s!.run(`return tostring(NS.layerInvite.movesLeft())`)).toBe("9");
+  });
+
+  it("waits for the end of combat before leaving", () => {
+    joined();
+    s!.run(`fire_event("SHARD_TRANSFER"); IN_COMBAT = true`);
+    step(10);
+    expect(s!.run(`return tostring(LEFT)`)).toBe("0");
+    s!.run(`IN_COMBAT = false`);
+    step(1);
+    expect(s!.run(`return tostring(LEFT)`)).toBe("1");
+  });
+
+  it("with auto leave off, stays in the group and says so", () => {
+    joined();
+    s!.run(`NS.commandHandlers.layer({ "leave", "off" })`);
+    s!.run(`fire_event("SHARD_TRANSFER")`);
+    step(10);
+    expect(s!.run(`return tostring(LEFT)`)).toBe("0");
+    expect(msgs()).toContain("You are on the new layer.");
+    expect(s!.run(`return tostring(DB.layer.stay)`)).toBe("true");
+  });
+
+  it("a helper already on my layer: told, group left, and I can ask again at once", () => {
+    joined();
+    s!.run(`PHASE = nil`);
+    step(5);
+    expect(msgs()).toContain("Bo is on your layer already");
+    expect(s!.run(`return tostring(LEFT)`)).toBe("1");
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("true");
+  });
+
+  it("tells me how to fix it when the game moves me back right after the auto leave", () => {
+    joined();
+    s!.run(`fire_event("SHARD_TRANSFER")`);
+    step(6);
+    s!.run(`fire_event("SHARD_TRANSFER")`);
+    expect(msgs()).toContain("moved you back");
+    // After a zone change the next move is not a move back.
+    s!.close();
+    joined();
+    s!.run(`fire_event("SHARD_TRANSFER")`);
+    step(6);
+    s!.run(`fire_event("ZONE_CHANGED_NEW_AREA"); fire_event("SHARD_TRANSFER")`);
+    expect(msgs()).not.toContain("moved you back");
+  });
+
+  it("refuses to ask once the zone's 10 moves this hour are used, and frees one an hour after the oldest", () => {
+    setup(12); login();
+    s!.run(`for _ = 1, 10 do NS.layerInvite.recordMove() end`);
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("false");
+    expect(msgs()).toContain("No layer swaps left in this zone");
+    expect(sentCount()).toBe(0);
+    s!.run(`CLOCK = CLOCK + 3601`);
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("true");
+  });
+
+  it("waits for death, flight paths and a few seconds after combat", () => {
+    setup(12); login();
+    s!.run(`DEAD = true; TAXI = false; function UnitIsDeadOrGhost() return DEAD end; function UnitOnTaxi() return TAXI end`);
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("false");
+    s!.run(`DEAD = false; TAXI = true`);
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("false");
+    s!.run(`TAXI = false; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("false");
+    s!.run(`CLOCK = CLOCK + 7`);
+    expect(s!.run(`return tostring(NS.layerInvite.ask())`)).toBe("true");
+    expect(sentCount()).toBe(1);
+  });
+
+  it("a helper shows no request in the last 30 seconds before an announced world refresh", () => {
+    setup(12); login();
+    s!.run(`DB.layer = { helper = true }; function GetEvictionTimeRemaining() return 20 end; fire_event("SHARD_TRANSFER_IMMINENT")`);
+    heard("Ann", "REQ|5|12|Elwynn Forest");
+    expect(toastShown()).toBe("false");
+    s!.run(`function GetEvictionTimeRemaining() return nil end; fire_event("SHARD_TRANSFER_CANCELLED")`);
+    heard("Cy", "REQ|6|12|Elwynn Forest");
+    expect(toastShown()).toBe("true");
   });
 });

@@ -3,7 +3,8 @@
 // "has not answered" and the reminder count only to them (`officer`); the phone hides that part when `officer` is false.
 import type { RaidRoleName } from "./signups";
 
-export interface RosterPlayer { name: string; role: RaidRoleName; late: boolean }
+/** Optional extras from bots since 12 Dec 2026: class file name, melee/ranged, an in-game answer of an unlinked character, a guessed role, the leader. */
+export interface RosterPlayer { name: string; role: RaidRoleName; late: boolean; className?: string; kind?: "MELEE" | "RANGED"; game?: true; guessed?: true; lead?: true }
 export interface UnansweredPlayer { name: string; phone: boolean; reminded: boolean }
 export interface OfficerRoster {
   raid: { id: string; title: string; at: string; core: string | null; closesAt: string | null; limits: Record<RaidRoleName, number | null> };
@@ -16,6 +17,9 @@ export interface OfficerRoster {
   reachable: number;
   /** False for a member's view: no "has not answered" list and no reminder. Missing (bots before 11 Dec 2026) means an officer answer. */
   officer: boolean;
+  /** The leader's name (12 Dec 2026); undefined from older bots, null when nobody leads. */
+  leader?: string | null;
+  open?: boolean;
 }
 
 const ROLES: RaidRoleName[] = ["TANK", "HEALER", "DPS"];
@@ -29,7 +33,10 @@ function players(value: unknown): RosterPlayer[] {
     const row = record(item);
     const shown = name(row?.name);
     if (!row || !shown) return [];
-    return [{ name: shown, role: ROLES.includes(row.role as RaidRoleName) ? row.role as RaidRoleName : "DPS", late: row.late === true }];
+    const className = typeof row.className === "string" ? row.className.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 20) : "";
+    return [{ name: shown, role: ROLES.includes(row.role as RaidRoleName) ? row.role as RaidRoleName : "DPS", late: row.late === true,
+      ...(className ? { className } : {}), ...(row.kind === "MELEE" || row.kind === "RANGED" ? { kind: row.kind } : {}),
+      ...(row.game === true ? { game: true as const } : {}), ...(row.guessed === true ? { guessed: true as const } : {}), ...(row.lead === true ? { lead: true as const } : {}) }];
   });
 }
 
@@ -54,7 +61,9 @@ export function parseOfficerRoster(body: unknown): OfficerRoster | null {
     unanswered,
     expected: row.expected === "cores" || row.expected === "recent" ? row.expected : "core",
     reachable: count(row.reachable) ?? 0,
-    officer: row.officer !== false
+    officer: row.officer !== false,
+    ...(row.leader === null || typeof row.leader === "string" ? { leader: typeof row.leader === "string" ? row.leader.slice(0, 60) : null } : {}),
+    ...(typeof row.open === "boolean" ? { open: row.open } : {})
   };
 }
 

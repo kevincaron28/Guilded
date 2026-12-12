@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { cleanCharacterName } from "./character-display.js";
 import { claimNudge } from "./mobile-alerts.js";
+import { parseUnlinkedAnswer, unlinkedLeadOf } from "./calendar-sync.js";
+import { dpsKind, guessRaidRole } from "./dps-kind.js";
 
 // Phone raid alerts, officer view (4 December 2026): who signed up for one raid, by role, who has not answered, and "Send a reminder".
 // The caller (companion-api.ts) has already checked the credential and, for the reminder and the "has not answered" list, the member's
@@ -20,7 +22,10 @@ const RAID_ID = /^[a-z0-9]{20,40}$/;
 const RECENT_MS = 60 * 86_400_000;
 const MAX_LISTED = 200;
 
-export interface RosterPlayer { name: string; role: RaidRole; late: boolean }
+/** (12 Dec 2026, phone raid post like Discord) Additive, older phones ignore them: `className` the class file name ("MAGE") when known,
+ *  `kind` MELEE/RANGED for a DPS whose class tells, `game` an in-game answer of a character linked to nobody, `guessed` a guessed role,
+ *  `lead` the raid's leader. */
+export interface RosterPlayer { name: string; role: RaidRole; late: boolean; className?: string; kind?: "MELEE" | "RANGED"; game?: true; guessed?: true; lead?: true }
 export interface UnansweredPlayer { name: string; phone: boolean; reminded: boolean }
 export interface OfficerRaidRoster {
   raid: { id: string; title: string; at: string; core: string | null; closesAt: string | null; limits: { TANK: number | null; HEALER: number | null; DPS: number | null } };
@@ -35,6 +40,9 @@ export interface OfficerRaidRoster {
   reachable: number;
   /** False for a member: `unanswered` is empty and `reachable` 0 (officer-only). Added 11 December 2026; older phones ignore it. */
   officer: boolean;
+  /** (12 Dec 2026) The leader's name (an unlinked event maker included), null when nobody leads it. Open raids say "wanted" then. */
+  leader?: string | null;
+  open?: boolean;
 }
 export type RosterResult = { status: "ok"; roster: OfficerRaidRoster } | { status: "invalid" } | { status: "gone" };
 export type ReminderResult = { status: "ok"; sent: number; alreadyReminded: number; withoutPhone: number } | { status: "invalid" } | { status: "gone" } | { status: "closed" };
@@ -44,8 +52,10 @@ type Db = Pick<PrismaClient, "raid" | "raidCoreMember" | "raidSignup" | "mobileD
 const loadRaid = (database: Db, guildId: string, raidId: string) => database.raid.findFirst({
   where: { id: raidId, guildId, isTest: false },
   select: { id: true, title: true, scheduledAt: true, status: true, coreId: true, signupsCloseAt: true, tankLimit: true, healerLimit: true, dpsLimit: true,
+    open: true, leaderMemberId: true, calendarUnlinked: true, leader: { select: { displayName: true } },
     core: { select: { name: true } },
-    signups: { select: { memberId: true, status: true, role: true, late: true, characterName: true, character: { select: { name: true, displayName: true } }, member: { select: { displayName: true } } } } }
+    signups: { select: { memberId: true, status: true, role: true, late: true, spec: true, characterName: true, character: { select: { name: true, displayName: true, className: true } },
+      member: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { className: true } } } } } } }
 });
 type RaidRow = NonNullable<Awaited<ReturnType<typeof loadRaid>>>;
 
@@ -72,10 +82,33 @@ function nudgePhones(database: Db, memberIds: string[]) {
   });
 }
 
-const player = (signup: RaidRow["signups"][number]): RosterPlayer => ({
-  name: signup.character ? cleanCharacterName(signup.character.displayName || signup.character.name) : signup.characterName ? cleanCharacterName(signup.characterName) : signup.member.displayName,
-  role: signup.role, late: signup.late
-});
+const classToken = (value: string | null | undefined) => (value ?? "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 20);
+
+const player = (signup: RaidRow["signups"][number], leaderId: string | null): RosterPlayer => {
+  const className = classToken(signup.character?.className ?? signup.member.characters?.[0]?.className);
+  const kind = signup.role === "DPS" && className ? dpsKind(className, signup.spec) : null;
+  return {
+    name: signup.character ? cleanCharacterName(signup.character.displayName || signup.character.name) : signup.characterName ? cleanCharacterName(signup.characterName) : signup.member.displayName,
+    role: signup.role, late: signup.late,
+    ...(className ? { className } : {}), ...(kind ? { kind } : {}), ...(leaderId && signup.memberId === leaderId ? { lead: true as const } : {})
+  };
+};
+
+/** In-game answers of characters linked to nobody (calendar-sync.ts), as the Discord post shows them: in a role column with their class. */
+export function gamePlayers(entries: readonly string[] | null | undefined, known: ReadonlySet<string>): { status: "SIGNED_UP" | "MAYBE"; player: RosterPlayer }[] {
+  return (entries ?? []).flatMap(entry => {
+    const parsed = parseUnlinkedAnswer(entry);
+    const name = parsed.name.trim().slice(0, 60);
+    if (!name || known.has(name.toLowerCase())) return [];
+    const className = classToken(parsed.className);
+    const guess = className ? guessRaidRole(className, null) : { role: "DPS" as RaidRole, guessed: true };
+    const kind = guess.role === "DPS" && className ? dpsKind(className, null) : null;
+    return [{ status: parsed.tentative ? "MAYBE" as const : "SIGNED_UP" as const, player: {
+      name, role: guess.role, late: false, game: true as const,
+      ...(className ? { className } : {}), ...(kind ? { kind } : {}), ...(guess.guessed ? { guessed: true as const } : {}), ...(parsed.lead ? { lead: true as const } : {})
+    } }];
+  });
+}
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
 export async function officerRaidRoster(database: Db, guildId: string, raidId: unknown, now = new Date(), { officer = true }: { officer?: boolean } = {}): Promise<RosterResult> {
@@ -94,8 +127,14 @@ export async function officerRaidRoster(database: Db, guildId: string, raidId: u
   const withPhone = new Set(phones.map(phone => phone.credential.memberId));
   const done = new Set(reminded.map(row => row.device.credential.memberId));
   const unanswered = missing.map(([memberId, name]) => ({ name, phone: withPhone.has(memberId), reminded: done.has(memberId) })).sort(byName);
-  const of = (status: string) => raid.signups.filter(signup => signup.status === status).map(player).sort(byName);
+  const linked = (status: string) => raid.signups.filter(signup => signup.status === status).map(signup => player(signup, raid.leaderMemberId));
+  // (12 Dec 2026, owner: "why dont we see people that signed up in game and are not linked?") The Discord post counts them; so does the phone.
+  const known = new Set(raid.signups.map(signup => player(signup, null).name.toLowerCase()));
+  const game = gamePlayers(raid.calendarUnlinked, known);
+  const of = (status: string) => [...linked(status), ...game.filter(row => row.status === status).map(row => row.player)].sort(byName);
   const signed = of("SIGNED_UP");
+  const leading = raid.leaderMemberId ? raid.signups.find(signup => signup.memberId === raid.leaderMemberId) : undefined;
+  const leader = raid.leaderMemberId ? (leading ? player(leading, null).name : raid.leader?.displayName ?? null) : unlinkedLeadOf(raid.calendarUnlinked) ?? null;
   return { status: "ok", roster: {
     raid: { id: raid.id, title: raid.title, at: raid.scheduledAt.toISOString(), core: raid.core?.name ?? null, closesAt: raid.signupsCloseAt?.toISOString() ?? null,
       limits: { TANK: raid.tankLimit, HEALER: raid.healerLimit, DPS: raid.dpsLimit } },
@@ -104,7 +143,8 @@ export async function officerRaidRoster(database: Db, guildId: string, raidId: u
     unanswered: unanswered.slice(0, MAX_LISTED),
     expected: expected.from,
     reachable: unanswered.filter(row => row.phone && !row.reminded).length,
-    officer
+    officer,
+    leader, open: raid.open === true
   } };
 }
 

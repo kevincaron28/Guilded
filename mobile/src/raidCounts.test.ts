@@ -17,7 +17,9 @@ describe("roster and role counts on every listed raid", () => {
     expect(parseSignupRows(undefined)).toBeNull();
     expect(parseSignupRows([])).toBeNull();
     expect(parseSignupRows([{ name: "", role: "T", status: "S" }, { name: "X", role: "Q", status: "S" }, null])).toBeNull();
-    expect(parseSignupRows([{ name: " Borin ", role: "T", status: "W", class: "WARRIOR", at: 1 }])).toEqual([{ name: "Borin", role: "T", status: "W" }]);
+    expect(parseSignupRows([{ name: " Borin ", role: "T", status: "W", class: "WARRIOR", at: 1 }])).toEqual([{ name: "Borin", role: "T", status: "W", className: "WARRIOR" }]);
+    // at 0: an in-game answer of a character linked to nobody (12 Dec 2026).
+    expect(parseSignupRows([{ name: "Nek", role: "D", status: "S", class: "WARLOCK", at: 0 }])).toEqual([{ name: "Nek", role: "D", status: "S", className: "WARLOCK", game: true }]);
   });
 
   it("counts the waitlist apart and marks a list the bot cut at 40 rows", () => {

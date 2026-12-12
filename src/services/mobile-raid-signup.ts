@@ -2,6 +2,7 @@ import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { SignupsClosedError, type RaidService } from "./raid.js";
 import { asLang } from "../i18n.js";
 import { leadResultText, lootLabel, stepDown, volunteerToLead } from "./open-raid.js";
+import { unlinkedLeadOf } from "./calendar-sync.js";
 
 // The phone app's raid sign-up (mobile 0.5.1): the same three answers as the Discord post's buttons (I'm in, Maybe, Can't come), for the
 // member who holds the companion credential. The caller (companion-api.ts) has already turned the credential into a Discord user id.
@@ -43,10 +44,12 @@ const view = (raidId: string, closesAt: Date | null, row: { status: SignupState;
   ({ raidId, status: row?.status ?? null, role: row?.role ?? null, late: row?.late ?? false, closesAt: closesAt ? closesAt.toISOString() : null, ...(open ?? {}) });
 
 type OpenView = Pick<MySignup, "open" | "leader" | "leading" | "loot">;
-const OPEN_SELECT = { open: true, lootMethod: true, leaderMemberId: true, leader: { select: { displayName: true } } } as const;
-function openView(raid: { open?: boolean; lootMethod?: string | null; leaderMemberId?: string | null; leader?: { displayName: string } | null }, memberId: string, lang: "en" | "fr"): OpenView | undefined {
+const OPEN_SELECT = { open: true, lootMethod: true, leaderMemberId: true, calendarUnlinked: true, leader: { select: { displayName: true } } } as const;
+function openView(raid: { open?: boolean; lootMethod?: string | null; leaderMemberId?: string | null; leader?: { displayName: string } | null; calendarUnlinked?: string[] | null }, memberId: string, lang: "en" | "fr"): OpenView | undefined {
   if (!raid.open) return undefined;
-  return { open: true, leader: raid.leader?.displayName ?? null, leading: !!raid.leaderMemberId && raid.leaderMemberId === memberId, loot: lootLabel(lang, raid.lootMethod) };
+  // (12 Dec 2026) The in-game event's maker leads even when that character is linked to nobody: the phone said "Leader wanted" before.
+  const gameLead = raid.leaderMemberId ? undefined : unlinkedLeadOf(raid.calendarUnlinked);
+  return { open: true, leader: raid.leader?.displayName ?? (gameLead ? `${gameLead} \u{1F3AE}` : null), leading: !!raid.leaderMemberId && raid.leaderMemberId === memberId, loot: lootLabel(lang, raid.lootMethod) };
 }
 async function langOf(database: Db, guildId: string): Promise<"en" | "fr"> {
   return asLang((await database.guildSettings.findUnique({ where: { guildId }, select: { language: true } }))?.language);

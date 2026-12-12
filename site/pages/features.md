@@ -38,6 +38,7 @@ Captured in WoW Forever (Guilded 9.0.7 to 9.6). Click a picture to enlarge it.
 <figure><a href="/images/addon/19-local-guild.webp"><img src="/images/addon/19-local-guild.webp" alt="Guilded in game : Local guild" width="778" height="585" loading="lazy"></a><figcaption><strong>Local guild.</strong> Run raid cores, loot rules and EP/GP right in game, with no Discord at all.</figcaption></figure>
 <figure><a href="/images/addon/20-guild-window-tab.webp"><img src="/images/addon/20-guild-window-tab.webp" alt="Guilded in game : In the game's own windows" width="778" height="449" loading="lazy"></a><figcaption><strong>In the game's own windows.</strong> A Guilded tab on the guild window opens the same pages.</figcaption></figure>
 <figure><a href="/images/addon/21-dungeon-season.webp"><img src="/images/addon/21-dungeon-season.webp" alt="Guilded in game : Dungeon season" width="420" height="488" loading="lazy"></a><figcaption><strong>Dungeon season.</strong> Your season score, your best runs and the next improvement, dungeon by dungeon.</figcaption></figure>
+<figure><a href="/images/addon/22-dungeon-run-complete.webp"><img src="/images/addon/22-dungeon-run-complete.webp" alt="Guilded Dungeons in game : Run complete" width="531" height="469" loading="lazy"></a><figcaption><strong>Run complete.</strong> Right after the last boss, Guilded Dungeons shows the run time and score, then the companion sends it to your guild.</figcaption></figure>
 </div>
 
 ### Chat, call for help and the map

@@ -192,6 +192,23 @@ describe("Discord signups on their way to the addon", () => {
     expect(lua).toContain('note = "", out = { "Lebowski" } },');
   });
 
+  it("names the unlinked event maker as leader and counts unlinked in-game answers (owner, 12 Dec 2026)", async () => {
+    const signups = [{ role: "TANK", status: "SIGNED_UP", signedUpAt: T("2026-11-10T10:00:00Z"), character: { name: "Ann", className: "Warrior" } }];
+    const database = { raid: { findMany: async () => [{
+      id: "r1", title: "Raid", scheduledAt: T("2026-11-12T02:00:00Z"), description: "", core: null, signups, open: true, lootMethod: null, leaderMemberId: null,
+      calendarUnlinked: ["Nekthrax [WARRIOR] \u{1F451}", "Bob [MAGE]?", "Ann", "Cy"]
+    }] } };
+    const [row] = await upcomingRaidsForAddon(database as never, "g1", T("2026-11-10T00:00:00Z"));
+    expect(row).toMatchObject({ open: true, lead: "Nekthrax" });
+    expect(row?.signups).toEqual([
+      { name: "Ann", role: "T", class: "WARRIOR", status: "S", at: expect.any(Number) },
+      { name: "Nekthrax", role: "D", class: "WARRIOR", status: "S", at: 0, kind: "M" },
+      { name: "Bob", role: "D", class: "MAGE", status: "M", at: 0, kind: "R" },
+      { name: "Cy", role: "D", class: "", status: "S", at: 0 }
+    ]);
+    expect(openRaidToLua(row)).toBe(', open = true, lead = "Nekthrax"');
+  });
+
   it("writes the list into GuildedRaids for the addon, safely quoted, and nothing when empty", () => {
     const base = { updatedAt: "2026-11-10T00:00:00Z", baseGp: 0, standings: [], nextRaid: null };
     const signups = [{ name: 'An"n', role: "T", class: "DEATHKNIGHT", status: "S", at: 1790000000 }, { name: "Bea", role: "H", class: "PRIEST", status: "M", at: 1790000100 }];

@@ -967,11 +967,15 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
     expect(rows()[0]).toContain("Gizmo 01");
     expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 1-15 of 40. Scroll with the mouse wheel.");
     expect(s!.run("return tostring(VIEW.hitDown.shown)")).toBe("true");
-    // The wheel moves three rows; it cannot pass the top or the end of the list.
+    // The wheel moves two rows; it cannot pass the top or the end of the list.
     s!.run(`local f = VIEW.hitRows[1].frame; f.scripts.OnMouseWheel(f, -1)`);
-    expect(rows()[0]).toContain("Gizmo 04");
-    s!.run(`local f = VIEW.hitRows[1].frame; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
+    expect(rows()[0]).toContain("Gizmo 03");
+    // The track's thumb shows where the list is (15 of 40 shown, 2 rows down).
+    expect(s!.run("return tostring(VIEW.hitTrack.shown) .. ' ' .. VIEW.hitTrack.thumbY .. ' ' .. VIEW.hitTrack.thumbH")).toMatch(/^true [1-9]\d* \d+$/);
+    // Over the empty space of the list (not a row), the wheel still scrolls it.
+    s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
     expect(rows()[0]).toContain("Gizmo 01");
+    expect(s!.run("return VIEW.hitTrack.thumbY")).toBe("0");
     s!.run("for i = 1, 4 do VIEW.hitDown.scripts.OnClick(VIEW.hitDown) end");
     expect(rows()[14]).toContain("Gizmo 40");
     expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 26-40 of 40. Scroll with the mouse wheel.");

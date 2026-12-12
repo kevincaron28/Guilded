@@ -624,6 +624,7 @@ local FOOTER_H, SOURCE_X = 30, 284   -- the footer line (Share my recipes, Advan
 local LEFT_W = 210
 local MAX_HIT_ROWS = 30   -- rows of the results table (a category or a search), Auction House style
 local HIT_ROW_H = 22
+local WHEEL_ROWS = 2      -- rows a mouse-wheel notch moves a list (3 jumped too far: "the scrolling is a bit off", 12 Dec 2026)
 local LIST_W = LEFT_W - 22   -- the rows; the scroll buttons take the strip on the right
 local DETAIL_W = 292      -- the detail pane (recomputed from the page width in buildCraftingPage; a margin stays for the scroll bar)
 local DETAIL_X = LEFT_W + 10
@@ -1426,13 +1427,19 @@ function orders.buildCraftingPage(page, helpers)
     end)
   end
   -- Scroll the list by `steps` items (negative: up). Plain offset arithmetic, no protected calls.
+  -- A scroll moves the rows only: the lists computed for the last draw are kept (each notch re-filtered and re-sorted
+  -- every recipe, which made the wheel stutter), and a list already at its end does not redraw at all.
   function view.scrollBy(steps)
-    view.offset = math.max(0, (view.offset or 0) + steps)
+    local before = view.offset or 0
+    view.offset = math.max(0, math.min(before + steps, view.maxOffset or math.huge))
+    if view.offset == before then return end
+    view.keepLists = true
     orders.refresh(true)
+    view.keepLists = nil
   end
   local function wheel(frame)
     if frame.EnableMouseWheel then frame:EnableMouseWheel(true) end
-    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollBy(delta > 0 and -3 or 3) end)
+    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollBy(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end)
   end
   -- The game's own scroll arrows (they were red "^" and "v" buttons).
   local function arrow(template, steps)
@@ -1444,6 +1451,31 @@ function orders.buildCraftingPage(page, helpers)
   -- A page is the rows that are visible now, less one so the last row stays in view.
   view.scrollUp = arrow("UIPanelScrollUpButtonTemplate", function() return -(view.visibleRows or LEFT_ROWS) + 1 end)
   view.scrollDown = arrow("UIPanelScrollDownButtonTemplate", function() return (view.visibleRows or LEFT_ROWS) - 1 end)
+  -- A track with a thumb between the arrows shows where the list is and how much of it shows (there were only arrows).
+  local function track()
+    local t = CreateFrame("Frame", nil, page)
+    t:SetWidth(8)
+    t.back = t:CreateTexture(nil, "BACKGROUND")
+    t.back:SetAllPoints(t)
+    if t.back.SetColorTexture then t.back:SetColorTexture(0, 0, 0, 0.35) end
+    t.thumb = t:CreateTexture(nil, "ARTWORK")
+    t.thumb:SetWidth(6)
+    if t.thumb.SetColorTexture then t.thumb:SetColorTexture(1, 0.82, 0, 0.75) end
+    -- Where the thumb is: the share of the list shown sets its height, the first row shown its place.
+    function t.update(height, offset, maxOffset, shown, total)
+      height = math.max(12, height)
+      t:SetHeight(height)
+      local thumbH = math.max(12, math.floor(height * math.min(1, shown / math.max(1, total))))
+      local y = maxOffset > 0 and math.floor((height - thumbH) * offset / maxOffset) or 0
+      t.thumb:SetHeight(thumbH)
+      t.thumb:ClearAllPoints(); t.thumb:SetPoint("TOP", t, "TOP", 0, -y)
+      t.thumbY, t.thumbH = y, thumbH
+    end
+    t:Hide()
+    return t
+  end
+  view.leftTrack = track()
+  view.hitTrack = track()
   tip(view.scrollUp, function() return L("Previous page of recipes") end)
   tip(view.scrollDown, function() return L("Next page of recipes") end)
 
@@ -1458,8 +1490,8 @@ function orders.buildCraftingPage(page, helpers)
     c:Hide()
     return c
   end
-  view.leftWheel = catcher(function(delta) view.scrollBy(delta > 0 and -3 or 3) end)
-  view.hitWheel = catcher(function(delta) if view.scrollHits then view.scrollHits(delta > 0 and -3 or 3) end end)
+  view.leftWheel = catcher(function(delta) view.scrollBy(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end)
+  view.hitWheel = catcher(function(delta) if view.scrollHits then view.scrollHits(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end end)
   -- The left list: matches, or Favourites, Recent and the professions. A row picks the recipe; its star favourites it.
   view.resultRows = {}
   for i = 1, MAX_LEFT_ROWS do
@@ -1559,8 +1591,12 @@ function orders.buildCraftingPage(page, helpers)
     view.columns[#view.columns + 1] = b
   end
   function view.scrollHits(steps)
-    view.hitOffset = math.max(0, (view.hitOffset or 0) + steps)
+    local before = view.hitOffset or 0
+    view.hitOffset = math.max(0, math.min(before + steps, view.hitMaxOffset or math.huge))
+    if view.hitOffset == before then return end
+    view.keepLists = true
     orders.refresh(true)
+    view.keepLists = nil
   end
   view.hitUp = arrow("UIPanelScrollUpButtonTemplate", function() return 0 end)
   view.hitUp:SetScript("OnClick", function() view.scrollHits(-((view.hitRowsShown or 10) - 1)) end)
@@ -1591,7 +1627,7 @@ function orders.buildCraftingPage(page, helpers)
     row.online = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.online:SetJustifyH("RIGHT")
     if frame.EnableMouseWheel then frame:EnableMouseWheel(true) end
-    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollHits(delta > 0 and -3 or 3) end)
+    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollHits(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end)
     frame:SetScript("OnClick", function() if row.entry then view.select(row.entry) end end)
     frame:SetScript("OnEnter", function(self)
       local entry = row.entry
@@ -1708,7 +1744,7 @@ function orders.buildCraftingPage(page, helpers)
   view.requestWidgets = { view.onlineButton, view.guildButton, view.profButton, view.hitHeader, view.hitNote, view.hitMore, view.allCatsButton,
     view.hitUp, view.hitDown, view.backButton, view.dDelivery, view.tipLabel, view.tipBox, view.scrollUp, view.scrollDown, view.note, view.leftNote, view.more, view.dTitle, view.dIcon, view.dStar, view.dProf, view.dReagentHeader, view.dReagentNote,
     view.dCraftersHeader, view.askButton, view.qtyLabel, view.qtyBox, view.noteLabel, view.noteBox, view.matsLabel, view.matsMine, view.matsCrafter, view.askLine, view.requestButton, view.clearButton,
-    view.leftWheel, view.hitWheel }
+    view.leftWheel, view.hitWheel, view.leftTrack, view.hitTrack }
   for _, label in ipairs(view.dCrafters) do view.requestWidgets[#view.requestWidgets + 1] = label end
   for _, hit in ipairs(view.dCrafterHits) do view.requestWidgets[#view.requestWidgets + 1] = hit end
   for _, col in ipairs(view.columns) do view.requestWidgets[#view.requestWidgets + 1] = col end
@@ -2105,6 +2141,7 @@ local function renderResults(view, page, x, y, rows)
   local shownRows = math.max(4, math.min(MAX_HIT_ROWS, rows))
   view.hitRowsShown = shownRows
   local maxOffset = math.max(0, #hits - shownRows)
+  view.hitMaxOffset = maxOffset
   view.hitOffset = math.max(0, math.min(view.hitOffset or 0, maxOffset))
   local top = y
   local shown = 0
@@ -2141,6 +2178,8 @@ local function renderResults(view, page, x, y, rows)
   if scrolls then
     place(view.hitUp, page, x + DETAIL_W + 2, top)
     place(view.hitDown, page, x + DETAIL_W + 2, top - (shownRows - 1) * HIT_ROW_H)
+    view.hitTrack.update(shownRows * HIT_ROW_H - 40, view.hitOffset, maxOffset, shown, #hits)
+    place(view.hitTrack, page, x + DETAIL_W + 7, top - 19); view.hitTrack:Show()
     view.hitMore:SetText(string.format(L("Showing %d-%d of %d. Scroll with the mouse wheel."), view.hitOffset + 1, view.hitOffset + shown, #hits))
     place(view.hitMore, page, x, y - 2); view.hitMore:Show(); y = y - 16
   end
@@ -2160,7 +2199,8 @@ end
 -- Request sub-tab (12 Dec 2026, Dragonflight-style): the search and filters on top, the category tree on the left, and on the
 -- right the results of a category or a search, or the order form of the picked recipe.
 local function renderRequest(view, page, y, off)
-  orders.browseState(view)
+  local keep = view.keepLists and view.lastItems
+  if not keep then orders.browseState(view) end
   setShown(view.box, true); setShown(view.searchButton, true)
   place(view.box, page, 6, y); place(view.searchButton, page, 344, y + 3)
   place(view.clearButton, page, 314, y - 4)
@@ -2182,7 +2222,8 @@ local function renderRequest(view, page, y, off)
   -- Left list. It takes the window's whole height under the filter line, less the footer (Share and Advanced on one
   -- line) and the page's padding, so the window itself never needs a scrollbar for it; with the whole list fitting,
   -- it has no scroll arrows and no "Showing a-b of n" line either (seen with 24 items on 14 rows, 10 Dec 2026).
-  local items = orders.requestItems(view)
+  local items = keep and view.lastItems or orders.requestItems(view)
+  view.lastItems = items
   local rows = LEFT_ROWS
   local viewport = view.viewport and view.viewport()
   -- The lowest y the right pane may use: its order block is pinned there (nil when the window's height is unknown).
@@ -2196,6 +2237,7 @@ local function renderRequest(view, page, y, off)
   end
   view.visibleRows = rows
   local maxOffset = math.max(0, #items - rows)
+  view.maxOffset = maxOffset
   view.offset = math.max(0, math.min(view.offset or 0, maxOffset))
   local listTop = y
   local shown = 0
@@ -2265,6 +2307,8 @@ local function renderRequest(view, page, y, off)
   if scrolls then
     place(view.scrollUp, page, LIST_W + 2, listTop)
     place(view.scrollDown, page, LIST_W + 2, listTop - (rows - 1) * LEFT_ROW_H)
+    view.leftTrack.update(rows * LEFT_ROW_H - 40, view.offset, maxOffset, shown, #items)
+    place(view.leftTrack, page, LIST_W + 7, listTop - 19); view.leftTrack:Show()
   end
   if #items == 0 then
     local message

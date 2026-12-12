@@ -1273,7 +1273,7 @@ function module.open()
     end
   end
   -- The list: a scroll frame whose child holds every row; x positions inside it match the window's.
-  local scroll = CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", 0, -LIST_TOP); scroll:SetSize(PANEL_W - 30, LIST_MAX_H)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(PANEL_W - 30, LINE); scroll:SetScrollChild(child)

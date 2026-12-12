@@ -157,8 +157,8 @@ def frame(kind):
     x, y = c.x, c.y
     big = kind == "window"
     o = 6 if big else 5                     # outer inset
-    t = 15 if big else 8                    # band thickness
-    r = 10 if big else 6
+    t = 10 if big else 8                    # band thickness
+    r = 8 if big else 6
     outer = sd_box(x, y, S / 2, S / 2, S / 2 - o, S / 2 - o, r)
     c.shadow(band(outer, t + 4), blur=3, opacity=0.8)
     c.fill((10, 6, 2), cover(band(outer + 1.2, t + 2.4)) * 0.95)
@@ -167,37 +167,22 @@ def frame(kind):
     rgb, a = metal(rail, t * 0.5, brushed=0.05)
     c.over(rgb, a)
     if big:
-        groove = band(outer + t * 0.42, t * 0.16)
-        g_rgb, g_a = metal(-groove * 0 + groove, 1.2, palette=[(0, (20, 12, 4)), (1, (110, 70, 22))])
-        c.over(g_rgb, g_a, 0.85)
-        # thin inner rule
-        inner = sd_box(x, y, S / 2, S / 2, S / 2 - o - t - 5, S / 2 - o - t - 5, max(r - 6, 2))
-        c.shadow(band(inner, 2.5), blur=1.5, opacity=0.6)
-        rgb, a = metal(band(inner, 2.0), 1.0, brushed=0.03, spec=0.5)
-        c.over(rgb, a)
+        # a fine dark channel along the middle of the rail (Kevin, 12 Dec: the first, wide frame was too big)
+        groove = band(outer + t * 0.42, t * 0.14)
+        g_rgb, g_a = metal(groove, 0.8, palette=[(0, (20, 12, 4)), (1, (110, 70, 22))])
+        c.over(g_rgb, g_a, 0.7)
     # corner ornaments (kept inside the 64px corner slice, so the edges stay plain and stretch cleanly)
     for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         bx = o + t / 2 if sx > 0 else S - o - t / 2
         by = o + t / 2 if sy > 0 else S - o - t / 2
         if big:
-            cx, cy = bx + sx * 9, by + sy * 9
-            # an L bracket hugging the corner, ending in small points
-            arm_h = sd_box(x, y, bx + sx * 24, by, 22, t / 2 + 2.5, 3)
-            arm_v = sd_box(x, y, bx, by + sy * 24, t / 2 + 2.5, 22, 3)
-            tip_h = sd_diamond(x, y, bx + sx * 47, by, 8, t / 2 + 3)
-            tip_v = sd_diamond(x, y, bx, by + sy * 47, t / 2 + 3, 8)
-            bracket = np.minimum.reduce([arm_h, arm_v, tip_h, tip_v])
-            c.shadow(bracket, blur=3, opacity=0.8)
-            rgb, a = metal(bracket, 3.5, brushed=0.05)
+            # a small diamond plate with a blue gem on each corner, kept close to the band
+            cx, cy = bx + sx * 3, by + sy * 3
+            plate = np.minimum(sd_diamond(x, y, cx, cy, 17, 17), sd_circle(x, y, cx, cy, 12))
+            c.shadow(plate, blur=3, opacity=0.85)
+            rgb, a = metal(plate, 5, brushed=0.05)
             c.over(rgb, a)
-            plate = np.minimum(sd_diamond(x, y, cx, cy, 25, 25), sd_circle(x, y, cx, cy, 17))
-            c.shadow(plate, blur=4, opacity=0.9)
-            rgb, a = metal(plate, 7, brushed=0.05)
-            c.over(rgb, a)
-            ring = band(sd_circle(x, y, cx, cy, 13), 2.4)
-            rgb, a = metal(ring, 1.3, palette=[(0, (40, 22, 6)), (1, (150, 96, 30))])
-            c.over(rgb, a, 0.9)
-            rgb, a = gem(x, y, cx, cy, 10.5)
+            rgb, a = gem(x, y, cx, cy, 7.5)
             c.over(rgb, a)
         else:
             cx, cy = bx + sx * 2, by + sy * 2
@@ -426,6 +411,56 @@ def check_atlas():
         sheet.paste(c.image(), (i * 32, 0))
     return sheet
 
+# ---------------------------------------------------------------- scroll bar (128x128)
+# Row 0 (32 px cells): up normal, up pushed, up disabled, round highlight. Row 1: down normal, down pushed, down disabled.
+# Bottom half: x 0-31 the thumb (32x64, gold-edged navy bar with a gem), x 32-63 the track (a dark groove, 3-slice
+# vertically with 12 px caps).
+
+def scroll_atlas():
+    sheet = Image.new("RGBA", (128, 128))
+    def arrow_cell(direction, state):
+        c = Canvas(32, 32); x, y = c.x, c.y
+        if state == "highlight":
+            g = sd_circle(x, y, 16, 16, 10)
+            c.fill((255, 200, 110), np.clip(1 - smooth(-6, 3, g), 0, 1) * 0.55 * cover(g - 2))
+            return c.image()
+        off = 0.7 if state == "pushed" else 0
+        disc = sd_circle(x, y, 16 + off, 16 + off, 10.5)
+        c.shadow(disc, blur=2, opacity=0.8)
+        dull = state == "disabled"
+        inner = ramp([(0, (46, 60, 98)), (1, (10, 14, 28))], (y - 6) / 20) if not dull else ramp([(0, (56, 56, 60)), (1, (22, 22, 26))], (y - 6) / 20)
+        c.over(inner, cover(disc))
+        rgb, a = metal(band(disc, 2.4), 1.2, palette=GOLD if not dull else STEEL, spec=0.6)
+        c.over(rgb, a)
+        # a solid triangle pointing up or down
+        cy = 16 + off + (-1 if direction == "up" else 1)
+        sgn = -1 if direction == "up" else 1
+        tri = np.maximum(sgn * (y - cy) - 3.2, np.abs(x - 16 - off) * 1.15 - sgn * (y - cy) * -1 - 3.4)
+        tri = np.maximum(tri, -(sgn * (y - cy)) - 3.6)
+        rgb, a = metal(tri, 1.0, palette=GOLD if not dull else STEEL, spec=0.5)
+        c.over(rgb, a)
+        return c.image()
+    for i, st in enumerate(("normal", "pushed", "disabled", "highlight")):
+        sheet.paste(arrow_cell("up", st), (i * 32, 0))
+    for i, st in enumerate(("normal", "pushed", "disabled")):
+        sheet.paste(arrow_cell("down", st), (i * 32, 32))
+    # thumb
+    c = Canvas(32, 64); x, y = c.x, c.y
+    bar = sd_box(x, y, 16, 32, 6.5, 29, 5)
+    c.shadow(bar, blur=2, opacity=0.8)
+    c.over(ramp([(0, (52, 68, 110)), (0.5, (26, 34, 60)), (1, (12, 16, 30))], (x - 9) / 14), cover(bar))
+    rgb, a = metal(band(bar, 2.0), 1.1, spec=0.6); c.over(rgb, a)
+    rgb, a = gem_diamond(x, y, 16, 32, 3.6, 6.5); c.over(rgb, a)
+    sheet.paste(c.image(), (0, 64))
+    # track
+    c = Canvas(32, 64); x, y = c.x, c.y
+    groove = sd_box(x, y, 16, 32, 5, 30, 4)
+    c.over(ramp([(0, (0, 0, 0)), (1, (14, 18, 30))], (x - 11) / 10), cover(groove), 0.85)
+    rgb, a = metal(band(groove, 1.2), 0.6, palette=[(0, (30, 20, 8)), (0.7, (100, 72, 30)), (1, (160, 126, 70))], spec=0.2)
+    c.over(rgb, a, 0.8)
+    sheet.paste(c.image(), (32, 64))
+    return sheet
+
 def main():
     preview = None
     if "--preview" in sys.argv:
@@ -443,6 +478,7 @@ def main():
     save(close_atlas(), "Close", preview)
     save(input_box(), "Input", preview)
     save(check_atlas(), "Check", preview)
+    save(scroll_atlas(), "Scroll", preview)
 
 if __name__ == "__main__":
     main()

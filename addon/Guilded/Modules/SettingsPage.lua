@@ -403,7 +403,7 @@ function page.build(parent, opts)
   bar:SetSize(width, 24)
   ui.bar = bar
 
-  local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -6)
   scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", opts.right or -26, opts.bottom or 8)
   local content = CreateFrame("Frame", nil, scroll)

@@ -1363,6 +1363,7 @@ function orders.buildCraftingPage(page, helpers)
     local b = CreateFrame("Button", nil, page, template)
     b:SetWidth(18); b:SetHeight(18)
     b:SetScript("OnClick", function() view.scrollBy(steps()) end)
+    ns.skinned("scrollArrow", b, template:find("Down") and "down" or "up")
     return b
   end
   -- A page is the rows that are visible now, less one so the last row stays in view.

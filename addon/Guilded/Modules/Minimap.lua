@@ -26,13 +26,21 @@ local DEFAULT_ANGLE = math.rad(315)
 local OLD_DEFAULT_ANGLE = math.rad(220)
 local RADIUS_PAD = 5
 local PANEL_WIDTH = 790
+-- 9.6.10: the gold frame's side band is wider too; the window grows by RIGHT_PAD so the page keeps its width and the
+-- long-page scroll bar stays clear of the band.
+local RIGHT_PAD = (ns.skin and ns.skin.frame) and 4 or 0
+PANEL_WIDTH = PANEL_WIDTH + RIGHT_PAD
 -- 600 (5.0, was 540): room for the Scores page and officer controls.
 local PANEL_HEIGHT = 600
+-- 9.6.10: Guilded's own gold frame (Skin.lua) sits a little lower than the old backdrop's edge; everything at the top of the
+-- page moves down by TOP_PAD so the section row no longer sits on the band, and the window grows by as much.
+local TOP_PAD = (ns.skin and ns.skin.frame) and 4 or 0
+PANEL_HEIGHT = PANEL_HEIGHT + TOP_PAD
 -- A sidebar of tabs on the left (grouped, like most modern addons), the page on the right.
 local SIDEBAR_WIDTH = 160
 local CONTENT_X = SIDEBAR_WIDTH + 26
 -- 576: what a scrolled page really shows (the scroll frame ends 28 px from the right edge); 582 ran 6 px under it and cut text off.
-local PAGE_WIDTH = PANEL_WIDTH - CONTENT_X - 28
+local PAGE_WIDTH = PANEL_WIDTH - CONTENT_X - 28 - RIGHT_PAD
 -- Only Onyxia's Lair needs an attunement (the Drakefire Amulet); Barrow Deeps and Hyjal Summit have none (Blizzard, 20 October 2026).
 local ATTUNEMENT_PRESETS = { "Onyxia's Lair" }
 
@@ -85,6 +93,15 @@ local NAV_ICONS = {
   Crafting = "Interface\\Icons\\Trade_BlackSmithing", Raids = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
   Officer = "Interface\\Icons\\Ability_Warrior_BattleShout", Settings = "Interface\\Icons\\INV_Misc_Gear_01",
 }
+-- 9.6.10: Guilded's own painted sidebar icons (Media/UI/NavIcons.tga, 4 x 2 cells of 64 px, original art) replace the game
+-- icons when the skin is loaded.
+if ns.skin and ns.skin.path then
+  local cells = { "Home", "Guild", "Layer", "Dungeons", "Crafting", "Raids", "Officer", "Settings" }
+  for i, group in ipairs(cells) do
+    local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+    NAV_ICONS[group] = { ns.skin.path("NavIcons"), col / 4, (col + 1) / 4, row / 2, (row + 1) / 2 }
+  end
+end
 local function skinNav(b, kind, icon)
   if not b or b.guildedSkin or not b.CreateTexture then return b end
   b.guildedSkin = kind
@@ -142,8 +159,13 @@ local function skinNav(b, kind, icon)
   if icon then
     -- The icon sits in a small gold frame, like a spell button.
     local art = b:CreateTexture(nil, "ARTWORK")
-    art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 10, 0); art:SetTexture(icon)
-    if art.SetTexCoord and not tostring(icon):find("AddOns") then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if type(icon) == "table" then
+      art:SetSize(20, 20); art:SetPoint("LEFT", b, "LEFT", 9, 0); art:SetTexture(icon[1])
+      if art.SetTexCoord then art:SetTexCoord(icon[2], icon[3], icon[4], icon[5]) end
+    else
+      art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 10, 0); art:SetTexture(icon)
+      if art.SetTexCoord and not tostring(icon):find("AddOns") then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    end
     b.navIcon = art
   end
   -- The open page: LockHighlight / UnlockHighlight keep their meaning for the callers.
@@ -1168,7 +1190,7 @@ local function buildGeneralSettings(page)
   -- The heading hangs below the help text (however many lines it wraps to), never over it.
   local modulesHeading = newLabel(page, L("Modules"), "GameFontNormal")
   modulesHeading:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -18)
-  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", modulesHeading, "BOTTOMLEFT", 0, -6)
   -- Keep the last module row clear of the shared status footer.
   scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -24, 24)
@@ -1593,7 +1615,7 @@ local GROUPS = { "Home", "Guild", "Layer", "Dungeons", "Crafting", "Raids", "Off
 local SECTION_ROW = { Home = true, Guild = true, Raids = true, Officer = true }
 -- The section buttons are as wide as their text (capped); a row that would pass the page width wraps to a
 -- second line. The page itself starts at -66, below two lines (12 + 22 high, then 24 per extra line).
-local SECTION_Y, SECTION_LINE, SECTION_GAP, SECTION_MAX = 12, 24, 6, 200
+local SECTION_Y, SECTION_LINE, SECTION_GAP, SECTION_MAX = 12 + TOP_PAD, 24, 6, 200
 -- The window's - / + / close buttons sit at the top right, over the first line of the row: that line ends
 -- before them (reserved width), later lines run the full page width.
 local SECTION_FIRST_LINE_RESERVE = 90 -- clear of the - / + / close buttons (the page is 574 px wide now)
@@ -1704,7 +1726,7 @@ local CALL_ALERT_HEIGHT = 112
 ui.callAlertHeight = CALL_ALERT_HEIGHT
 
 local function buildInfoPage(page)
-  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -34)
   scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -24, 24)
   local child = CreateFrame("Frame", nil, scroll)
@@ -2445,12 +2467,12 @@ ui.relayoutCrafting = function() if updateGuildScroll then updateGuildScroll() e
 
 -- Where the page starts. A page that acts on a player has the Player field above it; when the section row is shown (up to two
 -- lines high) the field moves down below that row and the page below the field, so the two never overlap.
-local PAGE_TOP = 66
+local PAGE_TOP = 66 + TOP_PAD
 function ui.pageTopFor(tab)
   local lines = ui.sectionLines or 0
   if not (tab and tab.usesPlayer and lines > 0) then return PAGE_TOP, 0 end
   local rowBottom = SECTION_Y + 22 + SECTION_LINE * (lines - 1)
-  local shift = rowBottom + 6 - 28 -- the Player field sits at 28 when there is no row
+  local shift = rowBottom + 6 - 28 - TOP_PAD -- the Player field sits at 28 when there is no row
   return PAGE_TOP + shift, shift
 end
 function ui.placePageTop()
@@ -2474,12 +2496,12 @@ function ui.placePageTop()
   if ui.guildScroll then
     ui.guildScroll:ClearAllPoints()
     ui.guildScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -top)
-    ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 44)
+    ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28 - RIGHT_PAD, 44)
   end
   if not SCROLLED_PAGES[tab.name] then
     tab.page:ClearAllPoints()
     tab.page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -top)
-    tab.page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22, 44)
+    tab.page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
   end
 end
 
@@ -2589,9 +2611,9 @@ local function buildPanel()
 
   -- Which page this is, and what it is for.
   ui.pageTitle = newLabel(panel, "", "GameFontNormal")
-  ui.pageTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -16)
+  ui.pageTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -16 - TOP_PAD)
   ui.pageHint = newLabel(panel, "", "GameFontNormalSmall")
-  ui.pageHint:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -42)
+  ui.pageHint:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -42 - TOP_PAD)
   ui.pageHint:SetWidth(PAGE_WIDTH)
   ui.pageHint:SetHeight(14)
 
@@ -2608,7 +2630,7 @@ local function buildPanel()
     local edge = ns.skin.dividerV(panel, "ARTWORK")
     edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", -4, -6); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", -4, 6)
     local rule = ns.skin.divider(panel, "ARTWORK")
-    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51)
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51 - TOP_PAD); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51 - TOP_PAD)
     ui.headerRule = rule
     local plate = ns.skin.titlePlate(panel, "BORDER")
     plate:SetSize(SIDEBAR_WIDTH + 4, 40); plate:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
@@ -2660,17 +2682,17 @@ local function buildPanel()
   -- Shared player field (shown only on pages that act on a player).
   ui.playerRow = {}
   local function playerWidget(widget, x, y) table.insert(ui.playerRow, widget); widget.baseX, widget.baseY = x, y; return widget end
-  playerWidget(at(newLabel(panel, L("Player")), panel, CONTENT_X, -32), CONTENT_X, -32)
-  ui.playerBox = playerWidget(at(newEdit(panel, 150), panel, CONTENT_X + 54, -28), CONTENT_X + 54, -28)
+  playerWidget(at(newLabel(panel, L("Player")), panel, CONTENT_X, -32 - TOP_PAD), CONTENT_X, -32 - TOP_PAD)
+  ui.playerBox = playerWidget(at(newEdit(panel, 150), panel, CONTENT_X + 54, -28 - TOP_PAD), CONTENT_X + 54, -28 - TOP_PAD)
   ui.playerBox:SetScript("OnTextChanged", function() refresh() end)
-  playerWidget(at(newButton(panel, L("Target"), 70, fillFromTarget), panel, CONTENT_X + 212, -28), CONTENT_X + 212, -28)
-  playerWidget(at(newButton(panel, L("Me"), 50, function() setPlayer(ns.playerName()) end), panel, CONTENT_X + 286, -28), CONTENT_X + 286, -28)
-  playerWidget(at(newButton(panel, L("Group..."), 84, showPicker), panel, CONTENT_X + 340, -28), CONTENT_X + 340, -28)
+  playerWidget(at(newButton(panel, L("Target"), 70, fillFromTarget), panel, CONTENT_X + 212, -28 - TOP_PAD), CONTENT_X + 212, -28 - TOP_PAD)
+  playerWidget(at(newButton(panel, L("Me"), 50, function() setPlayer(ns.playerName()) end), panel, CONTENT_X + 286, -28 - TOP_PAD), CONTENT_X + 286, -28 - TOP_PAD)
+  playerWidget(at(newButton(panel, L("Group..."), 84, showPicker), panel, CONTENT_X + 340, -28 - TOP_PAD), CONTENT_X + 340, -28 - TOP_PAD)
 
   for i, def in ipairs(TAB_DEFS) do
     local page = CreateFrame("Frame", nil, panel)
-    page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -66)
-    page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22, 44)
+    page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
+    page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
     def.build(page)
     page:Hide()
     local tabButton = skinNav(newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22), "tab")
@@ -2792,9 +2814,9 @@ local function buildPanel()
     ui.updateSendButton()
   end)
   -- Long pages (standings, crafting, the officer pages) scroll in this frame.
-  ui.guildScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-  ui.guildScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -66)
-  ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 44)
+  ui.guildScroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate"))
+  ui.guildScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
+  ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28 - RIGHT_PAD, 44)
   enableWheel(ui.guildScroll, function() return ui.guildScrollRange or 0 end)
   ui.guildScroll:SetScript("OnSizeChanged", function() if updateGuildScroll then updateGuildScroll() end end)
   ui.guildScroll:Hide()

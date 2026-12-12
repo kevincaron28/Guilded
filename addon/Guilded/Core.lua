@@ -1040,7 +1040,7 @@ local function showCharacterExport(text, title, anchor, onNext)
     title:SetPoint("TOP", 0, -10)
     title:SetText(exportTitle)
     exportFrame.titleText = title
-    local scroll = CreateFrame("ScrollFrame", nil, exportFrame, "UIPanelScrollFrameTemplate")
+    local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, exportFrame, "UIPanelScrollFrameTemplate"))
     scroll:SetPoint("TOPLEFT", 15, -36)
     scroll:SetSize(470, 24)
     local box = CreateFrame("EditBox", nil, scroll)

@@ -680,7 +680,7 @@ function build()
   f.search, f.placeholder = search, placeholder
   f.count = text("GameFontDisableSmall"); f.count:SetWidth(180); f.count:SetPoint("LEFT", search, "RIGHT", 12, 0)
   -- The list: a scroll frame whose child is as tall as the whole list; a fixed pool of rows is placed at the lines in view.
-  local scroll = CreateFrame("ScrollFrame", "GuildedInviteQueueScroll", f, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", "GuildedInviteQueueScroll", f, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", 12, -TOP); scroll:SetPoint("BOTTOMRIGHT", -32, BOTTOM)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(396, LINE); scroll:SetScrollChild(child)

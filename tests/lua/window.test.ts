@@ -129,7 +129,7 @@ describe("the five member tabs", () => {
     const s = openWindow(5);
     const row = () => s.run(`local out = {}; for _, t in ipairs(NS.windowState().tabs) do if t.button.shown then local p = t.button.points[#t.button.points]; out[#out + 1] = t.name .. "@" .. tostring(p[5]) end end; return table.concat(out, ",")`);
     s.run(`NS.windowState().groupButtons.Guild.scripts.OnClick()`);
-    expect(row()).toBe("Guild overview@-12,Standings@-12,Duels@-12"); // all on the first line, which ends before the window's - / + / close buttons
+    expect(row()).toBe("Guild overview@-16,Standings@-16,Duels@-16"); // all on the first line, which ends before the window's - / + / close buttons
     expect(s.run(`return NS.windowState().pageTitle.text`)).toBe("");
     s.run(`NS.windowState().groupButtons.Crafting.scripts.OnClick()`);
     expect(row()).toBe("");   // one page: no section row
@@ -1062,14 +1062,14 @@ describe("window geometry that must not move (UI polish)", () => {
     const g = (code: string) => Number(s.run(code));
     const lines = g(`return NS.windowState().sectionLines`);
     expect(lines).toBeGreaterThan(0);
-    const rowBottom = 12 + 22 + 24 * (lines - 1);
+    const rowBottom = 12 + 4 + 22 + 24 * (lines - 1); // 4 px lower under the 9.6.10 gold frame
     const boxTop = -g(`return NS.windowState().playerBox.points[1][5]`);
     expect(boxTop).toBeGreaterThanOrEqual(rowBottom);                                  // not over the row
     const scrollTop = -g(`for _, p in ipairs(NS.windowState().guildScroll.points) do if p[1] == "TOPLEFT" then return p[5] end end`);
     expect(scrollTop).toBeGreaterThanOrEqual(boxTop + 22);                             // not over the field
     // Without the field the page starts where it always did.
     s.run(`NS.windowState().selectTabByName("Guild overview")`);
-    expect(g(`return NS.windowState().pageTop`)).toBe(66);
+    expect(g(`return NS.windowState().pageTop`)).toBe(70); // 66, plus 4 px under the 9.6.10 gold frame
   });
 });
 

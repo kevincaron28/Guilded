@@ -26,7 +26,7 @@ function ns.openRosterAdmin()
   -- Beside the Guilded main window (and any other officer window), never on top of it.
   place(f)
 
-  local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -32); scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -32, 50)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(CONTENT_WIDTH + 20, 900); scroll:SetScrollChild(content)

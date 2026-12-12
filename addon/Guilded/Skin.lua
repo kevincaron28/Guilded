@@ -67,10 +67,10 @@ end
 -- ---------------------------------------------------------------------
 
 local FRAME = {
-  window = { file = "FrameWindow", corner = 48, inset = 9, vignette = true },
+  window = { file = "FrameWindow", corner = 32, inset = 6, vignette = true },
   -- A window made from the game's BasicFrameTemplateWithInset: the same gold frame, smaller, so the template's title and
   -- close button keep their place.
-  dialog = { file = "FrameWindow", corner = 30, inset = 5, vignette = true },
+  dialog = { file = "FrameWindow", corner = 28, inset = 5, vignette = true },
   panel = { file = "FramePanel", corner = 26, inset = 5, vignette = false },
 }
 local Q = 0.25 -- one slice of the art (64 of 256)
@@ -376,6 +376,74 @@ function skin.sidebar(parent, layer)
   local t = texture(parent, layer or "BACKGROUND", -5, "Sidebar")
   if t then t.guildedSkin = true end
   return t
+end
+
+-- ---------------------------------------------------------------------
+-- Scroll bars (Scroll.tga, 128x128): round gold arrows, a navy thumb with a gem, a dark groove.
+-- ---------------------------------------------------------------------
+
+-- A game scroll arrow (UIPanelScrollUpButtonTemplate / UIPanelScrollDownButtonTemplate). dir is "up" or "down".
+function skin.scrollArrow(button, dir)
+  if type(button) ~= "table" or rawget(button, "guildedSkinArrow") then return button end
+  button.guildedSkinArrow = true
+  local top, bottom = 0, 0.25
+  if dir == "down" then top, bottom = 0.25, 0.5 end
+  buryRegions(button)
+  stateTexture(button, "SetNormalTexture", "GetNormalTexture", "Scroll", 0, 0.25, top, bottom)
+  stateTexture(button, "SetPushedTexture", "GetPushedTexture", "Scroll", 0.25, 0.5, top, bottom)
+  stateTexture(button, "SetDisabledTexture", "GetDisabledTexture", "Scroll", 0.5, 0.75, top, bottom)
+  stateTexture(button, "SetHighlightTexture", "GetHighlightTexture", "Scroll", 0.75, 1, 0, 0.25, "ADD")
+  return button
+end
+
+-- A scroll frame made from UIPanelScrollFrameTemplate (or its scroll bar itself): skins the arrows and the thumb and
+-- lays a groove behind the bar. The template's own track art is hidden.
+function skin.scrollBar(target)
+  if type(target) ~= "table" then return target end
+  local bar = rawget(target, "ScrollBar")
+  local name = call(target, "GetName")
+  if type(bar) ~= "table" and type(name) == "string" then bar = _G[name .. "ScrollBar"] end
+  if type(bar) ~= "table" then
+    if call(target, "GetObjectType") == "Slider" then bar = target else return target end
+  end
+  if rawget(bar, "guildedSkinBar") then return target end
+  bar.guildedSkinBar = true
+  local barName = call(bar, "GetName")
+  local up = rawget(bar, "ScrollUpButton") or (type(barName) == "string" and _G[barName .. "ScrollUpButton"]) or nil
+  local down = rawget(bar, "ScrollDownButton") or (type(barName) == "string" and _G[barName .. "ScrollDownButton"]) or nil
+  local thumb = call(bar, "GetThumbTexture")
+  local keep = {}
+  if type(thumb) == "table" then keep[thumb] = true end
+  buryRegions(bar, keep)
+  -- Retail-style templates keep their track in named children.
+  for _, key in ipairs({ "Background", "Track", "Top", "Middle", "Bottom" }) do
+    local part = rawget(bar, key)
+    if type(part) == "table" and call(part, "GetObjectType") == "Texture" then bury(part) end
+  end
+  if up then skin.scrollArrow(up, "up") end
+  if down then skin.scrollArrow(down, "down") end
+  if type(thumb) == "table" then
+    call(bar, "SetThumbTexture", ROOT .. "Scroll")
+    thumb = call(bar, "GetThumbTexture") or thumb
+    thumb.guildedSkin = true
+    coords(thumb, 0, 0.25, 0.5, 1)
+    call(thumb, "SetAlpha", 1)
+    call(thumb, "SetSize", 16, 30)
+  end
+  -- The groove in three slices (12 px rounded caps, a stretched middle), so a tall bar keeps round ends.
+  local gTop = texture(bar, "BACKGROUND", -6, "Scroll")
+  local gMid = texture(bar, "BACKGROUND", -6, "Scroll")
+  local gBot = texture(bar, "BACKGROUND", -6, "Scroll")
+  if gTop and gMid and gBot then
+    for _, t in ipairs({ gTop, gMid, gBot }) do t.guildedSkin = true; call(t, "SetWidth", 16) end
+    coords(gTop, 0.25, 0.5, 64 / 128, 70 / 128); call(gTop, "SetHeight", 6)
+    coords(gMid, 0.25, 0.5, 70 / 128, 122 / 128)
+    coords(gBot, 0.25, 0.5, 122 / 128, 1); call(gBot, "SetHeight", 6)
+    if up then call(gTop, "SetPoint", "TOP", up, "BOTTOM", 0, 2) else call(gTop, "SetPoint", "TOP", bar, "TOP", 0, 0) end
+    if down then call(gBot, "SetPoint", "BOTTOM", down, "TOP", 0, -2) else call(gBot, "SetPoint", "BOTTOM", bar, "BOTTOM", 0, 0) end
+    call(gMid, "SetPoint", "TOP", gTop, "BOTTOM", 0, 0); call(gMid, "SetPoint", "BOTTOM", gBot, "TOP", 0, 0)
+  end
+  return target
 end
 
 -- Same helper as Util.lua's (a module loaded on its own, without Util, still finds it).

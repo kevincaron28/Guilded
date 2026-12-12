@@ -1298,8 +1298,10 @@ function orders.buildCraftingPage(page, helpers)
   view.box:SetScript("OnEnterPressed", function(self)
     self:ClearFocus(); search()
     -- Enter picks the top match (one match is already picked by the search).
+    -- A name that matches no recipe opens nothing (it opened an empty "nobody known" form, in-game test, 12 Dec 2026);
+    -- the results' "Request by name" row still can, with a click.
     local first = view.hits and view.hits[1]
-    if first and not view.sel then view.select(first) end
+    if first and not first.nameOnly and not view.sel then view.select(first) end
   end)
   local function clearSearch()
     view.box:SetText("")
@@ -1777,7 +1779,8 @@ function orders.buildCraftingPage(page, helpers)
     view.sel = entry and { key = tonumber(entry.key), name = entry.name, prof = entry.prof or entry.profession or (type(entry.crafters) == "table" and entry.crafters[1] and entry.crafters[1].profession) or nil } or nil
     view.asked, view.askedShown = nil, nil
     -- A recipe already in Recent stays where it is, so the list does not jump under the mouse; Request moves it up.
-    if entry and not orders.isRecent(entry) then orders.addRecent(entry) end
+    -- A typed name with no recipe behind it is not a pick worth keeping: it reaches Recent only when it is requested.
+    if entry and entry.key and not orders.isRecent(entry) then orders.addRecent(entry) end
     orders.refresh(true)
   end
 
@@ -2037,7 +2040,9 @@ local function renderDetail(view, page, x, y, off)
   -- The room left for reagents: the crafters header (18), five crafter lines (5 x 16) and the gaps (4 + 6 + 4). A cut list
   -- spends its last row on the "N more" note, which is one pixel taller than a row: the "I bring them" hint (two lines) made
   -- the form 11 px taller than the window (in-game test, 12 Dec 2026).
-  if floor then reagentRows = math.max(2, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 5 * 16 - 14 - 2) / 19))) end
+  -- (The "< Results  Search: ..." line above can leave too little: the reagents then give up rows down to one line, and
+  -- only after that the crafters go below five lines, so the bottom row is never cut, in-game test, 12 Dec 2026.)
+  if floor then reagentRows = math.max(1, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 5 * 16 - 14 - 2) / 19))) end
   local reagentsShown = #reagents <= reagentRows and #reagents or reagentRows - 1
   for i, row in ipairs(view.dReagents) do
     local mat = i <= reagentsShown and reagents[i] or nil
@@ -2076,8 +2081,8 @@ local function renderDetail(view, page, x, y, off)
   else view.askButton:Hide() end
   y = y - 18
   local room = #view.dCrafters
-  -- At least four names and the "N more" line (only three names showed, in-game test, 12 Dec 2026).
-  if floor then room = math.max(5, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
+  -- At least four names and the "N more" line (only three names showed, in-game test, 12 Dec 2026); the reagents give up their rows first.
+  if floor then room = math.max(2, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
   for _, hit in ipairs(view.dCrafterHits) do hit:Hide(); hit.crafter = nil end
   for _, label in ipairs(view.dCrafters) do label:Hide() end
   if #crafters == 0 then

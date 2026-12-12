@@ -112,8 +112,11 @@ ns.RULE_STEPS = {
   { "maxMarket", "Highest: % of market", "Never posted above this; when everyone asks more, you post here." },
   { "above", "When all ask more", "Post at your highest price, or at your usual price." },
   { "repostGain", "Repost when it gains", "The cancel scan cancels to repost higher when the new price is at least this much more." },
+  { "repostMarket", "Or % of market", "Or at least this share of the market value, when that is more." },
   { "buyMarket", "Buy under: % of market", "The buy scan pays at most this share of the market value." },
   { "buyVendor", "Buy under: % of vendor", "Or this share of what a merchant pays, if higher." },
+  { "buyRate", "Buy only if sale rate", "With TradeSkillMaster loaded: skip items whose region sale rate is under this." },
+  { "buyPerDay", "And sold per day", "With TradeSkillMaster loaded: skip items the region sells fewer of per day." },
 }
 
 -- delta: +1 (click) or -1 (right-click); big: shift held.
@@ -127,7 +130,9 @@ function ns.stepRule(name, field, delta, big)
   elseif field == "cap" then
     rule.cap = math.max(1, math.min(10000, (rule.cap or 1) + delta * (big and 10 or 1)))
   elseif field == "repostGain" then
-    rule.repostGain = math.max(0, (rule.repostGain or 0) + delta * (big and 50000 or 5000))
+    rule.repostGain = math.max(0, (rule.repostGain or 0) + delta * (big and 10000 or 500))
+  elseif field == "buyPerDay" then
+    rule.buyPerDay = math.max(0, (rule.buyPerDay or 0) + delta * (big and 25 or 1))
   else
     local v = (rule[field] or 1) + delta * (big and 0.25 or 0.05)
     rule[field] = math.max(0, math.floor(v * 100 + 0.5) / 100)
@@ -142,6 +147,7 @@ function ns.ruleValueText(rule, field)
   if field == "above" then return v == "normal" and L("usual price") or L("highest price") end
   if field == "cap" then return tostring(v) end
   if field == "repostGain" then return ns.money(v or 0) end
+  if field == "buyPerDay" then return tostring(v or 0) end
   return math.floor((v or 0) * 100 + 0.5) .. "%"
 end
 
@@ -174,17 +180,50 @@ function ns.groupMyFlips(makeEmpty)
   return added
 end
 
--- First login with no groups and no TradeSkillMaster: starter groups, so the scans work at once.
-ns.on("PLAYER_LOGIN", function()
-  ns.after(8, function()
-    local db = ns.db()
-    if next(db.groups) or db.settings.starterDone then return end
-    if TradeSkillMasterDB or (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("TradeSkillMaster")) then return end
-    db.settings.starterDone = ns.now()
-    local n = ns.groupMyFlips(true)
-    ns.tell(string.format(L("GoldCandle made your starter groups (%d items you flipped). Drop more items on a group in the Groups tab."), n))
-  end)
-end)
+-- The shipped starter list (Starter.lua): groups any player can flip at once. Items already in a
+-- group stay where they are. Returns the number of items added.
+function ns.addStarterGroups()
+  local db = ns.db()
+  local added = 0
+  for _, g in ipairs(ns.STARTER_GROUPS or {}) do
+    if not db.groups[g.path] then db.groups[g.path] = { rule = g.rule, starter = true } end
+    for _, itemString in ipairs(g.items) do
+      local key = ns.itemKey and ns.itemKey(itemString) or itemString
+      if key and not db.items[key] then db.items[key] = g.path; added = added + 1 end
+    end
+  end
+  return added
+end
+
+local function ownGroups(db)
+  for _, g in pairs(db.groups) do
+    if type(g) == "table" and not g.starter then return true end
+  end
+  return false
+end
+
+-- Plug and play. The first login with no groups of your own: TradeSkillMaster's groups, rules and
+-- history come over by themselves when TSM's data is there; without TSM, the starter list and the
+-- items you already flipped. Either way the scans work at once.
+function ns.firstRunSetup()
+  local db = ns.db()
+  if db.settings.starterDone then return end
+  if ownGroups(db) or next(db.items) then db.settings.starterDone = ns.now(); return end
+  if type(TradeSkillMasterDB) == "table" and not db.settings.importedTSM and ns.previewTSM and ns.commitTSM then
+    local plan = ns.previewTSM()
+    if plan and ns.commitTSM(plan) then
+      db.settings.starterDone = ns.now()
+      ns.tell(L("Your TradeSkillMaster groups, rules and history are in GoldCandle. TSM can be disabled."))
+      return
+    end
+  end
+  db.settings.starterDone = ns.now()
+  local flipped = ns.groupMyFlips(false)
+  local listed = ns.addStarterGroups()
+  ns.tell(string.format(L("GoldCandle is ready: %d items to flip in its starter groups, %d more you already flipped. Drop more items on a group in the Groups tab."), listed, flipped))
+  if ns.refresh then ns.refresh() end
+end
+ns.on("PLAYER_LOGIN", function() ns.after(8, function() ns.firstRunSetup() end) end)
 
 -- Switches shown in the settings page.
 ns.SWITCHES = {

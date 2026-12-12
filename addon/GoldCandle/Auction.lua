@@ -416,7 +416,8 @@ function ns.planCancel(a, rows)
     else row.state, row.reason, row.newPrice = "todo", (low < a.price) and "undercut" or "newer", low end
   else
     local target = ns.postPrice(p, low, rule)
-    if target and rule.repostGain > 0 and target - (a.price or 0) >= rule.repostGain
+    local threshold = ns.repostThreshold(a.id, rule)
+    if target and threshold > 0 and target - (a.price or 0) >= threshold
       and (target - (a.price or 0)) * a.qty * (ns.CUT or 0.95) > (row.cancelCost or 0) then
       row.state, row.reason, row.newPrice = "todo", "raise", target
     else
@@ -491,7 +492,7 @@ function ns.startBuy()
   for key in pairs(ns.db().items) do
     local id = ns.itemID(key)
     local p = ns.rulePrices(id, (ns.ruleOf(id)))
-    if p and p.buy > 0 and (not ns.mayBuy or ns.mayBuy(id)) then ids[#ids + 1] = id end
+    if p and p.buy > 0 and (not ns.mayBuy or ns.mayBuy(id)) and not ns.tooRare(id, (ns.ruleOf(id))) then ids[#ids + 1] = id end
   end
   table.sort(ids)
   scan.fromFullScan = fresh

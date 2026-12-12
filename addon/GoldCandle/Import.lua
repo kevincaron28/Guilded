@@ -57,8 +57,16 @@ function ns.ruleFromTSM(op, shop, base)
   local cap = uint(op.postCap, 1)
   if cap then rule.cap = math.min(cap, 1000) end
   if op.aboveMax == "normalPrice" then rule.above = "normal" elseif op.aboveMax == "maxPrice" then rule.above = "max" end
-  local gain = ns.parseMoney(op.cancelRepostThreshold)
+  local threshold = type(op.cancelRepostThreshold) == "string" and op.cancelRepostThreshold or nil
+  local gain = threshold and (ns.parseMoney(threshold) or ns.parseMoney(threshold:lower():match("(%d+[gsc][%dgsc]*)") or ""))
   if gain then rule.repostGain = gain end
+  -- "max(5s, 5% safemarket)": the money part is the least gain, the percent part a share of market.
+  local share = threshold and percentOf(threshold, "safemarket", "dbmarket")
+  if threshold and not share then
+    local pct = tonumber(threshold:lower():match("(%d+%.?%d*)%%%s*safemarket") or threshold:lower():match("(%d+%.?%d*)%%%s*dbmarket") or "")
+    if pct and pct <= 100 then share = pct / 100 end
+  end
+  if share then rule.repostMarket = share elseif gain then rule.repostMarket = 0 end
   rule.floorCost = percentOf(op.minPrice, "costbasis", "smartavgbuy") or rule.floorCost
   rule.floorMarket = percentOf(op.minPrice, "safemarket", "dbmarket") or rule.floorMarket
   rule.normalCost = percentOf(op.normalPrice, "costbasis", "smartavgbuy") or rule.normalCost
@@ -70,6 +78,11 @@ function ns.ruleFromTSM(op, shop, base)
   if type(shop) == "table" then
     rule.buyMarket = percentOf(shop.maxPrice, "safemarket", "minprice", "dbmarket") or rule.buyMarket
     rule.buyVendor = percentOf(shop.maxPrice, "vendorsell") or rule.buyVendor
+    local text = type(shop.maxPrice) == "string" and shop.maxPrice:lower() or ""
+    local rate = tonumber(text:match("dbregionsalerate%s*,%s*([%d%.]+)"))
+    local perDay = tonumber(text:match("dbregionsoldperday%s*,%s*([%d%.]+)"))
+    if rate then rule.buyRate = rate end
+    if perDay then rule.buyPerDay = perDay end
   end
   return rule
 end
@@ -174,6 +187,9 @@ local function stage(profileName, tsm, replace)
         local gear=path:lower():find("gear",1,true) or path:lower():find("recipe",1,true)
         db.groups[path]={rule=ruleName or (gear and "Gear" or "Flip")}
         result.groups=result.groups+1
+      elseif db.groups[path].starter then
+        -- A shipped starter group with the same path: TSM's own setup takes it over.
+        db.groups[path]={rule=ruleName or db.groups[path].rule}
       elseif ruleName and db.groups[path].rule~=ruleName then
         result.conflicts=result.conflicts+1
         if replace then db.groups[path].rule=ruleName end
@@ -182,6 +198,8 @@ local function stage(profileName, tsm, replace)
   end
   local function addItem(key,path)
     local previous=db.items[key]
+    local previousGroup=previous and db.groups[previous]
+    if previousGroup and previousGroup.starter then previous=nil end
     if previous and previous~=path then
       result.conflicts=result.conflicts+1
       if not replace then return end
@@ -211,7 +229,9 @@ local function stage(profileName, tsm, replace)
     if other.name ~= profile then
       for itemString, path in pairs(object(tsm["p@" .. other.name .. "@userData@items"])) do
         local key = ns.itemKey(itemString)
-        if key and type(path) == "string" and path ~= "" and not db.items[key] then
+        local held = key and db.items[key]
+        if held and db.groups[held] and db.groups[held].starter then held = nil end
+        if key and type(path) == "string" and path ~= "" and not held then
           addItem(key, sameGroup(path))
           result.extra = (result.extra or 0) + 1
         end

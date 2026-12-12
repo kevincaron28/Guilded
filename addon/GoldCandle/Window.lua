@@ -1307,6 +1307,7 @@ local fieldLabels = {
   normalCost = "Usual \194\183 cost", normalMarket = "Usual \194\183 market", normalVendor = "Usual \194\183 vendor",
   maxCost = "Maximum \194\183 cost", maxMarket = "Maximum \194\183 market", maxVendor = "Maximum \194\183 vendor",
   buyMarket = "Buy ceiling \194\183 market", buyVendor = "Buy ceiling \194\183 vendor",
+  repostMarket = "Minimum repost gain \194\183 market", buyRate = "Buy only if sale rate", buyPerDay = "And sold per day",
 }
 function ns.openRule(path)
   if ns.inCombat() then return end
@@ -1345,7 +1346,7 @@ function ns.openRule(path)
     local value = db.rules[names[rulePosition]][field]
     if field == "duration" then value = ns.DURATION_HOURS[value] or 24
     elseif field == "repostGain" then value = ns.money(value, true)
-    elseif field ~= "cap" and field ~= "above" then value = string.format("%.3f%%", value * 100) end
+    elseif field ~= "cap" and field ~= "above" and field ~= "buyPerDay" then value = string.format("%.3f%%", value * 100) end
     edit:SetText(tostring(value))
     show()
   end

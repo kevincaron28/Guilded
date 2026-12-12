@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Settings.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -182,8 +182,8 @@ describe("GoldCandle", () => {
 
   it("never posts below the vendor floor and never undercuts", () => {
     setup();
-    // Silk Cloth sells to a merchant for 1s 50c: the floor is 150/0.95 + 30 = 188.
-    expect(run(`return NS.vendorFloor(4306)`)).toBe("188");
+    // Silk Cloth sells to a merchant for 1s 50c: the floor is 150/0.95 + 12 = 170.
+    expect(run(`return NS.vendorFloor(4306)`)).toBe("170");
     run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
     run(`p = NS.rulePrices(4306, GoldCandleDB.rules.Flip)`);
     expect(run(`return p.floor`)).toBe("850");
@@ -196,7 +196,7 @@ describe("GoldCandle", () => {
     expect(run(`local price, why = NS.postPrice(p, 5000); return price .. why`)).toBe("3000abovemax");
     expect(run(`local price = NS.postPrice(p, 5000, {above="normal"}); return price`)).toBe("1150");
     // With nothing known but the vendor price, the floor is still the vendor floor.
-    expect(run(`return NS.rulePrices(2592, GoldCandleDB.rules.Flip).floor`)).toBe(String(Math.round(33 / 0.95 + 33 * 0.2)));
+    expect(run(`return NS.rulePrices(2592, GoldCandleDB.rules.Flip).floor`)).toBe(String(Math.round(33 / 0.95 + 33 * 0.08)));
   });
 
   it("imports TSM groups, rules, history, gold and alts, once", () => {
@@ -311,6 +311,43 @@ describe("GoldCandle", () => {
     expect(run(`return NS.market(2589)`)).toBe("100");
     run(`Auctionator.API.v1.GetAuctionPriceByItemID = function() error("broken") end`);
     expect(run(`return tostring(NS.market(2592))`)).toBe("nil");
+  });
+
+  it("brings TSM over by itself at the first login, with the tuned formulas", () => {
+    const G = "Forever Flipping`";
+    setup(`TradeSkillMasterDB = {
+      ["p@Flipping@userData@items"] = { ["i:2589"] = "${G}1 - Mats", ["i:15012"] = "${G}6 - Gear" },
+      ["p@Flipping@userData@groups"] = { ["${G}1 - Mats"] = { Auctioning = { "Best Flip" }, Shopping = { "Best Shopping" } }, ["${G}6 - Gear"] = { Auctioning = { "Best Gear" }, Shopping = { "Gear Shopping" } } },
+      ["p@Flipping@userData@operations"] = {
+        Auctioning = { ["Best Flip"] = { duration = 2, postCap = "20", cancelRepostThreshold = "max(5s, 5% safemarket)" }, ["Best Gear"] = { duration = 3, postCap = "2" } },
+        Shopping = {
+          ["Best Shopping"] = { maxPrice = "max(first(95% VendorSell, 0c), ifgte(DBRegionSaleRate, 0.3, ifgte(DBRegionSoldPerDay, 25, 75% safemarket, 0c), 0c))" },
+          ["Gear Shopping"] = { maxPrice = "ifgte(DBRegionSaleRate, 0.2, ifgte(DBRegionSoldPerDay, 1, 60% safemarket, 0c), 0c)" },
+        },
+      },
+    }`);
+    expect(run(`return tostring(GoldCandleDB.settings.importedTSM ~= nil) .. "," .. GoldCandleDB.items["i:2589"]`)).toBe(`true,${G}1 - Mats`);
+    expect(s.chat().join("\n")).toContain("Your TradeSkillMaster groups, rules and history are in GoldCandle");
+    // The starter list stays out when TSM's own groups came over.
+    expect(run(`return tostring(GoldCandleDB.items["i:2592"])`)).toBe("nil");
+    run(`f = GoldCandleDB.rules["TSM: Best Flip / Best Shopping"]; g = GoldCandleDB.rules["TSM: Best Gear / Gear Shopping"]`);
+    expect(run(`return string.format("%g,%g,%g,%g,%g", f.repostGain, f.repostMarket, f.buyRate, f.buyPerDay, f.buyMarket)`)).toBe("500,0.05,0.3,25,0.75");
+    expect(run(`return string.format("%g,%g,%g", g.buyRate, g.buyPerDay, g.buyMarket)`)).toBe("0.2,1,0.6");
+  });
+
+  it("uses the tuned formulas by default: repost threshold, region demand, old rules moved", () => {
+    setup(`GoldCandleDB = { rules = { Flip = { repostGain = 10000 }, Gear = { buyMarket = 0.75 }, Mine = { repostGain = 2000 } } }`);
+    run(`R = GoldCandleDB.rules`);
+    expect(run(`return string.format("%g,%g,%g,%g,%g", R.Flip.repostGain, R.Flip.repostMarket, R.Gear.buyMarket, R.Gear.buyRate, R.Mine.repostGain)`)).toBe("500,0.05,0.6,0.2,2000");
+    // Repost threshold: the larger of 5s and 5% of the safe market.
+    expect(run(`return NS.repostThreshold(4306, R.Flip)`)).toBe("500");
+    run(`NS.recordScan(4306, {{price=40000,qty=100}})`);
+    expect(run(`return NS.repostThreshold(4306, R.Flip)`)).toBe(String(Math.round(0.05 * Number(run(`return NS.safeMarket(4306)`)))));
+    // Region demand from TSM: too rare to buy below the rule's sale rate or sold per day.
+    expect(run(`return tostring(NS.tooRare(4306, R.Flip))`)).toBe("false");
+    run(`TSM_API = { GetCustomPriceValue = function(src, item) if src == "dbregionsalerate" then return item == "i:4306" and 100 or 500 end return item == "i:4306" and 40000 or 30000 end }`);
+    expect(run(`return tostring(NS.tooRare(4306, R.Flip)) .. "," .. tostring(NS.tooRare(2589, R.Flip))`)).toBe("true,false");
+    expect(run(`return tostring(NS.tooRare(2589, R.Gear))`)).toBe("false");
   });
 
   it("explains how to import when TSM is not loaded", () => {
@@ -650,7 +687,7 @@ describe("GoldCandle", () => {
     run(`SlashCmdList.GOLDCANDLE("price Silk Cloth buy 5s")`);
     expect(run(`local p = NS.rulePrices(4306, GoldCandleDB.rules.Flip); return p.floor .. "," .. p.normal .. "," .. p.buy`)).toBe("1200,1200,500");
     run(`NS.setOverride(4306, "floor", 1)`);
-    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("188");
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("170");
     expect(s.chat().join("\n")).toContain("Silk Cloth: floor 12s, buy under 5s");
     run(`SlashCmdList.GOLDCANDLE("price Silk Cloth clear")`);
     expect(run(`return tostring(NS.override(4306))`)).toBe("nil");
@@ -664,8 +701,9 @@ describe("GoldCandle", () => {
     run(`NS.stepRule("Flip", "cap", 1); NS.stepRule("Flip", "cap", 1, true); NS.stepRule("Flip", "floorMarket", -1); NS.stepRule("Flip", "duration", 1); NS.stepRule("Flip", "above", 1)`);
     expect(run(`local r = GoldCandleDB.rules.Flip; return r.cap .. "," .. r.floorMarket .. "," .. r.duration .. "," .. r.above`)).toBe("31,0.8,3,normal");
     expect(run(`return tostring(NS.copyRule("Flip", "Slow mats")) .. "," .. GoldCandleDB.rules["Slow mats"].cap`)).toBe("true,31");
-    // Without TSM: everything bought and sold again goes in a group of its own.
-    run(`local L = GoldCandleDB.ledger
+    // Without TSM: everything bought and sold again goes in a group of its own (2592 is also on the
+    // starter list the first login added, so take it off first).
+    run(`GoldCandleDB.items["i:2592"] = nil; local L = GoldCandleDB.ledger
       L.buys[#L.buys + 1] = { i = 2592, q = 5, p = 100, t = 1 }; L.sales[#L.sales + 1] = { i = 2592, q = 5, p = 200, t = 2 }
       L.buys[#L.buys + 1] = { i = 15012, q = 1, p = 100, t = 1 }; L.sales[#L.sales + 1] = { i = 15012, q = 1, p = 900, t = 2 }`);
     expect(run(`return NS.groupMyFlips()`)).toBe("2");
@@ -678,7 +716,8 @@ describe("GoldCandle", () => {
     setup(`GoldCandleDB = { ledger = { buys = { { i = 2592, q = 5, p = 100, t = 1 } }, sales = { { i = 2592, q = 5, p = 200, t = 2 } } } }`);
     run(`NS.runTimers()`);
     expect(run(`return GoldCandleDB.items["i:2592"]`)).toBe("Flips");
-    expect(s.chat().join("\n")).toMatch(/starter groups \(1 items/);
+    expect(s.chat().join("\n")).toMatch(/GoldCandle is ready: \d+ items to flip in its starter groups, 1 more you already flipped/);
+    expect(run(`return GoldCandleDB.items["i:2589"]`)).toMatch(/^Forever Flipping`/);
   });
 
   it("speaks French on a French client", () => {

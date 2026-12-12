@@ -384,7 +384,9 @@ function view.build(parent, compact, opts)
     card.art:SetTexCoord(0, 1, (1 - visibleHeight) / 2, (1 + visibleHeight) / 2)
     local shade = card:CreateTexture(nil, "BORDER")
     shade:SetAllPoints(); shade:SetColorTexture(0.02, 0.03, 0.05, 0.25)
-    card.name = label(card, 9, -5, cardWidth - 18)
+    card.name = label(card, 9, -5, cardWidth - 96)
+    -- 9.6.10: one line, clear of the run count on the right ("Temple of Atal'Hakkar (Sunken Temple) (50-59)" wrapped).
+    if card.name.SetWordWrap then card.name:SetWordWrap(false) end
     card.value = label(card, 9, -24, cardWidth - 18)
     card.extra = label(card, 9, -5, cardWidth - 18, "GameFontDisableSmall")
     card.extra:SetJustifyH("RIGHT")

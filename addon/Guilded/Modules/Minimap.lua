@@ -1304,8 +1304,9 @@ local function buildGearPage(page)
   intro:SetWidth(PAGE_WIDTH)
   -- (9.3.4) Aligned columns: one text per column, one line per member, so the numbers line up.
   -- 9.5.4: wider Level and iLvl columns (the numbers showed as "53...") and no cut for the short columns.
-  local x = { name = 0, level = 160, itemLevel = 216, problems = 280, seen = PAGE_WIDTH - 72 }
-  local w = { name = 156, level = 52, itemLevel = 58, problems = PAGE_WIDTH - 280 - 78, seen = 70 }
+  -- 9.6.10: a narrower name and level column give Problems 36 px more (it was cut off first).
+  local x = { name = 0, level = 132, itemLevel = 180, problems = 244, seen = PAGE_WIDTH - 72 }
+  local w = { name = 128, level = 44, itemLevel = 54, problems = PAGE_WIDTH - 244 - 78, seen = 70 }
   local justify = { name = "LEFT", level = "RIGHT", itemLevel = "RIGHT", problems = "LEFT", seen = "LEFT" }
   ui.gearHeaders = {}
   for key, text in pairs({ name = "Player", level = "Level", itemLevel = "iLvl", problems = "Problems", seen = "Last check" }) do
@@ -1320,6 +1321,8 @@ local function buildGearPage(page)
     -- 9.5.5: word wrap stays on (off, the game draws only the first line of a multi-line text: the rows below the first lost their name,
     -- problems and time in 9.5.4). A line that is too long is clipped by gearClip below, so one member stays one line.
     if column.SetWordWrap then column:SetWordWrap(true) end
+    -- 9.6.10: 4 px between members, the same in every column so the rows stay level (the list read as one dense block).
+    if column.SetSpacing then column:SetSpacing(4) end
     ui.gearColumns[key] = column
   end
   ui.gearList = ui.gearColumns.name -- its height sets the scroll range

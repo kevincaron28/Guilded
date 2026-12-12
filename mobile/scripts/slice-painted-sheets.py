@@ -175,6 +175,22 @@ for f in sorted(glob.glob(os.path.join(src, "tp-foe-*.png"))):
         fit(drop_specks(clear_holes(cut_out(part.convert("RGB")))), 256).save(os.path.join(painted, f"boss-{foe}{suffix}.png"), optimize=True)
     report.append(f"foe {foe} <- {os.path.basename(f)}")
 
+# regular monsters (Gemini, 12 Dec 2026): a 2x2 sheet per monster, TL idle, TR mid-step, BL attacking, BR hurt
+for f in sorted(glob.glob(os.path.join(src, "tp-mon-*.png"))):
+    mon = os.path.basename(f)[len("tp-mon-"):-4].split("-v")[0]
+    if f != newest(f"tp-mon-{mon}*.png"):
+        continue
+    q = quads(Image.open(f))
+    for suffix, part in zip(("", "-walk", "-atk", "-hurt"), q):
+        fit(drop_specks(clear_holes(cut_out(part.convert("RGB")))), 256).save(os.path.join(painted, f"m-{mon}{suffix}.png"), optimize=True)
+    report.append(f"monster {mon} <- {os.path.basename(f)}")
+# campaign bosses' fallen frame (Gemini, 12 Dec 2026): one picture each, the boss lying defeated
+for f in sorted(glob.glob(os.path.join(src, "tp-dead-*.png"))):
+    boss = os.path.basename(f)[len("tp-dead-"):-4].split("-v")[0]
+    if f != newest(f"tp-dead-{boss}*.png"):
+        continue
+    fit(drop_specks(clear_holes(cut_out(Image.open(f).convert("RGB")))), 256).save(os.path.join(painted, f"boss-{boss}-dead.png"), optimize=True)
+    report.append(f"dead {boss} <- {os.path.basename(f)}")
 for n, (a, b) in BOSS_PAIRS.items():
     f = newest(f"tp-boss-pair{n}b*.png") or newest(f"tp-boss-pair{n}*.png")
     if not f:

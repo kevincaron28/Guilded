@@ -31,6 +31,8 @@ export const FOE_PORTRAITS: Readonly<Record<string, number>> = {
   gulpjaw: require("../../assets/play/portraits/gulpjaw.png") as number,
   hexmother_ula: require("../../assets/play/portraits/hexmother_ula.png") as number,
   the_droning: require("../../assets/play/portraits/the_droning.png") as number,
+  mossback: require("../../assets/play/portraits/mossback.png") as number,
+  old_snapper: require("../../assets/play/portraits/old_snapper.png") as number,
   dunehide: require("../../assets/play/portraits/dunehide.png") as number,
   whirling_kesh: require("../../assets/play/portraits/whirling_kesh.png") as number,
   prophet_azim: require("../../assets/play/portraits/prophet_azim.png") as number,
@@ -38,11 +40,17 @@ export const FOE_PORTRAITS: Readonly<Record<string, number>> = {
   sandmaw: require("../../assets/play/portraits/sandmaw.png") as number,
   whitefang: require("../../assets/play/portraits/whitefang.png") as number,
   shiver: require("../../assets/play/portraits/shiver.png") as number,
+  trapper_hrolf: require("../../assets/play/portraits/trapper_hrolf.png") as number,
+  avalanche: require("../../assets/play/portraits/avalanche.png") as number,
+  icehowl: require("../../assets/play/portraits/icehowl.png") as number,
   cinderpaw: require("../../assets/play/portraits/cinderpaw.png") as number,
   brother_soot: require("../../assets/play/portraits/brother_soot.png") as number,
   slagheart: require("../../assets/play/portraits/slagheart.png") as number,
   the_kindled: require("../../assets/play/portraits/the_kindled.png") as number,
   ashmaw: require("../../assets/play/portraits/ashmaw.png") as number,
   gristle: require("../../assets/play/portraits/gristle.png") as number,
-  plaguewing: require("../../assets/play/portraits/plaguewing.png") as number
+  plaguewing: require("../../assets/play/portraits/plaguewing.png") as number,
+  deacon_vile: require("../../assets/play/portraits/deacon_vile.png") as number,
+  the_ossified: require("../../assets/play/portraits/the_ossified.png") as number,
+  rotmother: require("../../assets/play/portraits/rotmother.png") as number
 };

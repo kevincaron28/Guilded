@@ -1217,7 +1217,8 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         if (isMePromotion) { privateJson(response, await mePromotionFor(prisma, discordUserId, (id) => hostedPilot.allows(id))); return; }
         if (isMeSignups) { privateJson(response, await mySignupsFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
         if (isMeRaidRecap) { privateJson(response, await raidRecapFor(prisma, discordUserId, url.searchParams.get("guild"), (id) => hostedPilot.allows(id))); return; }
-        if (isMeCrafting) { privateJson(response, await craftingFor(prisma, discordUserId, url.searchParams.get("guild"), url.searchParams.get("q"), (id) => hostedPilot.allows(id))); return; }
+        if (isMeCrafting) { privateJson(response, await craftingFor(prisma, discordUserId, url.searchParams.get("guild"), url.searchParams.get("q"), (id) => hostedPilot.allows(id),
+          { category: url.searchParams.get("cat"), all: url.searchParams.get("all") === "1", tree: url.searchParams.get("tree") === "1" })); return; }
         if (isMeCraftCancel) {
           if (!allowCompanionRevocation(`craft-cancel:${discordUserId}`)) { json(response, 429, { error: "Too many requests. Wait a minute and try again." }); return; }
           const body = await readBody(request).catch(() => null) as Record<string, unknown> | null;

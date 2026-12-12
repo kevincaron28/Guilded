@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from "react-native";
 import { ApiError, GuildedClient } from "../api";
-import { clampQuantity, MIN_SEARCH, parseCrafting, parseQuantity, professionLabel, professionsOf, requestAge, sampleCrafting, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow, type Crafting } from "../crafting";
+import { categoryIcon, categoryLabel, categoryPath, childCategories, clampQuantity, MIN_SEARCH, noteWithTip, parentCategory, parseCrafting, parseQuantity, professionLabel, professionsOf, qualityColor, requestAge, sampleCrafting, seenToday, seenTodayCount, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow, type Crafting } from "../crafting";
 import { errorText } from "../errors";
 import type { Lang } from "../i18n";
 import { clearSession, type Session } from "../storage";
@@ -47,7 +47,26 @@ const words = {
   mineCount: { en: "MY REQUESTS ({n})", fr: "MES DEMANDES ({n})" },
   searching: { en: "Searching...", fr: "Recherche..." },
   cancelled: { en: "Request cancelled.", fr: "Demande annulée." },
-  notCancelled: { en: "That request was not cancelled.", fr: "Cette demande n'a pas été annulée." }
+  notCancelled: { en: "That request was not cancelled.", fr: "Cette demande n'a pas été annulée." },
+  // 12 Dec 2026: Dragonflight-style browsing.
+  browse: { en: "BROWSE BY CATEGORY", fr: "PARCOURIR PAR CATÉGORIE" },
+  popular: { en: "POPULAR", fr: "POPULAIRE" },
+  guildOnly: { en: "👥 Guild can craft", fr: "👥 La guilde sait le faire" },
+  everything: { en: "📜 Every recipe", fr: "📜 Toutes les recettes" },
+  back: { en: "‹ Back", fr: "‹ Retour" },
+  seenToday: { en: "{n} seen today", fr: "{n} vu(s) aujourd'hui" },
+  nobodyYet: { en: "Nobody has shared it yet: ask by name", fr: "Personne ne l'a encore partagée : demande-la par son nom" },
+  level: { en: "Lvl {n}", fr: "Niv. {n}" },
+  emptyCategory: { en: "Nothing here the guild can craft yet. Tap Every recipe to ask for anything.", fr: "Rien ici que la guilde sait faire pour l'instant. Touche Toutes les recettes pour demander n'importe quoi." },
+  materials: { en: "Materials", fr: "Composants" },
+  iBring: { en: "📦 I bring them", fr: "📦 Je les fournis" },
+  crafterBrings: { en: "🔨 Crafter provides", fr: "🔨 L'artisan les fournit" },
+  tip: { en: "Tip for the crafter", fr: "Pourboire pour l'artisan" },
+  noTip: { en: "No tip", fr: "Sans pourboire" },
+  howOnline: { en: "🟢 A crafter was on today: whisper them in game, meet and trade.", fr: "🟢 Un artisan était là aujourd'hui : chuchote-lui en jeu, rejoins-le et fais l'échange." },
+  howMail: { en: "📬 A crafter claims it later and mails you the item.", fr: "📬 Un artisan la prendra plus tard et t'enverra l'objet par courrier." },
+  howNobody: { en: "⏳ It waits on Discord for a crafter who knows it.", fr: "⏳ La demande attend sur Discord un artisan qui la connaît." },
+  howMats: { en: "Trade the materials, or mail them once someone claims it.", fr: "Échange les composants, ou envoie-les par courrier quand quelqu'un la prend." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 /** (12 Dec 2026 polish) One-tap searches for what raiders ask crafters most, so the page is never a bare search box. */
@@ -66,6 +85,9 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
   const [done, setDone] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [profession, setProfession] = useState<string | null>(null);
+  // 12 Dec 2026: the category being browsed ("" = the top) and Every recipe (recipes nobody in the guild shared yet).
+  const [category, setCategory] = useState("");
+  const [all, setAll] = useState(false);
   const latest = useRef(0);
   // Cancelling takes two taps: the first arms the button for that request.
   const [arming, setArming] = useState<string | null>(null);
@@ -87,9 +109,10 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
   useEffect(() => {
     const request = ++latest.current;
     const timer = setTimeout(() => {
-      if (!session) { setData(sampleCrafting(query)); return; }
+      if (!session) { setData(sampleCrafting(query, category, all)); return; }
       setLoading(true);
-      new GuildedClient(session.apiOrigin, session.companionCredential).crafting(session.guildDiscordId, query.trim())
+      const browsing = query.trim().length === 0;
+      new GuildedClient(session.apiOrigin, session.companionCredential).crafting(session.guildDiscordId, query.trim(), browsing ? { tree: true, category: category || null, all } : { all })
         .then((body) => { if (request === latest.current) { setData(parseCrafting(body)); setError(null); } })
         .catch(async (e: unknown) => {
           if (e instanceof ApiError && e.status === 401) await clearSession();
@@ -98,13 +121,13 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
         .finally(() => { if (request === latest.current) setLoading(false); });
     }, query ? 400 : 0);
     return () => clearTimeout(timer);
-  }, [session, query, lang, reload]);
+  }, [session, query, lang, reload, category, all]);
 
   useOnPull(async () => {
     if (!session) return;
     const request = ++latest.current;
     try {
-      const body = await new GuildedClient(session.apiOrigin, session.companionCredential).crafting(session.guildDiscordId, query.trim());
+      const body = await new GuildedClient(session.apiOrigin, session.companionCredential).crafting(session.guildDiscordId, query.trim(), query.trim() ? { all } : { tree: true, category: category || null, all });
       if (request === latest.current) { setData(parseCrafting(body)); setError(null); }
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await clearSession();
@@ -116,7 +139,10 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
   const searching = typed >= MIN_SEARCH;
   const professions = searching && data ? professionsOf(data.items) : [];
   const activeProfession = profession && professions.includes(profession) ? profession : null;
-  const shown = searching && data ? visibleItems(data.items, query, activeProfession) : [];
+  const browsingItems = typed === 0 && category && data ? data.items : [];
+  const shown = searching && data ? visibleItems(data.items, query, activeProfession) : browsingItems;
+  const tops = childCategories(data?.categories ?? [], "");
+  const children = childCategories(data?.categories ?? [], category);
   const { asked, crafting } = splitRequests(data?.requests ?? []);
   const now = Date.now();
   const requestRow = (row: CraftRequestRow) => <View key={row.id} style={common.row} accessible accessibilityLabel={`${row.quantity > 1 ? `${row.quantity} × ` : ""}${row.item}`}>
@@ -146,8 +172,27 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
     {error ? <View><Text accessibilityRole="alert" style={common.error}>{error}</Text>
       <Pressable onPress={() => setReload((n) => n + 1)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Text style={common.textButtonLabel}>{w("retry", lang)}</Text></Pressable></View> : null}
     {done ? <Text accessibilityRole="alert" style={[common.body, { color: colors.green }]}>{done}</Text> : null}
-    {typed === 0 ? <>
-      <Text style={common.muted}>{w("idle", lang)}</Text>
+    <View style={common.chips} accessibilityLabel={w("guildOnly", lang)}>
+      {[false, true].map((every) => <Pressable key={String(every)} onPress={() => { setAll(every); setPicked(null); }} accessibilityRole="button" accessibilityState={{ selected: all === every }}
+        style={[common.chip, all === every && common.chipOn]}><Text style={[common.chipText, all === every && common.chipTextOn]}>{w(every ? "everything" : "guildOnly", lang)}</Text></Pressable>)}
+    </View>
+    {typed === 0 && tops.length > 0 ? <>
+      <Text style={common.label}>{w("browse", lang)}</Text>
+      {category ? <Pressable onPress={() => { setCategory(parentCategory(category)); setPicked(null); }} accessibilityRole="button" accessibilityLabel={`${w("back", lang)}, ${categoryPath(category, lang)}`}
+        style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text style={common.textButtonLabel}>{w("back", lang)}</Text>
+        <Text style={[common.body, { flex: 1 }]} numberOfLines={1}>{categoryIcon(category)} {categoryPath(category, lang)}</Text>
+      </Pressable> : null}
+      {children.length > 0 ? <View style={common.chips}>
+        {children.map((node) => <Pressable key={node.id} onPress={() => { setCategory(node.id); setPicked(null); setDone(null); }} accessibilityRole="button"
+          accessibilityLabel={`${categoryLabel(node.id, lang)}, ${node.count}`} style={[common.chip, { minHeight: 44, justifyContent: "center" }]}>
+          <Text style={common.chipText}>{category ? "" : `${categoryIcon(node.id)} `}{categoryLabel(node.id, lang)} <Text style={{ color: colors.muted }}>{node.count}</Text></Text>
+        </Pressable>)}
+      </View> : null}
+      {category && data && !loading && data.items.length === 0 ? <Text style={common.muted}>{w("emptyCategory", lang)}</Text> : null}
+    </> : null}
+    {typed === 0 && !category ? <>
+      {tops.length > 0 ? <Text style={common.label}>{w("popular", lang)}</Text> : <Text style={common.muted}>{w("idle", lang)}</Text>}
       <View style={common.chips}>
         {QUICK[lang].map((quick) => <Pressable key={quick.q} onPress={() => { setQuery(quick.q); setPicked(null); setDone(null); setProfession(null); }} accessibilityRole="button" style={common.chip}>
           <Text style={common.chipText}>{quick.icon} {quick.q}</Text></Pressable>)}
@@ -169,21 +214,42 @@ export function CraftScreen({ lang, session }: { lang: Lang; session: Session | 
     {shown.map((item) => picked?.itemKey === item.itemKey
       ? <AskCard key={item.itemKey} lang={lang} item={item} session={session} onCancel={() => setPicked(null)}
         onSent={() => { setPicked(null); setDone(session ? w("sent", lang) : w("sampleSent", lang)); setReload((n) => n + 1); }} />
-      : <Pressable key={item.itemKey} onPress={() => { Keyboard.dismiss(); setPicked(item); setDone(null); }} accessibilityRole="button" accessibilityLabel={`${item.itemName}, ${professionLabel(item.profession, lang)}, ${w("crafters", lang)}: ${item.crafters.join(", ")}. ${w("ask", lang)}`} style={common.row}>
-        <View style={{ flex: 1 }}>
-          <Text style={common.body}>{item.itemName}</Text>
-          <Text style={common.muted}>{[professionLabel(item.profession, lang), item.crafters.join(", ")].filter(Boolean).join(" · ")}</Text>
-        </View>
-        <Text style={common.textButtonLabel}>{w("ask", lang)}</Text>
-      </Pressable>)}
+      : <ItemRow key={item.itemKey} item={item} lang={lang} now={now} onPress={() => { Keyboard.dismiss(); setPicked(item); setDone(null); }} />)}
     {requests}
   </>;
+}
+
+/** One result: the name in its quality colour, then profession, level and who can make it (green when seen today). */
+function ItemRow({ item, lang, now, onPress }: { item: CraftableItem; lang: Lang; now: number; onPress: () => void }) {
+  const today = seenTodayCount(item, now);
+  const colour = qualityColor(item.quality);
+  const who = item.known === false ? w("nobodyYet", lang)
+    : today > 0 ? `🟢 ${w("seenToday", lang).replace("{n}", String(today))} · ${item.crafters.join(", ")}` : item.crafters.join(", ");
+  const meta = [professionLabel(item.profession, lang), item.level ? w("level", lang).replace("{n}", String(item.level)) : ""].filter(Boolean).join(" · ");
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.itemName}, ${meta}. ${who}. ${w("ask", lang)}`} style={common.row}>
+    <View style={{ flex: 1 }}>
+      <Text style={[common.body, colour ? { color: colour } : null]}>{item.itemName}</Text>
+      <Text style={common.muted}>{meta}</Text>
+      <Text style={[common.muted, today > 0 && { color: colors.green }]} numberOfLines={1}>{who}</Text>
+    </View>
+    <Text style={common.textButtonLabel}>{w("ask", lang)}</Text>
+  </Pressable>;
+}
+
+/** How the item changes hands: face to face when a crafter was on today, by mail otherwise. */
+function deliveryHint(item: CraftableItem, crafter: string | null, lang: Lang): string {
+  if (item.crafters.length === 0) return w("howNobody", lang);
+  const now = Date.now();
+  const on = crafter ? seenToday(item.crafterSeen?.find((c) => c.name === crafter)?.seen, now) : seenTodayCount(item, now) > 0;
+  return w(on ? "howOnline" : "howMail", lang);
 }
 
 function AskCard({ lang, item, session, onSent, onCancel }: { lang: Lang; item: CraftableItem; session: Session | null; onSent: () => void; onCancel: () => void }) {
   const [quantity, setQuantity] = useState(1);
   const [crafter, setCrafter] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [mats, setMats] = useState(false);
+  const [tip, setTip] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const send = async () => {
@@ -191,7 +257,7 @@ function AskCard({ lang, item, session, onSent, onCancel }: { lang: Lang; item: 
     if (!session) { onSent(); return; }
     setBusy(true); setProblem(null);
     try {
-      await new GuildedClient(session.apiOrigin, session.companionCredential).requestCraft(session.guildDiscordId, item.itemKey, quantity, note.trim() || undefined, crafter ?? undefined);
+      await new GuildedClient(session.apiOrigin, session.companionCredential).requestCraft(session.guildDiscordId, item.itemKey, quantity, noteWithTip(note, tip, lang) || undefined, crafter ?? undefined, mats);
       onSent();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) await clearSession();
@@ -212,8 +278,16 @@ function AskCard({ lang, item, session, onSent, onCancel }: { lang: Lang; item: 
       {step(w("moreQty", lang), "+", quantity + 1)}
       {[5, 10, 20].map((n) => chip(String(n), quantity === n, () => setQuantity(n)))}
     </View>
-    <Text style={common.muted}>{w("crafters", lang)}</Text>
-    <View style={common.chips}>{[chip(w("anyone", lang), crafter === null, () => setCrafter(null)), ...item.crafters.map((name) => chip(name, crafter === name, () => setCrafter(name)))]}</View>
+    {item.crafters.length > 0 ? <>
+      <Text style={common.muted}>{w("crafters", lang)}</Text>
+      <View style={common.chips}>{[chip(w("anyone", lang), crafter === null, () => setCrafter(null)),
+        ...item.crafters.map((name) => chip(`${seenToday(item.crafterSeen?.find((c) => c.name === name)?.seen, Date.now()) ? "🟢 " : ""}${name}`, crafter === name, () => setCrafter(name)))]}</View>
+    </> : null}
+    <Text style={common.muted}>{w("materials", lang)}</Text>
+    <View style={common.chips}>{[chip(w("crafterBrings", lang), !mats, () => setMats(false)), chip(w("iBring", lang), mats, () => setMats(true))]}</View>
+    <Text style={common.muted}>{w("tip", lang)}</Text>
+    <View style={common.chips}>{[0, 1, 5, 10, 25].map((gold) => chip(gold ? `${gold}g` : w("noTip", lang), tip === gold, () => setTip(gold)))}</View>
+    <Text style={[common.muted, { color: colors.text }]}>{deliveryHint(item, crafter, lang)}{mats ? `\n${w("howMats", lang)}` : ""}</Text>
     <TextInput value={note} onChangeText={setNote} placeholder={w("note", lang)} placeholderTextColor={colors.muted} accessibilityLabel={w("note", lang)} maxLength={300} style={common.input} />
     {problem ? <Text accessibilityRole="alert" style={common.error}>{problem}</Text> : null}
     <Pressable onPress={() => void send()} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={[common.primary, busy && common.disabled]}>

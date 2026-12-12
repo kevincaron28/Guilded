@@ -69,6 +69,7 @@ Modules\CallForHelp.lua
 Modules\LayerInvite.lua
 Modules\WorldPvP.lua
 Modules\GuildOverview.lua
+Modules\CraftCatalog.lua
 Modules\CraftOrders.lua
 Modules\ClientTools.lua
 Modules\CrafterPanel.lua

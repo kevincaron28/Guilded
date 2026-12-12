@@ -26,6 +26,7 @@
     "reagents:extract": "node scripts/extract-recipes.mjs",
     "dungeons:extract": "node scripts/extract-dungeons.mjs",
     "reagents:build": "node scripts/build-reagents.mjs",
+    "reagents:catalog": "node scripts/extract-recipe-catalog.mjs",
     "dungeons:zip": "node scripts/build-dungeons-addon.mjs --zip",
     "duels:sync": "node scripts/build-duels-addon.mjs",
     "duels:zip": "node scripts/build-duels-addon.mjs --zip",

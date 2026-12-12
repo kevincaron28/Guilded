@@ -9,6 +9,56 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+  -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
+  ["Weapons"] = "Armes",
+  ["One-handed"] = "\195\128 une main",
+  ["Two-handed"] = "\195\128 deux mains",
+  ["Ranged"] = "\195\128 distance",
+  ["Ammo"] = "Munitions",
+  ["Armor"] = "Armure",
+  ["Cloth"] = "Tissu",
+  ["Shoulders"] = "\195\137paules",
+  ["Wrists"] = "Poignets",
+  ["Leather"] = "Cuir",
+  ["Mail"] = "Mailles",
+  ["Plate"] = "Plaques",
+  ["Cloaks"] = "Capes",
+  ["Shields"] = "Boucliers",
+  ["Jewelry and trinkets"] = "Bijoux et babioles",
+  ["Off-hand"] = "Main gauche",
+  ["Shirts"] = "Chemises",
+  ["Relics"] = "Reliques",
+  ["Consumables"] = "Consommables",
+  ["Potions"] = "Potions",
+  ["Elixirs"] = "\195\137lixirs",
+  ["Flasks"] = "Flacons",
+  ["Food and drink"] = "Nourriture et boissons",
+  ["Bandages"] = "Bandages",
+  ["Explosives"] = "Explosifs",
+  ["Devices"] = "Appareils",
+  ["Item enhancements"] = "Am\195\169liorations d'objet",
+  ["Scrolls"] = "Parchemins",
+  ["Enchants"] = "Enchantements",
+  ["Weapon"] = "Arme",
+  ["Two-hand weapon"] = "Arme \195\160 deux mains",
+  ["Boots"] = "Bottes",
+  ["Bracer"] = "Brassards",
+  ["Gloves"] = "Gants",
+  ["Cloak"] = "Cape",
+  ["Shield"] = "Bouclier",
+  ["Necklace"] = "Collier",
+  ["Tinkers"] = "Bricolages",
+  ["Bags"] = "Sacs",
+  ["Reagent bags"] = "Sacs de composants",
+  ["Special bags"] = "Sacs sp\195\169ciaux",
+  ["Parts"] = "Pi\195\168ces",
+  ["Metal and stone"] = "M\195\169tal et pierre",
+  ["Elemental"] = "\195\137l\195\169mentaire",
+  ["Rods and oils"] = "B\195\162tonnets et huiles",
+  ["Miscellaneous"] = "Divers",
+  ["Fireworks and toys"] = "Feux d'artifice et jouets",
+  ["Gadgets"] = "Gadgets",
+  ["Stations and furniture"] = "Ateliers et mobilier",
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
@@ -268,6 +318,56 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+  -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
+  ["Weapons"] = "Waffen",
+  ["One-handed"] = "Einh\195\164ndig",
+  ["Two-handed"] = "Zweih\195\164ndig",
+  ["Ranged"] = "Fernkampf",
+  ["Ammo"] = "Munition",
+  ["Armor"] = "R\195\188stung",
+  ["Cloth"] = "Stoff",
+  ["Shoulders"] = "Schultern",
+  ["Wrists"] = "Handgelenke",
+  ["Leather"] = "Leder",
+  ["Mail"] = "Kette",
+  ["Plate"] = "Platte",
+  ["Cloaks"] = "Umh\195\164nge",
+  ["Shields"] = "Schilde",
+  ["Jewelry and trinkets"] = "Schmuck und Schmuckst\195\188cke",
+  ["Off-hand"] = "Nebenhand",
+  ["Shirts"] = "Hemden",
+  ["Relics"] = "Reliquien",
+  ["Consumables"] = "Verbrauchsg\195\188ter",
+  ["Potions"] = "Tr\195\164nke",
+  ["Elixirs"] = "Elixiere",
+  ["Flasks"] = "Fl\195\164schchen",
+  ["Food and drink"] = "Essen und Trinken",
+  ["Bandages"] = "Verb\195\164nde",
+  ["Explosives"] = "Sprengstoffe",
+  ["Devices"] = "Ger\195\164te",
+  ["Item enhancements"] = "Gegenstandsverbesserungen",
+  ["Scrolls"] = "Schriftrollen",
+  ["Enchants"] = "Verzauberungen",
+  ["Weapon"] = "Waffe",
+  ["Two-hand weapon"] = "Zweihandwaffe",
+  ["Boots"] = "Stiefel",
+  ["Bracer"] = "Armschiene",
+  ["Gloves"] = "Handschuhe",
+  ["Cloak"] = "Umhang",
+  ["Shield"] = "Schild",
+  ["Necklace"] = "Halskette",
+  ["Tinkers"] = "Basteleien",
+  ["Bags"] = "Taschen",
+  ["Reagent bags"] = "Reagenzientaschen",
+  ["Special bags"] = "Spezialtaschen",
+  ["Parts"] = "Teile",
+  ["Metal and stone"] = "Metall und Stein",
+  ["Elemental"] = "Elementar",
+  ["Rods and oils"] = "Ruten und \195\150le",
+  ["Miscellaneous"] = "Verschiedenes",
+  ["Fireworks and toys"] = "Feuerwerk und Spielzeug",
+  ["Gadgets"] = "Apparate",
+  ["Stations and furniture"] = "Stationen und M\195\182bel",
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
@@ -774,6 +874,7 @@ local DE = {
   ["A small window when a guildmate on your continent asks to be invited onto another layer."] = "Ein kleines Fenster, wenn ein Gildenmitglied auf deinem Kontinent um eine Einladung auf einen anderen Layer bittet.",
   -- 9.4 Crafting window.
   ["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Reagenzien werden f\195\188r Rezepte angezeigt, die du herstellen kannst. \195\150ffne einmal dein Berufsfenster, damit Guilded sie lesen kann.",
+  ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "W\195\164hle links ein Rezept oder tippe oben, was du brauchst. Der Stern merkt es in den Favoriten.",
   ["... and %d more. Type a name to narrow."] = "... und %d weitere. Tippe einen Namen zum Eingrenzen.",
   -- First-run setup (20 Nov 2026)
   ["It is large; paste it into a text file, not a chat window."] = "Er ist gro\195\159: f\195\188ge ihn in eine Textdatei ein, nicht in ein Chatfenster.",
@@ -782,6 +883,7 @@ local DE = {
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Setze den Rang Alt in der Gildenliste: Rechtsklick auf den Namen, dann den Rang Alt w\195\164hlen.",
   -- Crafting UI polish (20 Nov 2026)
   ["Fav"] = "Fav",
+  ["Refine the search for more."] = "Verfeinere die Suche f\195\188r mehr.",
   ["^"] = "^",
   ["v"] = "v",
   ["Favourite"] = "Favorit",
@@ -811,10 +913,63 @@ local DE = {
   ["Or download it from the website"] = "Oder lade ihn von der Webseite herunter",
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Deine Dungeonl\195\164ufe k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Ranglisten z\195\164hlen: tippe /gdungeons companion.",
   ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Deine Duelle k\195\182nnen mit dem kostenlosen Guild Sync Companion (Windows) in den Guilded-Duellranglisten z\195\164hlen: tippe /gduels companion.",
+  ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Finde den Gegenstand: tippe seinen Namen, klicke ihn mit Umschalt an oder \195\182ffne links einen Beruf.",
+  ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "W\195\164hle es, gib die Menge an und dr\195\188cke Anfragen. Klicke auf einen Hersteller, um ihn zu fragen.",
+  ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Ein Hersteller \195\188bernimmt und fertigt es. Du bekommst eine Discord-Nachricht, wenn es fertig ist.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+  -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
+  ["Weapons"] = "Armas",
+  ["One-handed"] = "De una mano",
+  ["Two-handed"] = "De dos manos",
+  ["Ranged"] = "A distancia",
+  ["Ammo"] = "Munici\195\179n",
+  ["Armor"] = "Armadura",
+  ["Cloth"] = "Tela",
+  ["Shoulders"] = "Hombros",
+  ["Wrists"] = "Mu\195\177ecas",
+  ["Leather"] = "Cuero",
+  ["Mail"] = "Malla",
+  ["Plate"] = "Placas",
+  ["Cloaks"] = "Capas",
+  ["Shields"] = "Escudos",
+  ["Jewelry and trinkets"] = "Joyas y abalorios",
+  ["Off-hand"] = "Mano izquierda",
+  ["Shirts"] = "Camisas",
+  ["Relics"] = "Reliquias",
+  ["Consumables"] = "Consumibles",
+  ["Potions"] = "Pociones",
+  ["Elixirs"] = "Elixires",
+  ["Flasks"] = "Frascos",
+  ["Food and drink"] = "Comida y bebida",
+  ["Bandages"] = "Vendas",
+  ["Explosives"] = "Explosivos",
+  ["Devices"] = "Dispositivos",
+  ["Item enhancements"] = "Mejoras de objeto",
+  ["Scrolls"] = "Pergaminos",
+  ["Enchants"] = "Encantamientos",
+  ["Weapon"] = "Arma",
+  ["Two-hand weapon"] = "Arma de dos manos",
+  ["Boots"] = "Botas",
+  ["Bracer"] = "Brazal",
+  ["Gloves"] = "Guantes",
+  ["Cloak"] = "Capa",
+  ["Shield"] = "Escudo",
+  ["Necklace"] = "Collar",
+  ["Tinkers"] = "Ajustes",
+  ["Bags"] = "Bolsas",
+  ["Reagent bags"] = "Bolsas de componentes",
+  ["Special bags"] = "Bolsas especiales",
+  ["Parts"] = "Piezas",
+  ["Metal and stone"] = "Metal y piedra",
+  ["Elemental"] = "Elemental",
+  ["Rods and oils"] = "Varillas y aceites",
+  ["Miscellaneous"] = "Miscel\195\161nea",
+  ["Fireworks and toys"] = "Fuegos artificiales y juguetes",
+  ["Gadgets"] = "Artilugios",
+  ["Stations and furniture"] = "Estaciones y mobiliario",
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
@@ -1321,6 +1476,7 @@ local ES = {
   ["A small window when a guildmate on your continent asks to be invited onto another layer."] = "Una peque\195\177a ventana cuando un miembro de la hermandad de tu continente pide una invitaci\195\179n a otra capa.",
   -- 9.4 Crafting window.
   ["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Los componentes se muestran para las recetas que puedes hacer. Abre una vez la ventana de tu profesi\195\179n para que Guilded los lea.",
+  ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Elige una receta a la izquierda o escribe arriba lo que necesitas. La estrella la guarda en favoritos.",
   ["... and %d more. Type a name to narrow."] = "... y %d m\195\161s. Escribe un nombre para acotar.",
   -- First-run setup (20 Nov 2026)
   ["It is large; paste it into a text file, not a chat window."] = "Es grande: p\195\169galo en un archivo de texto, no en una ventana de chat.",
@@ -1329,6 +1485,7 @@ local ES = {
   ["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Pasa a Alt desde la lista de la hermandad: clic derecho en el nombre y elige el rango Alt.",
   -- Crafting UI polish (20 Nov 2026)
   ["Fav"] = "Fav",
+  ["Refine the search for more."] = "Afina la b\195\186squeda para ver m\195\161s.",
   ["^"] = "^",
   ["v"] = "v",
   ["Favourite"] = "Favorito",
@@ -1358,6 +1515,9 @@ local ES = {
   ["Or download it from the website"] = "O desc\195\161rgalo desde el sitio web",
   ["Your runs can count on the Guilded leaderboards with the free Guild Sync Companion (Windows): type /gdungeons companion."] = "Tus mazmorras pueden contar en las clasificaciones de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gdungeons companion.",
   ["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tus duelos pueden contar en las clasificaciones de duelos de Guilded con el Guild Sync Companion gratuito (Windows): escribe /gduels companion.",
+  ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Busca el objeto: escribe su nombre, haz May\195\186s-clic en \195\169l o abre una profesi\195\179n a la izquierda.",
+  ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "El\195\173gelo, indica cu\195\161ntos y pulsa Pedir. Haz clic en un artesano para ped\195\173rselo a \195\169l.",
+  ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artesano lo acepta y lo fabrica. Recibes un mensaje de Discord cuando est\195\161 listo.",
 }
 -- END ES
 
@@ -1731,6 +1891,7 @@ FR["Invited %s."] = "%s invit\195\169."
 
 -- 9.4 Crafting window: Request tab (list, filter, detail pane).
 FR["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Les composants s'affichent pour les recettes que tu connais. Ouvre une fois ta fen\195\170tre de m\195\169tier pour que Guilded les lise."
+FR["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Choisis une recette \195\160 gauche, ou tape ce qu'il te faut ci-dessus. L'\195\169toile la garde dans les favoris."
 FR["... and %d more. Type a name to narrow."] = "... et %d de plus. Tape un nom pour affiner."
 
 -- 9.4 Crafting window: shopping list.
@@ -1745,6 +1906,7 @@ FR["It is large; paste it into a text file, not a chat window."] = "Il est volum
 FR["Move to the Alt rank from the guild roster: right-click the name, then set the rank to Alt."] = "Passe au rang Alt depuis la liste de guilde : clic droit sur le nom, puis choisis le rang Alt."
 -- Crafting UI polish (20 Nov 2026)
 FR["Fav"] = "Fav"
+FR["Refine the search for more."] = "Affine la recherche pour en voir plus."
 FR["^"] = "^"
 FR["v"] = "v"
 FR["Favourite"] = "Favori"
@@ -1813,3 +1975,6 @@ FR["Your runs can count on the Guilded leaderboards with the free Guild Sync Com
 FR["Your duels can count on the Guilded duel ladders with the free Guild Sync Companion (Windows): type /gduels companion."] = "Tes duels peuvent compter dans les classements de duels Guilded avec le Guild Sync Companion gratuit (Windows) : tape /gduels companion."
 -- (9.5.16) This character left the guild (Core.lua noteGuildLeft).
 -- (9.5.16) Restore box: codes are read over several frames, and no code longer than a safe paste is handed out (Backup.lua).
+FR["Find the item: type its name, shift-click it, or open a profession on the left."] = "Trouve l'objet : tape son nom, fais Maj-clic dessus, ou ouvre un m\195\169tier \195\160 gauche."
+FR["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "Choisis-le, indique combien, puis appuie sur Demander. Clique sur un artisan pour le lui demander."
+FR["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artisan le prend et le fabrique. Tu re\195\167ois un message Discord quand c'est fait."

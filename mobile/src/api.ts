@@ -778,16 +778,18 @@ export class GuildedClient {
   }
 
   /** Who in my guild can make items matching `query`, and my open requests (0.6.0). */
-  async crafting(guildDiscordId: string, query: string): Promise<unknown> {
-    const { status, body } = await this.call(`/api/v1/me/crafting?guild=${encodeURIComponent(guildDiscordId)}&q=${encodeURIComponent(query)}`);
+  async crafting(guildDiscordId: string, query: string, options: { category?: string | null; all?: boolean; tree?: boolean } = {}): Promise<unknown> {
+    // 12 Dec 2026: cat (a category of the recipe catalogue), all=1 (recipes nobody shared yet), tree=1 (the category counts).
+    const extra = `${options.category ? `&cat=${encodeURIComponent(options.category)}` : ""}${options.all ? "&all=1" : ""}${options.tree ? "&tree=1" : ""}`;
+    const { status, body } = await this.call(`/api/v1/me/crafting?guild=${encodeURIComponent(guildDiscordId)}&q=${encodeURIComponent(query)}${extra}`);
     if (status === 404 || status === 405) throw new ApiError("This Guilded address does not offer crafting from the phone yet.", status);
     if (status !== 200) throw new ApiError(messageOf(body, "Crafting could not be loaded."), status);
     return body;
   }
 
   /** A craft request for a recipe somebody in the guild knows; the server posts it on the craft board. */
-  async requestCraft(guildDiscordId: string, itemKey: number, quantity: number, note?: string, character?: string): Promise<void> {
-    const { status, body } = await this.call("/api/v1/me/craft-request", { method: "POST", body: { guildDiscordId, itemKey, quantity, ...(note ? { note } : {}), ...(character ? { character } : {}) } });
+  async requestCraft(guildDiscordId: string, itemKey: number, quantity: number, note?: string, character?: string, materials?: boolean): Promise<void> {
+    const { status, body } = await this.call("/api/v1/me/craft-request", { method: "POST", body: { guildDiscordId, itemKey, quantity, ...(note ? { note } : {}), ...(character ? { character } : {}), ...(materials ? { materials: true } : {}) } });
     if (status !== 200) throw new ApiError(messageOf(body, "That request was not sent."), status);
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampQuantity, parseCrafting, parseQuantity, professionLabel, professionsOf, requestAge, sampleCrafting, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow } from "./crafting";
+import { categoryIcon, categoryLabel, categoryPath, childCategories, noteWithTip, parentCategory, qualityColor, seenToday, seenTodayCount, clampQuantity, parseCrafting, parseQuantity, professionLabel, professionsOf, requestAge, sampleCrafting, splitRequests, visibleItems, type CraftableItem, type CraftRequestRow } from "./crafting";
 
 describe("crafting answers", () => {
   it("keeps good items and open or claimed requests only", () => {
@@ -44,5 +44,46 @@ describe("crafting list helpers", () => {
     expect(requestAge("2026-12-10T09:00:00Z", now, "en")).toBe("3 h ago");
     expect(requestAge("2026-12-08T12:00:00Z", now, "fr")).toBe("il y a 2 j");
     expect(requestAge("", now, "en")).toBe("");
+  });
+});
+
+describe("the recipe browser (12 Dec 2026)", () => {
+  const categories = [{ id: "Weapons", count: 2 }, { id: "Weapons/Ammo", count: 2 }, { id: "Armor", count: 3 }, { id: "Armor/Plate", count: 3 }, { id: "Armor/Plate/Chest", count: 3 }];
+  it("walks the category tree level by level, with French labels and icons", () => {
+    expect(childCategories(categories, "").map((c) => c.id)).toEqual(["Weapons", "Armor"]);
+    expect(childCategories(categories, "Armor").map((c) => c.id)).toEqual(["Armor/Plate"]);
+    expect(childCategories(categories, "Armor/Plate").map((c) => c.id)).toEqual(["Armor/Plate/Chest"]);
+    expect(categoryLabel("Armor/Plate/Chest", "fr")).toBe("Torse");
+    expect(categoryPath("Armor/Plate/Chest", "fr")).toBe("Armure › Plaques › Torse");
+    expect(categoryPath("Armor/Plate/Chest", "en")).toBe("Armor › Plate › Chest");
+    expect(parentCategory("Armor/Plate/Chest")).toBe("Armor/Plate");
+    expect(parentCategory("Armor")).toBe("");
+    expect(categoryIcon("Consumables/Flasks")).toBe("🧪");
+  });
+  it("reads the optional catalogue fields and the category counts, and stays compatible with older servers", () => {
+    const parsed = parseCrafting({ items: [{ itemKey: 6, itemName: "Imperial Plate Chest", profession: "Blacksmithing", crafters: ["Borin"], category: "Armor/Plate/Chest", quality: 2, level: 50,
+      crafterSeen: [{ name: "Borin", seen: "2026-12-12T10:00:00Z" }, { seen: "x" }], known: true }], requests: [], categories: [{ id: "Armor", count: 3 }, { id: "", count: 1 }, { id: "Bags", count: 0 }] });
+    expect(parsed.items[0]).toEqual({ itemKey: 6, itemName: "Imperial Plate Chest", profession: "Blacksmithing", crafters: ["Borin"], category: "Armor/Plate/Chest", quality: 2, level: 50,
+      crafterSeen: [{ name: "Borin", seen: "2026-12-12T10:00:00Z" }] });
+    expect(parsed.categories).toEqual([{ id: "Armor", count: 3 }]);
+    expect(parseCrafting({ items: [], requests: [] })).not.toHaveProperty("categories");
+  });
+  it("counts crafters seen today, colours by quality, and puts a tip in front of the note", () => {
+    const now = Date.parse("2026-12-12T12:00:00Z");
+    expect(seenToday("2026-12-12T01:00:00Z", now)).toBe(true);
+    expect(seenToday("2026-12-10T01:00:00Z", now)).toBe(false);
+    expect(seenToday(null, now)).toBe(false);
+    expect(seenTodayCount({ itemKey: 1, itemName: "x", profession: "", crafters: ["A", "B"], crafterSeen: [{ name: "A", seen: "2026-12-12T11:00:00Z" }, { name: "B", seen: null }] }, now)).toBe(1);
+    expect(qualityColor(2)).toBe("#1eff00");
+    expect(qualityColor(1)).toBeNull();
+    expect(noteWithTip("for my alt", 5, "en")).toBe("Tip 5g - for my alt");
+    expect(noteWithTip("", 10, "fr")).toBe("Pourboire 10g");
+    expect(noteWithTip(" thanks ", 0, "en")).toBe("thanks");
+  });
+  it("lets the sample guild browse a category and show every recipe", () => {
+    expect(sampleCrafting("", "Consumables").items.map((i) => i.itemName)).toEqual(["Heavy Linen Bandage", "Major Healing Potion", "Flask of the Titans"]);
+    expect(sampleCrafting("", "Armor/Cloth").items).toEqual([]);
+    expect(sampleCrafting("", "Armor/Cloth", true).items.map((i) => `${i.itemName}:${i.known}`)).toEqual(["Mooncloth Robe:false"]);
+    expect(childCategories(sampleCrafting("").categories ?? [], "").map((c) => c.id)).toEqual(["Consumables", "Bags", "Weapons", "Armor"]);
   });
 });

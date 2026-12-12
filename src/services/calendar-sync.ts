@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.
 import type { AddonCalendarEvent } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
-import { addonSignupRows } from "./signup-answers.js";
+import { addonSignupRows, type AddonRaidSignup } from "./signup-answers.js";
 import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
 import { dpsKind, guessRaidRole } from "./dps-kind.js";
 import { localClassName } from "./character-display.js";
@@ -570,7 +570,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
     select: {
       id: true, title: true, scheduledAt: true, description: true, core: { select: { name: true } }, gameEventRef: true,
       // Open raids (services/open-raid.ts): the loot method and the leader's character, for the addon's Signups page.
-      open: true, lootMethod: true, leaderMemberId: true,
+      open: true, lootMethod: true, leaderMemberId: true, calendarUnlinked: true,
       leader: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true } } } },
       // Who is down for it, for the addon's Signups page (the nearest raids only; see SIGNUP_RAIDS).
       signups: {
@@ -585,7 +585,9 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
   });
   return raids.map((raid, index) => {
     const near = index < SIGNUP_RAIDS;
-    const signups = near ? addonSignupRows((raid.signups ?? []).filter(signup => signup.status !== "CANCELLED")) : [];
+    const signups = near ? withGameRows(addonSignupRows((raid.signups ?? []).filter(signup => signup.status !== "CANCELLED")), raid.calendarUnlinked) : [];
+    // (owner, 12 Dec 2026) The event maker leads unless they said otherwise: an unlinked maker is named too, not "Leader wanted".
+    const lead = raid.leaderMemberId ? leaderName(raid) : unlinkedLeadOf(raid.calendarUnlinked)?.slice(0, 40);
     // Who said "can't come" (names only), so the addon can set that player's own in-game calendar answer to Declined
     // (owner, 8 Dec 2026: the in-game event showed him Confirmed while Discord said Absent).
     const out = near ? cancelledNames(raid.signups ?? []) : [];
@@ -597,9 +599,28 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       core: raid.core?.name ?? null, note: (raid.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
       ...(signups.length ? { signups } : {}),
       ...(out.length ? { out } : {}),
-      ...(raid.open ? { open: true, ...(raid.lootMethod ? { loot: raid.lootMethod } : {}), ...(raid.leaderMemberId ? { lead: leaderName(raid) } : {}) } : {})
+      ...(raid.open ? { open: true, ...(raid.lootMethod ? { loot: raid.lootMethod } : {}), ...(lead ? { lead } : {}) } : {})
     };
   });
+}
+
+/** (12 Dec 2026) The addon's Raid sign-up tab counts in-game answers of characters linked to nobody too (DPS unless the class
+ *  says otherwise), after the Discord rows and without doubling a name already there. at 0: the player's own answer always wins. */
+export function withGameRows(rows: AddonRaidSignup[], calendarUnlinked: readonly string[] | null | undefined, limit = 40): AddonRaidSignup[] {
+  const out = [...rows];
+  const seen = new Set(rows.map(row => row.name.toLowerCase()));
+  for (const entry of calendarUnlinked ?? []) {
+    if (out.length >= limit) break;
+    const parsed = parseUnlinkedAnswer(entry);
+    const name = parsed.name.trim().slice(0, 40);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    const className = parsed.className ?? "";
+    const kind = className ? dpsKind(className, null) : null;
+    out.push({ name, role: "D", class: className, status: parsed.tentative ? "M" : "S", at: 0,
+      ...(kind ? { kind: kind === "MELEE" ? "M" as const : "R" as const } : {}) });
+  }
+  return out;
 }
 
 // Raids cancelled on Discord that start between a day ago and three weeks ahead: the addon removes their in-game calendar

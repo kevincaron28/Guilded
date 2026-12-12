@@ -111,7 +111,7 @@ describe("phone raid sign-up", () => {
     expect(await mySignupsFor(database as never, "u1", "999999999")).toEqual({ raids: [] });
   });
   it("Lead (open raids): volunteers a signed-up member, refuses a taken seat, steps down, and shows the leader in the list", async () => {
-    const open = { id: RAID, status: "PLANNED", signupsCloseAt: null, open: true, leaderMemberId: null as string | null, leader: null as { displayName: string } | null, lootMethod: "MS_OS",
+    const open = { id: RAID, status: "PLANNED", signupsCloseAt: null, open: true, leaderMemberId: null as string | null, leader: null as { displayName: string } | null, calendarUnlinked: [] as string[], lootMethod: "MS_OS",
       signups: [{ status: "SIGNED_UP", role: "TANK", late: false }] };
     const { database, call } = setup(open);
     const state = { leader: null as string | null };
@@ -130,5 +130,9 @@ describe("phone raid sign-up", () => {
     state.leader = "m2";
     expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: true })).toEqual({ status: "refused", message: "Bo already leads this raid." });
     expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: "yes" })).toEqual({ status: "invalid" });
+    // (12 Dec 2026) Nobody linked leads, but the in-game event's unlinked maker does: named with a game marker, not "wanted".
+    state.leader = null;
+    open.calendarUnlinked = ["Nekthrax [WARLOCK] \u{1F451}"];
+    expect(await call({ raidId: RAID, guildDiscordId: GUILD, lead: false })).toMatchObject({ status: "ok", signup: { leader: "Nekthrax \u{1F3AE}", leading: false } });
   });
 });

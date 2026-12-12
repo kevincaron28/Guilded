@@ -8,6 +8,7 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
+<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Un artisan la prend. En ligne : rejoins-le pour l'\195\169change. Hors ligne : il t'envoie l'objet par courrier. Discord te pr\195\169vient quand c'est fait.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Un petit pourboire remercie l'artisan pour son temps et ses recettes rares.",
@@ -96,6 +97,32 @@ local FR = {
   ["Fireworks and toys"] = "Feux d'artifice et jouets",
   ["Gadgets"] = "Gadgets",
   ["Stations and furniture"] = "Ateliers et mobilier",
+=======
+  -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
+  ["%d layer swaps left in this zone this hour."] = "Il te reste %d changements de couche dans cette zone cette heure-ci.",
+  ["%s is on your layer already, so the game cannot move you. Ask again."] = "%s est d\195\169j\195\160 sur ta couche, le jeu ne peut donc pas te d\195\169placer. Redemande.",
+  ["%s will invite you. Accept the invite: Guilded leaves the group once the game has moved you."] = "%s va t'inviter. Accepte l'invitation : Guilded quitte le groupe une fois que le jeu t'a d\195\169plac\195\169.",
+  ["/guilded layer leave on|off"] = "/guilded layer leave on|off",
+  ["After a layer swap you stay in the helper's group."] = "Apr\195\168s un changement de couche, tu restes dans le groupe de celui qui t'a invit\195\169.",
+  ["After a layer swap, Guilded leaves the helper's group by itself."] = "Apr\195\168s un changement de couche, Guilded quitte tout seul le groupe de celui qui t'a invit\195\169.",
+  ["In %s's group, waiting for the game to move you..."] = "Dans le groupe de %s, en attente que le jeu te d\195\169place...",
+  ["Land first: the game does not change your layer on a flight path."] = "Atterris d'abord : le jeu ne change pas ta couche pendant un vol.",
+  ["Layer swaps left in this zone this hour: %d of %d."] = "Changements de couche restants dans cette zone cette heure-ci : %d sur %d.",
+  ["Moved. Leaving the group..."] = "D\195\169plac\195\169. D\195\169part du groupe...",
+  ["No layer swaps left in this zone: next one in %d min."] = "Plus de changement de couche dans cette zone : le prochain dans %d min.",
+  ["No layer swaps left in this zone: the game allows %d an hour. Next one in %d min, or ask from another zone."] = "Plus de changement de couche dans cette zone : le jeu en permet %d par heure. Le prochain dans %d min, ou demande depuis une autre zone.",
+  ["That was your last layer swap in this zone for now: the game allows %d an hour."] = "C'\195\169tait ton dernier changement de couche dans cette zone pour l'instant : le jeu en permet %d par heure.",
+  ["The game has not moved you yet. If it offers to refresh the world, accept; otherwise leave the group and ask again."] = "Le jeu ne t'a pas encore d\195\169plac\195\169. S'il te propose de rafra\195\174chir le monde, accepte ; sinon quitte le groupe et redemande.",
+  ["The game moved you back to your old layer after you left the group. It does that when your language and region (Options, Languages) differ from most players around you: change them there, or type /guilded layer leave off to stay in the group after a swap."] = "Le jeu t'a renvoy\195\169 sur ton ancienne couche quand tu as quitt\195\169 le groupe. Il fait \195\167a quand ta langue et ta r\195\169gion (Options, Langues) diff\195\168rent de celles de la plupart des joueurs autour de toi : change-les l\195\160, ou tape /guilded layer leave off pour rester dans le groupe apr\195\168s un changement.",
+  ["World refresh in %d s."] = "Rafra\195\174chissement du monde dans %d s.",
+  ["You are in %s's group. Guilded leaves it once the game has moved you to the new layer."] = "Tu es dans le groupe de %s. Guilded le quitte une fois que le jeu t'a d\195\169plac\195\169 sur la nouvelle couche.",
+  ["You are on %s's layer now. Guilded left the group."] = "Tu es maintenant sur la couche de %s. Guilded a quitt\195\169 le groupe.",
+  ["You are on the new layer. Leave the group when you are ready."] = "Tu es sur la nouvelle couche. Quitte le groupe quand tu veux.",
+  ["You can ask for a layer invite once you are alive again."] = "Tu pourras demander une invitation de couche une fois revenu \195\160 la vie.",
+  ["Leave the group after a layer swap"] = "Quitter le groupe apr\195\168s un changement de couche",
+  ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group."] = "Activ\195\169 par d\195\169faut. Une fois que le jeu t'a d\195\169plac\195\169 sur la couche de celui qui t'a invit\195\169, Guilded quitte son groupe quelques secondes plus tard ; tu restes sur la nouvelle couche. D\195\169sactiv\195\169, tu restes dans le groupe.",
+  ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off."] = "Activ\195\169 par d\195\169faut. Une fois que le jeu t'a d\195\169plac\195\169 sur la couche de celui qui t'a invit\195\169, Guilded quitte son groupe quelques secondes plus tard ; tu restes sur la nouvelle couche. D\195\169sactiv\195\169, tu restes dans le groupe. Comme /guilded layer leave on|off.",
+>>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   ["Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request."] = "Qui dans la guilde peut fabriquer la recette choisie : en ligne, niveau, Chuchoter, Inviter et Demander.",
   ["Hi %s! Could you craft %s for me? I can bring the materials."] = "Salut %s ! Tu pourrais me fabriquer %s ? Je peux fournir les composants.",
@@ -1431,6 +1458,7 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
+<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Ein Hersteller \195\188bernimmt ihn. Online: trefft euch und handelt. Offline: er schickt dir den Gegenstand per Post. Discord sagt dir, wenn er fertig ist.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Ein kleines Trinkgeld dankt dem Hersteller f\195\188r seine Zeit und seltene Rezepte.",
@@ -1519,6 +1547,32 @@ local DE = {
   ["Fireworks and toys"] = "Feuerwerk und Spielzeug",
   ["Gadgets"] = "Apparate",
   ["Stations and furniture"] = "Stationen und M\195\182bel",
+=======
+  -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
+  ["%d layer swaps left in this zone this hour."] = "Noch %d Layer-Wechsel in dieser Zone in dieser Stunde.",
+  ["%s is on your layer already, so the game cannot move you. Ask again."] = "%s ist schon auf deinem Layer, also kann dich das Spiel nicht verschieben. Frag erneut.",
+  ["%s will invite you. Accept the invite: Guilded leaves the group once the game has moved you."] = "%s l\195\164dt dich ein. Nimm die Einladung an: Guilded verl\195\164sst die Gruppe, sobald das Spiel dich verschoben hat.",
+  ["/guilded layer leave on|off"] = "/guilded layer leave on|off",
+  ["After a layer swap you stay in the helper's group."] = "Nach einem Layer-Wechsel bleibst du in der Gruppe des Helfers.",
+  ["After a layer swap, Guilded leaves the helper's group by itself."] = "Nach einem Layer-Wechsel verl\195\164sst Guilded die Gruppe des Helfers von selbst.",
+  ["In %s's group, waiting for the game to move you..."] = "In der Gruppe von %s, warte darauf, dass das Spiel dich verschiebt...",
+  ["Land first: the game does not change your layer on a flight path."] = "Lande zuerst: Auf einer Flugroute wechselt das Spiel deinen Layer nicht.",
+  ["Layer swaps left in this zone this hour: %d of %d."] = "Verbleibende Layer-Wechsel in dieser Zone in dieser Stunde: %d von %d.",
+  ["Moved. Leaving the group..."] = "Verschoben. Gruppe wird verlassen...",
+  ["No layer swaps left in this zone: next one in %d min."] = "Keine Layer-Wechsel mehr in dieser Zone: der n\195\164chste in %d Min.",
+  ["No layer swaps left in this zone: the game allows %d an hour. Next one in %d min, or ask from another zone."] = "Keine Layer-Wechsel mehr in dieser Zone: Das Spiel erlaubt %d pro Stunde. Der n\195\164chste in %d Min., oder frag aus einer anderen Zone.",
+  ["That was your last layer swap in this zone for now: the game allows %d an hour."] = "Das war vorerst dein letzter Layer-Wechsel in dieser Zone: Das Spiel erlaubt %d pro Stunde.",
+  ["The game has not moved you yet. If it offers to refresh the world, accept; otherwise leave the group and ask again."] = "Das Spiel hat dich noch nicht verschoben. Bietet es an, die Welt zu aktualisieren, nimm an; sonst verlass die Gruppe und frag erneut.",
+  ["The game moved you back to your old layer after you left the group. It does that when your language and region (Options, Languages) differ from most players around you: change them there, or type /guilded layer leave off to stay in the group after a swap."] = "Das Spiel hat dich auf deinen alten Layer zur\195\188ckgesetzt, als du die Gruppe verlassen hast. Das passiert, wenn deine Sprache und Region (Optionen, Sprachen) von denen der meisten Spieler um dich herum abweichen: \195\132ndere sie dort, oder tippe /guilded layer leave off, um nach einem Wechsel in der Gruppe zu bleiben.",
+  ["World refresh in %d s."] = "Weltaktualisierung in %d s.",
+  ["You are in %s's group. Guilded leaves it once the game has moved you to the new layer."] = "Du bist in der Gruppe von %s. Guilded verl\195\164sst sie, sobald das Spiel dich auf den neuen Layer verschoben hat.",
+  ["You are on %s's layer now. Guilded left the group."] = "Du bist jetzt auf dem Layer von %s. Guilded hat die Gruppe verlassen.",
+  ["You are on the new layer. Leave the group when you are ready."] = "Du bist auf dem neuen Layer. Verlass die Gruppe, wenn du bereit bist.",
+  ["You can ask for a layer invite once you are alive again."] = "Du kannst um eine Layer-Einladung bitten, sobald du wieder lebst.",
+  ["Leave the group after a layer swap"] = "Gruppe nach einem Layer-Wechsel verlassen",
+  ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group."] = "Standardm\195\164\195\159ig an. Sobald das Spiel dich auf den Layer des Helfers verschoben hat, verl\195\164sst Guilded dessen Gruppe ein paar Sekunden sp\195\164ter; du bleibst auf dem neuen Layer. Aus: Du bleibst in der Gruppe.",
+  ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off."] = "Standardm\195\164\195\159ig an. Sobald das Spiel dich auf den Layer des Helfers verschoben hat, verl\195\164sst Guilded dessen Gruppe ein paar Sekunden sp\195\164ter; du bleibst auf dem neuen Layer. Aus: Du bleibst in der Gruppe. Wie /guilded layer leave on|off.",
+>>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   ["Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request."] = "Wer in der Gilde das gew\195\164hlte Rezept herstellen kann: online, Fertigkeit, Fl\195\188stern, Einladen und Anfragen.",
   ["Hi %s! Could you craft %s for me? I can bring the materials."] = "Hallo %s! K\195\182nntest du mir %s herstellen? Ich kann die Materialien mitbringen.",
@@ -3393,7 +3447,7 @@ local DE = {
   ["ask guildmates on your continent to invite you onto their layer"] = "Gildenmitglieder auf deinem Kontinent bitten, dich auf ihren Layer einzuladen",
   ["Ask guildmates on your continent to invite you, so you land on their layer."] = "Bitte Gildenmitglieder auf deinem Kontinent um eine Einladung, damit du auf ihrem Layer landest.",
   ["levelling partners were replaced by Layer invite (/guilded layer)."] = "Levelpartner wurden durch die Layer-Einladung ersetzt (/guilded layer).",
-  ["/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - ask guildmates on your continent for a layer invite"] = "/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - Gildenmitglieder auf deinem Kontinent um eine Layer-Einladung bitten",
+  ["/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - ask guildmates on your continent for a layer invite"] = "/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - Gildenmitglieder auf deinem Kontinent um eine Layer-Einladung bitten",
   ["Only the member who asked can cancel a request."] = "Nur wer die Anfrage gestellt hat, kann sie abbrechen.",
   ["%d craft order(s) from Discord you can make: the Crafting page of the Guilded window (/guilded orders)."] = "%d Handwerksauftr\195\164ge aus Discord, die du herstellen kannst: Seite Herstellung im Guilded-Fenster (/guilded orders).",
   ["Join a guild to request a craft."] = "Tritt einer Gilde bei, um etwas anzufragen.",
@@ -4286,6 +4340,7 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
+<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Un artesano lo acepta. Conectado: quedad y comerciad. Desconectado: te env\195\173a el objeto por correo. Discord te avisa cuando est\195\161 hecho.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Una peque\195\177a propina agradece al artesano su tiempo y sus recetas raras.",
@@ -4374,6 +4429,32 @@ local ES = {
   ["Fireworks and toys"] = "Fuegos artificiales y juguetes",
   ["Gadgets"] = "Artilugios",
   ["Stations and furniture"] = "Estaciones y mobiliario",
+=======
+  -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
+  ["%d layer swaps left in this zone this hour."] = "Te quedan %d cambios de capa en esta zona esta hora.",
+  ["%s is on your layer already, so the game cannot move you. Ask again."] = "%s ya est\195\161 en tu capa, as\195\173 que el juego no puede moverte. Vuelve a pedirlo.",
+  ["%s will invite you. Accept the invite: Guilded leaves the group once the game has moved you."] = "%s te invitar\195\161. Acepta la invitaci\195\179n: Guilded deja el grupo cuando el juego te haya movido.",
+  ["/guilded layer leave on|off"] = "/guilded layer leave on|off",
+  ["After a layer swap you stay in the helper's group."] = "Tras un cambio de capa te quedas en el grupo de quien te invit\195\179.",
+  ["After a layer swap, Guilded leaves the helper's group by itself."] = "Tras un cambio de capa, Guilded deja solo el grupo de quien te invit\195\179.",
+  ["In %s's group, waiting for the game to move you..."] = "En el grupo de %s, esperando a que el juego te mueva...",
+  ["Land first: the game does not change your layer on a flight path."] = "Aterriza primero: el juego no cambia tu capa durante un vuelo.",
+  ["Layer swaps left in this zone this hour: %d of %d."] = "Cambios de capa restantes en esta zona esta hora: %d de %d.",
+  ["Moved. Leaving the group..."] = "Movido. Dejando el grupo...",
+  ["No layer swaps left in this zone: next one in %d min."] = "No quedan cambios de capa en esta zona: el pr\195\179ximo en %d min.",
+  ["No layer swaps left in this zone: the game allows %d an hour. Next one in %d min, or ask from another zone."] = "No quedan cambios de capa en esta zona: el juego permite %d por hora. El pr\195\179ximo en %d min, o p\195\173delo desde otra zona.",
+  ["That was your last layer swap in this zone for now: the game allows %d an hour."] = "Ese fue tu \195\186ltimo cambio de capa en esta zona por ahora: el juego permite %d por hora.",
+  ["The game has not moved you yet. If it offers to refresh the world, accept; otherwise leave the group and ask again."] = "El juego a\195\186n no te ha movido. Si ofrece actualizar el mundo, acepta; si no, deja el grupo y vuelve a pedirlo.",
+  ["The game moved you back to your old layer after you left the group. It does that when your language and region (Options, Languages) differ from most players around you: change them there, or type /guilded layer leave off to stay in the group after a swap."] = "El juego te devolvi\195\179 a tu capa anterior al dejar el grupo. Lo hace cuando tu idioma y regi\195\179n (Opciones, Idiomas) no coinciden con los de la mayor\195\173a de jugadores a tu alrededor: c\195\161mbialos all\195\173, o escribe /guilded layer leave off para quedarte en el grupo tras un cambio.",
+  ["World refresh in %d s."] = "Actualizaci\195\179n del mundo en %d s.",
+  ["You are in %s's group. Guilded leaves it once the game has moved you to the new layer."] = "Est\195\161s en el grupo de %s. Guilded lo deja cuando el juego te haya movido a la nueva capa.",
+  ["You are on %s's layer now. Guilded left the group."] = "Ahora est\195\161s en la capa de %s. Guilded dej\195\179 el grupo.",
+  ["You are on the new layer. Leave the group when you are ready."] = "Est\195\161s en la nueva capa. Deja el grupo cuando quieras.",
+  ["You can ask for a layer invite once you are alive again."] = "Podr\195\161s pedir una invitaci\195\179n de capa cuando vuelvas a estar vivo.",
+  ["Leave the group after a layer swap"] = "Dejar el grupo tras un cambio de capa",
+  ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group."] = "Activado por defecto. Cuando el juego te haya movido a la capa de quien te invit\195\179, Guilded deja su grupo unos segundos despu\195\169s; te quedas en la nueva capa. Desactivado, te quedas en el grupo.",
+  ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off."] = "Activado por defecto. Cuando el juego te haya movido a la capa de quien te invit\195\179, Guilded deja su grupo unos segundos despu\195\169s; te quedas en la nueva capa. Desactivado, te quedas en el grupo. Igual que /guilded layer leave on|off.",
+>>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   ["Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request."] = "Qui\195\169n de la hermandad puede fabricar la receta elegida: en l\195\173nea, nivel, Susurrar, Invitar y Pedir.",
   ["Hi %s! Could you craft %s for me? I can bring the materials."] = "\194\161Hola, %s! \194\191Podr\195\173as fabricarme %s? Puedo llevar los materiales.",
@@ -6248,7 +6329,7 @@ local ES = {
   ["ask guildmates on your continent to invite you onto their layer"] = "pedir a la hermandad de tu continente que te invite a su capa",
   ["Ask guildmates on your continent to invite you, so you land on their layer."] = "Pide a la hermandad de tu continente que te invite para acabar en su capa.",
   ["levelling partners were replaced by Layer invite (/guilded layer)."] = "los compa\195\177eros de nivel se sustituyeron por la invitaci\195\179n de capa (/guilded layer).",
-  ["/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - ask guildmates on your continent for a layer invite"] = "/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - pedir una invitaci\195\179n de capa a la hermandad de tu continente",
+  ["/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - ask guildmates on your continent for a layer invite"] = "/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - pedir una invitaci\195\179n de capa a la hermandad de tu continente",
   ["Only the member who asked can cancel a request."] = "Solo quien hizo la petici\195\179n puede cancelarla.",
   ["%d craft order(s) from Discord you can make: the Crafting page of the Guilded window (/guilded orders)."] = "%d pedido(s) de artesan\195\173a de Discord que puedes fabricar: p\195\161gina Fabricaci\195\179n de la ventana de Guilded (/guilded orders).",
   ["Join a guild to request a craft."] = "\195\154nete a una hermandad para pedir un objeto.",
@@ -7424,7 +7505,7 @@ FR["/guilded layer helper on|off"] = "/guilded layer helper on|off"
 FR["ask guildmates on your continent to invite you onto their layer"] = "demander aux guildmates de ton continent de t'inviter sur leur couche"
 FR["Ask guildmates on your continent to invite you, so you land on their layer."] = "Demande aux guildmates de ton continent de t'inviter pour arriver sur leur couche."
 FR["levelling partners were replaced by Layer invite (/guilded layer)."] = "les partenaires de mont\195\169e ont \195\169t\195\169 remplac\195\169s par l'invitation de couche (/guilded layer)."
-FR["/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - ask guildmates on your continent for a layer invite"] = "/guilded layer [list | cancel | helper on|off | auto on|off | direct on|off] - demander une invitation de couche aux guildmates de ton continent"
+FR["/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - ask guildmates on your continent for a layer invite"] = "/guilded layer [list | cancel | helper on|off | auto on|off | leave on|off | direct on|off] - demander une invitation de couche aux guildmates de ton continent"
 FR["Only the member who asked can cancel a request."] = "Seul le membre qui a fait la demande peut l'annuler."
 FR["%d craft order(s) from Discord you can make: the Crafting page of the Guilded window (/guilded orders)."] = "%d commande(s) d'artisanat de Discord que tu peux fabriquer : page Artisanat de la fen\195\170tre Guilded (/guilded orders)."
 FR["Join a guild to request a craft."] = "Rejoins une guilde pour demander un objet."

@@ -165,6 +165,16 @@ for hero in HEROES:
         fit(drop_specks(clear_holes(cut_out(part))), 256).save(os.path.join(painted, f"hero-{hero}-t{n}-atk.png"), optimize=True)
     report.append(f"gear attack {hero} <- {os.path.basename(f)}")
 
+# named campaign foes (Gemini, 12 Dec 2026): a 2x2 sheet per foe, TL idle, TR wind-up, BL the blow, BR fallen
+for f in sorted(glob.glob(os.path.join(src, "tp-foe-*.png"))):
+    foe = os.path.basename(f)[len("tp-foe-"):-4].split("-v")[0]
+    if f != newest(f"tp-foe-{foe}*.png"):
+        continue
+    q = quads(Image.open(f))
+    for suffix, part in zip(("", "-wind", "-atk", "-dead"), q):
+        fit(drop_specks(clear_holes(cut_out(part.convert("RGB")))), 256).save(os.path.join(painted, f"boss-{foe}{suffix}.png"), optimize=True)
+    report.append(f"foe {foe} <- {os.path.basename(f)}")
+
 for n, (a, b) in BOSS_PAIRS.items():
     f = newest(f"tp-boss-pair{n}b*.png") or newest(f"tp-boss-pair{n}*.png")
     if not f:

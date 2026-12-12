@@ -941,6 +941,12 @@ function module.buildPage(page, helpers)
   -- What the empty list means and what to do next, under the line above.
   local emptyHelp = at(newLabel(page, "When a guildmate on another layer asks to be invited, they appear here with an Invite button. Press Change layer to ask for an invite yourself.", "GameFontDisableSmall"), page, 0, -230)
   emptyHelp:SetWidth(width - 8)
+  -- 9.6.10: the three steps, under the request list (the lower half of the page was empty).
+  local howTitle = at(newLabel(page, "How it works", "GameFontNormal"), page, 0, -352)
+  local how = at(newLabel(page, "1. Press Change layer: guildmates on your continent see your request.\n2. A guildmate invites you. Accept, and the game moves you to their layer.\n3. Guilded then leaves their group for you. You stay on the new layer.", "GameFontHighlightSmall"), page, 0, -372)
+  how:SetWidth(width - 8); how:SetJustifyH("LEFT")
+  if how.SetSpacing then how:SetSpacing(3) end
+  module.howTo = { howTitle, how }
   for i = 1, MAX_ROWS do
     local row = {}
     row.label = at(newLabel(page, "", "GameFontHighlight"), page, 0, -210 - (i - 1) * 28)

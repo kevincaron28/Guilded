@@ -81,6 +81,7 @@ function openWindow(rank: number, extraLua = "", extraFiles: string[] = []): Lua
 // 9.6.8: a stand-in dungeons panel. The real one is tested in dungeon-season-ui; here only where its page lives.
 const DUNGEON_PANEL = String.raw`NS.dungeonScorePanel = { open = function(mode) openedMode = mode end }
   NS.dungeonScorePanel.embed = function(page)
+    if NS.dungeonScorePanel.embedded then return NS.dungeonScorePanel.embedded end -- one pane, like the real embed
     PANE = { shown = false, refreshed = 0, Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end,
       IsShown = function(self) return self.shown end, Refresh = function(self) self.refreshed = self.refreshed + 1 end, setTab = function(tab) PANE.tab = tab end }
     NS.dungeonScorePanel.embedded = PANE
@@ -122,7 +123,7 @@ describe("the five member tabs", () => {
     s.run(`NS.windowState().groupButtons.Raids.scripts.OnClick()`);
     expect(shownPages(s)).toBe("Open raids,Reserves,Signups");
     s.run(`NS.windowState().groupButtons.Guild.scripts.OnClick()`);
-    expect(shownPages(s)).toBe("Guild overview,Standings,Duels");
+    expect(shownPages(s)).toBe("Guild overview,Standings,Dungeon board,Duels"); // 9.6.10: the dungeon board moved to Guild
   });
 
   it("shows Guild as one page with its sections in a row at the top, and Crafting as a single page", () => {
@@ -151,6 +152,14 @@ describe("the five member tabs", () => {
     expect(s.run(`return NS.windowState().tabs[NS.windowState().currentTab].name`)).toBe("Dungeons");
     s.run("SHOW_PAGE()");
     expect(s.run("return tostring(PANE.shown) .. ' ' .. tostring(PANE.refreshed > 0)")).toBe("true true");
+    // 9.6.10 (owner, 12 December 2026): the guild's dungeon board is a page of Guild, Runs a page of Dungeons; both use the one pane.
+    s.run(`NS.windowState().selectTabByName("Dungeon board")`);
+    expect(s.run(`return NS.windowState().tabs[NS.windowState().currentTab].group`)).toBe("Guild");
+    s.run("SHOW_PAGE()");
+    expect(s.run("return tostring(PANE.tab)")).toBe("board");
+    s.run(`NS.windowState().selectTabByName("Dungeon runs")`);
+    s.run("SHOW_PAGE()");
+    expect(s.run("return tostring(PANE.tab)")).toBe("run");
   });
 
   it("opens Standings from the Guild page and Dungeons from its tab", () => {

@@ -463,6 +463,16 @@ function view.build(parent, compact, opts)
     pane:Refresh()
   end
   pane.setTab = setTab
+  -- 9.6.10: the Guilded window's pages (Guild > Dungeon board, Dungeons > My season / Runs) lock the embedded pane on one
+  -- tab; the window's section row stands in for the pane's own title and tab buttons.
+  if embedded then
+    function pane.lockTab(tab)
+      pane.locked = tab
+      pane.title:Hide()
+      if rawget(pane, "companionButton") then pane.companionButton:Hide() end
+      setTab(tab)
+    end
+  end
 
   function pane:Refresh()
     if not enabled() then self.summary:SetText(L("Dungeon scores are off (Tools).")); self:Hide(); return end
@@ -471,7 +481,8 @@ function view.build(parent, compact, opts)
     -- Tabs: the open one stays lit; Guild board needs the scores module and a guild.
     local scoresOn = active("scores")
     for key, b in pairs(self.tabs) do
-      if key ~= "run" and not scoresOn then b:Hide() elseif key == "board" and ns.standalone then b:Hide() else b:Show() end
+      if self.locked then b:Hide()
+      elseif key ~= "run" and not scoresOn then b:Hide() elseif key == "board" and ns.standalone then b:Hide() else b:Show() end
       if key == tab then b:LockHighlight() else b:UnlockHighlight() end
     end
     -- More menu items for this tab (each a real button, laid out when wanted).

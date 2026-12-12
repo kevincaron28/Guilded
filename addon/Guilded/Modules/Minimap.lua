@@ -1607,12 +1607,15 @@ end
 -- Sidebar order: pages are grouped under these headings.
 -- The five member tabs of 9.2 (and Settings). The active one expands to its pages in the sidebar. Pages of the
 -- guild window show here as link buttons; the officer pages stay in the guild window until the Officer tab.
-local GROUPS = { "Home", "Guild", "Layer", "Dungeons", "Crafting", "Raids", "Officer", "Settings" }
+-- 9.6.10 (owner, 12 December 2026, "full regroup"): what you play first (Home, Guild, Dungeons, Raids, Crafting, Layer),
+-- then the guild's admin and Guilded's own settings below a gap.
+local GROUPS = { "Home", "Guild", "Dungeons", "Raids", "Crafting", "Layer", "Officer", "Settings" }
+local GROUP_GAP_BEFORE = { Officer = 14 }
 -- Guild is one page: its sections are a row of buttons at the top of the content (the pages keep their own
 -- frames), not entries in the sidebar. Crafting is a single page of its own (9.2).
 -- 9.3: every group with more than one page does this (Home, Guild, Raids, Officer), so the sidebar never changes under the
 -- cursor when a section opens. Crafting, Dungeons and Settings have one page each.
-local SECTION_ROW = { Home = true, Guild = true, Raids = true, Officer = true }
+local SECTION_ROW = { Home = true, Guild = true, Dungeons = true, Raids = true, Officer = true }
 -- The section buttons are as wide as their text (capped); a row that would pass the page width wraps to a
 -- second line. The page itself starts at -66, below two lines (12 + 22 high, then 24 per extra line).
 local SECTION_Y, SECTION_LINE, SECTION_GAP, SECTION_MAX = 12 + TOP_PAD, 24, 6, 200
@@ -1851,37 +1854,73 @@ end
 -- Dungeons (9.6.8, owner 11 December 2026): the runs and boards are a page of the Guilded window, so a click on
 -- Dungeons never leaves the window. The same page still lives in the game's group finder (the minimap menu, /gdg):
 -- its "< Guilded" button comes back here, and this page's More menu has "Open in group finder".
-local function buildDungeonsPage(page)
-  local panelView = ns.dungeonScorePanel
-  if panelView and panelView.embed then
-    local pane = panelView.embed(page, PAGE_WIDTH, PANEL_HEIGHT - 110)
-    -- The pane hides itself when the dungeon modules are off: this line says why instead of an empty page.
-    local off = at(newLabel(page, L("The dungeons window is turned off. /guilded modules on dungeon turns it on."), "GameFontHighlight"), page, 0, 0)
-    off:SetWidth(PAGE_WIDTH)
-    off:SetJustifyH("LEFT")
-    page:HookScript("OnShow", function()
-      pane:Show()
-      pane:Refresh()
-      if pane:IsShown() then off:Hide() else off:Show() end
-    end)
-    return
+-- 9.6.10 (owner, 12 December 2026): the guild's dungeon board is a page of Guild, and Dungeons keeps your own season and
+-- runs. The three pages share the one dungeons pane: the page that opens takes it and locks it on its tab, and the
+-- window's section row replaces the pane's own tab buttons.
+local function buildDungeonPane(key)
+  return function(page)
+    local panelView = ns.dungeonScorePanel
+    if panelView and panelView.embed then
+      local pane = panelView.embed(page, PAGE_WIDTH, PANEL_HEIGHT - 110)
+      -- The pane hides itself when the dungeon modules are off: this line says why instead of an empty page.
+      local off = at(newLabel(page, L("The dungeons window is turned off. /guilded modules on dungeon turns it on."), "GameFontHighlight"), page, 0, 0)
+      off:SetWidth(PAGE_WIDTH)
+      off:SetJustifyH("LEFT")
+      page:HookScript("OnShow", function()
+        if type(pane.SetParent) == "function" then pane:SetParent(page) end
+        if type(pane.ClearAllPoints) == "function" then
+          pane:ClearAllPoints()
+          -- The pane's own title row is hidden when locked: its tab row (with More) becomes the page's first line.
+          pane:SetPoint("TOPLEFT", page, "TOPLEFT", 0, type(pane.lockTab) == "function" and 30 or 0)
+        end
+        pane:Show()
+        if type(pane.lockTab) == "function" then pane.lockTab(key) elseif type(pane.setTab) == "function" then pane.setTab(key) end
+        pane:Refresh()
+        if pane:IsShown() then off:Hide() else off:Show() end
+      end)
+      return
+    end
+    local intro = at(newLabel(page, L("Your dungeon runs, your season score and the guild's dungeon boards open in their own window."), "GameFontHighlight"), page, 0, 0)
+    intro:SetWidth(PAGE_WIDTH)
+    intro:SetJustifyH("LEFT")
+    tip(at(newButton(page, "Open dungeons window", 200, function()
+      if ns.dungeonScorePanel then ns.dungeonScorePanel.open("run") end
+    end, 30), page, 0, -52), "Opens the Guilded dungeons page in the game's group finder.")
   end
-  local intro = at(newLabel(page, L("Your dungeon runs, your season score and the guild's dungeon boards open in their own window."), "GameFontHighlight"), page, 0, 0)
-  intro:SetWidth(PAGE_WIDTH)
-  intro:SetJustifyH("LEFT")
-  tip(at(newButton(page, "Open dungeons window", 200, function()
-    if ns.dungeonScorePanel then ns.dungeonScorePanel.open("run") end
-  end, 30), page, 0, -52), "Opens the Guilded dungeons page in the game's group finder.")
+end
+local buildDungeonsPage = buildDungeonPane("season")
+
+-- 9.6.10: the page's own action buttons sit in one bar at the bottom right of the window, the first one rightmost, shown
+-- with their page. The button leaves the page (a scrolled page would clip it) and belongs to the window.
+local function addPageAction(page, b)
+  if not (panel and page and b) then return b end
+  ui.pageActions = ui.pageActions or {}
+  local list = ui.pageActions[page]
+  if not list then
+    list = {}
+    ui.pageActions[page] = list
+    page:HookScript("OnShow", function() for _, x in ipairs(list) do x:Show() end end)
+    page:HookScript("OnHide", function() for _, x in ipairs(list) do x:Hide() end end)
+  end
+  local previous = list[#list]
+  list[#list + 1] = b
+  if b.SetParent then b:SetParent(panel) end
+  b:ClearAllPoints()
+  if previous then b:SetPoint("RIGHT", previous, "LEFT", -6, 0)
+  else b:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -24 - RIGHT_PAD, 16) end
+  if not (page.IsShown and page:IsShown()) then b:Hide() end
+  return b
 end
 
 local TAB_DEFS = {
   { name = "Home", hint = "what is going on, and your data", group = "Home", build = buildHomePage },
-  { name = "Guild overview", hint = "classes and levels of the whole guild at a glance", group = "Guild", build = function(page) if ns.guildOverview and ns.guildOverview.buildPage then ns.guildOverview.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH }) end end },
+  { name = "Guild overview", hint = "classes and levels of the whole guild at a glance", group = "Guild", build = function(page) if ns.guildOverview and ns.guildOverview.buildPage then ns.guildOverview.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, action = addPageAction }) end end },
   { name = "Crafting", label = "Crafting", hint = "find a crafter and request an item, crafting requests, your professions", group = "Crafting", module = "recipes", build = buildCraftingPage },
   { name = "Me", label = "My character", hint = "your gear check and attunements", group = "Home", usesPlayer = true, build = buildMePage },
   { name = "Open raids", hint = "find a raid with room for you", group = "Raids", build = buildPublicRaidsPage },
   { name = "Layer invite", hint = "ask guildmates on your continent to invite you onto their layer", group = "Layer", build = function(page) if ns.layerInvite and ns.layerInvite.buildPage then ns.layerInvite.buildPage(page, { newLabel = newLabel, newButton = newButton, newCheck = newCheck, tip = tip, at = at, width = PAGE_WIDTH }) end end },
   { name = "Standings", group = "Guild", usesPlayer = true, build = buildStandingsPage },
+  { name = "Dungeon board", hint = "the guild's dungeon season ranking, this month or this week", group = "Guild", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("board") },
   { name = "Gear", hint = "item level and missing enchants per member", group = "Officer", officer = true, build = buildGearPage },
   { name = "Ready", hint = "who is ready for the raid", group = "Raids", leader = true, build = buildReadyPage },
   { name = "Reserves", hint = "soft reserves for the raid", group = "Raids", module = "reserve", lootModes = { RESERVE = true }, usesPlayer = true, build = buildReservePage },
@@ -1895,7 +1934,11 @@ local TAB_DEFS = {
   { name = "Officer tools", label = "Tools", hint = "guild log, prospects, guild bank, imports", group = "Officer", officer = true, build = buildOfficerToolsPage },
   { name = "Loot", hint = "bids and loot", group = "Raids", lootModes = { EPGP = true }, officer = true, usesPlayer = true, build = buildLootPage },
   { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
-  { name = "Dungeons", hint = "your runs and the guild's dungeon boards", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
+  { name = "Dungeons", label = "My season", hint = "your season score and your best run per dungeon", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
+  { name = "Dungeon runs", label = "Runs", hint = "the run being recorded now and your recent runs", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("run") },
+  { name = "Group finder", hint = "the same dungeons page in the game's group finder", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil and ns.dungeonScorePanel.open ~= nil end,
+    build = buildDungeonPane("season"),
+    link = function() if ns.dungeonScorePanel and ns.dungeonScorePanel.open then ns.dungeonScorePanel.open("season") end end },
   { name = "Duels", hint = "guild duel leaderboard", group = "Guild", module = "duels", build = function(page) if ns.duels and ns.duels.buildPage then ns.duels.buildPage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
   { name = "Tools", label = "Settings", hint = "switch parts on or off, announcements, diagnostics, advanced", group = "Settings", build = buildSettingsPage }
 }
@@ -2009,6 +2052,7 @@ local function layoutTabs(officer)
           for _, i in ipairs(fresh) do if i == remembered then pick = i end end
           if pick then activateTab(pick) end
         end)
+        y = y - (GROUP_GAP_BEFORE[group] or 0)
         at(button, panel, 16, y)
         button:Show()
         if group == currentGroup then button:LockHighlight() else button:UnlockHighlight() end
@@ -2714,7 +2758,7 @@ local function buildPanel()
   -- Latest addon message, so results show here instead of only in chat.
   ui.status = newLabel(panel, "", "GameFontHighlightSmall")
   ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", CONTENT_X, 18)
-  ui.status:SetWidth(PAGE_WIDTH)
+  ui.status:SetWidth(PAGE_WIDTH - 230) -- room for the page's action buttons at the bottom right
   ui.status:SetHeight(24)
   ns.onMessage = function(text)
     if ui.capture then ui.capture[#ui.capture + 1] = text end

@@ -328,7 +328,7 @@ end
 local function newMemberText(item)
   local text = item.days and string.format(L("%s - %d days in the guild"), item.display, item.days) or string.format(L("%s - no Discord link"), item.display)
   if item.readyAfter then text = text .. " - " .. L("ready for the next rank after the move") end
-  if item.steps and item.steps > 1 then text = text .. " - " .. string.format(L("%d steps"), item.steps) end
+  if item.steps and item.steps > 1 then text = text .. " - " .. string.format(L("%d clicks left"), item.steps) end
   if item.copied then text = text .. " - " .. L("copied, waiting") end
   return text
 end
@@ -531,13 +531,24 @@ function module.ready()
   -- so the loop above skipped them. Offer the next step until they reach the rank asked for.
   for key, m in pairs(marks()) do
     local row = snapshot.rows[key]
-    if type(m) ~= "table" or not row or at - (m.at or 0) > COPY_DAYS * DAY or row.rank <= (m.to or -1) or row.rank > (m.from or 0) then marks()[key] = nil
-    elseif row.rank < m.from and not m.done then
-      -- (11 Dec 2026, owner: "make sure the promotions go with the proper ranks") A key press or button click sent EVERY step
-      -- at once (m.sent): a roster that shows the member half way (Mute or Alt) is only late, so the rest is not offered again
-      -- for SENT_WAIT, or a second press would push the member past the rank asked for. Copied lines go one by one, as before.
+    local up = type(m) == "table" and (m.from or 0) > (m.to or -1)
+    local toName = type(m) == "table" and snapshot.rankNames and m.to and snapshot.rankNames[m.to + 1] or nil
+    if type(m) ~= "table" or not row or not m.to or at - (m.at or 0) > COPY_DAYS * DAY or row.rank == m.to
+      or (up and row.rank > m.from) or (not up and (row.rank < m.from or row.rank > m.to)) then marks()[key] = nil
+    elseif up and row.rank < m.to and not m.done and m.to > snapshot.actor.rank then
+      -- (12 Dec 2026, owner: "a button to fix a mistake if not at right rank") A member Guilded promoted who ends up above the rank
+      -- asked for (an extra press, a line typed by hand) gets a Fix row that demotes back to it, one rank per press. A fix that
+      -- overshoots downwards is not fixed again, so the two can never ping-pong.
       out[#out + 1] = { key = key, name = row.name, display = row.display, days = 0, rank = row.rankName, fromBot = false, exhausted = false, continuing = true,
-        rankIndex = row.rank, target = m.to, steps = row.rank - m.to, copied = false, toName = snapshot.rankNames and snapshot.rankNames[m.to + 1] or nil }
+        demote = true, rankIndex = row.rank, target = m.to, steps = m.to - row.rank, copied = false, toName = toName }
+    elseif up and row.rank < m.from and not m.done then
+      -- (11 Dec 2026, owner: "make sure the promotions go with the proper ranks") One step per press: the next step is offered once
+      -- the roster shows the member half way (Mute or Alt), never before, so a press can't push them past the rank asked for.
+      out[#out + 1] = { key = key, name = row.name, display = row.display, days = 0, rank = row.rankName, fromBot = false, exhausted = false, continuing = true,
+        rankIndex = row.rank, target = m.to, steps = row.rank - m.to, copied = false, toName = toName }
+    elseif not up and row.rank > m.from and not m.done then
+      out[#out + 1] = { key = key, name = row.name, display = row.display, days = 0, rank = row.rankName, fromBot = false, exhausted = false, continuing = true,
+        demote = true, rankIndex = row.rank, target = m.to, steps = m.to - row.rank, copied = false, toName = toName }
     end
   end
   -- (12 Dec 2026, owner: "I had to enter it manually 3 times") A member the bot listed ready who now sits half way, in an Alt or
@@ -703,7 +714,7 @@ end
 
 -- Copy mode: the game's own command for one rank step. The copy box opens (the player copies it with Ctrl+C and pastes it in
 -- chat); the row is marked "copied" until the roster shows the new rank.
-function module.promoteLine(item) return "/gpromote " .. tostring(item.display) end
+function module.promoteLine(item) return (item.demote and "/gdemote " or "/gpromote ") .. tostring(item.display) end
 function module.copyLine(line, steps)
   -- (9 Dec 2026) below the panel (when open), so the box no longer covers the list
   local panel = module.panel
@@ -1098,9 +1109,10 @@ function module.refresh()
     local row = readyRow(i); used = i
     place(row, y, 4); y = y - LINE
     row.button:SetText(manual and L("Copy command") or L("Promote"))
-    row.label:SetText(string.format("%s%s%s - %d %s%s%s%s%s", item.display, item.toRank and (" -> " .. item.toRank) or "", item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
-      (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d steps"), item.steps)) or "",
+    row.label:SetText(string.format("%s%s%s - %d %s%s%s%s%s%s", item.display, item.toRank and (" -> " .. item.toRank) or "", item.level and (" " .. item.level) or "", item.days, L("days"), item.fromBot and " (Discord)" or "",
+      (manual and item.steps and item.steps > 1) and (" - " .. string.format(L("%d clicks left"), item.steps)) or "",
       item.copied and (" - " .. L("copied, waiting")) or "",
+      item.demote and (" - " .. string.format(L("too high: Fix moves back to %s"), tostring(item.toName or "?"))) or "",
       item.exhausted and (" - " .. L("Tried several times; promote from the guild roster.")) or ""))
     row.item = item; showRow(row, true)
     if keyed then row.button:Hide(); row.done:Hide()
@@ -1122,8 +1134,13 @@ function module.refresh()
     window.all:Hide()
     if window.press and outOfCombat() then
       local items = module.macroState.items
-      window.press:SetText(#items > 1 and string.format(L("Promote %s and %d more"), tostring(items[1].display), #items - 1)
-        or string.format(L("Promote %s"), tostring(items[1].display)))
+      local text = #items > 1 and string.format(L("Promote %s and %d more"), tostring(items[1].display), #items - 1)
+        or (items[1].demote and string.format(L("Fix %s"), tostring(items[1].display))) or string.format(L("Promote %s"), tostring(items[1].display))
+      -- (12 Dec 2026, owner: "state how many clicks left") one rank per click: the most any listed member still needs
+      local left = 1
+      for _, it in ipairs(items) do left = math.max(left, tonumber(it.steps) or 1) end
+      if left > 1 then text = text .. " " .. string.format(L("(%d clicks left)"), left) end
+      window.press:SetText(text)
       window.press:Show()
     end
     window.tip:SetText(L("Each press promotes everyone it lists; the list updates when the roster changes."))
@@ -1283,7 +1300,7 @@ function module.open()
   if outOfCombat() then
     local ok, press = pcall(CreateFrame, "Button", "GuildedPromotePressButton", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
     if ok and press and press.SetAttribute then
-      press:SetPoint("TOPLEFT", 18, -82); press:SetSize(300, 24)
+      press:SetPoint("TOPLEFT", 18, -82); press:SetSize(340, 24)
       ns.skinned("button", press)
       if press.RegisterForClicks then press:RegisterForClicks("AnyUp", "AnyDown") end -- newer clients fire on either edge
       press:SetAttribute("type", "macro")
@@ -1555,6 +1572,9 @@ function module.macroTip()
       return string.format(L("Press %s once to promote %s and %d more."), macro.keys[1], tostring(macro.item.display), more)
     end
     local steps = tonumber(macro.item.steps) or 1
+    if macro.item.demote and #(macro.items or {}) <= 1 then
+      return string.format(L("Press %s to move %s back down to %s."), macro.keys[1], tostring(macro.item.display), tostring(macro.item.toName or "?"))
+    end
     if steps > 1 and macro.item.toName then
       -- (12 Dec 2026) WoW moves a member one rank per /gpromote and refuses two for the same member in one press.
       return string.format(L("Press %s to promote %s: %d presses to reach %s, the key stays ready between them."), macro.keys[1], tostring(macro.item.display), steps, tostring(macro.item.toName))

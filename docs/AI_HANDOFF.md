@@ -29,6 +29,11 @@ _Empty._
 
 ## Ready for Claude
 
+### Website: "Get your guild on this board" and link source tags (marketing plan step 10, 12 December 2026)
+- Character, guild and raid pages show a short call to action near the top with a download button: "Get your guild on this board" (EN/FR).
+- Outbound links Guilded controls (CurseForge descriptions, bot /help, posts) carry `?ref=<source>` so site visits can be traced; the site keeps the tag out of canonical URLs.
+- Acceptance: the button renders on the three page kinds in both languages; site build passes; no ads or layout shift above the fold.
+
 Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab1; ROADMAP "Start here — 7 December 2026" has the day in full; every owner request since 24 Nov is in ROADMAP "Owner requests, 24 November – 6 December 2026") by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).

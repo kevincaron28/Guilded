@@ -15,6 +15,7 @@ function ns.openRosterAdmin()
   local function place(frame) if ns.util and ns.util.placeBeside then ns.util.placeBeside(frame) end end
   if window then window:Show(); place(window); return end
   local f = CreateFrame("Frame", "GuildedRosterAdmin", UIParent, "BasicFrameTemplateWithInset")
+  ns.skinned("frame", f, "dialog", { strip = true })
   window = f; f:SetSize(720, 580); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true)
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
@@ -51,7 +52,7 @@ function ns.openRosterAdmin()
   end
   local function show(str) if ns.showCopyText then ns.showCopyText(str or "", L("Roster admin")) end end
   local function button(title, fn, hint)
-    local b = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, content, "UIPanelButtonTemplate"))
     b:SetText(L(title))
     local w = 166
     local tw = b.GetTextWidth and b:GetTextWidth()
@@ -77,7 +78,7 @@ function ns.openRosterAdmin()
   local checks = {}
   local function officerSwitch(key)
     endRow()
-    local cb = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+    local cb = ns.skinned("check", CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate"))
     cb:SetSize(24, 24); cb:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
     local label = content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", cb, "RIGHT", 4, 0)

@@ -8,12 +8,12 @@ import { standaloneAddon, isMain } from "./standalone-addon.mjs";
 // The shim is Guilded Dungeons' (generic: it names the saved table after the addon folder).
 export const SHARED = [
   { from: "addon/GuildedDungeons/Shim.lua", to: "Shim.lua" },
-  "Util.lua", "Transport.lua", "Compat.lua", "Locale.lua", "Modules/Carry.lua", "Modules/Duels.lua"
+  "Util.lua", "Skin.lua", "Transport.lua", "Compat.lua", "Locale.lua", "Modules/Carry.lua", "Modules/Duels.lua"
 ];
 
 // The painting behind the end-of-duel card (Media/DuelCard.blp, made by scripts/build-duel-texture.mjs).
 export const duels = standaloneAddon({
-  name: "GuildedDuels", shared: SHARED, media: [{ from: "Media", files: ["DuelCard.blp"] }],
+  name: "GuildedDuels", shared: SHARED, media: [{ from: "Media", files: ["DuelCard.blp"] }, { from: "Media/UI", files: /\.tga$/ }],
   script: "scripts/build-duels-addon.mjs", syncCommand: "duels:sync"
 });
 

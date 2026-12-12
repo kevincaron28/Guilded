@@ -1029,7 +1029,8 @@ local function showCharacterExport(text, title, anchor, onNext)
     exportFrame:SetScript("OnDragStart", exportFrame.StartMoving)
     exportFrame:SetScript("OnDragStop", exportFrame.StopMovingOrSizing)
     if exportFrame.SetClampedToScreen then exportFrame:SetClampedToScreen(true) end
-    if exportFrame.SetBackdrop then exportFrame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32, insets = { left = 8, right = 8, top = 8, bottom = 8 } }) end
+    ns.skinned("frame", exportFrame, "window")
+    if exportFrame.SetBackdrop and not rawget(exportFrame, "guildedFrameSkin") then exportFrame:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32, insets = { left = 8, right = 8, top = 8, bottom = 8 } }) end
     local background = exportFrame:CreateTexture(nil, "BACKGROUND")
     background:SetPoint("TOPLEFT", exportFrame, "TOPLEFT", 8, -8)
     background:SetPoint("BOTTOMRIGHT", exportFrame, "BOTTOMRIGHT", -8, 8)
@@ -1049,7 +1050,7 @@ local function showCharacterExport(text, title, anchor, onNext)
     box:SetFontObject(ChatFontNormal or GameFontNormal)
     box:SetScript("OnEscapePressed", function() exportFrame:Hide() end)
     box:SetScript("OnEnterPressed", function() exportFrame:Hide() end)
-    local close = CreateFrame("Button", nil, exportFrame, "UIPanelButtonTemplate")
+    local close = ns.skinned("button", CreateFrame("Button", nil, exportFrame, "UIPanelButtonTemplate"))
     close:SetSize(80, 22)
     close:SetPoint("BOTTOM", 0, 10)
     close:SetText(ns.L and ns.L("Close") or "Close")
@@ -1057,7 +1058,7 @@ local function showCharacterExport(text, title, anchor, onNext)
     exportFrame.box = box
     exportFrame.scroll = scroll
     -- Next (only when the caller passes a callback): shows the following line, e.g. the next name to invite.
-    local nextButton = CreateFrame("Button", nil, exportFrame, "UIPanelButtonTemplate")
+    local nextButton = ns.skinned("button", CreateFrame("Button", nil, exportFrame, "UIPanelButtonTemplate"))
     nextButton:SetSize(80, 22)
     nextButton:SetPoint("BOTTOMRIGHT", -14, 10)
     nextButton:SetText(ns.L and ns.L("Next") or "Next")

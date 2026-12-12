@@ -56,6 +56,7 @@ function module.openSetup()
   if InCombatLockdown and InCombatLockdown() then ns.message(L("Open setup after combat.")); return end
   if not setupPanel then
     setupPanel = CreateFrame("Frame", "GuildedSetupPanel", UIParent, "BasicFrameTemplateWithInset")
+    ns.skinned("frame", setupPanel, "dialog", { strip = true })
     setupPanel:SetSize(520, 330)
     setupPanel:SetPoint("CENTER")
     -- Above the Guilded window (DIALOG strata, children raised inside it), so it never draws tangled with it.
@@ -75,7 +76,7 @@ function module.openSetup()
     background:SetTexture("Interface\\Buttons\\WHITE8X8")
     background:SetVertexColor(0.04, 0.04, 0.05, 1)
     local title = setupPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("TOP", 0, -6); title:SetText(L("Guilded setup"))
+    title:SetPoint("TOP", 0, -11); title:SetText(L("Guilded setup"))
     local text = setupPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     text:SetPoint("TOPLEFT", 20, -42); text:SetWidth(480); text:SetJustifyH("LEFT")
     text:SetText(L("In-game only: gear checks, dungeon recording, raid attendance and loot tools work without Discord or signups. Officers can share local standings with online guildmates.\n\nConnected: optional companion sync adds Discord rosters, signups and verified season scores.\n\nData stays in SavedVariables. Keep backups. This choice preserves existing rosters and points; it does not stop a running companion. Change it any time with /guilded setup."))
@@ -87,13 +88,13 @@ function module.openSetup()
     end
     setupPanel:SetSize(520, 42 + textHeight + 24 + 28 + 10 + 28 + 22)
     for i, choice in ipairs({ { "local", "In-game only (default)" }, { "connected", "Optional Discord connection" } }) do
-      local b = CreateFrame("Button", nil, setupPanel, "UIPanelButtonTemplate")
+      local b = ns.skinned("button", CreateFrame("Button", nil, setupPanel, "UIPanelButtonTemplate"))
       b:SetSize(230, 28); b:SetPoint("BOTTOMLEFT", 20 + (i - 1) * 245, 60)
       b:SetText(L(choice[2])); local mode = choice[1]
       b:SetScript("OnClick", function() module.chooseSetup(mode) end)
     end
     -- New guilds: straight to the three-step Local guild page.
-    local guide = CreateFrame("Button", nil, setupPanel, "UIPanelButtonTemplate")
+    local guide = ns.skinned("button", CreateFrame("Button", nil, setupPanel, "UIPanelButtonTemplate"))
     guide:SetSize(475, 28); guide:SetPoint("BOTTOMLEFT", 20, 22)
     guide:SetText(L("Officers: set up my guild in game, step by step"))
     guide:SetScript("OnClick", function() module.guildSetup() end)
@@ -135,7 +136,7 @@ local function build()
     { "Guilded setup", 150, module.openSetup },
     { "Diagnostics", 130, function() run("diag") end },
   }) do
-    local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
     local w = math.max(item[2], #L(item[1]) * 6 + 20) -- room for the translated labels
     b:SetSize(w, 22)
     b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -56)

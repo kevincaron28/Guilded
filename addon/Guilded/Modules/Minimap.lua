@@ -63,7 +63,7 @@ end
 local BUTTON_PADDING = 20
 
 local function newButton(parent, text, width, onClick, height)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetWidth(width or 110)
   b:SetHeight(height or 22)
   b:SetText(L(text))
@@ -95,22 +95,40 @@ local function skinNav(b, kind, icon)
     local ok, t = pcall(function() return b[name] and b[name](b) end)
     if ok and t and t.SetAlpha then t:SetAlpha(0) end
   end
+  -- A navigation row is not a panel button: the button look (Skin.lua) stays hidden.
+  for _, parts in ipairs({ rawget(b, "guildedSkinParts") or {}, rawget(b, "guildedSkinGlow") or {} }) do
+    for _, t in ipairs(parts) do if t.SetAlpha then t:SetAlpha(0) end; if t.Hide then t:Hide() end end
+  end
+  -- 9.6.10: Guilded's own art (Media/UI/Nav.tga): a gold wash with a gem marker for the open row, a soft wash on hover.
+  local skin = ns.skin
   local back = b:CreateTexture(nil, "BACKGROUND")
   back:SetAllPoints()
-  if back.SetColorTexture then back:SetColorTexture(1, 1, 1, kind == "side" and 0.03 or 0.05) end
-  local wash = b:CreateTexture(nil, "BORDER")
-  wash:SetAllPoints()
-  if wash.SetColorTexture then wash:SetColorTexture(0.85, 0.62, 0.12, 0.22) end
-  wash:Hide()
+  if back.SetColorTexture then back:SetColorTexture(1, 1, 1, kind == "side" and 0.02 or 0.03) end
+  local wash = skin and skin.navTexture and skin.navTexture(b, kind, false, "BORDER")
   local marker = b:CreateTexture(nil, "ARTWORK")
-  if kind == "side" then
-    marker:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0); marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0); marker:SetWidth(3)
+  if wash then
+    wash:SetAllPoints()
+    marker:SetSize(1, 1) -- the marker is part of the art
   else
-    marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 0); marker:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 0); marker:SetHeight(2)
+    wash = b:CreateTexture(nil, "BORDER")
+    wash:SetAllPoints()
+    if wash.SetColorTexture then wash:SetColorTexture(0.85, 0.62, 0.12, 0.22) end
+    if kind == "side" then
+      marker:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0); marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0); marker:SetWidth(3)
+    else
+      marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 0); marker:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 0); marker:SetHeight(2)
+    end
+    if marker.SetColorTexture then marker:SetColorTexture(1, 0.82, 0, 1) end
   end
-  if marker.SetColorTexture then marker:SetColorTexture(1, 0.82, 0, 1) end
+  wash:Hide()
   marker:Hide()
-  pcall(b.SetHighlightTexture, b, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  local hover = skin and skin.navTexture and skin.navTexture(b, kind, true, "HIGHLIGHT")
+  if hover then
+    hover:SetAllPoints()
+    if hover.SetBlendMode then hover:SetBlendMode("ADD") end
+  else
+    pcall(b.SetHighlightTexture, b, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  end
   if b.SetNormalFontObject and GameFontNormal then
     b:SetNormalFontObject(GameFontNormal)
     if GameFontHighlight then b:SetHighlightFontObject(GameFontHighlight) end
@@ -118,13 +136,15 @@ local function skinNav(b, kind, icon)
   end
   local label = b.GetFontString and b:GetFontString()
   if kind == "side" and label and label.ClearAllPoints then
-    label:ClearAllPoints(); label:SetPoint("LEFT", b, "LEFT", icon and 32 or 12, 0)
+    label:ClearAllPoints(); label:SetPoint("LEFT", b, "LEFT", icon and 34 or 14, 0)
     if label.SetJustifyH then label:SetJustifyH("LEFT") end
   end
   if icon then
+    -- The icon sits in a small gold frame, like a spell button.
     local art = b:CreateTexture(nil, "ARTWORK")
-    art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 8, 0); art:SetTexture(icon)
-    if art.SetTexCoord then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 10, 0); art:SetTexture(icon)
+    if art.SetTexCoord and not tostring(icon):find("AddOns") then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.navIcon = art
   end
   -- The open page: LockHighlight / UnlockHighlight keep their meaning for the callers.
   b.LockHighlight = function(self)
@@ -150,7 +170,7 @@ end
 
 -- A tick box with a label on its right.
 local function newCheck(parent, text)
-  local box = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+  local box = ns.skinned("check", CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate"))
   box:SetWidth(24)
   box:SetHeight(24)
   local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -200,7 +220,7 @@ local itemBoxes = {}
 local function itemBox(box) table.insert(itemBoxes, box) return box end
 
 local function newEdit(parent, width, numeric)
-  local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+  local e = ns.skinned("editBox", CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
   e:SetWidth(width)
   e:SetHeight(20)
   e:SetAutoFocus(false)
@@ -410,7 +430,8 @@ local function showPicker()
     picker:SetFrameLevel(panel:GetFrameLevel() + 20)
     picker:SetPoint("TOPLEFT", panel, "TOPRIGHT", -4, 0)
     picker:EnableMouse(true)
-    if picker.SetBackdrop then
+    ns.skinned("frame", picker, "panel")
+    if picker.SetBackdrop and not rawget(picker, "guildedFrameSkin") then
       picker:SetBackdrop({
         bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -419,7 +440,7 @@ local function showPicker()
       })
     end
     picker.title = at(newLabel(picker, L("Pick a player")), picker, 18, -16)
-    local close = CreateFrame("Button", nil, picker, "UIPanelCloseButton")
+    local close = ns.skinned("closeButton", CreateFrame("Button", nil, picker, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -4, -4)
   end
   for _, b in ipairs(pickerButtons) do b:Hide() end
@@ -2545,7 +2566,11 @@ local function buildPanel()
     end
     if s and tonumber(s.panelScale) and panel.SetScale then panel:SetScale(tonumber(s.panelScale)) end
   end
-  if panel.SetBackdrop then
+  -- 9.6.10: Guilded's own frame (gold border with gem corners, painted navy background; Skin.lua). The game's dialog
+  -- border stays as the fallback when the skin is missing.
+  if ns.skin and ns.skin.frame then
+    ns.skin.frame(panel, "window")
+  elseif panel.SetBackdrop then
     panel:SetBackdrop({
       bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
       edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -2560,6 +2585,7 @@ local function buildPanel()
   ui.solidBack:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 11)
   if ui.solidBack.SetColorTexture then ui.solidBack:SetColorTexture(0.04, 0.04, 0.05, 1) end
   ui.solidBack:Show()
+  local skinned = rawget(panel, "guildedFrameSkin") ~= nil
 
   -- Which page this is, and what it is for.
   ui.pageTitle = newLabel(panel, "", "GameFontNormal")
@@ -2570,31 +2596,43 @@ local function buildPanel()
   ui.pageHint:SetHeight(14)
 
   -- Sidebar background, title and rank line.
-  local sidebar = panel:CreateTexture(nil, "BACKGROUND")
+  local sidebar = skinned and ns.skin.sidebar(panel, "BACKGROUND") or panel:CreateTexture(nil, "BACKGROUND")
   sidebar:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
   sidebar:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 14, 14)
   sidebar:SetWidth(SIDEBAR_WIDTH)
-  if sidebar.SetColorTexture then sidebar:SetColorTexture(0, 0, 0, 0.45) end
+  if not skinned and sidebar.SetColorTexture then sidebar:SetColorTexture(0, 0, 0, 0.45) end
   -- A thin gold edge between the sidebar and the page, and a gold rule under the page title (10 Dec 2026 polish).
-  local edge = panel:CreateTexture(nil, "ARTWORK")
-  edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
-  if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
-  local rule = panel:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
-  -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
-  if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
-  ui.headerRule = rule
-  local logo = panel:CreateTexture(nil, "ARTWORK")
-  logo:SetSize(26, 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -16); logo:SetTexture(ICON)
+  if skinned then
+    -- 9.6.10: a fading gold rule between the sidebar and the page, the gem rule under the page title, a ribbon behind
+    -- the window's name.
+    local edge = ns.skin.dividerV(panel, "ARTWORK")
+    edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", -4, -6); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", -4, 6)
+    local rule = ns.skin.divider(panel, "ARTWORK")
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51)
+    ui.headerRule = rule
+    local plate = ns.skin.titlePlate(panel, "BORDER")
+    plate:SetSize(SIDEBAR_WIDTH + 4, 40); plate:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
+  else
+    local edge = panel:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
+    if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
+    local rule = panel:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
+    -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
+    if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
+    ui.headerRule = rule
+  end
+  local logo = panel:CreateTexture(nil, "ARTWORK", nil, 3)
+  logo:SetSize(skinned and 32 or 26, skinned and 32 or 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 34 or 20, skinned and -18 or -16); logo:SetTexture(ICON)
   local title = newLabel(panel, "Guilded", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 52, -22)
-  local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 70 or 52, -26)
+  local close = ns.skinned("closeButton", CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
+  close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", skinned and -12 or -4, skinned and -12 or -4)
   ui.closeButton = close
   -- Window size where it can be found (it also lives in Settings).
   ui.sizeButtons = {
-    tip(at(newButton(panel, "-", 24, function() run("menu scale smaller") end, 20), panel, PANEL_WIDTH - 88, -8), "Smaller window"),
-    tip(at(newButton(panel, "+", 24, function() run("menu scale bigger") end, 20), panel, PANEL_WIDTH - 62, -8), "Bigger window"),
+    tip(at(newButton(panel, "-", 24, function() run("menu scale smaller") end, 20), panel, PANEL_WIDTH - 98, -14), "Smaller window"),
+    tip(at(newButton(panel, "+", 24, function() run("menu scale bigger") end, 20), panel, PANEL_WIDTH - 72, -14), "Bigger window"),
   }
 
   -- Sidebar footer: one button that gets your data to Discord, and whether anything is waiting.
@@ -2945,7 +2983,8 @@ local function showQuickMenu()
     quickMenu = CreateFrame("Frame", "GuildedQuickMenu", UIParent, "BackdropTemplate")
     quickMenu:SetFrameStrata("DIALOG")
     quickMenu:SetClampedToScreen(true)
-    if quickMenu.SetBackdrop then
+    ns.skinned("frame", quickMenu, "panel")
+    if quickMenu.SetBackdrop and not rawget(quickMenu, "guildedFrameSkin") then
       quickMenu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
       quickMenu:SetBackdropColor(0.05, 0.05, 0.07, 0.95)

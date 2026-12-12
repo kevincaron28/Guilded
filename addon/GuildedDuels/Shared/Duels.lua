@@ -1092,7 +1092,7 @@ local function buildCard()
   card:SetScript("OnDragStart", function(self) self:StartMoving() end)
   card:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePosition(self) end)
   card:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then closeCard() end end)
-  if card.SetBackdrop then
+  if card.SetBackdrop and not (ns.skin and ns.skin.frame) then
     card:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
     card:SetBackdropColor(0.035, 0.045, 0.065, 0.97)
     card:SetBackdropBorderColor(0.72, 0.54, 0.2, 1)
@@ -1103,6 +1103,8 @@ local function buildCard()
   card.art:Hide()
   card.scrim = card:CreateTexture(nil, "BACKGROUND", nil, 1)
   card.scrim:SetPoint("TOPLEFT", 3, -3); card.scrim:SetPoint("BOTTOMRIGHT", -3, 3)
+  -- 9.6.10: Guilded's gold frame around the painting (Skin.lua), made after the painting so the painting stays the first texture.
+  ns.skinned("frame", card, "panel", { noBackground = true })
   if card.scrim.SetColorTexture then card.scrim:SetColorTexture(0.02, 0.025, 0.04, 0.42) end
   card.scrim:Hide()
   -- An opaque body under everything (lowest layer): the tooltip background texture is see-through, and the quest tracker
@@ -1141,7 +1143,7 @@ local function buildCard()
   card.health = text("GameFontHighlightSmall", 16, -161)
   card.hp = text("GameFontHighlightSmall", 16, -175)
   card.hint = text("GameFontDisableSmall", 16, -190)
-  card.close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
+  card.close = ns.skinned("closeButton", CreateFrame("Button", nil, card, "UIPanelCloseButton"))
   card.close:SetPoint("TOPRIGHT", 0, 0)
   card.close:SetScript("OnClick", closeCard)
   card:SetScript("OnUpdate", function(self, elapsed)
@@ -1742,7 +1744,7 @@ function duels.buildPage(page, ui)
     return fs
   end
   local function button(text, width, onClick)
-    local b = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, page, "UIPanelButtonTemplate"))
     b:SetSize(width, 22); b:SetText(text); b:SetScript("OnClick", onClick)
     return b
   end
@@ -1782,7 +1784,7 @@ function duels.buildPage(page, ui)
   local versus = label("", "GameFontHighlight", 0, -72 - (ROWS + 1) * 20 - 14, pageWidth, "LEFT")
   if versus.SetWordWrap then versus:SetWordWrap(true) end
   local empty = label("", "GameFontDisableSmall", 0, -76, pageWidth, "LEFT")
-  local cardBox = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  local cardBox = ns.skinned("check", CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"))
   at(cardBox, page, 0, -72 - (ROWS + 1) * 20 - 52)
   local cardText = cardBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   cardText:SetPoint("LEFT", cardBox, "RIGHT", 2, 0)

@@ -122,6 +122,8 @@ export function newLuaSession(): LuaSession {
         this.load("Util.lua", ns);
       }
       if (file !== "Util.lua" && file !== "Transport.lua" && exec(`return tostring(${ns}.comm.accept ~= nil)`) !== "true") this.load("Transport.lua", ns);
+      // The window look loads right after Util.lua in the game (Guilded.toc), so every module's windows get it here too.
+      if (file !== "Util.lua" && file !== "Transport.lua" && file !== "Skin.lua" && exec(`return tostring(${ns}.skin ~= nil)`) !== "true") this.load("Skin.lua", ns);
       if (file === "Core.lua" && exec(`return tostring(${ns}.createSheetExport ~= nil)`) !== "true") this.load("CorePresentation.lua", ns);
       // The source travels as a Lua long string, so no escaping is needed.
       const source = addonSource(file);

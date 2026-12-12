@@ -154,7 +154,8 @@ function module.openCopyWindow()
     popup:RegisterForDrag("LeftButton")
     popup:SetScript("OnDragStart", popup.StartMoving)
     popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
-    if popup.SetBackdrop then
+    ns.skinned("frame", popup, "window")
+    if popup.SetBackdrop and not rawget(popup, "guildedFrameSkin") then
       popup:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
         tile = true, tileSize = 32, edgeSize = 32, insets = { left = 8, right = 8, top = 8, bottom = 8 } })
     end
@@ -166,7 +167,7 @@ function module.openCopyWindow()
     hint:SetWidth(460)
     hint:SetJustifyH("LEFT")
     hint:SetText(L("The game cannot open web pages. Press Ctrl+C to copy the link, then paste it (Ctrl+V) in your browser."))
-    popup.box = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
+    popup.box = ns.skinned("editBox", CreateFrame("EditBox", nil, popup, "InputBoxTemplate"))
     popup.box:SetSize(450, 20)
     popup.box:SetPoint("TOPLEFT", popup, "TOPLEFT", 26, -86)
     popup.box:SetAutoFocus(false)
@@ -178,7 +179,7 @@ function module.openCopyWindow()
       if user and self:GetText() ~= module.DIRECT then self:SetText(module.DIRECT); self:HighlightText() end
     end)
     popup.box:SetScript("OnEscapePressed", function() popup:Hide() end)
-    local close = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+    local close = ns.skinned("button", CreateFrame("Button", nil, popup, "UIPanelButtonTemplate"))
     close:SetSize(90, 22)
     close:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -20, 16)
     close:SetText(L("Close"))

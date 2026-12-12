@@ -441,12 +441,12 @@ function page.build(parent, opts)
     local textW = colW - 34
     local box
     if e.kind == "cycle" then
-      box = CreateFrame("Button", nil, tf, "UIPanelButtonTemplate")
+      box = ns.skinned("button", CreateFrame("Button", nil, tf, "UIPanelButtonTemplate"))
       box:SetSize(112, 22)
       box:SetPoint("TOPLEFT", tf, "TOPLEFT", x + 4, y - 2)
       textW = colW - 124
     else
-      box = CreateFrame("CheckButton", nil, tf, "UICheckButtonTemplate")
+      box = ns.skinned("check", CreateFrame("CheckButton", nil, tf, "UICheckButtonTemplate"))
       box:SetSize(24, 24)
       box:SetPoint("TOPLEFT", tf, "TOPLEFT", x, y)
       if box.SetHitRectInsets then box:SetHitRectInsets(0, -(textW + 4), 0, 0) end
@@ -479,7 +479,7 @@ function page.build(parent, opts)
   end
 
   local function actionButton(tf, e, x, y, w)
-    local b = CreateFrame("Button", nil, tf, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, tf, "UIPanelButtonTemplate"))
     b:SetSize(w, 24)
     b:SetPoint("TOPLEFT", tf, "TOPLEFT", x, y)
     b:SetText(L(e.label))
@@ -497,7 +497,7 @@ function page.build(parent, opts)
     fs:SetText(L(e.label))
     local h = textHeight(fs, L(e.label), contentWidth - 16)
     for i, text in ipairs(e.texts()) do
-      local box = CreateFrame("EditBox", nil, tf, "InputBoxTemplate")
+      local box = ns.skinned("editBox", CreateFrame("EditBox", nil, tf, "InputBoxTemplate"))
       box:SetSize(math.floor(contentWidth / 2) - 20, 22)
       box:SetPoint("TOPLEFT", tf, "TOPLEFT", 14 + (i - 1) * math.floor(contentWidth / 2), y - h - 6)
       box:SetAutoFocus(false)
@@ -586,7 +586,7 @@ function page.build(parent, opts)
     for _, tab in ipairs(page.TABS) do
       local b = ui.tabButtons[tab.key]
       if not b then
-        b = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+        b = ns.skinned("button", CreateFrame("Button", nil, bar, "UIPanelButtonTemplate"))
         b:SetScript("OnClick", function() ui.select(tab.key) end)
         ui.tabButtons[tab.key] = b
         b:SetText(L(tab.label))

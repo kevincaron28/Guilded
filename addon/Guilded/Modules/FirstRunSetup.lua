@@ -191,7 +191,7 @@ local function copyBox(parent, label, text, y)
   local caption = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   caption:SetPoint("TOPLEFT", parent, "TOPLEFT", 24, y)
   caption:SetText(label)
-  local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+  local box = ns.skinned("editBox", CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
   box:SetSize(500, 20)
   box:SetPoint("TOPLEFT", parent, "TOPLEFT", 30, y - 16)
   box:SetAutoFocus(false)
@@ -212,6 +212,7 @@ end
 
 local function build()
   local f = CreateFrame("Frame", "GuildedFirstRunSetup", UIParent, "BasicFrameTemplateWithInset")
+  ns.skinned("frame", f, "dialog", { strip = true })
   f:SetSize(WIDTH, HEIGHT)
   f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
   f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -258,7 +259,7 @@ local function build()
   f.companionWidgets = { f.directBox, f.directBox.caption, f.pageBox, f.pageBox.caption }
 
   -- Step 3: one button.
-  f.chatButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  f.chatButton = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.chatButton:SetSize(300, 24)
   f.chatButton:SetPoint("TOPLEFT", f, "TOPLEFT", 24, -340)
   f.chatButton:SetScript("OnClick", function()
@@ -272,15 +273,15 @@ local function build()
   f.checks = {}
 
   -- Navigation.
-  f.back = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  f.back = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.back:SetSize(90, 24); f.back:SetPoint("BOTTOMLEFT", 24, 16); f.back:SetText(L("Back"))
   f.back:SetScript("OnClick", function() module.go(module.step - 1) end)
-  f.next = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  f.next = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.next:SetSize(90, 24); f.next:SetPoint("BOTTOMRIGHT", -24, 16)
   f.next:SetScript("OnClick", function()
     if module.step >= #module.STEPS then module.finish() else module.go(module.step + 1) end
   end)
-  f.never = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  f.never = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   f.never:SetSize(130, 24); f.never:SetPoint("BOTTOM", 0, 16); f.never:SetText(L("Don't show again"))
   f.never:SetScript("OnClick", function() module.complete(); f:Hide() end)
   return f
@@ -290,7 +291,7 @@ local function ensureChecks(f, options)
   for i, option in ipairs(options) do
     local box = f.checks[i]
     if not box then
-      box = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+      box = ns.skinned("check", CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate"))
       box:SetPoint("TOPLEFT", f, "TOPLEFT", 24, -130 - (i - 1) * 34)
       box.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
       box.label:SetPoint("LEFT", box, "RIGHT", 4, 0)

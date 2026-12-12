@@ -163,7 +163,7 @@ function module.reloadButton(parent, text, width, height, onClick, macro)
   -- In combat a secure button cannot be set up (that is blocked too): a plain button that
   -- explains, until the window is built again after a /reload.
   if inCombat() then
-    local plain = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    local plain = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
     plain:SetWidth(width or 140)
     plain:SetHeight(height or 22)
     plain:SetText(text)
@@ -177,7 +177,8 @@ function module.reloadButton(parent, text, width, height, onClick, macro)
     return plain
   end
   local ok, button = pcall(CreateFrame, "Button", nil, parent, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-  if not ok or not button then button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate") end
+  if not ok or not button then button = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")) end
+  ns.skinned("button", button)
   button:SetWidth(width or 140)
   button:SetHeight(height or 22)
   button:SetText(text)

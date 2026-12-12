@@ -14,6 +14,7 @@
 
 Shim.lua
 Shared\Util.lua
+Shared\Skin.lua
 Shared\Transport.lua
 Shared\Compat.lua
 Shared\Locale.lua

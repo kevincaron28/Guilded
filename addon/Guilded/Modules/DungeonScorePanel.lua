@@ -128,7 +128,7 @@ local function label(parent, x, y, width, font)
   return text
 end
 local function button(parent, text, x, y, width, action)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y); b:SetSize(width, 24)
   b:SetText(L(text)); b:SetScript("OnClick", action)
   return b
@@ -196,7 +196,8 @@ local function buildMenu(pane, anchor)
   menu:SetWidth(MENU_WIDTH + 16)
   menu:SetFrameLevel(pane:GetFrameLevel() + 60)
   menu:EnableMouse(true)
-  if menu.SetBackdrop then
+  ns.skinned("frame", menu, "panel")
+  if menu.SetBackdrop and not rawget(menu, "guildedFrameSkin") then
     menu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
     if menu.SetBackdropColor then menu:SetBackdropColor(0.05, 0.05, 0.07, 0.95) end
@@ -205,7 +206,7 @@ local function buildMenu(pane, anchor)
   -- Items shown on every tab (keyed by button; frames carry no flags of their own).
   menu.always = {}
   function menu:Add(text, action, hint)
-    local b = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, self, "UIPanelButtonTemplate"))
     b:SetSize(MENU_WIDTH, 22)
     b:SetText(L(text))
     b:SetScript("OnClick", function()

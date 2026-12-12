@@ -147,6 +147,40 @@ describe("one-key promote macro (copy mode)", () => {
     expect(body()).toContain("/gpromote Bec-Realm");
     expect(s.run("return NS.promotion.text()")).toContain("Nobody is ready to promote yet.");
   });
+  it("finishes a climb through Mute and Alt one press at a time, even after a step typed by hand (12 Dec 2026)", () => {
+    setup();
+    // Zendor, ready in Initiate: three ranks to Member (Initiate -> Mute -> Alt -> Member), one /gpromote per press.
+    s.run(`GuildedPromotion.ready = { "Ivy-Realm" }; GuildedPromotion.steps = nil; CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    expect(body()).toContain("/gpromote Ivy-Realm");
+    expect(s.run("return NS.promotion.macroTip()")).toBe("Press CTRL-SHIFT-P to promote Ivy-Realm: 3 presses to reach Member, the key stays ready between them.");
+    // The officer typed the first step by hand: Ivy is in Mute, the bot no longer lists her, no key press marked her.
+    s.run(`ROWS[2].rank = 7; GuildedPromotion.ready = {}; CLOCK = 800; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    expect(body()).toContain("/gpromote Ivy-Realm");
+    expect(s.run("return NS.promotion.macroTip()")).toContain("2 presses to reach Member");
+    s.run("GuildedPromoteMacro_Done()");
+    expect(body()).toBe(""); // roster not updated yet: never a second step for the same rank
+    s.run('ROWS[2].rank = 6; CLOCK = 800.6; fire_event("GUILD_ROSTER_UPDATE")'); // re-armed within a second of the press
+    expect(body()).toContain("/gpromote Ivy-Realm");
+    s.run('GuildedPromoteMacro_Done(); ROWS[2].rank = 5; CLOCK = 802; fire_event("GUILD_ROSTER_UPDATE")');
+    expect(body()).not.toContain("Ivy-Realm"); // Member: done, never past it
+  });
+  it("never offers a known alt in the Alt rank, nor someone the bot never listed ready", () => {
+    setup();
+    s.run(`ROWS[#ROWS + 1] = { name = "Zed-Realm", rank = 7, guid = "zed" }; GuildedPromotion.ready = {}; GuildedPromotion.steps = nil
+      CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    expect(body()).not.toContain("Zed-Realm");
+  });
+  it("offers a Fix that demotes a member Guilded pushed past the rank asked for, and stops at that rank (12 Dec 2026)", () => {
+    setup();
+    s.run(`GuildedPromotion.ready = { "Ivy-Realm" }; GuildedPromotion.steps = nil; CLOCK = 400; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()`);
+    s.run("GuildedPromoteMacro_Done()"); // Ivy marked: Initiate -> Member
+    s.run('ROWS[2].rank = 4; CLOCK = 800; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()'); // an extra line typed: Veteran
+    expect(body()).toContain("/gdemote Ivy-Realm");
+    expect(body()).not.toContain("/gpromote Ivy-Realm");
+    expect(s.run("return NS.promotion.macroTip()")).toBe("Press CTRL-SHIFT-P to move Ivy-Realm back down to Member.");
+    s.run('GuildedPromoteMacro_Done(); ROWS[2].rank = 5; CLOCK = 801; fire_event("GUILD_ROSTER_UPDATE"); NS.promotion.syncMacro()');
+    expect(body()).not.toContain("Ivy-Realm"); // at Member: the row and the button are gone
+  });
   it("can be turned off, and stays off where the direct path is allowed", () => {
     setup();
     s.run("DB.promoteMacro = false");

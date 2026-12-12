@@ -48,7 +48,7 @@ describe("crafting list helpers", () => {
 });
 
 describe("the recipe browser (12 Dec 2026)", () => {
-  const categories = [{ id: "Weapons", count: 2 }, { id: "Weapons/Ammo", count: 2 }, { id: "Armor", count: 3 }, { id: "Armor/Plate", count: 3 }, { id: "Armor/Plate/Chest", count: 3 }];
+  const categories = [{ id: "Weapons", count: 2 }, { id: "Weapons/Ranged", count: 2 }, { id: "Armor", count: 3 }, { id: "Armor/Plate", count: 3 }, { id: "Armor/Plate/Chest", count: 3 }];
   it("walks the category tree level by level, with French labels and icons", () => {
     expect(childCategories(categories, "").map((c) => c.id)).toEqual(["Weapons", "Armor"]);
     expect(childCategories(categories, "Armor").map((c) => c.id)).toEqual(["Armor/Plate"]);
@@ -84,6 +84,6 @@ describe("the recipe browser (12 Dec 2026)", () => {
     expect(sampleCrafting("", "Consumables").items.map((i) => i.itemName)).toEqual(["Heavy Linen Bandage", "Major Healing Potion", "Flask of the Titans"]);
     expect(sampleCrafting("", "Armor/Cloth").items).toEqual([]);
     expect(sampleCrafting("", "Armor/Cloth", true).items.map((i) => `${i.itemName}:${i.known}`)).toEqual(["Mooncloth Robe:false"]);
-    expect(childCategories(sampleCrafting("").categories ?? [], "").map((c) => c.id)).toEqual(["Consumables", "Bags", "Weapons", "Armor"]);
+    expect(childCategories(sampleCrafting("").categories ?? [], "").map((c) => c.id)).toEqual(["Consumables", "Bags", "Projectiles", "Armor"]);
   });
 });

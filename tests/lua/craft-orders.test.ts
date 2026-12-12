@@ -305,12 +305,19 @@ describe("the Crafting page: Request tab (favourites, recent, tree, filter, deta
     withBook();
     s!.load("Data/Reagents.lua");
     s!.run("VIEW.guildButton.scripts.OnClick(VIEW.guildButton)");
-    // Every recipe counted once: 170 + 1434 + 497 + 183 + 35 + 132 + 61 = 2512.
-    expect(rowsText().map((r) => r.replace(/\|c\w{8}|\|r/g, ""))).toEqual(["+ Weapons (170)", "+ Armor (1434)", "+ Consumables (497)",
-      "+ Enchants (183)", "+ Bags (35)", "+ Trade goods (132)", "+ Miscellaneous (61)"]);
-    pick(4);   // Enchants: by slot
+    // Every recipe counted once: 153 + 9 + 1434 + 497 + 183 + 43 + 132 + 61 = 2512 (quivers and ammo pouches are bags,
+    // shot and shells are Projectiles like the Classic auction house).
+    expect(rowsText().map((r) => r.replace(/\|c\w{8}|\|r/g, ""))).toEqual(["+ Weapons (153)", "+ Projectiles (9)", "+ Armor (1434)",
+      "+ Consumables (497)", "+ Enchants (183)", "+ Bags (43)", "+ Trade goods (132)", "+ Miscellaneous (61)"]);
+    pick(5);   // Enchants: by slot
     expect(rowsText().some((r) => r.includes("Boots"))).toBe(true);
     expect(Number(s!.run("return #VIEW.hits"))).toBeGreaterThan(150);
+    // Sorted by level, recipes with no level (Linen Bag, Arclight Spanner) come after every levelled one.
+    s!.run(`VIEW.cat = nil; VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)
+      local b = VIEW.columns[2]; b.scripts.OnClick(b)`);
+    const levels = s!.run("local t = {} for _, e in ipairs(VIEW.hits) do t[#t + 1] = e.level end return table.concat(t, ',')").split(",").map(Number);
+    expect(levels[0]).toBeGreaterThan(0);
+    expect(levels.findIndex((l) => l === 0)).toBeGreaterThan(levels.findLastIndex((l) => l > 0));
   });
 
   it("12 Dec: sorts the results by a column, filters by profession and keeps the search in the category counts", () => {
@@ -329,13 +336,26 @@ describe("the Crafting page: Request tab (favourites, recent, tree, filter, deta
     s!.run("local b = VIEW.columns[2]; b.scripts.OnClick(b)");
     expect(hits().split("\n")[0]).toContain("Linen Belt");
     expect(s!.run("return VIEW.columns[2].text.text")).toBe("Lvl ^");
-    // Profession: All -> Alchemy -> Tailoring -> All.
+    // Profession: a menu (All professions, then each one), the chosen one marked; any other click closes it.
     s!.run("VIEW.profButton.scripts.OnClick(VIEW.profButton)");
-    expect(s!.run("return VIEW.profButton.text")).toBe("Profession: Alchemy");
+    expect(s!.run("return tostring(VIEW.profMenu.shown)")).toBe("true");
+    expect(s!.run("local t = {} for _, b in ipairs(VIEW.profMenu.rows) do if b.shown then t[#t + 1] = b.text.text end end return table.concat(t, '|')"))
+      .toBe("All professions|Alchemy|Tailoring");
+    s!.run("local b = VIEW.profMenu.rows[2]; b.scripts.OnClick(b)");
+    expect(s!.run("return VIEW.profButton.text .. '|' .. tostring(VIEW.profMenu.shown)")).toBe("Profession: Alchemy|false");
     expect(hits()).toBe("");
     expect(s!.run("return VIEW.hitNote.text")).toContain("Nothing matches");
-    s!.run("VIEW.profButton.scripts.OnClick(VIEW.profButton); VIEW.profButton.scripts.OnClick(VIEW.profButton)");
+    s!.run("VIEW.profButton.scripts.OnClick(VIEW.profButton); local b = VIEW.profMenu.rows[1]; b.scripts.OnClick(b)");
     expect(s!.run("return VIEW.profButton.text")).toBe("Profession: All");
+  });
+  it("12 Dec in-game test: a new search looks in every category, not only the open one", () => {
+    withBook();
+    s!.run(`${CATALOG}; ONLINE.ann = true`);
+    s!.run("VIEW.guildButton.scripts.OnClick(VIEW.guildButton)");   // every recipe
+    s!.run(`VIEW.cat = "Weapons"; NS.craftOrders.refresh(true)`);
+    s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
+    expect(s!.run("return tostring(VIEW.cat)")).toBe("nil");
+    expect(s!.run("return VIEW.hitHeader.text")).toBe(`|cffffd100All categories: 3 matches for "linen"|r`);
   });
   it("keeps favourites and the last 10 recipes locally, shown first when nothing is typed", () => {
     withBook();
@@ -397,9 +417,10 @@ describe("the Crafting page: materials toggle and the NEW line", () => {
   }
   it("says who brings the materials in the NEW line's existing materials field, which older addons already read", () => {
     withShirt();
-    expect(s!.run("return VIEW.matsButton.text")).toBe("Materials: crafter provides");
-    s!.run("VIEW.matsButton.scripts.OnClick(VIEW.matsButton)");
-    expect(s!.run("return VIEW.matsButton.text")).toBe("Materials: I bring them");
+    // Two choices side by side, the chosen one lit.
+    expect(s!.run("return VIEW.matsMine.text .. '|' .. VIEW.matsCrafter.text .. '|' .. tostring(VIEW.mats)")).toBe("I bring them|Crafter provides|false");
+    s!.run("VIEW.matsMine.scripts.OnClick(VIEW.matsMine)");
+    expect(s!.run("return tostring(VIEW.mats)")).toBe("true");
     s!.run(REQ);
     const line = sent("NEW");
     expect(line).toMatch(/^NEW\|g[0-9a-f]+\|2580\|1\|1\|1800000000\|Tailoring\|\|Brown Linen Shirt\|$/);
@@ -407,7 +428,7 @@ describe("the Crafting page: materials toggle and the NEW line", () => {
     // The same number of bar-separated fields as before the toggle existed: an older addon parses it unchanged.
     expect(line.split("|")).toHaveLength(10);
     // Back to "crafter provides" for the next one.
-    expect(s!.run("return VIEW.matsButton.text")).toBe("Materials: crafter provides");
+    expect(s!.run("return tostring(VIEW.mats)")).toBe("false");
   });
 
   it("sends 0 when the crafter provides them", () => {
@@ -420,7 +441,7 @@ describe("the Crafting page: materials toggle and the NEW line", () => {
 
   it("stores the choice in the saved request for the companion", () => {
     withShirt();
-    s!.run("VIEW.matsButton.scripts.OnClick(VIEW.matsButton)");
+    s!.run("VIEW.matsMine.scripts.OnClick(VIEW.matsMine)");
     s!.run(REQ);
     expect(s!.run("local t = {} for _, v in pairs(NS.getDb().craftOrders.requests) do t[#t + 1] = tostring(v.mats) end return t[1]")).toBe("true");
   });
@@ -503,10 +524,14 @@ describe("the Crafting page: search and Request", () => {
     expect(s!.run("return VIEW.dTitle.text")).toContain("Brown Linen Shirt");
     // The crafter rows are clickable: Ann asked, a second click asks anyone again.
     s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
-    expect(s!.run("return VIEW.askButton.text")).toBe("Ask: Ann Walker");
-    expect(crafters().split("\n")[0]).toContain("> ");
-    s!.run("local hit = VIEW.dCrafterHits[1]; hit.scripts.OnClick(hit)");
-    expect(s!.run("return VIEW.askButton.text")).toBe("Ask: anyone");
+    expect(s!.run("return VIEW.askLine.text")).toContain("Asking |cffffd100Ann Walker|r");
+    // The asked crafter stays where they were (moving them to the top felt jumpy, 12 Dec 2026).
+    expect(crafters().split("\n")[1]).toContain("> ");
+    expect(crafters().split("\n")[0]).not.toContain("> ");
+    expect(s!.run("return tostring(VIEW.askButton.shown)")).toBe("true");   // "Ask anyone" goes back
+    s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
+    expect(s!.run("return VIEW.askLine.text")).toContain("Asking anyone");
+    expect(s!.run("return tostring(VIEW.askButton.shown)")).toBe("false");
     // Escape with text empties the search.
     s!.run("VIEW.box.scripts.OnEscapePressed(VIEW.box)");
     expect(s!.run("return VIEW.box:GetText() .. '|' .. tostring(VIEW.query)")).toBe("|");
@@ -556,9 +581,14 @@ describe("the Crafting page: search and Request", () => {
     // A shift-clicked link finds the item by its id.
     search("|cff1eff00|Hitem:7026::::::::60:|h[Linen Belt]|h|r");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Linen Belt");
-    // Nobody known: still requestable by name.
+    // Nobody known: Enter opens no empty form and keeps nothing in Recent (in-game test, 12 Dec 2026) ...
+    s!.run("VIEW.sel = nil");
     search("Mooncloth Bag");
+    expect(s!.run("return tostring(VIEW.sel)")).toBe("nil");
+    // ... but the results' "Request by name" row still opens it with a click, and Recent stays clean until a Request.
+    s!.run("local f = VIEW.hitRows[1].frame; f.scripts.OnClick(f)");
     expect(s!.run("return VIEW.dTitle.text")).toContain("Mooncloth Bag");
+    expect(s!.run(`return tostring(NS.craftOrders.isRecent({ name = "Mooncloth Bag" }))`)).toBe("false");
     expect(crafters()).toContain("nobody known");
     expect(s!.run("return VIEW.dDelivery.text")).toContain("waits on Discord");
   });
@@ -585,19 +615,19 @@ describe("the Crafting page: search and Request", () => {
     withCrafters();
     // Typed (not Enter): Brown Linen Shirt (Ann can make it) and Linen Belt (only you), nothing picked yet.
     s!.run(`VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)`);
-    expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("falsefalse");
+    expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askLine.shown)")).toBe("falsefalse");
     pickHit(2);   // Linen Belt first (its name starts with "linen"), then Brown Linen Shirt
-    expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askButton.shown)")).toBe("truetrue");
+    expect(s!.run("return tostring(VIEW.qtyBox.shown) .. tostring(VIEW.askLine.shown)")).toBe("truetrue");
     s!.run(`VIEW.qtyBox:SetText("3"); VIEW.noteBox:SetText("Tip | 5g")
-      VIEW.askButton.scripts.OnClick(VIEW.askButton)`);
-    expect(s!.run("return VIEW.askButton.text")).toBe("Ask: Ann Walker");
+      local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)`);
+    expect(s!.run("return VIEW.askLine.text")).toContain("Ann Walker");
     // Asking Ann for an item she cannot make leaves it open to anyone.
     s!.run(`VIEW.sel = { key = 7026, name = "Linen Belt", prof = "Tailoring" }; ${REQ}`);
     expect(sent("NEW")).toMatch(/\|7026\|3\|0\|1800000000\|Tailoring\|\|Linen Belt\|Tip {3}5g$/);
     // The options are for that one request: quantity, note and the asked crafter start over.
-    expect(s!.run("return VIEW.qtyBox.text .. '|' .. VIEW.noteBox.text .. '|' .. VIEW.askButton.text")).toBe("1||Ask: anyone");
+    expect(s!.run("return VIEW.qtyBox.text .. '|' .. VIEW.noteBox.text .. '|' .. VIEW.askLine.text")).toBe("1|||cffaaaaaaAsking anyone in the guild|r");
     pickHit(2);
-    s!.run(`VIEW.askButton.scripts.OnClick(VIEW.askButton)
+    s!.run(`local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)
       ${REQ}`);
     expect(sent("NEW").split("\n")[1]).toMatch(/\|2580\|1\|0\|1800000000\|Tailoring\|Ann Walker\|Brown Linen Shirt\|$/);
   });
@@ -613,8 +643,10 @@ describe("the Crafting page: search and Request", () => {
       GetGuildRosterInfo = function() return "Ann Walker", nil, nil, nil, nil, nil, nil, nil, true end
       GetTime = function() return 99 end; NS.craftOrders.refresh()`);
     expect(s!.run("return VIEW.dDelivery.text")).toContain("Online now: whisper, meet and trade it face to face.");
-    s!.run(`VIEW.matsButton.scripts.OnClick(VIEW.matsButton)`);
-    expect(s!.run("return VIEW.dDelivery.text")).toContain("You bring the materials");
+    s!.run(`VIEW.matsMine.scripts.OnClick(VIEW.matsMine)`);
+    // The materials hint is the button's tooltip, and the reagent header says it (a second line here cost a crafter).
+    expect(s!.run("return VIEW.dDelivery.text")).not.toContain("You bring the materials");
+    expect(s!.run("return VIEW.dReagentHeader.text")).toBe("Reagents you bring (have/need)");
     s!.run(`VIEW.tipBox:SetText("3"); VIEW.noteBox:SetText("soon please"); ${REQ}`);
     expect(sent("NEW")).toMatch(/\|2580\|1\|1\|1800000000\|Tailoring\|\|Brown Linen Shirt\|Tip 3g - soon please$/);
     expect(s!.run("return VIEW.tipBox.text")).toBe("");
@@ -859,7 +891,7 @@ describe("the Crafting page: review fixes", () => {
     const row = s!.run(`local r = NS.craftOrders.submit({ item = "${accented}" }); return r.item .. "|" .. #r.item`);
     expect(row.endsWith("|59")).toBe(true);                  // cut before the half character, not in it
     search("shirt");
-    s!.run("VIEW.askButton.scripts.OnClick(VIEW.askButton)");
+    s!.run("local hit = VIEW.dCrafterHits[2]; hit.scripts.OnClick(hit)");
     s!.run("VIEW.requestButton.scripts.OnClick(VIEW.requestButton)");
     expect(sent("NEW").split("\n").pop()).toContain("|Ann Walker|Brown Linen Shirt|");
   });
@@ -951,10 +983,19 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
     expect(rows()[0]).toContain("Gizmo 01");
     expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 1-15 of 40. Scroll with the mouse wheel.");
     expect(s!.run("return tostring(VIEW.hitDown.shown)")).toBe("true");
-    // The wheel moves three rows; it cannot pass the top or the end of the list.
+    // The wheel moves two rows; it cannot pass the top or the end of the list.
     s!.run(`local f = VIEW.hitRows[1].frame; f.scripts.OnMouseWheel(f, -1)`);
-    expect(rows()[0]).toContain("Gizmo 04");
-    s!.run(`local f = VIEW.hitRows[1].frame; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
+    expect(rows()[0]).toContain("Gizmo 03");
+    // The track's thumb shows where the list is (15 of 40 shown, 2 rows down).
+    expect(s!.run("return tostring(VIEW.hitTrack.shown) .. ' ' .. VIEW.hitTrack.thumbY .. ' ' .. VIEW.hitTrack.thumbH")).toMatch(/^true [1-9]\d* \d+$/);
+    // Over the empty space of the list (not a row), the wheel still scrolls it.
+    s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
+    expect(rows()[0]).toContain("Gizmo 01");
+    expect(s!.run("return VIEW.hitTrack.thumbY")).toBe("0");
+    // A fast spin the game sends as one event worth 5 notches moves 10 rows, not 2 (in-game test, 12 Dec 2026).
+    s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, -5)`);
+    expect(rows()[0]).toContain("Gizmo 11");
+    s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, 5)`);
     expect(rows()[0]).toContain("Gizmo 01");
     s!.run("for i = 1, 4 do VIEW.hitDown.scripts.OnClick(VIEW.hitDown) end");
     expect(rows()[14]).toContain("Gizmo 40");
@@ -963,12 +1004,51 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
     expect(rows()[0]).toContain("Gizmo 12");
   });
 
+  it("at the window's real height (490 px) the order form shows both reagents and four crafters, whatever the choices", () => {
+    setup();
+    s!.run(`local book = NS.recipes.book()
+      book.names[2580], book.names[7026], book.names[2584] = "Brown Linen Shirt", "Linen Belt", "Woolen Cape"
+      for i = 1, 21 do book.people["Crafter " .. i .. " Name"] = { Tailoring = { v = 1799990000, keys = { 2580, 7026 } } } end
+      -- A flask with four reagents and one crafter: the crafter lines it does not need go to its reagents.
+      book.names[13511] = "Flask of Distilled Wisdom"
+      book.mats[13511] = { { id = 13463, count = 7, name = "Dreamfoil" }, { id = 13467, count = 3, name = "Icecap" },
+        { id = 8925, count = 1, name = "Crystal Vial" }, { id = 13468, count = 2, name = "Black Lotus" } }
+      book.people["Al Chemist"] = { Alchemy = { v = 1799990000, keys = { 13511 } } }`);
+    buildPage();
+    s!.run(`UI.guildScroll = { GetHeight = function() return 490 end }
+      VIEW.requestButton.SetPoint = function(self, _, _, _, x, y) self.y = y end
+      VIEW.dTitle.SetWordWrap = function(self, on) self.wrapOn = on end; NS.craftOrders.refresh()`);
+    const shown = () => s!.run(`local n = 0 for _, r in ipairs(VIEW.dReagents) do if r.frame.shown then n = n + 1 end end
+      local c = 0 for _, l in ipairs(VIEW.dCrafters) do if l.shown and not string.find(l.text, "more crafters", 1, true) then c = c + 1 end end
+      return n .. " reagents, " .. c .. " crafters, back " .. tostring(VIEW.backButton.shown)`);
+    for (const fromResults of [false, true]) {
+      for (const mine of [false, true]) {
+        s!.run("VIEW.sel = nil; VIEW.mats = false");
+        search(fromResults ? "linen" : "shirt");   // "linen": two results, so the "< Results" button shows
+        s!.run(`VIEW.select({ key = 2580, name = "Brown Linen Shirt", prof = "Tailoring" })`);
+        if (mine) s!.run("VIEW.matsMine.scripts.OnClick(VIEW.matsMine)");
+        expect(shown()).toBe(`2 reagents, 4 crafters, back ${fromResults}`);
+        // Nothing runs under the pane's bottom (the footer row keeps its room).
+        expect(Number(s!.run("return VIEW.requestButton.y")) - 24).toBeGreaterThanOrEqual(Number(s!.run("return VIEW.paneBottom")) - 1);
+        s!.run(`VIEW.select({ key = 13511, name = "Flask of Distilled Wisdom", prof = "Alchemy" })`);
+        if (mine) s!.run("VIEW.matsMine.scripts.OnClick(VIEW.matsMine)");
+        expect(shown()).toBe(`4 reagents, 1 crafters, back ${fromResults}`);
+        expect(s!.run("return tostring(VIEW.dReagentNote.shown)")).toBe("false");
+        expect(Number(s!.run("return VIEW.requestButton.y")) - 24).toBeGreaterThanOrEqual(Number(s!.run("return VIEW.paneBottom")) - 1);
+        // Beside "< Results" the name keeps to one line.
+        expect(s!.run("return tostring(VIEW.dTitle.wrapOn)")).toBe(String(!fromResults));
+      }
+    }
+  });
+
   it("fills the window's height so the window itself never scrolls", () => {
     withMany();
     s!.run(`UI.guildScroll = { GetHeight = function() return 620 end }; NS.craftOrders.refresh()`);
     const visible = Number(s!.run("return VIEW.visibleRows"));
     expect(visible).toBeGreaterThan(14);
-    expect(rows()).toHaveLength(visible + 1);
+    // The results take the pane's height down to its bottom (the window's status line keeps its room).
+    expect(rows().length).toBeGreaterThan(12);
+    expect(Number(s!.run("return VIEW.hitRowsShown"))).toBe(rows().length);
     expect(Number(s!.run("return VIEW.height()")) + 24).toBeLessThanOrEqual(620 + 20);
   });
 

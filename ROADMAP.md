@@ -11,6 +11,29 @@ Release history: [CHANGELOG.md](CHANGELOG.md). Older roadmap text, including eve
 request list: [roadmap history](docs/archive/ROADMAP-history.md).
 Latest (7 December 2026): 9.6.2 is published (GitHub v9.6.2 latest, tag at 843c51c3, the website download); the bot is live on c9b3dab1; CurseForge 10112559/10112560/10112561 in review; Store 9.6.0.0 certifying (Submission 28). See "Start here — 7 December 2026".
 
+## Marketing plan — 12 December 2026 (Kevin: "do the marketing plan, add all steps to roadmap and start work")
+
+Plan: [Marketing plan: Guilded, GoldCandle and guildedwow.com](https://claude.ai/artifact/H3skY1PK1BncbgwxMyRWeW). Finding: about 4,600 CurseForge downloads, but 15 to 21 phone installs a month per app and 3 to 4 active devices each; fix the path from the addon to the companion, bot, website and phone first, then reach players where they already read. No paid ads. Nothing is posted publicly without Kevin seeing the exact post first. Drafts live in the project files under `marketing/`.
+
+| # | Step | Product | Who | State |
+| --- | --- | --- | --- | --- |
+| 1 | CurseForge pages for Guilded, Guilded Dungeons, Guilded Duels and GoldCandle: 8 to 10 real screenshots, one GIF, a one-line promise, links to the phone app, bot and boards | Addons | Claude drafts, Kevin saves | Drafting |
+| 2 | Pitch the November "best WoW Forever addons" roundups (CurseForge blog, Icy Veins, Mobalytics, Gfinity, PC Games, Kami Labs) | Addon | Claude drafts, Kevin sends | Drafting |
+| 3 | List the bot on top.gg and discordbotlist.com; App Directory discovery once eligible | Bot | Kevin signs in, Claude fills | Listing text drafted |
+| 4 | Search Console: verify guildedwow.com, submit sitemaps, finish the change of address | Website | Kevin signs in, Claude guides | Needs Kevin |
+| 5 | Weekly raid-night post (30-second clip or Discord raid card plus the board) on Reddit and the Blizzard Forever forum | All | Claude cuts, Kevin posts | First drafts |
+| 6 | GoldCandle post with a real market chart on r/woweconomy and gold-making Discords | GoldCandle | Claude drafts, Kevin posts | First draft |
+| 7 | How-to video of the phone app, cut into three 30-second shorts (roadmap 12 Dec item 4) | Phone app | Claude | Not started |
+| 8 | Streamer kit page (board on stream, bot in their Discord) | Addon, bot | Claude builds, Kevin reaches out | Not started |
+| 9 | French push: Québec Gold, JudgeHype, Mamytwink, Kami Labs FR, French WoW Discords | All | Claude drafts, Kevin posts | Not started |
+| 10 | "Get your guild on this board" button on character, guild and raid pages; `?ref=` source tags on outbound links | Website | Claude (PR) | In progress |
+| 11 | Play listings: new screenshots after the app polish, a feature graphic per app, keyword pass on title and short description | Phone apps | Claude drafts, Kevin uploads | After app polish |
+| 12 | Monthly numbers check (installs, active devices, downloads, site visits) | All | Claude | First check mid-January |
+
+Targets for mid-January: Guild Sync 100 installs a month and 20 active devices; GoldCandle 100 installs a month; 10 more guilds with addon sync; site visits +50% on the Search Console baseline.
+
+Decisions asked of Kevin: shorten the server approval step (`HOSTED_AUTO_APPROVE_DAYS`, `HOSTED_GUILD_LIMIT`) so an officer can try the full bot the evening they find it; OK each public post as shown; sign in for top.gg, discordbotlist.com and Search Console.
+
 ## Start here — 7 December 2026
 
 Checked against main (2631f7bb) and the live services on 7 December 2026 (17:50 UTC). No pull request is open. The open code work is queued in [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) "Ready for Claude".

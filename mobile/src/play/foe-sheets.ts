@@ -3,16 +3,46 @@
 /** Each zone's named-foe sheet (see atlas-foes.ts). */
 export const FOE_SHEET_FILES: Readonly<Record<string, number>> = {
   vale: require("../../assets/play/atlas-foes-vale.webp") as number,
+  fields: require("../../assets/play/atlas-foes-fields.webp") as number,
   gloam: require("../../assets/play/atlas-foes-gloam.webp") as number,
+  fen: require("../../assets/play/atlas-foes-fen.webp") as number,
   dunes: require("../../assets/play/atlas-foes-dunes.webp") as number,
-  cinder: require("../../assets/play/atlas-foes-cinder.webp") as number
+  frost: require("../../assets/play/atlas-foes-frost.webp") as number,
+  cinder: require("../../assets/play/atlas-foes-cinder.webp") as number,
+  blight: require("../../assets/play/atlas-foes-blight.webp") as number
 };
 /** The named foes' own portraits. */
 export const FOE_PORTRAITS: Readonly<Record<string, number>> = {
   gnashfang: require("../../assets/play/portraits/gnashfang.png") as number,
   waxwick: require("../../assets/play/portraits/waxwick.png") as number,
   tusker: require("../../assets/play/portraits/tusker.png") as number,
+  burrowmaw: require("../../assets/play/portraits/burrowmaw.png") as number,
+  candlelord: require("../../assets/play/portraits/candlelord.png") as number,
+  redcrest: require("../../assets/play/portraits/redcrest.png") as number,
+  strawmaw: require("../../assets/play/portraits/strawmaw.png") as number,
+  mother_corvia: require("../../assets/play/portraits/mother_corvia.png") as number,
+  big_hob: require("../../assets/play/portraits/big_hob.png") as number,
+  dusty_dalla: require("../../assets/play/portraits/dusty_dalla.png") as number,
   rotgut: require("../../assets/play/portraits/rotgut.png") as number,
+  silkmother: require("../../assets/play/portraits/silkmother.png") as number,
+  greymane: require("../../assets/play/portraits/greymane.png") as number,
+  sexton_mord: require("../../assets/play/portraits/sexton_mord.png") as number,
+  the_hollow_one: require("../../assets/play/portraits/the_hollow_one.png") as number,
+  gulpjaw: require("../../assets/play/portraits/gulpjaw.png") as number,
+  hexmother_ula: require("../../assets/play/portraits/hexmother_ula.png") as number,
+  the_droning: require("../../assets/play/portraits/the_droning.png") as number,
   dunehide: require("../../assets/play/portraits/dunehide.png") as number,
-  cinderpaw: require("../../assets/play/portraits/cinderpaw.png") as number
+  whirling_kesh: require("../../assets/play/portraits/whirling_kesh.png") as number,
+  prophet_azim: require("../../assets/play/portraits/prophet_azim.png") as number,
+  rattletail: require("../../assets/play/portraits/rattletail.png") as number,
+  sandmaw: require("../../assets/play/portraits/sandmaw.png") as number,
+  whitefang: require("../../assets/play/portraits/whitefang.png") as number,
+  shiver: require("../../assets/play/portraits/shiver.png") as number,
+  cinderpaw: require("../../assets/play/portraits/cinderpaw.png") as number,
+  brother_soot: require("../../assets/play/portraits/brother_soot.png") as number,
+  slagheart: require("../../assets/play/portraits/slagheart.png") as number,
+  the_kindled: require("../../assets/play/portraits/the_kindled.png") as number,
+  ashmaw: require("../../assets/play/portraits/ashmaw.png") as number,
+  gristle: require("../../assets/play/portraits/gristle.png") as number,
+  plaguewing: require("../../assets/play/portraits/plaguewing.png") as number
 };

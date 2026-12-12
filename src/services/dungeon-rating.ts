@@ -180,6 +180,23 @@ export function playerIntegrityOf(run: RatingRun, character?: string): unknown {
 export function verdictPoints(durationSec: number, verdict: { targetSec: number | null; penaltyPercent: number; bosses?: BossTally | undefined }): number {
   return penalized(bossAdjusted(timeRating(durationSec, verdict.targetSec), verdict.bosses), verdict.targetSec ? verdict.penaltyPercent : 0);
 }
+/**
+ * How one character of `level` would be rated on route `key` today, by the same level rules as bracketedVerdict: the
+ * season's level window (leniencyOf) and, under scoring model 2, the level price folded into the target instead of a penalty.
+ * Improvement hints use this so they never disagree with the score a real run gets (12 Dec 2026 scoring review).
+ */
+export function levelScenario(rules: BracketedRules, key: string, level: number, now: Date): { fit: "ok" | "below" | "carry"; targetSec: number | null; penaltyPercent: number } {
+  const band = rules.levelBands[key]!;
+  const target = routeTargetAt(rules, key, now) ?? null;
+  const { overLevels, belowLevels } = leniencyOf(rules);
+  const over = Math.max(0, level - band.max);
+  const below = Math.max(0, band.min - level);
+  if (below > belowLevels) return { fit: "below", targetSec: target, penaltyPercent: 0 };
+  if (over > overLevels) return { fit: "carry", targetSec: target, penaltyPercent: 0 };
+  const scoring = rules.scoring;
+  if (scoring && target) return { fit: "ok", targetSec: Math.round(target * Math.max(0.5, 1 - scoring.timePerLevel * over + scoring.timePerLevel * below)), penaltyPercent: 0 };
+  return { fit: "ok", targetSec: target, penaltyPercent: over * rules.overlevelPenalty.percentPerLevel };
+}
 export function bracketedVerdict(run: RatingRun, rules: BracketedRules): ReturnType<typeof resolveNovemberRoute> & { penaltyPercent: number; targetSec: number | null; bosses?: BossTally } {
   const route = resolveNovemberRoute(run, rules);
   const band = rules.levelBands[route.key];

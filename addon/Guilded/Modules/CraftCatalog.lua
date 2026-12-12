@@ -193,7 +193,10 @@ function catalog.results(entries, f, by, descending)
   table.sort(list, function(a, b)
     if f.query and ranks[a] ~= ranks[b] and (by or "name") == "name" then return ranks[a] < ranks[b] end
     local x, y
-    if by == "level" then x, y = a.level, b.level
+    if by == "level" then
+      x, y = a.level, b.level
+      -- No required level (a tool such as the Arclight Spanner): after every levelled recipe, whichever way the column sorts.
+      if (x == 0) ~= (y == 0) then return y == 0 end
     elseif by == "crafters" then x, y = a.crafters, b.crafters
     elseif by == "online" then x, y = a.online, b.online end
     if x ~= nil and x ~= y then if descending then return x > y end return x < y end

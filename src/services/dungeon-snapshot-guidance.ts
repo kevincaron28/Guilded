@@ -1,4 +1,4 @@
-import { penalized, timeRating, type DungeonRatingDetail, type RatingRow } from "./dungeon-rating.js";
+import { levelScenario, penalized, timeRating, type DungeonRatingDetail, type RatingRow } from "./dungeon-rating.js";
 import { routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
 import { MIN_DURATION_SEC, MAX_DURATION_SEC } from "./dungeon-rules.js";
 
@@ -12,10 +12,11 @@ export function snapshotGuidance(row: Pick<RatingRow, "points" | "details" | "br
   if (before.reduce((total, d) => total + d.points, 0) !== row.points) return null;
   const routes = rules.routes.filter(r => rules.routeBracket[r.dungeonKey] === row.bracket).map(route => {
     const key = route.dungeonKey;
-    const band = rules.levelBands[key]!;
-    const fit = row.level! < band.min ? "below" : row.level! > band.max + rules.overlevelPenalty.maxLevels ? "carry" : "ok";
-    const penalty = Math.max(0, row.level! - band.max) * rules.overlevelPenalty.percentPerLevel;
-    const targetSec = routeTargetAt(rules, key, now)!;
+    // The same level window and level price as a real run (Season 2: the target moves 2% a level, no penalty).
+    const scenario = levelScenario(rules, key, row.level!, now);
+    const fit = scenario.fit;
+    const penalty = scenario.penaltyPercent;
+    const targetSec = scenario.targetSec ?? routeTargetAt(rules, key, now)!;
     const current = row.details!.find(d => d.dungeonKey === key);
     const at = (seconds: number) => {
       const points = penalized(timeRating(seconds, targetSec), penalty);

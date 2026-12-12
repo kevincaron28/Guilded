@@ -10,11 +10,15 @@ ns = ns or {}
 
 local FR = {
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
+  ["Click for the next profession; after the last one, all professions again."] = "Clique pour le m\195\169tier suivant ; apr\195\168s le dernier, tous les m\195\169tiers.",
   ["Weapons"] = "Armes",
   ["One-handed"] = "\195\128 une main",
   ["Two-handed"] = "\195\128 deux mains",
   ["Ranged"] = "\195\128 distance",
   ["Ammo"] = "Munitions",
+  ["Projectiles"] = "Projectiles",
+  ["Arrows"] = "Fl\195\168ches",
+  ["Bullets"] = "Balles",
   ["Armor"] = "Armure",
   ["Cloth"] = "Tissu",
   ["Shoulders"] = "\195\137paules",
@@ -396,11 +400,15 @@ local FR = {
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
+  ["Click for the next profession; after the last one, all professions again."] = "Klicke f\195\188r den n\195\164chsten Beruf; nach dem letzten wieder alle Berufe.",
   ["Weapons"] = "Waffen",
   ["One-handed"] = "Einh\195\164ndig",
   ["Two-handed"] = "Zweih\195\164ndig",
   ["Ranged"] = "Fernkampf",
   ["Ammo"] = "Munition",
+  ["Projectiles"] = "Projektile",
+  ["Arrows"] = "Pfeile",
+  ["Bullets"] = "Kugeln",
   ["Armor"] = "R\195\188stung",
   ["Cloth"] = "Stoff",
   ["Shoulders"] = "Schultern",
@@ -837,6 +845,8 @@ local DE = {
   ["TANK"] = "TANK",
   ["Target"] = "Ziel",
   ["Target %s / time %s\nTime rating %d (50-400) / level penalty %d%%\nProvisional public estimate; guild rules may differ."] = "Zielzeit %s / Zeit %s\nZeitwertung %d (50-400) / Stufenabzug %d%%\nVorl\195\164ufige \195\182ffentliche Sch\195\164tzung; Gildenregeln k\195\182nnen abweichen.",
+  ["Target %s / time %s\nTime rating %d (50-400) / bosses %s / level penalty %d%%\nEstimate with this season's rules; the Discord receipt is final."] = "Zielzeit %s / Zeit %s\nZeitwertung %d (50-400) / Bosse %s / Stufenabzug %d%%\nSch\195\164tzung nach den Regeln der Saison; die Discord-Best\195\164tigung z\195\164hlt.",
+  ["Party too small"] = "Gruppe zu klein",
   ["Target not calibrated"] = "Zielzeit nicht kalibriert",
   ["Test tools (fake players, nothing reaches Discord)"] = "Testwerkzeuge (erfundene Spieler, nichts erreicht Discord)",
   ["Test tools (fake players; saved tests can sync to Discord)"] = "Tests (fiktive Spieler; gespeicherte Tests k\195\182nnen Discord erreichen)",
@@ -892,6 +902,7 @@ local DE = {
   ["Stop the login summary."] = "Beendet die Login-Zusammenfassung.",
   ["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "Login-Zusammenfassung: was sich seit deinem letzten Login ge\195\164ndert hat. Hauptnamen: der Hauptname eines Alts im Gildenchat.",
   -- NEEDS NATIVE REVIEW (9.5.2): the nine promotion copy-mode lines below (Copy command ... paste it in chat) are machine-written.
+  ["%d steps"] = "%d Schritte",
   ["Open guild roster"] = "Gildenliste \195\182ffnen",
   ["An alt rank is in the way. Promote from the guild roster."] = "Ein Alt-Rang ist im Weg. In der Gildenliste bef\195\182rdern.",
   ["Invite"] = "Einladen",
@@ -1013,6 +1024,8 @@ local DE = {
   ["Help guildmates change layer?"] = "Gildenmitgliedern beim Layer-Wechsel helfen?",
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Gib oben ein, was du brauchst. Die Treffer zeigen, wer es herstellen kann; Anfragen fragt die Gilde.",
   ["Fewer options"] = "Weniger Optionen",
+  ["Ask: %s"] = "Anfrage an: %s",
+  ["Ask: anyone"] = "Anfrage an: jeden",
   ["Open dungeons window"] = "Dungeon-Fenster \195\182ffnen",
   ["Back to the Guilded window."] = "Zur\195\188ck zum Guilded-Fenster.",
   ["Group finder"] = "Gruppensuche",
@@ -1089,6 +1102,8 @@ local DE = {
   ["A small window when a guildmate on your continent asks to be invited onto another layer."] = "Ein kleines Fenster, wenn ein Gildenmitglied auf deinem Kontinent um eine Einladung auf einen anderen Layer bittet.",
   -- 9.4 Crafting window.
   ["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Reagenzien werden f\195\188r Rezepte angezeigt, die du herstellen kannst. \195\150ffne einmal dein Berufsfenster, damit Guilded sie lesen kann.",
+  ["Materials: I bring them"] = "Materialien: ich bringe sie mit",
+  ["Materials: crafter provides"] = "Materialien: der Hersteller liefert",
   ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "W\195\164hle links ein Rezept oder tippe oben, was du brauchst. Der Stern merkt es in den Favoriten.",
   ["... and %d more. Type a name to narrow."] = "... und %d weitere. Tippe einen Namen zum Eingrenzen.",
   ["*"] = "*",
@@ -1151,11 +1166,15 @@ local DE = {
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
+  ["Click for the next profession; after the last one, all professions again."] = "Haz clic para la siguiente profesi\195\179n; tras la \195\186ltima, todas otra vez.",
   ["Weapons"] = "Armas",
   ["One-handed"] = "De una mano",
   ["Two-handed"] = "De dos manos",
   ["Ranged"] = "A distancia",
   ["Ammo"] = "Munici\195\179n",
+  ["Projectiles"] = "Proyectiles",
+  ["Arrows"] = "Flechas",
+  ["Bullets"] = "Balas",
   ["Armor"] = "Armadura",
   ["Cloth"] = "Tela",
   ["Shoulders"] = "Hombros",
@@ -1592,6 +1611,8 @@ local ES = {
   ["TANK"] = "TANQUE",
   ["Target"] = "Objetivo",
   ["Target %s / time %s\nTime rating %d (50-400) / level penalty %d%%\nProvisional public estimate; guild rules may differ."] = "Objetivo %s / tiempo %s\nPuntuaci\195\179n de tiempo %d (50-400) / penalizaci\195\179n de nivel %d%%\nEstimaci\195\179n p\195\186blica provisional; las reglas de hermandad pueden diferir.",
+  ["Target %s / time %s\nTime rating %d (50-400) / bosses %s / level penalty %d%%\nEstimate with this season's rules; the Discord receipt is final."] = "Objetivo %s / tiempo %s\nPuntuaci\195\179n de tiempo %d (50-400) / jefes %s / penalizaci\195\179n de nivel %d%%\nEstimaci\195\179n con las reglas de la temporada; el recibo de Discord es el definitivo.",
+  ["Party too small"] = "Grupo demasiado peque\195\177o",
   ["Target not calibrated"] = "Tiempo objetivo sin calibrar",
   ["Test tools (fake players, nothing reaches Discord)"] = "Herramientas de prueba (jugadores ficticios, no se env\195\173a nada a Discord)",
   ["Test tools (fake players; saved tests can sync to Discord)"] = "Pruebas (jugadores ficticios; pueden sincronizarse con Discord)",
@@ -1647,6 +1668,7 @@ local ES = {
   ["Stop the login summary."] = "Detiene el resumen de inicio.",
   ["Login summary: what changed since your last login. Main names: an alt's main name shown in guild chat."] = "Resumen de inicio: lo que cambi\195\179 desde tu \195\186ltima sesi\195\179n. Nombres de principales: el nombre del principal de un alt en el chat de hermandad.",
   -- NEEDS NATIVE REVIEW (9.5.2): the nine promotion copy-mode lines below (Copy command ... paste it in chat) are machine-written.
+  ["%d steps"] = "%d pasos",
   ["Open guild roster"] = "Abrir lista de la hermandad",
   ["An alt rank is in the way. Promote from the guild roster."] = "Un rango de alt est\195\161 en medio. Asciende desde la lista de la hermandad.",
   ["Invite"] = "Invitar",
@@ -1768,6 +1790,8 @@ local ES = {
   ["Help guildmates change layer?"] = "\194\191Ayudar a la hermandad a cambiar de capa?",
   ["Type what you need above. Results show who can craft it; Request asks the guild."] = "Escribe arriba lo que necesitas. Los resultados muestran qui\195\169n puede fabricarlo; Pedir se lo pide a la hermandad.",
   ["Fewer options"] = "Menos opciones",
+  ["Ask: %s"] = "Pedir a: %s",
+  ["Ask: anyone"] = "Pedir a: cualquiera",
   ["Open dungeons window"] = "Abrir la ventana de mazmorras",
   ["Back to the Guilded window."] = "Volver a la ventana de Guilded.",
   ["Group finder"] = "Buscador de grupos",
@@ -1844,6 +1868,8 @@ local ES = {
   ["A small window when a guildmate on your continent asks to be invited onto another layer."] = "Una peque\195\177a ventana cuando un miembro de la hermandad de tu continente pide una invitaci\195\179n a otra capa.",
   -- 9.4 Crafting window.
   ["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Los componentes se muestran para las recetas que puedes hacer. Abre una vez la ventana de tu profesi\195\179n para que Guilded los lea.",
+  ["Materials: I bring them"] = "Materiales: los traigo yo",
+  ["Materials: crafter provides"] = "Materiales: los pone el artesano",
   ["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Elige una receta a la izquierda o escribe arriba lo que necesitas. La estrella la guarda en favoritos.",
   ["... and %d more. Type a name to narrow."] = "... y %d m\195\161s. Escribe un nombre para acotar.",
   ["*"] = "*",
@@ -2015,6 +2041,8 @@ FR["/guilded map - the guild map"] = "/guilded map - la carte de la guilde"
 FR["Help guildmates change layer?"] = "Aider les guildmates \195\160 changer de couche ?"
 FR["Type what you need above. Results show who can craft it; Request asks the guild."] = "Tape l'objet voulu ci-dessus. Les r\195\169sultats montrent qui peut le fabriquer ; Demander s'adresse \195\160 la guilde."
 FR["Fewer options"] = "Moins d'options"
+FR["Ask: %s"] = "Demander \195\160 : %s"
+FR["Ask: anyone"] = "Demander \195\160 : n'importe qui"
 FR["200 at target. Best run per dungeon. Hover for boss records."] = "200 \195\160 la cible. Meilleur essai par donjon. Survole pour les boss."
 FR["Competitive boss records"] = "Records de boss comp\195\169titifs"
 FR["No eligible timed boss kills recorded."] = "Aucun boss admissible chronom\195\169tr\195\169."
@@ -2099,6 +2127,8 @@ FR["Different difficulty from the public rules"] = "Difficult\195\169 diff\195\1
 FR["Party levels missing"] = "Niveaux du groupe manquants"
 FR["Party levels outside the public range"] = "Niveaux du groupe hors de la plage publique"
 FR["Target %s / time %s\nTime rating %d (50-400) / level penalty %d%%\nProvisional public estimate; guild rules may differ."] = "Cible %s / temps %s\nCote de temps %d (50-400) / p\195\169nalit\195\169 de niveau %d%%\nEstimation publique provisoire ; r\195\168gles de guilde variables."
+FR["Target %s / time %s\nTime rating %d (50-400) / bosses %s / level penalty %d%%\nEstimate with this season's rules; the Discord receipt is final."] = "Cible %s / temps %s\nCote de temps %d (50-400) / boss %s / p\195\169nalit\195\169 de niveau %d%%\nEstimation selon les r\195\168gles de la saison ; le re\195\167u Discord fait foi."
+FR["Party too small"] = "Groupe trop petit"
 FR["Estimated public score / recorded duration"] = "Score public estim\195\169 / dur\195\169e enregistr\195\169e"
 FR["Unrated"] = "Non cot\195\169"
 FR["Less detail"] = "Moins de d\195\169tails"
@@ -2343,6 +2373,8 @@ FR["Invited %s."] = "%s invit\195\169."
 
 -- 9.4 Crafting window: Request tab (list, filter, detail pane).
 FR["Reagents are shown for recipes you can make. Open your profession window once so Guilded can read them."] = "Les composants s'affichent pour les recettes que tu connais. Ouvre une fois ta fen\195\170tre de m\195\169tier pour que Guilded les lise."
+FR["Materials: I bring them"] = "Mat\195\169riaux : je les apporte"
+FR["Materials: crafter provides"] = "Mat\195\169riaux : l'artisan les fournit"
 FR["Pick a recipe on the left, or type what you need above. The star keeps it in Favourites."] = "Choisis une recette \195\160 gauche, ou tape ce qu'il te faut ci-dessus. L'\195\169toile la garde dans les favoris."
 FR["... and %d more. Type a name to narrow."] = "... et %d de plus. Tape un nom pour affiner."
 
@@ -2413,6 +2445,7 @@ do
   FR["Help is coming: %s"] = Q("C\195\162line, du renfort s'en vient : %s", "Du renfort s'en vient : %s")
   FR["%s is coming to help you"] = Q("%s s'en vient t'aider, c\195\162line !", "%s s'en vient t'aider !")
 end
+FR["%d steps"] = "%d \195\169tapes"
 FR["Login summary on"] = "R\195\169sum\195\169 de connexion activ\195\169"
 FR["Login summary off"] = "R\195\169sum\195\169 de connexion d\195\169sactiv\195\169"
 FR["Stop the login summary."] = "Arr\195\170te le r\195\169sum\195\169 de connexion."

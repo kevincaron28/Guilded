@@ -8,10 +8,17 @@ describe("dungeon board content", () => {
   it("is exactly what the quadratic role-level scan produced (sha256 of the whole board JSON)", async () => {
     const { database } = dungeonBoardFixture();
     const board = await addonDungeonBoard(database as never, "g", new Date("2026-11-20T12:00:00Z"));
-    const json = JSON.stringify(board);
+    // 9.6.10 (12 Dec 2026): the active season also carries the end-of-run card's rules (addon-season-rules.ts); the rest is unchanged.
+    expect(board).toMatchObject({ levelRule: { bossRule: expect.any(Boolean) } });
+    const rest = JSON.parse(JSON.stringify(board)) as { levelRule?: unknown; catalog: { bosses?: unknown; unverifiedBosses?: unknown }[] };
+    delete rest.levelRule;
+    for (const route of rest.catalog) { delete route.bosses; delete route.unverifiedBosses; }
+    const json = JSON.stringify(rest);
     expect(board!.profiles).toHaveLength(40);
-    expect(json.length).toBe(506434);
-    expect(createHash("sha256").update(json).digest("hex")).toBe("5146e8a7cacbb4310c2f72a9a0176f3f3665fb1442755499e139813c983aecb8");
+    // 12 Dec 2026: 506434 / 5146e8a7... before the hints used the season's own level window (levelScenario): Season 1's 3 levels
+    // under now rate as they do for real runs, so 340 routes that were "below" with no scenario are "ok" with one. Nothing else moved.
+    expect(json.length).toBe(534587);
+    expect(createHash("sha256").update(json).digest("hex")).toBe("ff753fc2379425032cfe6a7f1ce176a7445b9bc9faa08ea152c07d004e870e97");
   }, 60_000);
 });
 

@@ -26,13 +26,21 @@ local DEFAULT_ANGLE = math.rad(315)
 local OLD_DEFAULT_ANGLE = math.rad(220)
 local RADIUS_PAD = 5
 local PANEL_WIDTH = 790
+-- 9.6.10: the gold frame's side band is wider too; the window grows by RIGHT_PAD so the page keeps its width and the
+-- long-page scroll bar stays clear of the band.
+local RIGHT_PAD = (ns.skin and ns.skin.frame) and 4 or 0
+PANEL_WIDTH = PANEL_WIDTH + RIGHT_PAD
 -- 600 (5.0, was 540): room for the Scores page and officer controls.
 local PANEL_HEIGHT = 600
+-- 9.6.10: Guilded's own gold frame (Skin.lua) sits a little lower than the old backdrop's edge; everything at the top of the
+-- page moves down by TOP_PAD so the section row no longer sits on the band, and the window grows by as much.
+local TOP_PAD = (ns.skin and ns.skin.frame) and 4 or 0
+PANEL_HEIGHT = PANEL_HEIGHT + TOP_PAD
 -- A sidebar of tabs on the left (grouped, like most modern addons), the page on the right.
 local SIDEBAR_WIDTH = 160
 local CONTENT_X = SIDEBAR_WIDTH + 26
 -- 576: what a scrolled page really shows (the scroll frame ends 28 px from the right edge); 582 ran 6 px under it and cut text off.
-local PAGE_WIDTH = PANEL_WIDTH - CONTENT_X - 28
+local PAGE_WIDTH = PANEL_WIDTH - CONTENT_X - 28 - RIGHT_PAD
 -- Only Onyxia's Lair needs an attunement (the Drakefire Amulet); Barrow Deeps and Hyjal Summit have none (Blizzard, 20 October 2026).
 local ATTUNEMENT_PRESETS = { "Onyxia's Lair" }
 
@@ -63,7 +71,7 @@ end
 local BUTTON_PADDING = 20
 
 local function newButton(parent, text, width, onClick, height)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetWidth(width or 110)
   b:SetHeight(height or 22)
   b:SetText(L(text))
@@ -85,6 +93,15 @@ local NAV_ICONS = {
   Crafting = "Interface\\Icons\\Trade_BlackSmithing", Raids = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
   Officer = "Interface\\Icons\\Ability_Warrior_BattleShout", Settings = "Interface\\Icons\\INV_Misc_Gear_01",
 }
+-- 9.6.10: Guilded's own painted sidebar icons (Media/UI/NavIcons.tga, 4 x 2 cells of 64 px, original art) replace the game
+-- icons when the skin is loaded.
+if ns.skin and ns.skin.path then
+  local cells = { "Home", "Guild", "Layer", "Dungeons", "Crafting", "Raids", "Officer", "Settings" }
+  for i, group in ipairs(cells) do
+    local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+    NAV_ICONS[group] = { ns.skin.path("NavIcons"), col / 4, (col + 1) / 4, row / 2, (row + 1) / 2 }
+  end
+end
 local function skinNav(b, kind, icon)
   if not b or b.guildedSkin or not b.CreateTexture then return b end
   b.guildedSkin = kind
@@ -95,22 +112,40 @@ local function skinNav(b, kind, icon)
     local ok, t = pcall(function() return b[name] and b[name](b) end)
     if ok and t and t.SetAlpha then t:SetAlpha(0) end
   end
+  -- A navigation row is not a panel button: the button look (Skin.lua) stays hidden.
+  for _, parts in ipairs({ rawget(b, "guildedSkinParts") or {}, rawget(b, "guildedSkinGlow") or {} }) do
+    for _, t in ipairs(parts) do if t.SetAlpha then t:SetAlpha(0) end; if t.Hide then t:Hide() end end
+  end
+  -- 9.6.10: Guilded's own art (Media/UI/Nav.tga): a gold wash with a gem marker for the open row, a soft wash on hover.
+  local skin = ns.skin
   local back = b:CreateTexture(nil, "BACKGROUND")
   back:SetAllPoints()
-  if back.SetColorTexture then back:SetColorTexture(1, 1, 1, kind == "side" and 0.03 or 0.05) end
-  local wash = b:CreateTexture(nil, "BORDER")
-  wash:SetAllPoints()
-  if wash.SetColorTexture then wash:SetColorTexture(0.85, 0.62, 0.12, 0.22) end
-  wash:Hide()
+  if back.SetColorTexture then back:SetColorTexture(1, 1, 1, kind == "side" and 0.02 or 0.03) end
+  local wash = skin and skin.navTexture and skin.navTexture(b, kind, false, "BORDER")
   local marker = b:CreateTexture(nil, "ARTWORK")
-  if kind == "side" then
-    marker:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0); marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0); marker:SetWidth(3)
+  if wash then
+    wash:SetAllPoints()
+    marker:SetSize(1, 1) -- the marker is part of the art
   else
-    marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 0); marker:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 0); marker:SetHeight(2)
+    wash = b:CreateTexture(nil, "BORDER")
+    wash:SetAllPoints()
+    if wash.SetColorTexture then wash:SetColorTexture(0.85, 0.62, 0.12, 0.22) end
+    if kind == "side" then
+      marker:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0); marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0); marker:SetWidth(3)
+    else
+      marker:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 0); marker:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 0); marker:SetHeight(2)
+    end
+    if marker.SetColorTexture then marker:SetColorTexture(1, 0.82, 0, 1) end
   end
-  if marker.SetColorTexture then marker:SetColorTexture(1, 0.82, 0, 1) end
+  wash:Hide()
   marker:Hide()
-  pcall(b.SetHighlightTexture, b, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  local hover = skin and skin.navTexture and skin.navTexture(b, kind, true, "HIGHLIGHT")
+  if hover then
+    hover:SetAllPoints()
+    if hover.SetBlendMode then hover:SetBlendMode("ADD") end
+  else
+    pcall(b.SetHighlightTexture, b, "Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  end
   if b.SetNormalFontObject and GameFontNormal then
     b:SetNormalFontObject(GameFontNormal)
     if GameFontHighlight then b:SetHighlightFontObject(GameFontHighlight) end
@@ -118,13 +153,20 @@ local function skinNav(b, kind, icon)
   end
   local label = b.GetFontString and b:GetFontString()
   if kind == "side" and label and label.ClearAllPoints then
-    label:ClearAllPoints(); label:SetPoint("LEFT", b, "LEFT", icon and 32 or 12, 0)
+    label:ClearAllPoints(); label:SetPoint("LEFT", b, "LEFT", icon and 34 or 14, 0)
     if label.SetJustifyH then label:SetJustifyH("LEFT") end
   end
   if icon then
+    -- The icon sits in a small gold frame, like a spell button.
     local art = b:CreateTexture(nil, "ARTWORK")
-    art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 8, 0); art:SetTexture(icon)
-    if art.SetTexCoord then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    if type(icon) == "table" then
+      art:SetSize(20, 20); art:SetPoint("LEFT", b, "LEFT", 9, 0); art:SetTexture(icon[1])
+      if art.SetTexCoord then art:SetTexCoord(icon[2], icon[3], icon[4], icon[5]) end
+    else
+      art:SetSize(18, 18); art:SetPoint("LEFT", b, "LEFT", 10, 0); art:SetTexture(icon)
+      if art.SetTexCoord and not tostring(icon):find("AddOns") then art:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    end
+    b.navIcon = art
   end
   -- The open page: LockHighlight / UnlockHighlight keep their meaning for the callers.
   b.LockHighlight = function(self)
@@ -150,7 +192,7 @@ end
 
 -- A tick box with a label on its right.
 local function newCheck(parent, text)
-  local box = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+  local box = ns.skinned("check", CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate"))
   box:SetWidth(24)
   box:SetHeight(24)
   local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -200,7 +242,7 @@ local itemBoxes = {}
 local function itemBox(box) table.insert(itemBoxes, box) return box end
 
 local function newEdit(parent, width, numeric)
-  local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+  local e = ns.skinned("editBox", CreateFrame("EditBox", nil, parent, "InputBoxTemplate"))
   e:SetWidth(width)
   e:SetHeight(20)
   e:SetAutoFocus(false)
@@ -410,7 +452,8 @@ local function showPicker()
     picker:SetFrameLevel(panel:GetFrameLevel() + 20)
     picker:SetPoint("TOPLEFT", panel, "TOPRIGHT", -4, 0)
     picker:EnableMouse(true)
-    if picker.SetBackdrop then
+    ns.skinned("frame", picker, "panel")
+    if picker.SetBackdrop and not rawget(picker, "guildedFrameSkin") then
       picker:SetBackdrop({
         bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
         edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -419,7 +462,7 @@ local function showPicker()
       })
     end
     picker.title = at(newLabel(picker, L("Pick a player")), picker, 18, -16)
-    local close = CreateFrame("Button", nil, picker, "UIPanelCloseButton")
+    local close = ns.skinned("closeButton", CreateFrame("Button", nil, picker, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -4, -4)
   end
   for _, b in ipairs(pickerButtons) do b:Hide() end
@@ -1147,7 +1190,7 @@ local function buildGeneralSettings(page)
   -- The heading hangs below the help text (however many lines it wraps to), never over it.
   local modulesHeading = newLabel(page, L("Modules"), "GameFontNormal")
   modulesHeading:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -18)
-  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", modulesHeading, "BOTTOMLEFT", 0, -6)
   -- Keep the last module row clear of the shared status footer.
   scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -24, 24)
@@ -1564,15 +1607,18 @@ end
 -- Sidebar order: pages are grouped under these headings.
 -- The five member tabs of 9.2 (and Settings). The active one expands to its pages in the sidebar. Pages of the
 -- guild window show here as link buttons; the officer pages stay in the guild window until the Officer tab.
-local GROUPS = { "Home", "Guild", "Layer", "Dungeons", "Crafting", "Raids", "Officer", "Settings" }
+-- 9.6.10 (owner, 12 December 2026, "full regroup"): what you play first (Home, Guild, Dungeons, Raids, Crafting, Layer),
+-- then the guild's admin and Guilded's own settings below a gap.
+local GROUPS = { "Home", "Guild", "Dungeons", "Raids", "Crafting", "Layer", "Officer", "Settings" }
+local GROUP_GAP_BEFORE = { Officer = 14 }
 -- Guild is one page: its sections are a row of buttons at the top of the content (the pages keep their own
 -- frames), not entries in the sidebar. Crafting is a single page of its own (9.2).
 -- 9.3: every group with more than one page does this (Home, Guild, Raids, Officer), so the sidebar never changes under the
 -- cursor when a section opens. Crafting, Dungeons and Settings have one page each.
-local SECTION_ROW = { Home = true, Guild = true, Raids = true, Officer = true }
+local SECTION_ROW = { Home = true, Guild = true, Dungeons = true, Raids = true, Officer = true }
 -- The section buttons are as wide as their text (capped); a row that would pass the page width wraps to a
 -- second line. The page itself starts at -66, below two lines (12 + 22 high, then 24 per extra line).
-local SECTION_Y, SECTION_LINE, SECTION_GAP, SECTION_MAX = 12, 24, 6, 200
+local SECTION_Y, SECTION_LINE, SECTION_GAP, SECTION_MAX = 12 + TOP_PAD, 24, 6, 200
 -- The window's - / + / close buttons sit at the top right, over the first line of the row: that line ends
 -- before them (reserved width), later lines run the full page width.
 local SECTION_FIRST_LINE_RESERVE = 90 -- clear of the - / + / close buttons (the page is 574 px wide now)
@@ -1683,7 +1729,7 @@ local CALL_ALERT_HEIGHT = 112
 ui.callAlertHeight = CALL_ALERT_HEIGHT
 
 local function buildInfoPage(page)
-  local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -34)
   scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -24, 24)
   local child = CreateFrame("Frame", nil, scroll)
@@ -1808,37 +1854,73 @@ end
 -- Dungeons (9.6.8, owner 11 December 2026): the runs and boards are a page of the Guilded window, so a click on
 -- Dungeons never leaves the window. The same page still lives in the game's group finder (the minimap menu, /gdg):
 -- its "< Guilded" button comes back here, and this page's More menu has "Open in group finder".
-local function buildDungeonsPage(page)
-  local panelView = ns.dungeonScorePanel
-  if panelView and panelView.embed then
-    local pane = panelView.embed(page, PAGE_WIDTH, PANEL_HEIGHT - 110)
-    -- The pane hides itself when the dungeon modules are off: this line says why instead of an empty page.
-    local off = at(newLabel(page, L("The dungeons window is turned off. /guilded modules on dungeon turns it on."), "GameFontHighlight"), page, 0, 0)
-    off:SetWidth(PAGE_WIDTH)
-    off:SetJustifyH("LEFT")
-    page:HookScript("OnShow", function()
-      pane:Show()
-      pane:Refresh()
-      if pane:IsShown() then off:Hide() else off:Show() end
-    end)
-    return
+-- 9.6.10 (owner, 12 December 2026): the guild's dungeon board is a page of Guild, and Dungeons keeps your own season and
+-- runs. The three pages share the one dungeons pane: the page that opens takes it and locks it on its tab, and the
+-- window's section row replaces the pane's own tab buttons.
+local function buildDungeonPane(key)
+  return function(page)
+    local panelView = ns.dungeonScorePanel
+    if panelView and panelView.embed then
+      local pane = panelView.embed(page, PAGE_WIDTH, PANEL_HEIGHT - 110)
+      -- The pane hides itself when the dungeon modules are off: this line says why instead of an empty page.
+      local off = at(newLabel(page, L("The dungeons window is turned off. /guilded modules on dungeon turns it on."), "GameFontHighlight"), page, 0, 0)
+      off:SetWidth(PAGE_WIDTH)
+      off:SetJustifyH("LEFT")
+      page:HookScript("OnShow", function()
+        if type(pane.SetParent) == "function" then pane:SetParent(page) end
+        if type(pane.ClearAllPoints) == "function" then
+          pane:ClearAllPoints()
+          -- The pane's own title row is hidden when locked: its tab row (with More) becomes the page's first line.
+          pane:SetPoint("TOPLEFT", page, "TOPLEFT", 0, type(pane.lockTab) == "function" and 30 or 0)
+        end
+        pane:Show()
+        if type(pane.lockTab) == "function" then pane.lockTab(key) elseif type(pane.setTab) == "function" then pane.setTab(key) end
+        pane:Refresh()
+        if pane:IsShown() then off:Hide() else off:Show() end
+      end)
+      return
+    end
+    local intro = at(newLabel(page, L("Your dungeon runs, your season score and the guild's dungeon boards open in their own window."), "GameFontHighlight"), page, 0, 0)
+    intro:SetWidth(PAGE_WIDTH)
+    intro:SetJustifyH("LEFT")
+    tip(at(newButton(page, "Open dungeons window", 200, function()
+      if ns.dungeonScorePanel then ns.dungeonScorePanel.open("run") end
+    end, 30), page, 0, -52), "Opens the Guilded dungeons page in the game's group finder.")
   end
-  local intro = at(newLabel(page, L("Your dungeon runs, your season score and the guild's dungeon boards open in their own window."), "GameFontHighlight"), page, 0, 0)
-  intro:SetWidth(PAGE_WIDTH)
-  intro:SetJustifyH("LEFT")
-  tip(at(newButton(page, "Open dungeons window", 200, function()
-    if ns.dungeonScorePanel then ns.dungeonScorePanel.open("run") end
-  end, 30), page, 0, -52), "Opens the Guilded dungeons page in the game's group finder.")
+end
+local buildDungeonsPage = buildDungeonPane("season")
+
+-- 9.6.10: the page's own action buttons sit in one bar at the bottom right of the window, the first one rightmost, shown
+-- with their page. The button leaves the page (a scrolled page would clip it) and belongs to the window.
+local function addPageAction(page, b)
+  if not (panel and page and b) then return b end
+  ui.pageActions = ui.pageActions or {}
+  local list = ui.pageActions[page]
+  if not list then
+    list = {}
+    ui.pageActions[page] = list
+    page:HookScript("OnShow", function() for _, x in ipairs(list) do x:Show() end end)
+    page:HookScript("OnHide", function() for _, x in ipairs(list) do x:Hide() end end)
+  end
+  local previous = list[#list]
+  list[#list + 1] = b
+  if b.SetParent then b:SetParent(panel) end
+  b:ClearAllPoints()
+  if previous then b:SetPoint("RIGHT", previous, "LEFT", -6, 0)
+  else b:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -24 - RIGHT_PAD, 16) end
+  if not (page.IsShown and page:IsShown()) then b:Hide() end
+  return b
 end
 
 local TAB_DEFS = {
   { name = "Home", hint = "what is going on, and your data", group = "Home", build = buildHomePage },
-  { name = "Guild overview", hint = "classes and levels of the whole guild at a glance", group = "Guild", build = function(page) if ns.guildOverview and ns.guildOverview.buildPage then ns.guildOverview.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH }) end end },
+  { name = "Guild overview", hint = "classes and levels of the whole guild at a glance", group = "Guild", build = function(page) if ns.guildOverview and ns.guildOverview.buildPage then ns.guildOverview.buildPage(page, { newLabel = newLabel, newButton = newButton, at = at, width = PAGE_WIDTH, action = addPageAction }) end end },
   { name = "Crafting", label = "Crafting", hint = "find a crafter and request an item, crafting requests, your professions", group = "Crafting", module = "recipes", build = buildCraftingPage },
   { name = "Me", label = "My character", hint = "your gear check and attunements", group = "Home", usesPlayer = true, build = buildMePage },
   { name = "Open raids", hint = "find a raid with room for you", group = "Raids", build = buildPublicRaidsPage },
   { name = "Layer invite", hint = "ask guildmates on your continent to invite you onto their layer", group = "Layer", build = function(page) if ns.layerInvite and ns.layerInvite.buildPage then ns.layerInvite.buildPage(page, { newLabel = newLabel, newButton = newButton, newCheck = newCheck, tip = tip, at = at, width = PAGE_WIDTH }) end end },
   { name = "Standings", group = "Guild", usesPlayer = true, build = buildStandingsPage },
+  { name = "Dungeon board", hint = "the guild's dungeon season ranking, this month or this week", group = "Guild", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("board") },
   { name = "Gear", hint = "item level and missing enchants per member", group = "Officer", officer = true, build = buildGearPage },
   { name = "Ready", hint = "who is ready for the raid", group = "Raids", leader = true, build = buildReadyPage },
   { name = "Reserves", hint = "soft reserves for the raid", group = "Raids", module = "reserve", lootModes = { RESERVE = true }, usesPlayer = true, build = buildReservePage },
@@ -1852,7 +1934,11 @@ local TAB_DEFS = {
   { name = "Officer tools", label = "Tools", hint = "guild log, prospects, guild bank, imports", group = "Officer", officer = true, build = buildOfficerToolsPage },
   { name = "Loot", hint = "bids and loot", group = "Raids", lootModes = { EPGP = true }, officer = true, usesPlayer = true, build = buildLootPage },
   { name = "Council", hint = "loot council: BiS / upgrade / off-spec answers", group = "Raids", module = "council", lootModes = { COUNCIL = true, PRIORITY = true }, officer = true, usesPlayer = true, build = buildCouncilPage },
-  { name = "Dungeons", hint = "your runs and the guild's dungeon boards", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
+  { name = "Dungeons", label = "My season", hint = "your season score and your best run per dungeon", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonsPage },
+  { name = "Dungeon runs", label = "Runs", hint = "the run being recorded now and your recent runs", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("run") },
+  { name = "Group finder", hint = "the same dungeons page in the game's group finder", group = "Dungeons", available = function() return ns.dungeonScorePanel ~= nil and ns.dungeonScorePanel.open ~= nil end,
+    build = buildDungeonPane("season"),
+    link = function() if ns.dungeonScorePanel and ns.dungeonScorePanel.open then ns.dungeonScorePanel.open("season") end end },
   { name = "Duels", hint = "guild duel leaderboard", group = "Guild", module = "duels", build = function(page) if ns.duels and ns.duels.buildPage then ns.duels.buildPage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
   { name = "Tools", label = "Settings", hint = "switch parts on or off, announcements, diagnostics, advanced", group = "Settings", build = buildSettingsPage }
 }
@@ -1966,6 +2052,7 @@ local function layoutTabs(officer)
           for _, i in ipairs(fresh) do if i == remembered then pick = i end end
           if pick then activateTab(pick) end
         end)
+        y = y - (GROUP_GAP_BEFORE[group] or 0)
         at(button, panel, 16, y)
         button:Show()
         if group == currentGroup then button:LockHighlight() else button:UnlockHighlight() end
@@ -2424,12 +2511,12 @@ ui.relayoutCrafting = function() if updateGuildScroll then updateGuildScroll() e
 
 -- Where the page starts. A page that acts on a player has the Player field above it; when the section row is shown (up to two
 -- lines high) the field moves down below that row and the page below the field, so the two never overlap.
-local PAGE_TOP = 66
+local PAGE_TOP = 66 + TOP_PAD
 function ui.pageTopFor(tab)
   local lines = ui.sectionLines or 0
   if not (tab and tab.usesPlayer and lines > 0) then return PAGE_TOP, 0 end
   local rowBottom = SECTION_Y + 22 + SECTION_LINE * (lines - 1)
-  local shift = rowBottom + 6 - 28 -- the Player field sits at 28 when there is no row
+  local shift = rowBottom + 6 - 28 - TOP_PAD -- the Player field sits at 28 when there is no row
   return PAGE_TOP + shift, shift
 end
 function ui.placePageTop()
@@ -2453,12 +2540,12 @@ function ui.placePageTop()
   if ui.guildScroll then
     ui.guildScroll:ClearAllPoints()
     ui.guildScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -top)
-    ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 44)
+    ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28 - RIGHT_PAD, 44)
   end
   if not SCROLLED_PAGES[tab.name] then
     tab.page:ClearAllPoints()
     tab.page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -top)
-    tab.page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22, 44)
+    tab.page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
   end
 end
 
@@ -2545,7 +2632,11 @@ local function buildPanel()
     end
     if s and tonumber(s.panelScale) and panel.SetScale then panel:SetScale(tonumber(s.panelScale)) end
   end
-  if panel.SetBackdrop then
+  -- 9.6.10: Guilded's own frame (gold border with gem corners, painted navy background; Skin.lua). The game's dialog
+  -- border stays as the fallback when the skin is missing.
+  if ns.skin and ns.skin.frame then
+    ns.skin.frame(panel, "window")
+  elseif panel.SetBackdrop then
     panel:SetBackdrop({
       bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
       edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -2560,41 +2651,54 @@ local function buildPanel()
   ui.solidBack:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 11)
   if ui.solidBack.SetColorTexture then ui.solidBack:SetColorTexture(0.04, 0.04, 0.05, 1) end
   ui.solidBack:Show()
+  local skinned = rawget(panel, "guildedFrameSkin") ~= nil
 
   -- Which page this is, and what it is for.
   ui.pageTitle = newLabel(panel, "", "GameFontNormal")
-  ui.pageTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -16)
+  ui.pageTitle:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -16 - TOP_PAD)
   ui.pageHint = newLabel(panel, "", "GameFontNormalSmall")
-  ui.pageHint:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -42)
+  ui.pageHint:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -42 - TOP_PAD)
   ui.pageHint:SetWidth(PAGE_WIDTH)
   ui.pageHint:SetHeight(14)
 
   -- Sidebar background, title and rank line.
-  local sidebar = panel:CreateTexture(nil, "BACKGROUND")
+  local sidebar = skinned and ns.skin.sidebar(panel, "BACKGROUND") or panel:CreateTexture(nil, "BACKGROUND")
   sidebar:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
   sidebar:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 14, 14)
   sidebar:SetWidth(SIDEBAR_WIDTH)
-  if sidebar.SetColorTexture then sidebar:SetColorTexture(0, 0, 0, 0.45) end
+  if not skinned and sidebar.SetColorTexture then sidebar:SetColorTexture(0, 0, 0, 0.45) end
   -- A thin gold edge between the sidebar and the page, and a gold rule under the page title (10 Dec 2026 polish).
-  local edge = panel:CreateTexture(nil, "ARTWORK")
-  edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
-  if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
-  local rule = panel:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
-  -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
-  if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
-  ui.headerRule = rule
-  local logo = panel:CreateTexture(nil, "ARTWORK")
-  logo:SetSize(26, 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -16); logo:SetTexture(ICON)
+  if skinned then
+    -- 9.6.10: a fading gold rule between the sidebar and the page, the gem rule under the page title, a ribbon behind
+    -- the window's name.
+    local edge = ns.skin.dividerV(panel, "ARTWORK")
+    edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", -4, -6); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", -4, 6)
+    local rule = ns.skin.divider(panel, "ARTWORK")
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51 - TOP_PAD); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51 - TOP_PAD)
+    ui.headerRule = rule
+    local plate = ns.skin.titlePlate(panel, "BORDER")
+    plate:SetSize(SIDEBAR_WIDTH + 4, 40); plate:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
+  else
+    local edge = panel:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
+    if edge.SetColorTexture then edge:SetColorTexture(0.85, 0.65, 0.2, 0.35) end
+    local rule = panel:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -59); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -22, -59); rule:SetHeight(1)
+    -- A plain colour: the gradient call drew nothing on WoW Forever (seen in game, 10 Dec 2026).
+    if rule.SetColorTexture then rule:SetColorTexture(0.85, 0.65, 0.2, 0.45) end
+    ui.headerRule = rule
+  end
+  local logo = panel:CreateTexture(nil, "ARTWORK", nil, 3)
+  logo:SetSize(skinned and 32 or 26, skinned and 32 or 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 34 or 20, skinned and -18 or -16); logo:SetTexture(ICON)
   local title = newLabel(panel, "Guilded", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 52, -22)
-  local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 70 or 52, -26)
+  local close = ns.skinned("closeButton", CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
+  close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", skinned and -12 or -4, skinned and -12 or -4)
   ui.closeButton = close
   -- Window size where it can be found (it also lives in Settings).
   ui.sizeButtons = {
-    tip(at(newButton(panel, "-", 24, function() run("menu scale smaller") end, 20), panel, PANEL_WIDTH - 88, -8), "Smaller window"),
-    tip(at(newButton(panel, "+", 24, function() run("menu scale bigger") end, 20), panel, PANEL_WIDTH - 62, -8), "Bigger window"),
+    tip(at(newButton(panel, "-", 24, function() run("menu scale smaller") end, 20), panel, PANEL_WIDTH - 98, -14), "Smaller window"),
+    tip(at(newButton(panel, "+", 24, function() run("menu scale bigger") end, 20), panel, PANEL_WIDTH - 72, -14), "Bigger window"),
   }
 
   -- Sidebar footer: one button that gets your data to Discord, and whether anything is waiting.
@@ -2622,17 +2726,17 @@ local function buildPanel()
   -- Shared player field (shown only on pages that act on a player).
   ui.playerRow = {}
   local function playerWidget(widget, x, y) table.insert(ui.playerRow, widget); widget.baseX, widget.baseY = x, y; return widget end
-  playerWidget(at(newLabel(panel, L("Player")), panel, CONTENT_X, -32), CONTENT_X, -32)
-  ui.playerBox = playerWidget(at(newEdit(panel, 150), panel, CONTENT_X + 54, -28), CONTENT_X + 54, -28)
+  playerWidget(at(newLabel(panel, L("Player")), panel, CONTENT_X, -32 - TOP_PAD), CONTENT_X, -32 - TOP_PAD)
+  ui.playerBox = playerWidget(at(newEdit(panel, 150), panel, CONTENT_X + 54, -28 - TOP_PAD), CONTENT_X + 54, -28 - TOP_PAD)
   ui.playerBox:SetScript("OnTextChanged", function() refresh() end)
-  playerWidget(at(newButton(panel, L("Target"), 70, fillFromTarget), panel, CONTENT_X + 212, -28), CONTENT_X + 212, -28)
-  playerWidget(at(newButton(panel, L("Me"), 50, function() setPlayer(ns.playerName()) end), panel, CONTENT_X + 286, -28), CONTENT_X + 286, -28)
-  playerWidget(at(newButton(panel, L("Group..."), 84, showPicker), panel, CONTENT_X + 340, -28), CONTENT_X + 340, -28)
+  playerWidget(at(newButton(panel, L("Target"), 70, fillFromTarget), panel, CONTENT_X + 212, -28 - TOP_PAD), CONTENT_X + 212, -28 - TOP_PAD)
+  playerWidget(at(newButton(panel, L("Me"), 50, function() setPlayer(ns.playerName()) end), panel, CONTENT_X + 286, -28 - TOP_PAD), CONTENT_X + 286, -28 - TOP_PAD)
+  playerWidget(at(newButton(panel, L("Group..."), 84, showPicker), panel, CONTENT_X + 340, -28 - TOP_PAD), CONTENT_X + 340, -28 - TOP_PAD)
 
   for i, def in ipairs(TAB_DEFS) do
     local page = CreateFrame("Frame", nil, panel)
-    page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -66)
-    page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22, 44)
+    page:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
+    page:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -22 - RIGHT_PAD, 44)
     def.build(page)
     page:Hide()
     local tabButton = skinNav(newButton(panel, L(def.label or def.name), 132, function() activateTab(i) end, 22), "tab")
@@ -2654,7 +2758,7 @@ local function buildPanel()
   -- Latest addon message, so results show here instead of only in chat.
   ui.status = newLabel(panel, "", "GameFontHighlightSmall")
   ui.status:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", CONTENT_X, 18)
-  ui.status:SetWidth(PAGE_WIDTH)
+  ui.status:SetWidth(PAGE_WIDTH - 230) -- room for the page's action buttons at the bottom right
   ui.status:SetHeight(24)
   ns.onMessage = function(text)
     if ui.capture then ui.capture[#ui.capture + 1] = text end
@@ -2754,9 +2858,9 @@ local function buildPanel()
     ui.updateSendButton()
   end)
   -- Long pages (standings, crafting, the officer pages) scroll in this frame.
-  ui.guildScroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-  ui.guildScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -66)
-  ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 44)
+  ui.guildScroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate"))
+  ui.guildScroll:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X, -PAGE_TOP)
+  ui.guildScroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28 - RIGHT_PAD, 44)
   enableWheel(ui.guildScroll, function() return ui.guildScrollRange or 0 end)
   ui.guildScroll:SetScript("OnSizeChanged", function() if updateGuildScroll then updateGuildScroll() end end)
   ui.guildScroll:Hide()
@@ -2945,7 +3049,8 @@ local function showQuickMenu()
     quickMenu = CreateFrame("Frame", "GuildedQuickMenu", UIParent, "BackdropTemplate")
     quickMenu:SetFrameStrata("DIALOG")
     quickMenu:SetClampedToScreen(true)
-    if quickMenu.SetBackdrop then
+    ns.skinned("frame", quickMenu, "panel")
+    if quickMenu.SetBackdrop and not rawget(quickMenu, "guildedFrameSkin") then
       quickMenu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
       quickMenu:SetBackdropColor(0.05, 0.05, 0.07, 0.95)

@@ -576,7 +576,8 @@ local function buildPopup()
   popup:RegisterForDrag("LeftButton")
   popup:SetScript("OnDragStart", popup.StartMoving)
   popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
-  if popup.SetBackdrop then
+  ns.skinned("frame", popup, "panel")
+  if popup.SetBackdrop and not rawget(popup, "guildedFrameSkin") then
     popup:SetBackdrop({
       bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
       edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -595,7 +596,7 @@ local function buildPopup()
   -- One button per answer; a session shows the ones it takes (see layoutButtons).
   popup.buttons = {}
   for _, tier in ipairs({ "bis", "up", "os", "want", "pass" }) do
-    local button = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+    local button = ns.skinned("button", CreateFrame("Button", nil, popup, "UIPanelButtonTemplate"))
     button:SetWidth(76)
     button:SetHeight(22)
     button:SetText(L(TIERS[tier].label))

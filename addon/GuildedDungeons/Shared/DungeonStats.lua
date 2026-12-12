@@ -265,7 +265,7 @@ function stats.buildDetail(parent, width, onBack)
   bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble", "REPEAT", "REPEAT")
   if bg.SetHorizTile then bg:SetHorizTile(true); bg:SetVertTile(true) end
   page.title = text(page, 16, -6, width - 120, "GameFontNormalLarge")
-  page.back = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  page.back = ns.skinned("button", CreateFrame("Button", nil, page, "UIPanelButtonTemplate"))
   page.back:SetPoint("TOPRIGHT", page, "TOPRIGHT", -16, -4); page.back:SetSize(80, 22)
   page.back:SetText(L("Back"))
   page.back:SetScript("OnClick", function() page:Hide(); if onBack then onBack() end end)

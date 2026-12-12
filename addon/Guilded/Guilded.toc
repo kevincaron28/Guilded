@@ -15,6 +15,7 @@
 ## SavedVariablesPerCharacter: GuildedPresenceDB, GuildedRosterToolsDB
 
 Util.lua
+Skin.lua
 Transport.lua
 CorePresentation.lua
 Core.lua

@@ -341,7 +341,8 @@ local function ensureToast()
     if toast.SetFrameStrata then toast:SetFrameStrata("MEDIUM") end
     if toast.SetClampedToScreen then toast:SetClampedToScreen(true) end
   end
-  if toast.SetBackdrop and not toast.hosted then
+  if not toast.hosted then ns.skinned("frame", toast, "panel") end
+  if toast.SetBackdrop and not toast.hosted and not rawget(toast, "guildedFrameSkin") then
     pcall(toast.SetBackdrop, toast, { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     if toast.SetBackdropColor then pcall(toast.SetBackdropColor, toast, 0.05, 0.05, 0.07, 0.95) end
@@ -354,7 +355,7 @@ local function ensureToast()
   toast.detail:SetPoint("TOPLEFT", toast.title, "BOTTOMLEFT", 0, -4)
   toast.detail:SetWidth(270)
   local function button(label, width, onClick)
-    local b = CreateFrame("Button", nil, toast, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, toast, "UIPanelButtonTemplate"))
     b:SetWidth(width); b:SetHeight(22)
     if b.SetText then b:SetText(label) end
     b:SetScript("OnClick", onClick)
@@ -366,7 +367,7 @@ local function ensureToast()
   toast.later:SetPoint("LEFT", toast.invite, "RIGHT", 4, 0)
   -- (9.5) The window's own X closes it when hosted; a standalone frame has its own.
   if not toast.hosted then
-    local x = CreateFrame("Button", nil, toast, "UIPanelCloseButton")
+    local x = ns.skinned("closeButton", CreateFrame("Button", nil, toast, "UIPanelCloseButton"))
     x:SetPoint("TOPRIGHT", toast, "TOPRIGHT", 2, 2)
     x:SetScript("OnClick", function() closeToast(); presentNext() end)
   end

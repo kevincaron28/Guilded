@@ -221,7 +221,7 @@ end
 local panel
 
 local function newButton(parent, text, width, onClick, height)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetWidth(width); b:SetHeight(height or 22)
   b:SetText(L(text))
   if onClick then b:SetScript("OnClick", onClick) end
@@ -320,7 +320,8 @@ local function build()
   panel:RegisterForDrag("LeftButton")
   panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
   panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); panelMod.moved = true end)
-  if panel.SetBackdrop then
+  ns.skinned("frame", panel, "window")
+  if panel.SetBackdrop and not rawget(panel, "guildedFrameSkin") then
     panel:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
       tile = true, tileSize = 32, edgeSize = 32, insets = { left = 11, right = 12, top = 12, bottom = 11 } })
   end
@@ -334,7 +335,7 @@ local function build()
   local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", panel, "TOPLEFT", 42, -20)
   title:SetText(L("Guild crafters"))
-  local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
+  local close = ns.skinned("closeButton", CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
   close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
   close:SetScript("OnClick", function() panel:Hide() end)
   local rule = panel:CreateTexture(nil, "ARTWORK")

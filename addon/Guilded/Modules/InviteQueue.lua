@@ -650,6 +650,7 @@ end
 function build()
   if window then window:Show(); module.refresh(); return end
   local f = CreateFrame("Frame", "GuildedInviteQueuePanel", UIParent, "BasicFrameTemplateWithInset")
+  ns.skinned("frame", f, "dialog", { strip = true })
   local height = module.windowHeight()
   window = f; f:SetSize(440, height); f:SetPoint("CENTER"); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   -- Above the action bars: in game they covered the window's lower right corner (6 December 2026), as the other Guilded windows.
@@ -663,7 +664,7 @@ function build()
   end
   f.status = text(); f.status:SetPoint("TOPLEFT", 18, -30)
   -- Search: the list keeps only the names that contain the text.
-  local search = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+  local search = ns.skinned("editBox", CreateFrame("EditBox", nil, f, "InputBoxTemplate"))
   search:SetSize(180, 20); search:SetPoint("TOPLEFT", 24, -64); search:SetAutoFocus(false)
   if search.SetMaxLetters then search:SetMaxLetters(48) end
   local placeholder = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -679,7 +680,7 @@ function build()
   f.search, f.placeholder = search, placeholder
   f.count = text("GameFontDisableSmall"); f.count:SetWidth(180); f.count:SetPoint("LEFT", search, "RIGHT", 12, 0)
   -- The list: a scroll frame whose child is as tall as the whole list; a fixed pool of rows is placed at the lines in view.
-  local scroll = CreateFrame("ScrollFrame", "GuildedInviteQueueScroll", f, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", "GuildedInviteQueueScroll", f, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", 12, -TOP); scroll:SetPoint("BOTTOMRIGHT", -32, BOTTOM)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(396, LINE); scroll:SetScrollChild(child)
@@ -733,10 +734,10 @@ function build()
     button.copyNext = function(name) return module.nextCallback(name) end
     button.copyAnchor = function() return window end -- the copy box opens below this window, not on top of the rows
     button:Hide()
-    local remove = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+    local remove = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
     remove:SetSize(62, 22); remove:SetText(L("Remove")); remove:Hide()
     remove:SetScript("OnClick", function() if slot.item then module.remove(slot.item.name) end end)
-    local toggle = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+    local toggle = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
     toggle:SetSize(190, 22); toggle:SetScript("OnClick", toggleHandled); toggle:Hide()
     slot.button, slot.remove, slot.toggle = button, remove, toggle
     slots[index] = slot

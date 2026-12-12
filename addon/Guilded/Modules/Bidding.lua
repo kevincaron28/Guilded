@@ -311,7 +311,8 @@ local function buildPopup()
   popup:RegisterForDrag("LeftButton")
   popup:SetScript("OnDragStart", popup.StartMoving)
   popup:SetScript("OnDragStop", popup.StopMovingOrSizing)
-  if popup.SetBackdrop then
+  ns.skinned("frame", popup, "panel")
+  if popup.SetBackdrop and not rawget(popup, "guildedFrameSkin") then
     popup:SetBackdrop({
       bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
       edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -327,7 +328,7 @@ local function buildPopup()
   popup.info = popup:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   popup.info:SetPoint("TOP", popup, "TOP", 0, -54)
 
-  local box = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
+  local box = ns.skinned("editBox", CreateFrame("EditBox", nil, popup, "InputBoxTemplate"))
   box:SetWidth(70)
   box:SetHeight(20)
   box:SetAutoFocus(false)
@@ -346,14 +347,14 @@ local function buildPopup()
   end
   box:SetScript("OnEnterPressed", placeBid)
 
-  local bid = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+  local bid = ns.skinned("button", CreateFrame("Button", nil, popup, "UIPanelButtonTemplate"))
   bid:SetWidth(80)
   bid:SetHeight(22)
   bid:SetPoint("TOPLEFT", popup, "TOPLEFT", 110, -75)
   bid:SetText(L("Bid"))
   bid:SetScript("OnClick", placeBid)
 
-  local pass = CreateFrame("Button", nil, popup, "UIPanelButtonTemplate")
+  local pass = ns.skinned("button", CreateFrame("Button", nil, popup, "UIPanelButtonTemplate"))
   pass:SetWidth(80)
   pass:SetHeight(22)
   pass:SetPoint("TOPLEFT", popup, "TOPLEFT", 196, -75)

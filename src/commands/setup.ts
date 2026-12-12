@@ -19,6 +19,8 @@ import {
   type MessageComponentInteraction,
   OverwriteType,
   type OverwriteResolvable,
+  type CategoryChannel,
+  type Role,
   MessageFlags,
 } from "discord.js";
 import type { GuildSettings } from "../generated/prisma/client.js";
@@ -46,7 +48,7 @@ import { botMessageFacts, ensureBotGuide, gettingStartedPost, updateBotMessages 
 import { dungeonGuideState, LFG_ROLE_NAMES } from "../services/dungeon-guide.js";
 import { guideButtons as craftGuideButtons, guideText as craftGuideText } from "./craft-board.js";
 import { asLang, tx, type Lang } from "../i18n.js";
-import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
+import { CATEGORY_NAMES, COMMUNITY_CATEGORY_NAMES, COMMUNITY_CHANNEL_SPECS, communityChannelNames, PVP_SETUP_NAMES, BG_SETUP_NAMES, WOW_HUB_CHANNELS, looseChannelName, isSetupLeftover, categoryNames, channelNames, channelSpec, type Access, type CategoryKey, type ChannelField } from "../setup-names.js";
 import { forgetAnswerSettings } from "./faq.js";
 import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
@@ -1197,6 +1199,147 @@ async function orderCategories(guild: DiscordGuild, guildId: string): Promise<vo
   await guild.channels.setPositions(categories.map((channel, index) => ({ channel: channel.id, position: base + index })));
 }
 
+// ---------------------------------------------------------------------
+// Québec Gold's welcome area, WoW game role and channel order (comparison of 12 December 2026)
+// ---------------------------------------------------------------------
+
+const WOW_ROLE_NAMES = ["World of Warcraft", "WoW", "WoW Forever", "World of Warcraft Forever"];
+const WELCOME_AREA: Record<"welcome" | "rules", { en: string; fr: string; topic: { en: string; fr: string } }> = {
+  welcome: { en: "welcome", fr: "bienvenue", topic: { en: "Start here: rules, pick your games, link your WoW character.", fr: "Commence ici : règles, choisis tes jeux, lie ton personnage WoW." } },
+  rules: { en: "rules", fr: "règles", topic: { en: "Server rules. Officers: write them here, members accept them from the welcome panel.", fr: "Les règles du serveur. Officiers : écrivez-les ici, les membres les acceptent dans le panneau de bienvenue." } }
+};
+
+/**
+ * The WoW game role members pick in the welcome panel (Québec Gold's layout). Made only when the server offers no game
+ * roles yet, or already offers this one; a server with game roles of its own keeps its own. Null when skipped.
+ */
+export async function ensureWowGameRole(guild: DiscordGuild, guildId: string): Promise<{ role: Role; created: boolean } | null> {
+  if (currentGuildScope()) return null;
+  const settings = await guildService.getSettings(guildId);
+  if (!settings) return null;
+  await guild.roles.fetch();
+  const isWow = (role: Role) => WOW_ROLE_NAMES.some((name) => looseChannelName(name) === looseChannelName(role.name));
+  const offered = settings.welcomeRoleIds.map((id) => guild.roles.cache.get(id)).filter((role): role is Role => Boolean(role));
+  if (offered.length && !offered.some(isWow)) return null;
+  let role = offered.find(isWow) ?? guild.roles.cache.find(isWow);
+  const created = !role;
+  role ??= await guild.roles.create({ name: WOW_ROLE_NAMES[0]!, mentionable: false, reason: `${BRAND.name} /setup: WoW game role` });
+  if (!settings.welcomeRoleIds.includes(role.id) && settings.welcomeRoleIds.length < MAX_ONBOARDING_ROLES) {
+    await guildService.updateSettings(guildId, { welcomeRoleIds: [...settings.welcomeRoleIds, role.id] });
+  }
+  return { role, created };
+}
+
+/**
+ * Québec Gold's first category: a welcome channel with the Start here panel and a rules channel, named after the server and
+ * kept at the top. Only the ones the server lacks are made; a channel already saved or named like them is reused.
+ */
+async function ensureWelcomeArea(guild: DiscordGuild, guildId: string, lang: Lang): Promise<string> {
+  const settings = await guildService.getSettings(guildId);
+  if (!settings) return "";
+  await guild.channels.fetch();
+  const live = (id: string | null) => (id ? guild.channels.cache.get(id) : undefined);
+  const named = (key: keyof typeof WELCOME_AREA) => guild.channels.cache.find((channel) => channel.type === ChannelType.GuildText
+    && [WELCOME_AREA[key].en, WELCOME_AREA[key].fr].some((name) => looseChannelName(name) === looseChannelName(channel.name)));
+  const missing = (["welcome", "rules"] as const).filter((key) => !live(key === "welcome" ? settings.welcomeChannelId : settings.rulesChannelId));
+  if (!missing.length) return "";
+  const categoryName = `🏠 ${guild.name}`.slice(0, 100);
+  let category: CategoryChannel | undefined;
+  const update: { welcomeChannelId?: string; rulesChannelId?: string } = {};
+  const made: string[] = [];
+  for (const key of missing) {
+    let channel = named(key);
+    if (!channel) {
+      category ??= guild.channels.cache.find((c): c is CategoryChannel => c.type === ChannelType.GuildCategory && c.name === categoryName)
+        ?? await guild.channels.create({ name: categoryName, type: ChannelType.GuildCategory, reason: `${BRAND.name} /setup` });
+      const overwrites = overwritesFor(guild, "readonly");
+      channel = await guild.channels.create({ name: WELCOME_AREA[key][lang], type: ChannelType.GuildText, parent: category.id, topic: WELCOME_AREA[key].topic[lang],
+        ...(overwrites ? { permissionOverwrites: overwrites } : {}), reason: `${BRAND.name} /setup` });
+      made.push(`<#${channel.id}>`);
+    }
+    if (key === "welcome") update.welcomeChannelId = channel.id; else update.rulesChannelId = channel.id;
+  }
+  const updated = await guildService.updateSettings(guildId, update);
+  if (category) await category.setPosition(0).catch(() => undefined);
+  const welcome = live(updated.welcomeChannelId);
+  if (welcome?.type === ChannelType.GuildText) await ensureWelcomePanel(welcome, updated, lang).catch(() => undefined);
+  return made.length ? (lang === "fr" ? `Accueil : ${made.join(", ")}.` : `Welcome area: ${made.join(", ")}.`) : "";
+}
+
+/**
+ * Québec Gold shows the WoW channels only to members who picked the WoW game role. Run on the setup's WoW categories once
+ * the role and the welcome panel exist: a channel already hidden from @everyone (officers, a gate of the server's own) and
+ * the guild invite channel (people ask to join there) are left as they are.
+ */
+export async function gateWowChannels(guild: DiscordGuild, guildId: string, role: Role, lang: Lang): Promise<string> {
+  const settings = await guildService.getSettings(guildId);
+  if (!settings || (!settings.welcomeChannelId && welcomeDelivery(settings) === "CHANNEL")) return "";
+  await guild.channels.fetch();
+  await guild.roles.fetch();
+  const everyone = guild.roles.everyone.id;
+  const keys: CategoryKey[] = ["info", "raid", "voice", "boards", "dungeon", "craft"];
+  const categoryIds = new Set(guild.channels.cache.filter((channel) => channel.type === ChannelType.GuildCategory
+    && keys.some((key) => categoryNames(key).includes(channel.name))).map((channel) => channel.id));
+  const leaders = guild.roles.cache.filter((r) => LEADERSHIP.some((permission) => isPermissionRole(permission, r)));
+  const me = guild.members.me;
+  let count = 0;
+  for (const channel of guild.channels.cache.values()) {
+    if (!channel.parentId || !categoryIds.has(channel.parentId) || !("permissionOverwrites" in channel)) continue;
+    if (channel.id === settings.inviteChannelId) continue;
+    if (channel.permissionOverwrites.cache.get(everyone)?.deny.has(PermissionFlagsBits.ViewChannel)) continue;
+    const reason = `${BRAND.name} /setup: WoW channels for the WoW game role`;
+    if (me) await channel.permissionOverwrites.edit(me.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, EmbedLinks: true, ManageMessages: true }, { reason });
+    for (const leader of leaders.values()) await channel.permissionOverwrites.edit(leader.id, { ViewChannel: true, ReadMessageHistory: true }, { reason });
+    await channel.permissionOverwrites.edit(role.id, { ViewChannel: true, ReadMessageHistory: true }, { reason });
+    await channel.permissionOverwrites.edit(everyone, { ViewChannel: false }, { reason });
+    count++;
+  }
+  if (!count) return "";
+  return lang === "fr"
+    ? `${count} salons WoW visibles seulement avec le rôle ${role.name} (choisi dans le panneau de bienvenue).`
+    : `${count} WoW channels now show only to the ${role.name} role (picked in the welcome panel).`;
+}
+
+/** Channel names in Québec Gold's order inside each setup category; channels not listed keep their order after these. */
+export function qgChannelOrder(): string[][] {
+  const hub = (key: "info" | "raid" | "voice") => WOW_HUB_CHANNELS.filter((spec) => spec.key === key).map((spec) => [spec.en, spec.fr]);
+  const raidHub = hub("raid");
+  const pvpHub = raidHub.filter(([en]) => en === "wow-pvp");
+  const fields = (...list: ChannelField[]) => list.map((field) => channelNames(field));
+  const pvp = (part: "stats" | "results" | "duels") => [PVP_SETUP_NAMES.en[part], PVP_SETUP_NAMES.fr[part], BG_SETUP_NAMES.en[part as "stats"] ?? "", BG_SETUP_NAMES.fr[part as "stats"] ?? "", "resultats-pvp", "classement-cdb"].filter(Boolean);
+  const community = (...keys: (keyof typeof COMMUNITY_CHANNEL_SPECS.en)[]) => keys.map((key) => communityChannelNames(key));
+  return [
+    [...community("chat", "activities", "standings", "honors"), Object.values(STREAM_CHANNEL_NAME), ...community("admin")],
+    fields("guideChannelId", "notifyChannelId"),
+    [...fields("inviteChannelId"), ...hub("info")],
+    [...raidHub.filter(([en]) => en !== "wow-pvp"), ...fields("raidSignupChannelId", "pugChannelId", "dungeonSignupChannelId"), ...pvpHub],
+    hub("voice"),
+    [...fields("weeklyReportChannelId"), ["race-to-60", "course-au-60"], ...fields("dungeonLeaderboardChannelId", "dungeonChannelId"), pvp("stats"), pvp("results"), pvp("duels"), ...fields("raidLogChannelId", "lootChannelId")]
+  ].map((groups) => groups.map((names) => names.map(looseChannelName).join("|")));
+}
+
+/** Puts the channels of setup's categories in Québec Gold's order. Only setup's own categories are touched. */
+async function orderSetupChannels(guild: DiscordGuild): Promise<void> {
+  await guild.channels.fetch();
+  const categories: string[][] = [Object.values(COMMUNITY_CATEGORY_NAMES), categoryNames("guild"), categoryNames("info"), categoryNames("raid"), categoryNames("voice"), categoryNames("boards")];
+  const orders = qgChannelOrder();
+  for (const [index, names] of categories.entries()) {
+    const category = guild.channels.cache.find((channel) => channel.type === ChannelType.GuildCategory && names.includes(channel.name));
+    if (!category) continue;
+    const order = orders[index] ?? [];
+    const rank = (name: string) => { const loose = looseChannelName(name); const at = order.findIndex((entry) => entry.split("|").includes(loose)); return at < 0 ? order.length : at; };
+    for (const voice of [false, true]) {
+      const children = [...guild.channels.cache.values()]
+        .flatMap((channel) => channel.parentId === category.id && !channel.isThread() && (channel.type === ChannelType.GuildVoice) === voice ? [channel] : [])
+        .sort((a, b) => a.position - b.position);
+      const sorted = [...children].sort((a, b) => rank(a.name) - rank(b.name));
+      if (sorted.every((channel, i) => channel.id === children[i]?.id) || children.length < 2) continue;
+      const base = Math.min(...children.map((channel) => channel.position));
+      await guild.channels.setPositions(sorted.map((channel, i) => ({ channel: channel.id, position: base + i, parent: category.id })));
+    }
+  }
+}
+
 async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, userId: string): Promise<string> {
   const roles = await createMissingRoles(guild, lang);
   const gm = await giveGuildMaster(guild, userId, lang).catch(() => "");
@@ -1214,13 +1357,19 @@ async function quickSetup(guild: DiscordGuild, guildId: string, lang: Lang, user
   })().catch(() => "");
   const boards = await arrangeBoards(guild, guildId, lang).catch(() => "");
   await orderCategories(guild, guildId).catch((error: unknown) => console.warn("Setup: could not order categories", error));
+  await orderSetupChannels(guild).catch((error: unknown) => console.warn("Setup: could not order channels", error));
+  const wow = await ensureWowGameRole(guild, guildId).catch(() => null);
+  const welcome = await ensureWelcomeArea(guild, guildId, lang)
+    .catch((error: unknown) => `⚠️ ${lang === "fr" ? "Accueil incomplet" : "Welcome area didn't finish"}: ${error instanceof Error ? error.message : String(error)}`);
+  const gate = wow ? await gateWowChannels(guild, guildId, wow.role, lang).catch(() => "") : "";
   const settings = await guildService.getSettings(guildId);
   let epgp = "";
   if (settings && settings.baseGp <= 0) {
     await guildService.updateSettings(guildId, RECOMMENDED_EPGP);
     epgp = tx(lang, "Recommended EPGP values saved.");
   }
-  return [roles, gm, everything, hub, streams && (lang === "fr" ? `Directs : ${streams}.` : `Live streams: ${streams}.`), boards, epgp].filter(Boolean).join("\n");
+  const wowRole = wow?.created ? (lang === "fr" ? `Rôle de jeu ${wow.role.name} créé.` : `Game role ${wow.role.name} created.`) : "";
+  return [roles, gm, everything, hub, streams && (lang === "fr" ? `Directs : ${streams}.` : `Live streams: ${streams}.`), boards, wowRole, welcome, gate, epgp].filter(Boolean).join("\n");
 }
 
 // ---------------------------------------------------------------------

@@ -25,8 +25,10 @@ export const QG_BG_ADOPTION = {
 /** Every name a PvP channel may already have: the 8.4 battleground names and the 8.5 PvP names, in both languages. */
 export const pvpChannelNames = (part: BgSetupPart): string[] => part === "duels"
   ? [PVP_SETUP_NAMES.en.duels, PVP_SETUP_NAMES.fr.duels]
-  : [BG_SETUP_NAMES.en[part], BG_SETUP_NAMES.fr[part], PVP_SETUP_NAMES.en[part], PVP_SETUP_NAMES.fr[part],
-    ...(part === "stats" ? [PVP_SETUP_NAMES.en.legacyStats, PVP_SETUP_NAMES.fr.legacyStats] : [])];
+  : [...new Set([BG_SETUP_NAMES.en[part], BG_SETUP_NAMES.fr[part], PVP_SETUP_NAMES.en[part], PVP_SETUP_NAMES.fr[part],
+    ...(part === "stats" ? [PVP_SETUP_NAMES.en.legacyStats, PVP_SETUP_NAMES.fr.legacyStats] : []), ...PVP_FR_BEFORE_QG[part]])];
+// French names new servers got before they took Québec Gold's names (12 December 2026); still adopted, never duplicated.
+const PVP_FR_BEFORE_QG: Record<BgSetupPart, string[]> = { groups: [], results: ["resultats-pvp"], stats: ["classement-cdb"], duels: [] };
 /** The panel parts: every part except the duel ladder, whose message is the live board. */
 export type BgPanelPart = Exclude<BgSetupPart, "duels">;
 const queues = new Map<string, Promise<unknown>>();

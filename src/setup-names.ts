@@ -21,8 +21,8 @@ export type Access = "open" | "readonly" | "pinned" | "officers" | "leaders" | "
 export type CategoryKey = "guild" | "info" | "raid" | "voice" | "boards" | "dungeon" | "craft" | "officers";
 
 export const CATEGORY_NAMES: Record<Lang, Record<CategoryKey, string>> = {
-  en: { guild: "⚜️ Guilded", info: "🛡️ World of Warcraft Forever", raid: "💬 WoW Chat", voice: "🔊 WoW Voice", boards: "🏆 Leaderboards", dungeon: "🏰 Dungeons", craft: "🔨 Crafting", officers: "🔒 Officers" },
-  fr: { guild: "⚜️ Guilded", info: "🛡️ World of Warcraft Forever", raid: "💬 Chat WoW", voice: "🔊 Vocal WoW", boards: "🏆 Classements", dungeon: "🏰 Donjons", craft: "🔨 Artisanat", officers: "🔒 Officiers" }
+  en: { guild: "⚜️ Guilded", info: "⚔️ World of Warcraft Forever", raid: "💬 WoW Chat", voice: "🔊 WoW Voice", boards: "📊 Leaderboards", dungeon: "🏰 Dungeons", craft: "🔨 Crafting", officers: "🔒 Officers" },
+  fr: { guild: "⚜️ Guilded", info: "⚔️ World of Warcraft Forever", raid: "💬 Chat WoW", voice: "🔊 Vocal WoW", boards: "📊 Classements", dungeon: "🏰 Donjons", craft: "🔨 Artisanat", officers: "🔒 Officiers" }
 };
 
 export interface ChannelSpec { name: string; topic: string; access: Access; category: CategoryKey; forum?: boolean }
@@ -143,7 +143,9 @@ const LEGACY_NAMES: Partial<Record<ChannelField, string[]>> = { guideChannelId: 
 export const CHANNEL_FIELDS = Object.keys(TEXT.en) as ChannelField[];
 export const channelNames = (field: ChannelField): string[] => [TEXT.en[field].name, TEXT.fr[field].name, ...(LEGACY_NAMES[field] ?? [])];
 export const categoryNames = (key: CategoryKey): string[] => [...new Set([
-  CATEGORY_NAMES.en[key], CATEGORY_NAMES.fr[key], ...(key === "guild" ? ["⚜️ Guild", "⚜️ Guilde"] : key === "raid" ? ["⚔️ Raiding", "⚔️ Raids WoW", "⚔️ Raids"] : [])
+  CATEGORY_NAMES.en[key], CATEGORY_NAMES.fr[key], ...(key === "guild" ? ["⚜️ Guild", "⚜️ Guilde"] : key === "raid" ? ["⚔️ Raiding", "⚔️ Raids WoW", "⚔️ Raids"]
+    // Names used before Québec Gold's emoji (12 December 2026): servers set up on 11-12 December keep these categories.
+    : key === "info" ? ["🛡️ World of Warcraft Forever"] : key === "boards" ? ["🏆 Leaderboards", "🏆 Classements"] : [])
 ])];
 
 // These channels are part of setup/reset even when an administrator renames them.
@@ -168,7 +170,7 @@ export const BG_SETUP_NAMES = {
 // ladders never share a channel or points. `legacyStats` are earlier 8.5 names that are still adopted.
 export const PVP_SETUP_NAMES = {
   en: { category: "⚔️ PvP", groups: "pvp-groups", results: "pvp-results", stats: "bg-ladder", duels: "duel-ladder", legacyStats: "pvp-ladder" },
-  fr: { category: "⚔️ JcJ", groups: "groupes-pvp", results: "resultats-pvp", stats: "classement-cdb", duels: "classement-duels", legacyStats: "classement-pvp" }
+  fr: { category: "⚔️ JcJ", groups: "groupes-pvp", results: "resultats-jcj", stats: "statistiques-jcj", duels: "classement-duels", legacyStats: "classement-pvp" }
 } as const;
 
 // The plain WoW channels the one-click setup adds (Québec Gold's layout, owner 11 December 2026): no bot posts in them, they are

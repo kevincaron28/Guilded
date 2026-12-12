@@ -10,8 +10,8 @@ import { postToLogChannel } from "../services/housekeeping.js";
 import { runCredit } from "../services/dungeon-held-credit.js";
 import { findPlayer } from "../services/player-search.js";
 import { explainDungeonRuns } from "../services/dungeon-explain.js";
-import { anomalyReport, describeAnomalies, describeHeld, heldReport, setDeviceExcluded } from "../services/run-anomalies.js";
-import { releaseHeldRuns, releaseReply } from "../services/run-release.js";
+import { anomalyReport, describeAnomalies, describeFastHeld, describeHeld, fastHeldReport, heldReport, setDeviceExcluded } from "../services/run-anomalies.js";
+import { approveFastRun, releaseHeldRuns, releaseReply } from "../services/run-release.js";
 import { describeSyncIssues, syncHealth } from "../services/sync-health.js";
 import { asLang, tx } from "../i18n.js";
 import { awardEffect } from "../services/dungeon-community-points.js";
@@ -134,12 +134,21 @@ export async function executeDungeonAdmin(interaction: ChatInputCommandInteracti
     if (release) {
       const done = await releaseHeldRuns(prisma, context.guildId, { runRef: release });
       if (done.picked) await log("released a held dungeon run", { runRef: release });
+      // Not held at upload: approve a stored run the season's review hold keeps unranked (much faster than its target).
+      if (!done.picked && !done.ambiguous) {
+        const fast = await approveFastRun(prisma, context.guildId, release);
+        if (fast.approved) await log("approved a fast dungeon run", { runRef: fast.runRef ?? release });
+        if (fast.found) {
+          await interaction.reply({ content: fast.ambiguous ? tx(lang, "Several held runs start with that code: give more of it.") : fast.approved ? tx(lang, "Approved: that run counts now if it meets the other rules.") : tx(lang, "That run was already approved."), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+          return;
+        }
+      }
       await interaction.reply({ content: done.ambiguous ? tx(lang, "Several held runs start with that code: give more of it.") : !done.picked ? tx(lang, "No held run has that code.") : releaseReply(done, lang), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       return;
     }
     if (!pc) {
-      const [flagged, held] = await Promise.all([anomalyReport(prisma, context.guildId), heldReport(prisma, context.guildId)]);
-      await interaction.reply({ content: [describeHeld(held, lang), describeAnomalies(flagged, lang)].filter(Boolean).join("\n\n").slice(0, 1990), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      const [flagged, held, fast] = await Promise.all([anomalyReport(prisma, context.guildId), heldReport(prisma, context.guildId), fastHeldReport(prisma, context.guildId).catch(() => [])]);
+      await interaction.reply({ content: [describeFastHeld(fast, lang), describeHeld(held, lang), describeAnomalies(flagged, lang)].filter(Boolean).join("\n\n").slice(0, 1990), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       return;
     }
     const deviceId = await setDeviceExcluded(prisma, context.guildId, pc, exclude !== false);

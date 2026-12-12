@@ -7,7 +7,7 @@ import { foreverNameMatches, foreverSameName } from "../../companion/character-i
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
 import { currentEdition } from "./edition-context.js";
 import type { Lang } from "../i18n.js";
-import { bossAdjusted, bossTally, validTally, type BossTally } from "./dungeon-boss-scoring.js";
+import { bossAdjusted, bossTally, skipAdjustedSeconds, validTally, type BossTally } from "./dungeon-boss-scoring.js";
 import { bracketForLevel, leniencyOf, nativeCompletionReason, novemberDungeonKey, resolveNovemberRoute, routeTargetAt, validBracketedRules, validNovemberRules,
   type BracketedRules, type DungeonBracket, type NovemberRules } from "./dungeon-november-rules.js";
 
@@ -93,6 +93,8 @@ export interface DungeonRatingDetail {
   targetSec: number | null; runRef: string; dungeonKey?: string; ratingVersion?: 3 | 4 | 5 | 6; counted?: boolean; penaltyPercent?: number; unrankedReason?: string; bosses?: BossRecord[];
   /** Boss-skip scoring: bosses of the dungeon this run killed, and how many it has. Present only when the season's rules carry it. */
   bossesKilled?: number; bossesTotal?: number;
+  /** Present when the season scores skips by time (boss rule 2) or uses a softer curve, so a stored row can be checked. */
+  bossRule?: 2; curveExponent?: number;
 }
 // Version 6 rows are per character AND bracket; each row freezes its bracket's best-N.
 export interface RatingRow { memberId: string; character?: string; name: string; points: number; dungeons: number; details?: DungeonRatingDetail[]; bracket?: string; bestCount?: number;
@@ -107,6 +109,8 @@ export interface BossRecord { id: number; name: string; durationSec: number; run
 export interface RatingRun {
   competitionData?: unknown; difficultyId?: number; startedAt?: Date | null; endedAt?: Date | null; createdAt?: Date | null; completedBy?: string | null;
   instanceId: number; durationSec: number | null; dungeonName?: string; runRef?: string;
+  /** Set when an officer or the owner approved a run the season's review hold (rules.fastReview) kept unranked. */
+  reviewedAt?: Date | null;
   /** Levels read from the guild roster for players whose run record has none (lowercase character name). */
   rosterLevels?: Record<string, number>;
   players: { character?: string; memberId: string | null; role?: string | null; presentSec: number; member: { displayName: string } | null; inGuild?: boolean; /** Everyone mode only: false keeps this player out (a role pass for another role). */ rated?: boolean }[];
@@ -118,8 +122,15 @@ export function speedPoints(seconds: number, target: number | null): number {
   return target ? Math.round(20 * Math.max(0, Math.min(1, (target - seconds) / (0.3 * target)))) : 0;
 }
 // A target is a benchmark, not a completion reward. Uncalibrated runs stay visible at zero.
-export function timeRating(seconds: number, target: number | null): number {
-  return target && seconds > 0 ? Math.max(50, Math.min(400, Math.round(200 * target / seconds))) : 0;
+// `exponent` < 1 is the softer curve a season may carry (rules.curve): 200 x (target / time) ^ exponent.
+export function timeRating(seconds: number, target: number | null, exponent = 1): number {
+  if (!target || seconds <= 0) return 0;
+  const ratio = target / seconds;
+  return Math.max(50, Math.min(400, Math.round(200 * (exponent === 1 ? ratio : Math.pow(ratio, exponent)))));
+}
+/** The curve exponent of a rule set (1 without a curve block). */
+export function curveExponent(rules: { curve?: { exponent: number } | undefined } | null | undefined): number {
+  return rules?.curve?.exponent ?? 1;
 }
 // Version 6 lets a participant be up to `allowance` levels above the band, for a penalty.
 export function competitionReason(run: RatingRun, band: LevelBand | undefined, allowance = 0, belowAllowance = 0): string | undefined {
@@ -176,9 +187,13 @@ export function playerIntegrityOf(run: RatingRun, character?: string): unknown {
   const players = (run.competitionData as { players?: { name?: string; integrity?: unknown }[] } | null)?.players;
   return Array.isArray(players) ? players.find(p => p.name === character)?.integrity : undefined;
 }
-/** The run's time points under the verdict: target, boss-skip rule (when the season has it) and over-level penalty. */
-export function verdictPoints(durationSec: number, verdict: { targetSec: number | null; penaltyPercent: number; bosses?: BossTally | undefined }): number {
-  return penalized(bossAdjusted(timeRating(durationSec, verdict.targetSec), verdict.bosses), verdict.targetSec ? verdict.penaltyPercent : 0);
+/** The run's time points under the verdict: target, boss-skip rule (when the season has it), curve and over-level penalty. */
+export function verdictPoints(durationSec: number, verdict: { targetSec: number | null; penaltyPercent: number; bosses?: BossTally | undefined; bossVersion?: number | undefined; exponent?: number | undefined }): number {
+  const exponent = verdict.exponent ?? 1;
+  const time = verdict.bossVersion === 2 && verdict.targetSec
+    ? timeRating(skipAdjustedSeconds(durationSec, verdict.targetSec, verdict.bosses), verdict.targetSec, exponent)
+    : bossAdjusted(timeRating(durationSec, verdict.targetSec, exponent), verdict.bosses);
+  return penalized(time, verdict.targetSec ? verdict.penaltyPercent : 0);
 }
 /**
  * How one character of `level` would be rated on route `key` today, by the same level rules as bracketedVerdict: the
@@ -197,7 +212,20 @@ export function levelScenario(rules: BracketedRules, key: string, level: number,
   if (scoring && target) return { fit: "ok", targetSec: Math.round(target * Math.max(0.5, 1 - scoring.timePerLevel * over + scoring.timePerLevel * below)), penaltyPercent: 0 };
   return { fit: "ok", targetSec: target, penaltyPercent: over * rules.overlevelPenalty.percentPerLevel };
 }
-export function bracketedVerdict(run: RatingRun, rules: BracketedRules): ReturnType<typeof resolveNovemberRoute> & { penaltyPercent: number; targetSec: number | null; bosses?: BossTally } {
+/** Why a run waits for review under the season's review hold (rules.fastReview), or undefined. */
+export const REVIEW_HOLD_REASON = "Held for review (much faster than the target)";
+export function reviewHoldReason(rules: Pick<BracketedRules, "fastReview">, durationSec: number | null, targetSec: number | null, reviewedAt: Date | null | undefined): string | undefined {
+  const hold = rules.fastReview;
+  return hold && !reviewedAt && targetSec && durationSec !== null && durationSec > 0 && durationSec < hold.share * targetSec ? REVIEW_HOLD_REASON : undefined;
+}
+type Verdict = ReturnType<typeof resolveNovemberRoute> & { penaltyPercent: number; targetSec: number | null; bosses?: BossTally; bossVersion?: number; exponent?: number };
+export function bracketedVerdict(run: RatingRun, rules: BracketedRules): Verdict {
+  const verdict = baseVerdict(run, rules);
+  const extra = { ...(rules.bossScoring?.version === 2 ? { bossVersion: 2 } : {}), ...(rules.curve ? { exponent: rules.curve.exponent } : {}) };
+  const held = verdict.reason ? undefined : reviewHoldReason(rules, run.durationSec, verdict.targetSec, run.reviewedAt);
+  return held ? { ...verdict, ...extra, reason: held, penaltyPercent: 0 } : { ...verdict, ...extra };
+}
+function baseVerdict(run: RatingRun, rules: BracketedRules): Verdict {
   const route = resolveNovemberRoute(run, rules);
   const band = rules.levelBands[route.key];
   const data = run.competitionData as { integrity?: unknown; players?: unknown; encounters?: unknown } | null;
@@ -284,8 +312,9 @@ export function calculateDungeonRating(runs: RatingRun[], rules?: unknown, every
       const member = members.get(identity) ?? { memberId, name: player.character.trim(), ...(bracket ? { bracket } : {}), bests: new Map<string, DungeonRatingDetail>() };
       const targetSec = verdict ? verdict.targetSec : targets[key] ?? null;
       const speedBonus = timed ? 0 : speedPoints(run.durationSec, targetSec);
-      const detail: DungeonRatingDetail = { ...(timed ? { ratingVersion: version as 3 | 4 | 5 | 6, dungeonKey: key, ...(reason || !targetSec ? { unrankedReason: reason ?? "Target not calibrated" } : {}), bosses: [] } : {}), instanceId: run.instanceId, name: route?.route?.name ?? (key.startsWith("189:") ? `Scarlet Monastery: ${key.split(":")[1]}` : run.dungeonName ?? `#${run.instanceId}`), points: timed ? reason ? 0 : verdict ? verdictPoints(run.durationSec, { targetSec, penaltyPercent: playerPenalty, bosses: verdict.bosses }) : penalized(timeRating(run.durationSec, targetSec), targetSec ? playerPenalty : 0) : 100 + speedBonus,
+      const detail: DungeonRatingDetail = { ...(timed ? { ratingVersion: version as 3 | 4 | 5 | 6, dungeonKey: key, ...(reason || !targetSec ? { unrankedReason: reason ?? "Target not calibrated" } : {}), bosses: [] } : {}), instanceId: run.instanceId, name: route?.route?.name ?? (key.startsWith("189:") ? `Scarlet Monastery: ${key.split(":")[1]}` : run.dungeonName ?? `#${run.instanceId}`), points: timed ? reason ? 0 : verdict ? verdictPoints(run.durationSec, { targetSec, penaltyPercent: playerPenalty, bosses: verdict.bosses, bossVersion: verdict.bossVersion, exponent: verdict.exponent }) : penalized(timeRating(run.durationSec, targetSec), targetSec ? playerPenalty : 0) : 100 + speedBonus,
         ...(verdict?.bosses && !reason ? { bossesKilled: verdict.bosses.killed, bossesTotal: verdict.bosses.total } : {}),
+        ...(verdict?.bossVersion === 2 && !reason ? { bossRule: 2 as const } : {}), ...(verdict?.exponent !== undefined && !reason ? { curveExponent: verdict.exponent } : {}),
         ...(playerPenalty && targetSec ? { penaltyPercent: playerPenalty } : {}),
         speedBonus, durationSec: run.durationSec, targetSec, runRef: run.runRef ?? "" };
       const previous = member.bests.get(key);
@@ -380,8 +409,9 @@ function validDetails(row: RatingRow): boolean {
       if (penalty !== undefined && (detail.ratingVersion !== 6 || !Number.isInteger(penalty) || penalty < 1 || penalty > 99 || detail.unrankedReason)) return false;
       const tally = detail.bossesTotal === undefined && detail.bossesKilled === undefined ? null : { killed: detail.bossesKilled as number, total: detail.bossesTotal as number };
       if (tally && (detail.ratingVersion !== 6 || detail.unrankedReason || !validTally(tally.killed, tally.total))) return false;
-      if (detail.speedBonus !== 0 || detail.points !== (detail.unrankedReason ? 0 : penalized(bossAdjusted(timeRating(detail.durationSec, detail.targetSec), tally), penalty ?? 0))) return false;
-      if (detail.unrankedReason !== undefined && !["Level range not configured", "Different difficulty", "Party levels unknown", "Overlevel carry", "Below level range", "Target not calibrated", "Dungeon route unknown", ...(detail.ratingVersion === 5 || detail.ratingVersion === 6 ? ["Required encounter evidence missing", "Participation-only route"] : [])].includes(detail.unrankedReason)) return false;
+      if ((detail.bossRule !== undefined && detail.bossRule !== 2) || (detail.curveExponent !== undefined && !(detail.curveExponent >= 0.5 && detail.curveExponent <= 1))) return false;
+      if (detail.speedBonus !== 0 || detail.points !== (detail.unrankedReason ? 0 : verdictPoints(detail.durationSec, { targetSec: detail.targetSec, penaltyPercent: penalty ?? 0, bosses: tally ?? undefined, bossVersion: detail.bossRule, exponent: detail.curveExponent }))) return false;
+      if (detail.unrankedReason !== undefined && !["Level range not configured", REVIEW_HOLD_REASON, "Party too small", "Different difficulty", "Party levels unknown", "Overlevel carry", "Below level range", "Target not calibrated", "Dungeon route unknown", ...(detail.ratingVersion === 5 || detail.ratingVersion === 6 ? ["Required encounter evidence missing", "Participation-only route"] : [])].includes(detail.unrankedReason)) return false;
       if (detail.bosses !== undefined && (!Array.isArray(detail.bosses) || detail.bosses.length > 100
         || new Set(detail.bosses.map(b => b.id)).size !== detail.bosses.length
         || detail.bosses.some(b => !Number.isInteger(b.id) || b.id <= 0 || !Number.isInteger(b.durationSec) || b.durationSec <= 0
@@ -427,7 +457,7 @@ export async function dungeonRating(database: Pick<PrismaClient, "dungeonRun"> &
     durationSec: { gt: 0 }, NOT: { runRef: { startsWith: "SIM-" } },
     startedAt: { gte: season.startsAt }, ...(season.endsAt ? { endedAt: { lt: season.endsAt } } : {}),
     ...(instanceId !== null ? { instanceId } : {})
-  }, select: { competitionData: true, difficultyId: true, startedAt: true, endedAt: true, createdAt: true, completedBy: true, instanceId: true, dungeonName: true, runRef: true, durationSec: true, players: {
+  }, select: { reviewedAt: true, competitionData: true, difficultyId: true, startedAt: true, endedAt: true, createdAt: true, completedBy: true, instanceId: true, dungeonName: true, runRef: true, durationSec: true, players: {
     ...(!timed ? { where: { member: { guildId } } } : {}),
     select: { character: true, memberId: true, role: true, presentSec: true, inGuild: true, member: { select: { displayName: true, guildId: true } } }
   } } });

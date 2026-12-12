@@ -79,3 +79,19 @@ export function releaseReply(done: ReleaseResult, lang: Lang): string {
   if (done.noCopy) parts.push(done.noCopy === 1 ? tx(lang, "1 PC has no kept copy: it counts when that PC sends the run again.") : tx(lang, "{n} PCs have no kept copy: they count when those PCs send the run again.", { n: done.noCopy }));
   return parts.join(" ");
 }
+
+/**
+ * Approves a stored run that the season's review hold (rules.fastReview) keeps unranked because it is much faster than its target
+ * (12 Dec 2026 scoring review). `runRef`: the full code or a unique beginning. Scores are computed when read, so it counts at once.
+ */
+export async function approveFastRun(database: Pick<PrismaClient, "dungeonRun">, guildId: string, runRef: string, now = new Date()): Promise<{ found: boolean; ambiguous: boolean; approved: boolean; runRef?: string }> {
+  const wanted = runRef.trim();
+  if (wanted.length < 4) return { found: false, ambiguous: false, approved: false };
+  const rows = await database.dungeonRun.findMany({ where: { guildId, runRef: { startsWith: wanted } }, select: { id: true, runRef: true, reviewedAt: true }, take: 5 });
+  const exact = rows.find((row) => row.runRef === wanted);
+  if (!exact && rows.length > 1) return { found: true, ambiguous: true, approved: false };
+  const row = exact ?? rows[0];
+  if (!row) return { found: false, ambiguous: false, approved: false };
+  if (!row.reviewedAt) await database.dungeonRun.update({ where: { id: row.id }, data: { reviewedAt: now } });
+  return { found: true, ambiguous: false, approved: !row.reviewedAt, runRef: row.runRef };
+}

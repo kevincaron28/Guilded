@@ -165,7 +165,7 @@ function levelRuleField(board) {
   const r = board.levelRule;
   if (!r || typeof r !== "object") return "";
   const tpl = Number.isFinite(r.timePerLevel) && r.timePerLevel >= 0 && r.timePerLevel <= 0.5 ? r.timePerLevel : 0;
-  return `levelRule = { overLevels = ${luaInteger(r.overLevels, 60)}, belowLevels = ${luaInteger(r.belowLevels, 60)}, percentPerLevel = ${luaInteger(r.percentPerLevel, 100)}, timePerLevel = ${tpl}, minParty = ${luaInteger(r.minParty, 40)}, bossRule = ${r.bossRule === true ? "true" : "false"} }, `;
+  return `levelRule = { overLevels = ${luaInteger(r.overLevels, 60)}, belowLevels = ${luaInteger(r.belowLevels, 60)}, percentPerLevel = ${luaInteger(r.percentPerLevel, 100)}, timePerLevel = ${tpl}, minParty = ${luaInteger(r.minParty, 40)}, bossRule = ${r.bossRule === true ? "true" : "false"}${r.bossVersion === 2 ? ", bossVersion = 2" : ""}${Number.isFinite(r.curve) && r.curve >= 0.5 && r.curve <= 1 ? `, curve = ${r.curve}` : ""}${Number.isFinite(r.fastShare) && r.fastShare > 0 && r.fastShare < 1 ? `, fastShare = ${r.fastShare}` : ""} }, `;
 }
 function routeBosses(d) {
   if (!Array.isArray(d.bosses) || d.bosses.length < 2 || d.bosses.length > 30) return "";

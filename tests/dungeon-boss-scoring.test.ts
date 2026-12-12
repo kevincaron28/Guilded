@@ -32,8 +32,10 @@ describe("which bosses a run killed", () => {
     expect(bossTally(DC, [{ id: 3475, success: false }])).toEqual({ killed: 1, total: 6 });
   });
   it("matches a boss by any of its ids, or by name when the id is unknown", () => {
-    expect(bossTally(389, [{ id: 430, success: true }, { id: 2733, success: true }])).toEqual({ killed: 3, total: 4 });
-    expect(bossTally(389, [{ id: 1, name: "Oggleflint", success: true }, { id: 2, name: "TARAGAMAN the Hungerer", success: true }, { id: 3, name: "Jergosh the Invoker", success: true }, { id: 2735, success: true }])).toEqual({ killed: 4, total: 4 });
+    // Jergosh the Invoker is optional since 12 Dec 2026 (7 of 13 clears).
+    expect(bossTally(389, [{ id: 430, success: true }, { id: 2733, success: true }])).toEqual({ killed: 3, total: 3 });
+    expect(bossTally(389, [{ id: 1, name: "Oggleflint", success: true }, { id: 2735, success: true }])).toEqual({ killed: 2, total: 3 });
+    expect(bossTally(389, [{ id: 1, name: "Oggleflint", success: true }, { id: 2, name: "TARAGAMAN the Hungerer", success: true }, { id: 3, name: "Jergosh the Invoker", success: true }, { id: 2735, success: true }])).toEqual({ killed: 3, total: 3 });
   });
   it("leaves optional bosses out of the total: a full clear without them is a full clear", () => {
     const deadmines = [161, 162, 163, 164, 166, 167].map((id) => ({ id, success: true }));

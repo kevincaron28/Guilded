@@ -665,8 +665,11 @@ function view.build(parent, compact, opts)
           line.text = string.format("%d. %s - %d", index, ns.displayName(row.name), points)
           local key, roster = ns.normalizeName(row.name), view.rosterFacts(row.name)
           line.label:SetText(string.format("%d. %s", index, classColored(ns.displayName(row.name), roster and roster.class)))
-          local share = top > 0 and points / top or 0
-          line.points:SetText(ns.dungeonStats and ns.dungeonStats.colorize(points, share) or tostring(points))
+          -- The colour follows the score's place on this board (Raider.IO style), not its share of the leader's score.
+          local above = 0
+          for _, other in ipairs(model.rows) do if (tonumber(other.points) or 0) > points then above = above + 1 end end
+          line.points:SetText(ns.dungeonStats and ns.dungeonStats.placeTier and ("|cff" .. ns.dungeonStats.placeTier(above, #model.rows).hex .. tostring(points) .. "|r")
+            or (ns.dungeonStats and ns.dungeonStats.colorize(points, top > 0 and points / top or 0)) or tostring(points))
           local week = extras.week and extras.week[key]
           line.week:SetText(week and week > 0 and ("|cff7fdc7f+" .. week .. "|r") or "|cff777777-|r")
           local last = extras.last and extras.last[key]

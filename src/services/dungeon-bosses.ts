@@ -10,11 +10,16 @@
 //   looks like a skip because of it.
 // Which bosses are optional follows one rule: killed in fewer than 60% of at least 5 completed runs (`season-rules-change.ts --kill-shares`, 14 Nov 2026:
 // Old Serra'kis, Lordaeron Captain, Lyn the Ignored); with fewer runs the journal and judgement decide (Cookie, Lorgus Jett, Obsidian Sentinel, Ragglesnout).
-// 12 Dec 2026, from 306 Season 1-2 runs saved on the owner's PC (docs/plans/DUNGEON_SCORING_REVIEW_2026-12-12.md): optional now are Solakar Flamewreath
-// (no encounter in the Forever client, 0 of 11 Upper Spire clears), Hazzas (0/17: never recorded as its own encounter), The Questioner
-// (1/7), Hydromancer Velratha (4/14), Tinkerer Gizlock (4/18) and Rotgrip (1/18). Maraudon's usual full route goes through both wings, so its
-// wing bosses Noxxion, Razorlash, Lord Vyletongue and Celebras (12-14 of 18) are required instead: a Princess-only rush stays a skip run.
-// Blackrock Depths is left as it is: its runs are either Emperor rushes or 3-hour full clears, one route cannot fit both (Season 3).
+// 12 Dec 2026, from 306 Season 1-2 runs saved on the owner's PC (docs/plans/DUNGEON_SCORING_REVIEW_2026-12-12.md), the same rule both ways:
+// optional now are Solakar Flamewreath (no encounter in the Forever client, 0 of 11 Upper Spire clears), Hazzas (0/17: never recorded as its
+// own encounter), The Questioner (1/7), Hydromancer Velratha (4/14), Tinkerer Gizlock (4/18), Rotgrip (1/18) and Jergosh the Invoker (7/13).
+// Required now are Maraudon's wing bosses Noxxion, Razorlash, Lord Vyletongue and Celebras (12-14 of 18: a Princess-only rush stays a skip
+// run), Dreamscythe, Weaver and Atal'alarion (16, 16 and 13 of 17: an 18-minute partial Sunken Temple scored 400), Shadowpriest Sezz'ziz
+// (14/14), The Unforgiven, Malor the Zealous (7/7) and Magistrate Barthilas (15/15). Kept optional although killed in 60% or more, because
+// making them required mid-season would cap real clears that missed one (the skip cap is harsh until Season 3's time penalty): Quartermaster
+// Zigris (10/11), Gizrul the Slavener (11/11), Old Serra'kis (5/6), Obsidian Sentinel (4/6); and Hearthsinger Forresten, Ezra Grimm and the
+// Black Guard Swordsmith, which do not always appear. Blackrock Depths is left as it is: its runs are either Emperor rushes or 3-hour full
+// clears, one route cannot fit both (Season 3).
 // Scarlet Monastery shares one map (189); each wing has its own list under the key "189:<wing>", told apart by the wing's last boss.
 
 export interface RouteBoss {
@@ -37,7 +42,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
   { key: "389", instanceId: 389, name: "Ragefire Chasm", bosses: [
     { ids: [430, 2732], name: "Oggleflint" },
     { ids: [431, 2733], name: "Taragaman the Hungerer" },
-    { ids: [432, 2734], name: "Jergosh the Invoker" },
+    { ids: [432, 2734], name: "Jergosh the Invoker", optional: true },
     { ids: [433, 2735], name: "Bazzalan", final: true }
   ] },
   { key: "3065", instanceId: 3065, name: "The Hall of Thanes", bosses: [
@@ -226,7 +231,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [593], name: "Hydromancer Velratha", optional: true },
     { ids: [598], name: "Nekrum Gutchewer" },
     { ids: [600], name: "Chief Ukorz Sandscalp", final: true, aliases: ["Chef Ukorz Scalpessable"] },
-    { ids: [599], name: "Shadowpriest Sezz'ziz", optional: true },
+    { ids: [599], name: "Shadowpriest Sezz'ziz" },
     { ids: [594], name: "Gahz'rilla", optional: true },
     { ids: [], name: "Zerillis", optional: true },
     { ids: [], name: "Sandarr Dunereaver", optional: true },
@@ -251,9 +256,9 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [3585, 491], name: "Hazzas", optional: true },
     { ids: [3584, 493], name: "Shade of Eranikus", final: true, aliases: ["Ombre d'Eranikus"] },
     { ids: [], name: "Ogom the Wretched", optional: true },
-    { ids: [3588, 486], name: "Dreamscythe", optional: true },
-    { ids: [3587, 487], name: "Weaver", optional: true },
-    { ids: [3582, 2814], name: "Atal'alarion", optional: true },
+    { ids: [3588, 486], name: "Dreamscythe" },
+    { ids: [3587, 487], name: "Weaver" },
+    { ids: [3582, 2814], name: "Atal'alarion" },
     { ids: [3583, 492], name: "Avatar of Hakkar", optional: true },
     { ids: [], name: "Spawn of Hakkar", optional: true }
   ] },
@@ -354,8 +359,8 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [475], name: "Cannon Master Willey" },
     { ids: [477], name: "Archivist Galford" },
     { ids: [478], name: "Balnazzar", final: true },
-    { ids: [472], name: "The Unforgiven", optional: true },
-    { ids: [476], name: "Malor the Zealous", optional: true },
+    { ids: [472], name: "The Unforgiven" },
+    { ids: [476], name: "Malor the Zealous" },
     { ids: [473], name: "Hearthsinger Forresten", optional: true },
     { ids: [2799], name: "Skul", optional: true },
     { ids: [2798], name: "Postmaster Malown", optional: true },
@@ -370,7 +375,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [481], name: "Maleki the Pallid" },
     { ids: [483], name: "Ramstein the Gorger" },
     { ids: [484], name: "Baron Rivendare", final: true },
-    { ids: [482], name: "Magistrate Barthilas", optional: true },
+    { ids: [482], name: "Magistrate Barthilas" },
     { ids: [2800], name: "Stonespine", optional: true },
     { ids: [2795], name: "Black Guard Swordsmith", optional: true }
   ] }

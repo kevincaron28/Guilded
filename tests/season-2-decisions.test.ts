@@ -84,17 +84,19 @@ describe("endgame boss lists (unverified, Classic names)", () => {
     expect(bossTally(229, [kill("Pyroguard Emberseer"), kill("General Drakkisath")])).toEqual({ killed: 2, total: 4 });
     expect(bossTally(229, [kill("Général Drakkisath")])).toEqual({ killed: 1, total: 4 });
     expect(bossTally(429, [kill("Captain Kromcrush"), kill("King Gordok")])).toEqual({ killed: 2, total: 2 });
-    expect(bossTally(329, [kill("Baron Rivendare")])).toEqual({ killed: 1, total: 5 });
+    expect(bossTally(329, [kill("Baron Rivendare")])).toEqual({ killed: 1, total: 6 });
   });
   // 12 Dec 2026: the boss lists follow what real Season 1-2 clears kill (docs/plans/DUNGEON_SCORING_REVIEW_2026-12-12.md).
   it("a usual full clear is a full clear on the routes whose lists were corrected from real runs", () => {
     const ids = (...list: number[]) => list.map(id => ({ id, success: true }));
     // Upper Blackrock Spire: Solakar Flamewreath has no encounter in the Forever client.
     expect(bossTally(229, ids(3062, 3063, 3068, 3069))).toEqual({ killed: 4, total: 4 });
-    // Zul'Farrak without Hydromancer Velratha and Gahz'rilla (10 of 14 recorded clears).
-    expect(bossTally(209, ids(595, 596, 597, 598, 599, 600))).toEqual({ killed: 5, total: 5 });
-    // Sunken Temple: Hazzas was never recorded; Alcaz Prison: The Questioner is a side boss.
-    expect(bossTally(109, ids(3589, 3586, 3584, 3588, 3587))).toEqual({ killed: 3, total: 3 });
+    // Zul'Farrak without Hydromancer Velratha and Gahz'rilla (10 of 14 recorded clears); Shadowpriest Sezz'ziz is killed in every one.
+    expect(bossTally(209, ids(595, 596, 597, 598, 599, 600))).toEqual({ killed: 6, total: 6 });
+    // Sunken Temple: Hazzas was never recorded; Dreamscythe, Weaver and Atal'alarion are part of the usual clear (16, 16, 13 of 17),
+    // so an 18-minute run without Atal'alarion is a skip run. Alcaz Prison: The Questioner is a side boss.
+    expect(bossTally(109, ids(3589, 3586, 3584, 3588, 3587, 3582))).toEqual({ killed: 6, total: 6 });
+    expect(bossTally(109, ids(3589, 3586, 3584, 3588, 3587))).toEqual({ killed: 5, total: 6 });
     expect(bossTally(2994, ids(3403, 3410, 3418, 3409))).toEqual({ killed: 4, total: 4 });
     // Maraudon: the usual route goes through both wings; a Princess rush is still a skip.
     expect(bossTally(349, ids(422, 423, 424, 425, 426, 429))).toEqual({ killed: 6, total: 6 });

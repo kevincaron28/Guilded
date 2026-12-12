@@ -1,4 +1,4 @@
-import { levelScenario, penalized, timeRating, type DungeonRatingDetail, type RatingRow } from "./dungeon-rating.js";
+import { curveExponent, levelScenario, penalized, timeRating, type DungeonRatingDetail, type RatingRow } from "./dungeon-rating.js";
 import { routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
 import { MIN_DURATION_SEC, MAX_DURATION_SEC } from "./dungeon-rules.js";
 
@@ -19,7 +19,7 @@ export function snapshotGuidance(row: Pick<RatingRow, "points" | "details" | "br
     const targetSec = scenario.targetSec ?? routeTargetAt(rules, key, now)!;
     const current = row.details!.find(d => d.dungeonKey === key);
     const at = (seconds: number) => {
-      const points = penalized(timeRating(seconds, targetSec), penalty);
+      const points = penalized(timeRating(seconds, targetSec, curveExponent(rules)), penalty);
       const after = select([...row.details!.filter(d => d.dungeonKey !== key), { dungeonKey: key, points: Math.max(current?.points ?? 0, points) }]);
       const total = after.reduce((sum, d) => sum + d.points, 0);
       return { durationSec: seconds as number | null, routePoints: points, gain: total - row.points, total,

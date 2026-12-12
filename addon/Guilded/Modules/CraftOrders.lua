@@ -1499,11 +1499,11 @@ function orders.buildCraftingPage(page, helpers)
       local entry = row.entry
       if not (GameTooltip and entry) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      -- The game's own item tooltip when it has one (stats, level, binds), then who in the guild can make it.
-      local shown = false
-      if entry.key and entry.key > 0 and GameTooltip.SetItemByID then shown = pcall(GameTooltip.SetItemByID, GameTooltip, entry.key) end
-      if not shown and entry.key and entry.key < 0 and GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, -entry.key) end
-      if not shown then GameTooltip:AddLine(tostring(orders.localName(entry) or "?"), 1, 0.82, 0) end
+      -- Guilded never fills the game's tooltip from an item or spell (taint, see tests/addon-no-global-taint.test.ts):
+      -- the name in its quality colour and the level, then who in the guild can make it.
+      local q = ns.craftCatalog and ns.craftCatalog.QUALITY and ns.craftCatalog.QUALITY[entry.quality or 1] or "ffffd100"
+      GameTooltip:AddLine("|c" .. q .. tostring(orders.localName(entry) or "?") .. "|r")
+      if entry.level and entry.level > 0 then GameTooltip:AddLine(string.format(L("Level %d"), entry.level), 0.8, 0.8, 0.8) end
       if entry.nameOnly then
         GameTooltip:AddLine(L("Nobody in the guild is known for this. Request it by name and a crafter who knows it can claim it."), 1, 1, 1, true)
       else

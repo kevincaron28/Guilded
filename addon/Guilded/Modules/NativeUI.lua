@@ -405,7 +405,7 @@ function native.attachPaperDoll()
   if native.gearButton or inCombat() then return end
   local host = _G.PaperDollFrame
   if type(host) ~= "table" then return end
-  local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+  local button = ns.skinned("button", CreateFrame("Button", nil, host, "UIPanelButtonTemplate"))
   native.gearButton = button
   call(button, "SetSize", 170, 20)
   -- Centred at the top of the character model (a model scene on WoW Forever), clear of the item slots on both sides, and

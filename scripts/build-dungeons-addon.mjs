@@ -5,11 +5,11 @@
 import { standaloneAddon, isMain } from "./standalone-addon.mjs";
 
 // Load order matters: Util and Compat first, then the modules (same order as Guilded.toc).
-export const SHARED = ["Util.lua", "Transport.lua", "Compat.lua", "Locale.lua", "DungeonRoutes.lua", "Modules/Dungeon.lua", "Modules/Carry.lua", "Modules/DungeonArt.lua", "Modules/RunResults.lua", "Modules/Scores.lua", "Modules/SeasonDetails.lua", "Modules/DungeonStats.lua", "Modules/DungeonScorePanel.lua"];
+export const SHARED = ["Util.lua", "Skin.lua", "Transport.lua", "Compat.lua", "Locale.lua", "DungeonRoutes.lua", "Modules/Dungeon.lua", "Modules/Carry.lua", "Modules/DungeonArt.lua", "Modules/RunResults.lua", "Modules/Scores.lua", "Modules/SeasonDetails.lua", "Modules/DungeonStats.lua", "Modules/DungeonScorePanel.lua"];
 
 // The dungeon card paintings (Media/Dungeons/*.blp, made by scripts/build-dungeon-textures.mjs) are copied byte for byte.
 export const dungeons = standaloneAddon({
-  name: "GuildedDungeons", shared: SHARED, media: [{ from: "Media/Dungeons", files: /\.(blp|tga)$/ }],
+  name: "GuildedDungeons", shared: SHARED, media: [{ from: "Media/Dungeons", files: /\.(blp|tga)$/ }, { from: "Media/UI", files: /\.tga$/ }],
   script: "scripts/build-dungeons-addon.mjs", syncCommand: "dungeons:sync"
 });
 

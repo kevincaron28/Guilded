@@ -128,7 +128,7 @@ local function label(parent, x, y, width, font)
   return text
 end
 local function button(parent, text, x, y, width, action)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y); b:SetSize(width, 24)
   b:SetText(L(text)); b:SetScript("OnClick", action)
   return b
@@ -196,7 +196,8 @@ local function buildMenu(pane, anchor)
   menu:SetWidth(MENU_WIDTH + 16)
   menu:SetFrameLevel(pane:GetFrameLevel() + 60)
   menu:EnableMouse(true)
-  if menu.SetBackdrop then
+  ns.skinned("frame", menu, "panel")
+  if menu.SetBackdrop and not rawget(menu, "guildedFrameSkin") then
     menu:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
     if menu.SetBackdropColor then menu:SetBackdropColor(0.05, 0.05, 0.07, 0.95) end
@@ -205,7 +206,7 @@ local function buildMenu(pane, anchor)
   -- Items shown on every tab (keyed by button; frames carry no flags of their own).
   menu.always = {}
   function menu:Add(text, action, hint)
-    local b = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, self, "UIPanelButtonTemplate"))
     b:SetSize(MENU_WIDTH, 22)
     b:SetText(L(text))
     b:SetScript("OnClick", function()
@@ -382,7 +383,9 @@ function view.build(parent, compact, opts)
     card.art:SetTexCoord(0, 1, (1 - visibleHeight) / 2, (1 + visibleHeight) / 2)
     local shade = card:CreateTexture(nil, "BORDER")
     shade:SetAllPoints(); shade:SetColorTexture(0.02, 0.03, 0.05, 0.25)
-    card.name = label(card, 9, -5, cardWidth - 18)
+    card.name = label(card, 9, -5, cardWidth - 96)
+    -- 9.6.10: one line, clear of the run count on the right ("Temple of Atal'Hakkar (Sunken Temple) (50-59)" wrapped).
+    if card.name.SetWordWrap then card.name:SetWordWrap(false) end
     card.value = label(card, 9, -24, cardWidth - 18)
     card.extra = label(card, 9, -5, cardWidth - 18, "GameFontDisableSmall")
     card.extra:SetJustifyH("RIGHT")
@@ -462,6 +465,16 @@ function view.build(parent, compact, opts)
     pane:Refresh()
   end
   pane.setTab = setTab
+  -- 9.6.10: the Guilded window's pages (Guild > Dungeon board, Dungeons > My season / Runs) lock the embedded pane on one
+  -- tab; the window's section row stands in for the pane's own title and tab buttons.
+  if embedded then
+    function pane.lockTab(tab)
+      pane.locked = tab
+      pane.title:Hide()
+      if rawget(pane, "companionButton") then pane.companionButton:Hide() end
+      setTab(tab)
+    end
+  end
 
   function pane:Refresh()
     if not enabled() then self.summary:SetText(L("Dungeon scores are off (Tools).")); self:Hide(); return end
@@ -470,7 +483,8 @@ function view.build(parent, compact, opts)
     -- Tabs: the open one stays lit; Guild board needs the scores module and a guild.
     local scoresOn = active("scores")
     for key, b in pairs(self.tabs) do
-      if key ~= "run" and not scoresOn then b:Hide() elseif key == "board" and ns.standalone then b:Hide() else b:Show() end
+      if self.locked then b:Hide()
+      elseif key ~= "run" and not scoresOn then b:Hide() elseif key == "board" and ns.standalone then b:Hide() else b:Show() end
       if key == tab then b:LockHighlight() else b:UnlockHighlight() end
     end
     -- More menu items for this tab (each a real button, laid out when wanted).

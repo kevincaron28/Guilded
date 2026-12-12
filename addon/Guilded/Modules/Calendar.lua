@@ -961,7 +961,8 @@ local function buildPanel(window)
   panel = CreateFrame("Frame", "GuildedCalendarPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
   panel:SetSize(220, 150)
   panel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
-  if panel.SetBackdrop then
+  ns.skinned("frame", panel, "panel")
+  if panel.SetBackdrop and not rawget(panel, "guildedFrameSkin") then
     pcall(panel.SetBackdrop, panel, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
       tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
   end
@@ -969,7 +970,7 @@ local function buildPanel(window)
   title:SetPoint("TOP", 0, -10)
   title:SetText(L("Guilded: Discord raid"))
   local function button(y, which)
-    local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
     b:SetSize(200, 22)
     b:SetPoint("TOP", 0, y)
     b:SetScript("OnClick", function() cycle(which) end)

@@ -863,7 +863,7 @@ function module.updateAlert()
   end
   setDismissed(nil)
   if not alert then
-    alert = CreateFrame("Button", "GuildedPromotionAlert", UIParent, "UIPanelButtonTemplate")
+    alert = ns.skinned("button", CreateFrame("Button", "GuildedPromotionAlert", UIParent, "UIPanelButtonTemplate"))
     alert:SetSize(200, 24); alert:SetPoint("TOP", UIParent, "TOP", 0, -140)
     if alert.RegisterForClicks then alert:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     alert:SetScript("OnClick", function(_, button)
@@ -871,7 +871,7 @@ function module.updateAlert()
     end)
     -- (9.5.1) A visible close button (right-click was the only way): hides the alert until someone new is ready (8 Dec 2026:
     -- kept through combat and /reload). It is a child of the alert, so it goes away with it, and it never opens the panel.
-    alert.close = CreateFrame("Button", nil, alert, "UIPanelButtonTemplate")
+    alert.close = ns.skinned("button", CreateFrame("Button", nil, alert, "UIPanelButtonTemplate"))
     alert.close:SetSize(22, 24); alert.close:SetPoint("LEFT", alert, "RIGHT", 2, 0)
     alert.close:SetText("X")
     alert.close:SetScript("OnClick", dismiss)
@@ -933,7 +933,7 @@ local function readyRow(i)
   local f, child = window, window.child
   local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); oneLine(label, child)
-  local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  local button = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
   button:SetSize(90, 22); button:SetText(L("Promote"))
   local row = { label = label, button = button }
   button:SetScript("OnClick", function()
@@ -949,7 +949,7 @@ local function readyRow(i)
     if ok then button:Hide() end
   end)
   -- Copy mode only: "Done" hides the row when the officer promoted the member another way (the roster then confirms).
-  row.done = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  row.done = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
   row.done:SetSize(56, 22); row.done:SetText(L("Done"))
   row.done:SetScript("OnClick", function()
     if row.item and module.markDone(row.item) then module.refresh() end
@@ -964,7 +964,7 @@ local function newRow(i)
   local f, child = window, window.child
   local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label, child)
-  local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  local button = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
   button:SetSize(90, 22); button:SetText(L("Copy command"))
   local row = { label = label, button = button }
   button:SetScript("OnClick", function()
@@ -1001,7 +1001,7 @@ local function altRow(i)
   local f, child = window, window.child
   local label = child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetWidth(LABEL_W); label:SetJustifyH("LEFT"); label:SetHeight(24); oneLine(label, child)
-  local button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
+  local button = ns.skinned("button", CreateFrame("Button", nil, child, "UIPanelButtonTemplate"))
   button:SetSize(90, 22); button:SetText(L("Move to Alt"))
   local row = { label = label, button = button }
   button:SetScript("OnClick", function()
@@ -1230,6 +1230,7 @@ function module.open()
   tools.requestRoster()
   if window then window:Show(); if window.Raise then window:Raise() end; module.refresh(); if ns.util and ns.util.placeBeside then ns.util.placeBeside(window) end; return end
   local f = CreateFrame("Frame", "GuildedPromotionPanel", UIParent, "BasicFrameTemplateWithInset")
+  ns.skinned("frame", f, "dialog", { strip = true })
   window = f; module.panel = f; f:SetSize(PANEL_W, LIST_TOP + LIST_MAX_H + FOOTER); f:SetPoint("CENTER");
   -- Above the Roster admin window (DIALOG), which opens this panel: at the default strata it opened behind it.
   if f.SetFrameStrata then f:SetFrameStrata("DIALOG") end
@@ -1249,7 +1250,7 @@ function module.open()
   f.tip:SetPoint("BOTTOMLEFT", 18, 12); f.tip:SetWidth(PANEL_W - 40); f.tip:SetJustifyH("LEFT")
   f.tip:SetText(L("Tip: bind a key in Key Bindings > Guilded"))
   f.tip:SetHeight(30)
-  local all = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+  local all = ns.skinned("button", CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
   all:SetPoint("TOPLEFT", 18, -82); all:SetSize(230, 24); all:SetText(string.format(L("Promote next (%d left)"), 0))
   all:SetScript("OnClick", function()
     local ok, message = module.promoteNext()
@@ -1263,6 +1264,7 @@ function module.open()
     local ok, press = pcall(CreateFrame, "Button", "GuildedPromotePressButton", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
     if ok and press and press.SetAttribute then
       press:SetPoint("TOPLEFT", 18, -82); press:SetSize(300, 24)
+      ns.skinned("button", press)
       if press.RegisterForClicks then press:RegisterForClicks("AnyUp", "AnyDown") end -- newer clients fire on either edge
       press:SetAttribute("type", "macro")
       press:SetAttribute("macro", module.MACRO_NAME or "GuildedPromote")
@@ -1271,7 +1273,7 @@ function module.open()
     end
   end
   -- The list: a scroll frame whose child holds every row; x positions inside it match the window's.
-  local scroll = CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate")
+  local scroll = ns.skinned("scrollBar", CreateFrame("ScrollFrame", "GuildedPromotionScroll", f, "UIPanelScrollFrameTemplate"))
   scroll:SetPoint("TOPLEFT", 0, -LIST_TOP); scroll:SetSize(PANEL_W - 30, LIST_MAX_H)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(PANEL_W - 30, LINE); scroll:SetScrollChild(child)
@@ -1297,6 +1299,7 @@ function module.open()
     local ok, altPress = pcall(CreateFrame, "Button", "GuildedAltPressButton", child, "SecureActionButtonTemplate,UIPanelButtonTemplate")
     if ok and altPress and altPress.SetAttribute then
       altPress:SetSize(310, 22)
+      ns.skinned("button", altPress)
       if altPress.RegisterForClicks then altPress:RegisterForClicks("AnyUp", "AnyDown") end
       altPress:SetAttribute("type", "macro")
       altPress:SetAttribute("macrotext", "")

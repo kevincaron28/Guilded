@@ -1274,7 +1274,7 @@ function orders.buildCraftingPage(page, helpers)
   view.searchButton = newButton(page, "Search", 90, search)
   view.searchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 344, -31)
   -- A real tick box (it used to be a button whose text was "[ ]").
-  view.onlineButton = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  view.onlineButton = ns.skinned("check", CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"))
   view.onlineButton:SetWidth(24); view.onlineButton:SetHeight(24)
   view.onlineButton.label = view.onlineButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   view.onlineButton.label:SetPoint("LEFT", view.onlineButton, "RIGHT", 2, 0)
@@ -1290,7 +1290,7 @@ function orders.buildCraftingPage(page, helpers)
     view.onlineButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
   -- (12 Dec 2026) Guild can craft: on by default, the results keep recipes a guildmate (or you) shared. Off: every recipe in the game.
-  view.guildButton = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  view.guildButton = ns.skinned("check", CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"))
   view.guildButton:SetWidth(24); view.guildButton:SetHeight(24)
   view.guildButton.label = view.guildButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   view.guildButton.label:SetPoint("LEFT", view.guildButton, "RIGHT", 2, 0)
@@ -1363,6 +1363,7 @@ function orders.buildCraftingPage(page, helpers)
     local b = CreateFrame("Button", nil, page, template)
     b:SetWidth(18); b:SetHeight(18)
     b:SetScript("OnClick", function() view.scrollBy(steps()) end)
+    ns.skinned("scrollArrow", b, template:find("Down") and "down" or "up")
     return b
   end
   -- A page is the rows that are visible now, less one so the last row stays in view.

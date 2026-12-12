@@ -78,11 +78,11 @@ function tools.attach()
     if parent and not tools.buttons[entry[1]] then
       -- Two buttons docked under the window's bottom edge, right-aligned: Guild crafters, then Share my recipes to its left.
       local _, right, _, bottom = tools.visibleInsets(parent)
-      local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+      local button = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
       button:SetSize(150, 22); button:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", -right - 6, bottom - 1)
       button:SetText(L("Guild crafters"))
       button:SetScript("OnClick", function() tools.findCrafter(kind, parent) end)
-      local share = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+      local share = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
       share:SetSize(150, 22); share:SetPoint("RIGHT", button, "LEFT", -4, 0)
       share:SetText(L("Share my recipes"))
       share:SetScript("OnClick", function() tools.shareRecipes() end)

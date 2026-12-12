@@ -418,7 +418,7 @@ local muteUntil           -- this session only
 local presentNext         -- forward declaration
 
 local function makeButton(parent, label, width, onClick)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetWidth(width)
   b:SetHeight(22)
   if b.SetText then b:SetText(label) end
@@ -539,7 +539,7 @@ local function addChrome(f, onClose)
   end)
   grip:SetScript("OnClick", function(_, button) if button == "RightButton" then onClose() end end)
   f.grip = grip
-  local x = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local x = ns.skinned("closeButton", CreateFrame("Button", nil, f, "UIPanelCloseButton"))
   x:SetWidth(22)
   x:SetHeight(22)
   x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
@@ -556,7 +556,8 @@ local function makeToast(height, onClose)
   f:EnableMouse(false) -- clicks pass through; never EnableKeyboard
   if f.SetClampedToScreen then f:SetClampedToScreen(true) end -- the window itself stays on screen, whatever was saved
   f.isOpen = false
-  if f.SetBackdrop then
+  ns.skinned("frame", f, "panel")
+  if f.SetBackdrop and not rawget(f, "guildedFrameSkin") then
     pcall(f.SetBackdrop, f, { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     if f.SetBackdropColor then pcall(f.SetBackdropColor, f, 0.05, 0.05, 0.07, 0.88) end

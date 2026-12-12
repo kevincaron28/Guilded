@@ -281,7 +281,8 @@ function module.buildPage(page, helpers)
   end
   if helpers.newButton then
     view.refreshButton = helpers.newButton(page, "Refresh", 90, function() requestRoster(); module.refresh() end)
-    view.refreshButton:SetPoint("TOPLEFT", view.levelHeading, "BOTTOMLEFT", 0, -6 - LEVEL_ROWS * step - 10)
+    if helpers.action then helpers.action(page, view.refreshButton) -- 9.6.10: the window's bottom action bar
+    else view.refreshButton:SetPoint("TOPLEFT", view.levelHeading, "BOTTOMLEFT", 0, -6 - LEVEL_ROWS * step - 10) end
   end
   module.view = view
   page:HookScript("OnShow", function() requestRoster(); module.refresh() end)

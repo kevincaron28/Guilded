@@ -253,7 +253,8 @@ local function ensureBar()
       if self.SetUserPlaced then pcall(self.SetUserPlaced, self, false) end
     end)
   end
-  if bar.SetBackdrop then
+  ns.skinned("frame", bar, "panel")
+  if bar.SetBackdrop and not rawget(bar, "guildedFrameSkin") then
     pcall(bar.SetBackdrop, bar, { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     if bar.SetBackdropColor then pcall(bar.SetBackdropColor, bar, 0.05, 0.05, 0.07, 0.95) end
@@ -262,7 +263,7 @@ local function ensureBar()
   bar.label:SetPoint("TOPLEFT", bar, "TOPLEFT", 10, -10)
   bar.label:SetWidth(290)
   local function button(label, width, onClick)
-    local b = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, bar, "UIPanelButtonTemplate"))
     b:SetWidth(width); b:SetHeight(22)
     if b.SetText then b:SetText(label) end
     b:SetScript("OnClick", onClick)
@@ -272,7 +273,7 @@ local function ensureBar()
   bar.share:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 10, 8)
   bar.later = button(L("Not now"), 90, function() table.remove(queue, 1); ms.offer() end)
   bar.later:SetPoint("LEFT", bar.share, "RIGHT", 4, 0)
-  local x = CreateFrame("Button", nil, bar, "UIPanelCloseButton")
+  local x = ns.skinned("closeButton", CreateFrame("Button", nil, bar, "UIPanelCloseButton"))
   x:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 2, 2)
   x:SetScript("OnClick", function() queue = {}; ms.offer() end)
   bar.close = x

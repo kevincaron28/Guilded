@@ -341,7 +341,8 @@ local function ensureToast()
     if toast.SetFrameStrata then toast:SetFrameStrata("MEDIUM") end
     if toast.SetClampedToScreen then toast:SetClampedToScreen(true) end
   end
-  if toast.SetBackdrop and not toast.hosted then
+  if not toast.hosted then ns.skinned("frame", toast, "panel") end
+  if toast.SetBackdrop and not toast.hosted and not rawget(toast, "guildedFrameSkin") then
     pcall(toast.SetBackdrop, toast, { bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
       tile = true, tileSize = 16, edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
     if toast.SetBackdropColor then pcall(toast.SetBackdropColor, toast, 0.05, 0.05, 0.07, 0.95) end
@@ -354,7 +355,7 @@ local function ensureToast()
   toast.detail:SetPoint("TOPLEFT", toast.title, "BOTTOMLEFT", 0, -4)
   toast.detail:SetWidth(270)
   local function button(label, width, onClick)
-    local b = CreateFrame("Button", nil, toast, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, toast, "UIPanelButtonTemplate"))
     b:SetWidth(width); b:SetHeight(22)
     if b.SetText then b:SetText(label) end
     b:SetScript("OnClick", onClick)
@@ -366,7 +367,7 @@ local function ensureToast()
   toast.later:SetPoint("LEFT", toast.invite, "RIGHT", 4, 0)
   -- (9.5) The window's own X closes it when hosted; a standalone frame has its own.
   if not toast.hosted then
-    local x = CreateFrame("Button", nil, toast, "UIPanelCloseButton")
+    local x = ns.skinned("closeButton", CreateFrame("Button", nil, toast, "UIPanelCloseButton"))
     x:SetPoint("TOPRIGHT", toast, "TOPRIGHT", 2, 2)
     x:SetScript("OnClick", function() closeToast(); presentNext() end)
   end
@@ -940,6 +941,12 @@ function module.buildPage(page, helpers)
   -- What the empty list means and what to do next, under the line above.
   local emptyHelp = at(newLabel(page, "When a guildmate on another layer asks to be invited, they appear here with an Invite button. Press Change layer to ask for an invite yourself.", "GameFontDisableSmall"), page, 0, -230)
   emptyHelp:SetWidth(width - 8)
+  -- 9.6.10: the three steps, under the request list (the lower half of the page was empty).
+  local howTitle = at(newLabel(page, "How it works", "GameFontNormal"), page, 0, -352)
+  local how = at(newLabel(page, "1. Press Change layer: guildmates on your continent see your request.\n2. A guildmate invites you. Accept, and the game moves you to their layer.\n3. Guilded then leaves their group for you. You stay on the new layer.", "GameFontHighlightSmall"), page, 0, -372)
+  how:SetWidth(width - 8); how:SetJustifyH("LEFT")
+  if how.SetSpacing then how:SetSpacing(3) end
+  module.howTo = { howTitle, how }
   for i = 1, MAX_ROWS do
     local row = {}
     row.label = at(newLabel(page, "", "GameFontHighlight"), page, 0, -210 - (i - 1) * 28)

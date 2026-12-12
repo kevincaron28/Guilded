@@ -857,7 +857,7 @@ end
 -- A party button invites directly (util.partyInvite); when the game takes it, onClick(name, false, line, true) runs
 -- and no copy box is shown. A guild button always shows the /ginvite line.
 function util.inviteButton(parent, kind, text, width, height, onClick)
-  local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local button = ns.skinned("button", CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   if width and button.SetWidth then button:SetWidth(width) end
   if height and button.SetHeight then button:SetHeight(height) end
   if button.SetText then button:SetText(text) end
@@ -1884,7 +1884,7 @@ function util.optionsPage(opts)
   text:SetText(L(opts.text or ""))
   local y, boxes = -96, {}
   for _, check in ipairs(opts.checks or {}) do
-    local box = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    local box = ns.skinned("check", CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate"))
     box:SetSize(24, 24); box:SetPoint("TOPLEFT", 16, y)
     local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     label:SetPoint("LEFT", box, "RIGHT", 4, 0); label:SetText(L(check[1]))
@@ -1899,7 +1899,7 @@ function util.optionsPage(opts)
   end
   local x = 16
   for _, item in ipairs(opts.buttons or {}) do
-    local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, panel, "UIPanelButtonTemplate"))
     local w = math.max(150, #L(item[1]) * 7 + 24)
     b:SetSize(w, 24); b:SetPoint("TOPLEFT", x, y - 8); b:SetText(L(item[1]))
     b:SetScript("OnClick", function() pcall(item[2]) end)
@@ -1962,4 +1962,12 @@ function util.getSpellName(id)
     if ok and type(name) == "string" and name ~= "" then return name end
   end
   return nil
+end
+
+-- The window look (Skin.lua, loaded right after this file) when it is there: ns.skinned("button", frame) skins the frame
+-- and returns it, and simply returns it when the skin is missing or refuses (a test double, an old client).
+function ns.skinned(kind, frame, ...)
+  local skin = ns.skin
+  if type(frame) == "table" and type(skin) == "table" and type(skin[kind]) == "function" then pcall(skin[kind], frame, ...) end
+  return frame
 end

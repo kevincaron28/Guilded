@@ -637,7 +637,8 @@ local function buildSignupPanel(window)
   signupPanel = CreateFrame("Frame", "GuildedSignupPanel", window, BackdropTemplateMixin and "BackdropTemplate" or nil)
   signupPanel:SetSize(220, 190)
   signupPanel:SetPoint("TOPLEFT", window, "TOPRIGHT", 4, -24)
-  if signupPanel.SetBackdrop then
+  ns.skinned("frame", signupPanel, "panel")
+  if signupPanel.SetBackdrop and not rawget(signupPanel, "guildedFrameSkin") then
     pcall(signupPanel.SetBackdrop, signupPanel, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
       tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
   end
@@ -645,7 +646,7 @@ local function buildSignupPanel(window)
   title:SetPoint("TOP", 0, -10)
   title:SetText(L("Guilded: sign up"))
   local function button(y, width, x, label, onClick)
-    local b = CreateFrame("Button", nil, signupPanel, "UIPanelButtonTemplate")
+    local b = ns.skinned("button", CreateFrame("Button", nil, signupPanel, "UIPanelButtonTemplate"))
     b:SetSize(width, 22)
     b:SetPoint("TOP", x, y)
     if label then b:SetText(label) end

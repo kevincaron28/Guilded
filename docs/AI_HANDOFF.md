@@ -55,7 +55,7 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 **Still open**
 - AdSense: guildedwow.com fixed (#1425 live) and kcaron.top (kcaron #13). Kevin requests review: guildedwow.com about a week after 5 Dec, once its sitemap is resubmitted in Search Console; kcaron.top a few days after its deploy. Open, waiting for Kevin to confirm the facts: PiedMarinFishing #4 (contact info@piedmarinfishing.com, article accuracy), La-Moucherie #8 (the "Shop opening March 1st" date, a contact email or not, check the Vercel preview), amelie-site #6 (real About facts about Amélie, publish a phone number or address or not). Review for each a few days after it deploys. Handover note: `adsense-content-handover.md` in the shared notes.
 - Companion first run (#1426 merged, not released): no sign-in needed to finish setup, a visible reason and Try again on network waits. Ships with 9.6.0.
-- Play apps: production rollout of Cardstead 4.9.0; on-phone `remove_ads` purchase checks. Kevin: a payout bank method and the 15% service fee enrollment.
+- Play apps: on-phone `remove_ads` purchase checks (Cardstead's rollout is tracked in its own handoff). Kevin: a payout bank method and the 15% service fee enrollment.
 - Goblin Ledger went public on 6 Dec: Play production access approved, 1.4.0 (10400) sent for production review (full rollout, 178 countries plus rest of world, managed publishing off, so it goes live when Google approves); the public `v1.4.0` tag is pushed. Name kept as Goblin Ledger by Kevin's choice although Play has Utilia's "Goblin Ledger - WoW AH Tracker" (com.utilia.wow_ah); fallback names researched: Coinmonger, Goldwyrm, Goblin Bourse. Roadmap: an in-game addon replacing TSM (Trading-Wow `docs/plans/ADDON_TSM_REPLACEMENT.md`).
 - Goblin Ledger: the November monthly recap needs a manual "Post recap" run (house 113, monthly, 2026-11). It posts to Discord, so Kevin says when.
 - Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
@@ -63,12 +63,12 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 - Release signing: enforcement is on from 9.6.0 (#1472). Left: cover the installer and addon zips themselves.
 - 9.6.0 in-game check (6 Dec) passed: the To invite window scrolls with 400 names, search works and it sits above the action bars (#1474); the guild tab opens Guild overview (#1463); profession buttons OK. Owed: #1469 leave detection needs a real `/gquit`; the Dungeons-only score (#1417) needs a second PC. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
 - In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
-- Cardstead: cardstead.kcaron.top is live on Cloudflare Pages; pokeflip-studio #99 merged, #100 (remaining old addresses) merging. Left: set CARDSTEAD_URL in the Supabase function secrets and the shop checker's checker.env, Supabase Site URL to the new address, Play Console privacy/deletion URLs, Resend (Kevin signs up, then the mail.kcaron.top domain and DNS; Kevin pastes the key into Supabase SMTP), eBay keys on Pages before an Android build.
+- Cardstead: its own project since 12 Dec 2026; open work and owner steps in pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
 
 **Code queue (verified against main 5 Dec; full list in ROADMAP "Start here — 5 December 2026")**
 1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
 5. Hardening #1447-#1454 merged; #1456, #1457, #1459, #1460 merged and live (412aa3b3); signature enforcement on in 9.6.0; deploys use `--auto-rollback`.
-6. Cardstead: every product page per shop, `npm run check` in the release job, eBay and subscription caps (done, #101-#103); Android push (Firebase).
+6. Cardstead: moved to its own project on 12 Dec 2026; its queue is in pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
 8. Supporter removes ads: done everywhere; Ko-fi token set and webhook answering (#1440); `remove_ads` products active. Kevin: `KCARON_SUPPORTER_SECRET` on kcaron.top.
 9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
 
@@ -83,7 +83,7 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 
 **Later**
 - Doc sizes (CLAUDE.md is long).
-- Other projects with kept sessions: Cardstead, kcaron.top, Guilded Duels, Guilded Clash (on hold until the phone app ships).
+- Other projects with kept sessions: kcaron.top, Guilded Duels, Guilded Clash (on hold until the phone app ships).
 
 ## In progress
 

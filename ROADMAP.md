@@ -1,6 +1,6 @@
 # Guilded roadmap
 
-> **New session? Start with [docs/GUILDED_PROJECT_HANDOFF.md](docs/GUILDED_PROJECT_HANDOFF.md)** (products, rules, recipes, open work, owner steps, gotchas). **Work queue:** ideas, research and Claude-ready specs live in [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md).
+> **New session? Start with [docs/GUILDED_PROJECT_HANDOFF.md](docs/GUILDED_PROJECT_HANDOFF.md)** (products, rules, recipes, open work, owner steps, gotchas). **Work queue:** ideas, research and Claude-ready specs live in [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md). **Cardstead** is its own project since 12 December 2026: its status and owner steps are in pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md); Cardstead lines in the historical sections below are kept as history only.
 
 ## Current stage — 7 December 2026
 

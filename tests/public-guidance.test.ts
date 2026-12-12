@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { penalized, timeRating } from "../src/services/dungeon-rating.js";
+import { levelScenario, penalized, timeRating } from "../src/services/dungeon-rating.js";
 import { GAIN_STEP, planBase, planImprovements, roleScores, roleSummary, scenarioAt, type PlanInput } from "../src/services/public-guidance.js";
 import { createLeaderboardPages, type LeaderboardStore, type LeaderRun } from "../src/services/public-leaderboard.js";
 import { characterScores, publicRules, type ScoreRun } from "../src/services/public-score.js";
@@ -67,13 +67,27 @@ describe("best next improvement", () => {
     expect(ragefire.next).toMatchObject({ durationSec: 985, routePoints: 195, gain: 5 });
     expect(penalized(timeRating(985, 1200), 20)).toBe(195);
     expect(penalized(timeRating(986, 1200), 20)).toBe(194);
-    // Three levels over is the most a ranked run allows; four is a carry.
+    // Season 1's lenient window (leniencyOf): six levels over still rank, as real runs do; seven is a carry.
     expect(routeOf(planImprovements(input(full(), 21)), "389")).toMatchObject({ fit: "ok", penaltyPercent: 30 });
-    expect(routeOf(planImprovements(input(full(), 22)), "389")).toMatchObject({ fit: "carry", next: null });
+    expect(routeOf(planImprovements(input(full(), 24)), "389")).toMatchObject({ fit: "ok", penaltyPercent: 60 });
+    expect(routeOf(planImprovements(input(full(), 25)), "389")).toMatchObject({ fit: "carry", next: null });
     // Below a route's levels: the scenario is at its lowest level, without a penalty.
     const stockade = routeOf(planImprovements(input(full())), "34");
     expect(stockade).toMatchObject({ fit: "below", penaltyPercent: 0, best: null });
     expect(stockade.next).toMatchObject({ durationSec: 1300, routePoints: 185, gain: 5, pushedOut: [{ key: "33", points: 180 }] });
+  });
+
+  it("prices levels like a real Season 2 run: the target moves 2% a level, 3 over and 2 under at most", () => {
+    const season2 = { ...rules, scoring: { version: 2 as const, timePerLevel: 0.02, minParty: 3, maxOver: 3 } };
+    // Ragefire Chasm, levels 15-18, target 20:00.
+    expect(levelScenario(season2, "389", 17, NOW)).toEqual({ fit: "ok", targetSec: 1200, penaltyPercent: 0 });
+    expect(levelScenario(season2, "389", 20, NOW)).toEqual({ fit: "ok", targetSec: 1152, penaltyPercent: 0 });
+    expect(levelScenario(season2, "389", 21, NOW)).toEqual({ fit: "ok", targetSec: 1128, penaltyPercent: 0 });
+    expect(levelScenario(season2, "389", 22, NOW)).toMatchObject({ fit: "carry" });
+    expect(levelScenario(season2, "389", 13, NOW)).toEqual({ fit: "ok", targetSec: 1248, penaltyPercent: 0 });
+    expect(levelScenario(season2, "389", 12, NOW)).toMatchObject({ fit: "below" });
+    // The guidance uses it: no penalty tag, the moved target instead.
+    expect(routeOf(planImprovements({ ...input(full()), rules: season2 }), "389")).toMatchObject({ fit: "ok", penaltyPercent: 0, targetSec: 1152 });
   });
 
   it("fills open places with any ranked clear and stops at the 400 maximum", () => {
@@ -202,8 +216,8 @@ describe("character page guidance", () => {
     // Ragefire at level 20: -20% of the 50-point floor.
     expect(open).toContain("<strong>Any ranked clear</strong> → +40 (season 240)");
     expect(open).not.toContain("adds nothing until");
-    const carry = await page([run("3065", 700, { level: 18 }), run("33", 1800, { level: 22 })]);
-    expect(carry).toContain("Not ranked at level 22: more than 3 levels above this route.");
+    const carry = await page([run("3065", 700, { level: 18 }), run("33", 1800, { level: 25 })]);
+    expect(carry).toContain("Not ranked at level 25: more than 6 levels above this route.");
     expect(carry).toContain("Already 400, the maximum.");
     const high = await page([run("3065", 1500), run("2959", 2700, { level: 50 })]);
     expect(high).toContain("No rated bracket at level 50 yet (launch data needed).");

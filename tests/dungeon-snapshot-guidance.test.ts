@@ -32,6 +32,20 @@ describe("addon snapshot guidance", () => {
     expect(snapshotGuidance(unknownLevel, rules, now)).toBeNull();
   });
 
+  it("prices levels like the guild evaluator under scoring model 2 (Season 2: the target moves 2% a level, no penalty)", () => {
+    const season2 = { ...rules, scoring: { version: 2 as const, timePerLevel: 0.02, minParty: 1, maxOver: 3 } };
+    const runs = history();
+    const row = ratingWithRoles(runs, season2)[0]!;
+    const plan = snapshotGuidance(row, season2, now)!;
+    // Level 20 on Ragefire Chasm (15-18): two levels over, a 2 x 2% shorter target instead of a 20% penalty.
+    expect(plan.routes.find(r => r.key === "389")).toMatchObject({ fit: "ok", penaltyPercent: 0, targetSec: Math.round(rules.targets["389"]! * 0.96) });
+    for (const route of plan.routes.filter(r => r.fit === "ok" && r.next?.durationSec)) {
+      const seconds = route.next!.durationSec!;
+      expect(calculateDungeonRating([...runs, run(route.key, seconds)], season2)[0]!.points).toBe(route.next!.total);
+      expect(calculateDungeonRating([...runs, run(route.key, seconds + 1)], season2)[0]!.points - row.points).toBeLessThan(5);
+    }
+  });
+
   it("keeps role switching separate and freezes role details without assigning unknown roles", () => {
     const rows = ratingWithRoles([run("36", 2400), run("36", 2000, 20, "HEALER"), run("36", 1800, 20, null)], rules);
     expect(rows[0]).toMatchObject({ points: 267, roles: [{ role: "TANK", points: 200 }, { role: "HEALER", points: 240 }, { role: "DAMAGER", points: 0 }] });

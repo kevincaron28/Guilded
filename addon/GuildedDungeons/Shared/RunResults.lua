@@ -121,10 +121,18 @@ local wings = {
   graveyard={"bloodmage thalnos","mage de sang thalnos"}, library={"arcanist doan","arcaniste doan"},
   armory={"herod","h\195\169rode"}, cathedral={"high inquisitor whitemane","grande inquisitrice blanchet\195\170te"}
 }
+-- Season 2 endgame maps that hold several routes, told apart the same way (src/services/dungeon-rating.ts ENDGAME_WINGS).
+local routeWings = {
+  [189] = wings,
+  [229] = { lower = {"overlord wyrmthalak","seigneur wyrmthalak"}, upper = {"general drakkisath","g\195\169n\195\169ral drakkisath"} },
+  [429] = { east = {"alzzin the wildshaper","alzzin le modeleur"}, west = {"prince tortheldrin"}, north = {"king gordok","roi gordok"} },
+  [329] = { main = {"balnazzar"}, service = {"baron rivendare"} }
+}
 function results.routeKey(run)
-  if run.instanceId ~= 189 then return tostring(run.instanceId) end
+  local map = routeWings[run.instanceId]
+  if not map then return tostring(run.instanceId) end
   local found
-  for wing, names in pairs(wings) do
+  for wing, names in pairs(map) do
     for _, boss in ipairs(run.encounters or {}) do
       if boss.success and type(boss.name) == "string" then
         for _, name in ipairs(names) do
@@ -136,7 +144,7 @@ function results.routeKey(run)
       end
     end
   end
-  return found and ("189:" .. found) or nil
+  return found and (run.instanceId .. ":" .. found) or nil
 end
 -- Scarlet Monastery is one map for four wings: name the wing (from the last boss killed) so the card says which one was run.
 function results.displayName(run)
@@ -151,14 +159,98 @@ function results.displayName(run)
     or wing == "cathedral" and L("Cathedral") or nil
   return label and (name .. ": " .. label) or name
 end
+-- 9.6.10: the active season's own rules, from the board the companion writes (Standings.lua; src/services/addon-season-rules.ts):
+-- the route's current target and levels, the level window and price, the minimum party and the boss rule, so the card says what
+-- the bot will give the run. Without them (an older companion) the card keeps the table above.
+local function activeBoard(board)
+  return type(board) == "table" and board.status == "ACTIVE" and type(board.levelRule) == "table" and type(board.catalog) == "table" and board or nil
+end
+function results.seasonRoute(key)
+  if not key then return nil end
+  local db = ns.getDb and ns.getDb()
+  local board = activeBoard(db and db.dungeonBoard) or activeBoard(rawget(_G, "GuildedDungeonsPublicScore"))
+  if not board then return nil end
+  for _, route in ipairs(board.catalog) do
+    if route.dungeonKey == key and type(route.targetSec) == "number" and route.targetSec > 0 and type(route.minLevel) == "number" and type(route.maxLevel) == "number" then
+      return route, board.levelRule
+    end
+  end
+end
+local function normalName(name) return (string.gsub(string.lower(type(name) == "string" and name or ""), "[^a-z0-9]", "")) end
+local function isBoss(boss, event)
+  for _, id in ipairs(boss.ids or {}) do if event.id == id then return true end end
+  local name = normalName(event.name)
+  if name == "" then return false end
+  for _, known in ipairs(boss.names or {}) do if known == name then return true end end
+  return false
+end
+-- The bosses of the route the run killed, as the bot's bossTally counts them; nil when it keeps no tally (no list, no encounters).
+function results.bossTally(run, route)
+  local all = route and route.bosses
+  if type(all) ~= "table" or type(run.encounters) ~= "table" or #run.encounters == 0 then return nil end
+  local list = {}
+  for _, boss in ipairs(all) do if type(boss) == "table" and not boss.optional then list[#list + 1] = boss end end
+  if #list < 2 then return nil end
+  local kills = {}
+  for _, e in ipairs(run.encounters) do if type(e) == "table" and e.success == true and e.kind ~= "npc" then kills[#kills + 1] = e end end
+  local matched = 0
+  for _, boss in ipairs(list) do
+    local hit = boss.final == true
+    for _, e in ipairs(kills) do if hit then break end; hit = isBoss(boss, e) end
+    if hit then matched = matched + 1 end
+  end
+  if route.unverifiedBosses then
+    -- A list never recorded on Forever: a kill matching none of its bosses is one we cannot name and counts, once per boss.
+    local unknown, seen = 0, {}
+    for _, e in ipairs(kills) do
+      local known = false
+      for _, boss in ipairs(all) do if type(boss) == "table" and isBoss(boss, e) then known = true; break end end
+      local tag = type(e.id) == "number" and ("#" .. e.id) or ("n:" .. string.lower(tostring(e.name or "")))
+      if not known and not seen[tag] then seen[tag] = true; unknown = unknown + 1 end
+    end
+    matched = math.min(#list, matched + unknown)
+  end
+  return matched, #list
+end
+local function round(x) return math.floor(x + 0.5) end
+local function seasonEstimate(run, model, route, rule)
+  local count, over, below = 0, 0, 0
+  for _, player in pairs(run.players or {}) do
+    local level = player.level
+    if type(level) ~= "number" or level % 1 ~= 0 or level < 1 or level > 100 then model.reason = L("Party levels missing"); return model end
+    local low = type(player.minLevel) == "number" and player.minLevel or level
+    count = count + 1
+    over = math.max(over, level - route.maxLevel); below = math.max(below, route.minLevel - low)
+  end
+  model.minLevel, model.maxLevel, model.season = route.minLevel, route.maxLevel, true
+  if count == 0 then model.reason = L("Party levels missing"); return model end
+  if over > (rule.overLevels or 0) or below > (rule.belowLevels or 0) then model.reason = L("Party levels outside the public range"); return model end
+  if (rule.minParty or 0) > 0 and count < rule.minParty then model.reason = L("Party too small"); return model end
+  local tpl = type(rule.timePerLevel) == "number" and rule.timePerLevel or 0
+  model.target = tpl > 0 and round(route.targetSec * math.max(0.5, 1 - tpl * over + tpl * below)) or route.targetSec
+  model.penalty = tpl > 0 and 0 or over * (rule.percentPerLevel or 0)
+  model.base = math.max(50, math.min(400, round(200 * model.target / run.durationSec)))
+  local points = model.base
+  if rule.bossRule then
+    model.killed, model.bossTotal = results.bossTally(run, route)
+    if model.killed and model.killed < model.bossTotal then
+      points = math.min(points, math.max(50, round(math.min(points, 200) * model.killed / model.bossTotal)))
+    end
+  end
+  model.points = round(points * (100 - model.penalty) / 100)
+  return model
+end
+
 function results.estimate(run)
   local key = results.routeKey(run)
   local route = targets[key]
   local model = { key = key }
+  local seasonRoute, rule = results.seasonRoute(key)
   if run.state ~= "COMPLETED" or type(run.durationSec) ~= "number" or run.durationSec <= 0 then
     model.reason = L("Run not completed")
   elseif (run.gameEdition and run.gameEdition ~= "forever") or (ns.util and not ns.util.isForever()) then model.reason = L("Only WoW Forever runs are scored")
   elseif run.completedBy ~= "final boss" then model.reason = L("Automatic final-boss evidence required")
+  elseif seasonRoute and run.difficultyId == 0 then return seasonEstimate(run, model, seasonRoute, rule)
   elseif not route then model.reason = L("No public target for this route")
   elseif run.difficultyId ~= 0 then model.reason = L("Different difficulty from the public rules")
   else
@@ -185,6 +277,10 @@ end
 function results.breakdown(run)
   local score = results.estimate(run)
   if not score.points then return score.reason end
+  if score.season then
+    return string.format(L("Target %s / time %s\nTime rating %d (50-400) / bosses %s / level penalty %d%%\nEstimate with this season's rules; the Discord receipt is final."),
+      clock(score.target), clock(run.durationSec), score.base, score.killed and (score.killed .. "/" .. score.bossTotal) or "-", score.penalty)
+  end
   return string.format(L("Target %s / time %s\nTime rating %d (50-400) / level penalty %d%%\nProvisional public estimate; guild rules may differ."),
     clock(score.target), clock(run.durationSec), score.base, score.penalty)
 end

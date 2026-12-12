@@ -922,7 +922,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const levels = (r: RoutePlan) => (r.band.min === r.band.max ? `${r.band.min}` : `${r.band.min}–${r.band.max}`)
       + (r.penaltyPercent ? ` <span class="tag" title="${t(`Over-level penalty at level ${plan.level}`, `Pénalité de niveau au niveau ${plan.level}`)}">−${r.penaltyPercent}%</span>` : "");
     const nextGain = (r: RoutePlan): string => {
-      if (r.fit === "carry") return t(`Not ranked at level ${plan.level}: more than ${rules.overlevelPenalty.maxLevels} levels above this route.`, `Non classé au niveau ${plan.level} : plus de ${rules.overlevelPenalty.maxLevels} niveaux au-dessus de ce parcours.`);
+      if (r.fit === "carry") return t(`Not ranked at level ${plan.level}: more than ${leniencyOf(rules).overLevels} levels above this route.`, `Non classé au niveau ${plan.level} : plus de ${leniencyOf(rules).overLevels} niveaux au-dessus de ce parcours.`);
       const next = r.next;
       if (!next) return r.best?.points === 400 ? t("Already 400, the maximum.", "Déjà 400, le maximum.") : t("No run here can raise the season score.", "Aucun essai ici ne peut faire monter le score de saison.");
       const from = r.fit === "below" ? t(`From level ${r.band.min}: `, `Dès le niveau ${r.band.min} : `) : "";

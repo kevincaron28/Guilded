@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { newLuaSession, type LuaSession } from "./harness.js";
+import { provisionalSeasonRules } from "../../src/services/dungeon-bracket-season.js";
+import { SCORING_V2, season2Proposal } from "../../src/services/dungeon-season2.js";
+import { bracketedVerdict, verdictPoints, type RatingRun } from "../../src/services/dungeon-rating.js";
+import { addonLevelRule, withRouteBosses } from "../../src/services/addon-season-rules.js";
+import { dungeonBoardToLua } from "../../companion/standings-format.mjs";
+import { ROUTE_BOSSES } from "../../src/services/dungeon-bosses.js";
+
+// 12 Dec 2026 scoring review: the end-of-run card estimated with an October 2026 table of 18 routes ("Unrated" for every Season 2
+// endgame run, the old 10%-a-level penalty). It now reads the active season's rules from the board the companion writes, and must
+// give exactly what the bot gives the same run.
+const rules = season2Proposal(provisionalSeasonRules().rules, [], new Date("2026-12-09T23:00:00Z"), "current-v1", SCORING_V2).rules;
+const NOW = new Date("2026-12-12T12:00:00Z");
+const board = {
+  season: "Season 2", status: "ACTIVE", id: "s2", ratingVersion: 6, detailsAvailable: true, provisionalTargets: false, brackets: rules.brackets,
+  profiles: [], rows: [], levelRule: addonLevelRule(rules), catalog: withRouteBosses(rules.catalog.map((d) => ({ ...d })), rules)
+};
+
+let session: LuaSession | undefined;
+afterEach(() => session?.close());
+function load() {
+  session = newLuaSession();
+  session.run(dungeonBoardToLua(board, "2026-12-12T12:00:00Z").join("\n"));
+  session.run("NS={getDb=function() return {dungeonBoard=GuildedDungeonBoard} end}");
+  session.load("Modules/RunResults.lua");
+  return session;
+}
+const names = (key: string, pick: (b: { name: string; optional?: boolean; final?: boolean }) => boolean) => ROUTE_BOSSES.find((r) => r.key === key)!.bosses.filter(pick).map((b) => ({ id: b.ids[0], name: b.name }));
+interface Case { label: string; instanceId: number; levels: number[]; seconds: number; kills: { id?: number | undefined; name: string }[] }
+function botPoints(c: Case): number | null {
+  const began = new Date(NOW.getTime() - c.seconds * 1000);
+  const run: RatingRun = { instanceId: c.instanceId, difficultyId: 0, durationSec: c.seconds, completedBy: "final boss", startedAt: began, endedAt: NOW, createdAt: NOW, runRef: c.label,
+    competitionData: { players: c.levels.map((l, i) => ({ name: `P${i}`, level: l, minLevel: l })), encounters: c.kills.map((k, i) => ({ ...k, success: true, startedAt: Math.floor(began.getTime() / 1000) + i * 10, at: Math.floor(began.getTime() / 1000) + i * 10 + 5 })) },
+    players: c.levels.map((_, i) => ({ character: `P${i}`, memberId: `m${i}`, member: { displayName: `P${i}` }, presentSec: c.seconds })) };
+  const verdict = bracketedVerdict(run, rules);
+  return verdict.reason ? null : verdictPoints(c.seconds, verdict);
+}
+function cardPoints(s: LuaSession, c: Case): string {
+  const players = c.levels.map((l, i) => `P${i}={level=${l},minLevel=${l}}`).join(",");
+  const kills = c.kills.map((k) => `{${k.id ? `id=${k.id},` : ""}name=${JSON.stringify(k.name)},success=true}`).join(",");
+  return s.run(`local m=NS.runResults.estimate({state="COMPLETED",completedBy="final boss",gameEdition="forever",instanceId=${c.instanceId},difficultyId=0,durationSec=${c.seconds},players={${players}},encounters={${kills}}})
+    return tostring(m.points).."|"..tostring(m.reason)`);
+}
+
+describe("end-of-run card under the active season's rules", () => {
+  const full = (key: string) => names(key, (b) => !b.optional);
+  const cases: Case[] = [
+    { label: "Upper Spire full clear (Solakar optional now)", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 3000, kills: full("229:upper") },
+    { label: "Upper Spire rush to Drakkisath", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 1500, kills: names("229:upper", (b) => !!b.final) },
+    { label: "Lower Spire with two players 2 under", instanceId: 229, levels: [58, 58, 60, 60, 60], seconds: 2400, kills: full("229:lower") },
+    { label: "Maraudon Princess rush", instanceId: 349, levels: [50, 50, 50, 50, 50], seconds: 900, kills: names("349", (b) => b.name === "Landslide" || !!b.final) },
+    { label: "Maraudon full with an optional kill", instanceId: 349, levels: [50, 50, 50, 50, 50], seconds: 3600, kills: [...full("349"), ...names("349", (b) => b.name === "Rotgrip")] },
+    { label: "Ragefire two levels over", instanceId: 389, levels: [20, 18, 17], seconds: 1100, kills: full("389") },
+    { label: "Ragefire four levels over", instanceId: 389, levels: [22, 18, 17], seconds: 1100, kills: full("389") },
+    { label: "Ragefire party of two", instanceId: 389, levels: [17, 17], seconds: 1100, kills: full("389") }
+  ];
+  for (const c of cases) {
+    it(c.label, () => {
+      const s = load();
+      const [points] = cardPoints(s, c).split("|");
+      const bot = botPoints(c);
+      expect(points).toBe(bot === null ? "nil" : String(bot));
+    });
+  }
+  it("explains the estimate with the bosses, and keeps the old table without season rules", () => {
+    const s = load();
+    s.run('GuildedDungeonBoard.levelRule=nil');
+    const rush = cases[1]!;
+    expect(cardPoints(s, rush)).toBe("nil|No public target for this route");
+    session!.close();
+    const t = load();
+    const kills = rush.kills.map((k) => `{id=${k.id},name=${JSON.stringify(k.name)},success=true}`).join(",");
+    const text = t.run(`return NS.runResults.breakdown({state="COMPLETED",completedBy="final boss",instanceId=229,difficultyId=0,durationSec=1500,players={A={level=60},B={level=60},C={level=60}},encounters={${kills}}})`);
+    expect(text).toContain("bosses 1/4");
+    expect(text).toContain("Estimate with this season's rules");
+  });
+});

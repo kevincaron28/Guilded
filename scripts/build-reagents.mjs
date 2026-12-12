@@ -18,10 +18,12 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCsv } from "./extract-recipes.mjs";
+import { CATEGORIES, categorize } from "./recipe-catalog-categories.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const defaultDir = join(root, "data", "recipes");
 export const OUTPUT = join(root, "addon", "Guilded", "Data", "Reagents.lua");
+export const CATALOG_JSON = join(root, "data", "recipes", "catalog.json");
 
 function readCsv(file, { optional = false } = {}) {
   if (!existsSync(file)) {
@@ -105,8 +107,29 @@ export function buildReagents(dataDir = defaultDir) {
   }
   lines.push("}, names = {");
   for (const id of [...used].sort((a, b) => a - b)) if (names.has(id)) lines.push(`[${id}]=${luaString(names.get(id))},`);
-  lines.push("} }");
-  return { text: lines.join("\n") + "\n", count: keys.length, perProfession, replaced, added, removed };
+  // The crafting orders browser (12 December 2026): every recipe's Auction House style category, profession, quality, required
+  // level and English name, from catalog.csv (scripts/extract-recipe-catalog.mjs). Missing catalog.csv: no browser data.
+  const catalogRows = readCsv(join(dataDir, "catalog.csv"), { optional: true });
+  let catalogJson = null;
+  if (catalogRows.length) {
+    const byKey = new Map(catalogRows.map((row) => [Number(row.key), row]));
+    const professions = [...new Set(keys.map((key) => recipes.get(key).profession))].sort();
+    const items = [];
+    for (const key of keys) {
+      const r = recipes.get(key), c = byKey.get(key) || {};
+      const cat = categorize({ key, name: r.name, cls: c.class, sub: c.subclass, slot: c.slot });
+      items.push([key, cat + 1, professions.indexOf(r.profession) + 1, Number(c.quality) || 1, Number(c.level) || 0, r.name || ""]);
+    }
+    lines.push("}, catalog = {");
+    lines.push("-- categories[i] = Auction House style path; items[key] = { category, profession, quality, required level, English name }.");
+    lines.push(`categories = { ${CATEGORIES.map((path) => luaString(path.join("/"))).join(", ")} },`);
+    lines.push(`professions = { ${professions.map(luaString).join(", ")} },`);
+    lines.push("items = {");
+    for (const [key, cat, prof, quality, level, name] of items) lines.push(`[${key}]={${cat},${prof},${quality},${level},${luaString(name)}},`);
+    lines.push("} } }");
+    catalogJson = JSON.stringify({ source: meta, categories: CATEGORIES.map((path) => path.join("/")), professions, items }) + "\n";
+  } else lines.push("} }");
+  return { text: lines.join("\n") + "\n", catalogJson, count: keys.length, perProfession, replaced, added, removed };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -115,9 +138,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (process.argv.includes("--check")) {
       const current = existsSync(OUTPUT) ? readFileSync(OUTPUT, "utf8").replace(/\r\n/g, "\n") : "";
       if (current !== built.text) { console.error("addon/Guilded/Data/Reagents.lua is out of date: run npm run reagents:build"); process.exit(1); }
+      const json = existsSync(CATALOG_JSON) ? readFileSync(CATALOG_JSON, "utf8").replace(/\r\n/g, "\n") : null;
+      if (built.catalogJson && json !== built.catalogJson) { console.error("data/recipes/catalog.json is out of date: run npm run reagents:build"); process.exit(1); }
       console.log(`Reagents.lua is current (${built.count} recipes).`);
     } else {
       writeFileSync(OUTPUT, built.text);
+      if (built.catalogJson) writeFileSync(CATALOG_JSON, built.catalogJson);
       console.log(`Wrote ${OUTPUT}: ${built.count} recipes`, built.perProfession, `(overrides: ${built.replaced} replaced, ${built.added} added, ${built.removed} removed)`);
     }
   } catch (e) { console.error(e.message); process.exit(1); }

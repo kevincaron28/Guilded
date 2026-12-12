@@ -132,6 +132,12 @@ describe("dungeon stats", () => {
     expect(s.run(`return tostring(${rows}[1].lit.shown) .. tostring(${rows}[2].lit.shown)`)).toBe("falsetrue");
     expect(s.run(`return ${rows}[1].label.text`)).toContain("Officer");
     expect(s.run(`return ${rows}[1].points.text`)).toContain("1200");
+    // This week's points and last season's score come from the same board relay; level from the live roster.
+    s.run(`DB.dungeonBoard.week = { rows = { { name = "Officer", points = 150 } } }
+      DB.dungeonBoard.history = { { season = "Season 1", status = "ENDED", rows = { { name = "Tester", points = 700 } } } }
+      P.setTab("board")`);
+    expect(s.run(`return ${rows}[1].week.text .. ' ' .. ${rows}[2].last.text`)).toBe("|cff7fdc7f+150|r 700");
+    expect(s.run(`return ${rows}[1].last.text`)).toContain("-");
     expect(s.run(`return tostring(${rows}[4].shown) .. ' ' .. tostring(P.rankings.header.shown)`)).toBe("false true");
     expect(s.run("return P.nextLine.text")).toBe("You: #2 of 3 (top 67%)  |  Guild best: Officer 1200  |  Average: 800");
   });

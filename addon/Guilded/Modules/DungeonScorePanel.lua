@@ -339,52 +339,53 @@ end
 
 -- The guild board's columns for a row `width` wide (9.6.10).
 function view.boardColumns(width)
-  local role = 64
-  return { name = { x = 4, w = 150 }, score = { x = 156, w = 46 }, done = { x = 210, w = 66 },
-    best = { x = 284, w = width - 284 - role - 8 }, role = { x = width - role, w = role } }
+  local level = 48
+  return { name = { x = 4, w = 170 }, score = { x = 176, w = 50 }, week = { x = 240, w = 80 },
+    last = { x = 330, w = width - 330 - level - 16 }, level = { x = width - level, w = level } }
 end
--- Each member's season profile (the companion sends one per character: dungeons with points and times, role totals), by name.
-function view.boardProfiles(season, bracket)
+-- 9.6.10: what the client really has for every guildmate. The board relay carries only names and points (season, this
+-- week and past seasons), so the table shows those plus level and class from the live guild roster.
+local function pointsBy(rows, bracket)
   local out = {}
-  for _, profile in ipairs(type(season) == "table" and type(season.profiles) == "table" and season.profiles or {}) do
-    if type(profile) == "table" and profile.name and (not bracket or not profile.bracket or profile.bracket == bracket.key) then
-      local key = ns.normalizeName(profile.name)
-      if not out[key] then out[key] = profile end
+  for _, row in ipairs(type(rows) == "table" and rows or {}) do
+    if type(row) == "table" and row.name and (not bracket or not row.bracket or row.bracket == bracket) then
+      local key, points = ns.normalizeName(row.name), tonumber(row.points) or 0
+      if not out[key] or points > out[key] then out[key] = points end
     end
   end
   return out
 end
--- How many dungeons the season (or this bracket of it) has, or nil.
-function view.bracketDungeons(season, bracket)
-  local n = 0
-  for _, d in ipairs(type(season) == "table" and type(season.catalog) == "table" and season.catalog or {}) do
-    if not bracket or not d.bracket or d.bracket == bracket.key then n = n + 1 end
-  end
-  return n > 0 and n or nil
+function view.boardExtras(model)
+  local season, bracket = model.season, model.bracket and model.bracket.key
+  local week = model.seasonIndex == 1 and type(season) == "table" and type(season.week) == "table" and season.week.rows
+  local past = type(model.seasons) == "table" and model.seasons[(model.seasonIndex or 1) + 1]
+  return { week = week and pointsBy(week, bracket) or nil, last = past and pointsBy(past.rows) or nil }
 end
-local ROLE_NAMES = { TANK = "Tank", HEALER = "Healer", DAMAGER = "DPS" }
--- A board row's facts from a profile: dungeons done, the best run ("Maraudon 68:19") and the role with the most points.
-function view.boardFacts(profile)
-  if type(profile) ~= "table" then return {} end
-  local done, best = 0, nil
-  for _, d in ipairs(type(profile.details) == "table" and profile.details or {}) do
-    local points = tonumber(d.points) or 0
-    if points > 0 then done = done + 1 end
-    if points > 0 and (not best or points > (tonumber(best.points) or 0)) then best = d end
+local rosterCache, rosterAt
+-- Level and class of a guild member, from the live roster (refreshed at most every 20 s), or nil.
+function view.rosterFacts(name)
+  local t = GetTime and GetTime() or 0
+  if not rosterCache or t - (rosterAt or 0) > 20 or t < (rosterAt or 0) then
+    rosterCache, rosterAt = {}, t
+    local okCount, count = pcall(function() return GetNumGuildMembers and GetNumGuildMembers() end)
+    for i = 1, math.min(okCount and tonumber(count) or 0, 1000) do
+      local ok, raw, _, _, level, _, _, _, _, _, _, classFile = pcall(GetGuildRosterInfo, i)
+      if ok and type(raw) == "string" then
+        rosterCache[ns.normalizeName(raw)] = { level = tonumber(level), class = type(classFile) == "string" and classFile or nil }
+      end
+    end
   end
-  local role, rolePoints = nil, 0
-  for _, r in ipairs(type(profile.roles) == "table" and profile.roles or {}) do
-    local points = tonumber(r.points) or 0
-    local key = ns.util and ns.util.dungeonRole and ns.util.dungeonRole(r.role) or r.role
-    if points > rolePoints and ROLE_NAMES[key] then role, rolePoints = ROLE_NAMES[key], points end
-  end
-  local bestText
-  if best then
-    local name = best.name or (ns.scores and ns.scores.dungeonFor and (ns.scores.dungeonFor(nil, tonumber(best.dungeonKey)) or {}).name) or "?"
-    bestText = name .. (tonumber(best.durationSec) and ("  |cffaaaaaa" .. duration(tonumber(best.durationSec)) .. "|r") or "")
-  end
-  return { done = done, best = bestText, role = role }
+  return rosterCache[ns.normalizeName(name)]
 end
+local function classColored(name, class)
+  local colors = rawget(_G, "RAID_CLASS_COLORS")
+  local c = class and type(colors) == "table" and colors[class]
+  if type(c) == "table" and tonumber(c.r) then
+    return string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255), math.floor(c.g * 255), math.floor(c.b * 255), name)
+  end
+  return name
+end
+view.classColored = classColored
 
 -- compact: the page inside the game's group finder. opts.embedded (9.6.8): the Dungeons page of the Guilded window,
 -- opts.width wide, with no window chrome of its own (the Guilded window has the X, Esc and the sidebar).
@@ -481,15 +482,15 @@ function view.build(parent, compact, opts)
     row:SetPoint("TOPLEFT", pane.rankings, "TOPLEFT", 0, -(i - 1) * BOARD_ROW); row:SetSize(width - 32, BOARD_ROW - 2)
     row.lit = row:CreateTexture(nil, "BACKGROUND"); row.lit:SetAllPoints(); row.lit:SetColorTexture(0.83, 0.69, 0.22, 0.16)
     -- 9.6.10 (owner, 12 December 2026: "the bars don't really represent anything"): a table of stats instead of a points
-    -- bar: score (coloured by share of the top score), dungeons done, best run and main role. Alternate rows are shaded.
+    -- bar: score (coloured by share of the top score), points this week, last season's score and level. Alternate rows are shaded.
     row.zebra = row:CreateTexture(nil, "BACKGROUND", nil, -1); row.zebra:SetAllPoints(); row.zebra:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.035 or 0)
     local cols = view.boardColumns(width - 32)
     row.label = label(row, cols.name.x, -3, cols.name.w)
     row.points = label(row, cols.score.x, -3, cols.score.w); row.points:SetJustifyH("RIGHT")
-    row.done = label(row, cols.done.x, -3, cols.done.w); row.done:SetJustifyH("CENTER")
-    row.best = label(row, cols.best.x, -3, cols.best.w)
-    row.role = label(row, cols.role.x, -3, cols.role.w)
-    for _, t in ipairs({ row.label, row.best }) do if t.SetWordWrap then t:SetWordWrap(false) end end
+    row.week = label(row, cols.week.x, -3, cols.week.w); row.week:SetJustifyH("RIGHT")
+    row.last = label(row, cols.last.x, -3, cols.last.w); row.last:SetJustifyH("RIGHT")
+    row.level = label(row, cols.level.x, -3, cols.level.w); row.level:SetJustifyH("CENTER")
+    if row.label.SetWordWrap then row.label:SetWordWrap(false) end
     pane.rankings.rows[i] = row
   end
   -- The column titles, on the line the rules note uses on My season (hidden on the board).
@@ -497,10 +498,11 @@ function view.build(parent, compact, opts)
   pane.rankings.header:SetPoint("TOPLEFT", pane, "TOPLEFT", 16, PAGE_Y - 44); pane.rankings.header:SetSize(width - 32, 14)
   do
     local cols = view.boardColumns(width - 32)
-    for key, text in pairs({ name = "Player", score = "Score", done = "Dungeons", best = "Best run", role = "Role" }) do
+    pane.rankings.heads = {}
+    for key, text in pairs({ name = "Player", score = "Score", week = "This week", last = "Last season", level = "Level" }) do
       local head = label(pane.rankings.header, cols[key].x, 0, cols[key].w, "GameFontNormalSmall")
-      head:SetText(L(text))
-      if key == "score" then head:SetJustifyH("RIGHT") elseif key == "done" then head:SetJustifyH("CENTER") end
+      head:SetText(L(text)); pane.rankings.heads[key] = head
+      if key == "score" or key == "week" or key == "last" then head:SetJustifyH("RIGHT") elseif key == "level" then head:SetJustifyH("CENTER") end
     end
   end
   pane.rankings.header:Hide()
@@ -649,8 +651,7 @@ function view.build(parent, compact, opts)
       else card.row = nil; card.stats = false; card.art:SetTexture(nil); card.art:Hide(); card:Hide() end
     end
     if ranking then
-      local profiles = view.boardProfiles(model.season, model.bracket)
-      local dungeonCount = view.bracketDungeons(model.season, model.bracket)
+      local extras = view.boardExtras(model)
       local top = 0
       for _, row in ipairs(model.rows) do top = math.max(top, tonumber(row.points) or 0) end
       local me = ns.normalizeName(name)
@@ -662,13 +663,15 @@ function view.build(parent, compact, opts)
           shown = shown + 1
           local points = tonumber(row.points) or 0
           line.text = string.format("%d. %s - %d", index, ns.displayName(row.name), points)
-          line.label:SetText(string.format("%d. %s", index, ns.displayName(row.name)))
+          local key, roster = ns.normalizeName(row.name), view.rosterFacts(row.name)
+          line.label:SetText(string.format("%d. %s", index, classColored(ns.displayName(row.name), roster and roster.class)))
           local share = top > 0 and points / top or 0
           line.points:SetText(ns.dungeonStats and ns.dungeonStats.colorize(points, share) or tostring(points))
-          local facts = view.boardFacts(profiles[ns.normalizeName(row.name)])
-          line.done:SetText(facts.done and (dungeonCount and string.format("%d / %d", facts.done, dungeonCount) or tostring(facts.done)) or "-")
-          line.best:SetText(facts.best or "|cff777777-|r")
-          line.role:SetText(facts.role and L(facts.role) or "|cff777777-|r")
+          local week = extras.week and extras.week[key]
+          line.week:SetText(week and week > 0 and ("|cff7fdc7f+" .. week .. "|r") or "|cff777777-|r")
+          local last = extras.last and extras.last[key]
+          line.last:SetText(last and tostring(last) or "|cff777777-|r")
+          line.level:SetText(roster and roster.level and tostring(roster.level) or "|cff777777-|r")
           if ns.normalizeName(row.name) == me then line.lit:Show() else line.lit:Hide() end
           line:Show()
         else line.text = false; line:Hide() end

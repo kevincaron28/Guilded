@@ -866,8 +866,12 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
   const CPX = 2;
   const SRC2 = join(here, "..", "src", "play", "atlas-campaign.ts");
   const list = [];
-  const put = (name, [defs, body], units, aspect = 1) => {
-    const w = Math.round(units * CPX), h = Math.round(units * CPX * aspect);
+  // a pose shown for a moment (a monster's blow or flinch, a named foe's fall) is packed at fewer pixels per unit so the sheet
+  // stays within 4096 px, the largest texture every phone takes; it is drawn at the same size (LOW_PX in atlas-campaign.ts)
+  const LOW = 1.1, low = {};
+  const put = (name, [defs, body], units, aspect = 1, px = CPX) => {
+    const w = Math.round(units * px), h = Math.round(units * px * aspect);
+    if (px !== CPX) low[name] = w / units;
     list.push({ name, svg: svg(w, h, defs, body, `0 0 100 ${100 * aspect}`), w, h });
   };
   for (const [id, fn] of Object.entries(C.MONSTERS)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
@@ -875,7 +879,7 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
   }
   for (const [id] of Object.entries(C.MONSTERS)) for (const side of ["r", "l"]) for (const [pose, k] of [["atk", "a"], ["hurt", "h"]]) {
     const fr = paintedFrame("m", `${id}-${pose}`, 0, 2);
-    if (fr) put(`m:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2) * 1.08));
+    if (fr) put(`m:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(C.RADIUS[id] * (C.RADIUS[id] >= 24 ? 3.6 : 4.2) * 1.08), 1, LOW);
   }
   for (const [id, [fn, r]] of Object.entries(C.BOSSES)) for (let f = 0; f < 2; f++) for (const side of ["r", "l"]) {
     const [d, b] = paintedFrame("boss", id, f, 2) ?? fn(f); put(`boss:${id}:${side}${f}`, [d, flipX(b, side === "l")], Math.round(r * 3.4));
@@ -883,7 +887,7 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
   // a named foe's wind-up, blow and fall (boss-<id>-wind.png, -atk.png, -dead.png): warning circles growing, landing, the kill
   for (const [id, [, r]] of Object.entries(C.BOSSES)) for (const side of ["r", "l"]) for (const [pose, k] of [["wind", "w"], ["atk", "a"], ["dead", "d"]]) {
     const fr = paintedFrame("boss", `${id}-${pose}`, 0, 2);
-    if (fr) put(`boss:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(r * 3.4 * (k === "d" ? 1.15 : 1.1)));
+    if (fr) put(`boss:${id}:${side}${k}`, [fr[0], flipX(fr[1], side === "l")], Math.round(r * 3.4 * (k === "d" ? 1.15 : 1.1)), 1, k === "d" ? LOW : CPX);
   }
   for (const a of C.ARENA_IDS) { put(`env:pillar:${a}`, paintedStill(`env-pillar-${a}`, 1.4, true) ?? C.pillar(a), 128, 1.4); put(`env:grave:${a}`, paintedStill(`env-grave-${a}`, 1.4, true) ?? C.grave(a), 64, 1.4); }
   // objective stages: the gate across the map and the rune stones (painted, all original)
@@ -916,6 +920,8 @@ console.log(`atlas ${WIDTH}x${HEIGHT}, ${sprites.length} sprites`);
     "// The campaign's sheet (assets/play/atlas-campaign.png): [x, y, width, height], drawn at CAMPAIGN_PX pixels per engine unit.",
     `export const CAMPAIGN_PX = ${CPX};`,
     `export const CAMPAIGN_ATLAS_SIZE = [${W2}, ${H2}] as const;`,
+    "/** Sprites packed at fewer pixels per unit than CAMPAIGN_PX (short poses), drawn at the same size. */",
+    `export const CAMPAIGN_LOW_PX: Readonly<Record<string, number>> = ${JSON.stringify(Object.fromEntries(Object.entries(low).sort().map(([k, v]) => [k, Math.round(v * 1e4) / 1e4])))};`,
     "export const CAMPAIGN_ATLAS: Readonly<Record<string, readonly [number, number, number, number]>> = {",
     Object.entries(map2).map(([k, v]) => `  ${JSON.stringify(k)}: [${v.join(", ")}]`).join(",\n"),
     "};",

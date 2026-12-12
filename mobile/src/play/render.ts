@@ -7,7 +7,7 @@ import {
   type SkCanvas, type SkColor, type SkImage, type SkPaint, type SkRSXform, type SkRect, type SkShader
 } from "@shopify/react-native-skia";
 import { ATLAS, PX } from "./atlas";
-import { CAMPAIGN_ATLAS, CAMPAIGN_PX } from "./atlas-campaign";
+import { CAMPAIGN_ATLAS, CAMPAIGN_LOW_PX, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
 import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
@@ -27,7 +27,7 @@ export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkIm
 type Sprite = { sheet: 0 | 1 | 2 | 3; w: number; h: number; px: number };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
-for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_PX });
+for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_LOW_PX[k] ?? CAMPAIGN_PX });
 // the raid sheet wins for its bosses (their own painted art replaces the stand-in)
 for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet: 2, w, h, px: RAID_PX });
 // the named foes' painted sheets: a run fights one named foe, and only its zone's sheet is loaded (keys are per foe, so they never clash)

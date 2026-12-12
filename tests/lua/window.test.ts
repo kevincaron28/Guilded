@@ -302,6 +302,20 @@ describe("the tools window (sidebar and Home page)", () => {
     expect(s.run('return UI.guildScroll:GetVerticalScroll()')).toBe("48");
   });
 
+  it("a Crafting page that fits is exactly the window's height, so the wheel cannot scroll it into empty space", () => {
+    const s = openWindow(5);
+    s.run(`UI = NS.windowState(); UI.selectTabByName("Crafting"); UI.guildScroll.GetHeight = function() return 640 end
+      local page = UI.tabs[UI.currentTab].page; page.GetHeight = function() return SET_H end; page.SetHeight = function(_, h) SET_H = h end
+      UI.craftHeight = function() return 600 end; UI.relayoutCrafting()`);
+    expect(s.run("return UI.guildScrollRange")).toBe("0");
+    expect(s.run("return SET_H")).toBe("640");
+    expect(s.run('return tostring(UI.guildScroll.ScrollBar.shown)')).toBe("false");
+    // A taller page (Advanced open) still scrolls, with the usual room under it.
+    s.run(`UI.craftHeight = function() return 900 end; UI.relayoutCrafting()`);
+    expect(Number(s.run("return UI.guildScrollRange"))).toBeGreaterThan(0);
+    expect(Number(s.run("return SET_H"))).toBeGreaterThan(900);
+  });
+
   it("gives the Layer invite page its real height inside the scroll (its fifth row ends near y=-316)", () => {
     const s = openWindow(5);
     s.run(`UI = NS.windowState(); UI.selectTabByName("Layer invite"); UI.guildScroll.GetHeight = function() return 100 end; UI.selectTabByName("Layer invite")`);

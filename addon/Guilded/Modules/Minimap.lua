@@ -2484,6 +2484,10 @@ updateGuildScroll = function()
   -- Extra room under the page: the game clamps scrolling to the child height, ours to `range`, so
   -- the game can never be the one stopping short of the last row.
   local pageHeight = math.max(viewport, height + SCROLL_PADDING + SCROLL_SLACK)
+  -- The Crafting page knows its exact height, and the Request form is sized to the window: when it fits, the page is
+  -- exactly the window's height, so the game measures no range and the wheel cannot push it up into empty space
+  -- (the scrollbar showed and the form scrolled away, in-game test, 12 Dec 2026).
+  if tab.name == "Crafting" and range <= 1 then pageHeight = viewport end
   local currentHeight = tab.page.GetHeight and tab.page:GetHeight()
   if type(currentHeight) ~= "number" or math.abs(currentHeight - pageHeight) > 0.5 then tab.page:SetHeight(pageHeight) end
   -- A narrower host (the game's calendar) shows less than PAGE_WIDTH: size the page to what

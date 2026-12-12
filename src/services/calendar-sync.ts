@@ -4,7 +4,7 @@ import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
 import { addonSignupRows } from "./signup-answers.js";
 import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
-import { guessRaidRole } from "./dps-kind.js";
+import { dpsKind, guessRaidRole } from "./dps-kind.js";
 import { localClassName } from "./character-display.js";
 import { t, type Lang } from "../i18n.js";
 
@@ -180,6 +180,21 @@ export function unlinkedAnswerText(entry: string, lang: Lang): string {
     text += ` (${localClassName(parsed.className, lang)}, ${guess.guessed ? t(lang, "signup.roleUnknown") : t(lang, "role.DPS")})`;
   }
   return `${text}${parsed.tentative ? "?" : ""}${parsed.lead ? UNLINKED_LEAD_MARK : ""}`;
+}
+
+/** (11 Dec 2026, owner: "some people dont want discord or to link") In-game answers of characters linked to nobody as sign-up rows:
+ *  in the role columns (DPS for damage-only classes, else a guessed DPS marked ❔), counted, with their class icon and a 🎮. */
+export function gameSignupRows(entries: readonly string[] | null | undefined) {
+  return (entries ?? []).map(entry => {
+    const parsed = parseUnlinkedAnswer(entry);
+    const guess = parsed.className ? guessRaidRole(parsed.className, null) : { role: "DPS" as RaidRole, guessed: true };
+    const character = parsed.className ? { className: parsed.className } : null;
+    return {
+      memberId: `game:${parsed.name}`, characterId: null, character, displayName: `${parsed.name} 🎮${parsed.lead ? UNLINKED_LEAD_MARK : ""}`,
+      role: guess.role, status: parsed.tentative ? "MAYBE" : "SIGNED_UP", roleGuessed: guess.guessed, fromGame: true,
+      kind: guess.role === "DPS" && parsed.className ? dpsKind(parsed.className, null) : null
+    };
+  });
 }
 
 /** The character name of an unlinked lead stored in a raid's in-game answers, if any. */

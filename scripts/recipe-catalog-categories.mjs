@@ -14,7 +14,8 @@ const ENCHANT_SLOTS = {
 
 /** Every leaf, in the order the tree shows them. The index in this list is what the generated data stores. */
 export const CATEGORIES = [
-  ["Weapons", "One-handed"], ["Weapons", "Two-handed"], ["Weapons", "Ranged"], ["Weapons", "Ammo"], ["Weapons", "Other"],
+  ["Weapons", "One-handed"], ["Weapons", "Two-handed"], ["Weapons", "Ranged"], ["Weapons", "Other"],
+  ["Projectiles", "Arrows"], ["Projectiles", "Bullets"],
   ...["Cloth", "Leather", "Mail", "Plate"].flatMap((type) =>
     ["Head", "Shoulders", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Other"].map((slot) => ["Armor", type, slot])),
   ["Armor", "Cloaks"], ["Armor", "Shields"], ["Armor", "Jewelry and trinkets"], ["Armor", "Off-hand"], ["Armor", "Shirts"],
@@ -59,7 +60,8 @@ export function categorize({ key, name = "", cls, sub, slot }) {
     if ([2, 3, 16, 18, 19].includes(sub)) return at("Weapons", "Ranged");
     return at("Weapons", "Other");
   }
-  if (cls === 6) return at("Weapons", "Ammo");
+  // Arrows and bullets (shot, shells) under their own top category, like the Classic auction house (in-game test, 12 Dec 2026).
+  if (cls === 6) return at("Projectiles", sub === 2 ? "Arrows" : "Bullets");
   // Quivers and ammo pouches are containers (class 11), like the game's own bags: not weapons.
   if (cls === 11) return at("Bags", "Special bags");
   if (cls === 4) {

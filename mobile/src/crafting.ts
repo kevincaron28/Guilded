@@ -37,12 +37,13 @@ export function childCategories(categories: CategoryCount[], parent: string): Ca
   return categories.filter((c) => c.id.split("/").length === depth && (parent === "" || c.id.startsWith(`${parent}/`)));
 }
 
-const CATEGORY_ICONS: Record<string, string> = { Weapons: "⚔️", Armor: "🛡️", Consumables: "🧪", Enchants: "✨", Bags: "🎒", "Trade goods": "🧵", Miscellaneous: "⚙️" };
+const CATEGORY_ICONS: Record<string, string> = { Weapons: "⚔️", Projectiles: "🏹", Armor: "🛡️", Consumables: "🧪", Enchants: "✨", Bags: "🎒", "Trade goods": "🧵", Miscellaneous: "⚙️" };
 /** The emoji of a top category (its first part), for the chips. */
 export function categoryIcon(id: string): string { return CATEGORY_ICONS[id.split("/")[0] ?? ""] ?? "📦"; }
 
 const CATEGORY_FR: Record<string, string> = {
   Weapons: "Armes", "One-handed": "À une main", "Two-handed": "À deux mains", Ranged: "À distance", Ammo: "Munitions", Other: "Autre",
+  Projectiles: "Projectiles", Arrows: "Flèches", Bullets: "Balles",
   Armor: "Armure", Cloth: "Tissu", Head: "Tête", Shoulders: "Épaules", Chest: "Torse", Waist: "Taille", Legs: "Jambes", Feet: "Pieds", Wrists: "Poignets",
   Hands: "Mains", Leather: "Cuir", Mail: "Mailles", Plate: "Plaques", Cloaks: "Capes", Shields: "Boucliers", "Jewelry and trinkets": "Bijoux et babioles",
   "Off-hand": "Main gauche", Shirts: "Chemises", Relics: "Reliques", Consumables: "Consommables", Potions: "Potions", Elixirs: "Élixirs", Flasks: "Flacons",
@@ -102,7 +103,7 @@ export function sampleCrafting(query: string, category = "", all = false): Craft
     { itemKey: 1, itemName: "Heavy Linen Bandage", profession: "First Aid", crafters: ["Aelira", "Mira"], category: "Consumables/Bandages", quality: 1, level: 0, crafterSeen: [{ name: "Aelira", seen: today }, { name: "Mira", seen: null }] },
     { itemKey: 2, itemName: "Major Healing Potion", profession: "Alchemy", crafters: ["Mira"], category: "Consumables/Potions", quality: 1, level: 45, crafterSeen: [{ name: "Mira", seen: null }] },
     { itemKey: 3, itemName: "Runecloth Bag", profession: "Tailoring", crafters: ["Cindra"], category: "Bags/Bags", quality: 2, level: 0, crafterSeen: [{ name: "Cindra", seen: today }] },
-    { itemKey: 4, itemName: "Thorium Shells", profession: "Engineering", crafters: ["Borin"], category: "Weapons/Ammo", quality: 1, level: 47, crafterSeen: [{ name: "Borin", seen: null }] },
+    { itemKey: 4, itemName: "Thorium Shells", profession: "Engineering", crafters: ["Borin"], category: "Projectiles/Bullets", quality: 1, level: 47, crafterSeen: [{ name: "Borin", seen: null }] },
     { itemKey: 5, itemName: "Flask of the Titans", profession: "Alchemy", crafters: ["Mira"], category: "Consumables/Flasks", quality: 1, level: 50, crafterSeen: [{ name: "Mira", seen: null }] },
     { itemKey: 6, itemName: "Imperial Plate Chest", profession: "Blacksmithing", crafters: ["Borin"], category: "Armor/Plate/Chest", quality: 2, level: 50, crafterSeen: [{ name: "Borin", seen: today }] }
   ];

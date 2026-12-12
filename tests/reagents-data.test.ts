@@ -88,9 +88,12 @@ describe("the recipe catalogue (crafting orders browser)", () => {
     expect(byName.get("Enchant Boots - Greater Agility")).toBe("Enchants/Boots");
     expect(byName.get("Arcanite Reaper")).toBe("Weapons/Two-handed");
     expect(byName.get("Runecloth Bag")).toBe("Bags/Bags");
-    // Quivers and ammo pouches are containers, not weapons (in-game test, 12 Dec 2026); shot and arrows stay ammo.
+    // Quivers and ammo pouches are containers, not weapons (in-game test, 12 Dec 2026); shot and shells are Projectiles.
     expect(byName.get("Heavy Quiver")).toBe("Bags/Special bags");
     expect(byName.get("Small Leather Ammo Pouch")).toBe("Bags/Special bags");
+    expect(byName.get("Thorium Shells")).toBe("Projectiles/Bullets");
+    expect(byName.get("Crafted Heavy Shot")).toBe("Projectiles/Bullets");
+    expect(byName.get("Swiftfeather Arrow")).toBe("Projectiles/Arrows");
     expect(byName.get("Heavy Linen Bandage")).toBe("Consumables/Bandages");
     expect(byName.get("Alchemy Laboratory")).toBe("Miscellaneous/Stations and furniture");
     // Nothing falls through to a vague bucket by accident: Miscellaneous > Other stays tiny.

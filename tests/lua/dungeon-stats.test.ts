@@ -124,13 +124,15 @@ describe("dungeon stats", () => {
     expect(s.run("return tostring(P.detail.shown) .. ' ' .. tostring(P.detailCard)")).toBe("false false");
   });
 
-  it("draws the guild board as bars with your row lit and the comparison line", () => {
+  it("draws the guild board as a stats table with your row lit and the comparison line", () => {
     const s = setup();
     s.run(`P.setTab("board")`);
     expect(s.run("return NS.dungeonScorePanel.boardText(P)")).toBe("1. Officer - 1200\n2. Tester - 900\n3. Third - 300");
     const rows = "P.rankings.rows";
-    expect(s.run(`return tostring(${rows}[1].lit.shown) .. tostring(${rows}[2].lit.shown) .. ' ' .. tostring(${rows}[1].fill.width == ${rows}[1].barWidth) .. ' ' .. ${rows}[2].fill.width / ${rows}[2].barWidth`)).toBe("falsetrue true 0.75");
-    expect(s.run(`return tostring(${rows}[4].shown)`)).toBe("false");
+    expect(s.run(`return tostring(${rows}[1].lit.shown) .. tostring(${rows}[2].lit.shown)`)).toBe("falsetrue");
+    expect(s.run(`return ${rows}[1].label.text`)).toContain("Officer");
+    expect(s.run(`return ${rows}[1].points.text`)).toContain("1200");
+    expect(s.run(`return tostring(${rows}[4].shown) .. ' ' .. tostring(P.rankings.header.shown)`)).toBe("false true");
     expect(s.run("return P.nextLine.text")).toBe("You: #2 of 3 (top 67%)  |  Guild best: Officer 1200  |  Average: 800");
   });
 

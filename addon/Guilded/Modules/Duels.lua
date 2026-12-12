@@ -633,6 +633,18 @@ function duels.standings(opts)
     if x.wins ~= y.wins then return x.wins > y.wins end
     return x.name:lower() < y.name:lower()
   end)
+  -- 9.6.10 (owner, 12 December 2026: a member who left still led the board): only current guild members are listed. Their duels
+  -- still count in everyone's rating, and nothing is deleted; opts.all lists everyone. While the roster has not loaded (right after
+  -- login) nobody is hidden.
+  local inGuild = IsInGuild and IsInGuild()
+  local okCount, count = pcall(function() return GetNumGuildMembers and GetNumGuildMembers() end)
+  if not opts.all and ns.isGuildMember and inGuild and okCount and (tonumber(count) or 0) > 0 then
+    local mine, kept = me(), {}
+    for _, row in ipairs(rows) do
+      if guildMember(row.name) or (mine and same(row.name, mine)) then kept[#kept + 1] = row end
+    end
+    rows = kept
+  end
   for i, row in ipairs(rows) do row.rank = i end
   if opts.class then
     local kept = {}

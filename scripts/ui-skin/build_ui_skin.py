@@ -263,17 +263,19 @@ def divider_v():
 # ---------------------------------------------------------------- title plate (behind "Guilded" at the top of the sidebar)
 
 def title_plate():
+    """The window's name plate (12 Dec, Kevin: the pointed ribbon did not look polished): no ribbon, a soft navy glow behind
+    the emblem and name, and a fine gold rule underneath that fades at both ends with a small gem in the middle."""
     W, H = 256, 64
     c = Canvas(W, H); x, y = c.x, c.y
-    body = sd_box(x, y, W / 2, H / 2, W / 2 - 16, 17, 4)
-    # pointed ends, like a ribbon
-    tips = np.minimum(sd_diamond(x, y, 18, H / 2, 16, 17), sd_diamond(x, y, W - 18, H / 2, 16, 17))
-    shape = np.minimum(body, tips)
-    c.shadow(shape, blur=4, opacity=0.8)
-    yy = (y - (H / 2 - 17)) / 34
-    fill = ramp([(0, (30, 40, 74)), (0.5, (16, 22, 42)), (1, (8, 10, 20))], yy)
-    c.over(fill, cover(shape))
-    rgb, a = metal(band(shape, 2.6), 1.3)
+    glow = np.exp(-(((x - 70) / 120) ** 2) - (((y - 30) / 22) ** 2))
+    c.fill((22, 34, 70), glow * 0.75)
+    fade = smooth(0, 70, x) * smooth(W, W - 70, x)
+    line = sd_box(x, y, W / 2, H - 9, W / 2, 0.7)
+    rgb, a = metal(line, 0.8, spec=0.5)
+    c.over(rgb, a * fade)
+    hl = sd_box(x, y, W / 2, H - 7.4, W / 2, 0.4)
+    c.fill((0, 0, 0), cover(hl) * fade * 0.6)
+    rgb, a = gem_diamond(x, y, W / 2, H - 9, 4, 5)
     c.over(rgb, a)
     return c.image()
 
@@ -461,6 +463,20 @@ def scroll_atlas():
     sheet.paste(c.image(), (32, 64))
     return sheet
 
+def crest():
+    """The Guilded crest cut out of Media/GuildedLogo.tga for the window header: the round emblem plus its gold rim."""
+    from PIL import ImageFilter
+    src = np.asarray(Image.open(os.path.join(ROOT, "addon", "Guilded", "Media", "GuildedLogo.tga")).convert("RGBA")).astype(np.float32)
+    h, w = src.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    inner = np.clip((84 - np.hypot(xx - 128, yy - 136)) / 1.5 + 0.5, 0, 1)
+    r, b = src[..., 0], src[..., 2]
+    gold = np.clip(((r - b) - 40) / 40, 0, 1) * np.clip((r - 90) / 40, 0, 1)
+    out = src.copy(); out[..., 3] = np.maximum(inner, gold) * src[..., 3]
+    im = Image.fromarray(out.astype(np.uint8), "RGBA")
+    im.putalpha(im.getchannel("A").filter(ImageFilter.GaussianBlur(0.8)))
+    return im.resize((128, 128), Image.LANCZOS)
+
 def main():
     preview = None
     if "--preview" in sys.argv:
@@ -479,6 +495,7 @@ def main():
     save(input_box(), "Input", preview)
     save(check_atlas(), "Check", preview)
     save(scroll_atlas(), "Scroll", preview)
+    save(crest(), "Crest", preview)
 
 if __name__ == "__main__":
     main()

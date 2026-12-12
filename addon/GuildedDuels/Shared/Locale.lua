@@ -9,7 +9,6 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
-<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Weapons"] = "Armes",
   ["One-handed"] = "\195\128 une main",
@@ -60,9 +59,7 @@ local FR = {
   ["Fireworks and toys"] = "Feux d'artifice et jouets",
   ["Gadgets"] = "Gadgets",
   ["Stations and furniture"] = "Ateliers et mobilier",
-=======
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
->>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   ["me"] = "moi",
@@ -321,7 +318,6 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
-<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Weapons"] = "Waffen",
   ["One-handed"] = "Einh\195\164ndig",
@@ -372,9 +368,7 @@ local DE = {
   ["Fireworks and toys"] = "Feuerwerk und Spielzeug",
   ["Gadgets"] = "Apparate",
   ["Stations and furniture"] = "Stationen und M\195\182bel",
-=======
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
->>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   ["me"] = "ich",
@@ -926,7 +920,6 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
-<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["Weapons"] = "Armas",
   ["One-handed"] = "De una mano",
@@ -977,9 +970,7 @@ local ES = {
   ["Fireworks and toys"] = "Fuegos artificiales y juguetes",
   ["Gadgets"] = "Artilugios",
   ["Stations and furniture"] = "Estaciones y mobiliario",
-=======
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
->>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
   ["me"] = "yo",

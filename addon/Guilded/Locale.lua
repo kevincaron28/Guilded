@@ -8,7 +8,6 @@ local addonName, ns = ...
 ns = ns or {}
 
 local FR = {
-<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Un artisan la prend. En ligne : rejoins-le pour l'\195\169change. Hors ligne : il t'envoie l'objet par courrier. Discord te pr\195\169vient quand c'est fait.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Un petit pourboire remercie l'artisan pour son temps et ses recettes rares.",
@@ -97,7 +96,6 @@ local FR = {
   ["Fireworks and toys"] = "Feux d'artifice et jouets",
   ["Gadgets"] = "Gadgets",
   ["Stations and furniture"] = "Ateliers et mobilier",
-=======
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   ["%d layer swaps left in this zone this hour."] = "Il te reste %d changements de couche dans cette zone cette heure-ci.",
   ["%s is on your layer already, so the game cannot move you. Ask again."] = "%s est d\195\169j\195\160 sur ta couche, le jeu ne peut donc pas te d\195\169placer. Redemande.",
@@ -122,7 +120,6 @@ local FR = {
   ["Leave the group after a layer swap"] = "Quitter le groupe apr\195\168s un changement de couche",
   ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group."] = "Activ\195\169 par d\195\169faut. Une fois que le jeu t'a d\195\169plac\195\169 sur la couche de celui qui t'a invit\195\169, Guilded quitte son groupe quelques secondes plus tard ; tu restes sur la nouvelle couche. D\195\169sactiv\195\169, tu restes dans le groupe.",
   ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off."] = "Activ\195\169 par d\195\169faut. Une fois que le jeu t'a d\195\169plac\195\169 sur la couche de celui qui t'a invit\195\169, Guilded quitte son groupe quelques secondes plus tard ; tu restes sur la nouvelle couche. D\195\169sactiv\195\169, tu restes dans le groupe. Comme /guilded layer leave on|off.",
->>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   ["Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request."] = "Qui dans la guilde peut fabriquer la recette choisie : en ligne, niveau, Chuchoter, Inviter et Demander.",
   ["Hi %s! Could you craft %s for me? I can bring the materials."] = "Salut %s ! Tu pourrais me fabriquer %s ? Je peux fournir les composants.",
@@ -1458,7 +1455,6 @@ local FR = {
 -- scripts/addon-locale.mjs), then npm run dungeons:sync.
 -- BEGIN DE (written by npm run locale -- import; edit the CSV, not these lines)
 local DE = {
-<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Ein Hersteller \195\188bernimmt ihn. Online: trefft euch und handelt. Offline: er schickt dir den Gegenstand per Post. Discord sagt dir, wenn er fertig ist.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Ein kleines Trinkgeld dankt dem Hersteller f\195\188r seine Zeit und seltene Rezepte.",
@@ -1547,7 +1543,6 @@ local DE = {
   ["Fireworks and toys"] = "Feuerwerk und Spielzeug",
   ["Gadgets"] = "Apparate",
   ["Stations and furniture"] = "Stationen und M\195\182bel",
-=======
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   ["%d layer swaps left in this zone this hour."] = "Noch %d Layer-Wechsel in dieser Zone in dieser Stunde.",
   ["%s is on your layer already, so the game cannot move you. Ask again."] = "%s ist schon auf deinem Layer, also kann dich das Spiel nicht verschieben. Frag erneut.",
@@ -1572,7 +1567,6 @@ local DE = {
   ["Leave the group after a layer swap"] = "Gruppe nach einem Layer-Wechsel verlassen",
   ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group."] = "Standardm\195\164\195\159ig an. Sobald das Spiel dich auf den Layer des Helfers verschoben hat, verl\195\164sst Guilded dessen Gruppe ein paar Sekunden sp\195\164ter; du bleibst auf dem neuen Layer. Aus: Du bleibst in der Gruppe.",
   ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off."] = "Standardm\195\164\195\159ig an. Sobald das Spiel dich auf den Layer des Helfers verschoben hat, verl\195\164sst Guilded dessen Gruppe ein paar Sekunden sp\195\164ter; du bleibst auf dem neuen Layer. Aus: Du bleibst in der Gruppe. Wie /guilded layer leave on|off.",
->>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   ["Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request."] = "Wer in der Gilde das gew\195\164hlte Rezept herstellen kann: online, Fertigkeit, Fl\195\188stern, Einladen und Anfragen.",
   ["Hi %s! Could you craft %s for me? I can bring the materials."] = "Hallo %s! K\195\182nntest du mir %s herstellen? Ich kann die Materialien mitbringen.",
@@ -4340,7 +4334,6 @@ local DE = {
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
 local ES = {
-<<<<<<< HEAD
   -- 12 Dec 2026: Dragonflight-style crafting orders (CraftCatalog.lua, the Request sub-tab of CraftOrders.lua).
   ["A crafter claims it. Online: meet and trade. Offline: they mail you the item. Discord tells you when it is done."] = "Un artesano lo acepta. Conectado: quedad y comerciad. Desconectado: te env\195\173a el objeto por correo. Discord te avisa cuando est\195\161 hecho.",
   ["A small tip thanks the crafter for their time and rare recipes."] = "Una peque\195\177a propina agradece al artesano su tiempo y sus recetas raras.",
@@ -4429,7 +4422,6 @@ local ES = {
   ["Fireworks and toys"] = "Fuegos artificiales y juguetes",
   ["Gadgets"] = "Artilugios",
   ["Stations and furniture"] = "Estaciones y mobiliario",
-=======
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   ["%d layer swaps left in this zone this hour."] = "Te quedan %d cambios de capa en esta zona esta hora.",
   ["%s is on your layer already, so the game cannot move you. Ask again."] = "%s ya est\195\161 en tu capa, as\195\173 que el juego no puede moverte. Vuelve a pedirlo.",
@@ -4454,7 +4446,6 @@ local ES = {
   ["Leave the group after a layer swap"] = "Dejar el grupo tras un cambio de capa",
   ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group."] = "Activado por defecto. Cuando el juego te haya movido a la capa de quien te invit\195\179, Guilded deja su grupo unos segundos despu\195\169s; te quedas en la nueva capa. Desactivado, te quedas en el grupo.",
   ["On by default. Once the game has moved you to the helper's layer, Guilded leaves their group a few seconds later; you stay on the new layer. Off keeps you in the group. Same as /guilded layer leave on|off."] = "Activado por defecto. Cuando el juego te haya movido a la capa de quien te invit\195\179, Guilded deja su grupo unos segundos despu\195\169s; te quedas en la nueva capa. Desactivado, te quedas en el grupo. Igual que /guilded layer leave on|off.",
->>>>>>> origin/main
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   ["Who in the guild can craft the selected recipe: online, skill, Whisper, Invite and Request."] = "Qui\195\169n de la hermandad puede fabricar la receta elegida: en l\195\173nea, nivel, Susurrar, Invitar y Pedir.",
   ["Hi %s! Could you craft %s for me? I can bring the materials."] = "\194\161Hola, %s! \194\191Podr\195\173as fabricarme %s? Puedo llevar los materiales.",

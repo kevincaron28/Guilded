@@ -31,6 +31,8 @@ local MAX_HEARD = 200
 
 local orders = {}
 ns.craftOrders = orders
+-- Skin.lua (and Util.lua) give ns.skinned; without them a frame keeps the game's look.
+if not ns.skinned then ns.skinned = function(_, frame) return frame end end
 
 local function L(text) return ns.L and ns.L(text) or text end
 local function clock() return (GetServerTime and GetServerTime()) or (time and time()) or 0 end
@@ -1311,7 +1313,7 @@ function orders.buildCraftingPage(page, helpers)
   view.searchButton = newButton(page, "Search", 90, search)
   view.searchButton:SetPoint("TOPLEFT", page, "TOPLEFT", 344, -31)
   -- A real tick box (it used to be a button whose text was "[ ]").
-  view.onlineButton = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  view.onlineButton = ns.skinned("check", CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"))
   view.onlineButton:SetWidth(24); view.onlineButton:SetHeight(24)
   view.onlineButton.label = view.onlineButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   view.onlineButton.label:SetPoint("LEFT", view.onlineButton, "RIGHT", 2, 0)
@@ -1329,7 +1331,7 @@ function orders.buildCraftingPage(page, helpers)
     view.onlineButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
   -- (12 Dec 2026) Guild can craft: on by default, the results keep recipes a guildmate (or you) shared. Off: every recipe in the game.
-  view.guildButton = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+  view.guildButton = ns.skinned("check", CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate"))
   view.guildButton:SetWidth(24); view.guildButton:SetHeight(24)
   view.guildButton.label = view.guildButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   view.guildButton.label:SetPoint("LEFT", view.guildButton, "RIGHT", 2, 0)

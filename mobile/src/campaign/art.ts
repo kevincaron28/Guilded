@@ -1,8 +1,10 @@
 // Portraits for the campaign (original art drawn in code by mobile/scripts/gen-play-art.mjs): the named foes with their own
-// picture and every zone monster. A named foe drawn with a monster's picture (content.ts LOOKS) shows that monster's portrait.
+// picture and every zone monster (the painted named foes' portraits are in play/foe-sheets.ts). A named foe still drawn
+// with a monster's picture (content.ts LOOKS) shows that monster's portrait.
 // ZONE_ART holds painted zone banners when there are some; without one the road shows the zone's own ground.
 import type { ImageSourcePropType } from "react-native";
 import { PORTRAITS, morePortraits } from "../play/art";
+import { FOE_PORTRAITS } from "../play/foe-sheets";
 import { LOOKS } from "./content";
 import "./featArt";
 
@@ -88,6 +90,6 @@ export const ZONE_ART: Record<string, ImageSourcePropType | undefined> = {
 
 /** A foe's portrait: its own, or the portrait of the monster it is drawn with. */
 export function portraitOf(id: string): number | undefined {
-  return CAMPAIGN_PORTRAITS[id] ?? PORTRAITS[id] ?? (LOOKS[id] ? CAMPAIGN_PORTRAITS[LOOKS[id]!.sprite] ?? PORTRAITS[LOOKS[id]!.sprite] : undefined);
+  return CAMPAIGN_PORTRAITS[id] ?? FOE_PORTRAITS[id] ?? PORTRAITS[id] ?? (LOOKS[id] ? CAMPAIGN_PORTRAITS[LOOKS[id]!.sprite] ?? PORTRAITS[LOOKS[id]!.sprite] : undefined);
 }
 morePortraits.of = portraitOf;

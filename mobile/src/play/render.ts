@@ -9,6 +9,7 @@ import {
 import { ATLAS, PX } from "./atlas";
 import { CAMPAIGN_ATLAS, CAMPAIGN_PX } from "./atlas-campaign";
 import { RAID_ATLAS, RAID_PX } from "./atlas-raid";
+import { FOES_ATLAS, FOES_PX } from "./atlas-foes";
 import { ARENA_THEMES, BOSS_LOOKS, HERO_LOOK, type ArenaTheme } from "./looks";
 import { ARENA_UNITS, BOSSES, HEROES, MONSTERS, SHRINE_LIFE, STEPS_PER_SECOND, SUB, WEAPONS, weaponStats, type RunState, type ShrineKind } from "./engine";
 
@@ -18,16 +19,19 @@ import { HIT_MS, type Fx } from "./fx";
 import type { Session } from "./session";
 import { STICK_RADIUS, type StickState } from "./stick";
 
-/** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage. */
-export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; floor: SkImage; wall: SkImage }
+/** `atlas3` is the raid bosses' sheet, loaded only for a raid. `atlas2` is the campaign's own sheet (its monsters, named foes and zone props), loaded only for a campaign stage.
+ * `atlas4` is the sheet of the zone whose painted named foe the run fights (atlas-foes.ts), loaded only for that run. */
+export interface Images { atlas: SkImage; atlas2?: SkImage | null; atlas3?: SkImage | null; atlas4?: SkImage | null; floor: SkImage; wall: SkImage }
 
 /** Every sprite of both sheets: which sheet, its box in pixels and its pixels per engine unit. */
-type Sprite = { sheet: 0 | 1 | 2; w: number; h: number; px: number };
+type Sprite = { sheet: 0 | 1 | 2 | 3; w: number; h: number; px: number };
 const SPRITES = new Map<string, Sprite>();
 for (const [k, [, , w, h]] of Object.entries(ATLAS)) SPRITES.set(k, { sheet: 0, w, h, px: PX });
 for (const [k, [, , w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 1, w, h, px: CAMPAIGN_PX });
 // the raid sheet wins for its bosses (their own painted art replaces the stand-in)
 for (const [k, [, , w, h]] of Object.entries(RAID_ATLAS)) SPRITES.set(k, { sheet: 2, w, h, px: RAID_PX });
+// the named foes' painted sheets: a run fights one named foe, and only its zone's sheet is loaded (keys are per foe, so they never clash)
+for (const [k, [, , w, h]] of Object.entries(FOES_ATLAS)) if (!SPRITES.has(k)) SPRITES.set(k, { sheet: 3, w, h, px: FOES_PX });
 /** Whether a sprite exists in either sheet. */
 export const hasSprite = (key: string): boolean => SPRITES.has(key);
 /** A sprite's natural width in engine units. */
@@ -47,6 +51,7 @@ function make() {
   for (const [k, [x, y, w, h]] of Object.entries(ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(CAMPAIGN_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   for (const [k, [x, y, w, h]] of Object.entries(RAID_ATLAS)) rects.set(k, Skia.XYWHRect(x, y, w, h));
+  for (const [k, [x, y, w, h]] of Object.entries(FOES_ATLAS)) if (!rects.has(k)) rects.set(k, Skia.XYWHRect(x, y, w, h));
   return {
     rects,
     plain: paint(),
@@ -163,7 +168,7 @@ const once = (k: { shaders: Map<string, SkShader> }, key: string, makeIt: () => 
 };
 
 /** A sprite batch: one drawAtlas call per run of sprites from the same sheet (so the drawing order is kept). */
-type Segment = { sheet: 0 | 1 | 2; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
+type Segment = { sheet: 0 | 1 | 2 | 3; srcs: SkRect[]; dsts: SkRSXform[]; colors: SkColor[] };
 class Batch {
   private segs: Segment[] = [];
   private n = 0;
@@ -198,7 +203,7 @@ class Batch {
   draw(canvas: SkCanvas, images: Images, paint: SkPaint, sampling: { filter: FilterMode; mipmap: MipmapMode }, mode?: BlendMode): void {
     for (let i = 0; i < this.n; i++) {
       const seg = this.segs[i]!;
-      const image = seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
+      const image = seg.sheet === 3 ? images.atlas4 : seg.sheet === 2 ? images.atlas3 : seg.sheet ? images.atlas2 : images.atlas;
       if (!image || !seg.srcs.length) continue;
       if (seg.colors.length === seg.srcs.length) canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, mode ?? BlendMode.Modulate, seg.colors, sampling);
       else canvas.drawAtlas(image, seg.srcs, seg.dsts, paint, undefined, undefined, sampling);

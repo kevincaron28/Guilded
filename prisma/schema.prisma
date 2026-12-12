@@ -1943,6 +1943,8 @@ model DungeonRun {
   anomalies       Json?
   /// Independent statements that agree (a signed-in member's upload counts as one). Information only: "confirmed by N players".
   witnessCount    Int                       @default(1)
+  /// (12 December 2026) When an officer approved a run that the season's review hold (rules.fastReview) kept unranked.
+  reviewedAt      DateTime?
   createdAt       DateTime                  @default(now())
   guild           Guild                     @relation(fields: [guildId], references: [id], onDelete: Cascade)
   season          DungeonSeason?            @relation(fields: [seasonId], references: [id], onDelete: SetNull)
@@ -3103,6 +3105,8 @@ model PublicRun {
   routeKey      String?
   // ACCEPTED (shown), DISPUTED (uploads disagree: hidden until the owner looks) or VOIDED (an officer or the owner took it off the
   // public boards with /setup boards or /guilded-boards; a later upload never brings it back).
+  // (12 December 2026) When the owner approved a run that the season's review hold (rules.fastReview) kept off the boards.
+  reviewedAt    DateTime?
   status        String   @default("ACCEPTED")
   // Different uploaders (players or guilds) whose upload agreed with this run.
   confirmations Int      @default(1)

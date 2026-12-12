@@ -21,7 +21,7 @@ import { loadRaidBoard } from "./raid-progress.js";
 import type { OfficialWindow } from "./official-seasons.js";
 import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
-import { bossRuleText, bossTally } from "./dungeon-boss-scoring.js";
+import { bossTally, seasonRuleTexts } from "./dungeon-boss-scoring.js";
 import { localDungeonName } from "./dungeon-names.js";
 import { characterId, characterScores, DEFAULT_OFFICIAL, periodRules, publicRules, publicSeasons, publicWeek, rateRun, recordRun, rulesAt, type PublicPeriod, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { breadcrumbs } from "./site-header.js";
@@ -241,6 +241,25 @@ export function filterGuildOverview(rows: GuildOverviewRow[], filters: Pick<Guil
 
 /** The class that colours a dungeon score by the same six tiers as the badges (a quick read of how strong a score is; the CSS lives in site/design-tokens.css). */
 export const scoreTier = (score: number) => score >= 1250 ? "st-legendary" : score >= 1000 ? "st-epic" : score >= 750 ? "st-platinum" : score >= 500 ? "st-gold" : score >= 250 ? "st-silver" : "st-bronze";
+/**
+ * Raider.IO-style score colour (12 Dec 2026 scoring review): by where the score stands among every score of its bracket this period, not by a
+ * fixed number, so each bracket (best 3, 5 or 8 routes) has the same share of each colour. Top 1% (and the leader) legendary, 5% epic,
+ * 15% platinum, 35% gold, 65% silver, the rest bronze. `scores`: the bracket's scores, any order; without them the fixed ladder is used.
+ */
+export const PERCENTILE_TIERS = [[0.01, "st-legendary"], [0.05, "st-epic"], [0.15, "st-platinum"], [0.35, "st-gold"], [0.65, "st-silver"]] as const;
+export function percentileTier(points: number, scores: readonly number[] | undefined): string {
+  if (!scores?.length) return scoreTier(points);
+  const above = scores.reduce((n, other) => n + (other > points ? 1 : 0), 0);
+  if (above === 0) return "st-legendary";
+  const share = above / scores.length;
+  return PERCENTILE_TIERS.find(([limit]) => share < limit)?.[1] ?? "st-bronze";
+}
+/** The colour lookup for one period's score rows: bracket -> its scores. */
+export function tierLookup(rows: readonly { bracket: string; points: number }[]): (bracket: string, points: number) => string {
+  const byBracket = new Map<string, number[]>();
+  for (const row of rows) { const list = byBracket.get(row.bracket) ?? []; list.push(row.points); byBracket.set(row.bracket, list); }
+  return (bracket, points) => percentileTier(points, byBracket.get(bracket));
+}
 
 /** Top-3 medal for a rank (1-based), or the plain number. */
 export const rankCell = (rank: number) => rank <= 3 ? `<span class="medal m${rank}" aria-label="#${rank}">${rank}</span>` : `${rank}`;
@@ -406,7 +425,7 @@ const classSlug = (name: string | null) => (name ?? "").toLowerCase().replace(/[
 
 // What the pages read of a public run, evidence included (player-profiles.ts reads the same).
 export const PUBLIC_RUN_SELECT = { id: true, challenge: true, gameEdition: true, instanceId: true, routeKey: true, difficultyId: true, dungeonName: true, durationSec: true, startedAt: true, endedAt: true, deaths: true, bracket: true, season: true,
-  confirmations: true, evidenceVersion: true, completedBy: true, encounters: true, integrity: true, evidenceReceivedAt: true,
+  confirmations: true, evidenceVersion: true, completedBy: true, encounters: true, integrity: true, evidenceReceivedAt: true, reviewedAt: true,
   players: { select: { character: true, displayName: true, realm: true, className: true, role: true, level: true, minLevel: true, presentSec: true, guild: true } } } as const satisfies Prisma.PublicRunSelect;
 type PublicRunRow = Prisma.PublicRunGetPayload<{ select: typeof PUBLIC_RUN_SELECT }>;
 export function leaderRun({ id, startedAt, evidenceVersion, completedBy, encounters, challenge, integrity, evidenceReceivedAt, ...row }: PublicRunRow): LeaderRun {
@@ -965,12 +984,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
 
   // Raider.IO-style tiles at the top of a character page: the overall score of the top bracket and the tank, healer and DPS scores of
   // that bracket (each from that role's runs only), the main role highlighted, and each role's best counted routes.
-  function roleTiles(ctx: WebContext, overall: ScoreRow | undefined, summary: ReturnType<typeof roleSummary>): string {
+  function roleTiles(ctx: WebContext, overall: ScoreRow | undefined, summary: ReturnType<typeof roleSummary>, tierOf: (bracket: string, points: number) => string = (_bracket, points) => scoreTier(points)): string {
     const { t, lang } = ctx;
     if (!overall) return "";
     const tile = (label: string, icon: string, value: string, main: boolean, extra = "") => `<div class="tile${main ? " main-role" : ""}"${main ? ' style="border-color:var(--gold)"' : ""}><div class="k">${icon}${label}${main ? ` <span class="tag">${t("main", "principal")}</span>` : ""}</div><div class="v${value === "–" ? " muted" : ""}">${value}</div>${extra}</div>`;
-    const tiles = `<div class="tiles">` + tile(t("Overall", "Global"), "", `<span class="score ${scoreTier(overall.points)}">${overall.points}</span>`, false, `<div class="muted">${escapeHtml(bracketName(ctx, overall.bracket))}</div>`)
-      + summary.roles.map((r) => tile(escapeHtml(roleLabel(r.role, lang)), roleEmblem(r.role), r.points === null ? "–" : `<span class="score ${scoreTier(r.points)}">${r.points}</span>`, summary.main === r.role,
+    const tiles = `<div class="tiles">` + tile(t("Overall", "Global"), "", `<span class="score ${tierOf(overall.bracket, overall.points)}">${overall.points}</span>`, false, `<div class="muted">${escapeHtml(bracketName(ctx, overall.bracket))}</div>`)
+      + summary.roles.map((r) => tile(escapeHtml(roleLabel(r.role, lang)), roleEmblem(r.role), r.points === null ? "–" : `<span class="score ${tierOf(overall.bracket, r.points)}">${r.points}</span>`, summary.main === r.role,
         `<div class="muted">${r.runs === 1 ? t("1 ranked run", "1 essai classé") : t(`${r.runs} ranked runs`, `${r.runs} essais classés`)}</div>`)).join("") + `</div>`;
     const bests = summary.roles.filter((r) => r.best.length);
     const routes = bests.length ? `<details><summary>${t("Best runs per role", "Meilleurs essais par rôle")}</summary>` + table([t("Role", "Rôle"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score")],
@@ -1001,7 +1020,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     + `<p>${ctx.t("The fastest dungeon clears by players and guilds using Guilded. Beat the final boss with your group, sync your runs and climb the board.", "Les donjons les plus rapides des joueurs et des guildes qui utilisent Guilded. Battez le boss final en groupe, synchronisez vos essais et montez au classement.")}</p>`
     + `<details class="rules"><summary>${ctx.t("How scores work", "Comment les scores sont calculés")}</summary><p><a href="${link("/leaderboards/scoring/", ctx.lang)}">${ctx.t("Read the full explanation →", "Lire l'explication complète →")}</a></p><p class="muted">${ctx.t("Team-clear scores and times from Guilded and Guilded Dungeons. Your score compares your time with each route's target; your best routes count, and targets remain provisional.",
       "Scores et temps d'équipe de Guilded et Guilded Dungeons. Votre score compare votre temps à la cible de chaque parcours ; vos meilleurs parcours comptent, et les cibles restent provisoires.")}`
-    + (periodRules(period).bossScoring ? ` ${ctx.t(bossRuleText("en", periodRules(period).bossScoring), bossRuleText("fr", periodRules(period).bossScoring))}` : "")
+    + seasonRuleTexts(ctx.lang === "fr" ? "fr" : "en", periodRules(period)).map((text) => ` ${escapeHtml(text)}`).join("")
     + (period.changedAt ? ` ${ctx.t(`Rules last changed on ${date(period.changedAt)}.`, `Règles modifiées pour la dernière fois le ${date(period.changedAt)}.`)}` : period.frozenAt ? ` ${ctx.t(`This season's rules were frozen on ${date(period.frozenAt)}.`, `Les règles de cette saison sont figées depuis le ${date(period.frozenAt)}.`)}` : "") + `</p></details>`;
 
   // The one tab bar of every leaderboard page: Overview | Dungeons | Duels | Players | Guilds.
@@ -1147,6 +1166,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const bracket = filters.bracket && bracketKeys.includes(filters.bracket) ? filters.bracket : bracketKeys[0] ?? null;
     const all = (await periodRuns(period)).filter((run) => !run.challenge);
     const rows = bracket ? characterScores(all, rules, keepPlayer(filters, rules)).filter((row) => row.bracket === bracket) : [];
+    // Score colours compare with the whole bracket, not only the rows a class, role or realm filter keeps.
+    const filtered = !!(filters.className || filters.role || filters.realm);
+    const bracketScores = (filtered && bracket ? characterScores(all, rules).filter((row) => row.bracket === bracket) : rows).map((row) => row.points);
     const pageAsked = Math.trunc(Number(ctx.request.query.get("page")));
     const pages = Math.max(1, Math.ceil(rows.length / CHARACTERS_PER_PAGE));
     const page = Math.min(Number.isFinite(pageAsked) && pageAsked > 1 ? pageAsked : 1, pages);
@@ -1170,7 +1192,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const list = rows.length ? `<div class="table-wrap"><table class="dense rank-cards${page === 1 ? " ranked" : ""}"><thead><tr><th>#</th><th>${t("Character", "Personnage")}</th><th>${t("Role", "Rôle")}</th><th class="num">${t("Score", "Score")}</th><th class="num">${t("Routes", "Parcours")}</th><th>${t("Best runs", "Meilleurs essais")}</th></tr></thead><tbody>`
       + rows.slice((page - 1) * CHARACTERS_PER_PAGE, page * CHARACTERS_PER_PAGE).map((row, i) => `<tr class="rk${classBorder(classSlug(row.player.className))}"><td>${rankCell((page - 1) * CHARACTERS_PER_PAGE + i + 1)}${moves ? ` ${movement(t, moves.get(characterId(row.player)) ?? null)}` : ""}</td><td>${identity(ctx, row.player)}</td>`
         + `<td>${row.player.role ? escapeHtml(roleLabel(row.player.role, lang)) : ""}</td>`
-        + `<td class="num score ${scoreTier(row.points)}">${row.points}</td><td class="num">${row.routes.filter((r) => r.counted).length}/${row.routes.length}</td><td class="wrap best-runs">${bestRuns(row)}</td></tr>`).join("")
+        + `<td class="num score ${percentileTier(row.points, bracketScores)}">${row.points}</td><td class="num">${row.routes.filter((r) => r.counted).length}/${row.routes.length}</td><td class="wrap best-runs">${bestRuns(row)}</td></tr>`).join("")
       + `</tbody></table></div>`
       : `<p class="muted">${t("Nobody is ranked with these filters yet: your first ranked clear puts you on the board.", "Personne n'est encore classé avec ces filtres : votre premier essai classé vous place au classement.")}</p>`;
     const body = PAGE_CSS + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Characters", "Personnages"), null]], escapeHtml)
@@ -1587,7 +1609,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // Role scores are computed once per request and cached for a minute per character and season (each is a full re-scoring of the season's runs).
     const seasonRoles = me && current.length ? await cached(`roles:${characterId(me)}:${season.id}:${season.from?.getTime() ?? ""}`, async () => roleScores(seasonRuns, periodRules(season), me)) : null;
     const previousRoles = me && previous && previousRows.length ? await cached(`roles:${characterId(me)}:${previous.id}:${previous.from?.getTime() ?? ""}`, async () => roleScores(inPeriod(previous), periodRules(previous), me)) : null;
-    const roles = (me && current.length && seasonRoles ? roleTiles(ctx, current[0], roleSummary(seasonRoles, current[0]!.bracket)) : "")
+    // Every ranked character of this season (badges and the Raider.IO-style colours compare with them).
+    const seasonScores = me && current.length ? characterScores((await periodRuns(season)).filter((run) => !run.challenge), periodRules(season)) : [];
+    const tierOf = tierLookup(seasonScores);
+    const roles = (me && current.length && seasonRoles ? roleTiles(ctx, current[0], roleSummary(seasonRoles, current[0]!.bracket), tierOf) : "")
       + (me && current.length && seasonRoles ? roleSection(ctx, season, seasonRoles, current.map((row) => row.bracket)) : "")
       + (me && previous && previousRows.length ? `<details><summary>${t("Previous-season role context", "Rôles de la saison précédente")}</summary>`
         + `<p class="muted">${t("Each season uses its own rules; totals from different brackets or seasons are not directly comparable.", "Chaque saison utilise ses propres règles ; les totaux de tranches ou de saisons différentes ne sont pas directement comparables.")}</p>`
@@ -1623,8 +1648,6 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     // Badges drawn from what the page already shows: standing among this season's ranked characters, duel standing, dungeons cleared.
     const badgeList: { img: string; text: string }[] = [];
     if (me && current.length) {
-      const seasonAll = (await periodRuns(seasons[0]!)).filter((run) => !run.challenge);
-      const seasonScores = characterScores(seasonAll, periodRules(seasons[0]!));
       for (const row of current) {
         const place = seasonScores.filter((r) => r.bracket === row.bracket).findIndex((r) => characterId(r.player) === characterId(row.player)) + 1;
         if (place >= 1 && place <= 3) badgeList.push({ img: HUB_EMBLEMS.players, text: t(`Top ${place} · ${bracketName(ctx, row.bracket)}`, `Top ${place} · ${bracketName(ctx, row.bracket)}`) });
@@ -1651,7 +1674,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
           iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
         : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
-        + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${scoreTier(row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
+        + (current.length ? `<p>${current.map((row) => `<span class="badge">${escapeHtml(bracketName(ctx, row.bracket))}</span> <span class="score ${tierOf(row.bracket, row.points)}">${row.points}</span>`).join(" &nbsp; ")}</p>` : `<p class="muted">${t("No rated run this season yet.", "Aucun essai classé cette saison.")}</p>`)
         + roles + guidance
         + `<h2>${t("Routes", "Parcours")}</h2><p class="muted">${t(`${best.size} ${best.size === 1 ? "dungeon" : "dungeons"} with a public best time.`, `${best.size} ${best.size === 1 ? "donjon" : "donjons"} avec un meilleur temps public.`)}</p>`
         + `<h2>${t("Best run per dungeon", "Meilleur essai par donjon")}</h2>`
@@ -2242,7 +2265,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
             `Un essai est classé jusqu'à ${len.overLevels} niveaux au-dessus d'un parcours et ${len.belowLevels} niveaux en dessous. Au-delà, il n'est pas classé.`)
         ] : [t(`Playing above the levels of a route costs ${rules.overlevelPenalty.percentPerLevel}% of the score per level, up to ${len.overLevels} levels above. Further above, the run is not ranked.`,
           `Jouer au-dessus des niveaux d'un parcours retire ${rules.overlevelPenalty.percentPerLevel} % du score par niveau, jusqu'à ${len.overLevels} niveaux au-dessus. Plus haut, l'essai n'est pas classé.`)]),
-        ...(rules.bossScoring ? [bossRuleText(lang, rules.bossScoring)] : [])
+        ...seasonRuleTexts(lang, rules)
       ],
       ranked: [
         t("The run ends when the addon sees the final boss die. A manual stop does not count.", "L'essai se termine quand l'addon voit mourir le boss final. Un arrêt manuel ne compte pas."),

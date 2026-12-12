@@ -667,7 +667,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       const historyEnd = new Date(weekStart(new Date((run.endedAt ?? 0) * 1000)).getTime() + 7 * 86_400_000);
       const history = await tx.dungeonRun.findMany({
         where: { guildId, ...(existing ? {id:{not:existing.id}} : {}), instanceId: run.instanceId, valid: true, state: "COMPLETED", durationSec: { not: null }, endedAt: { not: null, lt: historyEnd }, ...(bestEight ? { NOT: { runRef: { startsWith: "SIM-" } } } : {}) },
-        select: { instanceId: true, difficultyId: true, durationSec: true, completedBy: true, competitionData: true,
+        select: { reviewedAt: true, instanceId: true, difficultyId: true, durationSec: true, completedBy: true, competitionData: true,
           startedAt: true, endedAt: true, createdAt: true, players: { select: { character: true, memberId: true, presentSec: true } } }
       });
       const routeHistory = history.filter(row => (!bestEight || row.completedBy === "final boss") && participationDungeonKey(row, november) === dungeonKey);

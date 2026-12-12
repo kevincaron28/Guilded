@@ -68,7 +68,7 @@ export type RunVoidResult = { ok: true; id: string; dungeon: string; endedAt: Da
 export async function setPublicRunVoid(db: Pick<Db, "publicRun" | "character" | "guildRosterEntry">, input: { run: string; guildId: string | null; restore?: boolean }): Promise<RunVoidResult> {
   const id = publicRunId(input.run);
   if (!id) return { ok: false, reason: "not-found" };
-  const run = await db.publicRun.findUnique({ where: { id }, select: { id: true, status: true, dungeonName: true, endedAt: true, players: { select: { character: true } }, uploads: { select: { uploaderKey: true } } } });
+  const run = await db.publicRun.findUnique({ where: { id }, select: { id: true, status: true, reviewedAt: true, dungeonName: true, endedAt: true, players: { select: { character: true } }, uploads: { select: { uploaderKey: true } } } });
   if (!run) return { ok: false, reason: "not-found" };
   if (input.guildId) {
     const ours = run.uploads.some((upload) => upload.uploaderKey === `guild:${input.guildId}`)
@@ -76,9 +76,12 @@ export async function setPublicRunVoid(db: Pick<Db, "publicRun" | "character" | 
     if (!ours) return { ok: false, reason: "not-yours" };
   }
   const target = input.restore ? "ACCEPTED" : "VOIDED";
-  // Restoring touches only a voided run (never turns a disputed one into an accepted one).
-  const changed = input.restore ? run.status === "VOIDED" : run.status !== "VOIDED";
-  if (changed) { await db.publicRun.update({ where: { id: run.id }, data: { status: target } }); clearLeaderboardCaches(); }
+  // Restoring touches only a voided run (never turns a disputed one into an accepted one). It also approves a run the season's review
+  // hold keeps off the boards (rules.fastReview, 12 Dec 2026): restore-run is the "this fast run is real" answer.
+  const unvoid = input.restore ? run.status === "VOIDED" : run.status !== "VOIDED";
+  const approve = !!input.restore && !run.reviewedAt && run.status !== "DISPUTED";
+  const changed = unvoid || approve;
+  if (changed) { await db.publicRun.update({ where: { id: run.id }, data: { ...(unvoid ? { status: target } : {}), ...(approve ? { reviewedAt: new Date() } : {}) } }); clearLeaderboardCaches(); }
   return { ok: true, id: run.id, dungeon: run.dungeonName, endedAt: run.endedAt, changed };
 }
 

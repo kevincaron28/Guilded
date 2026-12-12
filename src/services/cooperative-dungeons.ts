@@ -72,7 +72,7 @@ export async function cooperativeDungeonPreview(database: Pick<PrismaClient, "du
   const rows = await database.dungeonRun.findMany({
     where: { guildId, seasonId: season.id, valid: true, state: "COMPLETED", startedAt: { gte: start }, endedAt: { lt: end }, NOT: { runRef: { startsWith: "SIM-" } } },
     orderBy: [{ endedAt: "asc" }, { id: "asc" }], take: 2001,
-    select: { id: true, guildId: true, seasonId: true, runRef: true, valid: true, state: true, instanceId: true,
+    select: { reviewedAt: true, id: true, guildId: true, seasonId: true, runRef: true, valid: true, state: true, instanceId: true,
       difficultyId: true, durationSec: true, completedBy: true, competitionData: true, startedAt: true, endedAt: true, createdAt: true,
       players: { where: { member: { guildId } }, select: { character: true, memberId: true, presentSec: true } } }
   });

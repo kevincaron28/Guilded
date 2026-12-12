@@ -3,6 +3,7 @@ import { newLuaSession, type LuaSession } from "./harness.js";
 import { provisionalSeasonRules } from "../../src/services/dungeon-bracket-season.js";
 import { SCORING_V2, season2Proposal } from "../../src/services/dungeon-season2.js";
 import { bracketedVerdict, verdictPoints, type RatingRun } from "../../src/services/dungeon-rating.js";
+import { reviseRules } from "../../src/services/dungeon-november-rules.js";
 import { addonLevelRule, withRouteBosses } from "../../src/services/addon-season-rules.js";
 import { dungeonBoardToLua } from "../../companion/standings-format.mjs";
 import { ROUTE_BOSSES } from "../../src/services/dungeon-bosses.js";
@@ -19,21 +20,21 @@ const board = {
 
 let session: LuaSession | undefined;
 afterEach(() => session?.close());
-function load() {
+function load(on: typeof board = board) {
   session = newLuaSession();
-  session.run(dungeonBoardToLua(board, "2026-12-12T12:00:00Z").join("\n"));
+  session.run(dungeonBoardToLua(on, "2026-12-12T12:00:00Z").join("\n"));
   session.run("NS={getDb=function() return {dungeonBoard=GuildedDungeonBoard} end}");
   session.load("Modules/RunResults.lua");
   return session;
 }
 const names = (key: string, pick: (b: { name: string; optional?: boolean; final?: boolean }) => boolean) => ROUTE_BOSSES.find((r) => r.key === key)!.bosses.filter(pick).map((b) => ({ id: b.ids[0], name: b.name }));
 interface Case { label: string; instanceId: number; levels: number[]; seconds: number; kills: { id?: number | undefined; name: string }[] }
-function botPoints(c: Case): number | null {
+function botPoints(c: Case, under: typeof rules = rules): number | null {
   const began = new Date(NOW.getTime() - c.seconds * 1000);
   const run: RatingRun = { instanceId: c.instanceId, difficultyId: 0, durationSec: c.seconds, completedBy: "final boss", startedAt: began, endedAt: NOW, createdAt: NOW, runRef: c.label,
     competitionData: { players: c.levels.map((l, i) => ({ name: `P${i}`, level: l, minLevel: l })), encounters: c.kills.map((k, i) => ({ ...k, success: true, startedAt: Math.floor(began.getTime() / 1000) + i * 10, at: Math.floor(began.getTime() / 1000) + i * 10 + 5 })) },
     players: c.levels.map((_, i) => ({ character: `P${i}`, memberId: `m${i}`, member: { displayName: `P${i}` }, presentSec: c.seconds })) };
-  const verdict = bracketedVerdict(run, rules);
+  const verdict = bracketedVerdict(run, under);
   return verdict.reason ? null : verdictPoints(c.seconds, verdict);
 }
 function cardPoints(s: LuaSession, c: Case): string {
@@ -75,4 +76,27 @@ describe("end-of-run card under the active season's rules", () => {
     expect(text).toContain("bosses 1/4");
     expect(text).toContain("Estimate with this season's rules");
   });
+});
+
+// The scoring review fixes switched on (skips cost time, curve 0.75, review hold under 40%): the card still gives the bot's number.
+describe("end-of-run card with the scoring review fixes on", () => {
+  const fixed = reviseRules(rules, { bossScoring: { version: 2 }, curve: { version: 1, exponent: 0.75 }, fastReview: { version: 1, share: 0.4 } });
+  const fixedBoard = { ...board, levelRule: addonLevelRule(fixed), catalog: withRouteBosses(fixed.catalog.map((d) => ({ ...d })), fixed) };
+  const full = (key: string) => names(key, (b) => !b.optional);
+  const cases: Case[] = [
+    { label: "Upper Spire full clear", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 3000, kills: full("229:upper") },
+    { label: "Upper Spire rush to Drakkisath (skips cost time)", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 1500, kills: names("229:upper", (b) => !!b.final) },
+    { label: "Lower Spire fast full clear (softer curve)", instanceId: 229, levels: [60, 60, 60, 60, 60], seconds: 2400, kills: full("229:lower") },
+    { label: "Maraudon Princess rush", instanceId: 349, levels: [50, 50, 50, 50, 50], seconds: 1500, kills: names("349", (b) => b.name === "Landslide" || !!b.final) },
+    { label: "Ragefire much too fast (held for review)", instanceId: 389, levels: [17, 17, 17], seconds: 200, kills: full("389") }
+  ];
+  for (const c of cases) {
+    it(c.label, () => {
+      const s = load(fixedBoard);
+      const [points, reason] = cardPoints(s, c).split("|");
+      const bot = botPoints(c, fixed);
+      expect(points).toBe(bot === null ? "nil" : String(bot));
+      if (bot === null && c.seconds === 200) expect(reason).toContain("officer");
+    });
+  }
 });

@@ -1,6 +1,8 @@
 import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { tx, type Lang } from "../i18n.js";
 import type { Anomaly } from "./run-plausibility.js";
+import { REVIEW_HOLD_REASON, bracketedVerdict } from "./dungeon-rating.js";
+import { validBracketedRules } from "./dungeon-november-rules.js";
 
 // The review list for officers and the owner: flagged runs and runs held for review. Shown only in officer replies.
 
@@ -64,4 +66,32 @@ export async function setDeviceExcluded(database: Db, guildId: string, short: st
   if (excluded) await database.$executeRaw`UPDATE "CompanionDevice" SET "excludedGuilds" = array_append(array_remove(COALESCE("excludedGuilds", ARRAY[]::TEXT[]), ${guildId}), ${guildId}) WHERE "id" = ${id}`;
   else await database.$executeRaw`UPDATE "CompanionDevice" SET "excludedGuilds" = array_remove(COALESCE("excludedGuilds", ARRAY[]::TEXT[]), ${guildId}) WHERE "id" = ${id}`;
   return id;
+}
+
+export interface FastRow { runRef: string; dungeon: string; endedAt: Date | null; durationSec: number; targetSec: number }
+/**
+ * Stored runs of the active season that its review hold keeps unranked: much faster than their target (rules.fastReview, 12 Dec 2026
+ * scoring review). An officer approves one with `/officer dungeon flagged run:<code>`.
+ */
+export async function fastHeldReport(database: Pick<PrismaClient, "dungeonRun" | "dungeonSeason">, guildId: string, limit = 10): Promise<FastRow[]> {
+  const season = await database.dungeonSeason.findFirst({ where: { guildId, status: "ACTIVE" }, orderBy: { startsAt: "desc" }, select: { id: true, ratingRules: true } });
+  if (!season || !validBracketedRules(season.ratingRules) || !season.ratingRules.fastReview) return [];
+  const rules = season.ratingRules;
+  const runs = await database.dungeonRun.findMany({ where: { guildId, seasonId: season.id, valid: true, state: "COMPLETED", completedBy: "final boss", reviewedAt: null, durationSec: { gt: 0 } },
+    orderBy: { endedAt: "desc" }, take: 500,
+    select: { runRef: true, dungeonName: true, reviewedAt: true, competitionData: true, difficultyId: true, startedAt: true, endedAt: true, createdAt: true, completedBy: true, instanceId: true, durationSec: true,
+      players: { select: { character: true, memberId: true, presentSec: true } } } });
+  const out: FastRow[] = [];
+  for (const run of runs) {
+    const verdict = bracketedVerdict({ ...run, players: run.players.map((p) => ({ ...p, member: null })) }, rules);
+    if (verdict.reason === REVIEW_HOLD_REASON && verdict.targetSec) out.push({ runRef: run.runRef, dungeon: run.dungeonName, endedAt: run.endedAt, durationSec: run.durationSec!, targetSec: verdict.targetSec });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+const mmss = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
+export function describeFastHeld(rows: readonly FastRow[], lang: Lang = "en"): string {
+  if (!rows.length) return "";
+  const lines = rows.map((row) => `**${row.dungeon}** ${mmss(row.durationSec)} / ${mmss(row.targetSec)}${row.endedAt ? ` · <t:${Math.floor(row.endedAt.getTime() / 1000)}:d>` : ""} · \`${row.runRef}\``);
+  return `**${tx(lang, "Much faster than the target, waiting for an officer")}** (${tx(lang, "approve one with `run:` and its code")}):\n${lines.join("\n")}`;
 }

@@ -36,6 +36,16 @@ function stats.tier(fraction)
   return stats.TIERS[#stats.TIERS]
 end
 function stats.colorize(text, fraction) return "|cff" .. stats.tier(fraction).hex .. tostring(text) .. "|r" end
+-- Raider.IO-style (12 Dec 2026 scoring review): a board score's colour by its place among the board's scores, the same on every bracket.
+-- `above`: how many scores on the board are higher; `total`: how many there are. The leader is orange; then top 5%, 15%, 35% and 65%.
+stats.PERCENTILE = { { share = 0.01, tier = 1 }, { share = 0.05, tier = 2 }, { share = 0.15, tier = 3 }, { share = 0.35, tier = 4 } }
+function stats.placeTier(above, total)
+  above, total = tonumber(above) or 0, tonumber(total) or 0
+  if above <= 0 then return stats.TIERS[1] end
+  local share = total > 0 and above / total or 1
+  for _, step in ipairs(stats.PERCENTILE) do if share < step.share then return stats.TIERS[step.tier] end end
+  return stats.TIERS[#stats.TIERS]
+end
 
 -- A run counts for someone who was really there (half the run, as in Modules/Scores.lua).
 local function present(player, sec)

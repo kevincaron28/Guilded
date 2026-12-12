@@ -7,6 +7,19 @@ import { isBoss, routesOfInstance } from "./dungeon-bosses.js";
 // So skipping can never beat a full clear that is within the target, and at any pace a full clear scores at least as much.
 
 export const BOSS_SCORING_V1 = { version: 1 as const };
+/**
+ * Version 2 (12 Dec 2026 scoring review, docs/plans/DUNGEON_SCORING_REVIEW_2026-12-12.md): a skip costs time instead of a capped score. Each
+ * missed required boss adds 2 x target / required bosses to the run's time, then the usual curve applies. Speed still matters on a
+ * skip run, and skipping only pays if a boss took more than twice its share of the target to reach and kill, which no boss does.
+ */
+export const BOSS_SCORING_V2 = { version: 2 as const };
+/** Extra seconds one missed boss costs is SKIP_TIME_FACTOR x target / required bosses. */
+export const SKIP_TIME_FACTOR = 2;
+/** The time a run is rated on under boss scoring version 2: its own time plus the skip time. */
+export function skipAdjustedSeconds(seconds: number, target: number, tally: BossTally | null | undefined): number {
+  if (!tally || tally.killed >= tally.total || tally.total <= 0) return seconds;
+  return seconds + SKIP_TIME_FACTOR * target * (tally.total - tally.killed) / tally.total;
+}
 /** The score of a full clear exactly on target (`200 x target / time` at time = target). */
 export const ON_TARGET_POINTS = 200;
 
@@ -49,6 +62,10 @@ export function bossAdjusted(timePoints: number, tally: BossTally | null | undef
   return Math.min(timePoints, Math.max(SCORE_FLOOR, Math.round(Math.min(timePoints, ON_TARGET_POINTS) * tally.killed / tally.total)));
 }
 
+export const BOSS_RULE_TEXT_V2 = {
+  en: "Bosses count: a run that kills every boss of the dungeon is rated on its time. Each boss a run skips adds time: twice the target divided by the number of bosses. So a skip run still rewards speed, but skipping never beats killing the boss.",
+  fr: "Les boss comptent : un essai qui tue tous les boss du donjon est évalué sur son temps. Chaque boss sauté ajoute du temps : deux fois la cible divisée par le nombre de boss. Un essai qui saute des boss récompense donc la vitesse, mais sauter un boss ne bat jamais le tuer."
+} as const;
 /** The rule in plain words, for "How scores work" (public pages and the Discord guide). */
 export const BOSS_RULE_TEXT = {
   en: "Bosses count: a run that kills every boss of the dungeon keeps its full time score. A run that skips bosses is rated against the same target, but its time score is capped at the on-target score (200) and multiplied by the share of bosses killed, so skipping never beats a full clear.",
@@ -58,9 +75,30 @@ export const BOSS_RULE_TEXT = {
 /** The rule text, with the date it took effect when it was switched on in a running season. */
 export function bossRuleText(lang: "en" | "fr", rule: { version?: number; since?: string | undefined } | undefined): string {
   const day = rule?.since ? rule.since.slice(0, 10) : null;
-  return BOSS_RULE_TEXT[lang] + (day ? (lang === "fr" ? ` En vigueur depuis le ${day} (UTC).` : ` In force since ${day} (UTC).`) : "");
+  return (rule?.version === 2 ? BOSS_RULE_TEXT_V2 : BOSS_RULE_TEXT)[lang] + (day ? (lang === "fr" ? ` En vigueur depuis le ${day} (UTC).` : ` In force since ${day} (UTC).`) : "");
 }
 
 export function validTally(killed: unknown, total: unknown): boolean {
   return Number.isInteger(killed) && Number.isInteger(total) && (total as number) >= 2 && (total as number) <= 30 && (killed as number) >= 1 && (killed as number) <= (total as number);
+}
+
+/**
+ * Every optional scoring rule a season carries, in plain words (12 Dec 2026 scoring review): the boss rule, the softer curve and the review
+ * hold. Empty when the season has none of them.
+ */
+export function seasonRuleTexts(lang: "en" | "fr", rules: { bossScoring?: { version?: number; since?: string | undefined } | undefined; curve?: { exponent: number } | undefined; fastReview?: { share: number } | undefined }): string[] {
+  const fr = lang === "fr";
+  const out: string[] = [];
+  if (rules.bossScoring) out.push(bossRuleText(lang, rules.bossScoring));
+  if (rules.curve) {
+    const e = fr ? String(rules.curve.exponent).replace(".", ",") : String(rules.curve.exponent);
+    out.push(fr ? `Courbe adoucie : 200 × (cible ÷ durée) à la puissance ${e}, toujours entre 50 et 400. Deux fois plus vite que la cible donne environ ${Math.round(200 * 2 ** rules.curve.exponent)}, pas 400.`
+      : `Softer curve: 200 × (target ÷ time) to the power ${e}, still 50 to 400. Twice as fast as the target gives about ${Math.round(200 * 2 ** rules.curve.exponent)}, not 400.`);
+  }
+  if (rules.fastReview) {
+    const share = Math.round(rules.fastReview.share * 100);
+    out.push(fr ? `Un essai plus rapide que ${share} % de la cible attend la vérification d'un officier avant d'être classé.`
+      : `A run faster than ${share}% of the target waits for an officer's review before it is ranked.`);
+  }
+  return out;
 }

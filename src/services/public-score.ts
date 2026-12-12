@@ -1,6 +1,6 @@
 import { provisionalSeasonRules } from "./dungeon-bracket-season.js";
 import { createBracketedDungeonRules, leniencyOf, routeTargetAt, validBracketedRules, type BracketedRules } from "./dungeon-november-rules.js";
-import { ROUTE_WINGS, bracketedVerdict, completionReason, penalized, presentEnough, timeRating, verdictPoints, type RatingRun } from "./dungeon-rating.js";
+import { ROUTE_WINGS, bracketedVerdict, completionReason, curveExponent, penalized, presentEnough, reviewHoldReason, timeRating, verdictPoints, type RatingRun } from "./dungeon-rating.js";
 import type { OfficialWindow } from "./official-seasons.js";
 import { weekWindow } from "./dungeon-periods.js";
 import { integrityPresence, withIntegrityWindow } from "./dungeon-integrity.js";
@@ -32,6 +32,8 @@ export interface ScoreRun {
   challenge?: ChallengeEvidence;
   runId: string; instanceId: number; routeKey: string | null; difficultyId: number; dungeonName: string; durationSec: number;
   endedAt: Date; confirmations: number; players: ScorePlayer[];
+  /** Set when the owner approved a run the season's review hold kept off the boards (PublicRun.reviewedAt). */
+  reviewedAt?: Date | null;
   /** Null on runs uploaded before 7.4. */
   evidence?: RunEvidence | null;
 }
@@ -73,6 +75,8 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
       ...(frozen.keystoneRating ? { keystoneRating: frozen.keystoneRating } : {}),
       ...(frozen.evidencePolicy ? { evidencePolicy: frozen.evidencePolicy } : {}),
       ...(frozen.bossScoring ? { bossScoring: frozen.bossScoring } : {}),
+      ...(frozen.curve ? { curve: frozen.curve } : {}),
+      ...(frozen.fastReview ? { fastReview: frozen.fastReview } : {}),
       // A season frozen with scoring model 2 (Season 2) keeps it when it gains a route.
       ...(frozen.scoring ? { scoring: frozen.scoring } : {}),
       ...(lenient || frozen.leniency === 1 ? { leniency: 1 } : {}),
@@ -85,7 +89,7 @@ export function addedRules(frozen: BracketedRules, current: BracketedRules): { r
 
 // The guild seasons' run shape, from a public run's evidence.
 function ratingRun(run: ScoreRun, evidence: RunEvidence): RatingRun {
-  return { instanceId: run.instanceId, difficultyId: run.difficultyId, durationSec: run.durationSec, startedAt: evidence.startedAt, endedAt: run.endedAt,
+  return { instanceId: run.instanceId, difficultyId: run.difficultyId, durationSec: run.durationSec, startedAt: evidence.startedAt, endedAt: run.endedAt, reviewedAt: run.reviewedAt ?? null,
     createdAt: evidence.receivedAt ?? null, completedBy: evidence.completedBy, competitionData: { integrity: evidence.integrity, players: run.players.map(p => ({ name: p.character, level: p.level, minLevel: p.minLevel ?? null, integrity: p.integrity })), encounters: evidence.encounters },
     players: run.players.map(p => ({ character: p.character, memberId: null, presentSec: p.presentSec ?? 0, member: null })) };
 }
@@ -120,7 +124,9 @@ export function rateRun(run: ScoreRun, rules: BracketedRules = publicRules(), pl
   if (over > leniencyOf(rules).overLevels) return { score: null, reason: "Overlevel carry" };
   if (Math.min(...(levels as number[])) < band.min - leniencyOf(rules).belowLevels) return { score: null, reason: "Below level range" };
   const penaltyPercent = over * rules.overlevelPenalty.percentPerLevel;
-  return { score: { key, bracket: rules.routeBracket[key]!, points: penalized(timeRating(run.durationSec, target), penaltyPercent), penaltyPercent } };
+  const held = reviewHoldReason(rules, run.durationSec, target, run.reviewedAt);
+  if (held) return { score: null, reason: held };
+  return { score: { key, bracket: rules.routeBracket[key]!, points: penalized(timeRating(run.durationSec, target, curveExponent(rules)), penaltyPercent), penaltyPercent } };
 }
 
 /** Scarlet Monastery wing from the boss kills' names; the map id for every other dungeon. */

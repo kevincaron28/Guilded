@@ -146,7 +146,14 @@ export type TargetRecalibration = z.infer<typeof recalibrationSchema>;
 // `maxOver` (optional, Season 2 owner decision 30 Nov 2026): how many levels above the band still score; more is "Overlevel carry". Without it, 6.
 const scoringSchema = z.object({ version: z.literal(2), timePerLevel: z.number().min(0).max(0.15), minParty: z.number().int().min(1).max(5), maxOver: z.number().int().min(0).max(6).optional() });
 // `since` (optional) is the date the rule took effect when it was switched on in a running season; it only labels the rules.
-const bossScoringSchema = z.object({ version: z.literal(1), since: z.string().datetime().optional() });
+// Version 1 caps a skip run at the on-target score times the boss share; version 2 (12 Dec 2026 scoring review) adds time instead:
+// each missed required boss counts as 2 x target / required bosses of extra time, with no cap (dungeon-boss-scoring.ts).
+const bossScoringSchema = z.object({ version: z.union([z.literal(1), z.literal(2)]), since: z.string().datetime().optional() });
+// Softer score curve (12 Dec 2026 scoring review): points = 200 x (target / time) ^ exponent, still 50-400. Without it the exponent is 1.
+const curveSchema = z.object({ version: z.literal(1), exponent: z.number().min(0.5).max(1), since: z.string().datetime().optional() });
+// Review hold (12 Dec 2026 scoring review): a run faster than `share` of its target stays unranked ("Held for review") until an officer or
+// the owner approves it (DungeonRun/PublicRun.reviewedAt).
+const fastReviewSchema = z.object({ version: z.literal(1), share: z.number().min(0.1).max(0.9), since: z.string().datetime().optional() });
 export function createBracketedDungeonRules(input: unknown) {
   const parsed = z.object({ gameEdition: z.enum(GAME_EDITIONS).optional(), routes: z.array(bracketRouteSchema).max(100), brackets: z.array(bracketSchema).max(10),
     overlevelPenalty: penaltySchema.default({ ...DEFAULT_OVERLEVEL_PENALTY }),
@@ -154,6 +161,8 @@ export function createBracketedDungeonRules(input: unknown) {
     leniency: z.literal(1).optional(),
     scoring: scoringSchema.optional(),
     bossScoring: bossScoringSchema.optional(),
+    curve: curveSchema.optional(),
+    fastReview: fastReviewSchema.optional(),
     seasonWindow: z.object({ from: z.string().datetime(), to: z.string().datetime().nullable() }).optional(),
     provisional: provisionalSchema.optional(),
     // Retail Mythic+ rating rules from before WoW Forever only: kept opaque so stored rule sets still validate.
@@ -194,6 +203,8 @@ export function createBracketedDungeonRules(input: unknown) {
     ...(parsed.leniency ? { leniency: parsed.leniency } : {}),
     ...(parsed.scoring ? { scoring: parsed.scoring } : {}),
     ...(parsed.bossScoring ? { bossScoring: parsed.bossScoring } : {}),
+    ...(parsed.curve ? { curve: parsed.curve } : {}),
+    ...(parsed.fastReview ? { fastReview: parsed.fastReview } : {}),
     ...(parsed.seasonWindow ? { seasonWindow: parsed.seasonWindow } : {}),
     minimumPresence: 0.8, automaticCompletionOnly: true, minimumScore: 50, maximumScore: 400,
     participationModel: "weekly-variety-v1", routeEvidenceVersion: 1, routes, brackets, routeBracket, overlevelPenalty: { ...parsed.overlevelPenalty },
@@ -268,16 +279,30 @@ function bracketedInput(r: BracketedRules): Record<string, unknown> {
     ...(r.leniency !== undefined ? { leniency: r.leniency } : {}),
     ...(r.scoring !== undefined ? { scoring: r.scoring } : {}),
     ...(r.bossScoring !== undefined ? { bossScoring: r.bossScoring } : {}),
+    ...(r.curve !== undefined ? { curve: r.curve } : {}),
+    ...(r.fastReview !== undefined ? { fastReview: r.fastReview } : {}),
     ...(r.seasonWindow !== undefined ? { seasonWindow: r.seasonWindow } : {}),
     ...(r.provisional !== undefined ? { provisional: r.provisional } : {}), ...(r.recalibrations !== undefined ? { recalibrations: r.recalibrations } : {}) };
 }
 /** A scoring block to switch on (an object) or off (null). Only blocks that change how a run is scored can be revised. */
-export interface ScoringPatch { bossScoring?: { version: 1; since?: string | undefined } | null }
-/** The same rules with `patch` applied, rebuilt and validated. Targets, brackets, routes and best-N are never touched. */
+export interface ScoringPatch {
+  bossScoring?: { version: 1 | 2; since?: string | undefined } | null;
+  curve?: { version: 1; exponent: number; since?: string | undefined } | null;
+  fastReview?: { version: 1; share: number; since?: string | undefined } | null;
+  /** The whole recalibration list (a change appends to the current one; its inverse is the previous list). Null removes it. */
+  recalibrations?: TargetRecalibration[] | null;
+}
+export const PATCH_KEYS = ["bossScoring", "curve", "fastReview", "recalibrations"] as const;
+/**
+ * The same rules with `patch` applied, rebuilt and validated. Brackets, routes and best-N are never touched; targets change only through
+ * recalibrations, which apply to runs that end after their `from` date (a provisional season only).
+ */
 export function reviseRules(rules: BracketedRules, patch: ScoringPatch): BracketedRules {
   const input = bracketedInput(rules);
-  if (patch.bossScoring === null) delete input["bossScoring"];
-  else if (patch.bossScoring) input["bossScoring"] = patch.bossScoring;
+  for (const key of PATCH_KEYS) {
+    if (patch[key] === null) delete input[key];
+    else if (patch[key] !== undefined) input[key] = patch[key];
+  }
   return createBracketedDungeonRules(input);
 }
 function sameJson(a: unknown, b: unknown): boolean {

@@ -59,7 +59,9 @@ export function categorize({ key, name = "", cls, sub, slot }) {
     if ([2, 3, 16, 18, 19].includes(sub)) return at("Weapons", "Ranged");
     return at("Weapons", "Other");
   }
-  if (cls === 6 || cls === 11) return at("Weapons", "Ammo");
+  if (cls === 6) return at("Weapons", "Ammo");
+  // Quivers and ammo pouches are containers (class 11), like the game's own bags: not weapons.
+  if (cls === 11) return at("Bags", "Special bags");
   if (cls === 4) {
     if (slot === 16) return at("Armor", "Cloaks");
     if (sub === 6 || slot === 14) return at("Armor", "Shields");

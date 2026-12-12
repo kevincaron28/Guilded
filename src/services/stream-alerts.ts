@@ -14,6 +14,11 @@ export const PLATFORM_NAMES: Record<StreamPlatform, string> = { twitch: "Twitch"
 const PLATFORM_COLORS: Record<StreamPlatform, number> = { twitch: 0x9146ff, kick: 0x53fc18, youtube: 0xff0000 };
 export const MAX_STREAMS_PER_MEMBER = 3;
 export const MAX_STREAMS_PER_SERVER = 300;
+// Community streamers (11 December 2026, owner): well-known streamers who are not members, added by officers. They are
+// saved under this stand-in user id, so leaving members, /delete-my-data and "Remove my stream" never touch them.
+export const COMMUNITY_STREAMER = "community";
+export const MAX_COMMUNITY_STREAMS = 25;
+export const isCommunity = (account: { userId: string }): boolean => account.userId === COMMUNITY_STREAMER;
 // A stream that drops and comes back within this time is the same stream: no second post.
 export const SAME_STREAM_MS = 15 * 60_000;
 
@@ -262,7 +267,8 @@ export async function addStream(db: PrismaClient, args: {
     if (existing.userId !== args.userId) return { ok: false, reason: "taken", takenBy: existing.userId };
     return { ok: true, platform: parsed.platform, login, displayName: existing.displayName };
   }
-  if (await db.streamAccount.count({ where: { discordId: args.discordId, userId: args.userId } }) >= MAX_STREAMS_PER_MEMBER) return { ok: false, reason: "member-limit" };
+  const limit = args.userId === COMMUNITY_STREAMER ? MAX_COMMUNITY_STREAMS : MAX_STREAMS_PER_MEMBER;
+  if (await db.streamAccount.count({ where: { discordId: args.discordId, userId: args.userId } }) >= limit) return { ok: false, reason: "member-limit" };
   if (await db.streamAccount.count({ where: { discordId: args.discordId } }) >= MAX_STREAMS_PER_SERVER) return { ok: false, reason: "server-limit" };
   await db.streamAccount.create({ data: { discordId: args.discordId, userId: args.userId, platform: parsed.platform, login, displayName, addedBy: args.addedBy } });
   return { ok: true, platform: parsed.platform, login, displayName };
@@ -288,11 +294,16 @@ export function liveMessage(account: { userId: string; platform: string; display
   const platform = account.platform as StreamPlatform;
   const name = info.displayName || account.displayName;
   const fr = lang === "fr";
-  const head = fr ? `🔴 <@${account.userId}> est en direct sur ${PLATFORM_NAMES[platform]} !` : `🔴 <@${account.userId}> is live on ${PLATFORM_NAMES[platform]}!`;
+  const community = isCommunity(account);
+  const who = community ? `**${name}**` : `<@${account.userId}>`;
+  const head = (fr ? `🔴 ${who} est en direct sur ${PLATFORM_NAMES[platform]} !` : `🔴 ${who} is live on ${PLATFORM_NAMES[platform]}!`)
+    + (community ? (fr ? " · Streamer de la communauté" : " · Community streamer") : "");
+  // Community streamers go live often and are not members: their posts never ping the role.
+  const ping = community ? null : pingRoleId;
   const fields: Record<string, unknown>[] = [];
   if (info.game) fields.push({ name: fr ? "Jeu" : "Game", value: info.game.slice(0, 1024), inline: true });
   return {
-    content: `${pingRoleId ? `<@&${pingRoleId}> ` : ""}${head}`,
+    content: `${ping ? `<@&${ping}> ` : ""}${head}`,
     embeds: [{
       author: { name: `${name} · ${PLATFORM_NAMES[platform]}`, url: info.url },
       title: (info.title || (fr ? "En direct" : "Live now")).slice(0, 256),
@@ -303,7 +314,7 @@ export function liveMessage(account: { userId: string; platform: string; display
       description: fr ? `[Regarder le direct](${info.url})` : `[Watch the stream](${info.url})`,
       timestamp: (info.startedAt ?? new Date()).toISOString()
     }],
-    allowedMentions: { roles: pingRoleId ? [pingRoleId] : [], users: [] }
+    allowedMentions: { roles: ping ? [ping] : [], users: [] }
   };
 }
 
@@ -313,7 +324,10 @@ export function endedMessage(account: { userId: string; platform: string; displa
   const url = streamUrl(platform, account.login);
   const lasted = liveSince ? duration(endedAt.getTime() - liveSince.getTime()) : null;
   return {
-    content: fr ? `⚫ <@${account.userId}> était en direct sur ${PLATFORM_NAMES[platform]}.` : `⚫ <@${account.userId}> was live on ${PLATFORM_NAMES[platform]}.`,
+    content: (() => {
+      const who = isCommunity(account) ? `**${account.displayName}**` : `<@${account.userId}>`;
+      return fr ? `⚫ ${who} était en direct sur ${PLATFORM_NAMES[platform]}.` : `⚫ ${who} was live on ${PLATFORM_NAMES[platform]}.`;
+    })(),
     embeds: [{
       author: { name: `${account.displayName} · ${PLATFORM_NAMES[platform]}`, url },
       title: fr ? "Direct terminé" : "Stream ended",
@@ -365,8 +379,10 @@ export async function checkStreams(db: PrismaClient, providers: StreamProvider[]
           continue;
         }
         let messageId: string | null = null;
-        if (config?.channelId && (!config.wowOnly || provider.platform === "youtube" || isWow(info.game))) {
-          const member = await io.isMember(account.discordId, account.userId);
+        // Community streamers are announced only while they play WoW (YouTube does not say the game, so it passes).
+        const wowNeeded = config?.wowOnly || isCommunity(account);
+        if (config?.channelId && (!wowNeeded || provider.platform === "youtube" || isWow(info.game))) {
+          const member = isCommunity(account) ? true : await io.isMember(account.discordId, account.userId);
           if (member === false) { await db.streamAccount.delete({ where: { id: account.id } }).catch(() => undefined); continue; }
           const result = await io.post(config.channelId, liveMessage(account, info, lang, config.pingRoleId));
           if (result === "gone") {
@@ -374,7 +390,8 @@ export async function checkStreams(db: PrismaClient, providers: StreamProvider[]
             config.channelId = null;
           } else if (result !== "failed") { messageId = result.id; posted++; }
         }
-        await db.streamAccount.update({ where: { id: account.id }, data: { liveId: info.id, liveSince: info.startedAt ?? now, lastLiveAt: now, messageId } });
+        const named = isCommunity(account) && info.displayName && info.displayName !== account.displayName ? { displayName: info.displayName.slice(0, 100) } : {};
+        await db.streamAccount.update({ where: { id: account.id }, data: { liveId: info.id, liveSince: info.startedAt ?? now, lastLiveAt: now, messageId, ...named } });
       } else if (account.liveId && (!account.lastLiveAt || now.getTime() - account.lastLiveAt.getTime() >= SAME_STREAM_MS)) {
         if (account.messageId && config?.channelId) await io.edit(config.channelId, account.messageId, endedMessage(account, account.liveSince, account.lastLiveAt ?? now, lang)).catch(() => undefined);
         await db.streamAccount.update({ where: { id: account.id }, data: { liveId: null, messageId: null } });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  addStream, checkStreams, kickProvider, parseStreamInput, removeMemberStreams, twitchProvider, youtubeProvider,
+  COMMUNITY_STREAMER, MAX_COMMUNITY_STREAMS, addStream, checkStreams, kickProvider, parseStreamInput, removeMemberStreams, twitchProvider, youtubeProvider,
   type LiveInfo, type StreamIo, type StreamProvider
 } from "../src/services/stream-alerts.js";
 
@@ -205,5 +205,37 @@ describe("checkStreams", () => {
     expect(configs[0]).toMatchObject({ channelId: null });
     // No kick accounts, so the failing provider is never asked.
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("community streamers", () => {
+  const at = (minutes: number) => new Date(Date.parse("2026-12-07T16:00:00Z") + minutes * 60_000);
+  const live = (id: string, game: string): LiveInfo => ({ id, title: "Pumping", game, url: "https://www.twitch.tv/bigname", displayName: "BigName", startedAt: at(0) });
+
+  it("are announced by name, only while they stream WoW, without a ping or a membership check", async () => {
+    const f = fakeDb();
+    f.configs.push({ discordId: "g1", channelId: "c1", panelMessageId: null, wowOnly: false, pingRoleId: "r1", lang: "en" });
+    expect(await addStream(f.db, { discordId: "g1", userId: COMMUNITY_STREAMER, addedBy: "officer", input: "twitch.tv/bigname", enabled: ["twitch"] })).toMatchObject({ ok: true });
+    const provider = fixedProvider("twitch", { bigname: live("s1", "Just Chatting") });
+    const out = io(false);
+    expect(await checkStreams(f.db, [provider], out.io, at(1))).toBe(0);
+    expect(f.accounts).toHaveLength(1);
+    provider.set({ bigname: live("s2", "World of Warcraft") });
+    expect(await checkStreams(f.db, [provider], out.io, at(40))).toBe(1);
+    expect(out.posts[0]!.content).toBe("🔴 **BigName** is live on Twitch! · Community streamer");
+    expect(f.accounts[0]).toMatchObject({ displayName: "BigName" });
+    provider.set({});
+    await checkStreams(f.db, [provider], out.io, at(80));
+    expect(out.edits[0]!.content).toBe("⚫ **BigName** was live on Twitch.");
+  });
+
+  it("are kept apart from members: their own limit, never removed with a member, and a member can't claim one", async () => {
+    const { db, accounts } = fakeDb();
+    const base = { discordId: "g1", addedBy: "officer", enabled: ["twitch"] as "twitch"[] };
+    for (let i = 0; i < MAX_COMMUNITY_STREAMS; i++) expect(await addStream(db, { ...base, userId: COMMUNITY_STREAMER, input: `name${i}x` })).toMatchObject({ ok: true });
+    expect(await addStream(db, { ...base, userId: COMMUNITY_STREAMER, input: "onemore" })).toMatchObject({ ok: false, reason: "member-limit" });
+    expect(await addStream(db, { ...base, userId: "u1", input: "name0x" })).toMatchObject({ ok: false, reason: "taken", takenBy: COMMUNITY_STREAMER });
+    expect(await removeMemberStreams(db, "g1", "officer")).toBe(0);
+    expect(accounts).toHaveLength(MAX_COMMUNITY_STREAMS);
   });
 });

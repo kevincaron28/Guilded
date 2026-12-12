@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { GuildedClient, SignupClosedError } from "../api";
 import { errorText } from "../errors";
 import { t, type Lang } from "../i18n";
@@ -53,6 +53,8 @@ export function RaidPost(props: RaidPostProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const sending = useRef(false);
+  // Under 400 px (most Android phones are 360 to 412) the three role columns become three full-width rows, so names are not cut.
+  const narrow = useWindowDimensions().width < 400;
   const canLoad = Boolean(session && !session.personal && signable(raidId));
   const client = () => new GuildedClient(session!.apiOrigin, session!.companionCredential);
   const load = async () => {
@@ -108,8 +110,8 @@ export function RaidPost(props: RaidPostProps) {
       <TeamBar model={model} lang={lang} />
       {open ? <>
         {loading && !roster && canLoad ? <Text style={common.muted}>{t(lang, "postLoading")}</Text> : null}
-        <View style={styles.columns}>
-          {model.columns.map((column) => <Column key={column.role} column={column} lang={lang} />)}
+        <View style={narrow ? styles.rows : styles.columns}>
+          {model.columns.map((column) => <Column key={column.role} column={column} lang={lang} wide={narrow} />)}
         </View>
         {spots.length ? <Text style={styles.spots}>{t(lang, "postSpots")}: {spots.map((spot) => `${ROLE_ICON[spot.role]} ${spot.open}`).join("   ")}</Text> : null}
         <NameList icon="❓" label={t(lang, "postMaybe")} players={model.maybe} showRole lang={lang} />
@@ -147,8 +149,8 @@ const postTime = (iso: string, lang: Lang) => new Intl.DateTimeFormat(lang === "
 
 function Tile({ icon, label, value, sub }: { icon: string; label: string; value: string; sub?: string | undefined }) {
   return <View style={styles.tile} accessible accessibilityLabel={[label, value, sub].filter(Boolean).join(", ")}>
-    <Text style={styles.tileLabel} numberOfLines={1}>{icon} {label.toUpperCase()}</Text>
-    <Text style={styles.tileValue} numberOfLines={2}>{value}</Text>
+    <Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{icon} {label.toUpperCase()}</Text>
+    <Text style={styles.tileValue} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{value}</Text>
     {sub ? <Text style={styles.tileSub} numberOfLines={2}>{sub}</Text> : null}
   </View>;
 }
@@ -169,8 +171,17 @@ function TeamBar({ model, lang }: { model: RaidPostModel; lang: Lang }) {
   </View>;
 }
 
-function Column({ column, lang }: { column: PostColumn; lang: Lang }) {
+function Column({ column, lang, wide = false }: { column: PostColumn; lang: Lang; wide?: boolean }) {
   const count = column.cap ? `${column.players.length}/${column.cap}` : String(column.players.length);
+  if (wide) return <View style={styles.rowBlock}>
+    <View style={[styles.rowHead, { borderColor: ROLE_COLOR[column.role] }]}>
+      <Text style={styles.columnHeadText} numberOfLines={1}>{ROLE_ICON[column.role]} {t(lang, ROLE_LABEL[column.role])} {count}</Text>
+      {column.full ? <Text style={[styles.full, { marginBottom: 0 }]}>{t(lang, "postFull")}</Text> : null}
+      {column.role === "DPS" && column.melee + column.ranged > 0 ? <Text style={[styles.split, { marginBottom: 0 }]} numberOfLines={1}>{t(lang, "postSplit", { melee: column.melee, ranged: column.ranged })}</Text> : null}
+    </View>
+    {column.players.length ? <View style={styles.rowNames}>{column.players.map((player) => <View key={`${player.name}-${player.game ? "g" : "d"}`} style={styles.rowName}><PlayerLine player={player} /></View>)}</View>
+      : <Text style={styles.empty}>—</Text>}
+  </View>;
   return <View style={styles.column}>
     <Text style={[styles.columnHead, { borderColor: ROLE_COLOR[column.role] }]} numberOfLines={1}>{ROLE_ICON[column.role]} {t(lang, ROLE_LABEL[column.role])} {count}</Text>
     {column.full ? <Text style={styles.full}>{t(lang, "postFull")}</Text> : null}
@@ -226,6 +237,12 @@ const styles = StyleSheet.create({
   teamCounts: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
   teamCount: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   columns: { flexDirection: "row", gap: 8, marginTop: 14 },
+  rows: { gap: 12, marginTop: 14 },
+  rowBlock: {},
+  rowHead: { flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 2, paddingBottom: 5, marginBottom: 6, flexWrap: "wrap" },
+  columnHeadText: { color: colors.text, fontSize: 13, fontWeight: "800" },
+  rowNames: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 2 },
+  rowName: { maxWidth: "100%" },
   column: { flex: 1, minWidth: 0 },
   columnHead: { color: colors.text, fontSize: 12.5, fontWeight: "800", borderBottomWidth: 2, paddingBottom: 5, marginBottom: 4 },
   full: { color: colors.ink, backgroundColor: colors.gold, alignSelf: "flex-start", fontSize: 9.5, fontWeight: "800", borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, overflow: "hidden", marginBottom: 3 },

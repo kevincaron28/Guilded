@@ -156,6 +156,12 @@ before then is the veto. An automatic approval follows the same path as the butt
 count and `npm run pilot -- revoke ID`. It respects `HOSTED_GUILD_LIMIT` (raise it, up to 100,
 to leave room); when full, waiting servers stay on Lite. Restart the bot after editing these values.
 
+**Instant approval** (owner decision, 12 December 2026): `HOSTED_AUTO_APPROVE_INSTANT=true`
+approves a server the moment the bot joins it, with no wait, member count or `/setup start`
+condition, and approves every server already waiting at the next startup or hourly sweep. You
+get the same automatic-approval DM with the revoke command. `HOSTED_GUILD_LIMIT` still applies:
+when it is full, the server gets the usual request DM and waits. Block still leaves a server for good.
+
 Pending, Lite and block decisions and delivered-message IDs live in
 `backups/pilot-requests.json` (private, preserved by deployment). Back up this
 file alongside `.env.local`. There are at most 100 pending requests; additional

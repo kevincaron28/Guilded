@@ -138,3 +138,34 @@ describe("automatic approval of Lite servers", () => {
     expect(blocked.ids).not.toContain(guest); expect(blocked.activate).not.toHaveBeenCalled();
   });
 });
+
+describe("instant approval (owner, 12 December 2026)", () => {
+  it("approves a new server the moment it asks, activates it and tells the owner", async () => {
+    const f = await fixture();
+    const manager = createPilotRequests(f.client as unknown as Client, { ...f.options, liteLimit: 5,
+      autoApprove: { days: 0, members: 5, instant: true, ready: async () => false } });
+    await manager.request(f.guild as unknown as Guild);
+    expect(f.ids).toContain(guest); expect(pilotFilePolicy(await readFile(f.envPath, "utf8")).allows(guest)).toBe(true);
+    expect(f.activate).toHaveBeenCalledTimes(1);
+    expect(f.send).toHaveBeenCalledTimes(1);
+    expect(f.send).toHaveBeenLastCalledWith(expect.objectContaining({ content: expect.stringContaining(`npm run pilot -- revoke ${guest}`) }));
+  });
+  it("approves servers already waiting on Lite at the next sweep, with no wait or condition", async () => {
+    const f = await fixture();
+    const waiting = createPilotRequests(f.client as unknown as Client, { ...f.options, liteLimit: 5 });
+    await waiting.request(f.guild as unknown as Guild);
+    expect(f.ids).not.toContain(guest);
+    const manager = createPilotRequests(f.client as unknown as Client, { ...f.options, liteLimit: 5,
+      autoApprove: { days: 0, members: 500, instant: true, ready: async () => false } });
+    await manager.sweepAutoApprove();
+    expect(f.ids).toContain(guest); expect(f.activate).toHaveBeenCalledTimes(1);
+  });
+  it("falls back to the usual request when the hosting limit is full", async () => {
+    const f = await fixture(1);
+    const manager = createPilotRequests(f.client as unknown as Client, { ...f.options, liteLimit: 5,
+      autoApprove: { days: 0, members: 5, instant: true, ready: async () => true } });
+    await manager.request(f.guild as unknown as Guild);
+    expect(f.ids).not.toContain(guest); expect(f.activate).not.toHaveBeenCalled();
+    expect(f.send).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("access request") }));
+  });
+});

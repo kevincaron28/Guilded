@@ -42,6 +42,7 @@ import { craftCommand, executeCraft } from "./craft.js";
 import { executeGoldCandle, goldCandleCommand } from "./goldcandle.js";
 import { executeStream, streamCommand } from "./streams.js";
 import { setupCommand, executeSetup } from "./setup.js";
+import { addGameCommand, executeAddGame } from "./add-game.js";
 import { uninstallCommand, resetCommand, executeSetupReset, executeUninstall } from "./uninstall.js";
 import { executeGuildPage, guildPageCommand } from "./guild-page.js";
 import { helpCommand } from "./help.js";
@@ -103,16 +104,17 @@ const setup = new MergedCommand("setup", `${BRAND.name} setup: guilds, imports, 
   { command: setupCommand, handler: executeSetup, as: "start" },
   { command: testRaidCommand, handler: executeTestRaid, as: "testraid" },
   { command: selfRolesCommand, handler: executeSelfRoles, as: "selfroles" },
+  { command: addGameCommand, handler: executeAddGame, as: "game" },
   { command: systemCommand, handler: executeSystem, as: "system" },
   { command: resetCommand, handler: executeSetupReset, as: "reset" },
   { command: uninstallCommand, handler: executeUninstall, as: "uninstall" },
-  { group: "guild", description: "In-game guilds: add one, bind a channel, change its roles (was /wow).", picks: picks(wowCommand, executeWow, same(["add", "channel", "roles"])) },
-  { group: "import", description: "Addon data: preview a file, apply it, entries held (was /import).", picks: [
+  { group: "guild", description: "In-game guilds: add one, bind a channel, change its roles.", picks: picks(wowCommand, executeWow, same(["add", "channel", "roles"])) },
+  { group: "import", description: "Addon data: preview a file, apply it, entries held.", picks: [
     { command: importCommand, handler: executeImport, as: "upload" },
     { command: importApplyCommand, handler: executeImportApply, as: "apply" },
     { command: importHeldCommand, handler: executeImportHeld, as: "held" }
   ] },
-  { group: "participation", description: "Discord participation: settings, coverage, nominations.", picks: picks(participationCommand, executeParticipation, same(["settings", "channels", "claims", "review", "reverse"])) },
+  { group: "participation", description: "Participation: settings, coverage, nominations.", picks: picks(participationCommand, executeParticipation, same(["settings", "channels", "claims", "review", "reverse"])) },
   { group: "tags", description: "Saved text snippets: create, replace or delete.", picks: picks(tagCommand, executeTag, same(["set", "delete"])) },
   // Public board corrections (board proof relax, 2 December 2026): /lead, /mod and /officer are at Discord's size limit.
   { group: "boards", description: "Public boards: hide names, void runs.", picks: picks(boardsAdminCommand, executeBoardsAdmin, same(["list", "hide", "show", "void-run", "restore-run"])) }

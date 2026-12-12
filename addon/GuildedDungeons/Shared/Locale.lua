@@ -62,7 +62,6 @@ local FR = {
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
-  ["Role"] = "R\195\180le",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
   ["Who in the guild can craft the selected recipe."] = "Qui dans la guilde peut fabriquer la recette choisie.",
@@ -449,7 +448,6 @@ local DE = {
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
-  ["Role"] = "Rolle",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Who in the guild can craft the selected recipe."] = "Wer in der Gilde das gew\195\164hlte Rezept herstellen kann.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Duellergebnisse, eine Wertung, die jede Saison bei 1000 beginnt, und direkte Bilanzen. /gduels \195\182ffnet das Fenster.",
@@ -626,7 +624,7 @@ local DE = {
   ["Export GRM archive"] = "GRM-Archiv exportieren",
   ["Failed attempt"] = "Fehlversuch",
   ["Fight not timed"] = "Kampf nicht gemessen",
-  ["Best run"] = "Bester Lauf",
+  ["Last season"] = "Letzte Saison",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "Fl\195\164schchen und Essen werden aus den St\195\164rkungszaubern jedes Spielers gelesen. Alle um Pr\195\188fung bitten aktualisiert auch Ausr\195\188stung und Verzauberungen.",
   ["Free"] = "Frei",
   ["Fri"] = "Fr",
@@ -1079,6 +1077,7 @@ local DE = {
   -- 9.3.4 window polish
   ["%d run"] = "%d Lauf",
   ["Score"] = "Wertung",
+  ["Level"] = "Stufe",
   -- 9.3.4 window polish
   ["Unranked - no points"] = "Ohne Wertung - keine Punkte",
   -- 9.3.4 window polish
@@ -1204,7 +1203,6 @@ local ES = {
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
-  ["Role"] = "Rol",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Who in the guild can craft the selected recipe."] = "Qui\195\169n de la hermandad puede fabricar la receta elegida.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Resultados de duelos, una puntuaci\195\179n que empieza en 1000 cada temporada y los historiales cara a cara. /gduels abre la ventana.",
@@ -1381,7 +1379,7 @@ local ES = {
   ["Export GRM archive"] = "Exportar archivo GRM",
   ["Failed attempt"] = "Intento fallido",
   ["Fight not timed"] = "Combate sin cronometrar",
-  ["Best run"] = "Mejor partida",
+  ["Last season"] = "Temporada pasada",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "El frasco y la comida se leen de los beneficios de cada jugador. Pedir que todos revisen tambi\195\169n actualiza el equipo y los encantamientos.",
   ["Free"] = "Libre",
   ["Fri"] = "Vie",
@@ -1834,6 +1832,7 @@ local ES = {
   -- 9.3.4 window polish
   ["%d run"] = "%d partida",
   ["Score"] = "Puntuaci\195\179n",
+  ["Level"] = "Nivel",
   -- 9.3.4 window polish
   ["Unranked - no points"] = "Sin clasificar - sin puntos",
   -- 9.3.4 window polish
@@ -2000,6 +1999,7 @@ FR["The dungeons window is not available."] = "La fen\195\170tre des donjons n'e
 -- 9.3.4 window polish.
 FR["%d run"] = "%d course"
 FR["Score"] = "Score"
+FR["Level"] = "Niveau"
 -- 9.3.4 window polish.
 FR["Unranked - no points"] = "Non class\195\169 - aucun point"
 -- 9.3.4 window polish.
@@ -2062,7 +2062,7 @@ FR["Updated %s%s."] = "Mis \195\160 jour %s%s."
 -- 6.3: ledger sync partners.
 
 -- 6.6: spreadsheet copy (/guilded sheet) and the support link.
-FR["Best run"] = "Meilleure partie"
+FR["Last season"] = "Saison pass\195\169e"
 
 -- 7.3: Raid page notes, templates and the attendance report (/guilded raids report).
 FR["Overall"] = "Global"

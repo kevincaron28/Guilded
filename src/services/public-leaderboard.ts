@@ -392,6 +392,14 @@ export function guildRowTag(d: { name: string; difficultyId: number | null }, ro
   return ` <span class="tag">${escapeHtml(label)}</span>`;
 }
 
+// Marketing plan step 10 (12 December 2026): every guild page invites its visitors to put their own guild on the board.
+export function guildJoinCta(ctx: Pick<WebContext, "t" | "lang">): string {
+  const { t, lang } = ctx;
+  return `<div class="empty-cta join-cta"><p><strong>${t("Get your guild on this board", "Mettez votre guilde sur ce classement")}</strong></p>`
+    + `<p class="muted">${t("Your guild installs the free Guilded addon, an officer adds the Discord bot, and every run, duel and raid kill lands here by itself.", "Votre guilde installe l'addon gratuit Guilded, un officier ajoute le bot Discord, et chaque essai, duel et boss tué arrive ici tout seul.")}</p>`
+    + `<p class="actions"><a class="button" href="${link("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a> <a href="${link("/guide/discord-bot/", lang)}">${t("Add the Discord bot", "Ajouter le bot Discord")}</a></p></div>`;
+}
+
 export const characterPath = (player: { character: string; realm: string }) => `/leaderboards/character/${encodeURIComponent(player.realm ? `${player.character}-${player.realm}` : player.character)}`;
 export const runPath = (id: string) => `/leaderboards/run/${encodeURIComponent(id)}`;
 const classSlug = (name: string | null) => (name ?? "").toLowerCase().replace(/[^a-z]/g, "");
@@ -1660,7 +1668,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         : emptyPage(t("No public run yet", "Aucun essai public"), [t("No public run for this character yet.", "Aucun essai public pour ce personnage.")], "notfound") + duelPanel + pvpPanel)
       + `<div class="empty-cta join-cta"><p><strong>${t("Want your own page like this one?", "Vous voulez votre propre page comme celle-ci ?")}</strong></p>`
       + `<p class="muted">${t("Install the free Guilded addon and clear a dungeon with your group: your runs, scores and duels appear here.", "Installez l'addon gratuit Guilded et terminez un donjon en groupe : vos essais, vos scores et vos duels apparaissent ici.")} `
-      + `<a href="${link("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a> · <a href="${link("/guide/dungeons/", lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
+      + `</p><p class="actions"><a class="button" href="${link("/download/", lang)}">${t("Download Guilded", "Télécharger Guilded")}</a> <a href="${link("/guide/dungeons/", lang)}">${t("How it works", "Comment ça marche")}</a></p></div>`;
     // The link preview leads with this season's score per bracket, so a pasted link shows it.
     const scoreLine = current.map((row) => `${row.points} (${bracketName(ctx, row.bracket)})`).join(", ");
     const shownName = me?.displayName || me?.character || duelSide?.name || name;
@@ -1825,7 +1833,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
       + rules.brackets.map((b) => `<h2>${escapeHtml(bracketName(ctx, b.key))}</h2>${scoreTable(ctx, scores.filter((row) => row.bracket === b.key), 100)}`).join("")
       + `<h2>${t("Recent runs", "Essais récents")}</h2>` + (runs.length
         ? table([t("Date", "Date"), t("Dungeon", "Donjon"), t("Time", "Temps"), t("Score", "Score"), t("Party", "Groupe"), ""], runs.slice(0, 20).map((run) => `<tr><td>${date(run.endedAt)}</td><td><span class="dcell">${dungeonThumb(run.dungeonName, localDungeonName(run, lang))}<a href="${link(runPath(run.runId), lang)}">${escapeHtml(localDungeonName(run, lang))}</a></span></td><td class="num">${time(run.durationSec)}</td><td class="num score">${scoreCell(ctx, run, periodRules(period))}</td><td>${party(ctx, run)}</td><td></td></tr>`), [2, 3])
-        : `<p class="muted">${t("No public run in this period yet.", "Aucun essai public pour cette période.")}</p>`);
+        : `<p class="muted">${t("No public run in this period yet.", "Aucun essai public pour cette période.")}</p>`)
+      + guildJoinCta(ctx);
     const guildUrl = publicUrl(base, currentEdition());
     const top = ranks.find((r) => r.guild.id === guild.id);
     const documentTitle = seoTitle(guild.name, t("WoW Forever guild dungeon score and ranking", "score de donjon et classement de guilde WoW Forever"));

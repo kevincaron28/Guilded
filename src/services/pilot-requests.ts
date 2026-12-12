@@ -29,7 +29,10 @@ type Options = { enabled: boolean; allows: (id: string) => boolean; replace: (id
   // Approves a Lite server by itself after `days` on Lite, once it has `members` Discord members,
   // ran /setup start (`ready`) and used a command in the last 7 days. The owner's Block button
   // stays the veto until then. days 0 (the default) keeps every approval manual.
-  autoApprove?: { days: number; members: number; ready: (guildId: string) => Promise<boolean> };
+  // instant (owner, 12 December 2026: "auto approve automatically, no days to wait"): every new or
+  // waiting server is approved at once, with no wait, member count or /setup condition; only
+  // HOSTED_GUILD_LIMIT and the owner's Block still apply.
+  autoApprove?: { days: number; members: number; instant?: boolean; ready: (guildId: string) => Promise<boolean> };
   envPath?: string; statePath?: string; now?: () => number };
 
 // Local state avoids waking Postgres for admission checks and survives normal deploys.
@@ -89,6 +92,13 @@ export function createPilotRequests(client: Client, options: Options) {
     const welcomed = options.welcome ? await options.welcome(guild).catch(() => false) : null;
     return { guild, activated: true, welcomed, source: next };
   };
+  // Tells the owner a server was approved by itself. Must not throw.
+  const notifyAuto = async (request: Request, guild: Guild, activated: boolean) => {
+    const result = { activated };
+    const user = await client.users.fetch(await owner()).catch(() => undefined);
+    if (!user) return;
+    await user.send({ content: `**Guilded — approbation automatique / automatic approval**\nServeur / Server: **${escapeMarkdown(request.name).slice(0, 200)}**\nID: \`${guild.id}\`\nMembres / Members: ${guild.memberCount}\n${result.activated ? "Activé. / Activated." : "Configuration Discord à réessayer au redémarrage. / Discord setup will retry on restart."}\nRetirer / Revoke: \`npm run pilot -- revoke ${guild.id}\``, allowedMentions: { parse: [] } }).catch(() => undefined);
+  };
   const autoDate = (request: Request) => options.autoApprove && options.autoApprove.days > 0 && request.status === "lite"
     ? new Date((request.since ?? now()) + options.autoApprove.days * DAY).toISOString().slice(0, 10) : null;
   return {
@@ -137,11 +147,19 @@ export function createPilotRequests(client: Client, options: Options) {
     /** Hourly: approves Lite servers that meet autoApprove's conditions and tells the owner. */
     sweepAutoApprove() { return serial(async () => {
       const auto = options.autoApprove;
-      if (!options.enabled || !auto || auto.days <= 0) return;
+      if (!options.enabled || !auto || (auto.days <= 0 && !auto.instant)) return;
       const state = await load(), at = now();
       let changed = false;
       for (const [id, request] of Object.entries(state)) {
-        if (request.status !== "lite" || options.allows(id)) continue;
+        if (!(request.status === "lite" || (auto.instant && request.status === "pending")) || options.allows(id)) continue;
+        const guild0 = client.guilds.cache.get(id);
+        if (auto.instant && guild0) {
+          const result = await approve(id, state, request);
+          if (result === "full") break;
+          changed = false;
+          await notifyAuto(request, guild0, result.activated);
+          continue;
+        }
         // Entries from before automatic approval start their wait now.
         if (request.since === undefined) { request.since = at; changed = true; continue; }
         const guild = client.guilds.cache.get(id);
@@ -151,8 +169,7 @@ export function createPilotRequests(client: Client, options: Options) {
         // No room left: the others wait as well, until the owner raises HOSTED_GUILD_LIMIT.
         if (result === "full") break;
         changed = false;
-        const user = await client.users.fetch(await owner());
-        await user.send({ content: `**Guilded — approbation automatique / automatic approval**\nServeur / Server: **${escapeMarkdown(request.name).slice(0, 200)}**\nID: \`${id}\`\nMembres / Members: ${guild.memberCount}\n${result.activated ? "Activé. / Activated." : "Configuration Discord à réessayer au redémarrage. / Discord setup will retry on restart."}\nRetirer / Revoke: \`npm run pilot -- revoke ${id}\``, allowedMentions: { parse: [] } }).catch(() => undefined);
+        await notifyAuto(request, guild, result.activated);
       }
       if (changed) await save(state);
     }); },
@@ -197,6 +214,11 @@ export function createPilotRequests(client: Client, options: Options) {
         const lite = Object.entries(state).filter(([id, row]) => row.status === "lite" && !options.allows(id)).length < (options.liteLimit ?? 0);
         request = { nonce: randomUUID(), name: guild.name, status: lite ? "lite" : "pending", ...(lite ? { activeAt: now(), since: now() } : {}) }; state[guild.id] = request;
         await save(state);
+      }
+      if (options.autoApprove?.instant) {
+        const result = await approve(guild.id, state, request);
+        // "full": the hosting limit is reached; the owner gets the usual request DM below.
+        if (result !== "full") { await notifyAuto(request, guild, result.activated); return; }
       }
       const full = (options.liteLimit ?? 0) > 0;
       const auto = autoDate(request);

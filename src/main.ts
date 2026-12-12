@@ -822,7 +822,7 @@ client.once(Events.ClientReady, (readyClient) => {
     }
     // Lite servers nobody used for 30 days are told, then left 7 days later.
     jobs.push(pilotRequests.sweepIdle().catch(reportJobError("Idle Lite servers")));
-    // Set-up, active Lite servers are approved by themselves when HOSTED_AUTO_APPROVE_DAYS is set.
+    // Set-up, active Lite servers are approved by themselves when HOSTED_AUTO_APPROVE_DAYS is set (all waiting servers at once with HOSTED_AUTO_APPROVE_INSTANT).
     jobs.push(pilotRequests.sweepAutoApprove().catch(reportJobError("Automatic Lite approval")));
     // The owner console's optional daily digest (off unless the owner turned it on).
     jobs.push(ownerConsole.digestTick().catch(reportJobError("Owner console digest")));
@@ -1562,7 +1562,7 @@ const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled
   activate: async guild => { await registerCommands(guild.id); await greetNewGuild(guild, false, false); },
   demote: async guild => { const lite = commandSetFor("lite", commands); if (lite) await registerCommands(guild.id, lite).catch(reportJobError("Registering Lite commands after demotion", { guildId: guild.id, guildName: guild.name })); },
   welcome: guild => welcomeApprovedOwner(client, guild), warnIdle: guild => warnIdleLite(client, guild),
-  autoApprove: { days: config.HOSTED_AUTO_APPROVE_DAYS, members: config.HOSTED_AUTO_APPROVE_MEMBERS,
+  autoApprove: { days: config.HOSTED_AUTO_APPROVE_DAYS, members: config.HOSTED_AUTO_APPROVE_MEMBERS, instant: config.HOSTED_AUTO_APPROVE_INSTANT,
     // Settings exist after any command; the bot-guide channel only after /setup start.
     ready: async id => Boolean(await prisma.guildSettings.findFirst({ where: { guild: { discordId: id }, guideChannelId: { not: null } }, select: { guildId: true } })) } });
 const ownerConsole = createOwnerConsole({ db: prisma, client, homeGuildId: config.OWNER_CONSOLE_GUILD_ID, ownerId: () => botOwnerId(client),

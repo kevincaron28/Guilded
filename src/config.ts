@@ -29,6 +29,9 @@ const environmentSchema = z.object({
   // A Lite server is approved by itself after this many days once it ran /setup start, has
   // HOSTED_AUTO_APPROVE_MEMBERS members and was used in the last 7 days (0: approvals stay manual).
   HOSTED_AUTO_APPROVE_DAYS: z.coerce.number().int().min(0).max(60).default(0),
+  // Owner, 12 December 2026: true approves every new or waiting server at once (no wait, no member
+  // or /setup condition); HOSTED_GUILD_LIMIT and the owner's Block still apply.
+  HOSTED_AUTO_APPROVE_INSTANT: z.enum(["true", "false", "1", "0"]).default("false").transform(value => value === "true" || value === "1"),
   HOSTED_AUTO_APPROVE_MEMBERS: z.coerce.number().int().min(1).max(1000).default(5),
   DATABASE_URL: z.string().url(),
   COMPANION_API_PORT: z.coerce.number().int().min(1).max(65535).default(8787),

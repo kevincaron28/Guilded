@@ -62,6 +62,7 @@ local FR = {
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
+  ["Role"] = "R\195\180le",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   -- 5 Dec 2026: native UI polish (side tabs, menus, quick settings, sidebar footer, standalone options).
   ["Who in the guild can craft the selected recipe."] = "Qui dans la guilde peut fabriquer la recette choisie.",
@@ -286,6 +287,7 @@ local FR = {
   ["Dungeon points - %s (from Discord)"] = "Points de donjon - %s (de Discord)",
   ["Dungeon points"] = "Points de donjon",
   ["No points yet. They come from Discord after an officer imports the runs."] = "Aucun point pour l'instant. Ils viennent de Discord apr\195\168s l'import par un officier.",
+  ["Player"] = "Joueur",
   ["Target"] = "Cible",
   ["Right-click: check my gear"] = "Clic droit : v\195\169rifier mon \195\169quipement",
   ["Top by PR (from Discord, %s):"] = "Meilleurs PR (Discord, %s) :",
@@ -447,6 +449,7 @@ local DE = {
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
+  ["Role"] = "Rolle",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Who in the guild can craft the selected recipe."] = "Wer in der Gilde das gew\195\164hlte Rezept herstellen kann.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Duellergebnisse, eine Wertung, die jede Saison bei 1000 beginnt, und direkte Bilanzen. /gduels \195\182ffnet das Fenster.",
@@ -623,6 +626,7 @@ local DE = {
   ["Export GRM archive"] = "GRM-Archiv exportieren",
   ["Failed attempt"] = "Fehlversuch",
   ["Fight not timed"] = "Kampf nicht gemessen",
+  ["Best run"] = "Bester Lauf",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "Fl\195\164schchen und Essen werden aus den St\195\164rkungszaubern jedes Spielers gelesen. Alle um Pr\195\188fung bitten aktualisiert auch Ausr\195\188stung und Verzauberungen.",
   ["Free"] = "Frei",
   ["Fri"] = "Fr",
@@ -758,6 +762,7 @@ local DE = {
   ["Paste tab-separated actions or a converted GGRM1 archive. Preview before confirming."] = "F\195\188ge tabulatorgetrennte Aktionen oder ein konvertiertes GGRM1-Archiv ein. Vor dem Best\195\164tigen Vorschau pr\195\188fen.",
   ["Per-dungeon breakdown unavailable in this snapshot."] = "Keine Aufschl\195\188sselung nach Dungeon in diesem Datenstand verf\195\188gbar.",
   ["Pick a raid core"] = "Raid-Stammgruppe w\195\164hlen",
+  ["Player"] = "Spieler",
   ["Post"] = "Posten",
   ["post a group to the guild, dungeon scores"] = "Gruppe in der Gilde ausschreiben, Dungeon-Wertungen",
   ["Potential providers"] = "M\195\182gliche Anbieter",
@@ -1199,6 +1204,7 @@ local ES = {
   -- 12 Dec 2026: layer swap auto leave, hourly limit and world refresh (LayerInvite.lua).
   -- 11 Dec 2026: the Guild crafters panel beside a profession window (CrafterPanel.lua).
   -- 11 Dec 2026: Guilded's panel beside the game's Create Event window (Calendar.lua).
+  ["Role"] = "Rol",
   -- 7 Dec 2026: open guild raids (RaidSignup.lua).
   ["Who in the guild can craft the selected recipe."] = "Qui\195\169n de la hermandad puede fabricar la receta elegida.",
   ["Duel results, a rating that starts at 1000 each season and head-to-head records. /gduels opens the window."] = "Resultados de duelos, una puntuaci\195\179n que empieza en 1000 cada temporada y los historiales cara a cara. /gduels abre la ventana.",
@@ -1375,6 +1381,7 @@ local ES = {
   ["Export GRM archive"] = "Exportar archivo GRM",
   ["Failed attempt"] = "Intento fallido",
   ["Fight not timed"] = "Combate sin cronometrar",
+  ["Best run"] = "Mejor partida",
   ["Flask and food are read from each player's buffs. Ask everyone to check refreshes gear and enchants too."] = "El frasco y la comida se leen de los beneficios de cada jugador. Pedir que todos revisen tambi\195\169n actualiza el equipo y los encantamientos.",
   ["Free"] = "Libre",
   ["Fri"] = "Vie",
@@ -1510,6 +1517,7 @@ local ES = {
   ["Paste tab-separated actions or a converted GGRM1 archive. Preview before confirming."] = "Pega acciones separadas por tabuladores o un archivo GGRM1 convertido. Revisa la vista previa antes de confirmar.",
   ["Per-dungeon breakdown unavailable in this snapshot."] = "Esta instant\195\161nea no incluye el desglose por mazmorra.",
   ["Pick a raid core"] = "Elegir equipo de banda",
+  ["Player"] = "Jugador",
   ["Post"] = "Publicar",
   ["post a group to the guild, dungeon scores"] = "publicar un grupo en la hermandad, puntuaciones de mazmorra",
   ["Potential providers"] = "Posibles proveedores",
@@ -2054,6 +2062,7 @@ FR["Updated %s%s."] = "Mis \195\160 jour %s%s."
 -- 6.3: ledger sync partners.
 
 -- 6.6: spreadsheet copy (/guilded sheet) and the support link.
+FR["Best run"] = "Meilleure partie"
 
 -- 7.3: Raid page notes, templates and the attendance report (/guilded raids report).
 FR["Overall"] = "Global"
@@ -2156,6 +2165,7 @@ FR["Milestones: first dungeon clears"] = "Jalons : premiers donjons termin\195\1
 FR["Milestones: honorable kills"] = "Jalons : mises \195\160 mort honorables"
 FR["Milestones: duel wins"] = "Jalons : duels gagn\195\169s"
 FR["Milestones: profession skill"] = "Jalons : comp\195\169tence de m\195\169tier"
+FR["Player"] = "Joueur"
 FR["Wins"] = "Victoires"
 FR["Losses"] = "D\195\169faites"
 FR["Win rate"] = "Taux de victoire"

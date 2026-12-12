@@ -1962,8 +1962,12 @@ local function standingsRows(core)
     end
   end
   for name in pairs(names) do
-    local row = ns.effectiveStanding(name, core and core.pool and core.id or nil)
-    table.insert(rows, { name = name, row = row })
+    -- 9.6.10: a character the roster marks as gone (left or removed) is not listed in the guild-wide view; its ledger is kept.
+    local seen = not core and db and db.roster and db.roster[ns.normalizeName(name)]
+    if not (type(seen) == "table" and seen.inGuild == false) then
+      local row = ns.effectiveStanding(name, core and core.pool and core.id or nil)
+      table.insert(rows, { name = name, row = row })
+    end
   end
   table.sort(rows, function(a, b)
     if a.row.pr ~= b.row.pr then return a.row.pr > b.row.pr end
@@ -2680,7 +2684,7 @@ local function buildPanel()
     rule:SetPoint("TOPLEFT", panel, "TOPLEFT", CONTENT_X - 6, -51 - TOP_PAD); rule:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -16, -51 - TOP_PAD)
     ui.headerRule = rule
     local plate = ns.skin.titlePlate(panel, "BORDER")
-    plate:SetSize(SIDEBAR_WIDTH + 4, 40); plate:SetPoint("TOPLEFT", panel, "TOPLEFT", 14, -14)
+    plate:SetSize(SIDEBAR_WIDTH + 4, 46); plate:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -8)
   else
     local edge = panel:CreateTexture(nil, "ARTWORK")
     edge:SetPoint("TOPLEFT", sidebar, "TOPRIGHT", 0, 0); edge:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMRIGHT", 0, 0); edge:SetWidth(1)
@@ -2692,9 +2696,19 @@ local function buildPanel()
     ui.headerRule = rule
   end
   local logo = panel:CreateTexture(nil, "ARTWORK", nil, 3)
-  logo:SetSize(skinned and 32 or 26, skinned and 32 or 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 34 or 20, skinned and -18 or -16); logo:SetTexture(ICON)
+  -- 9.6.10 (owner, 12 December 2026: the ribbon header "doesn't look polished"): the crest cut out of its square, larger, and the
+  -- name in the game's title face, gold with a shadow, on a soft glow with a fine gold rule (TitlePlate.tga).
+  logo:SetSize(skinned and 40 or 26, skinned and 40 or 26); logo:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 22 or 20, skinned and -10 or -16)
+  logo:SetTexture(skinned and ns.skin.path("Crest") or ICON)
   local title = newLabel(panel, "Guilded", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 70 or 52, -26)
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", skinned and 66 or 52, skinned and -20 or -26)
+  if skinned and title.SetFont then
+    local ok, set = pcall(title.SetFont, title, "Fonts\\MORPHEUS.TTF", 22, "")
+    if not ok or set == false then pcall(title.SetFont, title, "Fonts\\FRIZQT__.TTF", 18, "") end
+    if title.SetTextColor then title:SetTextColor(1, 0.82, 0.38) end
+    if title.SetShadowOffset then title:SetShadowOffset(1, -1) end
+    if title.SetShadowColor then title:SetShadowColor(0, 0, 0, 1) end
+  end
   local close = ns.skinned("closeButton", CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
   close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", skinned and -12 or -4, skinned and -12 or -4)
   ui.closeButton = close

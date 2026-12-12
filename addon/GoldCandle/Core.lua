@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.4.0"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.4.1"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -14,23 +14,29 @@ ns.secret = secret
 
 -- Two rules cover everything Kevin posts: mats and trade goods (Flip) and gear and recipes (Gear).
 -- Prices are the larger of a cost, market and vendor based price, like his TSM operations.
+-- The default rules: the owner's TSM flipping setup, tuned on WoW Forever's region data (11 December
+-- 2026). Floor = max(115% cost / 0.95, 85% safe market, vendor floor); usual = max(135% cost / 0.95,
+-- 115% market, 125% vendor floor); highest = 300% market, posted there when everyone asks more;
+-- never undercut (the newest listing sells first at equal price); repost when it gains max(5s, 5% of
+-- the safe market). Buy under 75% of the safe market (60% for gear) or 95% of the merchant price, only
+-- items that really sell (TSM's region sale rate and sold per day, when TSM is loaded).
 ns.DEFAULT_RULES = {
   Flip = {
-    duration = 2, cap = 20, above = "max", repostGain = 10000,
+    duration = 2, cap = 20, above = "max", repostGain = 500, repostMarket = 0.05,
     floorCost = 1.15, floorMarket = 0.85,
     normalCost = 1.35, normalMarket = 1.15, normalVendor = 1.25,
     maxCost = 2.00, maxMarket = 3.00, maxVendor = 2.00,
-    buyMarket = 0.75, buyVendor = 0.95,
+    buyMarket = 0.75, buyVendor = 0.95, buyRate = 0.30, buyPerDay = 25,
   },
   Gear = {
-    duration = 3, cap = 2, above = "max", repostGain = 10000,
+    duration = 3, cap = 2, above = "max", repostGain = 500, repostMarket = 0.05,
     floorCost = 1.25, floorMarket = 0.85,
     normalCost = 1.60, normalMarket = 1.20, normalVendor = 1.20,
     maxCost = 2.50, maxMarket = 3.00, maxVendor = 3.00,
-    buyMarket = 0.75, buyVendor = 0.95,
+    buyMarket = 0.60, buyVendor = 0.95, buyRate = 0.20, buyPerDay = 1,
   },
 }
-ns.RULE_FIELDS = { "duration", "cap", "above", "repostGain", "floorCost", "floorMarket", "normalCost", "normalMarket", "normalVendor", "maxCost", "maxMarket", "maxVendor", "buyMarket", "buyVendor" }
+ns.RULE_FIELDS = { "duration", "cap", "above", "repostGain", "repostMarket", "floorCost", "floorMarket", "normalCost", "normalMarket", "normalVendor", "maxCost", "maxMarket", "maxVendor", "buyMarket", "buyVendor", "buyRate", "buyPerDay" }
 
 local function copy(t)
   local out = {}
@@ -47,6 +53,7 @@ local function validRuleField(field, value)
   if field == "above" then return value == "max" or value == "normal" end
   if field == "duration" then return between(value, 1, 3) and value % 1 == 0 end
   if field == "cap" then return between(value, 1, 10000) and value % 1 == 0 end
+  if field == "buyPerDay" then return between(value, 0, 100000) end
   if field == "repostGain" then return between(value, 0, MAX_COPPER) and value % 1 == 0 end
   return between(value, 0, 10)
 end
@@ -98,6 +105,16 @@ function ns.db()
   if next(invalidRules) then quarantine("rules.rows", invalidRules) end
   for name, rule in pairs(ns.DEFAULT_RULES) do
     if not db.rules[name] then db.rules[name] = copy(rule) end
+  end
+  -- 0.4.1: rules saved with the old defaults move to the tuned ones (repost at 5s or 5% of market,
+  -- gear bought under 60% of market). Values someone changed stay.
+  if (tonumber(db.settings.rulesVersion) or 1) < 2 then
+    for name, rule in pairs(db.rules) do
+      if rule.repostGain == 10000 then rule.repostGain = 500 end
+      if name == "Gear" and rule.buyMarket == 0.75 then rule.buyMarket = 0.60 end
+      if name == "Gear" and rule.buyRate == ns.DEFAULT_RULES.Flip.buyRate then rule.buyRate, rule.buyPerDay = 0.20, 1 end
+    end
+    db.settings.rulesVersion = 2
   end
   for _, kind in ipairs({"sales", "buys", "expired", "cancelled", "posts"}) do
     if type(db.ledger[kind]) ~= "table" then
@@ -419,7 +436,7 @@ function ns.parseRuleValue(field, value)
   elseif field == "duration" then
     local hours = {["2"] = 1, ["8"] = 2, ["24"] = 3, ["2h"] = 1, ["8h"] = 2, ["24h"] = 3}
     parsed, message = hours[value], L("Use 2, 8 or 24 hours.")
-  elseif field == "cap" then
+  elseif field == "cap" or field == "buyPerDay" then
     parsed, message = tonumber(value), L("Use a number from 1.")
   else
     local amount, percent = value:match("^(%d+[.,]?%d*)%s*(%%?)$")

@@ -153,15 +153,25 @@ function ns.safeMarket(id)
   local confidence = ns.priceConfidence(id)
   if confidence.stale then return nil end
   local m, h = confidence.market, ns.historical(id)
-  if m and h then return math.min(m, h) end
-  return m or h
+  local safe = m and h and math.min(m, h) or m or h
+  -- With TSM loaded, its region market and region sale average count too (TSM's safemarket).
+  local api = TSM_API
+  if safe and type(api) == "table" and type(api.GetCustomPriceValue) == "function" then
+    local itemString = "i:" .. tostring(ns.itemID(id))
+    for _, source in ipairs({ "dbregionmarketavg", "dbregionsaleavg" }) do
+      local ok, value = pcall(api.GetCustomPriceValue, source, itemString)
+      if ok and type(value) == "number" and not ns.secret(value) and value > 0 then safe = math.min(safe, value) end
+    end
+  end
+  return safe
 end
--- Never sell for less than a merchant pays, after the house's cut, plus 20% of the merchant price
--- (the vendor floor of the owner's TSM setup: vendorsell / 0.95 + 20% vendorsell).
+-- Never sell for less than a merchant pays, after the house's cut, plus 8% of the merchant price
+-- (vendorsell / 0.95 + 8% vendorsell, as tuned on the owner's TSM: Forever goods trade just above
+-- the merchant price, and +20% left about 90 good items unpostable).
 function ns.vendorFloor(id)
   local sell = ns.vendorSell(id)
   if not sell or sell <= 0 then return 0 end
-  return math.floor(sell / ns.CUT + sell * 0.2 + 0.5)
+  return math.floor(sell / ns.CUT + sell * 0.08 + 0.5)
 end
 
 -- The prices a rule gives an item. Returns nil when nothing is known about it yet.
@@ -225,4 +235,42 @@ function ns.postPrice(p, lowest, rule)
     return p.max, "abovemax"
   end
   return lowest, "match"
+end
+
+-- The least a repost must gain: the rule's amount, or its share of the safe market if that is more.
+function ns.repostThreshold(id, rule)
+  rule = rule or ns.DEFAULT_RULES.Flip
+  local gain = rule.repostGain or 0
+  local safe = ns.safeMarket(id)
+  if safe and (rule.repostMarket or 0) > 0 then gain = math.max(gain, math.floor(safe * rule.repostMarket + 0.5)) end
+  return gain
+end
+
+-- How well an item sells across the region: TSM's sale rate and sold per day, when TSM is loaded.
+-- nil when unknown (then only your own lessons decide).
+function ns.regionDemand(id)
+  local api = TSM_API
+  if type(api) ~= "table" or type(api.GetCustomPriceValue) ~= "function" then return nil end
+  local itemString = "i:" .. tostring(ns.itemID(id))
+  local okRate, rate = pcall(api.GetCustomPriceValue, "dbregionsalerate", itemString)
+  local okDay, perDay = pcall(api.GetCustomPriceValue, "dbregionsoldperday", itemString)
+  rate = okRate and type(rate) == "number" and not ns.secret(rate) and rate or nil
+  perDay = okDay and type(perDay) == "number" and not ns.secret(perDay) and perDay or nil
+  if not rate and not perDay then return nil end
+  -- Read as a price source, TSM may give both in thousandths: a sale rate above 1 says so.
+  if rate and rate > 1 then
+    rate = rate / 1000
+    if perDay then perDay = perDay / 1000 end
+  end
+  return rate, perDay
+end
+
+-- True when the region data says the item sells too rarely for the rule's buy scan.
+function ns.tooRare(id, rule)
+  local rate, perDay = ns.regionDemand(id)
+  if not rate and not perDay then return false end
+  rule = rule or ns.DEFAULT_RULES.Flip
+  if rate and rule.buyRate and rate < rule.buyRate then return true end
+  if perDay and rule.buyPerDay and perDay < rule.buyPerDay then return true end
+  return false
 end

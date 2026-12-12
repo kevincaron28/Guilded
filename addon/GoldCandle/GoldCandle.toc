@@ -3,7 +3,7 @@
 ## Notes: Auction house helper for WoW Forever: a one-key daily run (cancel, post, buy), a full ledger with real profit per item and character, stock age and dead stock on every character, and lessons from your flips.
 ## Notes-frFR: Assistant d'hôtel des ventes pour WoW Forever : une tournée du jour à une touche (annuler, vendre, acheter), un registre complet avec le vrai profit par objet et par personnage, l'âge du stock et le stock mort sur chaque personnage, et les leçons de tes flips.
 ## Author: Kevin Caron
-## Version: 0.4.0
+## Version: 0.4.1
 ## Category: Auction
 ## IconTexture: Interface\AddOns\GoldCandle\Media\Logo
 ## X-License: PolyForm-Noncommercial-1.0.0
@@ -20,6 +20,7 @@ Stock.lua
 Import.lua
 Auction.lua
 Routine.lua
+Starter.lua
 Settings.lua
 Tooltip.lua
 Window.lua

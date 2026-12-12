@@ -1,3 +1,9 @@
+# GoldCandle 0.4.1 beta
+
+- Plug and play: at the first login TSM's groups, rules and history come over by themselves; without TSM, your own flips plus a starter list of 703 items in 8 groups.
+- Tuned default formulas: vendor floor = merchant price / 0.95 + 8%, cancel and repost at max(5s, 5% of safe market), gear bought under 60% of safe market, and with TSM's region data, buy only items that sell (sale rate 0.3 and 25 a day for mats, 0.2 and 1 a day for gear).
+- Rules saved with the old defaults move to the new ones; changed numbers stay.
+
 # GoldCandle 0.4.0 beta
 
 - One-key daily run: cancel, post, then buy, with a summary of every run.

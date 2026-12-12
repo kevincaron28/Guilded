@@ -16,13 +16,35 @@ AddOns > GoldCandle).
 
 ## First use
 
-- **Coming from TSM:** keep TradeSkillMaster enabled, open **Groups** and press **Import from TSM** (or
-  type `/gc import`). A preview shows what will come over: your groups, the numbers of your Auctioning
-  and Shopping operations, your sales, buys, expired and cancelled history, gold logs and what each alt
-  holds. Apply it, then TSM can be disabled.
-- **Without TSM:** at the first login GoldCandle makes starter groups from everything you bought and sold
-  again ("Flips", and "Gear" for gear). **Group my flips** (Groups tab) or `/gc autogroup` does it again.
-  Drop any item on a group to add it.
+Nothing to set up. At the first login:
+
+- **With TradeSkillMaster enabled:** GoldCandle brings over by itself your groups, the numbers of your
+  Auctioning and Shopping operations, your sales, buys, expired and cancelled history, gold logs and what
+  each alt holds. Then TSM can be disabled. `/gc import` (or **Import from TSM** in Groups) previews an
+  import again later; it only adds what is new.
+- **Without TSM:** GoldCandle groups everything you bought and sold again ("Flips", and "Gear" for gear),
+  then adds its starter list: 703 items in 8 "Forever Flipping" groups (mats, crates and trade goods,
+  gear and recipes...) tuned for WoW Forever's auction house. Items you already grouped stay where they
+  are. Drop any item on a group to add it; **Group my flips** (Groups tab) or `/gc autogroup` groups new
+  flips again.
+
+The default rules use the formulas below, so the scans are right without touching a number.
+
+| | Mats and trade goods (Flip) | Gear and recipes (Gear) |
+| --- | --- | --- |
+| Post floor | max(115% of cost / 0.95, 85% of safe market, vendor floor) | same, with the Gear numbers |
+| Usual price | max(135% of cost / 0.95, 115% of market, 125% of vendor floor) | same |
+| Highest price | 300% of market; above it, post at the highest | same |
+| Duration, cap | 8 h, 20 up at once | 24 h, 2 up at once |
+| Cancel and repost | when reposting gains at least max(5s, 5% of safe market) | same |
+| Buy under | max(95% of vendor price, 75% of safe market) | 60% of safe market |
+| Buy only if (with TSM's region data) | sale rate 0.3 or more and 25 or more sold a day | sale rate 0.2 or more and 1 or more sold a day |
+
+Safe market is the lowest of the house's market value and its 14-day value, and, with TSM loaded,
+TSM's region market and region sale average. Vendor
+floor is what a merchant pays / 0.95 + 8%. Rules saved by an older GoldCandle with the old defaults
+(repost gain 1g, gear bought under 75%) move to these; numbers you changed stay.
+
 - Open each character's bank once, so the Stock tab knows what sits there.
 - At the auction house, press **Scan whole house** once (allowed every 15 minutes) so every item has a
   market value.
@@ -48,9 +70,9 @@ The big gold button does one thing per click, as the game requires: post, cancel
 - **Post**: your grouped items in your bags. Price: the cheapest listing of someone else, matched, never
   undercut (the house sells the newest listing first at equal prices). Under your floor it stays in your
   bags. Nobody selling: the usual price. Everyone too high: the highest price. Never below what a
-  merchant pays, after the house's cut, plus 20%.
+  merchant pays, after the house's cut, plus 8%.
 - **Cancel**: your auctions that someone listed cheaper, or newer at your price, when reposting stays at
-  or above your floor; and auctions that can be reposted at least the repost gain (1g) higher.
+  or above your floor; and auctions that can be reposted at least the repost threshold higher (max(5s, 5% of safe market)).
 - **Buy**: your grouped items listed at or under their buy price. It follows your lessons: an item
   graded "avoid" is skipped, a slow one is capped to what you sell in a few days (a click on the row
   buys anyway; `/gc lessons` turns this off). Commodities take two clicks: buy, then confirm the final

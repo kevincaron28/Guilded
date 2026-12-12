@@ -374,6 +374,15 @@ local FR = {
   ["Saved data uses a newer GoldCandle version. Changes in this session will not be saved."] = "Les donn\195\169es sauvegard\195\169es viennent d'une version plus r\195\169cente de GoldCandle. Les changements de cette session ne seront pas sauvegard\195\169s.",
   ["A mail action could not be confirmed. Try again."] = "Une action de courrier n'a pas pu \195\170tre confirm\195\169e. R\195\169essaie.",
   ["The auction house did not answer. You can retry the scan."] = "L'h\195\180tel des ventes n'a pas r\195\169pondu. Tu peux relancer l'analyse.",
+  ["Your TradeSkillMaster groups, rules and history are in GoldCandle. TSM can be disabled."] = "Tes groupes, r\195\168gles et historique TradeSkillMaster sont dans GoldCandle. TSM peut \195\170tre d\195\169sactiv\195\169.",
+  ["GoldCandle is ready: %d items to flip in its starter groups, %d more you already flipped. Drop more items on a group in the Groups tab."] = "GoldCandle est pr\195\170t : %d objets \195\160 revendre dans ses groupes de d\195\169part, %d de plus que tu as d\195\169j\195\160 revendus. D\195\169pose d'autres objets sur un groupe dans l'onglet Groupes.",
+  ["Or % of market"] = "Ou % du march\195\169",
+  ["Or at least this share of the market value, when that is more."] = "Ou au moins cette part de la valeur du march\195\169, si c'est plus.",
+  ["Buy only if sale rate"] = "Acheter seulement si taux de vente",
+  ["With TradeSkillMaster loaded: skip items whose region sale rate is under this."] = "Avec TradeSkillMaster charg\195\169 : ignore les objets dont le taux de vente de la r\195\169gion est plus bas.",
+  ["And sold per day"] = "Et vendus par jour",
+  ["With TradeSkillMaster loaded: skip items the region sells fewer of per day."] = "Avec TradeSkillMaster charg\195\169 : ignore les objets dont la r\195\169gion vend moins par jour.",
+  ["Minimum repost gain \194\183 market"] = "Gain minimum pour remettre \194\183 march\195\169",
 }
 local function language()
   local db = GoldCandleDB

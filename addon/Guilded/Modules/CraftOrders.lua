@@ -621,9 +621,17 @@ local LEFT_ROWS = 14     -- rows of the recipe list (matches, or Favourites, Rec
 local MIN_LEFT_ROWS, MAX_LEFT_ROWS = 8, 30   -- the list grows to fill the window's height, so a whole list shows without scrolling
 local LEFT_ROW_H = 22
 local FOOTER_H, SOURCE_X = 30, 284   -- the footer line (Share my recipes, Advanced, then the source text)
-local LEFT_W = 210
+local LEFT_W = 228
 local MAX_HIT_ROWS = 30   -- rows of the results table (a category or a search), Auction House style
 local HIT_ROW_H = 22
+-- Rows to move for a wheel event: a fast spin can reach the game as one event worth several notches (delta 3, or 2.5 on
+-- a free-spinning wheel); it counted as one notch, so 10 quick notches moved 2 rows (in-game test, 12 Dec 2026).
+local function wheelRows(delta)
+  delta = tonumber(delta) or 0
+  if delta == 0 then return 0 end
+  local notches = math.max(1, math.floor(math.abs(delta) + 0.5))
+  return (delta > 0 and -1 or 1) * notches * 2
+end
 local WHEEL_ROWS = 2      -- rows a mouse-wheel notch moves a list (3 jumped too far: "the scrolling is a bit off", 12 Dec 2026)
 local LIST_W = LEFT_W - 22   -- the rows; the scroll buttons take the strip on the right
 local DETAIL_W = 292      -- the detail pane (recomputed from the page width in buildCraftingPage; a margin stays for the scroll bar)
@@ -652,7 +660,7 @@ local PROF_ICONS = {
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- The top categories of the recipe browser (CraftCatalog.lua), with the game's own icons.
 local CATEGORY_ICONS = {
-  Weapons = "Interface\\Icons\\INV_Sword_04", Armor = "Interface\\Icons\\INV_Chest_Plate01", Consumables = "Interface\\Icons\\INV_Potion_51",
+  Weapons = "Interface\\Icons\\INV_Sword_04", Projectiles = "Interface\\Icons\\INV_Ammo_Arrow_02", Armor = "Interface\\Icons\\INV_Chest_Plate01", Consumables = "Interface\\Icons\\INV_Potion_51",
   Enchants = "Interface\\Icons\\Trade_Engraving", Bags = "Interface\\Icons\\INV_Misc_Bag_08", ["Trade goods"] = "Interface\\Icons\\INV_Fabric_Linen_01",
   Miscellaneous = "Interface\\Icons\\INV_Misc_Gear_01",
 }
@@ -1141,6 +1149,10 @@ function orders.requestItems(view)
         local detail = orders.detail(saved)
         keep = detail and onlineElsewhere(detail)
       end
+      if keep and view.profession then
+        local prof = saved.prof or saved.profession
+        keep = prof ~= nil and fold(canonProfession(prof) or prof) == fold(canonProfession(view.profession) or view.profession)
+      end
       if keep then kept[#kept + 1] = saved end
     end
     if #kept == 0 then return end
@@ -1367,8 +1379,10 @@ function orders.buildCraftingPage(page, helpers)
   if view.profMenu.EnableMouse then view.profMenu:EnableMouse(true) end
   view.profMenu.back = view.profMenu:CreateTexture(nil, "BACKGROUND")
   view.profMenu.back:SetAllPoints(view.profMenu)
-  if view.profMenu.back.SetColorTexture then view.profMenu.back:SetColorTexture(0.05, 0.05, 0.08, 0.96) end
-  if ns.skinned then ns.skinned("frame", view.profMenu, "panel", { noBackground = true }) end
+  if view.profMenu.back.SetColorTexture then view.profMenu.back:SetColorTexture(0.06, 0.06, 0.09, 1) end
+  -- Solid and on top: the rows under it showed through (in-game test, 12 Dec 2026).
+  if view.profMenu.SetFrameStrata then view.profMenu:SetFrameStrata("DIALOG") end
+  if view.profMenu.SetToplevel then view.profMenu:SetToplevel(true) end
   view.profMenu.rows = {}
   view.profMenu:Hide()
   function view.openProfMenu()
@@ -1439,7 +1453,7 @@ function orders.buildCraftingPage(page, helpers)
   end
   local function wheel(frame)
     if frame.EnableMouseWheel then frame:EnableMouseWheel(true) end
-    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollBy(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end)
+    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollBy(wheelRows(delta)) end)
   end
   -- The game's own scroll arrows (they were red "^" and "v" buttons).
   local function arrow(template, steps)
@@ -1491,8 +1505,8 @@ function orders.buildCraftingPage(page, helpers)
     c:Hide()
     return c
   end
-  view.leftWheel = catcher(function(delta) view.scrollBy(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end)
-  view.hitWheel = catcher(function(delta) if view.scrollHits then view.scrollHits(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end end)
+  view.leftWheel = catcher(function(delta) view.scrollBy(wheelRows(delta)) end)
+  view.hitWheel = catcher(function(delta) if view.scrollHits then view.scrollHits(wheelRows(delta)) end end)
   -- The left list: matches, or Favourites, Recent and the professions. A row picks the recipe; its star favourites it.
   view.resultRows = {}
   for i = 1, MAX_LEFT_ROWS do
@@ -1628,7 +1642,7 @@ function orders.buildCraftingPage(page, helpers)
     row.online = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.online:SetJustifyH("RIGHT")
     if frame.EnableMouseWheel then frame:EnableMouseWheel(true) end
-    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollHits(delta > 0 and -WHEEL_ROWS or WHEEL_ROWS) end)
+    frame:SetScript("OnMouseWheel", function(_, delta) view.scrollHits(wheelRows(delta)) end)
     frame:SetScript("OnClick", function() if row.entry then view.select(row.entry) end end)
     frame:SetScript("OnEnter", function(self)
       local entry = row.entry
@@ -1668,6 +1682,8 @@ function orders.buildCraftingPage(page, helpers)
   tip(view.dStar, function() return view.sel and orders.isFavourite(view.sel) and L("Remove from Favourites") or L("Add to Favourites") end)
   view.dProf = newLabel(page, "", "GameFontDisableSmall")
   view.dProf:SetWidth(DETAIL_W)
+  -- One line, cut with "..." ("Cooking - level 25 - Consumables > Food and drink" wrapped onto the Reagents line).
+  if view.dProf.SetWordWrap then view.dProf:SetWordWrap(false) end
   view.dReagentHeader = newLabel(page, "Reagents (have/need)", "GameFontNormalSmall")
   view.dReagents = {}
   for i = 1, MAX_REAGENT_ROWS do
@@ -1718,6 +1734,7 @@ function orders.buildCraftingPage(page, helpers)
   -- Who is asked: a click on a crafter in the list asks that one; this button goes back to anyone (it used to cycle
   -- through the crafters, one click each, without showing who came next).
   view.askLine = newLabel(page, "", "GameFontHighlightSmall")
+  if view.askLine.SetWordWrap then view.askLine:SetWordWrap(false) end
   view.askButton = newButton(page, "Ask anyone", 110, function()
     view.asked, view.askedShown = nil, nil
     orders.refresh(true)
@@ -2006,8 +2023,17 @@ local function renderDetail(view, page, x, y, off)
   place(view.dReagentHeader, page, x, y); view.dReagentHeader:Show()
   y = y - 18
   local reagents = orders.reagents({ key = detail.key, qty = qty }) or {}
+  -- The order block's height is known first: the reagents and the crafters share the room above it, and at least four
+  -- crafter lines always stay (the online ones first), so the list is never just "21 more crafters" (in-game test, 12 Dec 2026).
+  view.dDelivery:SetText(orders.deliveryText(detail, view.asked, view.mats))
+  local deliveryH = math.max(16, textHeight(view.dDelivery) + 4)
+  local blockH = deliveryH + 6 + 28 + 30 + 28 + 30
+  local floor = view.paneBottom   -- the lowest y the pane may use (nil when the window's height is unknown)
+  local reagentRows = #view.dReagents
+  if floor then reagentRows = math.max(2, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 4 * 16 - 10) / 19))) end
+  local reagentsShown = #reagents <= reagentRows and #reagents or reagentRows - 1
   for i, row in ipairs(view.dReagents) do
-    local mat = reagents[i]
+    local mat = i <= reagentsShown and reagents[i] or nil
     if mat then
       local enough = mat.have and mat.have >= mat.need
       local colour = mat.have == nil and "|cffffffff" or enough and "|cff20ff20" or "|cffff4040"
@@ -2020,18 +2046,15 @@ local function renderDetail(view, page, x, y, off)
       row.frame:Hide()
     end
   end
-  if #reagents == 0 then
-    view.dReagentNote:SetText(L("Open your profession window once to see the reagents."))
+  if #reagents == 0 or reagentsShown < #reagents then
+    view.dReagentNote:SetText(#reagents == 0 and L("Open your profession window once to see the reagents.")
+      or string.format(L("%d more reagents"), #reagents - reagentsShown))
     place(view.dReagentNote, page, x, y); view.dReagentNote:Show()
     y = y - textHeight(view.dReagentNote) - 4
   else view.dReagentNote:Hide() end
   y = y - 4
   -- The order block (delivery, quantity and tip, note, materials, who is asked, Request) sits at the bottom of the pane,
   -- always in the same place like the Auction House's Buy button; the crafters list takes the room between.
-  view.dDelivery:SetText(orders.deliveryText(detail, view.asked, view.mats))
-  local deliveryH = math.max(16, textHeight(view.dDelivery) + 4)
-  local blockH = deliveryH + 6 + 28 + 30 + 28 + 30
-  local floor = view.paneBottom   -- the lowest y the pane may use (nil when the window's height is unknown)
   -- Crafters: online state, last seen and profession.
   local crafters = detail.crafters or {}
   local others = 0
@@ -2040,7 +2063,7 @@ local function renderDetail(view, page, x, y, off)
   place(view.dCraftersHeader, page, x, y); view.dCraftersHeader:Show()
   y = y - 18
   local room = #view.dCrafters
-  if floor then room = math.max(1, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
+  if floor then room = math.max(4, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
   for _, hit in ipairs(view.dCrafterHits) do hit:Hide(); hit.crafter = nil end
   for _, label in ipairs(view.dCrafters) do label:Hide() end
   if #crafters == 0 then
@@ -2521,6 +2544,9 @@ function orders.render(view)
   -- Share and Advanced buttons there (in-game test, 12 Dec 2026).
   -- (The Request sub-tab already keeps that room free above the footer: its list and order block stop 30 px higher.)
   view.contentHeight = -y + (sub == "request" and 12 or 42)
+  -- The Request sub-tab is sized to the window: never taller, so the window's own scrollbar stays hidden there.
+  local viewport = sub == "request" and not view.advanced and view.viewport and view.viewport()
+  if viewport then view.contentHeight = math.min(view.contentHeight, viewport - 26) end
 end
 
 -- (11 Dec 2026) The Guild crafters panel beside a profession window: opens the Request sub-tab on this recipe, with one

@@ -305,12 +305,19 @@ describe("the Crafting page: Request tab (favourites, recent, tree, filter, deta
     withBook();
     s!.load("Data/Reagents.lua");
     s!.run("VIEW.guildButton.scripts.OnClick(VIEW.guildButton)");
-    // Every recipe counted once: 162 + 1434 + 497 + 183 + 43 + 132 + 61 = 2512 (quivers and ammo pouches are bags).
-    expect(rowsText().map((r) => r.replace(/\|c\w{8}|\|r/g, ""))).toEqual(["+ Weapons (162)", "+ Armor (1434)", "+ Consumables (497)",
-      "+ Enchants (183)", "+ Bags (43)", "+ Trade goods (132)", "+ Miscellaneous (61)"]);
-    pick(4);   // Enchants: by slot
+    // Every recipe counted once: 153 + 9 + 1434 + 497 + 183 + 43 + 132 + 61 = 2512 (quivers and ammo pouches are bags,
+    // shot and shells are Projectiles like the Classic auction house).
+    expect(rowsText().map((r) => r.replace(/\|c\w{8}|\|r/g, ""))).toEqual(["+ Weapons (153)", "+ Projectiles (9)", "+ Armor (1434)",
+      "+ Consumables (497)", "+ Enchants (183)", "+ Bags (43)", "+ Trade goods (132)", "+ Miscellaneous (61)"]);
+    pick(5);   // Enchants: by slot
     expect(rowsText().some((r) => r.includes("Boots"))).toBe(true);
     expect(Number(s!.run("return #VIEW.hits"))).toBeGreaterThan(150);
+    // Sorted by level, recipes with no level (Linen Bag, Arclight Spanner) come after every levelled one.
+    s!.run(`VIEW.cat = nil; VIEW.box:SetText("linen"); VIEW.box.scripts.OnTextChanged(VIEW.box, true)
+      local b = VIEW.columns[2]; b.scripts.OnClick(b)`);
+    const levels = s!.run("local t = {} for _, e in ipairs(VIEW.hits) do t[#t + 1] = e.level end return table.concat(t, ',')").split(",").map(Number);
+    expect(levels[0]).toBeGreaterThan(0);
+    expect(levels.findIndex((l) => l === 0)).toBeGreaterThan(levels.findLastIndex((l) => l > 0));
   });
 
   it("12 Dec: sorts the results by a column, filters by profession and keeps the search in the category counts", () => {
@@ -976,6 +983,11 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
     s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, 1); f.scripts.OnMouseWheel(f, 1)`);
     expect(rows()[0]).toContain("Gizmo 01");
     expect(s!.run("return VIEW.hitTrack.thumbY")).toBe("0");
+    // A fast spin the game sends as one event worth 5 notches moves 10 rows, not 2 (in-game test, 12 Dec 2026).
+    s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, -5)`);
+    expect(rows()[0]).toContain("Gizmo 11");
+    s!.run(`local f = VIEW.hitWheel; f.scripts.OnMouseWheel(f, 5)`);
+    expect(rows()[0]).toContain("Gizmo 01");
     s!.run("for i = 1, 4 do VIEW.hitDown.scripts.OnClick(VIEW.hitDown) end");
     expect(rows()[14]).toContain("Gizmo 40");
     expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 26-40 of 40. Scroll with the mouse wheel.");

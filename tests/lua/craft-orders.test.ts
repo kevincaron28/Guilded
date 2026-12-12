@@ -644,7 +644,9 @@ describe("the Crafting page: search and Request", () => {
       GetTime = function() return 99 end; NS.craftOrders.refresh()`);
     expect(s!.run("return VIEW.dDelivery.text")).toContain("Online now: whisper, meet and trade it face to face.");
     s!.run(`VIEW.matsMine.scripts.OnClick(VIEW.matsMine)`);
-    expect(s!.run("return VIEW.dDelivery.text")).toContain("You bring the materials");
+    // The materials hint is the button's tooltip, and the reagent header says it (a second line here cost a crafter).
+    expect(s!.run("return VIEW.dDelivery.text")).not.toContain("You bring the materials");
+    expect(s!.run("return VIEW.dReagentHeader.text")).toBe("Reagents you bring (have/need)");
     s!.run(`VIEW.tipBox:SetText("3"); VIEW.noteBox:SetText("soon please"); ${REQ}`);
     expect(sent("NEW")).toMatch(/\|2580\|1\|1\|1800000000\|Tailoring\|\|Brown Linen Shirt\|Tip 3g - soon please$/);
     expect(s!.run("return VIEW.tipBox.text")).toBe("");
@@ -1000,6 +1002,30 @@ describe("the Crafting page: the results table scrolls (20 Nov 2026 polish, 12 D
     expect(s!.run("return VIEW.hitMore.text")).toBe("Showing 26-40 of 40. Scroll with the mouse wheel.");
     s!.run("VIEW.hitUp.scripts.OnClick(VIEW.hitUp)");
     expect(rows()[0]).toContain("Gizmo 12");
+  });
+
+  it("at the window's real height (490 px) the order form shows both reagents and four crafters, whatever the choices", () => {
+    setup();
+    s!.run(`local book = NS.recipes.book()
+      book.names[2580], book.names[7026], book.names[2584] = "Brown Linen Shirt", "Linen Belt", "Woolen Cape"
+      for i = 1, 21 do book.people["Crafter " .. i .. " Name"] = { Tailoring = { v = 1799990000, keys = { 2580, 7026 } } } end`);
+    buildPage();
+    s!.run(`UI.guildScroll = { GetHeight = function() return 490 end }
+      VIEW.requestButton.SetPoint = function(self, _, _, _, x, y) self.y = y end; NS.craftOrders.refresh()`);
+    const shown = () => s!.run(`local n = 0 for _, r in ipairs(VIEW.dReagents) do if r.frame.shown then n = n + 1 end end
+      local c = 0 for _, l in ipairs(VIEW.dCrafters) do if l.shown and not string.find(l.text, "more crafters", 1, true) then c = c + 1 end end
+      return n .. " reagents, " .. c .. " crafters, back " .. tostring(VIEW.backButton.shown)`);
+    for (const fromResults of [false, true]) {
+      for (const mine of [false, true]) {
+        s!.run("VIEW.sel = nil; VIEW.mats = false");
+        search(fromResults ? "linen" : "shirt");   // "linen": two results, so the "< Results" button shows
+        s!.run(`VIEW.select({ key = 2580, name = "Brown Linen Shirt", prof = "Tailoring" })`);
+        if (mine) s!.run("VIEW.matsMine.scripts.OnClick(VIEW.matsMine)");
+        expect(shown()).toBe(`2 reagents, 4 crafters, back ${fromResults}`);
+        // Nothing runs under the pane's bottom (the footer row keeps its room).
+        expect(Number(s!.run("return VIEW.requestButton.y")) - 24).toBeGreaterThanOrEqual(Number(s!.run("return VIEW.paneBottom")) - 1);
+      }
+    }
   });
 
   it("fills the window's height so the window itself never scrolls", () => {

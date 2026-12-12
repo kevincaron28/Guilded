@@ -638,6 +638,7 @@ local DETAIL_W = 292      -- the detail pane (recomputed from the page width in 
 local DETAIL_X = LEFT_W + 10
 local MAX_REAGENT_ROWS = 8
 local MAX_CRAFTER_ROWS = 5
+local CRAFTER_H = 15      -- a crafter line in the order form (16 left a reagent out at the window's real height, 12 Dec 2026)
 local SHOP_ROWS = 10      -- reagent rows of the shopping list
 local LIST_ROWS = 5      -- rows in each of the two lists
 local ROW_H = 28
@@ -1673,7 +1674,8 @@ function orders.buildCraftingPage(page, helpers)
     frame:Hide()
     view.hitRows[i] = row
   end
-  view.backButton = newButton(page, "< Results", 100, function() view.sel = nil; view.asked, view.askedShown = nil, nil; orders.refresh(true) end, 20)
+  view.backButton = newButton(page, "< Results", 84, function() view.sel = nil; view.asked, view.askedShown = nil, nil; orders.refresh(true) end, 20)
+  tip(view.backButton, function() return view.backWhere end)
   view.dDelivery = newLabel(page, "", "GameFontHighlightSmall")
   view.dDelivery:SetWidth(DETAIL_W)
   -- The detail pane: reagents, crafters, quantity, note, who brings the materials, Request.
@@ -1718,7 +1720,7 @@ function orders.buildCraftingPage(page, helpers)
     view.dCrafters[i] = label
     -- A click on a crafter asks that one (a second click: anyone again).
     local hit = CreateFrame("Button", nil, page)
-    hit:SetWidth(DETAIL_W); hit:SetHeight(16)
+    hit:SetWidth(DETAIL_W); hit:SetHeight(CRAFTER_H)
     hit.setSelected = rowStates(hit)
     hit:SetScript("OnClick", function(self)
       local crafter = self.crafter
@@ -1763,6 +1765,7 @@ function orders.buildCraftingPage(page, helpers)
     return b
   end
   view.matsMine = matsChoice("I bring them", true)
+  tip(view.matsMine, L("I bring them"), L("You bring the materials: trade them, or mail them once someone claims it."))
   view.matsCrafter = matsChoice("Crafter provides", false)
   view.requestButton = newButton(page, "Request", 120, function() view.request() end, 24)
   view.requestWidgets = { view.onlineButton, view.guildButton, view.profButton, view.hitHeader, view.hitNote, view.hitMore, view.allCatsButton,
@@ -1996,18 +1999,20 @@ local function renderDetail(view, page, x, y, off)
   local detail = orders.detail(sel)
   local qty = math.max(1, math.min(200, math.floor(tonumber(view.qtyBox:GetText()) or 1)))
   -- Back to the results the recipe came from (a category or a search), like the Auction House.
-  if view.hits and #view.hits > 1 then
-    place(view.backButton, page, x, y); view.backButton:Show()
+  -- It sits on the title's line, left of the star, and says where it goes back to on hover (its own line under the
+  -- form's top cost the order form a reagent and a crafter, 12 Dec 2026).
+  local back = view.hits and #view.hits > 1
+  if back then
     local where = view.filter and view.filter.cat and ns.craftCatalog and ns.craftCatalog.categoryLabel(view.filter.cat) or nil
-    view.hitHeader:SetText("|cff808080" .. (where or string.format(L("Search: %s"), clip(view.query or "", 30))) .. "|r")
-    place(view.hitHeader, page, x + 108, y - 3); view.hitHeader:Show()
-    y = y - 26
+    view.backWhere = where or string.format(L("Search: %s"), clip(view.query or "", 30))
+    if view.backButton.SetWidth then view.backButton:SetWidth(84) end
+    place(view.backButton, page, x + DETAIL_W - 22 - 88, y + 2); view.backButton:Show()
   end
   -- The item's icon beside its name, the favourite star on the right.
   local prof = sel.prof and (ns.util and ns.util.professionLabel and ns.util.professionLabel(sel.prof) or sel.prof)
   if view.dIcon.SetTexture then view.dIcon:SetTexture(orders.recipeIcon(detail.key, sel.prof)) end
   place(view.dIcon, page, x, y); view.dIcon:Show()
-  view.dTitle:SetWidth(DETAIL_W - 64)
+  view.dTitle:SetWidth(DETAIL_W - 64 - (back and 88 or 0))
   local meta = ns.craftCatalog and ns.craftCatalog.data() and detail.key and ns.craftCatalog.data().items[detail.key]
   local colour = meta and ns.craftCatalog.QUALITY[meta[3]] or "ffffd100"
   view.dTitle:SetText("|c" .. colour .. tostring(orders.localName(detail) or "?") .. "|r")
@@ -2025,16 +2030,19 @@ local function renderDetail(view, page, x, y, off)
   view.dProf:SetText(table.concat(sub, " - "))
   place(view.dProf, page, x + 38, y); view.dProf:Show()
   y = y - math.max(18, 36 - titleH - 2)
+
   -- Reagents with what is in your bags.
   view.dReagentHeader:SetText(view.mats and L("Reagents you bring (have/need)") or L("Reagents (have/need)"))
   place(view.dReagentHeader, page, x, y); view.dReagentHeader:Show()
-  y = y - 18
+  y = y - 16
   local reagents = orders.reagents({ key = detail.key, qty = qty }) or {}
   -- The order block's height is known first: the reagents and the crafters share the room above it, and at least four
   -- crafter lines always stay (the online ones first), so the list is never just "21 more crafters" (in-game test, 12 Dec 2026).
-  view.dDelivery:SetText(orders.deliveryText(detail, view.asked, view.mats))
-  local deliveryH = math.max(16, textHeight(view.dDelivery) + 4)
-  local blockH = deliveryH + 6 + 28 + 30 + 28 + 30
+  -- (The "you bring the materials" hint is the "I bring them" button's tooltip, and the reagent header says it: as a second
+  -- line here it took the room of a reagent and a crafter, 12 Dec 2026.)
+  view.dDelivery:SetText(orders.deliveryText(detail, view.asked, false))
+  local deliveryH = math.max(14, textHeight(view.dDelivery) + 2)
+  local blockH = deliveryH + 6 + 26 + 26 + 26 + 28   -- the rows below: quantity and tip, note, materials, who is asked and Request
   local floor = view.paneBottom   -- the lowest y the pane may use (nil when the window's height is unknown)
   local reagentRows = #view.dReagents
   -- The room left for reagents: the crafters header (18), five crafter lines (5 x 16) and the gaps (4 + 6 + 4). A cut list
@@ -2042,7 +2050,14 @@ local function renderDetail(view, page, x, y, off)
   -- the form 11 px taller than the window (in-game test, 12 Dec 2026).
   -- (The "< Results  Search: ..." line above can leave too little: the reagents then give up rows down to one line, and
   -- only after that the crafters go below five lines, so the bottom row is never cut, in-game test, 12 Dec 2026.)
-  if floor then reagentRows = math.max(1, math.min(reagentRows, math.floor((y - (floor + blockH) - 18 - 5 * 16 - 14 - 2) / 19))) end
+  if floor then
+    -- Exact: the crafters take their header (16), five lines and the gap under them (4); 4 px under the reagents. A list
+    -- that is cut spends its last row on the "N more" note (one line). Only when two rows do not fit does the list go lower.
+    local room = y - (floor + blockH) - 16 - 5 * CRAFTER_H - 4 - 4
+    local fitAll = math.floor(room / 19)
+    if #reagents <= fitAll then reagentRows = math.max(1, #reagents)
+    else reagentRows = math.max(1, math.min(reagentRows, math.floor((room - 1) / 19))) end
+  end
   local reagentsShown = #reagents <= reagentRows and #reagents or reagentRows - 1
   for i, row in ipairs(view.dReagents) do
     local mat = i <= reagentsShown and reagents[i] or nil
@@ -2062,7 +2077,7 @@ local function renderDetail(view, page, x, y, off)
     view.dReagentNote:SetText(#reagents == 0 and L("Open your profession window once to see the reagents.")
       or string.format(L("%d more reagents"), #reagents - reagentsShown))
     place(view.dReagentNote, page, x, y); view.dReagentNote:Show()
-    y = y - textHeight(view.dReagentNote) - 4
+    y = y - math.max(14, textHeight(view.dReagentNote)) - 4
   else view.dReagentNote:Hide() end
   y = y - 4
   -- The order block (delivery, quantity and tip, note, materials, who is asked, Request) sits at the bottom of the pane,
@@ -2079,16 +2094,16 @@ local function renderDetail(view, page, x, y, off)
     view.askButton:SetText(L("Ask anyone"))
     place(view.askButton, page, x + DETAIL_W - 110, y + 3); view.askButton:Show()
   else view.askButton:Hide() end
-  y = y - 18
+  y = y - 16
   local room = #view.dCrafters
   -- At least four names and the "N more" line (only three names showed, in-game test, 12 Dec 2026); the reagents give up their rows first.
-  if floor then room = math.max(2, math.min(room, math.floor((y - (floor + blockH) - 4) / 16))) end
+  if floor then room = math.max(2, math.min(room, math.floor((y - (floor + blockH) - 4) / CRAFTER_H))) end
   for _, hit in ipairs(view.dCrafterHits) do hit:Hide(); hit.crafter = nil end
   for _, label in ipairs(view.dCrafters) do label:Hide() end
   if #crafters == 0 then
     view.dCrafters[1]:SetText("|cff909090" .. L("nobody known") .. "|r")
     place(view.dCrafters[1], page, x, y); view.dCrafters[1]:Show()
-    y = y - 16
+    y = y - CRAFTER_H
   else
     -- The ones online first, so the ones who can craft now are never cut off. Clicking a crafter does not move them
     -- (moving the asked one to the top felt jumpy, 12 Dec 2026); only when they would be cut off do they take the last line.
@@ -2112,16 +2127,16 @@ local function renderDetail(view, page, x, y, off)
         if hit.setSelected then hit.setSelected(asked) end
         place(hit, page, x, y + 1); hit:Show()
       end
-      y = y - 16
+      y = y - CRAFTER_H
     end
     if fits < #list then
       local label = view.dCrafters[fits + 1]
       label:SetText("|cff909090" .. string.format(L("%d more crafters"), #list - fits) .. "|r")
       place(label, page, x + 4, y); label:Show()
-      y = y - 16
+      y = y - CRAFTER_H
     end
   end
-  y = y - 6
+  y = y - 4
   if floor then y = math.min(y, floor + blockH) end
   place(view.dDelivery, page, x, y); view.dDelivery:Show()
   y = y - deliveryH - 6
@@ -2130,11 +2145,11 @@ local function renderDetail(view, page, x, y, off)
   place(view.qtyBox, page, x + 62, y - 1); view.qtyBox:Show()
   place(view.tipLabel, page, x + 112, y - 5); view.tipLabel:Show()
   place(view.tipBox, page, x + 182, y - 1); view.tipBox:Show()
-  y = y - 28
+  y = y - 26
   place(view.noteLabel, page, x, y - 5); view.noteLabel:Show()
   view.noteBox:SetWidth(math.max(60, DETAIL_W - 66))
   place(view.noteBox, page, x + 62, y - 1); view.noteBox:Show()
-  y = y - 30
+  y = y - 26
   -- Materials: I bring them | Crafter provides (the chosen one lit).
   place(view.matsLabel, page, x, y - 5); view.matsLabel:Show()
   local choiceW = math.max(90, math.floor((DETAIL_W - 66 - 4) / 2))
@@ -2143,7 +2158,7 @@ local function renderDetail(view, page, x, y, off)
     if b.LockHighlight then if (view.mats and true or false) == b.value then b:LockHighlight() else b:UnlockHighlight() end end
     place(b, page, x + 62 + (i - 1) * (choiceW + 4), y); b:Show()
   end
-  y = y - 28
+  y = y - 26
   -- Who is asked, and Request on the right.
   view.askLine:SetWidth(math.max(80, DETAIL_W - 124 - 8))
   view.askLine:SetText(view.askedShown and string.format(L("Asking %s"), "|cffffd100" .. tostring(view.askedShown) .. "|r")
@@ -2151,7 +2166,7 @@ local function renderDetail(view, page, x, y, off)
   place(view.askLine, page, x, y - 6); view.askLine:Show()
   setShown(view.requestButton, not off)
   place(view.requestButton, page, x + DETAIL_W - 124, y - 2)
-  y = y - 30
+  y = y - 28
   return y
 end
 
@@ -2273,9 +2288,10 @@ local function renderRequest(view, page, y, off)
   local rows = LEFT_ROWS
   local viewport = view.viewport and view.viewport()
   -- The lowest y the right pane may use: its order block is pinned there (nil when the window's height is unknown).
-  view.paneBottom = viewport and (y - (viewport - (-y) - FOOTER_H - 24 - 12 - 6 - 30)) or nil
+  -- (No scroll padding: the page is exactly the window's height while it fits, so those 24 px were empty space.)
+  view.paneBottom = viewport and (y - (viewport - (-y) - FOOTER_H - 12 - 6 - 30)) or nil
   if viewport then
-    local room = viewport - (-y) - FOOTER_H - 24 - 12 - 6 - 30   -- 24: the page's scroll padding, 12 + 6: the margins under the list, 30: the window's status line
+    local room = viewport - (-y) - FOOTER_H - 12 - 6 - 30   -- 12 + 6: the margins under the list, 30: the window's status line
     local fitAll = math.floor(room / LEFT_ROW_H)
     if #items <= fitAll then rows = fitAll
     else rows = math.floor((room - 16) / LEFT_ROW_H) end   -- 16: the "Showing a-b of n" line

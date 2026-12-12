@@ -1,7 +1,7 @@
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
 import { integrityRole } from "./dungeon-integrity.js";
 import { bracketForLevel, routeTargetAt, type BracketedRules } from "./dungeon-november-rules.js";
-import { penalized, timeRating, type LevelBand } from "./dungeon-rating.js";
+import { levelScenario, penalized, timeRating, type LevelBand } from "./dungeon-rating.js";
 import { characterId, characterScores, rateRun, type ScorePlayer, type ScoreRow, type ScoreRun } from "./public-score.js";
 import { ROLES, type Role } from "./recruitment.js";
 import { MIN_DURATION_SEC, MAX_DURATION_SEC } from "./dungeon-rules.js";
@@ -68,10 +68,9 @@ export function scenarioAt(base: PlanBase, key: string, durationSec: number, lev
   const route = base.rules.routes.find((r) => r.dungeonKey === key)!;
   // Arithmetic only: never fabricate completion evidence or bypass official
   // eligibility by inserting a synthetic legacy run into the real scorer.
-  const band = base.rules.levelBands[key]!;
-  const over = Math.max(0, level - band.max);
-  const eligible = level >= band.min && over <= base.rules.overlevelPenalty.maxLevels;
-  const routePoints = eligible ? penalized(timeRating(durationSec, routeTargetAt(base.rules, route.dungeonKey, base.now) ?? null), over * base.rules.overlevelPenalty.percentPerLevel) : 0;
+  // The same level window and level price as a real run (Season 2: the target moves 2% a level, no penalty).
+  const level_ = levelScenario(base.rules, route.dungeonKey, level, base.now);
+  const routePoints = level_.fit === "ok" ? penalized(timeRating(durationSec, level_.targetSec), level_.penaltyPercent) : 0;
   const bests = new Map((base.before?.routes ?? []).map(r => [r.key, r.points]));
   if (routePoints > (bests.get(key) ?? 0)) bests.set(key, routePoints);
   const n = base.rules.brackets.find(b => b.key === base.bracket)?.bestCount ?? 0;
@@ -101,12 +100,13 @@ export function nextGain(base: PlanBase, key: string, targetSec: number, level: 
   return scenarioAt(base, key, fast, level);
 }
 
-function levelFit(level: number | null, band: LevelBand, rules: BracketedRules): { fit: LevelFit; at: number; penaltyPercent: number } {
-  if (level === null) return { fit: "unknown", at: band.max, penaltyPercent: 0 };
-  if (level < band.min) return { fit: "below", at: band.min, penaltyPercent: 0 };
-  const over = Math.max(0, level - band.max);
-  if (over > rules.overlevelPenalty.maxLevels) return { fit: "carry", at: level, penaltyPercent: 0 };
-  return { fit: "ok", at: level, penaltyPercent: over * rules.overlevelPenalty.percentPerLevel };
+function levelFit(level: number | null, key: string, band: LevelBand, rules: BracketedRules, now: Date): { fit: LevelFit; at: number; penaltyPercent: number; targetSec: number } {
+  const plain = routeTargetAt(rules, key, now)!;
+  if (level === null) return { fit: "unknown", at: band.max, penaltyPercent: 0, targetSec: plain };
+  const scenario = levelScenario(rules, key, level, now);
+  if (scenario.fit === "below") return { fit: "below", at: band.min, penaltyPercent: 0, targetSec: plain };
+  if (scenario.fit === "carry") return { fit: "carry", at: level, penaltyPercent: 0, targetSec: plain };
+  return { fit: "ok", at: level, penaltyPercent: scenario.penaltyPercent, targetSec: scenario.targetSec ?? plain };
 }
 
 /**
@@ -128,9 +128,10 @@ export function planImprovements(input: PlanInput): ImprovementPlan | null {
   const routes = rules.routes.filter((r) => rules.routeBracket[r.dungeonKey] === bracket.key).map((route): RoutePlan => {
     const key = route.dungeonKey;
     const band = rules.levelBands[key]!;
-    const targetSec = routeTargetAt(rules, key, now)!;
     const own = before?.routes.find((r) => r.key === key);
-    const fit = levelFit(level, band, rules);
+    const fit = levelFit(level, key, band, rules, now);
+    // At the character's level: under Season 2's rules the target already carries the level price.
+    const targetSec = fit.targetSec;
     return { key, name: route.name, band, targetSec, best: own ? { points: own.points, durationSec: own.run.durationSec, counted: own.counted,
       evidence: own.run.evidence ? "verified" : "legacy", confirmations: own.run.confirmations } : null,
       fit: fit.fit, penaltyPercent: fit.penaltyPercent, next: fit.fit === "carry" ? null : nextGain(base, key, targetSec, fit.at) };

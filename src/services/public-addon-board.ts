@@ -1,6 +1,7 @@
 import { characterId, characterScores, periodRules, rateRun, type PublicPeriod, type ScorePlayer, type ScoreRun } from "./public-score.js";
 import { routeTargetAt } from "./dungeon-november-rules.js";
 import { snapshotGuidance } from "./dungeon-snapshot-guidance.js";
+import { addonLevelRule, withRouteBosses } from "./addon-season-rules.js";
 import type { DungeonRatingDetail } from "./dungeon-rating.js";
 import { currentEdition } from "./edition-context.js";
 import { dungeonRole } from "../../companion/dungeon-role.mjs";
@@ -28,7 +29,10 @@ export function publicAddonBoard(runs: ScoreRun[], me: Pick<ScorePlayer, "charac
     return { id: `public:${period.id}`, season: `Public · ${period.label}`, status: active ? "ACTIVE" : rules.evidencePolicy === "current-v2" && period.to && now.getTime() < period.to.getTime() + UPLOAD_GRACE_MS ? "CLOSING" : "ENDED",
       startsAt: period.from?.toISOString() ?? null, endsAt: period.to?.toISOString() ?? null,
       ratingVersion: 6, detailsAvailable: true, provisionalTargets: rules.provisionalTargets, brackets: rules.brackets,
-      catalog: rules.catalog.map(d => ({ ...d, targetSec: routeTargetAt(rules, d.dungeonKey, active ? now : period.to) ?? d.targetSec })),
+      catalog: (() => { const catalog = rules.catalog.map(d => ({ ...d, targetSec: routeTargetAt(rules, d.dungeonKey, active ? now : period.to) ?? d.targetSec }));
+        return active ? withRouteBosses(catalog, rules) : catalog; })(),
+      // The addon's end-of-run card estimates with these (addon-season-rules.ts).
+      ...(active ? { levelRule: addonLevelRule(rules) } : {}),
       profiles, rows: profiles.map(p => ({ name: p.name, points: p.points, bracket: p.bracket })) };
   });
   return seasons.length ? { ...seasons[0]!, gameEdition: currentEdition(), updatedAt: now.toISOString(), character: me.character, realm: me.realm, history: seasons.slice(1) } : null;

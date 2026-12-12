@@ -2,7 +2,8 @@ import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 import { sharedDungeonConfig, weekStart } from "./dungeon-rules.js";
 import { finalRows } from "./season-snapshot.js";
 import { hasDungeonRating, dungeonRating, seasonDungeonCatalog, type LevelBand } from "./dungeon-rating.js";
-import { validBracketedRules } from "./dungeon-november-rules.js";
+import { routeTargetAt, validBracketedRules, type BracketedRules } from "./dungeon-november-rules.js";
+import { addonLevelRule, withRouteBosses } from "./addon-season-rules.js";
 import { weekSeason, weekWindow } from "./dungeon-periods.js";
 import { participationDungeonKey, participationMode, participationRecordEligible, type ParticipationRun } from "./dungeon-participation.js";
 import { snapshotGuidance } from "./dungeon-snapshot-guidance.js";
@@ -184,6 +185,10 @@ export async function dungeonChoices(database: Pick<PrismaClient, "dungeonRun">,
     .map((row) => ({ name: row.dungeonName.slice(0, 100), value: String(row.instanceId) }));
 }
 
+/** The active season's catalog with today's targets (recalibrations included) and each route's required bosses, for the addon. */
+function activeCatalog(rules: BracketedRules, rows: Parameters<typeof seasonDungeonCatalog>[1], now: Date) {
+  return withRouteBosses(seasonDungeonCatalog(rules, rows).map((d) => ({ ...d, targetSec: routeTargetAt(rules, d.dungeonKey, now) ?? d.targetSec })), rules);
+}
 function isoOrNull(date: Date | null | undefined): string | null {
   return date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
@@ -228,7 +233,10 @@ export async function addonDungeonBoard(database: Db & Pick<PrismaClient, "chara
         ? snapshotGuidance({ ...row, ...role }, season.ratingRules, now) : null })) } : {}),
       guidance: season.status === "ACTIVE" && validBracketedRules(season.ratingRules) ? snapshotGuidance(row, season.ratingRules, now) : null
     })),
-    catalog: seasonDungeonCatalog(season.ratingRules, ratingRows.get(season.id) ?? []),
+    catalog: season.status === "ACTIVE" && validBracketedRules(season.ratingRules) ? activeCatalog(season.ratingRules, ratingRows.get(season.id) ?? [], now)
+      : seasonDungeonCatalog(season.ratingRules, ratingRows.get(season.id) ?? []),
+    // The addon's end-of-run card estimates with the active season's rules (addon-season-rules.ts).
+    ...(season.status === "ACTIVE" && validBracketedRules(season.ratingRules) ? { levelRule: addonLevelRule(season.ratingRules) } : {}),
     rows: ((ratingRows.get(season.id) ?? finalRows(season.finalStandings))?.map(row => ({ name: ("character" in row && typeof row.character === "string" ? row.character : undefined) ?? mainName.get(row.memberId) ?? row.name, points: row.points,
       ...("bracket" in row && typeof row.bracket === "string" ? { bracket: row.bracket } : {}) })) ?? totals.filter(row => row.seasonId === season.id && (row._sum.amount ?? 0) > 0)
       .map(row => ({ name: mainName.get(row.memberId) ?? names.get(row.memberId) ?? "?", points: row._sum.amount ?? 0 }))

@@ -10,6 +10,11 @@
 //   looks like a skip because of it.
 // Which bosses are optional follows one rule: killed in fewer than 60% of at least 5 completed runs (`season-rules-change.ts --kill-shares`, 14 Nov 2026:
 // Old Serra'kis, Lordaeron Captain, Lyn the Ignored); with fewer runs the journal and judgement decide (Cookie, Lorgus Jett, Obsidian Sentinel, Ragglesnout).
+// 12 Dec 2026, from 306 Season 1-2 runs saved on the owner's PC (docs/plans/DUNGEON_SCORING_REVIEW_2026-12-12.md): optional now are Solakar Flamewreath
+// (no encounter in the Forever client, 0 of 11 Upper Spire clears), Hazzas (0/17: never recorded as its own encounter), The Questioner
+// (1/7), Hydromancer Velratha (4/14), Tinkerer Gizlock (4/18) and Rotgrip (1/18). Maraudon's usual full route goes through both wings, so its
+// wing bosses Noxxion, Razorlash, Lord Vyletongue and Celebras (12-14 of 18) are required instead: a Princess-only rush stays a skip run.
+// Blackrock Depths is left as it is: its runs are either Emperor rushes or 3-hour full clears, one route cannot fit both (Season 3).
 // Scarlet Monastery shares one map (189); each wing has its own list under the key "189:<wing>", told apart by the wing's last boss.
 
 export interface RouteBoss {
@@ -180,7 +185,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
   { key: "2994", instanceId: 2994, name: "Alcaz Prison", bosses: [
     { ids: [3403], name: "Overseer Wrex" },
     { ids: [3410], name: "Tidemistress Ca'zass" },
-    { ids: [3415], name: "The Questioner" },
+    { ids: [3415], name: "The Questioner", optional: true },
     { ids: [3418], name: "Katerina the Cleaner" },
     { ids: [3409], name: "Blazeroar", final: true }
   ] },
@@ -218,7 +223,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
     { ids: [595], name: "Antu'sul" },
     { ids: [596], name: "Theka the Martyr" },
     { ids: [597], name: "Witch Doctor Zum'rah" },
-    { ids: [593], name: "Hydromancer Velratha" },
+    { ids: [593], name: "Hydromancer Velratha", optional: true },
     { ids: [598], name: "Nekrum Gutchewer" },
     { ids: [600], name: "Chief Ukorz Sandscalp", final: true, aliases: ["Chef Ukorz Scalpessable"] },
     { ids: [599], name: "Shadowpriest Sezz'ziz", optional: true },
@@ -230,20 +235,20 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
   ] },
   // Maraudon: the 50 minute target is the inner run to the Princess; the purple and orange wings are optional.
   { key: "349", instanceId: 349, name: "Maraudon", unverified: true, bosses: [
-    { ids: [427], name: "Tinkerer Gizlock" },
+    { ids: [427], name: "Tinkerer Gizlock", optional: true },
     { ids: [426], name: "Landslide" },
-    { ids: [428], name: "Rotgrip" },
+    { ids: [428], name: "Rotgrip", optional: true },
     { ids: [429], name: "Princess Theradras", final: true, aliases: ["Princesse Theradras"] },
-    { ids: [422], name: "Noxxion", optional: true },
-    { ids: [423], name: "Razorlash", optional: true },
-    { ids: [424], name: "Lord Vyletongue", optional: true },
-    { ids: [425], name: "Celebras the Cursed", optional: true },
+    { ids: [422], name: "Noxxion" },
+    { ids: [423], name: "Razorlash" },
+    { ids: [424], name: "Lord Vyletongue" },
+    { ids: [425], name: "Celebras the Cursed" },
     { ids: [], name: "Meshlok the Harvester", optional: true }
   ] },
   { key: "109", instanceId: 109, name: "Temple of Atal'Hakkar (Sunken Temple)", unverified: true, bosses: [
     { ids: [3589, 488], name: "Jammal'an the Prophet" },
     { ids: [3586, 490], name: "Morphaz" },
-    { ids: [3585, 491], name: "Hazzas" },
+    { ids: [3585, 491], name: "Hazzas", optional: true },
     { ids: [3584, 493], name: "Shade of Eranikus", final: true, aliases: ["Ombre d'Eranikus"] },
     { ids: [], name: "Ogom the Wretched", optional: true },
     { ids: [3588, 486], name: "Dreamscythe", optional: true },
@@ -290,7 +295,7 @@ export const ROUTE_BOSSES: readonly RouteBosses[] = [
   ] },
   { key: "229:upper", instanceId: 229, name: "Upper Blackrock Spire", unverified: true, bosses: [
     { ids: [3062], name: "Pyroguard Emberseer" },
-    { ids: [], name: "Solakar Flamewreath" },
+    { ids: [], name: "Solakar Flamewreath", optional: true },
     { ids: [3063], name: "Warchief Rend Blackhand" },
     { ids: [3068], name: "The Beast" },
     { ids: [3069], name: "General Drakkisath", final: true, aliases: ["Général Drakkisath"] },

@@ -159,13 +159,27 @@ export function ownProfileMatcher(names) {
   return (profile) => mine(profile.name) || (profile.characters ?? []).some(mine);
 }
 
+// 9.6.10: the active season's level/party/boss rules and each route's required bosses, so the end-of-run card estimates a run the way
+// the bot scores it (src/services/addon-season-rules.ts). Both are optional: a board without them leaves the card on its own table.
+function levelRuleField(board) {
+  const r = board.levelRule;
+  if (!r || typeof r !== "object") return "";
+  const tpl = Number.isFinite(r.timePerLevel) && r.timePerLevel >= 0 && r.timePerLevel <= 0.5 ? r.timePerLevel : 0;
+  return `levelRule = { overLevels = ${luaInteger(r.overLevels, 60)}, belowLevels = ${luaInteger(r.belowLevels, 60)}, percentPerLevel = ${luaInteger(r.percentPerLevel, 100)}, timePerLevel = ${tpl}, minParty = ${luaInteger(r.minParty, 40)}, bossRule = ${r.bossRule === true ? "true" : "false"} }, `;
+}
+function routeBosses(d) {
+  if (!Array.isArray(d.bosses) || d.bosses.length < 2 || d.bosses.length > 30) return "";
+  const bosses = d.bosses.map(b => `{ ids = { ${(Array.isArray(b.ids) ? b.ids : []).filter(id => Number.isInteger(id) && id > 0).slice(0, 8).join(", ")} }, names = { ${(Array.isArray(b.names) ? b.names : []).filter(n => typeof n === "string" && n).slice(0, 4).map(luaString).join(", ")} }${b.final === true ? ", final = true" : ""}${b.optional === true ? ", optional = true" : ""} }`);
+  return `, bosses = { ${bosses.join(", ")} }${d.unverifiedBosses === true ? ", unverifiedBosses = true" : ""}`;
+}
+
 // `shape` (9.4.7): { own: (profile) => boolean, officer } writes guildmates' profiles as guildmateProfileToLua does; without it every
 // profile is complete (the public score file, and a PC whose characters are not known yet).
 function seasonFields(board, shape, names) {
   if (board.detailsAvailable === undefined) return "";
   const details = (board.profiles ?? []).map(profile => !shape?.own || shape.own(profile) ? fullProfileToLua(profile) : guildmateProfileToLua(profile, shape.officer === true, names));
-  const catalog = (board.catalog ?? []).map(d => `{ dungeonKey = ${luaString(d.dungeonKey ?? String(d.instanceId))}, instanceId = ${Math.trunc(d.instanceId)}, name = ${luaString(d.name)}, targetSec = ${d.targetSec == null ? "nil" : Math.trunc(d.targetSec)}, minLevel = ${d.minLevel ?? "nil"}, maxLevel = ${d.maxLevel ?? "nil"}, provisional = ${d.provisional === true ? "true" : "false"}${typeof d.bracket === "string" ? `, bracket = ${luaString(d.bracket)}` : ""} }`);
-  return `provisionalTargets = ${board.provisionalTargets === true ? "true" : "false"}, id = ${luaString(board.id ?? "")}, ratingVersion = ${Math.trunc(board.ratingVersion ?? 0)}, detailsAvailable = ${board.detailsAvailable === true ? "true" : "false"}, ${bracketList(board)}profiles = { ${details.join(", ")} }, catalog = { ${catalog.join(", ")} }, `;
+  const catalog = (board.catalog ?? []).map(d => `{ dungeonKey = ${luaString(d.dungeonKey ?? String(d.instanceId))}, instanceId = ${Math.trunc(d.instanceId)}, name = ${luaString(d.name)}, targetSec = ${d.targetSec == null ? "nil" : Math.trunc(d.targetSec)}, minLevel = ${d.minLevel ?? "nil"}, maxLevel = ${d.maxLevel ?? "nil"}, provisional = ${d.provisional === true ? "true" : "false"}${typeof d.bracket === "string" ? `, bracket = ${luaString(d.bracket)}` : ""}${routeBosses(d)} }`);
+  return `provisionalTargets = ${board.provisionalTargets === true ? "true" : "false"}, id = ${luaString(board.id ?? "")}, ratingVersion = ${Math.trunc(board.ratingVersion ?? 0)}, detailsAvailable = ${board.detailsAvailable === true ? "true" : "false"}, ${bracketList(board)}${levelRuleField(board)}profiles = { ${details.join(", ")} }, catalog = { ${catalog.join(", ")} }, `;
 }
 
 /** @param {{ own: (profile: any) => boolean, officer?: boolean } | null} [shape] */

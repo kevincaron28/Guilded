@@ -13,6 +13,14 @@ import { LUA_DUMP, sizedBoard } from "./helpers/dungeon-board-size.js";
 type Board = NonNullable<Awaited<ReturnType<typeof sizedBoard>>>;
 const AT = "2026-11-20T12:00:00Z";
 let board: Board, fed: Board, lua: LuaSession;
+// 9.6.10 (12 Dec 2026 scoring review): the active season also carries `levelRule` and each catalog route's `bosses`, for the end-of-run
+// card (src/services/addon-season-rules.ts). Without them the board is the very same as before.
+function plain(b: Board): Board {
+  const copy = JSON.parse(JSON.stringify(b)) as { levelRule?: unknown; catalog: { bosses?: unknown; unverifiedBosses?: unknown }[] };
+  delete copy.levelRule;
+  for (const route of copy.catalog) { delete route.bosses; delete route.unverifiedBosses; }
+  return copy as unknown as Board;
+}
 const load = (lines: string[]) => lua.run(`GuildedDungeonBoard = nil\n${lines.join("\n")}\nreturn DUMP(GuildedDungeonBoard)`);
 beforeAll(async () => {
   board = await sizedBoard();
@@ -41,15 +49,17 @@ describe("the feed's dungeon board", () => {
 
 describe("Standings.lua's dungeon board", () => {
   it("without knowing this PC's characters: the same tables as 9.4.6 wrote, in fewer bytes (no nil fields)", () => {
-    const before = dungeonBoardToLua946(board, AT), after = dungeonBoardToLua(fed, AT);
+    const before = dungeonBoardToLua946(board, AT), after = dungeonBoardToLua(plain(fed), AT);
     expect(load(after)).toBe(load(before));
+    const full = dungeonBoardToLua(fed, AT).join("\n");
+    expect(full).toContain("levelRule = { overLevels = 6, belowLevels = 3, percentPerLevel = 10, timePerLevel = 0, minParty = 0, bossRule = false }");
     expect(after.join("\n").length).toBeLessThan(before.join("\n").length);
   });
 
   it("this PC's own characters keep their complete profile; a guildmate's keeps what the addon reads of it", () => {
     const mine = board.profiles[3]!.name;
     const own = ownProfileMatcher([mine])!;
-    const before = dungeonBoardToLua946(board, AT), member = dungeonBoardToLua(fed, AT, "GuildedDungeonBoard", { own, officer: false });
+    const before = dungeonBoardToLua946(board, AT), member = dungeonBoardToLua(plain(fed), AT, "GuildedDungeonBoard", { own, officer: false });
     lua.run(`OLD = (function() ${before.join("\n")} return GuildedDungeonBoard end)()`);
     lua.run(`NEW = (function() ${member.join("\n")} return GuildedDungeonBoard end)()`);
     const count = Number(lua.run("return #OLD.profiles"));

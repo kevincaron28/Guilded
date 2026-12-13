@@ -80,6 +80,25 @@ function results.fightText(run)
   return #lines > 0 and (L("Boss fight times") .. "\n" .. table.concat(lines, "\n")) or ""
 end
 
+-- (9.6.11) The game's damage meter for one player in this run (Dungeon.lua readMeter), or "" when it was not read.
+local function shortNumber(value)
+  if value >= 1000000 then return string.format("%.1fM", value / 1000000) end
+  if value >= 10000 then return string.format("%.0fk", value / 1000) end
+  if value >= 1000 then return string.format("%.1fk", value / 1000) end
+  return tostring(math.floor(value + 0.5))
+end
+function results.meterText(run, player)
+  local meter, seconds = player and player.meter, tonumber(run and run.meterSec) or 0
+  if type(meter) ~= "table" or seconds <= 0 then return "" end
+  local parts = {}
+  if (meter.d or 0) > 0 then parts[#parts + 1] = string.format(L("%s DPS"), shortNumber(meter.d / seconds)) end
+  if (meter.h or 0) > 0 then parts[#parts + 1] = string.format(L("%s HPS"), shortNumber(meter.h / seconds)) end
+  if (meter.t or 0) > 0 then parts[#parts + 1] = string.format(L("%s damage taken"), shortNumber(meter.t)) end
+  if (meter.i or 0) > 0 then parts[#parts + 1] = string.format(L("%d interrupts"), meter.i) end
+  if (meter.x or 0) > 0 then parts[#parts + 1] = string.format(L("%d dispels"), meter.x) end
+  return table.concat(parts, "  ")
+end
+
 local function rosterText(run)
   local names, lines = {}, {}
   for name in pairs(run.players or {}) do names[#names + 1] = name end
@@ -90,7 +109,9 @@ local function rosterText(run)
     local info = player.class or ""
     if roles[player.role] then info = info .. (info ~= "" and " / " or "") .. roles[player.role] end
     local deaths = type(player.deaths) == "number" and string.format(L("%d deaths"), player.deaths) or L("deaths unknown")
+    local meter = results.meterText(run, player)
     lines[#lines + 1] = "|cffffd36a" .. displayName(name) .. "|r" .. (info ~= "" and ("  |cffb0b8c4" .. info .. "|r") or "") .. "\n  " .. deaths
+      .. (meter ~= "" and ("  |cffb0b8c4" .. meter .. "|r") or "")
   end
   return table.concat(lines, "\n\n"), #names
 end
@@ -338,6 +359,7 @@ function results.text(run)
   for _, name in ipairs(names) do
     local player = run.players[name]
     lines[#lines + 1] = displayName(name) .. ": " .. (type(player.deaths) == "number" and (player.deaths .. " deaths") or "deaths unknown")
+      .. (results.meterText(run, player) ~= "" and ("  " .. results.meterText(run, player)) or "")
   end
   lines[#lines + 1] = ""
   lines[#lines + 1] = results.syncText(run)

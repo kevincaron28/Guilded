@@ -14,6 +14,11 @@ export const MAX_DURATION_SEC = 4 * 60 * 60;
 
 // One run as the companion exports it. Parsed per run, so one bad run is
 // rejected on its own instead of failing the whole import.
+const meterAmount = z.number().int().nonnegative().max(2_000_000_000);
+const meterCount = z.number().int().nonnegative().max(10_000);
+export const dungeonMeterSchema = z.object({ damage: meterAmount, healing: meterAmount, taken: meterAmount, interrupts: meterCount, dispels: meterCount });
+export type DungeonMeter = z.infer<typeof dungeonMeterSchema>;
+
 export const dungeonRunSchema = z.object({
   gameEdition: z.enum(GAME_EDITIONS).optional(),
   challengeMode: z.boolean().optional(),
@@ -28,6 +33,8 @@ export const dungeonRunSchema = z.object({
   state: z.string().max(20),
   instanceId: z.number().int().positive(),
   name: z.string().min(1).max(100),
+  // (9.6.11) Seconds of fighting the players' meter numbers cover.
+  meterSec: z.number().int().positive().max(86_400).optional().catch(undefined),
   difficultyId: z.number().int().nonnegative().default(0),
   startedAt: z.number().int().positive().optional(),
   endedAt: z.number().int().positive().optional(),
@@ -77,6 +84,8 @@ export const dungeonRunSchema = z.object({
     deaths: z.number().int().nonnegative().max(500).nullable().optional(),
     presentSec: z.number().int().nonnegative().default(0),
     inGuild: z.boolean().default(false),
+    // (9.6.11) The game's damage meter for this player in the run (companion meterOf); a malformed value is dropped, never a refusal.
+    meter: dungeonMeterSchema.optional().catch(undefined),
     // Low part of the player's GUID, lowercase hex (character-ref.ts); optional, an unreadable value is dropped.
     id: z.string().regex(/^[0-9a-fA-F]{1,16}$/).optional().catch(undefined)
   })).max(40)

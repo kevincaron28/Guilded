@@ -70,6 +70,7 @@ textarea{min-height:120px}button,.button{cursor:pointer;border:0;font:inherit}bu
 .who{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;justify-content:flex-end;font-size:13px;color:var(--muted);margin:8px 0 0}.who button.link{font-size:13px}
 .notice{background:var(--panel);border-left:3px solid var(--gold);padding:12px 16px;margin:16px 0}.trust-confirmed{color:#7bc47f}.trust-reported{color:var(--gold)}.error{border-left-color:#e07a6b}
 .code{font:700 28px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--gold)}
+.join-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;background:var(--panel);border-left:3px solid var(--gold);padding:10px 16px;margin:12px 0 18px}.join-strip p{margin:0;flex:1 1 280px}.join-strip .button{white-space:nowrap}
 @media(max-width:480px){main{padding-top:16px}h1{font-size:32px;margin:0 0 8px}h2{margin:24px 0 10px}}`;
 
 export interface LayoutInput {

@@ -578,7 +578,7 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
         select: {
           role: true, status: true, signedUpAt: true, characterName: true, memberId: true, spec: true,
           character: { select: { name: true, className: true } },
-          member: { select: { characters: { where: { isMain: true }, take: 1, select: { name: true, className: true } } } }
+          member: { select: { displayName: true, characters: { where: { isMain: true }, take: 1, select: { name: true, className: true } } } }
         }
       }
     }

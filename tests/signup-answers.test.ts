@@ -13,7 +13,7 @@ vi.mock("../src/services/raid.js", () => ({ createRaidService: () => raidService
 const openRaid = vi.hoisted(() => ({ volunteerToLead: vi.fn(async () => ({ status: "leading" })) }));
 vi.mock("../src/services/open-raid.js", () => openRaid);
 
-import { addonSignupRows, applySignupAnswers, lastSignupChange, planSignupAnswers, type SignupAnswerJob } from "../src/services/signup-answers.js";
+import { addonSignupRows, applySignupAnswers, discordName, lastSignupChange, planSignupAnswers, type SignupAnswerJob } from "../src/services/signup-answers.js";
 
 const T = (iso: string) => new Date(iso);
 const answer = (extra: Partial<Parameters<typeof planSignupAnswers>[0][number]> = {}) => ({
@@ -163,6 +163,15 @@ describe("Discord signups on their way to the addon", () => {
       { name: "Bea", role: "H", class: "PRIEST", status: "M", at: Math.floor(T("2026-11-10T10:05:00Z").getTime() / 1000) },
       { name: "Cy", role: "D", class: "ROGUE", status: "W", at: Math.floor(T("2026-11-10T10:06:00Z").getTime() / 1000), kind: "M" }
     ]);
+  });
+
+  it("keeps a sign-up with no character under its Discord name (13 Dec 2026: Vaquero missing in game)", () => {
+    const rows = addonSignupRows([
+      { role: "DPS", status: "SIGNED_UP", signedUpAt: T("2026-12-11T10:00:00Z"), member: { displayName: "Vaquero 🤠", characters: [] } },
+      { role: "DPS", status: "SIGNED_UP", signedUpAt: T("2026-12-11T10:01:00Z"), member: { displayName: "🎮🎮", characters: [] } }
+    ]);
+    expect(rows).toEqual([{ name: "Vaquero", role: "D", class: "", status: "S", at: Math.floor(T("2026-12-11T10:00:00Z").getTime() / 1000) }]);
+    expect(discordName("  Ève  d'Arc-Ciel!! ")).toBe("Ève d'Arc-Ciel");
   });
 
   it("puts each of the nearest raids' signups in the raid list, and omits the key when nobody signed up", async () => {

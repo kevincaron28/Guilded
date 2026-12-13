@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { agrees, evidenceUpgrade, ingestPublicRuns, type PublicRunStore, type RunSummary, type StoredRun } from "../src/services/public-runs.js";
 import { carrySignedGroupRuns, GROUP_RECEIPT_PREFIX, ingestRelayedRuns, runIds, STRANGER_NOTE, strangerReceipts } from "../src/services/relay-public.js";
 
@@ -204,6 +204,10 @@ describe("runs of no guild player handed over by the guild lane", () => {
   ];
 
   it("gives each of them a plain receipt with a note besides the group: one, so the addon marks them synced, and never puts them in the guild", async () => {
+    // The lane drops runs older than 30 days by the real clock: pin it to the fixture day, or the oldest run ages out (it did on 13 Dec 2026).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    onTestFinished(() => { vi.useRealTimers(); });
     const { splitStrangerRuns } = await import("../src/services/guild-participants.js");
     const { store } = memoryStore();
     const ownRun = { ...run("QG-OWN"), viaGroup: undefined, players: party(["Kev Owner", "Caliban Dawnbreaker"]) };

@@ -3,11 +3,20 @@
 //
 // One Workers Analytics Engine data point per counted response, written to the optional SITE_VISITS binding. Without the
 // binding (it needs an owner step in the Cloudflare dashboard) this does nothing. Nothing personal is stored: no address,
-// no cookie, no user agent; only the kind, host, path without its query, language, country and a crawler flag.
+// no cookie, no user agent; only the kind, host, path without its query, language, country, a crawler flag and the ?ref= source tag.
 
 const CRAWLER = /bot|crawl|spider|slurp|preview|facebookexternalhit|bingpreview|headless|lighthouse|curl|wget|python|node-fetch|guilded-uptime/i;
 const DOWNLOAD = /^\/downloads\/[A-Za-z0-9._-]{1,120}$/;
 const MAX_PATH = 200;
+// Marketing plan step 10 (12 December 2026): links Guilded puts outside the site carry ?ref=<source> (curseforge, discord-help,
+// x, facebook, ...). Only a short lower-case word is kept; anything else counts as no source.
+const REF = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+/** Pure: the ?ref= source tag of an address, or "" when it has none or it is not a short plain word. */
+export function refSource(url) {
+  const ref = (url.searchParams.get("ref") ?? "").trim().toLowerCase();
+  return REF.test(ref) ? ref : "";
+}
 
 /** Pure: the data point for this request and its response, or null when it is not a page view or a download. */
 export function visitEvent(request, response, url = new URL(request.url)) {
@@ -22,7 +31,7 @@ export function visitEvent(request, response, url = new URL(request.url)) {
   const country = typeof request.cf?.country === "string" ? request.cf.country : "";
   return {
     indexes: [kind],
-    blobs: [kind, url.hostname, url.pathname.slice(0, MAX_PATH), french ? "fr" : "en", country, crawler ? "crawler" : "visitor"],
+    blobs: [kind, url.hostname, url.pathname.slice(0, MAX_PATH), french ? "fr" : "en", country, crawler ? "crawler" : "visitor", refSource(url)],
     doubles: [response.status]
   };
 }

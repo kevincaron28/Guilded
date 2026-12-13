@@ -209,6 +209,27 @@ describe("leaderboard and personal pages", () => {
     });
   });
 
+  describe("Get your guild on this board (marketing plan step 10)", () => {
+    it("shows the call to action under the title of character and guild pages, in English and French", async () => {
+      const { request } = setup();
+      for (const path of ["/leaderboards/character/Kev-Doomhowl", "/leaderboards/guild/quebec-gold/"]) {
+        const en = (await request("GET", path)).body;
+        const strip = en.indexOf('class="join-strip"');
+        expect(strip).toBeGreaterThan(en.indexOf("<h1"));
+        expect(strip).toBeLessThan(en.indexOf("<h2"));
+        expect(en).toContain("Get your guild on this board");
+        expect((await request("GET", `${path}?lang=fr`)).body).toContain("Mettez votre guilde sur ce classement");
+      }
+    });
+    it("keeps a ?ref= source tag out of the canonical address", async () => {
+      const { request } = setup();
+      const page = (await request("GET", "/leaderboards/guild/quebec-gold/?ref=curseforge")).body;
+      const canonical = /<link rel="canonical" href="([^"]+)"/.exec(page)?.[1];
+      expect(canonical).toBeTruthy();
+      expect(canonical).not.toContain("ref=");
+    });
+  });
+
   describe("search metadata and armory links", () => {
     it("gives a player page its own title and description, armory links and guild link, but noindex and no canonical or JSON-LD", async () => {
       const { request } = setup();

@@ -5,6 +5,7 @@ import { outsideGuildId, visibleOutsideGuilds, type OutsideGuildView } from "./a
 import { currentEdition } from "./edition-context.js";
 import { factionLabel, FACTIONS, languageLabel } from "./recruitment.js";
 import { factionTag, guildFactions } from "./guild-faction.js";
+import { inGameGuildNames } from "./in-game-guild-name.js";
 import { escapeHtml, link, options } from "./web-layout.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
 
@@ -54,9 +55,10 @@ export function prismaGuildDirectoryStore(database: PrismaClient, allows: (disco
         orderBy: { name: "asc" }, take: MAX_GUILDS
       });
       const allowed = rows.filter((row) => allows(row.discordId));
-      const factions = await guildFactions(database, allowed.map((row) => row.id));
+      const [factions, inGame] = await Promise.all([guildFactions(database, allowed.map((row) => row.id)), inGameGuildNames(database, allowed.map((row) => row.id)).catch(() => new Map<string, string>())]);
+      // The in-game guild, never the Discord server's name (Kevin, 13 December 2026), which stays only as the last resort.
       return allowed.map((row) => ({
-        id: row.id, name: row.name, gameEdition: row.gameEdition, language: row.settings?.language ?? null,
+        id: row.id, name: inGame.get(row.id) ?? row.name, gameEdition: row.gameEdition, language: row.settings?.language ?? null,
         slug: row.page?.published ? row.page.slug : null, indexable: row.page?.published === true && row.page.indexable !== false, dungeons: row.settings?.publicDungeonRuns === true,
         cores: row.raidCores.map((core) => core.name), faction: factions.get(row.id) ?? row.recruitmentListings.find((listing) => listing.faction)?.faction ?? null, listings: row.recruitmentListings
       }));

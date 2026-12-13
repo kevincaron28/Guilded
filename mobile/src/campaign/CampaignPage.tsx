@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from "react-native-rea
 import type { Lang } from "../i18n";
 import { colors } from "../ui";
 import { useBack } from "../useBack";
+import { reviewMoment } from "../review";
 import { BOSSES, HEROES, type HeroId, type RunState } from "../play/engine";
 import { PORTRAITS } from "../play/art";
 import { TITLE_FONT } from "../play/font";
@@ -120,6 +121,8 @@ export function CampaignPage({ lang, onExit, start }: { lang: Lang; onExit: () =
     if (extraGold) { save.gold += extraGold; r.gold += extraGold; }
     changed(); void writeAccount(account);
     setFinished({ stageId: game.stageId, heroic: game.heroic, result, reward: r, gaveUp, levelBefore, account: gain });
+    // a won stage is a good moment for the one-time Google Play review sheet (review.ts decides; Google may show nothing)
+    if (result.won) void reviewMoment();
   };
 
   const closeGame = () => { setGame(null); setFinished(null); };

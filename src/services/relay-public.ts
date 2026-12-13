@@ -147,7 +147,7 @@ export async function ingestRelayedRuns(store: PublicRunStore, input: { carrier:
   for (let start = 0; start < accepted.length; start += PUBLIC_LIMITS.runsPerUpload) {
     const batch = accepted.slice(start, start + PUBLIC_LIMITS.runsPerUpload);
     // A hard stop by the public lane's own budget leaves the runs unreceipted: they are sent again later.
-    const result = await ingestPublicRuns(store, { uploaderKey: carrierKey, character: null, source: "personal", relayed: true, runs: batch }).catch(() => null);
+    const result = await ingestPublicRuns(store, { uploaderKey: carrierKey, character: null, source: "personal", relayed: true, runs: batch }, now).catch(() => null);
     if (!result) { console.error(`Relayed runs via ${input.carrier}: public lane refused a batch of ${batch.length}; they are sent again later`); continue; }
     published += result.accepted.length + result.confirmed.length;
     const placed = new Set([...result.accepted, ...result.confirmed]);
@@ -176,12 +176,12 @@ export async function ingestRelayedRuns(store: PublicRunStore, input: { carrier:
 export async function carrySignedGroupRuns(snapshot: { dungeonRuns: unknown[]; character?: { name: string } | null | undefined; alts: { name: string }[]; characters: { name: string }[] },
   /** `ownKeys`: the uploader's own characters (lower case), see ownCarrierKeys. Without it only the exported character and alts count: never snapshot.characters, which is every guildmate heard (peer digests). */
   /** `strangerIds`: runs the guild lane handed over (no player of the guild in them): they also get a plain-id receipt, see strangerReceipts. */
-  options: { carrier: string; ownKeys?: ReadonlySet<string>; strangerIds?: ReadonlySet<string>; store: PublicRunStore; saveReceipts: (receipts: { runRef: string; reason: string | null }[]) => Promise<void>; onPlaced?: (runs: unknown[]) => void }): Promise<RelayResult | null> {
+  options: { carrier: string; ownKeys?: ReadonlySet<string>; strangerIds?: ReadonlySet<string>; store: PublicRunStore; saveReceipts: (receipts: { runRef: string; reason: string | null }[]) => Promise<void>; onPlaced?: (runs: unknown[]) => void; now?: Date }): Promise<RelayResult | null> {
   const { group, rest } = splitGroupCarried(snapshot.dungeonRuns ?? []);
   if (!group.length) return null;
   snapshot.dungeonRuns = rest;
   const carrierKeys = new Set([...(options.ownKeys ?? []), ...[snapshot.character, ...snapshot.alts].flatMap((entry) => entry ? [entry.name] : []).map((name) => name.trim().toLowerCase())]);
-  const carried = await ingestRelayedRuns(options.store, { carrier: options.carrier, carrierKeys, runs: group.slice(0, RUN_TRUST.relayedPerUpload), ...(options.onPlaced ? { onPlaced: options.onPlaced } : {}) }).catch((error: unknown) => { console.error(`Relayed runs via ${options.carrier} failed: ${error instanceof Error ? error.message : String(error)}`); return null; });
+  const carried = await ingestRelayedRuns(options.store, { carrier: options.carrier, carrierKeys, runs: group.slice(0, RUN_TRUST.relayedPerUpload), ...(options.now ? { now: options.now } : {}), ...(options.onPlaced ? { onPlaced: options.onPlaced } : {}) }).catch((error: unknown) => { console.error(`Relayed runs via ${options.carrier} failed: ${error instanceof Error ? error.message : String(error)}`); return null; });
   if (carried?.receipts.length) {
     const plain = strangerReceipts(options.strangerIds ?? [], carried.receipts);
     // A refused run is receipted (so it is not sent again for ever) with its reason, which the addon shows as the run's note.

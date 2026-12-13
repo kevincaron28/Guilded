@@ -1,8 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Linking, Platform, Share } from "react-native";
-import { PLAY_MARKET_URL, PLAY_URL } from "./links";
+import { PLAY_MARKET_URL, PLAY_URL, TRASH_PULL_MARKET_URL, TRASH_PULL_PLAY_URL } from "./links";
 
-// Rate and share (phone app 0.7.0, Testers Community feedback).
+// Rate and share (phone app 0.7.0, Testers Community feedback; Trash Pull uses the same helpers with its own listing,
+// Testers Community report of 13 December 2026, and asks for the review sheet after a won campaign stage).
 // - "Rate this app" in Settings opens the Play listing: Google asks apps not to start the in-app review sheet from a button.
 // - The in-app review sheet (expo-store-review: Google Play In-App Review API) is asked for once, ever, after a good moment
 //   (a raid sign-up saved, or the guild refreshed) on the third session or later, and never in the first minute after launch.
@@ -50,16 +51,36 @@ export async function reviewMoment(now = Date.now()): Promise<boolean> {
   } catch { return false; }
 }
 
+/** Which Play listing: the Guilded phone app, or Trash Pull (APP_VARIANT=game, built from this same code). */
+export type StoreApp = "guilded" | "game";
+const LISTING: Record<StoreApp, { market: string; web: string }> = {
+  guilded: { market: PLAY_MARKET_URL, web: PLAY_URL },
+  game: { market: TRASH_PULL_MARKET_URL, web: TRASH_PULL_PLAY_URL }
+};
+
 /** Settings > Rate this app: the Play listing (the Play Store app when installed, else the web page). */
-export async function openRating(): Promise<void> {
-  try { await Linking.openURL(PLAY_MARKET_URL); }
-  catch { await Linking.openURL(PLAY_URL).catch(() => {}); }
+export async function openRating(app: StoreApp = "guilded"): Promise<void> {
+  const { market, web } = LISTING[app];
+  try { await Linking.openURL(market); }
+  catch { await Linking.openURL(web).catch(() => {}); }
 }
 
-/** Settings > Share this app: the system share sheet with the Play link. */
-export async function shareApp(lang: "en" | "fr"): Promise<void> {
+/** The share sheet's text for each app, kept pure for tests. */
+export function shareMessage(app: StoreApp, lang: "en" | "fr"): { message: string; url: string; title: string } {
+  if (app === "game") {
+    const url = TRASH_PULL_PLAY_URL;
+    const message = lang === "fr"
+      ? `Trash Pull : une nouvelle crypte chaque jour, une campagne du niveau 1 à 60 et des donjons en coop. Viens pull avec moi ! ${url}`
+      : `Trash Pull: a new crypt every day, a level 1 to 60 campaign and co-op dungeons. Come pull with me! ${url}`;
+    return { message, url, title: "Trash Pull" };
+  }
   const message = lang === "fr"
     ? `Guilded : les raids, classements et rappels de ta guilde WoW Forever sur ton téléphone. ${PLAY_URL}`
     : `Guilded: your WoW Forever guild's raids, leaderboards and reminders on your phone. ${PLAY_URL}`;
-  await Share.share({ message, url: PLAY_URL, title: "Guilded" }).catch(() => {});
+  return { message, url: PLAY_URL, title: "Guilded" };
+}
+
+/** Settings > Share this app: the system share sheet with the Play link. */
+export async function shareApp(lang: "en" | "fr", app: StoreApp = "guilded"): Promise<void> {
+  await Share.share(shareMessage(app, lang)).catch(() => {});
 }

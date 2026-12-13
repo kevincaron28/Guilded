@@ -1262,6 +1262,48 @@ do
   end
 end
 
+-- (10.0.0) Whispers sent by addon code outside comm.send: other addons (their peer and layer whispers), and the raid tools'
+-- chat lines that call SendChatMessage directly. Owner's in-game test, 13 December 2026: four "No player named 'Akyza Lilou'"
+-- lines right after she logged off, while /guilded diag showed the shared filter hiding the answers to Guilded's own
+-- whispers (Ezeja Urbanis, 6 times that day). Every addon whisper is now remembered the same way, so the game's answer about
+-- it is hidden too. A whisper the player typed (a chat edit box has the keyboard focus while it is sent: the default chat
+-- box, WIM's windows) is never remembered: its "No player named" line is the player's answer and stays. Post-hooks only.
+-- Returns true when the keyboard is in an edit box, i.e. the player is typing.
+function comm.playerTyping()
+  local focus = type(GetCurrentKeyBoardFocus) == "function" and GetCurrentKeyBoardFocus() or nil
+  return focus ~= nil and not isSecret(focus)
+end
+local function noteAddonWhisper(channel, target, chat)
+  local shared = globalBudget()
+  if shared.sending then return end -- comm.send remembered it already
+  if type(channel) ~= "string" or isSecret(channel) or string.upper(channel) ~= "WHISPER" then return end
+  if type(target) ~= "string" or isSecret(target) then return end
+  if chat and comm.playerTyping() then return end
+  rememberWhisper(chat and "another addon (chat line)" or "another addon", target, nowSeconds())
+end
+do
+  local g = globalBudget()
+  if not g.whisperHooks and type(hooksecurefunc) == "function" then
+    local hooked = false
+    if type(C_ChatInfo) == "table" and C_ChatInfo.SendAddonMessage then
+      hooked = pcall(hooksecurefunc, C_ChatInfo, "SendAddonMessage", function(_, _, channel, target)
+        pcall(noteAddonWhisper, channel, target, false)
+      end) or hooked
+    end
+    if type(C_ChatInfo) == "table" and C_ChatInfo.SendChatMessage then
+      hooked = pcall(hooksecurefunc, C_ChatInfo, "SendChatMessage", function(_, channel, _, target)
+        pcall(noteAddonWhisper, channel, target, true)
+      end) or hooked
+    end
+    if type(SendChatMessage) == "function" and not (type(C_ChatInfo) == "table" and C_ChatInfo.SendChatMessage == SendChatMessage) then
+      hooked = pcall(hooksecurefunc, "SendChatMessage", function(_, channel, _, target)
+        pcall(noteAddonWhisper, channel, target, true)
+      end) or hooked
+    end
+    g.whisperHooks = hooked
+  end
+end
+
 -- "last 10 s: Guilded 9 (GuildedSync 5, GuildedDgn 4); other addons 31"
 local function recentTraffic(g, t)
   local counts, names, ours, others = {}, {}, 0, 0

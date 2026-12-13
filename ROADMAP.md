@@ -18,8 +18,21 @@ No 9.7.0: everything merged this week ships together as 10.0.0.
 | Item | State |
 | --- | --- |
 | Damage meter numbers on every run (per-role scoring stage 1, #1664) | Merged 13 Dec; probe checked in game (stat types right), real numbers after a fight still to see |
-| Role grades 0-100 and role boards (website Role grades tab, /leaderboard tanks, healers, DPS, grade on the in-game result card): [plan](docs/plans/ROLE_GRADES_2026-12-13.md) | PR open |
-| In-game role board, grade on the Discord run card, phone app view | Next |
+| Role grades 0-100 and role boards (website Role grades tab, /leaderboard tanks, healers, DPS, grade on the in-game result card): [plan](docs/plans/ROLE_GRADES_2026-12-13.md) | Merged 13 Dec (#1669) |
+
+### Role grades: what is left (Kevin, 13 December 2026: "add whats left to roadmap for grades")
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| G1 | Real meter numbers after a fight: run a dungeon (or kill mobs) on the 10.0.0 build, check the DPS/HPS line on the result card and `/guilded probe meter` shows sources above 0 | In game | Not started |
+| G2 | Grade on the Discord run card: the card is drawn at import, before the 15-minute regrade; edit the posted card (or post a short follow-up line) once the run's grades exist | Bot | Not started |
+| G3 | Role board inside the addon (Guild stats table or Dungeons page): a small standings field with the guild's top tanks, healers and DPS | Addon, companion, bot | Not started |
+| G4 | Role boards in the phone app (Guild Sync): a Role grades tab beside the dungeon boards, from /leaderboards/roles.json | Phone app | Not started |
+| G5 | Grades on the website's run and character pages (each player's grade beside their run, best grade per dungeon on the character page) | Website | Not started |
+| G6 | Peer sharing of meter numbers: a party member without the companion reaches the bot only through a reporter who read the meter; carry the numbers in the peer run sync | Addon | Not started |
+| G7 | Avoidable damage: Forever's meter has a type 8 (AvoidableDamageTaken) and 9 (Deaths); probe whether Forever fills them, then decide whether avoidable damage becomes part of every role's grade | Addon, bot | Research |
+| G8 | Tune the weights and the 20-player minimum after the first weeks of real grades (like the season-start time targets) | Bot | After 2 weeks of data |
+| G9 | Explain role grades on the website scoring page, the Discord /help dungeon guide and the addon help line (EN/FR) | Website, bot, addon | Not started |
 
 ## Marketing plan — 12 December 2026 (Kevin: "do the marketing plan, add all steps to roadmap and start work")
 

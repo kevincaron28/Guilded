@@ -212,7 +212,7 @@ describe("runs of no guild player handed over by the guild lane", () => {
     const snapshot = { dungeonRuns: [...sorted.guild, ...sorted.strangers], character: { name: "Kev Owner" }, alts: [], characters: [] };
     const saved: { runRef: string; reason: string | null }[][] = [];
     const lines = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", ownKeys: new Set(["kev owner"]), strangerIds: new Set(runIds(sorted.strangers)), store,
+    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", ownKeys: new Set(["kev owner"]), strangerIds: new Set(runIds(sorted.strangers)), store, now: NOW,
       saveReceipts: async (rows) => { saved.push(rows); } });
     const journal = lines.mock.calls.flat().join("\n");
     lines.mockRestore();

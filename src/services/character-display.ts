@@ -35,8 +35,13 @@ export const SIGNUP_CHARACTER_SELECT = {
     _count: { select: { findings: { where: { severity: { not: "INFO" as const }, resolved: false } } } } } }
 } as const;
 export const GEAR_MAX_AGE_MS = 24 * 60 * 60_000;
+// The display name is the full Forever name of this same character ("El" -> "El Pirata"). One that is another full name
+// is ignored: El Daron stored with "El Pirata" showed as a second "El Pirata" in the sign-up picker (13 Dec 2026).
 export function characterName(character: { name: string; displayName?: string | null }): string {
-  return character.displayName?.trim() || character.name;
+  const shown = character.displayName?.trim();
+  // Both full names ("First Last") and different: the display name belongs to another character.
+  const other = !!shown && shown.includes(" ") && character.name.trim().includes(" ") && !foreverSameName(shown, character.name);
+  return shown && !other ? shown : character.name;
 }
 
 // 9.0: full Forever names ("First Last") in every bot message where one is known (owner decision, 6 November 2026).

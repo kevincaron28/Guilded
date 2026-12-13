@@ -239,7 +239,7 @@ end
 -- Raids cancelled on Discord (GuildedCancelledRaids, written by the companion): an officer's scan removes their in-game
 -- events by itself (owner, 10 Dec 2026: "make auto delete in next update if cancelled"). Where the game refuses the call
 -- (ADDON_ACTION_BLOCKED), that is remembered for this client build and the officer gets one line per event to delete it by hand.
-local removeAttempt, createAttempt = false, false
+local removeAttempt, createAttempt, inviteAttempt = false, false, false
 local blockFrame = CreateFrame("Frame")
 blockFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 blockFrame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
@@ -247,6 +247,7 @@ blockFrame:SetScript("OnEvent", function(_, _, blockedAddon)
   if blockedAddon ~= addonName then return end
   if removeAttempt then removeAttempt = "refused" end
   if createAttempt then createAttempt = "refused" end
+  if inviteAttempt then inviteAttempt = "refused" end
 end)
 -- Events of raids cancelled on Discord, waiting for the officer's next click (the game removes an event only during one).
 local pendingRemovals = {}
@@ -295,6 +296,32 @@ local function removeCancelled(found)
   end
 end
 
+-- (13 Dec 2026, owner: "why doesn't Vaquero show up in the game calendar as a sign-up") Guild events this player can edit,
+-- from the last scan: who is already on each one's list (any status), so a Discord sign-up is invited only once.
+local editable = {}
+local function listedNames()
+  local names, count = {}, 0
+  pcall(function() count = has("GetNumInvites") and C_Calendar.GetNumInvites() or 0 end)
+  for i = 1, math.min(count, 100) do
+    pcall(function()
+      local first, _, _, _, status = C_Calendar.EventGetInvite(i)
+      local name = type(first) == "table" and first.name or first
+      if type(first) == "table" then status = first.inviteStatus end
+      if type(name) == "string" and name ~= "" then
+        names[string.lower(name:match("^([^%-]+)") or name)] = { index = i, status = tonumber(status) }
+      end
+    end)
+  end
+  return names
+end
+calendar.listedNames = listedNames
+function calendar.noteEditable(event)
+  local can = has("EventCanEdit") and select(2, pcall(C_Calendar.EventCanEdit))
+  if can == true and has("EventInvite") then
+    editable[event.ref] = { title = event.title, startsAt = event.startsAt, raidId = event.botRaidId, names = listedNames() }
+  end
+end
+
 local scanning = false
 local openFrame = CreateFrame("Frame")
 local onOpened
@@ -334,6 +361,7 @@ local function scanEvents(done)
   end
   scanning = true
   local found = {}
+  editable = {}
   local ok, err = pcall(function()
     if has("OpenCalendar") then C_Calendar.OpenCalendar() end
     local now = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
@@ -412,6 +440,8 @@ local function scanEvents(done)
       end
       local creator, creatorClass
       event.invites, event.me, creator, creatorClass = readInvites()
+      -- (13 Dec 2026) Can this player edit the event (its maker or a moderator)? Then Discord sign-ups can be invited to it.
+      pcall(calendar.noteEditable, event)
       if creator and not event.creator then event.creator = creator end
       if creatorClass and event.creator == creator then event.creatorClass = creatorClass end
       pcall(function() if has("CloseEvent") then C_Calendar.CloseEvent() end end)
@@ -738,23 +768,123 @@ local function findEventLive(ref)
   return target
 end
 
-function calendar.autoWork()
-  if not (ns.isOfficer and ns.isOfficer()) or not autoAllowed() or scanning then return nil end
-  local db = ns.getDb and ns.getDb() or {}
-  if db.calendarAuto == false then return nil end
-  if not lastScanAt or serverNow() - lastScanAt > SCAN_FRESH then return nil end
-  if pendingRemovals[1] then
-    return "remove", pendingRemovals[1]
+-- Discord sign-ups -> the in-game event's list (13 Dec 2026, owner: "why doesn't Vaquero show up in the game guild calendar as a
+-- sign up"). The game lets an event's maker or moderators invite players and set their status (the Invite box of the event's
+-- edit window), so their addon invites each Discord sign-up missing from the list and marks them Signed up (Tentative for a
+-- maybe, Standby for the waiting list): one step per click or key press, like the rest. Only characters in the guild, only
+-- the bot's own Discord rows (in-game answers carry at = 0 and are already on the list), each name tried at most twice.
+local INVITE_STATUS = { S = 6, M = 8, W = 5 }
+local INVITED = 0
+local inviteState = {}
+local inviteOpen = nil
+calendar.inviteState = inviteState
+local function shortName(name) return string.lower(tostring(name or ""):match("^([^%-]+)") or tostring(name or "")) end
+local function raidOfEvent(ref, event, raids)
+  for _, raid in ipairs(raids) do
+    if (event.raidId and raid.id == event.raidId) or (raid.gref and raid.gref == tostring(ref)) then return raid end
   end
+end
+function calendar.nextInvite()
+  local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
-  if db.calendarCreateRefused == build then return nil end
-  local cancelled = cancelledRaids() or {}
-  for _, raid in ipairs(calendar.discordRaids()) do
-    if raid.at - serverNow() <= AUTO_CREATE_AHEAD and not (raid.id ~= "" and cancelled[raid.id]) and not alreadyInGame(raid) then
-      return "create", raid
+  if db.calendarInviteRefused == build or not has("EventInvite") then return nil end
+  local refs = {}
+  for ref, event in pairs(editable) do
+    if event.startsAt > serverNow() and event.startsAt - serverNow() <= AUTO_CREATE_AHEAD then refs[#refs + 1] = ref end
+  end
+  table.sort(refs, function(a, b) return editable[a].startsAt < editable[b].startsAt end)
+  local raids = calendar.discordRaids()
+  local me = UnitName and shortName(UnitName("player")) or nil
+  for _, ref in ipairs(refs) do
+    local event = editable[ref]
+    local raid = raidOfEvent(ref, event, raids)
+    for _, row in ipairs(raid and raid.signups or {}) do
+      local name = type(row) == "table" and type(row[1]) == "string" and row[1] or nil
+      local wanted = name and INVITE_STATUS[row[4] or "S"]
+      local key = name and (tostring(ref) .. ":" .. shortName(name))
+      local state = key and inviteState[key]
+      if wanted and (tonumber(row[5]) or 0) > 0 and shortName(name) ~= me and not (state and state.step == "done")
+        and (not ns.isGuildMember or ns.isGuildMember(name)) and (state or not event.names[shortName(name)]) then
+        return { ref = ref, title = event.title, name = name, wanted = wanted, key = key }
+      end
     end
   end
   return nil
+end
+
+function calendar.autoWork()
+  if not autoAllowed() or scanning then return nil end
+  local db = ns.getDb and ns.getDb() or {}
+  if db.calendarAuto == false then return nil end
+  if not lastScanAt or serverNow() - lastScanAt > SCAN_FRESH then return nil end
+  if ns.isOfficer and ns.isOfficer() then
+    if pendingRemovals[1] then
+      return "remove", pendingRemovals[1]
+    end
+    local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+    if db.calendarCreateRefused ~= build then
+      local cancelled = cancelledRaids() or {}
+      for _, raid in ipairs(calendar.discordRaids()) do
+        if raid.at - serverNow() <= AUTO_CREATE_AHEAD and not (raid.id ~= "" and cancelled[raid.id]) and not alreadyInGame(raid) then
+          return "create", raid
+        end
+      end
+    end
+  end
+  local invite = calendar.nextInvite()
+  if invite then return "invite", invite end
+  if inviteOpen then
+    inviteOpen = nil
+    pcall(function() if has("CloseEvent") then C_Calendar.CloseEvent() end end)
+  end
+  return nil
+end
+
+-- One step of inviting a Discord sign-up, inside a click: open the event, then invite the name, then set its status.
+local function inviteStep(item, now)
+  local db = ns.getDb and ns.getDb() or {}
+  local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  local info = has("GetEventInfo") and select(2, pcall(C_Calendar.GetEventInfo)) or nil
+  if inviteOpen ~= item.ref or type(info) ~= "table" or info.title ~= item.title then
+    local where = findEventLive(item.ref)
+    if not where then editable[item.ref] = nil return nil end
+    inviteOpen = item.ref
+    pcall(C_Calendar.OpenEvent, where[1], where[2], where[3])
+    lastClickWork = now - CLICK_GAP + 2
+    return "opening"
+  end
+  if not select(2, pcall(C_Calendar.EventCanEdit)) then editable[item.ref] = nil; inviteOpen = nil return nil end
+  local state = inviteState[item.key] or { tries = 0 }
+  inviteState[item.key] = state
+  local listed = listedNames()[shortName(item.name)]
+  local ok
+  inviteAttempt = true
+  if listed then
+    state.step = "done"
+    if listed.status == INVITED and has("EventSetInviteStatus") then
+      ns.guardedCall = { name = "C_Calendar.EventSetInviteStatus (Discord sign-up)" }
+      ok = pcall(C_Calendar.EventSetInviteStatus, listed.index, item.wanted)
+    end
+  elseif state.tries >= 2 then
+    state.step = "done"
+    ns.message(string.format(L("The game did not add %s to the calendar event %s. Invite them from the event window."), item.name, item.title))
+  else
+    state.tries = state.tries + 1
+    state.step = "invited"
+    ns.guardedCall = { name = "C_Calendar.EventInvite (Discord sign-up)" }
+    ok = pcall(C_Calendar.EventInvite, item.name)
+  end
+  ns.guardedCall = nil
+  local refused = inviteAttempt == "refused"
+  inviteAttempt = false
+  if refused then
+    db.calendarInviteRefused = build
+    ns.message(L("The game refused to add Discord sign-ups to the calendar event by itself. Invite them from the event window."))
+    return "invite-refused"
+  end
+  if ok == nil then return "skipped" end
+  if listed then return "status" end
+  return "invited"
 end
 
 -- Runs inside the officer's click. Returns what it did, for the tests.
@@ -803,6 +933,7 @@ function calendar.onWorldClick(now)
     ns.message(string.format(L("Marked the in-game event %s as cancelled: its raid was cancelled on Discord."), item.title))
     return "marked"
   end
+  if work == "invite" then return inviteStep(item, now) end
   createAttempt = true
   ns.guardedCall = { name = "C_Calendar.AddEvent (Discord raid added by itself)" }
   local ok, problem = calendar.createEvent(item)

@@ -655,6 +655,17 @@ describe.each<Kind>(["guilded", "standalone"])("own dungeon runs carried (%s)", 
     expect(encoded()).not.toContain("ms=");
   });
 
+  it("(13 Dec 2026) carries each player's guild text in party order, and nothing when no guild is known", () => {
+    const player = client(kind, "Aye");
+    player.run(makeRun("QG-20261114-153000-Aye"));
+    const encoded = () => player.run(`local r; for _, x in ipairs(NS.carry.collectOwn(true)) do if x.kind == "run" then r = x end end; return NS.carry.encode(r.data)`);
+    expect(encoded()).not.toContain("gu=");
+    player.run(`${runs}["QG-20261114-153000-Aye"].players.Zed.guild = "Never, Say Die"`);
+    const order = player.run(`local r; for _, x in ipairs(NS.carry.collectOwn(true)) do if x.kind == "run" then r = x end end; return r.data.p1 .. "|" .. r.data.gu`);
+    const [p1, gu] = order.split("|");
+    expect(gu).toBe(p1!.startsWith("Aye") ? ",Never Say Die" : "Never Say Die,");
+  });
+
   it("goes to a carrier by whisper, is stored under the sender's name, and stops once receipted", () => {
     const player = client(kind, "Aye");
     const carrier = client(kind, "Bee", { companion: true });

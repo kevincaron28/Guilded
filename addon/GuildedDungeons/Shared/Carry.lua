@@ -342,6 +342,22 @@ local function runRecord(run, player)
       end
     end
   end
+  -- (13 Dec 2026) Each player's in-game guild as this client saw it (GetGuildInfo), in the order of p1..pN, empty where unknown, so the Discord
+  -- run card can fill its Guild column for players outside the guild (a companion upload already sends it). Added last and only when it fits.
+  do
+    local guilds, any = {}, false
+    for index, name in ipairs(names) do
+      local g = run.players[name].guild
+      g = type(g) == "string" and string.gsub(g, "[,;%c]", "") or ""
+      if #g > 80 then g = "" end
+      guilds[index] = g
+      if g ~= "" then any = true end
+    end
+    if any then
+      data.gu = table.concat(guilds, ",")
+      if #carry.encode(data) > MAX_RECORD_BYTES then data.gu = nil end
+    end
+  end
   local key = string.format("%s-%s", string.gsub(string.sub(run.id, 1, 60), "[^%w%-_:%.]", "_"), hash(run.id))
   return { kind = "run", key = key, author = player, data = data, at = endedAt }
 end

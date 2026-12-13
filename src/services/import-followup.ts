@@ -3,6 +3,17 @@ import { EmbedBuilder, type Guild as DiscordGuild } from "discord.js";
 import { prisma } from "../database.js";
 import { gradeBeforePost } from "./role-grades.js";
 import { fillKnownGuilds } from "./card-known-guilds.js";
+import { armoryClientFromEnv, type ArmoryClient } from "./blizzard-armory.js";
+
+/** One Battle.net client for the run cards' guild lookups (null without credentials). */
+let cardArmory: ArmoryClient | null | undefined;
+async function armoryForCards(): Promise<ArmoryClient | null> {
+  if (cardArmory === undefined) {
+    const { config } = await import("../config.js");
+    cardArmory = armoryClientFromEnv({ BATTLENET_CLIENT_ID: config.BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET: config.BATTLENET_CLIENT_SECRET });
+  }
+  return cardArmory;
+}
 import { loadCardTimeZone } from "./card-format.js";
 import { autoLinkUnclaimed } from "./character-autolink.js";
 import { currentEdition } from "./edition-context.js";
@@ -91,7 +102,7 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
   // Players outside the guild whose run is also public get their public season total (best effort, after the guild-run numbers).
   await applyPublicScores(prisma, dungeons.results);
   // Players with no guild text (a run carried for a party with no companion) get the guild other uploads saw for them (card-known-guilds.ts).
-  await fillKnownGuilds(prisma, dungeons.results);
+  await fillKnownGuilds(prisma, dungeons.results, new Date(), await armoryForCards());
   // (10.0) Role grades of these runs, computed now so the card shows them (role-grades.ts).
   if (guildId) await gradeBeforePost(prisma, guildId, dungeons.results).catch(() => undefined);
   const timeZone = guildId ? await loadCardTimeZone(prisma, guildId) : undefined;

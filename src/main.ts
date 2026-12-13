@@ -177,6 +177,7 @@ import { sweepRaidTempRoles } from "./services/raid-temp-role.js";
 import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
 import { armoryClientFromEnv } from "./services/blizzard-armory.js";
+import { fillArmoryGuilds } from "./services/armory-character-guilds.js";
 import { ARMORY_INTERVAL_MS, syncAllArmoryGuilds } from "./services/armory-sync.js";
 import { syncOutsideArmory } from "./services/armory-outside.js";
 import { backgroundRunning, drainBackground, standingsParts, startCompanionApi } from "./companion-api.js";
@@ -665,7 +666,10 @@ client.once(Events.ClientReady, (readyClient) => {
   const armoryClient = armoryClientFromEnv({ BATTLENET_CLIENT_ID: config.BATTLENET_CLIENT_ID, BATTLENET_CLIENT_SECRET: config.BATTLENET_CLIENT_SECRET });
   // Then the guilds that are not on Guilded but that Guilded met in runs and duels (services/armory-outside.ts): a few dozen per run, each at most daily.
   const armory = () => syncAllArmoryGuilds(prisma, armoryClient, { log: (message) => console.warn(message) }).catch(reportJobError("Armory roster sync"))
-    .then(() => syncOutsideArmory(prisma, armoryClient, { log: (message) => console.warn(message) })).catch(reportJobError("Armory roster sync (guilds not on Guilded)"));
+    .then(() => syncOutsideArmory(prisma, armoryClient, { log: (message) => console.warn(message) })).catch(reportJobError("Armory roster sync (guilds not on Guilded)"))
+    // Then the guilds of public run players no addon saw a guild for (services/armory-character-guilds.ts), and the 30-day cleanup.
+    .then(() => fillArmoryGuilds(prisma, armoryClient)).then((r) => { if (r && (r.filled || r.cleared || r.forgotten)) console.info(`Armory guilds: ${r.filled} run rows filled, ${r.asked} characters asked, ${r.cleared} rows cleared, ${r.forgotten} forgotten`); })
+    .catch(reportJobError("Armory character guilds"));
   if (armoryClient) {
     setTimeout(() => void armory(), 9 * 60 * 1000 + Math.floor(Math.random() * 5 * 60 * 1000));
     setInterval(() => void armory(), ARMORY_INTERVAL_MS + Math.floor(Math.random() * 10 * 60 * 1000));

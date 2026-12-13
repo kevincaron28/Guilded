@@ -1,55 +1,107 @@
-# Trash Pull: Raid Time Killer — Play listing (closed test, 7 December 2026)
+# Trash Pull: Raid Time Killer — Play listing (keyword pass, 13 December 2026)
 
 Art: `icon-512.png`, `feature-en.png`, `feature-fr.png` (made by `mobile/scripts/gen-game-brand.mjs`). Screenshots come from the
 web preview (`APP_VARIANT=game CI=1 npx expo start --web`). Privacy: https://guildedwow.com/trash-pull-privacy/
-Category: Game > Action. Contact: the Guilded support community. No ads, no in-app purchases, no account needed.
+Category: Game > Action. Contact: the Guilded support community. Optional reward ads (bonus buttons only, never forced) and
+one in-app purchase (Remove ads); no account needed. If a build ships with `GAME_ADMOB_APP_ID` emptied, replace the
+"Ads, only if you want them" paragraph with "No ads".
+
+Search words live in the short and full descriptions (Play has no keyword field; the title stays "Trash Pull: Raid Time
+Killer"): dungeon crawler, roguelite, action RPG, raid, co-op, offline, daily challenge, leaderboard, classes, loot. Never
+name another game or company. Tester feedback (13 December 2026) asked for this pass; the game-side items are #1665.
 
 ## English (en-US)
 
-App name (30): Trash Pull: Raid Time Killer
+**Short description (80 max, 80 used):**
 
-Short description (80):
-One crypt a day, the same for everyone. Pull the trash and drop the boss.
+Roguelite dungeon crawler RPG: pull the trash, drop the boss, raid with friends.
 
-Full description:
-Waiting for the raid to form? Kill the time in a crypt.
+**Full description (4000 max, 2,984 used):**
 
-Trash Pull is a quick dungeon survival game for raid nights and short breaks. Every day brings one new crypt with its own boss, the same for every player in the world. Pick your class, steer with one thumb and pull the trash: crypt rats, bone archers, grave hounds and ash cultists swarm in while your weapons strike on their own. Level up between pulls and pick one card from three: a new weapon, an upgrade or a relic. Then face the boss.
+Waiting for the raid to form? Kill the time in a dungeon. Trash Pull is a fast action RPG and roguelite dungeon crawler made for raid nights, lunch breaks and the bus ride home.
 
-• One new crypt every day, with a world board of the best runs
-• 9 classes in three roles: tank, healer and damage, each with its own gift
-• Card picks that change every run: weapons that awaken, relics and elite chests
-• MMO-style screen: action bar, nameplates, loot colours, boss shouts and gold, silver and copper
-• Practice any time, offline, on a random crypt
-• Link your Guilded guild to score your daily run on your guild's board and race your guildmates' ghosts
+Steer your hero with one thumb while your weapons attack on their own. Pull the trash, level up between waves, pick one card from three, then face the boss. A run takes one to five minutes, and every run moves your heroes forward.
+
+THE DAILY CRYPT
+One new crypt every day, the same for every player in the world. One minute, one omen that changes the rules, one Crypt Lord at the end. Chain kills for combo points, climb the daily leaderboard, then share your result as a spoiler-free strip of coloured squares.
+
+A CAMPAIGN FROM LEVEL 1 TO 60
+Eight zones, from the green hills of Brightvale to the rust and rot of Blightmarch. Hunt named monsters, hold the line, beat elites and clear eight dungeons, from the Candle Mine to the Tomb of the Sand King. Your hero keeps their level, gear and talents. Clear it all and Heroic dungeons open.
+
+CO-OP DUNGEONS AND RAID BOSSES WITH FRIENDS
+Make a party, share the code and play online with two to five heroes. At level 60, take on three raids of four bosses each: The Searing Depths, Obsidra's Roost and The Hollow Crown. Every raid boss has three phases and a move your party must learn: hounds that never stop coming, a dragon that takes to the air, a king who sets the floor on fire. Tank, healer and DPS all matter.
+
+9 CLASSES, THREE ROLES
+Warrior, Paladin, Hunter, Rogue, Priest, Shaman, Mage, Warlock and Druid, as tank, healer or damage. Each class has its own gift and its own talents, and every hero gets better gear as they go, like in any good RPG.
+
+BUILD A NEW HERO EVERY RUN
+Weapons that awaken, relics, elite chests and loot in every colour. It is a roguelite at heart: no two runs play the same.
+
+THE HALL
+Every campaign and co-op run earns renown and embers, win or lose. Spend them in the Hall on upgrades shared by all your heroes, and move them around for free whenever you like.
+
+FEELS LIKE RAID NIGHT
+An MMO-style screen with an action bar, nameplates, boss shouts, loot colours and gold, silver and copper. Painted monsters, music and sound effects made for the game.
+
+PLAY YOUR WAY
+• Play offline any time: practice on a random crypt, no connection needed
+• Online co-op and raids with friends: friend codes, QR codes and invites
+• 35 Google Play Games achievements and cloud save
+• Short sessions: one to five minutes a run
 • English and French
-• No ads, no account needed
 
-Coming during the test: a campaign with chapters and bosses, co-op dungeons and raid bosses with your guildmates.
+FOR GUILDS
+Already use Guilded for your guild? Link it to score your daily run on your guild's board and race your guildmates' ghosts. Not needed to play.
 
-Trash Pull is an original game, made by the maker of Guilded. It is not affiliated with or endorsed by any other game or publisher.
+ADS, ONLY IF YOU WANT THEM
+Trash Pull never shows an ad on its own. Ads are only optional bonus buttons, such as doubling your gold. One purchase removes them for good and supports the game. No account needed.
 
-## Français (fr-FR / fr-CA)
+Trash Pull is an original game by the maker of Guilded. It is not affiliated with or endorsed by any other game or publisher.
 
-Nom (30) : Trash Pull: Raid Time Killer
+## Français (fr-FR, fr-CA)
 
-Description courte (80) :
-Une crypte par jour. Pull les trash, tombe le boss, grimpe au classement.
+**Nom (30 max) :** Trash Pull: Raid Time Killer (same in every language).
 
-Description complète :
-Le raid tarde à se former ? Tue le temps dans une crypte.
+**Description courte (80 max, 77 utilisés) :**
 
-Trash Pull est un jeu de survie en donjon, rapide, pour les soirs de raid et les petites pauses. Chaque jour, une nouvelle crypte avec son boss, la même pour tous les joueurs du monde. Choisis ta classe, dirige d'un pouce et pull les trash : rats de crypte, archers d'os, molosses des tombes et cultistes de cendre arrivent en meute pendant que tes armes frappent toutes seules. Monte de niveau entre deux pulls et choisis une carte parmi trois : une nouvelle arme, une amélioration ou une relique. Puis affronte le boss.
+Donjon rogue-lite : pull les trash, tombe le boss, fais des raids entre amis.
 
-• Une nouvelle crypte chaque jour, avec un classement mondial des meilleures parties
-• 9 classes dans trois rôles : tank, soigneur et dégâts, chacune avec son don
-• Des cartes qui changent chaque partie : armes qui s'éveillent, reliques et coffres d'élite
-• Un écran façon MMO : barre d'action, plaques de nom, couleurs du butin, cris du boss et or, argent et cuivre
-• Entraînement à tout moment, hors ligne, sur une crypte au hasard
-• Lie ta guilde Guilded pour compter ta partie du jour au classement de ta guilde et défier les fantômes de tes compagnons
-• Anglais et français
-• Aucune publicité, aucun compte nécessaire
+**Description complète (4000 max, 3,256 utilisés) :**
 
-Pendant le test : une campagne avec chapitres et boss, des donjons et des boss de raid en coop avec ta guilde.
+Le raid tarde à se former ? Tue le temps dans un donjon. Trash Pull est un RPG d'action et un jeu de donjon rogue-lite, rapide, fait pour les soirs de raid, la pause du midi et le trajet en bus.
+
+Dirige ton héros d'un pouce pendant que tes armes frappent toutes seules. Pull les trash, monte de niveau entre deux vagues, choisis une carte parmi trois, puis affronte le boss. Une partie dure d'une à cinq minutes, et chaque partie fait progresser tes héros.
+
+LA CRYPTE DU JOUR
+Une nouvelle crypte chaque jour, la même pour tous les joueurs du monde. Une minute, un présage qui change les règles, un Seigneur de la crypte au bout. Enchaîne les victimes pour le combo, grimpe au classement du jour, puis partage ton résultat en petits carrés de couleur, sans rien divulgâcher.
+
+UNE CAMPAGNE DU NIVEAU 1 AU NIVEAU 60
+Huit zones, des collines vertes de Clairval à la rouille de la Marche-Rouille. Chasse des monstres nommés, tiens la position, bats des élites et vide huit donjons, de la mine aux chandelles au tombeau du Roi des sables. Ton héros garde son niveau, son équipement et ses talents. Finis tout et les donjons héroïques s'ouvrent.
+
+DONJONS ET BOSS DE RAID EN COOP ENTRE AMIS
+Crée un groupe, partage le code et joue en ligne de deux à cinq héros. Au niveau 60, attaque trois raids de quatre boss : les Profondeurs ardentes, le perchoir d'Obsidra et la Couronne creuse. Chaque boss de raid a trois phases et une mécanique à apprendre : des molosses qui n'arrêtent jamais d'arriver, une dragonne qui prend son envol, un roi qui met le feu au sol. Tank, soigneur et DPS comptent tous.
+
+9 CLASSES, TROIS RÔLES Guerrier, paladin, chasseur, voleur, prêtre, chaman, mage, démoniste et druide, en tank, soigneur ou dégâts. Chaque classe a son don et ses talents, et chaque héros trouve un meilleur équipement en route.
+
+UN NOUVEAU HÉROS À CHAQUE PARTIE Des armes qui s'éveillent, des reliques, des coffres d'élite et du butin de toutes les couleurs. Aucune partie ne se ressemble.
+
+LE HALL
+Chaque partie de campagne et de coop rapporte de la renommée et des braises, victoire ou défaite. Dépense-les au Hall en améliorations partagées par tous tes héros, et déplace-les gratuitement quand tu veux.
+
+COMME UN SOIR DE RAID
+Un écran façon MMO avec barre d'action, plaques de nom, cris de boss, couleurs du butin et or, argent et cuivre. Des monstres peints, de la musique et des effets sonores créés pour le jeu.
+
+JOUE COMME TU VEUX
+• Entraînement hors ligne à tout moment sur une crypte au hasard
+• Coop et raids en ligne entre amis : codes amis, codes QR et invitations
+• 35 succès Google Play Jeux et sauvegarde dans le nuage
+• Des parties courtes : d'une à cinq minutes
+• Français et anglais
+
+POUR LES GUILDES
+Ta guilde utilise déjà Guilded ? Lie-la pour compter ta partie du jour au classement de ta guilde et défier les fantômes de tes compagnons. Pas nécessaire pour jouer.
+
+DES PUBS, SEULEMENT SI TU VEUX
+Trash Pull ne montre jamais de pub de lui-même. Les pubs sont seulement des boutons de bonus facultatifs, comme doubler ton or. Un seul achat les retire pour de bon et soutient le jeu. Aucun compte nécessaire.
 
 Trash Pull est un jeu original, fait par l'auteur de Guilded. Il n'est affilié à aucun autre jeu ni éditeur et n'est approuvé par aucun.

@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.
 import type { AddonCalendarEvent } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
-import { addonSignupRows, type AddonRaidSignup } from "./signup-answers.js";
+import { addonSignupRows, discordName, type AddonRaidSignup } from "./signup-answers.js";
 import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
 import { dpsKind, guessRaidRole } from "./dps-kind.js";
 import { localClassName } from "./character-display.js";
@@ -388,6 +388,24 @@ export interface CalendarSummary {
   createFailed?: string[];
 }
 
+/** (13 Dec 2026) A player signed up on Discord with no character linked (shown by their Discord name, "Vaquero") who also
+ *  answers in game ("Vaquero Gordo", linked to nobody) is one player: the in-game answer is left out instead of showing twice.
+ *  Same rule as the addon's: the Discord name is the character's whole name or its first name. */
+export async function withoutDiscordDoubles(database: Pick<PrismaClient, "raidSignup">, raidId: string, answers: string[]): Promise<string[]> {
+  const rows = await database.raidSignup?.findMany?.({
+    where: { raidId, status: { not: "CANCELLED" }, characterId: null, characterName: null },
+    select: { member: { select: { displayName: true, characters: { take: 1, select: { id: true } } } } }
+  }).catch(() => []) ?? [];
+  const names = new Set(rows.filter(row => !row.member?.characters?.length).map(row => discordName(row.member?.displayName).toLowerCase()).filter(Boolean));
+  if (!names.size) return answers;
+  return answers.filter(entry => {
+    const parsed = parseUnlinkedAnswer(entry);
+    if (parsed.lead) return true; // the event's maker stays the lead
+    const name = parsed.name.trim().toLowerCase();
+    return !names.has(name) && !names.has(name.split(" ")[0] ?? "");
+  });
+}
+
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
 
 /** The role of a calendar answer: the role the player last picked themselves for a raid (with this character when known), else
@@ -420,6 +438,7 @@ export async function runCalendarPlan(database: PrismaClient, guildId: string, p
     summary.unlinked.push(...match.unlinked);
     const raid = await database.raid.findUnique({ where: { id: match.raidId }, select: { coreId: true, calendarUnlinked: true } });
     let changed = false;
+    if (match.unlinkedAnswers) match.unlinkedAnswers = await withoutDiscordDoubles(database, match.raidId, match.unlinkedAnswers);
     // Answers from characters with no Discord member go on the post as names (owner, 9 Dec 2026: in-game sign-ups
     // missing from Discord). Each scan replaces the list, so a character linked since then moves into the sign-ups.
     if (match.unlinkedAnswers && raid && !sameList(raid.calendarUnlinked ?? [], match.unlinkedAnswers)) {

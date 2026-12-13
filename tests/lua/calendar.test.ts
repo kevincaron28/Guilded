@@ -105,13 +105,27 @@ describe("Calendar.lua reading the guild calendar", () => {
     expect(s.run(`return tostring(${event}.me)`)).toBe("nil");
   });
 
-  it("a sync by click lines up the player's own answers; the quiet automatic scan does not", () => {
+  it("a sync by click and the automatic scan line up the player's own answers; a silent internal read does not", () => {
     const s = withCalendar();
     s.run(`ALIGNED = 0; NS.raidSignup = { alignCalendar = function() ALIGNED = ALIGNED + 1 end }`);
     cmd(s, "sync");
     expect(s.run("return ALIGNED")).toBe("1");
     s.run("NS.calendar.sync(true)");
     expect(s.run("return ALIGNED")).toBe("1");
+    s.run("NS.calendar.sync(true, true)");
+    expect(s.run("return ALIGNED")).toBe("2");
+  });
+
+  it("answers with the game's Sign Up when the player is not on the event's list yet", () => {
+    const s = withCalendar();
+    s.run(`UnitName = function() return "Zed" end
+      C_Calendar.EventSignUp = function() SIGNED = (SIGNED or 0) + 1 end
+      C_Calendar.EventAvailable = function() AVAILABLE = (AVAILABLE or 0) + 1 end`);
+    s.run(`NS.calendar.reply("501", "ACCEPTED", function(ok) DONE = ok end)`);
+    expect(s.run("return tostring(SIGNED) .. '/' .. tostring(AVAILABLE) .. '/' .. tostring(DONE)")).toBe("1/nil/true");
+    s.run(`UnitName = function() return "Dee" end; SIGNED = nil`); // invited: Accept, as before
+    s.run(`NS.calendar.reply("501", "ACCEPTED", function(ok) DONE = ok end)`);
+    expect(s.run("return tostring(SIGNED) .. '/' .. tostring(AVAILABLE)")).toBe("nil/1");
   });
 
   it("only officers scan by hand", () => {
@@ -546,6 +560,43 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     o.run(`${SETUP}; CAN_EDIT = false`);
     cmd(o, "sync");
     expect(o.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 60))`)).toBe("nil");
+  });
+
+  it("moves the in-game event of a Discord raid that was moved, with its title and start line, once", () => {
+    const s = withCalendar();
+    s.run(`GuildedRaids = { { id = "r1", title = "Molten Core 2", at = "2026-10-02T19:30:00.000Z", core = "", note = "" } }
+      CAN_EDIT = true
+      C_Calendar.EventCanEdit = function() return CAN_EDIT end
+      EVENTS[2][1].description = "[Guilded raid:r1]\\nStarts 21:00 (UTC+0, as on Discord). The calendar shows realm time: 21:00.\\nBring flasks"
+      C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title, description = OPENED.description } or nil end
+      C_Calendar.EventSetTitle = function(t) PENDING = PENDING or {}; PENDING.title = t end
+      C_Calendar.EventSetDescription = function(t) PENDING = PENDING or {}; PENDING.description = t end
+      C_Calendar.EventSetDate = function(m, d, y) PENDING = PENDING or {}; PENDING.date = y .. "-" .. m .. "-" .. d end
+      C_Calendar.EventSetTime = function(h, m) PENDING = PENDING or {}; PENDING.time = h .. ":" .. m end
+      C_Calendar.UpdateEvent = function() UPDATED = (UPDATED or 0) + 1; for k, v in pairs(PENDING) do OPENED[k] = v end end`);
+    cmd(s, "sync");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("moved");
+    expect(s.run("return EVENTS[2][1].title .. '|' .. EVENTS[2][1].date .. '|' .. EVENTS[2][1].time")).toBe("Molten Core 2|2026-10-2|22:30");
+    const description = s.run("return EVENTS[2][1].description");
+    expect(description.startsWith("[Guilded raid:r1]\nStarts ")).toBe(true);
+    expect(description).toContain("realm time: 22:30.");
+    expect(description.endsWith("\nBring flasks")).toBe(true);
+    expect(description.match(/Starts/g)?.length).toBe(1);
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 100))`)).toBe("nil");
+    expect(s.run("return UPDATED")).toBe("1");
+  });
+
+  it("marks Out a player still coming in game who said can't come on Discord", () => {
+    const s = withCalendar();
+    s.run(SETUP);
+    s.run(`GuildedRaids[1].signups = {}; GuildedRaids[1].out = { "Ann", "Cy" }`); // Ann is Available in game, Cy already Declined
+    cmd(s, "sync");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("status");
+    expect(statusOf(s, "Ann-Realm")).toBe("4");
+    expect(statusOf(s, "Cy")).toBe("2");
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 80))`)).toBe("nil");
   });
 
   it("gives up on a name the game does not add after two tries, and stops on a build where the game refuses", () => {

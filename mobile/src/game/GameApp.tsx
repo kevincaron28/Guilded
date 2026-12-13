@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Image, ImageBackground, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, ImageBackground, Linking, Platform, Pressable, StyleSheet, Text, ToastAndroid, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayTab } from "../play/PlayTab";
@@ -12,7 +12,8 @@ import { clock } from "../play/words";
 import { HEROES } from "../play/engine";
 import { SignIn } from "../guild/SignIn";
 import { TRASH_PULL_PRIVACY_URL } from "../links";
-import { useBack } from "../useBack";
+import { doubleBackToExit, setBackFallback, useBack } from "../useBack";
+import { countSession, openRating, shareApp } from "../review";
 import { useGuild } from "../useGuild";
 import { Card, Screen, SegmentedTabs, colors } from "../ui";
 import { common } from "../ui/common";
@@ -108,6 +109,15 @@ export function GameApp({ origin }: { origin: string }) {
     return () => sub.remove();
   }, []);
   useBack(page !== "home", () => setPage(page === "signIn" ? "settings" : "home"));
+  // Testers Community report (13 December 2026): one Back on the home screen closed the game. Now the first press shows a
+  // short notice and only a second press within two seconds leaves (the same rule as the Guilded phone app).
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    setBackFallback(doubleBackToExit(() => ToastAndroid.show(g(lang, "pressBackAgain"), ToastAndroid.SHORT)));
+    return () => setBackFallback(null);
+  }, [lang]);
+  // Counts launches for the one-time review sheet (review.ts), asked after a won campaign stage.
+  useEffect(() => { void countSession(); }, []);
 
   // The menu theme plays on every screen outside a fight; a fight swaps in its own music and hands back when it ends.
   useEffect(() => {
@@ -239,6 +249,12 @@ function SettingsPage({ guild, openSignIn }: { guild: ReturnType<typeof useGuild
       {MUSIC_CREDITS.map((title) => <Text key={title} style={common.muted}>"{title}" Composed by Jonathan Shaw (www.jshaw.co.uk), CC-BY 3.0</Text>)}
       <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsSfx")}</Text>
       <Text style={[common.muted, { marginTop: 8 }]}>{g(lang, "creditsArt")}</Text>
+    </Card>
+    <Text style={[common.label, { marginTop: 18 }]}>{g(lang, "support").toUpperCase()}</Text>
+    <Card>
+      <Text style={common.muted}>{g(lang, "rateSub")}</Text>
+      <Pressable onPress={() => void openRating("game")} accessibilityRole="button" style={styles.cta}><Text style={styles.ctaText}>★ {g(lang, "rate")}</Text></Pressable>
+      <Pressable onPress={() => void shareApp(lang, "game")} accessibilityRole="button" style={[common.textButton, { marginTop: 10 }]}><Text style={styles.link}>{g(lang, "share")}</Text></Pressable>
     </Card>
     <Pressable onPress={() => void Linking.openURL(TRASH_PULL_PRIVACY_URL).catch(() => {})} accessibilityRole="link" style={[common.textButton, { marginTop: 18 }]}>
       <Text style={styles.link}>{g(lang, "privacy")}</Text>

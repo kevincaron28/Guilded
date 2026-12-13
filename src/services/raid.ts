@@ -115,14 +115,16 @@ export function createRaidService(database: PrismaClient) {
   }
 
   // The realm a raid is played on: its core's (set by an officer, else the one the core's
-  // characters share); with no core, the one the characters already signed up share.
+  // characters share); with no core, none.
   async function raidRealm(raid: { id: string; coreId: string | null }, memberId: string, tx: RaidDb = database): Promise<string | null> {
     if (raid.coreId) {
       const core = await tx.raidCore?.findUnique({ where: { id: raid.coreId }, select: { realm: true, members: { where: { memberId: { not: memberId } }, select: { character: { select: { realm: true } } } } } });
       return core ? requiredRealm(core.realm, core.members.map(spot => spot.character?.realm)) : null;
     }
-    const signups = await tx.raidSignup.findMany({ where: { raidId: raid.id, memberId: { not: memberId }, status: { not: "CANCELLED" }, characterRealm: { not: null } }, select: { characterRealm: true } });
-    return requiredRealm(null, signups.map(signup => signup.characterRealm));
+    // A raid with no core has no realm of its own: it is not taken from its first sign-up any more. One player on another
+    // realm (or a realm saved under another spelling: "WoW Forever", "forever") locked a calendar raid for the whole guild,
+    // whose sign-ups all failed (owner, 13 Dec 2026: "could not update your signup").
+    return null;
   }
 
   async function coreMemberIds(coreId: string, tx: RaidDb = database, byCharacter = false): Promise<Set<string>> {

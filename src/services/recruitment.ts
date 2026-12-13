@@ -1,4 +1,5 @@
 import { FOREVER_CLASSES, WEEKDAYS } from "../wow-data.js";
+import { sameRealm } from "./realm-check.js";
 
 // Recruitment listings (7.0, roadmap request 5): the structured fields officers set with
 // /mod recruit, the filters on /recruitment/, and the rules for applications and player cards.
@@ -118,7 +119,7 @@ export function readFilters(query: URLSearchParams): Filters {
   };
 }
 
-const sameRealm = (wanted: string | null, realm: string | null) => !wanted || !realm || plain(realm) === plain(wanted);
+const realmMatches = (wanted: string | null, realm: string | null) => !wanted || !realm || sameRealm(realm, wanted);
 const speaks = (wanted: string | null, language: string | null) => !wanted || !language || language === "both" || language === wanted;
 
 export function listingMatches(listing: PublicListing, filters: Filters): boolean {
@@ -129,7 +130,7 @@ export function listingMatches(listing: PublicListing, filters: Filters): boolea
   if (filters.role && listing.roles.length && !listing.roles.includes(filters.role)
     && !(filters.role === "DPS" && listing.roles.some((role) => role === "MELEE" || role === "RANGED"))) return false;
   if (filters.faction && listing.faction && listing.faction !== filters.faction) return false;
-  return speaks(filters.language, listing.language) && sameRealm(filters.realm, listing.realm);
+  return speaks(filters.language, listing.language) && realmMatches(filters.realm, listing.realm);
 }
 
 export function cardMatches(card: PublicCard, filters: Filters): boolean {
@@ -137,7 +138,7 @@ export function cardMatches(card: PublicCard, filters: Filters): boolean {
   if (filters.className && card.className !== filters.className) return false;
   if (filters.role && card.role !== filters.role) return false;
   if (filters.faction && card.faction && card.faction !== filters.faction) return false;
-  return speaks(filters.language, card.language) && sameRealm(filters.realm, card.realm);
+  return speaks(filters.language, card.language) && realmMatches(filters.realm, card.realm);
 }
 
 // Limits for signed-in players. Applications: a few a day, one waiting per listing, and none to a

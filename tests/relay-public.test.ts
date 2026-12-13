@@ -127,7 +127,7 @@ describe("the relay lane", () => {
       // The signed upload saves the reason with the receipt (a refused outcome with a note), so the addon can show it.
       const saved: { runRef: string; reason: string | null }[] = [];
       const snapshot = { dungeonRuns: [old] as unknown[], character: { name: "Zed" }, alts: [], characters: [] };
-      await carrySignedGroupRuns(snapshot, { carrier: "member:m1", store: memoryStore().store, saveReceipts: async (rows) => { saved.push(...rows); } });
+      await carrySignedGroupRuns(snapshot, { carrier: "member:m1", now: NOW, store: memoryStore().store, saveReceipts: async (rows) => { saved.push(...rows); } });
       expect(saved).toEqual([{ runRef: `${GROUP_RECEIPT_PREFIX}QG-OLD`, reason: expect.stringMatching(/./) }]);
     } finally { spy.mockRestore(); }
   });
@@ -136,7 +136,7 @@ describe("the relay lane", () => {
     const { store, runs } = memoryStore();
     const saved: string[][] = [];
     const snapshot = { dungeonRuns: [run("QG-S1"), run("QG-S2", { viaGroup: undefined })] as unknown[], character: { name: "Zed" }, alts: [], characters: [] };
-    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", store, saveReceipts: async (rows) => { saved.push(rows.map((row) => row.runRef)); } });
+    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", now: NOW, store, saveReceipts: async (rows) => { saved.push(rows.map((row) => row.runRef)); } });
     expect(snapshot.dungeonRuns.map((entry) => (entry as { id: string }).id)).toEqual(["QG-S2"]);
     expect(runs.size).toBe(1);
     expect(answer?.published).toBe(1);
@@ -144,7 +144,7 @@ describe("the relay lane", () => {
     // A failing relay or receipt write never breaks the upload.
     const failing = { ...store, uploadsSince: async () => { throw new Error("down"); } } as PublicRunStore;
     const second = { dungeonRuns: [run("QG-S3")] as unknown[], character: { name: "Zed" }, alts: [], characters: [] };
-    expect(await carrySignedGroupRuns(second, { carrier: "member:m1", store: failing, saveReceipts: async () => { throw new Error("down"); } })).toBeNull();
+    expect(await carrySignedGroupRuns(second, { carrier: "member:m1", now: NOW, store: failing, saveReceipts: async () => { throw new Error("down"); } })).toBeNull();
     expect(second.dungeonRuns).toEqual([]);
   });
 
@@ -162,12 +162,12 @@ describe("the relay lane", () => {
     const saved: string[][] = [];
     const snapshot = { dungeonRuns: [run("QG-R1")] as unknown[], character: { name: "Zed" }, alts: [], characters: roster };
     const lines = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", ownKeys: new Set(["zed"]), store, saveReceipts: async (rows) => { saved.push(rows.map((row) => row.runRef)); } });
+    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", now: NOW, ownKeys: new Set(["zed"]), store, saveReceipts: async (rows) => { saved.push(rows.map((row) => row.runRef)); } });
     expect(answer?.published).toBe(1);
     expect(runs.size).toBe(1);
     expect(saved).toEqual([[`${GROUP_RECEIPT_PREFIX}QG-R1`]]);
     // A run the carrier played itself is still its own, and says so in the log.
-    const own = await carrySignedGroupRuns({ dungeonRuns: [run("QG-R2")] as unknown[], character: { name: "Kev" }, alts: [], characters: roster }, { carrier: "member:m1", ownKeys: new Set(["kev"]), store, saveReceipts: async () => undefined });
+    const own = await carrySignedGroupRuns({ dungeonRuns: [run("QG-R2")] as unknown[], character: { name: "Kev" }, alts: [], characters: roster }, { carrier: "member:m1", now: NOW, ownKeys: new Set(["kev"]), store, saveReceipts: async () => undefined });
     expect(own?.published).toBe(0);
     expect(lines.mock.calls.flat().join(" ")).toMatch(/QG-R2 via member:m1: not placed \(carrier played it itself\)/);
     lines.mockRestore();

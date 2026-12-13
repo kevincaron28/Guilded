@@ -397,15 +397,28 @@ function results.cardRows(run)
 end
 
 local function plain(text) return (string.gsub(tostring(text), "|", "")) end
+-- (10.0) The role grade's colour, as on the website (Warcraft Logs style): 100 gold, 99 pink, 95 orange, 75 purple, 50 blue,
+-- 25 green, else grey. The grade (0-100) compares the player with the same role in the same dungeon this season; the bot sends it
+-- as `r` on the card row once enough runs compare (src/services/role-grades.ts).
+results.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "0070ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
+function results.gradeText(grade)
+  grade = tonumber(grade)
+  if not grade or grade < 0 or grade > 100 then return nil end
+  grade = math.floor(grade + 0.5)
+  for _, tier in ipairs(results.GRADE_TIERS) do
+    if grade >= tier[1] then return "|cff" .. tier[2] .. tostring(grade) .. "|r" end
+  end
+end
 -- The five cells of one player's row (text only, so it can be checked without a frame).
 function results.cardCells(row)
   local level, gain, total = tonumber(row.l), tonumber(row.a), tonumber(row.t)
+  local grade = results.gradeText(row.r)
   local gainText = ""
   if gain and total then
     gainText = gain > 0 and ("|cff66d98f+" .. math.floor(gain) .. "|r") or "|cff8a929e+0|r"
   end
   return {
-    "|cffffd36a" .. plain(displayName(row.n)) .. "|r",
+    "|cffffd36a" .. plain(displayName(row.n)) .. "|r" .. (grade and (" " .. grade) or ""),
     level and tostring(math.floor(level)) or "",
     type(row.g) == "string" and plain(row.g) or "",
     gainText,

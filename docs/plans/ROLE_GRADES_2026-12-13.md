@@ -1,0 +1,48 @@
+# Role grades and role boards (13 December 2026, for 10.0.0)
+
+Kevin, 13 December 2026: per-role scoring, "Stats, then role grades". Stage 1 (PR #1664) stores the game's damage meter numbers with
+each run. Stage 2 (this plan) turns them into a grade per player's run and role boards. Research report:
+https://claude.ai/artifact/EGCSChFhso4A9gJmXBCDEu
+
+## Rule: the rating stays time-only
+
+Raider.IO scores a run from the key level and the timer only, and every player in the run gets the same points. Warcraft Logs ranks
+each player's output against the same spec. Guilded does both, apart: the dungeon rating is unchanged (time, bosses, level), and the
+role grade sits beside it. A grade never changes a rating, so nobody is pushed to pad the meter at the group's cost.
+
+## The grade (src/services/role-grades.ts)
+
+- Read from DungeonRunPlayer.meter* (the median of reporters), the run's meterSec (fighting time) and durationSec, and players' deaths.
+- A player's run is graded when the meter was read for at least 60 s and the player was there for half the run.
+- Parts, each a percentile (0 = lowest of the group, 100 = highest; mid-rank for ties):
+  - DPS: 80% damage per second + 20% interrupts per minute.
+  - Healer: 50% group survival (party deaths, fewer is better) + 30% healing per second + 20% dispels per minute.
+  - Tank: 40% clear time (faster is better) + 30% group survival + 20% share of the party's damage taken + 10% interrupts per minute.
+  - A part with no data (no deaths recorded) is left out and the others are re-weighted.
+- Minus 5 per own death, 0-100, rounded.
+- Group: same role + dungeon (Scarlet wings and endgame wings apart, ratingDungeonKey) + 5-level band, plus class for DPS. When fewer
+  than 20 players' runs compare, class is dropped, then the level band; below 20 in the whole dungeon there is no grade yet.
+- Current official season only. Every guild's valid completed runs count for the comparison (test servers excluded); a run several
+  guilds hold is graded once (the copy most players reported) and every copy gets the grade.
+- Recomputed every 15 minutes by the bot (main.ts), writing only changed rows (DungeonRunPlayer.roleGrade, roleGradeOf; migration
+  20270426090000_role_grades). Grades move a little as more runs arrive, like a parse.
+- Colours like Warcraft Logs: 100 gold, 99 pink, 95+ orange, 75+ purple, 50+ blue, 25+ green, else grey.
+
+## Where grades show
+
+- In game: the result card's party table puts the coloured grade beside the name (`r` on the receipt card rows, read fresh with every
+  standings answer; companion run-cards.mjs writes it; older addons ignore it).
+- Website: /leaderboards/roles/?role=tank|healer|dps and /leaderboards/roles.json (Role grades tab). Public: guilds that share their runs,
+  runs since they started sharing, hidden players never listed.
+- Discord: /leaderboard board: Role grades: tanks | healers | DPS (the guild's own members and guildmates).
+- Board score: the average of a player's best grade in each dungeon, best eight dungeons, from three graded dungeons.
+
+## Not done yet (next steps)
+
+- In-game role board in the addon (Guild > stats table or Dungeons): needs a small standings field.
+- Grade on the Discord run card (the card is drawn at import, before the grade exists; could edit it after the next regrade).
+- Phone app view of the role boards.
+- Avoidable damage (meter type 8) and deaths (type 9) exist in Forever's enum (probe, 13 Dec): not read yet; avoidable damage could
+  later become a part of every role's grade once we know Forever fills it.
+- Peer sharing of meter numbers (an addon-only party member's numbers reach the bot only through a reporter who read them).
+- Tune the weights after the first weeks of real data (season-start measure, like the time targets).

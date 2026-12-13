@@ -115,6 +115,8 @@ import { ZodError } from "zod";
 import { addonCharacterSchema } from "./integrations/addon.js";
 import { Prisma, type PrismaClient } from "./generated/prisma/client.js";
 import { RECEIPT_CARD_RUNS, runCardsOf } from "./services/dungeon-card.js";
+import { roleGradesOf, withGrades } from "./services/role-grades.js";
+import { createRoleBoardWeb } from "./services/role-board-web.js";
 import { GAME_ON_HOLD_NOTE, POE_TRACKING_ENABLED } from "../companion/active-games.mjs";
 import { createPoeMappingService, poeAreaName, PoeMappingError } from "./services/poe-mapping.js";
 import { notify } from "./services/notify.js";
@@ -354,7 +356,7 @@ export function createSiteApp(client?: Client) {
   const linkedSignInConfig_ = linkedSignInConfig(webAuthConfig(config), config);
   const linkedSignIns = linkedSignInConfig_ ? createLinkedSignIns({ config: linkedSignInConfig_, store: prismaLinkedSignInStore(prisma) }) : null;
   const memberData = createMemberData(memberDataStore(prisma, guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member")));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
     createSheetCreateWeb(prisma, googleOAuthConfig(process.env), () => { try { return sheetsClientFromEnv(); } catch { return null; } }).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
@@ -639,7 +641,8 @@ export async function guildConsistentReads(database: PrismaClient, guildId: stri
     where: { guildId, seenAt: { gte: since }, outcome: { not: RETRY_OUTCOME }, card: { not: Prisma.DbNull } },
     select: { runRef: true, card: true }, orderBy: { seenAt: "desc" }, take: RECEIPT_CARD_RUNS
   }) : [];
-  const runCards = runCardsOf(cardRows);
+  // (10.0) Each card row carries its player's role grade (`r`) when the run has one; an older addon ignores it.
+  const runCards = withGrades(runCardsOf(cardRows), await roleGradesOf(database as PrismaClient, guildId, cardRows.map((row) => row.runRef)).catch(() => new Map<string, number>()));
   // (9.3) Runs received but not counted yet (a retry receipt: unreadable, or waiting for a guildmate's own copy): answered apart,
   // never as accepted, so the companion's sync line says why instead of counting them "unconfirmed" (same as the device answer).
   const waiting = receiptTable ? await receiptTable.findMany({

@@ -69,3 +69,13 @@ describe("writeDeviceReceipts passes the cards to the addon files", () => {
     expect(parseRunCards(text)["QG-1"]![0]).toEqual({ n: "Aldric Stormvale", l: 24, g: 'Québec "Gold"', a: 36, t: 412 });
   });
 });
+
+describe("run cards carry the role grade (10.0)", () => {
+  it("keeps r from 0 to 100 and reads it back from the Lua file", () => {
+    const cards = cleanRunCards({ a: [{ n: "Kev", l: 52, a: 12, t: 300, r: 87 }, { n: "Bob", r: 101 }, { n: "Zed", r: 0 }] });
+    expect(cards).toEqual({ a: [{ n: "Kev", l: 52, a: 12, t: 300, r: 87 }, { n: "Bob" }, { n: "Zed", r: 0 }] });
+    const lua = runCardsToLua(cards).join("\n");
+    expect(lua).toContain("r = 87");
+    expect(parseRunCards(lua)).toEqual(cards);
+  });
+});

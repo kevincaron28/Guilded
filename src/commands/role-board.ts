@@ -1,0 +1,36 @@
+import { EmbedBuilder, type ChatInputCommandInteraction } from "discord.js";
+import { prisma } from "../database.js";
+import { config } from "../config.js";
+import { guildWhere } from "../services/guild-scope.js";
+import { className } from "../services/dungeon-card.js";
+import { displayCharacterName } from "../services/character-display.js";
+import { loadRoleBoard, ROLE_GRADE_RULES, type GradeRole, type RoleBoard } from "../services/role-grades.js";
+
+// (10.0) /leaderboard board:tanks|healers|dps: this guild's role board. Each member's best role grade in each dungeon this season,
+// averaged (role-grades.ts). The dungeon rating is unchanged: grades sit beside it, like a Warcraft Logs parse beside a Raider.IO score.
+
+type Lang = "en" | "fr";
+const TITLES: Record<GradeRole, [string, string]> = { TANK: ["Tanks", "Tanks"], HEALER: ["Healers", "Soigneurs"], DPS: ["DPS", "DPS"] };
+const PARAM: Record<GradeRole, string> = { TANK: "tank", HEALER: "healer", DPS: "dps" };
+
+export function roleBoardEmbed(board: RoleBoard, lang: Lang, options: { siteUrl?: string | null } = {}): EmbedBuilder {
+  const fr = lang === "fr";
+  const [en, frTitle] = TITLES[board.role];
+  const embed = new EmbedBuilder().setColor(0xa335ee).setTitle(fr ? `Notes par rôle : ${frTitle}` : `Role grades: ${en}`);
+  if (options.siteUrl) embed.setURL(`${new URL(options.siteUrl).origin}${fr ? "/fr" : ""}/leaderboards/roles/?role=${PARAM[board.role]}`);
+  if (!board.rows.length) {
+    return embed.setDescription(fr
+      ? `Personne n'est encore classé. Un parcours reçoit ses notes quand ${ROLE_GRADE_RULES.minCohort} parcours du même rôle et du même donjon se comparent (toutes les guildes), et un membre apparaît ici avec des parcours notés dans ${ROLE_GRADE_RULES.boardMinDungeons} donjons. Il faut Guilded 10.0 en jeu.`
+      : `No one is ranked yet. A run gets its grades once ${ROLE_GRADE_RULES.minCohort} runs of the same role and dungeon compare (every guild counts), and a member shows here with graded runs in ${ROLE_GRADE_RULES.boardMinDungeons} dungeons. Needs Guilded 10.0 in game.`);
+  }
+  const lines = board.rows.slice(0, 15).map((row, index) => `**${index + 1}.** ${displayCharacterName(row.character)}${row.className ? ` (${className(row.className, lang)})` : ""}: **${row.grade}** · ${fr ? "meilleure" : "best"} ${row.best} · ${row.dungeons} ${fr ? "donjons" : "dungeons"}`);
+  return embed.setDescription(lines.join("\n"))
+    .setFooter({ text: fr ? "Note 0-100 face au même rôle dans le même donjon cette saison. Ne change pas la cote." : "Grade 0-100 against the same role in the same dungeon this season. It does not change the rating." });
+}
+
+export async function executeRoleBoard(interaction: ChatInputCommandInteraction, role: GradeRole): Promise<void> {
+  const own = interaction.guildId ? await prisma.guild.findUnique({ where: guildWhere(interaction.guildId), select: { id: true, settings: { select: { language: true } } } }) : null;
+  const lang: Lang = own?.settings?.language === "fr" ? "fr" : interaction.locale?.startsWith("fr") ? "fr" : "en";
+  const board = own ? await loadRoleBoard(prisma, role, { guildId: own.id }) : { role, since: null, rows: [], graded: 0 };
+  await interaction.reply({ embeds: [roleBoardEmbed(board, lang, { siteUrl: config.PUBLIC_SITE_URL ?? null })], allowedMentions: { parse: [] } });
+}

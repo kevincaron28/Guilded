@@ -153,6 +153,7 @@ import { announceBlockedRaidSeasons, rotateRaidSeasons } from "./services/raid-s
 import { postToLogChannel } from "./services/housekeeping.js";
 import { remindSeason2 } from "./services/season2-reminder.js";
 import { finalizeClosingSeasons } from "./services/dungeon-admin.js";
+import { regradeRoleGrades } from "./services/role-grades.js";
 import { executeOwnerProbes, OWNER_PROBES_COMMAND, ownerProbesCommand } from "./commands/owner-probes.js";
 import { executeOwnerRaidKills, OWNER_RAID_KILLS_COMMAND, ownerRaidKillsCommand } from "./commands/raid-kills-admin.js";
 import { executeOwnerBoards, OWNER_BOARDS_COMMAND, ownerBoardsCommand } from "./commands/public-boards-admin.js";
@@ -514,6 +515,9 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void runDiscordJobs(readyClient).catch(reportJobError("Discord delivery queue")), 60_000);
   // Opt-in achievement celebrations: hourly evaluation of guilds that turned them on (no-op otherwise).
   setInterval(() => void sweepAchievementAnnouncements(prisma, new Date(), reportJobError("Achievement announcements")).catch(reportJobError("Achievement announcements")), 60 * 60_000);
+  // (10.0) Role grades of the current season's runs, recomputed from the stored meter numbers (role-grades.ts); writes only changes.
+  setTimeout(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 3 * 60_000).unref?.();
+  setInterval(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 15 * 60_000).unref?.();
   // World PvP events older than five weeks are deleted for every member, once a day (and shortly after start).
   setTimeout(() => void purgeOldPvpEvents(prisma).catch(reportJobError("PvP events purge")), 5 * 60_000).unref?.();
   setInterval(() => void purgeOldPvpEvents(prisma).catch(reportJobError("PvP events purge")), 24 * 3_600_000);

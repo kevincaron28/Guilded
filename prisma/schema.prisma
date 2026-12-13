@@ -2003,6 +2003,10 @@ model DungeonRunPlayer {
   meterTaken      Int?
   meterInterrupts Int?
   meterDispels    Int?
+  /// (10.0) Role grade 0-100: this player's place among players of the same role in the same dungeon and season (role-grades.ts); null until enough runs compare.
+  roleGrade       Int?
+  /// How many players' runs the grade was compared with.
+  roleGradeOf     Int?
   // 9.3: the in-game guild the addon saw this player in (GetGuildInfo(unit)); null when none or unknown. Guild rankings read it.
   guild      String?
   run        DungeonRun @relation(fields: [runId], references: [id], onDelete: Cascade)

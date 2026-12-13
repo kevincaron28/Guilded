@@ -5,6 +5,7 @@ import { executeCommunity } from "./community.js";
 import { executeEpgp } from "./epgp.js";
 import { executeBattleground } from "./battleground.js";
 import { executeRaidBoard } from "./raid-board.js";
+import { executeRoleBoard } from "./role-board.js";
 
 // /leaderboard (commands restructure, November 2026): one obvious place for every board. A thin
 // dispatcher: each board is the existing command's own handler, which sees its old name.
@@ -15,15 +16,19 @@ export const LEADERBOARD_BOARDS = {
   community: { legacy: "community", sub: "leaderboard", handler: executeCommunity },
   epgp: { legacy: "epgp", sub: "leaderboard", handler: executeEpgp },
   // (December 2026) The public per-raid boards; its own handler, no older command behind it.
-  raids: { legacy: "leaderboard", sub: "raids", handler: executeRaidBoard }
+  raids: { legacy: "leaderboard", sub: "raids", handler: executeRaidBoard },
+  // (10.0) This guild's role grade boards (role-grades.ts).
+  tanks: { legacy: "leaderboard", sub: "tanks", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "TANK") },
+  healers: { legacy: "leaderboard", sub: "healers", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "HEALER") },
+  dps: { legacy: "leaderboard", sub: "dps", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "DPS") }
 } as const;
 export type LeaderboardBoard = keyof typeof LEADERBOARD_BOARDS;
 
 export const leaderboardCommand = new SlashCommandBuilder()
   .setName("leaderboard")
-  .setDescription("Leaderboards: dungeon rating (default), guild records, PvP, community points, EPGP or raids.")
+  .setDescription("Leaderboards: dungeon rating (default), records, PvP, community, EPGP, raids or role grades.")
   .setNameLocalizations({ fr: "classement" })
-  .setDescriptionLocalizations({ fr: "Classements : donjons (par défaut), records de la guilde, PvP, communauté, EPGP ou raids." })
+  .setDescriptionLocalizations({ fr: "Classements : donjons (par défaut), records, PvP, communauté, EPGP, raids ou notes par rôle." })
   .addStringOption((option) => option.setName("board").setDescription("Which board (default: dungeon rating)")
     .setNameLocalizations({ fr: "tableau" }).setDescriptionLocalizations({ fr: "Quel classement (par défaut : donjons)" })
     .addChoices(
@@ -32,7 +37,10 @@ export const leaderboardCommand = new SlashCommandBuilder()
       { name: "PvP: duels", name_localizations: { fr: "PvP : duels" }, value: "pvp" },
       { name: "Community points", name_localizations: { fr: "Points de communauté" }, value: "community" },
       { name: "EPGP", value: "epgp" },
-      { name: "Raid progress", name_localizations: { fr: "Progression en raid" }, value: "raids" }
+      { name: "Raid progress", name_localizations: { fr: "Progression en raid" }, value: "raids" },
+      { name: "Role grades: tanks", name_localizations: { fr: "Notes par rôle : tanks" }, value: "tanks" },
+      { name: "Role grades: healers", name_localizations: { fr: "Notes par rôle : soigneurs" }, value: "healers" },
+      { name: "Role grades: DPS", name_localizations: { fr: "Notes par rôle : DPS" }, value: "dps" }
     ));
 
 /** Which board a /leaderboard call means (dungeon when none or an unknown one is given). */

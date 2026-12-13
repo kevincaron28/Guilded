@@ -98,3 +98,13 @@ describe("result card v2 party table", () => {
     expect(session.run('return tostring(NS.runResults.cardRows({id="SIM-1",test=true}))')).toBe("nil");
   });
 });
+
+describe("role grade on the result card (10.0)", () => {
+  it("colours the grade beside the name like the website, and shows nothing without one", () => {
+    session = newLuaSession(); session.run(FRAME_SETUP); session.load("Locale.lua"); session.load("Modules/RunResults.lua");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 87 })[1]')).toBe("|cffffd36aKev|r |cffa335ee87|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev", r = 100 })[1]')).toBe("|cffffd36aKev|r |cffe5cc80100|r");
+    expect(session.run('return NS.runResults.cardCells({ n = "Kev" })[1]')).toBe("|cffffd36aKev|r");
+    expect(session.run('return tostring(NS.runResults.gradeText(140))')).toBe("nil");
+  });
+});

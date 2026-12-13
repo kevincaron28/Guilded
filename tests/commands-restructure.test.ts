@@ -61,7 +61,7 @@ describe("/leaderboard", () => {
   it("is one top-level command with a board choice and a French name", () => {
     const json = leaderboardCommand.toJSON() as any;
     expect(json.name_localizations.fr).toBe("classement");
-    expect(json.options[0].choices.map((c: { value: string }) => c.value)).toEqual(["dungeon", "guild", "pvp", "community", "epgp", "raids"]);
+    expect(json.options[0].choices.map((c: { value: string }) => c.value)).toEqual(["dungeon", "guild", "pvp", "community", "epgp", "raids", "tanks", "healers", "dps"]);
     expect(commands.map((command) => command.name)).toContain("leaderboard");
   });
 

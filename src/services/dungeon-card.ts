@@ -361,7 +361,8 @@ function ratingColumns(detail: Detail): { total: number; gain: number } | Record
 }
 
 /** One player of the in-game result card (9.3.5): short keys keep the Lua file small. */
-export type ReceiptCardRow = { n: string; l?: number; g?: string; a?: number; t?: number };
+/** `r` (10.0): the player's role grade 0-100 (role-grades.ts), added when the answer is built, never stored in the receipt. */
+export type ReceiptCardRow = { n: string; l?: number; g?: string; a?: number; t?: number; r?: number };
 export const RECEIPT_CARD_PLAYERS = 5;
 
 /**
@@ -392,8 +393,8 @@ export function runCardsOf(rows: { runRef: string; card?: unknown }[], maxRuns =
       const row = raw as Partial<ReceiptCardRow> | null;
       if (!row || typeof row.n !== "string" || !row.n) return [];
       const whole = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.round(value) : undefined;
-      const [l, a, t] = [whole(row.l), whole(row.a), whole(row.t)];
-      return [{ n: row.n.slice(0, 40), ...(l !== undefined ? { l } : {}), ...(typeof row.g === "string" && row.g ? { g: row.g.slice(0, 24) } : {}), ...(a !== undefined && t !== undefined ? { a, t } : {}) }];
+      const [l, a, t, r] = [whole(row.l), whole(row.a), whole(row.t), whole(row.r)];
+      return [{ n: row.n.slice(0, 40), ...(l !== undefined ? { l } : {}), ...(typeof row.g === "string" && row.g ? { g: row.g.slice(0, 24) } : {}), ...(a !== undefined && t !== undefined ? { a, t } : {}), ...(r !== undefined && r >= 0 && r <= 100 ? { r } : {}) }];
     }).slice(0, RECEIPT_CARD_PLAYERS);
     if (players.length) out[runRef] = players;
   }

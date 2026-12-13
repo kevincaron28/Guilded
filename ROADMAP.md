@@ -11,6 +11,16 @@ Release history: [CHANGELOG.md](CHANGELOG.md). Older roadmap text, including eve
 request list: [roadmap history](docs/archive/ROADMAP-history.md).
 Latest (7 December 2026): 9.6.2 is published (GitHub v9.6.2 latest, tag at 843c51c3, the website download); the bot is live on c9b3dab1; CurseForge 10112559/10112560/10112561 in review; Store 9.6.0.0 certifying (Submission 28). See "Start here — 7 December 2026".
 
+## 10.0.0 — this week (Kevin, 13 December 2026: "hold publishing and just ship version 10.0.0 with everything from roadmap this week")
+
+No 9.7.0: everything merged this week ships together as 10.0.0.
+
+| Item | State |
+| --- | --- |
+| Damage meter numbers on every run (per-role scoring stage 1, #1664) | Merged 13 Dec; probe checked in game (stat types right), real numbers after a fight still to see |
+| Role grades 0-100 and role boards (website Role grades tab, /leaderboard tanks, healers, DPS, grade on the in-game result card): [plan](docs/plans/ROLE_GRADES_2026-12-13.md) | PR open |
+| In-game role board, grade on the Discord run card, phone app view | Next |
+
 ## Marketing plan — 12 December 2026 (Kevin: "do the marketing plan, add all steps to roadmap and start work")
 
 Plan: [Marketing plan: Guilded, GoldCandle and guildedwow.com](https://claude.ai/artifact/H3skY1PK1BncbgwxMyRWeW). Finding: about 4,600 CurseForge downloads, but 15 to 21 phone installs a month per app and 3 to 4 active devices each; fix the path from the addon to the companion, bot, website and phone first, then reach players where they already read. No paid ads. Nothing is posted publicly without Kevin seeing the exact post first. Drafts live in the project files under `marketing/`.

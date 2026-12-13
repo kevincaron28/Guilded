@@ -5,7 +5,16 @@ import { MemberAnswerError } from "./member-answer.js";
 
 const normalized = (realm: string) => realm.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
-export const sameRealm = (a: string, b: string) => normalized(a) === normalized(b);
+// WoW Forever plays on mega-servers: every US PvP realm plays together (owner, 13 Dec 2026), and since the 1.60.1 hotfix
+// the game gives addons no realm at all. So every Forever spelling ("CAMWOW US2 Realm 4 PvP", "CAMWOWUS2Realm2PvP",
+// "WoW Forever", "forever", "Classic Beta PvP", an empty realm) is one realm. Other names (old rows of removed editions) stay apart.
+const FOREVER_REALM = /camwow|forever|classicbeta/;
+const realmGroup = (realm: string) => {
+  const key = normalized(realm);
+  return !key || FOREVER_REALM.test(key) ? "forever" : key;
+};
+
+export const sameRealm = (a: string, b: string) => realmGroup(a) === realmGroup(b);
 
 // The realm a core or raid is on: the one an officer set, else the one every character already
 // in it shares. Null when nothing says so yet (the first character decides).

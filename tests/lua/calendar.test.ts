@@ -526,6 +526,17 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     expect(s.run("return INVITED")).toBe("2");
   });
 
+  it("finds the guild character of a Discord name, and skips a name two characters share", () => {
+    const s = withCalendar();
+    s.run(`DB.roster = { ["Vaquero Gordo"] = { inGuild = true }, ["Frank Shifter"] = {}, ["Frank Tank"] = {}, ["Gone Guy"] = { inGuild = false } }
+      NS.isGuildMember = function(n) local e = DB.roster[n]; return e ~= nil and e.inGuild ~= false end`);
+    expect(s.run(`return NS.calendar.guildName("Vaquero")`)).toBe("Vaquero Gordo");
+    expect(s.run(`return NS.calendar.guildName("vaquero gordo")`)).toBe("Vaquero Gordo");
+    expect(s.run(`return tostring(NS.calendar.guildName("Frank"))`)).toBe("nil");
+    expect(s.run(`return tostring(NS.calendar.guildName("Gone"))`)).toBe("nil");
+    expect(s.run(`return NS.calendar.guildName("Frank Tank")`)).toBe("Frank Tank");
+  });
+
   it("works for the event's maker who is no officer, and never for a player who cannot edit the event", () => {
     const m = withCalendar({ officer: false });
     m.run(`NS.sendsToDiscord = function() return true end; ${SETUP}; fire_event("PLAYER_LOGIN")`); // its quiet scan

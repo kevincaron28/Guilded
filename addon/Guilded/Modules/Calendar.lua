@@ -784,6 +784,27 @@ local function raidOfEvent(ref, event, raids)
     if (event.raidId and raid.id == event.raidId) or (raid.gref and raid.gref == tostring(ref)) then return raid end
   end
 end
+-- The guild character a Discord sign-up names: the name itself when it is a guild member, else the one guild character whose
+-- first name it is (a Discord name such as "Vaquero" for "Vaquero Gordo"). Nil when unknown or when two characters fit.
+function calendar.guildName(name)
+  if type(name) ~= "string" or name == "" then return nil end
+  if not ns.isGuildMember then return name end
+  if ns.isGuildMember(name) then return name end
+  local roster = ns.getDb and ns.getDb() and ns.getDb().roster
+  if type(roster) ~= "table" then return nil end
+  local wanted, found = string.lower(name), nil
+  for full, entry in pairs(roster) do
+    if type(full) == "string" and not (type(entry) == "table" and entry.inGuild == false) then
+      local first = string.lower(full:match("^(%S+)") or full)
+      if string.lower(full) == wanted or first == wanted then
+        if found and found ~= full then return nil end
+        found = full
+      end
+    end
+  end
+  return found
+end
+
 function calendar.nextInvite()
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
@@ -799,12 +820,12 @@ function calendar.nextInvite()
     local event = editable[ref]
     local raid = raidOfEvent(ref, event, raids)
     for _, row in ipairs(raid and raid.signups or {}) do
-      local name = type(row) == "table" and type(row[1]) == "string" and row[1] or nil
+      local fresh = type(row) == "table" and type(row[1]) == "string" and (tonumber(row[5]) or 0) > 0
+      local name = fresh and calendar.guildName(row[1]) or nil
       local wanted = name and INVITE_STATUS[row[4] or "S"]
       local key = name and (tostring(ref) .. ":" .. shortName(name))
       local state = key and inviteState[key]
-      if wanted and (tonumber(row[5]) or 0) > 0 and shortName(name) ~= me and not (state and state.step == "done")
-        and (not ns.isGuildMember or ns.isGuildMember(name)) and (state or not event.names[shortName(name)]) then
+      if wanted and shortName(name) ~= me and not (state and state.step == "done") and (state or not event.names[shortName(name)]) then
         return { ref = ref, title = event.title, name = name, wanted = wanted, key = key }
       end
     end

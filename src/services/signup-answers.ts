@@ -117,6 +117,11 @@ export async function applySignupAnswers(database: PrismaClient, guildId: string
   return summary;
 }
 
+/** A Discord display name as the addon can use it: letters (accents too), spaces, ' and - only, at most 40. */
+export function discordName(value: string | null | undefined): string {
+  return (value ?? "").normalize("NFC").replace(/[^\p{L}\p{M} '-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
 /** One raid's answers as the addon shows them: compact rows, nearest raids only. */
 /** `kind`: M (melee) or R (ranged) for a DPS row whose class or spec tells (services/dps-kind.ts); left out otherwise. */
 export interface AddonRaidSignup { name: string; role: "T" | "H" | "D"; class: string; status: "S" | "M" | "W"; at: number; kind?: "M" | "R" }
@@ -127,14 +132,16 @@ const STATUS_LETTER = { SIGNED_UP: "S", MAYBE: "M", WAITLISTED: "W" } as const;
 export function addonSignupRows(signups: readonly {
   role: string; status: string; signedUpAt: Date; characterName?: string | null; spec?: string | null;
   character?: { name: string; className: string } | null;
-  member?: { characters?: readonly { name: string; className: string }[] } | null;
+  member?: { displayName?: string | null; characters?: readonly { name: string; className: string }[] } | null;
 }[], limit = 40): AddonRaidSignup[] {
   const rows: AddonRaidSignup[] = [];
   for (const signup of signups) {
     const letter = STATUS_LETTER[signup.status as keyof typeof STATUS_LETTER];
     const role = ROLE_LETTER[signup.role as keyof typeof ROLE_LETTER];
     const character = signup.character ?? signup.member?.characters?.[0] ?? null;
-    const name = (signup.character?.name ?? signup.characterName ?? character?.name ?? "").trim();
+    // (13 Dec 2026) A Discord sign-up with no character linked kept no row at all, so the addon never knew of it (owner: Vaquero
+    // signed up on Discord, missing in game). Its Discord name stands in; the addon matches it to a guild character by name.
+    const name = (signup.character?.name ?? signup.characterName ?? character?.name ?? discordName(signup.member?.displayName)).trim();
     if (!letter || !role || !name) continue;
     const kind = role === "D" ? dpsKind(character?.className, signup.spec) : null;
     rows.push({ name: name.slice(0, 40), role, class: (character?.className ?? "").toUpperCase().replace(/[^A-Z]/g, ""), status: letter, at: Math.floor(signup.signedUpAt.getTime() / 1000),

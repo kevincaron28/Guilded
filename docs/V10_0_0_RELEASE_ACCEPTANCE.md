@@ -1,12 +1,12 @@
 # 10.0.0 release acceptance
 
-Status: prepared 13 December 2026, waiting for the owner's ship line.
+Status: published 13 December 2026 (GitHub, installer, CurseForge).
 
 | Provider | State |
 | --- | --- |
-| GitHub | to publish from the release PR's squash commit; site/releases.json signed with key 78a54941ce4398df |
-| Installer | server (+ .prev-9.6.10) and the R2 mirror |
-| CurseForge | Guilded, Guilded Dungeons, Guilded Duels to upload |
+| GitHub | v10.0.0 published (tag d63ed3ec); site/releases.json signed with key 78a54941ce4398df and lists the Guilded, Guilded Dungeons and Guilded Duels zips. |
+| Installer | server (+ .prev-9.6.10) and the R2 mirror, 122967992 bytes, sha256 afa7d9ab. |
+| CurseForge | uploaded, in review: Guilded 10283837, Guilded Dungeons 10283838, Guilded Duels 10283839; site pointer follows approval. |
 | Microsoft Store | newest package once 9.6.9.0 (Submission 32) has passed certification (the companion changed) |
 | Bot | back up, deploy main head, migrations 20270425090000 (x2) and 20270426090000 |
 

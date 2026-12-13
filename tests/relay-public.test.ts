@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agrees, evidenceUpgrade, ingestPublicRuns, type PublicRunStore, type RunSummary, type StoredRun } from "../src/services/public-runs.js";
 import { carrySignedGroupRuns, GROUP_RECEIPT_PREFIX, ingestRelayedRuns, runIds, STRANGER_NOTE, strangerReceipts } from "../src/services/relay-public.js";
 
@@ -188,6 +188,9 @@ describe("the relay lane", () => {
 // guild in them, so the guild lane handed them to this lane, which answered only "group:<id>". The addon takes a "group:" receipt for its
 // carried list only, so the four stayed "have not reached Discord" after every /reload and were sent again at every upload.
 describe("runs of no guild player handed over by the guild lane", () => {
+  // carrySignedGroupRuns reads the real clock: pin it to NOW, or these November runs fall out of the 30-day window as the calendar moves on.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
   const T = Math.floor(NOW.getTime() / 1000) - 6 * 3600;
   const party = (names: string[]) => names.map((character, index) => ({ character, realm: "Forever", class: "PALADIN", role: index ? "DAMAGER" : "TANK", level: 23, deaths: 0, presentSec: 1400, inGuild: false }));
   const carriedRun = (id: string, over: Record<string, unknown> & { state: string }) => ({ id, protocolVersion: 1, difficultyId: 0, gameEdition: "forever", recorder: "Caliban Dawnbreaker",

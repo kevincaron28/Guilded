@@ -154,15 +154,32 @@ describe("RaidSignup.lua answering", () => {
     expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
   });
 
-  it("leaves the game answer alone when it already matches, when the player gave no answer, or when they are not invited", () => {
+  it("leaves the game answer alone when it already matches or when the player gave no answer", () => {
     const s = withSignup(`DB.calendarEvents = { events = { { ref = "501", botRaidId = "r1", title = "Molten Core", startsAt = ${NOW + 100000}, invites = {}, me = "ACCEPTED" } } }`);
-    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
-    s.run(`DB.calendarEvents.events[1].me = nil`);
     expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
     s.run(`GuildedRaids[1].signups[7] = nil; DB.calendarEvents.events[1].me = "NONE"`);
     expect(s.run(`return tostring(NS.raidSignup.events()[1].wanted)`)).toBe("nil");
     expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
     expect(s.run(`return #REPLIES`)).toBe("0");
+  });
+
+  // (13 Dec 2026, owner: "if Vaquero uses the addon can it sign him up auto") Whoever made the event.
+  it("signs the player up in the game when they are on Discord's list but not on the event's", () => {
+    const s = withSignup(`DB.calendarEvents = { events = { { ref = "501", botRaidId = "r1", title = "Molten Core", startsAt = ${NOW + 100000}, invites = {} } } }`);
+    expect(s.run(`return NS.raidSignup.alignCalendar()`)).toBe("1");
+    expect(s.run(`return REPLIES[1]`)).toBe("501:ACCEPTED");
+    // Not on the list and can't come: nothing to do in the game.
+    const t = withSignup(`GuildedRaids[1].signups[7] = nil; GuildedRaids[1].out = { "Kev" }
+      DB.calendarEvents = { events = { { ref = "501", botRaidId = "r1", title = "Molten Core", startsAt = ${NOW + 100000}, invites = {} } } }`);
+    expect(t.run(`return NS.raidSignup.alignCalendar()`)).toBe("0");
+  });
+
+  it("knows a Discord sign-up with no character linked by the player's first name", () => {
+    const s = withSignup();
+    expect(s.run(`return tostring(NS.raidSignup.isMe("Vaquero", "Vaquero Gordo"))`)).toBe("true");
+    expect(s.run(`return tostring(NS.raidSignup.isMe("Vaquero Flaco", "Vaquero Gordo"))`)).toBe("false");
+    expect(s.run(`return tostring(NS.raidSignup.isMe("Vaq", "Vaquero Gordo"))`)).toBe("false");
+    expect(s.run(`return tostring(NS.raidSignup.isMe("Kev", "Kev"))`)).toBe("true");
   });
 
   it("says so when the game keeps the old answer", () => {

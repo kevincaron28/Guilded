@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readAddonExport } from "../companion/lua-export.mjs";
 import { standingsToLua } from "../companion/standings.mjs";
 import { parseAddonSnapshot } from "../src/integrations/addon.js";
-import { cancelledRaidsForAddon, describeCalendar, isCancelledCalendarTitle, planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
+import { cancelledRaidsForAddon, describeCalendar, isCancelledCalendarTitle, parseUnlinkedAnswer, planCalendarSync, runCalendarPlan, upcomingRaidsForAddon } from "../src/services/calendar-sync.js";
 
 // ---------- what the companion sends ----------
 
@@ -241,6 +241,14 @@ describe("runCalendarPlan", () => {
     // A plan queued before this change has no list and leaves the raid's as it is.
     await runCalendarPlan(database as never, "g1", plan());
     expect(raid.calendarUnlinked).toEqual(["Frank Shifter", "Maybe?"]);
+  });
+
+  it("leaves out an in-game answer of a player already signed up on Discord by name only (13 Dec 2026: Vaquero twice)", async () => {
+    const { database, raid } = fakeDatabase({ existing: ["m1", "m2", "m3"] });
+    (database as unknown as { raidSignup: { findMany: unknown } }).raidSignup.findMany = async () => [{ member: { displayName: "Vaquero 🤠", characters: [] } }];
+    const names = { ...plan(), matches: plan().matches.map(match => ({ ...match, unlinkedAnswers: ["Vaquero Gordo [HUNTER]", "Frank Shifter", "Nek Lead 👑"] })) };
+    await runCalendarPlan(database as never, "g1", names);
+    expect(raid.calendarUnlinked.map(entry => parseUnlinkedAnswer(entry).name)).toEqual(["Frank Shifter", "Nek Lead"]);
   });
 
   it("changes nothing when the plan is empty", async () => {

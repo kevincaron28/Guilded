@@ -92,7 +92,7 @@ Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab
 
 ## In progress
 
-_Empty. Format: item id, PR link, who._
+- Website: "Get your guild on this board" and link source tags (marketing plan step 10), with Kevin's 13 Dec follow-ups (guilds on the boards by default, in-game guild names): [#1666](https://github.com/kevincaron28/Guilded/pull/1666), Claude.
 
 ## Done 10 December 2026
 - Raid-night boss approvals, second pass (10 Dec, about 15:30 UTC): nothing approved, nothing held. The production database has no raid kill at all (0 `RaidKill` rows, 0 unknown bosses, 0 `RaidBossKnown` rows), so no member upload has stored a kill since raids opened 9 Dec 23:00 UTC. Worth checking: whether raiders' addons record kills (`/guilded raidprogress`) and their companions upload them, or whether uploads are refused (`unknown-boss`, `not-guild-raid`, `no-known-member`). Approve with `/guilded-raidkills unknown` then `approve` once kills arrive.

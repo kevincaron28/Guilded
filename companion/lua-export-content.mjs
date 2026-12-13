@@ -5,6 +5,19 @@ import luaparse from "luaparse";
 import { editionMetadata, gameEditionOf, GAME_EDITIONS } from "./game-edition.mjs";
 import { normalizeExportIdentities, characterReference, characterId } from "./character-identity.mjs";
 
+// (9.6.11) A player's meter totals from the saved run ({ d, h, t, i, x }), as { damage, healing, taken, interrupts, dispels }:
+// whole, non-negative and bounded, or undefined when the run has no readable meter.
+const METER_FIELDS = [["d", "damage", 2_000_000_000], ["h", "healing", 2_000_000_000], ["t", "taken", 2_000_000_000], ["i", "interrupts", 10_000], ["x", "dispels", 10_000]];
+export function meterOf(meter, meterSec) {
+  if (!meter || typeof meter !== "object" || !(Number.isInteger(meterSec) && meterSec > 0)) return undefined;
+  const out = {};
+  for (const [key, field, max] of METER_FIELDS) {
+    const value = Number(meter[key]);
+    out[field] = Number.isFinite(value) && value > 0 ? Math.min(Math.trunc(value), max) : 0;
+  }
+  return Object.values(out).some((value) => value > 0) ? out : undefined;
+}
+
 const iso = (epoch) => new Date(Number(epoch) * 1000).toISOString();
 export const MAX_SAVED_VARIABLE_CHARACTERS = 16_000_000;
 // Values in one SavedVariables file. 21 Nov 2026: 500,000 stopped every upload of an officer whose file (4.1 MB) carried parked
@@ -1047,6 +1060,7 @@ export function exportDungeonRuns(database, realm, options = {}) {
       })() : {}),
       // (9.3.1) A run that only reached this PC through the group (a player outside the guild): the bot places it on the public boards.
       ...(run.viaGroup === true ? { viaGroup: true } : {}),
+      ...(Number.isInteger(run.meterSec) && run.meterSec > 0 && run.meterSec <= 86_400 ? { meterSec: run.meterSec } : {}),
       reporters: Object.keys(run.reporters ?? {}).length || 1,
       // Who reported it, so the bot can check at least one of them was in the run.
       ...(run.reporters && Object.keys(run.reporters).length ? { reporterNames: Object.keys(run.reporters).slice(0, 10) } : {}),
@@ -1068,7 +1082,9 @@ export function exportDungeonRuns(database, realm, options = {}) {
         ...(Number.isInteger(player.level) && player.level >= 1 && player.level <= 100 ? { level: player.level } : {}),
         ...(Number.isInteger(player.minLevel) && player.minLevel >= 1 && player.minLevel <= 100 ? { minLevel: player.minLevel } : {}),
         presentSec: Math.max(0, Math.trunc(Number(player.presentSec) || 0)),
-        inGuild: player.inGuild === true
+        inGuild: player.inGuild === true,
+        // (9.6.11) The game's damage meter for this player in the run (absent when it was not read).
+        ...(meterOf(player.meter, run.meterSec) ? { meter: meterOf(player.meter, run.meterSec) } : {})
       }))
     });
   }

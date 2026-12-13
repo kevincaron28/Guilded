@@ -177,6 +177,108 @@ function compat.inGroup()
   return exists(IsInGroup) and try("inGroup", IsInGroup) and true or false
 end
 
+-- ---------------------------------------------------------------------
+-- The game's own damage meter (C_DamageMeter, 9.6.11)
+-- ---------------------------------------------------------------------
+-- WoW Forever runs on the 12.x client, so addons cannot read the combat log, but the built-in damage meter can be read:
+-- its "overall" session lists every group member with a running total per stat. The game hides the values (secret) during
+-- boss fights, so this is read out of combat only, and nothing is kept from a reading that holds a secret value. Pets and
+-- guardians are credited to their owner when the party's pet units show who owns them.
+-- Stat types: Enum.DamageMeterType's numbers in the 12.x client (damage 0, healing 2, interrupts 5, dispels 6, damage taken 7).
+local METER_TYPE = { d = 0, h = 2, i = 5, x = 6, t = 7 }
+local function meterType(key) return METER_TYPE[key] end
+compat.meterStatKeys = { "d", "h", "t", "i", "x" }
+
+function compat.meterAvailable()
+  local api = C_DamageMeter
+  if type(api) ~= "table" or not exists(api.GetCombatSessionFromType) then return false end
+  if exists(api.IsDamageMeterAvailable) then
+    local ok, available = pcall(api.IsDamageMeterAvailable)
+    if not ok or secret(available) or available == false then return false end
+  end
+  return true
+end
+
+local function meterSession(statType)
+  local overall = Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Overall or 0
+  local ok, session = pcall(C_DamageMeter.GetCombatSessionFromType, overall, statType)
+  if ok and type(session) == "table" then return session end
+end
+
+-- Pet GUID -> owner GUID, from the units the client shows right now (player, party).
+local function petOwners()
+  local owners = {}
+  local function note(petUnit, ownerUnit)
+    if not (exists(UnitExists) and UnitExists(petUnit)) then return end
+    local pet = exists(UnitGUID) and try("meterPetGuid", UnitGUID, petUnit) or nil
+    local owner = exists(UnitGUID) and try("meterOwnerGuid", UnitGUID, ownerUnit) or nil
+    if type(pet) == "string" and type(owner) == "string" and not secret(pet) and not secret(owner) then owners[pet] = owner end
+  end
+  note("pet", "player")
+  for i = 1, 4 do note("party" .. i .. "pet", "party" .. i) end
+  return owners
+end
+
+-- One reading: { sec = meter seconds, sources = { [guid or name] = { guid =, name =, d =, h =, t =, i =, x = } } }, or nil when
+-- the meter is missing, the player is in combat, or any value is hidden. Names are normalized like the run's player keys.
+function compat.readMeter()
+  if not compat.meterAvailable() or compat.inCombat() then return nil end
+  local owners = petOwners()
+  local sources, sec = {}, nil
+  for _, key in ipairs(compat.meterStatKeys) do
+    local session = meterSession(meterType(key))
+    if session and type(session.combatSources) == "table" then
+      if secret(session.duration) or secret(session.maxValue) then return nil end
+      if key == "d" then sec = tonumber(session.duration) end
+      for _, source in ipairs(session.combatSources) do
+        local amount, guid, name = source.totalAmount, source.sourceGUID, source.name
+        if secret(amount) then return nil end
+        if secret(guid) then guid = nil end
+        if secret(name) then name = nil end
+        amount = tonumber(amount) or 0
+        if type(guid) == "string" and owners[guid] then guid, name = owners[guid], nil end
+        local id = (type(guid) == "string" and guid ~= "" and guid) or (type(name) == "string" and name ~= "" and ns.normalizeName(name)) or nil
+        if id and amount > 0 then
+          local row = sources[id]
+          if not row then
+            row = { guid = type(guid) == "string" and guid or nil, name = type(name) == "string" and ns.normalizeName(name) or nil }
+            sources[id] = row
+          end
+          row[key] = (row[key] or 0) + amount
+        end
+      end
+    end
+  end
+  return { sec = sec or 0, sources = sources }
+end
+
+-- What /guilded probe meter reports: shapes and counts only, never names or amounts.
+function compat.probeMeter()
+  local api = C_DamageMeter
+  local result = { hasApi = type(api) == "table", available = compat.meterAvailable(), inCombat = compat.inCombat(),
+    enumTypes = type(Enum) == "table" and type(Enum.DamageMeterType) == "table", stats = {} }
+  if result.enumTypes then
+    result.enum = {}
+    for key, value in pairs(Enum.DamageMeterType) do if type(key) == "string" and type(value) == "number" and #key <= 40 then result.enum[key] = value end end
+  end
+  if not result.available then return result end
+  for _, key in ipairs(compat.meterStatKeys) do
+    local session = meterSession(meterType(key))
+    local entry = { type = meterType(key), session = session ~= nil }
+    if session then
+      entry.secret = secret(session.duration) or secret(session.maxValue) or false
+      entry.sources = type(session.combatSources) == "table" and #session.combatSources or 0
+      local first = type(session.combatSources) == "table" and session.combatSources[1] or nil
+      if first then
+        entry.hasGuid = type(first.sourceGUID) == "string" or secret(first.sourceGUID) or false
+        entry.valueSecret = secret(first.totalAmount) or false
+      end
+    end
+    result.stats[key] = entry
+  end
+  return result
+end
+
 function compat.inCombat()
   if exists(InCombatLockdown) and try("combat", InCombatLockdown) then return true end
   return exists(UnitAffectingCombat) and try("combat", UnitAffectingCombat, "player") and true or false

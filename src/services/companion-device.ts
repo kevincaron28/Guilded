@@ -5,6 +5,7 @@ import { dungeonRunSchema } from "./dungeon-rules.js";
 import { mergeProfessionSkills } from "./profession-names.js";
 import { characterKey, idKey, sameCharacter } from "../../companion/character-identity.mjs";
 import { runCardsOf, type ReceiptCardRow } from "./dungeon-card.js";
+import { cardWithGrades, roleGradesOf } from "./role-grades.js";
 import { enrichStoredRun, firstNameKey, importDungeonRuns, receiptReason, RETRY_OUTCOME, saveRunReceipts, type DungeonImportSummary } from "./dungeon-import.js";
 import { plausibilityFlags, type Anomaly, type NeighbourRun } from "./run-plausibility.js";
 import { invalidateDungeonBoard } from "./dungeon-board-cache.js";
@@ -880,7 +881,9 @@ export function prismaInstallStore(database: PrismaClient, serverName: (discordI
       // (9.3) A ref whose receipt says "retry" (a stored unfinished run re-sent as completed, still waiting for a guildmate's own copy)
       // is not held, whatever is stored under it: the addon must keep it and send it again.
       for (const row of waiting) byRef.delete(row.runRef);
-      return [...byRef].map(([runRef, reason]) => ({ runRef, reason, card: cards.get(runRef) }));
+      // (10.0) The role grades of these runs' players go on their card rows (`r`), read fresh: a grade moves as more runs arrive.
+      const grades = await roleGradesOf(database, guildId, [...byRef.keys()]).catch(() => new Map<string, number>());
+      return [...byRef].map(([runRef, reason]) => ({ runRef, reason, card: cardWithGrades(runRef, cards.get(runRef), grades) }));
     },
     importRuns: (guildId, runs, now, source) => database.$transaction((tx) => storeDeviceRuns(tx, guildId, runs, now, source), { timeout: 60_000, maxWait: 15_000 })
       .then((result) => { if (result.stored) invalidateDungeonBoard(guildId); return result; }),

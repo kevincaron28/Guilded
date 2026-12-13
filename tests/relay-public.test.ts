@@ -238,8 +238,14 @@ describe("runs of no guild player handed over by the guild lane", () => {
     const saved: { runRef: string; reason: string | null }[][] = [];
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const quiet = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    await carrySignedGroupRuns({ dungeonRuns: runs, character: { name: "Kev Owner" }, alts: [], characters: [] },
-      { carrier: "member:m1", ownKeys: new Set(["kev owner"]), strangerIds: new Set(runIds(runs)), store: failing, saveReceipts: async (rows) => { saved.push(rows); } });
+    // Pin the clock: the fixture runs are dated around NOW and fall out of the 30-day window on 13 Dec 2026.
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+    try {
+      await carrySignedGroupRuns({ dungeonRuns: runs, character: { name: "Kev Owner" }, alts: [], characters: [] },
+        { carrier: "member:m1", ownKeys: new Set(["kev owner"]), strangerIds: new Set(runIds(runs)), store: failing, saveReceipts: async (rows) => { saved.push(rows); } });
+    } finally {
+      vi.useRealTimers();
+    }
     errors.mockRestore(); quiet.mockRestore();
     expect(saved.flat().filter((row) => !row.runRef.startsWith(GROUP_RECEIPT_PREFIX))).toEqual([]);
   });

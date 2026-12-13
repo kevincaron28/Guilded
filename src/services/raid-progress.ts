@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { escapeHtml, link, utcDateTime } from "./web-layout.js";
 import { factionTag, guildFactions } from "./guild-faction.js";
+import { inGameGuildNames } from "./in-game-guild-name.js";
+import { joinStrip } from "./join-cta.js";
 import { localizedHref } from "../../site/nav.mjs";
 import { RAID_PRESETS } from "./raid-presets.js";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
@@ -361,8 +363,9 @@ export async function loadRaidBoard(db: PrismaClient, now = new Date()): Promise
   const kills = publicBoardKills(rows, approved);
   const guilds = new Map<string, BoardGuild>();
   for (const kill of kills) guilds.set(kill.guildId, { id: kill.guild.id, name: kill.guild.name, slug: kill.guild.settings?.publicSlug ?? null });
-  const factions = await guildFactions(db, [...guilds.keys()]);
-  for (const [id, guild] of guilds) guild.faction = factions.get(id) ?? null;
+  const [factions, inGame] = await Promise.all([guildFactions(db, [...guilds.keys()]), inGameGuildNames(db, [...guilds.keys()]).catch(() => new Map<string, string>())]);
+  // The in-game guild, never the Discord server's name (Kevin, 13 December 2026), which stays only as the last resort.
+  for (const [id, guild] of guilds) { guild.faction = factions.get(id) ?? null; guild.name = inGame.get(id) ?? guild.name; }
   const board = buildRaidBoard(kills, guilds, knownBossCounts(approved));
   boardCache = { at: now.getTime(), board };
   return board;
@@ -692,7 +695,8 @@ export function raidBoardBody(board: RaidBoard, ctx: Pick<WebContext, "t" | "lan
   const { t, lang } = ctx;
   const date = (d: Date) => utcDateTime(d, lang);
   let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow">Guilded</p><h1>${t("Raid progress", "Progression en raid")}</h1>`
-    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`;
+    + `<p class="muted">${t("Guilds ranked by raid bosses killed, then by who finished first. Kills are recorded by the guild's own members through the Guilded addon; a kill counts when at least 40% of the raid is from the guild.", "Les guildes classées par boss de raid tués, puis par qui a fini en premier. Les victoires sont enregistrées par les membres de la guilde avec l'addon Guilded ; une victoire compte quand au moins 40 % du raid vient de la guilde.")}</p>`
+    + joinStrip(ctx);
   if (!board.rows.length) return body + raidLaunchBody(ctx) + `<p><a href="${link("/leaderboards/", lang)}">${t("All leaderboards →", "Tous les classements →")}</a></p>`;
   body += perRaidSummaries(board, ctx);
   body += `<h2>${t("Guilds", "Guildes")}</h2><div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("World firsts", "Premières mondiales")}</th><th>${t("Last kill", "Dernière victoire")}</th></tr></thead><tbody>`
@@ -725,7 +729,7 @@ function perRaidSummaries(board: RaidBoard, { t, lang }: Pick<WebContext, "t" | 
 export function singleRaidBody(raid: PerRaidBoard<BoardGuild>, { t, lang }: Pick<WebContext, "t" | "lang" | "now">): string {
   const name = escapeHtml(raidTitle(raid, lang));
   let body = `<style>${SECTION_ART_CSS}</style>${sectionArt("raids")}<p class="eyebrow"><a href="${escapeHtml(link("/leaderboards/raids/", lang))}">${t("Raid progress", "Progression en raid")}</a></p><h1>${name}</h1>`
-    + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}</p>`
+    + `<p class="muted">${t(`Guilds ranked by bosses killed in ${name}, then by who cleared it first. ${raid.knownBosses} boss${raid.knownBosses === 1 ? "" : "es"} confirmed so far; a guild that killed them all has cleared the raid.`, `Les guildes classées par boss tués dans ${name}, puis par qui l'a nettoyé en premier. ${raid.knownBosses} boss confirmé${raid.knownBosses === 1 ? "" : "s"} pour l'instant ; une guilde qui les a tous tués a nettoyé le raid.`)}</p>` + joinStrip({ t, lang })
     + `<div class="table-wrap"><table><thead><tr><th>#</th><th>${t("Guild", "Guilde")}</th><th>${t("Bosses", "Boss")}</th><th>${t("Full clear", "Raid nettoyé")}</th><th>${t("Latest boss", "Dernier boss")}</th><th>${t("Speed", "Vitesse")}</th></tr></thead><tbody>`
     + raid.rows.slice(0, 100).map((row, index) => `<tr><td>${index + 1}</td><td>${guildCell(row.guild, lang)}</td><td>${row.bosses}/${raid.knownBosses}</td><td>${clearCell(row, lang)}</td><td>${utcDateTime(row.progressAt, lang)}</td><td>${row.speed ?? "—"}</td></tr>`).join("")
     + `</tbody></table></div>`;

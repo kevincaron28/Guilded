@@ -53,6 +53,8 @@ import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, global
 import { bgBoard, emptyPvp, guildPvpPanel, loadPvpData, mapTitle, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, worldBoard, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
+import { inGameGuildNames } from "./in-game-guild-name.js";
+import { joinStrip } from "./join-cta.js";
 
 
 // Public dungeon leaderboards (7.0, roadmap request 6; 7.1 season pages). Layout inspired by
@@ -529,6 +531,9 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
   async function loadGuilds(): Promise<PublicGuild[]> {
       const rows = await database.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { gameEdition: currentEdition(), isTestServer: false } }, select: { guildId: true, publicSlug: true, guild: { select: { name: true, discordId: true, page: { select: { slug: true, published: true, indexable: true } } } } }, take: 200 });
       const listed = rows.filter((row) => allows(row.guild.discordId));
+      // The board shows the in-game guild, never the Discord server's name (Kevin, 13 December 2026); the server name stays the last resort.
+      const inGame = await inGameGuildNames(database, listed.map((row) => row.guildId)).catch(() => new Map<string, string>());
+      for (const row of listed) row.guild.name = inGame.get(row.guildId) ?? row.guild.name;
       // A guild's address is stored the first time it is listed and never changes (a rename keeps it, old links keep working).
       if (listed.some((row) => !row.publicSlug)) {
         const taken = new Set((await database.guildSettings.findMany({ where: { publicSlug: { not: null } }, select: { publicSlug: true }, take: 5_000 })).flatMap((row) => row.publicSlug ?? []));
@@ -1670,7 +1675,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const history = seasons.map((p) => ({ p, rows: mine(characterScores(inPeriod(p), periodRules(p))) })).filter((h) => h.rows.length);
     const top = Math.max(1, ...history.flatMap((h) => h.rows.map((r) => r.points)));
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "players") + `<p class="eyebrow">${t("Character", "Personnage")}</p><div class="hero"><h1 class="c-${classSlug(me?.className ?? duelSide?.className ?? null)}">${escapeHtml(title)}</h1>`
-      + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>`
+      + ((me?.className ?? duelSide?.className) ? `<span>${escapeHtml(classLabel((me?.className ?? duelSide?.className)!, lang))}${(me?.level ?? duelSide?.level) ? ` · ${t("level", "niveau")} ${me?.level ?? duelSide?.level}` : ""}</span>` : "") + `</div>` + joinStrip(ctx)
       + (sheet ? charCard + characterSheetHtml(sheet, { t, figureSrc: wowId || sheet.figureUrl ? link(`/leaderboards/character/${raw}/figure.webp`, lang) : null, figureAlt: t(`${fullName} in game`, `${fullName} en jeu`),
           iconHref: (key) => `/leaderboards/icon/${encodeURIComponent(key)}.jpg`, armoryUrl: armory, date })
         : figureHtml ? `<div class="char-top">${figureHtml}<div>${charCard}</div></div>` : charCard) + (runs.length ? profileLinks + badgeShelf + `<h2>${t("Score", "Score")} · ${escapeHtml(periodName(ctx, seasons[0]!))}</h2>`
@@ -1845,7 +1850,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const memberPodium = topMembers.length ? `<h2>${t("Top members", "Meilleurs membres")} · ${escapeHtml(bracketName(ctx, rules.brackets[0]!.key))}</h2>` + podium(topMembers.map((row): PodiumEntry => ({ name: (row.player as LeaderPlayer).displayName || row.player.character, href: link(characterPath(row.player), lang), sub: row.player.className ? classLabel(row.player.className, lang) : "", value: String(row.points), className: classSlug(row.player.className) }))) : "";
     const body = PAGE_CSS + HUB_CSS + hubTabs(t, lang, "guilds") + breadcrumbs(lang, [[t("Leaderboards", "Classements"), link("/leaderboards/", lang)], [t("Guilds", "Guildes"), link("/leaderboards/guilds/", lang)], [guild.name, null]], escapeHtml)
       + guildBanner(guild.id) + `<p class="eyebrow">${t("Guild", "Guilde")} · ${escapeHtml(periodName(ctx, period))}</p><div class="hero"><h1>${escapeHtml(guild.name)}${info?.faction ? ` <small>${factionTag(info.faction, lang)}</small>` : ""}</h1>`
-      + (guild.slug ? `<a href="/g/${encodeURIComponent(guild.slug)}/">${t("Guild page →", "Page de guilde →")}</a>` : "") + `</div>`
+      + (guild.slug ? `<a href="/g/${encodeURIComponent(guild.slug)}/">${t("Guild page →", "Page de guilde →")}</a>` : "") + `</div>` + joinStrip(ctx)
       + (armoryGuildUrl(guild.name, lang) ? `<p class="muted"><a href="${escapeHtml(armoryGuildUrl(guild.name, lang)!)}" target="_blank" rel="noopener noreferrer">${t("View on the WoW armory ↗", "Voir sur l'armurerie WoW ↗")}</a></p>` : "")
       + (standing.length ? `<p>${standing.join(" &nbsp; ")}</p>` : "")
       + `<nav class="tabs"><a class="${filters.week ? "" : "on"}" href="${link(base, lang)}">${t("Season", "Saison")}</a><a class="${filters.week ? "on" : ""}" href="${link(base, lang, { period: "week" })}">${t("This week", "Cette semaine")}</a>${deps.store.guildDuelRows ? `<a href="${link(`${base}/duels`, lang)}">${t("Duels", "Duels")}</a>` : ""}</nav>`

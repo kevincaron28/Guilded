@@ -26,7 +26,7 @@ Plan: [Marketing plan: Guilded, GoldCandle and guildedwow.com](https://claude.ai
 | 7 | How-to video of the phone app, cut into three 30-second shorts (roadmap 12 Dec item 4) | Phone app | Claude | Not started |
 | 8 | Streamer kit page (board on stream, bot in their Discord) | Addon, bot | Claude builds, Kevin reaches out | Not started |
 | 9 | French push: Québec Gold, JudgeHype, Mamytwink, Kami Labs FR, French WoW Discords | All | Claude drafts, Kevin posts | Not started |
-| 10 | "Get your guild on this board" button on character, guild and raid pages; `?ref=` source tags on outbound links | Website | Claude (PR) | In progress |
+| 10 | "Get your guild on this board" button on character, guild and raid pages; `?ref=` source tags on outbound links (counted in site visits, `docs/SITE_VISIT_COUNTS.md`); every server on the boards by default under its in-game guild name (13 Dec) | Website | Claude (PR) | PR open |
 | 11 | Play listings: new screenshots after the app polish, a feature graphic per app, keyword pass on title and short description | Phone apps | Claude drafts, Kevin uploads | After app polish |
 | 12 | Monthly numbers check (installs, active devices, downloads, site visits) | All | Claude | First check mid-January |
 

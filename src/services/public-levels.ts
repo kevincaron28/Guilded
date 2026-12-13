@@ -9,6 +9,7 @@ import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { isHiddenPlayer, loadHiddenIdentity, type HiddenIdentity } from "./profile-privacy.js";
 import { escapeHtml, link } from "./web-layout.js";
 import type { WebContext, WebKit, WebRoute } from "./web-app.js";
+import { inGameGuildNames } from "./in-game-guild-name.js";
 
 // The public level board, /leaderboards/levels/ (board proof relax, 2 December 2026, docs/plans/BOARD_PROOF_RELAX_2026-12-02.md): every
 // character of a guild that shares its pages, by level, so the boards are not empty while few players run the companion. Four sources, the
@@ -120,6 +121,9 @@ export async function loadLevelBoard(db: Db, allows: (discordId: string) => bool
   const settings = await db.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { gameEdition: currentEdition(), isTestServer: false } },
     select: { guildId: true, publicSlug: true, guild: { select: { name: true, discordId: true, page: { select: { slug: true, published: true } } } } }, take: 500 });
   const guilds: LevelGuild[] = settings.filter((row) => allows(row.guild.discordId)).map((row) => ({ id: row.guildId, name: row.guild.name, slug: row.publicSlug ?? (row.guild.page?.published ? row.guild.page.slug : null) }));
+  // The in-game guild, never the Discord server's name (Kevin, 13 December 2026), which stays only as the last resort.
+  const inGame = await inGameGuildNames(db as never, guilds.map((guild) => guild.id)).catch(() => new Map<string, string>());
+  for (const guild of guilds) guild.name = inGame.get(guild.id) ?? guild.name;
   const ids = guilds.map((guild) => guild.id);
   const edition = currentEdition();
   // Guilds that are not on Guilded: Blizzard's roster only (WoW Forever is the only edition they exist for).

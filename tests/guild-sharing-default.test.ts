@@ -8,12 +8,14 @@ beforeEach(() => pilot.tier.mockReturnValue("approved"));
 afterEach(() => vi.useRealTimers());
 
 describe("new-guild sharing default", () => {
-  it("keeps Lite admission records private and refuses blocked servers", async () => {
+  it("puts every new server on the boards from now on, Lite included (Kevin, 13 December 2026), and refuses blocked servers", async () => {
+    const now = new Date("2026-12-13T12:00:00Z");
+    vi.useFakeTimers(); vi.setSystemTime(now);
     const upsert = vi.fn();
     const service = createGuildService({ guild: { upsert } } as never);
     pilot.tier.mockReturnValue("lite");
     await service.ensureGuild("lite", "Lite");
-    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ create: { discordId: "lite", name: "Lite", settings: { create: {} } } }));
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ create: { discordId: "lite", name: "Lite", settings: { create: { publicDungeonRuns: true, publicDungeonRunsSince: now } } } }));
     upsert.mockClear();
     pilot.tier.mockReturnValue("blocked");
     expect(() => service.ensureGuild("blocked", "Blocked")).toThrow();

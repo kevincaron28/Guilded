@@ -2016,6 +2016,24 @@ ns.commandHandlers["probe"] = function(args)
     end
     return
   end
+  if what == "meter" then
+    -- (9.6.11) Read-only: can this client read the game's damage meter (C_DamageMeter)? Shapes and counts only, no names or
+    -- amounts; saved as probes.meter for /guilded-probes and printed in one line. Run it in a group, out of combat, after a fight.
+    local ok, r = pcall(ns.compat.probeMeter)
+    if not ok or type(r) ~= "table" then message(L("Meter probe failed.")); return end
+    r.at = now()
+    db.probes = type(db.probes) == "table" and db.probes or {}
+    db.probes.meter = r
+    local counts = {}
+    for _, key in ipairs(ns.compat.meterStatKeys or {}) do
+      local entry = r.stats and r.stats[key]
+      counts[#counts + 1] = key .. "=" .. (entry and entry.session and (entry.secret and "secret" or tostring(entry.sources or 0)) or "-")
+    end
+    message(string.format(L("Meter probe: API %s, available %s, in combat %s, sources %s. Saved in probes.meter; reload or log out to save the file."),
+      tostring(r.hasApi), tostring(r.available), tostring(r.inCombat), table.concat(counts, " ")))
+    if ns.logDiagnostic then ns.logDiagnostic("PROBE", "meter probed", true) end
+    return
+  end
   if what == "comm" then
     if string.lower((args and args[2]) or "") == "auto" then
       db.probes = type(db.probes) == "table" and db.probes or {}
@@ -2047,7 +2065,7 @@ ns.commandHandlers["probe"] = function(args)
   if ns.logDiagnostic then ns.logDiagnostic("PROBE", string.format("%d maps read", #rows), true) end
   message(string.format(L("Map probe: %d maps written to the saved variables (probes.maps). Reload or log out to save the file."), #rows))
 end
-table.insert(ns.commandHelp, "/guilded probe maps - write the game's map ids, names and rectangles to the saved variables for diagnostics; /guilded probe comm [auto] - test addon messages on a temporary channel and by whisper; /guilded probe auctions - check read-only what this client offers for auction achievements; /guilded probe guids - print the player, party and roster GUIDs the client gives (developer probe)")
+table.insert(ns.commandHelp, "/guilded probe maps - write the game's map ids, names and rectangles to the saved variables for diagnostics; /guilded probe comm [auto] - test addon messages on a temporary channel and by whisper; /guilded probe auctions - check read-only what this client offers for auction achievements; /guilded probe guids - print the player, party and roster GUIDs the client gives (developer probe); /guilded probe meter - check read-only whether this client's damage meter can be read")
 
 -- /guilded names: saved first-name keys (from before 8.5) that could not move to a full Forever
 -- name on their own. Nothing is changed here; an officer moves or merges them by hand.

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { agrees, evidenceUpgrade, ingestPublicRuns, type PublicRunStore, type RunSummary, type StoredRun } from "../src/services/public-runs.js";
 import { carrySignedGroupRuns, GROUP_RECEIPT_PREFIX, ingestRelayedRuns, runIds, STRANGER_NOTE, strangerReceipts } from "../src/services/relay-public.js";
 
@@ -188,9 +188,6 @@ describe("the relay lane", () => {
 // guild in them, so the guild lane handed them to this lane, which answered only "group:<id>". The addon takes a "group:" receipt for its
 // carried list only, so the four stayed "have not reached Discord" after every /reload and were sent again at every upload.
 describe("runs of no guild player handed over by the guild lane", () => {
-  // carrySignedGroupRuns reads the real clock: pin it to NOW, or these November runs fall out of the 30-day window as the calendar moves on.
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); });
-  afterEach(() => { vi.useRealTimers(); });
   const T = Math.floor(NOW.getTime() / 1000) - 6 * 3600;
   const party = (names: string[]) => names.map((character, index) => ({ character, realm: "Forever", class: "PALADIN", role: index ? "DAMAGER" : "TANK", level: 23, deaths: 0, presentSec: 1400, inGuild: false }));
   const carriedRun = (id: string, over: Record<string, unknown> & { state: string }) => ({ id, protocolVersion: 1, difficultyId: 0, gameEdition: "forever", recorder: "Caliban Dawnbreaker",
@@ -215,7 +212,7 @@ describe("runs of no guild player handed over by the guild lane", () => {
     const snapshot = { dungeonRuns: [...sorted.guild, ...sorted.strangers], character: { name: "Kev Owner" }, alts: [], characters: [] };
     const saved: { runRef: string; reason: string | null }[][] = [];
     const lines = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", ownKeys: new Set(["kev owner"]), strangerIds: new Set(runIds(sorted.strangers)), store,
+    const answer = await carrySignedGroupRuns(snapshot, { carrier: "member:m1", ownKeys: new Set(["kev owner"]), strangerIds: new Set(runIds(sorted.strangers)), store, now: NOW,
       saveReceipts: async (rows) => { saved.push(rows); } });
     const journal = lines.mock.calls.flat().join("\n");
     lines.mockRestore();

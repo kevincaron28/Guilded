@@ -1217,8 +1217,8 @@ model GuildSettings {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   guild                    Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
-  // Public sharing (/mod leaderboard). False remains the fallback for legacy/missing settings.
-  publicDungeonRuns        Boolean   @default(false)
+  // Public sharing (/mod leaderboard). On by default (Kevin, 13 December 2026); only the owner console turns it off.
+  publicDungeonRuns        Boolean   @default(true)
   // New-guild automatic sharing only includes runs started at/after setup. Null preserves existing opt-ins.
   publicDungeonRunsSince   DateTime?
   // Readable address of the public guild page (/leaderboards/guild/<slug>): assigned once, never reassigned.
@@ -1924,6 +1924,8 @@ model DungeonRun {
   startedAt       DateTime?
   endedAt         DateTime?
   durationSec     Int?
+  /// (9.6.11) Seconds of fighting the game's damage meter counted in this run (the time its per-player numbers cover); null when not read.
+  meterSec        Int?
   completedBy     String?
   recorder        String?
   // Observed party levels and encounter timestamps; absent in old runs.
@@ -1995,6 +1997,12 @@ model DungeonRunPlayer {
   deaths     Int?
   presentSec Int        @default(0)
   inGuild    Boolean    @default(false)
+  /// (9.6.11) The game's damage meter for this player in the run (reporters' median); null when no reporter could read it.
+  meterDamage     Int?
+  meterHealing    Int?
+  meterTaken      Int?
+  meterInterrupts Int?
+  meterDispels    Int?
   // 9.3: the in-game guild the addon saw this player in (GetGuildInfo(unit)); null when none or unknown. Guild rankings read it.
   guild      String?
   run        DungeonRun @relation(fields: [runId], references: [id], onDelete: Cascade)

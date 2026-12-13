@@ -143,6 +143,12 @@ describe("bot-backed page resilience", () => {
     expect(pageCacheKey(page("/leaderboards/", { cookie: "guilded_edition=forever" }), new URL("https://guildedwow.com/leaderboards/"), "/leaderboards/")).not.toBeNull();
   });
 
+  it("serves every ?ref= source tag from one cached copy", () => {
+    const key = (path: string) => pageCacheKey(page(path), new URL(`https://guildedwow.com${path}`), path.split("?")[0]!)!.url;
+    expect(key("/leaderboards/guild/x?ref=curseforge")).toBe(key("/leaderboards/guild/x"));
+    expect(key("/leaderboards/guild/x?ref=x&period=week")).toBe(key("/leaderboards/guild/x?period=week"));
+  });
+
   it("keeps English and French copies apart", async () => {
     const c = ctx();
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>x</html>", { headers: html })));

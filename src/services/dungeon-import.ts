@@ -36,7 +36,7 @@ import { participationDungeonKey, participationMode, participationRecordEligible
 import { parseWowId } from "./character-ref.js";
 import {
   computeRunPoints, computeWeeklyVarietyPoints, sharedDungeonConfig, dungeonRunSchema, validateRun, weekStart,
-  type DungeonRunInput, type PlayerContext
+  type DungeonRunInput, type DungeonMeter, type PlayerContext
 } from "./dungeon-rules.js";
 
 // Turns dungeon runs from an addon import into stored runs and points
@@ -80,10 +80,12 @@ export interface DungeonImportResult {
   mapOutline?: { map: number; cells: number[] };
   completedBy?: string;
   challenge?: DungeonRunInput["challenge"];
+  /** 9.6.11: the seconds of fighting the players' meter numbers cover; absent when no reporter could read the game's meter. */
+  meterSec?: number;
   ratingEnabled?: boolean;
   ratingSpeedBonus?: number;
   ratingVersion?: number;
-  playerDetails?: { character: string; class?: string; role?: string; spec?: string; specSource?: "run" | "profile"; /** 9.3: the in-game guild the recorder's client showed for this player. Unverified display text. */ guild?: string; /** 9.3.2: the player's level when the run was recorded. */ level?: number; deaths: number | null; presentSec: number; points: number; ratingGain?: number; ratingTotal?: number; unrankedReason?: string; participationRecipient?: string; participationMode?: "none" | "completion" | "helper" | "full" }[];
+  playerDetails?: { character: string; class?: string; role?: string; spec?: string; specSource?: "run" | "profile"; /** 9.3: the in-game guild the recorder's client showed for this player. Unverified display text. */ guild?: string; /** 9.3.2: the player's level when the run was recorded. */ level?: number; deaths: number | null; presentSec: number; /** 9.6.11: the game's damage meter for this player (run.meterSec seconds). */ meter?: DungeonMeter; points: number; ratingGain?: number; ratingTotal?: number; unrankedReason?: string; participationRecipient?: string; participationMode?: "none" | "completion" | "helper" | "full" }[];
   unlinked: string[];
   // Party names the addon flagged as guild members (UnitIsInMyGuild). Absent on results built before 8.5.
   inGuildPlayers?: string[];
@@ -252,6 +254,21 @@ function cardRole(player: { role?: string | null | undefined; integrity?: unknow
   return integrityRole(player.integrity) ?? dungeonRole(player.role) ?? undefined;
 }
 
+/** (9.6.11) The DungeonRunPlayer meter columns for one reported player: the game's damage meter, or nothing when it was not read. */
+/** (9.6.11) The median of every report's meter numbers for one character (each reporter's meter sees the whole party), or undefined. */
+export function medianMeter(reports: { players: { character: string; meter?: DungeonMeter | undefined }[] }[], character: string): DungeonMeter | undefined {
+  const seen = reports.flatMap(report => report.players.filter(p => plain(p.character) === plain(character) && p.meter).map(p => p.meter!));
+  if (!seen.length) return undefined;
+  const median = (values: number[]) => { const sorted = [...values].sort((a, b) => a - b); const mid = sorted.length >> 1; return sorted.length % 2 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2); };
+  return { damage: median(seen.map(m => m.damage)), healing: median(seen.map(m => m.healing)), taken: median(seen.map(m => m.taken)),
+    interrupts: median(seen.map(m => m.interrupts)), dispels: median(seen.map(m => m.dispels)) };
+}
+
+export function meterColumns(player: { meter?: DungeonMeter | undefined }): { meterDamage?: number; meterHealing?: number; meterTaken?: number; meterInterrupts?: number; meterDispels?: number } {
+  const meter = player.meter;
+  return meter ? { meterDamage: meter.damage, meterHealing: meter.healing, meterTaken: meter.taken, meterInterrupts: meter.interrupts, meterDispels: meter.dispels } : {};
+}
+
 export function dedupeRunPlayers<P extends DungeonRunInput["players"][number]>(players: P[]): P[] {
   const combine = (seen: P, player: P): P => {
     const longer = (player.presentSec ?? 0) > (seen.presentSec ?? 0) ? player : seen;
@@ -319,10 +336,11 @@ export async function enrichStoredRun(tx: Pick<Tx, "dungeonRun">,
   stored: { id: string; competitionData?: unknown; players?: { id: string; character: string; class: string | null; role: string | null; deaths: number | null; inGuild: boolean; guild: string | null }[] },
   run: DungeonRunInput): Promise<boolean> {
   let changed = false;
+  let read: { competitionData: unknown; players: NonNullable<typeof stored.players>; meterSec: number | null } | null;
   // Always the row as it is now: an earlier step of this import (a late observer report, a reconciliation) may have just rewritten
   // competitionData, and writing back an older copy would drop it. Only the keys enrichment owns are touched below.
   try {
-    const read = await tx.dungeonRun.findUnique({ where: { id: stored.id }, select: { competitionData: true, players: true } });
+    read = await tx.dungeonRun.findUnique({ where: { id: stored.id }, select: { competitionData: true, players: true, meterSec: true } });
     if (!read) return false;
     stored = { id: stored.id, competitionData: read.competitionData, players: read.players };
   } catch { return false; }
@@ -346,6 +364,11 @@ export async function enrichStoredRun(tx: Pick<Tx, "dungeonRun">,
     await tx.dungeonRun.update({ where: { id: stored.id }, data: { competitionData: data as Prisma.InputJsonValue } });
     changed = true;
   }
+  // (9.6.11) A later report with the game's meter fills a run stored without it.
+  if (run.meterSec && read.meterSec == null) {
+    await tx.dungeonRun.update({ where: { id: stored.id }, data: { meterSec: run.meterSec } });
+    changed = true;
+  }
   const rows = stored.players ?? (await tx.dungeonRun.findUnique({ where: { id: stored.id }, select: { players: true } }))?.players ?? [];
   for (const player of run.players) {
     const row = rows.find(r => plain(r.character) === plain(player.character)) ?? rows.find(r => firstNameKey(r.character) === firstNameKey(player.character));
@@ -356,6 +379,7 @@ export async function enrichStoredRun(tx: Pick<Tx, "dungeonRun">,
     if (!row.role && dungeonRole(player.role)) update.role = dungeonRole(player.role);
     if (player.deaths !== null && player.deaths !== undefined && (row.deaths === null || player.deaths > row.deaths)) update.deaths = player.deaths;
     if (!row.inGuild && player.inGuild) update.inGuild = true;
+    if ((row as { meterDamage?: number | null }).meterDamage == null && player.meter) Object.assign(update, meterColumns(player));
     if (Object.keys(update).length) { await tx.dungeonRun.update({ where: { id: stored.id }, data: { players: { update: { where: { id: row.id }, data: update } } } }); changed = true; }
   }
   return changed;
@@ -553,7 +577,8 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
           ...(merged ? {startedAt:merged.startedAt,endedAt:merged.endedAt,durationSec:merged.durationSec,
             players:{deleteMany:{},create:merged.players.map(p=>({character:p.character,
               memberId:findCharacter(characters,p.character,p.realm,gameEditionOf(run))?.memberId??null,
-              class:p.className,role:p.role,presentSec:p.presentSec,deaths:p.deaths,inGuild:run.players.find(q=>q.character===p.character)?.inGuild??false,guild:p.guild??run.players.find(q=>q.character===p.character)?.guild??null}))}} : {})
+              class:p.className,role:p.role,presentSec:p.presentSec,deaths:p.deaths,inGuild:run.players.find(q=>q.character===p.character)?.inGuild??false,guild:p.guild??run.players.find(q=>q.character===p.character)?.guild??null,
+              ...meterColumns({meter:medianMeter(reports,p.character)})}))}} : {})
         }});
         if (merged && observations) {
           ratingCache.delete(season.id);
@@ -590,7 +615,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         addonVersion: run.addonVersion ?? existing.addonVersion,
         players: { deleteMany: {}, create: run.players.map(player => ({
           character: player.character, memberId: findCharacter(characters, player.character, player.realm, gameEditionOf(run))?.memberId ?? null,
-          class: player.class ?? null, role: dungeonRole(player.role), deaths: player.deaths ?? null, presentSec: player.presentSec, inGuild: player.inGuild, guild: player.guild ?? null })) }
+          class: player.class ?? null, role: dungeonRole(player.role), deaths: player.deaths ?? null, presentSec: player.presentSec, inGuild: player.inGuild, guild: player.guild ?? null, ...meterColumns(player) })) }
       } });
     }
     if (existing && !reconciled && !upgraded && !peerAgrees) {
@@ -611,7 +636,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         competitionData: { ...data, observerReports: [...(data?.observerReports ?? []).slice(-39), run] } as Prisma.InputJsonValue,
         ...(extra.length ? { players: { create: extra.map((player) => ({ character: player.character,
           memberId: findCharacter(characters, player.character, player.realm, gameEditionOf(run))?.memberId ?? null,
-          class: player.class ?? null, role: dungeonRole(player.role), deaths: player.deaths ?? null, presentSec: player.presentSec, inGuild: player.inGuild, guild: player.guild ?? null })) } } : {})
+          class: player.class ?? null, role: dungeonRole(player.role), deaths: player.deaths ?? null, presentSec: player.presentSec, inGuild: player.inGuild, guild: player.guild ?? null, ...meterColumns(player) })) } } : {})
       } });
       if (season.status !== "ENDED") await enrichStoredRun(tx, sameRun as Parameters<typeof enrichStoredRun>[1], run).catch((error: unknown) => console.error("Dungeon run enrich failed", error));
       receipts.push({ runRef: run.id, outcome: "copy", state: run.state, reason: "Counted with a guildmate's copy of this run", runId: sameRun.id });
@@ -726,6 +751,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         startedAt: run.startedAt ? new Date(run.startedAt * 1000) : null,
         endedAt: run.endedAt ? new Date(run.endedAt * 1000) : null,
         durationSec,
+        meterSec: run.meterSec ?? null,
         completedBy: run.completedBy ?? run.endReason ?? null,
         recorder: run.recorder ?? null,
         reporterNames: run.reporterNames ?? [],
@@ -749,7 +775,8 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
             presentSec: player.presentSec,
             inGuild: player.inGuild,
             guild: player.guild ?? null,
-            wowId: parseWowId(player.id)
+            wowId: parseWowId(player.id),
+            ...meterColumns(player)
           }))
         }
       }
@@ -838,6 +865,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
       ...(run.deathPoints?.length ? { deathPoints: run.deathPoints } : {}),
       ...(run.completedBy ? { completedBy: run.completedBy } : {}),
       ...(run.challenge ? { challenge: run.challenge } : {}),
+      ...(run.meterSec ? { meterSec: run.meterSec } : {}),
       playerDetails: linked.map(({ player, character }) => {
         const participationRecipient = contexts.find(p => p.memberId === character?.memberId)?.character;
         const unrankedReason = timed ? !check.ok ? check.reason ?? "Invalid run"
@@ -854,7 +882,7 @@ async function importRuns(tx: Tx, guildId: string, rawRuns: unknown[], character
         character: player.character, ...(player.guild ? { guild: player.guild } : {}), ...(Number.isInteger(player.level) && player.level! > 0 && player.level! <= 100 ? { level: player.level! } : {}), ...(player.class ? { class: player.class } : {}), ...(cardRole(player) ? { role: cardRole(player)! } : {}),
         ...(player.spec ? { spec: player.spec, specSource: "run" as const }
           : character?.spec ? { spec: character.spec, specSource: "profile" as const } : {}),
-        deaths: player.deaths ?? null, presentSec: player.presentSec,
+        deaths: player.deaths ?? null, presentSec: player.presentSec, ...(player.meter && run.meterSec ? { meter: player.meter } : {}),
         points: playerPoints.get(player.character) ?? 0,
         participationMode: participationMode(evidence, player.character, band, november),
         ...(participationRecipient && participationRecipient !== player.character ? { participationRecipient } : {}),

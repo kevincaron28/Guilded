@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { ENGINE_VERSIONS, LEGACY_ENGINE, MAX_LOG_BYTES, dailySeed, dayKey, decodeLog, encodeLog, heroDef, nextDayAt, previousDay, replay, scoreOf, secondsOf, type HeroId, type RunLog } from "./daily-run-engine.js";
 import type { WebContext, WebRoute } from "./web-app.js";
+import { inGameGuildNames } from "./in-game-guild-name.js";
 
 // Daily Dungeon Run on the bot (docs/plans/DAILY_DUNGEON_RUN.md section 6): today's seed, the member's stored run, streak and the
 // guild's boards (GET /api/v1/me/daily-run), and a run's log (POST). The bot never trusts a score: it replays the log with the
@@ -80,11 +81,13 @@ export async function worldBoard(database: WorldDb, day: string, discordUserId: 
   const rows = await database.dailyDungeonRun.findMany({
     where: { day, finished: true, engineVersion: version, member: { isTest: false }, guild: { isTestServer: false, settings: { publicDungeonRuns: true } } },
     orderBy: [{ score: "desc" }, { finishedAt: "asc" }], take: WORLD_READ,
-    select: { score: true, won: true, hero: true, rounds: true, rooms: true, guild: { select: { name: true } },
+    select: { score: true, won: true, hero: true, rounds: true, rooms: true, guild: { select: { id: true, name: true } },
       member: { select: { discordUserId: true, characters: { where: { isMain: true }, select: { name: true }, take: 1 } } } }
   });
   const users = [...new Set(rows.map((row) => row.member.discordUserId))];
   const hidden = new Set(users.length ? (await database.publicProfileHidden.findMany({ where: { discordUserId: { in: users } }, select: { discordUserId: true } })).map((row) => row.discordUserId) : []);
+  // The in-game guild, never the Discord server's name (Kevin, 13 December 2026), which stays only as the last resort.
+  const inGame = await inGameGuildNames(database as never, rows.map((row) => row.guild.id)).catch(() => new Map<string, string>());
   const seen = new Set<string>();
   const world: DailyRunWorldRow[] = [];
   for (const row of rows) {
@@ -92,7 +95,7 @@ export async function worldBoard(database: WorldDb, day: string, discordUserId: 
     const name = row.member.characters[0]?.name;
     if (!name || hidden.has(user) || seen.has(user)) continue;
     seen.add(user);
-    world.push({ name, guild: row.guild.name, score: row.score, won: row.won, hero: row.hero, seconds: row.rounds, kills: row.rooms, me: user === discordUserId });
+    world.push({ name, guild: inGame.get(row.guild.id) ?? row.guild.name, score: row.score, won: row.won, hero: row.hero, seconds: row.rounds, kills: row.rooms, me: user === discordUserId });
     if (world.length >= WORLD_ROWS) break;
   }
   return world;

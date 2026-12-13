@@ -19,7 +19,7 @@ export const visibleLines = (lines: string[], poe = POE_TRACKING_ENABLED): strin
 const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record<Lang, string[]>> = {
   everyone: {
     en: [
-      "**New here?** [guildedwow.com/start](https://guildedwow.com/start/) — install the addon, then [the Windows companion](https://guildedwow.com/companion/) (\"Guild Sync Companion\" in the Microsoft Store; it syncs by itself). Every command: [guildedwow.com/reference](https://guildedwow.com/reference/)",
+      "**New here?** [guildedwow.com/start](https://guildedwow.com/start/?ref=discord-help) — install the addon, then [the Windows companion](https://guildedwow.com/companion/?ref=discord-help) (\"Guild Sync Companion\" in the Microsoft Store; it syncs by itself). Every command: [guildedwow.com/reference](https://guildedwow.com/reference/?ref=discord-help)",
       "`/character link` — link your WoW characters: DM me your character's full name, or type it in the guild-invite channel · `/character profile` · `/character privacy`",
       "`/promotion status` — what's left before your next rank",
       "`/craft request` — ask a guild crafter · `/craft who` — who can make it",
@@ -30,7 +30,7 @@ const LINES: Record<"everyone" | "raidLeader" | "dkpOfficer" | "officer", Record
       "Also there when you need them: `/dungeon` · `/bank` · `/community` · `/epgp` · `/loot` · `/apply` · `/team` · `/bg` · `/participation` · `/tag` · `/poe`"
     ],
     fr: [
-      "**Nouveau ?** [guildedwow.com/start](https://guildedwow.com/start/?lang=fr) — installe l'addon, puis [le compagnon Windows](https://guildedwow.com/companion/?lang=fr) (« Guild Sync Companion » dans le Microsoft Store ; il synchronise tout seul). Toutes les commandes : [guildedwow.com/reference](https://guildedwow.com/reference/?lang=fr)",
+      "**Nouveau ?** [guildedwow.com/start](https://guildedwow.com/start/?lang=fr&ref=discord-help) — installe l'addon, puis [le compagnon Windows](https://guildedwow.com/companion/?lang=fr&ref=discord-help) (« Guild Sync Companion » dans le Microsoft Store ; il synchronise tout seul). Toutes les commandes : [guildedwow.com/reference](https://guildedwow.com/reference/?lang=fr&ref=discord-help)",
       "`/character link` — lie tes personnages WoW : envoie-moi en MP le nom complet du personnage, ou écris-le dans le salon d'invitation · `/character profile` · `/character privacy`",
       "`/promotion status` — ce qu'il te reste avant le prochain rang",
       "`/craft request` — demander à un artisan · `/craft who` — qui peut le fabriquer",

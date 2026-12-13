@@ -17,3 +17,4 @@ export const SUPPORT_URL = "https://discord.gg/YjzFwtP64V";
 /** Trash Pull (the standalone game, APP_VARIANT=game): its own privacy page and Play listing. */
 export const TRASH_PULL_PRIVACY_URL = `${DEFAULT_WEB_ORIGIN}/trash-pull-privacy/`;
 export const TRASH_PULL_PLAY_URL = "https://play.google.com/store/apps/details?id=top.kcaron.trashpull";
+export const TRASH_PULL_MARKET_URL = "market://details?id=top.kcaron.trashpull";

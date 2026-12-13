@@ -84,6 +84,27 @@ export function className(raw: string | undefined, lang: Lang): string | undefin
   return canonical ? (lang === "fr" ? CLASS_NAMES_FR[canonical] ?? canonical : canonical) : raw || undefined;
 }
 
+/** A meter amount in a few characters: 840, 1.2k, 45k, 1.3M. */
+export function shortAmount(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 10_000) return `${Math.round(value / 1000)}k`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return String(Math.round(value));
+}
+/**
+ * (9.6.11) The one number of the game's damage meter that says most about the role a player held: damage per second for DPS,
+ * healing per second for a healer, damage taken for a tank; undefined when the meter was not read. Display only, no score.
+ */
+export function meterLine(detail: Pick<Detail, "meter">, meterSec: number | undefined, role: string | undefined, lang: Lang): string | undefined {
+  const meter = detail.meter;
+  if (!meter || !meterSec || meterSec <= 0) return undefined;
+  const fr = lang === "fr";
+  if (role === "HEALER" && meter.healing > 0) return `${shortAmount(meter.healing / meterSec)} ${fr ? "soins/s" : "HPS"}`;
+  if (role === "TANK" && meter.taken > 0) return `${shortAmount(meter.taken)} ${fr ? "dégâts subis" : "taken"}`;
+  if (meter.damage > 0) return `${shortAmount(meter.damage / meterSec)} DPS`;
+  return undefined;
+}
+
 /** The party with duplicates removed, guild first. Without per-player details only names are known. */
 export function partyOf(run: Run): { detail: Detail; guild: boolean }[] {
   const members = guildPlayers(run);
@@ -320,7 +341,7 @@ export function dungeonRunCard(run: Run, lang: Lang, options: DungeonCardOptions
           color: classColor(cls ?? detail.class),
           role: roles[index],
           roleLabel: roleName(roles[index], lang),
-          sub: [className(detail.class, lang), spec ? (fr ? spec.french : spec.name) : undefined, deaths].filter(Boolean).join(" · "),
+          sub: [className(detail.class, lang), spec ? (fr ? spec.french : spec.name) : undefined, deaths, meterLine(detail, run.meterSec, roles[index], lang)].filter(Boolean).join(" · "),
           guild,
           ...(guildOf(detail.guild) ?? (guild ? guildOf(options.ownGuild) : undefined) ? { guildName: (guildOf(detail.guild) ?? guildOf(options.ownGuild))! } : {}),
           ...(typeof detail.level === "number" ? { level: detail.level } : {}),

@@ -20,12 +20,11 @@ export function createGuildService(database: PrismaClient) {
         create: {
           discordId,
           name,
-          // Only a genuinely new full Guild opts in automatically. Lite and
-          // existing/missing settings stay private; old imports stay private too.
-          settings: { create: tier === "approved" ? { publicDungeonRuns: true, publicDungeonRunsSince: new Date() } : {} }
+          // Every new server appears on the public boards by default (Kevin, 13 December 2026), from now on: old imports stay private.
+          settings: { create: { publicDungeonRuns: true, publicDungeonRunsSince: new Date() } }
         },
         update: { name }
-      })).then((guild) => { if (tier === "approved") clearLeaderboardCaches(); return guild; });
+      })).then((guild) => { clearLeaderboardCaches(); return guild; });
     },
 
     async ensureMember(guildId: string, discordUserId: string, displayName: string) {

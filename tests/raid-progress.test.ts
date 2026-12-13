@@ -50,6 +50,10 @@ describe("raid board", () => {
     for (const part of ["Barrow Deeps", "Hyjal Summit", "Onyxia&#39;s Lair", "confirms each boss by hand", 'href="/download/"']) expect(en).toContain(part);
     expect(fr).toContain('href="/fr/download/"');
     expect(en).not.toContain("by themselves");
+    // Marketing plan step 10: the call to action sits right under the title, before the board.
+    expect(en.indexOf('class="join-strip"')).toBeGreaterThan(en.indexOf("<h1>"));
+    expect(en.indexOf('class="join-strip"')).toBeLessThan(en.indexOf("Raids open 9 December"));
+    expect(fr).toContain("Mettez votre guilde sur ce classement");
     expect(raidBoardJson(empty, new Date("2026-11-20T00:00:00Z"))).toMatchObject({ open: false, opensAt: RAIDS_OPEN_AT.toISOString(), guilds: [], firsts: [] });
   });
   it("renders escaped names", () => {

@@ -1217,8 +1217,8 @@ model GuildSettings {
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
   guild                    Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
-  // Public sharing (/mod leaderboard). False remains the fallback for legacy/missing settings.
-  publicDungeonRuns        Boolean   @default(false)
+  // Public sharing (/mod leaderboard). On by default (Kevin, 13 December 2026); only the owner console turns it off.
+  publicDungeonRuns        Boolean   @default(true)
   // New-guild automatic sharing only includes runs started at/after setup. Null preserves existing opt-ins.
   publicDungeonRunsSince   DateTime?
   // Readable address of the public guild page (/leaderboards/guild/<slug>): assigned once, never reassigned.

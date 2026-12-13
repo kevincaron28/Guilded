@@ -8,9 +8,16 @@ const get = (url: string, headers: Record<string, string> = {}) => new Request(u
 describe("site visit counts", () => {
   it("counts HTML page views with language, host and a crawler flag, and nothing personal", () => {
     const event = visitEvent(get("https://guildedwow.com/fr/forever/leaderboards/duels/?x=1", { "user-agent": "Mozilla/5.0", cookie: "secret=1" }), html());
-    expect(event).toEqual({ indexes: ["page"], blobs: ["page", "guildedwow.com", "/fr/forever/leaderboards/duels/", "fr", "", "visitor"], doubles: [200] });
+    expect(event).toEqual({ indexes: ["page"], blobs: ["page", "guildedwow.com", "/fr/forever/leaderboards/duels/", "fr", "", "visitor", ""], doubles: [200] });
     expect(JSON.stringify(event)).not.toContain("secret");
-    expect(visitEvent(get("https://guildedwow.com/players/?lang=fr", { "user-agent": "Googlebot/2.1" }), html())!.blobs.slice(3)).toEqual(["fr", "", "crawler"]);
+    expect(visitEvent(get("https://guildedwow.com/players/?lang=fr", { "user-agent": "Googlebot/2.1" }), html())!.blobs.slice(3)).toEqual(["fr", "", "crawler", ""]);
+  });
+
+  it("keeps the ?ref= source tag of a marketing link, only as a short plain word", () => {
+    expect(visitEvent(get("https://guildedwow.com/leaderboards/guild/quebec-gold?ref=CurseForge"), html())!.blobs[6]).toBe("curseforge");
+    expect(visitEvent(get("https://guildedwow.com/start/?ref=discord-help&lang=fr"), html())!.blobs[6]).toBe("discord-help");
+    expect(visitEvent(get("https://guildedwow.com/start/?ref=%3Cscript%3E"), html())!.blobs[6]).toBe("");
+    expect(visitEvent(get(`https://guildedwow.com/start/?ref=${"a".repeat(40)}`), html())!.blobs[6]).toBe("");
   });
 
   it("counts downloads, but not resumed parts, revisits, errors, HEAD, API answers or images", () => {

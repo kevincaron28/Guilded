@@ -64,6 +64,8 @@ export function pageCacheKey(request, url, pagePath) {
   const chosen = url.searchParams.get("lang");
   const fr = chosen === "fr" || (chosen !== "en" && /^\s*fr\b/i.test(request.headers.get("accept-language") ?? ""));
   const key = new URL(url.origin + url.pathname + url.search);
+  // A ?ref= source tag (marketing links) never changes the page: one cached copy serves every source.
+  key.searchParams.delete("ref");
   key.searchParams.set("__wl", fr ? "fr" : "en");
   return new Request(key.href);
 }

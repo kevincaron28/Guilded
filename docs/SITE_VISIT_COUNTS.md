@@ -18,7 +18,31 @@ installer, the Android APK). It skips HEAD, errors, 304 revisits and 206 resumed
 Worker has a `SITE_VISITS` binding, so deploying without it is safe.
 
 Data point: `index1` = `page` or `download`; `blob1` kind, `blob2` host, `blob3` path (no query), `blob4` `en`/`fr`,
-`blob5` country, `blob6` `visitor` or `crawler` (user-agent words); `double1` HTTP status.
+`blob5` country, `blob6` `visitor` or `crawler` (user-agent words), `blob7` the `?ref=` source tag (empty when none);
+`double1` HTTP status.
+
+## Source tags (`?ref=`, marketing plan step 10, 12 December 2026)
+
+Links Guilded puts outside the site end with `?ref=<source>` (`&ref=` after another parameter) so the counts show where
+visitors come from. The tag is kept only as a short lower-case word (letters, digits, `-`, `_`, at most 32), never changes
+the page, is left out of canonical addresses (the bot's pages drop the query, static pages have fixed ones) and shares one
+cached copy with the untagged page. Sources in use:
+
+| Tag | Where the link is |
+| --- | --- |
+| `curseforge` | CurseForge project descriptions (`docs/marketing/curseforge-description.md`) |
+| `discord-help` | the bot's `/help` |
+| `x`, `facebook`, `discord-post` | posts Kevin publishes from the marketing drafts |
+| `topgg`, `discordbotlist` | bot listing pages |
+
+Visits by source over the last 30 days:
+
+```sql
+SELECT blob7 AS source, SUM(_sample_interval) AS visits
+FROM guilded_site_visits
+WHERE timestamp > NOW() - INTERVAL '30' DAY AND blob6 = 'visitor' AND blob7 <> ''
+GROUP BY source ORDER BY visits DESC
+```
 
 To turn it on (owner):
 

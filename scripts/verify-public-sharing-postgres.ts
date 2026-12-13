@@ -14,7 +14,10 @@ export async function verifyPublicSharingPostgres(database: PrismaClient): Promi
     assert.ok(enabled.publicDungeonRunsSince);
     const cutoff = enabled.publicDungeonRunsSince;
     const legacy = await database.guild.create({ data: { discordId: `${prefix}public`, name: "Existing public", settings: { create: { publicDungeonRuns: true } } } });
-    const privateGuild = await database.guild.create({ data: { discordId: `${prefix}private`, name: "Existing private", settings: { create: {} } } });
+    // Sharing is on by default (Kevin, 13 December 2026): a settings row made with no value shares; "private" is one the owner turned off.
+    const defaulted = await database.guild.create({ data: { discordId: `${prefix}default`, name: "Default settings", settings: { create: {} } } });
+    assert.equal((await service.getSettings(defaulted.id))?.publicDungeonRuns, true);
+    const privateGuild = await database.guild.create({ data: { discordId: `${prefix}private`, name: "Existing private", settings: { create: { publicDungeonRuns: false } } } });
     const missing = await database.guild.create({ data: { discordId: `${prefix}missing`, name: "Missing legacy settings" } });
     for (const row of [fresh, legacy, privateGuild, missing]) await service.ensureGuild(row.discordId, "Renamed");
     assert.equal((await service.getSettings(fresh.id))?.publicDungeonRunsSince?.getTime(), cutoff.getTime());

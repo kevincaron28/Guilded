@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agrees, type PublicRunStore, type RunSummary, type StoredRun } from "../src/services/public-runs.js";
 import { applyCarriedRecords, CARRY_RECEIPT_PREFIX } from "../src/services/carried-records.js";
-import { parseRunId, unpackCarriedMeter, unpackCarriedRun } from "../src/services/carried-runs.js";
+import { parseRunId, unpackCarriedGuilds, unpackCarriedMeter, unpackCarriedRun } from "../src/services/carried-runs.js";
 
 // 9.3.3 (owner decision 14 November 2026): one carried statement of a run is ranked like any single unsigned reporter's run, but only for the
 // player whose id the run carries; a placed run is never changed by a later statement; floods are bounded by server-side limits.
@@ -153,6 +153,14 @@ describe("unpacking a carried run and its id", () => {
     expect((unpackCarriedRun(data())!.run as any).meterSec).toBeUndefined();
     expect(unpackCarriedMeter("0:0:0:1:1,1:2:3:4:-1,5:0:0:0:0")).toEqual([undefined, undefined, { damage: 5, healing: 0, taken: 0, interrupts: 0, dispels: 0 }]);
     expect(unpackCarriedMeter(undefined)).toEqual([undefined]);
+  });
+
+  it("(13 Dec 2026) reads each player's guild text a newer addon sends, and leaves an older record without one", () => {
+    const run = unpackCarriedRun(data({ gu: ",Never Say Die Records" }))!.run as any;
+    expect(run.players[0].guild).toBeUndefined();
+    expect(run.players[1].guild).toBe("Never Say Die Records");
+    expect((unpackCarriedRun(data())!.run as any).players.every((p: any) => p.guild === undefined)).toBe(true);
+    expect(unpackCarriedGuilds(` Ash ;,${"x".repeat(81)},Typo`)).toEqual(["Ash", undefined, "Typo"]);
   });
 
   it("reads the recorder and the time out of an addon run id", () => {

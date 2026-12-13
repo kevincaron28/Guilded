@@ -412,3 +412,85 @@ function stats.buildDetail(parent, width, onBack)
   page:Hide()
   return page
 end
+
+-- (10.0) Role grades: the guild's best tanks, healers and DPS this season, from the bot (GuildedRoleBoards in Standings.lua, written
+-- by the companion). A grade (0-100) compares a player's run with the same role in the same dungeon this season, from the game's
+-- damage meter; the board averages each member's best grade per dungeon. It never changes the dungeon rating.
+stats.GRADE_TIERS = { { 100, "e5cc80" }, { 99, "e268a8" }, { 95, "ff8000" }, { 75, "a335ee" }, { 50, "0070ff" }, { 25, "1eff00" }, { 0, "9d9d9d" } }
+function stats.gradeText(grade)
+  grade = tonumber(grade)
+  if not grade or grade < 0 or grade > 100 then return "" end
+  local shown = grade % 1 == 0 and tostring(math.floor(grade)) or string.format("%.1f", grade)
+  for _, tier in ipairs(stats.GRADE_TIERS) do
+    if math.floor(grade) >= tier[1] then return "|cff" .. tier[2] .. shown .. "|r" end
+  end
+  return shown
+end
+stats.ROLE_KEYS = { "tank", "healer", "dps" }
+stats.ROLE_LABELS = { tank = "Tanks", healer = "Healers", dps = "DPS" }
+-- The rows of one role (at most 10), each { n, c, g, b, d }; empty without data.
+function stats.roleRows(role)
+  local boards = type(GuildedRoleBoards) == "table" and GuildedRoleBoards or nil
+  local list = boards and type(boards[role]) == "table" and boards[role] or {}
+  local out = {}
+  for _, row in ipairs(list) do
+    if type(row) == "table" and type(row.n) == "string" and row.n ~= "" then out[#out + 1] = row end
+    if #out >= 10 then break end
+  end
+  return out
+end
+-- The five cells of one row: rank, name, grade, best, dungeons (text only, checked without a frame).
+function stats.roleCells(index, row)
+  local name = ns.displayName and ns.displayName(row.n) or row.n
+  return { tostring(index), (string.gsub(tostring(name), "|", "")), stats.gradeText(row.g), stats.gradeText(row.b), tostring(math.floor(tonumber(row.d) or 0)) }
+end
+
+local ROLE_COLUMNS = { { 0, 24, "RIGHT" }, { 34, 220, "LEFT" }, { 260, 70, "RIGHT" }, { 340, 70, "RIGHT" }, { 420, 80, "RIGHT" } }
+local rolePage = { role = "dps" }
+function stats.buildRolePage(page, ui)
+  ui = ui or {}
+  local newLabel, at = ui.newLabel, ui.at
+  local intro = at(newLabel(page, L("Role grades: each member's best grade (0-100) in each dungeon this season, averaged. A grade compares a run with the same role in the same dungeon. It never changes the dungeon rating."), "GameFontHighlightSmall"), page, 0, 0)
+  if intro.SetWidth then intro:SetWidth(ui.width or 560) end
+  if intro.SetWordWrap then intro:SetWordWrap(true) end
+  local buttons = {}
+  for i, role in ipairs(stats.ROLE_KEYS) do
+    local b = ns.skinned and ns.skinned("button", CreateFrame("Button", nil, page, "UIPanelButtonTemplate")) or CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    b:SetSize(90, 22); b:SetText(L(stats.ROLE_LABELS[role]))
+    b:SetScript("OnClick", function() rolePage.role = role; stats.refreshRolePage() end)
+    at(b, page, (i - 1) * 96, -34)
+    buttons[role] = b
+  end
+  local heads = { "#", L("Player"), L("Grade"), L("Best"), L("Dungeons") }
+  for i, col in ipairs(ROLE_COLUMNS) do
+    local fs = at(newLabel(page, heads[i], "GameFontNormalSmall"), page, col[1], -64)
+    if fs.SetWidth then fs:SetWidth(col[2]) end
+    if fs.SetJustifyH then fs:SetJustifyH(col[3]) end
+  end
+  local rows = {}
+  for r = 1, 10 do
+    local cells = {}
+    for i, col in ipairs(ROLE_COLUMNS) do
+      local fs = at(newLabel(page, "", "GameFontHighlightSmall"), page, col[1], -82 - (r - 1) * 18)
+      if fs.SetWidth then fs:SetWidth(col[2]) end
+      if fs.SetJustifyH then fs:SetJustifyH(col[3]) end
+      cells[i] = fs
+    end
+    rows[r] = cells
+  end
+  local empty = at(newLabel(page, "", "GameFontDisableSmall"), page, 0, -86)
+  if empty.SetWidth then empty:SetWidth(ui.width or 560) end
+  if empty.SetWordWrap then empty:SetWordWrap(true) end
+  function stats.refreshRolePage()
+    local list = stats.roleRows(rolePage.role)
+    for role, b in pairs(buttons) do if role == rolePage.role then b:LockHighlight() else b:UnlockHighlight() end end
+    for r = 1, 10 do
+      local cells = list[r] and stats.roleCells(r, list[r]) or nil
+      for i = 1, #ROLE_COLUMNS do rows[r][i]:SetText(cells and cells[i] or "") end
+    end
+    empty:SetText(#list > 0 and "" or L("No graded members yet. A run gets its grades once 20 players of the same role and dungeon compare (every guild counts), and a member shows here with graded runs in 3 dungeons."))
+  end
+  if page.HookScript then page:HookScript("OnShow", function() stats.refreshRolePage() end) end
+  stats.refreshRolePage()
+  return page
+end

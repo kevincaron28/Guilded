@@ -105,6 +105,11 @@ export function meterLine(detail: Pick<Detail, "meter">, meterSec: number | unde
   return undefined;
 }
 
+/** (10.0) The player's role grade on the card: "grade 87" (note 87), when the run was graded before its post. */
+export function gradeLine(detail: { roleGrade?: number | undefined }, lang: Lang): string | undefined {
+  return typeof detail.roleGrade === "number" ? `${lang === "fr" ? "note" : "grade"} ${detail.roleGrade}` : undefined;
+}
+
 /** The party with duplicates removed, guild first. Without per-player details only names are known. */
 export function partyOf(run: Run): { detail: Detail; guild: boolean }[] {
   const members = guildPlayers(run);
@@ -341,7 +346,7 @@ export function dungeonRunCard(run: Run, lang: Lang, options: DungeonCardOptions
           color: classColor(cls ?? detail.class),
           role: roles[index],
           roleLabel: roleName(roles[index], lang),
-          sub: [className(detail.class, lang), spec ? (fr ? spec.french : spec.name) : undefined, deaths, meterLine(detail, run.meterSec, roles[index], lang)].filter(Boolean).join(" · "),
+          sub: [className(detail.class, lang), spec ? (fr ? spec.french : spec.name) : undefined, deaths, meterLine(detail, run.meterSec, roles[index], lang), gradeLine(detail, lang)].filter(Boolean).join(" · "),
           guild,
           ...(guildOf(detail.guild) ?? (guild ? guildOf(options.ownGuild) : undefined) ? { guildName: (guildOf(detail.guild) ?? guildOf(options.ownGuild))! } : {}),
           ...(typeof detail.level === "number" ? { level: detail.level } : {}),

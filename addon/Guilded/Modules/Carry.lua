@@ -320,6 +320,27 @@ local function runRecord(run, player)
       if #carry.encode(data) > MAX_RECORD_BYTES then data.ids = nil end
     end
   end
+  -- (10.0) The game's damage meter (role grades): the fighting seconds and each player's damage:healing:taken:interrupts:dispels in the order of
+  -- p1..pN, empty where unknown. Added last and only when it fits, so a record that cannot carry it stays as before.
+  do
+    local sec = math.floor(tonumber(run.meterSec) or 0)
+    if sec > 0 and sec <= 86400 then
+      local parts, any = {}, false
+      for index, name in ipairs(names) do
+        local m = run.players[name].meter
+        if type(m) == "table" then
+          parts[index] = string.format("%d:%d:%d:%d:%d", math.floor(tonumber(m.d) or 0), math.floor(tonumber(m.h) or 0), math.floor(tonumber(m.t) or 0), math.floor(tonumber(m.i) or 0), math.floor(tonumber(m.x) or 0))
+          any = true
+        else
+          parts[index] = ""
+        end
+      end
+      if any then
+        data.ms, data.mt = sec, table.concat(parts, ",")
+        if #carry.encode(data) > MAX_RECORD_BYTES then data.ms, data.mt = nil, nil end
+      end
+    end
+  end
   local key = string.format("%s-%s", string.gsub(string.sub(run.id, 1, 60), "[^%w%-_:%.]", "_"), hash(run.id))
   return { kind = "run", key = key, author = player, data = data, at = endedAt }
 end

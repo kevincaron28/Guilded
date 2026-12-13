@@ -172,11 +172,11 @@ const levelsOf = (competitionData: unknown): Map<string, number> => {
 export const GRADE_RUN_LIMIT = 20_000;
 
 /** Recomputes the role grades of the current season's runs and writes the ones that changed. */
-export async function regradeRoleGrades(db: GradeDb, now = new Date()): Promise<{ runs: number; graded: number; updated: number }> {
+export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { instanceIds?: readonly number[] } = {}): Promise<{ runs: number; graded: number; updated: number }> {
   const since = await currentSeasonStart(db, now);
   if (!since) return { runs: 0, graded: 0, updated: 0 };
   const rows = await db.dungeonRun.findMany({
-    where: { valid: true, state: "COMPLETED", meterSec: { gte: ROLE_GRADE_RULES.minMeterSec }, endedAt: { gte: since }, guild: { isTestServer: false } },
+    where: { valid: true, state: "COMPLETED", meterSec: { gte: ROLE_GRADE_RULES.minMeterSec }, endedAt: { gte: since }, guild: { isTestServer: false }, ...(only.instanceIds ? { instanceId: { in: [...only.instanceIds] } } : {}) },
     orderBy: { endedAt: "desc" }, take: GRADE_RUN_LIMIT,
     select: { runRef: true, instanceId: true, competitionData: true, durationSec: true, meterSec: true, reporters: true,
       players: { select: { id: true, character: true, class: true, role: true, deaths: true, presentSec: true, roleGrade: true, roleGradeOf: true,
@@ -292,4 +292,29 @@ export function cardWithGrades(runRef: string, card: unknown, grades: ReadonlyMa
     const grade = typeof name === "string" ? grades.get(gradeKey(runRef, name)) : undefined;
     return grade === undefined ? row : { ...(row as object), r: grade };
   });
+}
+
+/**
+ * (10.0) Grades the dungeons of freshly imported runs right away (instead of waiting for the 15-minute pass) and puts each
+ * player's grade on the run's details, so the Discord run card can show it. Best effort: a failure leaves the card without grades.
+ */
+export async function gradeBeforePost(db: GradeDb, guildId: string, results: { runRef: string; instanceId?: number; state?: string; meterSec?: number; playerDetails?: { character: string; roleGrade?: number }[] }[], now = new Date()): Promise<void> {
+  const metered = results.filter((run) => run.meterSec && run.instanceId !== undefined && run.playerDetails?.length);
+  if (!metered.length) return;
+  await regradeRoleGrades(db, now, { instanceIds: [...new Set(metered.map((run) => run.instanceId!))] });
+  const grades = await roleGradesOf(db, guildId, metered.map((run) => run.runRef));
+  for (const run of metered) for (const detail of run.playerDetails!) {
+    const grade = grades.get(gradeKey(run.runRef, detail.character));
+    if (grade !== undefined) detail.roleGrade = grade;
+  }
+}
+
+/** One row of the addon's role board: name, class, grade, best grade, graded dungeons. */
+export interface AddonRoleRow { n: string; c?: string; g: number; b: number; d: number }
+/** (10.0) The guild's three role boards for the addon (Standings.lua `GuildedRoleBoards`), top 10 each; null before a season starts. */
+export async function roleBoardsForAddon(db: BoardDb, guildId: string, now = new Date()): Promise<{ tank: AddonRoleRow[]; healer: AddonRoleRow[]; dps: AddonRoleRow[] } | null> {
+  if (!(await currentSeasonStart(db, now))) return null;
+  const [tank, healer, dps] = await Promise.all(GRADE_ROLES.map((role) => loadRoleBoard(db, role, { now, guildId, limit: 10 })));
+  const rows = (board: RoleBoard): AddonRoleRow[] => board.rows.map((row) => ({ n: row.character, ...(row.className ? { c: row.className } : {}), g: row.grade, b: row.best, d: row.dungeons }));
+  return { tank: rows(tank!), healer: rows(healer!), dps: rows(dps!) };
 }

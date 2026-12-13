@@ -285,6 +285,19 @@ export function promotionToLua(promotion) {
   ];
 }
 
+/**
+ * (10.0) `GuildedRoleBoards = { updatedAt, tank = { { n, c, g, b, d }, ... }, healer, dps }`, at most 10 rows a role; nil when the bot
+ * sent none (older bot) so the addon shows its "no grades yet" line.
+ * @param {any} boards @param {string} [updatedAt]
+ */
+export function roleBoardsToLua(boards, updatedAt) {
+  if (!boards || typeof boards !== "object") return ["GuildedRoleBoards = nil"];
+  const num = (value, max) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max ? Math.round(value * 10) / 10 : 0;
+  const rows = (list) => (Array.isArray(list) ? list : []).filter((row) => row && typeof row.n === "string" && row.n.trim()).slice(0, 10)
+    .map((row) => `{ n = ${luaString(row.n.trim().slice(0, 40))}${typeof row.c === "string" && /^[A-Za-z ]{2,20}$/.test(row.c) ? `, c = ${luaString(row.c)}` : ""}, g = ${num(row.g, 100)}, b = ${Math.round(num(row.b, 100))}, d = ${Math.round(num(row.d, 99))} }`).join(", ");
+  return [`GuildedRoleBoards = { updatedAt = ${luaString(updatedAt ?? "")}, tank = { ${rows(boards.tank)} }, healer = { ${rows(boards.healer)} }, dps = { ${rows(boards.dps)} } }`];
+}
+
 /** @param {any} data @param {{ own: (profile: any) => boolean, officer?: boolean } | null} [shape] */
 export function standingsToLua(data, shape = null) {
   const rows = data.standings.map((row) =>
@@ -320,6 +333,9 @@ export function standingsToLua(data, shape = null) {
     "",
     "-- Dungeon points this season (top 10), for the addon's Dungeons tab.",
     ...dungeonBoardToLua(data.dungeonBoard, data.updatedAt, "GuildedDungeonBoard", shape),
+    "",
+    "-- (10.0) Role grades: the guild's best tanks, healers and DPS this season (Modules/DungeonStats.lua Role grades page).",
+    ...roleBoardsToLua(data.roleBoards, data.updatedAt),
     "",
     "-- Item tooltips: who wishlisted an item and what it usually costs (key = lowercase item name).",
     ...((data.items ?? []).length ? [

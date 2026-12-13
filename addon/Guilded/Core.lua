@@ -2025,9 +2025,11 @@ ns.commandHandlers["probe"] = function(args)
     db.probes = type(db.probes) == "table" and db.probes or {}
     db.probes.meter = r
     local counts = {}
-    for _, key in ipairs(ns.compat.meterStatKeys or {}) do
+    for _, key in ipairs(ns.compat.meterProbeKeys or ns.compat.meterStatKeys or {}) do
       local entry = r.stats and r.stats[key]
-      counts[#counts + 1] = key .. "=" .. (entry and entry.session and (entry.secret and "secret" or tostring(entry.sources or 0)) or "-")
+      -- (10.0) a (avoidable damage) and k (deaths): their summed total after the source count, e.g. a=5/12000.
+      local total = entry and entry.total ~= nil and ("/" .. tostring(math.floor(entry.total))) or ""
+      counts[#counts + 1] = key .. "=" .. (entry and entry.session and (entry.secret and "secret" or (tostring(entry.sources or 0) .. total)) or "-")
     end
     message(string.format(L("Meter probe: API %s, available %s, in combat %s, sources %s. Saved in probes.meter; reload or log out to save the file."),
       tostring(r.hasApi), tostring(r.available), tostring(r.inCombat), table.concat(counts, " ")))

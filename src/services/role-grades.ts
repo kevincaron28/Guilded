@@ -240,7 +240,7 @@ type BoardDb = Pick<PrismaClient, "officialSeason" | "dungeonRunPlayer" | "guild
  * ROLE_GRADE_RULES.boardMinDungeons dungeons. `guildId`: one guild's board (its own members and guildmates in its runs);
  * otherwise the public board (guilds that share their runs, minus hidden players).
  */
-export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now?: Date; guildId?: string; limit?: number } = {}): Promise<RoleBoard> {
+export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now?: Date; guildId?: string; limit?: number; character?: string; minDungeons?: number } = {}): Promise<RoleBoard> {
   const now = options.now ?? new Date();
   const since = await currentSeasonStart(db, now);
   if (!since) return { role, since, rows: [], graded: 0 };
@@ -252,7 +252,7 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
     if (db.publicProfileHidden && db.character && db.webCharacter && db.deviceCharacter) hidden = await loadHiddenIdentity(db as Parameters<typeof loadHiddenIdentity>[0]);
   }
   const rows = await db.dungeonRunPlayer.findMany({
-    where: { role, roleGrade: { not: null }, run: { valid: true, endedAt: { gte: since }, ...(options.guildId ? { guildId: options.guildId } : { guildId: { in: [...(sharing?.keys() ?? [])] } }) },
+    where: { role, roleGrade: { not: null }, ...(options.character ? { character: { equals: options.character, mode: "insensitive" as const } } : {}), run: { valid: true, endedAt: { gte: since }, ...(options.guildId ? { guildId: options.guildId } : { guildId: { in: [...(sharing?.keys() ?? [])] } }) },
       ...(options.guildId ? { OR: [{ inGuild: true }, { memberId: { not: null } }] } : {}) },
     select: { character: true, class: true, guild: true, roleGrade: true, run: { select: { runRef: true, guildId: true, instanceId: true, startedAt: true, durationSec: true, competitionData: true } } },
     take: 50_000
@@ -275,7 +275,7 @@ export async function loadRoleBoard(db: BoardDb, role: GradeRole, options: { now
   }
   const ranked: RoleBoardRow[] = [];
   for (const player of players.values()) {
-    if (player.byDungeon.size < ROLE_GRADE_RULES.boardMinDungeons) continue;
+    if (player.byDungeon.size < (options.minDungeons ?? ROLE_GRADE_RULES.boardMinDungeons)) continue;
     const bests = [...player.byDungeon.values()].sort((a, b) => b - a).slice(0, 8);
     ranked.push({ character: player.character, className: player.className, guild: player.guild, grade: Math.round(bests.reduce((sum, value) => sum + value, 0) / bests.length * 10) / 10,
       dungeons: player.byDungeon.size, best: bests[0] ?? 0, runs: player.runs.size });
@@ -317,4 +317,31 @@ export async function roleBoardsForAddon(db: BoardDb, guildId: string, now = new
   const [tank, healer, dps] = await Promise.all(GRADE_ROLES.map((role) => loadRoleBoard(db, role, { now, guildId, limit: 10 })));
   const rows = (board: RoleBoard): AddonRoleRow[] => board.rows.map((row) => ({ n: row.character, ...(row.className ? { c: row.className } : {}), g: row.grade, b: row.best, d: row.dungeons }));
   return { tank: rows(tank!), healer: rows(healer!), dps: rows(dps!) };
+}
+
+/** (10.0) One character's public role grades this season (website character page): per role, the average of its best grade per dungeon. */
+export interface CharacterRoleGrade { role: GradeRole; grade: number; best: number; dungeons: number; runs: number }
+export async function characterRoleGrades(db: BoardDb, character: string, now = new Date()): Promise<CharacterRoleGrade[]> {
+  if (!character.trim()) return [];
+  const boards = await Promise.all(GRADE_ROLES.map((role) => loadRoleBoard(db, role, { now, character: character.trim(), minDungeons: 1, limit: 5 })));
+  const wanted = characterKeyOf(character);
+  return boards.flatMap((board) => board.rows.filter((row) => characterKeyOf(row.character) === wanted).slice(0, 1)
+    .map((row) => ({ role: board.role, grade: row.grade, best: row.best, dungeons: row.dungeons, runs: row.runs })));
+}
+
+/**
+ * (10.0) The role grades of a public run's players (website run page), keyed by characterKeyOf: read from the guild copies of the same
+ * clear (same dungeon, ended within ten minutes) in guilds that share their runs publicly.
+ */
+export async function publicRunGrades(db: Pick<PrismaClient, "dungeonRunPlayer" | "guildSettings">, run: { instanceId: number; endedAt: Date }): Promise<Map<string, number>> {
+  const settings = await db.guildSettings.findMany({ where: { publicDungeonRuns: true, guild: { isTestServer: false } }, select: { guildId: true } });
+  if (!settings.length) return new Map();
+  const window = 10 * 60_000;
+  const rows = await db.dungeonRunPlayer.findMany({
+    where: { roleGrade: { not: null }, run: { valid: true, instanceId: run.instanceId, guildId: { in: settings.map((row) => row.guildId) }, endedAt: { gte: new Date(run.endedAt.getTime() - window), lte: new Date(run.endedAt.getTime() + window) } } },
+    select: { character: true, roleGrade: true }, take: 200
+  });
+  const grades = new Map<string, number>();
+  for (const row of rows) if (row.roleGrade !== null && !grades.has(characterKeyOf(row.character))) grades.set(characterKeyOf(row.character), row.roleGrade);
+  return grades;
 }

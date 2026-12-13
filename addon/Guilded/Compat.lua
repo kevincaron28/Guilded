@@ -185,8 +185,18 @@ end
 -- guardians are credited to their owner when the party's pet units show who owns them.
 -- Stat types: Enum.DamageMeterType's numbers in the 12.x client (damage 0, healing 2, interrupts 5, dispels 6, damage taken 7).
 local METER_TYPE = { d = 0, h = 2, i = 5, x = 6, t = 7 }
-local function meterType(key) return METER_TYPE[key] end
+-- (10.0) Probe only: avoidable damage taken (8) and deaths (9) exist in Forever's enum (13 Dec 2026 probe); whether the game fills them is
+-- what `/guilded probe meter` checks (their summed total), before any grade reads them.
+local PROBE_ONLY = { a = { 8, "AvoidableDamageTaken" }, k = { 9, "Deaths" } }
+local function meterType(key)
+  if METER_TYPE[key] then return METER_TYPE[key] end
+  local probe = PROBE_ONLY[key]
+  if not probe then return nil end
+  local enum = type(Enum) == "table" and type(Enum.DamageMeterType) == "table" and Enum.DamageMeterType[probe[2]]
+  return type(enum) == "number" and enum or probe[1]
+end
 compat.meterStatKeys = { "d", "h", "t", "i", "x" }
+compat.meterProbeKeys = { "d", "h", "t", "i", "x", "a", "k" }
 
 function compat.meterAvailable()
   local api = C_DamageMeter
@@ -261,7 +271,7 @@ function compat.probeMeter()
     for key, value in pairs(Enum.DamageMeterType) do if type(key) == "string" and type(value) == "number" and #key <= 40 then result.enum[key] = value end end
   end
   if not result.available then return result end
-  for _, key in ipairs(compat.meterStatKeys) do
+  for _, key in ipairs(compat.meterProbeKeys) do
     local session = meterSession(meterType(key))
     local entry = { type = meterType(key), session = session ~= nil }
     if session then
@@ -271,6 +281,14 @@ function compat.probeMeter()
       if first then
         entry.hasGuid = type(first.sourceGUID) == "string" or secret(first.sourceGUID) or false
         entry.valueSecret = secret(first.totalAmount) or false
+      end
+      -- The party's summed total (a number, no names): 0 means the game keeps this type empty.
+      if PROBE_ONLY[key] and type(session.combatSources) == "table" and not entry.secret then
+        local total = 0
+        for _, source in ipairs(session.combatSources) do
+          if type(source) == "table" and type(source.totalAmount) == "number" and not secret(source.totalAmount) then total = total + source.totalAmount end
+        end
+        entry.total = total
       end
     end
     result.stats[key] = entry

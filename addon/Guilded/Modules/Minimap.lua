@@ -1926,6 +1926,7 @@ local TAB_DEFS = {
   { name = "Layer invite", hint = "ask guildmates on your continent to invite you onto their layer", group = "Layer", build = function(page) if ns.layerInvite and ns.layerInvite.buildPage then ns.layerInvite.buildPage(page, { newLabel = newLabel, newButton = newButton, newCheck = newCheck, tip = tip, at = at, width = PAGE_WIDTH }) end end },
   { name = "Standings", group = "Guild", usesPlayer = true, build = buildStandingsPage },
   { name = "Dungeon board", hint = "the guild's dungeon season ranking, this month or this week", group = "Guild", available = function() return ns.dungeonScorePanel ~= nil end, build = buildDungeonPane("board") },
+  { name = "Role grades", hint = "the guild's best tanks, healers and DPS this season", group = "Guild", available = function() return ns.dungeonStats ~= nil and ns.dungeonStats.buildRolePage ~= nil end, build = function(page) if ns.dungeonStats and ns.dungeonStats.buildRolePage then ns.dungeonStats.buildRolePage(page, { newLabel = newLabel, at = at, width = PAGE_WIDTH }) end end },
   { name = "Gear", hint = "item level and missing enchants per member", group = "Officer", officer = true, build = buildGearPage },
   { name = "Ready", hint = "who is ready for the raid", group = "Raids", leader = true, build = buildReadyPage },
   { name = "Reserves", hint = "soft reserves for the raid", group = "Raids", module = "reserve", lootModes = { RESERVE = true }, usesPlayer = true, build = buildReservePage },

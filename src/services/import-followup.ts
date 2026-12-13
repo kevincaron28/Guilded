@@ -1,6 +1,7 @@
 import { updateProfessionDirectory } from "./profession-directory.js";
 import { EmbedBuilder, type Guild as DiscordGuild } from "discord.js";
 import { prisma } from "../database.js";
+import { gradeBeforePost } from "./role-grades.js";
 import { loadCardTimeZone } from "./card-format.js";
 import { autoLinkUnclaimed } from "./character-autolink.js";
 import { currentEdition } from "./edition-context.js";
@@ -88,6 +89,8 @@ export async function announceDungeonRuns(discordGuild: DiscordGuild | null, dun
   const ownGuild = guildId ? postingGuildName(await ownGuildNames(prisma, guildId), dungeons.results) : null;
   // Players outside the guild whose run is also public get their public season total (best effort, after the guild-run numbers).
   await applyPublicScores(prisma, dungeons.results);
+  // (10.0) Role grades of these runs, computed now so the card shows them (role-grades.ts).
+  if (guildId) await gradeBeforePost(prisma, guildId, dungeons.results).catch(() => undefined);
   const timeZone = guildId ? await loadCardTimeZone(prisma, guildId) : undefined;
   const runs = dungeonPosts(postable, "en", { ownGuild, ...(timeZone ? { timeZone } : {}) });
   for (const index of runs.keys()) {

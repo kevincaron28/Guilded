@@ -37,6 +37,16 @@ dans votre tranche de niveaux (8 au niveau 60) : essayez-les tous. Les règles c
 Les saisons suivent le jeu : **la saison 2 commence avec les premiers raids le 9 décembre 2026.** Les saisons
 précédentes restent consultables dans les [archives](/leaderboards/?lang=fr).
 
+## Notes par rôle
+
+À côté du score, chaque joueur reçoit pour son essai une **note de 0 à 100**, lue dans le compteur de dégâts du jeu. Elle vous
+compare aux joueurs du même rôle dans le même donjon et la même tranche de niveaux cette saison (100 est le meilleur) : les DPS
+sur les dégâts par seconde et les interruptions, les soigneurs sur le peu de morts du groupe, les soins par seconde et les
+dissipations, les tanks sur le temps du parcours, les morts du groupe, leur part des dégâts subis et les interruptions. Chacune
+de vos morts coûte 5. Un essai est noté dès que 20 joueurs de son rôle et de son donjon se comparent. La note ne change jamais
+le score, qui reste basé sur le temps pour tout le groupe. Voir les [classements par rôle](/leaderboards/roles/?lang=fr),
+`/leaderboard tableau: Notes par rôle` dans Discord, ou la page Notes par rôle de l’addon.
+
 ## Si un essai manque
 
 - **Absent en jeu :** vérifiez que l’addon est activé et que le dernier boss est tombé.

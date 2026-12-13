@@ -117,6 +117,24 @@ export const fetchDuels = async (origin: string, lang: "en" | "fr", season?: str
   try { return parseDuels(await getJson(`${origin}/leaderboards/duels.json?lang=${lang}${season ? `&when=${encodeURIComponent(season)}` : ""}`)); }
   catch (error) { if (error instanceof ApiError && error.status === 404) return null; throw error; }
 };
+/** (10.0) One role's grade board (GET /leaderboards/roles.json?role=tank|healer|dps): grades 0-100 from the game's damage meter. */
+export type GradeRoleKey = "tank" | "healer" | "dps";
+export interface RoleGradeRow { rank: number; name: string; className: string | null; guild: string | null; grade: number; best: number; dungeons: number }
+export interface RoleGradeBoard { role: GradeRoleKey; minCohort: number; minDungeons: number; players: RoleGradeRow[] }
+export function parseRoleBoard(body: unknown): RoleGradeBoard {
+  const data = obj(body);
+  if (!data) throw new Error("The role board answer was not understood.");
+  const rules = obj(data.rules);
+  const role = data.role === "tank" || data.role === "healer" ? data.role : "dps";
+  return { role, minCohort: num(rules?.minCohort) || 20, minDungeons: num(rules?.minDungeons) || 3,
+    players: arr(data.players).flatMap((raw) => { const p = obj(raw); return p && str(p.name) ? [{ rank: num(p.rank), name: str(p.name)!, className: str(p.class), guild: str(p.guild), grade: num(p.grade), best: num(p.best), dungeons: num(p.dungeons) }] : []; }) };
+}
+export const fetchRoleBoard = async (origin: string, role: GradeRoleKey): Promise<RoleGradeBoard> => parseRoleBoard(await getJson(`${origin}/leaderboards/roles.json?role=${role}`));
+/** Grade colours, the same steps as the website and the addon (Warcraft Logs style). */
+export function gradeColor(grade: number): string {
+  const steps: [number, string][] = [[100, "#e5cc80"], [99, "#e268a8"], [95, "#ff8000"], [75, "#a335ee"], [50, "#0070ff"], [25, "#1eff00"]];
+  return steps.find(([floor]) => Math.floor(grade) >= floor)?.[1] ?? "#9d9d9d";
+}
 export const fetchPublicGuild = async (origin: string, slug: string): Promise<PublicGuild> => parsePublicGuild(await getJson(`${origin}/g/${encodeURIComponent(slug)}/guild.json`));
 
 export const SHEET_SLOTS = ["HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "SHIRT", "TABARD", "WRIST", "HANDS", "WAIST", "LEGS", "FEET", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2", "MAIN_HAND", "OFF_HAND", "RANGED"] as const;

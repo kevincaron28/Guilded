@@ -93,3 +93,14 @@ describe("armory character sheet", () => {
     expect(await fetchCharacterSheet("https://guildedwow.com", "Aldric Stone")).toBeNull();
   });
 });
+
+describe("(10.0) role grade boards", () => {
+  it("reads the website's roles.json and colours grades like the website", async () => {
+    const { parseRoleBoard, gradeColor } = await import("./publicApi");
+    const board = parseRoleBoard({ role: "tank", rules: { minCohort: 20, minDungeons: 3 }, players: [{ rank: 1, name: "Aye", class: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }, { rank: 2 }] });
+    expect(board).toEqual({ role: "tank", minCohort: 20, minDungeons: 3, players: [{ rank: 1, name: "Aye", className: "WARRIOR", guild: "Quebec Gold", grade: 87.5, best: 99, dungeons: 4 }] });
+    expect(parseRoleBoard({ role: "x", players: [] }).role).toBe("dps");
+    expect(() => parseRoleBoard(null)).toThrow();
+    expect([100, 99.5, 96, 80, 60, 30, 3].map(gradeColor)).toEqual(["#e5cc80", "#e268a8", "#ff8000", "#a335ee", "#0070ff", "#1eff00", "#9d9d9d"]);
+  });
+});

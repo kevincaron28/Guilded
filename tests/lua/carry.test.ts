@@ -641,6 +641,20 @@ describe.each<Kind>(["guilded", "standalone"])("own dungeon runs carried (%s)", 
     expect(own(player).split(",")).toHaveLength(1);
   });
 
+  it("(10.0) carries the game's damage meter per player in party order when the run has one, and nothing when it does not", () => {
+    const player = client(kind, "Aye");
+    player.run(makeRun("QG-20261114-153000-Aye", ", meterSec = 900"));
+    player.run(`${runs}["QG-20261114-153000-Aye"].players.Zed.meter = { d = 250000, h = 0, t = 40000, i = 2, x = 1 }`);
+    const encoded = () => player.run(`local r; for _, x in ipairs(NS.carry.collectOwn(true)) do if x.kind == "run" then r = x end end; return NS.carry.encode(r.data)`);
+    const data = encoded();
+    expect(data).toContain("ms=n900");
+    const order = player.run(`local r; for _, x in ipairs(NS.carry.collectOwn(true)) do if x.kind == "run" then r = x end end; return r.data.p1 .. "|" .. r.data.mt`);
+    const [p1, mt] = order.split("|");
+    expect(mt).toBe(p1!.startsWith("Aye") ? ",250000:0:40000:2:1" : "250000:0:40000:2:1,");
+    player.run(`${runs}["QG-20261114-153000-Aye"].meterSec = nil`);
+    expect(encoded()).not.toContain("ms=");
+  });
+
   it("goes to a carrier by whisper, is stored under the sender's name, and stops once receipted", () => {
     const player = client(kind, "Aye");
     const carrier = client(kind, "Bee", { companion: true });

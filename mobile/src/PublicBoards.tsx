@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cacheKey } from "./cache";
-import { classColor, classMix, fetchBoards, shortBracket, fetchPublicGuild, type BoardBracket, type Boards, type PublicGuild } from "./publicApi";
+import { classColor, classMix, fetchBoards, fetchRoleBoard, gradeColor, shortBracket, fetchPublicGuild, type BoardBracket, type Boards, type GradeRoleKey, type PublicGuild, type RoleGradeBoard } from "./publicApi";
 import { useCachedResource } from "./useCachedResource";
 import { useBack } from "./useBack";
 import { classLabel, roleLabel, shownEdition, type Lang } from "./i18n";
@@ -26,7 +26,16 @@ const words = {
   standings: { en: "EP/GP standings", fr: "Classement EP/GP" },
   professionsNote: { en: "Professions are not part of a guild's public page, so they stay in the Guild tab after sign-in.", fr: "Les métiers ne font pas partie de la page publique d'une guilde; ils restent dans l'onglet Guilde après connexion." },
   bench: { en: "bench", fr: "banc" },
-  trial: { en: "trial", fr: "essai" }
+  trial: { en: "trial", fr: "essai" },
+  roleGrades: { en: "Role grades", fr: "Notes par rôle" },
+  roleGradesLink: { en: "Best tanks, healers and DPS", fr: "Meilleurs tanks, soigneurs et DPS" },
+  roleIntro: { en: "A grade from 0 to 100 compares a player with the same role in the same dungeon this season, from the game's damage meter. It never changes the dungeon rating.", fr: "Une note de 0 à 100 compare un joueur au même rôle dans le même donjon cette saison, d'après le compteur de dégâts du jeu. Elle ne change jamais la cote des donjons." },
+  tanks: { en: "Tanks", fr: "Tanks" },
+  healers: { en: "Healers", fr: "Soigneurs" },
+  dps: { en: "DPS", fr: "DPS" },
+  best: { en: "best", fr: "meilleure" },
+  dungeonsCount: { en: "dungeons", fr: "donjons" },
+  roleNone: { en: "No one is graded yet. A run gets grades once enough players of the same role compare in a dungeon, and a player shows here with graded runs in a few dungeons.", fr: "Personne n'est encore noté. Un parcours reçoit ses notes quand assez de joueurs du même rôle se comparent dans un donjon, et un joueur apparaît ici avec des parcours notés dans quelques donjons." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 
@@ -61,6 +70,7 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
   const [slug, setSlug] = useState<string | null>(null);
   const [picked, setPicked] = useState<PickedCharacter | null>(null);
   const [season, setSeason] = useState<string | undefined>(undefined);
+  const [roles, setRoles] = useState(false);
   // The server answers the current season for no (or an unknown) id; the last good board of each season is kept for offline.
   const feed = useCachedResource<Boards>(cacheKey("boards", origin, lang, season ?? "current"), () => fetchBoards(origin, lang, season), isBoards);
   const boards = feed.data;
@@ -68,6 +78,8 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
   const refreshControl = usePullToRefresh(async () => { await Promise.all([feed.reload(), onPull?.()]); });
   // Android Back from a guild page returns to the boards.
   useBack(slug !== null, () => setSlug(null));
+  useBack(roles && !picked, () => setRoles(false));
+  if (roles && !picked) return <RoleGradesView origin={origin} lang={lang} onBack={() => setRoles(false)} onPick={setPicked} />;
   if (picked) return <Screen onRefresh={() => {}}><CharacterPage lang={lang} origin={origin} name={picked.name} className={picked.className} level={picked.level} onBack={() => setPicked(null)} backLabel={lang === "fr" ? "Retour" : "Back"} /></Screen>;
   if (slug) return <PublicGuildView origin={origin} lang={lang} slug={slug} onBack={() => setSlug(null)} />;
   const current: BoardBracket | undefined = boards?.brackets[Math.min(bracket, (boards?.brackets.length ?? 1) - 1)];
@@ -79,6 +91,8 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
     <Text style={styles.intro} accessibilityRole="header" accessibilityLabel={`${w("title", lang)}. ${w("intro", lang)}`}>{w("intro", lang)}</Text>
     {boards ? <SeasonPicker lang={lang} seasons={boards.seasons} value={season ?? boards.seasonId} onChange={(id) => { setSeason(id === boards.seasons[0]?.id ? undefined : id); setBracket(0); }} /> : null}
     <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
+    {/* (10.0) Role grades: the best tanks, healers and DPS, a separate badge beside the time-based rating. */}
+    <Card style={styles.card}><Row name={w("roleGrades", lang)} sub={w("roleGradesLink", lang)} trailing={<Glyph name="next" />} onPress={() => setRoles(true)} /></Card>
     {!boards && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} style={styles.card} /> : !boards ? <ActivityIndicator color={colors.gold} /> : <>
       {/* Up to four level ranges fit one line of equal segments; more wrap as chips. */}
       {boards.brackets.length > 1 && (boards.brackets.length <= 4
@@ -96,6 +110,28 @@ export function PublicBoards({ origin, lang, header, onPull }: { origin: string;
           onPress={() => { if (g.slug) setSlug(g.slug); }} disabled={!g.slug} />)}</Card>
       </>}
     </>}
+  </ScrollView>;
+}
+
+const isRoleBoard = (data: unknown): data is RoleGradeBoard => typeof data === "object" && data !== null && Array.isArray((data as RoleGradeBoard).players);
+
+/** (10.0) The public role grade boards (website /leaderboards/roles/): Tanks, Healers and DPS. */
+export function RoleGradesView({ origin, lang, onBack, onPick }: { origin: string; lang: Lang; onBack: () => void; onPick: (picked: PickedCharacter) => void }) {
+  const [role, setRole] = useState<GradeRoleKey>("dps");
+  const feed = useCachedResource<RoleGradeBoard>(cacheKey("roles", origin, role), () => fetchRoleBoard(origin, role), isRoleBoard);
+  const board = feed.data;
+  const refreshControl = usePullToRefresh(feed.reload);
+  return <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
+    <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={w("back", lang)} style={styles.back}><Glyph name="back" /><Text style={styles.link}>{w("back", lang)}</Text></Pressable>
+    <Text style={styles.title} accessibilityRole="header">{w("roleGrades", lang)}</Text>
+    <Text style={styles.intro}>{w("roleIntro", lang)}</Text>
+    <View style={styles.bracketBar}><SegmentedTabs fill options={([["tank", "tanks"], ["healer", "healers"], ["dps", "dps"]] as const).map(([value, label]) => ({ value, label: w(label, lang) }))} value={role} onChange={setRole} /></View>
+    <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} />
+    {!board && feed.failed ? <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} style={styles.card} /> : !board ? <ActivityIndicator color={colors.gold} />
+      : <Card style={styles.card}>{board.players.length === 0 ? <EmptyState art="pvp" message={w("roleNone", lang)} /> : board.players.slice(0, 50).map((p) => <Row key={`${p.rank}-${p.name}`}
+        leading={<><Place origin={origin} rank={p.rank} />{classIconFile(p.className) ? <Image source={{ uri: web(origin, classIconFile(p.className)!) }} style={styles.classIcon} accessible={false} /> : null}</>}
+        name={p.name} nameColor={classColor(p.className)} sub={[p.guild ? `<${p.guild}>` : null, classLabel(p.className, lang), `${w("best", lang)} ${p.best}`, `${p.dungeons} ${w("dungeonsCount", lang)}`].filter(Boolean).join(" · ")}
+        trailing={<Text style={[styles.grade, { color: gradeColor(p.grade) }]}>{p.grade}</Text>} onPress={() => onPick({ name: p.name, className: p.className, level: null })} />)}</Card>}
   </ScrollView>;
 }
 
@@ -140,6 +176,6 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 }, chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: "center" }, chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipText: { color: colors.muted, fontSize: 12 }, chipTextOn: { color: colors.ink, fontWeight: "700" },
   bracketBar: { marginVertical: 8 },
-  coreName: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  coreName: { color: colors.text, fontSize: 17, fontWeight: "700" }, grade: { fontWeight: "700", fontSize: 16, minWidth: 40, textAlign: "right" },
   mixRow: { flexDirection: "row", alignItems: "center", paddingVertical: 5, gap: 10 }, mixName: { width: 90, fontSize: 12 }, barTrack: { flex: 1, height: 8, backgroundColor: colors.line, borderRadius: 4 }, bar: { height: 8, borderRadius: 4 }, mixCount: { color: colors.muted, width: 24, textAlign: "right", fontSize: 12 }
 });

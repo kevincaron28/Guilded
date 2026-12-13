@@ -150,3 +150,17 @@ describe("dungeon stats", () => {
     }
   });
 });
+
+// (10.0) Role grades page: the bot's best tanks, healers and DPS reach the addon as GuildedRoleBoards (companion standings file).
+describe("role grades page", () => {
+  it("reads the companion's role boards, colours grades like the website, and is empty without them", () => {
+    const s = setup();
+    expect(s.run(`return tostring(#NS.dungeonStats.roleRows("dps"))`)).toBe("0");
+    s.run(standingsToLua({ updatedAt: "stamp", standings: [], roleBoards: {
+      tank: [{ n: "Aye", c: "WARRIOR", g: 87.5, b: 99, d: 4 }], healer: [], dps: [{ n: "Zed", g: 100, b: 100, d: 3 }, { n: "", g: 1, b: 1, d: 3 }] } }));
+    expect(s.run(`return tostring(#NS.dungeonStats.roleRows("dps")) .. tostring(#NS.dungeonStats.roleRows("healer"))`)).toBe("10");
+    expect(s.run(`return table.concat(NS.dungeonStats.roleCells(1, NS.dungeonStats.roleRows("tank")[1]), ";")`))
+      .toBe("1;Aye;|cffa335ee87.5|r;|cffe268a899|r;4");
+    expect(s.run(`return NS.dungeonStats.gradeText(100) .. NS.dungeonStats.gradeText(10) .. NS.dungeonStats.gradeText(-1)`)).toBe("|cffe5cc80100|r|cff9d9d9d10|r");
+  });
+});

@@ -137,7 +137,9 @@ describe("leaderboard and personal pages", () => {
       async guilds() { return [{ id: "g1", name: "Quebec Gold", slug: "quebec-gold", indexable: true }, ...(withPrivate ? [{ id: "g2", name: "Private Guild", slug: "private-guild", indexable: false }] : [])]; },
       async guildRuns(guildId) { return guildId === "g1" ? runs : []; },
       async guildRoster(guildId) { return guildId === "g1" ? ["kev", "amy"] : []; },
-      async guildStats(ids) { return ids.map((guildId) => ({ guildId, faction: "ALLIANCE", realm: "Doomhowl", members: 12, linked: 9, levelled: 8, at60: 3, levelSum: 400, duels: 7 })); }
+      async guildStats(ids) { return ids.map((guildId) => ({ guildId, faction: "ALLIANCE", realm: "Doomhowl", members: 12, linked: 9, levelled: 8, at60: 3, levelSum: 400, duels: 7 })); },
+      async characterGrades(character) { return character.toLowerCase() === "kev" ? [{ role: "TANK", grade: 87.5, best: 96, dungeons: 3, runs: 4 }] : []; },
+      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", 91]] : []); }
     };
     const personal = memoryPersonalStore();
     const pages = createLeaderboardPages({ store, personal: personal.store, now: () => at, ...(calendar ? { calendar: async () => calendar } : {}) });
@@ -183,6 +185,20 @@ describe("leaderboard and personal pages", () => {
       const page = await request("GET", "/leaderboards/guild/quebec-gold/");
       expect(page.body).toContain("/leaderboards/guilds/realm/doomhowl/");
       expect(page.body).toContain("/leaderboards/guilds/faction/alliance/");
+    });
+  });
+
+  describe("(10.0) role grades on character and run pages", () => {
+    it("shows the character's grade per role and the party's grades on a graded run, nothing on an ungraded one", async () => {
+      const { request } = setup();
+      const character = (await request("GET", "/leaderboards/character/Kev-Doomhowl")).body;
+      expect(character).toContain("Role grades");
+      expect(character).toContain("color:#a335ee\">87.5<");
+      expect(character).toContain("/leaderboards/roles/");
+      expect((await request("GET", "/leaderboards/character/Kev-Doomhowl?lang=fr")).body).toContain("Notes par rôle");
+      const graded = (await request("GET", "/leaderboards/run/b")).body;
+      expect(graded).toContain("color:#a335ee\">91<");
+      expect((await request("GET", "/leaderboards/run/a")).body).not.toContain(">Grade<");
     });
   });
 

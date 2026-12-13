@@ -1,7 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { z } from "zod";
 import { characterKey } from "../../companion/character-identity.mjs";
-import { dungeonRunSchema, type DungeonRunInput } from "./dungeon-rules.js";
+import { dungeonMeterSchema, dungeonRunSchema, type DungeonMeter, type DungeonRunInput } from "./dungeon-rules.js";
 import { ingestRelayedRuns, relayWouldPlace } from "./relay-public.js";
 import { routesOfInstance } from "./dungeon-bosses.js";
 import { integrityConfig } from "./run-integrity-config.js";
@@ -44,8 +44,21 @@ const carriedRunSchema = z.object({
   // (9.3.8) The recorder's presence proof, all optional: the run's observation, the native boss kills, and one observation per player (see Carry.lua).
   ig: text(160).optional(), ns: text(200).optional(),
   q1: text(900).optional(), q2: text(900).optional(), q3: text(900).optional(), q4: text(900).optional(), q5: text(900).optional(),
-  p1: text(160).optional(), p2: text(160).optional(), p3: text(160).optional(), p4: text(160).optional(), p5: text(160).optional()
+  p1: text(160).optional(), p2: text(160).optional(), p3: text(160).optional(), p4: text(160).optional(), p5: text(160).optional(),
+  // (10.0) The game's damage meter, both optional: `ms` the fighting seconds it covers, `mt` "damage:healing:taken:interrupts:dispels" per player
+  // in the order of p1..p5 (empty where unknown). For role grades (role-grades.ts); a record without them is unchanged.
+  ms: z.number().int().positive().max(86_400).optional(), mt: text(400).optional()
 });
+
+/** The meter numbers of a carried record, one entry per player in p1..p5 order (undefined where none or malformed). */
+export function unpackCarriedMeter(packed: string | undefined): (DungeonMeter | undefined)[] {
+  return (packed ?? "").split(",").slice(0, 5).map((piece) => {
+    const parts = piece.split(":").map(Number);
+    if (parts.length !== 5 || !parts.every((value) => Number.isInteger(value) && value >= 0)) return undefined;
+    const meter = dungeonMeterSchema.safeParse({ damage: parts[0], healing: parts[1], taken: parts[2], interrupts: parts[3], dispels: parts[4] });
+    return meter.success && (meter.data.damage || meter.data.healing || meter.data.taken) ? meter.data : undefined;
+  });
+}
 
 const ROLES: Record<string, "TANK" | "HEALER" | "DPS"> = { T: "TANK", H: "HEALER", D: "DPS" };
 /** One player's observation ("known;unknown;role;mixed;gap.length/gap.length"), or undefined when it is not a consistent one (the run is then just not proven for that player). */
@@ -101,6 +114,9 @@ export function unpackCarriedRun(data: unknown): UnpackedRun | null {
       ...(lowestNumber >= 1 && lowestNumber <= levelNumber && levelNumber <= 100 ? { minLevel: lowestNumber } : {}), presentSec: Math.min(presentNumber, 86_400), deaths: Math.min(deathNumber, 500) });
   }
   if (!players.length) return null;
+  // (10.0) The meter numbers, when the addon sent them: each player's, and the run's fighting seconds.
+  const meters = record.ms ? unpackCarriedMeter(record.mt) : [];
+  players.forEach((player, index) => { if (meters[index]) player["meter"] = meters[index]; });
   // The presence proof, when the addon sent one: the recorder's observation of the run and of each player. A malformed piece is left out, never refused.
   const observations = [record.q1, record.q2, record.q3, record.q4, record.q5];
   const integrity = unpackRunObservation(record.ig, record.st);
@@ -118,7 +134,7 @@ export function unpackCarriedRun(data: unknown): UnpackedRun | null {
   }
   const run = {
     gameEdition: "forever", id: record.id, protocolVersion: 1, state: "COMPLETED", instanceId: record.i, name: record.nm?.trim() || `Instance ${record.i}`,
-    difficultyId: record.d, startedAt: record.st, endedAt: record.en, ...(record.cb ? { completedBy: record.cb } : {}), reporters: 1, encounters, players,
+    difficultyId: record.d, startedAt: record.st, endedAt: record.en, ...(record.cb ? { completedBy: record.cb } : {}), ...(record.ms && meters.some(Boolean) ? { meterSec: record.ms } : {}), reporters: 1, encounters, players,
     ...(integrity ? { integrity } : {})
   };
   const checked = dungeonRunSchema.safeParse(run);

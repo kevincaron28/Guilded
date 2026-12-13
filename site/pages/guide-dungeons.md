@@ -36,6 +36,15 @@ all. The full rules are on the [scoring page](/leaderboards/scoring/).
 Seasons follow the game: **Season 2 starts with the first raids on 9 December 2026.** Earlier seasons stay
 readable in the [archive](/leaderboards/).
 
+## Role grades
+
+Beside the score, each player's run gets a **role grade from 0 to 100**, read from the game's own damage meter. It compares
+you with players of the same role in the same dungeon and level band this season (100 is the best): DPS on damage per second
+and interrupts, healers on how few deaths the group had, healing per second and dispels, tanks on clear time, group deaths,
+their share of the damage taken and interrupts. Each of your own deaths costs 5. A run is graded once 20 players of its role
+and dungeon compare. The grade never changes the score, which stays based on time for the whole group. See the
+[role boards](/leaderboards/roles/), `/leaderboard board: Role grades` in Discord, or the Role grades page in the addon.
+
 ## If a run is missing
 
 - **Not in game:** check that the addon is enabled and that you killed the final boss.

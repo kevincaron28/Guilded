@@ -317,12 +317,13 @@ end
 calendar.listedNames = listedNames
 function calendar.noteEditable(event)
   local can = has("EventCanEdit") and select(2, pcall(C_Calendar.EventCanEdit))
-  if can == true and has("EventInvite") then
+  if can == true then
     editable[event.ref] = { title = event.title, startsAt = event.startsAt, raidId = event.botRaidId, names = listedNames() }
   end
 end
 
 local scanning = false
+local replying = false -- calendar.reply has an event open: no scan or click work until it is done
 local openFrame = CreateFrame("Frame")
 local onOpened
 
@@ -354,7 +355,7 @@ function calendar.readDetails(event, info)
 end
 
 local function scanEvents(done)
-  if scanning then return end
+  if scanning or replying then return end
   if not (C_Calendar and has("GetNumDayEvents") and has("GetDayEvent")) then
     done(nil, "This game client has no calendar for addons.")
     return
@@ -460,13 +461,14 @@ end
 calendar.scanEvents = scanEvents
 
 -- Answers one guild event in the game's own calendar, like the buttons in its window (9.0, the
--- Signups page). Only called from a click, because the game wants one for this. Where the API is
+-- Signups page, and since 13 Dec 2026 the automatic read: answering needs no click, unlike adding an event). Where the API is
 -- missing or refuses, nothing happens and done(false) says so; the Guilded answer is kept either way.
 local REPLY_CALLS = { ACCEPTED = { "EventAvailable", "EventSignUp" }, TENTATIVE = { "EventTentative" }, DECLINED = { "EventDecline" } }
+local SIGNUP_INVITE_TYPE = 1 -- Enum.CalendarInviteType.Signup: a guild sign-up event, answered with Sign Up, not Accept
 function calendar.reply(ref, answer, done)
   done = done or function() end
   local calls = REPLY_CALLS[answer]
-  if not calls or scanning or not (C_Calendar and has("GetNumDayEvents") and has("GetDayEvent") and has("OpenEvent")) then done(false) return end
+  if not calls or scanning or replying or not (C_Calendar and has("GetNumDayEvents") and has("GetDayEvent") and has("OpenEvent")) then done(false) return end
   local target
   pcall(function()
     local now = C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime and C_DateAndTime.GetCurrentCalendarTime()
@@ -486,12 +488,18 @@ function calendar.reply(ref, answer, done)
   end)
   if not target then done(false) return end
   local finished = false
+  replying = true
   local function act()
     if finished then return end
     finished = true
+    replying = false
     onOpened = nil
     pcall(function() openFrame:UnregisterEvent("CALENDAR_OPEN_EVENT") end)
     local ok = false
+    -- A guild sign-up event, or not on the event's list yet (made by someone else): the game's own Sign Up button, not Accept.
+    local info = has("GetEventInfo") and select(2, pcall(C_Calendar.GetEventInfo)) or nil
+    local signUpEvent = type(info) == "table" and tonumber(info.inviteType) == SIGNUP_INVITE_TYPE
+    if answer == "ACCEPTED" and (signUpEvent or select(2, readInvites()) == nil) and has("EventSignUp") then ok = pcall(C_Calendar.EventSignUp) end
     for _, name in ipairs(calls) do
       if not ok and has(name) then ok = pcall(C_Calendar[name]) end
     end
@@ -500,7 +508,7 @@ function calendar.reply(ref, answer, done)
   end
   onOpened = act
   pcall(function() openFrame:RegisterEvent("CALENDAR_OPEN_EVENT") end)
-  if not pcall(C_Calendar.OpenEvent, target[1], target[2], target[3]) then finished = true; onOpened = nil; done(false) return end
+  if not pcall(C_Calendar.OpenEvent, target[1], target[2], target[3]) then finished = true; replying = false; onOpened = nil; done(false) return end
   if C_Timer and C_Timer.After then C_Timer.After(2, function() if not finished then act() end end) end
 end
 
@@ -517,8 +525,9 @@ local function syncEvents(silent, auto)
       ns.message(string.format(L("Calendar: %d guild event(s) with %d answer(s) read. The companion sends them to Discord."), #events, answers))
     end
     if ns.onCalendarChange then pcall(ns.onCalendarChange) end
-    -- From a click only: the player's own in-game answers follow their Guilded answer (Discord, the phone or the Signups page).
-    if not silent and ns.raidSignup and ns.raidSignup.alignCalendar then pcall(ns.raidSignup.alignCalendar) end
+    -- The player's own in-game answers follow their Guilded answer (Discord, the phone or the Signups page). Since 13 Dec 2026
+    -- also after the quiet automatic read: answering an event (EventSignUp, EventTentative...) needs no click, unlike adding one.
+    if (not silent or auto) and ns.raidSignup and ns.raidSignup.alignCalendar then pcall(ns.raidSignup.alignCalendar) end
   end)
 end
 calendar.sync = syncEvents
@@ -775,6 +784,8 @@ end
 -- the bot's own Discord rows (in-game answers carry at = 0 and are already on the list), each name tried at most twice.
 local INVITE_STATUS = { S = 6, M = 8, W = 5 }
 local INVITED = 0
+local OUT = 4
+local COMING = { [0] = true, [1] = true, [3] = true, [5] = true, [6] = true, [8] = true }
 local inviteState = {}
 local inviteOpen = nil
 calendar.inviteState = inviteState
@@ -829,12 +840,98 @@ function calendar.nextInvite()
         return { ref = ref, title = event.title, name = name, wanted = wanted, key = key }
       end
     end
+    -- Said "can't come" on Discord but still coming on the event's list: marked Out, so the game list matches Discord.
+    for _, outName in ipairs(raid and raid.out or {}) do
+      local name = calendar.guildName(outName)
+      local key = name and (tostring(ref) .. ":out:" .. shortName(name))
+      local listed = name and event.names[shortName(name)]
+      local state = key and inviteState[key]
+      if listed and COMING[listed.status or -1] and shortName(name) ~= me and not (state and state.step == "done") then
+        return { ref = ref, title = event.title, name = name, wanted = OUT, key = key, out = true }
+      end
+    end
   end
   return nil
 end
 
+-- (13 Dec 2026, calendar polish) A Discord raid moved to another time after its in-game event was made: the event's maker or a
+-- moderator moves the event too (its title follows as well), on a click like the rest. Only events Guilded made from a Discord
+-- raid (the [Guilded raid:id] tag): an event made in the game is the one the bot follows, never the other way round.
+local MOVE_SLACK = 5 * 60
+local movedTried = {}
+function calendar.nextMove()
+  if not (has("EventSetDate") and has("EventSetTime") and has("UpdateEvent")) then return nil end
+  local db = ns.getDb and ns.getDb() or {}
+  local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  if db.calendarMarkRefused == build then return nil end
+  local raids = calendar.discordRaids()
+  for ref, event in pairs(editable) do
+    if event.raidId and not movedTried[ref] then
+      for _, raid in ipairs(raids) do
+        if raid.id == event.raidId and raid.at > serverNow() and math.abs(raid.at - event.startsAt) > MOVE_SLACK then
+          return { ref = ref, title = event.title, raid = raid }
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- The event's description with its "Starts 20:00 (UTC-5...)" line written for the new time (the tag and the rest kept).
+function calendar.movedDescription(text, raid)
+  local lines = {}
+  for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
+  local rest, tagged = {}, false
+  for _, line in ipairs(lines) do
+    if line:match("^%[Guilded raid:[%w_-]+%]$") then tagged = true
+    elseif not (#rest == 0 and line:find("UTC") and line:find("%d%d:%d%d")) then rest[#rest + 1] = line end
+  end
+  while #rest > 0 and rest[#rest] == "" do rest[#rest] = nil end
+  local out = calendar.timeLine(raid.at) .. (#rest > 0 and ("\n" .. table.concat(rest, "\n")) or "")
+  if tagged then out = "[Guilded raid:" .. raid.id .. "]\n" .. out end
+  return out
+end
+
+local function moveStep(item, now)
+  local info = has("GetEventInfo") and select(2, pcall(C_Calendar.GetEventInfo)) or nil
+  local open = type(info) == "table" and tostring(info.description or ""):match("%[Guilded raid:([%w_-]+)%]") or nil
+  if inviteOpen ~= item.ref or open ~= item.raid.id then
+    local where = findEventLive(item.ref)
+    if not where then editable[item.ref] = nil return nil end
+    inviteOpen = item.ref
+    pcall(C_Calendar.OpenEvent, where[1], where[2], where[3])
+    lastClickWork = now - CLICK_GAP + 2
+    return "opening"
+  end
+  movedTried[item.ref] = true
+  if not select(2, pcall(C_Calendar.EventCanEdit)) then editable[item.ref] = nil return nil end
+  local db = ns.getDb and ns.getDb() or {}
+  local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
+  local clock = serverClock(item.raid.at)
+  removeAttempt = true
+  ns.guardedCall = { name = "C_Calendar.UpdateEvent (raid moved on Discord)" }
+  local ok = pcall(function()
+    C_Calendar.EventSetTitle(string.sub(item.raid.title, 1, 30))
+    if has("EventSetDescription") then C_Calendar.EventSetDescription(calendar.movedDescription(info.description, item.raid)) end
+    C_Calendar.EventSetDate(clock.month, clock.monthDay, clock.year)
+    C_Calendar.EventSetTime(clock.hour, clock.minute)
+    C_Calendar.UpdateEvent()
+  end)
+  ns.guardedCall = nil
+  local refused = removeAttempt == "refused"
+  removeAttempt = false
+  if refused or not ok then
+    if refused then db.calendarMarkRefused = build end
+    ns.message(string.format(L("%s moved on Discord: change its time in the game calendar by hand."), item.raid.title))
+    return "move-refused"
+  end
+  editable[item.ref].startsAt = item.raid.at
+  ns.message(string.format(L("Moved the in-game event %s to its new Discord time."), item.raid.title))
+  return "moved"
+end
+
 function calendar.autoWork()
-  if not autoAllowed() or scanning then return nil end
+  if not autoAllowed() or scanning or replying then return nil end
   local db = ns.getDb and ns.getDb() or {}
   if db.calendarAuto == false then return nil end
   if not lastScanAt or serverNow() - lastScanAt > SCAN_FRESH then return nil end
@@ -852,6 +949,8 @@ function calendar.autoWork()
       end
     end
   end
+  local move = calendar.nextMove()
+  if move then return "move", move end
   local invite = calendar.nextInvite()
   if invite then return "invite", invite end
   if inviteOpen then
@@ -880,7 +979,13 @@ local function inviteStep(item, now)
   local listed = listedNames()[shortName(item.name)]
   local ok
   inviteAttempt = true
-  if listed then
+  if item.out then
+    state.step = "done"
+    if listed and COMING[listed.status or -1] and has("EventSetInviteStatus") then
+      ns.guardedCall = { name = "C_Calendar.EventSetInviteStatus (can't come on Discord)" }
+      ok = pcall(C_Calendar.EventSetInviteStatus, listed.index, OUT)
+    end
+  elseif listed then
     state.step = "done"
     if listed.status == INVITED and has("EventSetInviteStatus") then
       ns.guardedCall = { name = "C_Calendar.EventSetInviteStatus (Discord sign-up)" }
@@ -955,6 +1060,7 @@ function calendar.onWorldClick(now)
     return "marked"
   end
   if work == "invite" then return inviteStep(item, now) end
+  if work == "move" then return moveStep(item, now) end
   createAttempt = true
   ns.guardedCall = { name = "C_Calendar.AddEvent (Discord raid added by itself)" }
   local ok, problem = calendar.createEvent(item)

@@ -64,6 +64,15 @@ local function short(name)
   return ns.normalizeName and ns.normalizeName(name) or name
 end
 local function me() return short(ns.playerName and ns.playerName() or nil) end
+-- Is this list name the player? Their character name, or (13 Dec 2026) the one-word Discord name the bot sends for a sign-up
+-- with no character linked, when it is the player's first name ("Vaquero" for "Vaquero Gordo").
+local function isMe(name, myName)
+  name = short(name)
+  if not name or not myName then return false end
+  if name == myName then return true end
+  return not name:find(" ") and string.lower(name) == string.lower(myName:match("^(%S+)") or "")
+end
+M.isMe = isMe
 local function say(text) if ns.message then ns.message(text) end end
 
 local function answers()
@@ -113,7 +122,7 @@ function M.merge(remote, answer, myName, stamp)
     if type(raw) == "table" and type(raw[1]) == "string" then
       local row = { name = raw[1], role = ROLE_OF[raw[2]] or "DPS", class = tostring(raw[3] or ""), status = raw[4] or "S", at = tonumber(raw[5]) or 0 }
       row.kind = M.dpsKind(raw[6], row.class)
-      if myName and short(row.name) == myName then mine = row else rows[#rows + 1] = row end
+      if isMe(row.name, myName) then mine = row else rows[#rows + 1] = row end
     end
   end
   local use
@@ -192,21 +201,24 @@ function M.wanted(mine, answer, out, myName)
   if mine then return mine.status == "M" and "TENTATIVE" or "ACCEPTED" end
   if type(answer) == "table" and answer.status == "DECLINED" then return "DECLINED" end
   if myName and type(out) == "table" then
-    for _, name in ipairs(out) do if short(name) == myName then return "DECLINED" end end
+    for _, name in ipairs(out) do if isMe(name, myName) then return "DECLINED" end end
   end
   return nil
 end
 
--- After an officer's calendar sync (a click): where the game calendar shows this player another answer than Guilded, as
--- WoW's automatic Confirmed for the event's creator, the game answer is changed to match. One event at a time (the
--- calendar opens events one by one), each tried once per session; an answer the game refuses is said, not retried.
+-- After a calendar read: where the game calendar shows this player another answer than Guilded, as WoW's automatic
+-- Confirmed for the event's creator, the game answer is changed to match. (13 Dec 2026, owner: "if Vaquero uses the addon
+-- can it sign him up auto") A player signed up on Discord who is not on the event's list at all is signed up in the game too,
+-- whoever made the event. One event at a time (the calendar opens events one by one), each tried once per session; an
+-- answer the game refuses is said, not retried.
 local tried = {}
 function M.alignCalendar()
   if not active() or not (ns.calendar and ns.calendar.reply) then return 0 end
   local todo = {}
   for _, entry in ipairs(M.events()) do
     local key = entry.calendarRef and entry.wanted and (tostring(entry.calendarRef) .. ":" .. entry.wanted)
-    if key and entry.gameStatus and entry.gameStatus ~= entry.wanted and not tried[key] then
+    local missing = entry.gameStatus == nil and entry.wanted ~= "DECLINED"
+    if key and (missing or entry.gameStatus) and entry.gameStatus ~= entry.wanted and not tried[key] then
       tried[key] = true
       todo[#todo + 1] = entry
     end
@@ -218,7 +230,17 @@ function M.alignCalendar()
     if not entry then return end
     ns.calendar.reply(entry.calendarRef, entry.wanted, function(ok)
       if ok then say(string.format(L("Your answer in the game calendar now matches Discord: %s."), entry.title))
-      else say(string.format(L("The game calendar kept your old answer for %s. Discord still counts; change it in the calendar if you like."), entry.title)) end
+      else
+        -- Said once per event and answer, not at every login (the automatic read retries each session).
+        local d = db()
+        local told = d and (type(d.calendarAlignTold) == "table" and d.calendarAlignTold or {}) or {}
+        if d then d.calendarAlignTold = told end
+        local key = tostring(entry.calendarRef) .. ":" .. tostring(entry.wanted)
+        if not told[key] then
+          told[key] = true
+          say(string.format(L("The game calendar kept your old answer for %s. Discord still counts; change it in the calendar if you like."), entry.title))
+        end
+      end
       nextOne()
     end)
   end

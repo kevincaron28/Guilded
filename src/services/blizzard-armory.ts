@@ -74,6 +74,8 @@ export interface ArmoryClient {
   fetchForeverCharacterMedia(slug: string): Promise<ArmoryCharacterMedia | null>;
   /** The whole character sheet (profile, gear, talents, stats, professions, PvP); null when the character is unknown. */
   fetchForeverCharacterProfile?(slug: string): Promise<ArmoryProfile | null>;
+  /** (13 Dec 2026) One call: the character's name, level, class and guild; null when unknown (or the call failed). */
+  fetchForeverCharacterBasics?(slug: string): Promise<Omit<ArmoryProfile, "gear" | "specs" | "stats" | "professions" | "pvp"> | null>;
   /** Item level and icon of a static Forever item. */
   fetchForeverItemInfo?(itemId: number): Promise<ArmoryItemInfo | null>;
 }
@@ -237,6 +239,7 @@ export function createArmoryClient(options: ArmoryClientOptions): ArmoryClient {
     async fetchForeverGuildRoster(slug) { return parseRoster(await get(rosterUrl(slug), "guild roster")); },
     async fetchForeverGuildSummary(slug) { return parseSummary(await get(summaryUrl(slug), "guild summary")); },
     async fetchForeverCharacterMedia(slug) { return parseCharacterMedia(await get(characterMediaUrl(slug), "character media")); },
+    async fetchForeverCharacterBasics(slug) { return parseCharacterProfile(await get(characterPath(slug), "character profile")); },
     async fetchForeverCharacterProfile(slug) {
       const base = parseCharacterProfile(await get(characterPath(slug), "character profile"));
       if (!base) return null;

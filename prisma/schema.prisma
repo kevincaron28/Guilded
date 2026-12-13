@@ -3161,6 +3161,9 @@ model PublicRunPlayer {
   deaths    Int?
   // The in-game guild the uploader's client showed for this player (GetGuildInfo, unverified display text). The public guild directory groups by it.
   guild     String?
+  // (13 Dec 2026) Set when `guild` was filled from Blizzard's Armory (armory-character-guilds.ts) instead of a client: Blizzard's terms
+  // want such data refreshed or deleted within 30 days, so rows older than that are cleared and refilled.
+  armoryGuildAt DateTime?
   // The faction the uploader's client reported for this player (ALLIANCE or HORDE; UnitFactionGroup or the race, 9.3.6). Guild factions are derived from it.
   faction   String?
   run       PublicRun @relation(fields: [runId], references: [id], onDelete: Cascade)
@@ -5104,4 +5107,16 @@ model GuildAnnouncement {
   createdAt DateTime @default(now())
   deletedAt DateTime?
   @@index([guildId, createdAt])
+}
+
+// (13 Dec 2026) A character's guild as Blizzard's Armory reports it (profile/wow/character//<slug>, profile-forever-us), for players no
+// addon saw a guild for (armory-character-guilds.ts). `guild` null = no guild or not on the Armory (under level 10, unknown name).
+// Refreshed after 7 days, deleted after 30 (Blizzard's API terms).
+model ArmoryCharacterGuild {
+  nameKey   String   @id
+  name      String
+  guild     String?
+  fetchedAt DateTime
+
+  @@index([fetchedAt])
 }

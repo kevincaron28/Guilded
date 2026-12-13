@@ -79,6 +79,7 @@ export const BACKUP_KEYS: Record<string, readonly string[]> = {
   PublicDuelExclusion: ["deviceId"],
   RaidBossKnown: ["instanceId", "encounterId"],
   ArmoryGuild: ["guildId"],
+  ArmoryCharacterGuild: ["nameKey"],
   ArmoryOutsideGuild: ["slug"],
   BotLineMemory: ["slot"],
   SetupWelcome: ["discordGuildId"],

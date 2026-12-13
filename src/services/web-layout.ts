@@ -120,7 +120,7 @@ export function layout(input: LayoutInput): string {
     + `<meta property="og:image:type" content="${shareImageType(input.shareImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`
     + `<meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#d4af37">`
     + `<link rel="icon" href="/favicon.png" type="image/png"><style>${PAGE_STYLE}\n${FORM_STYLE}</style>${input.jsonLd && !input.noindex ? `<script type="application/ld+json">${JSON.stringify(input.jsonLd).replace(/</g, "\\u003c")}</script>` : ""}</head><body><a class="skip" href="#content">${t("Skip to content", "Aller au contenu")}</a>${siteHeader(input.lang, input.path, languages)}<main><div id="content" tabindex="-1">${input.body}</div>${who.length ? `<div class="who">${who.join("")}</div>` : ""}`
-    + `<footer class="site-foot">${siteFooterNav(input.lang)}<p class="foot-note">${t("Made with", "Créé avec")} <a href="${siteUrl("/")}">Guilded</a>. ${t("Not affiliated with Blizzard Entertainment.", "Sans affiliation avec Blizzard Entertainment.")}</p></footer></main></body></html>`;
+    + `<footer class="site-foot">${siteFooterNav(input.lang)}<p class="foot-note">${t("Made with", "Créé avec")} <a href="${siteUrl("/")}">Guilded</a>. ${t("Not affiliated with Blizzard Entertainment.", "Sans affiliation avec Blizzard Entertainment.")} ${t("Some character and guild data comes from Blizzard's World of Warcraft API.", "Certaines données de personnages et de guildes viennent de l'API World of Warcraft de Blizzard.")}</p></footer></main></body></html>`;
 }
 
 export const options = (values: readonly { value: string; label: string }[], selected: string | null | undefined) =>

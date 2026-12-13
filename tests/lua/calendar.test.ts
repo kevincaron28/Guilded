@@ -487,3 +487,84 @@ describe("Calendar.lua event details and the Create Event panel", () => {
     expect(s.run("local r = NS.calendar.discordRaids()[1]; return tostring(NS.calendar.alreadyInGame(r))")).toBe("true");
   });
 });
+
+// (13 Dec 2026, owner: "why doesn't Vaquero show up in the game guild calendar as a sign up") Discord sign-ups go onto the
+// in-game event's list: the event's maker or a moderator invites them and sets their status, one step per click.
+describe("Calendar.lua Discord sign-ups into the in-game event", () => {
+  const SETUP = String.raw`
+    GuildedRaids = { { id = "r1", title = "Molten Core", at = "2026-10-02T18:00:00.000Z", core = "", note = "", gref = "501",
+      signups = { { "Vaquero", "D", "HUNTER", "S", 5, "R" }, { "Bob", "H", "PRIEST", "S", 6 }, { "Maybe", "T", "WARRIOR", "M", 7 },
+        { "Ingame", "D", "MAGE", "S", 0 }, { "Outsider", "D", "ROGUE", "S", 8 } } } }
+    NS.isGuildMember = function(n) return n ~= "Outsider" end
+    CAN_EDIT = true
+    C_Calendar.EventCanEdit = function() return CAN_EDIT end
+    C_Calendar.GetEventInfo = function() return OPENED and { title = OPENED.title } or nil end
+    C_Calendar.EventInvite = function(name) INVITED = (INVITED or 0) + 1; table.insert(OPENED.invites, { name = name, inviteStatus = 0 }) end
+    C_Calendar.EventSetInviteStatus = function(i, status) OPENED.invites[i].inviteStatus = status end`;
+  const statusOf = (s: LuaSession, name: string) =>
+    s.run(`for _, i in ipairs(EVENTS[2][1].invites) do if i.name == "${name}" then return tostring(i.inviteStatus) end end return "none"`);
+
+  it("invites each Discord sign-up missing from the event and marks them signed up or tentative", () => {
+    const s = withCalendar();
+    s.run(SETUP);
+    cmd(s, "sync");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("invited");
+    expect(statusOf(s, "Vaquero")).toBe("0");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 80)`)).toBe("status");
+    expect(statusOf(s, "Vaquero")).toBe("6"); // Signed up
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 100)`)).toBe("invited");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 120)`)).toBe("status");
+    expect(statusOf(s, "Maybe")).toBe("8"); // Tentative
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 140))`)).toBe("nil"); // nothing left
+    expect(statusOf(s, "Bob")).toBe("8"); // already on the list: his own game answer stays
+    expect(statusOf(s, "Ingame")).toBe("none"); // an in-game answer is not a Discord row
+    expect(statusOf(s, "Outsider")).toBe("none"); // not in the guild
+    expect(s.run("return INVITED")).toBe("2");
+    cmd(s, "sync"); // the next scan sees them on the list
+    expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 200))`)).toBe("nil");
+    expect(s.run("return INVITED")).toBe("2");
+  });
+
+  it("finds the guild character of a Discord name, and skips a name two characters share", () => {
+    const s = withCalendar();
+    s.run(`DB.roster = { ["Vaquero Gordo"] = { inGuild = true }, ["Frank Shifter"] = {}, ["Frank Tank"] = {}, ["Gone Guy"] = { inGuild = false } }
+      NS.isGuildMember = function(n) local e = DB.roster[n]; return e ~= nil and e.inGuild ~= false end`);
+    expect(s.run(`return NS.calendar.guildName("Vaquero")`)).toBe("Vaquero Gordo");
+    expect(s.run(`return NS.calendar.guildName("vaquero gordo")`)).toBe("Vaquero Gordo");
+    expect(s.run(`return tostring(NS.calendar.guildName("Frank"))`)).toBe("nil");
+    expect(s.run(`return tostring(NS.calendar.guildName("Gone"))`)).toBe("nil");
+    expect(s.run(`return NS.calendar.guildName("Frank Tank")`)).toBe("Frank Tank");
+  });
+
+  it("works for the event's maker who is no officer, and never for a player who cannot edit the event", () => {
+    const m = withCalendar({ officer: false });
+    m.run(`NS.sendsToDiscord = function() return true end; ${SETUP}; fire_event("PLAYER_LOGIN")`); // its quiet scan
+    expect(m.run(`return NS.calendar.onWorldClick(NOW_UTC + 60)`)).toBe("opening");
+    expect(m.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("invited");
+    const o = withCalendar();
+    o.run(`${SETUP}; CAN_EDIT = false`);
+    cmd(o, "sync");
+    expect(o.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 60))`)).toBe("nil");
+  });
+
+  it("gives up on a name the game does not add after two tries, and stops on a build where the game refuses", () => {
+    const s = withCalendar();
+    s.run(`${SETUP}; C_Calendar.EventInvite = function() INVITED = (INVITED or 0) + 1 end`);
+    cmd(s, "sync");
+    s.run(`NS.calendar.onWorldClick(NOW_UTC + 60)`);
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("invited");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 80)`)).toBe("invited");
+    expect(s.run(`return NS.calendar.onWorldClick(NOW_UTC + 100)`)).toBe("skipped");
+    expect(last(s)).toContain("The game did not add Vaquero to the calendar event Molten Core");
+    const t = withCalendar();
+    t.run(`${SETUP}; NS.util.clientBuild = function() return "88" end
+      C_Calendar.EventInvite = function() TRIES = (TRIES or 0) + 1; fire_event("ADDON_ACTION_BLOCKED", "Guilded", "UNKNOWN") end`);
+    cmd(t, "sync");
+    t.run(`NS.calendar.onWorldClick(NOW_UTC + 60)`);
+    expect(t.run(`return NS.calendar.onWorldClick(NOW_UTC + 62)`)).toBe("invite-refused");
+    expect(t.run("return DB.calendarInviteRefused")).toBe("88");
+    expect(t.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 120))`)).toBe("nil");
+    expect(t.run("return TRIES")).toBe("1");
+  });
+});

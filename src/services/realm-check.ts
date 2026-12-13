@@ -5,23 +5,37 @@ import { MemberAnswerError } from "./member-answer.js";
 
 const normalized = (realm: string) => realm.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/gi, "").toLowerCase();
 
-// WoW Forever plays on mega-servers: every US PvP realm plays together (owner, 13 Dec 2026), and since the 1.60.1 hotfix
-// the game gives addons no realm at all. So every Forever spelling ("CAMWOW US2 Realm 4 PvP", "CAMWOWUS2Realm2PvP",
-// "WoW Forever", "forever", "Classic Beta PvP", an empty realm) is one realm. Other names (old rows of removed editions) stay apart.
+// WoW Forever has no realms to pick: a character is made on a ruleset (Normal, PvP, RP, RP-PvP) of a region (Americas and
+// Oceania, Europe, Korea, Taiwan), and the "CAMWOW US2 Realm 4 PvP" names are shards of one mega-server per ruleset: every
+// US PvP shard plays together (owner, 13 Dec 2026). Players group, raid and join guilds only within their ruleset.
+// Since the 1.60.1 hotfix (20 Nov 2026) the game gives addons an empty realm, so most saved realms say nothing about the
+// ruleset ("WoW Forever", "forever", "Classic Beta PvP", ""): those fit any realm. Two Forever realms differ only when
+// both name a known region and ruleset and those differ. Other names (old rows of removed editions) compare as written.
 const FOREVER_REALM = /camwow|forever|classicbeta/;
-const realmGroup = (realm: string) => {
+const FOREVER_REGION: [RegExp, string][] = [[/camwow(us|au|sa|br|la)/, "americas"], [/camwoweu/, "eu"], [/camwowkr/, "kr"], [/camwowtw/, "tw"]];
+type RealmGroup = { key: string } | null; // null: a Forever realm that says nothing about its ruleset
+
+function realmGroup(realm: string): RealmGroup {
   const key = normalized(realm);
-  return !key || FOREVER_REALM.test(key) ? "forever" : key;
+  if (!key) return null;
+  if (!FOREVER_REALM.test(key)) return { key };
+  const region = FOREVER_REGION.find(([pattern]) => pattern.test(key))?.[1];
+  const ruleset = /rppvp$/.test(key) ? "rppvp" : /rp$/.test(key) ? "rp" : /pvp$/.test(key) ? "pvp" : /(pve|normal)$/.test(key) ? "normal" : null;
+  return region && ruleset ? { key: `forever:${region}:${ruleset}` } : null;
+}
+
+export const sameRealm = (a: string, b: string) => {
+  const left = realmGroup(a);
+  const right = realmGroup(b);
+  return !left || !right || left.key === right.key;
 };
 
-export const sameRealm = (a: string, b: string) => realmGroup(a) === realmGroup(b);
-
 // The realm a core or raid is on: the one an officer set, else the one every character already
-// in it shares. Null when nothing says so yet (the first character decides).
+// in it shares (a realm that names its ruleset first). Null when nothing says so yet (the first character decides).
 export function requiredRealm(explicit: string | null | undefined, present: (string | null | undefined)[]): string | null {
   if (explicit?.trim()) return explicit.trim();
   const realms = present.filter((realm): realm is string => !!realm?.trim());
-  const first = realms[0];
+  const first = realms.find(realm => realmGroup(realm)) ?? realms[0];
   return first && realms.every(realm => sameRealm(realm, first)) ? first : null;
 }
 

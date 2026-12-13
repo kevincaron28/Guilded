@@ -44,9 +44,18 @@ describe("raid realm at sign-up", () => {
     expect(sameRealm("CAMWOWUS2Realm2PvP", "forever")).toBe(true);
     expect(sameRealm("CAMWOW US1 Realm 6 PvP", "")).toBe(true);
     expect(sameRealm("Classic Beta PvP", "CAMWOW US2 Realm 2 PvP")).toBe(true);
-    expect(sameRealm("Thunderstrike", "WoW Forever")).toBe(false);
+    expect(sameRealm("CAMWOW US1 Realm 8 PvP", "CAMWOW US2 Realm 2 PvP")).toBe(true);
+    // Rulesets are walls: a PvP shard and a Normal (PvE) or RP-PvP one do not group together.
+    expect(sameRealm("CAMWOW US2 Realm 4 PvP", "CAMWOW US1 Realm 5 PvE")).toBe(false);
+    expect(sameRealm("CAMWOW US2 Realm 4 PvP", "CAMWOW US2 Realm 9 RPPvP")).toBe(false);
+    expect(sameRealm("CAMWOW US2 Realm 11 RP", "CAMWOW US1 Realm 10 RP")).toBe(true);
+    // Regions are walls too (Oceania plays in the Americas region).
+    expect(sameRealm("CAMWOW AU1 Realm 2 PvP", "CAMWOW US1 Realm 2 PvP")).toBe(true);
+    expect(sameRealm("CAMWOW EU1 Realm 2 PvP", "CAMWOW US1 Realm 2 PvP")).toBe(false);
+    // Names of removed editions still compare as written.
+    expect(sameRealm("Thunderstrike", "Spineshatter")).toBe(false);
     // A core with characters on several Forever spellings still has one realm, and El Pirata fits it.
-    const core = requiredRealm(null, ["CAMWOW US2 Realm 4 PvP", "WoW Forever", "forever"]);
+    const core = requiredRealm(null, ["WoW Forever", "CAMWOW US2 Realm 4 PvP", "forever"]);
     expect(core).toBe("CAMWOW US2 Realm 4 PvP");
     expect(() => assertRealm({ name: "El Pirata", realm: "WoW Forever" }, core, "Core")).not.toThrow();
   });

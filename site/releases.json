@@ -12,9 +12,9 @@
   },
   "guilded": {
     "github": {
-      "version": "10.0.0",
+      "version": "10.0.1",
       "stage": "release",
-      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.0.0"
+      "url": "https://github.com/kevincaron28/Guilded/releases/tag/v10.0.1"
     },
     "curseforge": {
       "version": "9.6.3",
@@ -28,16 +28,16 @@
       }
     },
     "companionDirect": {
-      "version": "10.0.0",
+      "version": "10.0.1",
       "url": "https://github.com/kevincaron28/Guilded/releases/latest/download/Guilded.Companion.Setup.exe",
       "siteUrl": "https://guilded.kcaron.top/downloads/Guilded.Companion.Setup.exe",
-      "size": 122967992,
-      "sha256": "afa7d9ab57466bc66dfc3e15782a72d65a430c2e1f6719e05b54bf762a67ca19"
+      "size": 122971581,
+      "sha256": "ac85a498ab62fd85414a9bca9a5c3e76891f3231478f23f6c7cc83d1c4db12ff"
     },
     "addonZips": {
-      "Guilded-v10.0.0-forever.zip": "b3fcb4b7b203ab9411404f5e2914edb366f947e6c88665c9b07d78f2fd87a1ac",
-      "GuildedDungeons-v10.0.0-forever.zip": "d5a5c6f64df1ee6fab1e267018391d9a1b57349281e42c2bb389d3f8e6a91cf8",
-      "GuildedDuels-v10.0.0-forever.zip": "0d57cd28904f9b8930481ebf51a8c74658fa4ab98e4ff0d44b2be3ad32141184"
+      "Guilded-v10.0.1-forever.zip": "2c78aa4b2735d253ca112e398ad7123cedf71ef11e2040fa07ac9d1b0e150f1f",
+      "GuildedDungeons-v10.0.1-forever.zip": "661a90182fb5557b8791dee1036bb6c2520b2311bd358cbdcfdf701f05d3c228",
+      "GuildedDuels-v10.0.1-forever.zip": "5ac6e92430e71566c4cefe0c9860ec79bcc77c4c66f18b99ed3db9c6d10a3467"
     },
     "microsoftStore": {
       "version": "9.5.9",
@@ -48,7 +48,7 @@
     "signature": {
       "alg": "ed25519",
       "keyId": "78a54941ce4398df",
-      "value": "Qs6dM5n2rVmXLW0/sOyH8fpGqV/TX5pGoSuzdWuEAVacDe8usB4is7bMu278xa0pl/+xBodYo1QxOgwVT6frAA=="
+      "value": "7REkW1hx/w23JPS3+3HCYFHUyTbtjcZ5yRtPrCQhLUiCjVktSYfo5x1RVDZHhW8bckin4JiGH3O+cD3kBBeYAg=="
     }
   }
 }

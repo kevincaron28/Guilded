@@ -729,7 +729,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "The member": "Le membre",
   "Automatic game reminders": "Rappels de jeu automatiques",
   "On or off (empty: show)": "Activé ou désactivé (vide : afficher)",
-  "Daily recap and weekly records posts on or off.": "Bilan quotidien et publications de records hebdomadaires activés ou désactivés.",
+  "Recap, records and release posts.": "Publications du bilan, des records et des nouvelles versions.",
   "CSV of standings, EPGP, loot, attendance or roster.": "CSV du classement, EPGP, butin, présence ou effectif.",
   "What to export": "Quoi exporter",
   "Daily statistics and Sheets feed.": "Statistiques quotidiennes et flux Sheets.",

@@ -1,0 +1,5 @@
+{
+  "about": "Release posts for each server's Guilded announcements channel (src/services/release-feed.ts, docs/RELEASE_POSTS.md). Add one entry when a release is really out (store approved, GitHub release published); the hosted bot reads this file from main every 30 minutes and posts each new entry once per server. The shared Guilded version (addon, companion, bot) posts by itself after a deploy; an entry with product \"guilded\" only adds highlights to that post.",
+  "homeGuilds": ["1323321076478119967"],
+  "releases": []
+}

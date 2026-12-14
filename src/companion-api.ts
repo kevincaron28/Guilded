@@ -1,4 +1,5 @@
 import { createLinkedSignIns, linkedSignInConfig, prismaLinkedSignInStore } from "./services/linked-signins.js";
+import { clearPendingRunPosts, notePendingRunPosts } from "./services/pending-run-posts.js";
 import { createPugWeb } from "./services/pug-web.js";
 import { issueDuelChallenge } from "./services/duel-integrity.js";
 import { charactersMeSection, meCharacterList } from "./services/me-characters.js";
@@ -403,9 +404,16 @@ export async function autoApplyImportWith(input: AutoApplyInput): Promise<AutoAp
     metadata: { auto: true, ...(input.retried ? { retried: true } : {}), epgpTransactionCount: result.epgpTransactions.length, readinessSnapshotCount: result.readinessSnapshots.length, discovered: result.discovery.discovered }
   });
   // The follow-up is all Discord (cards, notices, directory, boards): the response carries only the counts below.
+  // (14 Dec 2026) The run posts it owes are written down first, so a restart before the follow-up ends does not lose them
+  // (pending-run-posts.ts: the next start posts them).
+  const pendingPosts = input.client ? await notePendingRunPosts(prisma, input.guildId, input.discordId, result.dungeons) : null;
   inGuildBackground(input.guildId, "Follow-up of an addon import", async (overCap) => {
-    const discordGuild = input.client ? await input.client.guilds.fetch(input.discordId).catch(() => null) : null;
-    await followUpImport(discordGuild, input.guildId, result, { since: input.since, refresh: !overCap });
+    try {
+      const discordGuild = input.client ? await input.client.guilds.fetch(input.discordId).catch(() => null) : null;
+      await followUpImport(discordGuild, input.guildId, result, { since: input.since, refresh: !overCap });
+    } finally {
+      await clearPendingRunPosts(prisma, pendingPosts);
+    }
   });
   return { epgp: result.epgpTransactions.length, discovered: result.discovery.discovered, held: result.held.rows.length, voided: result.voided, rejected: result.rejected.length };
 }

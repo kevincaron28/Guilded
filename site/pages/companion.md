@@ -4,6 +4,7 @@
 <p>A small free Windows app that sends your addon's saved data to Discord and the website, and, once you sign in with Discord, brings standings back to the game.</p>
 <div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommended) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Download for Windows <span aria-hidden="true">↓</span></a></div>
 <p class="micro">Free · Windows 10 and 11 · Store first: it is listed there as <strong>Guild Sync Companion</strong> · direct download about 120 MB · updates itself</p>
+<p class="micro">The Store gets each new version a few days after this site (Microsoft reviews it first). For the newest version right away, use <strong>Download for Windows</strong>: run it over your Store copy, without uninstalling, and it keeps your settings and Discord link.</p>
 </section>
 
 <h2 id="android">Android app</h2>

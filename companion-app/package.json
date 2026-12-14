@@ -57,12 +57,17 @@
       "selftest.cjs",
       "saved-backups.cjs",
       "release-signature.cjs",
-      "release-keys.cjs"
+      "release-keys.cjs",
+      "store-copy.cjs"
     ],
     "extraResources": [
       {
         "from": "../LICENSE",
         "to": "LICENSE.Guilded.txt"
+      },
+      {
+        "from": "replace-store.ps1",
+        "to": "replace-store.ps1"
       },
       {
         "from": "../companion",

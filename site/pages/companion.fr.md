@@ -4,6 +4,7 @@
 <p>Une petite application Windows gratuite qui envoie les données enregistrées de votre addon à Discord et au site, et, une fois connecté avec Discord, rapporte les classements dans le jeu.</p>
 <div class="actions"><a class="button" href="https://apps.microsoft.com/detail/9N680XX3QFL9">Microsoft Store (recommandé) <span aria-hidden="true">↗</span></a><a class="button secondary" href="{{COMPANION_DIRECT_URL}}">Télécharger pour Windows <span aria-hidden="true">↓</span></a></div>
 <p class="micro">Gratuit · Windows 10 et 11 · le Store d’abord : il y est affiché sous le nom <strong>Guild Sync Companion</strong> · téléchargement direct d’environ 120 Mo · se met à jour tout seul</p>
+<p class="micro">Le Store reçoit chaque nouvelle version quelques jours après ce site (Microsoft l’examine d’abord). Pour avoir la plus récente tout de suite, utilisez <strong>Télécharger pour Windows</strong> : lancez-le par-dessus votre copie du Store, sans désinstaller, et il garde vos réglages et votre liaison Discord.</p>
 </section>
 
 <h2 id="android">Application Android</h2>

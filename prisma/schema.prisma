@@ -5120,3 +5120,17 @@ model ArmoryCharacterGuild {
 
   @@index([fetchedAt])
 }
+
+/// (14 Dec 2026) The dungeon run posts an applied upload still owes Discord. Written before the upload's background follow-up
+/// starts and removed when it ends; a row left behind means the bot stopped first (a deploy restart cut off Aethyria's Alcaz
+/// Prison card on 12 Dec), and the next start posts those runs (services/pending-run-posts.ts). No relation: a guild's rows go
+/// with it by guildId cleanup, and rows older than PENDING_MAX_AGE are dropped unposted.
+model PendingRunPost {
+  id        String   @id @default(cuid())
+  guildId   String
+  discordId String
+  dungeons  Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

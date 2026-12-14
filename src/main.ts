@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { replayPendingRunPosts } from "./services/pending-run-posts.js";
+import { announceDungeonRuns } from "./services/import-followup.js";
 import { applySharpLimits, discordCacheOptions } from "./memory-limits.js";
 import { executeAutomation } from "./commands/automation.js";
 import { runRecurringDeliveries } from "./services/recurring-discord.js";
@@ -355,6 +357,12 @@ client.once(Events.ClientReady, (readyClient) => {
     } finally { refreshingPugs = false; }
   };
   void refreshPugs();
+  // (14 Dec 2026) Run cards a stopped bot still owed (pending-run-posts.ts), once the start-up has settled.
+  setTimeout(() => void replayPendingRunPosts(prisma, {
+    fetchGuild: (discordId) => readyClient.guilds.fetch(discordId).catch(() => null),
+    post: (discordGuild, dungeons, guildId) => withGuildScope(prisma, guildId, () => announceDungeonRuns(discordGuild, dungeons, guildId)),
+    log: (line) => console.info(line)
+  }).catch(reportJobError("Pending run posts")), 15_000).unref?.();
   setInterval(() => void ownerConsole.refresh().catch(reportJobError("Owner console board")), 5 * 60_000);
   setInterval(() => void refreshPugs(), 60_000);
   let mobileAlertsRunning = false;

@@ -347,7 +347,7 @@ export function standingsToLua(data, shape = null) {
     "-- Upcoming Discord raids (next three weeks): the addon can make in-game calendar events from them.",
     ...((data.raids ?? []).length ? [
       "GuildedRaids = {",
-      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)} },`),
+      ...data.raids.map((raid) => `  { id = ${luaString(raid.id)}, title = ${luaString(raid.title)}, at = ${luaString(raid.at)}${typeof raid.wall === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raid.wall) ? `, wall = ${luaString(raid.wall)}` : ""}, core = ${luaString(raid.core ?? "")}, note = ${luaString(raid.note ?? "")}${typeof raid.gref === "string" && raid.gref ? `, gref = ${luaString(raid.gref.slice(0, 80))}` : ""}${openRaidToLua(raid)}${raidSignupsToLua(raid.signups)}${raidOutToLua(raid.out)} },`),
       "}"
     ] : ["GuildedRaids = nil"]),
     // (9.6.5) Raids cancelled on Discord: an officer's addon removes their in-game calendar events.

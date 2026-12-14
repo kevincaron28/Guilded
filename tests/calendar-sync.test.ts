@@ -56,6 +56,10 @@ describe("the raid list written for the addon", () => {
     expect(lua).toContain("GuildedRaids = {");
     expect(lua).toContain('{ id = "r1", title = "MC \\"night\\"", at = "2026-10-02T18:00:00.000Z", core = "Tuesday", note = "" },');
     expect(standingsToLua({ ...base, raids: [] })).toContain("GuildedRaids = nil");
+    // (14 Dec 2026) The raid's hour in the server's time zone, for the calendar; a malformed one is left out.
+    expect(standingsToLua({ ...base, raids: [{ id: "r1", title: "MC", at: "2026-12-16T00:00:00.000Z", wall: "2026-12-15T19:00", core: "", note: "" }] }))
+      .toContain('at = "2026-12-16T00:00:00.000Z", wall = "2026-12-15T19:00", core');
+    expect(standingsToLua({ ...base, raids: [{ id: "r1", title: "MC", at: "2026-12-16T00:00:00.000Z", wall: "19h", core: "", note: "" }] })).not.toContain("wall =");
   });
 
   it("writes the raids cancelled on Discord for the addon, ids only", () => {
@@ -79,7 +83,7 @@ describe("the raid list written for the addon", () => {
       return [{ id: "r1", title: LONG, scheduledAt: new Date("2026-10-02T18:00:00Z"), description: "  Bring\nflasks  ", core: { name: "Tuesday" } }];
     } } };
     const rows = await upcomingRaidsForAddon(database as never, "g1", new Date("2026-10-01T00:00:00Z"));
-    expect(rows).toEqual([{ id: "r1", title: LONG.slice(0, 30), at: "2026-10-02T18:00:00.000Z", core: "Tuesday", note: "Bring flasks" }]);
+    expect(rows).toEqual([{ id: "r1", title: LONG.slice(0, 30), at: "2026-10-02T18:00:00.000Z", wall: "2026-10-02T14:00", core: "Tuesday", note: "Bring flasks" }]);
     const where = (seen[0] as { where: Record<string, unknown> }).where;
     expect(where).toMatchObject({ guildId: "g1", isTest: false, status: "PLANNED" });
   });

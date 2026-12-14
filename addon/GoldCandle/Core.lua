@@ -436,6 +436,7 @@ local function help()
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
+  ns.tell(L("Hold Shift over an item for its 7-day price chart and typical day; /gc chart shift|ctrl|alt|off changes the key."))
 end
 
 function ns.parseRuleValue(field, value)
@@ -579,6 +580,9 @@ SlashCmdList.GOLDCANDLE = function(input)
   elseif cmd == "minimap" then
     ns.toggleSwitch("minimap", true)
     ns.tell(ns.switchOn("minimap", true) and L("Minimap button on.") or L("Minimap button off."))
+  elseif cmd == "chart" then
+    if args[2] and not ns.setChartKey(args[2]) then ns.tell(L("Use /gc chart shift, ctrl, alt or off.")); return end
+    ns.tell(string.format(L("Price chart key: %s."), ns.chartKeyLabel()))
   elseif cmd == "sound" then
     ns.tell(L("Sale sound") .. ": " .. L(ns.cycleSaleSound()))
   elseif cmd == "debug" then

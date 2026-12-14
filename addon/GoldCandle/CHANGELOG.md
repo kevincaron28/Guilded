@@ -2,6 +2,8 @@
 
 - Craft tab works on WoW Forever's profession window (the current crafting functions): it reads your rank, every recipe you know and its reagents, and the pane beside the window crafts again. Found in the first in-game test of 0.5.1.
 - Recipe vendors and merchant prices are read through the game's current merchant functions too.
+- Price chart: hold Shift over any item for the lowest price of each of the last 7 days and a typical day by hour (when it is cheapest), right under the tooltip. Items you look at this way keep a history from then on. `/gc chart ctrl|alt|off` changes the key.
+- Daily tab no longer stops on an error once mail has been collected; the level-up line shows what you buy and the net after selling; the pane beside the profession window follows the queue.
 - The Group my flips button shows only on the Groups tab (it sat on top of other tabs' footer buttons).
 
 # GoldCandle 0.5.1 beta

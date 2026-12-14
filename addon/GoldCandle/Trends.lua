@@ -9,7 +9,7 @@ local function number(v) return not ns.secret(v) and type(v) == "number" and v >
 
 -- Only items you care about keep a history, so a whole house scan does not fill the saved file.
 local function tracked(id)
-  if ns.groupOf(id) then return true end
+  if ns.groupOf(id) or (ns.watched and ns.watched(id)) then return true end
   local db = ns.db()
   return type(db.stockSince) == "table" and db.stockSince[id] ~= nil
 end

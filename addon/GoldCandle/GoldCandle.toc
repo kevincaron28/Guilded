@@ -30,6 +30,7 @@ Routine.lua
 Starter.lua
 Settings.lua
 Tooltip.lua
+Chart.lua
 Minimap.lua
 Window.lua
 

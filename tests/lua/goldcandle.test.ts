@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -821,6 +821,45 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/Gold goal 10g/);
     run(`SlashCmdList.GOLDCANDLE("goal off")`);
     expect(run(`return tostring(NS.goldGoal())`)).toBe("nil");
+  });
+
+  it("price chart: held key shows 7 days and a typical day under the tooltip, and watches the item", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      BASE = 1800000000
+      for d = 0, 9 do
+        for h = 0, 7 do
+          local t = BASE + d * 86400 + h * 3600
+          GetServerTime = function() return t end
+          NS.recordScan(2589, {{ price = (h == 3 and 80 or 100) + d * 2, qty = 50 }}, t)
+        end
+      end
+      SHIFT = false; IsShiftKeyDown = function() return SHIFT end
+      TT = { lines = {} }; function TT:AddLine(t) self.lines[#self.lines + 1] = t end
+      function TT:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. "=" .. b end
+      function TT:IsShown() return true end; function TT:GetWidth() return 300 end`);
+    const d = run(`local d = NS.chartData(2589); local n = 0; for _, p in ipairs(d.days) do if p.value then n = n + 1 end end
+      return #d.days .. "," .. n .. "," .. d.lo .. "," .. d.hi .. "," .. tostring(d.hours ~= nil) .. "," .. tostring(d.cheapest == NS.cheapestHour(2589))`);
+    expect(d).toBe("7,7,86,98,true,true");
+    expect(run(`return NS.shortMoney(123456) .. " " .. NS.shortMoney(50000) .. " " .. NS.shortMoney(450) .. " " .. NS.shortMoney(7)`)).toBe("12g34s 5g 4s 7c");
+    // Without the key: no chart, a hint line instead.
+    expect(run(`return tostring(NS.updateChart(TT, 2589))`)).toBe("false");
+    // With Shift held the chart is drawn; letting go hides it at once.
+    run(`SHIFT = true; NS.noteTooltipItem(TT, 2589); fire_event("MODIFIER_STATE_CHANGED")`);
+    expect(run(`return tostring(NS.chartShownFor())`)).toBe("2589");
+    run(`SHIFT = false; fire_event("MODIFIER_STATE_CHANGED")`);
+    expect(run(`return tostring(NS.chartShownFor())`)).toBe("nil");
+    // An item outside groups and stock gets a history once looked at with the key.
+    run(`ITEMS[99999] = { "Test Rock", 1, 20, 1 }; SHIFT = true; NS.updateChart(TT, 99999); NS.recordScan(99999, {{price=300,qty=5}})`);
+    expect(run(`return tostring(NS.watched(99999)) .. "," .. tostring(NS.priceEntry(99999).hist ~= nil)`)).toBe("true,true");
+    // The key can change or the chart can be turned off.
+    run(`SlashCmdList.GOLDCANDLE("chart alt")`);
+    expect(run(`return NS.chartKey()`)).toBe("alt");
+    expect(run(`return tostring(NS.chartKeyDown())`)).toBe("false");
+    run(`SlashCmdList.GOLDCANDLE("chart off")`);
+    expect(run(`return tostring(NS.chartKey())`)).toBe("nil");
+    expect(s.chat().join("\n")).toMatch(/Price chart key: chart off/);
+    expect(run(`return #NS.debugLog`)).toBe("0");
   });
 
   it("draws the Auctions and Mail tabs, the item price graph, a taller window and the minimap tooltip", () => {

@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -923,6 +923,44 @@ describe("GoldCandle", () => {
       expect(run(`local plan = NS.levelPlan("Tailoring"); return #plan .. "," .. plan[1].key .. "," .. plan[1].color`)).toBe("1,4321,yellow");
       expect(run(`return string.format("%.2f", NS.levelPlan("Tailoring")[1].chance)`)).toBe("0.80");
       expect(run(`local _, learn = NS.levelPlan("Tailoring"); return tostring(#learn > 0)`)).toBe("true");
+    });
+
+    it("level route: learns recipe sources from merchants, trainers and the house, and buys recipes where it pays", () => {
+      setup();
+      run(PROFESSION);
+      run(`ITEMS[30001] = { "Pattern: Enchanter's Cowl", 2, 1, 100 }
+        ITEMS[30002] = { "Pattern: Small Silk Pack", 2, 1, 75 }
+        NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(4337, {{price=200,qty=20}}); NS.recordScan(4234, {{price=100,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}})
+        GoldCandleDB.craft.merchant[2321] = 50
+        -- A recipe merchant (limited stock) and a pattern on the house.
+        function GetMerchantNumItems() return 1 end
+        function GetMerchantItemLink() return "|Hitem:30002::::|h[Pattern: Small Silk Pack]|h" end
+        function GetMerchantItemInfo() return "Pattern: Small Silk Pack", "tex", 300, 1, 2 end
+        MOCK_UNITS = { npc = { name = "Mae Silk" } }
+        function GetZoneText() return "Ashenvale" end
+        fire_event("MERCHANT_SHOW")
+        NS.recordScan(30001, {{price=500,qty=1}})
+        C_TooltipInfo = { GetItemByID = function(id) if id == 30001 then return { lines = { { leftText = "Pattern: Enchanter's Cowl" }, { leftText = "Requires Tailoring (135)" } } } end end }`);
+      expect(run(`return NS.recipeItemKey(30002) .. "," .. NS.recipeItemKey(30001) .. "," .. tostring(NS.recipeItemKey(4306))`)).toBe("4245,4322,nil");
+      expect(run(`local v = GoldCandleDB.craft.sources[4245].vendor; return v.price .. "," .. tostring(v.limited) .. "," .. v.npc .. "," .. v.zone`)).toBe("300,true,Mae Silk,Ashenvale");
+      expect(run(`local s = NS.recipeSource(4322); return s.how .. "," .. s.price .. "," .. s.req .. "," .. tostring(s.guess)`)).toBe("auction,500,135,nil");
+      expect(run(`local s = NS.recipeSource(4245); return s.how .. "," .. s.req .. "," .. tostring(s.guess)`)).toBe("vendor,130,true");
+      // Rank 140 to 150: slippers while they are cheap per point, then the merchant's Small Silk Pack.
+      expect(run(`local segs, t = NS.levelRoute("Tailoring"); local out = {}
+        for _, s in ipairs(segs) do out[#out + 1] = s.key .. ":" .. s.from .. "-" .. s.to .. (s.buy and (":" .. s.buy.how) or "") end
+        return table.concat(out, " ") .. " | " .. t.points .. "," .. t.recipes`)).toBe("4321:140-143 4245:143-150:vendor | 10,300");
+      expect(run(`return (NS.sourceText(NS.recipeSource(4245)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))`)).toBe("Sold by Mae Silk, Ashenvale: 3s (limited stock)  about 130 skill");
+      // A trainer: its recipes, cost and the rank each needs.
+      run(`function GetNumTrainerServices() return 2 end
+        function GetTrainerServiceInfo(i) if i == 1 then return "Tailoring", nil, "header" end return "Spidersilk Boots", "", "available" end
+        function GetTrainerServiceItemLink(i) if i == 2 then return "|Hitem:4320::::|h[Spidersilk Boots]|h" end end
+        function GetTrainerServiceCost() return 1000 end
+        function GetTrainerServiceSkillReq() return "Tailoring", 125, true end`);
+      expect(run(`return NS.readTrainer()`)).toBe("1");
+      expect(run(`local s = GoldCandleDB.craft.sources[4320]; return s.trainer.price .. "," .. s.req`)).toBe("1000,125");
+      run(`NS.toggleWindow(); NS.setCraftView("level"); NS.selectView("craft")`);
+      expect(run(`return #NS.debugLog`)).toBe("0");
     });
 
     it("disenchant: values gear by the classic table, in bags and on the house, and builds the macro", () => {

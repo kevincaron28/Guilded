@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.0"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.1"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end

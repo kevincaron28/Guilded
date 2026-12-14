@@ -1,0 +1,274 @@
+-- Learning: where each recipe can be had (a trainer, a merchant, the auction house) and the skill it
+-- needs, learned in game: trainers and merchants are recorded when one of your characters opens them,
+-- recipe items ("Pattern: ...") are matched to their recipe by name, and the house's prices come from
+-- your scans. With it, the cheapest route from your rank to the top, buying recipes where they pay.
+local _, ns = ...
+local L = ns.L
+
+local function number(v, lo) return not ns.secret(v) and type(v) == "number" and v >= (lo or 0) and v < math.huge end
+local function text(v) if not ns.secret(v) and type(v) == "string" and v ~= "" then return v end end
+
+local function sources()
+  local c = ns.craftStore()
+  if type(c.sources) ~= "table" then c.sources = {} end
+  if type(c.recipeItems) ~= "table" then c.recipeItems = {} end
+  return c.sources, c.recipeItems
+end
+
+-- Names to recipe keys: the shipped English names, and the game's own names once it has loaded them.
+-- A few names belong to two recipes (WoW Forever remade some): byName[name] lists every key, lowest first.
+local byName
+local function normal(name) return (tostring(name or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")) end
+local function nameIndex()
+  if byName then return byName end
+  byName = {}
+  local function add(name, key)
+    local list = byName[normal(name)] or {}
+    for _, k in ipairs(list) do if k == key then return end end
+    list[#list + 1] = key
+    table.sort(list)
+    byName[normal(name)] = list
+  end
+  for key, name in pairs(ns.RECIPE_NAMES or {}) do add(name, key) end
+  for key in pairs(ns.RECIPES or {}) do
+    if key > 0 then
+      local get = C_Item and C_Item.GetItemInfo or GetItemInfo
+      local ok, name = pcall(get or function() end, key)
+      if ok and text(name) then add(name, key) end
+    end
+  end
+  return byName
+end
+-- The recipe of that name; with two, the one whose yellow rank sits just above `req` (the skill the
+-- recipe item asks for), else the older one.
+function ns.recipeKeyByName(name, req)
+  name = text(name)
+  local list = name and nameIndex()[normal(name)]
+  if not list then return nil end
+  if #list == 1 or not req then return list[1] end
+  local best, gap
+  for _, key in ipairs(list) do
+    local data = ns.RECIPES and ns.RECIPES[key]
+    local d = data and data[3] - req
+    if d and d >= 0 and (not gap or d < gap) then best, gap = key, d end
+  end
+  return best or list[1]
+end
+
+-- The recipe a recipe item teaches ("Pattern: Spider Silk Slippers" -> 4321), or nil.
+local notRecipe = {}
+function ns.recipeItemKey(itemID)
+  itemID = ns.itemID(itemID)
+  if not itemID or notRecipe[itemID] then return nil end
+  local _, items = sources()
+  if items[itemID] then return items[itemID] end
+  local get = C_Item and C_Item.GetItemInfo or GetItemInfo
+  if not get then return nil end
+  local ok, name, _, _, _, _, _, _, _, _, _, _, classID = pcall(get, itemID)
+  if not ok or not text(name) then return nil end
+  if classID ~= nil and classID ~= 9 then notRecipe[itemID] = true; return nil end
+  local taught = name:match("^[^:]+:%s*(.+)$")
+  local list = taught and nameIndex()[normal(taught)]
+  local key = taught and ns.recipeKeyByName(taught, list and #list > 1 and ns.recipeItemSkill(itemID) or nil)
+  if key then items[itemID] = key else notRecipe[itemID] = true end
+  return key
+end
+
+-- The skill a recipe item asks for, read from its tooltip ("Requires Tailoring (125)").
+local function skillPattern()
+  local format = type(ITEM_MIN_SKILL) == "string" and ITEM_MIN_SKILL or "Requires %s (%d)"
+  return "^" .. format:gsub("([%%%(%)%.%[%]%+%-%*%?%^%$])", "%%%1"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)") .. "$"
+end
+function ns.recipeItemSkill(itemID)
+  if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return nil end
+  local ok, info = pcall(C_TooltipInfo.GetItemByID, itemID)
+  if not ok or type(info) ~= "table" or type(info.lines) ~= "table" then return nil end
+  local pattern = skillPattern()
+  for _, line in ipairs(info.lines) do
+    local left = type(line) == "table" and text(line.leftText)
+    if left then
+      local _, rank = left:match(pattern)
+      if rank then return tonumber(rank) end
+    end
+  end
+end
+
+local function npcAndZone()
+  local npc = UnitName and text((UnitName("npc")))
+  local zone = GetZoneText and text(GetZoneText())
+  return npc, zone
+end
+
+-- A merchant that sells recipes: remembered with its price, whether its stock is limited, who and where.
+ns.on("MERCHANT_SHOW", function()
+  if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+  local src = sources()
+  local npc, zone = npcAndZone()
+  for i = 1, GetMerchantNumItems() or 0 do
+    local link = GetMerchantItemLink(i)
+    local itemID = ns.itemID(link)
+    local key = itemID and ns.recipeItemKey(itemID)
+    if key then
+      local _, _, price, quantity, available = GetMerchantItemInfo(i)
+      if number(price, 1) then
+        local s = src[key] or {}
+        s.vendor = { price = math.floor(price / math.max(1, number(quantity, 1) and quantity or 1)), limited = available ~= -1 or nil,
+          npc = npc, zone = zone, item = itemID, at = ns.now() }
+        s.req = s.req or ns.recipeItemSkill(itemID)
+        src[key] = s
+      end
+    end
+  end
+end)
+
+-- A profession trainer: what it teaches, for how much and from what rank.
+function ns.readTrainer()
+  if not (GetNumTrainerServices and GetTrainerServiceInfo) then return 0 end
+  local src = sources()
+  local npc, zone = npcAndZone()
+  local n = 0
+  for i = 1, GetNumTrainerServices() or 0 do
+    local name, _, category = GetTrainerServiceInfo(i)
+    if text(name) and category ~= "header" then
+      local key = GetTrainerServiceItemLink and ns.recipeKey(GetTrainerServiceItemLink(i))
+      if not key or not (ns.RECIPES and ns.RECIPES[key]) then key = ns.recipeKeyByName(name) end
+      if key then
+        local cost = GetTrainerServiceCost and GetTrainerServiceCost(i)
+        local _, rank = nil, nil
+        if GetTrainerServiceSkillReq then _, rank = GetTrainerServiceSkillReq(i) end
+        local s = src[key] or {}
+        s.trainer = { price = number(cost) and cost or 0, npc = npc, zone = zone, at = ns.now() }
+        if number(rank) then s.req = rank end
+        src[key] = s
+        n = n + 1
+      end
+    end
+  end
+  return n
+end
+ns.on("TRAINER_SHOW", function() ns.after(0.3, function() pcall(ns.readTrainer) end) end)
+ns.on("TRAINER_UPDATE", function() ns.after(0.3, function() pcall(ns.readTrainer) end) end)
+
+-- Recipe items the last scans saw on the house: { [recipe key] = { price, item } }, cheapest kept.
+function ns.recipesOnAuction()
+  local out = {}
+  for itemID, e in pairs(ns.house().prices) do
+    if type(e) == "table" and number(e.min, 1) then
+      local key = ns.recipeItemKey(itemID)
+      if key and (not out[key] or e.min < out[key].price) then out[key] = { price = e.min, item = itemID, seen = e.seen } end
+    end
+  end
+  return out
+end
+
+-- The cheapest way to get a recipe: { how = "trainer"|"vendor"|"auction", price, req, npc, zone, limited, item }.
+function ns.recipeSource(key, onAuction)
+  local s = sources()[key]
+  local best
+  local function consider(how, t)
+    if t and number(t.price) and (not best or t.price < best.price) then
+      best = { how = how, price = t.price, npc = t.npc, zone = t.zone, limited = t.limited, item = t.item }
+    end
+  end
+  if s then consider("trainer", s.trainer); consider("vendor", s.vendor) end
+  local ah = (onAuction or ns.recipesOnAuction())[key]
+  if ah then consider("auction", ah) end
+  if not best then return nil end
+  best.req = s and s.req
+  if not best.req and ah and ah.item then
+    best.req = ns.recipeItemSkill(ah.item)
+    if best.req then local all = sources(); all[key] = all[key] or {}; all[key].req = best.req end
+  end
+  if not best.req then
+    -- Not known: a recipe is usually learned some 10 to 25 points before it turns yellow.
+    local data = ns.RECIPES and ns.RECIPES[key]
+    if data and data[3] > 0 then best.req, best.guess = math.max(1, data[3] - 15), true end
+  end
+  return best
+end
+
+-- The route ------------------------------------------------------------------------------------
+
+-- The cheapest route from this character's rank to `target` (its maximum by default): at each point the
+-- recipe with the lowest expected cost for that point, counting a recipe's price once, spread over the
+-- points it can still give. Crafts are costed at their materials less what a merchant pays for the
+-- result (the house would not take hundreds of the same levelling craft). Returns segments in order
+-- { key, from, to, crafts, cost, buy = source or nil } and totals { crafts, materials, recipes, points }.
+function ns.levelRoute(prof, target)
+  local p = type(ns.char().prof) == "table" and ns.char().prof[prof]
+  if type(p) ~= "table" or not p.rank or not ns.RECIPES then return {}, nil end
+  local rank = p.rank
+  target = math.min(target or p.max or 300, 450)
+  local known = type(p.known) == "table" and p.known or {}
+  local onAuction = ns.recipesOnAuction()
+  local candidates = {}
+  for key, data in pairs(ns.RECIPES) do
+    if ns.RECIPE_PROFESSIONS[data[1]] == prof and data[4] > rank then
+      local r = ns.recipe(key)
+      local cost = 0
+      for _, m in ipairs(r.mats) do
+        local c = ns.unitCost(m[1])
+        if not c then cost = nil; break end
+        cost = cost + c * m[2]
+      end
+      if cost then
+        local back = key > 0 and ns.vendorSell(key) * (r.made or 1) or 0
+        local source = not known[key] and ns.recipeSource(key, onAuction) or nil
+        if known[key] or source then
+          candidates[#candidates + 1] = { key = key, r = r, net = math.max(0, cost - back), source = source, req = source and source.req or 0 }
+        end
+      end
+    end
+  end
+  local segments, owned = {}, {}
+  local totals = { crafts = 0, materials = 0, recipes = 0, points = 0 }
+  local current
+  for at = rank, target - 1 do
+    local best, bestScore, bestChance
+    for _, c in ipairs(candidates) do
+      local chance = (c.req or 0) <= at and ns.skillChance(c.r, at) or 0
+      if chance > 0 then
+        local score = c.net / chance
+        if c.source and not owned[c.key] then score = score + c.source.price / math.max(1, math.min(c.r.grey or target, target) - at) end
+        if not bestScore or score < bestScore then best, bestScore, bestChance = c, score, chance end
+      end
+    end
+    if not best then break end
+    local buy = best.source and not owned[best.key] and best.source or nil
+    if buy then owned[best.key] = true; totals.recipes = totals.recipes + buy.price end
+    if not current or current.key ~= best.key then
+      current = { key = best.key, from = at, to = at, crafts = 0, cost = 0, buy = buy, color = ns.skillColor(best.r, at) }
+      segments[#segments + 1] = current
+    end
+    current.to = at + 1
+    current.crafts = current.crafts + 1 / bestChance
+    current.cost = current.cost + best.net / bestChance
+    totals.crafts = totals.crafts + 1 / bestChance
+    totals.materials = totals.materials + best.net / bestChance
+    totals.points = totals.points + 1
+  end
+  for _, s in ipairs(segments) do s.crafts = math.ceil(s.crafts - 0.01); s.cost = math.floor(s.cost + 0.5) end
+  totals.crafts, totals.materials = math.ceil(totals.crafts - 0.01), math.floor(totals.materials + 0.5)
+  totals.from, totals.to = rank, rank + totals.points
+  return segments, totals
+end
+
+-- Queues the crafts of the route's first step that this character already knows.
+function ns.queueRouteStep(prof)
+  local segments = ns.levelRoute(prof)
+  local first = segments[1]
+  if not first or first.buy then return nil end
+  ns.queueCraft(first.key, first.crafts)
+  return first
+end
+
+function ns.sourceText(s)
+  if not s then return "" end
+  local where = s.npc and (s.npc .. (s.zone and (", " .. s.zone) or "")) or nil
+  local line
+  if s.how == "trainer" then line = string.format(L("Trainer%s: %s"), where and (" (" .. where .. ")") or "", ns.money(s.price))
+  elseif s.how == "vendor" then line = string.format(L("Sold by %s: %s"), where or L("a merchant"), ns.money(s.price)) .. (s.limited and (" " .. L("(limited stock)")) or "")
+  else line = string.format(L("On the auction house: %s"), ns.money(s.price)) end
+  if s.req then line = line .. "  " .. string.format(s.guess and L("about %d skill") or L("needs %d skill"), s.req) end
+  return line
+end

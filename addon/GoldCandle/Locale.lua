@@ -551,6 +551,21 @@ local FR = {
   ["Queue"] = "File",
   ["Level up"] = "Monter",
   ["Craft queue beside the profession window"] = "File d'artisanat \195\160 c\195\180t\195\169 de la fen\195\170tre de m\195\169tier",
+  ["Trainer%s: %s"] = "Ma\195\174tre%s : %s",
+  ["Sold by %s: %s"] = "Vendu par %s : %s",
+  ["a merchant"] = "un marchand",
+  ["(limited stock)"] = "(stock limit\195\169)",
+  ["On the auction house: %s"] = "\195\128 l'h\195\180tel des ventes : %s",
+  ["about %d skill"] = "environ %d de comp\195\169tence",
+  ["needs %d skill"] = "demande %d de comp\195\169tence",
+  ["Skill"] = "Comp\195\169tence",
+  ["Cheapest route"] = "Chemin le moins cher",
+  ["Cost: materials less what a merchant pays for the result, plus the recipe. Click to queue these crafts."] = "Co\195\187t : les composants moins ce qu'un marchand paie le r\195\169sultat, plus la recette. Clique pour mettre ces fabrications en file.",
+  ["%s %d to %d: about %d crafts, %s in materials and %s in recipes."] = "%s de %d \195\160 %d : environ %d fabrications, %s en composants et %s en recettes.",
+  ["Visit your trainer and recipe merchants once, and scan the whole house, so the route can use the recipes you can buy."] = "Passe une fois chez ton ma\195\174tre et les marchands de recettes, et analyse tout l'h\195\180tel, pour que le chemin utilise les recettes que tu peux acheter.",
+  ["No recipe you know or can buy still gives skill. Visit a trainer or recipe merchant, or scan the whole house for recipes."] = "Aucune recette connue ou achetable ne donne encore de points. Passe chez un ma\195\174tre ou un marchand de recettes, ou analyse tout l'h\195\180tel.",
+  ["learn"] = "\195\160 apprendre",
+  ["buy recipe"] = "recette \195\160 acheter",
 }
 local function language()
   local db = GoldCandleDB

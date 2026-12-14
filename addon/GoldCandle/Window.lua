@@ -1039,37 +1039,39 @@ local function drawShopping()
   list.emptyText = L("Nothing to buy: the queue is empty or you hold everything.")
 end
 
+local SOURCE_TAG = { trainer = "|cff40c0ff", vendor = "|cffffd100", auction = "|cffd4b038" }
 local function drawLevel()
   local profs = ns.myProfessions()
   if not craftProf or not ns.char().prof or not ns.char().prof[craftProf] then craftProf = profs[1] end
   footer.craftProf:SetLabel(craftProf and (craftProf .. " " .. (ns.char().prof[craftProf].rank or "?")) or L("No profession"))
-  setHeaders(L("Chance"), L("Cost"), L("Per point"), L("Cheapest skill points"))
+  setHeaders(L("Skill"), L("Crafts"), L("Cost"), L("Cheapest route"))
   if not craftProf then
     footer.status:SetText("")
     list.emptyText = L("Open a profession window on this character first.")
     return
   end
-  local plan, toLearn = ns.levelPlan(craftProf)
-  for i, p in ipairs(plan) do
-    if i > 60 then break end
-    local key = p.key
-    data[#data + 1] = { id = key > 0 and key or nil, icon = key < 0 and "Interface\\Icons\\Trade_Engraving" or nil,
-      name = (COLOR_HEX[p.color] or "") .. ns.recipeName(key) .. "|r", a = math.floor(p.chance * 100 + 0.5) .. "%",
-      b = p.cost and ns.money(p.cost) or "-", c = p.perPoint and ns.money(p.perPoint) or "-",
-      hint = table.concat(ns.craftBreakdown(key), "\n") .. "\n|cff9d9d9d" .. L("Cost per point: materials less what the result sells for, divided by the skill-up chance. Click to queue 1.") .. "|r",
-      onClick = function() ns.queueCraft(key, 1) end }
-  end
-  if #toLearn > 0 then
-    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. L("Around your skill, not known yet") .. "|r",
-      hint = L("Recipes the game's tables place near your rank. Where to learn them (trainer, vendor or drop) is not in those tables.") }
-    for i, r in ipairs(toLearn) do
-      if i > 30 then break end
-      data[#data + 1] = { id = r.key > 0 and r.key or nil, icon = r.key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = ns.recipeName(r.key),
-        c = string.format(L("yellow %d, grey %d"), r.yellow, r.grey) }
+  local segments, totals = ns.levelRoute(craftProf)
+  for _, seg in ipairs(segments) do
+    local key = seg.key
+    local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r"
+    local hint = {}
+    if seg.buy then
+      name = name .. "  " .. (SOURCE_TAG[seg.buy.how] or "") .. L(seg.buy.how == "trainer" and "learn" or "buy recipe") .. "|r"
+      hint[#hint + 1] = ns.sourceText(seg.buy)
     end
+    hint[#hint + 1] = table.concat(ns.craftBreakdown(key), "\n")
+    hint[#hint + 1] = "|cff9d9d9d" .. L("Cost: materials less what a merchant pays for the result, plus the recipe. Click to queue these crafts.") .. "|r"
+    data[#data + 1] = { id = key > 0 and key or nil, icon = key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = name,
+      a = seg.from .. "-" .. seg.to, b = "~" .. seg.crafts, c = ns.money(seg.cost + (seg.buy and seg.buy.price or 0)),
+      hint = table.concat(hint, "\n"), mark = seg.buy ~= nil,
+      onClick = function() ns.queueCraft(key, seg.crafts) end }
   end
-  footer.status:SetText(string.format(L("%s %s: %d recipes still give skill."), craftProf, tostring(ns.char().prof[craftProf].rank or "?"), #plan))
-  list.emptyText = L("No recipe gives skill any more: learn new ones.")
+  if totals and totals.points > 0 then
+    footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.materials), ns.money(totals.recipes)))
+  else
+    footer.status:SetText(L("Visit your trainer and recipe merchants once, and scan the whole house, so the route can use the recipes you can buy."))
+  end
+  list.emptyText = L("No recipe you know or can buy still gives skill. Visit a trainer or recipe merchant, or scan the whole house for recipes.")
 end
 
 function ns.cycleCraftProf()

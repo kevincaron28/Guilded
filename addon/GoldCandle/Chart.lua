@@ -1,4 +1,4 @@
--- Chart: hold a key (Shift by default) over an item for its price chart under the tooltip: the
+-- Chart: hold a key (Alt by default: Shift is the game's compare key and other addons' "more") over an item for its price chart under the tooltip: the
 -- lowest price of each of the last 7 days, and a typical day by hour (when the item is cheapest).
 -- An item you look at this way is watched, so its history fills in from your next scans.
 local _, ns = ...
@@ -16,7 +16,7 @@ local KEYS = {
 function ns.chartKey()
   local k = ns.db().settings.chartKey
   if k == "off" then return nil end
-  return KEYS[k] and k or "shift"
+  return KEYS[k] and k or "alt"
 end
 function ns.setChartKey(k)
   k = type(k) == "string" and k:lower() or ""

@@ -133,10 +133,19 @@ local function buildList(parent)
       if not d or ns.inCombat() or not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       local item = d.link or d.id
-      ns.hoverHint = (item and d.hint) and { id = d.id or ns.itemID(d.link), text = d.hint } or nil
+      -- Text cut off in a column is shown whole in the tooltip.
+      local full = {}
+      for _, key in ipairs({ "name", "c" }) do
+        local fs = self[key]
+        if d[key] and d[key] ~= "" and fs.IsTruncated and fs:IsTruncated() == true and not (key == "name" and item) then full[#full + 1] = d[key] end
+      end
+      local hint = d.hint
+      if #full > 0 then hint = table.concat(full, "\n") .. (hint and ("\n" .. hint) or "") end
+      if not item and not hint then GameTooltip:Hide(); return end
+      ns.hoverHint = (item and hint) and { id = d.id or ns.itemID(d.link), text = hint } or nil
       if d.link then GameTooltip:SetHyperlink(d.link)
       elseif d.id then GameTooltip:SetItemByID(d.id) end
-      if d.hint and not item then GameTooltip:AddLine(d.hint, 0.8, 0.8, 0.8, true) end
+      if hint and not item then GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true) end
       GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() ns.hoverHint = nil; if GameTooltip then GameTooltip:Hide() end end)
@@ -185,9 +194,19 @@ function ns.drawList()
       local left = d.indent or 28
       local aWidth = (d.a and d.a ~= "" and r.a.GetStringWidth) and r.a:GetStringWidth() or 0
       if type(aWidth) ~= "number" then aWidth = 0 end
-      r.name:SetWidth(math.max(60, math.min(260, (WIDTH - 20 - 214 - aWidth) - left - 8)))
       r.b:SetText(d.b or "")
       r.c:SetText(d.c or "")
+      if (d.a or "") == "" and (d.b or "") == "" then
+        -- Label and value rows (Daily, summaries): the value takes what it needs, the label the rest.
+        local cw = (d.c or "") ~= "" and r.c.GetStringWidth and r.c:GetStringWidth() or 0
+        if type(cw) ~= "number" then cw = 0 end
+        cw = cw > 0 and math.min(320, math.max(118, cw + 6)) or 0
+        r.c:SetWidth(math.max(118, cw))
+        r.name:SetWidth(math.max(60, WIDTH - 20 - left - cw - 16))
+      else
+        r.c:SetWidth(118)
+        r.name:SetWidth(math.max(60, math.min(260, (WIDTH - 20 - 214 - aWidth) - left - 8)))
+      end
       local alpha = d.dim and 0.45 or 1
       r.name:SetAlpha(alpha); r.a:SetAlpha(alpha); r.b:SetAlpha(alpha); r.c:SetAlpha(alpha); r.icon:SetAlpha(alpha)
       if d.mark then r.bg:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.18) else r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0) end
@@ -271,8 +290,13 @@ local function rowFor(r)
     d.b = ns.money(r.price)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
+    elseif r.kind == "shop" then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
-    d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
+    if r.kind == "shop" then
+      d.hint = string.format(L("Total %s"), ns.money(r.actualTotal or r.confirmTotal or r.total))
+    else
+      d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
+    end
     if r.maxPrice then d.hint = d.hint .. "\n" .. string.format(L("Limit per unit %s"), ns.money(r.maxPrice)) end
   end
   if reason ~= "" and not d.hint then d.hint = reason end
@@ -342,7 +366,7 @@ local function drawScan(kindOverride)
   footer.progress:SetValue(progress)
   footer.progress:SetShown(ns.ahOpen and (full ~= nil or (scan ~= nil and scan.kind == kind and not scan.finished)))
   local running = scan and scan.kind == kind and not scan.finished
-  footer.scan:SetLabel(running and L("Stop") or (scan and scan.kind == kind and L("Scan again") or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
+  footer.scan:SetLabel(running and L("Stop") or (scan and scan.kind == kind and L("Scan again") or (kind == "cancel" and L("Scan my auctions")) or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
   footer.scan:SetShown(ns.ahOpen)
   local row = scan and scan.kind == kind and ns.currentRow() or nil
   footer.action:SetShown(row ~= nil)
@@ -1323,8 +1347,9 @@ end
 function ns.redraw()
   if not window then return end
   for key, t in pairs(tabs) do
-    t.line:SetShown(key == view)
-    t.text:SetTextColor(key == view and GOLD[1] or 0.75, key == view and GOLD[2] or 0.75, key == view and GOLD[3] or 0.75)
+    local on = key == view or (view == "shop" and key == "craft")
+    t.line:SetShown(on)
+    t.text:SetTextColor(on and GOLD[1] or 0.75, on and GOLD[2] or 0.75, on and GOLD[3] or 0.75)
   end
   local scanTab = isScanView(view)
   for _, f in ipairs(footer.scanOnly) do f:SetShown((scanTab or view == "today") and ns.ahOpen) end

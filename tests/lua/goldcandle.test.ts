@@ -823,7 +823,18 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(NS.goldGoal())`)).toBe("nil");
   });
 
-  it("price chart: held key shows 7 days and a typical day under the tooltip, and watches the item", () => {
+  it("values never-scanned items with TSM's market value, but never posts or buys on it", () => {
+    setup();
+    run(`TSM_API = { GetCustomPriceValue = function(source, item) if item == "i:2850" and source == "dbmarket" then return 4500 end
+      if item == "i:2851" and source == "dbregionmarketavg" then return 900 end end }`);
+    expect(run(`local c = NS.priceConfidence(2850); return c.market .. "," .. c.source .. "," .. tostring(c.stale)`)).toBe("4500,TSM,true");
+    expect(run(`return NS.market(2851)`)).toBe("900");
+    // GoldCandle's own scan wins once there is one.
+    run(`NS.recordScan(2850, {{price=3000,qty=5}})`);
+    expect(run(`return NS.priceConfidence(2850).source`)).toBe("GoldCandle");
+  });
+
+  it("price chart: held key (Alt) shows 7 days and a typical day under the tooltip, and watches the item", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
       BASE = 1800000000
@@ -834,7 +845,7 @@ describe("GoldCandle", () => {
           NS.recordScan(2589, {{ price = (h == 3 and 80 or 100) + d * 2, qty = 50 }}, t)
         end
       end
-      SHIFT = false; IsShiftKeyDown = function() return SHIFT end
+      SHIFT = false; IsAltKeyDown = function() return SHIFT end
       TT = { lines = {} }; function TT:AddLine(t) self.lines[#self.lines + 1] = t end
       function TT:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. "=" .. b end
       function TT:IsShown() return true end; function TT:GetWidth() return 300 end`);
@@ -853,8 +864,8 @@ describe("GoldCandle", () => {
     run(`ITEMS[99999] = { "Test Rock", 1, 20, 1 }; SHIFT = true; NS.updateChart(TT, 99999); NS.recordScan(99999, {{price=300,qty=5}})`);
     expect(run(`return tostring(NS.watched(99999)) .. "," .. tostring(NS.priceEntry(99999).hist ~= nil)`)).toBe("true,true");
     // The key can change or the chart can be turned off.
-    run(`SlashCmdList.GOLDCANDLE("chart alt")`);
-    expect(run(`return NS.chartKey()`)).toBe("alt");
+    run(`SlashCmdList.GOLDCANDLE("chart ctrl")`);
+    expect(run(`return NS.chartKey()`)).toBe("ctrl");
     expect(run(`return tostring(NS.chartKeyDown())`)).toBe("false");
     run(`SlashCmdList.GOLDCANDLE("chart off")`);
     expect(run(`return tostring(NS.chartKey())`)).toBe("nil");

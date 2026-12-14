@@ -1,5 +1,7 @@
 # Guilded: project handoff (6 December 2026)
 
+> **14 December 2026:** sections 2 (current state) and 5 (open work) describe 6 December. The current state and open work are in ROADMAP.md "Start here — 14 December 2026" and the docs/AI_HANDOFF.md queue; sections 1, 3 and 4 (products, owner rules, recipes) still hold.
+
 For a new Claude (for example a claude.ai "Guilded" Project) that takes over the Guilded work with no memory of past
 sessions. It gathers what was spread over `CLAUDE.md`, `ROADMAP.md`, `docs/AI_HANDOFF.md`, the docs and the local
 memory of the Claude Code sessions on Kevin's PC.

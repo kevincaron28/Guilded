@@ -14,6 +14,8 @@ const linkIdentity = require("./link-identity.cjs");
 const addonInstallerModule = () => require("./addon-installer.cjs");
 const diskSpaceModule = require("./disk-space.cjs");
 const configLoadModule = () => require("./config-load.cjs");
+// Loaded on first use (one companion per PC, 10.0.1): companion-app/store-copy.cjs.
+const storeCopy = () => require("./store-copy.cjs");
 const STORE_PACKAGE = process.windowsStore === true;
 const STORE_UPDATES = "ms-windows-store://downloadsandupdates";
 // The Store build never replaces itself: the Store does that. Also true for any package under WindowsApps.
@@ -308,7 +310,11 @@ async function storeCheckNow() {
     const answer = storeUpdatesModule().storeCheckAnswer({ check, decision, current: app.getVersion(), latest: found?.version ?? latestRelease?.version ?? null, isNewer: updates.isNewer });
     if (answer.kind === "installing") return { ok: true, message: T("Installing version {0} from Microsoft Store. The companion closes and restarts by itself.", answer.version) };
     if (answer.kind === "up-to-date") return { ok: true, message: T("You have the newest version ({0}).", app.getVersion()) };
-    if (answer.kind === "store-behind") return { ok: true, message: T("Version {0} is out. Microsoft Store has not released it yet (Microsoft reviews each version first, which can take a few days). The companion installs it by itself as soon as the Store has it.", answer.version) };
+    // (10.0.1) The website has it now: its page opens, and its installer replaces this Store copy keeping the settings.
+    if (answer.kind === "store-behind") {
+      await shell.openExternal(storeCopy().downloadPage(language()));
+      return { ok: true, message: T("Version {0} is out, but Microsoft Store has not released it yet (Microsoft reviews each version first, which can take a few days). To get it now, download it from the page that just opened and run it: it replaces this Store version and keeps your settings and Discord link.", answer.version) };
+    }
     // The Store has an update the companion could not install itself, or the Store could not be asked: its page has Update.
     await shell.openExternal(updates.STORE_LISTING);
     return { ok: answer.kind === "store-update", message: T("Microsoft Store opened at Guilded Companion. Choose Update there (or Get updates in the Library).") };
@@ -987,6 +993,8 @@ app.whenReady().then(async () => {
     setInterval(checkQuitRequest, 1000).unref?.();
     pushLog({ time: new Date().toISOString(), level: "info", message: E("Starting Guilded Companion {0} from {1} (packaged: {2}, Store: {3}, data folder: {4}, arguments: {5}).", app.getVersion(), process.execPath, app.isPackaged ? "yes" : "no", STORE_INSTALL ? "yes" : "no", app.getPath("userData"), args.join(" ") || "none") });
     pushLog({ time: new Date().toISOString(), level: "info", message: E("Launch: working folder {0}, APPDATA {1}, user {2}, started by the installer: {3}.", process.cwd(), process.env.APPDATA || "?", process.env.USERNAME || "?", launchedByInstaller ? "yes" : "no") });
+    // (10.0.1) A Store copy on a PC that also has the website install starts that one instead (store-copy.cjs).
+    if (handOffToWebsiteInstall()) return;
     // Started by the installer (9.0 release blocker): the old companion may still be closing. Wait
     // until it is gone before reading the settings, so this start reads and saves them normally.
     if (launchedByInstaller) await waitForOtherCompanions();
@@ -1039,7 +1047,9 @@ app.whenReady().then(async () => {
   // It runs beside the automatic setup, not before it, and only once per PC (a marker file), so it never delays start-up.
   // Each try has a deadline and a failed one comes back within 30 s, then less often (runZeroSetup); never a spinner without end.
   runZeroSetup();
-  void importStoreSignIn().catch((error) => pushLog({ level: "warn", time: new Date().toISOString(), message: E("The Microsoft Store sign-in could not be imported: {0}", error instanceof Error ? error.message : String(error)) }));
+  // (10.0.1) Then a Store copy still on this PC is removed (after the sign-in import, which reads the Store copy's folder).
+  void importStoreSignIn().catch((error) => pushLog({ level: "warn", time: new Date().toISOString(), message: E("The Microsoft Store sign-in could not be imported: {0}", error instanceof Error ? error.message : String(error)) }))
+    .finally(() => void removeStoreCopy().catch((error) => pushLog({ level: "warn", time: new Date().toISOString(), message: E("The Microsoft Store copy could not be removed: {0}", error instanceof Error ? error.message : String(error)) })));
   if (!STORE_PACKAGE) setInterval(() => void refreshAutostart(), 5 * 60 * 1000).unref?.();
   // Every 5 minutes: a few file dates, so a /reload that did not save Guilded.lua shows up soon.
   setInterval(() => void refreshSavedFile(), 5 * 60 * 1000);
@@ -1224,6 +1234,47 @@ registerIpc("install-update", async () => {
 // signed in is never changed here.
 // (9.1.4) The Store companion's Discord sign-in, for an install that so far has only a device key.
 // Windows' DPAPI opens the Store folder's own key; nothing is copied, deleted or sent anywhere.
+// (10.0.1) One companion per PC (store-copy.cjs). Store build: a website install on this PC is started instead of this copy.
+function handOffToWebsiteInstall() {
+  if (!STORE_PACKAGE) return false;
+  try {
+    const exe = storeCopy().directInstallExe(process.env.LOCALAPPDATA);
+    const marker = path.join(app.getPath("userData"), storeCopy().HANDOFF_FILE);
+    let last = null;
+    try { last = JSON.parse(fs.readFileSync(marker, "utf8")).at ?? null; } catch { /* none */ }
+    const decision = storeCopy().decideHandoff({ store: true, platform: process.platform, directExists: !!exe && fs.existsSync(exe), lastHandoffAt: last });
+    if (decision.action !== "handoff") {
+      if (decision.reason === "handed-off-recently") pushLog({ time: new Date().toISOString(), level: "warn", message: E("The website install of Guilded Companion did not stay open; this Microsoft Store copy runs instead.") });
+      return false;
+    }
+    fs.writeFileSync(marker, JSON.stringify({ at: new Date().toISOString() }));
+    const child = spawn(exe, storeCopy().handoffArgs(args), { detached: true, stdio: "ignore", windowsHide: false });
+    child.on("error", () => { /* the guard lets the next start run this copy */ });
+    child.unref();
+    pushLog({ time: new Date().toISOString(), level: "info", message: E("This PC also has the website install of Guilded Companion, which updates itself: it was started instead of this Microsoft Store copy.") });
+    setTimeout(() => app.quit(), 500);
+    return true;
+  } catch { return false; }
+}
+// Website build: a Store copy left on this PC (its removal at install time failed, or it was installed again later)
+// opened instead of this one and stayed on an old version. Removed with the installer's own script, at most once a day.
+async function removeStoreCopy() {
+  const marker = path.join(app.getPath("userData"), storeCopy().CLEANUP_FILE);
+  let last = null;
+  try { last = JSON.parse(fs.readFileSync(marker, "utf8")).at ?? null; } catch { /* none */ }
+  const decision = storeCopy().decideStoreCleanup({ platform: process.platform, packaged: app.isPackaged, store: STORE_INSTALL, lastAttemptAt: last });
+  if (decision.action !== "check") return;
+  const script = path.join(process.resourcesPath, "replace-store.ps1");
+  if (!fs.existsSync(script)) return;
+  const code = await new Promise((resolve) => {
+    const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script], { windowsHide: true, timeout: 120_000 }, (error) => resolve(error ? (typeof error.code === "number" ? error.code : -1) : 0));
+    child.on("error", () => resolve(-1));
+  });
+  try { fs.writeFileSync(marker, JSON.stringify({ at: new Date().toISOString(), code })); } catch { /* tried again at the next start */ }
+  const result = storeCopy().cleanupResult(code);
+  if (result.removed) pushLog({ time: new Date().toISOString(), level: "ok", message: E("The old Microsoft Store copy of Guilded Companion (Guild Sync Companion) was removed, so only this one opens. Its settings were kept.") });
+  else if (result.kind === "failed") pushLog({ time: new Date().toISOString(), level: "warn", message: E("The Microsoft Store copy of Guilded Companion (Guild Sync Companion) is still installed and could not be removed. Remove it in Windows Settings > Apps so only this one opens.") });
+}
 async function importStoreSignIn() {
   if (STORE_PACKAGE || !engine || signIn || configLoadModule().configSummary(config).signedIn) return false;
   const found = await require("./store-migrate.cjs").importStoreCredential({

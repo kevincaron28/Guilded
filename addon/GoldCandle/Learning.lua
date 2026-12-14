@@ -193,7 +193,7 @@ end
 -- recipe with the lowest expected cost for that point, counting a recipe's price once, spread over the
 -- points it can still give. Crafts are costed at their materials less what a merchant pays for the
 -- result (the house would not take hundreds of the same levelling craft). Returns segments in order
--- { key, from, to, crafts, cost, buy = source or nil } and totals { crafts, materials, recipes, points }.
+-- { key, from, to, crafts, cost, buy = source or nil } and totals { crafts, materials (net of resale), spend (materials bought), recipes, points }.
 function ns.levelRoute(prof, target)
   local p = type(ns.char().prof) == "table" and ns.char().prof[prof]
   if type(p) ~= "table" or not p.rank or not ns.RECIPES then return {}, nil end
@@ -215,13 +215,13 @@ function ns.levelRoute(prof, target)
         local back = key > 0 and ns.vendorSell(key) * (r.made or 1) or 0
         local source = not known[key] and ns.recipeSource(key, onAuction) or nil
         if known[key] or source then
-          candidates[#candidates + 1] = { key = key, r = r, net = math.max(0, cost - back), source = source, req = source and source.req or 0 }
+          candidates[#candidates + 1] = { key = key, r = r, cost = cost, net = math.max(0, cost - back), source = source, req = source and source.req or 0 }
         end
       end
     end
   end
   local segments, owned = {}, {}
-  local totals = { crafts = 0, materials = 0, recipes = 0, points = 0 }
+  local totals = { crafts = 0, materials = 0, spend = 0, recipes = 0, points = 0 }
   local current
   for at = rank, target - 1 do
     local best, bestScore, bestChance
@@ -245,10 +245,11 @@ function ns.levelRoute(prof, target)
     current.cost = current.cost + best.net / bestChance
     totals.crafts = totals.crafts + 1 / bestChance
     totals.materials = totals.materials + best.net / bestChance
+    totals.spend = totals.spend + best.cost / bestChance
     totals.points = totals.points + 1
   end
   for _, s in ipairs(segments) do s.crafts = math.ceil(s.crafts - 0.01); s.cost = math.floor(s.cost + 0.5) end
-  totals.crafts, totals.materials = math.ceil(totals.crafts - 0.01), math.floor(totals.materials + 0.5)
+  totals.crafts, totals.materials, totals.spend = math.ceil(totals.crafts - 0.01), math.floor(totals.materials + 0.5), math.floor(totals.spend + 0.5)
   totals.from, totals.to = rank, rank + totals.points
   return segments, totals
 end

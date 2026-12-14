@@ -343,6 +343,12 @@ end
 
 -- The queue -------------------------------------------------------------------------------------
 
+-- The window and the pane beside the profession window both show the queue.
+function ns.queueChanged()
+  if ns.refresh then ns.refresh() end
+  if ns.refreshCraftPane then ns.refreshCraftPane() end
+end
+
 -- Queues `n` crafts of a recipe and, for reagents that are cheaper to craft and missing, the crafts
 -- that make them.
 function ns.queueCraft(key, n, depth)
@@ -364,7 +370,7 @@ function ns.queueCraft(key, n, depth)
       end
     end
   end
-  if ns.refresh then ns.refresh() end
+  ns.queueChanged()
   return entry
 end
 
@@ -376,9 +382,9 @@ function ns.unqueue(key, n)
       if q[i].n <= 0 then table.remove(q, i) end
     end
   end
-  if ns.refresh then ns.refresh() end
+  ns.queueChanged()
 end
-function ns.clearQueue() store().queue = {}; if ns.refresh then ns.refresh() end end
+function ns.clearQueue() store().queue = {}; ns.queueChanged() end
 
 -- Fills the queue with profitable crafts: as many as you sell in three days (at least one), less
 -- what you already hold. Returns how many recipes were queued.

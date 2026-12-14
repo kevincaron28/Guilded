@@ -34,6 +34,9 @@ local REASONS = {
 
 local function color(t, a) return t[1], t[2], t[3], a or 1 end
 
+local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
+ns.shortChar = shortChar
+
 local function qualityName(id, fallback)
   local name, _, quality = ns.itemInfo(id)
   name = name or fallback or ("item " .. tostring(id))
@@ -462,8 +465,6 @@ end
 local function pct(v) return math.floor(100 * v + 0.5) .. "%" end
 local function signed(copper) return (copper >= 0 and "|cff40c040" or "|cffe05050-") .. ns.money(math.abs(copper)) .. "|r" end
 ns.signedMoney = signed
-local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
-ns.shortChar = shortChar
 
 local function resaleHint(r)
   local lines = {}
@@ -1067,7 +1068,7 @@ local function drawLevel()
       onClick = function() ns.queueCraft(key, seg.crafts) end }
   end
   if totals and totals.points > 0 then
-    footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.materials), ns.money(totals.recipes)))
+    footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials (%s after selling what you make) and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.spend), ns.money(totals.materials), ns.money(totals.recipes)))
   else
     footer.status:SetText(L("Visit your trainer and recipe merchants once, and scan the whole house, so the route can use the recipes you can buy."))
   end

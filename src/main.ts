@@ -124,7 +124,7 @@ import { OFFER_PREFIX, handleOfferButton, sweepCraftOffers } from "./commands/cr
 import { greetNewGuild, isLiveSetupMessage, logSetupStatus } from "./commands/setup.js";
 import { runSetupReminders } from "./services/setup-welcome.js";
 import { scoreAbandonedDailyRuns } from "./services/daily-run.js";
-import { announceVersionUpdates } from "./services/version-announce.js";
+import { startReleasePosts } from "./services/release-feed.js";
 import { startLineMemory } from "./services/line-memory.js";
 import { announceAvailableUpdate } from "./services/update-check.js";
 import { executeUninstall } from "./commands/uninstall.js";
@@ -637,10 +637,9 @@ client.once(Events.ClientReady, (readyClient) => {
   };
   setInterval(() => void refreshBoards(), 30 * 60 * 1000);
   logSetupStatus(readyClient.guilds.cache.filter(guild => hostedPilot.allows(guild.id)).values()).catch(reportJobError("Setup status log"));
-  // One-shot: the running version only changes on a redeploy/restart, so a
-  // per-ClientReady check is enough (safe on reconnect too: it marks each
-  // guild before posting, so it won't repeat once it's caught up).
-  announceVersionUpdates(readyClient).catch(reportJobError("Version announcement"));
+  // Release posts in each server's announcements channel: the running Guilded version once per startup (it only
+  // changes on a redeploy; each guild is marked before posting), then data/releases.json from main every 30 minutes.
+  startReleasePosts(readyClient, reportJobError("Release posts"));
   startLineMemory(prisma).catch(reportJobError("Line memory"));
   // Sync health: a once-a-day developer summary in the error-log channel (hourly tick, one post a day).
   setInterval(() => void sendSyncHealthAlert(readyClient, prisma).catch(reportJobError("Sync health alert")), 60 * 60 * 1000);

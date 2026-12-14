@@ -1207,6 +1207,10 @@ model GuildSettings {
   lastAnnouncedVersion     String?
   // Newest release the officers were told is available (src/services/update-check.ts).
   lastUpdateNoticeVersion  String?
+  // Release posts in the announcements channel (src/services/release-feed.ts): ids of data/releases.json entries
+  // already posted here, and the officers' off switch (/officer reports posts release-posts:false). On by default.
+  announcedReleases        String[]  @default([])
+  releasePostsEnabled      Boolean   @default(true)
   // "EPGP" (bids decide) or "COUNCIL" (officers decide with /loot award; bids are off).
   lootMode                 String    @default("EPGP")
   // true: an addon upload from the companion is applied right away, with no /import-apply.

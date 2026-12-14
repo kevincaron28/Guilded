@@ -36,9 +36,10 @@ export const statsCommand = new SlashCommandBuilder()
 // 2026). Same handler (executeStats), which reads them before anything else.
 export const statsPostsCommand = new SlashCommandBuilder()
   .setName("stats")
-  .setDescription("Daily recap and weekly records posts on or off.")
-  .addBooleanOption(o => o.setName("recap-posts").setDescription("Post the daily recap (default on)").setDescriptionLocalizations({ fr: "Publier le bilan quotidien (actif par défaut)" }))
-  .addBooleanOption(o => o.setName("records-posts").setDescription("Post records broken each week (default off)").setDescriptionLocalizations({ fr: "Publier les records de la semaine (désactivé par défaut)" }));
+  .setDescription("Recap, records and release posts.")
+  .addBooleanOption(o => o.setName("recap-posts").setDescription("Daily recap (default on)").setDescriptionLocalizations({ fr: "Publier le bilan quotidien (actif par défaut)" }))
+  .addBooleanOption(o => o.setName("records-posts").setDescription("Weekly records (default off)").setDescriptionLocalizations({ fr: "Publier les records de la semaine (désactivé par défaut)" }))
+  .addBooleanOption(o => o.setName("release-posts").setDescription("New releases (default on)").setDescriptionLocalizations({ fr: "Annoncer les nouvelles versions (actif par défaut)" }));
 
 // "12 (▲3)": a number and how it moved against the week before (none when there is no week before).
 export function withDelta(value: number, previous?: number): string {
@@ -90,6 +91,17 @@ export async function executeStats(interaction: ChatInputCommandInteraction): Pr
     await interaction.reply({ content: recapPosts
       ? lang === "fr" ? "🗓️ Le bilan quotidien est publié chaque jour où il se passe quelque chose (salon du rapport hebdomadaire, sinon des annonces)." : "🗓️ The daily recap is posted every day something happens (weekly-report channel, else announcements)."
       : lang === "fr" ? "Le bilan quotidien n'est plus publié. /report stats recap:true le montre toujours en privé." : "The daily recap is no longer posted. /report stats recap:true still shows it privately.",
+      flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    return;
+  }
+  const releasePosts = interaction.options.getBoolean("release-posts");
+  if (releasePosts !== null) {
+    const lang = asLang((await guildService.getSettings(context.guildId))?.language);
+    if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer")) throw new Error(lang === "fr" ? "Réservé aux officiers." : "Officers only.");
+    await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { releasePostsEnabled: releasePosts } });
+    await interaction.reply({ content: releasePosts
+      ? lang === "fr" ? "🔔 Les nouvelles versions de Guilded (addon, compagnon, appli) sont annoncées dans le salon des annonces." : "🔔 New Guilded releases (addon, companion, app) are posted in the announcements channel."
+      : lang === "fr" ? "Les nouvelles versions ne sont plus annoncées." : "New releases are no longer posted.",
       flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return;
   }

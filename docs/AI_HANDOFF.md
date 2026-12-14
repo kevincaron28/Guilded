@@ -1,6 +1,6 @@
 # AI handoff: ideas → research → ready for Claude
 
-> **New session? Start with [GUILDED_PROJECT_HANDOFF.md](GUILDED_PROJECT_HANDOFF.md)** (products, owner rules, recipes, open work, owner steps, gotchas), then work from "Ready for Claude" below.
+> **New session?** Read ROADMAP.md "Start here" (newest date) for the current state, then take items from "Ready for Claude" below, top first. Owner rules and recipes: [GUILDED_PROJECT_HANDOFF.md](GUILDED_PROJECT_HANDOFF.md) sections 3 and 4.
 
 One shared document between Kevin (owner), Grok Bot (research, analysis, design, website/worker, marketing, security, testing) and Claude Code (main coder for the addon, companion apps, mobile app and bot).
 
@@ -25,74 +25,44 @@ _Empty. Add one line per idea: date, idea._
 
 ## Researched (waiting for Kevin's decision)
 
-_Empty._
+- **Monetization leftovers** (report `roadmap-2026-12-10/8-monetization.md` in the project files): GoldCandle rewarded "no ads for 24 h" video (Trading-Wow repo), Trash Pull cosmetics, a `remove_ads` price test, CurseForge rewards opt-in (Kevin's account). Kevin picks which, if any.
+- **Trash Pull friends, next phase** (report `roadmap-2026-12-10/6-friends-research.md`): phase 1 (share link, QR, one-tap add after co-op) shipped in #1557 and #1564; Play Games friends (`play-games-services` plan) is the next step. Waits for Kevin.
 
 ## Ready for Claude
 
-### Website: "Get your guild on this board" and link source tags (marketing plan step 10, 12 December 2026)
-- Character, guild and raid pages show a short call to action near the top with a download button: "Get your guild on this board" (EN/FR).
-- Outbound links Guilded controls (CurseForge descriptions, bot /help, posts) carry `?ref=<source>` so site visits can be traced; the site keeps the tag out of canonical URLs.
-- Acceptance: the button renders on the three page kinds in both languages; site build passes; no ads or layout shift above the fold.
+Current state: ROADMAP.md "Start here — 14 December 2026". Take these top first; each is small and needs no owner step unless it says so.
 
-Updated 7 December 2026 (verified against main 2631f7bb and the live bot c9b3dab1; ROADMAP "Start here — 7 December 2026" has the day in full; every owner request since 24 Nov is in ROADMAP "Owner requests, 24 November – 6 December 2026") by the coordinator session. This is the save point: if a session stops, resume from here. Details: `docs/plans/AUDIT_2026-12-03_*.md`.
+**Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec), in-game Guild Control ranks and Discord roles stay as they are (10 Dec).
 
-**Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec).
+### 1. CurseForge pointer to the newest approved files
+- The site's CurseForge links still point at 9.6.3 (`site/releases.json`). Once CurseForge approves 10.0.0 (files 10283837/10283838/10283839) or a newer release, point the site at the newest approved files, like #1504/#1663, and close the stale #1601 (9.6.5) as superseded.
+- Acceptance: `tests/curseforge-pointer.test.mjs` passes; the site build passes.
 
-**State, 7 December 2026 (17:50 UTC)**
-- No pull request open. Bot live c9b3dab1 (17:32 UTC, dump `~/guilded-recovery/2026-12-07T17-31-39-769Z`); main is ahead only in `mobile/` (#1520). Live today: 9.6.2 bot with engine 3 and the co-op relay, GoldCandle in Discord (#1505), open raids (#1510, #1517), points rebalance (#1511, #1515), phone sign-in with a proof (#1513), linked sign-ins (#1514), Settings tabs (#1518), stream announcements (#1519, Québec Gold #streams-en-direct).
-- 9.6.1 and 9.6.2 published (GitHub v9.6.2 latest, tag 843c51c3). CurseForge 9.6.1 approved (pointers #1504); 9.6.2 files 10112559/10112560/10112561 in review.
-- Phone 0.11.0 live on Play; 0.12.0 (versionCode 24, Remove ads via Google Play, #1503/#1512/#1513) in production review.
-- Trash Pull: 0.2.0 in closed-test review (Alpha); #1516 (three raids) and #1520 (art, music, sound) merged; the 0.3.0 tester build waits for Kevin's OK.
-- Store: 9.6.0.0 (Submission 28) certifying; catalog serves 9.5.9.0.
+### 2. Dependabot pull requests #1561 and #1562
+- #1561 electron 45.6.0 -> 45.6.1 (companion app), #1562 minor-and-patch group. Update each from main; merge when green (green PRs merge without asking). The companion change ships with the next companion release.
 
-**State, 6 December 2026 (evening, superseded above)**
-- Bot live ad87a01c (6 Dec 19:36 UTC, 9.6.0 plus Daily Dungeon Run v2 #1478 and raid sheet sync #1475/#1479/#1482; `--auto-rollback`; live = main). Earlier: #1456 raid templates, #1457 officer panel, #1459 Discord onboarding, #1460 character transfer are live. #1458 (split large files) merged.
-- Not deployed yet: migration `20270408120000_daily_dungeon_run` (#1466); it deploys with 9.6.0.
-- 9.6.0 (renamed from 9.5.15 by Kevin; bump #1472 merged, signature enforcement on): published 6 Dec (GitHub v9.6.0, tag bbcd9686; installer server + R2; website #1476; CurseForge 10084008/10084009/10084010 in review; Store 9.6.0.0 built, submit after Submission 28).
-- Phone app 0.9.0 passed Google review and is live on production (#1432-#1446, #1396 help channel). Play tab with Alerts moved into Me as Notifications merged (#1473), ships with the next phone build.
-- Cardstead 4.9.0 (40900) on Play internal testing only; Goblin Ledger 1.4.0 (10400) in production review (6 Dec). `remove_ads` active at CA$3.99 one-time in both, English and French names. Merchant account set up.
-- Ko-fi verification token set on the bot; https://guildedwow.com/api/v1/kofi-webhook answers 401 to a wrong token.
+### 3. Role grades: avoidable damage (G7), then tuning (G8)
+- G7 waits on G1 (an in-game dungeon on 10.0.x showing real meter numbers and whether type 8, avoidable damage, fills). If it fills, propose adding it to each role's grade; ask Kevin before changing weights.
+- G8: from about 27 December 2026 (two weeks of grades), review the weights and the 20-player minimum against real data. Plan: `docs/plans/ROLE_GRADES_2026-12-13.md`.
 
-**Daily Dungeon Run** (Kevin's game pick, 6 Dec: a survivors-like, original). Merged: #1465, #1466, #1470 (v1 engine, routes, weekly line), #1471 (v2 design; plan in `docs/plans/DAILY_DUNGEON_RUN.md` section 8), #1473 (Play tab). #1468 closed. #1478 (engine v2 with its sim, bot v2) merged and live 6 Dec. Phone game (phone 0.10.0): #1480 merged; the store build (versionCode 20) passed internal testing and the production rollout is in Google review (6 Dec).
+### 4. Website leftovers from the 10 December review
+- A French PoE2 page (`poe2.fr.md`), WOFF2 fonts, WebP images. Report: `roadmap-2026-12-10/1-website-review.md` in the project files. Low priority; one site PR.
 
-**Shipped in 9.6.1 (7 Dec):** the `/gquit` guild log line, the account-wide achievement share fix and the large-backup restore freeze fix. Still owed: a real `/gquit` and the Dungeons-only score on a second PC.
+### 5. Auto-confirm characters from Battle.net
+- Waits for real Battle.net sign-ins: the `bnet-forever-profile` log lines (`src/services/linked-signins.ts`) must show whether Blizzard lists Forever characters. Only then build it.
 
-**Still open**
-- AdSense: guildedwow.com fixed (#1425 live) and kcaron.top (kcaron #13). Kevin requests review: guildedwow.com about a week after 5 Dec, once its sitemap is resubmitted in Search Console; kcaron.top a few days after its deploy. Open, waiting for Kevin to confirm the facts: PiedMarinFishing #4 (contact info@piedmarinfishing.com, article accuracy), La-Moucherie #8 (the "Shop opening March 1st" date, a contact email or not, check the Vercel preview), amelie-site #6 (real About facts about Amélie, publish a phone number or address or not). Review for each a few days after it deploys. Handover note: `adsense-content-handover.md` in the shared notes.
-- Companion first run (#1426 merged, not released): no sign-in needed to finish setup, a visible reason and Try again on network waits. Ships with 9.6.0.
-- Play apps: on-phone `remove_ads` purchase checks (Cardstead's rollout is tracked in its own handoff). Kevin: a payout bank method and the 15% service fee enrollment.
-- Goblin Ledger went public on 6 Dec: Play production access approved, 1.4.0 (10400) sent for production review (full rollout, 178 countries plus rest of world, managed publishing off, so it goes live when Google approves); the public `v1.4.0` tag is pushed. Name kept as Goblin Ledger by Kevin's choice although Play has Utilia's "Goblin Ledger - WoW AH Tracker" (com.utilia.wow_ah); fallback names researched: Coinmonger, Goldwyrm, Goblin Bourse. Roadmap: an in-game addon replacing TSM (Trading-Wow `docs/plans/ADDON_TSM_REPLACEMENT.md`).
-- Goblin Ledger: the November monthly recap needs a manual "Post recap" run (house 113, monthly, 2026-11). It posts to Discord, so Kevin says when.
-- Raid night 9 December: scheduled tasks `raid-night-approve-bosses` (10 Dec 00:30 Eastern) and `-2` (10:00) approve genuine kills with `/guilded-raidkills approve` and hold suspicious ones (Kevin approved).
-- Week one of Season 2 (from 10 Dec): verify endgame boss lists and map ids (Blackmaw Hold, Shaper's Terrace). `docs/RAID_LAUNCH_CHECKLIST_2026-12-09.md` steps 1-2 are done (Season 2 activated 5 Dec).
-- Release signing: enforcement is on from 9.6.0 (#1472). Left: cover the installer and addon zips themselves.
-- 9.6.0 in-game check (6 Dec) passed: the To invite window scrolls with 400 names, search works and it sits above the action bars (#1474); the guild tab opens Guild overview (#1463); profession buttons OK. Owed: #1469 leave detection needs a real `/gquit`; the Dungeons-only score (#1417) needs a second PC. The test build is installed in WoW with NativeUI.lua appended to SettingsPage.lua (test-only; any release replaces it). Backup: `backups/addon-before-1416-0927`.
-- In-game checks owed for 9.5.9 to 9.5.14 (`docs/V9_5_*_RELEASE_ACCEPTANCE.md`).
-- Cardstead: its own project since 12 Dec 2026; open work and owner steps in pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
-
-**Code queue (verified against main 5 Dec; full list in ROADMAP "Start here — 5 December 2026")**
-1-4 done 5 Dec (#1418, #1421, #1419, #1420, #1422).
-5. Hardening #1447-#1454 merged; #1456, #1457, #1459, #1460 merged and live (412aa3b3); signature enforcement on in 9.6.0; deploys use `--auto-rollback`.
-6. Cardstead: moved to its own project on 12 Dec 2026; its queue is in pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
-8. Supporter removes ads: done everywhere; Ko-fi token set and webhook answering (#1440); `remove_ads` products active. Kevin: `KCARON_SUPPORTER_SECRET` on kcaron.top.
-9. Website: drop the unsigned .exe button and GitHub zips from `site/pages/download.md` once the Store serves the current version.
-
-**Release follow-ups**
-- Store: 9.6.0.0 was submitted 6 Dec as Submission 28 and is still certifying. Once it passes, submit only the newest package (9.6.2.0 has the Store Check for updates fix, #1495; build it then). Partner Center needs Kevin's Microsoft sign-in.
-- CurseForge 9.6.2 (files 10112559/10112560/10112561): site pointer PR once approved, like #1504.
-- Build-tool audit advisories that failed `release:prepare`'s audit: fixed in #1521 (wrangler 4.171.1, `tar` 8 override for electron-builder, `cross-spawn` patched); 11 moderate companion-app advisories remain (glob/minimatch under electron-builder, fix only in a breaking downgrade).
-- Auto-confirm characters from Battle.net (`bnet-forever-profile` log line in `src/services/linked-signins.ts`): waits for real sign-ins to show whether Blizzard lists Forever characters.
-- Kevin's OK owed: delete the `.bak-dbrotate` copies on the server (old database password); Kick keys for stream posts; one real Battle.net and email-link sign-in; Trash Pull 0.3.0 tester build.
-- CurseForge pointer PRs after approval: 9.5.12 files 10038837/10038838, 9.5.13 files 10045407/10045408/10045409, Guilded Duels 10041973, 9.5.14 files 10056949/10056950/10056953.
-- Old bot VM 168.138.70.194: delete after 11 December (A1 148.116.77.196 live since 4 December).
-
-**Later**
-- Doc sizes (CLAUDE.md is long).
-- Other projects with kept sessions: kcaron.top, Guilded Duels, Guilded Clash (on hold until the phone app ships).
+### 6. Release signing for the installer and addon zips
+- Signature enforcement covers the release feed since 9.6.0 (#1472). Extend the signed list to the installer and the addon zips, additive only (older companions keep working).
 
 ## In progress
 
-- Website: "Get your guild on this board" and link source tags (marketing plan step 10), with Kevin's 13 Dec follow-ups (guilds on the boards by default, in-game guild names): [#1666](https://github.com/kevincaron28/Guilded/pull/1666), Claude.
+- 10.0.1 publish (release #1681 merged 14 December 2026): GitHub release, website download, CurseForge files, bot deploy with migration `20270428090000_pending_run_posts`. The release thread owns it.
+
+## Done 8–14 December 2026
+- Releases 9.6.3 to 10.0.0 published (details per version in CHANGELOG.md and `docs/V*_RELEASE_NOTES.md`); 10.0.1 prepared (#1681).
+- Roadmap of 10 December: website and app review fixes (#1557), Trash Pull balance, shorter runs, loot, art, friends phase 1 (#1557, #1564, #1567, #1574), raid speed scoring (#1564), French g/s/c (#1557), raid core "Pull Before Ready" with the standard 4-channel layout (#1567, #1611), linked accounts audit (report in the project files).
+- Roadmap of 12 December: phone app 1.2.0 raids like the Discord post, Tools grid, polish (#1645, #1650), how-to video, marketing plan (#1647, then moved to Kevin's "Marketing Team" project), crafting orders like Dragonflight (#1648).
+- Role grades and role boards (#1664, #1669, #1671); "Get your guild on this board" and `?ref=` tags (#1666); calendar sign-ups both ways (#1670, #1672, #1675, #1679).
 
 ## Done 10 December 2026
 - Raid-night boss approvals, second pass (10 Dec, about 15:30 UTC): nothing approved, nothing held. The production database has no raid kill at all (0 `RaidKill` rows, 0 unknown bosses, 0 `RaidBossKnown` rows), so no member upload has stored a kill since raids opened 9 Dec 23:00 UTC. Worth checking: whether raiders' addons record kills (`/guilded raidprogress`) and their companions upload them, or whether uploads are refused (`unknown-boss`, `not-guild-raid`, `no-known-member`). Approve with `/guilded-raidkills unknown` then `approve` once kills arrive.

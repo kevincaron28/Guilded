@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { CoopRelay, type RelayConn } from "../src/services/coop-relay.js";
-import { createRecall, recallCodec, type RecallService } from "../src/services/play-games-recall.js";
+import { createRecall, RECALL_PAUSE_MS, recallCodec, type RecallService } from "../src/services/play-games-recall.js";
 import { TrashPullHub } from "../src/services/trash-pull-hub.js";
 import { MemoryStore } from "../src/services/trash-pull-store.js";
 
@@ -120,5 +120,40 @@ describe("Play Games Recall REST calls", () => {
     expect(calls[1]!.url).toBe("https://games.googleapis.com/games/v1/recall/tokens/session-1");
     expect(JSON.parse(calls[2]!.body!)).toMatchObject({ sessionId: "session-1", cardinalityConstraint: "ONE_PERSONA_TO_ONE_PLAYER", conflictingLinksResolutionPolicy: "CREATE_NEW_LINK" });
     expect(await r.find("bad session!")).toBeNull();
+  });
+
+  it("keeps Google's status as the error code and pauses after a refusal retrying won't fix (14 Dec 2026)", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const account = { client_email: "bot@x.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
+    let now = new Date("2026-12-14T23:00:00Z");
+    let status = 403;
+    const calls: string[] = [];
+    const fetcher = async (url: string) => {
+      calls.push(url);
+      if (url.includes("oauth2")) return { ok: true, status: 200, json: async () => ({ access_token: "tok", expires_in: 36000 }), text: async () => "" };
+      return status === 200 ? { ok: true, status, json: async () => ({ tokens: [] }), text: async () => "" }
+        : { ok: false, status, json: async () => ({}), text: async () => "The caller does not have permission" };
+    };
+    const warn = console.warn;
+    const warned: string[] = [];
+    console.warn = (text: string) => { warned.push(text); };
+    try {
+      const r = createRecall(account, SECRET, fetcher, () => now);
+      await expect(r.find("session-1")).rejects.toMatchObject({ code: 403 });
+      expect(r.paused).toBe(true);
+      expect(warned.join()).toContain("403");
+      const before = calls.length;
+      expect(await r.find("session-2")).toBeNull();
+      expect(await r.link("session-2", "0123456789abcdef", "cd".repeat(24))).toBe(false);
+      expect(calls.length).toBe(before); // nothing sent to Google while paused
+      now = new Date(now.getTime() + RECALL_PAUSE_MS + 1);
+      status = 200;
+      expect(await r.find("session-3")).toBeNull();
+      expect(r.paused).toBe(false);
+      // A server error (Google's own fault) is thrown with its code but does not pause.
+      status = 500;
+      await expect(r.find("session-4")).rejects.toMatchObject({ code: 500 });
+      expect(r.paused).toBe(false);
+    } finally { console.warn = warn; }
   });
 });

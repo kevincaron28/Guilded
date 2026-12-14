@@ -21,6 +21,8 @@ function ns.tooltipLines(id)
     if market then lines[#lines + 1] = { L("Market"), ns.money(market) .. "  |cff808080" .. provenance .. "|r" } end
     if e.min then lines[#lines + 1] = { L("Lowest listed"), ns.money(e.min) .. "  |cff808080" .. provenance .. "|r" } end
   end
+  local trend = ns.priceTrend and ns.trendText(ns.priceTrend(id))
+  if trend then lines[#lines + 1] = { L("Lowest price, 7 days"), trend } end
   local cost = ns.costBasis(id)
   if cost then lines[#lines + 1] = { L("Your cost"), ns.money(cost) } end
   local sell = ns.vendorSell(id)

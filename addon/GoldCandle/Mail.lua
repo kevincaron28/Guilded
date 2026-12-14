@@ -1,0 +1,259 @@
+-- Mail: what waits in every character's mailbox and when it runs out, a log of the mail you send
+-- (items sent to an alt count in its stock straight away), a warning before mail with items or
+-- gold expires, and the banker: one click fills the Send Mail page with the items your groups send
+-- to another character. You still press Send yourself.
+local _, ns = ...
+local L = ns.L
+local DAY = 86400
+local KEEP_SENT = 300
+local WARN_DAYS = 3
+
+local function number(v, lo) return not ns.secret(v) and type(v) == "number" and v >= (lo or 0) and v < math.huge end
+local function text(v) if not ns.secret(v) and type(v) == "string" and v ~= "" then return v end end
+
+local function store()
+  local db = ns.db()
+  if type(db.mail) ~= "table" then db.mail = {} end
+  if type(db.mail.sent) ~= "table" then db.mail.sent = {} end
+  if type(db.mail.to) ~= "table" then db.mail.to = {} end
+  return db.mail
+end
+ns.mailStore = store
+
+-- Your own characters on this realm and faction, by name (the mail box takes a name).
+local function plainName(name) return (tostring(name or ""):match("^([^%-]+)") or ""):gsub("%s+$", "") end
+function ns.myCharacters()
+  local out, realm, faction = {}, ns.realmName(), ns.faction()
+  for key, c in pairs(ns.db().chars) do
+    if type(c) == "table" and (key == ns.charKey() or (c.realm == nil or c.realm == realm) and (c.faction == nil or c.faction == faction)) then
+      local name = key:match("^(.-) %- ") or key
+      if name ~= "" then out[#out + 1] = { key = key, name = name } end
+    end
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+function ns.charByName(name)
+  local wanted = plainName(name):lower()
+  if wanted == "" then return nil end
+  -- Forever names have a first and a last name; the mail box may take either the whole name or the
+  -- first one, so a first name that only one of your characters has finds it too.
+  local byFirst, count = nil, 0
+  for _, c in ipairs(ns.myCharacters()) do
+    if c.name:lower() == wanted then return c.key end
+    if (c.name:match("^(%S+)") or ""):lower() == wanted then byFirst, count = c.key, count + 1 end
+  end
+  if count == 1 then return byFirst end
+end
+
+-- What kind of mail it is, from its subject (the game's own subject formats) and sender.
+function ns.mailKind(sender, subject, cod)
+  if number(cod, 1) then return "cod" end
+  local m = ns.subjectMatches
+  if m(subject, AUCTION_SOLD_MAIL_SUBJECT) then return "sale" end
+  if m(subject, AUCTION_EXPIRED_MAIL_SUBJECT) then return "expired" end
+  if m(subject, AUCTION_REMOVED_MAIL_SUBJECT) then return "cancelled" end
+  if m(subject, AUCTION_WON_MAIL_SUBJECT) then return "won" end
+  if m(subject, AUCTION_OUTBID_MAIL_SUBJECT) then return "outbid" end
+  if sender and ns.charByName(sender) then return "alt" end
+  return "other"
+end
+
+-- Reads the whole inbox into this character's saved mailbox.
+function ns.readInbox()
+  if not (GetInboxNumItems and GetInboxHeaderInfo) then return nil end
+  local n, total = GetInboxNumItems()
+  if not number(n) then return nil end
+  local nowT, mails = ns.now(), {}
+  for i = 1, n do
+    local _, _, sender, subject, money, cod, daysLeft, _, _, returned = GetInboxHeaderInfo(i)
+    if ns.secret(sender) or ns.secret(subject) then return nil end
+    local mail = { s = text(sender), j = text(subject), m = number(money) and money or 0, cod = number(cod, 1) and cod or nil,
+      ret = returned == true or nil, items = {} }
+    mail.k = ns.mailKind(mail.s, mail.j, mail.cod)
+    if number(daysLeft) then mail.exp = nowT + math.floor(daysLeft * DAY) end
+    if GetInboxItem then
+      for slot = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+        local ok, _, id, _, count = pcall(GetInboxItem, i, slot)
+        if ok and number(id, 1) then mail.items[#mail.items + 1] = { id, number(count, 1) and count or 1 } end
+      end
+    end
+    mails[#mails + 1] = mail
+  end
+  local char = ns.char()
+  char.inbox = { at = nowT, mails = mails, total = number(total) and total or n }
+  return char.inbox
+end
+
+-- Every character's mail, soonest to expire first. filter(mail, key) may leave some out.
+function ns.allMail(filter)
+  local out = {}
+  for key, c in pairs(ns.db().chars) do
+    local box = type(c) == "table" and type(c.inbox) == "table" and c.inbox
+    for _, mail in ipairs(box and type(box.mails) == "table" and box.mails or {}) do
+      if type(mail) == "table" and (not filter or filter(mail, key)) then out[#out + 1] = { key = key, mail = mail, seen = box.at } end
+    end
+  end
+  table.sort(out, function(a, b)
+    local x, y = a.mail.exp or math.huge, b.mail.exp or math.huge
+    if x ~= y then return x < y end
+    return a.key < b.key
+  end)
+  return out
+end
+
+local function worthKeeping(mail) return (mail.m or 0) > 0 or #(mail.items or {}) > 0 end
+-- Mail with gold or items that runs out within `days` (returned to its sender or lost).
+function ns.expiringMail(days)
+  local limit = ns.now() + (days or WARN_DAYS) * DAY
+  return ns.allMail(function(mail) return mail.exp and mail.exp <= limit and worthKeeping(mail) end)
+end
+
+function ns.mailTotals()
+  local t = { mails = 0, chars = 0, money = 0, items = 0, expiring = #ns.expiringMail() }
+  local seen = {}
+  for _, row in ipairs(ns.allMail()) do
+    t.mails = t.mails + 1
+    if not seen[row.key] then seen[row.key] = true; t.chars = t.chars + 1 end
+    t.money = t.money + (row.mail.m or 0)
+    for _, item in ipairs(row.mail.items or {}) do t.items = t.items + (item[2] or 1) end
+  end
+  return t
+end
+
+-- Sent mail ------------------------------------------------------------------------------------
+
+local outgoing
+local function readSendSlots()
+  local items = {}
+  if GetSendMailItem then
+    for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
+      local ok, _, id, _, count = pcall(GetSendMailItem, slot)
+      if ok and number(id, 1) then items[#items + 1] = { id, number(count, 1) and count or 1 } end
+    end
+  end
+  return items
+end
+
+function ns.noteSendMail(recipient, subject)
+  local to = text(recipient)
+  if not to then outgoing = nil; return end
+  local money = GetSendMailMoney and GetSendMailMoney()
+  local cod = GetSendMailCOD and GetSendMailCOD()
+  outgoing = { to = to, j = text(subject), m = number(money, 1) and money or nil, cod = number(cod, 1) and cod or nil, items = readSendSlots() }
+end
+
+-- The mail left: log it, and when it went to one of your characters put what it carried in that
+-- character's mailbox, so the Stock tab and tooltips count it before that character logs in.
+function ns.mailSent()
+  local o = outgoing
+  outgoing = nil
+  if not o then return end
+  local entry = { t = ns.now(), c = ns.charKey(), to = o.to, j = o.j, m = o.m, cod = o.cod, items = o.items }
+  local altKey = ns.charByName(o.to)
+  if altKey and altKey ~= ns.charKey() then
+    entry.alt = altKey
+    local alt = ns.char(altKey)
+    alt.mail = type(alt.mail) == "table" and alt.mail or {}
+    for _, item in ipairs(o.items) do alt.mail[item[1]] = (alt.mail[item[1]] or 0) + item[2] end
+    alt.inbox = type(alt.inbox) == "table" and alt.inbox or { mails = {} }
+    alt.inbox.mails = type(alt.inbox.mails) == "table" and alt.inbox.mails or {}
+    table.insert(alt.inbox.mails, { s = ns.playerName(), j = o.j, m = o.m or 0, cod = o.cod, items = o.items, k = "alt", exp = entry.t + 30 * DAY, transit = true })
+    if ns.trackStockSince then ns.trackStockSince() end
+  end
+  local sent = store().sent
+  table.insert(sent, 1, entry)
+  while #sent > KEEP_SENT do table.remove(sent) end
+  if ns.refresh then ns.refresh() end
+  return entry
+end
+
+if hooksecurefunc and SendMail then
+  hooksecurefunc("SendMail", function(recipient, subject) ns.noteSendMail(recipient, subject) end)
+end
+ns.on("MAIL_SEND_SUCCESS", function() ns.mailSent() end)
+ns.on("MAIL_FAILED", function() outgoing = nil end)
+
+local inboxPending, mailboxOpen
+ns.on("MAIL_SHOW", function() mailboxOpen = true end)
+ns.on("MAIL_CLOSED", function() mailboxOpen = false end)
+ns.on("MAIL_INBOX_UPDATE", function()
+  if inboxPending or not mailboxOpen then return end
+  inboxPending = true
+  ns.after(0.3, function() inboxPending = false; ns.readInbox(); if ns.refresh then ns.refresh() end end)
+end)
+
+-- Banker: where each group's items go ----------------------------------------------------------
+
+-- The destination of an item: its top group's character, else the banker for anything grouped.
+function ns.mailDestination(id)
+  local m = store()
+  local group = ns.groupOf(id)
+  if not group then return nil end
+  local top = group:match("^([^`]+)") or group
+  local to = m.to[top]
+  if to == false then return nil end
+  return to or m.banker
+end
+
+function ns.setMailTo(group, name)
+  local m = store()
+  if name ~= nil and name ~= false then name = plainName(name); if name == "" then name = nil end end
+  if group == nil then m.banker = name or nil else m.to[group] = name end
+  if ns.refresh then ns.refresh() end
+end
+
+-- What in these bags should be mailed, and to whom: { name = { {bag, slot, id, count}, ... } }.
+function ns.mailPlan()
+  local me = ns.charKey()
+  local plan, order = {}, {}
+  for id, item in pairs(ns.bagItems()) do
+    local to = ns.mailDestination(id)
+    if to and ns.charByName(to) ~= me and to:lower() ~= ns.playerName():lower() then
+      if not plan[to] then plan[to] = {}; order[#order + 1] = to end
+      for _, s in ipairs(item.slots) do plan[to][#plan[to] + 1] = { bag = s.bag, slot = s.slot, id = id, count = s.count } end
+    end
+  end
+  table.sort(order)
+  return plan, order
+end
+
+-- Fills the Send Mail page for the first character with something to receive (up to the
+-- attachment limit). Returns the name and how many stacks went in.
+function ns.fillMail()
+  if ns.inCombat() then return nil, 0 end
+  local plan, order = ns.mailPlan()
+  local to = order[1]
+  if not to then return nil, 0 end
+  if SendMailNameEditBox and SendMailNameEditBox.SetText then SendMailNameEditBox:SetText(to) end
+  if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
+  local free = 0
+  for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
+    if not (GetSendMailItem and GetSendMailItem(slot)) then free = free + 1 end
+  end
+  local use = C_Container and C_Container.UseContainerItem or UseContainerItem
+  local added = 0
+  for _, s in ipairs(plan[to]) do
+    if added >= free or not use then break end
+    use(s.bag, s.slot)
+    added = added + 1
+  end
+  return to, added
+end
+
+-- Login: one line a day about mail that runs out soon.
+ns.on("PLAYER_LOGIN", function()
+  ns.after(14, function()
+    local s = ns.db().settings
+    local today = math.floor(ns.now() / DAY)
+    if not ns.switchOn("mailReminder", true) or s.mailDay == today then return end
+    local list = ns.expiringMail()
+    if #list == 0 then return end
+    s.mailDay = today
+    local chars, names = {}, {}
+    for _, row in ipairs(list) do
+      if not chars[row.key] then chars[row.key] = true; names[#names + 1] = ns.shortChar and ns.shortChar(row.key) or row.key end
+    end
+    ns.tell(string.format(L("%d mails with items or gold run out within %d days on %s. /gc mail shows them."), #list, WARN_DAYS, table.concat(names, ", ")))
+  end)
+end)

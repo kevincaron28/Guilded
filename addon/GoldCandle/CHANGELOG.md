@@ -1,3 +1,11 @@
+# GoldCandle 0.5.0 beta
+
+- Mail tab: every character's mailbox with what waits there and when it runs out (a line at login when mail with items or gold expires within 3 days), a log of the mail you send, and items mailed to your own characters counted in their stock at once.
+- Banker: choose a character for all grouped items, or one per group; at a mailbox **Fill mail** puts those items on the Send page (you still press Send).
+- Auctions tab: every character's auctions, the ones someone undercut since, sold ones whose gold is on its way, and when each runs out.
+- Two weeks of lowest prices per item, drawn on the item page, with the week's trend (also in tooltips) and the hour it is usually cheapest.
+- A gold goal (`/gc goal 10000g`), a sale sound (coins, bell or off), a minimap button, a wider window with ten tabs and a taller window on demand (drag the bottom right corner).
+
 # GoldCandle 0.4.1 beta
 
 - Plug and play: at the first login TSM's groups, rules and history come over by themselves; without TSM, your own flips plus a starter list of 703 items in 8 groups.

@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.4.1"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.0"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -421,6 +421,7 @@ local function help()
   ns.tell(L("/gc rule <Flip|Gear> <field> <value> changes a rule, /gc rules lists them, /gc group <name> makes a group, /gc tooltip turns the tooltip lines on or off."))
   ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
+  ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
 end
 
 function ns.parseRuleValue(field, value)
@@ -531,6 +532,35 @@ SlashCmdList.GOLDCANDLE = function(input)
     for name in pairs(ns.db().rules) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do ns.tell(ns.describeRule(name)) end
+  elseif cmd == "mail" then
+    if ns.openView then ns.openView("mail") end
+  elseif cmd == "auctions" then
+    if ns.openView then ns.openView("auctions") end
+  elseif cmd == "banker" then
+    local name = #args > 1 and table.concat(args, " ", 2) or nil
+    if name and name:lower() == "off" then name = nil end
+    if name or args[2] then ns.setMailTo(nil, name) end
+    local banker = ns.mailStore().banker
+    ns.tell(banker and string.format(L("Grouped items are mailed to %s (Fill mail at a mailbox)."), banker) or L("No banker: /gc banker <name>."))
+  elseif cmd == "mailto" and args[2] and args[3] then
+    local group, target = args[2], table.concat(args, " ", 3)
+    for path in pairs(ns.db().groups) do
+      local top = path:match("^([^`]+)") or path
+      if top:lower() == group:lower() then group = top end
+    end
+    if target:lower() == "off" then ns.setMailTo(group, nil) elseif target:lower() == "keep" then ns.setMailTo(group, false) else ns.setMailTo(group, target) end
+    ns.tell(string.format(L("Group %s: %s."), group, tostring(ns.mailStore().to[group] == false and L("keep here") or ns.mailStore().to[group] or L("the banker"))))
+  elseif cmd == "goal" then
+    local value = #args > 1 and table.concat(args, " ", 2) or nil
+    if value and not ns.setGoldGoal(value) then ns.tell(L("Give the goal in gold, for example /gc goal 10000g, or off.")); return end
+    local progress, total, goal = ns.goalProgress()
+    ns.tell(progress and string.format(L("Gold goal %s: %s so far (%d%%)."), ns.money(goal), ns.money(total), math.floor(progress * 100)) or L("No gold goal: /gc goal 10000g."))
+    if ns.refresh then ns.refresh() end
+  elseif cmd == "minimap" then
+    ns.toggleSwitch("minimap", true)
+    ns.tell(ns.switchOn("minimap", true) and L("Minimap button on.") or L("Minimap button off."))
+  elseif cmd == "sound" then
+    ns.tell(L("Sale sound") .. ": " .. L(ns.cycleSaleSound()))
   elseif cmd == "debug" then
     if #ns.debugLog == 0 then ns.tell(L("No errors recorded.")) end
     for _, line in ipairs(ns.debugLog) do ns.tell(line) end

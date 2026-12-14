@@ -5,7 +5,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -718,6 +718,130 @@ describe("GoldCandle", () => {
     expect(run(`return GoldCandleDB.items["i:2592"]`)).toBe("Flips");
     expect(s.chat().join("\n")).toMatch(/GoldCandle is ready: \d+ items to flip in its starter groups, 1 more you already flipped/);
     expect(run(`return GoldCandleDB.items["i:2589"]`)).toMatch(/^Forever Flipping`/);
+  });
+
+  it("mail: saves every mailbox with its expiry, warns before mail runs out, logs sent mail and counts it on the alt", () => {
+    setup();
+    run(`AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"; AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
+      GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      MAILS = {
+        { sender = "Auction House", subject = "Auction successful: Silk Cloth", money = 9500, cod = 0, days = 29, items = {} },
+        { sender = "Auction House", subject = "Auction expired: Linen Cloth", money = 0, cod = 0, days = 1.5, items = { {2589, 20} } },
+        { sender = "Amy", subject = "Mats", money = 0, cod = 0, days = 10, items = { {4306, 5}, {2592, 3} } },
+      }
+      function GetInboxNumItems() return #MAILS, #MAILS end
+      function GetInboxHeaderInfo(i) local m = MAILS[i]; if not m then return end
+        return nil, nil, m.sender, m.subject, m.money, m.cod, m.days, #m.items > 0, false, false, false, false, false end
+      function GetInboxItem(i, j) local m = MAILS[i]; local it = m and m.items[j]; if it then return ITEMS[it[1]][1], it[1], 1, it[2] end end
+      NS.readInbox()`);
+    expect(run(`local b = GoldCandleDB.chars[NS.charKey()].inbox; return #b.mails .. "," .. b.mails[1].k .. "," .. b.mails[2].k .. "," .. b.mails[3].k`)).toBe("3,sale,expired,alt");
+    expect(run(`local t = NS.mailTotals(); return t.mails .. "," .. t.money .. "," .. t.items .. "," .. t.expiring`)).toBe("3,9500,28,1");
+    expect(run(`return NS.allMail()[1].mail.k`)).toBe("expired");
+    run(`fire_event("PLAYER_LOGIN"); for _ = 1, 4 do NS.runTimers() end`);
+    expect(s.chat().join("\n")).toMatch(/1 mails with items or gold run out within 3 days on Tester/);
+    // Sending: the hook reads the Send page; once it leaves, the alt's stock and mailbox have it.
+    run(`SEND = { {4306, 10} }
+      function GetSendMailItem(slot) local it = SEND[slot]; if it then return ITEMS[it[1]][1], it[1], 1, it[2] end end
+      function GetSendMailMoney() return 5000 end
+      function GetSendMailCOD() return 0 end
+      NS.noteSendMail("Amy", "GoldCandle"); fire_event("MAIL_SEND_SUCCESS")`);
+    expect(run(`local e = GoldCandleDB.mail.sent[1]; return e.to .. "," .. e.alt .. "," .. e.m .. "," .. e.items[1][2]`)).toBe("Amy,Amy Banker - TestRealm,5000,10");
+    expect(run(`return GoldCandleDB.chars["Amy Banker - TestRealm"].mail[4306]`)).toBe("10");
+    expect(run(`return (NS.holdings(4306))`)).toBe("10");
+    expect(run(`return tostring(GoldCandleDB.chars["Amy Banker - TestRealm"].inbox.mails[1].transit)`)).toBe("true");
+    // A failed send is not logged.
+    run(`NS.noteSendMail("Bob", "x"); fire_event("MAIL_FAILED"); fire_event("MAIL_SEND_SUCCESS")`);
+    expect(run(`return #GoldCandleDB.mail.sent`)).toBe("1");
+  });
+
+  it("banker: groups choose where their items are mailed and Fill mail puts them on the Send page", () => {
+    setup();
+    run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"
+      BAGS[0][1] = { 2589, 20, false }; BAGS[0][2] = { 2589, 7, false }; BAGS[0][3] = { 15012, 1, false }; ITEMS[99999] = { "Test Rock", 1, 20, 1 }; BAGS[0][4] = { 99999, 5, false }
+      USED = {}
+      C_Container.UseContainerItem = function(bag, slot) USED[#USED + 1] = bag .. ":" .. slot end
+      function GetSendMailItem() return nil end
+      SendMailNameEditBox = { SetText = function(_, t) SENT_TO = t end }`);
+    expect(run(`local _, order = NS.mailPlan(); return #order`)).toBe("0");
+    run(`NS.setMailTo(nil, "Amy"); NS.setMailTo("Gear", false)`);
+    expect(run(`return tostring(NS.mailDestination(2589)) .. "," .. tostring(NS.mailDestination(15012)) .. "," .. tostring(NS.mailDestination(99999))`)).toBe("Amy,nil,nil");
+    expect(run(`local to, n = NS.fillMail(); table.sort(USED); return to .. "," .. n .. "," .. SENT_TO .. "," .. table.concat(USED, " ")`)).toBe("Amy,2,Amy,0:1 0:2");
+    // Never to the character you are on.
+    run(`NS.setMailTo(nil, "Tester")`);
+    expect(run(`local _, order = NS.mailPlan(); return #order`)).toBe("0");
+    run(`SlashCmdList.GOLDCANDLE("mailto gear Amy")`);
+    expect(run(`return NS.mailDestination(15012)`)).toBe("Amy");
+  });
+
+  it("auctions: every character's listings, undercut since, and a sound when one sells", () => {
+    setup();
+    run(`OWNED = {
+        { auctionID = 1, itemKey = { itemID = 2589 }, status = 0, quantity = 20, buyoutAmount = 120, timeLeftSeconds = 3600 },
+        { auctionID = 2, itemKey = { itemID = 4306 }, status = 0, quantity = 5, buyoutAmount = 300, timeLeftSeconds = 7200 },
+        { auctionID = 3, itemKey = { itemID = 2592 }, status = 1, quantity = 2, buyoutAmount = 400 },
+      }
+      NS.readOwnedAuctions()
+      NS.recordScan(2589, {{price=100,qty=10}}); NS.recordScan(4306, {{price=300,qty=5}})
+      GoldCandleDB.chars["Amy Banker - TestRealm"] = { listings = { at = NS.now() - 86400 * 3, list = { { id = 2592, q = 1, p = 500, exp = NS.now() - 10 } } } }`);
+    expect(run(`local out = {}; for _, r in ipairs(NS.allListings()) do out[#out + 1] = r.id .. ":" .. r.state end; return table.concat(out, " ")`))
+      .toBe("2589:under 2592:ended 2592:sold 4306:lowest");
+    expect(run(`local t = NS.listingTotals(); return t.count .. "," .. t.value .. "," .. t.under .. "," .. t.sold`)).toBe("2,3900,1,1");
+    run(`ERR_AUCTION_SOLD_S = "A buyer has been found for your auction of %s."; SOUNDKIT = { LOOT_WINDOW_COIN_SOUND = 120 }
+      PLAYED = {}; function PlaySound(id) PLAYED[#PLAYED + 1] = id end
+      fire_event("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Silk Cloth.")
+      fire_event("CHAT_MSG_SYSTEM", "Something else.")`);
+    expect(run(`return #PLAYED .. "," .. PLAYED[1]`)).toBe("1,120");
+    run(`NS.cycleSaleSound(); NS.cycleSaleSound()`);
+    expect(run(`return NS.saleSound()`)).toBe("off");
+    run(`fire_event("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Silk Cloth.")`);
+    expect(run(`return tostring(#PLAYED)`)).toBe("2");
+  });
+
+  it("trends: two weeks of lowest prices for grouped items, the cheapest hour and a gold goal", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      BASE = 1800000000
+      for d = 0, 9 do
+        for h = 0, 7 do
+          local t = BASE + d * 86400 + h * 3600
+          GetServerTime = function() return t end
+          NS.recordScan(2589, {{ price = (h == 3 and 80 or 100) + d * 2, qty = 50 }}, t)
+        end
+      end
+      ITEMS[99999] = { "Test Rock", 1, 20, 1 }; NS.recordScan(99999, {{price=300,qty=5}})`);
+    expect(run(`local n = 0; for _, p in ipairs(NS.priceHistory(2589, 14)) do if p.value then n = n + 1 end end; return n`)).toBe("10");
+    expect(run(`return tostring(NS.priceEntry(99999).hist)`)).toBe("nil");
+    expect(run(`local h = NS.cheapestHour(2589); return tostring(h ~= nil)`)).toBe("true");
+    expect(run(`return tostring(NS.priceTrend(2589) > 0)`)).toBe("true");
+    run(`SlashCmdList.GOLDCANDLE("goal 10g")`);
+    expect(run(`local p, total, goal = NS.goalProgress(); return goal .. "," .. tostring(p > 0 and p <= 1)`)).toBe("100000,true");
+    expect(s.chat().join("\n")).toMatch(/Gold goal 10g/);
+    run(`SlashCmdList.GOLDCANDLE("goal off")`);
+    expect(run(`return tostring(NS.goldGoal())`)).toBe("nil");
+  });
+
+  it("draws the Auctions and Mail tabs, the item price graph, a taller window and the minimap tooltip", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde",
+        inbox = { at = NS.now(), mails = { { s = "Auction House", k = "expired", m = 0, items = { {2589, 3} }, exp = NS.now() + 3600 } } },
+        listings = { at = NS.now(), list = { { id = 2589, q = 2, p = 150, exp = NS.now() + 3600 } } } }
+      GoldCandleDB.mail = { sent = { { t = NS.now(), c = NS.charKey(), to = "Amy", items = { {2589, 1} }, m = 100 } }, to = {}, banker = "Amy" }
+      NS.recordScan(2589, {{price=100,qty=10}}); NS.setGoldGoal("100g")
+      NS.toggleWindow()
+      NS.selectView("auctions"); NS.cycleAuctionChar(); NS.redraw()
+      for _, v in ipairs({ "inbox", "sent", "banker" }) do NS.setMailView(v); NS.selectView("mail") end
+      NS.cycleMailChar(); NS.redraw()
+      NS.setLedgerView("item", 2589); NS.selectView("ledger"); NS.selectView("today")
+      GoldCandleDB.settings.height = 2000`);
+    expect(run(`return NS.savedHeight()`)).toBe("892");
+    run(`NS.layoutRows()`);
+    run(`TT = { lines = {} }; function TT:AddLine(t) self.lines[#self.lines + 1] = t end; function TT:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. "=" .. b end
+      NS.minimapTooltip(TT)`);
+    expect(run(`return table.concat(TT.lines, "|")`)).toMatch(/Auctions up=1 \(1 undercut\).*In the mail=1 mails/);
+    expect(run(`return #NS.debugLog`)).toBe("0");
   });
 
   it("speaks French on a French client", () => {

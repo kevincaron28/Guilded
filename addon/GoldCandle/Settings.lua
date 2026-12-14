@@ -230,6 +230,8 @@ ns.SWITCHES = {
   { "lessons", "The buy scan follows your flip lessons", true },
   { "tooltip", "Prices and stock in item tooltips", true },
   { "stockReminder", "Dead stock line at login", true },
+  { "mailReminder", "Line at login when mail runs out soon", true },
+  { "minimap", "Minimap button", true },
 }
 function ns.switchOn(key, default)
   local v = ns.db().settings[key]
@@ -239,5 +241,6 @@ end
 function ns.toggleSwitch(key, default)
   local s = ns.db().settings
   s[key] = not ns.switchOn(key, default)
+  if key == "minimap" and ns.updateMinimapButton then ns.updateMinimapButton() end
   if ns.refresh then ns.refresh() end
 end

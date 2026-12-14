@@ -290,9 +290,9 @@ local function rowFor(r)
     d.b = ns.money(r.price)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
-    elseif r.kind == "shop" then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
+    elseif r.kind == "shop" and not r.deal then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
-    if r.kind == "shop" then
+    if r.kind == "shop" and not r.deal then
       d.hint = string.format(L("Total %s"), ns.money(r.actualTotal or r.confirmTotal or r.total))
     else
       d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
@@ -338,6 +338,19 @@ local function drawScan(kindOverride)
       vendor = L("Vendor scan: finds anything listed below what a merchant pays for it."),
       shop = L("Shopping scan: buys what your craft queue lacks, or gear worth disenchanting, under its limit."),
     })[kind]
+    if kind == "buy" then
+      -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
+      local deals = ns.greatDeals()
+      if #deals > 0 then
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Great deals from the last whole-house scan: %d. Click here to search them all."), #deals) .. "|r",
+          onClick = function() ns.startShop(ns.dealShopList(deals)); ns.selectView("shop") end }
+        for _, deal in ipairs(deals) do
+          data[#data + 1] = { id = deal.id, name = qualityName(deal.id), a = "x" .. (deal.qty or 0), b = ns.money(deal.min), c = "|cff40c040+" .. ns.money(deal.gain) .. "|r",
+            hint = string.format(L("Listed at %s%% of its market %s, %s. Click to search it now."), math.floor(100 * deal.min / deal.market + 0.5), ns.money(deal.market), ns.ago(deal.seen)),
+            onClick = function() ns.startShop(ns.dealShopList({ deal })); ns.selectView("shop") end }
+        end
+      end
+    end
   else
     for _, r in ipairs(scan.rows) do data[#data + 1] = rowFor(r) end
     list.emptyText = scan.finished and L("Nothing to do.") or L("Searching...")

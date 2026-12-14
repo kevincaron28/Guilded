@@ -862,6 +862,23 @@ describe("GoldCandle", () => {
     expect(run(`return #USED`)).toBe("12");
   });
 
+  it("great deals: items far under their market in the last whole-house scan, searched with one click", () => {
+    setup();
+    run(`ITEMS[7910] = { "Star Ruby", 2, 20, 1000 }; ITEMS[2589] = { "Linen Cloth", 1, 20, 13 }
+      BASE = 1800000000
+      for d = 0, 3 do
+        local t = BASE + d * 86400
+        GetServerTime = function() return t end
+        NS.recordScan(7910, {{ price = 100000, qty = 5 }}, t); NS.recordScan(2589, {{ price = 100, qty = 50 }}, t)
+      end
+      -- Today one Star Ruby sits at 40g: half its market.
+      NS.recordSearch(7910, {{ price = 40000, qty = 1 }, { price = 100000, qty = 4 }}, BASE + 3 * 86400)`);
+    expect(run(`local d = NS.greatDeals(); return #d .. "," .. d[1].id .. "," .. d[1].gain`)).toBe("1,7910,55000");
+    expect(run(`local l = NS.dealShopList(NS.greatDeals()); return l[7910].max .. "," .. tostring(l[7910].deal)`)).toBe("40800,true");
+    run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+    expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
   it("values never-scanned items with TSM's market value, but never posts or buys on it", () => {
     setup();
     run(`TSM_API = { GetCustomPriceValue = function(source, item) if item == "i:2850" and source == "dbmarket" then return 4500 end

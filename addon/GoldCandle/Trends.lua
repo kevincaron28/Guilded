@@ -113,3 +113,32 @@ function ns.goalProgress()
   if not goal then return nil, total end
   return math.min(1, total / goal), total, goal
 end
+
+-- Great deals ------------------------------------------------------------------------------------
+
+-- Items the last whole-house scan saw listed far under their market (at most 60%), where buying
+-- the cheapest and reselling at market pays at least 1g after the house's cut. Only items with
+-- three days of market history, so a new item's first price is not taken as its value.
+function ns.greatDeals(maxAge)
+  local out = {}
+  local now, fresh = ns.now(), maxAge or 6 * 3600
+  for id, e in pairs(ns.house().prices) do
+    if type(e) == "table" and number(e.min) and number(e.m) and type(e.seen) == "number" and now - e.seen <= fresh
+      and (e.samples or 0) >= 3 and e.min <= e.m * 0.6 then
+      local gain = math.floor(e.m * ns.CUT - e.min)
+      if gain >= 10000 then out[#out + 1] = { id = id, min = e.min, market = e.m, gain = gain, qty = e.qty, seen = e.seen } end
+    end
+  end
+  table.sort(out, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.id < b.id end)
+  while #out > 50 do out[#out] = nil end
+  return out
+end
+
+-- The shopping list a deal scan uses: the cheapest price (2% over, as listings move) per item.
+function ns.dealShopList(deals)
+  local list = {}
+  for _, d in ipairs(deals) do
+    list[d.id] = { max = math.floor(d.min * 1.02 + 0.5), qty = 1000, value = math.floor(d.market * ns.CUT + 0.5), deal = true }
+  end
+  return list
+end

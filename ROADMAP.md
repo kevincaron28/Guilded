@@ -4,7 +4,7 @@
 
 ## Current stage — 14 December 2026
 
-Guilded **10.0.1** (prepared 14 December 2026, #1681: a leftover Microsoft Store copy of the companion no longer opens an old version, run cards survive a bot restart, in-game calendar hours in the server's time zone, guild names of outsiders on run cards). Before it, Guilded **10.0.0** (published 13 December 2026: role grades and role boards from the game's damage meter, in-game calendar sign-ups that follow Discord, guilds on the public boards by default). Every earlier version is in [CHANGELOG.md](CHANGELOG.md).
+Guilded **10.0.1** (published 14 December 2026, #1681: a leftover Microsoft Store copy of the companion no longer opens an old version, run cards survive a bot restart, in-game calendar hours in the server's time zone, guild names of outsiders on run cards). Before it, Guilded **10.0.0** (published 13 December 2026: role grades and role boards from the game's damage meter, in-game calendar sign-ups that follow Discord, guilds on the public boards by default). Every earlier version is in [CHANGELOG.md](CHANGELOG.md).
 WoW Forever (level cap 60) launched 4 November 2026; its first raids opened 9 December, and Season 2 started 9 December 23:00 UTC.
 Guilded supports WoW Forever only (the other editions were removed 7 November) and PoE2 is hidden ([WoW Forever only](docs/FOREVER_ONLY_FOCUS.md)).
 Older roadmap text, including every finished request list: [roadmap history](docs/archive/ROADMAP-history.md) and the historical sections below. Cardstead, GoldCandle's Android app (Trading-Wow) and marketing each keep their own handoff (links in "Start here").
@@ -15,7 +15,7 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Releases**
 - 10.0.0 is published (GitHub v10.0.0, tag d63ed3ec, website download, bot deployed with migrations `20270425090000` x2 and `20270426090000` after a backup). CurseForge 10283837/10283838/10283839 in review; the site's CurseForge links still point at 9.6.3.
-- 10.0.1 (#1681) is merged; its publish (GitHub, website, CurseForge, bot deploy with `20270428090000_pending_run_posts`) was under way on 14 December. Check GitHub releases/latest before assuming it is out.
+- 10.0.1 is published (GitHub v10.0.1 latest, tag 979de16b, website download #1683; CurseForge 10300267/10300269/10300271 in review). Check the bot is deployed with migration `20270428090000_pending_run_posts` (`127.0.0.1:8787/health` on the server) before assuming it.
 - Microsoft Store: 9.6.9.0 certifying. Submit only the newest package after it passes; never while one certifies.
 - Google Play: rebuilds of the Guilded app 1.2.0 and Trash Pull 0.12.0 are owed (check Play Console first: one may already be in review).
 

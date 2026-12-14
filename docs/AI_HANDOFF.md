@@ -35,7 +35,7 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec), in-game Guild Control ranks and Discord roles stay as they are (10 Dec).
 
 ### 1. CurseForge pointer to the newest approved files
-- The site's CurseForge links still point at 9.6.3 (`site/releases.json`). Once CurseForge approves 10.0.0 (files 10283837/10283838/10283839) or a newer release, point the site at the newest approved files, like #1504/#1663, and close the stale #1601 (9.6.5) as superseded.
+- The site's CurseForge links still point at 9.6.3 (`site/releases.json`). Once CurseForge approves 10.0.1 (files 10300267/10300269/10300271) or 10.0.0 (10283837/10283838/10283839), point the site at the newest approved files, like #1504/#1663, and close the stale #1601 (9.6.5) as superseded.
 - Acceptance: `tests/curseforge-pointer.test.mjs` passes; the site build passes.
 
 ### 2. Dependabot pull requests #1561 and #1562
@@ -56,10 +56,10 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 
 ## In progress
 
-- 10.0.1 publish (release #1681 merged 14 December 2026): GitHub release, website download, CurseForge files, bot deploy with migration `20270428090000_pending_run_posts`. The release thread owns it.
+- _Nothing. 10.0.1 was published 14 December 2026 (GitHub, website #1683, CurseForge in review)._
 
 ## Done 8–14 December 2026
-- Releases 9.6.3 to 10.0.0 published (details per version in CHANGELOG.md and `docs/V*_RELEASE_NOTES.md`); 10.0.1 prepared (#1681).
+- Releases 9.6.3 to 10.0.0 published (details per version in CHANGELOG.md and `docs/V*_RELEASE_NOTES.md`); 10.0.1 published 14 December (#1681, #1683).
 - Roadmap of 10 December: website and app review fixes (#1557), Trash Pull balance, shorter runs, loot, art, friends phase 1 (#1557, #1564, #1567, #1574), raid speed scoring (#1564), French g/s/c (#1557), raid core "Pull Before Ready" with the standard 4-channel layout (#1567, #1611), linked accounts audit (report in the project files).
 - Roadmap of 12 December: phone app 1.2.0 raids like the Discord post, Tools grid, polish (#1645, #1650), how-to video, marketing plan (#1647, then moved to Kevin's "Marketing Team" project), crafting orders like Dragonflight (#1648).
 - Role grades and role boards (#1664, #1669, #1671); "Get your guild on this board" and `?ref=` tags (#1666); calendar sign-ups both ways (#1670, #1672, #1675, #1679).

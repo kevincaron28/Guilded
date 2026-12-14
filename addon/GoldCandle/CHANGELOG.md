@@ -1,3 +1,16 @@
+# GoldCandle 0.5.0 beta
+
+- Mail tab: every character's mailbox with what waits there and when it runs out (a line at login when mail with items or gold expires within 3 days), a log of the mail you send, and items mailed to your own characters counted in their stock at once.
+- Banker: choose a character for all grouped items, or one per group; at a mailbox **Fill mail** puts those items on the Send page (you still press Send).
+- Auctions tab: every character's auctions, the ones someone undercut since, sold ones whose gold is on its way, and when each runs out.
+- Two weeks of lowest prices per item, drawn on the item page, with the week's trend (also in tooltips) and the hour it is usually cheapest.
+- A gold goal (`/gc goal 10000g`), a sale sound (coins, bell or off), a minimap button, a wider window with ten tabs and a taller window on demand (drag the bottom right corner).
+- Craft tab: what every recipe your characters know costs and earns (each reagent bought, from a merchant or crafted, whichever is cheaper; sold at the house, to a merchant or disenchanted, whichever pays best), how fast it sells, and a queue across characters with the crafts its reagents need, a shopping list (bags, bank and mail of every character counted) and a shopping scan at the house.
+- A pane beside the profession window with Craft buttons for what is queued there; the queue goes down by what lands in your bags.
+- Level up: the cheapest skill points from the recipes you know (cost less resale, by skill-up chance), and recipes near your rank you do not know yet.
+- Disenchant: what gear disenchants into (classic table, at today's market), gear in your bags worth more disenchanted than sold with a Disenchant next button, and gear on the house listed under its disenchant value.
+- All 2,512 WoW Forever recipes ship with the addon (Data\Recipes.lua, from the game's own tables); what a profession window lists wins.
+
 # GoldCandle 0.4.1 beta
 
 - Plug and play: at the first login TSM's groups, rules and history come over by themselves; without TSM, your own flips plus a starter list of 703 items in 8 groups.

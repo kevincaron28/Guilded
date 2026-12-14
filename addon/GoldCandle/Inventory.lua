@@ -133,7 +133,7 @@ end
 
 -- A partial owned-auction response cannot replace the previous snapshot.
 function ns.readOwnedAuctions()
-  local list, counts = {}, {}
+  local list, counts, sold = {}, {}, {}
   local AH = C_AuctionHouse
   if not (AH and AH.GetNumOwnedAuctions and AH.GetOwnedAuctionInfo) then return list end
   local ok, n = pcall(AH.GetNumOwnedAuctions)
@@ -153,10 +153,23 @@ function ns.readOwnedAuctions()
         timeLeft = number(info.timeLeftSeconds, 0) and info.timeLeftSeconds or nil,
       }
       counts[id] = (counts[id] or 0) + quantity
+    elseif info.status == 1 then
+      -- Sold: the gold is on its way by mail.
+      local itemKey = info.itemKey
+      local id = type(itemKey) == "table" and not ns.secret(itemKey) and itemKey.itemID
+      if number(id, 1) then
+        sold[#sold + 1] = { id = id, q = number(info.quantity, 1) and info.quantity or 1, p = number(info.buyoutAmount, 0) and info.buyoutAmount or nil }
+      end
     end
   end
   recordSnapshot("auctions", counts)
   ns.ownedAuctions = list
+  -- Kept per character for the Auctions tab, which also shows the listings of characters logged out.
+  local nowT, saved = ns.now(), {}
+  for _, a in ipairs(list) do
+    saved[#saved + 1] = { id = a.id, q = a.qty, p = a.price, link = a.link, exp = a.timeLeft and (nowT + a.timeLeft) or nil }
+  end
+  ns.char().listings = { at = nowT, list = saved, sold = sold }
   if ns.trackStockSince then ns.trackStockSince() end
   return list
 end

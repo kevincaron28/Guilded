@@ -9,7 +9,8 @@ const shim = "addon/GuildedMarket";
 const toc = readFileSync(`${root}/GoldCandle.toc`, "utf8");
 const version = toc.match(/^## Version:\s*(\S+)/m)?.[1];
 if (!version || /## (?:RequiredDeps|Dependencies):/i.test(toc)) throw new Error("Market must have a version and no required addon dependency.");
-const luaFiles = toc.split(/\r?\n/).map(s => s.trim()).filter(s => s.endsWith(".lua"));
+// The game takes Data\Recipes.lua; the zip and this disk take Data/Recipes.lua.
+const luaFiles = toc.split(/\r?\n/).map(s => s.trim()).filter(s => s.endsWith(".lua")).map(s => s.replace(/\\/g, "/"));
 const files = {};
 for (const file of ["GoldCandle.toc", ...luaFiles, "Bindings.xml", "README.md", "LICENSE.txt"]) {
   const source = readFileSync(`${root}/${file}`, "utf8");

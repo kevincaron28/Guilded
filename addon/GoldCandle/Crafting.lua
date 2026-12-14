@@ -1,0 +1,509 @@
+-- Crafting: what each recipe your characters know costs to make and earns, a craft queue across
+-- characters with a shopping list (bags, bank and mail of every character counted), the cheapest
+-- way to level a profession, and a pane beside the profession window with Craft buttons.
+-- Recipes come from Data\Recipes.lua (the game's own tables); what a profession window lists wins.
+local _, ns = ...
+local L = ns.L
+local MAX_DEPTH = 3
+
+local function number(v, lo) return not ns.secret(v) and type(v) == "number" and v >= (lo or 0) and v < math.huge end
+
+local function store()
+  local db = ns.db()
+  if type(db.craft) ~= "table" then db.craft = {} end
+  local c = db.craft
+  for _, key in ipairs({ "queue", "mats", "merchant" }) do if type(c[key]) ~= "table" then c[key] = {} end end
+  return c
+end
+ns.craftStore = store
+
+-- item:19364 -> 19364; enchant:7418 or spell:7418 -> -7418 (an enchant makes no item).
+function ns.recipeKey(link)
+  if type(link) ~= "string" or ns.secret(link) then return nil end
+  local item = link:match("item:(%d+)")
+  if item then return tonumber(item) end
+  local spell = link:match("enchant:(%d+)") or link:match("spell:(%d+)")
+  return spell and -tonumber(spell) or nil
+end
+
+-- One recipe: { key, prof, made, yellow, grey, mats = { {id, count}, ... } }.
+function ns.recipe(key)
+  local data = ns.RECIPES and ns.RECIPES[key]
+  local live = store().mats[key]
+  if type(live) ~= "table" then live = nil end
+  if not data and not live then return nil end
+  local r = { key = key, made = 1, mats = {} }
+  if data then
+    r.prof, r.made = ns.RECIPE_PROFESSIONS[data[1]], data[2]
+    r.yellow, r.grey = data[3] > 0 and data[3] or nil, data[4] > 0 and data[4] or nil
+  end
+  local src, first = data, 5
+  if live then src, first = live, 2; r.made = live[1] or r.made; r.prof = r.prof or live.prof end
+  for i = first, #src - 1, 2 do r.mats[#r.mats + 1] = { src[i], src[i + 1] } end
+  return r
+end
+
+function ns.recipeName(key)
+  if key and key < 0 then return (ns.RECIPE_NAMES and ns.RECIPE_NAMES[key]) or ("spell " .. -key) end
+  return ns.itemName(key)
+end
+
+-- Professions ----------------------------------------------------------------------------------
+
+-- Characters on this house that know a recipe (the one logged in first).
+function ns.craftersOf(key)
+  local out = {}
+  for _, c in ipairs(ns.myCharacters()) do
+    local char = ns.db().chars[c.key]
+    for _, p in pairs(type(char) == "table" and type(char.prof) == "table" and char.prof or {}) do
+      if type(p) == "table" and type(p.known) == "table" and p.known[key] then out[#out + 1] = c.key; break end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a == ns.charKey() then return true elseif b == ns.charKey() then return false end
+    return a < b
+  end)
+  return out
+end
+function ns.canCraft(key) return ns.knownRecipes()[key] ~= nil end
+
+-- Every recipe a character of this house knows (kept until a profession window is read again).
+local knownCache
+function ns.forgetKnown() knownCache = nil end
+function ns.knownRecipes()
+  if knownCache then return knownCache end
+  local out = {}
+  for _, c in ipairs(ns.myCharacters()) do
+    local char = ns.db().chars[c.key]
+    for prof, p in pairs(type(char) == "table" and type(char.prof) == "table" and char.prof or {}) do
+      for key in pairs(type(p) == "table" and type(p.known) == "table" and p.known or {}) do out[key] = out[key] or prof end
+    end
+  end
+  knownCache = out
+  return out
+end
+
+local function apiFor(kind)
+  if kind == "trade" then
+    return { line = GetTradeSkillLine, count = GetNumTradeSkills, info = GetTradeSkillInfo, link = GetTradeSkillItemLink,
+      made = GetTradeSkillNumMade, reagents = GetTradeSkillNumReagents, reagent = GetTradeSkillReagentInfo,
+      reagentLink = GetTradeSkillReagentItemLink, expand = ExpandTradeSkillSubClass, collapse = CollapseTradeSkillSubClass, make = DoTradeSkill }
+  end
+  return { line = GetCraftDisplaySkillLine, count = GetNumCrafts, info = GetCraftInfo, link = GetCraftItemLink,
+    reagents = GetCraftNumReagents, reagent = GetCraftReagentInfo, reagentLink = GetCraftReagentItemLink,
+    expand = ExpandCraftSkillLine, collapse = CollapseCraftSkillLine }
+end
+ns.professionAPI = apiFor
+
+-- Reads an open profession window: its rank, every recipe and what the game says each needs.
+function ns.readProfession(kind)
+  local api = apiFor(kind)
+  if not (api.line and api.count and api.info and api.link) then return nil end
+  local prof, rank, max = api.line()
+  if ns.secret(prof) or type(prof) ~= "string" or prof == "" or prof == "UNKNOWN" then return nil end
+  local total = api.count()
+  if not number(total, 1) then return nil end
+  local opened = {}
+  if api.expand then
+    for i = 1, math.min(api.count() or 0, 2000) do
+      local name, rowKind, _, expanded = api.info(i)
+      if rowKind == "header" and not expanded then api.expand(i); opened[name or i] = true end
+    end
+  end
+  local known, index, c = {}, {}, store()
+  for i = 1, api.count() or 0 do
+    local name, rowKind = api.info(i)
+    if name and rowKind ~= "header" then
+      local key = ns.recipeKey(api.link(i))
+      if key then
+        known[key], index[key] = true, i
+        if api.reagents and api.reagent and api.reagentLink then
+          local made = api.made and api.made(i)
+          local live = { number(made, 1) and made or 1, prof = prof }
+          local ok = true
+          for j = 1, api.reagents(i) or 0 do
+            local _, _, count = api.reagent(i, j)
+            local id = ns.recipeKey(api.reagentLink(i, j))
+            if id and id > 0 and number(count, 1) then live[#live + 1] = id; live[#live + 1] = count else ok = false end
+          end
+          if ok and #live > 1 then c.mats[key] = live end
+        end
+      end
+    end
+  end
+  if api.collapse and next(opened) then
+    for i = api.count() or 0, 1, -1 do
+      local name, rowKind = api.info(i)
+      if rowKind == "header" and opened[name] then api.collapse(i) end
+    end
+  end
+  local char = ns.char()
+  char.prof = type(char.prof) == "table" and char.prof or {}
+  knownCache = nil
+  char.prof[prof] = { rank = number(rank) and rank or nil, max = number(max) and max or nil, known = known, at = ns.now() }
+  ns.professionIndex = { kind = kind, prof = prof, index = index }
+  return char.prof[prof]
+end
+
+local reading = false
+local function scanLater(kind)
+  if reading then return end
+  reading = true
+  ns.after(0.3, function()
+    local ok, err = pcall(ns.readProfession, kind)
+    reading = false
+    if not ok then ns.debug("profession", err) end
+    if ns.refreshCraftPane then ns.refreshCraftPane() end
+    if ns.refresh then ns.refresh() end
+  end)
+end
+for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE" }) do ns.on(event, function() scanLater("trade") end) end
+for _, event in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE" }) do ns.on(event, function() scanLater("craft") end) end
+ns.on("TRADE_SKILL_CLOSE", function() ns.professionIndex = nil; if ns.refreshCraftPane then ns.refreshCraftPane() end end)
+
+-- What merchants ask (unlimited stock only), so vials, thread and flux are priced right.
+ns.on("MERCHANT_SHOW", function()
+  if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+  local c = store()
+  for i = 1, GetMerchantNumItems() or 0 do
+    local _, _, price, quantity, available = GetMerchantItemInfo(i)
+    local id = ns.itemID(GetMerchantItemLink(i))
+    if id and number(price, 1) and number(quantity, 1) and available == -1 then c.merchant[id] = math.floor(price / quantity + 0.5) end
+  end
+end)
+
+-- Costs and values ------------------------------------------------------------------------------
+
+-- What one unit costs to get: buying it, a merchant, or crafting it when one of your characters can.
+-- Returns copper and how ("buy", "merchant", "craft").
+function ns.unitCost(id, depth, seen)
+  depth = depth or 0
+  local best, how
+  local market = ns.market(id)
+  if number(market, 1) then best, how = market, "buy" end
+  local merchant = store().merchant[id]
+  if number(merchant, 1) and (not best or merchant < best) then best, how = merchant, "merchant" end
+  if depth < MAX_DEPTH and ns.RECIPES and ns.RECIPES[id] and not (seen and seen[id]) and ns.canCraft(id) then
+    seen = seen or {}
+    seen[id] = true
+    local made = ns.craftCost(id, depth + 1, seen)
+    seen[id] = nil
+    if made and (not best or made < best) then best, how = made, "craft" end
+  end
+  return best, how
+end
+
+-- Cost of one unit a recipe makes; nil (and the first unpriced reagent) when a reagent has no price.
+function ns.craftCost(key, depth, seen)
+  local r = ns.recipe(key)
+  if not r or #r.mats == 0 then return nil end
+  local total = 0
+  for _, m in ipairs(r.mats) do
+    local cost = ns.unitCost(m[1], depth or 0, seen)
+    if not cost then return nil, m[1] end
+    total = total + cost * m[2]
+  end
+  return math.floor(total / math.max(1, r.made or 1) + 0.5)
+end
+
+-- What a crafted unit is worth: the best of the house (after its cut), a merchant and disenchanting.
+function ns.craftValue(id)
+  local best, how = 0, nil
+  local market = ns.market(id)
+  if number(market, 1) then best, how = math.floor(market * ns.CUT + 0.5), "auction" end
+  local sell = ns.vendorSell(id)
+  if sell > best then best, how = sell, "vendor" end
+  local de = ns.disenchantValue and ns.disenchantValue(id)
+  if de and de > best then best, how = de, "disenchant" end
+  return best, how
+end
+
+-- One line per reagent: "Silk Cloth x3: 1g 20s (buy)".
+function ns.craftBreakdown(key)
+  local r = ns.recipe(key)
+  local lines = {}
+  for _, m in ipairs(r and r.mats or {}) do
+    local cost, how = ns.unitCost(m[1])
+    lines[#lines + 1] = string.format("%s x%d: %s", ns.itemName(m[1]), m[2], cost and (ns.money(cost * m[2]) .. " (" .. L(how) .. ")") or L("no price"))
+  end
+  return lines
+end
+
+-- Units you sell a day: your own sales first, the region's (with TSM) otherwise.
+function ns.sellSpeed(id)
+  local lesson = ns.lesson and ns.lesson(id)
+  if lesson and lesson.perDay then return lesson.perDay, "you" end
+  local _, perDay = ns.regionDemand(id)
+  if perDay then return perDay, "region" end
+end
+
+-- Every known recipe that makes an item, best profit first.
+function ns.craftProfits()
+  local out = {}
+  for key, prof in pairs(ns.knownRecipes()) do
+    if key > 0 then
+      local cost, missing = ns.craftCost(key)
+      local value, how = ns.craftValue(key)
+      out[#out + 1] = { key = key, prof = prof, cost = cost, missing = missing, value = value, how = how,
+        profit = cost and (value - cost) or nil, speed = ns.sellSpeed(key) }
+    end
+  end
+  table.sort(out, function(a, b)
+    if (a.profit ~= nil) ~= (b.profit ~= nil) then return a.profit ~= nil end
+    if a.profit and a.profit ~= b.profit then return a.profit > b.profit end
+    return a.key < b.key
+  end)
+  return out
+end
+
+-- The queue -------------------------------------------------------------------------------------
+
+-- Queues `n` crafts of a recipe and, for reagents that are cheaper to craft and missing, the crafts
+-- that make them.
+function ns.queueCraft(key, n, depth)
+  n = math.max(1, math.floor(tonumber(n) or 1))
+  depth = depth or 0
+  local q = store().queue
+  local entry
+  for _, e in ipairs(q) do if e.key == key then entry = e end end
+  if entry then entry.n = entry.n + n else entry = { key = key, n = n, t = ns.now() }; q[#q + 1] = entry end
+  local r = ns.recipe(key)
+  if r and depth < MAX_DEPTH then
+    local have = ns.houseStock()
+    for _, m in ipairs(r.mats) do
+      local _, how = ns.unitCost(m[1])
+      if how == "craft" then
+        local short = m[2] * n - (have[m[1]] or 0)
+        local sub = ns.recipe(m[1])
+        if short > 0 and sub then ns.queueCraft(m[1], math.ceil(short / math.max(1, sub.made or 1)), depth + 1) end
+      end
+    end
+  end
+  if ns.refresh then ns.refresh() end
+  return entry
+end
+
+function ns.unqueue(key, n)
+  local q = store().queue
+  for i = #q, 1, -1 do
+    if q[i].key == key then
+      q[i].n = q[i].n - (n or q[i].n)
+      if q[i].n <= 0 then table.remove(q, i) end
+    end
+  end
+  if ns.refresh then ns.refresh() end
+end
+function ns.clearQueue() store().queue = {}; if ns.refresh then ns.refresh() end end
+
+-- Fills the queue with profitable crafts: as many as you sell in three days (at least one), less
+-- what you already hold. Returns how many recipes were queued.
+function ns.queueProfitable(minProfit)
+  minProfit = minProfit or 100
+  local count = 0
+  local have = ns.houseStock()
+  for _, row in ipairs(ns.craftProfits()) do
+    if row.profit and row.profit >= minProfit and row.profit >= (row.cost or 0) * 0.1 then
+      local want = math.max(1, math.ceil((row.speed or 0) * 3))
+      local r = ns.recipe(row.key)
+      local need = math.min(20, want - (have[row.key] or 0))
+      if need > 0 then ns.queueCraft(row.key, math.ceil(need / math.max(1, r and r.made or 1))); count = count + 1 end
+    end
+  end
+  return count
+end
+
+-- What the queue needs, less what queued crafts make and what your characters hold: { id, need,
+-- have, buy, cost, where = { charKey = units on another character } }, most expensive first.
+function ns.shoppingList()
+  local need, made = {}, {}
+  for _, e in ipairs(store().queue) do
+    local r = ns.recipe(e.key)
+    if r then
+      made[e.key] = (made[e.key] or 0) + e.n * (r.made or 1)
+      for _, m in ipairs(r.mats) do need[m[1]] = (need[m[1]] or 0) + m[2] * e.n end
+    end
+  end
+  local out = {}
+  for id, n in pairs(need) do
+    local covered = math.min(n, made[id] or 0)
+    local stillNeed = n - covered
+    if stillNeed > 0 then
+      local total, by = ns.holdings(id, "house")
+      local where = {}
+      for key, places in pairs(by) do
+        if key ~= ns.charKey() then
+          local units = 0
+          for _, q in pairs(places) do units = units + q end
+          if units > 0 then where[key] = units end
+        end
+      end
+      local cost, how = ns.unitCost(id)
+      local buy = math.max(0, stillNeed - total)
+      out[#out + 1] = { id = id, need = stillNeed, have = total, buy = buy, cost = cost, how = how, where = where }
+    end
+  end
+  table.sort(out, function(a, b) return (a.buy * (a.cost or 0)) > (b.buy * (b.cost or 0)) end)
+  return out
+end
+
+-- The shopping scan's list: units to buy and a limit 10% over today's market (merchant goods excluded).
+function ns.shoppingScanList()
+  local list = {}
+  for _, row in ipairs(ns.shoppingList()) do
+    if row.buy > 0 and row.how ~= "merchant" then
+      local market = ns.market(row.id)
+      if market then list[row.id] = { max = math.floor(market * 1.1 + 0.5), qty = row.buy, value = market } end
+    end
+  end
+  return list
+end
+
+-- Levelling --------------------------------------------------------------------------------------
+
+-- Skill-up chance: 1 below yellow, then falling to 0 at grey.
+function ns.skillChance(r, rank)
+  if not rank or not r.grey then return 1 end
+  if rank >= r.grey then return 0 end
+  local yellow = r.yellow or r.grey
+  if rank < yellow then return 1 end
+  return math.max(0.05, (r.grey - rank) / math.max(1, r.grey - yellow))
+end
+function ns.skillColor(r, rank)
+  if not rank or not r.grey then return "orange" end
+  if rank >= r.grey then return "grey" end
+  local yellow = r.yellow or r.grey
+  if rank < yellow then return "orange" end
+  if rank < math.floor((yellow + r.grey) / 2) then return "yellow" end
+  return "green"
+end
+
+-- The current character's professions it has a rank for, by name.
+function ns.myProfessions()
+  local out = {}
+  for prof, p in pairs(type(ns.char().prof) == "table" and ns.char().prof or {}) do
+    if type(p) == "table" and p.rank then out[#out + 1] = prof end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Recipes this character knows that still give skill, cheapest per skill point first (the cost of
+-- the reagents less what the result sells for), and recipes around this rank it does not know yet.
+function ns.levelPlan(prof)
+  local p = type(ns.char().prof) == "table" and ns.char().prof[prof]
+  if type(p) ~= "table" then return {}, {} end
+  local rank, known = p.rank, type(p.known) == "table" and p.known or {}
+  local plan, toLearn = {}, {}
+  for key in pairs(known) do
+    local r = ns.recipe(key)
+    if r then
+      local chance = ns.skillChance(r, rank)
+      if chance > 0 then
+        local cost = 0
+        for _, m in ipairs(r.mats) do
+          local c = ns.unitCost(m[1])
+          if not c then cost = nil; break end
+          cost = cost + c * m[2]
+        end
+        local back = key > 0 and (ns.craftValue(key) * (r.made or 1)) or 0
+        local net = cost and math.max(0, cost - back) or nil
+        plan[#plan + 1] = { key = key, color = ns.skillColor(r, rank), chance = chance, cost = cost, net = net, perPoint = net and math.floor(net / chance + 0.5) or nil }
+      end
+    end
+  end
+  table.sort(plan, function(a, b)
+    if (a.perPoint ~= nil) ~= (b.perPoint ~= nil) then return a.perPoint ~= nil end
+    if a.perPoint and a.perPoint ~= b.perPoint then return a.perPoint < b.perPoint end
+    return a.key < b.key
+  end)
+  if rank and ns.RECIPES then
+    for key, data in pairs(ns.RECIPES) do
+      if ns.RECIPE_PROFESSIONS[data[1]] == prof and not known[key] and data[4] > rank and data[3] > 0 and data[3] - rank <= 40 then
+        toLearn[#toLearn + 1] = { key = key, yellow = data[3], grey = data[4] }
+      end
+    end
+    table.sort(toLearn, function(a, b) if a.yellow ~= b.yellow then return a.yellow < b.yellow end return a.key < b.key end)
+  end
+  return plan, toLearn
+end
+
+-- The pane beside the profession window -----------------------------------------------------------
+
+local pane, pending
+local function productCount(id)
+  local read = C_Item and C_Item.GetItemCount or GetItemCount
+  local ok, n = pcall(read or function() return nil end, id)
+  return ok and number(n) and n or nil
+end
+
+-- Crafts the queued recipe here; the queue goes down by what lands in the bags.
+function ns.craftQueued(key, n)
+  local idx = ns.professionIndex
+  local i = idx and idx.index[key]
+  if not i or ns.inCombat() then return false end
+  local api = apiFor(idx.kind)
+  if not api.make then return false end
+  local _, _, available = api.info(i)
+  local count = math.min(n, number(available) and available or n)
+  if count < 1 then ns.tell(L("Missing materials: see the shopping list.")); return false end
+  pending = { key = key, before = key > 0 and productCount(key) or nil, made = (ns.recipe(key) or {}).made or 1 }
+  api.make(i, count)
+  return true
+end
+
+ns.on("BAG_UPDATE_DELAYED", function()
+  local p = pending
+  if not p or not p.before then return end
+  local now = productCount(p.key)
+  if now and now > p.before then
+    local crafts = math.floor((now - p.before) / math.max(1, p.made) + 0.5)
+    p.before = now
+    if crafts > 0 then ns.unqueue(p.key, crafts) end
+    if ns.refreshCraftPane then ns.refreshCraftPane() end
+  end
+end)
+
+local ROWS = 8
+function ns.refreshCraftPane()
+  local idx = ns.professionIndex
+  local parent = TradeSkillFrame
+  if not idx or not parent or ns.inCombat() or not ns.switchOn("craftPane", true) then if pane then pane:Hide() end return end
+  if not pane then
+    pane = CreateFrame("Frame", "GoldCandleCraftPane", parent, "BackdropTemplate")
+    pane:SetSize(230, 60 + ROWS * 24)
+    pane:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -12)
+    if pane.SetBackdrop then
+      pane:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+      pane:SetBackdropColor(0.05, 0.06, 0.09, 0.95)
+      pane:SetBackdropBorderColor(0.83, 0.69, 0.22, 0.55)
+    end
+    pane.title = pane:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    pane.title:SetPoint("TOPLEFT", 10, -8)
+    pane.title:SetText("|cffd4b038GoldCandle|r " .. L("queue"))
+    pane.empty = pane:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    pane.empty:SetPoint("TOPLEFT", 10, -32)
+    pane.empty:SetWidth(210)
+    pane.empty:SetJustifyH("LEFT")
+    pane.rows = {}
+    for i = 1, ROWS do
+      local b = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
+      b:SetSize(210, 22)
+      b:SetPoint("TOPLEFT", 10, -28 - (i - 1) * 24)
+      b:SetScript("OnClick", function(self) if self.key then ns.craftQueued(self.key, self.n) end end)
+      pane.rows[i] = b
+    end
+  end
+  local shown = 0
+  for _, e in ipairs(store().queue) do
+    if idx.index[e.key] and shown < ROWS then
+      shown = shown + 1
+      local b = pane.rows[shown]
+      b.key, b.n = e.key, e.n
+      b:SetText(string.format(L("Craft %d %s"), e.n, ns.recipeName(e.key)))
+      b:Show()
+    end
+  end
+  for i = shown + 1, ROWS do pane.rows[i]:Hide() end
+  pane.empty:SetText(shown == 0 and L("Nothing queued here. Queue crafts in GoldCandle's Craft tab.") or "")
+  pane:Show()
+end

@@ -109,6 +109,52 @@ that add up to what you hold) or, for crafted or farmed items, from when GoldCan
 Hover for the lesson: past flips, profit per unit, days to sell, sell-through, how many you sell a day,
 and advice. A line at login says when you have dead stock (once a day).
 
+## Mail
+
+- **Mailboxes**: every character's mail, saved when that character opens a mailbox: sales, expired and
+  cancelled items, cash on delivery, mail from your alts, the gold and items in each, and when it runs out.
+  A line at login warns when mail with items or gold runs out within 3 days (it goes back to its sender,
+  or is lost for auction house mail).
+- **Sent**: every mail you send. Items mailed to one of your own characters count in its stock at once.
+- **Banker**: click a row to pick where grouped items go (one banker for everything, or a character per
+  group, or "keep here"). At a mailbox, **Fill mail** on the Send page attaches them and fills the name;
+  you check and press Send. `/gc banker <name>`, `/gc mailto <group> <name|keep|off>`.
+
+## Auctions
+
+Every character's auctions, saved each time it opens the auction house: undercut ones first (someone
+listed it cheaper since), ended ones, sold ones whose gold waits in the mail, with the time left. Click
+an undercut one at the auction house to go to Cancel.
+
+## Prices, gold and the window
+
+- The item page draws two weeks of the lowest price seen each day, the week's trend (also in tooltips)
+  and the hour of the day it is usually cheapest. Only grouped or held items keep a history.
+- `/gc goal 10000g` sets a gold goal for all your characters: a bar under the title and a line on Daily.
+- A sound when an auction sells (Mail tab: coins, bell or off; `/gc sound`).
+- A minimap button (click: open, right-click: mail, drag: move; `/gc minimap` hides it) whose tooltip
+  sums up gold, the last 24 hours, auctions and mail.
+- Drag the window's bottom right corner to make it taller: more rows show.
+
+## Crafting (Craft tab)
+
+Open each profession window once on each character: GoldCandle then knows its recipes and rank. All
+2,512 WoW Forever recipes ship with the addon (from the game's own tables); what the window lists wins.
+
+- **Profit**: every recipe your characters know that makes an item: what it costs (each reagent bought,
+  from a merchant or crafted, whichever is cheaper), what it is worth (the house after its cut, a
+  merchant or disenchanting, whichever pays best), the profit and how many sell a day. Click queues one,
+  Shift-click five. **Queue all profitable** queues three days of your sales (at least one) less what you hold.
+- **Queue**: crafts across characters, with the crafts their reagents need when crafting them is cheaper.
+  Beside the profession window, a pane has a Craft button for each queued recipe there.
+- **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
+  which character to mail it from). **Buy at the house** runs a shopping scan under 110% of market.
+- **Level up**: the cheapest skill points from the recipes you know (materials less resale, by the
+  skill-up chance from the yellow and grey ranks), and recipes near your rank you do not know yet.
+- **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
+  breaks the next one, and gear on the house listed under its disenchant value (results follow the
+  classic disenchant table, valued at today's market).
+
 ## Your control (Settings)
 
 - **Rules**: every number of a rule in one page: click raises, right-click lowers, Shift for bigger
@@ -134,7 +180,7 @@ and advice. A line at login says when you have dead stock (once a day).
 
 ## Commands
 
-`/gc` (or `/goldcandle`) opens the window. `stock`, `ledger`, `settings`, `price`, `autogroup`,
+`/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
 `lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
 
 0.4.0 joins 0.3.1 (published on CurseForge on 9 December) with the ledger, stock and daily run work.

@@ -1,0 +1,115 @@
+-- Trends: two weeks of prices for the items you deal in (grouped, held or in the ledger), the hour
+-- of the day an item is usually cheapest, and a gold goal for all your characters.
+local _, ns = ...
+local L = ns.L
+local DAY = 86400
+local KEEP_DAYS = 14
+
+local function number(v) return not ns.secret(v) and type(v) == "number" and v > 0 and v < math.huge end
+
+-- Only items you care about keep a history, so a whole house scan does not fill the saved file.
+local function tracked(id)
+  if ns.groupOf(id) then return true end
+  local db = ns.db()
+  return type(db.stockSince) == "table" and db.stockSince[id] ~= nil
+end
+
+-- Every price seen goes in: the lowest listing of each day, and per hour of the day how far the
+-- lowest listing sits from the market (in thousandths, averaged as it goes).
+function ns.notePrice(id, e, when)
+  id = ns.itemID(id)
+  if not id or type(e) ~= "table" or not number(e.min) or not tracked(id) then return end
+  when = when or ns.now()
+  local day = math.floor(when / DAY)
+  e.hist = type(e.hist) == "table" and e.hist or {}
+  local h = e.hist
+  if not h[day] or e.min < h[day] then h[day] = e.min end
+  for d in pairs(h) do if type(d) ~= "number" or d <= day - KEEP_DAYS then h[d] = nil end end
+  local market = e.m or e.market
+  if number(market) then
+    local hour = tonumber(date("%H", when)) or 0
+    e.hours = type(e.hours) == "table" and e.hours or {}
+    local ratio = math.floor(1000 * e.min / market + 0.5)
+    local old = e.hours[hour]
+    e.hours[hour] = type(old) == "number" and math.floor(old * 0.7 + ratio * 0.3 + 0.5) or ratio
+  end
+end
+
+local recordScan, recordSearch = ns.recordScan, ns.recordSearch
+function ns.recordScan(id, listings, when)
+  local e = recordScan(id, listings, when)
+  pcall(ns.notePrice, id, e, when)
+  return e
+end
+function ns.recordSearch(id, listings, when)
+  local e = recordSearch(id, listings, when)
+  pcall(ns.notePrice, id, e, when)
+  return e
+end
+
+-- The last `days` days, oldest first: { day, value or nil }.
+function ns.priceHistory(id, days)
+  local e = ns.priceEntry(id)
+  local h = e and type(e.hist) == "table" and e.hist or {}
+  local today = math.floor(ns.now() / DAY)
+  local out = {}
+  for d = today - (days or KEEP_DAYS) + 1, today do out[#out + 1] = { day = d, value = h[d] } end
+  return out
+end
+
+-- Change of the lowest price over a week: (now - then) / then, or nil without two points.
+function ns.priceTrend(id)
+  local first, last, points = nil, nil, 0
+  for _, p in ipairs(ns.priceHistory(id, 8)) do
+    if p.value then first = first or p.value; last = p.value; points = points + 1 end
+  end
+  if points < 2 or first == 0 then return nil end
+  return (last - first) / first
+end
+
+-- The hour of the day the item is usually cheapest, once at least six hours have prices.
+function ns.cheapestHour(id)
+  local e = ns.priceEntry(id)
+  local hours = e and type(e.hours) == "table" and e.hours
+  if not hours then return nil end
+  local best, bestRatio, filled = nil, nil, 0
+  for h = 0, 23 do
+    local r = hours[h]
+    if type(r) == "number" then
+      filled = filled + 1
+      if not bestRatio or r < bestRatio then best, bestRatio = h, r end
+    end
+  end
+  if filled < 6 then return nil end
+  return best, bestRatio / 1000
+end
+
+function ns.trendText(change)
+  if not change then return nil end
+  local pct = math.floor(math.abs(change) * 100 + 0.5)
+  if pct == 0 then return L("steady") end
+  return (change > 0 and "|cff40c040+" or "|cffe05050-") .. pct .. "%|r"
+end
+
+-- Gold goal -------------------------------------------------------------------------------------
+
+function ns.goldGoal()
+  local g = ns.db().settings.goldGoal
+  return number(g) and g or nil
+end
+function ns.setGoldGoal(value)
+  local s = ns.db().settings
+  if value == nil or value == "" or value == "off" then s.goldGoal = nil; return true end
+  local copper = ns.parseMoney(value)
+  if not number(copper) then return false end
+  s.goldGoal = copper
+  if ns.refresh then ns.refresh() end
+  return true
+end
+-- Share of the goal reached (0..1), and the total.
+function ns.goalProgress()
+  local goal = ns.goldGoal()
+  local total = ns.totalGold()
+  if not goal then return nil, total end
+  return math.min(1, total / goal), total, goal
+end

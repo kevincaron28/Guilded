@@ -547,6 +547,26 @@ function ns.startVendor()
   end)
 end
 
+-- Shopping scan: the craft queue's missing materials and gear worth disenchanting, each bought
+-- only under its own limit. list[id] = { max = copper per unit, qty = units wanted, value = worth per unit }.
+function ns.startShop(list)
+  local scan = newScan("shop")
+  ns.shopList = list or ns.shopList or {}
+  local ids = {}
+  for id, t in pairs(ns.shopList) do if type(t) == "table" and integer(t.max, 1, MAX_PRICE) then ids[#ids + 1] = id end end
+  table.sort(ids)
+  searchAll(scan, ids, function(id, rows)
+    local t = ns.shopList[id]
+    if not t then return end
+    local value = t.value or t.max
+    local limit = math.min(t.qty or scan.buyQuantity, scan.buyQuantity)
+    for _, row in ipairs(ns.planBuy(id, rows, t.max, function(price) return value - price end, limit, scan.budget)) do
+      row.kind = "shop"
+      scan.rows[#scan.rows + 1] = row
+    end
+  end)
+end
+
 local function cancelQuote()
   if request and (request.stage == "quote" or request.stage == "confirm") then
     local row = request.row
@@ -620,7 +640,7 @@ function ns.pickRow(row)
 end
 
 -- One chat line when the last row of a finished scan is done.
-local VERB = { post = "Posted %d auctions worth %s.", cancel = "Cancelled %d auctions.", buy = "Bought %d listings for %s, expected profit %s.", vendor = "Bought %d listings for %s, expected profit %s." }
+local VERB = { post = "Posted %d auctions worth %s.", cancel = "Cancelled %d auctions.", buy = "Bought %d listings for %s, expected profit %s.", vendor = "Bought %d listings for %s, expected profit %s.", shop = "Bought %d listings for %s, expected profit %s." }
 local function summarize(scan)
   if not scan or not scan.finished or scan.summarized then return end
   local n, value, profit = 0, 0, 0
@@ -704,6 +724,7 @@ end
 
 local function liveBuyLimit(row)
   if row.kind == "vendor" then return ns.vendorSell(row.id) - 1 end
+  if row.kind == "shop" then local t = ns.shopList and ns.shopList[row.id]; return t and t.max or nil end
   local rule = ns.ruleOf(row.id)
   if not rule then return nil end
   local prices = ns.rulePrices(row.id, rule)
@@ -828,7 +849,7 @@ function ns.nextAction()
     end
     local t = begin(scan, row, "cancel", "submit")
     sendAction(t, "CancelAuction", row.auctionID)
-  elseif row.kind == "buy" or row.kind == "vendor" then
+  elseif row.kind == "buy" or row.kind == "vendor" or row.kind == "shop" then
     if not pricedWithin(row, row.price, row.total) then return done(row, "skip", "pricemoved") end
     if not budgetAllows(scan, row, row.total) then return done(row, "skip", "budget") end
     if row.commodity then

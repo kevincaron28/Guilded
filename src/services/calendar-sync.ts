@@ -1,3 +1,4 @@
+import { DEFAULT_ZONE, wallText } from "./calendar-time.js";
 import type { Prisma, PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import type { AddonCalendarEvent } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
@@ -582,7 +583,7 @@ function leaderName(raid: { leaderMemberId: string | null; leader?: { displayNam
 const SIGNUP_RAIDS = 8;
 
 // The upcoming Discord raids the addon can turn into in-game events.
-export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">, guildId: string, now = new Date()) {
+export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">, guildId: string, now = new Date(), timezone?: string | null) {
   const raids = await database.raid.findMany({
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
@@ -614,6 +615,8 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       // A raid made from an in-game event keeps the event's whole title (up to the game's 31 letters), so an officer's addon finds
       // that event by title and never makes a second one; gref names the event for addons from 11 Dec 2026 on.
       id: raid.id, title: raid.title.slice(0, raid.gameEventRef ? 40 : 30), at: raid.scheduledAt.toISOString(),
+      // (14 Dec 2026) The raid's hour in the server's time zone: the hour an officer's addon writes into the in-game calendar.
+      wall: wallText(raid.scheduledAt, timezone ?? DEFAULT_ZONE),
       ...(raid.gameEventRef ? { gref: raid.gameEventRef.slice(0, 80) } : {}),
       core: raid.core?.name ?? null, note: (raid.description ?? "").replace(/\s+/g, " ").trim().slice(0, 200),
       ...(signups.length ? { signups } : {}),

@@ -1,3 +1,4 @@
+import { calendarEventInstant } from "./calendar-time.js";
 import { creditHeldRunPlayers } from "./dungeon-held-credit.js";
 import { withEdition } from "./edition-context.js";
 import { assertAddonGuildScope } from "./addon-scope.js";
@@ -199,7 +200,7 @@ export function createAddonImportService(database: PrismaClient) {
         const sections: string[] = [];
         // Where a slow apply spends its time: one journal line (sections over 300 ms) when the whole apply takes over 3 s.
         const sec = (name: string) => { const now = Date.now(); if (now - lastSection > 300) sections.push(`${name}:${now - lastSection}`); lastSection = now; };
-        const settings = await tx.guildSettings.findUnique({ where: { guildId }, select: { dataResetAt: true, dungeonLeaderboardChannelId: true, duelBoardEnabled: true, duelBoardChannelId: true, language: true, duelCardsEnabled: true, craftChannelId: true, coreLootOnly: true, characterSignups: true } });
+        const settings = await tx.guildSettings.findUnique({ where: { guildId }, select: { dataResetAt: true, dungeonLeaderboardChannelId: true, duelBoardEnabled: true, duelBoardChannelId: true, language: true, duelCardsEnabled: true, craftChannelId: true, coreLootOnly: true, characterSignups: true, timezone: true } });
         const resetAt = settings?.dataResetAt ?? null;
         const snapshot = excludeHistoryBeforeReset(parseAddonSnapshot(imported.payload), resetAt);
         const guild = await tx.guild.findUnique({ where: { id: guildId }, select: { gameEdition: true, wowSpace: { select: { name: true, realm: true } } } });
@@ -491,7 +492,9 @@ export function createAddonImportService(database: PrismaClient) {
           scanAt: snapshot.calendarScannedAt ?? new Date(snapshot.exportedAt), confirmed: !!snapshot.calendarScannedAt,
           cores: await tx.raidCore.findMany({ where: { guildId, archivedAt: null }, select: { id: true, name: true } })
         } : undefined;
-        const calendarPlan = await planCalendarSync(tx, guildId, snapshot.calendarEvents,
+        // (14 Dec 2026) An in-game hour means that hour in the server's time zone, not realm time (calendar-time.ts).
+        const calendarEvents = snapshot.calendarEvents.map((event) => ({ ...event, startsAt: calendarEventInstant(event, settings?.timezone) }));
+        const calendarPlan = await planCalendarSync(tx, guildId, calendarEvents,
           characters.map((character) => ({ id: character.id, name: character.name, realm: character.realm, memberId: character.memberId })), new Date(), calendarScan);
 
         // Raid answers given in game (Signups page): only for the exporter's own characters, applied after

@@ -271,7 +271,7 @@ function M.events()
       local answer = answerFor(raid.id)
       -- A Lead request is done once the standings name a leader (this player or someone faster).
       if answer and answer.lead and raid.lead then answer.lead = nil end
-      out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, core = raid.core, rows = rows, counts = counts, mine = mine,
+      out[#out + 1] = { raidId = raid.id, calendarRef = link, title = raid.title, at = raid.at, cal = raid.cal, core = raid.core, rows = rows, counts = counts, mine = mine,
         open = raid.open, loot = raid.loot, lead = raid.lead, leadAsked = answer and answer.lead or nil,
         wanted = M.wanted(mine, answer, raid.out, myName), gameStatus = game }
     end
@@ -280,7 +280,7 @@ function M.events()
     local linked = event.botRaidId ~= nil
     if not linked and tonumber(event.startsAt) and event.startsAt >= now then
       for _, raid in ipairs(raids) do
-        if tostring(raid.title):lower() == tostring(event.title):lower() and math.abs(raid.at - event.startsAt) <= 5400 then linked = true end
+        if tostring(raid.title):lower() == tostring(event.title):lower() and math.abs((raid.cal or raid.at) - event.startsAt) <= 5400 then linked = true end
       end
       if not linked then
         local counts = inviteCounts(event.invites)
@@ -604,7 +604,7 @@ function M.entryForOpenEvent()
   for _, entry in ipairs(M.events()) do
     if id and entry.calendarRef and tostring(entry.calendarRef) == id then return entry end
     if string.lower(tostring(entry.title or "")) == title then
-      local distance = at and entry.at and math.abs(entry.at - at) or 0
+      local distance = at and entry.at and math.abs((entry.cal or entry.at) - at) or 0
       if distance <= 5400 and (not gap or distance < gap) then best, gap = entry, distance end
     end
   end
@@ -627,8 +627,21 @@ local function refreshSignupPanel()
   signupPanel.role:SetText(L("Role") .. ": " .. text .. (panelGuessed and (" (" .. L("guessed") .. ")") or ""))
   signupPanel.hint:SetText((panelGuessed and (L("Click the role to confirm or change it.") .. "\n") or "") .. linkLine())
   local entry = signupPanel.entry
-  signupPanel.note:SetText(entry and entry.raidId and L("Your answer goes to the Discord raid too.")
-    or L("No Discord raid for this event yet: your answer is kept for it."))
+  signupPanel.note:SetText((entry and entry.raidId and L("Your answer goes to the Discord raid too.")
+    or L("No Discord raid for this event yet: your answer is kept for it.")) .. M.localStartLine(entry))
+end
+
+-- (14 Dec 2026) Calendar hours are read in the Discord server's time zone (owner's choice), so a player in that zone sees the
+-- real start. A player elsewhere gets the start on this PC's clock, from the Discord raid's real time, when it differs.
+function M.localStartLine(entry)
+  if not (entry and not entry.calendarOnly and tonumber(entry.at) and C_Calendar and C_Calendar.GetEventInfo) then return "" end
+  local ok, info = pcall(C_Calendar.GetEventInfo)
+  local start = ok and type(info) == "table" and info.startTime or nil
+  if not start then return "" end
+  local here = date("%H:%M", tonumber(entry.at))
+  local shown = string.format("%02d:%02d", start.hour or 0, start.minute or 0)
+  if here == shown then return "" end
+  return "\n" .. string.format(L("Starts %s on your clock (%s in the calendar)."), here, shown)
 end
 
 function M.cyclePick()

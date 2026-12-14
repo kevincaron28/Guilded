@@ -267,9 +267,27 @@ describe("Calendar.lua making in-game events from Discord raids", () => {
     expect(s.run("return CREATED.description")).toContain("Tuesday MC");
     expect(s.run("return CREATED.description")).toContain("[Guilded raid:r1]");
     // The realm hour can differ from the players' clocks: the description says the Discord time first.
-    expect(s.run("return CREATED.description")).toMatch(/\nStarts \d\d:\d\d \(UTC[+-]\d+(:\d\d)?, as on Discord\)\. The calendar shows realm time: 21:00\./);
+    expect(s.run("return CREATED.description")).toMatch(/\nStarts \d\d:\d\d \(UTC[+-]\d+(:\d\d)?, as on Discord\)\. In the calendar: 21:00\./);
     expect(last(s)).toContain("Created the in-game event");
   });
+  // 14 Dec 2026 (owner: "Read hours as server time zone"): the bot sends the raid's hour in the Discord server's zone (wall),
+  // and that hour goes into the calendar as typed, whatever the realm's clock is.
+  it("creates the event at the server time zone hour the bot sends (wall), and scans send the calendar hour back", () => {
+    const s = withCalendar();
+    s.run(`GuildedRaids = { { id = "r1", title = "Blackwing Lair", at = "2026-10-03T18:00:00.000Z", wall = "2026-10-03T14:00", core = "", note = "" } }`);
+    expect(s.run("local r = NS.calendar.discordRaids()[1]; return tostring(r.cal - r.at)")).toBe(String(-7 * 3600));
+    cmd(s, "create 1");
+    expect(s.run("return CREATED.date .. '|' .. CREATED.time")).toBe("2026-10-3|14:0");
+    expect(s.run("return CREATED.description")).toContain("In the calendar: 14:00.");
+    expect(s.run("return NS.calendar.wallText({ year = 2026, month = 12, monthDay = 15, hour = 19, minute = 5 })")).toBe("2026-12-15T19:05");
+    expect(s.run("return tostring(NS.calendar.wallEpoch('nope'))")).toBe("nil");
+    // An older companion sends no wall: the raid goes at its real instant on the realm's clock, as before.
+    s.run(`GuildedRaids[1].wall = nil`);
+    expect(s.run("local r = NS.calendar.discordRaids()[1]; return tostring(r.cal == r.at)")).toBe("true");
+    cmd(s, "sync");
+    expect(s.run("return DB.calendarEvents.events[1].wall")).toBe("2026-10-02T21:00");
+  });
+
   it("does not mistake another core's linked event for this raid with the same title and time", () => {
     const s = withCalendar();
     s.run('C_Calendar.GetEventInfo = function() return { description = "[Guilded raid:core_a]" } end');
@@ -580,7 +598,7 @@ describe("Calendar.lua Discord sign-ups into the in-game event", () => {
     expect(s.run("return EVENTS[2][1].title .. '|' .. EVENTS[2][1].date .. '|' .. EVENTS[2][1].time")).toBe("Molten Core 2|2026-10-2|22:30");
     const description = s.run("return EVENTS[2][1].description");
     expect(description.startsWith("[Guilded raid:r1]\nStarts ")).toBe(true);
-    expect(description).toContain("realm time: 22:30.");
+    expect(description).toContain("In the calendar: 22:30.");
     expect(description.endsWith("\nBring flasks")).toBe(true);
     expect(description.match(/Starts/g)?.length).toBe(1);
     expect(s.run(`return tostring(NS.calendar.onWorldClick(NOW_UTC + 100))`)).toBe("nil");

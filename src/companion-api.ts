@@ -564,7 +564,8 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       dungeonBoardCache.get(prisma, guild.id, () => markGuildChanged(guild.id)),
       nextRaidRoster(prisma, guild.id),
       itemInsights(prisma, guild.id).catch(() => []),
-      upcomingRaidsForAddon(prisma, guild.id),
+      // (14 Dec 2026) With the server's time zone: the addon writes each raid into the calendar at its hour there (calendar-time.ts).
+      (async () => upcomingRaidsForAddon(prisma, guild.id, new Date(), (await prisma.guildSettings.findUnique({ where: { guildId: guild.id }, select: { timezone: true } }).catch(() => null))?.timezone))(),
       // Crafting orders in game (craft-orders.ts): Discord craft requests for the addon's Orders page; the same for everyone.
       craftOrdersForAddon(prisma, guild.id),
       // Reserves asked for in Discord or on the phone, for the loot keeper's addon (Modules/Reserve.lua).

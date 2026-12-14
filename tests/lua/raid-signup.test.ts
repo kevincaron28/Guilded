@@ -371,4 +371,21 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     s.run(`NS.raidSignup.panelAnswer("ACCEPTED")`);
     expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role .. ":" .. tostring(a.kind) .. ":" .. tostring(a.guessed) .. ":" .. DB.signupPicks.Kev`)).toBe("ACCEPTED:TANK:nil:nil:TANK");
   });
+
+  // 14 Dec 2026: calendar hours are read in the server's time zone; a player on another clock gets the real start.
+  it("gives the Discord raid's start on the player's own clock when the calendar hour differs, and nothing when they match", () => {
+    const s = withSignup(`
+      C_Calendar = { GetEventInfo = function() return { title = "Raid", startTime = { year = 2026, month = 12, monthDay = 15, hour = 19, minute = 0 } } end }
+      LOCAL = "18:00"
+      date = function(fmt, t) return LOCAL end
+    `);
+    expect(s.run(`return NS.raidSignup.localStartLine({ at = 1797382800 })`)).toBe("\nStarts 18:00 on your clock (19:00 in the calendar).");
+    s.run(`LOCAL = "19:00"`);
+    expect(s.run(`return NS.raidSignup.localStartLine({ at = 1797382800 })`)).toBe("");
+    s.run(`LOCAL = "18:00"`);
+    expect(s.run(`return NS.raidSignup.localStartLine({ at = 1797382800, calendarOnly = true })`)).toBe("");
+    expect(s.run(`return NS.raidSignup.localStartLine(nil)`)).toBe("");
+    s.run(`C_Calendar = nil`);
+    expect(s.run(`return NS.raidSignup.localStartLine({ at = 1797382800 })`)).toBe("");
+  });
 });

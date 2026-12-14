@@ -195,6 +195,20 @@ local function serverClock(epoch, offset)
 end
 calendar.serverClock = serverClock
 
+-- (14 Dec 2026) Calendar hours mean the Discord server's time zone (owner: "Read hours as server time zone"): officers type and
+-- players read the hour as their own, not as realm time. { year, month, monthDay, hour, minute } -> "2026-12-15T19:00".
+function calendar.wallText(start)
+  if type(start) ~= "table" or not start.year then return nil end
+  return string.format("%04d-%02d-%02dT%02d:%02d", start.year, start.month or 1, start.monthDay or 1, start.hour or 0, start.minute or 0)
+end
+
+-- "2026-12-15T19:00" -> the instant the calendar reports for that hour (what scans compare with), or nil.
+function calendar.wallEpoch(text, offset)
+  local y, m, d, h, mi = string.match(tostring(text or ""), "^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d)$")
+  if not y then return nil end
+  return eventEpoch({ year = tonumber(y), month = tonumber(m), monthDay = tonumber(d), hour = tonumber(h), minute = tonumber(mi) }, offset)
+end
+
 -- ---------------------------------------------------------------------
 -- Reading the guild's events and who answered them
 -- ---------------------------------------------------------------------
@@ -383,6 +397,8 @@ local function scanEvents(done)
             table.insert(found, {
               ref = tostring(event.eventID or (tostring(event.title) .. "|" .. at)),
               title = tostring(event.title or "?"), startsAt = at, invites = {},
+              -- (14 Dec 2026) The hour the calendar shows: the bot reads it in the Discord server's time zone, not realm time.
+              wall = calendar.wallText(event.startTime),
               -- (11 Dec 2026) The event type the officer picked: the bot makes a Discord raid only for a raid.
               kind = EVENT_KINDS[tonumber(event.eventType) or -1],
               monthOffset = monthOffset, day = day.monthDay, index = index
@@ -547,6 +563,9 @@ function calendar.discordRaids()
       -- Open raids (December 2026): open, the loot method code and the leader's character name (nil when nobody leads yet).
       local lead = type(raid.lead) == "string" and raid.lead ~= "" and raid.lead or nil
       table.insert(out, { id = tostring(raid.id or ""), title = tostring(raid.title or "Raid"), at = at, core = core, note = note,
+        -- (14 Dec 2026) Where the raid goes in the calendar: its hour in the server's time zone (wall, from the bot), read as a
+        -- calendar hour. An older companion sends no wall: the real instant, as before.
+        cal = calendar.wallEpoch(raid.wall) or at,
         -- (11 Dec 2026) The bot made this raid from an in-game event: that event's id, so it is never made in game a second time.
         gref = type(raid.gref) == "string" and raid.gref ~= "" and raid.gref or nil,
         signups = type(raid.signups) == "table" and raid.signups or nil,
@@ -573,7 +592,7 @@ local function alreadyInGame(raid)
   end
   -- Read the actual day, including announcements, instead of relying on a six-hour-old scan.
   if has("GetNumDayEvents") and has("GetDayEvent") then
-    local clock = serverClock(raid.at)
+    local clock = serverClock(raid.cal or raid.at)
     local now = serverClock(serverNow())
     if has("SetAbsMonth") then C_Calendar.SetAbsMonth(now.month, now.year) end
     local offset = (clock.year - now.year) * 12 + clock.month - now.month
@@ -585,29 +604,28 @@ local function alreadyInGame(raid)
         if raid.gref and tostring(event.eventID) == raid.gref then return true end
         if identity then
           if identity == raid.id then return true end
-        elseif at and math.abs(at - raid.at) <= 30 * 60 and string.lower(event.title or "") == string.lower(raid.title) then return true end
+        elseif at and math.abs(at - (raid.cal or raid.at)) <= 30 * 60 and string.lower(event.title or "") == string.lower(raid.title) then return true end
       end
     end
   end
   for _, event in ipairs(scan and scan.events or {}) do
-    if not event.botRaidId and math.abs(event.startsAt - raid.at) <= 30 * 60 and string.lower(event.title) == string.lower(raid.title) then return true end
+    if not event.botRaidId and math.abs(event.startsAt - (raid.cal or raid.at)) <= 30 * 60 and string.lower(event.title) == string.lower(raid.title) then return true end
   end
   return false
 end
 calendar.alreadyInGame = alreadyInGame
 
--- The calendar shows realm time, which can differ from the players' own clocks (WoW Forever's realm runs on US Central;
--- a Quebec guild's 20:00 raid shows as 19:00, owner, 7 Dec 2026). The event's description starts with the Discord time on
--- the clock of the PC that made it, with its UTC offset, so nobody reads the realm hour as the start.
-function calendar.timeLine(epoch)
+-- The event's description starts with the Discord time on the clock of the PC that made it, with its UTC offset, and the hour
+-- the calendar shows (since 14 Dec 2026 the server's time zone hour, not realm time: calendar.wallText). cal: that calendar instant.
+function calendar.timeLine(epoch, cal)
   local here, utc = date("*t", epoch), date("!*t", epoch)
   local offset = utcEpoch(here.year, here.month, here.day, here.hour, here.min, 0) - utcEpoch(utc.year, utc.month, utc.day, utc.hour, utc.min, 0)
   local hours = math.floor(math.abs(offset) / 3600)
   local minutes = math.floor(math.abs(offset) % 3600 / 60)
   local zone = "UTC" .. (offset < 0 and "-" or "+") .. hours .. (minutes > 0 and string.format(":%02d", minutes) or "")
-  local realm = serverClock(epoch)
-  return string.format(L("Starts %s (%s, as on Discord). The calendar shows realm time: %s."), date("%H:%M", epoch), zone,
-    string.format("%02d:%02d", realm.hour, realm.minute))
+  local shown = serverClock(cal or epoch)
+  return string.format(L("Starts %s (%s, as on Discord). In the calendar: %s."), date("%H:%M", epoch), zone,
+    string.format("%02d:%02d", shown.hour, shown.minute))
 end
 
 -- Makes the in-game guild event. Returns true, or false and the reason.
@@ -626,12 +644,12 @@ function calendar.createEvent(raid)
   if has("CanAddEvent") and not C_Calendar.CanAddEvent() then return false, "This character cannot add calendar events right now." end
   local ok, err = pcall(function()
     if has("OpenCalendar") then C_Calendar.OpenCalendar() end
-    local clock = serverClock(raid.at)
+    local clock = serverClock(raid.cal or raid.at)
     C_Calendar.CreateGuildSignUpEvent()
     C_Calendar.EventSetTitle(string.sub(raid.title, 1, 30))
     if has("EventSetDescription") then
       local description = raid.note or ("Guilded raid" .. (raid.core and (" - " .. raid.core) or ""))
-      description = calendar.timeLine(raid.at) .. "\n" .. description
+      description = calendar.timeLine(raid.at, raid.cal) .. "\n" .. description
       if raid.id ~= "" and raid.id:match("^[%w_-]+$") and not raid.id:match("^discord:") then
         description = "[Guilded raid:" .. raid.id .. "]\n" .. description
       end
@@ -868,7 +886,7 @@ function calendar.nextMove()
   for ref, event in pairs(editable) do
     if event.raidId and not movedTried[ref] then
       for _, raid in ipairs(raids) do
-        if raid.id == event.raidId and raid.at > serverNow() and math.abs(raid.at - event.startsAt) > MOVE_SLACK then
+        if raid.id == event.raidId and raid.at > serverNow() and math.abs((raid.cal or raid.at) - event.startsAt) > MOVE_SLACK then
           return { ref = ref, title = event.title, raid = raid }
         end
       end
@@ -887,7 +905,7 @@ function calendar.movedDescription(text, raid)
     elseif not (#rest == 0 and line:find("UTC") and line:find("%d%d:%d%d")) then rest[#rest + 1] = line end
   end
   while #rest > 0 and rest[#rest] == "" do rest[#rest] = nil end
-  local out = calendar.timeLine(raid.at) .. (#rest > 0 and ("\n" .. table.concat(rest, "\n")) or "")
+  local out = calendar.timeLine(raid.at, raid.cal) .. (#rest > 0 and ("\n" .. table.concat(rest, "\n")) or "")
   if tagged then out = "[Guilded raid:" .. raid.id .. "]\n" .. out end
   return out
 end
@@ -907,7 +925,7 @@ local function moveStep(item, now)
   if not select(2, pcall(C_Calendar.EventCanEdit)) then editable[item.ref] = nil return nil end
   local db = ns.getDb and ns.getDb() or {}
   local build = ns.util and ns.util.clientBuild and ns.util.clientBuild() or "?"
-  local clock = serverClock(item.raid.at)
+  local clock = serverClock(item.raid.cal or item.raid.at)
   removeAttempt = true
   ns.guardedCall = { name = "C_Calendar.UpdateEvent (raid moved on Discord)" }
   local ok = pcall(function()
@@ -925,7 +943,7 @@ local function moveStep(item, now)
     ns.message(string.format(L("%s moved on Discord: change its time in the game calendar by hand."), item.raid.title))
     return "move-refused"
   end
-  editable[item.ref].startsAt = item.raid.at
+  editable[item.ref].startsAt = item.raid.cal or item.raid.at
   ns.message(string.format(L("Moved the in-game event %s to its new Discord time."), item.raid.title))
   return "moved"
 end

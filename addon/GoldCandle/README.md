@@ -149,8 +149,13 @@ Open each profession window once on each character: GoldCandle then knows its re
   Beside the profession window, a pane has a Craft button for each queued recipe there.
 - **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
   which character to mail it from). **Buy at the house** runs a shopping scan under 110% of market.
-- **Level up**: the cheapest skill points from the recipes you know (materials less resale, by the
-  skill-up chance from the yellow and grey ranks), and recipes near your rank you do not know yet.
+- **Level up**: the cheapest route from your rank to your profession's maximum. At each point it picks
+  the recipe with the lowest expected cost for that point (materials less what a merchant pays for the
+  result, by the skill-up chance), and it can buy a recipe where that pays: from a trainer, a merchant or
+  the auction house, its price counted once. Trainers and recipe merchants are remembered when one of your
+  characters opens them (who, where, price, limited stock); recipe items on the house come from your
+  scans and are matched to their recipe by name; the skill a recipe needs comes from the trainer or the
+  recipe item's tooltip (else it is estimated 15 points under yellow). Click a step to queue its crafts.
 - **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
   breaks the next one, and gear on the house listed under its disenchant value (results follow the
   classic disenchant table, valued at today's market).

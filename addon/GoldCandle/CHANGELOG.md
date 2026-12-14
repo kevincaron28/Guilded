@@ -1,3 +1,7 @@
+# GoldCandle 0.5.1 beta
+
+- Level up is now the cheapest route from your rank to the top, and it can buy recipes where that pays: from a trainer, a merchant (remembered with who, where, price and limited stock when one of your characters opens it) or the auction house (recipe items from your scans, matched to their recipe by name). The skill a recipe needs comes from the trainer or the recipe item's tooltip.
+
 # GoldCandle 0.5.0 beta
 
 - Mail tab: every character's mailbox with what waits there and when it runs out (a line at login when mail with items or gold expires within 3 days), a log of the mail you send, and items mailed to your own characters counted in their stock at once.

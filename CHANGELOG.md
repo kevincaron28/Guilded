@@ -8,7 +8,7 @@ Addon: version only.
 
 Companion: Electron 45.6.1 (#1561).
 
-Bot: new versions are posted in each server's Guilded announcements channel with highlights (#1684, migration 20270429090000_release_posts, already live). GoldCandle 0.5.0 ships beside it on CurseForge (#1685). Phone app dependency updates for its next build (#1562).
+Bot: new versions are posted in each server's Guilded announcements channel with highlights (#1684, migration 20270429090000_release_posts, already live). GoldCandle 0.5.0 ships beside it on CurseForge (#1685).
 
 Store: 10.0.2.0 once 10.0.1.0 (Submission 32) passes certification (the companion changed).
 

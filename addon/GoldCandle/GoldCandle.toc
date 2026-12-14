@@ -23,6 +23,7 @@ Import.lua
 Auction.lua
 Auctions.lua
 Mail.lua
+Alts.lua
 Crafting.lua
 Learning.lua
 Disenchant.lua

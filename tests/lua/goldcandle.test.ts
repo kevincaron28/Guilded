@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -821,6 +821,25 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/Gold goal 10g/);
     run(`SlashCmdList.GOLDCANDLE("goal off")`);
     expect(run(`return tostring(NS.goldGoal())`)).toBe("nil");
+  });
+
+  it("alts: level, rested, zone and professions recorded as you play, listed on the Ledger's Alts page", () => {
+    setup();
+    run(`UnitLevel = function() return 52 end; GetXPExhaustion = function() return 5000 end; UnitXPMax = function() return 20000 end
+      GetRealZoneText = function() return "Orgrimmar" end
+      GetProfessions = function() return 3, 7, nil, nil, 9 end
+      GetProfessionInfo = function(i) if i == 3 then return "Blacksmithing", "tex", 89, 150 elseif i == 7 then return "Mining", "tex", 120, 150 else return "Cooking", "tex", 40, 75 end end
+      NS.char().money = 250000
+      GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde", money = 900000, level = 10,
+        inbox = { at = NS.now(), mails = { { exp = NS.now() + 3600 }, { exp = NS.now() + 30 * 86400 } } } }
+      fire_event("PLAYER_ENTERING_WORLD")`);
+    expect(run(`local c = NS.char(); return c.level .. "," .. c.rested .. "," .. c.zone .. "," .. c.prof.Blacksmithing.rank .. "/" .. c.prof.Blacksmithing.max`)).toBe("52,25,Orgrimmar,89/150");
+    const rows = run(`local out = {}; for _, t in ipairs(NS.altsReport()) do out[#out + 1] = t.name .. ":" .. tostring(t.level) .. ":" .. t.mail .. ":" .. t.expiring .. ":" .. NS.profText(t.profs, true) end; return table.concat(out, " | ")`);
+    expect(rows).toMatch(/^Amy Banker:10:2:1:no profession \| .*:52:0:0:Mini\. 120, Blac\. 89, Cook\. 40$/);
+    // The level route reads the rank without the profession window.
+    expect(run(`return NS.char().prof.Blacksmithing.rank`)).toBe("89");
+    run(`NS.toggleWindow(); NS.setLedgerView("alts"); NS.selectView("ledger"); NS.redraw()`);
+    expect(run(`return #NS.debugLog`)).toBe("0");
   });
 
   it("values never-scanned items with TSM's market value, but never posts or buys on it", () => {

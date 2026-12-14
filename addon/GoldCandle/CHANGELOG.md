@@ -5,6 +5,7 @@
 - Price chart: hold Alt over any item for the lowest price of each of the last 7 days and a typical day by hour (when it is cheapest), right under the tooltip. Items you look at this way keep a history from then on. `/gc chart shift|ctrl|off` changes the key.
 - Daily tab no longer stops on an error once mail has been collected; the level-up line shows what you buy and the net after selling; the pane beside the profession window follows the queue.
 - Items this house was never scanned for are valued at TSM's market value when TSM is loaded (crafts, tooltips, disenchanting), so craft profits no longer miss half the recipes. Posting and buying still wait for GoldCandle's own scan.
+- Ledger > Alts: every character's level, rested experience, zone, professions with their ranks, gold, mail (and what runs out soon) and auctions. Profession ranks are read as you play, so the level route no longer needs the profession window open first.
 - Text cut off in a column shows whole in the row's tooltip; label and value rows (Daily) give the value the room it needs.
 - The shopping scan highlights the Craft tab and says what a buy is for instead of a meaningless profit; the Cancel tab's button reads "Scan my auctions".
 - The Group my flips button shows only on the Groups tab (it sat on top of other tabs' footer buttons).

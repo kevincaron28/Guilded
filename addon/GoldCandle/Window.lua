@@ -654,6 +654,28 @@ local function drawLedger()
         onClick = function() ledgerChar = key; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
     end
     list.emptyText = L("Nothing recorded in this period yet.")
+  elseif ledgerView == "alts" then
+    setHeaders(L("Level"), L("Gold"), L("Professions"), L("Character"))
+    local total = 0
+    for _, t in ipairs(ns.altsReport()) do
+      total = total + (t.money or 0)
+      local colors = type(RAID_CLASS_COLORS) == "table" and t.class and RAID_CLASS_COLORS[t.class]
+      local hex = type(colors) == "table" and type(colors.colorStr) == "string" and colors.colorStr or "ffe0e0e0"
+      local hint = {}
+      if t.zone then hint[#hint + 1] = t.zone end
+      if t.rested and t.rested > 0 then hint[#hint + 1] = string.format(L("Rested: %d%% of a level"), t.rested) end
+      hint[#hint + 1] = string.format(L("Last played %s"), ns.ago(t.seen))
+      hint[#hint + 1] = ns.profText(t.profs)
+      if t.mail > 0 then hint[#hint + 1] = string.format(L("%d mails waiting (%d run out within 3 days)"), t.mail, t.expiring) end
+      if t.auctions > 0 then hint[#hint + 1] = string.format(L("%d auctions up"), t.auctions) end
+      data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or ""),
+        a = t.level and tostring(t.level) or "?", b = t.money and ns.money(t.money) or "?", c = ns.profText(t.profs, true),
+        hint = table.concat(hint, "\n"),
+        sort = { name = t.name, a = t.level or 0, b = t.money or 0, c = (t.profs[1] and t.profs[1].rank) or 0 } }
+    end
+    applySort()
+    footer.status:SetText(string.format(L("All characters: %s"), ns.money(total)))
+    list.emptyText = L("Log in on each character once so GoldCandle knows it.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
     setHeaders(L("Qty"), L("Total"), ledgerView == "sales" and L("Buyer") or L("Seller"))
     local rows = ns.db().ledger[ledgerView]
@@ -1545,7 +1567,7 @@ local function build()
   footer.ledgerTabs, footer.periods = {}, {}
   footer.ledgerOnly = {}
   local x = 12
-  for _, def in ipairs({ { "resale", "Resale" }, { "chars", "Characters" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" } }) do
+  for _, def in ipairs({ { "resale", "Resale" }, { "chars", "Characters" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" }, { "alts", "Alts" } }) do
     local b = flatButton(window, L(def[2]), def[1] == "chars" and 72 or 58, 22, function() ledgerView = def[1]; itemOpen = nil; scrollOffset = 0; ns.redraw() end)
     b:SetPoint("BOTTOMLEFT", x, 44)
     x = x + (def[1] == "chars" and 76 or 62)

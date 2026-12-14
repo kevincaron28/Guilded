@@ -79,6 +79,19 @@ community points balance review, 7 Dec 2026; the owner can change them).
   (`cancelledNames`, `raidOutToLua`; a new field older addons ignore). Other players' game answers cannot be set by an addon.
 - Discord: pressing ✖ Can't come again on a "can't come" answer removes the answer (as the phone's Remove my reply).
 
+## One player shown twice (14 December 2026)
+
+A player who signs up on Discord with no character linked ("Frank") and also answers the in-game event with a character
+linked to nobody ("Frank Shifter 🎮") is one player. Two rules keep them on the post once:
+
+- Automatic: when the Discord name is the character's whole name or first name, the 🎮 answer is left out. This runs when the
+  post, the phone roster and the addon's list are drawn (`withoutNamedDoubles` in `src/services/calendar-sync.ts`), so a
+  Discord sign-up made after the last calendar read counts too.
+- Officer: 🛡️ Officer → **Same person** picks a 🎮 answer, then the signed-up member it is. The mark is kept for the server's
+  later raids (`RaidSamePerson`, `src/services/raid-same-person.ts`) and can be undone from the same menu. It is not a character
+  link: nothing goes on the member's profile, so players who don't want to link keep that choice. The stored in-game answers
+  are not changed; the mark only hides the answer while that member has a sign-up on the raid.
+
 ## Research notes
 
 Raid-Helper and similar bots put the loot rules in the event description and let servers add a "Raid Leader" sign-up role; pug

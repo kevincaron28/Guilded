@@ -4,6 +4,7 @@ import type { AddonCalendarEvent } from "../integrations/addon.js";
 import { findCharacter } from "./character-match.js";
 import { createRaidService } from "./raid.js";
 import { addonSignupRows, discordName, type AddonRaidSignup } from "./signup-answers.js";
+import { samePeopleOf, sameNamesFor, samePersonKey } from "./raid-same-person.js";
 import { isOpenRaidLoot, lootLabel, DEFAULT_OPEN_RAID_LOOT, type OpenRaidLoot } from "./open-raid.js";
 import { dpsKind, guessRaidRole } from "./dps-kind.js";
 import { localClassName } from "./character-display.js";
@@ -389,22 +390,43 @@ export interface CalendarSummary {
   createFailed?: string[];
 }
 
+/** A raid sign-up as far as {@link withoutNamedDoubles} needs it (any of the bot's sign-up selects fits). */
+export interface NamedSignup {
+  status?: string | null;
+  characterId?: string | null;
+  characterName?: string | null;
+  character?: unknown;
+  member?: { displayName?: string | null; characters?: readonly unknown[] | null } | null;
+}
+
 /** (13 Dec 2026) A player signed up on Discord with no character linked (shown by their Discord name, "Vaquero") who also
  *  answers in game ("Vaquero Gordo", linked to nobody) is one player: the in-game answer is left out instead of showing twice.
- *  Same rule as the addon's: the Discord name is the character's whole name or its first name. */
-export async function withoutDiscordDoubles(database: Pick<PrismaClient, "raidSignup">, raidId: string, answers: string[]): Promise<string[]> {
-  const rows = await database.raidSignup?.findMany?.({
-    where: { raidId, status: { not: "CANCELLED" }, characterId: null, characterName: null },
-    select: { member: { select: { displayName: true, characters: { take: 1, select: { id: true } } } } }
-  }).catch(() => []) ?? [];
-  const names = new Set(rows.filter(row => !row.member?.characters?.length).map(row => discordName(row.member?.displayName).toLowerCase()).filter(Boolean));
-  if (!names.size) return answers;
-  return answers.filter(entry => {
+ *  Same rule as the addon's: the Discord name is the character's whole name or its first name.
+ *  (14 Dec 2026, owner: "somebody signed up twice for the raid") Applied when the post, phone and addon lists are drawn too,
+ *  not only when the calendar is read: Frank signed up on Discord after the last read and showed twice ("Frank", "Frank Shifter 🎮"). */
+export function withoutNamedDoubles(answers: readonly string[] | null | undefined, signups: readonly NamedSignup[] | null | undefined,
+  marked: ReadonlySet<string> = new Set()): string[] {
+  // An officer's "same person" (services/raid-same-person.ts): the in-game name is a signed-up member's, whatever the names say.
+  const list = (answers ?? []).filter(entry => !marked.has(samePersonKey(parseUnlinkedAnswer(entry).name)));
+  const names = new Set((signups ?? [])
+    .filter(row => row.status !== "CANCELLED" && !row.characterId && !row.character && !row.characterName && !row.member?.characters?.length)
+    .map(row => discordName(row.member?.displayName).toLowerCase()).filter(Boolean));
+  if (!names.size) return list;
+  return list.filter(entry => {
     const parsed = parseUnlinkedAnswer(entry);
     if (parsed.lead) return true; // the event's maker stays the lead
     const name = parsed.name.trim().toLowerCase();
     return !names.has(name) && !names.has(name.split(" ")[0] ?? "");
   });
+}
+
+/** {@link withoutNamedDoubles} against the raid's sign-ups as stored now (used when a calendar read is saved). */
+export async function withoutDiscordDoubles(database: Pick<PrismaClient, "raidSignup">, raidId: string, answers: string[]): Promise<string[]> {
+  const rows = await database.raidSignup?.findMany?.({
+    where: { raidId, status: { not: "CANCELLED" }, characterId: null, characterName: null },
+    select: { member: { select: { displayName: true, characters: { take: 1, select: { id: true } } } } }
+  }).catch(() => []) ?? [];
+  return withoutNamedDoubles(answers, rows);
 }
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
@@ -583,7 +605,7 @@ function leaderName(raid: { leaderMemberId: string | null; leader?: { displayNam
 const SIGNUP_RAIDS = 8;
 
 // The upcoming Discord raids the addon can turn into in-game events.
-export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">, guildId: string, now = new Date(), timezone?: string | null) {
+export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid"> & Partial<Pick<PrismaClient, "raidSamePerson">>, guildId: string, now = new Date(), timezone?: string | null) {
   const raids = await database.raid.findMany({
     where: { guildId, isTest: false, status: "PLANNED", scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } },
     orderBy: { scheduledAt: "asc" }, take: 50,
@@ -603,9 +625,10 @@ export async function upcomingRaidsForAddon(database: Pick<PrismaClient, "raid">
       }
     }
   });
+  const marks = await samePeopleOf(database, guildId);
   return raids.map((raid, index) => {
     const near = index < SIGNUP_RAIDS;
-    const signups = near ? withGameRows(addonSignupRows((raid.signups ?? []).filter(signup => signup.status !== "CANCELLED")), raid.calendarUnlinked) : [];
+    const signups = near ? withGameRows(addonSignupRows((raid.signups ?? []).filter(signup => signup.status !== "CANCELLED")), withoutNamedDoubles(raid.calendarUnlinked, raid.signups, sameNamesFor(marks, raid.signups))) : [];
     // (owner, 12 Dec 2026) The event maker leads unless they said otherwise: an unlinked maker is named too, not "Leader wanted".
     const lead = raid.leaderMemberId ? leaderName(raid) : unlinkedLeadOf(raid.calendarUnlinked)?.slice(0, 40);
     // Who said "can't come" (names only), so the addon can set that player's own in-game calendar answer to Declined

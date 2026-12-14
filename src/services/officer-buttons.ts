@@ -8,7 +8,9 @@ export const OFFICER_PREFIX = "offt:";
 export type OfficerKind = "raid" | "core";
 export type OfficerAction =
   | "menu" | "edit" | "cancel" | "cancel-ok" | "cancel-ping" | "cancel-stop" | "reopen" | "lock" | "unlock"
-  | "archive" | "archive-ok" | "unarchive" | "appchan" | "missing";
+  | "archive" | "archive-ok" | "unarchive" | "appchan" | "missing"
+  // (14 Dec 2026) "Same person": pick an in-game answer (same-g), then the member it is (same-m:<name>); same-x removes a mark.
+  | "same" | "same-g" | "same-m" | "same-x";
 
 export const officerId = (kind: OfficerKind, entityId: string, action: OfficerAction) => `${OFFICER_PREFIX}${kind}:${entityId}:${action}`;
 export const officerModalId = (kind: OfficerKind, entityId: string) => `${OFFICER_PREFIX}m:${kind}:${entityId}`;

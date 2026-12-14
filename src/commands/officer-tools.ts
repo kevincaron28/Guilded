@@ -1,6 +1,6 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle,
-  type ButtonInteraction, type GuildMember, type ModalSubmitInteraction
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+  type ButtonInteraction, type GuildMember, type ModalSubmitInteraction, type StringSelectMenuInteraction
 } from "discord.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
@@ -15,6 +15,8 @@ import { officerId, officerModalId, parseOfficerId, parseOfficerModalId, type Of
 import { guildService } from "./context.js";
 import { notSignedText, notSignedYet } from "../services/raid-signup-extras.js";
 import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
+import { parseUnlinkedAnswer } from "../services/calendar-sync.js";
+import { samePersonKey } from "../services/raid-same-person.js";
 
 // Officer buttons on the raid signup post and on a core's roster post (see services/officer-buttons.ts).
 // Every click and every modal submission re-checks the clicker's current Officer role and that the
@@ -22,12 +24,13 @@ import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
 // Nothing here messages anyone unless an officer picks the "cancel and ping" confirmation.
 
 type Db = typeof prisma;
+type OfficerInteraction = ButtonInteraction | ModalSubmitInteraction | StringSelectMenuInteraction;
 export interface OfficerDeps {
   db: Db;
   // The internal guild id for this interaction's Discord server.
-  guildIdFor(interaction: ButtonInteraction | ModalSubmitInteraction): Promise<string>;
+  guildIdFor(interaction: OfficerInteraction): Promise<string>;
   languageFor(guildId: string): Promise<"en" | "fr">;
-  refreshRaid(interaction: ButtonInteraction | ModalSubmitInteraction, guildId: string, raidId: string): Promise<void>;
+  refreshRaid(interaction: OfficerInteraction, guildId: string, raidId: string): Promise<void>;
   refreshCore(interaction: ButtonInteraction | ModalSubmitInteraction, guildId: string, coreId: string): Promise<void>;
 }
 
@@ -49,14 +52,14 @@ export const defaultOfficerDeps: OfficerDeps = {
 };
 
 const pick = (lang: "en" | "fr", en: string, fr: string) => (lang === "fr" ? fr : en);
-const reply = (interaction: ButtonInteraction | ModalSubmitInteraction, content: string) =>
+const reply = (interaction: OfficerInteraction, content: string) =>
   interaction.replied || interaction.deferred
     ? interaction.editReply({ content, components: [] })
     : interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
 // The clicker's current roles, read from this interaction (never from the post's author or an
 // earlier check). Officers, Guild Masters and Administrators only; Raid Leaders are not enough.
-export function officerAccess(interaction: ButtonInteraction | ModalSubmitInteraction): boolean {
+export function officerAccess(interaction: OfficerInteraction): boolean {
   const member = interaction.member;
   if (!member || !interaction.guild) return false;
   if (Array.isArray(member.roles)) {
@@ -73,7 +76,7 @@ const DENIED = { en: "Only Officers and Guild Masters can use these tools.", fr:
 
 // A raid's buttons also answer the officers of the raid's own core (2 December 2026). Checked only for
 // a member who holds some role beyond @everyone, so a plain member's click still costs no database read.
-async function raidCoreOfficerAccess(interaction: ButtonInteraction | ModalSubmitInteraction, deps: OfficerDeps, kind: string, raidId: string): Promise<boolean> {
+async function raidCoreOfficerAccess(interaction: OfficerInteraction, deps: OfficerDeps, kind: string, raidId: string): Promise<boolean> {
   const member = interaction.member;
   if (kind !== "raid" || !member || !interaction.guild) return false;
   const everyone = interaction.guild.id;
@@ -107,7 +110,8 @@ function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signups
       ? button(officerId("raid", raid.id, "unlock"), pick(lang, "Unlock signups", "Déverrouiller"))
       : button(officerId("raid", raid.id, "lock"), pick(lang, "Lock signups", "Verrouiller")),
     button(officerId("raid", raid.id, "cancel"), pick(lang, "Cancel raid", "Annuler le raid"), ButtonStyle.Danger),
-    button(officerId("raid", raid.id, "missing"), pick(lang, "Not signed yet", "Pas encore inscrits"))
+    button(officerId("raid", raid.id, "missing"), pick(lang, "Not signed yet", "Pas encore inscrits")),
+    button(officerId("raid", raid.id, "same"), pick(lang, "Same person", "Même personne"))
   )];
 }
 
@@ -210,6 +214,9 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
         // Read-only: who of the raid's core has not answered (mentions shown, nobody pinged).
         await interaction.reply({ content: notSignedText(lang, await notSignedYet(deps.db, raid.id, guildId)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
         return;
+      case "same":
+        await interaction.reply({ ...await samePersonStart(deps, guildId, raid, lang), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        return;
       default:
         await reply(interaction, missing);
         return;
@@ -266,6 +273,87 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
 }
 
 // Mentions (only) the members still signed up, tentative or waitlisted, in the raid's own signup channel.
+// ---- Same person (14 Dec 2026) --------------------------------------------------------------------------------------------
+// An officer says an in-game answer of a character linked to nobody ("Frank Shifter 🎮") is a member who signed up on Discord
+// ("Frank"), so the post shows them once. Kept for later raids of the server (services/raid-same-person.ts); not a link.
+
+const select = (customId: string, placeholder: string, options: { label: string; value: string; description?: string }[]) =>
+  new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder.slice(0, 150))
+    .addOptions(options.slice(0, 25).map(option => ({ label: option.label.slice(0, 100), value: option.value.slice(0, 100), ...(option.description ? { description: option.description.slice(0, 100) } : {}) }))));
+
+/** The in-game names on a raid (answers of characters linked to nobody), once each, as shown on the post. */
+export const gameNamesOf = (calendarUnlinked: readonly string[] | null | undefined) =>
+  [...new Map((calendarUnlinked ?? []).map(entry => parseUnlinkedAnswer(entry).name.trim().slice(0, 40)).filter(Boolean).map(name => [samePersonKey(name), name])).values()];
+
+export async function samePersonStart(deps: OfficerDeps, guildId: string, raid: { id: string; title: string; calendarUnlinked?: string[] | null }, lang: "en" | "fr") {
+  const names = gameNamesOf(raid.calendarUnlinked);
+  const marks = await deps.db.raidSamePerson.findMany({ where: { guildId }, select: { id: true, gameName: true, member: { select: { displayName: true } } }, orderBy: { createdAt: "desc" }, take: 25 });
+  const components = [];
+  if (names.length) components.push(select(officerId("raid", raid.id, "same-g"), pick(lang, "In-game answer (🎮) to match", "Réponse en jeu (🎮) à associer"),
+    names.map(name => ({ label: `${name} 🎮`, value: name }))));
+  if (marks.length) components.push(select(officerId("raid", raid.id, "same-x"), pick(lang, "Undo: not the same person", "Annuler : pas la même personne"),
+    marks.map(mark => ({ label: `${mark.gameName} 🎮 = ${mark.member.displayName}`, value: mark.id }))));
+  const intro = pick(lang,
+    "**Same person** · pick an in-game answer (🎮, a character linked to nobody), then the Discord member it is. The raid posts, the phone and the addon then show that player once, on this raid and later ones. It is not a character link: nothing is added to their profile.",
+    "**Même personne** · choisis une réponse en jeu (🎮, un personnage lié à personne), puis le membre Discord que c'est. Les messages de raid, le téléphone et l'addon montrent alors ce joueur une seule fois, sur ce raid et les suivants. Ce n'est pas un lien de personnage : rien n'est ajouté à son profil.");
+  const none = names.length ? "" : `\n${pick(lang, "This raid has no in-game answers from unlinked characters.", "Ce raid n'a aucune réponse en jeu de personnages non liés.")}`;
+  return { content: `${intro}${none}`, components };
+}
+
+/** The officer's picks in the "Same person" menus (string selects carry the offt: prefix too). */
+export async function handleOfficerSelect(interaction: StringSelectMenuInteraction, deps: OfficerDeps = defaultOfficerDeps): Promise<void> {
+  const id = parseOfficerId(interaction.customId);
+  if (!id || id.kind !== "raid") return;
+  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
+  const guildId = await deps.guildIdFor(interaction);
+  const lang = await deps.languageFor(guildId);
+  const raid = await deps.db.raid.findFirst({ where: { id: id.entityId, guildId }, select: { id: true, title: true, calendarUnlinked: true } });
+  if (!raid) { await reply(interaction, pick(lang, "That raid is not on this server any more.", "Ce raid n'est plus sur ce serveur.")); return; }
+  const value = interaction.values[0] ?? "";
+  const done = async (content: string) => { await deps.refreshRaid(interaction, guildId, raid.id); await interaction.editReply({ content, components: [] }); };
+  switch (id.action) {
+    case "same-g": {
+      // Step 2: who this character is. Members signed up on this raid first, then nobody else (the point is the double).
+      const signups = await deps.db.raidSignup.findMany({ where: { raidId: raid.id, status: { not: "CANCELLED" } }, orderBy: { signedUpAt: "asc" }, take: 25,
+        select: { memberId: true, characterName: true, member: { select: { displayName: true } } } });
+      if (!signups.length) { await interaction.update({ content: pick(lang, "Nobody is signed up on Discord for this raid yet.", "Personne n'est encore inscrit sur Discord pour ce raid."), components: [] }); return; }
+      await interaction.update({
+        content: pick(lang, `**${value} 🎮** is which member?`, `**${value} 🎮** est quel membre ?`),
+        components: [select(`${officerId("raid", raid.id, "same-m")}:${value}`.slice(0, 100), pick(lang, "Signed-up member", "Membre inscrit"),
+          signups.map(row => ({ label: row.member.displayName, value: row.memberId, ...(row.characterName ? { description: row.characterName } : {}) })))]
+      });
+      return;
+    }
+    case "same-m": {
+      const gameName = interaction.customId.split(":").slice(4).join(":").trim().slice(0, 40);
+      const member = await deps.db.member.findFirst({ where: { id: value, guildId }, select: { id: true, displayName: true } });
+      if (!gameName || !member) { await reply(interaction, pick(lang, "That member or answer is gone; open Same person again.", "Ce membre ou cette réponse n'existe plus ; rouvre Même personne.")); return; }
+      await interaction.deferUpdate();
+      const gameKey = samePersonKey(gameName);
+      await deps.db.raidSamePerson.upsert({
+        where: { guildId_gameKey: { guildId, gameKey } },
+        create: { guildId, memberId: member.id, gameKey, gameName, createdBy: interaction.user.id },
+        update: { memberId: member.id, gameName, createdBy: interaction.user.id }
+      });
+      await audit(deps, guildId, interaction.user.id, "RAID_OFFICER", raid.id, { change: "same-person", gameName, memberId: member.id });
+      await done(pick(lang, `✅ **${gameName} 🎮** = **${member.displayName}**: shown once on this raid and later ones. Undo with Same person.`,
+        `✅ **${gameName} 🎮** = **${member.displayName}** : montré une seule fois sur ce raid et les suivants. Pour annuler : Même personne.`));
+      return;
+    }
+    case "same-x": {
+      const mark = await deps.db.raidSamePerson.findFirst({ where: { id: value, guildId }, select: { id: true, gameName: true, memberId: true } });
+      if (!mark) { await reply(interaction, pick(lang, "Already removed.", "Déjà retiré.")); return; }
+      await interaction.deferUpdate();
+      await deps.db.raidSamePerson.delete({ where: { id: mark.id } });
+      await audit(deps, guildId, interaction.user.id, "RAID_OFFICER", raid.id, { change: "same-person-undo", gameName: mark.gameName, memberId: mark.memberId });
+      await done(pick(lang, `↩️ **${mark.gameName} 🎮** is shown on its own again.`, `↩️ **${mark.gameName} 🎮** est de nouveau montré à part.`));
+      return;
+    }
+    default:
+      return;
+  }
+}
+
 async function pingSignedUp(interaction: ButtonInteraction, deps: OfficerDeps, raid: { id: string; title: string; scheduledAt: Date; signupChannelId: string | null }, lang: "en" | "fr"): Promise<number> {
   const rows = await deps.db.raidSignup.findMany({ where: { raidId: raid.id, status: { in: ["SIGNED_UP", "MAYBE", "WAITLISTED"] } }, select: { member: { select: { discordUserId: true } } } });
   const users = [...new Set(rows.map(entry => entry.member.discordUserId))];

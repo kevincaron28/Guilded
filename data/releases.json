@@ -1,5 +1,27 @@
 {
   "about": "Release posts for each server's Guilded announcements channel (src/services/release-feed.ts, docs/RELEASE_POSTS.md). Add one entry when a release is really out (store approved, GitHub release published); the hosted bot reads this file from main every 30 minutes and posts each new entry once per server. The shared Guilded version (addon, companion, bot) posts by itself after a deploy; an entry with product \"guilded\" only adds highlights to that post.",
-  "homeGuilds": ["1323321076478119967"],
-  "releases": []
+  "homeGuilds": [
+    "1323321076478119967"
+  ],
+  "releases": [
+    {
+      "product": "guilded",
+      "version": "10.0.2",
+      "date": "2026-12-14",
+      "en": [
+        "New versions are now announced in this channel",
+        "Companion on Electron 45.6.1 (security and stability fixes)",
+        "One companion per PC: a leftover Microsoft Store copy no longer opens an old version",
+        "Dungeon run cards survive a bot restart",
+        "In-game calendar hours follow your server's time zone"
+      ],
+      "fr": [
+        "Les nouvelles versions sont maintenant annoncées dans ce salon",
+        "Compagnon sur Electron 45.6.1 (correctifs de sécurité et de stabilité)",
+        "Un seul compagnon par PC : une ancienne copie du Microsoft Store n'ouvre plus une vieille version",
+        "Les cartes de donjon survivent à un redémarrage du bot",
+        "Les heures du calendrier en jeu suivent le fuseau horaire de ton serveur"
+      ]
+    }
+  ]
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.0.2 — 14 December 2026
+
+Release posts and a companion Electron update. Release notes: docs/V10_0_2_RELEASE_NOTES.md. Checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.
+
+Addon: version only.
+
+Companion: Electron 45.6.1 (#1561).
+
+Bot: new versions are posted in each server's Guilded announcements channel with highlights (#1684, migration 20270429090000_release_posts, already live). GoldCandle 0.5.0 ships beside it on CurseForge (#1685). Phone app dependency updates for its next build (#1562).
+
+Store: 10.0.2.0 once 10.0.1.0 (Submission 32) passes certification (the companion changed).
+
 ## 10.0.1 — 14 December 2026
 
 Stuck companions and lost run cards. Release notes: docs/V10_0_1_RELEASE_NOTES.md. Checks: docs/V10_0_1_RELEASE_ACCEPTANCE.md.

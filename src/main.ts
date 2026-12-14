@@ -63,7 +63,7 @@ import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
-import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
+import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
 import { handleOfficerPanelButton, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleTransferButton, handleTransferSelect, TRANSFER_PREFIX } from "./commands/character-transfer.js";
 import { expireTransfers } from "./services/character-transfer.js";
@@ -1366,9 +1366,10 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(OFFICER_PREFIX)) {
+  if ((interaction.isButton() || interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PREFIX)) {
     try {
       if (interaction.isButton()) await handleOfficerButton(interaction);
+      else if (interaction.isStringSelectMenu()) await handleOfficerSelect(interaction);
       else await handleOfficerModal(interaction);
     } catch (error) {
       reportInteractionError("Officer tools", interaction, error);

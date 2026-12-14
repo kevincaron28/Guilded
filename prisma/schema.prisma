@@ -131,6 +131,7 @@ enum ApplicationStatus {
 }
 
 model Guild {
+  raidSamePeople RaidSamePerson[]
   sheetLink SheetLink?
   armoryGuild ArmoryGuild?
   armoryRoster ArmoryRosterEntry[]
@@ -490,6 +491,8 @@ model CommunityParticipationDeletion {
 
 
 model Member {
+  // (14 Dec 2026) In-game characters an officer marked as this member on raid posts, without linking them.
+  raidSamePeople RaidSamePerson[]
   // Phone app 1.0: the member's planned absences (raids in range show them as can't come).
   plannedAbsences MemberAbsence[]
   // 8.5 track B: hide this member's characters from the race to 60 board.
@@ -1468,6 +1471,25 @@ model RaidSignup {
   @@unique([raidId, memberId])
   @@unique([raidId, characterId])
   @@index([raidId, status])
+}
+
+// (14 Dec 2026, owner: "add to officer controls the same person option") An officer's "same person" on a raid post: the
+// in-game calendar answers of this character name (linked to nobody) are this member's, so a raid post, the phone and the addon
+// show the player once when they also signed up on Discord. Not a character link: no stats, profile or proof come from it.
+model RaidSamePerson {
+  id        String   @id @default(cuid())
+  guildId   String
+  memberId  String
+  // The character name as the in-game answer shows it, lowercased (the key) and as shown.
+  gameKey   String
+  gameName  String
+  createdBy String
+  createdAt DateTime @default(now())
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, gameKey])
+  @@index([memberId])
 }
 
 // A world-buff drop a member announced (Classic Era / Forever): who drops which buff, when

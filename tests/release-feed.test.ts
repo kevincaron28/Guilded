@@ -85,12 +85,13 @@ describe("Guilded version post", () => {
 });
 
 describe("feed posts", () => {
-  it("posts Guilded products everywhere and GoldCandle only in the home servers, once", async () => {
+  it("posts each product in every server once, and a home-only entry only in the home servers", async () => {
     const { client, send } = discord();
+    const homeOnly = parseFeed({ ...feed, releases: [...feed.releases, { product: "goldcandle-app", version: "1.7.0", date: "2026-12-14", audience: "home" }] })!;
     mocks.db.guildSettings.findMany.mockResolvedValue([settings(), settings({ id: "qg", announcedReleases: ["guilded-app-1.2.0"] }, { discordId: QG })]);
-    expect(await announceFeedReleases(client, feed, { now })).toBe(2);
-    expect(mocks.db.guildSettings.updateMany.mock.calls.map((call) => call[0].data.announcedReleases.push)).toEqual([["guilded-app-1.2.0"], ["goldcandle-0.5.0"]]);
-    expect(send.mock.calls.map((call) => call[0].content.split("\n")[0])).toEqual(["🔔 **Guilded app (Android) 1.2.0** est disponible.", "🔔 **GoldCandle 0.5.0** est disponible."]);
+    expect(await announceFeedReleases(client, homeOnly, { now })).toBe(4);
+    expect(mocks.db.guildSettings.updateMany.mock.calls.map((call) => call[0].data.announcedReleases.push)).toEqual([["guilded-app-1.2.0", "goldcandle-0.5.0"], ["goldcandle-0.5.0", "goldcandle-app-1.7.0"]]);
+    expect(send.mock.calls.map((call) => call[0].content.split("\n")[0])).toEqual(["🔔 **Guilded app (Android) 1.2.0** est disponible.", "🔔 **GoldCandle 0.5.0** est disponible.", "🔔 **GoldCandle 0.5.0** est disponible.", "🔔 **GoldCandle app (Android) 1.7.0** est disponible."]);
   });
 
   it("does not post when another run claimed it, the switch is off, or on a self-hosted bot", async () => {

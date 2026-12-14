@@ -24,12 +24,12 @@ export const FRESH_DAYS = 14;
 
 type Audience = "all" | "home";
 type Product = { name: string; audience: Audience; url: string };
-// No Trash Pull posts (owner, 14 Dec 2026). "home" products post only in the feed's homeGuilds (the owner's own servers), "all" in every server.
+// No Trash Pull posts; GoldCandle in every server (owner, 14 Dec 2026). "home" products (none now) post only in the feed's homeGuilds (the owner's own servers), "all" in every server.
 export const PRODUCTS: Record<string, Product> = {
   guilded: { name: "Guilded", audience: "all", url: "https://github.com/kevincaron28/Guilded/releases/latest" },
   "guilded-app": { name: "Guilded app (Android)", audience: "all", url: "https://play.google.com/store/apps/details?id=top.kcaron.guilded" },
-  goldcandle: { name: "GoldCandle", audience: "home", url: "https://kcaron.top/goldcandle/" },
-  "goldcandle-app": { name: "GoldCandle app (Android)", audience: "home", url: GOLDCANDLE_PLAY }
+  goldcandle: { name: "GoldCandle", audience: "all", url: "https://kcaron.top/goldcandle/" },
+  "goldcandle-app": { name: "GoldCandle app (Android)", audience: "all", url: GOLDCANDLE_PLAY }
 };
 
 const line = z.string().trim().min(1).max(200);

@@ -9,10 +9,10 @@ when a new version of the apps, the companion or the addons is out. Code: `src/s
 | --- | --- | --- |
 | Guilded addon, companion and bot (one shared version) | `guilded` (optional, highlights only) | every server |
 | Guilded phone app (Android) | `guilded-app` | every server |
-| GoldCandle addon | `goldcandle` | `homeGuilds` only (Québec Gold) |
-| GoldCandle phone app | `goldcandle-app` | `homeGuilds` only (Québec Gold) |
+| GoldCandle addon | `goldcandle` | every server |
+| GoldCandle phone app | `goldcandle-app` | every server |
 
-Trash Pull is never posted (owner, 14 December 2026). Test servers are marked as told but never posted to.
+Trash Pull is never posted (owner, 14 December 2026). An entry with `"audience": "home"` posts only in `homeGuilds` (Québec Gold). Test servers are marked as told but never posted to.
 Officers turn the posts off with `/officer reports posts release-posts:false`.
 The post goes to the server's announcements channel, or its guide channel when it has none.
 

@@ -1213,6 +1213,7 @@ local function drawGroups()
     local rule = ns.db().groups[groupOpen].rule
     footer.status:SetText(ns.describeRule(rule))
     footer.rule:Show()
+    footer.mine:Hide()
     data[1] = { noIcon = true, indent = 8, name = "|cffd4b038< " .. L("All groups") .. "|r", onClick = function() groupOpen = nil; scrollOffset = 0; ns.refresh() end }
     for _, id in ipairs(groupItems(groupOpen)) do
       data[#data + 1] = { id = id, name = qualityName(id), b = ns.money(ns.market(id)), c = "", onRightClick = function(d) ns.removeFromGroup(d.id); ns.refresh() end }
@@ -1220,6 +1221,7 @@ local function drawGroups()
     list.emptyText = ""
   else
     footer.rule:Hide()
+    footer.mine:Show()
     setHeaders(L("Items"), "", L("Rule"), L("Group"))
     local counts = {}
     for _, p in pairs(ns.db().items) do counts[p] = (counts[p] or 0) + 1 end
@@ -1599,7 +1601,7 @@ local function build()
     ns.refresh()
   end)
   mine:SetPoint("BOTTOMLEFT", 12, 44)
-  footer.groupsOnly[4] = mine
+  footer.mine = mine
   local newName = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
   newName:SetSize(120, 20)
   newName:SetPoint("LEFT", import, "RIGHT", 14, 0)
@@ -1616,7 +1618,7 @@ local function build()
     if groupOpen then ns.openRule(groupOpen) end
   end)
   footer.rule:SetPoint("BOTTOMLEFT", 12, 42)
-  footer.groupsOnly[4] = footer.rule
+  footer.groupsOnly[4], footer.groupsOnly[5] = footer.rule, mine
 
   -- Settings controls.
   footer.settingsOnly = {}

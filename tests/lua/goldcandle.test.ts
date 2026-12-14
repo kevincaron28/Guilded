@@ -913,6 +913,52 @@ describe("GoldCandle", () => {
       expect(run(`return #GoldCandleDB.craft.queue`)).toBe("0");
     });
 
+    it("reads the current profession window (C_TradeSkillUI) and crafts from it", () => {
+      setup();
+      run(String.raw`
+        ITEMS[4305] = { "Bolt of Silk Cloth", 1, 20, 100 }
+        ITEMS[4321] = { "Spider Silk Slippers", 2, 1, 500 }
+        CRAFTED = {}
+        C_TradeSkillUI = {
+          GetAllRecipeIDs = function() return { 3839, 3847, 7418, 9999 } end,
+          GetBaseProfessionInfo = function() return { professionName = "Tailoring", skillLevel = 89, maxSkillLevel = 150 } end,
+          GetRecipeInfo = function(id)
+            if id == 3839 then return { learned = true, name = "Bolt of Silk Cloth", numAvailable = 4 } end
+            if id == 3847 then return { learned = true, name = "Spider Silk Slippers", numAvailable = 0 } end
+            if id == 7418 then return { learned = true, name = "Enchant Bracer", isEnchantingRecipe = true } end
+            if id == 9999 then return { learned = false, name = "Not yet" } end
+          end,
+          GetRecipeSchematic = function(id)
+            if id == 3839 then return { outputItemID = 4305, quantityMin = 1, reagentSlotSchematics = {
+              { reagentType = 1, quantityRequired = 4, reagents = { { itemID = 4306 } } },
+              { reagentType = 0, quantityRequired = 1, reagents = { { itemID = 77777 } } } } } end
+            if id == 3847 then return { outputItemID = 4321, quantityMin = 1, reagentSlotSchematics = {
+              { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 4305 } } } } } end
+            return { reagentSlotSchematics = {} }
+          end,
+          CraftRecipe = function(id, n) CRAFTED[#CRAFTED + 1] = id .. "x" .. n end,
+        }
+        fire_event("TRADE_SKILL_SHOW"); NS.runTimers()`);
+      expect(run(`local p = GoldCandleDB.chars[NS.charKey()].prof.Tailoring
+        return p.rank .. "/" .. p.max .. "," .. tostring(p.known[4305]) .. "," .. tostring(p.known[4321]) .. "," .. tostring(p.known[-7418]) .. "," .. tostring(p.known[9999])`))
+        .toBe("89/150,true,true,true,nil");
+      // Only basic reagents count: the optional slot is left out.
+      expect(run(`local m = GoldCandleDB.craft.mats[4305]; return table.concat(m, ",")`)).toBe("1,4306,4");
+      expect(run(`return table.concat(GoldCandleDB.craft.mats[4321], ",")`)).toBe("1,4305,2");
+      expect(run(`return NS.myProfessions()[1]`)).toBe("Tailoring");
+      run(`NS.queueCraft(4305, 6); NS.craftQueued(4305, 6)`);
+      expect(run(`return CRAFTED[1]`)).toBe("3839x4");
+      expect(run(`return tostring(NS.craftQueued(4321, 1))`)).toBe("false");
+      // A recipe vendor through C_MerchantFrame (the old global is gone).
+      run(String.raw`ITEMS[30002] = { "Pattern: Small Silk Pack", 2, 1, 75 }
+        GetMerchantItemInfo = nil
+        C_MerchantFrame = { GetItemInfo = function() return { name = "Pattern: Small Silk Pack", price = 300, stackCount = 1, numAvailable = -1 } end }
+        function GetMerchantNumItems() return 1 end
+        function GetMerchantItemLink() return "|Hitem:30002::::|h[Pattern: Small Silk Pack]|h" end
+        fire_event("MERCHANT_SHOW")`);
+      expect(run(`local s = GoldCandleDB.craft.sources[4245]; return s and (s.vendor.price .. "," .. tostring(s.vendor.limited)) or "none"`)).toBe("300,nil");
+    });
+
     it("queues what sells and finds the cheapest skill points", () => {
       setup();
       run(PROFESSION);

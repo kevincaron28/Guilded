@@ -101,7 +101,7 @@ end
 
 -- A merchant that sells recipes: remembered with its price, whether its stock is limited, who and where.
 ns.on("MERCHANT_SHOW", function()
-  if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+  if not (GetMerchantNumItems and GetMerchantItemLink) then return end
   local src = sources()
   local npc, zone = npcAndZone()
   for i = 1, GetMerchantNumItems() or 0 do
@@ -109,7 +109,7 @@ ns.on("MERCHANT_SHOW", function()
     local itemID = ns.itemID(link)
     local key = itemID and ns.recipeItemKey(itemID)
     if key then
-      local _, _, price, quantity, available = GetMerchantItemInfo(i)
+      local _, price, quantity, available = ns.merchantItem(i)
       if number(price, 1) then
         local s = src[key] or {}
         s.vendor = { price = math.floor(price / math.max(1, number(quantity, 1) and quantity or 1)), limited = available ~= -1 or nil,

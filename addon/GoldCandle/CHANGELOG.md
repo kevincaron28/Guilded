@@ -1,3 +1,9 @@
+# GoldCandle 0.5.2 beta
+
+- Craft tab works on WoW Forever's profession window (the current crafting functions): it reads your rank, every recipe you know and its reagents, and the pane beside the window crafts again. Found in the first in-game test of 0.5.1.
+- Recipe vendors and merchant prices are read through the game's current merchant functions too.
+- The Group my flips button shows only on the Groups tab (it sat on top of other tabs' footer buttons).
+
 # GoldCandle 0.5.1 beta
 
 - Level up is now the cheapest route from your rank to the top, and it can buy recipes where that pays: from a trainer, a merchant (remembered with who, where, price and limited stock when one of your characters opens it) or the auction house (recipe items from your scans, matched to their recipe by name). The skill a recipe needs comes from the trainer or the recipe item's tooltip.

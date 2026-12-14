@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.1"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.2"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -240,6 +240,19 @@ function ns.itemID(value)
   local id = value:match("item:(%d+)") or value:match("^i:(%d+)") or value:match("^(%d+)$")
   return id and tonumber(id) or nil
 end
+-- One merchant row: name, price (copper), units per purchase, units left (-1 = unlimited). The
+-- game moved this to C_MerchantFrame.GetItemInfo (a table); the old global is the fallback.
+function ns.merchantItem(index)
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local ok, info = pcall(C_MerchantFrame.GetItemInfo, index)
+    if ok and type(info) == "table" then return info.name, info.price, info.stackCount, info.numAvailable end
+  end
+  if GetMerchantItemInfo then
+    local name, _, price, quantity, available = GetMerchantItemInfo(index)
+    return name, price, quantity, available
+  end
+end
+
 function ns.itemKey(value)
   local id = ns.itemID(value)
   return id and ("i:" .. id) or nil

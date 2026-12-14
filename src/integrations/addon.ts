@@ -214,6 +214,8 @@ export const addonCalendarEventSchema = z.object({
   ref: z.string().min(1).max(80),
   title: z.string().min(1).max(100),
   startsAt: z.coerce.date(),
+  // (14 Dec 2026, addons from 10.0.1) The hour the calendar shows, "2026-12-15T19:00": read in the server's time zone (calendar-time.ts).
+  wall: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).optional(),
   invites: z.array(z.object({
     character: z.string().min(1),
     realm: z.string().default(""),

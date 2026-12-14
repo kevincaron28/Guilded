@@ -114,11 +114,13 @@ const hasChannel = { OR: [{ notifyChannelId: { not: null } }, { guideChannelId: 
 /** Once per startup: tell each server the running Guilded version (replaces the guide-channel notice). */
 export async function announceGuildedVersion(client: Client, feed: ReleaseFeed, currentVersion = CURRENT_VERSION): Promise<number> {
   const pending = await prisma.guildSettings.findMany({
-    where: { ...pilotGuildScope, ...hasChannel, lastAnnouncedVersion: { not: currentVersion } },
+    // SQL's "<> version" never matches NULL, and a server that was never told has NULL: ask for it by name.
+    where: { ...pilotGuildScope, AND: [hasChannel, { OR: [{ lastAnnouncedVersion: null }, { lastAnnouncedVersion: { not: currentVersion } }] }] },
     include: { guild: true }
   });
   let posted = 0;
   for (const settings of pending) {
+    if (settings.lastAnnouncedVersion === currentVersion) continue;
     // Marked first so a failed post cannot repeat every reconnect.
     await prisma.guildSettings.update({ where: { id: settings.id }, data: { lastAnnouncedVersion: currentVersion } });
     if (settings.guild.isTestServer || !settings.releasePostsEnabled) continue;

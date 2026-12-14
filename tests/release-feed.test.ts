@@ -82,6 +82,15 @@ describe("Guilded version post", () => {
     expect(fetchChannel.mock.calls.map((call) => call[0])).toEqual(["annonces", "guide"]);
     expect(send.mock.calls[0]![0]!.content).toContain("Guilded **10.0.2**");
   });
+
+  it("asks for servers never told (NULL) as well as servers told an older version", async () => {
+    const { client } = discord();
+    mocks.db.guildSettings.findMany.mockResolvedValue([]);
+    await announceGuildedVersion(client, feed, "10.0.2");
+    const where = mocks.db.guildSettings.findMany.mock.calls.at(-1)![0].where;
+    expect(JSON.stringify(where.AND)).toContain('{"OR":[{"lastAnnouncedVersion":null},{"lastAnnouncedVersion":{"not":"10.0.2"}}]}');
+    expect(where.lastAnnouncedVersion).toBeUndefined();
+  });
 });
 
 describe("feed posts", () => {

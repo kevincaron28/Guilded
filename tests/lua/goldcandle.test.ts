@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -840,6 +840,26 @@ describe("GoldCandle", () => {
     expect(run(`return NS.char().prof.Blacksmithing.rank`)).toBe("89");
     run(`NS.toggleWindow(); NS.setLedgerView("alts"); NS.selectView("ledger"); NS.redraw()`);
     expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
+  it("sells junk at a merchant, 12 stacks a click, and only by itself when that switch is on", () => {
+    setup();
+    run(`ITEMS[3300] = { "Rabbit's Foot", 0, 20, 25 }
+      SLOTS = {}
+      for i = 1, 14 do SLOTS[i] = { itemID = 3300, quality = 0, stackCount = 1 } end
+      SLOTS[15] = { itemID = 4306, quality = 1, stackCount = 20 }
+      C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end
+      C_Container.GetContainerItemInfo = function(bag, slot) return SLOTS[slot] end
+      USED = {}; C_Container.UseContainerItem = function(bag, slot) USED[#USED + 1] = slot end
+      MerchantFrame = CreateFrame("Frame")`);
+    expect(run(`local v, n = NS.junkValue(); return v .. "," .. n`)).toBe("350,14");
+    run(`fire_event("MERCHANT_SHOW"); NS.runTimers()`);
+    expect(run(`return #USED`)).toBe("0");
+    run(`NS.sellJunk()`);
+    expect(run(`return #USED`)).toBe("12");
+    expect(s.chat().join("\n")).toMatch(/Sold 12 junk items/);
+    run(`USED = {}; GoldCandleDB.settings.autoJunk = true; fire_event("MERCHANT_SHOW"); NS.runTimers()`);
+    expect(run(`return #USED`)).toBe("12");
   });
 
   it("values never-scanned items with TSM's market value, but never posts or buys on it", () => {

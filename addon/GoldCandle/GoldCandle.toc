@@ -24,6 +24,7 @@ Auction.lua
 Auctions.lua
 Mail.lua
 Alts.lua
+Vendor.lua
 Crafting.lua
 Learning.lua
 Disenchant.lua

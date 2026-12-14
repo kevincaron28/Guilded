@@ -1,5 +1,5 @@
--- Window: one panel beside the auction house (or on its own with /gc) with ten tabs:
--- Daily, Post, Cancel, Buy, Vendor, Auctions, Mail, Ledger, Stock, Groups. Drag its bottom
+-- Window: one panel beside the auction house (or on its own with /gc) with eleven tabs:
+-- Daily, Post, Cancel, Buy, Vendor, Auctions, Mail, Craft, Ledger, Stock, Groups. Drag its bottom
 -- right corner to make it taller. And the mailbox's Open all and Fill mail buttons.
 local _, ns = ...
 local L = ns.L
@@ -7,7 +7,7 @@ local L = ns.L
 local GOLD = { 0.83, 0.69, 0.22 }
 local BG = { 0.05, 0.06, 0.09, 0.97 }
 local ROW_H, ROWS, MAX_ROWS = 22, 14, 30
-local WIDTH, HEIGHT, MAX_HEIGHT = 560, 540, 540 + 16 * 22
+local WIDTH, HEIGHT, MAX_HEIGHT = 600, 540, 540 + 16 * 22
 -- Rows that fit a window this tall (the footer keeps 136 pixels, the tabs 96).
 local function rowsFor(height) return math.max(14, math.min(MAX_ROWS, math.floor(((height or HEIGHT) - 96 - 136) / ROW_H))) end
 
@@ -16,6 +16,8 @@ local ledgerView, ledgerPeriod, ledgerFilter = "resale", 30, ""
 local groupOpen = nil
 local stockFilter, stockChar = "all", nil
 local mailView, auctionChar, mailCharFilter = "inbox", nil, nil
+local craftView, craftProf = "profit", nil
+local function isScanView(v) return v == "post" or v == "cancel" or v == "buy" or v == "vendor" or v == "shop" end
 local scrollOffset = 0
 
 local REASONS = {
@@ -232,7 +234,7 @@ end
 
 -- Scan views ---------------------------------------------------------------------------
 
-local KIND_LABEL = { post = "Post", cancel = "Cancel", buy = "Buy", vendor = "Vendor" }
+local KIND_LABEL = { post = "Post", cancel = "Cancel", buy = "Buy", vendor = "Vendor", shop = "Shopping" }
 
 local function scanSummary(scan)
   local todo, doneN, skip, failed, value = 0, 0, 0, 0, 0
@@ -296,7 +298,7 @@ end
 local function drawScan(kindOverride)
   local scan = ns.scan
   local kind = kindOverride or view
-  setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), (kind == "buy" or kind == "vendor") and L("Profit") or L("Status"))
+  setHeaders(L("Qty"), kind == "cancel" and L("Your price") or L("Price"), (kind == "buy" or kind == "vendor" or kind == "shop") and L("Profit") or L("Status"))
   data = {}
   local status
   if not ns.ahOpen then
@@ -307,6 +309,7 @@ local function drawScan(kindOverride)
       cancel = L("Cancel scan: finds your auctions that someone undercut or that can go higher."),
       buy = L("Buy scan: finds your grouped items listed under their buy price."),
       vendor = L("Vendor scan: finds anything listed below what a merchant pays for it."),
+      shop = L("Shopping scan: buys what your craft queue lacks, or gear worth disenchanting, under its limit."),
     })[kind]
   else
     for _, r in ipairs(scan.rows) do data[#data + 1] = rowFor(r) end
@@ -314,7 +317,7 @@ local function drawScan(kindOverride)
     local todo, doneN, skip, failed, value = scanSummary(scan)
     if scan.finished then
       status = string.format(L("%d to do, %d done, %d kept, %d failed."), todo, doneN, skip, failed)
-      if (kind == "buy" or kind == "vendor") and todo > 0 then
+      if (kind == "buy" or kind == "vendor" or kind == "shop") and todo > 0 then
         status = status .. " " .. string.format(L("Estimated gain %s"), ns.money(value))
       end
       if scan.stopped then status = L("Scan stopped") .. " \194\183 " .. status end
@@ -355,7 +358,7 @@ local function drawScan(kindOverride)
     footer.review:Show()
   end
   local ready, wait = ns.fullScanReady()
-  local shopping = kind == "buy" or kind == "vendor"
+  local shopping = kind == "buy" or kind == "vendor" or kind == "shop"
   footer.full:SetShown(shopping and ns.ahOpen)
   footer.full:SetEnabled(ready == true)
   footer.budget:SetShown(shopping and ns.ahOpen)
@@ -963,6 +966,185 @@ local function drawMail()
 end
 function ns.setMailView(v) mailView = v or "inbox"; scrollOffset = 0 end
 
+-- Craft ---------------------------------------------------------------------------------------
+
+local COLOR_HEX = { orange = "|cffff8040", yellow = "|cffffff00", green = "|cff40c040", grey = "|cff808080" }
+local HOW_TEXT = { buy = "buy", merchant = "merchant", craft = "craft", auction = "auction", vendor = "vendor", disenchant = "disenchant" }
+local dealsCache, dealsAt = nil, -100
+
+local function drawProfits()
+  setHeaders(L("Cost"), L("Worth"), L("Profit"), L("Your crafts"))
+  local rows = ns.craftProfits()
+  for _, r in ipairs(rows) do
+    if matches(r.key) then
+      local key = r.key
+      local hint = { table.concat(ns.craftBreakdown(key), "\n") }
+      hint[#hint + 1] = string.format(L("Best sold to: %s (%s)."), L(HOW_TEXT[r.how] or "auction"), ns.money(r.value))
+      local e = ns.priceEntry(key)
+      if e and e.min then hint[#hint + 1] = string.format(L("Cheapest listing: %s."), ns.money(e.min)) end
+      if r.speed then hint[#hint + 1] = string.format(L("Sells about %.1f a day."), r.speed) end
+      local who = {}
+      for _, k in ipairs(ns.craftersOf(key)) do who[#who + 1] = shortChar(k) end
+      if #who > 0 then hint[#hint + 1] = L("Crafted by: ") .. table.concat(who, ", ") end
+      hint[#hint + 1] = "|cff9d9d9d" .. L("Click: queue 1. Shift-click: queue 5.") .. "|r"
+      data[#data + 1] = { id = key, name = qualityName(key) .. (r.speed and string.format("  |cff9d9d9d%.1f/" .. L("day") .. "|r", r.speed) or ""),
+        a = r.cost and ns.money(r.cost) or ("|cff9d9d9d" .. L("no price") .. "|r"), b = ns.money(r.value), c = r.profit and signed(r.profit) or "-",
+        hint = table.concat(hint, "\n"), mark = r.profit and r.profit > 0 and r.speed and r.speed >= 1,
+        onClick = function() ns.queueCraft(key, (IsShiftKeyDown and IsShiftKeyDown()) and 5 or 1) end,
+        sort = { name = ns.itemName(key) or "", a = r.cost or 0, b = r.value or 0, c = r.profit or -math.huge } }
+    end
+  end
+  applySort()
+  local good = 0
+  for _, r in ipairs(rows) do if r.profit and r.profit > 0 then good = good + 1 end end
+  footer.status:SetText(string.format(L("%d recipes known, %d make a profit."), #rows, good))
+  list.emptyText = L("No recipes yet. Open each profession window once on each character so GoldCandle knows what you can craft.")
+end
+
+local function drawQueue()
+  setHeaders(L("Crafts"), L("Cost"), L("Crafter"), L("Craft queue"))
+  local total, worth = 0, 0
+  for _, e in ipairs(ns.craftStore().queue) do
+    local r = ns.recipe(e.key)
+    local made = r and r.made or 1
+    local cost = ns.craftCost(e.key)
+    if cost then total = total + cost * made * e.n end
+    if e.key > 0 then worth = worth + ns.craftValue(e.key) * made * e.n end
+    local who = ns.craftersOf(e.key)[1]
+    data[#data + 1] = { id = e.key > 0 and e.key or nil, icon = e.key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = e.key > 0 and qualityName(e.key) or ns.recipeName(e.key),
+      a = tostring(e.n), b = cost and ns.money(cost * made * e.n) or "-",
+      c = who and (who == ns.charKey() and ("|cff40c040" .. shortChar(who) .. "|r") or shortChar(who)) or ("|cffe05050" .. L("nobody") .. "|r"),
+      hint = L("Click: one less. Right-click: take it off the queue.") .. (who and who ~= ns.charKey() and ("\n" .. string.format(L("Log on %s to craft it."), shortChar(who))) or ""),
+      onClick = function() ns.unqueue(e.key, 1) end, onRightClick = function() ns.unqueue(e.key) end }
+  end
+  footer.status:SetText(string.format(L("Queue costs %s and is worth %s: %s."), ns.money(total), ns.money(worth), signed(worth - total)))
+  list.emptyText = L("Nothing queued. Click a craft in Profit, or Queue all profitable.")
+end
+
+local function drawShopping()
+  setHeaders(L("Need"), L("Have"), L("To buy"), L("Shopping list"))
+  local spend = 0
+  for _, row in ipairs(ns.shoppingList()) do
+    if matches(row.id) then
+      local hint = {}
+      for key, units in pairs(row.where) do hint[#hint + 1] = string.format(L("%d on %s: mail them to the crafter."), units, shortChar(key)) end
+      if row.cost then hint[#hint + 1] = string.format(L("%s each (%s)."), ns.money(row.cost), L(HOW_TEXT[row.how] or "buy")) end
+      if row.buy > 0 and row.cost then spend = spend + row.buy * row.cost end
+      data[#data + 1] = { id = row.id, name = qualityName(row.id), a = tostring(row.need), b = tostring(row.have),
+        c = row.buy > 0 and (row.buy .. (row.cost and ("  " .. ns.money(row.buy * row.cost)) or "")) or ("|cff40c040" .. L("ok") .. "|r"),
+        hint = table.concat(hint, "\n"), mark = row.buy > 0 }
+    end
+  end
+  footer.status:SetText(string.format(L("To buy: about %s. Bags, bank and mail of all your characters count."), ns.money(spend)))
+  list.emptyText = L("Nothing to buy: the queue is empty or you hold everything.")
+end
+
+local function drawLevel()
+  local profs = ns.myProfessions()
+  if not craftProf or not ns.char().prof or not ns.char().prof[craftProf] then craftProf = profs[1] end
+  footer.craftProf:SetLabel(craftProf and (craftProf .. " " .. (ns.char().prof[craftProf].rank or "?")) or L("No profession"))
+  setHeaders(L("Chance"), L("Cost"), L("Per point"), L("Cheapest skill points"))
+  if not craftProf then
+    footer.status:SetText("")
+    list.emptyText = L("Open a profession window on this character first.")
+    return
+  end
+  local plan, toLearn = ns.levelPlan(craftProf)
+  for i, p in ipairs(plan) do
+    if i > 60 then break end
+    local key = p.key
+    data[#data + 1] = { id = key > 0 and key or nil, icon = key < 0 and "Interface\\Icons\\Trade_Engraving" or nil,
+      name = (COLOR_HEX[p.color] or "") .. ns.recipeName(key) .. "|r", a = math.floor(p.chance * 100 + 0.5) .. "%",
+      b = p.cost and ns.money(p.cost) or "-", c = p.perPoint and ns.money(p.perPoint) or "-",
+      hint = table.concat(ns.craftBreakdown(key), "\n") .. "\n|cff9d9d9d" .. L("Cost per point: materials less what the result sells for, divided by the skill-up chance. Click to queue 1.") .. "|r",
+      onClick = function() ns.queueCraft(key, 1) end }
+  end
+  if #toLearn > 0 then
+    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. L("Around your skill, not known yet") .. "|r",
+      hint = L("Recipes the game's tables place near your rank. Where to learn them (trainer, vendor or drop) is not in those tables.") }
+    for i, r in ipairs(toLearn) do
+      if i > 30 then break end
+      data[#data + 1] = { id = r.key > 0 and r.key or nil, icon = r.key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = ns.recipeName(r.key),
+        c = string.format(L("yellow %d, grey %d"), r.yellow, r.grey) }
+    end
+  end
+  footer.status:SetText(string.format(L("%s %s: %d recipes still give skill."), craftProf, tostring(ns.char().prof[craftProf].rank or "?"), #plan))
+  list.emptyText = L("No recipe gives skill any more: learn new ones.")
+end
+
+function ns.cycleCraftProf()
+  local profs = ns.myProfessions()
+  local nextProf = profs[1]
+  for i, p in ipairs(profs) do if p == craftProf then nextProf = profs[i % #profs + 1] end end
+  craftProf = nextProf
+  scrollOffset = 0
+  ns.redraw()
+end
+
+local function drawDisenchant()
+  setHeaders(L("Gets"), L("Sells for"), L("Gain"), L("Disenchant"))
+  local rank = ns.enchantingRank()
+  local bags = ns.disenchantBags()
+  if #bags > 0 then data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. L("In your bags") .. "|r" } end
+  for _, item in ipairs(bags) do
+    local blocked = rank and item.skill and rank < item.skill
+    data[#data + 1] = { id = item.id, link = item.link, name = qualityName(item.id) .. (blocked and ("  |cffe05050" .. string.format(L("needs %d"), item.skill) .. "|r") or ""),
+      a = ns.money(item.value), b = ns.money(item.sell), c = signed(item.gain), dim = blocked }
+  end
+  local nowT = GetTime and GetTime() or 0
+  if not dealsCache or nowT - dealsAt > 30 then dealsCache, dealsAt = ns.disenchantDeals(), nowT end
+  if #dealsCache > 0 then
+    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. L("On the auction house") .. "|r",
+      hint = L("Gear the last scans saw listed under what it disenchants into. Buy at the house searches and buys them.") }
+  end
+  for i, d in ipairs(dealsCache) do
+    if i > 80 then break end
+    if matches(d.id) then
+      data[#data + 1] = { id = d.id, name = qualityName(d.id) .. (d.skill and ("  |cff9d9d9d" .. string.format(L("needs %d"), d.skill) .. "|r") or ""),
+        a = ns.money(d.value), b = ns.money(d.price), c = signed(d.profit), hint = string.format(L("Seen %s."), ns.ago(d.seen)) }
+    end
+  end
+  footer.status:SetText((rank and string.format(L("Enchanting %d."), rank) or L("No enchanting on this character (open its profession window if it has it).")) .. "  "
+    .. L("Results follow the classic disenchant table, valued at today's market."))
+  list.emptyText = L("Nothing worth disenchanting. Scan the whole house to find gear listed under its disenchant value.")
+end
+
+local function drawCraft()
+  data = {}
+  if craftView == "queue" then drawQueue() elseif craftView == "shopping" then drawShopping()
+  elseif craftView == "level" then drawLevel() elseif craftView == "disenchant" then drawDisenchant() else drawProfits() end
+  for key, f in pairs(footer.craftOnlyFor) do f:SetShown(view == "craft" and key == craftView) end
+  if footer.craftBuy then footer.craftBuy:SetShown(view == "craft" and (craftView == "shopping" or craftView == "disenchant")) end
+  ns.placeDisenchantButton(view == "craft" and craftView == "disenchant")
+end
+
+-- The Disenchant next button is a secure button (the game allows the cast only from one). It hangs
+-- on UIParent, never on this window, so the window can still close in combat; it is placed over the
+-- footer out of combat and hidden when combat starts.
+local deButton
+function ns.placeDisenchantButton(shown)
+  if ns.inCombat() then return end
+  if not shown or not window or not window:IsShown() then if deButton then deButton:Hide() end return end
+  if not deButton then
+    if not ns.makeDisenchantButton then return end
+    deButton = ns.makeDisenchantButton(UIParent, 150, 22)
+    setBackdrop(deButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
+    deButton.text = deButton:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    deButton.text:SetPoint("CENTER")
+    deButton.text:SetText(L("Disenchant next"))
+    deButton:SetFrameStrata("DIALOG")
+  end
+  local left, bottom, scale = window:GetLeft(), window:GetBottom(), window:GetEffectiveScale()
+  local parentScale = UIParent:GetEffectiveScale()
+  if type(left) ~= "number" or type(bottom) ~= "number" or type(scale) ~= "number" or type(parentScale) ~= "number" or parentScale <= 0 then return end
+  deButton:SetScale(scale / parentScale)
+  deButton:ClearAllPoints()
+  deButton:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left + 170, bottom + 12)
+  deButton:Show()
+end
+ns.on("PLAYER_REGEN_DISABLED", function() if deButton then deButton:Hide() end end)
+function ns.setCraftView(v) craftView = v or "profit"; scrollOffset = 0 end
+
 -- Groups --------------------------------------------------------------------------------
 
 local function sortedGroups()
@@ -1139,20 +1321,26 @@ function ns.redraw()
     t.line:SetShown(key == view)
     t.text:SetTextColor(key == view and GOLD[1] or 0.75, key == view and GOLD[2] or 0.75, key == view and GOLD[3] or 0.75)
   end
-  local scanTab = view == "post" or view == "cancel" or view == "buy" or view == "vendor"
+  local scanTab = isScanView(view)
   for _, f in ipairs(footer.scanOnly) do f:SetShown((scanTab or view == "today") and ns.ahOpen) end
   for _, f in ipairs(footer.ledgerOnly) do f:SetShown(view == "ledger") end
   for _, f in ipairs(footer.stockOnly) do f:SetShown(view == "stock") end
   for _, f in ipairs(footer.settingsOnly) do f:SetShown(view == "settings") end
   for _, f in ipairs(footer.mailOnly) do f:SetShown(view == "mail") end
   for _, f in ipairs(footer.auctionsOnly) do f:SetShown(view == "auctions") end
+  for _, f in ipairs(footer.craftOnly) do f:SetShown(view == "craft") end
+  if view ~= "craft" then
+    for _, f in pairs(footer.craftOnlyFor) do f:SetShown(false) end
+    if footer.craftBuy then footer.craftBuy:SetShown(false) end
+    ns.placeDisenchantButton(false)
+  end
   if window.header then window.header:SetText(ns.headerText()) end
   if window.goal then
     local progress = ns.goalProgress()
     window.goal:SetShown(progress ~= nil)
     if progress then window.goal:SetValue(progress) end
   end
-  footer.search:SetShown(view == "ledger" or view == "stock" or view == "auctions")
+  footer.search:SetShown(view == "ledger" or view == "stock" or view == "auctions" or view == "craft")
   for _, f in ipairs(footer.groupsOnly) do f:SetShown(view == "groups") end
   footer.progress:SetShown(false)
   footer.note:SetText("")
@@ -1163,9 +1351,11 @@ function ns.redraw()
   elseif view == "stock" then drawStock()
   elseif view == "auctions" then drawAuctions()
   elseif view == "mail" then drawMail()
+  elseif view == "craft" then drawCraft()
   elseif view == "settings" then drawSettings()
   else drawGroups() end
   for key, b in pairs(footer.ledgerTabs) do b:SetBackdropBorderColor(color(key == ledgerView and GOLD or { 0.35, 0.33, 0.28 }, key == ledgerView and 0.9 or 1)) end
+  for key, b in pairs(footer.craftTabs) do b:SetBackdropBorderColor(color(key == craftView and GOLD or { 0.35, 0.33, 0.28 }, key == craftView and 0.9 or 1)) end
   for key, b in pairs(footer.mailTabs) do b:SetBackdropBorderColor(color(key == mailView and GOLD or { 0.35, 0.33, 0.28 }, key == mailView and 0.9 or 1)) end
   for key, b in pairs(footer.stockFilters) do b:SetBackdropBorderColor(color(key == stockFilter and GOLD or { 0.35, 0.33, 0.28 }, key == stockFilter and 0.9 or 1)) end
   for key, b in pairs(footer.periods) do b:SetBackdropBorderColor(color(key == (ledgerPeriod or 0) and GOLD or { 0.35, 0.33, 0.28 }, key == (ledgerPeriod or 0) and 0.9 or 1)) end
@@ -1202,7 +1392,8 @@ local function startScan()
   if view == "post" then ns.startPost()
   elseif view == "cancel" then ns.startCancel()
   elseif view == "buy" then ns.startBuy()
-  elseif view == "vendor" then ns.startVendor() end
+  elseif view == "vendor" then ns.startVendor()
+  elseif view == "shop" then ns.startShop() end
   ns.refresh()
 end
 
@@ -1226,6 +1417,7 @@ local function build()
     -- Remembered at the auction house (where TSM or another addon may cover the default spot) and away from it.
     local point, _, rel, x, y = self:GetPoint(1)
     if type(x) == "number" then ns.db().settings[ns.ahOpen and "posAH" or "pos"] = { point, rel, x, y } end
+    ns.placeDisenchantButton(view == "craft" and craftView == "disenchant")
   end)
   setBackdrop(window)
   if UISpecialFrames then table.insert(UISpecialFrames, "GoldCandleWindow") end
@@ -1246,7 +1438,7 @@ local function build()
   window.header:SetPoint("RIGHT", gear, "LEFT", -8, 0)
   window.header:SetJustifyH("RIGHT")
 
-  local tabDefs = { { "today", "Daily" }, { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "auctions", "Auctions" }, { "mail", "Mail" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
+  local tabDefs = { { "today", "Daily" }, { "post", "Post" }, { "cancel", "Cancel" }, { "buy", "Buy" }, { "vendor", "Vendor" }, { "auctions", "Auctions" }, { "mail", "Mail" }, { "craft", "Craft" }, { "ledger", "Ledger" }, { "stock", "Stock" }, { "groups", "Groups" } }
   local tabW = (WIDTH - 20) / #tabDefs
   for i, def in ipairs(tabDefs) do
     local t = CreateFrame("Button", nil, window)
@@ -1476,6 +1668,35 @@ local function build()
   footer.saleSound = sound
   footer.mailOnly[#footer.mailOnly + 1] = sound
 
+  -- Craft controls.
+  footer.craftOnly, footer.craftTabs, footer.craftOnlyFor = {}, {}, {}
+  x = 12
+  for _, def in ipairs({ { "profit", "Profit" }, { "queue", "Queue" }, { "shopping", "Shopping" }, { "level", "Level up" }, { "disenchant", "Disenchant" } }) do
+    local b = flatButton(window, L(def[2]), 84, 22, function() craftView = def[1]; scrollOffset = 0; ns.redraw() end)
+    b:SetPoint("BOTTOMLEFT", x, 44)
+    x = x + 88
+    footer.craftTabs[def[1]] = b
+    footer.craftOnly[#footer.craftOnly + 1] = b
+  end
+  local queueAll = flatButton(window, L("Queue all profitable"), 160, 22, function()
+    ns.tell(string.format(L("%d profitable crafts queued."), ns.queueProfitable()))
+    craftView = "queue"; scrollOffset = 0; ns.redraw()
+  end)
+  queueAll:SetPoint("BOTTOMLEFT", 12, 12)
+  footer.craftOnlyFor.profit = queueAll
+  local clear = flatButton(window, L("Clear queue"), 120, 22, function() ns.clearQueue() end)
+  clear:SetPoint("BOTTOMLEFT", 12, 12)
+  footer.craftOnlyFor.queue = clear
+  footer.craftProf = flatButton(window, "", 160, 22, function() ns.cycleCraftProf() end)
+  footer.craftProf:SetPoint("BOTTOMLEFT", 12, 12)
+  footer.craftOnlyFor.level = footer.craftProf
+  footer.craftBuy = flatButton(window, L("Buy at the house"), 150, 22, function()
+    if not ns.ahOpen then ns.tell(L("Open the auction house to buy.")); return end
+    ns.startShop(craftView == "disenchant" and ns.disenchantScanList() or ns.shoppingScanList())
+    ns.selectView("shop")
+  end)
+  footer.craftBuy:SetPoint("BOTTOMLEFT", 12, 12)
+
   -- The gold goal, as a thin bar under the title (/gc goal 10000g).
   window.goal = CreateFrame("StatusBar", nil, window)
   window.goal:SetPoint("TOPLEFT", 10, -35)
@@ -1507,7 +1728,7 @@ local function build()
   ns.layoutRows()
 
   window:SetScript("OnShow", function() ns.redraw() end)
-  window:SetScript("OnHide", function() local m = rawget(window, "modal"); if m then m:Hide() end end)
+  window:SetScript("OnHide", function() local m = rawget(window, "modal"); if m then m:Hide() end; ns.placeDisenchantButton(false) end)
   window:Hide()
 end
 
@@ -1718,7 +1939,7 @@ function ns.toggleWindow()
   if ns.inCombat() then ns.tell(L("Open it after combat.")); return end
   if not window then build() end
   if window:IsShown() then window:Hide() else
-    if not window.docked then view = (view == "post" or view == "cancel" or view == "buy" or view == "vendor") and not ns.ahOpen and "ledger" or view end
+    if not window.docked then view = isScanView(view) and not ns.ahOpen and "ledger" or view end
     window:Show()
   end
 end
@@ -1780,7 +2001,7 @@ watcher:SetScript("OnUpdate", function(_, elapsed)
   since = since + (elapsed or 0)
   if since < 0.25 then return end
   since = 0
-  local scanView = view == "post" or view == "cancel" or view == "buy" or view == "vendor"
+  local scanView = isScanView(view)
   if scanView and window and window:IsShown() and (ns.searching() or ns.fullScanState) then ns.redraw() end
 end)
 

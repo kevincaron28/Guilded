@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 
@@ -5,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -842,6 +843,130 @@ describe("GoldCandle", () => {
       NS.minimapTooltip(TT)`);
     expect(run(`return table.concat(TT.lines, "|")`)).toMatch(/Auctions up=1 \(1 undercut\).*In the mail=1 mails/);
     expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
+  describe("crafting", () => {
+    const PROFESSION = String.raw`
+      ITEMS[4305] = { "Bolt of Silk Cloth", 1, 20, 100 }
+      ITEMS[4321] = { "Spider Silk Slippers", 2, 1, 500 }
+      ITEMS[3182] = { "Spider's Silk", 1, 20, 50 }
+      ITEMS[2321] = { "Fine Thread", 1, 20, 25 }
+      TS = { line = { "Tailoring", 140, 150 }, rows = {
+        { name = "Cloth", kind = "header" },
+        { name = "Bolt of Silk Cloth", id = 4305, avail = 5, mats = { {4306, 4} } },
+        { name = "Spider Silk Slippers", id = 4321, avail = 2, mats = { {4305, 3}, {3182, 1}, {2321, 2} } },
+      } }
+      function GetTradeSkillLine() return unpack(TS.line) end
+      function GetNumTradeSkills() return #TS.rows end
+      function GetTradeSkillInfo(i) local r = TS.rows[i]; return r.name, r.kind or "optimal", r.avail or 0, true end
+      function GetTradeSkillItemLink(i) local r = TS.rows[i]; if r.id then return "|Hitem:" .. r.id .. "::::|h[" .. r.name .. "]|h" end end
+      function GetTradeSkillNumMade() return 1, 1 end
+      function GetTradeSkillNumReagents(i) return #(TS.rows[i].mats or {}) end
+      function GetTradeSkillReagentInfo(i, j) local m = TS.rows[i].mats[j]; return ITEMS[m[1]][1], "tex", m[2], 0 end
+      function GetTradeSkillReagentItemLink(i, j) return "|Hitem:" .. TS.rows[i].mats[j][1] .. "::::|h[x]|h" end
+      DONE = {}
+      function DoTradeSkill(i, n) DONE[#DONE + 1] = i .. "x" .. n end
+      fire_event("TRADE_SKILL_SHOW"); NS.runTimers()`;
+
+    it("reads the profession window and prices crafts: buy, merchant or craft, whichever is cheaper", () => {
+      setup();
+      run(PROFESSION);
+      expect(run(`local p = GoldCandleDB.chars[NS.charKey()].prof.Tailoring; return p.rank .. "," .. tostring(p.known[4321]) .. "," .. tostring(p.known[4305])`)).toBe("140,true,true");
+      expect(run(`local r = NS.recipe(4321); return r.prof .. "," .. #r.mats .. "," .. r.yellow .. "," .. r.grey`)).toBe("Tailoring,3,135,160");
+      // Silk at 100 a unit makes a bolt for 400; bolts sell at 600: crafting them is cheaper.
+      run(`NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(4321, {{price=4000,qty=1}})
+        GoldCandleDB.craft.merchant[2321] = 50`);
+      expect(run(`local c, how = NS.unitCost(4305); return c .. "," .. how`)).toBe("400,craft");
+      expect(run(`local c, how = NS.unitCost(2321); return c .. "," .. how`)).toBe("50,merchant");
+      // Slippers: 3 bolts (1200) + spider silk (300) + 2 thread (100) = 1600; worth 4000 after the 5% cut = 3800.
+      expect(run(`return NS.craftCost(4321)`)).toBe("1600");
+      expect(run(`local v, how = NS.craftValue(4321); return v .. "," .. how`)).toBe("3800,auction");
+      expect(run(`local r = NS.craftProfits()[1]; return r.key .. "," .. r.profit`)).toBe("4321,2200");
+      expect(run(`return NS.craftBreakdown(4321)[1]`)).toMatch(/Bolt of Silk Cloth x3: .* \(craft\)/);
+      // The live window wins over the shipped data.
+      run(`TS.rows[3].mats = { {4305, 2}, {3182, 1}, {2321, 2} }; fire_event("TRADE_SKILL_UPDATE"); NS.runTimers()`);
+      expect(run(`return NS.craftCost(4321)`)).toBe("1200");
+    });
+
+    it("queues crafts with the intermediate ones, lists what to buy and crafts from the pane", () => {
+      setup();
+      run(PROFESSION);
+      run(`NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(2321, {{price=60,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}})
+        GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde", bank = { [3182] = 1 } }
+        NS.queueCraft(4321, 2)`);
+      // Two slippers need six bolts, made from silk: both queued.
+      expect(run(`local out = {}; for _, e in ipairs(GoldCandleDB.craft.queue) do out[#out + 1] = e.key .. "x" .. e.n end; return table.concat(out, " ")`)).toBe("4321x2 4305x6");
+      expect(run(`local out = {}; for _, r in ipairs(NS.shoppingList()) do out[#out + 1] = r.id .. ":" .. r.need .. "/" .. r.have .. "/" .. r.buy end; table.sort(out); return table.concat(out, " ")`))
+        .toBe("2321:4/0/4 3182:2/1/1 4306:24/0/24");
+      expect(run(`local r; for _, x in ipairs(NS.shoppingList()) do if x.id == 3182 then r = x end end; return r.where["Amy Banker - TestRealm"]`)).toBe("1");
+      expect(run(`local l = NS.shoppingScanList(); return l[4306].qty .. "," .. l[4306].max .. "," .. tostring(l[4305])`)).toBe("24,110,nil");
+      // The pane beside the profession window crafts, and the queue goes down by what lands in the bags.
+      run(`TradeSkillFrame = CreateFrame("Frame"); NS.refreshCraftPane()
+        COUNT = 0; C_Item.GetItemCount = function(id) return id == 4305 and COUNT or 0 end
+        NS.craftQueued(4305, 6)`);
+      expect(run(`return DONE[1]`)).toBe("2x5");
+      run(`COUNT = 5; fire_event("BAG_UPDATE_DELAYED")`);
+      expect(run(`for _, e in ipairs(GoldCandleDB.craft.queue) do if e.key == 4305 then return tostring(e.n) end end return "gone"`)).toBe("1");
+      run(`NS.unqueue(4321); NS.clearQueue()`);
+      expect(run(`return #GoldCandleDB.craft.queue`)).toBe("0");
+    });
+
+    it("queues what sells and finds the cheapest skill points", () => {
+      setup();
+      run(PROFESSION);
+      run(`NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(2321, {{price=60,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}})`);
+      expect(run(`return NS.queueProfitable()`)).toBe("2");
+      // Rank 140: slippers (yellow 135, grey 160) are yellow, a bolt (110-120) gives nothing.
+      expect(run(`local plan = NS.levelPlan("Tailoring"); return #plan .. "," .. plan[1].key .. "," .. plan[1].color`)).toBe("1,4321,yellow");
+      expect(run(`return string.format("%.2f", NS.levelPlan("Tailoring")[1].chance)`)).toBe("0.80");
+      expect(run(`local _, learn = NS.levelPlan("Tailoring"); return tostring(#learn > 0)`)).toBe("true");
+    });
+
+    it("disenchant: values gear by the classic table, in bags and on the house, and builds the macro", () => {
+      setup();
+      run(`ITEMS[4321] = { "Spider Silk Slippers", 2, 1, 500 }
+        local get = C_Item.GetItemInfo
+        C_Item.GetItemInfo = function(id)
+          local r = { get(id) }
+          if id == 4321 then r[4] = 22; r[12] = 4 end
+          if id == 15012 then r[3] = 3; r[4] = 27; r[12] = 4 end
+          return unpack(r, 1, 12)
+        end
+        NS.recordScan(10940, {{price=200,qty=50}}); NS.recordScan(10998, {{price=1000,qty=10}}); NS.recordScan(10978, {{price=2000,qty=5}}); NS.recordScan(11084, {{price=3000,qty=5}})`);
+      // Armor 22: Strange Dust x5 (75%), Lesser Astral x1.5 (20%), Small Glimmering Shard (5%): 750 + 300 + 100 = 1150, less 5%.
+      expect(run(`return NS.disenchantValue(4321)`)).toBe("1093");
+      expect(run(`return NS.disenchantSkill(4321)`)).toBe("25");
+      expect(run(`return NS.disenchantResults(15012)[1][1]`)).toBe("11084");
+      expect(run(`return tostring(NS.disenchantResults(2589))`)).toBe("nil");
+      run(`BAGS[0][1] = { 4321, 1, true }`);
+      expect(run(`local b = NS.disenchantBags()[1]; return b.id .. "," .. b.gain`)).toBe("4321,593");
+      expect(run(`local macro = NS.disenchantMacro(); return macro`)).toBe("/cast Disenchant\n/use 0 1");
+      run(`NS.recordScan(4321, {{price=600,qty=1}})`);
+      expect(run(`local d = NS.disenchantDeals()[1]; return d.id .. "," .. d.profit`)).toBe("4321,493");
+      expect(run(`return NS.disenchantScanList()[4321].max`)).toBe("929");
+    });
+
+    it("draws every Craft view and runs the shopping scan at the house", () => {
+      setup();
+      run(PROFESSION);
+      run(`NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(2321, {{price=60,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}}); NS.queueCraft(4321, 1)
+        NS.toggleWindow()
+        for _, v in ipairs({ "profit", "queue", "shopping", "level", "disenchant" }) do NS.setCraftView(v); NS.selectView("craft") end
+        NS.cycleCraftProf()
+        LISTINGS[4306] = { { 90, 50, 77 } }
+        fire_event("AUCTION_HOUSE_SHOW"); NS.startShop(NS.shoppingScanList()); serve()`);
+      expect(run(`local r = rows()[1]; return r.kind .. "," .. r.id .. "," .. r.qty .. "," .. r.state`)).toBe("shop,4306,12,todo");
+      run(`NS.selectView("shop"); NS.redraw()`);
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("ships the recipe data the CSV files give", () => {
+      expect(execFileSync("node", ["scripts/build-goldcandle-recipes.mjs", "--check"], { encoding: "utf8" })).toMatch(/is current \(\d+ recipes\)/);
+    });
   });
 
   it("speaks French on a French client", () => {

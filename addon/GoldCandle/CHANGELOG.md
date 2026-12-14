@@ -5,6 +5,11 @@
 - Auctions tab: every character's auctions, the ones someone undercut since, sold ones whose gold is on its way, and when each runs out.
 - Two weeks of lowest prices per item, drawn on the item page, with the week's trend (also in tooltips) and the hour it is usually cheapest.
 - A gold goal (`/gc goal 10000g`), a sale sound (coins, bell or off), a minimap button, a wider window with ten tabs and a taller window on demand (drag the bottom right corner).
+- Craft tab: what every recipe your characters know costs and earns (each reagent bought, from a merchant or crafted, whichever is cheaper; sold at the house, to a merchant or disenchanted, whichever pays best), how fast it sells, and a queue across characters with the crafts its reagents need, a shopping list (bags, bank and mail of every character counted) and a shopping scan at the house.
+- A pane beside the profession window with Craft buttons for what is queued there; the queue goes down by what lands in your bags.
+- Level up: the cheapest skill points from the recipes you know (cost less resale, by skill-up chance), and recipes near your rank you do not know yet.
+- Disenchant: what gear disenchants into (classic table, at today's market), gear in your bags worth more disenchanted than sold with a Disenchant next button, and gear on the house listed under its disenchant value.
+- All 2,512 WoW Forever recipes ship with the addon (Data\Recipes.lua, from the game's own tables); what a profession window lists wins.
 
 # GoldCandle 0.4.1 beta
 

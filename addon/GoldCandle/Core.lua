@@ -422,6 +422,7 @@ local function help()
   ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
+  ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
 end
 
 function ns.parseRuleValue(field, value)
@@ -532,6 +533,12 @@ SlashCmdList.GOLDCANDLE = function(input)
     for name in pairs(ns.db().rules) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do ns.tell(ns.describeRule(name)) end
+  elseif cmd == "craft" or cmd == "crafts" then
+    if ns.setCraftView then ns.setCraftView(args[2] and args[2]:lower() or "profit") end
+    if ns.openView then ns.openView("craft") end
+  elseif cmd == "queue" then
+    if ns.setCraftView then ns.setCraftView("queue") end
+    if ns.openView then ns.openView("craft") end
   elseif cmd == "mail" then
     if ns.openView then ns.openView("mail") end
   elseif cmd == "auctions" then

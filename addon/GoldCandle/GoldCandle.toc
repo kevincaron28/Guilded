@@ -12,6 +12,7 @@
 
 Locale.lua
 Core.lua
+Data\Recipes.lua
 Prices.lua
 Trends.lua
 Inventory.lua
@@ -22,6 +23,8 @@ Import.lua
 Auction.lua
 Auctions.lua
 Mail.lua
+Crafting.lua
+Disenchant.lua
 Routine.lua
 Starter.lua
 Settings.lua

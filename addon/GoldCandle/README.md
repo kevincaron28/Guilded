@@ -136,6 +136,25 @@ an undercut one at the auction house to go to Cancel.
   sums up gold, the last 24 hours, auctions and mail.
 - Drag the window's bottom right corner to make it taller: more rows show.
 
+## Crafting (Craft tab)
+
+Open each profession window once on each character: GoldCandle then knows its recipes and rank. All
+2,512 WoW Forever recipes ship with the addon (from the game's own tables); what the window lists wins.
+
+- **Profit**: every recipe your characters know that makes an item: what it costs (each reagent bought,
+  from a merchant or crafted, whichever is cheaper), what it is worth (the house after its cut, a
+  merchant or disenchanting, whichever pays best), the profit and how many sell a day. Click queues one,
+  Shift-click five. **Queue all profitable** queues three days of your sales (at least one) less what you hold.
+- **Queue**: crafts across characters, with the crafts their reagents need when crafting them is cheaper.
+  Beside the profession window, a pane has a Craft button for each queued recipe there.
+- **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
+  which character to mail it from). **Buy at the house** runs a shopping scan under 110% of market.
+- **Level up**: the cheapest skill points from the recipes you know (materials less resale, by the
+  skill-up chance from the yellow and grey ranks), and recipes near your rank you do not know yet.
+- **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
+  breaks the next one, and gear on the house listed under its disenchant value (results follow the
+  classic disenchant table, valued at today's market).
+
 ## Your control (Settings)
 
 - **Rules**: every number of a rule in one page: click raises, right-click lowers, Shift for bigger
@@ -161,7 +180,7 @@ an undercut one at the auction house to go to Cancel.
 
 ## Commands
 
-`/gc` (or `/goldcandle`) opens the window. `mail`, `auctions`, `banker`, `mailto`, `goal`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
+`/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
 `lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
 
 0.4.0 joins 0.3.1 (published on CurseForge on 9 December) with the ledger, stock and daily run work.

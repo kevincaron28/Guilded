@@ -371,4 +371,19 @@ describe("RaidSignup.lua sign-up panel beside the game's event window (11 Dec 20
     s.run(`NS.raidSignup.panelAnswer("ACCEPTED")`);
     expect(s.run(`local a = DB.signupAnswers.r1; return a.status .. ":" .. a.role .. ":" .. tostring(a.kind) .. ":" .. tostring(a.guessed) .. ":" .. DB.signupPicks.Kev`)).toBe("ACCEPTED:TANK:nil:nil:TANK");
   });
+
+  // 14 Dec 2026: the 15 Dec raid read "19:00" in the calendar (realm time, US Central) and was 20:00 in Toronto.
+  it("gives the event's start on the player's own clock when the calendar's realm time differs, and nothing when they match", () => {
+    const s = withSignup(`
+      C_Calendar = { GetEventInfo = function() return { title = "Raid", startTime = { year = 2026, month = 12, monthDay = 15, hour = 19, minute = 0 } } end }
+      NS.calendar.eventEpoch = function(start) return 1797382800 end
+      LOCAL = "20:00"
+      date = function(fmt, t) return LOCAL end
+    `);
+    expect(s.run(`return NS.raidSignup.localStartLine()`)).toBe("\nStarts 20:00 on your clock (19:00 realm time in the calendar).");
+    s.run(`LOCAL = "19:00"`);
+    expect(s.run(`return NS.raidSignup.localStartLine()`)).toBe("");
+    s.run(`C_Calendar = nil`);
+    expect(s.run(`return NS.raidSignup.localStartLine()`)).toBe("");
+  });
 });

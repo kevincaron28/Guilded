@@ -627,8 +627,22 @@ local function refreshSignupPanel()
   signupPanel.role:SetText(L("Role") .. ": " .. text .. (panelGuessed and (" (" .. L("guessed") .. ")") or ""))
   signupPanel.hint:SetText((panelGuessed and (L("Click the role to confirm or change it.") .. "\n") or "") .. linkLine())
   local entry = signupPanel.entry
-  signupPanel.note:SetText(entry and entry.raidId and L("Your answer goes to the Discord raid too.")
-    or L("No Discord raid for this event yet: your answer is kept for it."))
+  signupPanel.note:SetText((entry and entry.raidId and L("Your answer goes to the Discord raid too.")
+    or L("No Discord raid for this event yet: your answer is kept for it.")) .. M.localStartLine())
+end
+
+-- (14 Dec 2026) The calendar shows realm time (WoW Forever: US Central), which a player in another time zone reads as their
+-- own: the 15 Dec raid at 19:00 realm time is 20:00 in Toronto. The panel gives the start on this PC's clock when it differs.
+function M.localStartLine()
+  if not (C_Calendar and C_Calendar.GetEventInfo and ns.calendar and ns.calendar.eventEpoch) then return "" end
+  local ok, info = pcall(C_Calendar.GetEventInfo)
+  local start = ok and type(info) == "table" and info.startTime or nil
+  local epoch = start and ns.calendar.eventEpoch(start)
+  if not epoch then return "" end
+  local here = date("%H:%M", epoch)
+  local realm = string.format("%02d:%02d", start.hour or 0, start.minute or 0)
+  if here == realm then return "" end
+  return "\n" .. string.format(L("Starts %s on your clock (%s realm time in the calendar)."), here, realm)
 end
 
 function M.cyclePick()

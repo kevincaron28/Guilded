@@ -189,6 +189,12 @@ local function readModern(t)
   for n, recipeID in ipairs(ids) do
     if n > 5000 then break end
     local r = number(recipeID, 1) and call(t.GetRecipeInfo, recipeID)
+    if type(r) == "table" and r.learned == false and not r.isDummyRecipe and not r.isRecraft and ns.noteRecipeSource and t.GetRecipeSourceText then
+      -- Not known yet: where it comes from (trainer, merchant) feeds the level route.
+      local schematic = t.GetRecipeSchematic and call(t.GetRecipeSchematic, recipeID, false)
+      local key = modernKey(t, recipeID, r, type(schematic) == "table" and schematic or nil)
+      if ns.RECIPES and ns.RECIPES[key] then pcall(ns.noteRecipeSource, key, call(t.GetRecipeSourceText, recipeID)) end
+    end
     if type(r) == "table" and r.learned and not r.isDummyRecipe and not r.isRecraft and r.type ~= "header" then
       local schematic = t.GetRecipeSchematic and call(t.GetRecipeSchematic, recipeID, false)
       if type(schematic) ~= "table" then schematic = nil end

@@ -1065,6 +1065,39 @@ describe("GoldCandle", () => {
       expect(run(`local s = GoldCandleDB.craft.sources[4245]; return s and (s.vendor.price .. "," .. tostring(s.vendor.limited)) or "none"`)).toBe("300,nil");
     });
 
+    it("level route takes trainer and merchant recipes the profession window lists as not known yet", () => {
+      setup();
+      run(String.raw`
+        ITEMS[2865] = { "Rough Bronze Leggings", 2, 1, 600 }; ITEMS[2871] = { "Heavy Sharpening Stone", 1, 20, 10 }
+        ITEMS[2841] = { "Bronze Bar", 1, 20, 100 }; ITEMS[2838] = { "Heavy Stone", 1, 20, 5 }
+        NS.recordScan(2841, {{price=250,qty=100}}); NS.recordScan(2838, {{price=20,qty=100}})
+        C_TradeSkillUI = {
+          GetAllRecipeIDs = function() return { 2668, 2674, 9998 } end,
+          GetBaseProfessionInfo = function() return { professionName = "Blacksmithing", skillLevel = 100, maxSkillLevel = 150 } end,
+          GetRecipeInfo = function(id)
+            if id == 2668 then return { learned = true, name = "Rough Bronze Leggings" } end
+            if id == 2674 then return { learned = false, name = "Heavy Sharpening Stone" } end
+            if id == 9998 then return { learned = false, name = "Something" } end
+          end,
+          GetRecipeSchematic = function(id)
+            if id == 2668 then return { outputItemID = 2865, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 6, reagents = { { itemID = 2841 } } } } } end
+            if id == 2674 then return { outputItemID = 2871, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2838 } } } } } end
+            return { reagentSlotSchematics = {} }
+          end,
+          GetRecipeSourceText = function(id)
+            if id == 2674 then return "|cFFFFD200Trainer|r|n|cFFFFD200Cost: |r50|TInterface/MoneyFrame/UI-SilverIcon:0:0:2:0|t" end
+            return "|cFFFFD200Drop: |rSomewhere"
+          end,
+        }
+        fire_event("TRADE_SKILL_SHOW"); NS.runTimers()`);
+      expect(run(`local s = GoldCandleDB.craft.sources[2871].trainer; return s.price .. "," .. tostring(s.window)`)).toBe("5000,true");
+      // From 100 the stones (yellow 100) are far cheaper per point than leggings: learn them at the trainer.
+      expect(run(`local segs = NS.levelRoute("Blacksmithing"); return segs[1].key .. ":" .. (segs[1].buy and segs[1].buy.how or "known")`)).toBe("2871:trainer");
+      expect(run(`return NS.sourceText(NS.recipeSource(2871)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")`)).toMatch(/^Trainer: 50s/);
+      run(`NS.queueRoute("Blacksmithing")`);
+      expect(run(`return tostring(#GoldCandleDB.craft.queue >= 1)`)).toBe("true");
+    });
+
     it("queues what sells and finds the cheapest skill points", () => {
       setup();
       run(PROFESSION);

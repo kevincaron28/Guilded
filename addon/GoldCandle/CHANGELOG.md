@@ -2,6 +2,7 @@
 
 - Craft tab works on WoW Forever's profession window (the current crafting functions): it reads your rank, every recipe you know and its reagents, and the pane beside the window crafts again. Found in the first in-game test of 0.5.1.
 - Recipe vendors and merchant prices are read through the game's current merchant functions too.
+- The level route now uses the recipes you do not know yet that the profession window says a trainer or a merchant teaches (with the price when the window shows it), so it plans several recipes the way to the top, and **Queue the whole route** queues every step at once.
 - Price chart: hold Alt over any item for the lowest price of each of the last 7 days and a typical day by hour (when it is cheapest), right under the tooltip. Items you look at this way keep a history from then on. `/gc chart shift|ctrl|off` changes the key.
 - Daily tab no longer stops on an error once mail has been collected; the level-up line shows what you buy and the net after selling; the pane beside the profession window follows the queue.
 - Items this house was never scanned for are valued at TSM's market value when TSM is loaded (crafts, tooltips, disenchanting), so craft profits no longer miss half the recipes. Posting and buying still wait for GoldCandle's own scan.

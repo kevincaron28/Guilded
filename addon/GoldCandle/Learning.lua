@@ -149,6 +149,41 @@ end
 ns.on("TRAINER_SHOW", function() ns.after(0.3, function() pcall(ns.readTrainer) end) end)
 ns.on("TRAINER_UPDATE", function() ns.after(0.3, function() pcall(ns.readTrainer) end) end)
 
+-- The profession window lists recipes you do not know yet with where they come from ("Trainer",
+-- "Vendor: <name>  Zone: <zone>  Cost: 1g 20s", "Drop", "Quest"): trainers and merchants go in the
+-- sources, marked as read from the window. A trainer or merchant you open yourself wins over it.
+local function plain(t)
+  t = t:gsub("|T[^|]*GoldIcon[^|]*|t", "g"):gsub("|T[^|]*SilverIcon[^|]*|t", "s"):gsub("|T[^|]*CopperIcon[^|]*|t", "c")
+  t = t:gsub("|T[^|]*|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|n", "\n")
+  return t
+end
+local function moneyIn(t)
+  local g, sv, c = t:match("(%d+)%s*g"), t:match("(%d+)%s*s"), t:match("(%d+)%s*c")
+  if not (g or sv or c) then return nil end
+  return (tonumber(g) or 0) * 10000 + (tonumber(sv) or 0) * 100 + (tonumber(c) or 0)
+end
+function ns.noteRecipeSource(key, sourceText)
+  local raw = text(sourceText)
+  if not key or not raw then return nil end
+  local t = plain(raw)
+  local low = t:lower()
+  local how
+  if low:find("trainer", 1, true) or low:find("entra\195\174neur", 1, true) or low:find("ma\195\174tre", 1, true) then how = "trainer"
+  elseif low:find("vendor", 1, true) or low:find("vendeur", 1, true) or low:find("marchand", 1, true) then how = "vendor" end
+  if not how then return nil end
+  local src = sources()
+  local s = src[key] or {}
+  local seen = s[how]
+  if seen and not seen.window then return how end
+  local costLine = t:match("[Cc]ost[^\n]*") or t:match("[Pp]rix[^\n]*") or t:match("[Cc]o\195\187t[^\n]*")
+  local price = moneyIn(costLine or "") or (how == "trainer" and moneyIn(t)) or nil
+  local npc = how == "vendor" and t:match("[Vv]endor:%s*([^\n]-)%s*\n") or nil
+  local zone = t:match("[Zz]one:%s*([^\n]+)")
+  s[how] = { price = price or 0, unknownPrice = price == nil or nil, npc = npc, zone = zone and zone:gsub("%s+$", "") or nil, window = true, at = ns.now() }
+  src[key] = s
+  return how
+end
+
 -- Recipe items the last scans saw on the house: { [recipe key] = { price, item } }, cheapest kept.
 function ns.recipesOnAuction()
   local out = {}
@@ -167,7 +202,7 @@ function ns.recipeSource(key, onAuction)
   local best
   local function consider(how, t)
     if t and number(t.price) and (not best or t.price < best.price) then
-      best = { how = how, price = t.price, npc = t.npc, zone = t.zone, limited = t.limited, item = t.item }
+      best = { how = how, price = t.price, npc = t.npc, zone = t.zone, limited = t.limited, item = t.item, unknownPrice = t.unknownPrice }
     end
   end
   if s then consider("trainer", s.trainer); consider("vendor", s.vendor) end
@@ -255,6 +290,17 @@ function ns.levelRoute(prof, target)
 end
 
 -- Queues the crafts of the route's first step that this character already knows.
+-- Queues every step of the route; returns how many steps and whether some need a recipe first.
+function ns.queueRoute(prof)
+  local segments = ns.levelRoute(prof)
+  local learn = 0
+  for _, seg in ipairs(segments) do
+    ns.queueCraft(seg.key, seg.crafts)
+    if seg.buy then learn = learn + 1 end
+  end
+  return #segments, learn
+end
+
 function ns.queueRouteStep(prof)
   local segments = ns.levelRoute(prof)
   local first = segments[1]
@@ -267,8 +313,9 @@ function ns.sourceText(s)
   if not s then return "" end
   local where = s.npc and (s.npc .. (s.zone and (", " .. s.zone) or "")) or nil
   local line
-  if s.how == "trainer" then line = string.format(L("Trainer%s: %s"), where and (" (" .. where .. ")") or "", ns.money(s.price))
-  elseif s.how == "vendor" then line = string.format(L("Sold by %s: %s"), where or L("a merchant"), ns.money(s.price)) .. (s.limited and (" " .. L("(limited stock)")) or "")
+  local price = s.unknownPrice and L("price not seen yet") or ns.money(s.price)
+  if s.how == "trainer" then line = string.format(L("Trainer%s: %s"), where and (" (" .. where .. ")") or "", price)
+  elseif s.how == "vendor" then line = string.format(L("Sold by %s: %s"), where or L("a merchant"), price) .. (s.limited and (" " .. L("(limited stock)")) or "")
   else line = string.format(L("On the auction house: %s"), ns.money(s.price)) end
   if s.req then line = line .. "  " .. string.format(s.guess and L("about %d skill") or L("needs %d skill"), s.req) end
   return line

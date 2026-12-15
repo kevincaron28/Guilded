@@ -1111,6 +1111,14 @@ local function drawLevel()
     return
   end
   local segments, totals = ns.levelRoute(craftProf)
+  if #segments > 1 then
+    local prof = craftProf
+    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Queue the whole route: %d steps"), #segments) .. "|r",
+      onClick = function()
+        local n, learn = ns.queueRoute(prof)
+        ns.tell(learn > 0 and string.format(L("%d steps queued. Learn the recipes marked learn or buy recipe first."), n) or string.format(L("%d steps queued."), n))
+      end }
+  end
   for _, seg in ipairs(segments) do
     local key = seg.key
     local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r"

@@ -237,6 +237,13 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
       const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { achievementAnnounceEnabled: true, achievementChannelId: true, achievementsEnabled: true } });
       if (!settings?.achievementAnnounceEnabled || !settings.achievementsEnabled || !settings.achievementChannelId) return;
       channelId = settings.achievementChannelId;
+    } else if (route === "raidChat") {
+      // 15 Dec 2026 raid chat cards (raid-cheers.ts): the switch and the channel are checked again now, so an officer who turned them off
+      // or chose another channel since the card was queued wins.
+      const [{ raidChatChannel }, { guildChannelLikes, guildPostable }] = await Promise.all([import("./raid-cheers.js"), import("./wow-chat.js")]);
+      const current = await raidChatChannel(prisma, job.guildId, typeof payload["coreId"] === "string" ? payload["coreId"] : null, guildChannelLikes(guild), guildPostable(guild));
+      if (!current) return;
+      channelId = current;
     } else if (route === "officerReport") {
       const { resolveNotifyAddress, officerReportDestination } = await import("./notify.js");
       const address = await resolveNotifyAddress(guild, "officer");

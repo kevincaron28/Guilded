@@ -810,4 +810,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Names this server hid": "Noms masqués par ce serveur",
   "Show a hidden name again": "Réafficher un nom masqué",
   "Bring a voided run back": "Rétablir un donjon annulé",
+  "Raid chat cards for boss kills and raid achievements (RL).": "Cartes du chat raid pour les boss vaincus et les hauts faits de raid (RL).",
+  "Channel (default: chat-raid)": "Salon (par défaut : chat-raid)",
+  "Back to chat-raid": "Revenir à chat-raid",
 };

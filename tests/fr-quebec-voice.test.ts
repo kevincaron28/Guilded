@@ -67,7 +67,7 @@ describe("formal French text stays free of sacres", () => {
   });
 
   it("only the celebratory services import the voice module", () => {
-    const allowed = new Set(["card-donation", "line-memory", "promotion", "card-promotion", "achievement-announce", "community-honors", "community-badge-delivery", "housekeeping", "invite-channel", "dungeon-announce", "duel-card", "race-board", "server-anniversary", "fr-quebec-voice", "cheer-lines", "cheer-en", "cheer-fr", "line-picker"]);
+    const allowed = new Set(["card-donation", "line-memory", "promotion", "card-promotion", "achievement-announce", "community-honors", "community-badge-delivery", "housekeeping", "invite-channel", "dungeon-announce", "duel-card", "race-board", "server-anniversary", "fr-quebec-voice", "cheer-lines", "cheer-en", "cheer-fr", "line-picker", "raid-cheers"]);
     const offenders: string[] = [];
     const dirs = ["src/services", "src/commands"];
     for (const dir of dirs) {

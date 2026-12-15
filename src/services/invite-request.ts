@@ -9,6 +9,7 @@ import { linkIfAlreadyIn, settleIfAlreadyIn } from "./invite-channel.js";
 import { parseInviteName, recordInviteRequest, SEEN, type ParsedInviteName } from "./invite-queue.js";
 import { warnDoNotInvite } from "./do-not-invite.js";
 import { hostedPilot } from "../hosted-pilot.js";
+import { playsWow } from "./wow-role.js";
 
 // Owner request (9.0): a "Request a guild invite" button in the World of Warcraft role DM and in the onboarding game menu.
 // It opens a form for the full character name (First Last, validated). On submit the bot posts the name itself in the
@@ -57,20 +58,23 @@ export function requestInviteModal(lang: Lang, discordGuildId: string): ModalBui
       .setPlaceholder("Lebowski Holyroller").setStyle(TextInputStyle.Short).setMinLength(5).setMaxLength(60).setRequired(true)));
 }
 
-export type RequestOutcome = { status: "posted"; channelId: string; guildName?: string | null } | { status: "duplicate" } | { status: "unavailable" };
+export type RequestOutcome = { status: "posted"; channelId: string; guildName?: string | null } | { status: "duplicate" } | { status: "unavailable" } | { status: "notWow" };
 
 /** Posts the name in the invite channel and queues it. */
 export async function submitInviteRequest(client: Pick<Client, "guilds" | "channels">, database: Database,
   input: { discordGuildId: string; discordUserId: string; parsed: ParsedInviteName; answers?: string | null }): Promise<RequestOutcome & { lang: Lang }> {
   const settings = await database.guildSettings.findFirst({
     where: { guild: { discordId: input.discordGuildId }, inviteChannelId: { not: null }, inviteQueueEnabled: true },
-    select: { guildId: true, inviteChannelId: true, language: true }
+    select: { guildId: true, inviteChannelId: true, language: true, inviteWowRoleId: true }
   });
   const lang = asLang(settings?.language);
   if (!settings?.inviteChannelId || !hostedPilot.allows(input.discordGuildId)) return { status: "unavailable", lang };
   const guild = await client.guilds.fetch(input.discordGuildId).catch(() => null);
   const member = await guild?.members.fetch(input.discordUserId).catch(() => null);
   if (!member) return { status: "unavailable", lang };
+  // Only World of Warcraft players ask for an invite or link a character (owner, 15 December 2026).
+  const serverRoles = guild?.roles?.cache;
+  if (serverRoles && !playsWow(serverRoles.values(), member.roles?.cache, settings.inviteWowRoleId)) return { status: "notWow", lang };
   const already = await database.inviteRequest.findFirst({ where: { guildId: settings.guildId, discordUserId: input.discordUserId, nameKey: input.parsed.nameKey }, select: { id: true } });
   if (already) return { status: "duplicate", lang };
   const channel = await client.channels.fetch(settings.inviteChannelId).catch(() => null);
@@ -91,7 +95,7 @@ export async function submitInviteRequest(client: Pick<Client, "guilds" | "chann
 
 export const say = (lang: Lang, outcome: RequestOutcome): string =>
   outcome.status === "posted" ? withWhoTip(lang, t(lang, "invite.confirmed", { channel: outcome.channelId }), outcome.guildName)
-    : outcome.status === "duplicate" ? t(lang, "invite.duplicate") : t(lang, "invite.unavailable");
+    : outcome.status === "duplicate" ? t(lang, "invite.duplicate") : outcome.status === "notWow" ? t(lang, "link.wowOnly") : t(lang, "invite.unavailable");
 
 /** The button opens the form; the form submits the request. */
 export async function handleInviteRequestInteraction(interaction: ButtonInteraction | ModalSubmitInteraction, database: Database): Promise<void> {

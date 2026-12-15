@@ -3,17 +3,34 @@ import { Collection } from "discord.js";
 const mocks = vi.hoisted(() => ({ language: "en" }));
 vi.mock("../src/commands/context.js", () => ({ guildService: { ensureGuild: async () => ({ id: "guild" }), getSettings: async () => ({ language: mocks.language }) } }));
 import { ensureBotGuide, gettingStartedPost, refreshPinnedBotGuides } from "../src/services/bot-messages.js";
+import { guideLinkRow } from "../src/services/install-post.js";
 import { executeHelp } from "../src/commands/help.js";
 import { CURRENT_VERSION } from "../src/services/version-announce.js";
 
 beforeEach(() => { mocks.language = "en"; });
-function pinned(title: string, description: string, author = "bot", footer?: string, image?: string) {
+function pinned(title: string, description: string, author = "bot", footer?: string, image?: string, components: unknown[] = []) {
   const data = { title, description, ...(footer ? { footer: { text: footer } } : {}), ...(image ? { image: { url: image } } : {}) };
-  return { author: { id: author }, editable: true, embeds: [{ ...data, toJSON: () => data }], edit: vi.fn<(body: unknown) => Promise<void>>().mockResolvedValue(undefined) };
+  return { author: { id: author }, editable: true, embeds: [{ ...data, toJSON: () => data }], components, edit: vi.fn<(body: unknown) => Promise<void>>().mockResolvedValue(undefined),
+    unpin: vi.fn(async () => undefined), delete: vi.fn(async () => undefined) };
 }
 const channel = (pins: ReturnType<typeof pinned>[]) => ({ client: { user: { id: "bot" } }, messages: { fetchPins: vi.fn(async () => ({ items: pins.map(message => ({ message })) })) }, send: vi.fn() });
 
 describe("existing Discord guide maintenance", () => {
+  // Owner, 15 December 2026: "two pinned messages, combine into one, short, with Discord and addon commands".
+  it("keeps one pinned message: the guide carries the links and the bot's old install post is removed", async () => {
+    const current = gettingStartedPost("en").data;
+    const guide = pinned(current.title!, current.description!, "bot", current.footer!.text, current.image!.url, [guideLinkRow("en").toJSON()]);
+    const install = pinned("⚡ Install Guilded in 1 minute", "old steps");
+    expect(await refreshPinnedBotGuides(channel([guide, install]) as never, "en")).toBe(1);
+    expect(install.unpin).toHaveBeenCalled();
+    expect(install.delete).toHaveBeenCalled();
+    expect(guide.edit).not.toHaveBeenCalled();
+    for (const command of ["/character link", "/guilded menu", "/guilded help", "guild-invite channel"]) expect(current.description).toContain(command);
+    const someoneElses = pinned("⚡ Install Guilded in 1 minute", "a member's copy", "member");
+    await refreshPinnedBotGuides(channel([guide, someoneElses]) as never, "en");
+    expect(someoneElses.delete).not.toHaveBeenCalled();
+  });
+
   it("updates the same pinned guide when content, version or language changes", async () => {
     const guide = pinned("⚜️ Getting started with Guilded", "Old installation instructions");
     const c = channel([guide]);
@@ -27,7 +44,7 @@ describe("existing Discord guide maintenance", () => {
   });
   it("leaves current pins alone and never posts a missing guide on startup", async () => {
     const current = gettingStartedPost("en").data;
-    const guide = pinned(current.title!, current.description!, "bot", current.footer!.text, current.image!.url);
+    const guide = pinned(current.title!, current.description!, "bot", current.footer!.text, current.image!.url, [guideLinkRow("en").toJSON()]);
     expect(await refreshPinnedBotGuides(channel([guide]) as never, "en")).toBe(0);
     // The same text without the painted banner is outdated (a guide pinned before the banners existed).
     const bare = pinned(current.title!, current.description!, "bot", current.footer!.text);

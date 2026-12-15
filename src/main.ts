@@ -90,6 +90,7 @@ import { handleLinkedButton, LINKED_PREFIX } from "./services/companion-link-dm.
 import { handlePanelInteraction, PANEL_PREFIX } from "./services/character-panel.js";
 import { handleLinkMoveButton, LINK_MOVE_PREFIX } from "./services/link-conflict-dm.js";
 import { handleCharacterDm } from "./services/dm-character-link.js";
+import { memberPlaysWow } from "./services/wow-role.js";
 import { handleInviteDm, handleInviteRequestInteraction, INVITE_REQUEST_PREFIX, say as inviteRequestReply, submitInviteRequest } from "./services/invite-request.js";
 import { postAllWeeklyGuildBanks } from "./services/guild-bank.js";
 import { sweepBankDonations } from "./services/bank-donations.js";
@@ -951,8 +952,8 @@ client.on(Events.GuildMemberUpdate, (before, after) => { if (hostedPilot.allows(
 // A plain DM that looks like a full name: a guild invite request when the role DM asked for one, else it links that character (dm-character-link.ts), and a name the server does not know yet (not in the in-game guild) is posted in the invite channel so officers can invite it (DirectMessages is not a privileged intent).
 client.on(Events.MessageCreate, message => { if (!message.guildId && !message.author.bot) void (async () => { const invited = await handleInviteDm(message, prisma); await handleCharacterDm(message, prisma, { afterInvite: invited, requestInvite: async (place, parsed) => {
   const outcome = await submitInviteRequest(message.client, prisma, { discordGuildId: place.discordGuildId, discordUserId: message.author.id, parsed });
-  return outcome.status === "unavailable" ? null : inviteRequestReply(outcome.lang, outcome);
-} }); })().catch(reportJobError("Guild invite DM reply")); });
+  return outcome.status === "unavailable" || outcome.status === "notWow" ? null : inviteRequestReply(outcome.lang, outcome);
+}, canLink: (place) => memberPlaysWow(message.client, prisma, place.discordGuildId, message.author.id) }); })().catch(reportJobError("Guild invite DM reply")); });
 // 19 Nov: WoW's Discord link relays guild chat as the real Discord user plus their character name; that links the character (game-bridge-link.ts). Read from the raw packet (discord.js drops lobby_member); needs no Message Content intent.
 const bridgeApps = allowedBridgeApps(config.GAME_BRIDGE_APP_IDS);
 client.on(Events.Raw, (packet) => { void handleRawBridgePacket(client, prisma, packet, bridgeApps, (id) => hostedPilot.allows(id)).catch(reportJobError("Game bridge link")); });

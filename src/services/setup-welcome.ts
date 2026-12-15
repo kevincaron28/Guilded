@@ -9,7 +9,8 @@ import type { Lang } from "../i18n.js";
 // One SetupWelcome row per server makes both "once". Closed DMs are skipped quietly. On by default.
 
 export const ADDON_URL = "https://www.curseforge.com/wow/addons/guilded";
-export const STORE_URL = "https://apps.microsoft.com/detail/9N680XX3QFL9";
+import { COMPANION_DOWNLOAD_URL, COMPANION_STORE_URL } from "./companion-download.js";
+export { COMPANION_STORE_URL as STORE_URL };
 export const START_URL = "https://guildedwow.com/start/";
 export const OFFICERS_URL = "https://guildedwow.com/officers/";
 /** Only a server the bot joined this recently is welcomed: the servers it was already in before this feature never are. */
@@ -71,7 +72,7 @@ export function setupWelcomeEmbed(input: WelcomeText): EmbedBuilder {
       : `Merci d'avoir ajouté ${BRAND.name} à **${name}** ! Trois étapes :`,
     "",
     "**1. Lance `/setup start`** (administrateurs) et appuie sur **⚡ Tout configurer pour moi** : rôles, salons et guides en une minute.",
-    `**2. Tes membres installent l'addon** ([CurseForge](${ADDON_URL})) pour leurs donjons et duels. Le compagnon Windows ([Microsoft Store](${STORE_URL})) les envoie sur Discord. \`/character link\` leur montre comment.`,
+    `**2. Tes membres installent l'addon** ([CurseForge](${ADDON_URL})) pour leurs donjons et duels. Le compagnon Windows ([téléchargement direct](<${COMPANION_DOWNLOAD_URL}>) · [Microsoft Store](${COMPANION_STORE_URL})) les envoie sur Discord. \`/character link\` leur montre comment.`,
     `**3. De l'aide ?** \`/help\`, \`/report bug\` ou le [guide des officiers](${guide}).`
   ] : [
     reminder
@@ -79,7 +80,7 @@ export function setupWelcomeEmbed(input: WelcomeText): EmbedBuilder {
       : `Thanks for adding ${BRAND.name} to **${name}**! Three steps:`,
     "",
     "**1. Run `/setup start`** (admins) and press **⚡ Set it all up for me**: roles, channels and guides in a minute.",
-    `**2. Your members install the addon** ([CurseForge](${ADDON_URL})) for their dungeons and duels. The Windows companion ([Microsoft Store](${STORE_URL})) sends them to Discord. \`/character link\` shows them how.`,
+    `**2. Your members install the addon** ([CurseForge](${ADDON_URL})) for their dungeons and duels. The Windows companion ([direct download](<${COMPANION_DOWNLOAD_URL}>) · [Microsoft Store](${COMPANION_STORE_URL})) sends them to Discord. \`/character link\` shows them how.`,
     `**3. Need help?** \`/help\`, \`/report bug\` or the [officer guide](${guide}).`
   ];
   if (input.missingPermissions?.length) {

@@ -1,6 +1,7 @@
 import type { Client } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, type Lang } from "../i18n.js";
+import { companionDownloadLine } from "./companion-download.js";
 import { CLEANUP_DELAY_MS, nameKeyOf } from "./invite-queue.js";
 import { requestInviteRow } from "./invite-request.js";
 import { panelArtEmbed } from "./panel-art.js";
@@ -43,7 +44,8 @@ export function guideText(lang: Lang, questions: readonly string[]): string {
   const how = lang === "fr"
     ? "**Envie de rejoindre la guilde ou de lier ton personnage ?** Écris simplement le **nom complet de ton personnage** (prénom et nom) dans ce salon, par exemple `Lebowski Holyroller`.\nC'est tout : un officier t'invite en jeu au besoin, et le personnage est lié à ton compte Discord. Tu peux aussi envoyer le nom au bot en message privé, ou appuyer sur le bouton."
     : "**Want to join the guild or link your character?** Just type your **full character name** (first and last) in this channel, for example `Lebowski Holyroller`.\nThat's all: an officer invites you in game if needed, and the character is linked to your Discord account. You can also send the name to the bot in a private message, or press the button.";
-  return [how, questionsBlock(lang, questions)].filter(Boolean).join("\n\n");
+  // The companion's direct download link too (owner, 15 December 2026).
+  return [how, companionDownloadLine(lang), questionsBlock(lang, questions)].filter(Boolean).join("\n\n");
 }
 
 /** Keeps the pinned guide message in the invite channel current; returns its ID (null when it could not be posted). */

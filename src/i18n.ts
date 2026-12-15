@@ -602,7 +602,7 @@ const STRINGS = {
   },
   "pair.codeButton": { en: "Older companion? Get a code", fr: "Ancien compagnon ? Obtenir un code" },
   "pair.online": { en: "Get the Windows companion", fr: "Obtenir le compagnon Windows" },
-  "pair.openOnline": { en: "Get the Windows companion (Microsoft Store first) with the button below, then open it.", fr: "Obtiens le compagnon Windows (Microsoft Store d'abord) avec le bouton ci-dessous, puis ouvre-le." },
+  "pair.openOnline": { en: "Get the Windows companion with a button below (direct download, or the companion page with the Microsoft Store), then open it.", fr: "Obtiens le compagnon Windows avec un bouton ci-dessous (téléchargement direct, ou la page du compagnon avec le Microsoft Store), puis ouvre-le." },
   "pair.askLink": { en: "Ask an officer where to download your guild's companion.", fr: "Demande à un officier où télécharger le compagnon de ta guilde." },
   "pair.syncTitle": { en: "🔗 Link all your characters: 2 steps (Windows)", fr: "🔗 Lier tous tes personnages : 2 étapes (Windows)" },
   "pair.sync": {
@@ -638,6 +638,12 @@ const STRINGS = {
   "gamerem.button.channel": { en: "Open the server", fr: "Ouvrir le serveur" },
   "linkrem.dm": { en: "You picked **World of Warcraft** in **{guild}**, but no character is linked to you yet. Reply here with your full character name (first and last, for example `Lebowski Holyroller`) and I'll link it.", fr: "Tu as choisi **World of Warcraft** sur **{guild}**, mais aucun personnage n'est encore lié à toi. Réponds ici avec le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) et je le lie." },
   "linkrem.dm.channel": { en: "You can also type it in {channel}.", fr: "Tu peux aussi l'écrire dans {channel}." },
+  // Owner, 15 December 2026: the companion's direct download link in the welcome, the link reminder and every guide.
+  "companion.download": {
+    en: "💻 **Windows companion (optional):** [direct download](<{url}>) · [Microsoft Store](<{store}>). It links your WoW characters by itself.",
+    fr: "💻 **Compagnon Windows (facultatif) :** [téléchargement direct](<{url}>) · [Microsoft Store](<{store}>). Il lie tout seul tes personnages WoW."
+  },
+  "companion.directButton": { en: "Direct download (Windows)", fr: "Téléchargement direct (Windows)" },
   "linkrem.button.channel": { en: "Open the invite channel", fr: "Ouvrir le salon d'invitation" },
   "linkrem.auto.on": { en: "Character link reminder **on**: a member with the World of Warcraft role and no linked character gets one private message three days after joining. Never more.", fr: "Rappel de liaison **activé** : un membre avec le rôle World of Warcraft et aucun personnage lié reçoit un seul message privé trois jours après son arrivée. Jamais plus." },
   "linkrem.auto.onNoDm": { en: "Character link reminder **on**, but nothing is sent while the welcome is set to post in the channel. Pick DM or both in `/setup` step 5 to send it.", fr: "Rappel de liaison **activé**, mais rien n'est envoyé tant que l'accueil est publié dans le salon. Choisis MP ou les deux à l'étape 5 de `/setup` pour l'envoyer." },

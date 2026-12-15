@@ -10,7 +10,7 @@ import { BRAND } from "../brand.js";
 import { config } from "../config.js";
 import { createWclClient, parseGuildRef } from "../integrations/warcraftlogs.js";
 import { ensureBotGuide } from "./setup.js";
-import { asLang } from "../i18n.js";
+import { asLang, t } from "../i18n.js";
 import { prisma } from "../database.js";
 import { baselineAchievements } from "../services/achievement-announce.js";
 import { ACHIEVEMENT_CATALOGUE_VERSION } from "../services/achievements-catalogue.js";
@@ -49,6 +49,7 @@ export const configCommand = new SlashCommandBuilder()
       .addChoices({ name: "Channel", value: "CHANNEL" }, { name: "Private message (DM)", value: "DM" }, { name: "Both", value: "BOTH" }))
     .addStringOption((o) => o.setName("role_prompt").setDescription("Text above the game menu, e.g. Which game are you here for?").setMaxLength(300))
     .addBooleanOption((o) => o.setName("preview").setDescription("Send me the welcome exactly as a new member gets it"))
+    .addBooleanOption((o) => o.setName("link_reminder").setDescription("One DM, 3 days after joining, to WoW members with no linked character"))
     .addBooleanOption((o) => o.setName("disable").setDescription("Turn off welcome messages")))
   .addSubcommand((sub) => sub.setName("farewell").setDescription("Configure the farewell message for departing members.")
     .addChannelOption((o) => o.setName("channel").setDescription("Channel to post farewell messages in")
@@ -170,7 +171,9 @@ export async function executeConfig(interaction: ChatInputCommandInteraction): P
     const message = interaction.options.getString("message");
     const sendTo = interaction.options.getString("send_to");
     const prompt = interaction.options.getString("role_prompt");
+    const linkReminder = interaction.options.getBoolean("link_reminder");
     const updated = await guildService.updateSettings(context.guildId, {
+      ...(linkReminder === null ? {} : { linkReminderAuto: linkReminder }),
       ...(channel ? { welcomeChannelId: channel.id } : {}),
       ...(message === null ? {} : { welcomeMessageTemplate: message }),
       ...(sendTo === null ? {} : { welcomeDelivery: sendTo }),
@@ -190,7 +193,9 @@ export async function executeConfig(interaction: ChatInputCommandInteraction): P
     const where = welcomeDelivery(updated) === "DM" ? "by private message"
       : welcomeDelivery(updated) === "BOTH" ? `by private message and in ${updated.welcomeChannelId ? `<#${updated.welcomeChannelId}>` : "(no channel set yet)"}`
         : updated.welcomeChannelId ? `in <#${updated.welcomeChannelId}>` : "nowhere yet (pick a channel or send_to: DM)";
-    await interaction.reply({ content: `Welcome messages go ${where}. Game roles: ${updated.welcomeRoleIds.length ? updated.welcomeRoleIds.map((id) => `<@&${id}>`).join(", ") : "none (pick them in /setup start, step 5)"}. Try \`/config welcome preview:true\`.`, flags: MessageFlags.Ephemeral });
+    const lang = asLang(updated.language);
+    const reminder = linkReminder === null ? "" : `\n${t(lang, !linkReminder ? "linkrem.auto.off" : welcomeDelivery(updated) === "CHANNEL" ? "linkrem.auto.onNoDm" : "linkrem.auto.on")}`;
+    await interaction.reply({ content: `Welcome messages go ${where}. Game roles: ${updated.welcomeRoleIds.length ? updated.welcomeRoleIds.map((id) => `<@&${id}>`).join(", ") : "none (pick them in /setup start, step 5)"}. Try \`/config welcome preview:true\`.${reminder}`, flags: MessageFlags.Ephemeral });
     return;
   }
 

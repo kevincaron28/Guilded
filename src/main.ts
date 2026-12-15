@@ -205,7 +205,7 @@ import { createParticipationTracker } from "./services/participation-discord.js"
 import { createActivityTracker, VOICE_TICK_MS } from "./services/activity-totals.js";
 import { createVoiceTimeTracker } from "./services/voice-time.js";
 import { handleGameReminderButton, GAME_REMINDER_PREFIX } from "./commands/game-reminders.js";
-import { handleOnboardingInteraction, ONBOARD_PREFIX, runOnboardingNudges, runGameReminders } from "./services/onboarding.js";
+import { handleOnboardingInteraction, ONBOARD_PREFIX, runOnboardingNudges, runGameReminders, runLinkReminders } from "./services/onboarding.js";
 import { handleMemberJoin, handleMemberRolesChange, handleMemberLeave, handleWelcomeRoleButton, WELCOME_ROLE_PREFIX } from "./services/housekeeping.js";
 import { createErrorReportService, isMemberAnswer } from "./services/error-report.js";
 import { startCompanionNotice } from "./services/companion-937-notice.js";
@@ -861,6 +861,8 @@ client.once(Events.ClientReady, (readyClient) => {
     // One private reminder to new members who have not finished onboarding (guilds that turned it on).
     jobs.push(runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders")));
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
+    // One private reminder to WoW members with no linked character (off by default; only where the welcome goes by DM).
+    jobs.push(runLinkReminders(readyClient).catch(reportJobError("Link reminders")));
     // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
     jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
     // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.

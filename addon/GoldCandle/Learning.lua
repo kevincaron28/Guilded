@@ -289,8 +289,7 @@ function ns.levelRoute(prof, target)
   return segments, totals
 end
 
--- Queues the crafts of the route's first step that this character already knows.
--- Queues every step of the route; returns how many steps and whether some need a recipe first.
+-- Queues every step of the route; returns how many steps and how many need a recipe first.
 function ns.queueRoute(prof)
   local segments = ns.levelRoute(prof)
   local learn = 0
@@ -301,6 +300,7 @@ function ns.queueRoute(prof)
   return #segments, learn
 end
 
+-- Queues the crafts of the route's first step that this character already knows.
 function ns.queueRouteStep(prof)
   local segments = ns.levelRoute(prof)
   local first = segments[1]

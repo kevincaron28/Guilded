@@ -860,6 +860,9 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/Sold 12 junk items/);
     run(`USED = {}; GoldCandleDB.settings.autoJunk = true; fire_event("MERCHANT_SHOW"); NS.runTimers()`);
     expect(run(`return #USED`)).toBe("12");
+    // Away from a merchant nothing is used (a grey item would not be sold then).
+    run(`USED = {}; MerchantFrame.IsShown = function() return false end; NS.sellJunk()`);
+    expect(run(`return #USED`)).toBe("0");
   });
 
   it("great deals: items far under their market in the last whole-house scan, searched with one click", () => {

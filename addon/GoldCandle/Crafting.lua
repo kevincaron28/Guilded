@@ -601,6 +601,12 @@ function ns.refreshCraftPane()
       pane.rows[i] = b
     end
   end
+  -- The pane was made beside one window; follow the other one (old or current profession window).
+  if pane:GetParent() ~= parent then
+    pane:SetParent(parent)
+    pane:ClearAllPoints()
+    pane:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -12)
+  end
   local shown = 0
   for _, e in ipairs(store().queue) do
     if idx.index[e.key] and shown < ROWS then

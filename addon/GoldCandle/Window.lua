@@ -1595,6 +1595,7 @@ local function build()
     footer.ledgerTabs[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
+  local tabsEnd = x
   x = 12
   for _, def in ipairs({ { 1, "Today" }, { 7, "7 days" }, { 30, "30 days" }, { 0, "All" } }) do
     local b = flatButton(window, L(def[2]), 64, 22, function() ledgerPeriod = def[1] > 0 and def[1] or nil; scrollOffset = 0; ns.redraw() end)
@@ -1603,8 +1604,9 @@ local function build()
     footer.periods[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
-  footer.charButton = flatButton(window, L("All characters"), WIDTH - 14 - x, 22, function() ns.cycleLedgerChar() end)
-  footer.charButton:SetPoint("BOTTOMLEFT", x + 2, 44)
+  -- The character button sits after the ledger tabs on their row (it used to overlap Gold).
+  footer.charButton = flatButton(window, L("All characters"), WIDTH - 12 - tabsEnd, 22, function() ns.cycleLedgerChar() end)
+  footer.charButton:SetPoint("BOTTOMLEFT", tabsEnd, 44)
   footer.charButton:SetScript("OnEnter", function(self)
     self:SetBackdropBorderColor(color(GOLD, 0.9))
     if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L("Click: next character. Right-click: all characters."), 1, 1, 1, true); GameTooltip:Show() end

@@ -134,11 +134,12 @@ end
 
 local function weekday(day) return date and date("%a", day * DAY + DAY / 2) or "" end
 
-local function draw(id)
+local function draw(id, width)
   local d = ns.chartData(id)
   if not d then return false end
   if not frame then build() end
-  local w = WIDTH
+  local w = math.max(WIDTH, num(width, WIDTH))
+  frame.empty:SetWidth(w - 16)
   frame.title:SetText(L("Lowest price, last 7 days"))
   local top = -22
   local slot = (w - 16) / DAYS
@@ -228,12 +229,13 @@ end
 function ns.updateChart(tooltip, id)
   if not id or not ns.chartKeyDown() or ns.inCombat() then ns.hideChart(); return false end
   ns.watchItem(id)
-  if not draw(id) then ns.hideChart(); return false end
+  -- As wide as the tooltip above it, and the bars spread over that width.
+  local width = math.max(WIDTH, num(tooltip.GetWidth and tooltip:GetWidth(), WIDTH))
+  if not draw(id, width) then ns.hideChart(); return false end
   shownFor, owner = id, tooltip
   frame:ClearAllPoints()
   frame:SetPoint("TOPLEFT", tooltip, "BOTTOMLEFT", 0, -2)
-  local tw = tooltip.GetWidth and tooltip:GetWidth()
-  frame:SetWidth(math.max(WIDTH, num(tw, WIDTH)))
+  frame:SetWidth(width)
   frame:Show()
   return true
 end

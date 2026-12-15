@@ -33,7 +33,8 @@ end
 
 -- Sells up to 12 grey stacks; returns how many and for how much.
 function ns.sellJunk()
-  if ns.inCombat() then return 0, 0 end
+  -- Away from a merchant, "using" a grey item would not sell it, so nothing happens then.
+  if ns.inCombat() or not (MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown()) then return 0, 0 end
   local use = C_Container and C_Container.UseContainerItem or UseContainerItem
   if not use then return 0, 0 end
   local sold, value = 0, 0

@@ -35,6 +35,9 @@ jobs:
       - name: Make new baselines
         if: github.event_name == 'workflow_dispatch' && inputs.update
         run: npm run visual:update
+      - name: TEMP print forever-hub baselines
+        if: github.event_name == 'workflow_dispatch' && inputs.update
+        run: for f in visual/baselines/*/forever-hub.png; do echo "BEGIN $f $(sha256sum < $f | cut -c1-64)"; base64 -w0 "$f" | fold -w 8000 | sed 's/^/B64 /'; echo "END $f"; done
       - name: Upload the new baselines
         if: github.event_name == 'workflow_dispatch' && inputs.update
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -284,6 +284,9 @@ model MemberOnboarding {
   lastSentAt         DateTime?
   remindersStopped   Boolean   @default(false)
   dmClosedAt         DateTime?
+  // Character link reminder (services/link-reminder.ts): queued once, and when it was delivered.
+  linkReminderAt     DateTime?
+  linkReminderSentAt DateTime?
   createdAt       DateTime  @default(now())
   guild           Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
@@ -1053,6 +1056,8 @@ model GuildSettings {
   onboardingNudge          Boolean   @default(false)
   // Game reminders (services/game-reminder.ts): their own automatic switch (off by default) and the last "remind all".
   gameReminderAuto         Boolean   @default(false)
+  // Character link reminder (services/link-reminder.ts): off by default, and only while the welcome goes by DM.
+  linkReminderAuto         Boolean   @default(false)
   gameRemindAllAt          DateTime?
   // Dungeon Challenge: announcements channel and point rules (JSON; missing
   // keys use the built-in defaults).

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { LEGACY_ENGINE, choose, createRun, dailySeed, decodeLog, encodeLog, replay, scoreOf, step, type HeroId, type RunState } from "../src/services/daily-run-engine.js";
-import { dailyRunFor, dailyRunWeekWinner, extendsLog, scoreAbandonedDailyRuns, streakOf, submitDailyRun } from "../src/services/daily-run.js";
+import { dailyRunFor, dailyRunInReports, dailyRunWeekWinner, extendsLog, scoreAbandonedDailyRuns, streakOf, submitDailyRun } from "../src/services/daily-run.js";
 
 interface Row { id: string; guildId: string; memberId: string; day: string; engineVersion: number; picks: number[]; log?: string | null; finished: boolean; won: boolean; rooms: number; hero: string | null; score: number; rounds: number; startedAt: Date; finishedAt: Date | null }
 
@@ -281,5 +281,13 @@ describe("Daily Dungeon Run world board (Trash Pull phase 2)", () => {
     expect(db.seen).toHaveLength(1);
     await route(ctx("/leaderboards/daily-run.json", new Date(NOW.getTime() + 61_000)), {} as never);
     expect(db.seen).toHaveLength(2);
+  });
+});
+
+describe("the Daily Dungeon Run on the Discord weekly report", () => {
+  it("stays off until DAILY_RUN_IN_REPORTS=on, while Trash Pull is not out", () => {
+    expect(dailyRunInReports({})).toBe(false);
+    expect(dailyRunInReports({ DAILY_RUN_IN_REPORTS: "on" })).toBe(true);
+    expect(dailyRunInReports({ DAILY_RUN_IN_REPORTS: "on", DAILY_RUN: "off" })).toBe(false);
   });
 });

@@ -1287,13 +1287,14 @@ function comm.wentOffline(name)
 end
 
 -- One game system line about a guildmate or friend logging off or on (ERR_FRIEND_OFFLINE_S, ERR_FRIEND_ONLINE_SS).
+-- Returns whether they came online, and their name; nil when the line is neither.
 function comm.onPresenceLine(text)
   if type(text) ~= "string" or isSecret(text) then return nil end
   local off = linePattern("ERR_FRIEND_OFFLINE_S")
   local who = off and string.match(text, off)
   if who then
     comm.wentOffline(who)
-    return "offline", who
+    return false, who
   end
   local on = linePattern("ERR_FRIEND_ONLINE_SS")
   if on then
@@ -1301,7 +1302,7 @@ function comm.onPresenceLine(text)
     who = shown or link
     if who then
       comm.heardFrom(who)
-      return "online", who
+      return true, who
     end
   end
   return nil

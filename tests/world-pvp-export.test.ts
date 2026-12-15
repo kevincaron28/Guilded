@@ -76,3 +76,19 @@ describe("companion export of kill and death places", () => {
     expect(next["pvpEvents"]).toEqual(full.pvpEvents);
   });
 });
+
+describe("companion export of a death's killer (10.1, ROADMAP E5)", () => {
+  const T = 1_800_000_000;
+  it("keeps the killer's name and the zone of a death, cleaned, and never of a kill", () => {
+    const rows = exportPvpEvents([
+      { k: "death", t: T, m: 1424, w: "Stabby", z: "Hillsbrad Foothills" },
+      { k: "kill", t: T + 1, m: 1424, w: "Victim", z: "Hillsbrad Foothills" },
+      { k: "death", t: T + 2, m: 1424, w: "Bad|Name", z: 5 }
+    ]);
+    expect(rows[0]).toMatchObject({ k: "death", w: "Stabby", z: "Hillsbrad Foothills" });
+    expect(rows[1]).not.toHaveProperty("w");
+    expect(rows[1]).not.toHaveProperty("z");
+    expect(rows[2]).not.toHaveProperty("w");
+    expect(rows[2]).not.toHaveProperty("z");
+  });
+});

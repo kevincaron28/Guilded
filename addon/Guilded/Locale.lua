@@ -4401,6 +4401,16 @@ local DE = {
   ["Whisper casters"] = "Wirker anfl\195\188stern",
   ["Writes who lacks which raid buff in group chat. Click twice to confirm."] = "Schreibt in den Gruppenchat, wem welcher Raidbuff fehlt. Zum Best\195\164tigen zweimal klicken.",
   ["Whispers each priest, mage and druid who still needs their buff. Click twice to confirm."] = "Fl\195\188stert jedem Priester, Magier und Druiden, wer seinen Buff noch braucht. Zum Best\195\164tigen zweimal klicken.",
+  ["Guilded: %s from the guild's enemy list is nearby."] = "Guilded: %s von der Feindesliste der Gilde ist in der N\195\164he.",
+  ["On the guild's enemy list"] = "Auf der Feindesliste der Gilde",
+  ["Enemy list nearby line: %s."] = "Zeile, wenn ein gelisteter Feind in der N\195\164he ist: %s.",
+  ["Enemy list sound: %s."] = "Ton der Feindesliste: %s.",
+  ["The guild's enemy list is empty, or the companion has not brought it yet. Officers keep it in Discord with /bg enemy."] = "Die Feindesliste der Gilde ist leer, oder der Begleiter hat sie noch nicht gebracht. Offiziere pflegen sie in Discord mit /bg enemy.",
+  ["The guild's enemy list (%d):"] = "Feindesliste der Gilde (%d):",
+  ["... and %d more"] = "... und %d weitere",
+  ["/guilded enemies alert on|off - a chat line when a listed enemy is nearby; /guilded enemies sound on|off - with a sound"] = "/guilded enemies alert on|off - eine Chatzeile, wenn ein gelisteter Feind in der N\195\164he ist; /guilded enemies sound on|off - mit einem Ton",
+  ["/guilded enemies - the guild's enemy list, kept by officers in Discord; alert on|off, sound on|off"] = "/guilded enemies - die Feindesliste der Gilde, von Offizieren in Discord gepflegt; alert on|off, sound on|off",
+  ["On the enemy list: %s"] = "Auf der Feindesliste: %s",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -7326,6 +7336,16 @@ local ES = {
   ["Whisper casters"] = "Susurrar a lanzadores",
   ["Writes who lacks which raid buff in group chat. Click twice to confirm."] = "Escribe en el chat del grupo a qui\195\169n le falta cada beneficio de banda. Haz clic dos veces para confirmar.",
   ["Whispers each priest, mage and druid who still needs their buff. Click twice to confirm."] = "Susurra a cada sacerdote, mago y druida qui\195\169n necesita a\195\186n su beneficio. Haz clic dos veces para confirmar.",
+  ["Guilded: %s from the guild's enemy list is nearby."] = "Guilded: %s, de la lista de enemigos de la hermandad, est\195\161 cerca.",
+  ["On the guild's enemy list"] = "En la lista de enemigos de la hermandad",
+  ["Enemy list nearby line: %s."] = "L\195\173nea cuando un enemigo de la lista est\195\161 cerca: %s.",
+  ["Enemy list sound: %s."] = "Sonido de la lista de enemigos: %s.",
+  ["The guild's enemy list is empty, or the companion has not brought it yet. Officers keep it in Discord with /bg enemy."] = "La lista de enemigos de la hermandad est\195\161 vac\195\173a, o el compa\195\177ero a\195\186n no la ha tra\195\173do. Los oficiales la llevan en Discord con /bg enemy.",
+  ["The guild's enemy list (%d):"] = "Lista de enemigos de la hermandad (%d):",
+  ["... and %d more"] = "... y %d m\195\161s",
+  ["/guilded enemies alert on|off - a chat line when a listed enemy is nearby; /guilded enemies sound on|off - with a sound"] = "/guilded enemies alert on|off - una l\195\173nea en el chat cuando un enemigo de la lista est\195\161 cerca; /guilded enemies sound on|off - con un sonido",
+  ["/guilded enemies - the guild's enemy list, kept by officers in Discord; alert on|off, sound on|off"] = "/guilded enemies - la lista de enemigos de la hermandad, que llevan los oficiales en Discord; alert on|off, sound on|off",
+  ["On the enemy list: %s"] = "En la lista de enemigos: %s",
 }
 -- END ES
 
@@ -8978,3 +8998,13 @@ FR["Report buffs"] = "Signaler les buffs"
 FR["Whisper casters"] = "Chuchoter aux lanceurs"
 FR["Writes who lacks which raid buff in group chat. Click twice to confirm."] = "\195\137crit dans le chat du groupe qui n'a pas quelle am\195\169lioration de raid. Clique deux fois pour confirmer."
 FR["Whispers each priest, mage and druid who still needs their buff. Click twice to confirm."] = "Chuchote \195\160 chaque pr\195\170tre, mage et druide qui doit encore buffer. Clique deux fois pour confirmer."
+FR["Guilded: %s from the guild's enemy list is nearby."] = "Guilded : %s, de la liste des ennemis de la guilde, est dans les parages."
+FR["On the guild's enemy list"] = "Sur la liste des ennemis de la guilde"
+FR["Enemy list nearby line: %s."] = "Ligne quand un ennemi de la liste est proche : %s."
+FR["Enemy list sound: %s."] = "Son de la liste des ennemis : %s."
+FR["The guild's enemy list is empty, or the companion has not brought it yet. Officers keep it in Discord with /bg enemy."] = "La liste des ennemis de la guilde est vide, ou le compagnon ne l'a pas encore apport\195\169e. Les officiers la tiennent dans Discord avec /bg enemy."
+FR["The guild's enemy list (%d):"] = "Liste des ennemis de la guilde (%d) :"
+FR["... and %d more"] = "... et %d de plus"
+FR["/guilded enemies alert on|off - a chat line when a listed enemy is nearby; /guilded enemies sound on|off - with a sound"] = "/guilded enemies alert on|off - une ligne dans le chat quand un ennemi de la liste est proche ; /guilded enemies sound on|off - avec un son"
+FR["/guilded enemies - the guild's enemy list, kept by officers in Discord; alert on|off, sound on|off"] = "/guilded enemies - la liste des ennemis de la guilde, tenue par les officiers dans Discord ; alert on|off, sound on|off"
+FR["On the enemy list: %s"] = "Sur la liste des ennemis : %s"

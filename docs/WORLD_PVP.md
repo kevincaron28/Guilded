@@ -67,7 +67,7 @@ prints this week and the total. Nothing is sent anywhere. Tests: `tests/lua/worl
 ## Open questions for the owner
 
 - Deaths on the board: decided yes on 13 November 2026 (owner request). The addon keeps zone and time of each death (never the
-  killer's name or class), the bot stores `WorldPvpWeek.deaths` (capped at 500 a week, only goes up) and shows deaths and K/D beside
+  killer's class; the killer's name since 10.1, see "Who killed whom" below), the bot stores `WorldPvpWeek.deaths` (capped at 500 a week, only goes up) and shows deaths and K/D beside
   kills on the board and in the Tuesday recap (one guild-total line). Deaths never raise a rank: the order stays kills, defends,
   calls answered, then fewer deaths, then name, and a member with only deaths is left off. An addon older than 9.3 sends no deaths (0).
 - Weekly reset: matches the raid week (Tuesday). Confirm, or use a rolling 7 days.
@@ -77,6 +77,22 @@ prints this week and the total. Nothing is sent anywhere. Tests: `tests/lua/worl
 The 9.3.2 addon stores, per kill and death, the zone's map id, the position on that zone's map (0-1) and a stable id; the companion sends
 the newest 500 as `pvpEvents` `{ k, t, m, x, y, s, a }` only to a bot that advertises the feature `pvp-events` (`a: 1` = approximate position).
 The bot stores them in `WorldPvpEvent` (unique per member, event id and time, so a resent upload changes nothing; kept 35 days; deleted
-with the member's data; no enemy name). The public PvP page (`/leaderboards/pvp/`) draws them on the zone map: heat becomes kills plus
+with the member's data; a death's killer only for the members-only gank log, below). The public PvP page (`/leaderboards/pvp/`) draws them on the zone map: heat becomes kills plus
 deaths, with red circles (kills) and blue diamonds (deaths) at their position, and the table shows kills, deaths and total. Only guilds that publish
 show anything. Calls for help are no longer drawn on this map (21 November 2026); kills registered through the honorable-kills statistic as well as the honor line (see WorldPvP.lua). See docs/plans/PVP_ZONE_MAP_2026-11-14.md and docs/PRIVACY.md.
+
+## Who killed whom, and the enemy list in game (10.1, 15 December 2026)
+
+Kevin chose on 15 December 2026 that a world PvP death keeps the killer's name (ROADMAP E5). The addon (Modules/WorldPvP.lua) names the
+killer the way Spy's Forever port does (ideas only, no code): first the game's death recap (`C_DeathRecap`), whose first event is the
+killing blow, read about 0.5 s and 2 s after the death, used only for a player who is not hidden, not a secret value and recent, and never
+the same recap twice; otherwise the one enemy player Call for help saw targeting the member in the last 6 seconds (two or more: nobody).
+A guildmate is never named. The companion sends a death's `w` (killer) and `z` (zone name), and only for deaths. The bot stores them in
+`WorldPvpEvent.killer` and `.zone`, shows the death as a line of the members-only gank log (`/bg world`, the phone's guild map) and offers
+the killer for the enemy list. Neither is selected for a public page, and the killer is cleared after 7 days by the daily purge.
+
+The enemy list (ROADMAP E3) reaches members' addons in the standings file as `GuildedEnemies` (names and officers' notes, only while the
+officers' switch is on). Modules/EnemyList.lua marks a listed name on the unit tooltip (out of combat), in a guildmate's call for help
+banner, and with a quiet chat line once per name every 10 minutes when one is seen on the target, mouseover or a nameplate (never in an
+instance). `/guilded enemies` lists the names; `alert on|off` turns the chat line off, `sound on|off` adds a sound (off by default).
+

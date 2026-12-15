@@ -291,6 +291,19 @@ local function recentAttackers()
   return list
 end
 
+-- The one enemy player seen targeting me in the last `seconds`, or nil when nobody or two or more were
+-- (WorldPvP.lua names a killer this way when the death recap cannot). Reads the scan's list; never scans.
+function module.targetedMe(seconds)
+  local found
+  for name, a in pairs(seen) do
+    if now() - a.at <= (seconds or 6) then
+      if found then return nil end
+      found = name
+    end
+  end
+  return found
+end
+
 -- "2 Horde, 58-60" (or "" when nobody was seen).
 function module.summary(attackers)
   if not attackers or #attackers == 0 then return "" end
@@ -1137,6 +1150,9 @@ describe = function(call, callerName)
   if call.subzone ~= "" then line = line .. " (" .. call.subzone .. ")" end
   local summary = module.summary(call.attackers)
   if summary ~= "" then line = line .. ", " .. summary end
+  -- Attackers on the guild's enemy list (EnemyList.lua) are named, so the guild knows who it is.
+  local listed = ns.enemyList and ns.enemyList.listedOf and ns.enemyList.listedOf(call.attackers) or {}
+  if #listed > 0 then line = line .. ". " .. string.format(L("On the enemy list: %s"), table.concat(listed, ", ")) end
   return line
 end
 

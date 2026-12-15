@@ -16,7 +16,8 @@ export interface HelpPin {
   attackers: { name: string; class: string | null; level: number | null }[]; calledAt: string; active: boolean; cleared: boolean;
 }
 /** Gank log line (ROADMAP E1): a call for help of the last 7 days, names only. `listed`: attackers on the guild's enemy list. */
-export interface GankLine { character: string; zone: string; attackers: string[]; calledAt: string; cleared: boolean; listed: string[] }
+/** kind (bot 10.1, E5): "death" is a guildmate's death and attackers holds the killer. */
+export interface GankLine { kind: "call" | "death"; character: string; zone: string; attackers: string[]; calledAt: string; cleared: boolean; listed: string[] }
 export interface Enemy { name: string; note: string | null }
 export interface GuildMap { enabled: boolean; sharing: boolean; days: number; mates: MapMate[]; continents: MapContinent[]; calls: HelpPin[]; gankLog: GankLine[]; enemies: Enemy[] }
 
@@ -122,7 +123,7 @@ export function parseGuildMap(body: unknown): GuildMap {
     const g = obj(raw);
     const character = text(g?.character), calledAt = text(g?.calledAt);
     if (!g || !character || !calledAt) return [];
-    return [{ character, zone: text(g.zone) ?? "?", attackers: names(g.attackers), calledAt, cleared: g.cleared === true, listed: names(g.listed) }];
+    return [{ kind: g.kind === "death" ? "death" : "call", character, zone: text(g.zone) ?? "?", attackers: names(g.attackers), calledAt, cleared: g.cleared === true, listed: names(g.listed) }];
   }).slice(0, 10);
   const enemies = (Array.isArray(data.enemies) ? data.enemies : []).flatMap((raw): Enemy[] => {
     const e = obj(raw);
@@ -205,7 +206,8 @@ export function sampleGuildMap(now = Date.now()): GuildMap {
     continents: [{ id: 1414, name: "Kalimdor", cells, max: 9, zones: [zoneMid("Durotar", 1411, 19), zoneMid("The Barrens", 1413, 10), zoneMid("Ashenvale", 1440, 2)] }],
     calls: [{ character: "Mira Holt", name: "Mira Holt", mine: false, zone: "The Barrens", subzone: "The Crossroads", mapId: 1413, x: 0.52, y: 0.31, ...place(1413, 0.52, 0.31),
       attackers: [{ name: "Raider One", class: "ROGUE", level: 44 }], calledAt: ago(3), active: true, cleared: false }],
-    gankLog: [{ character: "Mira Holt", zone: "The Barrens", attackers: ["Raider One"], calledAt: ago(3), cleared: false, listed: ["Raider One"] }],
+    gankLog: [{ kind: "death", character: "Mira Holt", zone: "The Barrens", attackers: ["Raider One"], calledAt: ago(2), cleared: false, listed: ["Raider One"] },
+      { kind: "call", character: "Mira Holt", zone: "The Barrens", attackers: ["Raider One"], calledAt: ago(3), cleared: false, listed: ["Raider One"] }],
     enemies: [{ name: "Raider One", note: "Camps the Crossroads" }]
   };
 }

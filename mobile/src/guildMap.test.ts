@@ -92,6 +92,11 @@ describe("gank log and enemy list", () => {
     expect(map.enemies).toEqual([{ name: "Thug", note: "camps the road" }]);
     expect(gankAttackers(map.gankLog[0]!, "no name")).toBe("🎯 Thug, Slyfox, Gank");
     expect(gankAttackers({ ...map.gankLog[0]!, attackers: [] }, "no name")).toBe("no name");
+    expect(map.gankLog[0]!.kind).toBe("call");
+  });
+  it("reads a death line with its killer (bot 10.1, E5)", () => {
+    const map = parseGuildMap({ ...body, gankLog: [{ kind: "death", character: "Bo", zone: "Duskwood", attackers: ["Stabby"], calledAt: "2026-11-07T11:58:00.000Z", listed: [] }] });
+    expect(map.gankLog[0]).toMatchObject({ kind: "death", attackers: ["Stabby"], cleared: false });
   });
   it("the sample shows both", () => {
     expect(sampleGuildMap().gankLog.length).toBeGreaterThan(0);

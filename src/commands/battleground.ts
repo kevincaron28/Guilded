@@ -19,6 +19,7 @@ import { updateDuelBoard } from "../services/duel-board.js";
 import { updateBgLadder } from "../services/bg-ladder.js";
 import { weekKeyOf } from "../services/world-pvp.js";
 import { loadWorldPvpExtras } from "../services/world-pvp-extras.js";
+import { markGuildChanged } from "../services/standings-feed.js";
 import { addEnemy, enemySwitches, loadGankLogEmbed, removeEnemy, suggestEnemy, ENEMY_NAME_MAX, ENEMY_NOTE_MAX, type EnemyOutcome } from "../services/enemy-list.js";
 import { loadPvpGroups, pvpGroupLine } from "../services/pvp-group.js";
 import { createPvpGroupFromModal, PVP_FORM_ACTION, pvpGroupModal, showPvpLooking } from "./pvp-group.js";
@@ -169,6 +170,8 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
     const result = action === "add" ? await addEnemy(prisma, ctx.guildId, player, note)
       : action === "remove" ? await removeEnemy(prisma, ctx.guildId, player)
         : await suggestEnemy(prisma, ctx.guildId, i.user.id, player, note);
+    // The list goes to members' addons in the standings feed (E3): a change is sent at once.
+    if (result.outcome === "added" || result.outcome === "updated" || result.outcome === "removed") markGuildChanged(ctx.guildId);
     await i.editReply({ content: enemyReply(result.outcome, escapeMarkdown(result.name ?? ""), t), allowedMentions: { parse: [] } }); return;
   }
   if (sub === "world-pvp" && command?.options.getString("extra")) {
@@ -176,6 +179,7 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
     const enabled = command.options.getBoolean("enabled", true);
     if (extra) {
       await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { [extra.column]: enabled, ...(extra.value === "recap" && enabled ? { pvpRecapLastWeek: weekKeyOf(new Date()) - 1 } : {}) } });
+      if (extra.value === "enemies") markGuildChanged(ctx.guildId);
       if (enabled) await updateBgLadder(i.guild);
       const membersOnly = extra.value === "ganklog" || extra.value === "enemies";
       await i.editReply({ content: enabled

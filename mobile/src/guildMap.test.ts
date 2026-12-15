@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GuildedClient } from "./api";
-import { attackersLine, classColor, continentTabs, heatLevel, onPicture, parseGuildMap, place, sampleGuildMap, timeAgo, zoneLabels } from "./guildMap";
+import { attackersLine, classColor, gankAttackers, continentTabs, heatLevel, onPicture, parseGuildMap, place, sampleGuildMap, timeAgo, zoneLabels } from "./guildMap";
 
 // Track M: the guildmate map tab (last seen dots, heat map, help pins).
 const body = {
@@ -74,6 +74,28 @@ describe("guild map parsing", () => {
   it("has a sample map that parses like a real answer", () => {
     const sample = sampleGuildMap(Date.parse("2026-11-07T12:00:00Z"));
     expect(parseGuildMap(JSON.parse(JSON.stringify(sample)))).toEqual(sample);
+  });
+});
+
+describe("gank log and enemy list", () => {
+  it("reads both when the bot sends them and leaves them empty when an older bot doesn't", () => {
+    expect(parseGuildMap(body).gankLog).toEqual([]);
+    expect(parseGuildMap(body).enemies).toEqual([]);
+    const map = parseGuildMap({ ...body,
+      gankLog: [
+        { character: "Bo", zone: "Duskwood", attackers: ["Thug", "Slyfox", "Gank", "Fourth"], calledAt: "2026-11-07T11:58:00.000Z", cleared: false, listed: ["thug"] },
+        { character: "", zone: "x", attackers: [], calledAt: "bad" }
+      ],
+      enemies: [{ name: "Thug", note: "camps the road" }, { name: "" }, "bad"] });
+    expect(map.gankLog).toHaveLength(1);
+    expect(map.gankLog[0]!.attackers).toEqual(["Thug", "Slyfox", "Gank"]);
+    expect(map.enemies).toEqual([{ name: "Thug", note: "camps the road" }]);
+    expect(gankAttackers(map.gankLog[0]!, "no name")).toBe("🎯 Thug, Slyfox, Gank");
+    expect(gankAttackers({ ...map.gankLog[0]!, attackers: [] }, "no name")).toBe("no name");
+  });
+  it("the sample shows both", () => {
+    expect(sampleGuildMap().gankLog.length).toBeGreaterThan(0);
+    expect(sampleGuildMap().enemies.length).toBeGreaterThan(0);
   });
 });
 

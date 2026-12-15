@@ -15,7 +15,10 @@ export interface HelpPin {
   continentId: number | null; cx: number | null; cy: number | null;
   attackers: { name: string; class: string | null; level: number | null }[]; calledAt: string; active: boolean; cleared: boolean;
 }
-export interface GuildMap { enabled: boolean; sharing: boolean; days: number; mates: MapMate[]; continents: MapContinent[]; calls: HelpPin[] }
+/** Gank log line (ROADMAP E1): a call for help of the last 7 days, names only. `listed`: attackers on the guild's enemy list. */
+export interface GankLine { character: string; zone: string; attackers: string[]; calledAt: string; cleared: boolean; listed: string[] }
+export interface Enemy { name: string; note: string | null }
+export interface GuildMap { enabled: boolean; sharing: boolean; days: number; mates: MapMate[]; continents: MapContinent[]; calls: HelpPin[]; gankLog: GankLine[]; enemies: Enemy[] }
 
 import { MAP_CONTINENTS, MAP_ZONES } from "./mapGeo";
 
@@ -113,7 +116,27 @@ export function parseGuildMap(body: unknown): GuildMap {
       ...place(mapId, x, y, c), attackers, calledAt,
       active: c.active === true, cleared: c.cleared === true }];
   });
-  return { enabled: data.enabled !== false, sharing: data.sharing !== false, days: num(data.days) ?? 28, mates, continents, calls };
+  const names = (value: unknown) => (Array.isArray(value) ? value : []).flatMap((n) => { const name = text(n); return name ? [name] : []; }).slice(0, 3);
+  // Additive (bot 10.1): an older bot sends neither, and the gank log and enemy list cards stay hidden.
+  const gankLog = (Array.isArray(data.gankLog) ? data.gankLog : []).flatMap((raw): GankLine[] => {
+    const g = obj(raw);
+    const character = text(g?.character), calledAt = text(g?.calledAt);
+    if (!g || !character || !calledAt) return [];
+    return [{ character, zone: text(g.zone) ?? "?", attackers: names(g.attackers), calledAt, cleared: g.cleared === true, listed: names(g.listed) }];
+  }).slice(0, 10);
+  const enemies = (Array.isArray(data.enemies) ? data.enemies : []).flatMap((raw): Enemy[] => {
+    const e = obj(raw);
+    const name = text(e?.name);
+    return e && name ? [{ name, note: text(e.note) }] : [];
+  }).slice(0, 200);
+  return { enabled: data.enabled !== false, sharing: data.sharing !== false, days: num(data.days) ?? 28, mates, continents, calls, gankLog, enemies };
+}
+
+/** The attackers of a gank log line, a 🎯 before each name on the guild's enemy list. */
+export function gankAttackers(line: GankLine, none: string): string {
+  if (!line.attackers.length) return none;
+  const listed = new Set(line.listed.map((name) => name.toLowerCase()));
+  return line.attackers.map((name) => `${listed.has(name.toLowerCase()) ? "🎯 " : ""}${name}`).join(", ");
 }
 
 /** Continents to offer as tabs: the heat map's, plus any that only a guildmate dot or a help pin is on. */
@@ -181,6 +204,8 @@ export function sampleGuildMap(now = Date.now()): GuildMap {
     ],
     continents: [{ id: 1414, name: "Kalimdor", cells, max: 9, zones: [zoneMid("Durotar", 1411, 19), zoneMid("The Barrens", 1413, 10), zoneMid("Ashenvale", 1440, 2)] }],
     calls: [{ character: "Mira Holt", name: "Mira Holt", mine: false, zone: "The Barrens", subzone: "The Crossroads", mapId: 1413, x: 0.52, y: 0.31, ...place(1413, 0.52, 0.31),
-      attackers: [{ name: "Raider One", class: "ROGUE", level: 44 }], calledAt: ago(3), active: true, cleared: false }]
+      attackers: [{ name: "Raider One", class: "ROGUE", level: 44 }], calledAt: ago(3), active: true, cleared: false }],
+    gankLog: [{ character: "Mira Holt", zone: "The Barrens", attackers: ["Raider One"], calledAt: ago(3), cleared: false, listed: ["Raider One"] }],
+    enemies: [{ name: "Raider One", note: "Camps the Crossroads" }]
   };
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { CONTINENT_MAP_IDS, ZONE_RECTS } from "./pvp-zone-rects.js";
 import { zoneById } from "./pvp-zones.js";
+import { enemyKey, enemyRows, enemySwitches, gankLog, loadRecentCalls, type EnemySwitches } from "./enemy-list.js";
 
 // Track M (ROADMAP "Final phase 2" items 3 and 4): the phone's guildmate map, last-seen heat map and
 // call-for-help pins.
@@ -165,9 +166,13 @@ export interface MapHelpPin {
   mapId: number | null; x: number | null; y: number | null; attackers: { name: string; class: string | null; level: number | null }[];
   calledAt: string; active: boolean; cleared: boolean;
 }
+/** Gank log line (ROADMAP E1): additive for the phone app; names only. */
+export interface MapGankLine { character: string; zone: string; attackers: string[]; calledAt: string; cleared: boolean; listed: string[] }
 export interface GuildMapView {
   enabled: boolean; sharing: boolean; days: number;
   mates: MapMate[]; continents: MapContinent[]; calls: MapHelpPin[];
+  /** Additive (10.1): the last 7 days of calls as gank log lines, and the guild's enemy list; empty when the officer switch is off. */
+  gankLog?: MapGankLine[]; enemies?: { name: string; note: string | null }[];
 }
 
 const nameKey = (value: string) => value.trim().toLowerCase();
@@ -248,17 +253,33 @@ export function buildGuildMapView(input: {
   return { enabled: input.enabled, sharing: input.sharing, days: SIGHTING_DAYS, mates, continents: heatByContinent(input.sightings), calls };
 }
 
-type ViewDb = MapDb & Pick<PrismaClient, "character">;
+type ViewDb = MapDb & Pick<PrismaClient, "character"> & Partial<Pick<PrismaClient, "guildEnemy">>;
+
+/** The gank log and enemy list for the phone (members only, like the rest of this view). Never throws. */
+async function gankExtras(db: ViewDb, guildId: string, switches: EnemySwitches, now: Date): Promise<Pick<GuildMapView, "gankLog" | "enemies">> {
+  try {
+    const rows = switches.enemies && db.guildEnemy ? await enemyRows({ guildEnemy: db.guildEnemy }, guildId) : [];
+    const listedRows = rows.filter((row) => row.listed);
+    const listed = new Set(listedRows.map((row) => enemyKey(row.name)));
+    const lines = switches.gankLog ? gankLog(await loadRecentCalls(db, guildId, now)) : [];
+    return {
+      gankLog: lines.map((line) => ({ character: line.character, zone: line.zone, attackers: line.attackers, calledAt: line.calledAt.toISOString(), cleared: line.cleared,
+        listed: line.attackers.filter((name) => listed.has(enemyKey(name))) })),
+      enemies: listedRows.map((row) => ({ name: row.name, note: row.note }))
+    };
+  } catch (error) { console.warn("Gank log for the phone failed", error); return { gankLog: [], enemies: [] }; }
+}
 
 /** What a signed-in member of this guild sees. Members who turned sharing off have no rows left to show. */
 export async function guildMapFor(db: ViewDb, guildId: string, viewerMemberId: string, now = new Date()): Promise<GuildMapView> {
   const [settings, viewer] = await Promise.all([
-    db.guildSettings.findUnique({ where: { guildId }, select: { guildMapEnabled: true } }),
+    db.guildSettings.findUnique({ where: { guildId }, select: { guildMapEnabled: true, pvpGankLogEnabled: true, pvpEnemyListEnabled: true } }),
     db.member.findUnique({ where: { id: viewerMemberId }, select: { mapShareOff: true } })
   ]);
   const enabled = settings?.guildMapEnabled !== false;
   const sharing = !viewer?.mapShareOff;
-  if (!enabled) return { enabled, sharing, days: SIGHTING_DAYS, mates: [], continents: [], calls: [] };
+  const extras = await gankExtras(db, guildId, enemySwitches(settings), now);
+  if (!enabled) return { enabled, sharing, days: SIGHTING_DAYS, mates: [], continents: [], calls: [], ...extras };
   const active = { member: { status: "ACTIVE" as const, mapShareOff: false } };
   const [sightings, calls, characters] = await Promise.all([
     db.guildMapSighting.findMany({
@@ -278,5 +299,5 @@ export async function guildMapFor(db: ViewDb, guildId: string, viewerMemberId: s
     byName.set(nameKey(character.name), character);
     if (character.displayName) byName.set(nameKey(character.displayName), character);
   }
-  return buildGuildMapView({ enabled, sharing, viewerMemberId, now, sightings, characters: byName, calls });
+  return { ...buildGuildMapView({ enabled, sharing, viewerMemberId, now, sightings, characters: byName, calls }), ...extras };
 }

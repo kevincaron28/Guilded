@@ -2,6 +2,7 @@ import type { Client, Guild as DiscordGuild, GuildMember } from "discord.js";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import type { DiscordJob, GuildSettings, MemberOnboarding, PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
+import { COMPANION_DOWNLOAD_URL, companionDownloadLine } from "./companion-download.js";
 import { GAME_REMINDER_STOP_ID } from "./game-reminder.js";
 import { findWowRoleId } from "./wow-role.js";
 
@@ -100,12 +101,14 @@ export async function runAutoLinkReminders(client: Client, db: Db, guildFor: (di
 export function linkReminderMessage(settings: Pick<GuildSettings, "inviteChannelId" | "language">, discordGuild: Pick<DiscordGuild, "id" | "name">) {
   const lang: Lang = asLang(settings.language);
   const channel = settings.inviteChannelId ? `<#${settings.inviteChannelId}>` : null;
-  const content = t(lang, "linkrem.dm", { guild: discordGuild.name }) + (channel ? ` ${t(lang, "linkrem.dm.channel", { channel })}` : "");
+  const content = t(lang, "linkrem.dm", { guild: discordGuild.name }) + (channel ? ` ${t(lang, "linkrem.dm.channel", { channel })}` : "")
+    + `\n\n${companionDownloadLine(lang)}`;
   const row = new ActionRowBuilder<ButtonBuilder>();
   if (settings.inviteChannelId) {
     row.addComponents(new ButtonBuilder().setLabel(t(lang, "linkrem.button.channel")).setStyle(ButtonStyle.Link)
       .setURL(`https://discord.com/channels/${discordGuild.id}/${settings.inviteChannelId}`));
   }
+  row.addComponents(new ButtonBuilder().setLabel(t(lang, "companion.directButton")).setStyle(ButtonStyle.Link).setURL(COMPANION_DOWNLOAD_URL));
   row.addComponents(new ButtonBuilder().setCustomId(GAME_REMINDER_STOP_ID(discordGuild.id)).setLabel(t(lang, "gamerem.button.stop")).setStyle(ButtonStyle.Secondary));
   return { content, components: [row], allowedMentions: { parse: [] as never[] } };
 }

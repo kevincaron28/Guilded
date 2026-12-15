@@ -9,6 +9,7 @@ import { createGuildService } from "./guild.js";
 import { isPermissionRole, type Permission } from "../permissions.js";
 import { currentGuildScope } from "./guild-scope.js";
 import { asLang, t, type Lang } from "../i18n.js";
+import { companionDownloadLine } from "./companion-download.js";
 import { linkedCharactersRow } from "./companion-link-dm.js";
 import { onboardingButtons, rulesGateActive } from "./onboarding.js";
 import { findWowRoleId } from "./wow-role.js";
@@ -130,7 +131,8 @@ export function welcomeSteps(settings: Pick<GuildSettings, "welcomeRoleIds" | "r
   const invite = linkChannelId(settings);
   // Linking is for World of Warcraft players only (owner, 15 December 2026): where the server has a WoW role, the step says so.
   steps.push(!invite ? t(lang, "welcome.steps.linkButton") : t(lang, settings.wowRoleId ? "welcome.steps.linkWow" : "welcome.steps.link", { channel: `<#${invite}>` }));
-  return [t(lang, "welcome.steps.title", { count: steps.length }), ...steps.map((step, index) => `${index + 1}. ${step}`)].join("\n");
+  // The companion's direct download link follows the steps (owner, 15 December 2026).
+  return [t(lang, "welcome.steps.title", { count: steps.length }), ...steps.map((step, index) => `${index + 1}. ${step}`), companionDownloadLine(lang)].join("\n");
 }
 
 /** The server's own words win; otherwise a rotating greeting (the French lines say the buttons answer privately). */

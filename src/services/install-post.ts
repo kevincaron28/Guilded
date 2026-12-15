@@ -1,5 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, type GuildTextBasedChannel, type Message } from "discord.js";
 import { tx, type Lang } from "../i18n.js";
+import { COMPANION_DOWNLOAD_URL, COMPANION_STORE_URL } from "./companion-download.js";
 import { pinnedMessages } from "./pins.js";
 
 // "Install Guilded in 1 minute": a short pinned post with tappable link buttons, kept in the bot
@@ -8,7 +9,7 @@ import { pinnedMessages } from "./pins.js";
 // on https://guildedwow.com/start/. All links are the published ones (site/releases.json).
 export const START_URL = "https://guildedwow.com/start/";
 const ADDON_URL = "https://www.curseforge.com/wow/addons/guilded";
-const STORE_URL = "https://apps.microsoft.com/detail/9N680XX3QFL9";
+const STORE_URL = COMPANION_STORE_URL;
 const DIRECT_URL = "https://guildedwow.com/companion/"; // Store or the auto-updating direct download
 
 const TITLES = { en: "⚡ Install Guilded in 1 minute", fr: "⚡ Installer Guilded en 1 minute" } as const;
@@ -87,12 +88,13 @@ export async function removeInstallPost(channel: GuildTextBasedChannel): Promise
   return found.message.delete().then(() => true, () => false);
 }
 
-/** The link buttons the guide carries now: addon, companion, the start page. */
+/** The link buttons the guide carries now: addon, companion (Store and direct download), the start page. */
 export function guideLinkRow(lang: Lang) {
   const link = (text: string, url: string) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(text).setURL(url);
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     link(label(lang, "Addon (CurseForge)", "Addon (CurseForge)"), ADDON_URL),
-    link(label(lang, "Companion (Windows)", "Compagnon (Windows)"), STORE_URL),
+    link(label(lang, "Companion (Microsoft Store)", "Compagnon (Microsoft Store)"), STORE_URL),
+    link(label(lang, "Companion (direct download)", "Compagnon (téléchargement direct)"), COMPANION_DOWNLOAD_URL),
     link(label(lang, "Full guide", "Guide complet"), lang === "fr" ? `${START_URL}?lang=fr` : START_URL)
   );
 }

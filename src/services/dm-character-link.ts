@@ -4,6 +4,7 @@ import { asLang, t, type Lang } from "../i18n.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { claimCharacter } from "./character-autolink.js";
 import { displayCharacterName, loadFullNameBook } from "./character-display.js";
+import { companionDownloadLine } from "./companion-download.js";
 import { linkUndoRows } from "./companion-link-dm.js";
 import { foldKey, parseInviteName, type ParsedInviteName } from "./invite-queue.js";
 
@@ -105,7 +106,7 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
   if (notWow && !linked && !known && !someoneElse && !requested) return { content: t(lang, "link.wowOnly"), undo, lang, bookGuildId };
   if (options.offerOnly) return linked ? { content: lines.filter((line) => line.length).join("\n"), undo, lang, bookGuildId } : null;
   if (!linked && !known && !someoneElse && !requested) lines.push(t(lang, "dmlink.none", { name }));
-  else if (someoneElse) lines.push(t(lang, "dmlink.otherHow"));
+  else if (someoneElse) lines.push(t(lang, "dmlink.otherHow"), companionDownloadLine(lang));
   if (requested) lines.push(t(lang, "dmlink.requested"));
   if (linked) lines.push(t(lang, "dmlink.hint"));
   return { content: lines.join("\n").slice(0, 1900), undo, lang, bookGuildId };

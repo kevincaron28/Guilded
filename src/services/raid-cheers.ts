@@ -13,11 +13,11 @@ import { plainChannelName, type ChannelLike, type Postable } from "./wow-chat.js
 // Raid chat congratulation cards (owner request, 15 December 2026: "in the raid chat we should have a card to congratulate boss kills
 // and achievements"). Two kinds of post, both in the same family as the cards the bot already sends:
 //  - a guild boss kill (a RaidKill the members' addons reported and the checks kept): raidKillCard (end-cards.ts), once per stored kill;
-//  - a raid achievement of a raid core's member (the guild raid badges and the game's raid achievements): the same achievementUnlockedCard
+//  - a member's raid achievement, open raids included (the guild raid badges and the game's raid achievements): the same achievementUnlockedCard
 //    and wording the achievement announcements use, claimed through MemberAchievement.announcedAt so it is never posted twice.
 // On by default with an officer off switch (ROADMAP rule 5: GuildSettings.raidCheersEnabled, /core cards). Where it goes, checked again at
-// delivery (route "raidChat" in discord-jobs.ts): the channel an officer chose, else the matching core's own chat channel, else a text
-// channel named like a raid chat. With none of them nothing is posted.
+// delivery (route "raidChat" in discord-jobs.ts): the channel an officer chose, else the server's raid chat (a text channel named
+// like chat-raid, so every member sees it), else the matching core's own chat channel. With none of them nothing is posted.
 
 /** A kill reported later than this (a companion that was off for days) is stored but not celebrated: the moment has passed. */
 export const KILL_CHEER_MAX_AGE_MS = 24 * 3_600_000;
@@ -53,11 +53,13 @@ export async function raidChatChannel(db: ChannelDb, guildId: string, coreId: st
   const exists = (id: string | null | undefined): id is string => !!id && (!all.length || all.some((channel) => channel.id === id));
   const candidates: string[] = [];
   if (exists(settings?.raidCheerChannelId)) candidates.push(settings!.raidCheerChannelId!);
+  // The server's own raid chat (chat-raid) comes before a core's chat, so every member sees the cards (Kevin, 15 Dec 2026);
+  // a core's chat is only the fallback for a server without one.
+  candidates.push(...findRaidChatChannelIds(all));
   if (coreId) {
     const core = await db.raidCore.findFirst({ where: { id: coreId, guildId }, select: { chatChannelId: true } });
     if (exists(core?.chatChannelId)) candidates.push(core!.chatChannelId!);
   }
-  candidates.push(...findRaidChatChannelIds(all));
   for (const id of new Set(candidates)) if (await postable(id)) return id;
   return null;
 }
@@ -144,8 +146,8 @@ export async function announceRaidAchievements(db: AchievementDb, guildId: strin
   if (!settings || settings.raidCheersEnabled === false || !settings.achievementsEnabled) return 0;
   // While the achievement announcements wait for their quiet baseline (catalogue grew), nothing is posted from either side.
   if (settings.achievementAnnounceEnabled && settings.achievementBaselineVersion < ACHIEVEMENT_CATALOGUE_VERSION) return 0;
+  // Open raids count too: a member in no core still gets the card, in the server's raid chat.
   const core = await db.raidCoreMember.findFirst({ where: { memberId, core: { guildId, archivedAt: null } }, select: { coreId: true }, orderBy: { bench: "asc" } });
-  if (!core) return 0;
   const member = await db.member.findFirst({ where: { id: memberId, guildId, status: "ACTIVE", isTest: false }, select: { discordUserId: true, displayName: true } });
   if (!member) return 0;
   await loadGeneratedAchievements(db);
@@ -169,7 +171,7 @@ export async function announceRaidAchievements(db: AchievementDb, guildId: strin
     const claim = await tx.memberAchievement.updateMany({ where: { id: { in: ids }, announcedAt: null }, data: { announcedAt: now } });
     if (claim.count !== ids.length) throw new Error("achievements already announced");
     await enqueueDiscordJob(tx, guildId, `raid-achievement:${memberId}:${now.getTime()}`, "MESSAGE", {
-      route: "raidChat", coreId: core.coreId, channelId: "", mentionUsers: [member.discordUserId],
+      route: "raidChat", coreId: core?.coreId ?? null, channelId: "", mentionUsers: [member.discordUserId],
       message: { content, embeds: [{ title: title.slice(0, 250), description: lines.join("\n").slice(0, 3800), footer: { text: lang === "fr" ? "Calculé à partir des données enregistrées · aucun point" : "Computed from recorded data · no points" } }] },
       card: JSON.parse(JSON.stringify(card)), cardMember: member.discordUserId,
       cardOnly: { content, embeds: [textlessEmbed(0xd4af37)] }
@@ -181,7 +183,7 @@ export async function announceRaidAchievements(db: AchievementDb, guildId: strin
 type SweepDb = AchievementDb & Parameters<typeof import("./achievements.js").syncMemberAchievements>[0];
 
 /**
- * Hourly pass for servers where the achievement announcements are off: evaluates the raid cores' members and posts their new raid
+ * Hourly pass for servers where the achievement announcements are off: evaluates the active members (open raids included) and posts their new raid
  * achievements in the raid chat. Where announcements are on, achievement-announce.ts calls announceRaidAchievements first itself.
  */
 export async function sweepRaidAchievementCheers(db: SweepDb, now = new Date(), onError: (error: unknown) => void = () => undefined): Promise<number> {
@@ -190,8 +192,8 @@ export async function sweepRaidAchievementCheers(db: SweepDb, now = new Date(), 
   const guilds = await db.guildSettings.findMany({ where: { raidCheersEnabled: true, achievementsEnabled: true, achievementAnnounceEnabled: false }, select: { guildId: true }, take: 200 });
   for (const { guildId } of guilds) {
     try {
-      const members = await db.raidCoreMember.findMany({ where: { core: { guildId, archivedAt: null } }, select: { memberId: true }, take: 500 });
-      for (const memberId of new Set(members.map((row) => row.memberId))) {
+      const members = await db.member.findMany({ where: { guildId, status: "ACTIVE", isTest: false }, select: { id: true }, take: 2000 });
+      for (const memberId of members.map((row) => row.id)) {
         try { await syncMemberAchievements(db, guildId, memberId, now); posted += await announceRaidAchievements(db, guildId, memberId, now); } catch (error) { onError(error); }
       }
     } catch (error) { onError(error); }

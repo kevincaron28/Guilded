@@ -11,19 +11,22 @@ describe("raid chat channel", () => {
   it("finds channels named like a raid chat, emoji and accents ignored, best name first", () => {
     expect(findRaidChatChannelIds([text("a", "general"), text("b", "💬・raid"), text("c", "Chat-Raid"), { id: "d", name: "chat-raid", type: ChannelType.GuildVoice, parentId: null }])).toEqual(["c", "b"]);
   });
-  it("prefers the officer's channel, then the core's chat, then a raid chat by name; nothing when switched off", async () => {
+  it("prefers the officer's channel, then the server's raid chat, then the core's chat; nothing when switched off", async () => {
     const db = (settings: Record<string, unknown>) => ({
       guildSettings: { findUnique: async () => settings },
       raidCore: { findFirst: async () => ({ chatChannelId: "core-chat" }) }
     }) as never;
     const channels = [text("pick", "loot"), text("core-chat", "pbr-chat"), text("named", "chat-raid")];
     expect(await raidChatChannel(db({ raidCheersEnabled: true, raidCheerChannelId: "pick" }), "g1", "core1", channels)).toBe("pick");
-    expect(await raidChatChannel(db({ raidCheersEnabled: true, raidCheerChannelId: "deleted" }), "g1", "core1", channels)).toBe("core-chat");
+    // The server's chat-raid comes before the core's own chat, so every member sees the card.
+    expect(await raidChatChannel(db({ raidCheersEnabled: true, raidCheerChannelId: "deleted" }), "g1", "core1", channels)).toBe("named");
     expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", null, channels)).toBe("named");
+    // A server without a raid chat falls back to the core's chat; an open raid (no core) then has nowhere to go.
+    expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", "core1", [text("x", "general"), text("core-chat", "pbr-chat")])).toBe("core-chat");
     expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", null, [text("x", "general")])).toBeNull();
     expect(await raidChatChannel(db({ raidCheersEnabled: false, raidCheerChannelId: "pick" }), "g1", "core1", channels)).toBeNull();
     // A channel the bot may not post in (a game-linked chat) is passed over.
-    expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", "core1", channels, async (id) => id !== "core-chat")).toBe("named");
+    expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", "core1", channels, async (id) => id !== "named")).toBe("core-chat");
   });
 });
 
@@ -47,7 +50,7 @@ describe("boss kill card", () => {
   });
 });
 
-function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number } = {}) {
+function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number; noCore?: boolean } = {}) {
   const jobs: { key: string; payload: Record<string, unknown> }[] = [];
   const kill = { id: "k1", guildId: "g1", instanceId: 3052, instanceName: "Barrow Deeps", encounterId: 3491, bossName: "Chillhowl", difficultyId: 175, difficultyName: "10 Player",
     killedAt: options.killedAt ?? new Date(NOW.getTime() - 3_600_000), durationSec: 300, groupSize: 10, guildCount: 3, members: ["hulke hogan", "xaldina xaldin", "zibish brainles"], valid: true };
@@ -60,7 +63,7 @@ function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date
     },
     guildRosterEntry: { findMany: async () => [{ nameKey: "hulke hogan", name: "Hulke Hogan" }] },
     character: { findMany: async () => [{ name: "Hulke Hogan", memberId: "m1" }, { name: "Xaldina Xaldin", memberId: "m2" }, { name: "Someone Else", memberId: "m9" }] },
-    raidCoreMember: { findMany: async () => [{ memberId: "m1", core: { id: "core1", name: "Pull Before Ready" } }, { memberId: "m2", core: { id: "core1", name: "Pull Before Ready" } }] },
+    raidCoreMember: { findMany: async () => options.noCore ? [] : [{ memberId: "m1", core: { id: "core1", name: "Pull Before Ready" } }, { memberId: "m2", core: { id: "core1", name: "Pull Before Ready" } }] },
     raidCore: { findFirst: async () => null },
     discordJob: { upsert: async (args: { where: { guildId_key: { key: string } }; create: { payload: Record<string, unknown> } }) => { jobs.push({ key: args.where.guildId_key.key, payload: args.create.payload }); return {}; } }
   };
@@ -82,6 +85,12 @@ describe("queueing a boss kill card", () => {
     expect(card.badges.map((badge) => badge.text)).toContain("Guild first kill!");
     expect(JSON.stringify(jobs[0]!.payload)).not.toMatch(/@everyone|@here|<@&/);
     expect(String((jobs[0]!.payload["message"] as { content: string }).content)).toMatch(/Chillhowl/);
+  });
+  it("queues an open raid's kill (no core) for the server's raid chat", async () => {
+    const { db, jobs } = killDb({ noCore: true });
+    expect(await queueRaidKillCheer(db, "g1", "k1", NOW)).toBe(true);
+    expect(jobs[0]!.payload["route"]).toBe("raidChat");
+    expect(jobs[0]!.payload["coreId"]).toBeNull();
   });
   it("says it again without the first-kill badge, and speaks French", async () => {
     const { db, jobs } = killDb({ earlier: 2, language: "fr" });
@@ -140,8 +149,14 @@ describe("raid achievements", () => {
     expect(await announceRaidAchievements(db, "g1", "m1", NOW)).toBe(0);
     expect(jobs).toHaveLength(1);
   });
-  it("leaves members outside a raid core, and old achievements, alone", async () => {
-    for (const options of [{ inCore: false }, { earnedAt: new Date(NOW.getTime() - 5 * 86_400_000) }]) {
+  it("posts the raid achievements of a member in no core (open raids) too", async () => {
+    const { db, jobs } = achievementDb({ inCore: false });
+    expect(await announceRaidAchievements(db, "g1", "m1", NOW)).toBe(1);
+    expect(jobs[0]!.payload["route"]).toBe("raidChat");
+    expect(jobs[0]!.payload["coreId"]).toBeNull();
+  });
+  it("leaves old achievements alone", async () => {
+    for (const options of [{ earnedAt: new Date(NOW.getTime() - 5 * 86_400_000) }]) {
       const { db, jobs, rows } = achievementDb(options);
       expect(await announceRaidAchievements(db, "g1", "m1", NOW)).toBe(0);
       expect(jobs).toHaveLength(0);

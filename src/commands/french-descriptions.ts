@@ -810,6 +810,6 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Show a hidden name again": "Réafficher un nom masqué",
   "Bring a voided run back": "Rétablir un donjon annulé",
   "Raid chat cards for boss kills and raid achievements (RL).": "Cartes du chat raid pour les boss vaincus et les hauts faits de raid (RL).",
-  "Channel (default: core chat)": "Salon (par défaut : chat du core)",
-  "Back to the core chat": "Revenir au chat du core",
+  "Channel (default: chat-raid)": "Salon (par défaut : chat-raid)",
+  "Back to chat-raid": "Revenir à chat-raid",
 };

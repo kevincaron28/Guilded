@@ -2,7 +2,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { guildStats, type GuildStats } from "./guild-stats.js";
 import { weekStart } from "./dungeon-rules.js";
 import { worldPvpWeekLine, type WorldPvpWeekLine } from "./world-pvp.js";
-import { dailyRunWeekWinner } from "./daily-run.js";
+import { dailyRunInReports, dailyRunWeekWinner } from "./daily-run.js";
 
 // The weekly report (posted right after the weekly reset, Tuesday 15:00 UTC, the same week the
 // dungeon challenge uses): the guild's week against the one before, each raid core, the dungeon
@@ -170,6 +170,6 @@ export async function weeklyReport(database: Db, guildId: string, now = new Date
     raiderOfWeek: bestEp,
     dungeonHero: topPoints[0] ?? null,
     worldPvp: database.worldPvpWeek ? await worldPvpWeekLine(database as never, guildId, "forever", new Date(end.getTime() - 1)) : null,
-    dailyRun: database.dailyDungeonRun ? await dailyRunWeekWinner(database as never, guildId, start, end).catch(() => null) : null
+    dailyRun: database.dailyDungeonRun && dailyRunInReports() ? await dailyRunWeekWinner(database as never, guildId, start, end).catch(() => null) : null
   };
 }

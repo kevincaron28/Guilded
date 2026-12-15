@@ -31,6 +31,16 @@ const post = (content: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe("a post in the invite channel", () => {
+  it("is only for World of Warcraft players: others get a short hint and nothing is recorded", async () => {
+    const db = database();
+    const roles = { cache: new Map([["wow", { id: "wow", name: "World of Warcraft" }]]) };
+    const message = post("Lebowski Holyroller", { guild: { roles }, member: { officer: false, roles: { cache: new Map() } } });
+    expect(await handleInviteMessage(message as never, db as never)).toBe("hinted");
+    expect(db.requests).toHaveLength(0);
+    expect(message.reply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("World of Warcraft players") }));
+    const player = post("Lebowski Holyroller", { guild: { roles, members: { fetch: vi.fn() } }, member: { officer: false, roles: { cache: new Map([["wow", {}]]) } } });
+    expect(await handleInviteMessage(player as never, database() as never)).toBe("recorded");
+  });
   it("records a full name and reacts with eyes", async () => {
     const db = database(); const message = post("Lebowski Holyroller");
     expect(await handleInviteMessage(message as never, db as never)).toBe("recorded");

@@ -4,7 +4,7 @@ import type { GuildSettings, PrismaClient } from "../generated/prisma/client.js"
 import { asLang, t, tx, type Lang } from "../i18n.js";
 import { dungeonGuideState, ensureDungeonSignupGuide } from "./dungeon-guide.js";
 import { ensureWelcomePanel, welcomePanelState } from "./onboarding.js";
-import { ensureInstallPost, installPinHint, installPostState } from "./install-post.js";
+import { guideLinkRow, removeInstallPost } from "./install-post.js";
 import { CURRENT_VERSION } from "./version-announce.js";
 import { panelArtUrl } from "./panel-art.js";
 
@@ -32,12 +32,19 @@ export function gettingStartedPost(lang: Lang): EmbedBuilder {
     .setFooter({ text: `Guilded ${CURRENT_VERSION}` });
 }
 
+/** The whole pinned message: the guide and its link buttons (the old separate install post is folded in). */
+export function guideMessage(lang: Lang) {
+  return { embeds: [gettingStartedPost(lang)], components: [guideLinkRow(lang)], allowedMentions: { parse: [] as never[] } };
+}
+const buttonUrls = (components: readonly unknown[] | undefined): string => JSON.stringify((components ?? []).flatMap((row) => ((row as { components?: { url?: string | null }[] }).components ?? []).map((c) => c.url ?? "")));
+
 const GUIDE_TITLES = new Set([t("en", "guide.title"), t("fr", "guide.title")]);
 const isOwnedGuide = (message: Message, channel: GuildTextBasedChannel) => message.author.id === channel.client.user?.id && message.embeds.some(embed => GUIDE_TITLES.has(embed.title ?? ""));
-const guideMatches = (message: Message, guide: EmbedBuilder) => message.embeds[0]?.title === guide.data.title
+const guideMatches = (message: Message, lang: Lang, guide: EmbedBuilder = gettingStartedPost(lang)) => message.embeds[0]?.title === guide.data.title
   && message.embeds[0]?.description === guide.data.description && message.embeds[0]?.footer?.text === guide.data.footer?.text
   // An older guide without the painted banner is outdated too (Québec Gold, 11 December 2026).
-  && (message.embeds[0]?.image?.url ?? null) === (guide.data.image?.url ?? null);
+  && (message.embeds[0]?.image?.url ?? null) === (guide.data.image?.url ?? null)
+  && buttonUrls(message.components) === buttonUrls([guideLinkRow(lang).toJSON()]);
 
 /** Refresh existing pins only. Never post new guides or rewrite guild announcements at startup. */
 export async function refreshPinnedBotGuides(channel: GuildTextBasedChannel, lang: Lang): Promise<number> {
@@ -47,7 +54,7 @@ export async function refreshPinnedBotGuides(channel: GuildTextBasedChannel, lan
     if (message.author.id !== channel.client.user?.id || !message.editable || message.embeds.length !== 1) continue;
     if (isOwnedGuide(message, channel)) {
       const guide = gettingStartedPost(lang);
-      if (!guideMatches(message, guide)) { await message.edit({ embeds: [guide], allowedMentions: { parse: [] } }); updated++; }
+      if (!guideMatches(message, lang, guide)) { await message.edit(guideMessage(lang)); updated++; }
     } else if (message.embeds.length === 1 && message.embeds[0]?.footer?.text === "Guilded · Informations actuelles") {
       // Legacy custom overview: preserve its guild-specific links, raid dates and
       // community instructions. Only the explicitly labelled version is managed.
@@ -58,6 +65,8 @@ export async function refreshPinnedBotGuides(channel: GuildTextBasedChannel, lan
       }
     }
   }
+  // One pinned message (owner, 15 December 2026): the bot's own older install post goes once the guide is there.
+  if (pins.some((message) => isOwnedGuide(message, channel)) && await removeInstallPost(channel)) updated++;
   return updated;
 }
 
@@ -77,7 +86,7 @@ export async function botGuideState(channel: GuildTextBasedChannel, lang: Lang):
   const pins = await pinnedMessages(channel).catch(() => null);
   const guide = pins?.find((message) => isOwnedGuide(message, channel));
   if (!guide) return "missing";
-  return guideMatches(guide, gettingStartedPost(lang)) ? "current" : "outdated";
+  return guideMatches(guide, lang) ? "current" : "outdated";
 }
 
 // Pins the guide, or brings the pinned one up to date. Safe to call again.
@@ -85,13 +94,12 @@ export async function ensureBotGuide(channel: GuildTextBasedChannel, lang: Lang)
   const pins = await pinnedMessages(channel);
   const existing = pins.find((message) => isOwnedGuide(message, channel));
   if (existing) {
-    if (existing.editable && !guideMatches(existing, gettingStartedPost(lang))) {
-      await existing.edit({ embeds: [gettingStartedPost(lang)], allowedMentions: { parse: [] } });
-    }
-    return;
+    if (existing.editable && !guideMatches(existing, lang)) await existing.edit(guideMessage(lang));
+  } else {
+    const message = await channel.send(guideMessage(lang));
+    await message.pin().catch(() => undefined);
   }
-  const message = await channel.send({ embeds: [gettingStartedPost(lang)], allowedMentions: { parse: [] } });
-  await message.pin().catch(() => undefined);
+  await removeInstallPost(channel);
 }
 
 // The craft board forum's pinned "Start here" post, compared with `guideText`.
@@ -119,7 +127,6 @@ export async function botMessageFacts(
   const guideChannel = await textChannel(guild, settings.guideChannelId);
   if (guideChannel) {
     facts.push({ kind: "botGuide", state: await botGuideState(guideChannel, lang) });
-    facts.push({ kind: "installPost", state: await installPostState(guideChannel, lang) });
   }
   const finder = await textChannel(guild, settings.dungeonSignupChannelId);
   if (finder) facts.push({ kind: "groupFinder", state: await dungeonGuideState(finder).catch(() => "missing" as const) });
@@ -154,12 +161,8 @@ export async function updateBotMessages(
 ): Promise<string> {
   const done: string[] = [];
   const guideChannel = await textChannel(guild, settings.guideChannelId);
-  let pinNote = "";
   if (guideChannel) {
     await ensureBotGuide(guideChannel, lang); done.push(tx(lang, "bot guide"));
-    const install = await ensureInstallPost(guideChannel, lang);
-    done.push(tx(lang, "install post"));
-    if (!install.pinned) pinNote = ` ${installPinHint(lang)}`;
   }
   const finder = await textChannel(guild, settings.dungeonSignupChannelId);
   if (finder) { await ensureDungeonSignupGuide(finder, lang); done.push(tx(lang, "group finder menu")); }
@@ -170,7 +173,7 @@ export async function updateBotMessages(
   if (extra.inviteGuide && settings.inviteChannelId && await extra.inviteGuide().catch(() => null)) done.push(tx(lang, "invite guide"));
   if (extra.leaderboard && settings.dungeonLeaderboardChannelId) { await extra.leaderboard(); done.push(tx(lang, "dungeon leaderboard")); }
   if (extra.rosters) { await extra.rosters(); done.push(tx(lang, "core rosters")); }
-  return done.length ? tx(lang, "Updated: {list}.", { list: done.join(", ") }) + pinNote : tx(lang, "No bot message channel is set yet.");
+  return done.length ? tx(lang, "Updated: {list}.", { list: done.join(", ") }) : tx(lang, "No bot message channel is set yet.");
 }
 
 // The label used for each kind in /setup's checklist (roster gets its own name-based label there).

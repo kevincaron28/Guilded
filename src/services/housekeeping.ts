@@ -11,7 +11,7 @@ import { currentGuildScope } from "./guild-scope.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { linkedCharactersRow } from "./companion-link-dm.js";
 import { onboardingButtons, rulesGateActive } from "./onboarding.js";
-import { findWowRoleId } from "./invite-channel.js";
+import { findWowRoleId } from "./wow-role.js";
 import { selfRoleProblem } from "./selfrole.js";
 
 const guildService = createGuildService(prisma);
@@ -101,6 +101,7 @@ export async function handleMemberJoin(discordGuild: DiscordGuild, member: Guild
 }
 
 export type WelcomeDelivery = "CHANNEL" | "DM" | "BOTH";
+const dmErrorCode = (error: unknown) => (error && typeof error === "object" && "code" in error ? `code ${String(error.code)}` : error instanceof Error ? error.message : "unknown error");
 export const WELCOME_ROLE_PREFIX = "welcomerole:";
 
 export function welcomeDelivery(settings: Pick<GuildSettings, "welcomeDelivery">): WelcomeDelivery {
@@ -113,16 +114,34 @@ export function welcomeEnabled(settings: Pick<GuildSettings, "welcomeDelivery" |
   return delivery !== "CHANNEL" || !!settings.welcomeChannelId;
 }
 
-/** The server's own words win; otherwise a rotating greeting, then what the buttons do (the French lines carry that sentence). */
-function defaultWelcome(lang: Lang, guildId: string, memberId: string): string {
-  const greeting = cheerLine(lang, "welcome", `${guildId}:${memberId}`, {}, guildId);
-  return lang === "fr" ? greeting : `${greeting} Use the buttons below to get started: they answer privately, only you see the replies.`;
+type InviteSettings = { inviteChannelId?: string | null; inviteQueueEnabled?: boolean | null; inviteDmEnabled?: boolean | null };
+
+/** The invite channel where typing a full character name requests an invite and links that character; null when the server does not run it. */
+export function linkChannelId(settings: InviteSettings): string | null {
+  return settings.inviteChannelId?.trim() && settings.inviteQueueEnabled !== false ? settings.inviteChannelId : null;
 }
 
-// The welcome message: text plus the onboarding buttons (rules, games, pairing, first steps).
+
+/** The numbered first steps: games, rules, then linking a character (typed in the invite channel when the server has one). */
+export function welcomeSteps(settings: Pick<GuildSettings, "welcomeRoleIds" | "rulesChannelId"> & InviteSettings & { wowRoleId?: string | null }, lang: Lang): string {
+  const steps: string[] = [];
+  if (settings.welcomeRoleIds.length > 0) steps.push(t(lang, "welcome.steps.games"));
+  if (settings.rulesChannelId) steps.push(t(lang, "welcome.steps.rules", { channel: `<#${settings.rulesChannelId}>` }));
+  const invite = linkChannelId(settings);
+  // Linking is for World of Warcraft players only (owner, 15 December 2026): where the server has a WoW role, the step says so.
+  steps.push(!invite ? t(lang, "welcome.steps.linkButton") : t(lang, settings.wowRoleId ? "welcome.steps.linkWow" : "welcome.steps.link", { channel: `<#${invite}>` }));
+  return [t(lang, "welcome.steps.title", { count: steps.length }), ...steps.map((step, index) => `${index + 1}. ${step}`)].join("\n");
+}
+
+/** The server's own words win; otherwise a rotating greeting (the French lines say the buttons answer privately). */
+function defaultWelcome(lang: Lang, guildId: string, memberId: string): string {
+  return cheerLine(lang, "welcome", `${guildId}:${memberId}`, {}, guildId);
+}
+
+// The welcome message: text, the numbered first steps, plus the onboarding buttons (rules, games, pairing, first steps).
 // Button ids carry the server id so they also work in DMs.
 export function buildWelcomeMessage(
-  settings: Pick<GuildSettings, "welcomeMessageTemplate" | "welcomeRoleIds" | "rulesChannelId"> & { language?: string | null },
+  settings: Pick<GuildSettings, "welcomeMessageTemplate" | "welcomeRoleIds" | "rulesChannelId"> & InviteSettings & { language?: string | null; wowRoleId?: string | null },
   discordGuild: Pick<DiscordGuild, "id" | "name" | "memberCount">,
   member: { id: string; username: string }
 ) {
@@ -133,7 +152,9 @@ export function buildWelcomeMessage(
     guildName: discordGuild.name,
     memberCount: discordGuild.memberCount
   });
-  return { content: text, components: [onboardingButtons(settings, discordGuild.id, lang)] };
+  const parts = [text, welcomeSteps(settings, lang)];
+  if (lang === "en" && !settings.welcomeMessageTemplate) parts.push(t(lang, "welcome.steps.private"));
+  return { content: parts.join("\n\n"), components: [onboardingButtons(settings, discordGuild.id, lang)] };
 }
 
 // Sends the welcome to the channel, the member's DMs, or both. A closed DM
@@ -142,14 +163,20 @@ export async function sendWelcome(discordGuild: DiscordGuild, member: GuildMembe
   const result = { channel: false, dm: false };
   if (!welcomeEnabled(settings)) return result;
   const delivery = welcomeDelivery(settings);
-  const message = buildWelcomeMessage(settings, discordGuild, { id: member.id, username: member.user.username });
+  const wowRoleId = findWowRoleId(discordGuild.roles?.cache?.values() ?? [], settings.inviteWowRoleId);
+  const message = buildWelcomeMessage({ ...settings, wowRoleId }, discordGuild, { id: member.id, username: member.user.username });
   // 9.3: the same welcome, with a card picture (avatar, role, first steps) when one can be drawn.
   const card = await welcomeCardFile(discordGuild, member, settings.language, { rules: !!settings.rulesChannelId, games: settings.welcomeRoleIds.length > 0 });
   const files = card ? [card] : [];
+  // The server's choice decides (owner, 15 December 2026, "some servers don't want DMs"): "post in channel" never DMs.
   if (delivery !== "CHANNEL") {
     const dm = { ...message, components: [...message.components, linkedCharactersRow(asLang(settings.language))] };
     // A picture that cannot be sent (missing Attach Files, too large) must never lose the welcome: one retry without it.
-    result.dm = await member.send({ ...dm, ...(files.length ? { files } : {}) }).catch(() => files.length ? member.send(dm) : Promise.reject(new Error("dm"))).then(() => true).catch(() => false);
+    result.dm = await member.send({ ...dm, ...(files.length ? { files } : {}) })
+      .catch((error: unknown) => { if (!files.length) throw error; console.warn(`Welcome DM to ${member.id}: card not sent, retrying without it`, error); return member.send(dm); })
+      .then(() => true)
+      // Closed DMs (Discord error 50007) are normal; logged in one line so a failure shows in the bot log.
+      .catch((error: unknown) => { console.warn(`Welcome DM to ${member.id} in ${discordGuild.id} not delivered (${dmErrorCode(error)}); ${settings.welcomeChannelId ? "posting in the welcome channel instead" : "no welcome channel to fall back to"}.`); return false; });
   }
   if ((delivery !== "DM" || !result.dm) && settings.welcomeChannelId) {
     const channel = await discordGuild.channels.fetch(settings.welcomeChannelId).catch(() => null);

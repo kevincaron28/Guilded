@@ -83,10 +83,41 @@ describe("pvp-events import", () => {
     const wheres: Record<string, unknown>[] = []; let left = 12_000;
     const db = { worldPvpEvent: {
       findMany: async (a: { where: Record<string, unknown>; take: number }) => { wheres.push(a.where); const n = Math.min(a.take, left); return Array.from({ length: n }, (_, i) => ({ id: `r${i}` })); },
-      deleteMany: async (a: { where: { id: { in: string[] } } }) => { left -= a.where.id.in.length; return { count: a.where.id.in.length }; }
+      deleteMany: async (a: { where: { id: { in: string[] } } }) => { left -= a.where.id.in.length; return { count: a.where.id.in.length }; },
+      updateMany: async (a: { where: Record<string, unknown>; data: Record<string, unknown> }) => { cleared.push(a); return { count: 0 }; }
     } };
+    const cleared: { where: Record<string, unknown>; data: Record<string, unknown> }[] = [];
     expect(await purgeOldPvpEvents(db as never, NOW)).toBe(12_000);
+    // A death's killer goes after 7 days; the event stays.
+    expect(cleared).toHaveLength(1);
+    expect(cleared[0]!.data).toEqual({ killer: null });
+    expect((cleared[0]!.where["at"] as { lt: Date }).lt.getTime()).toBe(NOW.getTime() - 7 * 86_400_000);
     expect(wheres).toHaveLength(3);                          // 5000 + 5000 + 2000
     for (const where of wheres) { expect(where).not.toHaveProperty("memberId"); expect(where).not.toHaveProperty("guildId"); expect((where["at"] as { lt: Date }).lt.getTime()).toBe(NOW.getTime() - 35 * 86_400_000); }
+  });
+});
+
+describe("a death's killer and zone (10.1, ROADMAP E5)", () => {
+  it("reads the killer and zone of a death only, cleaned, and never drops a row for a bad name", () => {
+    const rows = parsePvpEvents([
+      { k: "death", t: t0, m: 1434, s: 21, w: " Stabby ", z: "Silverpine Forest" },
+      { k: "kill", t: t0, m: 1434, s: 22, w: "Victim", z: "Silverpine Forest" },
+      { k: "death", t: t0, m: 1434, s: 23, w: { evil: 1 }, z: "|cff00ff00x|r" },
+      { k: "death", t: t0, m: 1434, s: 24, w: "1234" }
+    ], NOW);
+    expect(rows.map((r) => [r.eventId, r.killer, r.zone])).toEqual([[21, "Stabby", "Silverpine Forest"], [22, null, null], [23, null, "cff00ff00xr"], [24, null, null]]);
+  });
+
+  it("stores the killer of a recent death, but not of a death older than 7 days", async () => {
+    let data: Record<string, unknown>[] = [];
+    const db = { ...tx({}), worldPvpEvent: {
+      deleteMany: async () => ({ count: 0 }), count: async () => 0, findMany: async () => [],
+      createMany: async (a: { data: Record<string, unknown>[] }) => { data = a.data; return { count: a.data.length }; }
+    } };
+    (db.$transaction as unknown) = async (fn: (t: unknown) => unknown) => fn(db);
+    const old = Math.floor(NOW.getTime() / 1000) - 8 * 86_400;
+    await applyPvpEvents(db as never, "g1", "m1", parsePvpEvents([{ k: "death", t: t0, m: 1, s: 1, w: "Stabby", z: "Duskwood" }, { k: "death", t: old, m: 1, s: 2, w: "Stabby" }], NOW), NOW);
+    expect(data.map((row) => row["killer"])).toEqual(["Stabby", null]);
+    expect(data[0]!["zone"]).toBe("Duskwood");
   });
 });

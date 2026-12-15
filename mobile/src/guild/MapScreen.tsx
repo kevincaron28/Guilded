@@ -55,6 +55,7 @@ const words = {
   zoomOut: { en: "Tap the map again to zoom out.", fr: "Touche encore la carte pour dézoomer." },
   gankLog: { en: "Gank log (last 7 days)", fr: "Journal des embuscades (7 derniers jours)" },
   noName: { en: "no name seen", fr: "aucun nom vu" },
+  diedTo: { en: "Died to", fr: "Tué par" },
   enemies: { en: "Enemy list", fr: "Liste d'ennemis" },
   enemiesHelp: { en: "Kept by officers. Suggest a name in Discord with /bg enemy.", fr: "Tenue par les officiers. Suggère un nom sur Discord avec /bg enemy." }
 } as const;
@@ -152,8 +153,8 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
 
       {map.gankLog.length ? <Card>
         <Text style={styles.subheading}>{w("gankLog", lang)}</Text>
-        {map.gankLog.map((line) => <Row key={`${line.character}-${line.calledAt}`} name={`${line.character} · ${line.zone}`}
-          sub={`${w("attackers", lang)}: ${gankAttackers(line, w("noName", lang))}`}
+        {map.gankLog.map((line) => <Row key={`${line.kind}-${line.character}-${line.calledAt}`} name={`${line.character} · ${line.zone}`}
+          sub={`${w(line.kind === "death" ? "diedTo" : "attackers", lang)}: ${gankAttackers(line, w("noName", lang))}`}
           trailing={<Text style={styles.muted}>{`${timeAgo(line.calledAt, now, lang)}${line.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)}
       </Card> : null}
 

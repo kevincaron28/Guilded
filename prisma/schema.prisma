@@ -4270,6 +4270,10 @@ model WorldPvpEvent {
   y Float?
   approx Boolean @default(false)
   eventId Int
+  // (10.1, ROADMAP E5) A death's killer as the game named them (death recap or the one enemy targeting the member), and the zone's
+  // name. Members-only gank log; never selected for a public page. The killer is cleared after 7 days (purgeOldPvpEvents).
+  killer String?
+  zone String?
   guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
   member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
   @@unique([memberId, eventId, at])

@@ -12,3 +12,5 @@ GuildedDni = nil
 GuildedPromotion = nil
 
 GuildedItems = nil
+
+GuildedEnemies = nil

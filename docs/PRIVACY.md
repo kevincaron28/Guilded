@@ -1,6 +1,6 @@
 # Guilded privacy / Confidentialité
 
-Last updated / Dernière mise à jour : 6 December / décembre 2026.
+Last updated / Dernière mise à jour : 15 December / décembre 2026.
 
 ## English
 
@@ -19,8 +19,9 @@ position** switch on the phone's Map tab turns it off and deletes every stored p
 the map off for the server (`/officer roster map`). Delete my data removes them too.
 
 **World PvP kills and deaths are public** (owner decision, 14 November 2026). For each open-world kill and death the addon keeps the
-time, the zone and your position on the map (never the enemy's name or class), and the companion sends the newest of them to the bot
-when the bot supports it. They are shown by zone and position on the public pages of guilds that publish. Turning off the World PvP module
+time, the zone and your position on the map (never the enemy's class), and the companion sends the newest of them to the bot
+when the bot supports it. Since 10.1 a death also keeps the name of the player who killed you, when the game gives it; that name is
+shown only to your guild's signed-in members in the gank log, never on a public page, and the bot clears it after 7 days. They are shown by zone and position on the public pages of guilds that publish. Turning off the World PvP module
 (`/guilded modules off worldpvp`) stops recording them and drops the ones stored on your PC. A point appears on the public map only about six hours after it happened, rounded to a square of about 1% of the zone, and only where the points shown come from at least three members. The bot keeps at most five weeks of them.
 
 This notice describes Guilded Mobile for Android, Guilded Companion, the Guilded website and the project-hosted
@@ -88,8 +89,10 @@ and your permissions. Supported exports go to the configured Guilded service;
 returned standings are written into your selected addon folder.
 
 Open-world PvP kills and deaths are sent with where they happened: the game's zone
-(its map id) and your position on that zone's map, with the time. The enemy's name
-is not part of it. They appear as counts and dots by zone on the public PvP
+(its map id) and your position on that zone's map, with the time. A death also
+carries the zone's name and, when the game gives it, the killer's character name,
+which only your guild's members see (gank log) and which is cleared after 7 days;
+neither is on a public page. They appear as counts and dots by zone on the public PvP
 leaderboard page of a guild that has chosen to publish its leaderboards, next to
 your main character's class and level; a position can be approximate (the last one
 the game allowed). Records are kept about five weeks and are removed by "Delete my
@@ -301,8 +304,10 @@ et efface toutes vos positions gardées, et les officiers peuvent couper la cart
 (`/officer roster map`). Supprimer mes données les efface aussi.
 
 **Les éliminations et les morts du PvP mondial sont publiques** (décision du propriétaire, 14 novembre 2026). Pour chaque élimination et chaque mort
-en monde ouvert, l'addon garde l'heure, la zone et votre position sur la carte (jamais le nom ni la classe de l'ennemi), et le compagnon envoie
-les plus récentes au bot lorsque celui-ci le gère. Elles sont affichées par zone et par position sur les pages publiques des guildes qui
+en monde ouvert, l'addon garde l'heure, la zone et votre position sur la carte (jamais la classe de l'ennemi), et le compagnon envoie
+les plus récentes au bot lorsque celui-ci le gère. Depuis la 10.1, une mort garde aussi le nom du joueur qui vous a tué, quand le jeu le
+donne ; ce nom n'est montré qu'aux membres connectés de votre guilde dans le journal des embuscades, jamais sur une page publique, et le bot
+l'efface après 7 jours. Elles sont affichées par zone et par position sur les pages publiques des guildes qui
 publient. Couper le module PvP mondial (`/guilded modules off worldpvp`) arrête leur enregistrement et efface celles qui sont gardées sur votre PC. Un point n'apparaît sur la carte publique qu'environ six heures après l'événement, arrondi à un carré d'environ 1 % de la zone, et seulement là où les points affichés viennent d'au moins trois membres. Le bot en garde cinq semaines au plus.
 
 Le bilan hebdomadaire facultatif conserve votre horaire, fuseau, heures de silence,
@@ -376,7 +381,10 @@ d'addon sélectionné.
 
 Les victimes et les morts en PvP de monde ouvert sont envoyées avec le lieu : la zone
 du jeu (son identifiant de carte) et votre position sur la carte de la zone, avec
-l'heure. Le nom de l'ennemi n'en fait pas partie. Elles apparaissent en comptes et en
+l'heure. Une mort porte aussi le nom de la zone et, quand le jeu le donne, le nom du
+personnage qui vous a tué, que seuls les membres de votre guilde voient (journal des
+embuscades) et qui est effacé après 7 jours ; ni l'un ni l'autre n'est sur une page
+publique. Elles apparaissent en comptes et en
 points par zone sur la page publique des classements PvP d'une guilde qui a choisi de
 publier ses classements, avec la classe et le niveau de votre personnage principal;
 une position peut être approximative (la dernière que le jeu a permise). Les

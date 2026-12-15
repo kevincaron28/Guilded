@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  addEnemy, enemyCandidates, enemyChoices, enemyKey, enemyListText, enemyName, enemyNote, enemySwitches, gankLog, gankLogText,
-  loadGankLogEmbed, removeEnemy, suggestEnemy, ENEMY_LIST_MAX
+  addEnemy, enemiesForAddon, enemyCandidates, enemyChoices, enemyKey, enemyListText, enemyName, enemyNote, enemySwitches, gankLog, gankLogText,
+  loadGankLogEmbed, loadRecentDeaths, removeEnemy, suggestEnemy, ENEMY_LIST_MAX, GANK_LOG_LINES
 } from "../src/services/enemy-list.js";
+import { enemiesToLua, standingsToLua } from "../companion/standings-format.mjs";
 import { enemyReply } from "../src/commands/battleground.js";
 import type { WeekCall } from "../src/services/world-pvp-extras.js";
 
@@ -151,3 +152,45 @@ describe("panel and autocomplete", () => {
     expect(await enemyChoices(db as never, "g1", "remove", "ga", NOW)).toEqual(["Gank"]);
   });
 });
+
+describe("deaths with their killer in the gank log (10.1, E5)", () => {
+  const death = (character: string, minutesAgo: number, killer: string) => ({ character, zone: "Silverpine Forest", killer, at: new Date(NOW.getTime() - minutesAgo * 60_000) });
+  it("a death is a line of its own, newest first, and its killer is offered for the list first", () => {
+    const lines = gankLog([call("Aria", 10, [{ name: "Slyfox" }])], GANK_LOG_LINES, [death("Bo", 2, "Stabby"), death("Cy", 1, "1234")]);
+    expect(lines.map((line) => [line.kind, line.character, line.attackers])).toEqual([["death", "Bo", ["Stabby"]], ["call", "Aria", ["Slyfox"]]]);
+    const text = gankLogText(lines, new Set(["stabby"]), "en");
+    expect(text).toContain("**Bo** died to 🎯 Stabby — Silverpine Forest");
+    expect(gankLogText(lines, new Set(), "fr")).toContain("tué par Stabby");
+    expect(enemyCandidates([call("Aria", 10, [{ name: "Slyfox" }])], new Set(), [], [death("Bo", 2, "Stabby")])).toEqual(["Stabby", "Slyfox"]);
+  });
+  it("reads the last 7 days of guildmates' deaths with a killer, named by the member's main", async () => {
+    const findMany = vi.fn(async () => [
+      { at: NOW, zone: null, killer: "Stabby", member: { displayName: "Discord Bo", characters: [{ name: "Alt", displayName: null, isMain: false }, { name: "Bo", displayName: null, isMain: true }] } },
+      { at: NOW, zone: "Duskwood", killer: "Thug", member: { displayName: "Discord Cy", characters: [] } }
+    ]);
+    expect(await loadRecentDeaths({ worldPvpEvent: { findMany } } as never, "g1", NOW)).toEqual([
+      { character: "Bo", zone: "?", killer: "Stabby", at: NOW }, { character: "Discord Cy", zone: "Duskwood", killer: "Thug", at: NOW }]);
+    const where = (findMany.mock.calls[0] as unknown as [{ where: Record<string, unknown> }])[0].where;
+    expect(where).toMatchObject({ guildId: "g1", kind: "death", killer: { not: null }, member: { status: "ACTIVE" } });
+  });
+});
+
+describe("the enemy list in game (10.1, E3)", () => {
+  const settings = (enabled: boolean) => ({ findUnique: vi.fn(async () => ({ pvpEnemyListEnabled: enabled })) });
+  it("sends listed names with their notes, never suggestions, and nothing when the officers turned the list off", async () => {
+    const f = fakeDb([
+      { id: "e1", guildId: "g1", nameKey: "gank", name: "Gank", note: "healer", listed: true, suggestedBy: null },
+      { id: "e2", guildId: "g1", nameKey: "wait", name: "Wait", note: null, listed: false, suggestedBy: "u1" }
+    ]);
+    expect(await enemiesForAddon({ ...f.db, guildSettings: settings(true) } as never, "g1")).toEqual({ list: [{ n: "Gank", note: "healer" }] });
+    expect(await enemiesForAddon({ ...f.db, guildSettings: settings(false) } as never, "g1")).toBeNull();
+  });
+  it("the companion writes GuildedEnemies, cleaned, and nil without a list", () => {
+    expect(enemiesToLua(null)).toEqual(["GuildedEnemies = nil"]);
+    const lua = enemiesToLua({ list: [{ n: "Gank", note: "camps |cffff0000the road" }, { n: "" }, { n: "Quiet" }] }, "2027-05-03T00:00:00Z").join("\n");
+    expect(lua).toBe('GuildedEnemies = { updatedAt = "2027-05-03T00:00:00Z", list = { { n = "Gank", note = "camps cffff0000the road" }, { n = "Quiet" } } }');
+    expect(standingsToLua({ updatedAt: "x", standings: [], enemies: { list: [{ n: "Gank" }] } })).toContain('GuildedEnemies = { updatedAt = "x", list = { { n = "Gank" } } }');
+    expect(standingsToLua({ updatedAt: "x", standings: [] })).toContain("GuildedEnemies = nil");
+  });
+});
+

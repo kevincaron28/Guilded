@@ -196,12 +196,55 @@ describe("world PvP weeks and the readout", () => {
 describe("world PvP deaths: zone, K/D and what never counts", () => {
   const die = () => s!.run(`CLOCK = CLOCK + 90; return tostring(NS.worldPvp.noteDeath())`);
 
-  it("keeps the zone and time of a death, never the killer", () => {
+  it("keeps the zone and time of a death, and no killer or class when the game names nobody", () => {
     setup();
     s!.run(`ATTACKED = true`);
     expect(die()).toBe("true");
-    expect(s!.run(`local d = DB.worldPvp.deathsRecent[1]; return d.z .. "|" .. tostring(d.at) .. "|" .. tostring(d.n) .. "|" .. tostring(d.c)`)).toBe("Silverpine Forest|1800000000|nil|nil");
+    expect(s!.run(`local d = DB.worldPvp.deathsRecent[1]; return d.z .. "|" .. tostring(d.at) .. "|" .. tostring(d.n) .. "|" .. tostring(d.c) .. "|" .. tostring(d.w)`)).toBe("Silverpine Forest|1800000000|nil|nil|nil");
     expect(s!.run(`return DB.worldPvp.zones["Silverpine Forest"]`)).toBe("1");
+  });
+
+  it("names the killer from the one enemy player who targeted me (E5)", () => {
+    setup();
+    s!.run(`ATTACKED = true; NS.callForHelp.targetedMe = function(sec) return sec == 6 and "Gankr" or nil end`);
+    expect(die()).toBe("true");
+    expect(s!.run(`return DB.worldPvp.deathsRecent[1].w .. "|" .. DB.worldPvp.events[1].w .. "|" .. tostring(DB.worldPvp.events[1].c)`)).toBe("Gankr|Gankr|nil");
+  });
+
+  it("prefers the death recap's killing blow, read once per recap, and drops hidden, secret, old or creature blows", () => {
+    setup();
+    s!.run(`ATTACKED = true; NS.callForHelp.targetedMe = function() return "Guess" end
+      C_Timer = { After = function(_, fn) fn() end }
+      RECAP = 7; BLOW = { sourceGUID = "Player-4-ABC", sourceName = "Stabby-Realm", timestamp = EPOCH }
+      C_DeathRecap = { GetRecapLink = function() return "|Hdeath:" .. RECAP .. "|h[You died]|h" end,
+        GetRecapEvents = function(id) return id == RECAP and { BLOW } or nil end }
+      function GetPlayerInfoByGUID(guid) return "Rogue", "ROGUE", "Human", "Human", 2, "Stabby", "Realm" end`);
+    expect(die()).toBe("true");
+    expect(s!.run(`return DB.worldPvp.deathsRecent[1].w .. "|" .. DB.worldPvp.events[#DB.worldPvp.events].w`)).toBe("Stabby|Stabby");
+    // The same recap is never used again: the next death keeps the guess.
+    expect(die()).toBe("true");
+    expect(s!.run(`return DB.worldPvp.deathsRecent[2].w`)).toBe("Guess");
+    for (const blow of [
+      `{ sourceGUID = "Creature-0-1", sourceName = "Wolf", timestamp = EPOCH }`,
+      `{ sourceGUID = "Player-4-ABC", sourceName = "Stabby", hideCaster = true, timestamp = EPOCH }`,
+      `{ sourceGUID = "Player-4-ABC", sourceName = "Stabby", timestamp = EPOCH - 600 }`,
+    ]) {
+      s!.run(`RECAP = RECAP + 1; BLOW = ${blow}`);
+      expect(die()).toBe("true");
+      expect(s!.run(`return DB.worldPvp.deathsRecent[#DB.worldPvp.deathsRecent].w`)).toBe("Guess");
+    }
+    s!.run(`RECAP = RECAP + 1; BLOW = { sourceGUID = "Player-4-ABC", sourceName = "Stabby", timestamp = EPOCH }
+      NS.isSecret = function(v) return v == "Player-4-ABC" end`);
+    expect(die()).toBe("true");
+    expect(s!.run(`return DB.worldPvp.deathsRecent[#DB.worldPvp.deathsRecent].w`)).toBe("Guess");
+  });
+
+  it("never names a guildmate as the killer", () => {
+    setup();
+    s!.run(`ATTACKED = true; NS.isGuildMember = function(n) return n == "Mate" end
+      NS.callForHelp.targetedMe = function() return "Mate" end`);
+    expect(die()).toBe("true");
+    expect(s!.run(`return tostring(DB.worldPvp.deathsRecent[1].w)`)).toBe("nil");
   });
 
   it("counts nothing for a creature, a fall or a duel (no confirmed enemy-player attack)", () => {

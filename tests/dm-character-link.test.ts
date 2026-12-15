@@ -138,3 +138,35 @@ describe("DM a character name to link it", () => {
     expect(quiet.reply).not.toHaveBeenCalled();
   });
 });
+
+describe("DM a name that is not in the in-game guild yet", () => {
+  it("posts it in the invite channel (via requestInvite) instead of saying it is unknown", async () => {
+    claimCharacter.mockRejectedValue(new Error("No unclaimed character"));
+    const requestInvite = vi.fn(async () => "✅ Your request is in <#inv>.");
+    const dm = message("Nobody Known");
+    expect(await handleCharacterDm(dm.message, db({ members: [member] }) as never, { requestInvite })).toBe(true);
+    expect(requestInvite).toHaveBeenCalledWith({ discordGuildId: "d1", lang: "en" }, expect.objectContaining({ displayName: "Nobody Known" }));
+    const content = (dm.reply.mock.calls[0] as unknown as [{ content: string }])[0].content;
+    expect(content).toContain("Your request is in <#inv>");
+    expect(content).toContain("linked to you by itself");
+    expect(content).not.toContain("I don't know");
+  });
+  it("does not ask for an invite when the character is known, held by someone else or the server takes no requests", async () => {
+    const requestInvite = vi.fn(async () => null);
+    const known = db({ members: [member], characters: [{ id: "c1", name: "Lebowski Holyroller", memberId: "m1", guildId: "g1" }] });
+    await answerCharacterDm(known as never, "u1", parsed("Lebowski Holyroller"), { requestInvite });
+    const taken = db({ members: [member], characters: [{ id: "c2", name: "Lebowski Holyroller", memberId: "someone-else", guildId: "g1" }] });
+    await answerCharacterDm(taken as never, "u1", parsed("Lebowski Holyroller"), { requestInvite });
+    expect(requestInvite).not.toHaveBeenCalled();
+    claimCharacter.mockRejectedValue(new Error("No unclaimed character"));
+    const answer = await answerCharacterDm(db({ members: [member] }) as never, "u1", parsed("Nobody Known"), { requestInvite });
+    expect(requestInvite).toHaveBeenCalledTimes(1);
+    expect(answer?.content).toContain("I don't know **Nobody Known**");
+  });
+  it("never posts a request after the role-DM invite already did", async () => {
+    const requestInvite = vi.fn(async () => "posted");
+    const dm = message("Nobody Known");
+    await handleCharacterDm(dm.message, db({ members: [member] }) as never, { afterInvite: true, requestInvite });
+    expect(requestInvite).not.toHaveBeenCalled();
+  });
+});

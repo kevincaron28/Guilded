@@ -90,7 +90,7 @@ import { handleLinkedButton, LINKED_PREFIX } from "./services/companion-link-dm.
 import { handlePanelInteraction, PANEL_PREFIX } from "./services/character-panel.js";
 import { handleLinkMoveButton, LINK_MOVE_PREFIX } from "./services/link-conflict-dm.js";
 import { handleCharacterDm } from "./services/dm-character-link.js";
-import { handleInviteDm, handleInviteRequestInteraction, INVITE_REQUEST_PREFIX } from "./services/invite-request.js";
+import { handleInviteDm, handleInviteRequestInteraction, INVITE_REQUEST_PREFIX, say as inviteRequestReply, submitInviteRequest } from "./services/invite-request.js";
 import { postAllWeeklyGuildBanks } from "./services/guild-bank.js";
 import { sweepBankDonations } from "./services/bank-donations.js";
 import { postAllWeeklyMemberTrends } from "./services/member-trend.js";
@@ -948,8 +948,11 @@ client.on(Events.GuildMemberUpdate, (before, after) => { if (hostedPilot.allows(
 // The guild-invite channel (8.5 batch 3): reactions and the World of Warcraft role DM do not need message text.
 client.on(Events.MessageReactionAdd, (reaction, user) => { if (reaction.message.guildId && hostedPilot.allows(reaction.message.guildId)) void handleInviteReaction(client, prisma, reaction, user).catch(reportJobError("Guild invite reaction", { guildId: reaction.message.guildId, channelId: reaction.message.channelId })); });
 client.on(Events.GuildMemberUpdate, (before, after) => { if (hostedPilot.allows(after.guild.id)) void handleWowRoleGiven(before, after, prisma).catch(reportJobError("Guild invite DM", { guildId: after.guild.id })); });
-// A plain DM that looks like a full name: a guild invite request when the role DM asked for one, else it links that character (dm-character-link.ts) (DirectMessages is not a privileged intent).
-client.on(Events.MessageCreate, message => { if (!message.guildId && !message.author.bot) void (async () => { const invited = await handleInviteDm(message, prisma); await handleCharacterDm(message, prisma, { afterInvite: invited }); })().catch(reportJobError("Guild invite DM reply")); });
+// A plain DM that looks like a full name: a guild invite request when the role DM asked for one, else it links that character (dm-character-link.ts), and a name the server does not know yet (not in the in-game guild) is posted in the invite channel so officers can invite it (DirectMessages is not a privileged intent).
+client.on(Events.MessageCreate, message => { if (!message.guildId && !message.author.bot) void (async () => { const invited = await handleInviteDm(message, prisma); await handleCharacterDm(message, prisma, { afterInvite: invited, requestInvite: async (place, parsed) => {
+  const outcome = await submitInviteRequest(message.client, prisma, { discordGuildId: place.discordGuildId, discordUserId: message.author.id, parsed });
+  return outcome.status === "unavailable" ? null : inviteRequestReply(outcome.lang, outcome);
+} }); })().catch(reportJobError("Guild invite DM reply")); });
 // 19 Nov: WoW's Discord link relays guild chat as the real Discord user plus their character name; that links the character (game-bridge-link.ts). Read from the raw packet (discord.js drops lobby_member); needs no Message Content intent.
 const bridgeApps = allowedBridgeApps(config.GAME_BRIDGE_APP_IDS);
 client.on(Events.Raw, (packet) => { void handleRawBridgePacket(client, prisma, packet, bridgeApps, (id) => hostedPilot.allows(id)).catch(reportJobError("Game bridge link")); });

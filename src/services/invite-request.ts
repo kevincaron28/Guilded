@@ -89,7 +89,7 @@ export async function submitInviteRequest(client: Pick<Client, "guilds" | "chann
   return { status: "posted", channelId: channel.id, guildName: await inGameGuildName(database, settings.guildId), lang };
 }
 
-const say = (lang: Lang, outcome: RequestOutcome): string =>
+export const say = (lang: Lang, outcome: RequestOutcome): string =>
   outcome.status === "posted" ? withWhoTip(lang, t(lang, "invite.confirmed", { channel: outcome.channelId }), outcome.guildName)
     : outcome.status === "duplicate" ? t(lang, "invite.duplicate") : t(lang, "invite.unavailable");
 

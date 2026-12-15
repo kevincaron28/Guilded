@@ -38,6 +38,24 @@ export function recallErrorName(body: string): string {
   return `Recall${words.slice(0, 34)}Error`;
 }
 
+/** (15 Dec 2026) Every lookup answers 410 with a body that is not Google's usual JSON error, and the log's privacy filter drops the
+ *  error message, so this one line says what Google sent: content type, length and Google's own words (its error message and
+ *  reason, or the start of a body that isn't JSON). The session id and anything else from the request URL are cut out first. */
+export function recallRefusalLine(status: number, contentType: string, body: string, url = ""): string {
+  let text = body;
+  const decode = (part: string) => { try { return decodeURIComponent(part); } catch { return part; } };
+  for (const part of url.split(/[/:?=&]/).filter(piece => piece.length >= 8 && !/^(?:games|googleapis|https?)$/.test(piece))) {
+    text = text.split(part).join("[id]").split(decode(part)).join("[id]");
+  }
+  const clean = (value: unknown, max: number) => String(value ?? "").replace(/[^A-Za-z0-9 .,:;()'"_<>/=!?[\]-]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  let said: string;
+  try {
+    const error = (JSON.parse(text) as { error?: { message?: unknown; status?: unknown; errors?: { reason?: unknown }[] } }).error;
+    said = `json status=${clean(error?.status, 40) || "-"} reason=${clean(error?.errors?.[0]?.reason, 40) || "-"} message="${clean(error?.message, 160)}"`;
+  } catch { said = `text="${clean(text, 160)}"`; }
+  return `Play Games Recall refused: HTTP ${status}, ${clean(contentType, 60) || "no content type"}, ${body.length} bytes, ${said}`;
+}
+
 export interface RecallService {
   /** The Trash Pull account linked to this session's Play Games player, if any. */
   find(sessionId: string): Promise<{ id: string; key: string } | null>;
@@ -108,6 +126,7 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
         pausedUntil = clock().getTime() + RECALL_PAUSE_MS;
         console.warn(`Play Games Recall paused for ${RECALL_PAUSE_MS / 60_000} min: Google answered ${response.status} (check the bot service account's access to Trash Pull in Play Console).`);
       }
+      console.warn(recallRefusalLine(response.status, (response as { headers?: { get?(name: string): string | null } }).headers?.get?.("content-type") ?? "", text, url));
       throw new RecallHttpError(response.status, text);
     }
     return response.json();

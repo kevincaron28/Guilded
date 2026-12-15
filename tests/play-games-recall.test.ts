@@ -154,6 +154,12 @@ describe("Play Games Recall REST calls", () => {
       status = 500;
       await expect(r.find("session-4")).rejects.toMatchObject({ code: 500 });
       expect(r.paused).toBe(false);
+      // (15 Dec 2026) One phone's bad or expired session (400, 404) is thrown but never pauses Recall for every other player.
+      for (const code of [400, 404]) {
+        status = code;
+        await expect(r.find("session-5")).rejects.toMatchObject({ code });
+        expect(r.paused).toBe(false);
+      }
     } finally { console.warn = warn; }
   });
 });

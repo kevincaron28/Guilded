@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Client } from "discord.js";
+import type { Client, Guild } from "discord.js";
 import { z } from "zod";
 import { config } from "../config.js";
 import { prisma } from "../database.js";
@@ -96,18 +96,58 @@ export function guildedMessage(version: string, lang: Lang, feed: ReleaseFeed): 
 
 type Settings = { id: string; language: string | null; notifyChannelId: string | null; guideChannelId: string | null; releasePostsEnabled: boolean; guild: { discordId: string; isTestServer: boolean } };
 
-async function send(client: Client, settings: Settings, content: string): Promise<boolean> {
-  try {
-    const discordGuild = await client.guilds.fetch(settings.guild.discordId);
-    const channel = await discordGuild.channels.fetch(settings.notifyChannelId ?? settings.guideChannelId ?? "");
-    if (!channel?.isTextBased()) return false;
-    await channel.send({ content, allowedMentions: { parse: [] } });
-    return true;
-  } catch (error) {
+/** Why a server got no post (15 Dec 2026): the log keeps these counts, since its privacy filter hides which server failed. */
+export type PostOutcome = "posted" | "test-server" | "posts-off" | "no-channel" | "channel-gone" | "not-text" | "no-access" | "bot-not-in-server" | "error";
+
+// Discord's error codes for the cases an owner can fix: the server or the channel is gone, or the bot may not see or post in it.
+const UNKNOWN_GUILD = 10004, UNKNOWN_CHANNEL = 10003, MISSING_ACCESS = 50001, MISSING_PERMISSIONS = 50013;
+const discordCode = (error: unknown) => Number((error as { code?: unknown } | null)?.code);
+
+/** Posts to the server's notify channel, or to its guide channel when the notify channel is missing, deleted or not a text channel. */
+export async function postRelease(client: Client, settings: Settings, content: string): Promise<PostOutcome> {
+  let discordGuild: Guild;
+  try { discordGuild = await client.guilds.fetch(settings.guild.discordId); } catch (error) {
+    if (discordCode(error) === UNKNOWN_GUILD || discordCode(error) === MISSING_ACCESS) return "bot-not-in-server";
     console.error(`Release post failed for guild ${settings.guild.discordId}`, error);
-    return false;
+    return "error";
   }
+  const ids = [...new Set([settings.notifyChannelId, settings.guideChannelId].filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return "no-channel";
+  let outcome: PostOutcome = "no-channel";
+  for (const id of ids) {
+    try {
+      const channel = await discordGuild.channels.fetch(id);
+      if (!channel) { outcome = "channel-gone"; continue; }
+      if (!channel.isTextBased()) { outcome = "not-text"; continue; }
+      await channel.send({ content, allowedMentions: { parse: [] } });
+      return "posted";
+    } catch (error) {
+      const code = discordCode(error);
+      if (code === UNKNOWN_CHANNEL) { outcome = "channel-gone"; continue; }
+      if (code === MISSING_ACCESS || code === MISSING_PERMISSIONS) { outcome = "no-access"; continue; }
+      console.error(`Release post failed for guild ${settings.guild.discordId}`, error);
+      return "error";
+    }
+  }
+  return outcome;
 }
+
+async function send(client: Client, settings: Settings, content: string, tally?: Map<PostOutcome, number>): Promise<boolean> {
+  const outcome = await postRelease(client, settings, content);
+  tally?.set(outcome, (tally.get(outcome) ?? 0) + 1);
+  return outcome === "posted";
+}
+
+/** One log line per run: how many servers got the post, and why the others did not (counts only, no server names). */
+function logTally(what: string, tally: Map<PostOutcome, number>): void {
+  if (!tally.size) return;
+  console.info(`Release posts (${what}): ${[...tally].map(([outcome, count]) => `${outcome} ${count}`).join(", ")}`);
+}
+const skip = (tally: Map<PostOutcome, number>, settings: Settings): boolean => {
+  const outcome: PostOutcome | null = settings.guild.isTestServer ? "test-server" : !settings.releasePostsEnabled ? "posts-off" : null;
+  if (outcome) tally.set(outcome, (tally.get(outcome) ?? 0) + 1);
+  return outcome !== null;
+};
 
 const hasChannel = { OR: [{ notifyChannelId: { not: null } }, { guideChannelId: { not: null } }] };
 
@@ -119,13 +159,15 @@ export async function announceGuildedVersion(client: Client, feed: ReleaseFeed, 
     include: { guild: true }
   });
   let posted = 0;
+  const tally = new Map<PostOutcome, number>();
   for (const settings of pending) {
     if (settings.lastAnnouncedVersion === currentVersion) continue;
     // Marked first so a failed post cannot repeat every reconnect.
     await prisma.guildSettings.update({ where: { id: settings.id }, data: { lastAnnouncedVersion: currentVersion } });
-    if (settings.guild.isTestServer || !settings.releasePostsEnabled) continue;
-    if (await send(client, settings, guildedMessage(currentVersion, asLang(settings.language), feed))) posted += 1;
+    if (skip(tally, settings)) continue;
+    if (await send(client, settings, guildedMessage(currentVersion, asLang(settings.language), feed), tally)) posted += 1;
   }
+  logTally(`Guilded ${currentVersion}`, tally);
   return posted;
 }
 
@@ -142,6 +184,7 @@ export async function announceFeedReleases(client: Client, feed: ReleaseFeed, op
     include: { guild: true }
   });
   let posted = 0;
+  const tally = new Map<PostOutcome, number>();
   for (const settings of candidates) {
     const due = entries.filter((entry) => !settings.announcedReleases.includes(releaseId(entry))
       && ((entry.audience ?? PRODUCTS[entry.product]!.audience) === "all" || home.has(settings.guild.discordId)));
@@ -151,10 +194,11 @@ export async function announceFeedReleases(client: Client, feed: ReleaseFeed, op
       where: { id: settings.id, NOT: { announcedReleases: { hasSome: due.map(releaseId) } } },
       data: { announcedReleases: { push: due.map(releaseId) } }
     });
-    if (claim.count !== 1 || settings.guild.isTestServer || !settings.releasePostsEnabled) continue;
+    if (claim.count !== 1 || skip(tally, settings)) continue;
     const lang = asLang(settings.language);
-    for (const entry of due) if (await send(client, settings, releaseMessage(entry, lang))) posted += 1;
+    for (const entry of due) if (await send(client, settings, releaseMessage(entry, lang), tally)) posted += 1;
   }
+  logTally(ids.join(", "), tally);
   return posted;
 }
 

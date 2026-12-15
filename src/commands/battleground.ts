@@ -19,6 +19,8 @@ import { updateDuelBoard } from "../services/duel-board.js";
 import { updateBgLadder } from "../services/bg-ladder.js";
 import { weekKeyOf } from "../services/world-pvp.js";
 import { loadWorldPvpExtras } from "../services/world-pvp-extras.js";
+import { markGuildChanged } from "../services/standings-feed.js";
+import { addEnemy, enemySwitches, loadGankLogEmbed, removeEnemy, suggestEnemy, ENEMY_NAME_MAX, ENEMY_NOTE_MAX, type EnemyOutcome } from "../services/enemy-list.js";
 import { loadPvpGroups, pvpGroupLine } from "../services/pvp-group.js";
 import { createPvpGroupFromModal, PVP_FORM_ACTION, pvpGroupModal, showPvpLooking } from "./pvp-group.js";
 
@@ -26,7 +28,9 @@ import { createPvpGroupFromModal, PVP_FORM_ACTION, pvpGroupModal, showPvpLooking
 const WORLD_PVP_EXTRAS = [
   { value: "recap", label: "Weekly recap and defender of the week", labelFr: "Récap hebdo et défenseur de la semaine", column: "pvpRecapEnabled" },
   { value: "hotzones", label: "Hot zones", labelFr: "Zones chaudes", column: "pvpHotZonesEnabled" },
-  { value: "wanted", label: "Most wanted (enemy names seen in several calls)", labelFr: "Plus recherchés (noms d'ennemis vus dans plusieurs appels)", column: "pvpMostWantedEnabled" }
+  { value: "wanted", label: "Most wanted (enemy names seen in several calls)", labelFr: "Plus recherchés (noms d'ennemis vus dans plusieurs appels)", column: "pvpMostWantedEnabled" },
+  { value: "ganklog", label: "Gank log (who attacked which guildmate)", labelFr: "Journal des embuscades (qui a attaqué quel membre)", column: "pvpGankLogEnabled" },
+  { value: "enemies", label: "Enemy list (kept by officers)", labelFr: "Liste d'ennemis (tenue par les officiers)", column: "pvpEnemyListEnabled" }
 ] as const;
 
 export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDescription("Battleground planning")
@@ -81,12 +85,33 @@ export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDe
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn world PvP (or the extra below) on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver le PvP en monde ouvert (ou l'option choisie)" }).setRequired(true))
     .addStringOption(o => o.setName("extra").setDescription("An extra (on by default); leave empty for world PvP itself").setDescriptionLocalizations({ fr: "Une option (activées par défaut) ; vide pour le PvP lui-même" })
       .addChoices(...WORLD_PVP_EXTRAS.map(extra => ({ name: extra.label, value: extra.value, name_localizations: { fr: extra.labelFr } })))))
-  .addSubcommand(s => s.setName("world").setDescription("World PvP this week: defender, hot zones, most wanted (the ones officers turned on)").setDescriptionLocalizations({ fr: "PvP en monde ouvert cette semaine : défenseur, zones chaudes, plus recherchés (selon les options)" }))
+  .addSubcommand(s => s.setName("world").setDescription("World PvP: defender, hot zones, most wanted, gank log, enemy list (the ones turned on)").setDescriptionLocalizations({ fr: "PvP en monde ouvert : défenseur, zones, recherchés, embuscades, ennemis (selon les options)" }))
+  .addSubcommand(s => s.setName("enemy").setDescription("The guild's enemy list: suggest a name, or officers add and remove").setDescriptionLocalizations({ fr: "Liste d'ennemis de la guilde : suggérer un nom, ou ajouter et retirer (officiers)" })
+    .addStringOption(o => o.setName("action").setDescription("What to do").setDescriptionLocalizations({ fr: "Que faire" }).setRequired(true).addChoices(
+      { name: "Suggest a name", value: "suggest", name_localizations: { fr: "Suggérer un nom" } },
+      { name: "Add (officers)", value: "add", name_localizations: { fr: "Ajouter (officiers)" } },
+      { name: "Remove (officers)", value: "remove", name_localizations: { fr: "Retirer (officiers)" } }))
+    .addStringOption(o => o.setName("player").setDescription("Enemy character name").setDescriptionLocalizations({ fr: "Nom du personnage ennemi" }).setRequired(true).setMaxLength(ENEMY_NAME_MAX).setAutocomplete(true))
+    .addStringOption(o => o.setName("note").setDescription("Short note (optional)").setDescriptionLocalizations({ fr: "Courte note (facultatif)" }).setMaxLength(ENEMY_NOTE_MAX)))
   .addSubcommand(s => s.setName("pvp-module").setDescription("Officers: include the PvP channels (groups, results, ladder) in /setup").setDescriptionLocalizations({ fr: "Officiers : inclure les salons PvP (groupes, résultats, classement) dans /setup" })
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the PvP channels on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les salons PvP" }).setRequired(true)))
   .addSubcommand(s => s.setName("group-finder").setDescription("Officers: one group finder channel for dungeons and PvP (on by default)").setDescriptionLocalizations({ fr: "Officiers : une seule recherche de groupe pour donjons et PvP (activé par défaut)" })
     .addBooleanOption(o => o.setName("enabled").setDescription("Merge PvP groups into the group finder, or keep them in the PvP groups channel").setDescriptionLocalizations({ fr: "Fusionner les groupes PvP dans la recherche de groupe, ou les garder dans leur salon" }).setRequired(true)))
   .addSubcommand(s => s.setName("setup").setDescription("Officer setup instructions; changes no channels or permissions").setDescriptionLocalizations({ fr: "Guide officiers, sans modification de salons ou permissions" }));
+
+/** The answer to /bg enemy, in the server's language. */
+export function enemyReply(outcome: EnemyOutcome, name: string, t: (en: string, french: string) => string): string {
+  switch (outcome) {
+    case "added": return t(`🎯 ${name} is on the guild's enemy list. Members see it in /bg world.`, `🎯 ${name} est sur la liste d'ennemis de la guilde. Les membres la voient dans /bg world.`);
+    case "updated": return t(`🎯 ${name} was already listed; the note is updated.`, `🎯 ${name} était déjà sur la liste ; la note est mise à jour.`);
+    case "suggested": return t(`Suggested ${name}. An officer adds it to the list with /bg enemy.`, `${name} est suggéré. Un officier l'ajoute à la liste avec /bg enemy.`);
+    case "already": return t(`${name} is already on the list or suggested.`, `${name} est déjà sur la liste ou suggéré.`);
+    case "removed": return t(`${name} is off the enemy list.`, `${name} est retiré de la liste d'ennemis.`);
+    case "missing": return t(`${name} is not on the enemy list.`, `${name} n'est pas sur la liste d'ennemis.`);
+    case "full": return t("The enemy list is full (200 names). Remove a name first.", "La liste d'ennemis est pleine (200 noms). Retire un nom d'abord.");
+    default: return t("That name is not a character name.", "Ce nom n'est pas un nom de personnage.");
+  }
+}
 
 type BgInteraction = ChatInputCommandInteraction | ButtonInteraction | ModalSubmitInteraction | StringSelectMenuInteraction;
 type BgInput = { action: string; strings?: Record<string, string>; integers?: Record<string, number>; booleans?: Record<string, boolean>; channelId?: string | undefined };
@@ -132,17 +157,35 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
       : t("Battleground ladder off. The existing message stays; delete it if you wish.", "Classement des champs de bataille désactivé. Le message existant reste ; supprime-le si tu le souhaites."), allowedMentions: { parse: [] } }); return;
   }
   if (sub === "world") {
-    const week = await loadWorldPvpExtras(prisma, ctx.guildId);
-    await i.editReply({ content: week.length ? null : t("Nothing to show yet: officers choose the extras with /bg world-pvp, and they need this week's calls.", "Rien à afficher : les officiers choisissent les options avec /bg world-pvp, et il faut les appels de la semaine."), embeds: week, allowedMentions: { parse: [] } }); return;
+    const [week, ganks] = await Promise.all([loadWorldPvpExtras(prisma, ctx.guildId), loadGankLogEmbed(prisma, ctx.guildId)]);
+    const embeds = ganks ? [...week, ganks] : week;
+    await i.editReply({ content: embeds.length ? null : t("Nothing to show yet: officers choose the extras with /bg world-pvp, and they need this week's calls.", "Rien à afficher : les officiers choisissent les options avec /bg world-pvp, et il faut les appels de la semaine."), embeds, allowedMentions: { parse: [] } }); return;
+  }
+  if (sub === "enemy") {
+    const action = text("action", true);
+    if ((action === "add" || action === "remove") && !hasPermission(actor, "officer")) throw new Error(t("Officers add and remove names; use action:Suggest a name.", "Les officiers ajoutent et retirent les noms ; utilise action:Suggérer un nom."));
+    const settings = await prisma.guildSettings.findUnique({ where: { guildId: ctx.guildId }, select: { pvpGankLogEnabled: true, pvpEnemyListEnabled: true } });
+    if (!enemySwitches(settings).enemies) { await i.editReply({ content: t("The enemy list is off on this server (/bg world-pvp extra:Enemy list).", "La liste d'ennemis est désactivée sur ce serveur (/bg world-pvp extra:Liste d'ennemis).") }); return; }
+    const player = text("player", true), note = text("note");
+    const result = action === "add" ? await addEnemy(prisma, ctx.guildId, player, note)
+      : action === "remove" ? await removeEnemy(prisma, ctx.guildId, player)
+        : await suggestEnemy(prisma, ctx.guildId, i.user.id, player, note);
+    // The list goes to members' addons in the standings feed (E3): a change is sent at once.
+    if (result.outcome === "added" || result.outcome === "updated" || result.outcome === "removed") markGuildChanged(ctx.guildId);
+    await i.editReply({ content: enemyReply(result.outcome, escapeMarkdown(result.name ?? ""), t), allowedMentions: { parse: [] } }); return;
   }
   if (sub === "world-pvp" && command?.options.getString("extra")) {
     const extra = WORLD_PVP_EXTRAS.find(candidate => candidate.value === command.options.getString("extra"));
     const enabled = command.options.getBoolean("enabled", true);
     if (extra) {
       await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { [extra.column]: enabled, ...(extra.value === "recap" && enabled ? { pvpRecapLastWeek: weekKeyOf(new Date()) - 1 } : {}) } });
+      if (extra.value === "enemies") markGuildChanged(ctx.guildId);
       if (enabled) await updateBgLadder(i.guild);
+      const membersOnly = extra.value === "ganklog" || extra.value === "enemies";
       await i.editReply({ content: enabled
-        ? t("On: " + extra.label + ". On by default; switch it off with enabled:false. It appears on the ladder message and in /bg world; the weekly recap goes to the PvP channel.", "Activé : " + extra.labelFr + ". Activé par défaut ; désactive-le avec enabled:false. Il apparaît sur le message du classement et dans /bg world ; le récap hebdo va dans le salon PvP.")
+        ? membersOnly
+          ? t("On: " + extra.label + ". On by default; switch it off with enabled:false. Guild members see it in /bg world, names only, never on public pages.", "Activé : " + extra.labelFr + ". Activé par défaut ; désactive-le avec enabled:false. Les membres le voient dans /bg world, noms seulement, jamais sur les pages publiques.")
+          : t("On: " + extra.label + ". On by default; switch it off with enabled:false. It appears on the ladder message and in /bg world; the weekly recap goes to the PvP channel.", "Activé : " + extra.labelFr + ". Activé par défaut ; désactive-le avec enabled:false. Il apparaît sur le message du classement et dans /bg world ; le récap hebdo va dans le salon PvP.")
         : t("Off: " + extra.label + ".", "Désactivé : " + extra.labelFr + "."), allowedMentions: { parse: [] } }); return;
     }
   }

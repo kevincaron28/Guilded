@@ -816,6 +816,12 @@ export function exportPvpEvents(events) {
       row.y = Math.round(e.y * 10000) / 10000;
       if (e.a === 1) row.a = 1; // approximate: the last position seen before the game refused it
     }
+    if (e.k === "death") {
+      // Who killed me (ROADMAP E5, the guild chose to keep the name) and the zone's own name, for the gank log.
+      const text = (v) => (typeof v === "string" && !/[|\p{Cc}]/u.test(v) ? v.trim().slice(0, 40) : "");
+      if (text(e.w)) row.w = text(e.w);
+      if (text(e.z)) row.z = text(e.z);
+    }
     out.push(row);
   }
   return out.sort((a, b) => a.t - b.t).slice(-PVP_EVENTS_MAX);

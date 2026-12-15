@@ -6,7 +6,8 @@
 --   kills     the game's own honorable-kill line (CHAT_MSG_COMBAT_HONOR_GAIN), outside instances and
 --             battlegrounds, read from the client's global string so every language works
 --   deaths    I died within a minute of an attack by an enemy player that Call for help confirmed (never in an instance,
---             battleground, arena or duel; the zone and time are kept, never the enemy's name or class)
+--             battleground, arena or duel; the zone and time are kept, and the killer's name when the game tells it: the
+--             death recap's killing blow, or else the one enemy player who targeted me in the last 6 seconds; never a class)
 --   places    each kill and death also keeps the map id and my position on it (0..1, 4 decimals), read with plain map calls;
 --             where the game refuses it (combat, instances) the last position seen before is used and marked approximate
 --   defends   an honorable kill within 5 minutes of pressing On my way on a guildmate's call, in the zone the call named
@@ -187,13 +188,15 @@ local function addEvent(s, kind, zone, at, place)
   local list = s.events
   -- s: an id kept with the event, so every upload of the same event carries the same number (a counter, kept below 2^30).
   s.seq = ((tonumber(s.seq) or 0) % 1073741823) + 1
-  list[#list + 1] = { k = kind, t = at, z = zone, m = place.m, x = place.x, y = place.y, a = place.a and 1 or nil, s = s.seq }
+  local row = { k = kind, t = at, z = zone, m = place.m, x = place.x, y = place.y, a = place.a and 1 or nil, s = s.seq }
+  list[#list + 1] = row
   local kept = {}
   for _, e in ipairs(list) do
     if type(e) == "table" and tonumber(e.t) and at - e.t <= EVENTS_MAX_AGE then kept[#kept + 1] = e end
   end
   while #kept > EVENTS_KEEP do table.remove(kept, 1) end
   s.events = kept
+  return row
 end
 
 local function currentZone()
@@ -462,6 +465,55 @@ function wp.baselineHK()
   if ok and type(hk) == "number" and hk == hk then lastHK = hk end
 end
 
+-- ---------------------------------------------------------------------
+-- Who killed me (ROADMAP E5): the game's death recap first, then the one enemy player who targeted me.
+-- The combat log is closed to addons on Forever; the death recap is the game's own list of the hits that killed me.
+-- Its killing blow names the killer when that was a player, not hidden, not a secret value and recent.
+-- ---------------------------------------------------------------------
+local KILLER_FALLBACK_SECONDS = 6
+local RECAP_MAX_AGE = 60
+local usedRecaps = {}   -- recap ids already read this session (a recap is never used twice)
+
+local function plainName(name)
+  if type(name) ~= "string" or (ns.isSecret and ns.isSecret(name)) then return nil end
+  name = clean(name:gsub("%-.*$", ""), 40)
+  return name ~= "" and name or nil
+end
+
+-- The killer's name from the newest death recap, or nil. Never errors.
+function wp.recapKiller()
+  local recap = C_DeathRecap
+  if not (recap and recap.GetRecapLink and recap.GetRecapEvents) then return nil end
+  local ok, link = pcall(recap.GetRecapLink)
+  if not ok or type(link) ~= "string" or (ns.isSecret and ns.isSecret(link)) then return nil end
+  local id = tonumber(link:match("death:(%d+)"))
+  if not id or usedRecaps[id] then return nil end
+  local okEvents, events = pcall(recap.GetRecapEvents, id)
+  if not okEvents or type(events) ~= "table" then return nil end
+  local blow = events[1]
+  if type(blow) ~= "table" then return nil end
+  usedRecaps[id] = true
+  local guid = blow.sourceGUID
+  if type(guid) ~= "string" or (ns.isSecret and ns.isSecret(guid)) or not guid:find("^Player%-") then return nil end
+  if blow.hideCaster == true then return nil end
+  local stamp = tonumber(blow.timestamp)
+  if stamp and stamp > 1e9 and math.abs(epoch() - stamp) > RECAP_MAX_AGE then return nil end   -- an epoch stamp only
+  local name
+  if GetPlayerInfoByGUID then
+    local okInfo, _, _, _, _, _, guidName = pcall(GetPlayerInfoByGUID, guid)
+    if okInfo then name = plainName(guidName) end
+  end
+  return name or plainName(blow.sourceName)
+end
+
+-- Puts the killer's name on the death just kept (its event row and its recent row).
+local function nameKiller(rows, name)
+  if not name then return false end
+  if ns.isGuildMember and ns.isGuildMember(name) then return false end
+  for _, row in ipairs(rows) do row.w = name end
+  return true
+end
+
 -- I died. Counts when Call for help confirmed an attack by an enemy player in the last minute.
 function wp.noteDeath()
   if not active() or inInstance() then return false end
@@ -471,14 +523,29 @@ function wp.noteDeath()
   if lastDeathAt and t - lastDeathAt < DEATH_WINDOW_SECONDS then return false end
   lastDeathAt = t
   if not bump("deaths") then return false end
-  -- Where and when, like a kill, but never who: no killer name or class is kept (an enemy player's name is theirs).
+  -- Where and when, like a kill, and who killed me when the game tells it (the guild chose to keep the killer's name).
   local st = store()
   local zone = clean(currentZone(), 40)
   st.deathsRecent = type(st.deathsRecent) == "table" and st.deathsRecent or {}
   local place, at = wp.where(), epoch()
-  st.deathsRecent[#st.deathsRecent + 1] = { z = zone, at = at, m = place.m, x = place.x, y = place.y, a = place.a and 1 or nil }
+  local recent = { z = zone, at = at, m = place.m, x = place.x, y = place.y, a = place.a and 1 or nil }
+  st.deathsRecent[#st.deathsRecent + 1] = recent
   while #st.deathsRecent > RECENT do table.remove(st.deathsRecent, 1) end
-  addEvent(st, "death", zone, at, place)
+  local rows = { recent, addEvent(st, "death", zone, at, place) }
+  nameKiller(rows, help and help.targetedMe and help.targetedMe(KILLER_FALLBACK_SECONDS))
+  -- The recap is filled a moment after the death; it is read twice and the first name found wins over the guess.
+  local done = false
+  local function tryRecap()
+    if done then return end
+    local ok, name = pcall(wp.recapKiller)
+    if ok and nameKiller(rows, name) then done = true end
+  end
+  if C_Timer and C_Timer.After then
+    C_Timer.After(0.5, tryRecap)
+    C_Timer.After(2, tryRecap)
+  else
+    tryRecap()
+  end
   if zone ~= "" then
     st.zones = type(st.zones) == "table" and st.zones or {}
     if not st.zones[zone] then

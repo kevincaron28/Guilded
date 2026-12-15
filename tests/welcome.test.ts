@@ -27,7 +27,65 @@ describe("welcome message", () => {
 
   it("keeps a custom template", () => {
     const message = buildWelcomeMessage({ ...base, welcomeMessageTemplate: "Salut {username}, {membercount}e membre de {guild}" }, guild as never, { id: "u1", username: "Kev" });
-    expect(message.content).toBe("Salut Kev, 42e membre de Guilded");
+    expect(message.content.startsWith("Salut Kev, 42e membre de Guilded\n\n")).toBe(true);
+  });
+
+  // Owner, 15 December 2026: the welcome says the first steps as a short numbered list, and linking is "type your full
+  // character name in the invite channel" when the server has one.
+  it("lists the first steps in order: games, rules, then link a character in the invite channel", () => {
+    const message = buildWelcomeMessage({ ...base, welcomeRoleIds: ["wow"], rulesChannelId: "rules", inviteChannelId: "inv", inviteQueueEnabled: true }, guild as never, { id: "u1", username: "Kev" });
+    const lines = message.content.split("\n");
+    const steps = lines.filter((line) => /^\d\. /.test(line));
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatch(/^1\. .*Pick your games/);
+    expect(steps[1]).toMatch(/^2\. .*Read the rules.*<#rules>/);
+    expect(steps[2]).toMatch(/^3\. .*full character name.*<#inv>/);
+    expect(message.content).toContain("Get started in 3 steps");
+  });
+
+  it("falls back to the link button when the server runs no invite channel, and speaks French", () => {
+    const message = buildWelcomeMessage({ ...base, language: "fr", inviteChannelId: "inv", inviteQueueEnabled: false }, guild as never, { id: "u1", username: "Kev" });
+    const steps = message.content.split("\n").filter((line) => /^\d\. /.test(line));
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toContain("Lier mon personnage WoW");
+    expect(message.content).not.toContain("<#inv>");
+  });
+
+  it("says linking is for World of Warcraft players when the server has a WoW role", () => {
+    const message = buildWelcomeMessage({ ...base, inviteChannelId: "inv", inviteQueueEnabled: true, wowRoleId: "wow" }, guild as never, { id: "u1", username: "Kev" });
+    const steps = message.content.split("\n").filter((line) => /^\d\. /.test(line));
+    expect(steps.at(-1)).toContain("Play World of Warcraft?");
+    expect(steps.at(-1)).toContain("<#inv>");
+  });
+
+  // Owner, 15 December 2026: "servers that set post in welcome channel and turned off dms, they stay off".
+  const discordGuildWith = (channelSend: ReturnType<typeof vi.fn>) => ({ id: "g1", name: "Guilded", memberCount: 42, roles: { cache: new Map() }, channels: { fetch: vi.fn(async () => ({ isTextBased: () => true, send: channelSend })) } });
+  const newMember = (send: ReturnType<typeof vi.fn>) => ({ id: "u1", user: { username: "Kev", displayAvatarURL: () => "" }, send, displayName: "Kev", roles: { cache: new Map() } });
+  it("never DMs on a server set to post in the welcome channel", async () => {
+    const send = vi.fn(async () => ({}));
+    const channelSend = vi.fn(async () => ({}));
+    const { sendWelcome } = await import("../src/services/housekeeping.js");
+    const settings = { ...base, welcomeDelivery: "CHANNEL", welcomeChannelId: "c", language: "en", inviteChannelId: "inv", inviteQueueEnabled: true, inviteDmEnabled: true };
+    const result = await sendWelcome(discordGuildWith(channelSend) as never, newMember(send) as never, settings as never);
+    expect(send).not.toHaveBeenCalled();
+    expect(result).toEqual({ channel: true, dm: false });
+    const silent = await sendWelcome(discordGuildWith(channelSend) as never, newMember(send) as never, { ...settings, welcomeChannelId: null } as never);
+    expect(silent).toEqual({ channel: false, dm: false });
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("DMs on DM and BOTH servers, and logs a closed DM before falling back to the channel", async () => {
+    const send = vi.fn(async () => { throw Object.assign(new Error("closed"), { code: 50007 }); });
+    const channelSend = vi.fn(async () => ({}));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { sendWelcome } = await import("../src/services/housekeeping.js");
+    const result = await sendWelcome(discordGuildWith(channelSend) as never, newMember(send) as never, { ...base, welcomeDelivery: "DM", welcomeChannelId: "c", language: "en" } as never);
+    expect(send).toHaveBeenCalled();
+    expect(result).toEqual({ channel: true, dm: false });
+    expect(warn.mock.calls.some((call) => String(call[0]).includes("code 50007"))).toBe(true);
+    const ok = vi.fn(async () => ({}));
+    const both = await sendWelcome(discordGuildWith(channelSend) as never, newMember(ok) as never, { ...base, welcomeDelivery: "BOTH", welcomeChannelId: "c", language: "en" } as never);
+    expect(both).toEqual({ channel: true, dm: true });
   });
 
   it("refuses roles that are no longer offered", async () => {

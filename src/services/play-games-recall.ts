@@ -17,12 +17,43 @@ const TIMEOUT_MS = 8_000;
 // (14 Dec 2026) Google refused every Recall call since it was turned on (about 20 a day in the bot log, each one hashed by
 // the log's privacy filter, so the status was lost). A refusal that won't change by retrying (no access, not found) now
 // pauses Recall for this long with one log line naming the status; phones simply aren't linked meanwhile.
+// (15 Dec 2026) Only an access refusal (401, 403) pauses: it is the bot's own and the same for every phone. A 400 or 404 is about one
+// phone's session (stale, expired, malformed) and must not stop Recall for every other player; it is thrown with its code like any error.
 export const RECALL_PAUSE_MS = 30 * 60_000;
-const PAUSING = new Set([400, 401, 403, 404]);
+const PAUSING = new Set([401, 403]);
 
 /** An error that keeps Google's HTTP status as its code (the log's privacy filter keeps numeric codes). */
 export class RecallHttpError extends Error {
-  constructor(readonly code: number, text: string) { super(`Play Games Recall answered ${code}: ${text}`); this.name = "RecallHttpError"; }
+  constructor(readonly code: number, text: string) { super(`Play Games Recall answered ${code}: ${text.slice(0, 200)}`); this.name = recallErrorName(text); }
+}
+
+/** (15 Dec 2026) Every lookup since the code went live answered 410, which says nothing by itself. The log's privacy filter keeps
+ *  only an error's class name and numeric code, so Google's error status word (an enum such as FAILED_PRECONDITION, never user
+ *  data) goes into the class name: "RecallFailedPreconditionError code=410". Plain RecallHttpError when the body has none. */
+export function recallErrorName(body: string): string {
+  let status = "";
+  try { status = String((JSON.parse(body) as { error?: { status?: unknown } }).error?.status ?? ""); } catch { /* not JSON */ }
+  if (!/^[A-Z][A-Z_]{2,30}$/.test(status)) return "RecallHttpError";
+  const words = status.toLowerCase().split("_").filter(Boolean).map(word => word[0]!.toUpperCase() + word.slice(1)).join("");
+  return `Recall${words.slice(0, 34)}Error`;
+}
+
+/** (15 Dec 2026) Every lookup answers 410 with a body that is not Google's usual JSON error, and the log's privacy filter drops the
+ *  error message, so this one line says what Google sent: content type, length and Google's own words (its error message and
+ *  reason, or the start of a body that isn't JSON). The session id and anything else from the request URL are cut out first. */
+export function recallRefusalLine(status: number, contentType: string, body: string, url = ""): string {
+  let text = body;
+  const decode = (part: string) => { try { return decodeURIComponent(part); } catch { return part; } };
+  for (const part of url.split(/[/:?=&]/).filter(piece => piece.length >= 8 && !/^(?:games|googleapis|https?)$/.test(piece))) {
+    text = text.split(part).join("[id]").split(decode(part)).join("[id]");
+  }
+  const clean = (value: unknown, max: number) => String(value ?? "").replace(/[^A-Za-z0-9 .,:;()'"_<>/=!?[\]-]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  let said: string;
+  try {
+    const error = (JSON.parse(text) as { error?: { message?: unknown; status?: unknown; errors?: { reason?: unknown }[] } }).error;
+    said = `json status=${clean(error?.status, 40) || "-"} reason=${clean(error?.errors?.[0]?.reason, 40) || "-"} message="${clean(error?.message, 160)}"`;
+  } catch { said = `text="${clean(text, 160)}"`; }
+  return `Play Games Recall refused: HTTP ${status}, ${clean(contentType, 60) || "no content type"}, ${body.length} bytes, ${said}`;
 }
 
 export interface RecallService {
@@ -90,11 +121,12 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!response.ok) {
-      const text = (await response.text().catch(() => "")).slice(0, 200);
+      const text = (await response.text().catch(() => "")).slice(0, 4000);
       if (PAUSING.has(response.status)) {
         pausedUntil = clock().getTime() + RECALL_PAUSE_MS;
         console.warn(`Play Games Recall paused for ${RECALL_PAUSE_MS / 60_000} min: Google answered ${response.status} (check the bot service account's access to Trash Pull in Play Console).`);
       }
+      console.warn(recallRefusalLine(response.status, (response as { headers?: { get?(name: string): string | null } }).headers?.get?.("content-type") ?? "", text, url));
       throw new RecallHttpError(response.status, text);
     }
     return response.json();

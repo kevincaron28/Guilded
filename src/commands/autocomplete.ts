@@ -34,6 +34,7 @@ import { listTemplates } from "../services/raid-templates.js";
 import { reserveItemSuggestions } from "../services/reserve-requests.js";
 import { bankDonorOptionChoices, bankItemChoices } from "./bank.js";
 import { goldCandleChoices } from "./goldcandle.js";
+import { enemyChoices } from "../services/enemy-list.js";
 
 // Routes every autocomplete request (see setAutocomplete(true) on ID
 // options) to the right list. Must answer within 3 seconds, so any error
@@ -132,6 +133,10 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       choices = raidPresetChoices(query);
     } else if ((command === "raid" || command === "worldbuff") && focused.name === "time") {
       choices = timeSuggestions(query, timeZone, language);
+    } else if (command === "bg" && focused.name === "player") {
+      // /bg enemy: add offers suggestions, Most wanted and the gank log's attackers; remove offers the list (ROADMAP E4).
+      const action = interaction.options.getString("action") ?? "suggest";
+      choices = (await enemyChoices(prisma, guild.id, action, query)).map((name) => ({ name, value: name }));
     } else if (command === "bg" && focused.name === "session") {
       // Upcoming battleground sessions the member can see (one bounded query; private channels are skipped).
       const sessions = await prisma.activitySession.findMany({ where: {

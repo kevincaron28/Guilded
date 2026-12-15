@@ -132,6 +132,7 @@ enum ApplicationStatus {
 
 model Guild {
   raidSamePeople RaidSamePerson[]
+  enemies GuildEnemy[]
   sheetLink SheetLink?
   armoryGuild ArmoryGuild?
   armoryRoster ArmoryRosterEntry[]
@@ -283,6 +284,9 @@ model MemberOnboarding {
   lastSentAt         DateTime?
   remindersStopped   Boolean   @default(false)
   dmClosedAt         DateTime?
+  // Character link reminder (services/link-reminder.ts): queued once, and when it was delivered.
+  linkReminderAt     DateTime?
+  linkReminderSentAt DateTime?
   createdAt       DateTime  @default(now())
   guild           Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
@@ -1052,6 +1056,8 @@ model GuildSettings {
   onboardingNudge          Boolean   @default(false)
   // Game reminders (services/game-reminder.ts): their own automatic switch (off by default) and the last "remind all".
   gameReminderAuto         Boolean   @default(false)
+  // Character link reminder (services/link-reminder.ts): off by default, and only while the welcome goes by DM.
+  linkReminderAuto         Boolean   @default(false)
   gameRemindAllAt          DateTime?
   // Dungeon Challenge: announcements channel and point rules (JSON; missing
   // keys use the built-in defaults).
@@ -1121,6 +1127,9 @@ model GuildSettings {
   pvpRecapEnabled          Boolean @default(true)
   pvpHotZonesEnabled       Boolean @default(true)
   pvpMostWantedEnabled     Boolean @default(true)
+  // 10.1 gank log and enemy list (ROADMAP E1 to E6): ON by default (rule 5); officers switch each off with /bg world-pvp.
+  pvpGankLogEnabled        Boolean @default(true)
+  pvpEnemyListEnabled      Boolean @default(true)
   pvpRecapLastWeek         Int?
   // 8.5 track C5: promotion panel (Initiate -> Member). On by default; officers change the rule or switch it off.
   // 9.1 character pictures: REMOVED 20 Nov 2026, no longer read or written (column kept).
@@ -1139,6 +1148,11 @@ model GuildSettings {
   promotionWeeklyEnabled   Boolean @default(true)
   // 19 Nov 2026: a public congratulations post when a linked member's in-game rank moves up (on by default; /officer promotion rule congrats).
   promotionCongratsEnabled Boolean @default(true)
+  // 15 Dec 2026 (raid-cheers.ts): a congratulation card in the raid chat for each guild boss kill and each raid achievement of a
+  // raid core's member. On by default (rule 5), officers turn it off or choose the channel with /core cards; unset channel = the
+  // core's own chat channel, else a channel named like a raid chat.
+  raidCheersEnabled        Boolean @default(true)
+  raidCheerChannelId       String?
   promotionChannelId       String?
   promotionLastPostAt      DateTime?
   // 9.0 guild bank ledger: weekly summary in the officer log channel (on by default; /officer stats bank).
@@ -1490,6 +1504,26 @@ model RaidSamePerson {
 
   @@unique([guildId, gameKey])
   @@index([memberId])
+}
+
+// 10.1 enemy list (ROADMAP E2): enemy players the guild keeps an eye on. Names only (no class, level or guild), members only.
+// listed = an officer added it; listed false = a member's suggestion waiting for an officer. suggestedBy is the suggesting
+// member's Discord user id, kept only while the suggestion waits (cleared when an officer lists it; Delete my data removes it).
+model GuildEnemy {
+  id          String   @id @default(cuid())
+  guildId     String
+  nameKey     String
+  name        String
+  note        String?
+  listed      Boolean  @default(false)
+  suggestedBy String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  guild       Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, nameKey])
+  @@index([guildId, listed])
+  @@index([suggestedBy])
 }
 
 // A world-buff drop a member announced (Classic Era / Forever): who drops which buff, when
@@ -4241,6 +4275,10 @@ model WorldPvpEvent {
   y Float?
   approx Boolean @default(false)
   eventId Int
+  // (10.1, ROADMAP E5) A death's killer as the game named them (death recap or the one enemy targeting the member), and the zone's
+  // name. Members-only gank log; never selected for a public page. The killer is cleared after 7 days (purgeOldPvpEvents).
+  killer String?
+  zone String?
   guild Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
   member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
   @@unique([memberId, eventId, at])

@@ -133,6 +133,22 @@ export const ENGLISH_LINES: Record<VoiceEvent, readonly string[]> = {
     "🏆 Smash cut: **{dungeon}** went {before} → **{now}**. New guild record!",
     "🏆 The getaway car was idling outside: **{dungeon}** record, {before} → **{now}**!"
   ],
+  bossKill: [
+    "⚔️ **{boss}** is down in {raid}! Well played, raid!",
+    // WoW
+    "⚔️ Loot time! **{boss}** falls in {raid}.",
+    "⚔️ Another trophy for the guild hall: **{boss}** is down in {raid}.",
+    "⚔️ Wipes forgiven, repair bills paid: **{boss}** is down in {raid}!",
+    // Horde and Alliance
+    "⚔️ For the guild! **{boss}** falls in {raid}!",
+    "⚔️ Even the other faction would raise a mug to this one: **{boss}** is down in {raid}.",
+    // Trailer park
+    "⚔️ Fire up the barbecue, **{boss}** is done for in {raid}!",
+    "⚔️ The whole park heard that one land: **{boss}** is down in {raid}!",
+    // Pulp cinema
+    "⚔️ Slow-motion walk out of {raid}. Behind you, **{boss}** stays down.",
+    "⚔️ Roll the credits: **{boss}** is down in {raid}."
+  ],
   personalBest: [
     "⭐ Personal best in {dungeon}: {names}",
     "⭐ Personal best in {dungeon}, boots of speed clearly equipped: {names}",

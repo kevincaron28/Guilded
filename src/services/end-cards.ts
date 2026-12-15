@@ -77,6 +77,53 @@ export function raidEndCard(report: RaidReport, lang: Lang = "en", timeZone?: st
   };
 }
 
+/** One guild boss kill, as the raid chat congratulation card shows it (raid-cheers.ts builds it from a stored RaidKill). */
+export interface RaidKillCardInput {
+  boss: string; raid: string; difficulty: string | null; killedAt: Date;
+  /** The pull time the addon measured, in seconds; older addons send none. */ durationSec: number | null;
+  /** Guild members in the group (names as stored), and the group's size. */ raiders: string[]; groupSize: number;
+  /** The guild's first valid kill of this boss at this difficulty. */ firstKill: boolean;
+  /** Bosses of this raid the guild killed this week at this difficulty, out of the raid's known bosses; null when the raid's boss list is unknown. */
+  progress: { done: number; total: number } | null;
+  /** The raid core whose players were there, when one matched. */ coreName?: string | null | undefined;
+}
+
+/** "4:07" for a fight length in seconds; "—" when the addon sent none. */
+const fightLength = (seconds: number | null) => seconds && seconds > 0 ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}` : "—";
+
+/**
+ * 15 Dec 2026 (owner request): the raid chat card for one guild boss kill. Same family as the raid report (raid backdrop, "Guilded · Raids"
+ * eyebrow, ticked rows), with the guild's own raiders ticked instead of the bosses. Names are the characters' as the addon saw them; no
+ * per-player performance.
+ */
+export function raidKillCard(input: RaidKillCardInput, lang: Lang = "en", timeZone?: string): ScoreCard {
+  const t = pick(lang);
+  const cleared = !!input.progress && input.progress.total > 0 && input.progress.done >= input.progress.total;
+  const raiders = input.raiders.map(cardName).filter(Boolean);
+  return {
+    eyebrow: t("Guilded · Raids · Boss down", "Guilded · Raids · Boss vaincu"), title: input.boss,
+    subtitle: [input.raid, input.difficulty, cardDate(input.killedAt, lang, timeZone)].filter(Boolean).join(" · "),
+    stats: [
+      { label: t("Fight length", "Durée du combat"), value: fightLength(input.durationSec) },
+      { label: t("Guild raiders", "Raiders de la guilde"), value: input.groupSize > 0 ? `${raiders.length}/${input.groupSize}` : String(raiders.length) },
+      input.progress && input.progress.total > 0
+        ? { label: t("Raid progress this week", "Progression de la semaine"), value: `${Math.min(input.progress.done, input.progress.total)}/${input.progress.total}`, accent: cleared ? "green" : "gold", note: cleared ? t("Full clear", "Raid complété") : undefined }
+        : { label: t("Kill", "Victoire"), value: input.firstKill ? t("First", "Première") : t("Again", "Encore"), accent: "gold" }
+    ],
+    backdrop: { kind: "raid", key: raidArtKey({ title: input.raid, killedNames: [input.boss] }), fallbackKey: "default" },
+    ...(raiders.length ? { checks: raiders.slice(0, 40) } : {}),
+    moreLabel: t("more", "autres"),
+    rowsLabel: t("Guild raiders", "Raiders de la guilde"),
+    rows: raiders.slice(0, 5).map(name => ({ name, sub: t("Present at the kill", "Présent à la victoire"), color: "#6fdc4f", right: "✓", rightTone: "green" as const })),
+    badges: [
+      ...(input.firstKill ? [{ text: t("Guild first kill!", "Première victoire de la guilde !"), tone: "ok" as const }] : []),
+      ...(cleared ? [{ text: t(`${input.raid} cleared this week`, `${input.raid} complété cette semaine`), tone: "ok" as const }] : []),
+      ...(input.coreName ? [{ text: input.coreName, tone: "muted" as const }] : [])
+    ],
+    footer: t("Recorded by members' Guilded addons · guildedwow.com", "Noté par les addons Guilded des membres · guildedwow.com")
+  };
+}
+
 // Classic battleground map ids; anything else shows its number rather than a guess.
 const MAPS: Record<number, string> = { 30: "Alterac Valley", 489: "Warsong Gulch", 529: "Arathi Basin", 566: "Eye of the Storm", 607: "Strand of the Ancients", 628: "Isle of Conquest" };
 const MAPS_FR: Record<number, string> = { 30: "Vallée d'Alterac", 489: "Goulet des Chanteguerres", 529: "Bassin d'Arathi", 566: "Œil du cyclone", 607: "Rivage des Anciens", 628: "Île des Conquérants" };

@@ -69,6 +69,7 @@ Modules\GuildMap.lua
 Modules\CallForHelp.lua
 Modules\LayerInvite.lua
 Modules\WorldPvP.lua
+Modules\EnemyList.lua
 Modules\GuildOverview.lua
 Modules\CraftCatalog.lua
 Modules\CraftOrders.lua

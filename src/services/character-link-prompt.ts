@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { t, type Lang } from "../i18n.js";
+import { COMPANION_DOWNLOAD_URL } from "./companion-download.js";
 import { companionWebUrl } from "./companion-links.js";
 import { linkStatusLines, memberLinkStatus } from "./link-status.js";
 
@@ -40,7 +41,8 @@ export async function characterLinkPrompt(database: PrismaClient, guildId: strin
   })().catch(() => null);
   if (status) embed.addFields({ name: t(lang, "pair.statusTitle"), value: linkStatusLines(status, lang).join("\n") });
   const row = new ActionRowBuilder<ButtonBuilder>();
-  if (url) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t(lang, "pair.online")).setURL(url));
+  if (url) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t(lang, "pair.online")).setURL(url),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t(lang, "companion.directButton")).setURL(COMPANION_DOWNLOAD_URL));
   if (mode === "companion") row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Secondary)
     .setCustomId(`onboard:paircode:${discordGuildId}`).setLabel(t(lang, "pair.codeButton")));
   return {
@@ -73,7 +75,8 @@ export async function characterLinkHelp(database: PrismaClient, guildId: string,
   // The same two buttons /character pair had: the companion page, and a one-use code for older companions.
   const row = new ActionRowBuilder<ButtonBuilder>();
   const url = companionWebUrl(discordGuildId);
-  if (url) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t(lang, "pair.online")).setURL(url));
+  if (url) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t(lang, "pair.online")).setURL(url),
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t(lang, "companion.directButton")).setURL(COMPANION_DOWNLOAD_URL));
   row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(`onboard:paircode:${discordGuildId}`).setLabel(t(lang, "pair.codeButton")));
   return { embeds: [embed], components: [row], allowedMentions: { parse: [] as [] } };
 }

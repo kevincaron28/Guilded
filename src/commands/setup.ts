@@ -54,6 +54,7 @@ import { BRAND } from "../brand.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { LITE_SETUP_STEPS } from "./lite.js";
 import { missingSetupPermissions, STORE_URL, welcomeNewServer } from "../services/setup-welcome.js";
+import { COMPANION_DOWNLOAD_URL } from "../services/companion-download.js";
 import { boardTagNames, postBoardGuide } from "./craft-board.js";
 import { ensureRaceBoard } from "../services/race-board.js";
 import { boardChannelIds, repairBoardPermissions } from "../services/board-permissions.js";
@@ -587,7 +588,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     // Its own field, so a long checklist on a brand-new server never cuts the next steps off.
     embed.addFields({ name: T("Next steps"), value: [
       T("1. Members: press **Post a getting-started message for members** below; members use the welcome buttons to accept the rules and pick their games. WoW linking is only for WoW players."),
-      T("2. WoW players: install the addon ({url}). On Windows, the companion ({store}) sends their runs and duels to Discord. Character linking and the companion are optional; the welcome character button explains both.", { url: ADDON_URL, store: STORE_URL }),
+      T("2. WoW players: install the addon ({url}). On Windows, the companion ({store}) sends their runs and duels to Discord. Character linking and the companion are optional; the welcome character button explains both.", { url: ADDON_URL, store: `${STORE_URL} · ${COMPANION_DOWNLOAD_URL}` }),
       T("3. Raid leaders: `/core setup` builds a raid core (name, players, rules) with menus; then `/lead create core:<name>`."),
       T("4. Try everything safely: `/setup testraid start` (fake raid, removed with `/setup testraid cleanup`)."),
       T("5. `/help` lists every command by role.")

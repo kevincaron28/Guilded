@@ -28,6 +28,8 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; role grades G7 (after G1) and G8 (from about 27 December); Battle.net auto-confirm (waits for real sign-ins). Dependabot, website leftovers and release signing were closed on 15 December (#1693; AI_HANDOFF "Done 15 December 2026").
 
+**New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
+
 **Needs Kevin**
 - One Discord server has the Guilded bot role below its honor roles: move the bot role up (Server settings > Roles).
 - kcaron server channels audit (roadmap 10 Dec item 3) needs Discord access.
@@ -36,6 +38,22 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - One real Battle.net and one email-link sign-in; Kick API keys for stream posts; OK to delete the `.bak-dbrotate` copies on the server; the old bot VM 168.138.70.194 (A1 live since 4 December); Play bank account Verified check.
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
+
+## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
+
+Goal: the guild keeps a list of enemy players, and members can see who ganked which guildmate, where and when.
+
+**Already there:** a call for help carries up to 3 attacker names, seen through target, focus, mouseover and nameplates (no combat log on Forever), and the bot stores them on every call (`GuildHelpCall.attackers`). "Most wanted" on the world PvP board lists enemies seen in 3 or more calls from at least 2 members this week, names only, behind an officer switch (`src/services/world-pvp-extras.ts`). **Limit:** only ganks where someone pressed Call for help have names. A death to an enemy player keeps the zone and time but never the enemy's name (`WorldPvP.lua`: "an enemy player's name is theirs").
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| E1 | Gank log: every stored call for help as one line, newest first: which guildmate, attacked by whom (the call's attacker names), zone and time, and whether it was cleared. In the world PvP panel (`/bg world-pvp`), the phone map and the guild's members-only website page | Bot, phone app, website | Done: `/bg world` and the phone app's guild map card. The website part goes through the phone app's members-only map API; the site has no members-only page yet |
+| E2 | Enemy list: officers keep a list of enemy players with an optional short note (members can suggest a name, an officer adds it). Shown beside the gank log in Discord, the phone app and the website | Bot, phone app, website | Done: `/bg enemy` (suggest, add, remove), list in `/bg world` and the phone app |
+| E3 | Enemy list in game: the list reaches the addon in the standings file the companion downloads (like `GuildedRoleBoards`); a listed name is marked in the call-for-help banner and in the target and nameplate tooltip ("on the guild's enemy list") | Addon, companion, bot | Done (10.1, PR after #1701): `GuildedEnemies` in the standings file, Modules/EnemyList.lua (tooltip, banner, nearby line, `/guilded enemies`). Sound off by default. Needs the addon and companion release |
+| E4 | Fill the list from what is seen: an "Add to enemy list" button on a gank log line, and Most wanted names offered for the list | Bot, website | Done: `/bg enemy` name autocomplete offers waiting suggestions, Most wanted and gank log attackers (no button) |
+| E5 | Ganks without a call for help: keep the attacker's name on a PvP death (today only zone and time), so the gank log also covers members who died without pressing the button | Addon, bot | Done (10.1): Kevin chose to keep the killer's name (15 Dec 2026). Death recap killing blow, else the one enemy targeting you in the last 6 s (as Spy's Forever port does); deaths join the gank log, killer cleared after 7 days. Needs the addon and companion release |
+| E6 | Switches and privacy: ON by default with an officer off switch (rule 5); names only (no class, level or guild, as Most wanted); seen by the guild's own members only, never on public pages; old gank log lines dropped after a set time (like the 30-day world PvP events) | Bot, website | Done: switches `ganklog` and `enemies` in `/bg world-pvp`, names only, members only; lines come from calls for help, kept 7 days |
+| E7 | Tests (Lua and bot) and EN/FR text for every new line | All | Done for E1, E2, E4, E6 (`tests/enemy-list.test.ts`, phone map tests) |
 
 ## 10.0.0 — shipped 13 December 2026 (Kevin: "hold publishing and just ship version 10.0.0 with everything from roadmap this week")
 

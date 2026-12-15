@@ -23,6 +23,13 @@ export const DAILY_RUN_GRACE_MS = 2 * 3_600_000;
 /** On unless DAILY_RUN=off (every new feature ships on). */
 export const dailyRunEnabled = (env: NodeJS.ProcessEnv = process.env): boolean => (env["DAILY_RUN"] ?? "on").trim().toLowerCase() !== "off";
 
+/**
+ * The Daily Dungeon Run is Trash Pull's crypt, and Trash Pull is not out yet (owner decision, 15 December 2026): its points stay
+ * off the Discord weekly report ("Donjon du jour") until DAILY_RUN_IN_REPORTS=on. Nothing else about the run changes.
+ */
+export const dailyRunInReports = (env: NodeJS.ProcessEnv = process.env): boolean =>
+  dailyRunEnabled(env) && (env["DAILY_RUN_IN_REPORTS"] ?? "off").trim().toLowerCase() === "on";
+
 type Db = Pick<PrismaClient, "member" | "dailyDungeonRun">;
 
 export interface DailyRunMine {

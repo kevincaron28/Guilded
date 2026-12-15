@@ -270,6 +270,14 @@ const STRINGS = {
     en: "🔗 **Link your character:** type your full character name (first and last, for example `Lebowski Holyroller`) in {channel}, or send it to me in a private message. That's all: an officer invites you in game if needed, and the character is linked to you.",
     fr: "🔗 **Lie ton personnage :** écris le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) dans {channel}, ou envoie-le-moi en message privé. C'est tout : un officier t'invite en jeu au besoin, et le personnage est lié à toi."
   },
+  "welcome.steps.linkWow": {
+    en: "🔗 **Play World of Warcraft? Link your character:** once you have picked World of Warcraft, type your full character name (first and last, for example `Lebowski Holyroller`) in {channel}, or send it to me in a private message. An officer invites you in game if needed, and the character is linked to you.",
+    fr: "🔗 **Tu joues à World of Warcraft ? Lie ton personnage :** une fois World of Warcraft choisi, écris le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) dans {channel}, ou envoie-le-moi en message privé. Un officier t'invite en jeu au besoin, et le personnage est lié à toi."
+  },
+  "link.wowOnly": {
+    en: "Linking a character is for World of Warcraft players. Pick **World of Warcraft** in the server's games first, then send your full character name again.",
+    fr: "Lier un personnage, c'est pour les joueurs de World of Warcraft. Choisis d'abord **World of Warcraft** dans les jeux du serveur, puis renvoie le nom complet de ton personnage."
+  },
   "welcome.steps.linkButton": {
     en: "🔗 **Link your character:** press **🔗 Link my WoW character** below.",
     fr: "🔗 **Lie ton personnage :** appuie sur **🔗 Lier mon personnage WoW** ci-dessous."

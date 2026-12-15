@@ -11,7 +11,7 @@ import { currentGuildScope } from "./guild-scope.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { linkedCharactersRow } from "./companion-link-dm.js";
 import { onboardingButtons, rulesGateActive } from "./onboarding.js";
-import { findWowRoleId } from "./invite-channel.js";
+import { findWowRoleId } from "./wow-role.js";
 import { selfRoleProblem } from "./selfrole.js";
 
 const guildService = createGuildService(prisma);
@@ -121,22 +121,15 @@ export function linkChannelId(settings: InviteSettings): string | null {
   return settings.inviteChannelId?.trim() && settings.inviteQueueEnabled !== false ? settings.inviteChannelId : null;
 }
 
-/**
- * Owner, 15 December 2026 ("make sure the bot DMs go out"): every new member gets the welcome by private message where the
- * server set up any onboarding (a welcome channel, DM delivery, or the invite channel with its DM switch on). The channel post
- * still follows the officer's choice, and a closed DM still falls back to the channel. Servers with none of these stay silent.
- */
-export function welcomeDm(settings: Pick<GuildSettings, "welcomeDelivery" | "welcomeChannelId"> & InviteSettings): boolean {
-  return welcomeEnabled(settings) || (!!linkChannelId(settings) && settings.inviteDmEnabled !== false);
-}
 
 /** The numbered first steps: games, rules, then linking a character (typed in the invite channel when the server has one). */
-export function welcomeSteps(settings: Pick<GuildSettings, "welcomeRoleIds" | "rulesChannelId"> & InviteSettings, lang: Lang): string {
+export function welcomeSteps(settings: Pick<GuildSettings, "welcomeRoleIds" | "rulesChannelId"> & InviteSettings & { wowRoleId?: string | null }, lang: Lang): string {
   const steps: string[] = [];
   if (settings.welcomeRoleIds.length > 0) steps.push(t(lang, "welcome.steps.games"));
   if (settings.rulesChannelId) steps.push(t(lang, "welcome.steps.rules", { channel: `<#${settings.rulesChannelId}>` }));
   const invite = linkChannelId(settings);
-  steps.push(invite ? t(lang, "welcome.steps.link", { channel: `<#${invite}>` }) : t(lang, "welcome.steps.linkButton"));
+  // Linking is for World of Warcraft players only (owner, 15 December 2026): where the server has a WoW role, the step says so.
+  steps.push(!invite ? t(lang, "welcome.steps.linkButton") : t(lang, settings.wowRoleId ? "welcome.steps.linkWow" : "welcome.steps.link", { channel: `<#${invite}>` }));
   return [t(lang, "welcome.steps.title", { count: steps.length }), ...steps.map((step, index) => `${index + 1}. ${step}`)].join("\n");
 }
 
@@ -148,7 +141,7 @@ function defaultWelcome(lang: Lang, guildId: string, memberId: string): string {
 // The welcome message: text, the numbered first steps, plus the onboarding buttons (rules, games, pairing, first steps).
 // Button ids carry the server id so they also work in DMs.
 export function buildWelcomeMessage(
-  settings: Pick<GuildSettings, "welcomeMessageTemplate" | "welcomeRoleIds" | "rulesChannelId"> & InviteSettings & { language?: string | null },
+  settings: Pick<GuildSettings, "welcomeMessageTemplate" | "welcomeRoleIds" | "rulesChannelId"> & InviteSettings & { language?: string | null; wowRoleId?: string | null },
   discordGuild: Pick<DiscordGuild, "id" | "name" | "memberCount">,
   member: { id: string; username: string }
 ) {
@@ -168,24 +161,24 @@ export function buildWelcomeMessage(
 // falls back to the channel when there is one.
 export async function sendWelcome(discordGuild: DiscordGuild, member: GuildMember, settings: GuildSettings): Promise<{ channel: boolean; dm: boolean }> {
   const result = { channel: false, dm: false };
-  if (!welcomeDm(settings)) return result;
+  if (!welcomeEnabled(settings)) return result;
   const delivery = welcomeDelivery(settings);
-  const message = buildWelcomeMessage(settings, discordGuild, { id: member.id, username: member.user.username });
+  const wowRoleId = findWowRoleId(discordGuild.roles?.cache?.values() ?? [], settings.inviteWowRoleId);
+  const message = buildWelcomeMessage({ ...settings, wowRoleId }, discordGuild, { id: member.id, username: member.user.username });
   // 9.3: the same welcome, with a card picture (avatar, role, first steps) when one can be drawn.
   const card = await welcomeCardFile(discordGuild, member, settings.language, { rules: !!settings.rulesChannelId, games: settings.welcomeRoleIds.length > 0 });
   const files = card ? [card] : [];
-  {
-    // Always by DM (owner, 15 December 2026): the welcome reaches the member even when they never open the welcome channel.
+  // The server's choice decides (owner, 15 December 2026, "some servers don't want DMs"): "post in channel" never DMs.
+  if (delivery !== "CHANNEL") {
     const dm = { ...message, components: [...message.components, linkedCharactersRow(asLang(settings.language))] };
     // A picture that cannot be sent (missing Attach Files, too large) must never lose the welcome: one retry without it.
     result.dm = await member.send({ ...dm, ...(files.length ? { files } : {}) })
       .catch((error: unknown) => { if (!files.length) throw error; console.warn(`Welcome DM to ${member.id}: card not sent, retrying without it`, error); return member.send(dm); })
       .then(() => true)
-      // Closed DMs (Discord error 50007) are normal; logged in one line so a silent failure shows in the bot log.
+      // Closed DMs (Discord error 50007) are normal; logged in one line so a failure shows in the bot log.
       .catch((error: unknown) => { console.warn(`Welcome DM to ${member.id} in ${discordGuild.id} not delivered (${dmErrorCode(error)}); ${settings.welcomeChannelId ? "posting in the welcome channel instead" : "no welcome channel to fall back to"}.`); return false; });
   }
-  const channelWanted = welcomeEnabled(settings) && delivery !== "DM";
-  if ((channelWanted || !result.dm) && settings.welcomeChannelId) {
+  if ((delivery !== "DM" || !result.dm) && settings.welcomeChannelId) {
     const channel = await discordGuild.channels.fetch(settings.welcomeChannelId).catch(() => null);
     if (channel?.isTextBased()) {
       const post = { ...message, allowedMentions: { users: [member.id] } };

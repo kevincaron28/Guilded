@@ -399,7 +399,7 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
     embed.setDescription([
       T("**Optional.** Skip with **Next** if you don't want a welcome message."),
       "",
-      T("📨 **Sent to:** {where}", { where: delivery === "DM" ? T("a private message (DM)") : T("a private message and the welcome channel") }),
+      T("📨 **Sent to:** {where}", { where: delivery === "DM" ? T("a private message (DM)") : delivery === "BOTH" ? T("a private message and the welcome channel") : T("the welcome channel") }),
       T("👋 **Welcome channel:** {channel}{extra}", { channel: channelLabel(lang, settings.welcomeChannelId), extra: delivery === "DM" ? T(" (not needed for DM only; used if their DMs are closed)") : "" }),
       T("🎮 **Game roles:** {roles}", { roles: offered || T("*none*") }),
       T("📜 **Rules channel:** {channel}", { channel: channelLabel(lang, settings.rulesChannelId) }),
@@ -1615,7 +1615,8 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           const value = action.slice("delivery-".length);
           await guildService.updateSettings(guildId, { welcomeDelivery: value });
           note = value === "DM" ? T("New members get the welcome by private message (the channel is used only if their DMs are closed).")
-            : T("New members get the welcome by private message and in the welcome channel.");
+            : value === "BOTH" ? T("New members get the welcome by private message and in the welcome channel.")
+              : T("The welcome is posted in the welcome channel.");
         } else if (action === "welcome-preview") {
           const current = await guildService.getSettings(guildId);
           const member = await guild.members.fetch(i.user.id);

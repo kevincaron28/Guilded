@@ -29,6 +29,9 @@ interface Place { memberId: string; guildId: string; discordGuildId: string; ser
  * with, or null when that server takes no requests (no invite channel or the queue is off). The character links to the
  * member by itself once it joins (invite-prelink.ts).
  */
+/** False when this member may not link a character on that server (not a World of Warcraft player there). */
+export type CanLink = (place: { discordGuildId: string }) => Promise<boolean>;
+
 export type RequestInvite = (place: { discordGuildId: string; lang: Lang }, parsed: ParsedInviteName) => Promise<string | null>;
 
 /** One server's answer for a typed name. `apply` false only looks (nothing is linked). */
@@ -71,7 +74,7 @@ async function placesOf(database: Database, discordUserId: string): Promise<Plac
 }
 
 /** The reply and the characters it offers an undo for, or null when the user belongs to no server using Guilded. */
-export async function answerCharacterDm(database: Database, discordUserId: string, parsed: ParsedInviteName, options: { offerOnly?: boolean; requestInvite?: RequestInvite } = {}) {
+export async function answerCharacterDm(database: Database, discordUserId: string, parsed: ParsedInviteName, options: { offerOnly?: boolean; requestInvite?: RequestInvite; canLink?: CanLink } = {}) {
   const places = await placesOf(database, discordUserId);
   if (!places.length) return null;
   const lang = places[0]!.lang;
@@ -83,8 +86,10 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
   let known = 0;
   let someoneElse = false;
   let requested = 0;
+  let notWow = 0;
   for (const place of places) {
     const server = escapeMarkdown(place.server);
+    if (options.canLink && !(await options.canLink({ discordGuildId: place.discordGuildId }).catch(() => true))) { notWow++; continue; }
     const outcome = await linkNamedCharacter(database, place, parsed, !options.offerOnly);
     if (outcome.kind === "linked" && options.offerOnly) { linked++; lines.push(t(place.lang, "dmlink.offer", { name, server })); }
     else if (outcome.kind === "linked") {
@@ -97,6 +102,7 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
       if (line) { requested++; lines.push(places.length > 1 ? `**${server}**: ${line}` : line); }
     }
   }
+  if (notWow && !linked && !known && !someoneElse && !requested) return { content: t(lang, "link.wowOnly"), undo, lang, bookGuildId };
   if (options.offerOnly) return linked ? { content: lines.filter((line) => line.length).join("\n"), undo, lang, bookGuildId } : null;
   if (!linked && !known && !someoneElse && !requested) lines.push(t(lang, "dmlink.none", { name }));
   else if (someoneElse) lines.push(t(lang, "dmlink.otherHow"));
@@ -109,7 +115,7 @@ export async function answerCharacterDm(database: Database, discordUserId: strin
  * A DM that is a full character name links it. Returns true when the DM was a name (answered or rate limited).
  * `afterInvite`: the DM already became a guild invite request, so nothing is linked; a matching known character is only offered.
  */
-export async function handleCharacterDm(message: Message, database: Database, options: { afterInvite?: boolean; now?: number; requestInvite?: RequestInvite } = {}): Promise<boolean> {
+export async function handleCharacterDm(message: Message, database: Database, options: { afterInvite?: boolean; now?: number; requestInvite?: RequestInvite; canLink?: CanLink } = {}): Promise<boolean> {
   if (message.guildId || message.author.bot) return false;
   const parsed = parseInviteName(message.content);
   if (!parsed) return false;
@@ -119,7 +125,7 @@ export async function handleCharacterDm(message: Message, database: Database, op
     lastReply.set(message.author.id, now);
     if (lastReply.size > 5_000) for (const [id, at] of lastReply) if (now - at > DM_LINK_REPLY_GAP_MS) lastReply.delete(id);
   }
-  const answer = await answerCharacterDm(database, message.author.id, parsed, { offerOnly: options.afterInvite === true, ...(options.requestInvite ? { requestInvite: options.requestInvite } : {}) });
+  const answer = await answerCharacterDm(database, message.author.id, parsed, { offerOnly: options.afterInvite === true, ...(options.requestInvite ? { requestInvite: options.requestInvite } : {}), ...(options.canLink ? { canLink: options.canLink } : {}) });
   if (!answer) return !options.afterInvite;
   const components = answer.undo.length ? linkUndoRows(answer.lang, answer.undo, await loadFullNameBook(database as never, answer.bookGuildId)) : [];
   await message.reply({ content: answer.content, components, allowedMentions: { parse: [] } }).catch(() => undefined);

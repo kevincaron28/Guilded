@@ -51,28 +51,41 @@ describe("welcome message", () => {
     expect(message.content).not.toContain("<#inv>");
   });
 
-  it("sends the welcome by DM wherever onboarding is set up, and stays silent elsewhere", async () => {
-    const { welcomeDm } = await import("../src/services/housekeeping.js");
-    expect(welcomeDm({ welcomeDelivery: "CHANNEL", welcomeChannelId: "c" })).toBe(true);
-    expect(welcomeDm({ welcomeDelivery: "CHANNEL", welcomeChannelId: null, inviteChannelId: "inv", inviteQueueEnabled: true, inviteDmEnabled: true })).toBe(true);
-    expect(welcomeDm({ welcomeDelivery: "CHANNEL", welcomeChannelId: null, inviteChannelId: "inv", inviteQueueEnabled: true, inviteDmEnabled: false })).toBe(false);
-    expect(welcomeDm({ welcomeDelivery: "CHANNEL", welcomeChannelId: null, inviteChannelId: null })).toBe(false);
+  it("says linking is for World of Warcraft players when the server has a WoW role", () => {
+    const message = buildWelcomeMessage({ ...base, inviteChannelId: "inv", inviteQueueEnabled: true, wowRoleId: "wow" }, guild as never, { id: "u1", username: "Kev" });
+    const steps = message.content.split("\n").filter((line) => /^\d\. /.test(line));
+    expect(steps.at(-1)).toContain("Play World of Warcraft?");
+    expect(steps.at(-1)).toContain("<#inv>");
   });
 
-  it("DMs a channel-delivery server's new member too, posts in the channel, and logs a closed DM", async () => {
+  // Owner, 15 December 2026: "servers that set post in welcome channel and turned off dms, they stay off".
+  const discordGuildWith = (channelSend: ReturnType<typeof vi.fn>) => ({ id: "g1", name: "Guilded", memberCount: 42, roles: { cache: new Map() }, channels: { fetch: vi.fn(async () => ({ isTextBased: () => true, send: channelSend })) } });
+  const newMember = (send: ReturnType<typeof vi.fn>) => ({ id: "u1", user: { username: "Kev", displayAvatarURL: () => "" }, send, displayName: "Kev", roles: { cache: new Map() } });
+  it("never DMs on a server set to post in the welcome channel", async () => {
+    const send = vi.fn(async () => ({}));
+    const channelSend = vi.fn(async () => ({}));
+    const { sendWelcome } = await import("../src/services/housekeeping.js");
+    const settings = { ...base, welcomeDelivery: "CHANNEL", welcomeChannelId: "c", language: "en", inviteChannelId: "inv", inviteQueueEnabled: true, inviteDmEnabled: true };
+    const result = await sendWelcome(discordGuildWith(channelSend) as never, newMember(send) as never, settings as never);
+    expect(send).not.toHaveBeenCalled();
+    expect(result).toEqual({ channel: true, dm: false });
+    const silent = await sendWelcome(discordGuildWith(channelSend) as never, newMember(send) as never, { ...settings, welcomeChannelId: null } as never);
+    expect(silent).toEqual({ channel: false, dm: false });
+    expect(send).not.toHaveBeenCalled();
+  });
+  it("DMs on DM and BOTH servers, and logs a closed DM before falling back to the channel", async () => {
     const send = vi.fn(async () => { throw Object.assign(new Error("closed"), { code: 50007 }); });
     const channelSend = vi.fn(async () => ({}));
-    const discordGuild = { id: "g1", name: "Guilded", memberCount: 42, channels: { fetch: vi.fn(async () => ({ isTextBased: () => true, send: channelSend })) } };
-    const member = { id: "u1", user: { username: "Kev", displayAvatarURL: () => "" }, send, displayName: "Kev", roles: { cache: new Map() } };
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { sendWelcome } = await import("../src/services/housekeeping.js");
-    const settings = { ...base, welcomeDelivery: "CHANNEL", welcomeChannelId: "c", language: "en", inviteChannelId: "inv", inviteQueueEnabled: true, inviteDmEnabled: true };
-    const result = await sendWelcome(discordGuild as never, member as never, settings as never);
+    const result = await sendWelcome(discordGuildWith(channelSend) as never, newMember(send) as never, { ...base, welcomeDelivery: "DM", welcomeChannelId: "c", language: "en" } as never);
     expect(send).toHaveBeenCalled();
-    expect(result.dm).toBe(false);
-    expect(result.channel).toBe(true);
+    expect(result).toEqual({ channel: true, dm: false });
     expect(warn.mock.calls.some((call) => String(call[0]).includes("code 50007"))).toBe(true);
+    const ok = vi.fn(async () => ({}));
+    const both = await sendWelcome(discordGuildWith(channelSend) as never, newMember(ok) as never, { ...base, welcomeDelivery: "BOTH", welcomeChannelId: "c", language: "en" } as never);
+    expect(both).toEqual({ channel: true, dm: true });
   });
 
   it("refuses roles that are no longer offered", async () => {

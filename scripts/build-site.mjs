@@ -98,7 +98,9 @@ for (const name of ["index.html", "style.css", "site.js", "design-tokens.css", "
   // same static files, not for /fr/ ones that only the Worker can answer.
   writeFileSync(`${out}/${name}`, name === "index.html" ? rootAssets(content.replaceAll(OLD_ORIGIN, origin).replaceAll("/images/social/guilded-card.png", "/images/social/og-home.jpg"), "/index.html") : content);
 }
-cpSync("site/fonts", `${out}/fonts`, { recursive: true });
+// Only the web fonts: the Discord-card TTFs (Carlito, Pirata One, Source Serif TTF) and fonts.conf are read by the bot
+// from site/fonts and no page asks for them (site/fonts/README.md), so they stay out of the deployed site (1.5 MB).
+cpSync("site/fonts", `${out}/fonts`, { recursive: true, filter: (src) => !/\.(ttf|conf)$/i.test(src) });
 // The header logo (88 px, 3 KB instead of the 324 KB original), favicons and the 1200 × 630 link-preview card.
 for (const name of ["logo-88.webp", "favicon.png", "apple-touch-icon.png"]) copyFileSync(`site/brand/${name}`, `${out}/${name}`);
 cpSync("site/images/social", `${out}/images/social`, { recursive: true });

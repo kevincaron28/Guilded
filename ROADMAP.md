@@ -26,7 +26,7 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - Companion: on a PC with both the Store copy and the direct install, the direct install takes over (#1680).
 - Older owed checks: a real `/gquit` on a second PC (#1469) and the Dungeons-only score there (#1417).
 
-**Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; Dependabot #1561/#1562; role grades G7 (after G1) and G8 (from about 27 December); website leftovers; Battle.net auto-confirm (waits for real sign-ins); signing the installer and addon zips.
+**Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; role grades G7 (after G1) and G8 (from about 27 December); Battle.net auto-confirm (waits for real sign-ins). Dependabot, website leftovers and release signing were closed on 15 December (#1693; AI_HANDOFF "Done 15 December 2026").
 
 **Needs Kevin**
 - One Discord server has the Guilded bot role below its honor roles: move the bot role up (Server settings > Roles).

@@ -256,6 +256,25 @@ const STRINGS = {
     en: "Welcome to {guild}, {mention}! Use the buttons below to get started: they answer privately, only you see the replies.",
     fr: "Bienvenue dans la gang de {guild}, {mention} ! Sers-toi des boutons ci-dessous pour bien commencer : les réponses sont privées, toi seul les vois."
   },
+  // Owner, 15 December 2026: the welcome says the three first steps in plain words, numbered (housekeeping.ts welcomeSteps).
+  "welcome.steps.title": { en: "**Get started in {count} steps:**", fr: "**Pour bien commencer, {count} étapes :**" },
+  "welcome.steps.games": {
+    en: "🎮 **Pick your games:** press **🎮 Pick my games** below. Each game you pick opens its channels.",
+    fr: "🎮 **Choisis tes jeux :** appuie sur **🎮 Choisir mes jeux** ci-dessous. Chaque jeu choisi ouvre ses salons."
+  },
+  "welcome.steps.rules": {
+    en: "📜 **Read the rules:** read {channel}, then press **📜 Rules** below to accept them.",
+    fr: "📜 **Lis les règles :** lis {channel}, puis appuie sur **📜 Règles** ci-dessous pour les accepter."
+  },
+  "welcome.steps.link": {
+    en: "🔗 **Link your character:** type your full character name (first and last, for example `Lebowski Holyroller`) in {channel}, or send it to me in a private message. That's all: an officer invites you in game if needed, and the character is linked to you.",
+    fr: "🔗 **Lie ton personnage :** écris le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) dans {channel}, ou envoie-le-moi en message privé. C'est tout : un officier t'invite en jeu au besoin, et le personnage est lié à toi."
+  },
+  "welcome.steps.linkButton": {
+    en: "🔗 **Link your character:** press **🔗 Link my WoW character** below.",
+    fr: "🔗 **Lie ton personnage :** appuie sur **🔗 Lier mon personnage WoW** ci-dessous."
+  },
+  "welcome.steps.private": { en: "The buttons answer privately: only you see the replies.", fr: "Les boutons répondent en privé : toi seul vois les réponses." },
   "welcome.added": { en: "Added **{role}**. You can pick more, or click again to remove it.", fr: "**{role}** ajouté. Tu peux en choisir d'autres, ou recliquer pour le retirer." },
   "welcome.removed": { en: "Removed **{role}**. Click again to get it back.", fr: "**{role}** retiré. Reclique pour le récupérer." },
 
@@ -383,6 +402,7 @@ const STRINGS = {
   "dmlink.other": { en: "**{name}** on **{server}** is already linked to another member, so I did not move it.", fr: "**{name}** sur **{server}** est déjà lié à un autre membre, je ne l'ai donc pas déplacé." },
   "dmlink.otherHow": { en: "If it is really yours, install the Guilded companion and sign in with Discord: that proves it and takes it over.", fr: "Si c'est vraiment le tien, installe le compagnon Guilded et connecte-toi avec Discord : cela le prouve et le reprend." },
   "dmlink.none": { en: "I don't know **{name}** yet. Send me the full name again (first AND last), or type it in the guild-invite channel on the server.", fr: "Je ne connais pas encore **{name}**. Renvoie-moi le nom complet (prénom ET nom), ou écris-le dans le salon d'invitation de guilde du serveur." },
+  "dmlink.requested": { en: "Once you are in the guild, the character is linked to you by itself.", fr: "Une fois dans la guilde, le personnage est lié à toi automatiquement." },
   "dmlink.hint": { en: "Not yours? Press **This isn't my character** below. You confirm first, and you can always link it back.", fr: "Pas à toi ? Appuie sur **Ce n'est pas mon personnage** ci-dessous. Tu confirmes d'abord, et tu peux toujours le relier à nouveau." },
   "dmlink.offer": { en: "**{name}** is also known on **{server}**: type its full name in the guild-invite channel there to link it.", fr: "**{name}** est aussi connu sur **{server}** : écris son nom complet dans le salon d'invitation de guilde là-bas pour le lier." },
   "linked.notMine": { en: "This isn't my character: {name}", fr: "Ce n'est pas mon personnage : {name}" },
@@ -510,8 +530,8 @@ const STRINGS = {
     fr: "Je n'ai pas pu lire un nom de personnage complet. Écris-le comme **Prénom Nom** (les noms de WoW Forever ont les deux), par exemple `Lebowski Holyroller`. Ce message disparaît dans un instant."
   },
   "invite.dm": {
-    en: "Welcome to **{server}**! To be invited to the guild in game, post your **full character name** (first and last name) in <#{channel}>. An officer will invite you, and I will put a ✅ on your message when it is done.",
-    fr: "Bienvenue sur **{server}** ! Pour être invité dans la guilde en jeu, écris le **nom complet de ton personnage** (prénom et nom) dans <#{channel}>. Un officier t'invitera, et je mettrai un ✅ sur ton message quand ce sera fait."
+    en: "Welcome to **{server}**! To join the guild and link your character:\n1. Type your **full character name** (first and last), for example `Lebowski Holyroller`, in <#{channel}>, or just reply to this message with it.\n2. That's all: an officer invites you in game if needed, a ✅ appears on your name in the channel, and the character is linked to you.",
+    fr: "Bienvenue sur **{server}** ! Pour rejoindre la guilde et lier ton personnage :\n1. Écris le **nom complet de ton personnage** (prénom et nom), par exemple `Lebowski Holyroller`, dans <#{channel}>, ou réponds simplement à ce message avec ce nom.\n2. C'est tout : un officier t'invite en jeu au besoin, un ✅ apparaît sur ton nom dans le salon, et le personnage est lié à toi."
   },
   "invite.button": { en: "Request a guild invite", fr: "Demander une invitation de guilde" },
   "invite.modalTitle": { en: "Guild invite", fr: "Invitation de guilde" },

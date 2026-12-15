@@ -5,7 +5,7 @@ import {
 } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
-import { settleIfAlreadyIn } from "./invite-channel.js";
+import { linkIfAlreadyIn, settleIfAlreadyIn } from "./invite-channel.js";
 import { parseInviteName, recordInviteRequest, SEEN, type ParsedInviteName } from "./invite-queue.js";
 import { warnDoNotInvite } from "./do-not-invite.js";
 import { hostedPilot } from "../hosted-pilot.js";
@@ -85,10 +85,11 @@ export async function submitInviteRequest(client: Pick<Client, "guilds" | "chann
   await notifyInviters(database as never, { guildId: settings.guildId, discordGuild: guild, channel: channel as never, requestMessageId: posted.id, requesterId: input.discordUserId, displayName: input.parsed.displayName });
   // The member row lets the character link to them when it joins (invite-prelink.ts). Best effort.
   try { await database.member.upsert({ where: { guildId_discordUserId: { guildId: settings.guildId, discordUserId: input.discordUserId } }, create: { guildId: settings.guildId, discordUserId: input.discordUserId, displayName: member.displayName }, update: {} }); } catch { /* optional */ }
+  await linkIfAlreadyIn(client as never, database, { id: settings.guildId, discordId: input.discordGuildId }, settings.language);
   return { status: "posted", channelId: channel.id, guildName: await inGameGuildName(database, settings.guildId), lang };
 }
 
-const say = (lang: Lang, outcome: RequestOutcome): string =>
+export const say = (lang: Lang, outcome: RequestOutcome): string =>
   outcome.status === "posted" ? withWhoTip(lang, t(lang, "invite.confirmed", { channel: outcome.channelId }), outcome.guildName)
     : outcome.status === "duplicate" ? t(lang, "invite.duplicate") : t(lang, "invite.unavailable");
 

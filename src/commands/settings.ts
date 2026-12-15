@@ -188,8 +188,7 @@ export async function executeConfig(interaction: ChatInputCommandInteraction): P
       return;
     }
     const where = welcomeDelivery(updated) === "DM" ? "by private message"
-      : welcomeDelivery(updated) === "BOTH" ? `by private message and in ${updated.welcomeChannelId ? `<#${updated.welcomeChannelId}>` : "(no channel set yet)"}`
-        : updated.welcomeChannelId ? `in <#${updated.welcomeChannelId}>` : "nowhere yet (pick a channel or send_to: DM)";
+      : updated.welcomeChannelId ? `by private message and in <#${updated.welcomeChannelId}>` : welcomeDelivery(updated) === "BOTH" ? "by private message and in (no channel set yet)" : "nowhere yet (pick a channel or send_to: DM)";
     await interaction.reply({ content: `Welcome messages go ${where}. Game roles: ${updated.welcomeRoleIds.length ? updated.welcomeRoleIds.map((id) => `<@&${id}>`).join(", ") : "none (pick them in /setup start, step 5)"}. Try \`/config welcome preview:true\`.`, flags: MessageFlags.Ephemeral });
     return;
   }

@@ -57,6 +57,21 @@ export async function settleIfAlreadyIn(client: Pick<Client, "channels" | "user"
   } catch { /* the hourly back-check still runs */ }
 }
 
+/**
+ * Owner, 15 December 2026 ("to link a character, just type the full character name in the invite channel"): a name that is
+ * already in the stored guild roster is linked at once, the same provisional link and DM an upload would give
+ * (invite-prelink.ts), instead of waiting for the next upload. Best effort, never throws. Loaded lazily: invite-prelink
+ * imports housekeeping, which imports this file.
+ */
+export async function linkIfAlreadyIn(client: Client, database: unknown, guild: { id: string; discordId: string }, language: string | null | undefined): Promise<number> {
+  try {
+    const { prelinkInvitedCharacters, tellPrelinked } = await import("./invite-prelink.js");
+    const results = await prelinkInvitedCharacters(database as never, guild.id, []);
+    if (results.length) await tellPrelinked(client, guild.discordId, language, results);
+    return results.length;
+  } catch { return 0; }
+}
+
 export const CONFIRM_NAME_PREFIX = "invite:ok:";
 export const FIX_NAME_PREFIX = "invite:fix:";
 const QUESTION_LIFETIME_MS = 5 * 60_000;
@@ -109,6 +124,7 @@ export async function handleInviteMessage(message: Message, database: Database):
   if (message.channel && "send" in message.channel) await notifyInviters(database as never, { guildId: settings.guildId, discordGuild: message.guild, channel: message.channel as never, requestMessageId: message.id, requesterId: message.author.id, displayName: parsed.displayName });
   // The member row lets the character link to them when it joins (invite-prelink.ts). Best effort.
   try { await database.member.upsert({ where: { guildId_discordUserId: { guildId: settings.guildId, discordUserId: message.author.id } }, create: { guildId: settings.guildId, discordUserId: message.author.id, displayName: message.member?.displayName ?? message.author.username }, update: {} }); } catch { /* optional */ }
+  await linkIfAlreadyIn(message.client, database, { id: settings.guildId, discordId: message.guildId }, settings.language);
   return "recorded";
 }
 
@@ -250,7 +266,10 @@ export async function handleWowRoleGiven(before: GuildMember | PartialGuildMembe
     try {
       await after.send({ content: [t(asLang(settings.language), "invite.dm", { server: after.guild.name, channel: settings.inviteChannelId! }), questionsBlock(asLang(settings.language), storedQuestions(settings.inviteQuestions))].filter(Boolean).join(DOUBLE_BREAK), components: [requestInviteRow(asLang(settings.language), after.guild.id)], allowedMentions: { parse: [] } });
       return true;
-    } catch { return false; } // DMs closed: skipped quietly, never repeated
+    } catch (error) { // DMs closed: skipped quietly for the member, never repeated; one line in the bot log
+      console.warn(`Guild invite DM to ${after.id} in ${after.guild.id} not delivered (${error && typeof error === "object" && "code" in error ? `code ${String(error.code)}` : "unknown error"}).`);
+      return false;
+    }
   }
   return false;
 }

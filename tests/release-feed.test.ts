@@ -83,6 +83,19 @@ describe("Guilded version post", () => {
     expect(send.mock.calls[0]![0]!.content).toContain("Guilded **10.0.2**");
   });
 
+  it("tries the guide channel when the announcements channel was deleted, and logs why servers got no post (15 Dec 2026)", async () => {
+    const { client, send, fetchChannel } = discord();
+    fetchChannel.mockImplementationOnce(async () => { throw Object.assign(new Error("Unknown Channel"), { code: 10003 }); });
+    mocks.db.guildSettings.findMany.mockResolvedValue([settings(), settings({ id: "s2", notifyChannelId: null, guideChannelId: null }), settings({ id: "s3" }, { isTestServer: true })]);
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    try {
+      expect(await announceGuildedVersion(client, feed, "10.0.2")).toBe(1);
+      expect(fetchChannel.mock.calls.map((call) => call[0])).toEqual(["annonces", "guide"]);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(info.mock.calls.at(-1)![0]).toBe("Release posts (Guilded 10.0.2): posted 1, no-channel 1, test-server 1");
+    } finally { info.mockRestore(); }
+  });
+
   it("asks for servers never told (NULL) as well as servers told an older version", async () => {
     const { client } = discord();
     mocks.db.guildSettings.findMany.mockResolvedValue([]);

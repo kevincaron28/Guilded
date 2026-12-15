@@ -17,8 +17,10 @@ const TIMEOUT_MS = 8_000;
 // (14 Dec 2026) Google refused every Recall call since it was turned on (about 20 a day in the bot log, each one hashed by
 // the log's privacy filter, so the status was lost). A refusal that won't change by retrying (no access, not found) now
 // pauses Recall for this long with one log line naming the status; phones simply aren't linked meanwhile.
+// (15 Dec 2026) Only an access refusal (401, 403) pauses: it is the bot's own and the same for every phone. A 400 or 404 is about one
+// phone's session (stale, expired, malformed) and must not stop Recall for every other player; it is thrown with its code like any error.
 export const RECALL_PAUSE_MS = 30 * 60_000;
-const PAUSING = new Set([400, 401, 403, 404]);
+const PAUSING = new Set([401, 403]);
 
 /** An error that keeps Google's HTTP status as its code (the log's privacy filter keeps numeric codes). */
 export class RecallHttpError extends Error {

@@ -1160,8 +1160,27 @@ local function whisperKey(name)
   return string.lower(string.match(name, "^([^%-]+)") or name)
 end
 
-local function notFoundPattern()
-  local text = _G.ERR_CHAT_PLAYER_NOT_FOUND_S
+-- (10.0.3) Owner's screenshots, 15 December 2026: "No player named 'Shawir Forever'" four times right after "Shawir Forever went
+-- offline", and nothing about it in /guilded diag, so none of those lines matched a remembered whisper. Two more ways to know:
+--   * a whisper target written "First-Last" (the game's name-realm form, where Forever's realm slot holds the surname) is also
+--     remembered as "first last", the spelling of the game's answer;
+--   * the game's own "X has gone offline." line marks X offline at once: queued and new whispers to X are dropped before they
+--     go out (no answer line at all), and an answer line about X in the next few minutes is hidden even when the whisper that
+--     caused it was sent by code Guilded cannot see, unless the player typed a whisper to X. "X has come online." clears it.
+local LEFT_RECENT_SECONDS = 300
+local function whisperKeys(name)
+  local key = whisperKey(name)
+  if not key then return {} end
+  local keys = { key }
+  if not string.find(name, " ", 1, true) then
+    local first, last = string.match(name, "^([^%-%s]+)%-([^%-%s]+)$")
+    if first and last then keys[2] = string.lower(first .. " " .. last) end
+  end
+  return keys
+end
+
+local function linePattern(globalName)
+  local text = _G[globalName]
   if type(text) ~= "string" or text == "" or isSecret(text) then return nil end
   local escaped = string.gsub(text, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
   local pattern, found = string.gsub(escaped, "%%%%s", "(.+)")
@@ -1169,7 +1188,10 @@ local function notFoundPattern()
   return "^" .. pattern .. "$"
 end
 
--- The name in a "No player named" line when Guilded whispered it a moment ago, else nil.
+local function notFoundPattern() return linePattern("ERR_CHAT_PLAYER_NOT_FOUND_S") end
+
+-- The name in a "No player named" line when Guilded whispered it a moment ago (or the game said a moment ago that this player
+-- went offline, and the player did not type a whisper to them), else nil.
 local function ourOfflineName(text)
   if type(text) ~= "string" or isSecret(text) then return nil end
   local pattern = notFoundPattern()
@@ -1178,8 +1200,12 @@ local function ourOfflineName(text)
   if not key then return nil end
   local g, t = globalBudget(), nowSeconds()
   local sent = g.whispers and g.whispers[key]
-  if not sent or t - sent.at > WHISPER_ANSWER_SECONDS then return nil end
-  return who, key, sent
+  if sent and t - sent.at <= WHISPER_ANSWER_SECONDS then return who, key, sent end
+  local typed = g.typed and g.typed[key]
+  if typed and t - typed <= WHISPER_ANSWER_SECONDS then return nil end
+  local left = g.left and g.left[key]
+  if left and t - left <= LEFT_RECENT_SECONDS then return who, key, { who = "an addon Guilded cannot see" } end
+  return nil
 end
 
 -- Hides the line (in every chat window) and remembers the name as offline. Listeners (Carry counts a failed
@@ -1194,7 +1220,10 @@ function comm.onNotFoundLine(text, lineId)
   local fresh = not mark or (lineId > 0 and mark.line ~= lineId) or (lineId == 0 and t - mark.at > 1)
   if mark and not fresh then return true end
   g.offline[key] = { at = t, line = lineId }
-  if not mark or t - mark.at > OFFLINE_SKIP_SECONDS then
+  g.offlineLogged = g.offlineLogged or {}
+  local logged = g.offlineLogged[key]
+  if not logged or t - logged > OFFLINE_SKIP_SECONDS then
+    g.offlineLogged[key] = t
     diag("SEND", string.format("%s is not online: hid the game's line (whispered by %s)", who, tostring(sent.who)))
   end
   for _, listener in ipairs(g.notFoundListeners or {}) do pcall(listener, who) end
@@ -1211,28 +1240,92 @@ end
 
 -- True while the game said this name is offline (a few minutes, or until the name is heard again).
 function comm.knownOffline(name)
-  local key = whisperKey(name)
   local g = globalBudget()
-  local mark = key and g.offline and g.offline[key]
-  if not mark then return false end
-  if nowSeconds() - mark.at > OFFLINE_SKIP_SECONDS then g.offline[key] = nil; return false end
-  return true
+  if not g.offline then return false end
+  for _, key in ipairs(whisperKeys(name)) do
+    local mark = g.offline[key]
+    if mark then
+      if nowSeconds() - mark.at > OFFLINE_SKIP_SECONDS then g.offline[key] = nil else return true end
+    end
+  end
+  return false
 end
 
 function comm.heardFrom(name)
-  local key = whisperKey(name)
   local g = globalBudget()
-  if key and g.offline then g.offline[key] = nil end
+  for _, key in ipairs(whisperKeys(name)) do
+    if g.offline then g.offline[key] = nil end
+    if g.left then g.left[key] = nil end
+    if g.offlineLogged then g.offlineLogged[key] = nil end
+  end
+end
+
+-- One diagnostics line per name (every few minutes at most) when a whisper is not sent because its player is offline.
+local function noteOfflineDrop(prefix, target)
+  local key = whisperKey(target)
+  if not key then return end
+  local g, t = globalBudget(), nowSeconds()
+  g.dropLogged = g.dropLogged or {}
+  local at = g.dropLogged[key]
+  if at and t - at <= OFFLINE_SKIP_SECONDS then return end
+  g.dropLogged[key] = t
+  diag("SEND", string.format("%s is offline: a %s whisper was not sent", tostring(target), tostring(prefix)))
+end
+comm.noteOfflineDrop = noteOfflineDrop
+
+-- The game's "X has gone offline." (guildmates and friends): X is offline now, before any whisper finds out the hard way.
+function comm.wentOffline(name)
+  local key = whisperKey(name)
+  if not key then return end
+  local g, t = globalBudget(), nowSeconds()
+  g.offline = g.offline or {}
+  g.left = g.left or {}
+  g.offline[key] = { at = t, line = 0 }
+  g.left[key] = t
+  for other, at in pairs(g.left) do
+    if t - at > LEFT_RECENT_SECONDS then g.left[other] = nil end
+  end
+end
+
+-- One game system line about a guildmate or friend logging off or on (ERR_FRIEND_OFFLINE_S, ERR_FRIEND_ONLINE_SS).
+function comm.onPresenceLine(text)
+  if type(text) ~= "string" or isSecret(text) then return nil end
+  local off = linePattern("ERR_FRIEND_OFFLINE_S")
+  local who = off and string.match(text, off)
+  if who then
+    comm.wentOffline(who)
+    return "offline", who
+  end
+  local on = linePattern("ERR_FRIEND_ONLINE_SS")
+  if on then
+    local link, shown = string.match(text, on)
+    who = shown or link
+    if who then
+      comm.heardFrom(who)
+      return "online", who
+    end
+  end
+  return nil
 end
 
 local function rememberWhisper(who, target, t)
-  local key = whisperKey(target)
-  if not key then return end
+  local keys = whisperKeys(target)
+  if not keys[1] then return end
   local g = globalBudget()
   g.whispers = g.whispers or {}
-  g.whispers[key] = { at = t, who = who }
+  for _, key in ipairs(keys) do g.whispers[key] = { at = t, who = who } end
   for name, entry in pairs(g.whispers) do
     if t - entry.at > WHISPER_ANSWER_SECONDS * 6 then g.whispers[name] = nil end
+  end
+end
+
+-- A whisper the player typed: the game's answer about that name is theirs and always shows.
+local function rememberTyped(target, t)
+  local g = globalBudget()
+  g.typed = g.typed or {}
+  for _, key in ipairs(whisperKeys(target)) do g.typed[key] = t end
+  for name, at in pairs(g.typed) do
+    if t - at > WHISPER_ANSWER_SECONDS * 6 then g.typed[name] = nil end
   end
 end
 
@@ -1278,7 +1371,7 @@ local function noteAddonWhisper(channel, target, chat)
   if shared.sending then return end -- comm.send remembered it already
   if type(channel) ~= "string" or isSecret(channel) or string.upper(channel) ~= "WHISPER" then return end
   if type(target) ~= "string" or isSecret(target) then return end
-  if chat and comm.playerTyping() then return end
+  if chat and comm.playerTyping() then rememberTyped(target, nowSeconds()); return end
   rememberWhisper(chat and "another addon (chat line)" or "another addon", target, nowSeconds())
 end
 do
@@ -1287,6 +1380,12 @@ do
     local hooked = false
     if type(C_ChatInfo) == "table" and C_ChatInfo.SendAddonMessage then
       hooked = pcall(hooksecurefunc, C_ChatInfo, "SendAddonMessage", function(_, _, channel, target)
+        pcall(noteAddonWhisper, channel, target, false)
+      end) or hooked
+    end
+    -- (10.0.3) The logged variant whispers too.
+    if type(C_ChatInfo) == "table" and C_ChatInfo.SendAddonMessageLogged then
+      hooked = pcall(hooksecurefunc, C_ChatInfo, "SendAddonMessageLogged", function(_, _, channel, target)
         pcall(noteAddonWhisper, channel, target, false)
       end) or hooked
     end
@@ -1408,6 +1507,7 @@ do
         return
       end
       pcall(comm.onSystemMessage, first)
+      pcall(comm.onPresenceLine, first)
     end)
   end
 end
@@ -1532,6 +1632,13 @@ pump = function(prefix)
     if not allowed then
       removeItem(b, index)
       b.results.cancelled = b.results.cancelled + 1
+    elseif item.channel == "WHISPER" and comm.knownOffline(item.target) then
+      -- (10.0.3) The player logged off while this whisper waited (a throttle back-off, a busy queue): it would only print
+      -- "No player named" in chat. The sender hears it was not sent.
+      removeItem(b, index)
+      b.results.dropped = b.results.dropped + 1
+      noteOfflineDrop(prefix, item.target)
+      if type(item.onAbandon) == "function" then pcall(item.onAbandon) end
     else
       local status, code = rawSend(prefix, item.text, item.channel, item.target, item.chat)
       -- Lockdown may outlast a combat encounter. Keep ordered, replay-safe data
@@ -1580,6 +1687,30 @@ pump = function(prefix)
   if b.queue[1] then schedule(prefix, b) end
 end
 
+-- (10.0.3) On WoW Forever a first name alone is never a player ("No player named 'Naomine'", 16 October). A whisper to one (old
+-- saved data that still uses first names: /guilded names) goes to the one full name known for it; when several characters share
+-- that first name ("Shawir Qc", "Shawir Forever") nobody is whispered, so the message can never reach the wrong character.
+-- Returns the target to use, or nil.
+local firstNameNoted = {}
+function comm.whisperTarget(target)
+  if type(target) ~= "string" or isSecret(target) then return target end
+  if not util.isForever() then return target end
+  local bare = string.match(target, "^([^%-]+)") or target
+  if string.find(bare, " ", 1, true) then return target end
+  local first = string.match(bare, "^%s*(%S+)%s*$")
+  if not first then return target end
+  local known = util.fullNamesFor(first)
+  if #known == 1 then return util.address(known[1]) end
+  if #known > 1 then
+    if not firstNameNoted[string.lower(first)] then
+      firstNameNoted[string.lower(first)] = true
+      diag("SEND", string.format("not whispered: '%s' is a first name shared by %d characters (/guilded names)", first, #known))
+    end
+    return nil
+  end
+  return target
+end
+
 -- Queues one message; it goes out at once when the prefix has room. Returns false when
 -- there is nowhere to send it, the payload exceeds the limit, or the queue is full.
 -- FIFO within each lane: leave all snapshot headers/chunks/end markers on the
@@ -1597,9 +1728,13 @@ function comm.send(prefix, text, channel, target, guard, priority, onAbandon, on
   text = tostring(text)
   local b = bucket(prefix)
   -- The game just said this player is offline: another whisper would only print "No player named" again.
-  if channel == "WHISPER" and comm.knownOffline(target) then
-    b.results.dropped = b.results.dropped + 1
-    return false
+  if channel == "WHISPER" then
+    target = comm.whisperTarget(target)
+    if not target or comm.knownOffline(target) then
+      b.results.dropped = b.results.dropped + 1
+      if target then noteOfflineDrop(prefix, target) end
+      return false
+    end
   end
   if #text > MAX_ADDON_MESSAGE then
     b.results.oversized = b.results.oversized + 1
@@ -1673,6 +1808,14 @@ end
 function comm.chat(text, channel, target, opts)
   if not channel then return false end
   text = tostring(text)
+  -- (10.0.3) Same rule as comm.send: no whisper line to a player the game said is offline, or to a shared first name.
+  if channel == "WHISPER" then
+    target = comm.whisperTarget(target)
+    if not target or comm.knownOffline(target) then
+      if target then noteOfflineDrop("chat", target) end
+      return false
+    end
+  end
   local result = type(opts) == "table" and opts.result or opts == true
   -- A waiting result line keeps its place: a newer one never jumps ahead of it.
   local wait = (result and resultQueue[1]) and 1 or globalWait({ interactive = true }, "chat")

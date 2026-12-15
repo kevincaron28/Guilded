@@ -24,7 +24,18 @@ const PAUSING = new Set([401, 403]);
 
 /** An error that keeps Google's HTTP status as its code (the log's privacy filter keeps numeric codes). */
 export class RecallHttpError extends Error {
-  constructor(readonly code: number, text: string) { super(`Play Games Recall answered ${code}: ${text}`); this.name = "RecallHttpError"; }
+  constructor(readonly code: number, text: string) { super(`Play Games Recall answered ${code}: ${text.slice(0, 200)}`); this.name = recallErrorName(text); }
+}
+
+/** (15 Dec 2026) Every lookup since the code went live answered 410, which says nothing by itself. The log's privacy filter keeps
+ *  only an error's class name and numeric code, so Google's error status word (an enum such as FAILED_PRECONDITION, never user
+ *  data) goes into the class name: "RecallFailedPreconditionError code=410". Plain RecallHttpError when the body has none. */
+export function recallErrorName(body: string): string {
+  let status = "";
+  try { status = String((JSON.parse(body) as { error?: { status?: unknown } }).error?.status ?? ""); } catch { /* not JSON */ }
+  if (!/^[A-Z][A-Z_]{2,30}$/.test(status)) return "RecallHttpError";
+  const words = status.toLowerCase().split("_").filter(Boolean).map(word => word[0]!.toUpperCase() + word.slice(1)).join("");
+  return `Recall${words.slice(0, 34)}Error`;
 }
 
 export interface RecallService {
@@ -92,7 +103,7 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!response.ok) {
-      const text = (await response.text().catch(() => "")).slice(0, 200);
+      const text = (await response.text().catch(() => "")).slice(0, 4000);
       if (PAUSING.has(response.status)) {
         pausedUntil = clock().getTime() + RECALL_PAUSE_MS;
         console.warn(`Play Games Recall paused for ${RECALL_PAUSE_MS / 60_000} min: Google answered ${response.status} (check the bot service account's access to Trash Pull in Play Console).`);

@@ -1,7 +1,8 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { automaticDiagnostic } from "../src/services/diagnostic-privacy.js";
 import { CoopRelay, type RelayConn } from "../src/services/coop-relay.js";
-import { createRecall, RECALL_PAUSE_MS, recallCodec, type RecallService } from "../src/services/play-games-recall.js";
+import { createRecall, RECALL_PAUSE_MS, recallCodec, recallErrorName, RecallHttpError, type RecallService } from "../src/services/play-games-recall.js";
 import { TrashPullHub } from "../src/services/trash-pull-hub.js";
 import { MemoryStore } from "../src/services/trash-pull-store.js";
 
@@ -161,5 +162,12 @@ describe("Play Games Recall REST calls", () => {
         expect(r.paused).toBe(false);
       }
     } finally { console.warn = warn; }
+  });
+
+  it("names Google's error status in the class name the log keeps (15 Dec 2026, every lookup answered 410)", () => {
+    expect(recallErrorName(JSON.stringify({ error: { code: 410, message: "x", status: "FAILED_PRECONDITION" } }))).toBe("RecallFailedPreconditionError");
+    expect(automaticDiagnostic(new RecallHttpError(410, JSON.stringify({ error: { status: "NOT_FOUND" } }))).message).toMatch(/^RecallNotFoundError code=410 /);
+    expect(recallErrorName("<html>gone</html>")).toBe("RecallHttpError");
+    expect(recallErrorName(JSON.stringify({ error: { status: "bad status; drop table" } }))).toBe("RecallHttpError");
   });
 });

@@ -85,7 +85,7 @@ import { eachGuild } from "./services/each-guild.js";
 import { createMemberSync, handleMemberJoined, handleMemberUpdated } from "./services/member-sync.js";
 import { onMemberChanged } from "./services/member-sync-events.js";
 import { postAllWeeklyPromotions } from "./services/promotion.js";
-import { sendRecruitReminders } from "./services/recruiting-kit.js";
+import { refreshInviteGuides, sendRecruitReminders } from "./services/recruiting-kit.js";
 import { handleLinkedButton, LINKED_PREFIX } from "./services/companion-link-dm.js";
 import { handlePanelInteraction, PANEL_PREFIX } from "./services/character-panel.js";
 import { handleLinkMoveButton, LINK_MOVE_PREFIX } from "./services/link-conflict-dm.js";
@@ -538,6 +538,8 @@ client.once(Events.ClientReady, (readyClient) => {
   // On by default: at most one weekly "Ready to promote" list per server, only when someone is ready.
   // Waiting guild-invite requests whose character is already in the stored roster get their check mark (start-up, then hourly).
   void backCheckAllInvites(readyClient, prisma).catch(reportJobError("Guild invite back-check"));
+  // 15 Dec 2026: the pinned invite guide says how to link a character; each server's existing guide is edited to the current text.
+  setTimeout(() => void refreshInviteGuides(readyClient, prisma, (id) => hostedPilot.allows(id)).catch(reportJobError("Guild invite guide refresh")), 30_000).unref?.();
   setInterval(() => void backCheckAllInvites(readyClient, prisma).catch(reportJobError("Guild invite back-check")), 60 * 60_000);
   // About an hour after a request is handled its messages are removed from the invite channel (the deadline is stored on the row).
   setInterval(() => void scheduleInviteCleanups(prisma).catch(reportJobError("Guild invite clean-up")), 10 * 60_000).unref?.();

@@ -38,10 +38,11 @@ export function questionsBlock(lang: Lang, questions: readonly string[]): string
   return `${intro}\n${questions.map((q, i) => `${i + 1}. ${q}`).join("\n")}`;
 }
 
+// Owner, 15 December 2026: the guide says plainly that typing the full name here also links the character.
 export function guideText(lang: Lang, questions: readonly string[]): string {
   const how = lang === "fr"
-    ? "**Envie de rejoindre la guilde ?** Appuie sur le bouton ou écris ton nom de personnage complet (prénom et nom)."
-    : "**Want to join?** Press the button or type your full character name (first and last).";
+    ? "**Envie de rejoindre la guilde ou de lier ton personnage ?** Écris simplement le **nom complet de ton personnage** (prénom et nom) dans ce salon, par exemple `Lebowski Holyroller`.\nC'est tout : un officier t'invite en jeu au besoin, et le personnage est lié à ton compte Discord. Tu peux aussi appuyer sur le bouton."
+    : "**Want to join the guild or link your character?** Just type your **full character name** (first and last) in this channel, for example `Lebowski Holyroller`.\nThat's all: an officer invites you in game if needed, and the character is linked to your Discord account. You can also press the button.";
   return [how, questionsBlock(lang, questions)].filter(Boolean).join("\n\n");
 }
 
@@ -87,6 +88,18 @@ export async function ensureInviteGuide(client: Pick<Client, "channels">, databa
   await database.guildSettings.update({ where: { guildId }, data: { inviteGuideMessageId: posted.id } });
   log(`Invite guide: posted and pinned the guide ${posted.id} in channel ${settings.inviteChannelId}.`);
   return posted.id;
+}
+
+/** Start-up: every pinned invite guide the bot already posted gets the current text (an edit, never a new post). Returns how many were checked. */
+export async function refreshInviteGuides(client: Pick<Client, "channels">, database: Pick<PrismaClient, "guildSettings">,
+  allows: (discordGuildId: string) => boolean = () => true): Promise<number> {
+  const servers = await database.guildSettings.findMany({ where: { inviteQueueEnabled: true, inviteChannelId: { not: null }, inviteGuideMessageId: { not: null } }, select: { guildId: true, guild: { select: { discordId: true } } } });
+  let checked = 0;
+  for (const server of servers) {
+    if (!allows(server.guild.discordId)) continue;
+    if (await ensureInviteGuide(client, database, server.guildId).catch(() => null)) checked++;
+  }
+  return checked;
 }
 
 /** Sets stage and/or note on every post of a name. Returns how many records changed. */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  cooldownState, ensureInviteGuide, guideText, markRecruitPosted, parseInviteAnswers, parseQuestions, questionsBlock, sendRecruitReminders, storedQuestions, updateRecruit
+  cooldownState, ensureInviteGuide, guideText, refreshInviteGuides, markRecruitPosted, parseInviteAnswers, parseQuestions, questionsBlock, sendRecruitReminders, storedQuestions, updateRecruit
 } from "../src/services/recruiting-kit.js";
 import { formatInviteList, recordInviteRequest } from "../src/services/invite-queue.js";
 
@@ -85,6 +85,20 @@ describe("the shared recruiting cooldown", () => {
 });
 
 describe("the pinned guide in the invite channel", () => {
+  it("is edited to the current text at start-up, only where the bot already posted one and the server is allowed", async () => {
+    const edit = vi.fn(async () => undefined);
+    const old = { id: "p1", editable: true, content: "**Want to join?** Press the button or type your full character name (first and last).", components: [{}], embeds: [], edit };
+    const send = vi.fn();
+    const channel = { guildId: "d1", isTextBased: () => true, send, messages: { fetch: vi.fn(async () => old) } };
+    const db = { guildSettings: {
+      findMany: vi.fn(async () => [{ guildId: "g", guild: { discordId: "d1" } }, { guildId: "g2", guild: { discordId: "blocked" } }]),
+      findUnique: vi.fn(async () => ({ inviteChannelId: "c", inviteGuideMessageId: "p1", inviteQuestions: [], language: "fr" })), update: vi.fn() } };
+    expect(await refreshInviteGuides({ channels: { fetch: async () => channel } } as never, db as never, (id) => id !== "blocked")).toBe(1);
+    expect(db.guildSettings.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ inviteGuideMessageId: { not: null } }) }));
+    expect(edit).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("lier ton personnage") }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("posts and pins it once, then edits it", async () => {
     const pin = vi.fn(async () => undefined); const posted = { id: "p1", pin };
     const send = vi.fn(async () => posted);
@@ -118,7 +132,11 @@ describe("the pinned guide in the invite channel", () => {
     expect(edit).not.toHaveBeenCalled();
   });
   it("the guide has the one-line invitation, the request button and the questions", async () => {
-    expect(guideText("en", [])).toContain("Press the button or type your full character name (first and last).");
+    expect(guideText("en", [])).toContain("Just type your **full character name** (first and last) in this channel");
+    // Owner, 15 December 2026: the guide says that typing the name also links the character.
+    expect(guideText("en", [])).toContain("link your character");
+    expect(guideText("fr", [])).toContain("lier ton personnage");
+    expect(guideText("fr", [])).toContain("le personnage est lié à ton compte Discord");
     const send = vi.fn(async () => ({ id: "p1", pin: vi.fn(async () => undefined) }));
     const channel = { guildId: "d1", isTextBased: () => true, send, messages: { fetch: vi.fn(async () => null) } };
     const db = { guildSettings: { findUnique: vi.fn(async () => ({ inviteChannelId: "c", inviteGuideMessageId: null, inviteQuestions: ["Class?"], language: "en" })), update: vi.fn(async () => ({})) } };

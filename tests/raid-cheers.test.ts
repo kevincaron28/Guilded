@@ -1,0 +1,151 @@
+import { ChannelType } from "discord.js";
+import { describe, expect, it } from "vitest";
+import { achievementById, setGeneratedAchievements } from "../src/services/achievements-catalogue.js";
+import { raidKillCard } from "../src/services/end-cards.js";
+import { announceRaidAchievements, findRaidChatChannelIds, isRaidAchievement, queueRaidKillCheer, raidChatChannel } from "../src/services/raid-cheers.js";
+
+const text = (id: string, name: string, parentId: string | null = null) => ({ id, name, type: ChannelType.GuildText, parentId });
+const NOW = new Date("2026-12-16T03:00:00Z");
+
+describe("raid chat channel", () => {
+  it("finds channels named like a raid chat, emoji and accents ignored, best name first", () => {
+    expect(findRaidChatChannelIds([text("a", "general"), text("b", "💬・raid"), text("c", "Chat-Raid"), { id: "d", name: "chat-raid", type: ChannelType.GuildVoice, parentId: null }])).toEqual(["c", "b"]);
+  });
+  it("prefers the officer's channel, then the core's chat, then a raid chat by name; nothing when switched off", async () => {
+    const db = (settings: Record<string, unknown>) => ({
+      guildSettings: { findUnique: async () => settings },
+      raidCore: { findFirst: async () => ({ chatChannelId: "core-chat" }) }
+    }) as never;
+    const channels = [text("pick", "loot"), text("core-chat", "pbr-chat"), text("named", "chat-raid")];
+    expect(await raidChatChannel(db({ raidCheersEnabled: true, raidCheerChannelId: "pick" }), "g1", "core1", channels)).toBe("pick");
+    expect(await raidChatChannel(db({ raidCheersEnabled: true, raidCheerChannelId: "deleted" }), "g1", "core1", channels)).toBe("core-chat");
+    expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", null, channels)).toBe("named");
+    expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", null, [text("x", "general")])).toBeNull();
+    expect(await raidChatChannel(db({ raidCheersEnabled: false, raidCheerChannelId: "pick" }), "g1", "core1", channels)).toBeNull();
+    // A channel the bot may not post in (a game-linked chat) is passed over.
+    expect(await raidChatChannel(db({ raidCheersEnabled: true }), "g1", "core1", channels, async (id) => id !== "core-chat")).toBe("named");
+  });
+});
+
+describe("boss kill card", () => {
+  it("is a raid card: boss as title, raiders ticked, first kill and full clear as badges", () => {
+    const card = raidKillCard({ boss: "Chillhowl", raid: "Barrow Deeps", difficulty: "10 players", killedAt: NOW, durationSec: 247, raiders: ["Hulke Hogan", "Xaldina Xaldin"], groupSize: 10, firstKill: true, progress: { done: 8, total: 8 }, coreName: "Pull Before Ready" });
+    expect(card.eyebrow).toBe("Guilded · Raids · Boss down");
+    expect(card.title).toBe("Chillhowl");
+    expect(card.subtitle).toContain("Barrow Deeps · 10 players");
+    expect(card.backdrop).toEqual({ kind: "raid", key: "default", fallbackKey: "default" });
+    expect(card.checks).toEqual(["Hulke Hogan", "Xaldina Xaldin"]);
+    expect(card.stats.map((stat) => stat.value)).toEqual(["4:07", "2/10", "8/8"]);
+    expect(card.badges?.map((badge) => badge.text)).toEqual(["Guild first kill!", "Barrow Deeps cleared this week", "Pull Before Ready"]);
+  });
+  it("speaks French, and says when the fight length or the boss list is unknown", () => {
+    const card = raidKillCard({ boss: "Onyxia", raid: "Repaire d'Onyxia", difficulty: null, killedAt: NOW, durationSec: null, raiders: [], groupSize: 0, firstKill: false, progress: null }, "fr");
+    expect(card.eyebrow).toBe("Guilded · Raids · Boss vaincu");
+    expect(card.backdrop?.key).toBe("onyxias-lair");
+    expect(card.stats.map((stat) => stat.value)).toEqual(["—", "0", "Encore"]);
+    expect(card.badges).toEqual([]);
+  });
+});
+
+function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number } = {}) {
+  const jobs: { key: string; payload: Record<string, unknown> }[] = [];
+  const kill = { id: "k1", guildId: "g1", instanceId: 3052, instanceName: "Barrow Deeps", encounterId: 3491, bossName: "Chillhowl", difficultyId: 175, difficultyName: "10 Player",
+    killedAt: options.killedAt ?? new Date(NOW.getTime() - 3_600_000), durationSec: 300, groupSize: 10, guildCount: 3, members: ["hulke hogan", "xaldina xaldin", "zibish brainles"], valid: true };
+  const db = {
+    guildSettings: { findUnique: async (args: { select: Record<string, boolean> }) => ({ raidCheersEnabled: options.enabled ?? true, language: options.language ?? "en", ...(args.select["timezone"] ? { timezone: "America/Toronto" } : {}) }) },
+    raidKill: {
+      findFirst: async () => kill,
+      count: async () => options.earlier ?? 0,
+      findMany: async () => [{ encounterId: 3486 }, { encounterId: 3489 }]
+    },
+    guildRosterEntry: { findMany: async () => [{ nameKey: "hulke hogan", name: "Hulke Hogan" }] },
+    character: { findMany: async () => [{ name: "Hulke Hogan", memberId: "m1" }, { name: "Xaldina Xaldin", memberId: "m2" }, { name: "Someone Else", memberId: "m9" }] },
+    raidCoreMember: { findMany: async () => [{ memberId: "m1", core: { id: "core1", name: "Pull Before Ready" } }, { memberId: "m2", core: { id: "core1", name: "Pull Before Ready" } }] },
+    raidCore: { findFirst: async () => null },
+    discordJob: { upsert: async (args: { where: { guildId_key: { key: string } }; create: { payload: Record<string, unknown> } }) => { jobs.push({ key: args.where.guildId_key.key, payload: args.create.payload }); return {}; } }
+  };
+  return { db: db as never, jobs };
+}
+
+describe("queueing a boss kill card", () => {
+  it("queues one raid chat card per kill, for the core whose players were there", async () => {
+    const { db, jobs } = killDb();
+    expect(await queueRaidKillCheer(db, "g1", "k1", NOW)).toBe(true);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.key).toBe("raid-kill:k1");
+    expect(jobs[0]!.payload["route"]).toBe("raidChat");
+    expect(jobs[0]!.payload["coreId"]).toBe("core1");
+    const card = jobs[0]!.payload["card"] as { title: string; checks: string[]; stats: { value: string }[]; badges: { text: string }[] };
+    expect(card.title).toBe("Chillhowl");
+    expect(card.checks).toEqual(["Hulke Hogan", "Xaldina Xaldin", "Zibish Brainles"]);
+    expect(card.stats[2]!.value).toBe("3/8");
+    expect(card.badges.map((badge) => badge.text)).toContain("Guild first kill!");
+    expect(JSON.stringify(jobs[0]!.payload)).not.toMatch(/@everyone|@here|<@&/);
+    expect(String((jobs[0]!.payload["message"] as { content: string }).content)).toMatch(/Chillhowl/);
+  });
+  it("says it again without the first-kill badge, and speaks French", async () => {
+    const { db, jobs } = killDb({ earlier: 2, language: "fr" });
+    await queueRaidKillCheer(db, "g1", "k1", NOW);
+    const card = jobs[0]!.payload["card"] as { eyebrow: string; badges: { text: string }[] };
+    expect(card.eyebrow).toBe("Guilded · Raids · Boss vaincu");
+    expect(card.badges.map((badge) => badge.text)).not.toContain("Première victoire de la guilde !");
+  });
+  it("posts nothing when switched off or for a kill reported a day late", async () => {
+    for (const options of [{ enabled: false }, { killedAt: new Date(NOW.getTime() - 30 * 3_600_000) }]) {
+      const { db, jobs } = killDb(options);
+      expect(await queueRaidKillCheer(db, "g1", "k1", NOW)).toBe(false);
+      expect(jobs).toHaveLength(0);
+    }
+  });
+});
+
+describe("raid achievements", () => {
+  it("knows the guild raid badges and the game's raid achievements", () => {
+    setGeneratedAchievements([{ achievementId: 9001, name: "Barrow Deeps", description: "Defeat every boss", categoryName: "Legacy: Raids", points: 10 }, { achievementId: 9002, name: "Explorer", description: "", categoryName: "Adventure", points: 10 }]);
+    expect(isRaidAchievement(achievementById("raids-1"))).toBe(true);
+    expect(isRaidAchievement(achievementById("raid-clears-5"))).toBe(true);
+    expect(isRaidAchievement(achievementById("dungeon-runs-1"))).toBe(false);
+    expect(isRaidAchievement(achievementById("forever-ach-9001"))).toBe(true);
+    expect(isRaidAchievement(achievementById("forever-ach-9002"))).toBe(false);
+    setGeneratedAchievements([]);
+  });
+
+  function achievementDb(options: { inCore?: boolean; earnedAt?: Date; keys?: string[] } = {}) {
+    const rows = (options.keys ?? ["raids-1", "dungeon-runs-1"]).map((key, i) => ({ id: `r${i}`, key, earnedAt: options.earnedAt ?? new Date(NOW.getTime() - 3_600_000), announcedAt: null as Date | null }));
+    const jobs: { key: string; payload: Record<string, unknown> }[] = [];
+    const db = {
+      guildSettings: { findUnique: async () => ({ raidCheersEnabled: true, achievementsEnabled: true, achievementBaselineVersion: 0, achievementAnnounceEnabled: false, language: "en" }) },
+      raidCoreMember: { findFirst: async () => options.inCore === false ? null : { coreId: "core1" } },
+      member: { findFirst: async () => ({ discordUserId: "123456789012345678", displayName: "Kev" }) },
+      memberAchievement: {
+        findMany: async (args: { where: { earnedAt: { gte: Date } } }) => rows.filter((row) => row.announcedAt === null && row.earnedAt >= args.where.earnedAt.gte),
+        updateMany: async (args: { where: { id: { in: string[] } }; data: { announcedAt: Date } }) => { const hit = rows.filter((row) => args.where.id.in.includes(row.id) && row.announcedAt === null); for (const row of hit) row.announcedAt = args.data.announcedAt; return { count: hit.length }; },
+        count: async () => rows.length
+      },
+      discordJob: { upsert: async (args: { where: { guildId_key: { key: string } }; create: { payload: Record<string, unknown> } }) => { jobs.push({ key: args.where.guildId_key.key, payload: args.create.payload }); return {}; } },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(db)
+    };
+    return { db: db as never, rows, jobs };
+  }
+
+  it("posts a core member's new raid achievements in the raid chat with the achievement card, once", async () => {
+    const { db, rows, jobs } = achievementDb();
+    expect(await announceRaidAchievements(db, "g1", "m1", NOW)).toBe(1);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]!.payload["route"]).toBe("raidChat");
+    expect(jobs[0]!.payload["coreId"]).toBe("core1");
+    expect(jobs[0]!.payload["mentionUsers"]).toEqual(["123456789012345678"]);
+    expect((jobs[0]!.payload["card"] as { eyebrow: string }).eyebrow).toBe("Guilded · Achievement unlocked");
+    expect(rows.map((row) => row.announcedAt !== null)).toEqual([true, false]); // the dungeon badge waits for the regular announcements
+    expect(await announceRaidAchievements(db, "g1", "m1", NOW)).toBe(0);
+    expect(jobs).toHaveLength(1);
+  });
+  it("leaves members outside a raid core, and old achievements, alone", async () => {
+    for (const options of [{ inCore: false }, { earnedAt: new Date(NOW.getTime() - 5 * 86_400_000) }]) {
+      const { db, jobs, rows } = achievementDb(options);
+      expect(await announceRaidAchievements(db, "g1", "m1", NOW)).toBe(0);
+      expect(jobs).toHaveLength(0);
+      expect(rows.every((row) => row.announcedAt === null)).toBe(true);
+    }
+  });
+});

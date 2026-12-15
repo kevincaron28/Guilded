@@ -1,5 +1,5 @@
 import { displayCharacterName } from "../services/character-display.js";
-import { SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember, MessageFlags } from "discord.js";
+import { ChannelType, SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember, MessageFlags } from "discord.js";
 import type { RaidRole } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { hasCorePermission, hasPermission } from "../permissions.js";
@@ -8,6 +8,7 @@ import { runCoreEditor } from "./core-editor.js";
 import { describeRules, effectiveRules, LOOT_MODE_LABEL, LOOT_MODES } from "../services/core-rules.js";
 import { executeCoreItems } from "./core-items.js";
 import { executeCoreSheet } from "./core-sheet.js";
+import { executeCoreCards } from "./core-cards.js";
 import { coreSpotLabel, createRaidCoreService, ensureCoreDiscord, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { compactCoreChannels, coreChannelLanguage, deleteCoreDiscord, renameCoreDiscord } from "../services/core-channels.js";
 import { setCoreOfficer } from "../services/core-officers.js";
@@ -101,6 +102,10 @@ export const coreCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("action").setDescription("What to do").setRequired(true).addChoices(
       { name: "Create a new sheet", value: "create" }, { name: "Link a sheet", value: "link" }, { name: "Sync now", value: "sync" }, { name: "Status", value: "status" }, { name: "Unlink", value: "unlink" }))
     .addStringOption((o) => o.setName("url").setDescription("The sheet's link (to link)").setMaxLength(300)))
+  .addSubcommand((sub) => sub.setName("cards").setDescription("Raid chat cards for boss kills and raid achievements (RL).")
+    .addBooleanOption((o) => o.setName("enabled").setDescription("On or off"))
+    .addChannelOption((o) => o.setName("channel").setDescription("Channel (default: core chat)").addChannelTypes(ChannelType.GuildText))
+    .addBooleanOption((o) => o.setName("reset_channel").setDescription("Back to the core chat")))
   .addSubcommand((sub) => sub.setName("delete").setDescription("Delete a core, its channels and role (Raid Leaders). Raid records and signups are kept.")
     .setDescriptionLocalizations({ fr: "Supprimer un core, ses salons et son rôle (RL). Les raids et inscriptions sont conservés." })
     .addStringOption(coreOption));
@@ -109,7 +114,7 @@ const DENIED = "Only Raid Leaders, Officers, Guild Masters, Administrators, or t
 
 // Raid Leaders and above change every core. A core's own officers change that core (the subcommands
 // that name one core); making, deleting and the guild-wide prices stay with Raid Leaders.
-const GUILD_WIDE = new Set(["setup", "create", "delete"]);
+const GUILD_WIDE = new Set(["setup", "create", "delete", "cards"]);
 async function requireCoreManager(interaction: ChatInputCommandInteraction, guildId: string, subcommand: string): Promise<void> {
   const member = interaction.member as GuildMember | null;
   if (member && hasPermission(member, "raidLeader")) return;
@@ -140,6 +145,13 @@ export async function executeCore(interaction: ChatInputCommandInteraction): Pro
     const remove = interaction.options.getBoolean("remove") ?? false;
     const lang = (await guildService.getSettings(guildId))?.language === "fr" ? "fr" : "en";
     await interaction.editReply({ content: await setCoreOfficer(interaction.guild, prisma, core, target.id, !remove, interaction.user.id, lang) });
+    return;
+  }
+  if (subcommand === "cards") {
+    // Anyone can see the setting; changing it is for Raid Leaders (it covers every core).
+    const changing = ["enabled", "channel", "reset_channel"].some((name) => interaction.options.get(name) !== null);
+    if (changing) await requireCoreManager(interaction, guildId, subcommand);
+    await executeCoreCards(interaction, guildId);
     return;
   }
   if (subcommand === "sheet") {

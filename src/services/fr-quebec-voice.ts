@@ -15,7 +15,7 @@ import { pickIndex } from "./line-picker.js";
 export const QUEBEC_SWEARING = true;
 
 export type VoiceEvent = "promotion" | "promotionKicker" | "achievement" | "mvp" | "weeklyMvp" | "top3" | "badge" | "welcome" | "joined" | "guildRecord" | "personalBest" | "rookie"
-  | "duelKo" | "duelFled" | "duelUpset" | "duelSwing" | "duelUpsetLine" | "duelSummaryTitle" | "hallTitle" | "hallHead" | "anniversary" | "donation" | "donationPast";
+  | "duelKo" | "duelFled" | "duelUpset" | "duelSwing" | "duelUpsetLine" | "duelSummaryTitle" | "hallTitle" | "hallHead" | "anniversary" | "donation" | "donationPast" | "bossKill";
 
 interface Variant { /** With sacres, used while QUEBEC_SWEARING is on. */ swear: string; /** Joual only, no sacres. */ clean: string }
 
@@ -91,6 +91,12 @@ const GANG: Record<VoiceEvent, readonly Variant[]> = {
     { swear: "🏆 Câlisse, la gang bat le record de **{dungeon}** : {before} → **{now}** ! C’est malade !", clean: "🏆 Wow, la gang bat le record de **{dungeon}** : {before} → **{now}** ! C’est malade !" },
     { swear: "🏆 Crisse que ça va vite : record de guilde dans **{dungeon}**, {before} → **{now}** !", clean: "🏆 Ça va vite, ben vite : record de guilde dans **{dungeon}**, {before} → **{now}** !" },
     { swear: "🏆 Ostie de câlisse de record de guilde dans **{dungeon}** : {before} → **{now}** ! Du lancer frappé en pleine face !", clean: "🏆 Quel record de guilde dans **{dungeon}** : {before} → **{now}** ! Du lancer frappé en pleine face !" }
+  ],
+  bossKill: [
+    { swear: "⚔️ Tabarnak, **{boss}** est à terre dans {raid} ! Bravo la gang !", clean: "⚔️ Ben voyons donc, **{boss}** est à terre dans {raid} ! Bravo la gang !" },
+    { swear: "⚔️ Câlisse, **{boss}** a mangé toute une volée dans {raid} ! C’est malade !", clean: "⚔️ Wow, **{boss}** a mangé toute une volée dans {raid} ! C’est malade !" },
+    { swear: "⚔️ Ostie de beau combat : **{boss}** tombe dans {raid} ! Le butin est à nous !", clean: "⚔️ Quel beau combat : **{boss}** tombe dans {raid} ! Le butin est à nous !" },
+    { swear: "⚔️ Crisse que ça fait du bien : **{boss}** est vaincu dans {raid} ! Une tournée pour le raid !", clean: "⚔️ Ça fait du bien en masse : **{boss}** est vaincu dans {raid} ! Une tournée pour le raid !" }
   ],
   personalBest: [
     { swear: "⭐ Tabarouette, record personnel dans {dungeon} : {names} !", clean: "⭐ Ben coudonc, record personnel dans {dungeon} : {names} !" },

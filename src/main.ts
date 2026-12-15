@@ -100,6 +100,7 @@ import { backCheckAllInvites, CONFIRM_NAME_PREFIX, FIX_NAME_PREFIX, handleInvite
 import { ROSTER_BUTTON_PREFIX, handleRosterButton } from "./commands/roster.js";
 import { RANK_ROLES_BUTTON_PREFIX, handleRankRolesButton } from "./commands/rank-roles.js";
 import { sweepAchievementAnnouncements } from "./services/achievement-announce.js";
+import { sweepRaidAchievementCheers } from "./services/raid-cheers.js";
 import { purgeOldPvpEvents } from "./services/world-pvp-events.js";
 import { sweepServerAnniversaries } from "./services/server-anniversary.js";
 import { handlePollButton, handleWeeklyQuestionButton, POLL_PREFIX, WEEKLY_QUESTION_PREFIX } from "./commands/poll.js";
@@ -524,6 +525,7 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void runDiscordJobs(readyClient).catch(reportJobError("Discord delivery queue")), 60_000);
   // Opt-in achievement celebrations: hourly evaluation of guilds that turned them on (no-op otherwise).
   setInterval(() => void sweepAchievementAnnouncements(prisma, new Date(), reportJobError("Achievement announcements")).catch(reportJobError("Achievement announcements")), 60 * 60_000);
+  setInterval(() => void sweepRaidAchievementCheers(prisma, new Date(), reportJobError("Raid achievement cards")).catch(reportJobError("Raid achievement cards")), 60 * 60_000);
   // (10.0) Role grades of the current season's runs, recomputed from the stored meter numbers (role-grades.ts); writes only changes.
   setTimeout(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 3 * 60_000).unref?.();
   setInterval(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 15 * 60_000).unref?.();

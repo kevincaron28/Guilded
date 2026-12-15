@@ -74,6 +74,8 @@ export interface AchievementDef {
   secretRef?: string;
   /** Optional short neutral hint shown while the secret is still hidden. */
   hint?: { en: string; fr: string };
+  /** Generated game achievements: the game's category name (raid-cheers.ts finds the raid ones by it). */
+  category?: string;
   en: AchievementText;
   fr: AchievementText;
 }
@@ -335,7 +337,7 @@ export const isGeneratedAchievementId = (id: string) => id.startsWith(GENERATED_
 export const tierForPoints = (points: number): AchievementTier => points >= 100 ? "legendary" : points >= 50 ? "epic" : points >= 25 ? "platinum" : points >= 10 ? "gold" : points >= 5 ? "silver" : "bronze";
 export function generatedAchievement(row: { achievementId: number; name: string; description: string; categoryName: string; points: number }): AchievementDef {
   const text = { name: row.name, description: row.description || (row.categoryName ? row.categoryName : "WoW Forever") };
-  return { id: `${GENERATED_ACHIEVEMENT_PREFIX}${row.achievementId}`, game: "wow", tier: tierForPoints(row.points), metric: "gameAchievement", threshold: 1, edition: "forever", en: text, fr: text };
+  return { id: `${GENERATED_ACHIEVEMENT_PREFIX}${row.achievementId}`, game: "wow", tier: tierForPoints(row.points), metric: "gameAchievement", threshold: 1, edition: "forever", ...(row.categoryName ? { category: row.categoryName } : {}), en: text, fr: text };
 }
 /** Replaces the generated rows (the whole list, as loaded). The names are the client's own language, so English and French are the same text. */
 export function setGeneratedAchievements(rows: readonly Parameters<typeof generatedAchievement>[0][]): void {

@@ -22,8 +22,18 @@ const RAID_LENGTH_MS = 4 * 3_600_000;
 
 type VoiceDb = Pick<PrismaClient, "raid" | "guildSettings" | "communityActivity" | "discordEventLink" | "discordJob">;
 
-/** The voice channel's name: "🔊 <text>", within Discord's 100 characters. */
-export const raidVoiceName = (title: string) => `🔊 ${title.replace(/\s+/g, " ").trim()}`.slice(0, 100);
+/**
+ * The voice channel's name: "🔊 <text>", within Discord's 100 characters. 16 Dec 2026: no trailing space and no half
+ * emoji where the cut falls, since Discord drops both and the stored name would then never match (a rename every run).
+ */
+export const raidVoiceName = (title: string) => `🔊 ${title.replace(/\s+/g, " ").trim()}`.slice(0, 100).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+/** Names compared the way Discord stores them (spaces collapsed and trimmed). */
+const sameVoiceName = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+/**
+ * The name the bot last gave each channel (channel id), so a name Discord stores differently is set once, not every run
+ * into Discord's limit of 2 renames per 10 minutes (each extra rename waits out that limit and holds up the other raids).
+ */
+const lastRename = new Map<string, string>();
 
 // 15 Dec 2026 (owner): "name the raid channel ... so it's clear it's a channel for that raid, use the raid title if one or the
 // content or the leader". A title made only of words every raid shares ("Raid", "Raid du soir", "Open raid mercredi 20h")
@@ -196,7 +206,10 @@ export async function runOpenRaidVoice(client: Pick<Client, "guilds">, database:
         // A title edited, or a leader who volunteered or stepped down, after the channel was made: rename it to match (Discord
         // allows 2 renames per 10 minutes; this runs every 5 and renames only when the name changed).
         const name = await nameOf(raid);
-        if (channel.name !== name) await channel.setName(name, "Guilded raid voice channel named after its raid");
+        if (!sameVoiceName(channel.name, name) && lastRename.get(channel.id) !== name) {
+          lastRename.set(channel.id, name);
+          await channel.setName(name, "Guilded raid voice channel named after its raid");
+        }
         continue;
       }
       if (raid.tempVoiceChannelId === "pending") {

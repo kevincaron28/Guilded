@@ -36,6 +36,9 @@ describe("an open raid's own voice channel", () => {
   it("names the channel after the raid within Discord's limit", () => {
     expect(raidVoiceName("  Molten   Core ")).toBe("🔊 Molten Core");
     expect(raidVoiceName("x".repeat(200))).toHaveLength(100);
+    // A cut that lands on a space or inside an emoji: Discord would drop either, so the name never matched (16 Dec 2026).
+    expect(raidVoiceName(`${"x".repeat(96)} yyyy`)).toBe(`🔊 ${"x".repeat(96)}`);
+    expect(raidVoiceName(`${"x".repeat(96)}🐉z`)).toBe(`🔊 ${"x".repeat(96)}`);
   });
 
   it("uses the raid's title when it names the raid, else the content, else the leader", () => {
@@ -148,5 +151,10 @@ describe("an open raid's own voice channel", () => {
     s.state["title"] = "Barrow Deeps";
     await s.run(at(-0.8));
     expect(s.voice.setName).toHaveBeenCalledWith("🔊 Barrow Deeps", expect.any(String));
+    // Discord stores the name its own way: the bot renames once, not on every run.
+    s.voice.setName.mockClear();
+    await s.run(at(-0.7));
+    await s.run(at(-0.6));
+    expect(s.voice.setName).not.toHaveBeenCalled();
   });
 });

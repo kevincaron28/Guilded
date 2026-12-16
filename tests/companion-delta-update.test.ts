@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -16,8 +16,16 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
 // An "old" installer of 4 MB and a "new" one that keeps most of it: 100 KB replaced in the middle, 200 KB added at the end.
-const old = randomBytes(4 * 1024 * 1024);
-const fresh = Buffer.concat([old.subarray(0, 1_500_000), randomBytes(100_000), old.subarray(1_600_000), randomBytes(200_000)]);
+// 16 Dec 2026: the bytes are seeded, not random. With random bytes the content-defined chunk cuts land differently each
+// run, and about 1 run in 130 cut chunks large enough around the change to break the 20% bound (930,149 of 4,394,304
+// bytes in run 49788093939). Seeded, the cuts are the same every run (16% changed, 2 ranges).
+const seeded = (size: number, seed: string) => {
+  const out = Buffer.alloc(size);
+  for (let at = 0, n = 0; at < size; n++) at += createHash("sha256").update(`${seed}:${n}`).digest().copy(out, at);
+  return out;
+};
+const old = seeded(4 * 1024 * 1024, "guilded-delta-old");
+const fresh = Buffer.concat([old.subarray(0, 1_500_000), seeded(100_000, "guilded-delta-mid"), old.subarray(1_600_000), seeded(200_000, "guilded-delta-end")]);
 const oldFile = join(dir, "old.exe");
 writeFileSync(oldFile, old);
 const NAME = "Guilded.Companion.Setup.9.9.9.exe";
@@ -84,7 +92,7 @@ describe("delta download", () => {
   });
 
   it("gives up when too much changed", async () => {
-    const other = randomBytes(2 * 1024 * 1024);
+    const other = seeded(2 * 1024 * 1024, "guilded-delta-other");
     const otherFile = join(dir, "other.exe");
     writeFileSync(otherFile, other);
     await expect(delta.deltaDownload({ installer, previous: otherFile, url: `${SITE}${NAME}`, listUrl: `${SITE}${NAME}.chunks.json`, target: join(dir, "out3.exe"), fetchImpl: server().fetchImpl })).rejects.toThrow(/too much changed/);

@@ -9,3 +9,11 @@ export const COMPANION_STORE_URL = "https://apps.microsoft.com/detail/9N680XX3QF
 export function companionDownloadLine(lang: Lang): string {
   return t(lang, "companion.download", { url: COMPANION_DOWNLOAD_URL, store: COMPANION_STORE_URL });
 }
+
+// Owner, 16 December 2026: the welcome also tells World of Warcraft players to download the Guilded addon (its CurseForge page).
+export const ADDON_DOWNLOAD_URL = "https://www.curseforge.com/wow/addons/guilded";
+
+/** One line for members who play World of Warcraft: where to download the Guilded addon. */
+export function addonDownloadLine(lang: Lang): string {
+  return t(lang, "addon.download", { url: ADDON_DOWNLOAD_URL });
+}

@@ -1240,6 +1240,9 @@ model GuildSettings {
   guild                    Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
   // Public sharing (/mod leaderboard). On by default (Kevin, 13 December 2026); only the owner console turns it off.
   publicDungeonRuns        Boolean   @default(true)
+  // 10.1: members' next raid on their Discord status (services/raid-status.ts). On by default (rule 5); officers turn it off
+  // for the whole server from the companion (Advanced > Discord status), each member on their own PC.
+  raidStatusEnabled        Boolean   @default(true)
   // New-guild automatic sharing only includes runs started at/after setup. Null preserves existing opt-ins.
   publicDungeonRunsSince   DateTime?
   // Readable address of the public guild page (/leaderboards/guild/<slug>): assigned once, never reassigned.

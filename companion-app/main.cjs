@@ -1025,6 +1025,7 @@ app.whenReady().then(async () => {
     pushLog({ time: new Date().toISOString(), level: "info", message: E("Ready: {0} connection(s), signed in: {1}, restarted after an update: {2}.", configLoadModule().configSummary(config).connections, configLoadModule().configSummary(config).signedIn ? "yes" : "no", require("./run-log.cjs").restartedText(restartedQuietly, STORE_INSTALL)) });
     createWindow();
     createTray();
+    startDiscordStatus();
     startupDone = true;
   } catch (error) {
     failStartup(error);
@@ -1403,6 +1404,7 @@ async function applyPairing(next, result) {
   // A personal code pairs a personal account (public dungeon runs, no guild).
   config = { ...config, ...next, gameEdition: result.gameEdition, wowGuildId: result.wowGuildId, wowGuildName: result.wowGuildName, ...(result.uploadUrl ? { uploadUrl: result.uploadUrl } : {}), pairingCode: "", companionCredential: result.companionCredential, personal: result.personal === true, guildDiscordId: result.personal ? "" : result.guildDiscordId || next.guildDiscordId || config.guildDiscordId };
   await saveConfig();
+  void discordStatus?.refresh();
   const started = await engine.configure(config);
   return {
     ok: true,
@@ -1585,6 +1587,29 @@ registerIpc("export-sheets", async (_event, table) => {
 registerIpc("upload-now", () => { engine.uploadNow(); return true; });
 registerIpc("convert-grm", (_event, options) => require("./grm-import.cjs").createGRMConverter({ dialog, fs: fs.promises, convertGRM: engineModules.convertGRM, getWindow: () => win, T })(options));
 registerIpc("set-autostart", (_event, on) => setAutostart(on));
+// Guilded 10.1: the member's next raid as their Discord status (discord-status.cjs). On unless the member turns it off here;
+// officers turn it off for the whole server from the same section.
+let discordStatus = null;
+function startDiscordStatus() {
+  discordStatus = require("./discord-status.cjs").createDiscordStatus({
+    getConfig: () => config,
+    request: (url, options) => engineModules.requestJson(url, options, undefined, 10_000),
+    headers: () => engineModules.credentialHeaders(config),
+    onChange: (kind, title) => pushLog({ time: new Date().toISOString(), level: "info", message: kind === "shown" ? E("Discord status: your raid {0} is on your Discord profile.", title ?? "") : E("Discord status: cleared.") })
+  });
+  discordStatus.start();
+}
+registerIpc("discord-status-get", async () => { await discordStatus?.refresh(); return discordStatus?.status() ?? { on: config.discordStatus !== false, signedIn: false }; });
+registerIpc("set-discord-status", async (_event, on) => {
+  config.discordStatus = on;
+  await saveConfig();
+  await discordStatus?.refresh();
+  return discordStatus?.status() ?? { on };
+});
+registerIpc("set-server-raid-status", async (_event, on) => {
+  if (!discordStatus) return { ok: false, error: T("Not ready yet.") };
+  try { const answer = await discordStatus.setServer(on); return answer.ok ? answer : { ...answer, error: T(answer.error) }; } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
+});
 registerIpc("remove-data", () => removeAllDataAndQuit());
 registerIpc("toggle-tracking", async () => {
   config.syncEnabled = config.syncEnabled === false;

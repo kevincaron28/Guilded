@@ -356,6 +356,7 @@ function showAdvanced(on, target) {
   document.title = on ? T('Advanced') + ' · ' + T('Guilded Companion') : T('Guilded Companion');
   if (on) $('btnBack').focus(); else $('btnAdvanced').focus();
   if (on) void loadBackups().catch(() => {});
+  if (on) void loadDiscordStatus().catch(() => {});
   // "See why" and friends land on their section, not at the top.
   if (on && target) $(target).scrollIntoView({ block: 'start' });
 }
@@ -373,6 +374,28 @@ $('btnServer').onclick = async () => { const answer = await api.deviceChooseServ
 $('linkConnections').onclick = (event) => { event.preventDefault(); void api.openConnections(); };
 $('autostart').onchange = async (event) => { event.target.checked = await api.setAutostart(event.target.checked); };
 $('autoUpdate').onchange = async (event) => { event.target.checked = await api.setAutoUpdate(event.target.checked); };
+// Discord status (10.1): the member's next raid on their Discord profile; officers can turn it off for the server.
+function showDiscordStatus(status) {
+  if (!status) return;
+  $('discordStatus').checked = status.on !== false;
+  $('serverStatusRow').hidden = status.officer !== true;
+  $('serverStatus').checked = status.serverOn !== false;
+  let line = '';
+  if (status.on === false) line = T('Off. Your Discord status shows nothing from Guilded.');
+  else if (!status.signedIn) line = T('Sign in with Discord to show your raids.');
+  else if (status.serverOn === false) line = T('Your officers turned this off for the server.');
+  else if (status.raid && status.discord) line = T('Showing {0} on your Discord status.', status.raid.title);
+  else if (status.raid) line = T('Open Discord on this PC to show {0}.', status.raid.title);
+  else line = T('No raid in the next day. Your Discord status shows nothing from Guilded.');
+  $('discordStatusResult').textContent = line;
+}
+async function loadDiscordStatus() { showDiscordStatus(await api.discordStatusGet()); }
+$('discordStatus').onchange = async (event) => { showDiscordStatus(await api.setDiscordStatus(event.target.checked)); };
+$('serverStatus').onchange = async (event) => {
+  const answer = await api.setServerRaidStatus(event.target.checked);
+  if (answer?.ok === false) { event.target.checked = !event.target.checked; $('discordStatusResult').textContent = T('Could not change the server setting: {0}', answer.error || ''); return; }
+  await loadDiscordStatus();
+};
 $('btnStore').onclick = () => api.openStoreListing();
 $('btnReport').onclick = async () => { const report = await api.copyProblemReport(); $('reportNote').textContent = T('Support summary {0} is copied. Paste it in Discord with /report bug, or send it to an officer. It holds no file paths, names or passwords.', report.reference); };
 $('btnReset').onclick = () => api.removeData();

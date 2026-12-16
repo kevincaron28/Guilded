@@ -58,7 +58,8 @@
       "saved-backups.cjs",
       "release-signature.cjs",
       "release-keys.cjs",
-      "store-copy.cjs"
+      "store-copy.cjs",
+      "discord-status.cjs"
     ],
     "extraResources": [
       {

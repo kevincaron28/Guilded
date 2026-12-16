@@ -43,6 +43,12 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
 
+## 10.1 — features built 16 December 2026 (Kevin: "restart the five new feature builds and we will release ad 10.1")
+
+Built and merged to main; nothing ships until Kevin says go (no version bump, installer or Store package before then).
+
+- [x] **Raid plans as members' Discord status.** The companion shows the member's next raid (one they answered "I'm in" to, within 24 hours, or a raid under way) on their Discord profile through Rich Presence: "Raiding Hyjal Summit tonight / with Pull Before Ready", with buttons to the guild's public page (when published) and the Guilded site. Bot: `GET`/`POST /api/v1/me/raid-status` (src/services/raid-status.ts, src/mobile-v1/raid-status.ts), officer switch `GuildSettings.raidStatusEnabled` (migration 20270505094500_raid_status). Companion: companion-app/discord-status.cjs, Advanced > Discord status (member switch, and the officer switch for the whole server). On by default (rule 5); test raids and test servers never show. Needs Kevin: the bot redeploy with the migration, then the test in CHANGELOG 10.1. The status reads "Playing" plus the bot application's name from the Discord Developer Portal; rename the application there if that name should read differently.
+
 ## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
 
 Do these from a Claude Code session on Kevin's PC once his limit resets (Thursday 17 December, 5 AM Toronto). Both are store pages that change only when the new text is pasted there; the text is already merged.

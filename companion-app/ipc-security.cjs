@@ -2,7 +2,7 @@ const { pathToFileURL } = require("node:url");
 const path = require("node:path");
 
 const configFields = new Set(["uploadUrl", "guildDiscordId", "pairingCode", "watchFile", "realm", "wowGuild", "standingsIntervalMinutes", "poeLogFile", "poeCharacter", "poeLeague", "poeMode", "wowEnabled", "poeEnabled", "syncEnabled"]);
-const noArgs = new Set(["account-no", "account-yes", "backup-now", "check-updates", "claim-offers", "companion-me", "copy-problem-report", "get-all", "install-addon", "reinstall-addon", "install-update", "list-backups", "open-connections", "open-storage-settings", "open-store-listing", "open-update", "pick-wow-folder", "recover-sync", "remove-data", "repair", "sign-in-cancel", "sign-in-switch", "sign-in-wait", "switch-live-folder", "toggle-tracking", "upload-now"]);
+const noArgs = new Set(["account-no", "account-yes", "backup-now", "check-updates", "claim-offers", "companion-me", "copy-problem-report", "discord-status-get", "get-all", "install-addon", "reinstall-addon", "install-update", "list-backups", "open-connections", "open-storage-settings", "open-store-listing", "open-update", "pick-wow-folder", "recover-sync", "remove-data", "repair", "sign-in-cancel", "sign-in-switch", "sign-in-wait", "switch-live-folder", "toggle-tracking", "upload-now"]);
 function fail() { throw new Error("Invalid companion request."); }
 function object(value, fields) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail();
@@ -24,7 +24,7 @@ function validateIpc(channel, args) {
     }
   } else if (channel === "set-language") {
     if (!["en", "fr"].includes(value)) throw new Error("Unsupported language");
-  } else if (channel === "set-autostart" || channel === "set-auto-update" || channel === "set-online") { if (typeof value !== "boolean") fail(); }
+  } else if (channel === "set-autostart" || channel === "set-auto-update" || channel === "set-online" || channel === "set-discord-status" || channel === "set-server-raid-status") { if (typeof value !== "boolean") fail(); }
   // Zero-setup companion: "Advanced: choose server", a Discord server ID or "" for automatic.
   else if (channel === "set-account") { object(value, new Set(["file", "on"])); text(value.file, 1024); if (typeof value.on !== "boolean") fail(); }
   // "Choose folder" with several accounts: main.cjs accepts only a file it found in that folder.

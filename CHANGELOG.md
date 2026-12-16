@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.1 — not released yet
+
+Features on main for the next release; this heading gets its date when Kevin ships it.
+
+- Raid plans as members' Discord status: the companion shows your next raid ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; turn it off in the companion under Advanced > Discord status, where officers can also turn it off for the whole server. Bot migration 20270505094500_raid_status. Test: with Discord open on the same PC and "Share your activity" on in Discord's Activity Privacy settings, answer "I'm in" to a raid that starts in the next 24 hours, wait up to 5 minutes (or open Advanced > Discord status), check your Discord profile shows the raid, untick the box and check it clears.
+
 ## 10.0.2 — 14 December 2026
 
 Release posts and a companion Electron update. Release notes: docs/V10_0_2_RELEASE_NOTES.md. Checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

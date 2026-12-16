@@ -1,8 +1,8 @@
-# Guilded 10.0.3 release notes
+# Guilded 10.1.0 release notes
 
-Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). New addon files Modules\EnemyList.lua and Modules\StreamerMode.lua: restart the game after updating (a /reload does not load it).
+Prepared 16 December 2026 for 17 December. 10.0.3 never shipped on its own; its fixes are here with the 10.1 features. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). New addon files Modules\EnemyList.lua and Modules\StreamerMode.lua: restart the game after updating (a /reload does not load it).
 
-Checks: docs/V10_0_3_RELEASE_ACCEPTANCE.md.
+Checks: docs/V10_1_0_RELEASE_ACCEPTANCE.md. Test and ship plan: docs/V10_1_0_TEST_AND_SHIP_PLAN.md.
 
 Addon (Guilded, Guilded Dungeons, Guilded Duels):
 - Gank log and enemy list for world PvP (#1701); the enemy list in game and the killer's name on PvP deaths (#1708).
@@ -17,7 +17,11 @@ Addon (Guilded, Guilded Dungeons, Guilded Duels):
 
 Companion: Electron 45.7.0 (#1694); passes on avoidable damage only when the addon read it (#1720).
 
-GoldCandle 0.5.2 beta (its own CurseForge project, uploaded beside 10.0.3): the Craft tab reads WoW Forever's profession window (C_TradeSkillUI) for rank, known recipes and reagents and crafts again, merchants are read through the current merchant calls, the level route plans recipes a trainer or merchant teaches, a 7-day price chart on Alt, Ledger > Alts, Great deals on the Buy tab and a Sell junk button (#1690; full list in addon/GoldCandle/CHANGELOG.md). From 0.5.1: commodities are told apart by asking the auction house about the item in your bags, and prices stay in your faction's house when the game does not know your faction yet at login (#1728); the cheapest level-up route and buying recipes from trainers, merchants or the auction house (#1687).
+Companion (10.1):
+- Raid plans as members' Discord status: the companion shows your next raid you answered "I'm in" to ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; off under Advanced > Discord status, where officers also see the server-wide switch. Test raids and test servers never show. Bot migration 20270505094500_raid_status (#1734).
+- GoldCandle prices filled in: about every 30 minutes, when GoldCandle is installed, the companion downloads the GoldCandle app's latest prices for this PC's house and writes `AddOns\GoldCandleData\Prices.lua`, so the Post tab has prices before your first scan. Own fresh scans win; prices older than 14 days are ignored; `/gc market` shows the house, count and age, `/gc market off|on`; `"goldCandlePrices": false` in the companion settings turns it off (#1738).
+
+GoldCandle 0.5.2 beta (its own CurseForge project, uploaded beside 10.1.0): the Craft tab reads WoW Forever's profession window (C_TradeSkillUI) for rank, known recipes and reagents and crafts again, merchants are read through the current merchant calls, the level route plans recipes a trainer or merchant teaches, a 7-day price chart on Alt, Ledger > Alts, Great deals on the Buy tab and a Sell junk button (#1690; full list in addon/GoldCandle/CHANGELOG.md). From 0.5.1: commodities are told apart by asking the auction house about the item in your bags, and prices stay in your faction's house when the game does not know your faction yet at login (#1728); the cheapest level-up route and buying recipes from trainers, merchants or the auction house (#1687).
 
 Bot (with this deploy):
 - `/guilded profile` and `/guilded runs` work in any server, the bot's DMs and group DMs once a member adds Guilded to their own Discord account (User Install). Private by default; `share` posts public data only and respects "Hide my profile", public run sharing and board hides. Needs User Install ticked in the Discord Developer Portal (#1736).
@@ -29,4 +33,4 @@ Bot (with this deploy):
 
 Bot (already live): raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide and the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706).
 
-Store: 10.0.3.0 once the earlier submission passes certification (the companion changed).
+Store: 10.1.0.0 once the earlier submission passes certification (the companion changed).

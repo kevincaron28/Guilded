@@ -6,21 +6,21 @@
   "releases": [
     {
       "product": "guilded",
-      "version": "10.0.3",
-      "date": "2026-12-15",
+      "version": "10.1.0",
+      "date": "2026-12-17",
       "en": [
+        "Your next raid shows on your Discord profile, from the Guilded companion",
+        "GoldCandle has auction prices before your first scan, filled in by the companion",
         "Gank log and enemy list for world PvP, with the killer's name on PvP deaths",
-        "Raid night shopping list: who is missing a flask or food, its auction house price and a guild crafter",
-        "No more \"No player named\" spam after a guildmate logs off",
-        "Streamer mode: /guilded streamer hides your gold, Discord name and enemy list on screen",
-        "Role grades now count avoidable damage taken: a fifth of each grade, only in runs where the game gives the numbers"
+        "Role grades now count avoidable damage taken: a fifth of each grade, only in runs where the game gives the numbers",
+        "No more \"No player named\" spam after a guildmate logs off"
       ],
       "fr": [
+        "Ton prochain raid s'affiche sur ton profil Discord, grâce au compagnon Guilded",
+        "GoldCandle a des prix de l'hôtel des ventes avant ton premier scan, fournis par le compagnon",
         "Journal des ganks et liste d'ennemis en JcJ sauvage, avec le nom du tueur à chaque mort",
-        "Liste d'achats du soir de raid : qui n'a pas de flacon ou de nourriture, son prix à l'hôtel des ventes et un artisan de la guilde",
-        "Fini les « Aucun joueur nommé » après la déconnexion d'un membre de la guilde",
-        "Mode streamer : /guilded streamer cache votre or, votre nom Discord et la liste d'ennemis à l'écran",
-        "Les notes de rôle comptent maintenant les dégâts évitables subis : un cinquième de chaque note, seulement quand le jeu fournit les chiffres"
+        "Les notes de rôle comptent maintenant les dégâts évitables subis : un cinquième de chaque note, seulement quand le jeu fournit les chiffres",
+        "Fini les « Aucun joueur nommé » après la déconnexion d'un membre de la guilde"
       ]
     },
     {

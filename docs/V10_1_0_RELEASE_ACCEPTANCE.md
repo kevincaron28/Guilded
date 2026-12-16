@@ -1,14 +1,14 @@
-# 10.0.3 release acceptance
+# 10.1.0 release acceptance
 
-Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with the whisper fix (15 December 2026, 19:06 Toronto).
+Status: prepared 16 December 2026. Owner, 16 December 2026: tonight's release becomes 10.1 ("mergr now tonight is the 10.1 deploy"), then "release is tommorow AM after limit resets and you do all testing". The PC session runs docs/V10_1_0_TEST_AND_SHIP_PLAN.md and records results here. (10.0.3 was prepared 15 December and never shipped on its own.)
 
 | Provider | State |
 | --- | --- |
-| GitHub | v10.0.3 to publish; site/releases.json to sign. |
+| GitHub | v10.1.0 to publish; site/releases.json to sign. |
 | Installer | server (+ .prev-10.0.2) and the R2 mirror. |
-| CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.0.3. |
-| Microsoft Store | 10.0.3.0 once the earlier submission has passed certification (the companion changed). |
-| Bot | back up, deploy main head (migration 20270504090000_meter_avoidable applies at start); each server gets one "Guilded 10.0.3 is live" post. |
+| CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.1.0. |
+| Microsoft Store | 10.1.0.0 once the earlier submission has passed certification (the companion changed). |
+| Bot | back up, deploy main head (migrations 20270504090000_meter_avoidable, 20270505094500_raid_status and the 10.1 ones apply at start); each server gets one "Guilded 10.1.0 is live" post. |
 
 ## Checks owed (in game)
 
@@ -26,4 +26,6 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 - GoldCandle 0.5.2: open a profession window; GoldCandle's Craft tab lists your rank and known recipes, and its pane beside the window crafts (#1690). The full 0.5.2 test list is in ROADMAP.md S12(d).
 - After the deploy, with a raid planned within a week and someone missing a flask or food after a `/guilded consumes` scan: `/readiness` shows a "Raid night shopping list" box with the item, its price on the AH and a crafter (#1732).
 - After the deploy, with User Install ticked in the Developer Portal: add Guilded to your own Discord account, then `/guilded profile` in a DM shows your profile only to you (#1736).
+- Discord status: with Discord open and "Share your activity" on, answer "I'm in" to a raid in the next 24 hours; within 5 minutes your Discord profile shows it; untick Advanced > Discord status and it clears (#1734).
+- GoldCandle prices: the companion log says "GoldCandle prices filled in (…, N items)", `AddOns\GoldCandleData\Prices.lua` exists, `/gc market` names the house, faction, count and age, and the Post tab shows prices before any scan (#1738, roadmap GP5, GP6).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

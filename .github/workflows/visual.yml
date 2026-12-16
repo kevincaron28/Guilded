@@ -42,6 +42,13 @@ jobs:
           name: visual-baselines
           path: visual/baselines
           if-no-files-found: error
+      - name: Print the new baselines (temporary, removed before merge)
+        if: github.event_name == 'workflow_dispatch' && inputs.update
+        run: |
+          tar czf "$RUNNER_TEMP/b.tgz" -C visual baselines
+          echo "BASELINES-BEGIN $(sha256sum "$RUNNER_TEMP/b.tgz" | cut -d' ' -f1)"
+          base64 -w 3000 "$RUNNER_TEMP/b.tgz"
+          echo "BASELINES-END"
       - name: Compare with the committed baselines
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update) }}
         run: npm run visual

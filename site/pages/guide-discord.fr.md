@@ -29,9 +29,10 @@ fonctionne sans lui : ajoutez le bot seulement si votre guilde vit sur Discord.
 3. **Placez le rôle de Guilded au-dessus des rôles qu’il donne** (Paramètres du serveur → Rôles), pour qu’il
    puisse attribuer les rôles de rang et de raid.
 
-**Guilded Lite** (inscriptions, sondages, cartes et classements) fonctionne tout de suite. **La synchro de
-l’addon, l’EP/GP et les saisons** se débloquent après l’approbation du serveur : demandez sur le
-[Discord de Guilded](https://discord.gg/YjzFwtP64V).
+**Guilded Lite** fonctionne tout de suite : `/setup start`, `/help`, les inscriptions `/raid` de base et
+`/dungeon group`. **La synchro de l’addon, l’EP/GP, les sondages, les classements et les saisons** se
+débloquent après l’approbation du serveur. Le [guide des officiers](/guide/officers/?lang=fr) détaille les
+deux, et vous pouvez demander sur le [Discord de Guilded](https://discord.gg/YjzFwtP64V).
 
 ## Relier le jeu
 

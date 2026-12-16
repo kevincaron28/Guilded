@@ -121,6 +121,21 @@ Leaders, officers and Guild Masters can change them there instead of with `/core
 change, so a companion cannot grant itself more than Discord does. Schedules, the point pool and
 creating or deleting a core stay in Discord.
 
+## GoldCandle prices filled in (GoldCandle addon)
+
+When the GoldCandle addon is installed in the same game folder, the companion downloads the
+GoldCandle app's latest auction house prices (lowest, market, listed and 7-day average per item,
+from the public files at `https://data.kcaron.top/`) about every 30 minutes and writes them to
+`Interface\AddOns\GoldCandleData\Prices.lua`, one table per faction. GoldCandle reads them at
+login or `/reload` and uses them for items its own scans have no fresh price for, so a posting
+price is ready before the first scan. Nothing is posted for you: you still press Post.
+
+The house is the region and ruleset saved with `/gc market pvp|normal|rp|rppvp [us|eu|kr|tw]` in
+game, else the ruleset in this PC's realm names, else US PvP (marked as a guess, and `/gc market`
+says so). Only the factions GoldCandle saw on this PC are written, both when none is known.
+`/gc market off` makes the addon ignore them; `"goldCandlePrices": false` in the companion
+settings stops the download (`goldCandleDataUrl` points it elsewhere for testing).
+
 ## Optional Path of Exile 2 mapping
 
 The desktop app can track PoE2 independently or alongside WoW. Enable it in

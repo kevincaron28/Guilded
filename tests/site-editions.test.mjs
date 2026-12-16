@@ -71,7 +71,8 @@ describe('edition-specific downloads', () => {
 // 29 October 2026 website review: new pages, search listing, lighter images, plain wording.
 describe('website refresh', () => {
   it('publishes the officer page in both languages, with server-rendered French', () => {
-    for (const path of ['officers']) {
+    // The old /officers/ page was merged into /guide/officers/ (16 December 2026); /officers/ answers 301.
+    for (const path of ['guide/officers']) {
       const html = page(`${path}/index.html`);
       expect(html).toContain(`<link rel="canonical" href="https://guildedwow.com/${path}/">`);
       expect(html).toContain(`hreflang="fr" href="https://guildedwow.com/fr/${path}/"`);

@@ -4467,6 +4467,11 @@ local DE = {
   ["While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer."] = "W\195\164hrend du streamst oder aufnimmst: verbirgt Goldbetr\195\164ge, deinen Discord-Namen, die Feindesliste der Gilde, Charakter-IDs und Problemberichte in Guildeds Fenstern, Tooltips und Chatzeilen und zeigt oben am Bildschirm eine kleine Zeile. Gespeichertes oder Synchronisiertes bleibt unver\195\164ndert. Wie /guilded streamer.",
   ["Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing)."] = "Verborgen, solange der Streamer-Modus an ist. Wie /guilded streamer hide <Teil> on | off (gold, discord, enemies, ids, diag, standing).",
   ["A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off."] = "Eine kleine Zeile oben am Bildschirm, solange der Streamer-Modus an ist, damit du siehst, dass er wirkt. Wie /guilded streamer badge on | off.",
+  ["Hardcore death cards"] = "Hardcore-Todeskarten",
+  ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Auf einem Hardcore-Realm gehen die Tode deiner Charaktere und ihre Lebenszeit in den Discord der Gilde: eine Todeskarte, der Friedhof und die Rangliste der \195\156berlebenden.",
+  ["Hardcore death cards for your characters: %s."] = "Hardcore-Todeskarten f\195\188r deine Charaktere: %s.",
+  ["This character is not on a Hardcore realm."] = "Dieser Charakter ist auf keinem Hardcore-Realm.",
+  ["/guilded hardcore on|off - your Hardcore characters' deaths and time alive in the guild's Discord; type /played to update your time alive"] = "/guilded hardcore on|off - die Tode deiner Hardcore-Charaktere und ihre Lebenszeit im Discord der Gilde; gib /played ein, um deine Lebenszeit zu aktualisieren",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -7430,6 +7435,11 @@ local ES = {
   ["While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer."] = "Mientras transmites o grabas: oculta las cantidades de oro, tu nombre de Discord, la lista de enemigos de la hermandad, los ID de personaje y los informes de problemas en las ventanas, descripciones y l\195\173neas de chat de Guilded, y muestra una peque\195\177a l\195\173nea en la parte superior de la pantalla. Nada de lo guardado o sincronizado cambia. Igual que /guilded streamer.",
   ["Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing)."] = "Oculto mientras el modo streamer est\195\161 activado. Igual que /guilded streamer hide <parte> on | off (gold, discord, enemies, ids, diag, standing).",
   ["A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off."] = "Una peque\195\177a l\195\173nea en la parte superior de la pantalla mientras el modo streamer est\195\161 activado, para saber que funciona. Igual que /guilded streamer badge on | off.",
+  ["Hardcore death cards"] = "Tarjetas de muerte Hardcore",
+  ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "En un reino Hardcore, las muertes de tus personajes y su tiempo con vida van al Discord de la hermandad: una tarjeta de muerte, el cementerio y la clasificaci\195\179n de supervivientes.",
+  ["Hardcore death cards for your characters: %s."] = "Tarjetas de muerte Hardcore para tus personajes: %s.",
+  ["This character is not on a Hardcore realm."] = "Este personaje no est\195\161 en un reino Hardcore.",
+  ["/guilded hardcore on|off - your Hardcore characters' deaths and time alive in the guild's Discord; type /played to update your time alive"] = "/guilded hardcore on|off - las muertes de tus personajes Hardcore y su tiempo con vida en el Discord de la hermandad; escribe /played para actualizar tu tiempo con vida",
 }
 -- END ES
 
@@ -9092,3 +9102,8 @@ FR["... and %d more"] = "... et %d de plus"
 FR["/guilded enemies alert on|off - a chat line when a listed enemy is nearby; /guilded enemies sound on|off - with a sound"] = "/guilded enemies alert on|off - une ligne dans le chat quand un ennemi de la liste est proche ; /guilded enemies sound on|off - avec un son"
 FR["/guilded enemies - the guild's enemy list, kept by officers in Discord; alert on|off, sound on|off"] = "/guilded enemies - la liste des ennemis de la guilde, tenue par les officiers dans Discord ; alert on|off, sound on|off"
 FR["On the enemy list: %s"] = "Sur la liste des ennemis : %s"
+FR["Hardcore death cards"] = "Cartes de mort Hardcore"
+FR["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Sur un royaume Hardcore, les morts de tes personnages et leur temps en vie vont dans le Discord de la guilde : une carte de mort, le cimeti\195\168re et le classement des survivants."
+FR["Hardcore death cards for your characters: %s."] = "Cartes de mort Hardcore pour tes personnages : %s."
+FR["This character is not on a Hardcore realm."] = "Ce personnage n'est pas sur un royaume Hardcore."
+FR["/guilded hardcore on|off - your Hardcore characters' deaths and time alive in the guild's Discord; type /played to update your time alive"] = "/guilded hardcore on|off - les morts de tes personnages Hardcore et leur temps en vie dans le Discord de la guilde ; tape /played pour mettre ton temps en vie \195\160 jour"

@@ -244,6 +244,13 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
       const current = await raidChatChannel(prisma, job.guildId, typeof payload["coreId"] === "string" ? payload["coreId"] : null, guildChannelLikes(guild), guildPostable(guild));
       if (!current) return;
       channelId = current;
+    } else if (route === "hardcore") {
+      // 10.1 Hardcore death cards (hardcore.ts): the switch and the channel are checked again now, so an officer who turned them off
+      // or chose another channel since the card was queued wins.
+      const [{ hardcoreChannel }, { guildChannelLikes, guildPostable }] = await Promise.all([import("./hardcore.js"), import("./wow-chat.js")]);
+      const current = await hardcoreChannel(prisma, job.guildId, guildChannelLikes(guild), guildPostable(guild));
+      if (!current) return;
+      channelId = current;
     } else if (route === "officerReport") {
       const { resolveNotifyAddress, officerReportDestination } = await import("./notify.js");
       const address = await resolveNotifyAddress(guild, "officer");

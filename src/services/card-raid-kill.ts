@@ -24,7 +24,7 @@ async function portrait(className: string | undefined): Promise<Buffer | null> {
   const key = (className ?? "").toLowerCase().replace(/[^a-z]/g, "");
   if (!PORTRAIT_CLASSES.has(key)) return null;
   if (portraits.has(key)) return portraits.get(key) ?? null;
-  let bytes: Buffer | null = null;
+  let bytes: Buffer | null;
   try { bytes = await readFile(fileURLToPath(new URL(`../../mobile/assets/clash/champions/${key}-portrait.webp`, import.meta.url))); } catch { bytes = null; }
   portraits.set(key, bytes);
   return bytes;

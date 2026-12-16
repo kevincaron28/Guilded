@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import worker from "../worker/index.mjs";
 import { GUIDE_REDIRECTS } from "../site/static-redirects.mjs";
-import { staticRedirect } from "../worker/localized-assets.mjs";
+import { languageUrl, staticRedirect } from "../worker/localized-assets.mjs";
 
 const env = { GUILDED_CANONICAL_HOST: "guildedwow.com", ASSETS: { fetch: vi.fn(async () => new Response("asset")) } };
 const get = (url: string) => worker.fetch(new Request(url, { redirect: "manual" }), env);
@@ -33,6 +33,19 @@ describe("search-engine fixes in the Worker", () => {
       expect(response.headers.get("location")?.startsWith("https://guildedwow.com") ?? false, path).toBe(false);
     }
     vi.unstubAllGlobals();
+  });
+});
+
+describe("French addresses of clean pages without a slash", () => {
+  it("names /fr/docs/PRIVACY/ as the French address of /docs/PRIVACY, matching the sitemap and hreflang", () => {
+    expect(languageUrl("https://guildedwow.com/docs/PRIVACY", "fr")).toBe("https://guildedwow.com/fr/docs/PRIVACY/");
+    expect(languageUrl("https://guildedwow.com/fr/docs/PRIVACY/", "fr")).toBe("https://guildedwow.com/fr/docs/PRIVACY/");
+    expect(languageUrl("https://guildedwow.com/guide/start/", "fr")).toBe("https://guildedwow.com/fr/guide/start/");
+  });
+  it("lands the old French privacy address on the slash form in one hop", () => {
+    expect(staticRedirect(new URL("https://guildedwow.com/fr/privacy"))).toBe("/fr/docs/PRIVACY/");
+    expect(staticRedirect(new URL("https://guildedwow.com/privacy?lang=fr"))).toBe("/fr/docs/PRIVACY/");
+    expect(staticRedirect(new URL("https://guildedwow.com/fr/docs/PRIVACY/"))).toBeNull();
   });
 });
 

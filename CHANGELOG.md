@@ -2,7 +2,9 @@
 
 ## 10.1 — not released yet
 
-- Alliance raids: two or three small guilds share one 20 or 40-man raid with one sign-up, one attendance record and one loot ledger (`/raid alliance`, docs/RAID_ALLIANCES.md). Officers opt in with a one-time invite code; partner guilds sign up on a copy of the post in their own sign-up channel, against the same role caps. Bot migration 20270505150000_raid_alliances. Test: the steps in docs/RAID_ALLIANCES.md.
+Bot: raid night shopping list. The raid night check and `/readiness` now list who is missing a flask or food, the flask and food that fit their role, today's lowest auction house price from GoldCandle and the guild crafters who can make it.
+
+Bot: alliance raids. Two or three small guilds share one 20 or 40-man raid with one sign-up, one attendance record and one loot ledger (`/raid alliance`, docs/RAID_ALLIANCES.md). Officers opt in with a one-time invite code; partner guilds sign up on a copy of the post in their own sign-up channel, against the same role caps. Bot migration 20270505150000_raid_alliances. Test: the steps in docs/RAID_ALLIANCES.md.
 
 ## 10.0.2 — 14 December 2026
 

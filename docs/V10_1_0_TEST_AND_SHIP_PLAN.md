@@ -48,9 +48,19 @@ ask Kevin. Then, on Lebowski Holyroller, with `/console scriptErrors 1`:
 
 Leave WoW as found. Discord checks by page text in Kevin's signed-in Chrome on Discord web (test server
 "Kevmister28's server" first): `/readiness` with a planned raid shows the "Raid night shopping list" box after a
-`/guilded consumes` scan (#1732, needs the deploy); `/raid alliance info` answers (#1737,
-[RAID_ALLIANCES.md](RAID_ALLIANCES.md) test steps, test servers ally only with test servers); `/leaderboard
-board:survivors` answers (#1739).
+`/guilded consumes` scan (#1732, needs the deploy); `/leaderboard board:survivors` answers (#1739).
+
+Alliance raids (#1737, migration 20270505150000_raid_alliances; steps from [RAID_ALLIANCES.md](RAID_ALLIANCES.md)),
+after the deploy, by page text in Kevin's Chrome. A test server only allies with another test server, and the
+main server's posts are seen by members, so run it on two test servers: Kevmister28's server (A) and a second
+test server with the bot and a raid sign-up channel set (B; if none exists, skip to "needs Kevin" below):
+1. A, as officer: `/raid alliance create name:Test alliance`, then `/raid alliance invite`; note the code.
+2. B, as officer: `/raid alliance join code:<code>`; `/raid alliance info` in either server lists both guilds.
+3. A: post a test raid with 1 tank, then `/raid alliance share raid:<it>`; a copy appears in B's sign-up channel.
+4. Sign up as Tank in A; both posts show the name.
+5. A: start the raid, `/raid alliance attendance` (pick who came), `/raid alliance loot` for a player, then
+   `/raid alliance ledger` in B shows it.
+6. `/raid alliance leave` in B removes its copy; then in A to end the alliance. Leave no test raid posted.
 
 ## 3. What needs Kevin or other players
 
@@ -59,8 +69,10 @@ board:survivors` answers (#1739).
   can be tested; it changes the live app's install options.
 - **Other players or a later night (checked after the release, not blocking):** a raid boss kill for the "Guilded
   recorded" line and the kill card, Hyjal x/13 (#1714, #1716, #1724); a group dungeon for the DPS/HPS line on the
-  run card, the Season 2 route target on the end-of-run card and a real `a=` total (#1713, #1720, #1728); a PvP death for the killer's name (#1708); an alliance raid with a
-  second guild (#1737); a real Hardcore death card (#1739, a throwaway level 1 Hardcore character works if Kevin
+  run card, the Season 2 route target on the end-of-run card and a real `a=` total (#1713, #1720, #1728); a PvP death for the killer's name (#1708); for alliance raids, a second Discord
+  account signing up as Tank on B's copy to check the waitlist and the move-up when A's tank cancels (steps 4
+  and 5 of RAID_ALLIANCES.md), and a real alliance raid with a second guild (#1737); if there is no second test
+  server, Kevin's yes to make one, or to run the alliance steps on the main server where members see the posts; a real Hardcore death card (#1739, a throwaway level 1 Hardcore character works if Kevin
   wants one).
 - **Kevin at the keyboard only if asked:** a Battle.net password or authenticator prompt; a `gh auth login` or
   `npx wrangler login` browser sign-in if either has lapsed.

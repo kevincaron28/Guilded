@@ -1,5 +1,19 @@
 # Changelog
 
+## 10.0.3 — 15 December 2026
+
+World PvP tools, raid cheers and quieter whispers. Release notes: docs/V10_0_3_RELEASE_NOTES.md. Checks: docs/V10_0_3_RELEASE_ACCEPTANCE.md.
+
+Addon:
+- Gank log and enemy list for world PvP (#1701), the enemy list in game and the killer's name on PvP deaths (#1708).
+- No more "No player named" lines after a guildmate logs off or switches characters: the game's offline line now stops the addon's whispers to that name, and a first name shared by several characters is never whispered (#1710).
+
+Companion: Electron 45.7.0 (#1694).
+
+Bot: raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide, the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706). Migrations 20270430090000 to 20270503090000, already live.
+
+Store: 10.0.3.0 once the earlier submission passes certification (the companion changed).
+
 ## 10.0.2 — 14 December 2026
 
 Release posts and a companion Electron update. Release notes: docs/V10_0_2_RELEASE_NOTES.md. Checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

@@ -1,0 +1,19 @@
+# 10.0.3 release acceptance
+
+Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with the whisper fix (15 December 2026, 19:06 Toronto).
+
+| Provider | State |
+| --- | --- |
+| GitHub | v10.0.3 to publish; site/releases.json to sign. |
+| Installer | server (+ .prev-10.0.2) and the R2 mirror. |
+| CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.0.3. |
+| Microsoft Store | 10.0.3.0 once the earlier submission has passed certification (the companion changed). |
+| Bot | back up, deploy main head (no new migration); each server gets one "Guilded 10.0.3 is live" post. |
+
+## Checks owed (in game)
+
+- A guildmate logs off or switches characters: no "No player named" lines appear.
+- `/guilded diag` shows "<name> is offline: a ... whisper was not sent" or that the game's line was hidden.
+- A /w typed to an offline player still shows the game's line.
+- The enemy list opens in game, and a PvP death shows the killer's name.
+- Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

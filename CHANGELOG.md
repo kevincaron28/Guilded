@@ -11,12 +11,15 @@ Addon:
 - The end-of-run card shows the target for Sunken Temple and the 14 other Season 2 endgame routes instead of "No public target for this route" (#1713).
 - Raid boss kills are kept when the game hides the fight's result, the encounter or the group: the kill is checked against the raid lock out of combat, and a kill it can't confirm is said in chat (#1714). Hyjal Summit's boss names are known, so a hidden kill there is still named (#1724).
 - Each dungeon run records every player's avoidable damage when the game lists it (#1720).
+- The damage meter's fight length is read again, so run cards show their DPS/HPS line and carried runs send meter numbers; chat filters use the game's current call first; Guilded Games holds chat lines while chat is locked down (#1728).
 
 Companion: Electron 45.7.0 (#1694); passes on avoidable damage when the addon read it (#1720).
 
 Bot, with this deploy: the raid kill card becomes an end-of-boss screen with the raiders' class portraits, Hyjal Summit included with its "x/13 this week" count (#1716, #1724); role grades count less avoidable damage taken as a fifth of the grade, once 20 players of a group carry it (#1720, migration 20270504090000_meter_avoidable); Battle.net sign-in confirms the linked characters Blizzard lists (#1719); members-only gank log and enemy list page at /me/gank-log (#1715).
 
 Bot, already live: raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide, the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706). Migrations 20270430090000 to 20270503090000.
+
+GoldCandle 0.5.1 beta ships beside it on CurseForge: commodities are checked against the item in your bags, and prices stay in your faction's house when the game doesn't know your faction yet at login (#1728); cheapest level-up route and recipe buying (#1687).
 
 Store: 10.0.3.0 once the earlier submission passes certification (the companion changed).
 

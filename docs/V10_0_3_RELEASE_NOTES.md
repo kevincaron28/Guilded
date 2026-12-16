@@ -11,8 +11,12 @@ Addon (Guilded, Guilded Dungeons, Guilded Duels):
 - The end-of-run card knows the targets of Sunken Temple and the 14 other Season 2 endgame routes (Zul'Farrak, Maraudon, the level 60 dungeons and others): its built-in route list held only the 18 routes of October 2026, so those runs said "No public target for this route" (#1713).
 - Raid boss kills are kept when WoW Forever hides the fight's success, the encounter id or the group's names while the fight lasts. A hidden id falls back to the fight that started; a hidden success is checked out of combat against the raid lock (BOSS_KILL confirms it at once); the group is read at the pull, out of combat and on roster changes. A kill that can't be confirmed is said in chat ("Guilded could not tell whether X died") (#1714). The 10 known Hyjal Summit boss names are filled in, so a hidden Hyjal kill can still be named and confirmed (#1724).
 - Each dungeon run records every player's avoidable damage from the game's meter when it lists it; a missing or hidden list leaves the other numbers alone (#1720).
+- The meter's fight length is read under WoW Forever's field names (durationSeconds and maxAmount first, then the older names, then C_DamageMeter.GetSessionDurationSeconds). It stayed 0 before, so run cards showed no DPS/HPS line and carried runs sent no meter numbers (#1728).
+- Chat filters use ChatFrameUtil.AddMessageEventFilter first; Guilded Games holds its chat lines while chat is locked down (#1728). Checked against the wowaddons.gg Forever API reference: docs/FOREVER_API_REVIEW_2026-12-16.md.
 
 Companion: Electron 45.7.0 (#1694); passes on avoidable damage only when the addon read it (#1720).
+
+GoldCandle 0.5.1 beta (its own CurseForge project, uploaded beside 10.0.3): commodities are told apart by asking the auction house about the item in your bags, and prices stay in your faction's house when the game does not know your faction yet at login (#1728); the cheapest level-up route and buying recipes from trainers, merchants or the auction house (#1687).
 
 Bot (with this deploy):
 - The raid kill card is an end-of-boss screen: the raid's painting, "Boss defeated" and the boss's name, the fight time and the week's progress, and every raider as their class portrait with their name in class colour (#1716). Hyjal Summit cards use the known boss names and count "x/13 this week"; its painting is a marked placeholder for now (#1724).

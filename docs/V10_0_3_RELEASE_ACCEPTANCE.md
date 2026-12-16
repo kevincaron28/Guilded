@@ -20,4 +20,6 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 - The enemy list opens in game, and a PvP death shows the killer's name.
 - Kill a raid boss: no "Guilded could not tell whether X died" line, and after the deploy the kill card appears in raid chat (#1714, #1716).
 - `/guilded probe meter` after a dungeon pull: avoidable damage (stats.a) shows a total, not secret or empty (#1720).
+- After a dungeon run, its run card shows the DPS/HPS line (#1728).
+- GoldCandle 0.5.1 at the auction house: right after login, prices are filed under your faction, not Neutral; a stackable reagent in your bags is treated as a commodity (#1728).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

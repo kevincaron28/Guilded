@@ -84,6 +84,12 @@ Goal: a member who streams or records can turn on one switch and Guilded keeps p
 | SM6 | Ship in an addon release after 10.0.3, on Kevin's go; check in game that the line at the top and the masked lines look right | Release | Waiting |
 | SM7 | Possible later: GoldCandle (auction prices and your gold) and the companion app follow the same switch | GoldCandle, companion | Not started (ask Kevin) |
 
+## 10.1 — five new features (Kevin, 16 December 2026: "restart the five new feature builds and we will release ad 10.1")
+
+Built from GitHub while Kevin's PC sessions wait for the 17 December limit reset. Each item merges to main when its checks are green; 10.1 ships (version bump, zips, redeploy, stores) only on Kevin's go.
+
+- [x] **Raid night shopping list** (`src/services/raid-shopping-list.ts`, PR #1732). Under the raid night check (about 4 h before each planned raid, readiness channel, same officer switch `/lead readiness-raid posts:false`) and in `/readiness`: every signed-up raider the check finds without a flask or food buff, the flask and food that fit their role (tank: Titans and Dirge's chops; healer: Distilled Wisdom and Nightfin Soup; caster: Supreme Power and Runn Tum Tuber; physical: Titans with dumplings or squid), today's lowest buyout on the server's GoldCandle auction house (the house from `/setup`'s GoldCandle screen, US PvP Horde by default) with a link into the GoldCandle app, and up to three guild crafters from the addon's recipe scan. Read only: nothing is bought or sent. Bot only (needs the 10.1 redeploy). **Kevin's test:** with a raid planned within a week, run `/readiness` after a `/guilded consumes` scan in a group where someone has no flask or food: a second box "Raid night shopping list" lists the item, a gold price with "on the AH", a crafter, and "for <name>"; the item name opens GoldCandle on that item.
+
 ## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
 
 Goal: the guild keeps a list of enemy players, and members can see who ganked which guildmate, where and when.

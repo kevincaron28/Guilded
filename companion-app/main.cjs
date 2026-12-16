@@ -1025,8 +1025,8 @@ app.whenReady().then(async () => {
     pushLog({ time: new Date().toISOString(), level: "info", message: E("Ready: {0} connection(s), signed in: {1}, restarted after an update: {2}.", configLoadModule().configSummary(config).connections, configLoadModule().configSummary(config).signedIn ? "yes" : "no", require("./run-log.cjs").restartedText(restartedQuietly, STORE_INSTALL)) });
     createWindow();
     createTray();
-    startDiscordStatus();
     startupDone = true;
+    startDiscordStatus();
   } catch (error) {
     failStartup(error);
     return;

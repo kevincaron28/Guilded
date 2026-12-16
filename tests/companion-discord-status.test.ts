@@ -22,8 +22,9 @@ describe("companion Discord status", () => {
   });
   it("names the day in the member's own clock", () => {
     const today = new Date(2026, 11, 16, 12, 0);
-    expect(whenWord(new Date(2026, 11, 16, 20, 0), today)).toBe("tonight");
-    expect(whenWord(new Date(2026, 11, 17, 10, 0), today)).toBe("tomorrow");
+    expect(whenWord({ startsAt: new Date(2026, 11, 16, 20, 0).toISOString() }, today)).toBe("tonight");
+    expect(whenWord({ startsAt: new Date(2026, 11, 17, 10, 0).toISOString() }, today)).toBe("tomorrow");
+    expect(whenWord({ live: true }, today)).toBe("now");
   });
   it("frames and splits Discord IPC messages", () => {
     const one = encodeFrame(1, { cmd: "SET_ACTIVITY" });

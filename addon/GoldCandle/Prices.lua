@@ -125,6 +125,19 @@ function ns.auctionatorPrice(id)
   if ok and type(price) == "number" and price > 0 then return price end
   return nil
 end
+-- And TSM's market value for this realm (or the region's when the realm has none), so crafts,
+-- tooltips and the chart have a value for items this house was never scanned for. It only ever
+-- values things: posting and buying wait for GoldCandle's own scan (stale = true).
+function ns.tsmPrice(id)
+  local api = TSM_API
+  if type(api) ~= "table" or type(api.GetCustomPriceValue) ~= "function" then return nil end
+  local itemString = "i:" .. tostring(ns.itemID(id) or 0)
+  for _, source in ipairs({ "dbmarket", "dbregionmarketavg" }) do
+    local ok, value = pcall(api.GetCustomPriceValue, source, itemString)
+    if ok and type(value) == "number" and not ns.secret(value) and value > 0 then return value end
+  end
+  return nil
+end
 local function ageOf(stamp)
   if type(stamp) == "number" then return math.max(0, ns.now() - stamp) end
 end
@@ -140,7 +153,9 @@ function ns.priceConfidence(id)
       current=age and age <= CURRENT_MAX_AGE}
   end
   local external = ns.auctionatorPrice(id)
-  return {source=external and "Auctionator" or nil, market=external, stale=true}
+  if external then return {source="Auctionator", market=external, stale=true} end
+  external = ns.tsmPrice(id)
+  return {source=external and "TSM" or nil, market=external, stale=true}
 end
 function ns.market(id) return ns.priceConfidence(id).market end
 function ns.historical(id)

@@ -59,6 +59,7 @@ Hover a page name for what it is for. The **Player** box (target someone, or **M
 | `/guilded dungeon check` | Checks which dungeon features work on this client (send the result to an officer) |
 | `/guilded version` | Your addon version. You're also told automatically when a guildmate has a newer one |
 | `/guilded minimap show` / `hide` / `reset` | Control the minimap button (Guilded is also in the addon list under the minimap, the Addon Compartment) |
+| `/guilded streamer` | Streamer mode on or off (account-wide, also Settings > General > Streaming): while on, Guilded hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in its windows, tooltips and chat lines, and shows a small line at the top of the screen. `on` / `off` / `status`; `hide gold\|discord\|enemies\|ids\|diag\|standing on\|off` chooses what it hides (`standing`, your PR in item tooltips, is off unless you turn it on); `badge on\|off` for the line at the top. Nothing saved or synced changes |
 | `/guilded options` | Guilded's page in the game's options (Esc > Options > AddOns): minimap button, chat tab, login digest and your module switches |
 | `/guilded sync` | How to send your data to Discord now: press **Send to Discord** in the window (or the officers' banner), or type `/reload`. The game only reloads on your own click |
 | `/guilded officer list` | Show which ranks count as officers, and whether you do |

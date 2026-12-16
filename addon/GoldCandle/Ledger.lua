@@ -492,8 +492,8 @@ end)
 if hooksecurefunc and BuyMerchantItem then
   hooksecurefunc("BuyMerchantItem",function(index)
     if merchantBuy then confirmMerchantBuy() end
-    if not merchant or merchantBuy or not (GetMerchantItemInfo and GetMerchantItemLink) then return end
-    local _, _, price, batch=GetMerchantItemInfo(index)
+    if not merchant or merchantBuy or not GetMerchantItemLink then return end
+    local _, price, batch=ns.merchantItem(index)
     local id=ns.itemID(GetMerchantItemLink(index))
     local count=id and merchant.counts[id]
     if not count or not merchant.balance or not plainNumber(price) or price<=0

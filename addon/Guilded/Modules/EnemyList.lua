@@ -100,6 +100,9 @@ local function enemyName(unit)
   return name
 end
 
+-- Streamer mode (Modules/StreamerMode.lua) keeps the list's names and notes off the screen.
+local function streamerHides() return ns.streamer ~= nil and ns.streamer.hides ~= nil and ns.streamer.hides("enemies") end
+
 -- A listed enemy is on this unit: one chat line (and the sound when chosen), at most once per name every 10 minutes.
 -- Returns true when the line was shown.
 function module.observe(unit)
@@ -112,7 +115,7 @@ function module.observe(unit)
   if lastNearby[key] and t - lastNearby[key] < NEARBY_REPEAT_SECONDS then return false end
   lastNearby[key] = t
   local line = string.format(L("Guilded: %s from the guild's enemy list is nearby."), entry.name)
-  if entry.note then line = line .. " (" .. entry.note .. ")" end
+  if entry.note and not streamerHides() then line = line .. " (" .. entry.note .. ")" end
   if ns.message then ns.message(line) end
   if module.sound() and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959) end
   return true
@@ -129,7 +132,7 @@ local function decorateUnit(tooltip)
   local name = enemyName(unit)
   local entry = name and module.entries()[module.key(name)]
   if not entry then return false end
-  tooltip:AddLine(L("On the guild's enemy list") .. (entry.note and (": " .. entry.note) or ""), RED_R, RED_G, RED_B)
+  tooltip:AddLine(L("On the guild's enemy list") .. ((entry.note and not streamerHides()) and (": " .. entry.note) or ""), RED_R, RED_G, RED_B)
   ns.lastTooltipAt = GetTime and GetTime() or nil
   return true
 end
@@ -162,6 +165,9 @@ ns.commandHandlers["enemies"] = function(args)
   table.sort(names, function(a, b) return a.name < b.name end)
   if #names == 0 then
     ns.message(L("The guild's enemy list is empty, or the companion has not brought it yet. Officers keep it in Discord with /bg enemy."))
+  elseif streamerHides() then
+    -- The list is for the guild's members only (ROADMAP E6): on stream, only how many names it holds.
+    ns.message(string.format(L("The guild's enemy list has %d name(s). Streamer mode hides them: /guilded streamer off to see them."), #names))
   else
     ns.message(string.format(L("The guild's enemy list (%d):"), #names))
     for i, entry in ipairs(names) do

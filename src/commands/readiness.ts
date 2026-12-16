@@ -2,6 +2,8 @@ import { AttachmentBuilder, SlashCommandBuilder, type ChatInputCommandInteractio
 import { asLang } from "../i18n.js";
 import { scoreCardPng } from "../services/score-card.js";
 import { raidNightCard, raidNightCheck, raidNightEmbed } from "../services/raid-night-check.js";
+import { buildShoppingList, shoppingListEmbed } from "../services/raid-shopping-list.js";
+import { goldCandleData } from "../services/goldcandle-prices.js";
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { buildConsumableLines, buildReadinessLines, chunkLines } from "../services/readiness-board.js";
@@ -85,7 +87,9 @@ export async function executeReadiness(interaction: ChatInputCommandInteraction)
     const embed = raidNightEmbed(check, lang);
     const png = await scoreCardPng(raidNightCard(check, lang, settings?.timezone ?? "America/Toronto")).catch(() => null);
     if (png) embed.setImage("attachment://raid-check.png");
-    await interaction.editReply({ embeds: [embed], ...(png ? { files: [new AttachmentBuilder(png, { name: "raid-check.png" })] } : {}) });
+    // 10.1: the raid night shopping list (missing flasks and food, GoldCandle prices, guild crafters) under the check.
+    const shopping = await buildShoppingList(prisma, goldCandleData, context.guildId, check, lang, null, now).catch(() => null);
+    await interaction.editReply({ embeds: [embed, ...(shopping ? [shoppingListEmbed(shopping, lang)] : [])], ...(png ? { files: [new AttachmentBuilder(png, { name: "raid-check.png" })] } : {}) });
     first = false;
   }
   const send = async (content: string) => { if (first) { first = false; await interaction.editReply({ content }); } else await interaction.followUp({ content, flags: MessageFlags.Ephemeral }); };

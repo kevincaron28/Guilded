@@ -72,9 +72,14 @@ local function decorate(tooltip, id)
   -- because the game rebuilds item tooltips and drops lines added after SetItemByID.
   local hint = tooltip == GameTooltip and ns.hoverHint
   if hint and hint.id ~= id then hint = nil end
+  if ns.noteTooltipItem then ns.noteTooltipItem(tooltip, id) end
+  local chart = ns.updateChart and ns.updateChart(tooltip, id)
   if #lines == 0 and not hint then return end
   if #lines > 0 then tooltip:AddLine("|cffd4b038GoldCandle|r") end
   for _, line in ipairs(lines) do tooltip:AddDoubleLine(line[1], line[2], 0.8, 0.8, 0.8, 1, 1, 1) end
+  if #lines > 0 and not chart and ns.chartKey and ns.chartKey() then
+    tooltip:AddLine(string.format(L("Hold %s for the price chart"), ns.chartKeyLabel()), 0.5, 0.5, 0.5)
+  end
   if hint then
     for text in (hint.text .. "\n"):gmatch("(.-)\n") do tooltip:AddLine(text, 0.95, 0.85, 0.5, true) end
   end

@@ -2,9 +2,9 @@
 
 ## 10.1 — not released yet
 
-Features on main for the next release; this heading gets its date when Kevin ships it.
+Bot: raid night shopping list. The raid night check and `/readiness` now list who is missing a flask or food, the flask and food that fit their role, today's lowest auction house price from GoldCandle and the guild crafters who can make it.
 
-- Raid plans as members' Discord status: the companion shows your next raid ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; turn it off in the companion under Advanced > Discord status, where officers can also turn it off for the whole server. Bot migration 20270505094500_raid_status. Test: with Discord open on the same PC and "Share your activity" on in Discord's Activity Privacy settings, answer "I'm in" to a raid that starts in the next 24 hours, wait up to 5 minutes (or open Advanced > Discord status), check your Discord profile shows the raid, untick the box and check it clears.
+Companion and bot: raid plans as members' Discord status. The companion shows your next raid ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; turn it off in the companion under Advanced > Discord status, where officers can also turn it off for the whole server. Bot migration 20270505094500_raid_status. Test: with Discord open on the same PC and "Share your activity" on in Discord's Activity Privacy settings, answer "I'm in" to a raid that starts in the next 24 hours, wait up to 5 minutes (or open Advanced > Discord status), check your Discord profile shows the raid, untick the box and check it clears.
 
 ## 10.0.2 — 14 December 2026
 

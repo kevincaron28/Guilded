@@ -95,8 +95,8 @@ local function apiFor(kind)
 end
 ns.professionAPI = apiFor
 
--- Reads an open profession window: its rank, every recipe and what the game says each needs.
-function ns.readProfession(kind)
+-- The old window (GetTradeSkillInfo and GetCraftInfo): its rank, every recipe and its reagents.
+local function readClassic(kind)
   local api = apiFor(kind)
   if not (api.line and api.count and api.info and api.link) then return nil end
   local prof, rank, max = api.line()
@@ -137,6 +137,95 @@ function ns.readProfession(kind)
       if rowKind == "header" and opened[name] then api.collapse(i) end
     end
   end
+  return prof, rank, max, known, index
+end
+
+-- The current window (C_TradeSkillUI, what WoW Forever has): recipes are spell ids; the key is the
+-- item a recipe makes, or the negative spell id when it makes none (enchants).
+local function modernAPI()
+  local t = C_TradeSkillUI
+  if type(t) == "table" and t.GetAllRecipeIDs and t.GetRecipeInfo and (t.GetBaseProfessionInfo or t.GetChildProfessionInfo) then return t end
+end
+ns.modernProfessionAPI = modernAPI
+
+local function call(fn, ...)
+  if not fn then return nil end
+  local ok, a, b, c = pcall(fn, ...)
+  if ok then return a, b, c end
+end
+
+local BASIC_REAGENT = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic or 1
+
+local function modernKey(t, recipeID, r, schematic)
+  if r.isEnchantingRecipe then return -recipeID end
+  local out = schematic and schematic.outputItemID
+  if number(out, 1) then return out end
+  local data = t.GetRecipeOutputItemData and call(t.GetRecipeOutputItemData, recipeID)
+  if type(data) == "table" and number(data.itemID, 1) then return data.itemID end
+  local link = r.hyperlink
+  if not (type(link) == "string" and not ns.secret(link) and link:match("item:%d+")) then link = t.GetRecipeItemLink and call(t.GetRecipeItemLink, recipeID) end
+  local item = type(link) == "string" and not ns.secret(link) and link:match("item:(%d+)")
+  if item then return tonumber(item) end
+  return -recipeID
+end
+
+local function readModern(t)
+  if t.IsTradeSkillLinked and call(t.IsTradeSkillLinked) then return nil end
+  if t.IsTradeSkillGuild and call(t.IsTradeSkillGuild) then return nil end
+  if t.IsNPCCrafting and call(t.IsNPCCrafting) then return nil end
+  if t.IsTradeSkillReady and call(t.IsTradeSkillReady) == false then return nil end
+  local info = t.GetBaseProfessionInfo and call(t.GetBaseProfessionInfo)
+  if type(info) ~= "table" or not number(info.skillLevel) or info.skillLevel == 0 and not number(info.maxSkillLevel, 1) then
+    local child = t.GetChildProfessionInfo and call(t.GetChildProfessionInfo)
+    if type(child) == "table" and number(child.maxSkillLevel, 1) then info = type(info) == "table" and info.professionName and
+      { professionName = info.professionName, skillLevel = child.skillLevel, maxSkillLevel = child.maxSkillLevel } or child end
+  end
+  if type(info) ~= "table" then return nil end
+  local prof, rank, max = info.professionName, info.skillLevel, info.maxSkillLevel
+  if ns.secret(prof) or type(prof) ~= "string" or prof == "" then return nil end
+  local ids = call(t.GetAllRecipeIDs)
+  if type(ids) ~= "table" then return nil end
+  local known, index, c = {}, {}, store()
+  for n, recipeID in ipairs(ids) do
+    if n > 5000 then break end
+    local r = number(recipeID, 1) and call(t.GetRecipeInfo, recipeID)
+    if type(r) == "table" and r.learned == false and not r.isDummyRecipe and not r.isRecraft and ns.noteRecipeSource and t.GetRecipeSourceText then
+      -- Not known yet: where it comes from (trainer, merchant) feeds the level route.
+      local schematic = t.GetRecipeSchematic and call(t.GetRecipeSchematic, recipeID, false)
+      local key = modernKey(t, recipeID, r, type(schematic) == "table" and schematic or nil)
+      if ns.RECIPES and ns.RECIPES[key] then pcall(ns.noteRecipeSource, key, call(t.GetRecipeSourceText, recipeID)) end
+    end
+    if type(r) == "table" and r.learned and not r.isDummyRecipe and not r.isRecraft and r.type ~= "header" then
+      local schematic = t.GetRecipeSchematic and call(t.GetRecipeSchematic, recipeID, false)
+      if type(schematic) ~= "table" then schematic = nil end
+      local key = modernKey(t, recipeID, r, schematic)
+      known[key], index[key] = true, recipeID
+      if schematic and type(schematic.reagentSlotSchematics) == "table" then
+        local made = schematic.quantityMin
+        local live = { number(made, 1) and made or 1, prof = prof }
+        local ok = true
+        for _, slot in ipairs(schematic.reagentSlotSchematics) do
+          if type(slot) == "table" and (slot.reagentType == nil or slot.reagentType == BASIC_REAGENT) and (slot.required ~= false) then
+            local first = type(slot.reagents) == "table" and slot.reagents[1]
+            local id, count = type(first) == "table" and first.itemID, slot.quantityRequired
+            if number(id, 1) and number(count, 1) then live[#live + 1] = id; live[#live + 1] = count else ok = false end
+          end
+        end
+        if ok and #live > 1 then c.mats[key] = live end
+      end
+    end
+  end
+  if not next(known) and not number(rank, 1) then return nil end
+  return prof, rank, max, known, index
+end
+
+-- Reads an open profession window: its rank, every recipe and what the game says each needs.
+function ns.readProfession(kind)
+  local prof, rank, max, known, index
+  local t = modernAPI()
+  if t and kind ~= "craft" then prof, rank, max, known, index = readModern(t) end
+  if prof then kind = "modern" else prof, rank, max, known, index = readClassic(kind) end
+  if not prof then return nil end
   local char = ns.char()
   char.prof = type(char.prof) == "table" and char.prof or {}
   knownCache = nil
@@ -157,16 +246,18 @@ local function scanLater(kind)
     if ns.refresh then ns.refresh() end
   end)
 end
-for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE" }) do ns.on(event, function() scanLater("trade") end) end
+for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED" }) do
+  ns.on(event, function() scanLater("trade") end)
+end
 for _, event in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE" }) do ns.on(event, function() scanLater("craft") end) end
 ns.on("TRADE_SKILL_CLOSE", function() ns.professionIndex = nil; if ns.refreshCraftPane then ns.refreshCraftPane() end end)
 
 -- What merchants ask (unlimited stock only), so vials, thread and flux are priced right.
 ns.on("MERCHANT_SHOW", function()
-  if not (GetMerchantNumItems and GetMerchantItemInfo and GetMerchantItemLink) then return end
+  if not (GetMerchantNumItems and GetMerchantItemLink) then return end
   local c = store()
   for i = 1, GetMerchantNumItems() or 0 do
-    local _, _, price, quantity, available = GetMerchantItemInfo(i)
+    local _, price, quantity, available = ns.merchantItem(i)
     local id = ns.itemID(GetMerchantItemLink(i))
     if id and number(price, 1) and number(quantity, 1) and available == -1 then c.merchant[id] = math.floor(price / quantity + 0.5) end
   end
@@ -258,6 +349,12 @@ end
 
 -- The queue -------------------------------------------------------------------------------------
 
+-- The window and the pane beside the profession window both show the queue.
+function ns.queueChanged()
+  if ns.refresh then ns.refresh() end
+  if ns.refreshCraftPane then ns.refreshCraftPane() end
+end
+
 -- Queues `n` crafts of a recipe and, for reagents that are cheaper to craft and missing, the crafts
 -- that make them.
 function ns.queueCraft(key, n, depth)
@@ -279,7 +376,7 @@ function ns.queueCraft(key, n, depth)
       end
     end
   end
-  if ns.refresh then ns.refresh() end
+  ns.queueChanged()
   return entry
 end
 
@@ -291,9 +388,9 @@ function ns.unqueue(key, n)
       if q[i].n <= 0 then table.remove(q, i) end
     end
   end
-  if ns.refresh then ns.refresh() end
+  ns.queueChanged()
 end
-function ns.clearQueue() store().queue = {}; if ns.refresh then ns.refresh() end end
+function ns.clearQueue() store().queue = {}; ns.queueChanged() end
 
 -- Fills the queue with profitable crafts: as many as you sell in three days (at least one), less
 -- what you already hold. Returns how many recipes were queued.
@@ -441,13 +538,24 @@ function ns.craftQueued(key, n)
   local idx = ns.professionIndex
   local i = idx and idx.index[key]
   if not i or ns.inCombat() then return false end
-  local api = apiFor(idx.kind)
-  if not api.make then return false end
-  local _, _, available = api.info(i)
+  local make, available
+  if idx.kind == "modern" then
+    local t = modernAPI()
+    if not (t and t.CraftRecipe) then return false end
+    local r = call(t.GetRecipeInfo, i)
+    available = type(r) == "table" and r.numAvailable or nil
+    make = function(count) t.CraftRecipe(i, count) end
+  else
+    local api = apiFor(idx.kind)
+    if not api.make then return false end
+    local _, _, avail = api.info(i)
+    available = avail
+    make = function(count) api.make(i, count) end
+  end
   local count = math.min(n, number(available) and available or n)
   if count < 1 then ns.tell(L("Missing materials: see the shopping list.")); return false end
   pending = { key = key, before = key > 0 and productCount(key) or nil, made = (ns.recipe(key) or {}).made or 1 }
-  api.make(i, count)
+  make(count)
   return true
 end
 
@@ -466,7 +574,7 @@ end)
 local ROWS = 8
 function ns.refreshCraftPane()
   local idx = ns.professionIndex
-  local parent = TradeSkillFrame
+  local parent = (ProfessionsFrame and ProfessionsFrame.IsShown and ProfessionsFrame:IsShown() == true and ProfessionsFrame) or TradeSkillFrame
   if not idx or not parent or ns.inCombat() or not ns.switchOn("craftPane", true) then if pane then pane:Hide() end return end
   if not pane then
     pane = CreateFrame("Frame", "GoldCandleCraftPane", parent, "BackdropTemplate")
@@ -492,6 +600,12 @@ function ns.refreshCraftPane()
       b:SetScript("OnClick", function(self) if self.key then ns.craftQueued(self.key, self.n) end end)
       pane.rows[i] = b
     end
+  end
+  -- The pane was made beside one window; follow the other one (old or current profession window).
+  if pane:GetParent() ~= parent then
+    pane:SetParent(parent)
+    pane:ClearAllPoints()
+    pane:SetPoint("TOPLEFT", parent, "TOPRIGHT", 2, -12)
   end
   local shown = 0
   for _, e in ipairs(store().queue) do

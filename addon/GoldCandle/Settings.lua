@@ -233,6 +233,7 @@ ns.SWITCHES = {
   { "mailReminder", "Line at login when mail runs out soon", true },
   { "minimap", "Minimap button", true },
   { "craftPane", "Craft queue beside the profession window", true },
+  { "autoJunk", "Sell junk by itself at merchants", false },
 }
 function ns.switchOn(key, default)
   local v = ns.db().settings[key]

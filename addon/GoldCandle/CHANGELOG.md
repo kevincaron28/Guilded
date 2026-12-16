@@ -1,3 +1,19 @@
+# GoldCandle 0.5.2 beta
+
+- Craft tab works on WoW Forever's profession window (the current crafting functions): it reads your rank, every recipe you know and its reagents, and the pane beside the window crafts again. Found in the first in-game test of 0.5.1.
+- Recipe vendors and merchant prices are read through the game's current merchant functions too.
+- The level route now uses the recipes you do not know yet that the profession window says a trainer or a merchant teaches (with the price when the window shows it), so it plans several recipes the way to the top, and **Queue the whole route** queues every step at once.
+- Price chart: hold Alt over any item for the lowest price of each of the last 7 days and a typical day by hour (when it is cheapest), right under the tooltip. Items you look at this way keep a history from then on. `/gc chart alt|shift|ctrl|off` changes the key.
+- Daily tab no longer stops on an error once mail has been collected; the level-up line shows what you buy and the net after selling; the pane beside the profession window follows the queue.
+- Items this house was never scanned for are valued at TSM's market value when TSM is loaded (crafts, tooltips, disenchanting), so craft profits no longer miss half the recipes. Posting and buying still wait for GoldCandle's own scan.
+- Ledger > Alts: every character's level, rested experience, zone, professions with their ranks, gold, mail (and what runs out soon) and auctions. Profession ranks are read as you play, so the level route no longer needs the profession window open first.
+- Great deals on the Buy tab: any item the last whole-house scan saw at 60% of its market or less, worth at least 1g resold; click one, or the first row for all, and the shopping scan finds and buys them under their limit.
+- A Sell junk button on the merchant window (grey items, 12 a click so Buyback can undo it), and a switch to sell them by itself on arrival (off by default).
+- Text cut off in a column shows whole in the row's tooltip; label and value rows (Daily) give the value the room it needs.
+- The shopping scan highlights the Craft tab and says what a buy is for instead of a meaningless profit; the Cancel tab's button reads "Scan my auctions".
+- The Group my flips button shows only on the Groups tab (it sat on top of other tabs' footer buttons).
+- Ledger: the character button sits after the tabs instead of on top of Gold and Alts; the price chart spreads over the tooltip's full width; the craft pane follows whichever profession window is open; Sell junk does nothing away from a merchant.
+
 # GoldCandle 0.5.1 beta
 
 - Commodities are now told apart by asking the auction house about the item in your bags (it was always falling back to the stack size, which got items not yet loaded wrong).

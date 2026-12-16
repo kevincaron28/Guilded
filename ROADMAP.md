@@ -34,7 +34,7 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **New request (16 December)**: streamer mode in the addon, see that section below (merged, #1731; ships in 10.0.3 on Kevin's choice of 16 December).
 
-**After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S17).
+**After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S19).
 
 **New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
 
@@ -71,6 +71,8 @@ Added 16 December 2026 (Kevin: "everything that needs me that I don't do, add to
 - [ ] **S15. AdMob "Rewarded" ad unit for GoldCandle.** Create it in the GoldCandle app in AdMob and give its unit ID, so the opt-in 24-hour no-ads video can go into the next GoldCandle release. Needs Kevin: his AdMob sign-in.
 - [ ] **S16. Play listing text once Remove ads is live.** Paste the updated GoldCandle description that mentions Remove ads (EN and FR, after S2), and Guild Sync's text with Trash Pull and Guilded 0.12.0. Show Kevin each change before saving, and check nothing is already in review. Needs Kevin: his Play Console and his go.
 - [ ] **S17. Mark the two test servers.** In the bot's owner console, mark "guilded-fresh-test" and "guilded-fresh-test-2" as test servers, which takes them out of the public guild sitemap, leaderboards and directory. Needs Kevin: his owner sign-in to the console.
+- [ ] **S18. Guide hub intro (draft PR #1743).** The intro paragraphs for the guide hub (EN and FR) are ready; only the website visual check is red because the hub page is taller. Download the `visual-diff` artifact from #1743's latest "Website visual regression" run, copy the two new `guide` pictures (desktop-1280 and mobile-390, from the Linux runner only) into `visual/baselines/`, commit to the PR, mark it ready and merge when green ([docs/VISUAL_REGRESSION.md](docs/VISUAL_REGRESSION.md)). Needs Kevin: nothing beyond the PC session.
+- [ ] **S19. Retake two outdated install screenshots.** `site/assets/guides/install-curseforge-page.png` shows the removed editions and version 9.0.3, and `site/assets/guides/install-store-listing.png` shows the old Store name and old text. No page uses them since 16 December (#1741); retake them from the current CurseForge page and the Microsoft Store listing (Guild Sync Companion), or delete them. Needs Kevin: nothing beyond the PC session, or his OK if a new picture goes on a page.
 
 ## GoldCandle prices filled in by the companion — requested 16 December 2026 (Kevin: "should we create a companion for gold candle to automatically fill out AH prices? if yes please do it and add to roadmap remaining items", then "base yourself on Blackthorn's addon to see what we can and should integrate")
 

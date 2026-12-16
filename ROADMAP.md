@@ -84,6 +84,12 @@ Goal: a member who streams or records can turn on one switch and Guilded keeps p
 | SM6 | Ship in an addon release after 10.0.3, on Kevin's go; check in game that the line at the top and the masked lines look right | Release | Waiting |
 | SM7 | Possible later: GoldCandle (auction prices and your gold) and the companion app follow the same switch | GoldCandle, companion | Not started (ask Kevin) |
 
+## 10.1 — five new features (Kevin, 16 December 2026: "restart the five new feature builds and we will release ad 10.1")
+
+Built from GitHub while Kevin's PC sessions wait for the 17 December limit reset. Each item merges to main when its checks are green; 10.1 ships (version bump, zips, redeploy, stores) only on Kevin's go.
+
+- [x] **Alliance raids for small guilds** (`src/services/raid-alliance.ts`, `src/commands/raid-alliance.ts`, docs/RAID_ALLIANCES.md). Two or three guilds share 20 and 40-man raids: officers opt in (`/raid alliance create`, `invite` gives a one-time code for 48 h, `join`, `leave`), the host's Raid Leader shares a raid (`share`), and each partner guild gets a copy of the post in its raid sign-up channel with its own buttons. One sign-up (every guild against the same role caps, under the raid's sign-up lock; full roles waitlist and move up), one attendance record (`attendance`: host members to the raid's own attendance, partners to the alliance's) and one loot ledger (`loot`, `ledger`, `unloot`; a record only, each guild's DKP and EPGP untouched). Test servers ally only with test servers; data deletion removes alliance sign-ups and names. Bot only, migration 20270505150000_raid_alliances (needs the 10.1 redeploy). **Kevin's test:** the 7 steps in docs/RAID_ALLIANCES.md (two servers, a raid with 1 tank cap, sign up from both, cancel, attendance and loot).
+
 ## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
 
 Goal: the guild keeps a list of enemy players, and members can see who ganked which guildmate, where and when.

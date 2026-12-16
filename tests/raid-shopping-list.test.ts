@@ -55,7 +55,7 @@ describe("raid night shopping list: prices and crafters", () => {
   it("adds the house's lowest buyout and up to three guild crafters", async () => {
     const items = new Map([[13510, { min: 125_000, market: 130_000, listed: 12, prev24h: null }], [13511, { min: 0, market: 90_000, listed: 0, prev24h: null }]]);
     const db = { recipeKnown: recipes([{ character: "Alda", itemKey: 13510 }, { character: "alda", itemKey: 13510 }, { character: "Moss", itemKey: 13510 }, { character: "Pip", itemKey: 13928 }]) };
-    const list = (await buildShoppingList(db, data({ items }), "g1", check(rows), "en", { region: "us", house: 116 }, now))!;
+    const list = (await buildShoppingList(db as never, data({ items }), "g1", check(rows), "en", { region: "us", house: 116 }, now))!;
     expect(list.house).toBe(116);
     expect(list.items.map(item => [item.item.id, item.quote?.min ?? null, item.crafters])).toEqual([
       [13510, 125_000, ["Alda", "Moss"]], [13511, 0, []], [13928, null, ["Pip"]]
@@ -83,9 +83,9 @@ describe("raid night shopping list: prices and crafters", () => {
 
   it("ignores prices older than three hours and returns nothing when nobody is missing anything", async () => {
     const items = new Map([[13510, { min: 125_000, market: 130_000, listed: 12, prev24h: null }]]);
-    const list = (await buildShoppingList({ recipeKnown: recipes([]) }, data({ t: Math.floor(now.getTime() / 1000) - 4 * 3600, items }), "g1", check(rows), "en", { region: "us", house: 113 }, now))!;
+    const list = (await buildShoppingList({ recipeKnown: recipes([]) } as never, data({ t: Math.floor(now.getTime() / 1000) - 4 * 3600, items }), "g1", check(rows), "en", { region: "us", house: 113 }, now))!;
     expect(list.items[0]!.quote).toBeNull();
-    expect(await buildShoppingList({ recipeKnown: recipes([]) }, data(), "g1", check([row({ issues: [] })]), "en", null, now)).toBeNull();
+    expect(await buildShoppingList({ recipeKnown: recipes([]) } as never, data(), "g1", check([row({ issues: [] })]), "en", null, now)).toBeNull();
   });
 });
 

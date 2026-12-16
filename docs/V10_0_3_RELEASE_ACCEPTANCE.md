@@ -15,5 +15,6 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 - A guildmate logs off or switches characters: no "No player named" lines appear.
 - `/guilded diag` shows "<name> is offline: a ... whisper was not sent" or that the game's line was hidden.
 - A /w typed to an offline player still shows the game's line.
+- Open the window from the minimap during a fight and close it with its X: it closes.
 - The enemy list opens in game, and a PvP death shows the killer's name.
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

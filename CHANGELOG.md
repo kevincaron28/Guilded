@@ -7,6 +7,7 @@ World PvP tools, raid cheers and quieter whispers. Release notes: docs/V10_0_3_R
 Addon:
 - Gank log and enemy list for world PvP (#1701), the enemy list in game and the killer's name on PvP deaths (#1708).
 - No more "No player named" lines after a guildmate logs off or switches characters: the game's offline line now stops the addon's whispers to that name, and a first name shared by several characters is never whispered (#1710).
+- The window's close button works in combat: opened from the minimap during a fight, the window can be closed with its X again (#1712).
 
 Companion: Electron 45.7.0 (#1694).
 

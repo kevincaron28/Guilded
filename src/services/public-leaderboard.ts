@@ -18,6 +18,8 @@ import { armoryClassName } from "./armory-sync.js";
 import type { CharacterSheet } from "./armory-profile.js";
 import { characterSheetHtml } from "./armory-sheet-html.js";
 import { loadRaidBoard } from "./raid-progress.js";
+import { mixRecent, newestWithin, RECENT_DAYS, RECENT_LIMITS, RECENT_REF, recentRef, type RecentItem, type RecentRaidKill } from "./recent-activity.js";
+import { raidBoardPath } from "./raid-boards.js";
 import type { OfficialWindow } from "./official-seasons.js";
 import { season2Banner, season2Day, upcomingSeason2 } from "./season2-notice.js";
 import { leniencyOf, type BracketedRules } from "./dungeon-november-rules.js";
@@ -49,7 +51,7 @@ import { ADDON_SHOWS_RATING, DUEL_RULES, duelRuleLines, ratingRuleLines } from "
 import { RATING, RATING_START, ratingApplies, ratingSeasonIds, ratingSeasonName, seasonOf, showChange } from "./duel-rating.js";
 import { buildDuelBoard, buildRatingBoard, DUEL_LEVEL_BANDS, headToHead, type DuelFilters, type DuelRow, type PublicDuel } from "./public-duels.js";
 import { loadFullNameBook } from "./character-display.js";
-import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel } from "./duel-global.js";
+import { buildGlobalBoard, characterKey as duelKey, duelReporterExcluded, globalHeadToHead, playerDuelTrend, type GlobalDuel, type GlobalRecent } from "./duel-global.js";
 import { bgBoard, emptyPvp, guildPvpPanel, loadPvpData, mapTitle, playerPvpPanel, pvpHubParts, pvpPageBody, readPvpFilters, readPvpPeriod, worldBoard, type PvpData, type PvpEnv, type PvpPlayer } from "./leaderboard-pvp.js";
 import { className as canonicalClass } from "./recruitment.js";
 import { weekKeyOf } from "./world-pvp.js";
@@ -148,6 +150,8 @@ export interface LeaderboardStore {
   characterGrades?(character: string): Promise<CharacterRoleGrade[]>;
   /** (10.0) The role grades of a public run's players, keyed by lowercase name. */
   runGrades?(run: LeaderRun): Promise<Map<string, number>>;
+  /** (16 Dec 2026) Guilds' first boss kills on the public raid board (same opt-in, member trust and test-server rules), for the homepage carousel. */
+  recentRaidKills?(): Promise<RecentRaidKill[]>;
 }
 export interface PublicGuild { id: string; name: string; slug?: string | null; /** Older addresses that redirect to the guild's current one (observed guilds). */ aliases?: string[]; /** Stored address of the guild's leaderboard page, assigned once. */ publicSlug?: string | null;
   /** Search engines may list this guild's pages: true for a guild that publishes its runs and did not turn indexing off (/guildpage); absent for guilds only seen in public runs. */
@@ -615,6 +619,12 @@ export function prismaLeaderboardStore(database: PrismaClient, allows: (discordI
   return {
     async characterGrades(character) { return characterRoleGrades(database, character); },
     async runGrades(run) { return publicRunGrades(database, run); },
+    async recentRaidKills() {
+      const board = await loadRaidBoard(database).catch(() => null);
+      return (board?.raids ?? []).flatMap((raid) => raid.rows.flatMap((row) => row.kills.map((kill): RecentRaidKill => ({
+        guildId: row.guild.id, guildName: row.guild.name, instanceId: raid.instanceId, instanceName: raid.instanceName, encounterId: kill.encounterId,
+        bossName: kill.bossName, killedAt: kill.killedAt, durationSec: kill.durationSec, reporters: kill.reporters }))));
+    },
     async run(id) {
       const row = await database.publicRun.findFirst({ where: { id, status: "ACCEPTED", gameEdition: currentEdition() }, select: PUBLIC_RUN_SELECT });
       if (!row) return null;
@@ -863,7 +873,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     return start();
   }
   // Empties the cache at once: called when a guild turns its public pages on or off, changes its address, or a member hides or shows a profile.
-  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); coldLoads.clear(); inflight?.clear(); };
+  // Rendered pictures of the homepage carousel (recent activity): a few dozen at most, served only while their item is still in the feed.
+  const recentPictures = new Map<string, { at: number; bytes: Buffer }>();
+  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); coldLoads.clear(); inflight?.clear(); recentPictures.clear(); };
   registerLeaderboardCache(clear);
   // This request's seasons: the calendar, read at most once a minute.
   const calendarNow = () => cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL));
@@ -2182,6 +2194,108 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=120", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
   }
 
+  // The homepage's "Recent activity" carousel (16 Dec 2026, beta; recent-activity.ts): the newest public runs, duels and raid boss kills.
+  // Only what the leaderboards already show: the public runs store, the global duel ladder and the public raid board apply the
+  // server opt-in, "Hide my profile", removals and test servers. Read once a minute per edition; the words are added per request.
+  type RecentSource = { kind: "dungeon"; ref: string; run: LeaderRun } | { kind: "duel"; ref: string; duel: GlobalRecent } | { kind: "raid"; ref: string; kill: RecentRaidKill };
+  const recentSources = () => cached("recent-activity", async (): Promise<RecentSource[]> => {
+    const at = now();
+    const from = new Date(at.getTime() - RECENT_DAYS.dungeon * 86_400_000);
+    const [runs, duels, kills] = await Promise.all([
+      deps.store.runs({ from, to: null }).catch(() => [] as LeaderRun[]),
+      globalOpen() ? cached("duels:global", () => deps.store.globalDuelRows!()).then((all) => buildGlobalBoard(all, seasonOf(at, RATING_START).id, RATING_START, { className: null, levels: null }, RECENT_LIMITS.duel * 2).recent).catch(() => [] as GlobalRecent[]) : Promise.resolve([] as GlobalRecent[]),
+      deps.store.recentRaidKills ? deps.store.recentRaidKills().catch(() => [] as RecentRaidKill[]) : Promise.resolve([] as RecentRaidKill[])
+    ]);
+    return [
+      ...newestWithin(runs, (run) => run.endedAt, at, RECENT_DAYS.dungeon, RECENT_LIMITS.dungeon).map((run): RecentSource => ({ kind: "dungeon", ref: recentRef("dungeon", run.runId), run })),
+      ...newestWithin(duels, (duel) => duel.endedAt, at, RECENT_DAYS.duel, RECENT_LIMITS.duel).map((duel): RecentSource => ({ kind: "duel", ref: recentRef("duel", duel.winnerKey, duel.loserKey, duel.endedAt.getTime()), duel })),
+      ...newestWithin(kills, (kill) => kill.killedAt, at, RECENT_DAYS.raid, RECENT_LIMITS.raid).map((kill): RecentSource => ({ kind: "raid", ref: recentRef("raid", kill.guildId, kill.instanceId, kill.encounterId), kill }))
+    ];
+  });
+  // Text a game client sent (zone, guild): one plain line, clipped.
+  const plainName = (text: string) => Array.from(text, (c) => (c < " " || c === "\u007f" ? " " : c)).join("").trim().slice(0, 60);
+  const recentCardPath = (kind: string, ref: string, lang: "en" | "fr") => link(`/leaderboards/recent/${kind}/${ref}.png`, lang);
+  async function recentJson(ctx: WebContext): Promise<WebResponse> {
+    const { t, lang } = ctx;
+    const seasons = await seasonsNow();
+    const lists: RecentItem[][] = [[], [], []];
+    for (const source of await recentSources()) {
+      const card = recentCardPath(source.kind, source.ref, lang);
+      if (source.kind === "dungeon") {
+        const { run } = source;
+        const score = run.challenge ? null : rateRun(run, rulesAt(seasons, run.endedAt)).score;
+        const shown = run.challenge ? challengeClock(run.challenge.durationMs) : time(run.durationSec);
+        lists[0]!.push({ kind: "dungeon", ref: source.ref, at: run.endedAt.toISOString(), title: localDungeonName(run, lang),
+          detail: [shown, run.challenge ? `+${run.challenge.level}` : score ? t(`score ${score.points}`, `score ${score.points}`) : t("unrated", "non classé"), t(`party of ${run.players.length}`, `groupe de ${run.players.length}`)].join(" · "),
+          url: link(runPath(run.runId), lang), card });
+      } else if (source.kind === "duel") {
+        const { duel } = source;
+        lists[1]!.push({ kind: "duel", ref: source.ref, at: duel.endedAt.toISOString(), title: t(`${duel.winner} beat ${duel.loser}`, `${duel.winner} a battu ${duel.loser}`),
+          detail: [duel.zone ? plainName(duel.zone) : null, duel.change.rated ? t(`+${Math.round(duel.change.winner)} rating`, `+${Math.round(duel.change.winner)} de cote`) : t("unrated", "non classé")].filter(Boolean).join(" · "),
+          url: link("/leaderboards/duels/", lang), card });
+      } else {
+        const { kill } = source;
+        lists[2]!.push({ kind: "raid", ref: source.ref, at: kill.killedAt.toISOString(), title: t(`${kill.guildName} killed ${kill.bossName}`, `${kill.guildName} a vaincu ${kill.bossName}`),
+          detail: [kill.instanceName, kill.durationSec ? time(kill.durationSec) : null].filter(Boolean).join(" · "),
+          url: link(raidBoardPath(kill.instanceId), lang), card });
+      }
+    }
+    const body = JSON.stringify({ beta: true, refreshSeconds: 120, generatedAt: now().toISOString(), items: mixRecent(lists) });
+    return { status: 200, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" }, body: ctx.request.method === "HEAD" ? "" : body };
+  }
+  // A carousel picture. Only for an item that is in the current feed (so a removed run or a hidden player drops out with the next read).
+  async function recentCard(ctx: WebContext, kit: WebKit, kind: string, ref: string): Promise<WebResponse> {
+    const missing: WebResponse = { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" }, body: "" };
+    if (!RECENT_REF.test(ref)) return missing;
+    const source = (await recentSources()).find((entry) => entry.kind === kind && entry.ref === ref);
+    if (!source) return missing;
+    const head = ctx.request.method === "HEAD";
+    const headers = { "content-type": "image/png", "cache-control": "public, max-age=300", "x-content-type-options": "nosniff" };
+    const key = `${currentEdition()}:${ctx.lang}:${kind}:${ref}`;
+    const kept = recentPictures.get(key);
+    if (kept && now().getTime() - kept.at < 600_000) return head ? { status: 200, headers, body: "" } : { status: 200, headers, body: "", binaryBody: kept.bytes };
+    const { t, lang } = ctx;
+    const footer = t("Community report · Not Blizzard verified · guildedwow.com", "Rapport communautaire · Non vérifié par Blizzard · guildedwow.com");
+    let rendered: WebResponse;
+    if (source.kind === "dungeon") rendered = await runPage(ctx, kit, source.run.runId, true);
+    else if (source.kind === "duel") {
+      const { duel } = source;
+      const name = (value: string) => showHiddenMarks(value, lang);
+      const winnerNote = duel.change.rated ? t(`+${Math.round(duel.change.winner)} rating`, `+${Math.round(duel.change.winner)} de cote`) : t("Unrated", "Non classé");
+      const loserNote = duel.change.rated ? t(`${Math.round(duel.change.loser)} rating`, `${Math.round(duel.change.loser)} de cote`) : undefined;
+      const side = (who: string, className: string | null, level: number | null, guild: string | null): CardRow => ({ name: name(who), color: classColor(className ?? ""),
+        sub: [className ? classLabel(className, lang) : null, level ? t(`level ${level}`, `niveau ${level}`) : null].filter(Boolean).join(" · ") || undefined, right: guild ? plainName(guild) : undefined });
+      rendered = await scoreCardResponse({ eyebrow: t("Guilded · Duel", "Guilded · Duel"), title: name(t(`${duel.winner} beat ${duel.loser}`, `${duel.winner} a battu ${duel.loser}`)),
+        subtitle: `${date(duel.endedAt)} UTC${duel.zone ? ` · ${plainName(duel.zone)}` : ""}`,
+        stats: [
+          { label: t("Winner", "Vainqueur"), value: name(duel.winner), note: winnerNote, accent: "green" },
+          { label: t("Loser", "Perdant"), value: name(duel.loser), note: loserNote, accent: "red" },
+          { label: t("Fight length", "Durée du combat"), value: duel.durationSec ? time(duel.durationSec) : "—", note: duel.reason === "retreat" ? t("The loser fled", "Le perdant a fui") : duel.confirmed ? t("Both addons reported it", "Signalé par les deux addons") : t("1 report", "1 rapport") }
+        ],
+        rowsLabel: t("Fighters", "Combattants"),
+        rows: [side(duel.winner, duel.winnerClass, duel.winnerLevel, duel.winnerGuild), side(duel.loser, duel.loserClass, duel.loserLevel, duel.loserGuild)],
+        footer }, head);
+    } else {
+      const { kill } = source;
+      rendered = await scoreCardResponse({ eyebrow: t("Guilded · Raid · Boss kill", "Guilded · Raid · Boss vaincu"), title: kill.bossName,
+        subtitle: `${kill.instanceName} · ${date(kill.killedAt)} UTC`,
+        stats: [
+          { label: t("Guild", "Guilde"), value: kill.guildName, accent: "gold" },
+          { label: t("Fight length", "Durée du combat"), value: kill.durationSec ? time(kill.durationSec) : "—", note: kill.durationSec ? undefined : t("Not reported", "Non rapporté") },
+          { label: t("Raid", "Raid"), value: kill.instanceName }
+        ],
+        badges: [{ text: t("Guild's first kill", "Première victoire de la guilde"), tone: "ok" }],
+        footer }, head);
+    }
+    if (rendered.status !== 200) return rendered;
+    if (rendered.binaryBody) {
+      recentPictures.delete(key);
+      recentPictures.set(key, { at: now().getTime(), bytes: rendered.binaryBody });
+      while (recentPictures.size > 80) recentPictures.delete(recentPictures.keys().next().value!);
+    }
+    return { ...rendered, headers };
+  }
+
   // The phone app's boards: the same public ratings as the website's top tables, as JSON (10 characters per level
   // bracket, 10 guilds per bracket). Names are the public display names already on the page; nothing private.
   async function boardsJson(ctx: WebContext): Promise<WebResponse> {
@@ -2360,6 +2474,9 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     const guildJson = /^\/leaderboards\/guild\/([A-Za-z0-9_-]{1,40})\.json$/.exec(path);
     if (guildJson && ["GET", "HEAD"].includes(ctx.request.method)) return guildsJson(ctx, guildJson[1]!);
     if (path === "/leaderboards/summary.json" && ["GET", "HEAD"].includes(ctx.request.method)) return summary(ctx);
+    if (path === "/leaderboards/recent.json" && ["GET", "HEAD"].includes(ctx.request.method)) return recentJson(ctx);
+    const recentPicture = /^\/leaderboards\/recent\/(dungeon|duel|raid)\/([a-f0-9]{16})\.png$/.exec(path);
+    if (recentPicture && ["GET", "HEAD"].includes(ctx.request.method)) return recentCard(ctx, kit, recentPicture[1]!, recentPicture[2]!);
     if (path === "/leaderboards/boards.json" && ["GET", "HEAD"].includes(ctx.request.method)) return boardsJson(ctx);
     const card = /^\/leaderboards\/character\/([^/]{1,200})\/card\.png$/.exec(path);
     if (card && ["GET", "HEAD"].includes(ctx.request.method)) return character(ctx, kit, card[1]!, "card");

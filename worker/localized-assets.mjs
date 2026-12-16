@@ -32,7 +32,11 @@ function stripFr(pathname) {
 function toFr(pathname) {
   if (pathname === "/fr" || pathname.startsWith("/fr/")) return pathname.endsWith("/") || pathname.includes(".") ? pathname : `${pathname}/`;
   if (pathname === "/") return "/fr/";
-  return `/fr${pathname.startsWith("/") ? pathname : `/${pathname}`}`;
+  const path = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  // A clean page address without its slash (/docs/PRIVACY) is served in French at /fr/docs/PRIVACY/ (staticRedirect moves
+  // the slashless form there). Name that address directly, so the French canonical, og:url and redirects match the sitemap
+  // and the English page's hreflang (scripts/build-site.mjs) instead of pointing at a redirect.
+  return `/fr${path.endsWith("/") || path.split("/").pop().includes(".") ? path : `${path}/`}`;
 }
 
 function searchWithoutLang(url) {
@@ -66,7 +70,7 @@ export function staticRedirect(url) {
   return null;
 }
 
-function languageUrl(raw, language) {
+export function languageUrl(raw, language) {
   const target = new URL(decodeHTML(raw));
   if (language === "fr" && isFolderPage(target.pathname)) {
     target.pathname = toFr(target.pathname);

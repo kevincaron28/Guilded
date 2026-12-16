@@ -279,7 +279,7 @@ function module.filter(chatFrame, _, text, ...)
 end
 
 do
-  local add = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
+  local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
   if type(add) == "function" then pcall(add, "CHAT_MSG_SYSTEM", module.filter) end
 end
 

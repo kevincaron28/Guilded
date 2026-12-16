@@ -58,7 +58,7 @@ describe("raid night shopping list: prices and crafters", () => {
     const list = (await buildShoppingList(db as never, data({ items }), "g1", check(rows), "en", { region: "us", house: 116 }, now))!;
     expect(list.house).toBe(116);
     expect(list.items.map(item => [item.item.id, item.quote?.min ?? null, item.crafters])).toEqual([
-      [13510, 125_000, ["Alda", "Moss"]], [13511, 0, []], [13928, null, ["Pip"]]
+      [13511, 0, []], [13510, 125_000, ["Alda", "Moss"]], [13928, null, ["Pip"]]
     ]);
     const text = shoppingListEmbed(list, "en").data.description!;
     expect(text).toContain(`[Flask of the Titans](${itemLink("us", 116, 13510)}) ×1 · **12g 50s** on the AH · 🔨 Alda, Moss`);

@@ -37,14 +37,14 @@ describe("companion Discord status", () => {
   it("shows the raid, then clears it when the member turns it off", async () => {
     const config: Record<string, unknown> = { companionCredential: "x".repeat(40), guildDiscordId: "123456789" };
     const ipc = { setActivity: vi.fn(async () => true), clear: vi.fn(async () => undefined) };
-    const request = vi.fn(async () => ({ response: { ok: true, status: 200 }, body: answer() }));
+    const request = vi.fn(async (_url: URL, _options: unknown) => ({ response: { ok: true, status: 200 }, body: answer() }));
     const onChange = vi.fn();
     const status = createDiscordStatus({ getConfig: () => config, request, headers: () => ({}), ipc, onChange, now: () => new Date("2026-12-16T22:00:00Z") });
     await status.refresh();
     expect(String(request.mock.calls[0]![0])).toBe("https://guilded.kcaron.top/api/v1/me/raid-status?guild=123456789");
     expect(ipc.setActivity).toHaveBeenCalledWith("999999999", expect.objectContaining({ state: "with Pull Before Ready" }));
     expect(onChange).toHaveBeenCalledWith("shown", "Hyjal Summit");
-    config.discordStatus = false;
+    config["discordStatus"] = false;
     await status.refresh();
     expect(ipc.clear).toHaveBeenCalled();
     expect(request).toHaveBeenCalledTimes(1);

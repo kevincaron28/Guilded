@@ -1171,6 +1171,21 @@ describe("taint guard: the window holds no secure frame", () => {
     expect(s.run(`return tostring(NS.windowState().sendPending)`)).toBe("false");
   });
 
+  // 10.0.3 (16 Dec 2026): opened from the minimap in a fight, the window could not be closed with its X. The template's click
+  // goes through HideUIPanel, which does nothing for an addon window in combat; the X now hides the window itself.
+  it("closes with its X in combat without going through HideUIPanel", () => {
+    const s = openWindow(5, SECURE_SETUP + String.raw`
+      PANEL_CALLS = 0
+      function HideUIPanel(f) PANEL_CALLS = PANEL_CALLS + 1; if not COMBAT then f:Hide() end end`);
+    panelOf(s);
+    s.run(`COMBAT = true; TOUCHED = {}; PANEL:Show()`);
+    expect(s.run(`return tostring(PANEL.shown)`)).toBe("true");
+    s.run(`local close = NS.windowState().closeButton; close.scripts.OnClick(close, "LeftButton")`);
+    expect(s.run(`return tostring(PANEL.shown)`)).toBe("false");
+    expect(s.run(`return PANEL_CALLS`)).toBe("0");
+    expect(s.run(`return table.concat(TOUCHED, ",")`)).toBe("");
+  });
+
   it("hides the send button with the window and places it from the window's rectangle out of combat", () => {
     const s = openWindow(5, SECURE_SETUP);
     panelOf(s);

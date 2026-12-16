@@ -41,7 +41,8 @@ import { voiceAttendancePlan, voiceAttendanceSummary } from "../services/voice-a
 import { notSignedText, notSignedYet, rememberRaidRole, rememberedRaidRole, remindReplyText, rolesForClass, toggleRaidDmReminder } from "../services/raid-signup-extras.js";
 import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid } from "../services/open-raid.js";
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
-import { gameSignupRows, unlinkedLeadOf } from "../services/calendar-sync.js";
+import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
+import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
 
 const raidService = createRaidService(prisma);
 
@@ -310,7 +311,7 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
         const character = shown ? { ...shown, spec: signupSpec(signup, shown) } : null;
         return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late, roleGuessed: signup.roleGuessed,
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
-      }), ...gameSignupRows(raid.calendarUnlinked)],
+      }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId), everyone)))],
       core: core ? { name: core.name, members: core.members.map((m) => {
         const character = m.character?.memberId === m.memberId ? m.character : null;
         return { memberId: m.memberId, characterId: m.characterId, character, backupCharacterIds: m.backups.map(backup => backup.characterId), displayName: coreSpotLabel(m), role: m.role, bench: m.bench,

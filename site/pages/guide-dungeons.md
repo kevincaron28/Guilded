@@ -41,7 +41,8 @@ readable in the [archive](/leaderboards/).
 Beside the score, each player's run gets a **role grade from 0 to 100**, read from the game's own damage meter. It compares
 you with players of the same role in the same dungeon and level band this season (100 is the best): DPS on damage per second
 and interrupts, healers on how few deaths the group had, healing per second and dispels, tanks on clear time, group deaths,
-their share of the damage taken and interrupts. Each of your own deaths costs 5. A run is graded once 20 players of its role
+their share of the damage taken and interrupts, and every role on how little avoidable damage they took (from Guilded 10.0.3,
+once enough runs carry it). Each of your own deaths costs 5. A run is graded once 20 players of its role
 and dungeon compare. The grade never changes the score, which stays based on time for the whole group. See the
 [role boards](/leaderboards/roles/), `/leaderboard board: Role grades` in Discord, or the Role grades page in the addon.
 

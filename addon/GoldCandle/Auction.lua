@@ -67,11 +67,34 @@ function ns.variant(link)
   return table.concat(parts, ":")
 end
 
+-- (0.5.1) C_AuctionHouse.GetItemCommodityStatus takes an ItemLocation, not an item id (Forever API reference,
+-- wowaddons.gg/forever-api, C_AuctionHouse, read 16 December 2026): called with the id it always failed and every
+-- item fell back to "stacks above 1", which also calls an item whose data is not loaded yet a gear item. The
+-- game's answer is now read from a bag slot holding the item, and remembered for the session.
+local commodityKnown = {}
+local function bagLocation(id)
+  local C = C_Container
+  if not (C and C.GetContainerNumSlots and C.GetContainerItemID and ItemLocation and ItemLocation.CreateFromBagAndSlot) then return nil end
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    local okN, slots = pcall(C.GetContainerNumSlots, bag)
+    if okN and type(slots) == "number" and not ns.secret(slots) then
+      for slot = 1, slots do
+        local okI, itemID = pcall(C.GetContainerItemID, bag, slot)
+        if okI and itemID == id then return ItemLocation:CreateFromBagAndSlot(bag, slot) end
+      end
+    end
+  end
+end
 function ns.isCommodity(id)
-  if AH and AH.GetItemCommodityStatus and Enum and Enum.ItemCommodityStatus then
-    local ok, status = pcall(AH.GetItemCommodityStatus, id)
-    if ok and status == Enum.ItemCommodityStatus.Commodity then return true end
-    if ok and status == Enum.ItemCommodityStatus.Item then return false end
+  if commodityKnown[id] ~= nil then return commodityKnown[id] end
+  local number = type(id) == "number" and id or (ns.itemID and ns.itemID(id))
+  if AH and AH.GetItemCommodityStatus and Enum and Enum.ItemCommodityStatus and type(number) == "number" then
+    local location = bagLocation(number)
+    if location then
+      local ok, status = pcall(AH.GetItemCommodityStatus, location)
+      if ok and status == Enum.ItemCommodityStatus.Commodity then commodityKnown[id] = true; return true end
+      if ok and status == Enum.ItemCommodityStatus.Item then commodityKnown[id] = false; return false end
+    end
   end
   local _, _, _, stack = ns.itemInfo(id)
   return (stack or 1) > 1

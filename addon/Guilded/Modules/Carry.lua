@@ -339,6 +339,20 @@ local function runRecord(run, player)
         data.ms, data.mt = sec, table.concat(parts, ",")
         if #carry.encode(data) > MAX_RECORD_BYTES then data.ms, data.mt = nil, nil end
       end
+      -- (10.0.3) Avoidable damage taken, its own field `ma` in the same p1..pN order (empty where unknown), so a bot that reads only
+      -- `mt` is unchanged. Sent only with `mt` and only when it fits.
+      if data.mt then
+        local avoid, anyA = {}, false
+        for index, name in ipairs(names) do
+          local m = run.players[name].meter
+          local a = type(m) == "table" and tonumber(m.a) or nil
+          if a then avoid[index] = string.format("%d", math.max(0, math.floor(a))); anyA = true else avoid[index] = "" end
+        end
+        if anyA then
+          data.ma = table.concat(avoid, ",")
+          if #carry.encode(data) > MAX_RECORD_BYTES then data.ma = nil end
+        end
+      end
     end
   end
   -- (13 Dec 2026) Each player's in-game guild as this client saw it (GetGuildInfo), in the order of p1..pN, empty where unknown, so the Discord
@@ -964,14 +978,17 @@ end
 -- The game's own lines about our channel and our whispers are not for the player: the "joined" and "left" notices of the shared channel and the
 -- "no player named" answer to a whisper this module just sent (which also counts against that carrier).
 local function installFilters()
-  if carry.filtersInstalled or not ChatFrame_AddMessageEventFilter then return end
+  -- (10.0.3) ChatFrameUtil.AddMessageEventFilter first, as the Forever API reference (wowaddons.gg) advises; the old global
+  -- only as a fallback, so the filters are still installed on a client that dropped it.
+  local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+  if carry.filtersInstalled or type(add) ~= "function" then return end
   carry.filtersInstalled = true
   local function ours(...)
     local channelName = select(4, ...)
     return type(channelName) == "string" and not secret(channelName) and string.find(channelName, CHANNEL_PREFIX, 1, true) ~= nil
   end
-  pcall(ChatFrame_AddMessageEventFilter, "CHAT_MSG_CHANNEL_NOTICE", function(_, _, ...) return ours(...) end)
-  pcall(ChatFrame_AddMessageEventFilter, "CHAT_MSG_CHANNEL_NOTICE_USER", function(_, _, ...) return ours(...) end)
+  pcall(add, "CHAT_MSG_CHANNEL_NOTICE", function(_, _, ...) return ours(...) end)
+  pcall(add, "CHAT_MSG_CHANNEL_NOTICE_USER", function(_, _, ...) return ours(...) end)
   local pattern
   if type(ERR_CHAT_PLAYER_NOT_FOUND_S) == "string" then
     pattern = "^" .. string.gsub(string.gsub(ERR_CHAT_PLAYER_NOT_FOUND_S, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"), "%%%%s", "(.+)") .. "$"
@@ -979,7 +996,7 @@ local function installFilters()
   -- Util.lua's shared filter usually hides the line first (every Guilded whisper); it tells this module through
   -- comm.onNotFound, so the carrier still gets its failure. This filter stays for a whisper that filter missed.
   if pattern then
-    pcall(ChatFrame_AddMessageEventFilter, "CHAT_MSG_SYSTEM", function(_, _, text)
+    pcall(add, "CHAT_MSG_SYSTEM", function(_, _, text)
       if type(text) ~= "string" or secret(text) then return false end
       local who = string.match(text, pattern)
       if not who then return false end

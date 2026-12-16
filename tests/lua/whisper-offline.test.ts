@@ -16,6 +16,8 @@ function boot(): LuaSession {
     function GetTime() return NOW end
     C_Timer = { After = function(delay, fn) TIMERS[#TIMERS + 1] = { at = NOW + delay, fn = fn } end }
     ERR_CHAT_PLAYER_NOT_FOUND_S = "No player named '%s' is currently playing."
+    ERR_FRIEND_OFFLINE_S = "%s has gone offline."
+    ERR_FRIEND_ONLINE_SS = "|Hplayer:%s|h[%s]|h has come online."
     function ChatFrame_AddMessageEventFilter(event, fn) if event == "CHAT_MSG_SYSTEM" then FILTERS[#FILTERS + 1] = fn end end
     C_ChatInfo = {
       RegisterAddonMessagePrefix = function() return true end,
@@ -58,6 +60,10 @@ function boot(): LuaSession {
     function whispersTo(name) local n = 0; for _, m in ipairs(SENT) do if m.channel == "WHISPER" and m.target == name then n = n + 1 end end return n end
   `);
   s.load("Util.lua");
+  // The game's system lines reach the shared frame too (guild offline / online lines).
+  s.run(String.raw`
+    function presence(text) fire_event("CHAT_MSG_SYSTEM", text) end
+  `);
   s.run(`NS.logDiagnostic = function(kind, detail) DIAG[#DIAG + 1] = kind .. "|" .. detail end
     NS.comm.onNotFound(function(who) HEARD[#HEARD + 1] = who end)`);
   return s;
@@ -150,5 +156,77 @@ describe("whispers to a player who logged off", () => {
     s.run(`NS.comm.send("GuildedLedger", "SUM|1|3|42", "WHISPER", "Nyankhat Faele")`);
     expect(s.run(`return systemLine("${line("Nyankhat Faele")}")`)).toBe("0");
     expect(s.run("return DIAG[1]")).toContain("GuildedLedger");
+  });
+
+  // Owner's screenshots, 15 December 2026: "Shawir Forever went offline", then four "No player named 'Shawir Forever'" lines
+  // and nothing about them in /guilded diag.
+  it("drops queued and new whispers to a guildmate the game says went offline", () => {
+    const s = boot();
+    // A back-off is running: the whisper waits in the queue.
+    s.run(`GuildedCommBudget.backoffUntil = NOW + 3`);
+    expect(s.run(`return tostring(NS.comm.send("GuildedCry", "R|x", "WHISPER", "Shawir Forever"))`)).toBe("true");
+    expect(s.run(`return whispersTo("Shawir Forever")`)).toBe("0");
+    s.run(`presence("Shawir Forever has gone offline.")`);
+    s.run("advance(10)");
+    expect(s.run(`return whispersTo("Shawir Forever")`)).toBe("0");
+    expect(s.run(`return NS.comm.status("GuildedCry").dropped`)).toBe("1");
+    expect(s.run(`return NS.comm.pending("GuildedCry")`)).toBe("0");
+    expect(s.run("return DIAG[#DIAG]")).toContain("Shawir Forever is offline");
+    // New whispers and whisper lines are refused too.
+    expect(s.run(`return tostring(NS.comm.send("GuildedRcp", "x", "WHISPER", "Shawir Forever"))`)).toBe("false");
+    expect(s.run(`return tostring(NS.comm.chat("hi", "WHISPER", "Shawir Forever"))`)).toBe("false");
+    // Other players are not touched.
+    expect(s.run(`return tostring(NS.comm.send("GuildedRcp", "x", "WHISPER", "Shawir Qc"))`)).toBe("true");
+    // Back online: whispers go out again.
+    s.run(`presence("|Hplayer:Shawir Forever|h[Shawir Forever]|h has come online.")`);
+    expect(s.run(`return tostring(NS.comm.send("GuildedRcp", "x", "WHISPER", "Shawir Forever"))`)).toBe("true");
+  });
+
+  it("calls onAbandon when a waiting whisper is dropped because its player logged off", () => {
+    const s = boot();
+    s.run(`GuildedCommBudget.backoffUntil = NOW + 3; ABANDONED = 0
+      NS.comm.send("GuildedCry", "R|x", "WHISPER", "Shawir Forever", nil, "interactive", function() ABANDONED = ABANDONED + 1 end)`);
+    s.run(`presence("Shawir Forever has gone offline.")`);
+    s.run("advance(10)");
+    expect(s.run("return ABANDONED")).toBe("1");
+  });
+
+  it("hides a 'No player named' line about a guildmate who just went offline, even when the whisper was not seen", () => {
+    const s = boot();
+    s.run(`presence("Shawir Forever has gone offline.")`);
+    for (let i = 0; i < 4; i++) expect(s.run(`return systemLine("${line("Shawir Forever")}")`)).toBe("0");
+    expect(s.run("return #DIAG")).toBe("1");
+    expect(s.run("return DIAG[1]")).toContain("Shawir Forever is not online");
+    // Five minutes later the game's line shows again.
+    s.run("advance(301)");
+    expect(s.run(`return systemLine("${line("Shawir Forever")}")`)).toBe("2");
+  });
+
+  it("still shows the line when the player typed a whisper to someone who went offline", () => {
+    const s = boot();
+    s.run(`presence("Shawir Forever has gone offline.")`);
+    s.run(`FOCUS = {}; C_ChatInfo.SendChatMessage("tu es la?", "WHISPER", nil, "Shawir Forever"); FOCUS = nil`);
+    expect(s.run(`return systemLine("${line("Shawir Forever")}")`)).toBe("2");
+  });
+
+  it("matches a whisper sent to the game's First-Last form", () => {
+    const s = boot();
+    s.run(`C_ChatInfo.SendAddonMessage("OtherAddon", "hello", "WHISPER", "Shawir-Forever")`);
+    expect(s.run(`return systemLine("${line("Shawir Forever")}")`)).toBe("0");
+    expect(s.run(`return tostring(NS.comm.knownOffline("Shawir-Forever"))`)).toBe("true");
+  });
+
+  it("never whispers a first name shared by several characters, and uses the one full name when there is one", () => {
+    const s = boot();
+    s.run(`DB = { roster = { ["Shawir Qc"] = {}, ["Shawir Forever"] = {}, ["Nyankhat Faele"] = {} } }
+      NS.getDb = function() return DB end
+      NS.util.resetFullNames()`);
+    expect(s.run(`return tostring(NS.comm.send("GuildedCry", "x", "WHISPER", "Shawir"))`)).toBe("false");
+    expect(s.run(`return whispersTo("Shawir")`)).toBe("0");
+    expect(s.run("return DIAG[#DIAG]")).toContain("shared by 2 characters");
+    expect(s.run(`return tostring(NS.comm.send("GuildedCry", "x", "WHISPER", "Nyankhat"))`)).toBe("true");
+    s.run("advance(5)");
+    expect(s.run(`return whispersTo("Nyankhat Faele")`)).toBe("1");
+    expect(s.run(`return whispersTo("Nyankhat")`)).toBe("0");
   });
 });

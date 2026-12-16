@@ -42,7 +42,11 @@ role grade sits beside it. A grade never changes a rating, so nobody is pushed t
 - In-game role board in the addon (Guild > stats table or Dungeons): needs a small standings field.
 - Grade on the Discord run card (the card is drawn at import, before the grade exists; could edit it after the next regrade).
 - Phone app view of the role boards.
-- Avoidable damage (meter type 8) and deaths (type 9) exist in Forever's enum (probe, 13 Dec): not read yet; avoidable damage could
-  later become a part of every role's grade once we know Forever fills it.
+- (Built 16 Dec 2026, ships with 10.0.3) Avoidable damage (meter type 8): the addon reads it with each run as an optional `a` (a missing or
+  hidden type 8 list never stops the other numbers), the companion sends `avoidable`, carried records `ma`, the bot stores
+  DungeonRunPlayer.meterAvoidable. Every role's grade gets an "avoidable damage per second, lower is better" part with weight 0.25 beside
+  the parts above (a fifth of the grade; DPS becomes 64/16/20). It counts only in a run where someone took some (an empty type 8 list
+  means Forever does not fill it, and then nothing changes) and once 20 players of the group carry it. Rules version 2. Deaths (type 9)
+  are still not read: the addon already counts deaths itself.
 - Peer sharing of meter numbers (an addon-only party member's numbers reach the bot only through a reporter who read them).
 - Tune the weights after the first weeks of real data (season-start measure, like the time targets).

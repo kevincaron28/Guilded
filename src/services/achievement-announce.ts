@@ -22,6 +22,13 @@ export async function markAnnouncedSilently(db: Pick<PrismaClient, "memberAchiev
 
 /** Queues one celebration message for a member's waiting achievements. Returns how many were announced. */
 export async function announceNewAchievements(db: Db, guildId: string, memberId: string, now = new Date()): Promise<number> {
+  // 15 Dec 2026: a raid core member's new raid achievements are posted in the raid chat first (raid-cheers.ts); the rest follow here.
+  const raid = await import("./raid-cheers.js").then((module) => module.announceRaidAchievements(db as never, guildId, memberId, now))
+    .catch((error: unknown) => { console.warn("Raid achievement card not queued", error); return 0; });
+  return raid + await announceRegularAchievements(db, guildId, memberId, now);
+}
+
+async function announceRegularAchievements(db: Db, guildId: string, memberId: string, now: Date): Promise<number> {
   const settings = await db.guildSettings.findUnique({ where: { guildId }, select: { achievementAnnounceEnabled: true, achievementChannelId: true, achievementsEnabled: true, achievementBaselineVersion: true, language: true } });
   if (!settings?.achievementAnnounceEnabled || !settings.achievementChannelId || !settings.achievementsEnabled) return 0;
   // New catalogue rows that history already satisfies are baselined quietly by the next sweep first (no flood).

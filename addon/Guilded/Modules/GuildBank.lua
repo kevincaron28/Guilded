@@ -353,6 +353,8 @@ end
 
 local function gold(copper)
   if not copper then return "?" end
+  -- Streamer mode (Modules/StreamerMode.lua): the guild bank's gold stays off the screen.
+  if ns.streamer and ns.streamer.hides and ns.streamer.hides("gold") then return ns.streamer.MASK end
   return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
 end
 

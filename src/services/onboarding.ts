@@ -15,6 +15,7 @@ import { issueCharacterPairingCode } from "./character-pairing.js";
 import { selfRoleProblem } from "./selfrole.js";
 import { panelArtEmbed, panelArtUrl } from "./panel-art.js";
 import { runAutoGameReminders, stopReminders } from "./game-reminder.js";
+import { runAutoLinkReminders } from "./link-reminder.js";
 import { asLang, t, type Lang } from "../i18n.js";
 
 // Onboarding: the buttons a new member gets on the welcome message and on the pinned panel of
@@ -360,6 +361,14 @@ export async function runOnboardingNudges(client: Client, now = new Date()): Pro
 // The automatic game reminder (its own switch, /officer reports auto-remind, off by default). Only queues; see game-reminder.ts.
 export async function runGameReminders(client: Client, now = new Date()): Promise<number> {
   return runAutoGameReminders(client, prisma, async (discordGuild) => {
+    const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
+    return { id: guild.id, settings: await guildService.getSettings(guild.id) };
+  }, (id) => hostedPilot.allows(id), now);
+}
+
+// The character link reminder (its own switch, /config welcome link_reminder, off by default). Only queues; see link-reminder.ts.
+export async function runLinkReminders(client: Client, now = new Date()): Promise<number> {
+  return runAutoLinkReminders(client, prisma, async (discordGuild) => {
     const guild = await guildService.ensureGuild(discordGuild.id, discordGuild.name);
     return { id: guild.id, settings: await guildService.getSettings(guild.id) };
   }, (id) => hostedPilot.allows(id), now);

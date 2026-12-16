@@ -298,6 +298,20 @@ export function roleBoardsToLua(boards, updatedAt) {
   return [`GuildedRoleBoards = { updatedAt = ${luaString(updatedAt ?? "")}, tank = { ${rows(boards.tank)} }, healer = { ${rows(boards.healer)} }, dps = { ${rows(boards.dps)} } }`];
 }
 
+/**
+ * (10.1, ROADMAP E3) `GuildedEnemies = { updatedAt, list = { { n = name, note = text }, ... } }`: the guild's enemy list, kept by
+ * officers in Discord, for the addon's tooltips and alerts (Modules/EnemyList.lua). Nil when the bot sent none (older bot or the
+ * officers turned the list off). At most 200 names; names 40 characters, notes 60.
+ * @param {any} enemies @param {string} [updatedAt]
+ */
+export function enemiesToLua(enemies, updatedAt) {
+  if (!enemies || typeof enemies !== "object" || !Array.isArray(enemies.list)) return ["GuildedEnemies = nil"];
+  const text = (value, max) => typeof value === "string" ? value.replace(/[|\p{Cc}]/gu, "").trim().slice(0, max) : "";
+  const rows = enemies.list.filter((row) => row && text(row.n, 40)).slice(0, 200)
+    .map((row) => `{ n = ${luaString(text(row.n, 40))}${text(row.note, 60) ? `, note = ${luaString(text(row.note, 60))}` : ""} }`);
+  return [`GuildedEnemies = { updatedAt = ${luaString(updatedAt ?? "")}, list = { ${rows.join(", ")} } }`];
+}
+
 /** @param {any} data @param {{ own: (profile: any) => boolean, officer?: boolean } | null} [shape] */
 export function standingsToLua(data, shape = null) {
   const rows = data.standings.map((row) =>
@@ -336,6 +350,9 @@ export function standingsToLua(data, shape = null) {
     "",
     "-- (10.0) Role grades: the guild's best tanks, healers and DPS this season (Modules/DungeonStats.lua Role grades page).",
     ...roleBoardsToLua(data.roleBoards, data.updatedAt),
+    "",
+    "-- (10.1) The guild's enemy list, kept by officers in Discord (Modules/EnemyList.lua).",
+    ...enemiesToLua(data.enemies, data.updatedAt),
     "",
     "-- Item tooltips: who wishlisted an item and what it usually costs (key = lowercase item name).",
     ...((data.items ?? []).length ? [

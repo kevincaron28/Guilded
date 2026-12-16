@@ -24,6 +24,7 @@ Compat.lua
 Locale.lua
 Standings.lua
 Carry.lua
+Modules\StreamerMode.lua
 Modules\LootRoll.lua
 Modules\Sync.lua
 Modules\OfficerBridge.lua
@@ -69,6 +70,7 @@ Modules\GuildMap.lua
 Modules\CallForHelp.lua
 Modules\LayerInvite.lua
 Modules\WorldPvP.lua
+Modules\EnemyList.lua
 Modules\GuildOverview.lua
 Modules\CraftCatalog.lua
 Modules\CraftOrders.lua

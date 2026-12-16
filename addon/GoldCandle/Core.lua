@@ -123,6 +123,7 @@ function ns.db()
     end
   end
   if type(db.settings.realmByCharacter) ~= "table" then db.settings.realmByCharacter = {} end
+  if type(db.settings.factionByCharacter) ~= "table" then db.settings.factionByCharacter = {} end
   normalized = db
   return db
 end
@@ -199,10 +200,21 @@ function ns.assignRealm(realm)
   character.guid, character.name, character.realm, character.faction = guid, ns.playerName(), realm, ns.faction()
   return true
 end
+-- (0.5.1) The Forever API reference (wowaddons.gg docs, Lua API pitfalls, 16 December 2026) warns that the faction is not
+-- known yet at a cold login. Read then (or hidden), it made this character's auction house "Realm - Neutral" for that
+-- moment, so prices could land in the wrong house. The last Alliance or Horde answer is kept per character and used
+-- while the game gives none.
 function ns.faction()
   local faction = UnitFactionGroup and UnitFactionGroup("player")
-  if secret(faction) or type(faction) ~= "string" then return "Neutral" end
-  return faction
+  local guid = playerGUID()
+  local saved = ns.db().settings.factionByCharacter
+  if not secret(faction) and (faction == "Alliance" or faction == "Horde") then
+    if guid then saved[guid] = faction end
+    return faction
+  end
+  if guid and (saved[guid] == "Alliance" or saved[guid] == "Horde") then return saved[guid] end
+  if not secret(faction) and type(faction) == "string" and faction ~= "" then return faction end
+  return "Neutral"
 end
 -- "Name - Realm" is how characters are keyed everywhere (TSM used the same shape, so imports line up).
 function ns.charKey(name, realm) return (name or ns.playerName()) .. " - " .. (realm or ns.realmName()) end

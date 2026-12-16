@@ -1,7 +1,8 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { automaticDiagnostic } from "../src/services/diagnostic-privacy.js";
 import { CoopRelay, type RelayConn } from "../src/services/coop-relay.js";
-import { createRecall, recallCodec, type RecallService } from "../src/services/play-games-recall.js";
+import { createRecall, RECALL_PAUSE_MS, recallCodec, recallErrorName, RecallHttpError, recallRefusalLine, type RecallService } from "../src/services/play-games-recall.js";
 import { TrashPullHub } from "../src/services/trash-pull-hub.js";
 import { MemoryStore } from "../src/services/trash-pull-store.js";
 
@@ -120,5 +121,62 @@ describe("Play Games Recall REST calls", () => {
     expect(calls[1]!.url).toBe("https://games.googleapis.com/games/v1/recall/tokens/session-1");
     expect(JSON.parse(calls[2]!.body!)).toMatchObject({ sessionId: "session-1", cardinalityConstraint: "ONE_PERSONA_TO_ONE_PLAYER", conflictingLinksResolutionPolicy: "CREATE_NEW_LINK" });
     expect(await r.find("bad session!")).toBeNull();
+  });
+
+  it("keeps Google's status as the error code and pauses after a refusal retrying won't fix (14 Dec 2026)", async () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const account = { client_email: "bot@x.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() };
+    let now = new Date("2026-12-14T23:00:00Z");
+    let status = 403;
+    const calls: string[] = [];
+    const fetcher = async (url: string) => {
+      calls.push(url);
+      if (url.includes("oauth2")) return { ok: true, status: 200, json: async () => ({ access_token: "tok", expires_in: 36000 }), text: async () => "" };
+      return status === 200 ? { ok: true, status, json: async () => ({ tokens: [] }), text: async () => "" }
+        : { ok: false, status, json: async () => ({}), text: async () => "The caller does not have permission" };
+    };
+    const warn = console.warn;
+    const warned: string[] = [];
+    console.warn = (text: string) => { warned.push(text); };
+    try {
+      const r = createRecall(account, SECRET, fetcher, () => now);
+      await expect(r.find("session-1")).rejects.toMatchObject({ code: 403 });
+      expect(r.paused).toBe(true);
+      expect(warned.join()).toContain("403");
+      const before = calls.length;
+      expect(await r.find("session-2")).toBeNull();
+      expect(await r.link("session-2", "0123456789abcdef", "cd".repeat(24))).toBe(false);
+      expect(calls.length).toBe(before); // nothing sent to Google while paused
+      now = new Date(now.getTime() + RECALL_PAUSE_MS + 1);
+      status = 200;
+      expect(await r.find("session-3")).toBeNull();
+      expect(r.paused).toBe(false);
+      // A server error (Google's own fault) is thrown with its code but does not pause.
+      status = 500;
+      await expect(r.find("session-4")).rejects.toMatchObject({ code: 500 });
+      expect(r.paused).toBe(false);
+      // (15 Dec 2026) One phone's bad or expired session (400, 404) is thrown but never pauses Recall for every other player.
+      for (const code of [400, 404]) {
+        status = code;
+        await expect(r.find("session-5")).rejects.toMatchObject({ code });
+        expect(r.paused).toBe(false);
+      }
+    } finally { console.warn = warn; }
+  });
+
+  it("names Google's error status in the class name the log keeps (15 Dec 2026, every lookup answered 410)", () => {
+    expect(recallErrorName(JSON.stringify({ error: { code: 410, message: "x", status: "FAILED_PRECONDITION" } }))).toBe("RecallFailedPreconditionError");
+    expect(automaticDiagnostic(new RecallHttpError(410, JSON.stringify({ error: { status: "NOT_FOUND" } }))).message).toMatch(/^RecallNotFoundError code=410 /);
+    expect(recallErrorName("<html>gone</html>")).toBe("RecallHttpError");
+    expect(recallErrorName(JSON.stringify({ error: { status: "bad status; drop table" } }))).toBe("RecallHttpError");
+  });
+
+  it("says in one log line what Google sent with a refusal, without the session id (15 Dec 2026)", () => {
+    const url = "https://games.googleapis.com/games/v1/recall/tokens/SeSsIoN_abc123XYZ";
+    expect(recallRefusalLine(410, "text/html; charset=UTF-8", "<html><b>Gone</b> SeSsIoN_abc123XYZ expired</html>", url))
+      .toBe('Play Games Recall refused: HTTP 410, text/html; charset=UTF-8, 50 bytes, text="<html><b>Gone</b> [id] expired</html>"');
+    expect(recallRefusalLine(410, "application/json", JSON.stringify({ error: { code: 410, message: "Session expired.", errors: [{ reason: "gone" }] } })))
+      .toContain('json status=- reason=gone message="Session expired."');
+    expect(recallRefusalLine(410, "", "")).toBe('Play Games Recall refused: HTTP 410, no content type, 0 bytes, text=""');
   });
 });

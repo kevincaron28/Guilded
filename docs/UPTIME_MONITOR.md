@@ -19,7 +19,10 @@ A third check, the **watchdog**, runs on the bot server itself and watches the m
 
 The workflow asks to run every 15 minutes, but GitHub starts scheduled runs far less often here (1 to 3 a day in late
 November 2026). So each run keeps checking every 10 minutes for 5.5 hours. **There can still be hours with no check**
-between one run ending and GitHub starting the next. A run stops at the first failure that survives three tries.
+between one run ending and GitHub starting the next (14 hours on 15 December 2026). So since 16 December 2026 a watch
+that ends with everything up starts the next 5.5-hour watch itself (the workflow's `next` job); the schedule only
+restarts the chain when it breaks. A run stops at the first failure that survives three tries, and a failed run does
+not chain, so an outage is reported again when the schedule next starts a run, not every few minutes.
 
 **Alerts.** GitHub emails a failed run (to whoever last changed the schedule; check **Settings > Notifications >
 Actions**). For Discord, the owner adds a repository secret named **`UPTIME_DISCORD_WEBHOOK`** (Settings > Secrets and

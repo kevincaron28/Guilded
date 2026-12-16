@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ChannelType, Collection, OverwriteType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
-import { raidVoiceCategory, raidVoiceName, raidVoiceOverwrites, raidVoicePhase, runOpenRaidVoice } from "../src/services/open-raid-voice.js";
+import { raidLeaderName, raidVoiceCategory, raidVoiceChannelName, raidVoiceName, raidVoiceOverwrites, raidVoicePhase, runOpenRaidVoice, titleNamesRaid } from "../src/services/open-raid-voice.js";
 
 const start = new Date("2026-12-09T23:00:00Z");
 const at = (hours: number) => new Date(start.getTime() + hours * 3_600_000);
@@ -36,11 +36,34 @@ describe("an open raid's own voice channel", () => {
   it("names the channel after the raid within Discord's limit", () => {
     expect(raidVoiceName("  Molten   Core ")).toBe("🔊 Molten Core");
     expect(raidVoiceName("x".repeat(200))).toHaveLength(100);
+    // A cut that lands on a space or inside an emoji: Discord would drop either, so the name never matched (16 Dec 2026).
+    expect(raidVoiceName(`${"x".repeat(96)} yyyy`)).toBe(`🔊 ${"x".repeat(96)}`);
+    expect(raidVoiceName(`${"x".repeat(96)}🐉z`)).toBe(`🔊 ${"x".repeat(96)}`);
+  });
+
+  it("uses the raid's title when it names the raid, else the content, else the leader", () => {
+    expect(titleNamesRaid("Raid du soir")).toBe(false);
+    expect(titleNamesRaid("Open raid mercredi 20h")).toBe(false);
+    expect(titleNamesRaid("Raid de guilde – Soirée")).toBe(false);
+    expect(titleNamesRaid("Barrow Deeps")).toBe(true);
+    expect(titleNamesRaid("Pull Before Ready")).toBe(true);
+    expect(raidVoiceChannelName({ title: "Barrow Deeps full clear", leaderName: "Hulke" }, "en")).toBe("🔊 Barrow Deeps full clear");
+    expect(raidVoiceChannelName({ title: "Raid du soir", description: "Onyxia, MS > OS", leaderName: "Hulke" }, "fr")).toBe("🔊 Onyxia's Lair");
+    expect(raidVoiceChannelName({ title: "Raid", leaderName: "Hulke" }, "fr")).toBe("🔊 Raid de Hulke");
+    expect(raidVoiceChannelName({ title: "Raid night", leaderName: "Hulke" }, "en")).toBe("🔊 Hulke's raid");
+    expect(raidVoiceChannelName({ title: "Raid", leaderName: null }, "en")).toBe("🔊 Raid");
+    expect(raidVoiceChannelName({ title: "  ", leaderName: null }, "en")).toBe("🔊 Raid");
+  });
+
+  it("names the leader by their main character, else their Discord name, else the in-game event's lead", () => {
+    expect(raidLeaderName({ leader: { displayName: "kevmister28", characters: [{ name: "Hulke" }] } })).toBe("Hulke");
+    expect(raidLeaderName({ leader: { displayName: "kevmister28", characters: [] } })).toBe("kevmister28");
+    expect(raidLeaderName({ leader: null, calendarUnlinked: [] })).toBeNull();
   });
 
   function setup(raid: Record<string, unknown>, members: number, cache: Array<{ id: string; type: ChannelType; parentId?: string | null; name?: string }> = []) {
     const state = { ...raid };
-    const voice = { id: "voice-1", parentId: "raids", isThread: () => false, setParent: vi.fn(async () => undefined), isVoiceBased: () => true, members: new Collection(Array.from({ length: members }, (_, i) => [`m${i}`, { user: { bot: false } }])), delete: vi.fn(async () => undefined) };
+    const voice = { id: "voice-1", name: "🔊 Molten Core", parentId: "raids", isThread: () => false, setParent: vi.fn(async () => undefined), setName: vi.fn(async () => undefined), isVoiceBased: () => true, members: new Collection(Array.from({ length: members }, (_, i) => [`m${i}`, { user: { bot: false } }])), delete: vi.fn(async () => undefined) };
     const signup = { id: "signups", parentId: "raids", isThread: () => false, permissionOverwrites: { cache: new Collection() } };
     const guild = {
       client: { user: { id: "bot" } },
@@ -98,6 +121,7 @@ describe("an open raid's own voice channel", () => {
   it("makes the channel once, next to the sign-up channel when the server has no voice category", async () => {
     const s = setup(base, 0);
     expect(await s.run(at(-1))).toEqual({ opened: 1, closed: 0 });
+    expect(s.voice.setName).not.toHaveBeenCalled();
     expect(s.guild.channels.create).toHaveBeenCalledWith(expect.objectContaining({ name: "🔊 Molten Core", type: ChannelType.GuildVoice, parent: "raids" }));
     expect(s.state["tempVoiceChannelId"]).toBe("voice-1");
     await s.run(at(-0.5));
@@ -113,5 +137,24 @@ describe("an open raid's own voice channel", () => {
     expect(busy.state["tempVoiceChannelId"]).toBeNull();
     const empty = setup({ ...base, status: "COMPLETED", endedAt: at(3), tempVoiceChannelId: "voice-1" }, 0);
     expect(await empty.run(at(3.1))).toEqual({ opened: 0, closed: 1 });
+  });
+
+  it("names a channel for a raid with no real title after its leader, and renames it when the raid changes", async () => {
+    const leader = { displayName: "kevmister28", characters: [{ name: "Hulke" }] };
+    const s = setup({ ...base, title: "Raid du soir", leader }, 0);
+    s.database.guildSettings.findUnique.mockImplementation(async () => ({ raidSignupChannelId: "signups", language: "fr" }) as never);
+    await s.run(at(-1));
+    expect(s.guild.channels.create).toHaveBeenCalledWith(expect.objectContaining({ name: "🔊 Raid de Hulke" }));
+    s.voice.name = "🔊 Raid de Hulke";
+    await s.run(at(-0.9));
+    expect(s.voice.setName).not.toHaveBeenCalled();
+    s.state["title"] = "Barrow Deeps";
+    await s.run(at(-0.8));
+    expect(s.voice.setName).toHaveBeenCalledWith("🔊 Barrow Deeps", expect.any(String));
+    // Discord stores the name its own way: the bot renames once, not on every run.
+    s.voice.setName.mockClear();
+    await s.run(at(-0.7));
+    await s.run(at(-0.6));
+    expect(s.voice.setName).not.toHaveBeenCalled();
   });
 });

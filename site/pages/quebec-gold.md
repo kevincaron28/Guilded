@@ -51,9 +51,9 @@ Quebec Gold is a francophone WoW Forever guild on the Horde side of a PvP realm.
 Guilded draws these cards for Discord and the web. The names and numbers below are made up for illustration.
 
 <div class="card-gallery">
-<figure><img src="../images/cards/sample-race.png" width="1200" height="630" loading="lazy" alt="Sample race to 60 card: class-coloured level bars for fictional characters, with a first-to-60 mark"><figcaption>Race to 60 board</figcaption></figure>
-<figure><img src="../images/cards/sample-duels.png" width="1200" height="630" loading="lazy" alt="Sample duel ladder card: fictional players ranked by wins and win rate"><figcaption>Duel ladder</figcaption></figure>
-<figure><img src="../images/cards/sample-achievements.png" width="1200" height="630" loading="lazy" alt="Sample achievements card: unlocked milestones shown as medals for a fictional member"><figcaption>Achievements</figcaption></figure>
+<figure><img src="../images/cards/sample-race.webp" width="1200" height="630" loading="lazy" alt="Sample race to 60 card: class-coloured level bars for fictional characters, with a first-to-60 mark"><figcaption>Race to 60 board</figcaption></figure>
+<figure><img src="../images/cards/sample-duels.webp" width="1200" height="630" loading="lazy" alt="Sample duel ladder card: fictional players ranked by wins and win rate"><figcaption>Duel ladder</figcaption></figure>
+<figure><img src="../images/cards/sample-achievements.webp" width="1200" height="630" loading="lazy" alt="Sample achievements card: unlocked milestones shown as medals for a fictional member"><figcaption>Achievements</figcaption></figure>
 </div>
 
 <!-- screenshot: Guilded's in-game "Guilded" tab of the dungeon finder showing a recent run list and the current season ranking. Landscape. -->

@@ -32,6 +32,7 @@ import { createSheetCreateWeb } from "./services/sheet-create-web.js";
 import { googleOAuthConfig } from "./services/sheet-create.js";
 import { sheetsClientFromEnv } from "./services/google-sheets.js";
 import { retiredAvailabilityRoute, retiredPicturesRoute, retiredToolsRoute } from "./services/retired-pages.js";
+import { createGankLogWeb, loadGankLogView } from "./services/gank-log-web.js";
 import { autoLinkUnclaimed } from "./services/character-autolink.js";
 import { linkUploaderCharacters, repairMissingLinks } from "./services/upload-linking.js";
 import { laterSplitPart, uploadPart } from "./services/upload-part.js";
@@ -117,6 +118,7 @@ import { addonCharacterSchema } from "./integrations/addon.js";
 import { Prisma, type PrismaClient } from "./generated/prisma/client.js";
 import { RECEIPT_CARD_RUNS, runCardsOf } from "./services/dungeon-card.js";
 import { roleBoardsForAddon, roleGradesOf, withGrades } from "./services/role-grades.js";
+import { enemiesForAddon } from "./services/enemy-list.js";
 import { createRoleBoardWeb } from "./services/role-board-web.js";
 import { GAME_ON_HOLD_NOTE, POE_TRACKING_ENABLED } from "../companion/active-games.mjs";
 import { createPoeMappingService, poeAreaName, PoeMappingError } from "./services/poe-mapping.js";
@@ -356,12 +358,16 @@ export function createSiteApp(client?: Client) {
   const supporterWeb = createSupporterWeb({ supporters: prismaSupporterStore(prisma), codes: supporterCodeTools(prisma) });
   const linkedSignInConfig_ = linkedSignInConfig(webAuthConfig(config), config);
   const linkedSignIns = linkedSignInConfig_ ? createLinkedSignIns({ config: linkedSignInConfig_, store: prismaLinkedSignInStore(prisma) }) : null;
-  const memberData = createMemberData(memberDataStore(prisma, guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member")));
-  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, createRaidProgressWeb(prisma).route, createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
+  const memberAccess = guildDashboardAccess(prisma, client, id => hostedPilot.allows(id), "member");
+  const memberData = createMemberData(memberDataStore(prisma, memberAccess));
+  // Members-only gank log and enemy list (ROADMAP E1/E2 website part, 16 Dec 2026).
+  const gankLogWeb = createGankLogWeb(memberAccess, (guildId, now) => loadGankLogView(prisma, guildId, now));
+  const routes: WebRoute[] = [retiredToolsRoute, signInPage, ...(linkedSignIns ? [linkedSignIns.route] : []), retiredPicturesRoute, retiredAvailabilityRoute, devices.route, memberData.route, gankLogWeb.route, createRaidProgressWeb(prisma).route, createRoleBoardWeb(prisma).route, createDailyWorldWeb(prisma).route, createLevelBoardWeb(prisma, id => hostedPilot.allows(id)).route, leaderboards.route, liveNewsFeed().route, directory.route, privacyWeb.route, supporterWeb.route, achievementsWeb.route, profiles.route, createPugWeb(prisma, id => hostedPilot.allows(id)).route, createMeCharacterActions(prisma, { client }).route, createLinkedRolesWeb(prisma, webAuthConfig(config)).route,
     createSheetCreateWeb(prisma, googleOAuthConfig(process.env), () => { try { return sheetsClientFromEnv(); } catch { return null; } }).route];
   // One basic page (owner, 15 Nov 2026): your characters (read-only), connected devices, your data, recruitment card and applications.
   const meSections: MeSectionInput[] = [
     meSection({ id: "characters", group: "overview", render: charactersMeSection(discordUserId => memberLinkStatus(prisma, discordUserId), meCharacterList(prisma)) }),
+    gankLogWeb.meSection,
     meSection({ id: "connections", group: "account", render: async ctx => `${linkedSignIns?.enabled ? await linkedSignIns.meSection(ctx) : ""}${await devices.meSection(ctx)}` }),
     // The "hide my profile" switch lives with the member's data (one basic /me/ page keeps its three sections).
     meSection({ id: "your-data", group: "account", render: async ctx => `${await memberData.meSection(ctx)}${await privacyWeb.meSection(ctx)}${await supporterWeb.meSection(ctx)}` })
@@ -566,7 +572,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
     const lootRead = lootRulesForAddon(prisma, guild.id, async (coreId, coreBaseGp) =>
       (await createEpgpService(prisma).getGuildStandings(guild.id, coreBaseGp, coreId)).map((row) => ({ character: addonName(row.character, row.realm), ...(row.displayName ? { displayName: row.displayName } : {}), main: row.main, ep: row.ep, gp: row.gp })));
     lootRead.catch(() => undefined);
-    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards] = await Promise.all([
+    const [loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies] = await Promise.all([
       lootRead,
       // Kept per guild (dungeon-board-cache.ts): scoring every run took 5-15 s and was repeated after every change of the guild.
       dungeonBoardCache.get(prisma, guild.id, () => markGuildChanged(guild.id)),
@@ -581,11 +587,14 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
       // Raids cancelled on Discord, so an officer's addon removes their in-game calendar events (Modules/Calendar.lua).
       cancelledRaidsForAddon(prisma, guild.id).catch(() => [] as string[]),
       // (10.0) The guild's role grade boards (role-grades.ts), top 10 a role, for the addon's Role grades page.
-      roleBoardsForAddon(prisma, guild.id).catch(() => null)
+      roleBoardsForAddon(prisma, guild.id).catch(() => null),
+      // (10.1, E3) The guild's enemy list (names and officers' notes) for the addon's tooltips and alerts; null when the officers turned it off.
+      // The same for every member of the guild, and only ever in the guild's own members' feed.
+      enemiesForAddon(prisma, guild.id)
     ]);
-    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards };
+    return { loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies };
   });
-  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
+  const [{ loot, dungeonBoard, nextRaid, items, botRaids, craftOrders, reserveRequests, cancelledRaids, roleBoards, enemies }, bank, officerInvites, officerDni, pilotRaids, scheduledEvents] = await Promise.all([
     guildReads,
     // 9.1 guild bank (guild-bank-member.ts): contents to search in game, the low list, this member's requests.
     bankForAddon(prisma, guild.id, access.memberId, !!access.officer),
@@ -609,7 +618,7 @@ export async function standingsParts(guild: { id: string; discordId: string }, a
   // Shared: the same for every member, so it sets the stamp. Discord events are filtered
   // per member and dungeon/ledger acknowledgements do not change what the addon shows.
   return {
-    shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, ...(roleBoards ? { roleBoards } : {}), nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
+    shared: { accounts, ...(unconfirmedAccounts?.length ? { unconfirmedAccounts } : {}), baseGp, craftOrders, ...(reserveRequests.length ? { reserveRequests } : {}), dungeonBoard, ...(roleBoards ? { roleBoards } : {}), ...(enemies ? { enemies } : {}), nextRaid, items, loot: loot ? { ...loot, cores: loot.cores.map((core) => ({ ...core, accounts })) } : null, standings },
     personal: { acceptedLedgerRefs, acceptedLootRefs, acceptedRunRefs, runNotes, ...(Object.keys(pendingRunNotes).length ? { pendingRunNotes } : {}), ...(Object.keys(runCards).length ? { runCards } : {}), raids, ...(cancelledRaids.length ? { cancelledRaids } : {}), ...(promotion ? { promotion } : {}),
       ...(officerInvites ? { officerInvites } : {}),
       ...(access.officer && officerDni ? { officerDni } : {}),

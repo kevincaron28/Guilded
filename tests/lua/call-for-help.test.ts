@@ -804,3 +804,16 @@ describe("call for help: the toast is never in the way", () => {
     expect(lua.run(`return NS.L("(+%d more)")`)).toBe("(+%d autres)");
   });
 });
+
+describe("call for help and the enemy list (E3, E5)", () => {
+  it("names the one enemy who targeted me lately, and nobody when two did", () => {
+    setup();
+    s!.run(`ATTACK()`);
+    expect(s!.run(`return tostring(NS.callForHelp.targetedMe(6))`)).toBe("Thug");
+    s!.run(`ENEMY = { name = "Stranger", level = 60 }; NS.callForHelp.scan()`);
+    expect(s!.run(`return tostring(NS.callForHelp.targetedMe(6))`)).toBe("nil");
+    s!.run(`CLOCK = CLOCK + 30`);
+    expect(s!.run(`return tostring(NS.callForHelp.targetedMe(6))`)).toBe("nil");
+  });
+});
+

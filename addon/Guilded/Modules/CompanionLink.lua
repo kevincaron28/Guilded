@@ -87,7 +87,19 @@ local function mapFresh()
 end
 
 -- nil (say nothing), or { name = "<discord name>", confirmed = true }, or { confirmed = false } (reported only).
+-- Streamer mode (Modules/StreamerMode.lua) shows the Discord name as *** wherever the state is shown.
+local function shownState(state)
+  if state and state.name and ns.streamer and ns.streamer.hides and ns.streamer.hides("discord") then
+    return { name = ns.streamer.MASK, confirmed = state.confirmed }
+  end
+  return state
+end
+
 function module.linkedState()
+  return shownState(module.rawLinkedState())
+end
+
+function module.rawLinkedState()
   if type(GuildedLinked) == "table" then
     if not mapFresh() then return nil end
     local key = currentKey()

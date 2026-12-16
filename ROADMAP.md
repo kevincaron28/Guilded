@@ -20,13 +20,21 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - Google Play: rebuilds of the Guilded app 1.2.0 and Trash Pull 0.12.0 are owed (check Play Console first: one may already be in review).
 
 **Needs a real client (none of 10.0.x is seen in game yet)**
-- G1: real damage meter numbers on the run card after a dungeon, and `/guilded probe meter` showing whether avoidable damage (type 8) fills.
+- G1: real damage meter numbers on the run card after a dungeon, and `/guilded probe meter` showing whether avoidable damage (type 8) fills. (16 Dec: the meter's seconds were read from the wrong field names and stayed 0 until the Forever API review fix, see [docs/FOREVER_API_REVIEW_2026-12-16.md](docs/FOREVER_API_REVIEW_2026-12-16.md); G1 needs a build with it.)
 - Calendar: a player's in-game sign-up reaching Discord and back; hours in the server's time zone.
 - "No player named" hidden after another addon's whisper (#1673).
 - Companion: on a PC with both the Store copy and the direct install, the direct install takes over (#1680).
 - Older owed checks: a real `/gquit` on a second PC (#1469) and the Dungeons-only score there (#1417).
 
-**Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; Dependabot #1561/#1562; role grades G7 (after G1) and G8 (from about 27 December); website leftovers; Battle.net auto-confirm (waits for real sign-ins); signing the installer and addon zips.
+**Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; role grades G7 (after G1) and G8 (from about 27 December); Battle.net auto-confirm (waits for real sign-ins). Dependabot, website leftovers and release signing were closed on 15 December (#1693; AI_HANDOFF "Done 15 December 2026").
+
+**PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
+
+**New request (16 December)**: streamer mode in the addon, see that section below (built on its own branch; ships in a release after 10.0.3 on Kevin's go).
+
+**After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S17).
+
+**New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
 
 **Needs Kevin**
 - One Discord server has the Guilded bot role below its honor roles: move the bot role up (Server settings > Roles).
@@ -36,6 +44,61 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - One real Battle.net and one email-link sign-in; Kick API keys for stream posts; OK to delete the `.bak-dbrotate` copies on the server; the old bot VM 168.138.70.194 (A1 live since 4 December); Play bank account Verified check.
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
+
+## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
+
+Do these from a Claude Code session on Kevin's PC once his limit resets (Thursday 17 December, 5 AM Toronto). Both are store pages that change only when the new text is pasted there; the text is already merged.
+
+- [ ] **S1. GoldCandle on CurseForge (project 1856816): new beta description.** Copy [docs/curseforge/GOLDCANDLE_DESCRIPTION.md](docs/curseforge/GOLDCANDLE_DESCRIPTION.md) (everything below its header comment) into the project's description on authors.curseforge.com, in Kevin's signed-in Chrome. It is a public page: show Kevin the final text and save only on his go. Check the page afterwards.
+- [ ] **S2. GoldCandle on Google Play: "In beta" section in the store listing.** Paste the English and French descriptions from Trading-Wow [docs/PLAY_STORE.md](https://github.com/kevincaron28/Trading-Wow/blob/main/docs/PLAY_STORE.md) (each with its new "■ In beta" / "■ En bêta" section, under Play's 4,000 characters) into Play Console > GoldCandle > Main store listing. Show Kevin the change before saving or sending it for review, and check first that no other listing change or release is already in review.
+
+Added 16 December 2026 (Kevin: "everything that needs me that I don't do, add to roadmap for tomorrow"). Check each one live first and skip it if Kevin already did it on the night of 16 December. "Needs Kevin" says what only he can do.
+
+- [ ] **S3. Bot redeploy.** In `C:\Users\Kev\Desktop\Quebec Gold Bot`: `git checkout main && git pull --ff-only && redeploy-oracle.bat --yes` (main must be pulled first). Makes Battle.net auto-confirm (#1719), the raid voice channel rename fix (#1721) and the members-only gank log page (#1715) live, and, once 10.0.3 is merged, the avoidable damage migration. Check `127.0.0.1:8787/health` on the server afterwards. Needs Kevin: his PC on and the session allowed to run it.
+- [ ] **S4. Guilded 10.0.3 ship (if not shipped on 16 December).** Holds the offline-player spam fix, combat window close, enemy list, dungeon route targets (#1713), kill card fix (#1714, #1716, #1724) and avoidable damage at a fifth of each grade. Order: Kevin's in-game test (6 checks in the "Releases without the PC" thread: offline whispers, combat close, route targets, boss kill line, `a=` in the meter probe, enemy list), then merge `claude/release-10.0.3`, tag Cardstead 4.10.1 (goes straight to Play production) and GoldCandle 1.7.0, then the PC block: S3 redeploy, `build-zips.mjs`, `gh release create v10.0.3`, `upload-installer.mjs`, `curseforge.mjs`, then the website update. Needs Kevin: the in-game test, his go, and the gh or wrangler sign-in if asked; he signs the website update.
+- [ ] **S5. Google Play uploads by hand.** GoldCandle 1.7.0 (Trading-Wow Actions run 49791163239), Guilded app 1.2.0 build 39 (run 49789403772), Trash Pull 0.12.0 build 21 (run 49789406722). Check first that nothing is already in review for each app. Needs Kevin: his signed-in Play Console and his go before each send for review.
+- [ ] **S6. One Battle.net sign-in on guildedwow.com, after S3.** Linked sign-ins > Add Battle.net; then read the bot log line that says how many characters Blizzard listed and confirmed. Needs Kevin: his own Battle.net sign-in.
+- [ ] **S7. The 24 kill-card paintings** (see PLACEHOLDER ART above and [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md)): Barrow Deeps and its 8 bosses fallen, Onyxia fallen, Hyjal Summit and its 13 bosses fallen, replacing the marked placeholders. Needs Kevin: his Nano Banana or ChatGPT account (no Vercel image generation) and his OK on each picture before it is added.
+- [ ] **S8. Play Games sign-in errors.** Read the bot log on the server from Kevin's PC to find the cause (the code already matches Google's docs, #1721). Needs Kevin: nothing beyond the PC session.
+- [ ] **S9. Avoidable damage probe (G7).** Kevin runs `/guilded probe meter` in a group, after a fight, out of combat (best on the 10.0.3 build) and pastes the `a=` part. A total above 0 means Forever fills type 8. Needs Kevin: the in-game run.
+- [ ] **S10. Monetization steps.** How-to with every click: `monetization/kevins-steps-2026-12-16.md` in the project files. (a) Play Console: payments profile bank account Verified, then the 15% service fee enrollment; (b) AdSense: European regulations consent message for guildedwow.com, English and French, Do not consent on; (c) pick a mailbox service and replace his home address in Play Console Account details, before 1 March 2027, when Google Play makes trader contact details public; (d) CurseForge Rewards Program opt-in and payout method. Needs Kevin: his sign-ins; accepting terms, signing up and paying for a mailbox are his.
+- [ ] **S11. YouTube Shorts and French posts.** Upload the 6 Guilded Shorts (Google Drive folder "Guilded YouTube Shorts (Dec 16)", also `marketing-2026-12-16/videos/` with .srt captions) using the ChatGPT agent prompt in the "Marketing videos and promotion" thread. The 8 French drafts are in `marketing-2026-12-16/french-push/posts-fr.md`. Needs Kevin: his YouTube sign-in and his OK on each public post.
+- [ ] **S12. In game and Discord.** (a) Calendar: an in-game sign-up reaching Discord and back; (b) a real `/gquit` on a second PC (#1469) and the Dungeons-only score there (#1417); (c) move the Guilded bot role above the honor roles (Server settings > Roles); (d) GoldCandle 0.5.2 in-game test (10 checks, PR #1690 still open: merge after it passes). Needs Kevin: the game, his second PC and his Discord admin.
+- [ ] **S13. Five ideas waiting for Kevin's go** (on his Tasks list, no work started): Hardcore death cards and graveyard; alliance raids for small guilds; the bot in DMs and other servers; the raid night shopping list; raid plans as members' Discord status. Needs Kevin: which ones to build first.
+- [ ] **S14. Google Search Console.** Add Domain properties for guildedwow.com, kcaron.top (covers Cardstead), lamoucherie.ca and piedmarinfishing.com (a DNS TXT record at each domain's host). Submit the sitemaps guildedwow.com/sitemap.xml, guildedwow.com/leaderboards/sitemap.xml, guildedwow.com/recruitment/guilds/sitemap.xml, kcaron.top/sitemap.xml, cardstead.kcaron.top/sitemap.xml, www.lamoucherie.ca/sitemap.xml and piedmarinfishing.com/sitemap.xml, then request indexing for guildedwow.com/streamers/ and /fr/streamers/. Needs Kevin: his Google sign-in and access to each domain's DNS.
+- [ ] **S15. AdMob "Rewarded" ad unit for GoldCandle.** Create it in the GoldCandle app in AdMob and give its unit ID, so the opt-in 24-hour no-ads video can go into the next GoldCandle release. Needs Kevin: his AdMob sign-in.
+- [ ] **S16. Play listing text once Remove ads is live.** Paste the updated GoldCandle description that mentions Remove ads (EN and FR, after S2), and Guild Sync's text with Trash Pull and Guilded 0.12.0. Show Kevin each change before saving, and check nothing is already in review. Needs Kevin: his Play Console and his go.
+- [ ] **S17. Mark the two test servers.** In the bot's owner console, mark "guilded-fresh-test" and "guilded-fresh-test-2" as test servers, which takes them out of the public guild sitemap, leaderboards and directory. Needs Kevin: his owner sign-in to the console.
+
+## Streamer mode — requested 16 December 2026 (Kevin: "new item from roadmap, a streamer mode in game addon that hides confidential stats in the addon")
+
+Goal: a member who streams or records can turn on one switch and Guilded keeps private details off the screen. It changes only what the addon shows; nothing saved, synced or uploaded changes.
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| SM1 | One switch, saved per account (`settings.streamerMode`): `/guilded streamer` (on, off, status) and a box in Settings > General > Streaming | Addon | Done (`Modules/StreamerMode.lua`) |
+| SM2 | What it hides by default: gold amounts (guild bank gold, gold in chat lines), your Discord name and Discord IDs, the guild's enemy list names and notes (members only, E6), character GUIDs and long account numbers, problem reports (`/guilded diag`, live `[Diagnostic]` lines). Opt-in: your PR and rank in item tooltips. Each part has its own switch (`/guilded streamer hide <part> on\|off`) | Addon | Done: every Guilded chat line is masked in Core.lua's `message`; CompanionLink, GuildBank, EnemyList and Tooltip mask at the source, so windows and tooltips follow |
+| SM3 | Copy boxes: a box holding a hidden value draws its text invisible with a hint; Ctrl+A, Ctrl+C still copy it | Addon | Done (Core.lua `showCopyText`) |
+| SM4 | A small "streamer mode" line at the top of the screen while on (`/guilded streamer badge on\|off`) | Addon | Done |
+| SM5 | Tests (`tests/lua/streamer-mode.test.ts`) and EN/FR/DE/ES text | Addon | Done |
+| SM6 | Ship in an addon release after 10.0.3, on Kevin's go; check in game that the line at the top and the masked lines look right | Release | Waiting |
+| SM7 | Possible later: GoldCandle (auction prices and your gold) and the companion app follow the same switch | GoldCandle, companion | Not started (ask Kevin) |
+
+## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
+
+Goal: the guild keeps a list of enemy players, and members can see who ganked which guildmate, where and when.
+
+**Already there:** a call for help carries up to 3 attacker names, seen through target, focus, mouseover and nameplates (no combat log on Forever), and the bot stores them on every call (`GuildHelpCall.attackers`). "Most wanted" on the world PvP board lists enemies seen in 3 or more calls from at least 2 members this week, names only, behind an officer switch (`src/services/world-pvp-extras.ts`). **Limit:** only ganks where someone pressed Call for help have names. A death to an enemy player keeps the zone and time but never the enemy's name (`WorldPvP.lua`: "an enemy player's name is theirs").
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| E1 | Gank log: every stored call for help as one line, newest first: which guildmate, attacked by whom (the call's attacker names), zone and time, and whether it was cleared. In the world PvP panel (`/bg world-pvp`), the phone map and the guild's members-only website page | Bot, phone app, website | Done: `/bg world`, the phone app's guild map card, and the members-only website page `/me/gank-log` (16 Dec 2026, `src/services/gank-log-web.ts`: last 7 days, up to 50 lines, linked from the Guild tab of `/me/`) |
+| E2 | Enemy list: officers keep a list of enemy players with an optional short note (members can suggest a name, an officer adds it). Shown beside the gank log in Discord, the phone app and the website | Bot, phone app, website | Done: `/bg enemy` (suggest, add, remove), list in `/bg world`, the phone app and `/me/gank-log` on the website |
+| E3 | Enemy list in game: the list reaches the addon in the standings file the companion downloads (like `GuildedRoleBoards`); a listed name is marked in the call-for-help banner and in the target and nameplate tooltip ("on the guild's enemy list") | Addon, companion, bot | Done (10.1, PR after #1701): `GuildedEnemies` in the standings file, Modules/EnemyList.lua (tooltip, banner, nearby line, `/guilded enemies`). Sound off by default. Needs the addon and companion release |
+| E4 | Fill the list from what is seen: an "Add to enemy list" button on a gank log line, and Most wanted names offered for the list | Bot, website | Done: `/bg enemy` name autocomplete offers waiting suggestions, Most wanted and gank log attackers (no button) |
+| E5 | Ganks without a call for help: keep the attacker's name on a PvP death (today only zone and time), so the gank log also covers members who died without pressing the button | Addon, bot | Done (10.1): Kevin chose to keep the killer's name (15 Dec 2026). Death recap killing blow, else the one enemy targeting you in the last 6 s (as Spy's Forever port does); deaths join the gank log, killer cleared after 7 days. Needs the addon and companion release |
+| E6 | Switches and privacy: ON by default with an officer off switch (rule 5); names only (no class, level or guild, as Most wanted); seen by the guild's own members only, never on public pages; old gank log lines dropped after a set time (like the 30-day world PvP events) | Bot, website | Done: switches `ganklog` and `enemies` in `/bg world-pvp`, names only, members only; lines come from calls for help, kept 7 days |
+| E7 | Tests (Lua and bot) and EN/FR text for every new line | All | Done for E1, E2, E4, E6 (`tests/enemy-list.test.ts`, phone map tests) |
 
 ## 10.0.0 — shipped 13 December 2026 (Kevin: "hold publishing and just ship version 10.0.0 with everything from roadmap this week")
 
@@ -56,7 +119,7 @@ No 9.7.0: everything merged this week ships together as 10.0.0.
 | G4 | Role boards in the phone app (Guild Sync): a Role grades tab beside the dungeon boards, from /leaderboards/roles.json | Phone app | Done: Stats > Dungeons > Role grades (EN/FR) |
 | G5 | Grades on the website's run and character pages (each player's grade beside their run, best grade per dungeon on the character page) | Website | Done: role grade table on the character page, Grade column on a graded run page |
 | G6 | Peer sharing of meter numbers: a party member without the companion reaches the bot only through a reporter who read the meter; carry the numbers in the peer run sync | Addon, bot | Done: carried run records of addon-only players carry the meter (`ms`/`mt`) |
-| G7 | Avoidable damage: Forever's meter has a type 8 (AvoidableDamageTaken) and 9 (Deaths); probe whether Forever fills them, then decide whether avoidable damage becomes part of every role's grade | Addon, bot | Probe added: `/guilded probe meter` reads the avoidable damage and deaths totals (`a=`); deciding waits on G1 |
+| G7 | Avoidable damage: Forever's meter has a type 8 (AvoidableDamageTaken) and 9 (Deaths); probe whether Forever fills them, then decide whether avoidable damage becomes part of every role's grade | Addon, bot | Built 16 Dec (10.0.3, not shipped): runs record avoidable damage, a fifth of every role's grade once 20 runs carry it (lower is better); a run with none recorded changes nothing. Needs a 10.0.3 dungeon to confirm Forever fills type 8 |
 | G8 | Tune the weights and the 20-player minimum after the first weeks of real grades (like the season-start time targets) | Bot | After 2 weeks of data |
 | G9 | Explain role grades on the website scoring page, the Discord /help dungeon guide and the addon help line (EN/FR) | Website, bot, addon | Done: website dungeon guide (EN/FR), /help, the addon page intro |
 
@@ -72,9 +135,9 @@ Plan: [Marketing plan: Guilded, GoldCandle and guildedwow.com](https://claude.ai
 | 4 | Search Console: verify guildedwow.com, submit sitemaps, finish the change of address | Website | Kevin signs in, Claude guides | Needs Kevin |
 | 5 | Weekly raid-night post (30-second clip or Discord raid card plus the board) on Reddit and the Blizzard Forever forum | All | Claude cuts, Kevin posts | First drafts |
 | 6 | GoldCandle recaps where gold makers read. Reddit is out (Kevin's account gets auto-banned). Best places, ranked: WoW Economy & TSM Discord #forever (73K members; data talk only, tools go only in #tools-addons, which already has GoldCandle since 9 Dec), weekly recap on X @Kcaronprojects and the Kcaron Projects Facebook Page (first posts 12 Dec), raid-reset data pitches to gold writers (Twisted Voxel, Ten Ton Hammer, LFCarry, Massively OP), Blizzard Forever forum replies once the account can post links. List: `marketing/06-goldcandle-recap-channels.md` | GoldCandle | Claude drafts and posts, Kevin presses Send in Discord | X and Facebook posted 12 Dec; #forever message typed |
-| 7 | How-to video of the phone app, cut into three 30-second shorts (roadmap 12 Dec item 4) | Phone app | Claude | Not started |
-| 8 | Streamer kit page (board on stream, bot in their Discord) | Addon, bot | Claude builds, Kevin reaches out | Not started |
-| 9 | French push: Québec Gold, JudgeHype, Mamytwink, Kami Labs FR, French WoW Discords | All | Claude drafts, Kevin posts | Not started |
+| 7 | How-to video of the phone app, cut into three 30-second shorts (roadmap 12 Dec item 4) | Phone app | Claude | Made 16 Dec: three 30-second shorts in English and French with caption files, in the project files `marketing-2026-12-16/videos/`; not posted |
+| 8 | Streamer kit page (board on stream, bot in their Discord) | Addon, bot | Claude builds, Kevin reaches out | Page `/streamers/` (overlays, scenes, logos, bot setup) in a PR, 16 Dec; not deployed |
+| 9 | French push: Québec Gold, JudgeHype, Mamytwink, Kami Labs FR, French WoW Discords | All | Claude drafts, Kevin posts | Drafts 16 Dec in the project files `marketing-2026-12-16/french-push/`; nothing posted |
 | 10 | "Get your guild on this board" button on character, guild and raid pages; `?ref=` source tags on outbound links (counted in site visits, `docs/SITE_VISIT_COUNTS.md`); every server on the boards by default under its in-game guild name (13 Dec) | Website | Claude (PR) | PR open |
 | 11 | Play listings: new screenshots after the app polish, a feature graphic per app, keyword pass on title and short description | Phone apps | Claude drafts, Kevin uploads | After app polish |
 | 12 | Monthly numbers check (installs, active devices, downloads, site visits) | All | Claude | First check mid-January |

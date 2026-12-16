@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Switch, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 import { ApiError, GuildedClient } from "../api";
 import {
-  HEAT_COLS, HEAT_ROWS, attackersLine, classColor, continentTabs, heatLevel, onPicture, sampleGuildMap, timeAgo, zoneLabels,
+  HEAT_COLS, HEAT_ROWS, attackersLine, gankAttackers, classColor, continentTabs, heatLevel, onPicture, sampleGuildMap, timeAgo, zoneLabels,
   type GuildMap, type HelpPin, type MapContinent, type MapMate
 } from "../guildMap";
 import { MAP_CONTINENTS } from "../mapGeo";
@@ -52,7 +52,12 @@ const words = {
   failed: { en: "The guild map is unavailable right now.", fr: "La carte de la guilde est indisponible pour le moment." },
   sample: { en: "Sample map with made-up guildmates. Sign in to see your guild.", fr: "Carte d'exemple avec des membres inventés. Connecte-toi pour voir ta guilde." },
   zoomIn: { en: "Tap the map to zoom in there.", fr: "Touche la carte pour zoomer à cet endroit." },
-  zoomOut: { en: "Tap the map again to zoom out.", fr: "Touche encore la carte pour dézoomer." }
+  zoomOut: { en: "Tap the map again to zoom out.", fr: "Touche encore la carte pour dézoomer." },
+  gankLog: { en: "Gank log (last 7 days)", fr: "Journal des embuscades (7 derniers jours)" },
+  noName: { en: "no name seen", fr: "aucun nom vu" },
+  diedTo: { en: "Died to", fr: "Tué par" },
+  enemies: { en: "Enemy list", fr: "Liste d'ennemis" },
+  enemiesHelp: { en: "Kept by officers. Suggest a name in Discord with /bg enemy.", fr: "Tenue par les officiers. Suggère un nom sur Discord avec /bg enemy." }
 } as const;
 const w = (key: keyof typeof words, lang: Lang) => words[key][lang];
 
@@ -145,6 +150,19 @@ export function MapScreen({ lang, session, reloadKey = 0 }: { lang: Lang; sessio
       </Card>}
 
       {callNow ? null : callsCard}
+
+      {map.gankLog.length ? <Card>
+        <Text style={styles.subheading}>{w("gankLog", lang)}</Text>
+        {map.gankLog.map((line) => <Row key={`${line.kind}-${line.character}-${line.calledAt}`} name={`${line.character} · ${line.zone}`}
+          sub={`${w(line.kind === "death" ? "diedTo" : "attackers", lang)}: ${gankAttackers(line, w("noName", lang))}`}
+          trailing={<Text style={styles.muted}>{`${timeAgo(line.calledAt, now, lang)}${line.cleared ? ` · ${w("cleared", lang)}` : ""}`}</Text>} />)}
+      </Card> : null}
+
+      {map.enemies.length ? <Card>
+        <Text style={styles.subheading}>{w("enemies", lang)}</Text>
+        {map.enemies.slice(0, 50).map((enemy) => <Row key={enemy.name} name={`🎯 ${enemy.name}`} sub={enemy.note} />)}
+        <Text style={styles.small}>{w("enemiesHelp", lang)}</Text>
+      </Card> : null}
 
       <Card>
         <Text style={styles.subheading}>{w("mates", lang)}</Text>

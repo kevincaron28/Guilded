@@ -156,6 +156,22 @@ function page.allEntries()
       r.setTooltipMode("compact")
     end })
 
+  -- Streamer mode (Modules/StreamerMode.lua): one switch, then what it hides.
+  check("general", "Streaming", "Streamer mode: hide private info on screen",
+    "While you stream or record: hides gold amounts, your Discord name, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small line at the top of the screen. Nothing saved or synced changes. Same as /guilded streamer.", "me", "settings.streamerMode",
+    function() return ns.streamer and ns.streamer.on() or false end,
+    function(on) run(on and "streamer on" or "streamer off") end, { wide = true })
+  for _, part in ipairs(ns.streamer and ns.streamer.PARTS or {}) do
+    check("general", "Streamer mode hides", ns.streamer.LABEL[part],
+      "Hidden while streamer mode is on. Same as /guilded streamer hide <part> on | off (gold, discord, enemies, ids, diag, standing).", "me", "settings.streamerHide." .. part,
+      function() return ns.streamer.partOn(part) end,
+      function(on) ns.streamer.setPart(part, on) end)
+  end
+  check("general", "Streaming", "Streamer mode line at the top of the screen",
+    "A small line at the top of the screen while streamer mode is on, so you know it is working. Same as /guilded streamer badge on | off.", "me", "settings.streamerBadge",
+    function() return ns.streamer and ns.streamer.badgeOn() or false end,
+    function(on) if ns.streamer then ns.streamer.setBadge(on) end end, { wide = true })
+
   -- ----- Chat -----
   check("chat", "Guilded chat tab", "Guilded's messages in their own chat tab",
     "Sends Guilded's own lines to a chat window named Guilded instead of the main chat (you make that window once).", "me", "settings.chatTab",

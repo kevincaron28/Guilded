@@ -19,7 +19,8 @@ function hooksecurefunc(a, b, c)
     _G[a] = function(...) local r = { orig(...) }; b(...); return unpack(r) end
   end
 end
-function UnitFactionGroup() return "Horde" end
+FACTION = "Horde"
+function UnitFactionGroup() return FACTION end
 function InCombatLockdown() return false end
 UIParent.GetWidth = function() return 1920 end
 UIParent.GetHeight = function() return 1080 end
@@ -45,6 +46,7 @@ NUM_BAG_SLOTS = 4
 BAGS = { [0] = {}, [1] = {}, [2] = {}, [3] = {}, [4] = {} }
 C_Container = {
   GetContainerNumSlots = function(bag) return BAGS[bag] and 16 or 0 end,
+  GetContainerItemID = function(bag, slot) local b = BAGS[bag] and BAGS[bag][slot]; return b and b[1] or nil end,
   GetContainerItemInfo = function(bag, slot)
     local b = BAGS[bag] and BAGS[bag][slot]
     if not b then return nil end
@@ -58,7 +60,14 @@ ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = ba
 LISTINGS, GEAR, OWNED, QUERIES, CALLS = {}, {}, {}, {}, {}
 C_AuctionHouse = {
   IsThrottledMessageSystemReady = function() return true end,
-  GetItemCommodityStatus = function(id) return (ITEMS[id] and ITEMS[id][3] > 1) and 2 or 1 end,
+  -- Takes an ItemLocation, as the game does (Forever API reference, C_AuctionHouse).
+  GetItemCommodityStatus = function(loc)
+    assert(type(loc) == "table" and loc.bag and loc.slot, "GetItemCommodityStatus takes an ItemLocation")
+    local b = BAGS[loc.bag] and BAGS[loc.bag][loc.slot]
+    if not b then return 0 end
+    if COMMODITY_STATUS and COMMODITY_STATUS[b[1]] then return COMMODITY_STATUS[b[1]] end
+    return (ITEMS[b[1]] and ITEMS[b[1]][3] > 1) and 2 or 1
+  end,
   MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
   SendSearchQuery = function(key) QUERIES[#QUERIES + 1] = { kind = "search", key = key } end,
   SendBrowseQuery = function(q) QUERIES[#QUERIES + 1] = { kind = "browse", q = q } end,
@@ -1241,3 +1250,29 @@ describe("GoldCandle", () => {
     });
   });
 });
+
+// (0.5.1) Checks from the Forever API reference (wowaddons.gg, 16 December 2026).
+describe("GoldCandle and the Forever API reference", () => {
+  it("asks the game whether an item is a commodity from a bag slot, not from the item id", () => {
+    setup();
+    // An item whose data is not loaded yet (no stack size known) but sits in the bags as a commodity.
+    run(`BAGS[1][3] = { 99001, 5 }; COMMODITY_STATUS = { [99001] = 2, [15012] = 1 }`);
+    expect(run(`return tostring(NS.isCommodity(99001))`)).toBe("true");
+    run(`BAGS[0][1] = { 15012, 1 }`);
+    expect(run(`return tostring(NS.isCommodity(15012))`)).toBe("false");
+    // Not in the bags: the stack size decides, as before.
+    expect(run(`return tostring(NS.isCommodity(2589))`)).toBe("true");
+  });
+
+  it("keeps the character's auction house when the faction is not known yet at login", () => {
+    setup();
+    run(`function UnitGUID() return "Player-1-00000009" end`);
+    expect(run(`return NS.faction()`)).toBe("Horde");
+    run(`FACTION = nil`);
+    expect(run(`return NS.faction()`)).toBe("Horde");
+    expect(run(`return NS.houseKey()`)).toContain("Horde");
+    run(`FACTION = "Alliance"`);
+    expect(run(`return NS.faction()`)).toBe("Alliance");
+  });
+});
+

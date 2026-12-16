@@ -38,6 +38,9 @@ updates:
       - dependency-name: react
       - dependency-name: react-dom
       - dependency-name: react-native
+      # Same for Reanimated and Worklets (SDK 58: 4.7.1 and 0.13.0; #1562 offered 4.8.1 and 0.14.1, outside that set).
+      - dependency-name: react-native-reanimated
+      - dependency-name: react-native-worklets
   - package-ecosystem: github-actions
     directory: /
     schedule:

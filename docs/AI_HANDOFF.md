@@ -35,28 +35,24 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec), in-game Guild Control ranks and Discord roles stay as they are (10 Dec).
 
 ### 1. CurseForge pointer to the newest approved files
-- The site's CurseForge links still point at 9.6.3 (`site/releases.json`). Once CurseForge approves 10.0.1 (files 10300267/10300269/10300271) or 10.0.0 (10283837/10283838/10283839), point the site at the newest approved files, like #1504/#1663, and close the stale #1601 (9.6.5) as superseded.
+- The site's CurseForge links still point at 9.6.3 (`site/releases.json`). Once CurseForge approves 10.0.2 (files 10305589/10305591/10305592), 10.0.1 (10300267/10300269/10300271) or 10.0.0 (10283837/10283838/10283839), point the site at the newest approved files, like #1504/#1663, and close the stale #1601 (9.6.5) as superseded.
 - Acceptance: `tests/curseforge-pointer.test.mjs` passes; the site build passes.
 
-### 2. Dependabot pull requests #1561 and #1562
-- #1561 electron 45.6.0 -> 45.6.1 (companion app), #1562 minor-and-patch group. Update each from main; merge when green (green PRs merge without asking). The companion change ships with the next companion release.
-
-### 3. Role grades: avoidable damage (G7), then tuning (G8)
-- G7 waits on G1 (an in-game dungeon on 10.0.x showing real meter numbers and whether type 8, avoidable damage, fills). If it fills, propose adding it to each role's grade; ask Kevin before changing weights.
+### 2. Role grades: avoidable damage (G7), then tuning (G8)
+- G7 built on 16 December 2026 (branch `claude/avoidable-damage-grades`, ships with 10.0.3 and a bot redeploy): the addon reads avoidable damage (meter type 8) with each run as an optional `a`, the companion sends `avoidable`, carried records send `ma`, the bot stores `DungeonRunPlayer.meterAvoidable` (migration 20270504090000_meter_avoidable) and every role's grade gives it a fifth (weight 0.25 beside the old parts, lower is better). It counts only in runs where someone took some and once 20 of the group carry it, so a game that leaves type 8 empty changes no grade. Still owed: a real dungeon on 10.0.3 showing `a` on the run (GuildedDB.dungeon.runs[...].players[...].meter.a); Kevin confirms the 20% weight.
 - G8: from about 27 December 2026 (two weeks of grades), review the weights and the 20-player minimum against real data. Plan: `docs/plans/ROLE_GRADES_2026-12-13.md`.
 
-### 4. Website leftovers from the 10 December review
-- A French PoE2 page (`poe2.fr.md`), WOFF2 fonts, WebP images. Report: `roadmap-2026-12-10/1-website-review.md` in the project files. Low priority; one site PR.
-
-### 5. Auto-confirm characters from Battle.net
-- Waits for real Battle.net sign-ins: the `bnet-forever-profile` log lines (`src/services/linked-signins.ts`) must show whether Blizzard lists Forever characters. Only then build it.
-
-### 6. Release signing for the installer and addon zips
-- Signature enforcement covers the release feed since 9.6.0 (#1472). Extend the signed list to the installer and the addon zips, additive only (older companions keep working).
+### 3. Auto-confirm characters from Battle.net
+- Built 16 December 2026 (`src/services/battlenet-confirm.ts`, docs/LINKED_SIGN_INS.md): listed characters already linked to the person get the `battlenet` proof; nothing changes when Blizzard lists none. Left: one real Battle.net sign-in by Kevin after the bot redeploy, then read its `bnet-forever-profile` log line (characters, matched, confirmed).
 
 ## In progress
 
 - _Nothing. 10.0.1 was published 14 December 2026 (GitHub, website #1683, CurseForge in review)._
+
+## Done 15 December 2026
+- Dependabot: #1561 closed (electron 45.6.1 already on main, shipped in 10.0.2); #1562 closed (no merge base with main, and Reanimated 4.8.1 / Worklets 0.14.1 are outside Expo SDK 58's pins); `dependabot.yml` leaves those two to Expo upgrades (#1693).
+- Website leftovers of the 10 December review (#1693): Quebec Gold sample cards as WebP; the bot-only TTFs no longer copied into the built site (the site already loads WOFF2 only). The French PoE2 page is not needed: the PoE2 page left the public site.
+- Release signing for the installer and addon zips: already in place. Since 9.5.12 the signature in `site/releases.json` covers the installer (version, size, SHA-256) and every addon zip's SHA-256, and companions 9.6.0+ require it (`companion-app/release-signature.cjs`, `REQUIRE_RELEASE_SIGNATURE`). Authenticode signing of the .exe stays off (no paid certificate, owner decision).
 
 ## Done 8–14 December 2026
 - Releases 9.6.3 to 10.0.0 published (details per version in CHANGELOG.md and `docs/V*_RELEASE_NOTES.md`); 10.0.1 published 14 December (#1681, #1683).

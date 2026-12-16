@@ -63,7 +63,7 @@ import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
-import { handleOfficerButton, handleOfficerModal } from "./commands/officer-tools.js";
+import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
 import { handleOfficerPanelButton, OFFICER_PANEL_PREFIX } from "./commands/officer-panel.js";
 import { handleTransferButton, handleTransferSelect, TRANSFER_PREFIX } from "./commands/character-transfer.js";
 import { expireTransfers } from "./services/character-transfer.js";
@@ -85,12 +85,13 @@ import { eachGuild } from "./services/each-guild.js";
 import { createMemberSync, handleMemberJoined, handleMemberUpdated } from "./services/member-sync.js";
 import { onMemberChanged } from "./services/member-sync-events.js";
 import { postAllWeeklyPromotions } from "./services/promotion.js";
-import { sendRecruitReminders } from "./services/recruiting-kit.js";
+import { refreshInviteGuides, sendRecruitReminders } from "./services/recruiting-kit.js";
 import { handleLinkedButton, LINKED_PREFIX } from "./services/companion-link-dm.js";
 import { handlePanelInteraction, PANEL_PREFIX } from "./services/character-panel.js";
 import { handleLinkMoveButton, LINK_MOVE_PREFIX } from "./services/link-conflict-dm.js";
 import { handleCharacterDm } from "./services/dm-character-link.js";
-import { handleInviteDm, handleInviteRequestInteraction, INVITE_REQUEST_PREFIX } from "./services/invite-request.js";
+import { memberPlaysWow } from "./services/wow-role.js";
+import { handleInviteDm, handleInviteRequestInteraction, INVITE_REQUEST_PREFIX, say as inviteRequestReply, submitInviteRequest } from "./services/invite-request.js";
 import { postAllWeeklyGuildBanks } from "./services/guild-bank.js";
 import { sweepBankDonations } from "./services/bank-donations.js";
 import { postAllWeeklyMemberTrends } from "./services/member-trend.js";
@@ -100,6 +101,7 @@ import { backCheckAllInvites, CONFIRM_NAME_PREFIX, FIX_NAME_PREFIX, handleInvite
 import { ROSTER_BUTTON_PREFIX, handleRosterButton } from "./commands/roster.js";
 import { RANK_ROLES_BUTTON_PREFIX, handleRankRolesButton } from "./commands/rank-roles.js";
 import { sweepAchievementAnnouncements } from "./services/achievement-announce.js";
+import { sweepRaidAchievementCheers } from "./services/raid-cheers.js";
 import { purgeOldPvpEvents } from "./services/world-pvp-events.js";
 import { sweepServerAnniversaries } from "./services/server-anniversary.js";
 import { handlePollButton, handleWeeklyQuestionButton, POLL_PREFIX, WEEKLY_QUESTION_PREFIX } from "./commands/poll.js";
@@ -204,7 +206,7 @@ import { createParticipationTracker } from "./services/participation-discord.js"
 import { createActivityTracker, VOICE_TICK_MS } from "./services/activity-totals.js";
 import { createVoiceTimeTracker } from "./services/voice-time.js";
 import { handleGameReminderButton, GAME_REMINDER_PREFIX } from "./commands/game-reminders.js";
-import { handleOnboardingInteraction, ONBOARD_PREFIX, runOnboardingNudges, runGameReminders } from "./services/onboarding.js";
+import { handleOnboardingInteraction, ONBOARD_PREFIX, runOnboardingNudges, runGameReminders, runLinkReminders } from "./services/onboarding.js";
 import { handleMemberJoin, handleMemberRolesChange, handleMemberLeave, handleWelcomeRoleButton, WELCOME_ROLE_PREFIX } from "./services/housekeeping.js";
 import { createErrorReportService, isMemberAnswer } from "./services/error-report.js";
 import { startCompanionNotice } from "./services/companion-937-notice.js";
@@ -524,6 +526,7 @@ client.once(Events.ClientReady, (readyClient) => {
   setInterval(() => void runDiscordJobs(readyClient).catch(reportJobError("Discord delivery queue")), 60_000);
   // Opt-in achievement celebrations: hourly evaluation of guilds that turned them on (no-op otherwise).
   setInterval(() => void sweepAchievementAnnouncements(prisma, new Date(), reportJobError("Achievement announcements")).catch(reportJobError("Achievement announcements")), 60 * 60_000);
+  setInterval(() => void sweepRaidAchievementCheers(prisma, new Date(), reportJobError("Raid achievement cards")).catch(reportJobError("Raid achievement cards")), 60 * 60_000);
   // (10.0) Role grades of the current season's runs, recomputed from the stored meter numbers (role-grades.ts); writes only changes.
   setTimeout(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 3 * 60_000).unref?.();
   setInterval(() => void regradeRoleGrades(prisma).catch(reportJobError("Role grades")), 15 * 60_000).unref?.();
@@ -538,6 +541,8 @@ client.once(Events.ClientReady, (readyClient) => {
   // On by default: at most one weekly "Ready to promote" list per server, only when someone is ready.
   // Waiting guild-invite requests whose character is already in the stored roster get their check mark (start-up, then hourly).
   void backCheckAllInvites(readyClient, prisma).catch(reportJobError("Guild invite back-check"));
+  // 15 Dec 2026: the pinned invite guide says how to link a character; each server's existing guide is edited to the current text.
+  setTimeout(() => void refreshInviteGuides(readyClient, prisma, (id) => hostedPilot.allows(id)).catch(reportJobError("Guild invite guide refresh")), 30_000).unref?.();
   setInterval(() => void backCheckAllInvites(readyClient, prisma).catch(reportJobError("Guild invite back-check")), 60 * 60_000);
   // About an hour after a request is handled its messages are removed from the invite channel (the deadline is stored on the row).
   setInterval(() => void scheduleInviteCleanups(prisma).catch(reportJobError("Guild invite clean-up")), 10 * 60_000).unref?.();
@@ -858,6 +863,8 @@ client.once(Events.ClientReady, (readyClient) => {
     // One private reminder to new members who have not finished onboarding (guilds that turned it on).
     jobs.push(runOnboardingNudges(readyClient).catch(reportJobError("Onboarding reminders")));
     jobs.push(runGameReminders(readyClient).catch(reportJobError("Game reminders")));
+    // One private reminder to WoW members with no linked character (off by default; only where the welcome goes by DM).
+    jobs.push(runLinkReminders(readyClient).catch(reportJobError("Link reminders")));
     // One reminder to the owner of a server that still has not run /setup a day after the bot joined.
     jobs.push(runSetupReminders(prisma, readyClient, (id) => hostedPilot.tier(id)).catch(reportJobError("Setup reminders")));
     // Daily Dungeon Run: runs left open past their day and the grace are scored as they stand.
@@ -946,8 +953,11 @@ client.on(Events.GuildMemberUpdate, (before, after) => { if (hostedPilot.allows(
 // The guild-invite channel (8.5 batch 3): reactions and the World of Warcraft role DM do not need message text.
 client.on(Events.MessageReactionAdd, (reaction, user) => { if (reaction.message.guildId && hostedPilot.allows(reaction.message.guildId)) void handleInviteReaction(client, prisma, reaction, user).catch(reportJobError("Guild invite reaction", { guildId: reaction.message.guildId, channelId: reaction.message.channelId })); });
 client.on(Events.GuildMemberUpdate, (before, after) => { if (hostedPilot.allows(after.guild.id)) void handleWowRoleGiven(before, after, prisma).catch(reportJobError("Guild invite DM", { guildId: after.guild.id })); });
-// A plain DM that looks like a full name: a guild invite request when the role DM asked for one, else it links that character (dm-character-link.ts) (DirectMessages is not a privileged intent).
-client.on(Events.MessageCreate, message => { if (!message.guildId && !message.author.bot) void (async () => { const invited = await handleInviteDm(message, prisma); await handleCharacterDm(message, prisma, { afterInvite: invited }); })().catch(reportJobError("Guild invite DM reply")); });
+// A plain DM that looks like a full name: a guild invite request when the role DM asked for one, else it links that character (dm-character-link.ts), and a name the server does not know yet (not in the in-game guild) is posted in the invite channel so officers can invite it (DirectMessages is not a privileged intent).
+client.on(Events.MessageCreate, message => { if (!message.guildId && !message.author.bot) void (async () => { const invited = await handleInviteDm(message, prisma); await handleCharacterDm(message, prisma, { afterInvite: invited, requestInvite: async (place, parsed) => {
+  const outcome = await submitInviteRequest(message.client, prisma, { discordGuildId: place.discordGuildId, discordUserId: message.author.id, parsed });
+  return outcome.status === "unavailable" || outcome.status === "notWow" ? null : inviteRequestReply(outcome.lang, outcome);
+}, canLink: (place) => memberPlaysWow(message.client, prisma, place.discordGuildId, message.author.id) }); })().catch(reportJobError("Guild invite DM reply")); });
 // 19 Nov: WoW's Discord link relays guild chat as the real Discord user plus their character name; that links the character (game-bridge-link.ts). Read from the raw packet (discord.js drops lobby_member); needs no Message Content intent.
 const bridgeApps = allowedBridgeApps(config.GAME_BRIDGE_APP_IDS);
 client.on(Events.Raw, (packet) => { void handleRawBridgePacket(client, prisma, packet, bridgeApps, (id) => hostedPilot.allows(id)).catch(reportJobError("Game bridge link")); });
@@ -1366,9 +1376,10 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
     }
     return;
   }
-  if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(OFFICER_PREFIX)) {
+  if ((interaction.isButton() || interaction.isModalSubmit() || interaction.isStringSelectMenu()) && interaction.customId.startsWith(OFFICER_PREFIX)) {
     try {
       if (interaction.isButton()) await handleOfficerButton(interaction);
+      else if (interaction.isStringSelectMenu()) await handleOfficerSelect(interaction);
       else await handleOfficerModal(interaction);
     } catch (error) {
       reportInteractionError("Officer tools", interaction, error);

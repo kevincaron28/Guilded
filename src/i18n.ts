@@ -256,6 +256,33 @@ const STRINGS = {
     en: "Welcome to {guild}, {mention}! Use the buttons below to get started: they answer privately, only you see the replies.",
     fr: "Bienvenue dans la gang de {guild}, {mention} ! Sers-toi des boutons ci-dessous pour bien commencer : les réponses sont privées, toi seul les vois."
   },
+  // Owner, 15 December 2026: the welcome says the three first steps in plain words, numbered (housekeeping.ts welcomeSteps).
+  "welcome.steps.title": { en: "**Get started in {count} steps:**", fr: "**Pour bien commencer, {count} étapes :**" },
+  "welcome.steps.games": {
+    en: "🎮 **Pick your games:** press **🎮 Pick my games** below. Each game you pick opens its channels.",
+    fr: "🎮 **Choisis tes jeux :** appuie sur **🎮 Choisir mes jeux** ci-dessous. Chaque jeu choisi ouvre ses salons."
+  },
+  "welcome.steps.rules": {
+    en: "📜 **Read the rules:** read {channel}, then press **📜 Rules** below to accept them.",
+    fr: "📜 **Lis les règles :** lis {channel}, puis appuie sur **📜 Règles** ci-dessous pour les accepter."
+  },
+  "welcome.steps.link": {
+    en: "🔗 **Link your character:** type your full character name (first and last, for example `Lebowski Holyroller`) in {channel}, or send it to me in a private message. That's all: an officer invites you in game if needed, and the character is linked to you.",
+    fr: "🔗 **Lie ton personnage :** écris le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) dans {channel}, ou envoie-le-moi en message privé. C'est tout : un officier t'invite en jeu au besoin, et le personnage est lié à toi."
+  },
+  "welcome.steps.linkWow": {
+    en: "🔗 **Play World of Warcraft? Link your character:** once you have picked World of Warcraft, type your full character name (first and last, for example `Lebowski Holyroller`) in {channel}, or send it to me in a private message. An officer invites you in game if needed, and the character is linked to you.",
+    fr: "🔗 **Tu joues à World of Warcraft ? Lie ton personnage :** une fois World of Warcraft choisi, écris le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) dans {channel}, ou envoie-le-moi en message privé. Un officier t'invite en jeu au besoin, et le personnage est lié à toi."
+  },
+  "link.wowOnly": {
+    en: "Linking a character is for World of Warcraft players. Pick **World of Warcraft** in the server's games first, then send your full character name again.",
+    fr: "Lier un personnage, c'est pour les joueurs de World of Warcraft. Choisis d'abord **World of Warcraft** dans les jeux du serveur, puis renvoie le nom complet de ton personnage."
+  },
+  "welcome.steps.linkButton": {
+    en: "🔗 **Link your character:** press **🔗 Link my WoW character** below.",
+    fr: "🔗 **Lie ton personnage :** appuie sur **🔗 Lier mon personnage WoW** ci-dessous."
+  },
+  "welcome.steps.private": { en: "The buttons answer privately: only you see the replies.", fr: "Les boutons répondent en privé : toi seul vois les réponses." },
   "welcome.added": { en: "Added **{role}**. You can pick more, or click again to remove it.", fr: "**{role}** ajouté. Tu peux en choisir d'autres, ou recliquer pour le retirer." },
   "welcome.removed": { en: "Removed **{role}**. Click again to get it back.", fr: "**{role}** retiré. Reclique pour le récupérer." },
 
@@ -383,6 +410,7 @@ const STRINGS = {
   "dmlink.other": { en: "**{name}** on **{server}** is already linked to another member, so I did not move it.", fr: "**{name}** sur **{server}** est déjà lié à un autre membre, je ne l'ai donc pas déplacé." },
   "dmlink.otherHow": { en: "If it is really yours, install the Guilded companion and sign in with Discord: that proves it and takes it over.", fr: "Si c'est vraiment le tien, installe le compagnon Guilded et connecte-toi avec Discord : cela le prouve et le reprend." },
   "dmlink.none": { en: "I don't know **{name}** yet. Send me the full name again (first AND last), or type it in the guild-invite channel on the server.", fr: "Je ne connais pas encore **{name}**. Renvoie-moi le nom complet (prénom ET nom), ou écris-le dans le salon d'invitation de guilde du serveur." },
+  "dmlink.requested": { en: "Once you are in the guild, the character is linked to you by itself.", fr: "Une fois dans la guilde, le personnage est lié à toi automatiquement." },
   "dmlink.hint": { en: "Not yours? Press **This isn't my character** below. You confirm first, and you can always link it back.", fr: "Pas à toi ? Appuie sur **Ce n'est pas mon personnage** ci-dessous. Tu confirmes d'abord, et tu peux toujours le relier à nouveau." },
   "dmlink.offer": { en: "**{name}** is also known on **{server}**: type its full name in the guild-invite channel there to link it.", fr: "**{name}** est aussi connu sur **{server}** : écris son nom complet dans le salon d'invitation de guilde là-bas pour le lier." },
   "linked.notMine": { en: "This isn't my character: {name}", fr: "Ce n'est pas mon personnage : {name}" },
@@ -474,6 +502,7 @@ const STRINGS = {
   "linkmove.proof.companion": { en: "their own Guilded app", fr: "sa propre application Guilded" },
   "linkmove.proof.heard": { en: "a code heard in game by a guildmate's addon", fr: "un code entendu en jeu par l'addon d'un coéquipier" },
   "linkmove.proof.game": { en: "the game itself (WoW's Discord link)", fr: "le jeu lui-même (lien Discord de WoW)" },
+  "linkmove.proof.battlenet": { en: "their own Battle.net account", fr: "son propre compte Battle.net" },
   "linkmove.proof.officer": { en: "an officer", fr: "un officier" },
   "linkmove.gained": {
     en: "🔁 **{name}** is now linked to you on **{server}**. It was linked to another member; your proof ({proof}) is stronger than theirs ({other}), so it moved with its history. Not your character? Press the button and it goes back.",
@@ -510,8 +539,8 @@ const STRINGS = {
     fr: "Je n'ai pas pu lire un nom de personnage complet. Écris-le comme **Prénom Nom** (les noms de WoW Forever ont les deux), par exemple `Lebowski Holyroller`. Ce message disparaît dans un instant."
   },
   "invite.dm": {
-    en: "Welcome to **{server}**! To be invited to the guild in game, post your **full character name** (first and last name) in <#{channel}>. An officer will invite you, and I will put a ✅ on your message when it is done.",
-    fr: "Bienvenue sur **{server}** ! Pour être invité dans la guilde en jeu, écris le **nom complet de ton personnage** (prénom et nom) dans <#{channel}>. Un officier t'invitera, et je mettrai un ✅ sur ton message quand ce sera fait."
+    en: "Welcome to **{server}**! To join the guild and link your character:\n1. Type your **full character name** (first and last), for example `Lebowski Holyroller`, in <#{channel}>, or just reply to this message with it.\n2. That's all: an officer invites you in game if needed, a ✅ appears on your name in the channel, and the character is linked to you.",
+    fr: "Bienvenue sur **{server}** ! Pour rejoindre la guilde et lier ton personnage :\n1. Écris le **nom complet de ton personnage** (prénom et nom), par exemple `Lebowski Holyroller`, dans <#{channel}>, ou réponds simplement à ce message avec ce nom.\n2. C'est tout : un officier t'invite en jeu au besoin, un ✅ apparaît sur ton nom dans le salon, et le personnage est lié à toi."
   },
   "invite.button": { en: "Request a guild invite", fr: "Demander une invitation de guilde" },
   "invite.modalTitle": { en: "Guild invite", fr: "Invitation de guilde" },
@@ -574,7 +603,7 @@ const STRINGS = {
   },
   "pair.codeButton": { en: "Older companion? Get a code", fr: "Ancien compagnon ? Obtenir un code" },
   "pair.online": { en: "Get the Windows companion", fr: "Obtenir le compagnon Windows" },
-  "pair.openOnline": { en: "Get the Windows companion (Microsoft Store first) with the button below, then open it.", fr: "Obtiens le compagnon Windows (Microsoft Store d'abord) avec le bouton ci-dessous, puis ouvre-le." },
+  "pair.openOnline": { en: "Get the Windows companion with a button below (direct download, or the companion page with the Microsoft Store), then open it.", fr: "Obtiens le compagnon Windows avec un bouton ci-dessous (téléchargement direct, ou la page du compagnon avec le Microsoft Store), puis ouvre-le." },
   "pair.askLink": { en: "Ask an officer where to download your guild's companion.", fr: "Demande à un officier où télécharger le compagnon de ta guilde." },
   "pair.syncTitle": { en: "🔗 Link all your characters: 2 steps (Windows)", fr: "🔗 Lier tous tes personnages : 2 étapes (Windows)" },
   "pair.sync": {
@@ -608,6 +637,18 @@ const STRINGS = {
     fr: "Re-salut ! Tu n'as toujours pas choisi de jeu dans **{guild}**. Choisis le tien pour ouvrir ses salons, ou appuie sur Arrêter les rappels et on ne t'écrira plus."
   },
   "gamerem.button.channel": { en: "Open the server", fr: "Ouvrir le serveur" },
+  "linkrem.dm": { en: "You picked **World of Warcraft** in **{guild}**, but no character is linked to you yet. Reply here with your full character name (first and last, for example `Lebowski Holyroller`) and I'll link it.", fr: "Tu as choisi **World of Warcraft** sur **{guild}**, mais aucun personnage n'est encore lié à toi. Réponds ici avec le nom complet de ton personnage (prénom et nom, par exemple `Lebowski Holyroller`) et je le lie." },
+  "linkrem.dm.channel": { en: "You can also type it in {channel}.", fr: "Tu peux aussi l'écrire dans {channel}." },
+  // Owner, 15 December 2026: the companion's direct download link in the welcome, the link reminder and every guide.
+  "companion.download": {
+    en: "💻 **Windows companion (optional):** [direct download](<{url}>) · [Microsoft Store](<{store}>). It links your WoW characters by itself.",
+    fr: "💻 **Compagnon Windows (facultatif) :** [téléchargement direct](<{url}>) · [Microsoft Store](<{store}>). Il lie tout seul tes personnages WoW."
+  },
+  "companion.directButton": { en: "Direct download (Windows)", fr: "Téléchargement direct (Windows)" },
+  "linkrem.button.channel": { en: "Open the invite channel", fr: "Ouvrir le salon d'invitation" },
+  "linkrem.auto.on": { en: "Character link reminder **on**: a member with the World of Warcraft role and no linked character gets one private message three days after joining. Never more.", fr: "Rappel de liaison **activé** : un membre avec le rôle World of Warcraft et aucun personnage lié reçoit un seul message privé trois jours après son arrivée. Jamais plus." },
+  "linkrem.auto.onNoDm": { en: "Character link reminder **on**, but nothing is sent while the welcome is set to post in the channel. Pick DM or both in `/setup` step 5 to send it.", fr: "Rappel de liaison **activé**, mais rien n'est envoyé tant que l'accueil est publié dans le salon. Choisis MP ou les deux à l'étape 5 de `/setup` pour l'envoyer." },
+  "linkrem.auto.off": { en: "Character link reminder **off**.", fr: "Rappel de liaison **désactivé**." },
   "gamerem.button.stop": { en: "Stop reminders", fr: "Arrêter les rappels" },
   "gamerem.stopped": { en: "Done: no more reminders from this server. You can still pick your games any time.", fr: "C'est fait : plus aucun rappel de ce serveur. Tu peux toujours choisir tes jeux en tout temps." },
   "gamerem.title": { en: "**Members with no game yet:** {count} (page {page}/{pages})", fr: "**Membres sans jeu choisi :** {count} (page {page}/{pages})" },
@@ -652,9 +693,10 @@ const STRINGS = {
     fr: "**Installer Guilded**\n1. Prends le bon fichier sur https://guildedwow.com/#start (WoW Forever). Ferme WoW et décompresse `Guilded` dans `Interface\\AddOns` du client utilisé. Vérifie `Interface\\AddOns\\Guilded\\Guilded.toc`.\n2. Active l'addon, entre en jeu et fais `/reload`. **En jeu uniquement** fonctionne sans Discord. Guilded Dungeons est l'addon séparé pour les donjons.\n3. Pour connecter, `/character link` donne les instructions privées. Dans le compagnon Windows, choisis **Sign in with Discord**, puis la bonne guilde/édition. Sélectionne les dossiers SavedVariables et addon de ce client; garde un profil par guilde. Synchronise ton principal, puis tes alts.\n4. Avec plusieurs guildes dans un Discord, `/character guild` et `/character guild` choisissent le contexte; les salons associés ont priorité. Garde les prénoms/noms Forever et les royaumes Blizzard fournis par l'addon. Ne partage jamais tes codes."
   },
   "guide.body": {
-    en: "**Guilded** links your WoW Forever guild to Discord: raids, dungeons, duels, crafting and community points.\n\n**Get started**\n1. Install the addon: [CurseForge]({url})\n2. Optional, Windows: the companion sends your game data here. [Microsoft Store](https://apps.microsoft.com/detail/9N680XX3QFL9)\n3. Link your character: DM the bot its full name (First Last).\n\n**Try it**\n⚔️ Raids: sign up with the buttons under each raid (your in-game calendar answer follows)\n🏰 Dungeons: post or join a group, beat the guild's best times\n🔨 Crafting: ask for a craft, crafters answer\n🏆 Points: play, help and show up to climb the ranking\n\n`/help` for the rest · `/report bug` if something breaks · [Full guide](https://guildedwow.com/start/)",
-    fr: "**Guilded** relie ta guilde WoW Forever à Discord : raids, donjons, duels, métiers et points de la communauté.\n\n**Commencer**\n1. Installe l'addon : [CurseForge]({url})\n2. Facultatif, Windows : le compagnon envoie tes données ici. [Microsoft Store](https://apps.microsoft.com/detail/9N680XX3QFL9)\n3. Lie ton perso : envoie son nom complet (Prénom Nom) au bot en MP.\n\n**À essayer**\n⚔️ Raids : inscris-toi avec les boutons sous chaque raid (ta réponse au calendrier en jeu suit)\n🏰 Donjons : crée ou rejoins un groupe, bats les meilleurs temps de la guilde\n🔨 Métiers : demande un craft, les artisans répondent\n🏆 Points : joue, aide et sois là pour monter au classement\n\n`/help` pour le reste · `/report bug` si quelque chose brise · [Guide complet](https://guildedwow.com/start/?lang=fr)"
+    en: "**Guilded** links your WoW Forever guild to Discord.\n\n**Start**\n1. Install the addon, and on Windows the companion app (buttons below).\n2. Link your character: type its full name (First Last) in the guild-invite channel, or send it to the bot in a private message.\n\n**Discord**\n`/help` all commands · `/character link` link a character · `/character profile` your profile · `/raid status` a raid · `/dungeon leaderboard` dungeon times · `/craft request` ask for a craft · `/report bug` report a problem\n\n**In game**\nMinimap coin or `/guilded menu` tools window · `/guilded help` commands · `/guilded inspect` gear check · `/guilded standings` EPGP · `/guilded score` dungeon score · `/guilded diag` for a bug report",
+    fr: "**Guilded** relie ta guilde WoW Forever à Discord.\n\n**Commencer**\n1. Installe l'addon, et sur Windows l'application compagnon (boutons ci-dessous).\n2. Lie ton perso : écris son nom complet (Prénom Nom) dans le salon d'invitation de guilde, ou envoie-le au bot en MP.\n\n**Discord**\n`/help` toutes les commandes · `/character link` lier un perso · `/character profile` ton profil · `/raid status` un raid · `/dungeon leaderboard` temps des donjons · `/craft request` demander un craft · `/report bug` signaler un problème\n\n**En jeu**\nPièce sur la minicarte ou `/guilded menu` fenêtre des outils · `/guilded help` commandes · `/guilded inspect` vérif. d'équipement · `/guilded standings` EPGP · `/guilded score` score de donjon · `/guilded diag` pour un rapport de bug"
   },
+
 
   // Help
   "help.title": { en: "⚜️ Guilded — commands", fr: "⚜️ Guilded — commandes" },

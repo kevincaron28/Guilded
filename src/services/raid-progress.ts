@@ -54,8 +54,9 @@ export const RAID_CATALOG: Record<number, { name: { en: string; fr: string }; bo
  * Names known for raids that cannot be listed in RAID_CATALOG yet (some encounter ids are still unknown). They never let a kill
  * through by themselves: /guilded-raidkills shows them beside an unknown boss, and approve uses them when no name is typed.
  */
-export const RAID_NAME_HINTS: Record<number, { name: string; bosses: Record<number, string> }> = {
-  2981: { name: "Hyjal Summit", bosses: {
+export const RAID_NAME_HINTS: Record<number, { name: string; bossCount: number; bosses: Record<number, string> }> = {
+  // 13 bosses (the client's achievement 64019). The 3 without a known id (Bandalar, Ancient of Decay, Tracker Stillwind) keep the game's own name.
+  2981: { name: "Hyjal Summit", bossCount: 13, bosses: {
     3339: "Time-Lost Battalion", 3340: "Sylvestris Dusksong", 3342: "Elder Minderel", 3345: "Gharalis the Abyssal",
     3347: "Council of Thorns", 3348: "Nythus the Dreambound", 3349: "The Wild King",
     // 10 Dec 2026 audit: third-party progress links (wowforeverprogress.com) and Warcraft Logs' Forever site; confirm on a first kill
@@ -141,6 +142,8 @@ export function parseRaidKills(raw: unknown[]): RaidKillUpload[] {
 
 /** A character name as the roster stores it (forever: the character part, lowercase, NFC). */
 const key = (value: string) => String(characterKey(plainText(value, 40), "", "forever"));
+/** The same name key, for the raid chat cards (raid-cheers.ts) to match a kill's names to linked characters. */
+export const raidNameKey = key;
 
 export type RaidKillTrust = "member" | "device";
 export type RaidKillRefusal = "future" | "old" | "before-open" | "unknown-boss" | "not-guild-raid" | "reporter-not-in-kill" | "no-known-member";
@@ -230,6 +233,7 @@ export async function applyRaidKills(db: PrismaClient, input: { guildId: string;
   const dayStart = new Date(now.getTime() - 86_400_000);
   const cap = input.trust === "member" ? KILLS_PER_GUILD_PER_DAY : DEVICE_KILLS_PER_GUILD_PER_DAY;
   const stored: RaidKillUpload[] = [];
+  const storedIds: string[] = [];
   let room = Math.max(0, cap - await db.raidKill.count({ where: { guildId: input.guildId, trust: input.trust, createdAt: { gte: dayStart } } }));
   for (const kill of input.kills) {
     const verdict = checkRaidKill(kill, now, input.trust, input.reporterKeys, known, input.opensAt);
@@ -255,12 +259,13 @@ export async function applyRaidKills(db: PrismaClient, input: { guildId: string;
     }
     if (room <= 0) { refuse("room", kill); continue; }
     room -= 1;
-    await db.raidKill.create({ data: {
+    const created = await db.raidKill.create({ data: {
       guildId: input.guildId, instanceId: kill.instanceId, instanceName: kill.instance, encounterId: kill.encounterId, bossName: kill.boss || String(kill.encounterId),
       difficultyId: kill.difficultyId, difficultyName: kill.difficulty ?? null, killedAt, durationSec: kill.durationSec ?? null, groupSize: kill.groupSize,
       guildCount: kill.guildCount, members: [...new Set(kill.guildNames.map(key))].filter(Boolean).slice(0, 40), trust: input.trust,
       ...(kill.comp ? { composition: compositionJson(kill.comp) } : {})
-    } }).then(() => { result.stored += 1; stored.push(kill); }, (error: { code?: string }) => { if (error?.code !== "P2002") throw error; });
+    } }).then((row: { id?: string } | undefined) => { result.stored += 1; stored.push(kill); return row?.id ?? null; }, (error: { code?: string }) => { if (error?.code !== "P2002") throw error; return null; });
+    if (created) storedIds.push(created);
   }
   if (result.stored || result.confirmed) clearRaidBoardCache();
   // Why kills were refused, counted per boss and reason, so /guilded-raidkills can say why a guild's kills are missing (no names kept).
@@ -273,6 +278,12 @@ export async function applyRaidKills(db: PrismaClient, input: { guildId: string;
   }
   if (result.refused) console.info(`Raid kills refused for guild ${input.guildId} (${input.trust}): ${Object.entries(result.reasons).map(([reason, count]) => `${reason} ${count}`).join(", ")}`);
   if (input.trust === "member") for (const kill of stored) await tellNewBoss(db, kill).catch((error: unknown) => console.warn("New raid boss alert failed", error));
+  // 15 Dec 2026: a congratulation card in the raid chat for each newly stored kill (raid-cheers.ts; on by default, /core cards). Never
+  // blocks the upload: a failure is logged and the kill stays stored.
+  if (storedIds.length) {
+    const { queueRaidKillCheer } = await import("./raid-cheers.js");
+    for (const id of storedIds) await queueRaidKillCheer(db, input.guildId, id, now).catch((error: unknown) => console.warn("Raid kill card not queued", error));
+  }
   return result;
 }
 

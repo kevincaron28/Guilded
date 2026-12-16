@@ -18,6 +18,11 @@ export function raidArtKey(report: Pick<RaidReport, "title" | "killedNames">): s
   const text = [report.title, ...report.killedNames].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (/molten core|c(?:oe|œ)ur du magma|\b(?:lucifron|magmadar|gehennas|shazzrah|baron geddon|sulfuron|golemagg|majordomo|ragnaros)\b/.test(text)) return "molten-core";
   if (/onyxia|repaire d'onyxia/.test(text)) return "onyxias-lair";
+  // PLACEHOLDER ART (16 Dec 2026): raid/barrow-deeps.jpg does not exist yet, so Barrow Deeps cards fall back to raid/default.jpg.
+  // Generate the painting after Kevin's Dec 17 limit reset (list: docs/CARD_ARTWORK.md "Placeholder art").
+  if (/barrow deeps|\b(?:chillhowl|tangleclaw|dreadspinner|well of sorrow|amethrax|songwood|ravus|darlissa|darkhallow)\b/.test(text)) return "barrow-deeps";
+  // PLACEHOLDER ART (16 Dec 2026): raid/hyjal-summit.jpg does not exist yet either, so Hyjal Summit cards fall back to raid/default.jpg.
+  if (/hyjal|\b(?:bandalar|ancient of decay|time-lost battalion|dusksong|gloomlurker|gharalis|kathris|chillwind|minderel|stillwind|council of thorns|nythus|wild king)\b/.test(text)) return "hyjal-summit";
   if (/blackwing|aile noire|\b(?:razorgore|vaelastrasz|lashlayer|firemaw|gueule-de-feu|ebonroc|flamegor|chromaggus|nefarian|tranchetripe)\b/.test(text)) return "blackwing-lair";
   return "default";
 }
@@ -74,6 +79,81 @@ export function raidEndCard(report: RaidReport, lang: Lang = "en", timeZone?: st
       ...(report.lootCount ? [{ text: t(`${report.lootCount} items handed out`, `${report.lootCount} objets distribués`), tone: "muted" as const }] : [])
     ],
     footer: t("Guild raid report · Attendance and loot as recorded by officers · guildedwow.com", "Rapport de raid de guilde · Présences et butin notés par les officiers · guildedwow.com")
+  };
+}
+
+/** One guild boss kill, as the raid chat congratulation card shows it (raid-cheers.ts builds it from a stored RaidKill). */
+export interface RaidKillCardInput {
+  boss: string; raid: string; difficulty: string | null; killedAt: Date;
+  /** The pull time the addon measured, in seconds; older addons send none. */ durationSec: number | null;
+  /** Guild members in the group (names as stored), and the group's size. */ raiders: string[]; groupSize: number;
+  /** The guild's first valid kill of this boss at this difficulty. */ firstKill: boolean;
+  /** Bosses of this raid the guild killed this week at this difficulty, out of the raid's known bosses; null when the raid's boss list is unknown. */
+  progress: { done: number; total: number } | null;
+  /** The raid core whose players were there, when one matched. */ coreName?: string | null | undefined;
+  /** Each raider's class (same order as `raiders`) when the roster knows it: the kill screen draws their class portrait. */ raiderClasses?: (string | null | undefined)[] | undefined;
+  /** The fallen boss's painting slot (bossArtKey of the English name); without that file the raid's painting is used. */ bossArt?: string | null | undefined;
+}
+
+/**
+ * PLACEHOLDER ART (16 Dec 2026): no boss-<name>.jpg painting exists yet. Until one is added, the kill card shows the raid's painting
+ * (raid/default.jpg for Barrow Deeps and Hyjal Summit) behind the raiders. Generate one per boss after Kevin's Dec 17 limit reset, with his own image
+ * account, and have him approve each (list of files: docs/CARD_ARTWORK.md "Placeholder art").
+ */
+/** "Chillhowl" → "boss-chillhowl": the painting slot of a fallen boss (site/card-art/raid/boss-<name>.jpg), from the English name. */
+export const bossArtKey = (englishName: string) => `boss-${englishName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`.slice(0, 40);
+
+/** "4:07" for a fight length in seconds; "—" when the addon sent none. */
+const fightLength = (seconds: number | null) => seconds && seconds > 0 ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}` : "—";
+
+/**
+ * 15 Dec 2026 (owner request): the raid chat card for one guild boss kill. Same family as the raid report (raid backdrop, "Guilded · Raids"
+ * eyebrow, ticked rows), with the guild's own raiders ticked instead of the bosses. Names are the characters' as the addon saw them; no
+ * per-player performance.
+ */
+export function raidKillCard(input: RaidKillCardInput, lang: Lang = "en", timeZone?: string): ScoreCard {
+  const t = pick(lang);
+  const cleared = !!input.progress && input.progress.total > 0 && input.progress.done >= input.progress.total;
+  const raiders = input.raiders.map(cardName).filter(Boolean);
+  const classed = input.raiders.flatMap((name, i) => { const shown = cardName(name); return shown ? [{ name: shown, className: input.raiderClasses?.[i] ?? undefined }] : []; });
+  const date = cardDate(input.killedAt, lang, timeZone);
+  const fight = fightLength(input.durationSec);
+  const raidKill = {
+    label: t("Boss defeated", "Boss vaincu"), boss: input.boss, place: [input.raid, input.difficulty].filter(Boolean).join(" · "), date,
+    ...(input.bossArt ? { bossArt: input.bossArt } : {}),
+    pills: [
+      ...(input.firstKill ? [{ text: t("Guild first kill!", "Première victoire de la guilde !"), gold: true }] : []),
+      ...(fight !== "—" ? [{ text: t(`Fight ${fight}`, `Combat ${fight}`) }] : []),
+      ...(input.progress && input.progress.total > 0 ? [{ text: cleared ? t(`${input.raid} cleared this week`, `${input.raid} complété cette semaine`) : t(`${Math.min(input.progress.done, input.progress.total)}/${input.progress.total} this week`, `${Math.min(input.progress.done, input.progress.total)}/${input.progress.total} cette semaine`), gold: cleared }] : []),
+      ...(input.coreName ? [{ text: input.coreName }] : [])
+    ],
+    whoLabel: input.groupSize > raiders.length
+      ? t(`Who downed it · ${raiders.length} of ${input.groupSize} from the guild`, `Qui l'a vaincu · ${raiders.length} sur ${input.groupSize} de la guilde`)
+      : t(`Who downed it · ${raiders.length} raiders`, `Qui l'a vaincu · ${raiders.length} raiders`),
+    raiders: classed
+  };
+  return {
+    raidKill,
+    eyebrow: t("Guilded · Raids · Boss down", "Guilded · Raids · Boss vaincu"), title: input.boss,
+    subtitle: [input.raid, input.difficulty, date].filter(Boolean).join(" · "),
+    stats: [
+      { label: t("Fight length", "Durée du combat"), value: fight },
+      { label: t("Guild raiders", "Raiders de la guilde"), value: input.groupSize > 0 ? `${raiders.length}/${input.groupSize}` : String(raiders.length) },
+      input.progress && input.progress.total > 0
+        ? { label: t("Raid progress this week", "Progression de la semaine"), value: `${Math.min(input.progress.done, input.progress.total)}/${input.progress.total}`, accent: cleared ? "green" : "gold", note: cleared ? t("Full clear", "Raid complété") : undefined }
+        : { label: t("Kill", "Victoire"), value: input.firstKill ? t("First", "Première") : t("Again", "Encore"), accent: "gold" }
+    ],
+    backdrop: { kind: "raid", key: raidArtKey({ title: input.raid, killedNames: [input.boss] }), fallbackKey: "default" },
+    ...(raiders.length ? { checks: raiders.slice(0, 40) } : {}),
+    moreLabel: t("more", "autres"),
+    rowsLabel: t("Guild raiders", "Raiders de la guilde"),
+    rows: raiders.slice(0, 5).map(name => ({ name, sub: t("Present at the kill", "Présent à la victoire"), color: "#6fdc4f", right: "✓", rightTone: "green" as const })),
+    badges: [
+      ...(input.firstKill ? [{ text: t("Guild first kill!", "Première victoire de la guilde !"), tone: "ok" as const }] : []),
+      ...(cleared ? [{ text: t(`${input.raid} cleared this week`, `${input.raid} complété cette semaine`), tone: "ok" as const }] : []),
+      ...(input.coreName ? [{ text: input.coreName, tone: "muted" as const }] : [])
+    ],
+    footer: t("Recorded by members' Guilded addons · guildedwow.com", "Noté par les addons Guilded des membres · guildedwow.com")
   };
 }
 

@@ -60,7 +60,7 @@ function chatTags.filter(_, _, message, author, ...)
 end
 
 local function addFilter(event)
-  local add = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
+  local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
   if type(add) == "function" then pcall(add, event, chatTags.filter) end
 end
 for _, event in ipairs(EVENTS) do addFilter(event) end

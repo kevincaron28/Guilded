@@ -110,6 +110,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Where new members get it": "Où les nouveaux membres le reçoivent",
   "Text above the game menu, e.g. Which game are you here for?": "Texte au-dessus du menu des jeux, p. ex. Pour quel jeu es-tu ici ?",
   "Send me the welcome exactly as a new member gets it": "M'envoyer le message de bienvenue exactement comme un nouveau membre le reçoit",
+  "One DM, 3 days after joining, to WoW members with no linked character": "Un MP, 3 jours après l'arrivée, aux membres WoW sans personnage lié",
   "Turn off welcome messages": "Désactiver les messages de bienvenue",
   "Configure the farewell message for departing members.": "Configurer le message d'adieu des membres qui partent.",
   "Channel to post farewell messages in": "Salon où publier les messages d'adieu",
@@ -809,4 +810,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Names this server hid": "Noms masqués par ce serveur",
   "Show a hidden name again": "Réafficher un nom masqué",
   "Bring a voided run back": "Rétablir un donjon annulé",
+  "Raid chat cards for boss kills and raid achievements (RL).": "Cartes du chat raid pour les boss vaincus et les hauts faits de raid (RL).",
+  "Channel (default: chat-raid)": "Salon (par défaut : chat-raid)",
+  "Back to chat-raid": "Revenir à chat-raid",
 };

@@ -7,6 +7,8 @@ import { reviseRules } from "../../src/services/dungeon-november-rules.js";
 import { addonLevelRule, withRouteBosses } from "../../src/services/addon-season-rules.js";
 import { dungeonBoardToLua } from "../../companion/standings-format.mjs";
 import { ROUTE_BOSSES } from "../../src/services/dungeon-bosses.js";
+import { SEASON2_ENDGAME_ROUTES } from "../../src/services/dungeon-endgame-routes.js";
+import { ENDGAME_WINGS } from "../../src/services/dungeon-rating.js";
 
 // 12 Dec 2026 scoring review: the end-of-run card estimated with an October 2026 table of 18 routes ("Unrated" for every Season 2
 // endgame run, the old 10%-a-level penalty). It now reads the active season's rules from the board the companion writes, and must
@@ -68,7 +70,8 @@ describe("end-of-run card under the active season's rules", () => {
     const s = load();
     s.run('GuildedDungeonBoard.levelRule=nil');
     const rush = cases[1]!;
-    expect(cardPoints(s, rush)).toBe("nil|No public target for this route");
+    // Without season rules the old public table answers, which now knows the endgame routes too (Upper Spire: 75 min target).
+    expect(cardPoints(s, rush)).toBe("400|nil");
     session!.close();
     const t = load();
     const kills = rush.kills.map((k) => `{id=${k.id},name=${JSON.stringify(k.name)},success=true}`).join(",");
@@ -97,6 +100,22 @@ describe("end-of-run card with the scoring review fixes on", () => {
       const bot = botPoints(c, fixed);
       expect(points).toBe(bot === null ? "nil" : String(bot));
       if (bot === null && c.seconds === 200) expect(reason).toContain("officer");
+    });
+  }
+});
+
+// 16 Dec 2026 (Kevin: Sunken Temple and other routes showed no target): the old public table the card falls back to when no season
+// board is loaded had only the 18 routes of October 2026, so every Season 2 endgame run said "No public target for this route".
+describe("end-of-run card without season rules", () => {
+  for (const route of SEASON2_ENDGAME_ROUTES) {
+    it(`has a target for ${route.planId}`, () => {
+      const s = load();
+      s.run("GuildedDungeonBoard=nil");
+      const wing = route.key.includes(":") ? (ENDGAME_WINGS[route.instanceId as keyof typeof ENDGAME_WINGS] as readonly (readonly [string, readonly string[]])[]).find(([w]) => route.key.endsWith(`:${w}`))![1][0] : undefined;
+      const kills = wing ? `{name=${JSON.stringify(wing)},success=true}` : "";
+      const result = s.run(`local m=NS.runResults.estimate({state="COMPLETED",completedBy="final boss",gameEdition="forever",instanceId=${route.instanceId},difficultyId=0,durationSec=${route.minutes * 60},players={A={level=${route.max}},B={level=${route.max}},C={level=${route.min}}},encounters={${kills}}})
+        return tostring(m.points).."|"..tostring(m.reason).."|"..tostring(m.target).."|"..tostring(m.minLevel).."|"..tostring(m.maxLevel)`);
+      expect(result).toBe(`200|nil|${route.minutes * 60}|${route.min}|${route.max}`);
     });
   }
 });

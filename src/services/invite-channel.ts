@@ -4,6 +4,7 @@ import { asLang, t, type Lang } from "../i18n.js";
 import { hasPermission } from "../permissions.js";
 import { cheerLine } from "./cheer-lines.js";
 import { notifyInviters } from "./invite-notify.js";
+import { findWowRoleId, playsWow } from "./wow-role.js";
 import { DONE_BUTTON, requestInviteRow, submitInviteRequest, withWhoTip } from "./invite-request.js";
 import { extractInviteName, isFiller } from "./invite-name.js";
 import { INVITE_REQUEST_PREFIX } from "./invite-request.js";
@@ -24,16 +25,10 @@ function inviteDoneNote(lang: Lang, row: { id: string; displayName: string }): s
 export { SEEN };
 export const DONE = "✅";
 const HINT_LIFETIME_MS = 45_000;
-const WOW_ROLE_NAME = /world\s*of\s*warcraft|^@?wow$|wow forever/i;
 
 type Database = Pick<PrismaClient, "guildSettings" | "inviteRequest" | "inviteDm" | "member" | "character">;
 
-/** The server's World of Warcraft role: the one chosen in settings, else the first role named like it. */
-export function findWowRoleId(roles: Iterable<{ id: string; name: string }>, chosen: string | null | undefined): string | null {
-  const list = [...roles];
-  if (chosen && list.some((role) => role.id === chosen)) return chosen;
-  return list.find((role) => WOW_ROLE_NAME.test(role.name))?.id ?? null;
-}
+export { findWowRoleId };
 
 function isOfficer(member: GuildMember | null | undefined): boolean {
   try { return Boolean(member && hasPermission(member, "officer")); } catch { return false; }
@@ -57,6 +52,21 @@ export async function settleIfAlreadyIn(client: Pick<Client, "channels" | "user"
   } catch { /* the hourly back-check still runs */ }
 }
 
+/**
+ * Owner, 15 December 2026 ("to link a character, just type the full character name in the invite channel"): a name that is
+ * already in the stored guild roster is linked at once, the same provisional link and DM an upload would give
+ * (invite-prelink.ts), instead of waiting for the next upload. Best effort, never throws. Loaded lazily: invite-prelink
+ * imports housekeeping, which imports this file.
+ */
+export async function linkIfAlreadyIn(client: Client, database: unknown, guild: { id: string; discordId: string }, language: string | null | undefined): Promise<number> {
+  try {
+    const { prelinkInvitedCharacters, tellPrelinked } = await import("./invite-prelink.js");
+    const results = await prelinkInvitedCharacters(database as never, guild.id, []);
+    if (results.length) await tellPrelinked(client, guild.discordId, language, results);
+    return results.length;
+  } catch { return 0; }
+}
+
 export const CONFIRM_NAME_PREFIX = "invite:ok:";
 export const FIX_NAME_PREFIX = "invite:fix:";
 const QUESTION_LIFETIME_MS = 5 * 60_000;
@@ -73,9 +83,19 @@ const forget = (message: { delete: () => Promise<unknown> } | null | undefined, 
  */
 export async function handleInviteMessage(message: Message, database: Database): Promise<"recorded" | "hinted" | "asked" | "ignored"> {
   if (!message.guildId || message.author.bot || message.webhookId || !message.content?.trim()) return "ignored";
-  const settings = await database.guildSettings.findFirst({ where: { inviteChannelId: message.channelId, inviteQueueEnabled: true }, select: { guildId: true, language: true } });
+  const settings = await database.guildSettings.findFirst({ where: { inviteChannelId: message.channelId, inviteQueueEnabled: true }, select: { guildId: true, language: true, inviteWowRoleId: true } });
   if (!settings) return "ignored";
   const lang = asLang(settings.language);
+  // Linking a character is for World of Warcraft players (owner, 15 December 2026); officers talk in the channel freely.
+  const serverRoles = message.guild?.roles?.cache;
+  if (serverRoles && !isOfficer(message.member)) {
+    const member = message.member ?? await message.guild!.members.fetch(message.author.id).catch(() => null);
+    if (!playsWow(serverRoles.values(), member?.roles.cache, settings.inviteWowRoleId)) {
+      const hint = await message.reply({ content: t(lang, "link.wowOnly"), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);
+      forget(hint, HINT_LIFETIME_MS);
+      return "hinted";
+    }
+  }
   const exact = parseInviteName(message.content);
   // Two filler words ("thank you", "bonjour guilde") are not a name.
   const parsed = exact && !exact.displayName.split(" ").some((word) => isFiller(word)) ? exact : null;
@@ -109,6 +129,7 @@ export async function handleInviteMessage(message: Message, database: Database):
   if (message.channel && "send" in message.channel) await notifyInviters(database as never, { guildId: settings.guildId, discordGuild: message.guild, channel: message.channel as never, requestMessageId: message.id, requesterId: message.author.id, displayName: parsed.displayName });
   // The member row lets the character link to them when it joins (invite-prelink.ts). Best effort.
   try { await database.member.upsert({ where: { guildId_discordUserId: { guildId: settings.guildId, discordUserId: message.author.id } }, create: { guildId: settings.guildId, discordUserId: message.author.id, displayName: message.member?.displayName ?? message.author.username }, update: {} }); } catch { /* optional */ }
+  await linkIfAlreadyIn(message.client, database, { id: settings.guildId, discordId: message.guildId }, settings.language);
   return "recorded";
 }
 
@@ -250,7 +271,10 @@ export async function handleWowRoleGiven(before: GuildMember | PartialGuildMembe
     try {
       await after.send({ content: [t(asLang(settings.language), "invite.dm", { server: after.guild.name, channel: settings.inviteChannelId! }), questionsBlock(asLang(settings.language), storedQuestions(settings.inviteQuestions))].filter(Boolean).join(DOUBLE_BREAK), components: [requestInviteRow(asLang(settings.language), after.guild.id)], allowedMentions: { parse: [] } });
       return true;
-    } catch { return false; } // DMs closed: skipped quietly, never repeated
+    } catch (error) { // DMs closed: skipped quietly for the member, never repeated; one line in the bot log
+      console.warn(`Guild invite DM to ${after.id} in ${after.guild.id} not delivered (${error && typeof error === "object" && "code" in error ? `code ${String(error.code)}` : "unknown error"}).`);
+      return false;
+    }
   }
   return false;
 }

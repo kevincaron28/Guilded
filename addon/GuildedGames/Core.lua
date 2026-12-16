@@ -79,6 +79,13 @@ frame:SetScript("OnUpdate", function(_, dt)
   elapsed = elapsed + dt
   if elapsed < 1.5 or #queue == 0 then return end
   elapsed = 0
+  -- (10.0.3) The Forever API reference (wowaddons.gg docs, Lua API pitfalls) says to ask C_ChatInfo.InChatMessagingLockdown()
+  -- before C_ChatInfo.SendChatMessage: while chat is locked (boss fights), the line waits in the queue instead of being lost.
+  local locked = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  if type(locked) == "function" then
+    local okL, isLocked = pcall(locked)
+    if okL and isLocked == true then return end
+  end
   local row = table.remove(queue, 1)
   if row.channel ~= channel() then return end
   local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage

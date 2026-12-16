@@ -1,6 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { createEpgpService } from "./epgp.js";
 import { t, tx, type Lang } from "../i18n.js";
+import { companionDownloadLine } from "./companion-download.js";
 
 // The answer channel (5.0): members ask a question in one channel and the bot replies.
 //   1. Officer-written answers (FaqEntry, /mod faq): a message matches an entry when it contains
@@ -92,7 +93,8 @@ export function looksLikeInstallationQuestion(text: string): boolean {
 
 export function installationAnswer(lang: Lang): string {
   // A complete short answer, independent of the long guide's paragraph layout.
-  return t(lang, "guide.installShort");
+  // With the companion's direct download link (owner, 15 December 2026).
+  return `${t(lang, "guide.installShort")}\n\n${companionDownloadLine(lang)}`;
 }
 
 // Shared bot help never gives the AI private raid/core or member records.

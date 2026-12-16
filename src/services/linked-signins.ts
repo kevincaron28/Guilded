@@ -5,6 +5,7 @@ import {
 } from "./web-auth.js";
 import { escapeHtml, link, type Lang } from "./web-layout.js";
 import type { WebContext, WebKit, WebResponse, WebRoute } from "./web-app.js";
+import { confirmBattleNetCharacters, type BattleNetConfirmResult } from "./battlenet-confirm.js";
 
 // One Guilded account, several ways in (docs/LINKED_SIGN_INS.md).
 //
@@ -32,7 +33,8 @@ const EMAIL_PER_HOUR = 300; // the whole site, so a script cannot burn the sende
 const EMAIL_MAX_PER_ACCOUNT = 3;
 const BNET_SCOPE = "openid wow.profile";
 // WoW Forever's profile namespace (docs/BATTLENET_SETUP.md). Its guild routes answer since 20 Nov 2026; whether the account
-// profile lists Forever characters is only known from a real member token, so it is read and logged, never relied on.
+// profile lists Forever characters is only known from a real member token. It is read and logged at every sign-in; when it
+// lists characters, the person's own linked ones are confirmed (battlenet-confirm.ts), and when it does not, nothing changes.
 export const FOREVER_PROFILE_NAMESPACE = "profile-forever-us";
 
 export type SignInMethod = "discord" | "battlenet" | "email";
@@ -67,6 +69,8 @@ export interface LinkedSignInStore {
   accountForBattleNet(subject: string): Promise<string | null>;
   linkBattleNet(accountId: string, subject: string, battleTag: string, now: Date): Promise<"linked" | "taken">;
   saveBattleNetCharacters(accountId: string, characters: BattleNetCharacterInput[], now: Date): Promise<void>;
+  /** Battle.net auto-confirm (battlenet-confirm.ts): raises the person's own linked characters that Blizzard listed. */
+  confirmBattleNetCharacters(accountId: string, characters: BattleNetCharacterInput[], now: Date): Promise<BattleNetConfirmResult>;
   unlinkBattleNet(accountId: string): Promise<void>;
   accountForEmail(email: string, now: Date): Promise<string | null>;
   linkEmail(accountId: string, email: string): Promise<"linked" | "taken" | "limit">;
@@ -319,8 +323,8 @@ export function createLinkedSignIns(deps: LinkedSignInDeps): LinkedSignIns {
       if (!ctx.account || ctx.account.id !== accountId) return failed(t("You were signed out while Battle.net was open. Sign in and link it again.", "Tu as été déconnecté pendant que Battle.net était ouvert. Connecte-toi et relie-le de nouveau."));
       const result = await store.linkBattleNet(accountId, identity.subject, identity.battleTag, ctx.now);
       if (result === "taken") return page(kit, ctx, 409, t("Already linked elsewhere", "Déjà relié ailleurs"), `<p>${t("This Battle.net account already signs in to another Guilded account (another Discord account). Remove it there first, then link it here.", "Ce compte Battle.net connecte déjà un autre compte Guilded (un autre compte Discord). Retire-le là-bas d'abord, puis relie-le ici.")}</p><p><a href="${link("/me/accounts", lang)}">${t("Back to Linked sign-ins", "Retour aux connexions liées")}</a></p>`, done);
-      await readCharacters(accountId, identity.accessToken, ctx.now);
-      return kit.redirect(link("/me/accounts", lang, { done: "battlenet" }), done);
+      const read = await readCharacters(accountId, identity.accessToken, ctx.now);
+      return kit.redirect(link("/me/accounts", lang, { done: "battlenet", ...(read ? { confirmed: String(read.confirmed), listed: String(read.listed) } : {}) }), done);
     }
     const existing = await store.accountForBattleNet(identity.subject);
     if (!existing) return needDiscord(ctx, kit, { kind: "battlenet", subject: identity.subject, battleTag: identity.battleTag }, returnPath);
@@ -328,13 +332,27 @@ export function createLinkedSignIns(deps: LinkedSignInDeps): LinkedSignIns {
     return startSession(ctx, kit, existing, "battlenet", returnPath, done);
   }
 
-  // Best effort: never blocks or fails a sign-in. The log line is how we learn when Blizzard starts listing Forever characters.
-  async function readCharacters(accountId: string, accessToken: string, now: Date): Promise<void> {
+  // Best effort: never blocks or fails a sign-in. The log line is how we learn whether Blizzard lists Forever characters,
+  // and how many of them were confirmed. Null when Blizzard did not answer with a list (nothing changed).
+  async function readCharacters(accountId: string, accessToken: string, now: Date): Promise<BattleNetConfirmResult | null> {
+    let read: Awaited<ReturnType<typeof readForeverCharacters>>;
     try {
-      const { status, characters } = await readForeverCharacters(accessToken, fetcher);
-      console.info(`bnet-forever-profile status=${status} characters=${characters?.length ?? "none"}`);
-      if (characters) await store.saveBattleNetCharacters(accountId, characters, now);
-    } catch (error) { console.info(`bnet-forever-profile status=error reason=${error instanceof Error ? error.message.slice(0, 80) : "unknown"}`); }
+      read = await readForeverCharacters(accessToken, fetcher);
+      if (read.characters) await store.saveBattleNetCharacters(accountId, read.characters, now);
+    } catch (error) {
+      console.info(`bnet-forever-profile status=error reason=${error instanceof Error ? error.message.slice(0, 80) : "unknown"}`);
+      return null;
+    }
+    const { status, characters } = read;
+    if (!characters) { console.info(`bnet-forever-profile status=${status} characters=none`); return null; }
+    try {
+      const result = await store.confirmBattleNetCharacters(accountId, characters, now);
+      console.info(`bnet-forever-profile status=${status} characters=${characters.length} matched=${result.matched} confirmed=${result.confirmed}`);
+      return result;
+    } catch (error) {
+      console.info(`bnet-forever-profile status=${status} characters=${characters.length} confirm=error reason=${error instanceof Error ? error.message.slice(0, 80) : "unknown"}`);
+      return { listed: characters.length, matched: 0, confirmed: 0 };
+    }
   }
 
   async function emailRoute(ctx: WebContext, kit: WebKit): Promise<WebResponse> {
@@ -409,7 +427,13 @@ export function createLinkedSignIns(deps: LinkedSignInDeps): LinkedSignIns {
     }
     const methods = await store.methods(account.id);
     const done = ctx.request.query.get("done");
-    const flash = done === "battlenet" ? t("Battle.net is linked. You can sign in with it now.", "Battle.net est relié. Tu peux maintenant te connecter avec.")
+    const confirmedCount = Number(ctx.request.query.get("confirmed") ?? "");
+    const listedCount = Number(ctx.request.query.get("listed") ?? "");
+    const bnetNote = !ctx.request.query.has("listed") ? ""
+      : confirmedCount > 0 ? ` ${t(`It confirmed ${confirmedCount} of your linked characters.`, `Il a confirmé ${confirmedCount} de tes personnages reliés.`)}`
+      : listedCount > 0 ? ` ${t("Your characters it lists are already confirmed, or not linked in a server yet.", "Tes personnages qu'il liste sont déjà confirmés, ou pas encore reliés dans un serveur.")}`
+      : ` ${t("Blizzard does not list WoW Forever characters for it yet; confirm them in game as before.", "Blizzard ne liste pas encore de personnages WoW Forever pour ce compte ; confirme-les en jeu comme avant.")}`;
+    const flash = done === "battlenet" ? t("Battle.net is linked. You can sign in with it now.", "Battle.net est relié. Tu peux maintenant te connecter avec.") + bnetNote
       : done === "email" ? t("Email added. You can sign in with a link sent to it now.", "Courriel ajouté. Tu peux maintenant te connecter avec un lien envoyé à cette adresse.")
       : done === "removed" ? t("Removed.", "Retiré.") : null;
     const remove = (kind: string, id = "") => `<form class="inline" method="post" action="/me/accounts/remove">${hidden}<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="id" value="${escapeHtml(id)}"><button class="link" type="submit">${t("Remove", "Retirer")}</button></form>`;
@@ -482,6 +506,7 @@ export function prismaLinkedSignInStore(database: PrismaClient): LinkedSignInSto
         database.battleNetCharacter.createMany({ skipDuplicates: true, data: characters.map(c => ({ identityId: identity.id, region: "us", gameEdition: "forever", realmId: c.realmId, characterId: c.characterId, name: c.name, realm: c.realm, verifiedAt: now })) })
       ]);
     },
+    async confirmBattleNetCharacters(accountId, characters, now) { return confirmBattleNetCharacters(database, accountId, characters, now); },
     async unlinkBattleNet(accountId) { await database.battleNetIdentity.deleteMany({ where: { accountId } }); },
     async accountForEmail(email, now) {
       const row = await database.webEmailLogin.findUnique({ where: { email }, select: { accountId: true } });
@@ -525,6 +550,7 @@ export function memoryLinkedSignInStore() {
   const bnet = new Map<string, { subject: string; battleTag: string; characters: BattleNetCharacterInput[] }>();
   const emails: { id: string; accountId: string; email: string }[] = [];
   const tokens = new Map<string, EmailToken & { expiresAt: Date; consumed: boolean; createdAt: Date }>();
+  const confirmCalls: { accountId: string; names: string[] }[] = [];
   let next = 1;
   const store: LinkedSignInStore = {
     async createSession(accountId, tokenHash) { sessions.push({ accountId, tokenHash }); },
@@ -537,6 +563,7 @@ export function memoryLinkedSignInStore() {
       return "linked";
     },
     async saveBattleNetCharacters(accountId, characters) { const row = bnet.get(accountId); if (row) row.characters = characters; },
+    async confirmBattleNetCharacters(accountId, characters) { confirmCalls.push({ accountId, names: characters.map(c => c.name) }); return { listed: characters.length, matched: 0, confirmed: 0 }; },
     async unlinkBattleNet(accountId) { bnet.delete(accountId); },
     async accountForEmail(email) { return emails.find(row => row.email === email)?.accountId ?? null; },
     async linkEmail(accountId, email) {
@@ -560,5 +587,5 @@ export function memoryLinkedSignInStore() {
       return { email: row.email, purpose: row.purpose, accountId: row.accountId };
     }
   };
-  return { store, sessions, bnet, emails, tokens };
+  return { store, sessions, bnet, emails, tokens, confirmCalls };
 }

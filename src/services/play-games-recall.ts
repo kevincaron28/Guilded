@@ -14,12 +14,55 @@ const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
 const TOKEN_URI = "https://oauth2.googleapis.com/token";
 const API = "https://games.googleapis.com/games/v1/recall";
 const TIMEOUT_MS = 8_000;
+// (14 Dec 2026) Google refused every Recall call since it was turned on (about 20 a day in the bot log, each one hashed by
+// the log's privacy filter, so the status was lost). A refusal that won't change by retrying (no access, not found) now
+// pauses Recall for this long with one log line naming the status; phones simply aren't linked meanwhile.
+// (15 Dec 2026) Only an access refusal (401, 403) pauses: it is the bot's own and the same for every phone. A 400 or 404 is about one
+// phone's session (stale, expired, malformed) and must not stop Recall for every other player; it is thrown with its code like any error.
+export const RECALL_PAUSE_MS = 30 * 60_000;
+const PAUSING = new Set([401, 403]);
+
+/** An error that keeps Google's HTTP status as its code (the log's privacy filter keeps numeric codes). */
+export class RecallHttpError extends Error {
+  constructor(readonly code: number, text: string) { super(`Play Games Recall answered ${code}: ${text.slice(0, 200)}`); this.name = recallErrorName(text); }
+}
+
+/** (15 Dec 2026) Every lookup since the code went live answered 410, which says nothing by itself. The log's privacy filter keeps
+ *  only an error's class name and numeric code, so Google's error status word (an enum such as FAILED_PRECONDITION, never user
+ *  data) goes into the class name: "RecallFailedPreconditionError code=410". Plain RecallHttpError when the body has none. */
+export function recallErrorName(body: string): string {
+  let status = "";
+  try { status = String((JSON.parse(body) as { error?: { status?: unknown } }).error?.status ?? ""); } catch { /* not JSON */ }
+  if (!/^[A-Z][A-Z_]{2,30}$/.test(status)) return "RecallHttpError";
+  const words = status.toLowerCase().split("_").filter(Boolean).map(word => word[0]!.toUpperCase() + word.slice(1)).join("");
+  return `Recall${words.slice(0, 34)}Error`;
+}
+
+/** (15 Dec 2026) Every lookup answers 410 with a body that is not Google's usual JSON error, and the log's privacy filter drops the
+ *  error message, so this one line says what Google sent: content type, length and Google's own words (its error message and
+ *  reason, or the start of a body that isn't JSON). The session id and anything else from the request URL are cut out first. */
+export function recallRefusalLine(status: number, contentType: string, body: string, url = ""): string {
+  let text = body;
+  const decode = (part: string) => { try { return decodeURIComponent(part); } catch { return part; } };
+  for (const part of url.split(/[/:?=&]/).filter(piece => piece.length >= 8 && !/^(?:games|googleapis|https?)$/.test(piece))) {
+    text = text.split(part).join("[id]").split(decode(part)).join("[id]");
+  }
+  const clean = (value: unknown, max: number) => String(value ?? "").replace(/[^A-Za-z0-9 .,:;()'"_<>/=!?[\]-]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+  let said: string;
+  try {
+    const error = (JSON.parse(text) as { error?: { message?: unknown; status?: unknown; errors?: { reason?: unknown }[] } }).error;
+    said = `json status=${clean(error?.status, 40) || "-"} reason=${clean(error?.errors?.[0]?.reason, 40) || "-"} message="${clean(error?.message, 160)}"`;
+  } catch { said = `text="${clean(text, 160)}"`; }
+  return `Play Games Recall refused: HTTP ${status}, ${clean(contentType, 60) || "no content type"}, ${body.length} bytes, ${said}`;
+}
 
 export interface RecallService {
   /** The Trash Pull account linked to this session's Play Games player, if any. */
   find(sessionId: string): Promise<{ id: string; key: string } | null>;
   /** Link this session's Play Games player to the account (replacing an older link). True when Google stored it. */
   link(sessionId: string, id: string, key: string): Promise<boolean>;
+  /** True while Recall is paused after a refusal that retrying won't fix (find gives null, link false, no call to Google). */
+  readonly paused?: boolean;
 }
 
 const cleanSession = (s: string) => /^[A-Za-z0-9._~+/=-]{8,512}$/.test(s);
@@ -51,6 +94,8 @@ export function recallCodec(secret: string) {
 export function createRecall(account: ServiceAccount, secret: string, fetcher: Fetch = fetch as unknown as Fetch, clock: () => Date = () => new Date()): RecallService {
   const codec = recallCodec(secret);
   let token: { value: string; expiresAt: number } | null = null;
+  let pausedUntil = 0;
+  const paused = () => pausedUntil > clock().getTime();
 
   async function accessToken(): Promise<string> {
     const now = clock();
@@ -61,7 +106,7 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
       body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: signedAssertion(account, now, SCOPE) }).toString(),
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
-    if (!response.ok) throw new Error(`Google refused the bot's sign-in for Play Games Recall (${response.status}).`);
+    if (!response.ok) throw Object.assign(new Error(`Google refused the bot's sign-in for Play Games Recall (${response.status}).`), { code: response.status });
     const body = await response.json() as { access_token?: string; expires_in?: number };
     if (!body.access_token) throw new Error("Google gave the bot no access token for Play Games Recall.");
     token = { value: body.access_token, expiresAt: now.getTime() + (body.expires_in ?? 3600) * 1000 };
@@ -76,15 +121,21 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!response.ok) {
-      const text = (await response.text().catch(() => "")).slice(0, 200);
-      throw new Error(`Play Games Recall answered ${response.status}: ${text}`);
+      const text = (await response.text().catch(() => "")).slice(0, 4000);
+      if (PAUSING.has(response.status)) {
+        pausedUntil = clock().getTime() + RECALL_PAUSE_MS;
+        console.warn(`Play Games Recall paused for ${RECALL_PAUSE_MS / 60_000} min: Google answered ${response.status} (check the bot service account's access to Trash Pull in Play Console).`);
+      }
+      console.warn(recallRefusalLine(response.status, (response as { headers?: { get?(name: string): string | null } }).headers?.get?.("content-type") ?? "", text, url));
+      throw new RecallHttpError(response.status, text);
     }
     return response.json();
   }
 
   return {
+    get paused() { return paused(); },
     async find(sessionId) {
-      if (!cleanSession(sessionId)) return null;
+      if (!cleanSession(sessionId) || paused()) return null;
       const body = await call(`${API}/tokens/${encodeURIComponent(sessionId)}`) as { tokens?: { token?: string }[] };
       for (const t of body.tokens ?? []) {
         const found = typeof t.token === "string" ? codec.open(t.token) : null;
@@ -93,7 +144,7 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
       return null;
     },
     async link(sessionId, id, key) {
-      if (!cleanSession(sessionId)) return false;
+      if (!cleanSession(sessionId) || paused()) return false;
       const body = await call(`${API}:linkPersona`, {
         sessionId, persona: codec.persona(id), token: codec.seal(id, key),
         cardinalityConstraint: "ONE_PERSONA_TO_ONE_PLAYER", conflictingLinksResolutionPolicy: "CREATE_NEW_LINK"

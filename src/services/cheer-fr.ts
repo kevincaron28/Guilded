@@ -89,6 +89,14 @@ export const THEMED_FR: Partial<Record<VoiceEvent, readonly string[]>> = {
     "✅ **{name}** a rejoint la guilde. Que quelqu’un sorte une chaise de camping !",
     "✅ **{name}** est dans la distribution. Bienvenue dans le film !"
   ],
+  bossKill: [
+    "⚔️ C’est l’heure du butin ! **{boss}** tombe dans {raid}.",
+    "⚔️ Un autre trophée pour le hall de la guilde : **{boss}** est à terre dans {raid}.",
+    "⚔️ Pour la guilde ! **{boss}** tombe dans {raid} !",
+    "⚔️ Même l’autre faction lèverait sa chope : **{boss}** est à terre dans {raid}.",
+    "⚔️ Allumez le BBQ, **{boss}** est fini dans {raid} !",
+    "⚔️ Sortie au ralenti de {raid}. En arrière, **{boss}** reste à terre."
+  ],
   guildRecord: [
     "🏆 Le boss a pas vu venir le chrono : record dans **{dungeon}**, {before} → **{now}** !",
     "🏆 Nouveau record ! L’ancien temps de **{dungeon}** vient d’être désenchanté : {before} → **{now}**",

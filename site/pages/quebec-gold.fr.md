@@ -51,9 +51,9 @@ Quebec Gold est une guilde francophone de WoW Forever, côté Horde sur un royau
 Guilded dessine ces cartes pour Discord et le web. Les noms et les chiffres ci-dessous sont inventés pour l'illustration.
 
 <div class="card-gallery">
-<figure><img src="../images/cards/sample-race.png" width="1200" height="630" loading="lazy" alt="Exemple de carte de la course au 60 : barres de niveau aux couleurs des classes pour des personnages fictifs"><figcaption>Tableau de la course au 60</figcaption></figure>
-<figure><img src="../images/cards/sample-duels.png" width="1200" height="630" loading="lazy" alt="Exemple de carte du classement des duels : joueurs fictifs classés par victoires"><figcaption>Classement des duels</figcaption></figure>
-<figure><img src="../images/cards/sample-achievements.png" width="1200" height="630" loading="lazy" alt="Exemple de carte de succès : jalons débloqués par un membre fictif"><figcaption>Succès</figcaption></figure>
+<figure><img src="../images/cards/sample-race.webp" width="1200" height="630" loading="lazy" alt="Exemple de carte de la course au 60 : barres de niveau aux couleurs des classes pour des personnages fictifs"><figcaption>Tableau de la course au 60</figcaption></figure>
+<figure><img src="../images/cards/sample-duels.webp" width="1200" height="630" loading="lazy" alt="Exemple de carte du classement des duels : joueurs fictifs classés par victoires"><figcaption>Classement des duels</figcaption></figure>
+<figure><img src="../images/cards/sample-achievements.webp" width="1200" height="630" loading="lazy" alt="Exemple de carte de succès : jalons débloqués par un membre fictif"><figcaption>Succès</figcaption></figure>
 </div>
 
 <!-- screenshot: Guilded's in-game "Guilded" tab of the dungeon finder showing a recent run list and the current season ranking. Landscape. -->

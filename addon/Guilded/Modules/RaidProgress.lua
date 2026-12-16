@@ -14,6 +14,14 @@
 -- from the boss frames while the fight lasts; skipped when the game hides the value); and this character's raid lockouts in
 -- raidProgress.lockouts[name] (RequestRaidInfo / GetSavedInstanceInfo), for the sign-up posts and the officers' sheet.
 -- Plain reads only: no combat log and no protected call.
+--
+-- (16 Dec 2026) Kills were still missing after the 15 Dec raid night. WoW Forever's 12.x client can hide values while a boss fight
+-- lasts, so the recorder no longer trusts what ENCOUNTER_END shows by itself:
+--  - a hidden encounter id falls back to the one ENCOUNTER_START gave for this fight;
+--  - a hidden success is checked once the player is out of combat, against the game's own raid lock (the boss shows as killed), and
+--    BOSS_KILL still confirms it at once; a kill that cannot be confirmed is said in chat instead of being dropped without a word;
+--  - the group (names and who is in my guild) is also read out of combat and at the pull, and the better reading is kept for the kill,
+--    so hidden names at the kill no longer leave too few guild members for the bot's guild raid rule.
 local _, ns = ...
 local rp = {}
 ns.raidProgress = rp
@@ -23,10 +31,15 @@ local MAX_AGE = 180 * 86400
 local MAX_NAMES = 40
 -- Raid and boss ids known by name (the Forever client's achievement data, docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md), the same
 -- list as the bot's RAID_CATALOG (src/services/raid-progress.ts). Every kill inside a raid instance is still recorded; these names only
--- fill in a boss or raid name the event did not give. Hyjal Summit (2981) is left out until all 13 encounter ids are known.
+-- fill in a boss or raid name the event did not give (and let a hidden kill be confirmed by name from the raid lock). Hyjal Summit (2981)
+-- lists the 10 of its 13 encounter ids known on 16 Dec 2026; its other 3 bosses (Bandalar, Ancient of Decay, Tracker Stillwind) keep the
+-- game's own name. A name here never refuses a kill: the bot decides that (it keeps Hyjal in RAID_NAME_HINTS until every id is known).
 rp.KNOWN = {
   [3052] = { name = "Barrow Deeps", bosses = { [3491] = "Chillhowl", [3486] = "Elder Tangleclaw", [3489] = "Khalith the Dreadspinner",
     [3483] = "Well of Sorrow", [3484] = "Amethrax", [3487] = "Del'lynar Songwood", [3485] = "Ravus and Darlissa", [3490] = "Sonya Darkhallow" } },
+  [2981] = { name = "Hyjal Summit", bosses = { [3339] = "Time-Lost Battalion", [3340] = "Sylvestris Dusksong", [3342] = "Elder Minderel",
+    [3345] = "Gharalis the Abyssal", [3347] = "Council of Thorns", [3348] = "Nythus the Dreambound", [3349] = "The Wild King",
+    [3338] = "Old Gloomlurker", [3341] = "Anara Chillwind", [3346] = "Kathris the Haunted" } },
   [249] = { name = "Onyxia's Lair", bosses = { [1084] = "Onyxia" } },
 }
 
@@ -81,6 +94,27 @@ local function guildGroup()
   return total, inGuild, names, known and { classes = classes, roles = roles } or nil
 end
 
+-- The last good reading of the group (out of combat or at the pull). A reading taken in combat replaces it only when it is not worse.
+local GROUP_FRESH = 6 * 3600
+local lastGroup = nil
+local function inCombat() return type(InCombatLockdown) == "function" and InCombatLockdown() == true end
+function rp.snapshotGroup()
+  local total, inGuild, names, comp = guildGroup()
+  if total < 1 then return end
+  if inCombat() and lastGroup and epoch() - lastGroup.at < GROUP_FRESH and inGuild < lastGroup.inGuild then return end
+  lastGroup = { at = epoch(), total = total, inGuild = inGuild, names = names, comp = comp }
+end
+
+-- The group at the kill: what the game shows now, or the last good reading when the game now hides names or guild membership.
+local function killGroup(at)
+  local total, inGuild, names, comp = guildGroup()
+  local g = lastGroup
+  if g and math.abs(at - g.at) < GROUP_FRESH and g.inGuild > inGuild then
+    return math.max(total, g.total), g.inGuild, g.names, comp or g.comp
+  end
+  return total, inGuild, names, comp
+end
+
 -- The bot's rule for a guild raid (src/services/raid-progress.ts): at least 3 guild members and 40 % of the group.
 local MIN_GUILD, MIN_SHARE = 3, 0.4
 local function guildRaid(inGuild, size) return inGuild >= MIN_GUILD and inGuild >= math.ceil(size * MIN_SHARE) end
@@ -99,20 +133,23 @@ local function prune(s, at)
 end
 
 -- Records one boss kill. Returns the stored row, or nil when it is not a raid kill (or a copy of one already recorded).
-function rp.record(encounterId, name, difficultyId, groupSize)
+-- `opts` (16 Dec 2026), for a kill confirmed later: { at = the kill time, started = the pull time, instance = the raid it was in }.
+function rp.record(encounterId, name, difficultyId, groupSize, opts)
   if secret(encounterId) or not tonumber(encounterId) then return nil end
-  local instance = raidInstance()
+  opts = type(opts) == "table" and opts or {}
+  local instance = raidInstance() or opts.instance
   local s = store()
   if not instance or not s then return nil end
   encounterId = tonumber(encounterId)
-  local at = epoch()
+  rp.pending[encounterId] = nil
+  local at = tonumber(opts.at) or epoch()
   -- A client may send both ENCOUNTER_END and BOSS_KILL for one kill, in either order.
   for _, row in pairs(s.kills) do
     if row.instanceId == instance.id and row.encounterId == encounterId and math.abs(at - row.at) < 120 then return nil end
   end
-  local started = pulls[encounterId]
+  local started = tonumber(opts.started) or pulls[encounterId]
   pulls[encounterId] = nil
-  local total, inGuild, names, comp = guildGroup()
+  local total, inGuild, names, comp = killGroup(at)
   local me = ns.playerName and ns.playerName() or "?"
   local ref = string.format("RK-%d-%d-%d-%d-%s", instance.id, encounterId, tonumber(difficultyId) or instance.difficultyId or 0, at, plain(me, 24))
   local first = true
@@ -270,6 +307,57 @@ function rp.requestLockouts()
   if type(RequestRaidInfo) == "function" then pcall(RequestRaidInfo) end
 end
 
+-- Kills whose success the game hid at ENCOUNTER_END, by encounter id, until they are confirmed or given up.
+rp.pending = {}
+local PENDING_MAX = 10 * 60
+
+-- Whether the game's raid lock shows this boss killed: true, false, or nil when the client cannot tell.
+function rp.encounterDone(instanceId, encounterId, bossName, difficultyId)
+  if type(C_RaidLocks) == "table" and type(C_RaidLocks.IsEncounterComplete) == "function" then
+    local ok, done = pcall(C_RaidLocks.IsEncounterComplete, instanceId, encounterId, difficultyId)
+    if ok and not secret(done) and type(done) == "boolean" then return done end
+  end
+  if type(GetInstanceLockTimeRemaining) ~= "function" or type(GetInstanceLockTimeRemainingEncounter) ~= "function" then return nil end
+  local wanted = (not secret(bossName)) and string.lower(plain(bossName, 60)) or ""
+  if wanted == "" then return nil end
+  local ok, _, _, total = pcall(GetInstanceLockTimeRemaining)
+  if not ok or secret(total) or type(total) ~= "number" or total < 1 then return nil end
+  for i = 1, math.min(total, 30) do
+    local okE, name, _, killed = pcall(GetInstanceLockTimeRemainingEncounter, i)
+    if okE and not secret(name) and type(name) == "string" and string.lower(plain(name, 60)) == wanted and not secret(killed) then return killed == true end
+  end
+  return nil
+end
+
+-- Confirms or drops the kills waiting on a hidden success. Runs out of combat only (the game may still hide the lock in combat).
+function rp.resolvePending(final)
+  if inCombat() then return end
+  local now = epoch()
+  for encounterId, p in pairs(rp.pending) do
+    local known = rp.KNOWN[p.instance.id]
+    local boss = (p.name ~= "" and p.name) or (known and known.bosses[encounterId]) or ""
+    local done = rp.encounterDone(p.instance.id, encounterId, boss, p.difficultyId)
+    if done == true then
+      rp.pending[encounterId] = nil
+      rp.record(encounterId, p.name, p.difficultyId, p.groupSize, { at = p.at, started = p.started, instance = p.instance })
+    elseif done == false then
+      rp.pending[encounterId] = nil
+      pulls[encounterId] = nil
+    elseif final or now - p.at > PENDING_MAX then
+      rp.pending[encounterId] = nil
+      pulls[encounterId] = nil
+      if ns.message then ns.message(string.format(L("Guilded could not tell whether %s died: the game hid the fight's result. Type /guilded raidprogress to see what was saved."), boss ~= "" and boss or tostring(encounterId))) end
+    end
+  end
+end
+
+-- The encounter waiting on a hidden success that ended last (for a BOSS_KILL whose id is hidden too).
+local function latestPending()
+  local id, at = nil, -1
+  for encounterId, p in pairs(rp.pending) do if p.at > at then id, at = encounterId, p.at end end
+  return id
+end
+
 function rp.list()
   local s = store()
   local out = {}
@@ -281,20 +369,44 @@ end
 local function onEvent(event, ...)
   if event == "ENCOUNTER_START" then
     local encounterId = ...
-    if not secret(encounterId) and tonumber(encounterId) and raidInstance() then pulls[tonumber(encounterId)] = epoch(); rp.startFight(tonumber(encounterId)) end
+    if not secret(encounterId) and tonumber(encounterId) and raidInstance() then
+      pulls[tonumber(encounterId)] = epoch(); rp.startFight(tonumber(encounterId)); rp.snapshotGroup()
+    end
   elseif event == "ENCOUNTER_END" then
     local encounterId, name, difficultyId, groupSize, success = ...
-    if secret(success) then stopFight(); pulls[tonumber(encounterId) or 0] = nil; return end
-    if success ~= 1 then rp.recordWipe(encounterId, name, difficultyId, groupSize); pulls[tonumber(encounterId) or 0] = nil; return end
+    -- A hidden id: the fight ENCOUNTER_START told us about.
+    if secret(encounterId) or not tonumber(encounterId) then encounterId = fight and fight.encounterId end
+    encounterId = tonumber(encounterId)
+    if not encounterId then stopFight(); return end
+    if secret(success) then
+      stopFight()
+      local instance = raidInstance()
+      if instance then
+        rp.pending[encounterId] = { at = epoch(), started = pulls[encounterId], instance = instance, name = (not secret(name)) and plain(name, 60) or "",
+          difficultyId = (not secret(difficultyId)) and tonumber(difficultyId) or instance.difficultyId or 0, groupSize = (not secret(groupSize)) and tonumber(groupSize) or nil }
+        rp.requestLockouts()
+        rp.resolvePending()
+      end
+      return
+    end
+    if success ~= 1 then rp.recordWipe(encounterId, name, difficultyId, groupSize); pulls[encounterId] = nil; return end
     stopFight()
     rp.record(encounterId, name, difficultyId, groupSize)
   elseif event == "UPDATE_INSTANCE_INFO" then
     rp.readLockouts()
+    rp.resolvePending()
   elseif event == "PLAYER_ENTERING_WORLD" then
     rp.requestLockouts()
+    rp.snapshotGroup()
+  elseif event == "PLAYER_REGEN_ENABLED" or event == "GROUP_ROSTER_UPDATE" then
+    rp.snapshotGroup()
+    if event == "PLAYER_REGEN_ENABLED" and next(rp.pending) then rp.requestLockouts(); rp.resolvePending() end
   elseif event == "BOSS_KILL" then
     local encounterId, name = ...
-    rp.record(encounterId, name)
+    if secret(encounterId) or not tonumber(encounterId) then encounterId = latestPending() or (fight and fight.encounterId) end
+    local p = encounterId and rp.pending[tonumber(encounterId)]
+    if p then rp.record(encounterId, p.name ~= "" and p.name or name, p.difficultyId, p.groupSize, { at = p.at, started = p.started, instance = p.instance })
+    else rp.record(encounterId, name) end
   end
 end
 
@@ -324,6 +436,8 @@ if ns.compat and ns.compat.registerEvent then
   ns.compat.registerEvent(frame, "ENCOUNTER_START", true)
   ns.compat.registerEvent(frame, "UPDATE_INSTANCE_INFO", true)
   ns.compat.registerEvent(frame, "PLAYER_ENTERING_WORLD", true)
+  ns.compat.registerEvent(frame, "PLAYER_REGEN_ENABLED", true)
+  ns.compat.registerEvent(frame, "GROUP_ROSTER_UPDATE", true)
 end
 frame:SetScript("OnEvent", function(_, event, ...)
   local ok, err = pcall(onEvent, event, ...)

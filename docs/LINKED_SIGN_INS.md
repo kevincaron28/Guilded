@@ -47,10 +47,20 @@ phone and the companion with no app update.
 
 Blizzard's guild routes answer for WoW Forever (`profile-forever-us`, docs/BATTLENET_SETUP.md), but whether the
 account profile (`/profile/user/wow?namespace=profile-forever-us`) lists Forever characters is only known with a real
-member's token. Every Battle.net sign-in or link reads it, logs `bnet-forever-profile status=<code> characters=<n>`
-and, when Blizzard answers, stores the list in `BattleNetCharacter` (edition `forever`) and shows it on
-`/me/accounts`. Nothing trusts it yet: once the log shows real answers, the next step is to treat those characters
-as owner-proven links (`linkEvidence`, docs/plans/BATTLENET_FOREVER_PROFILES.md step 1).
+member's token. Every Battle.net sign-in or link reads it and, when Blizzard answers, stores the list in
+`BattleNetCharacter` (edition `forever`) and shows it on `/me/accounts`.
+
+**Auto-confirm (16 December 2026, `src/services/battlenet-confirm.ts`).** A listed character that the same person
+already has linked in a server (any of their members, matched by full name; a bare first name only when exactly one of
+their characters has it) is raised to the `battlenet` proof: it shows as confirmed, and in the proof order
+(`character-move.ts`) it ranks above `game` and below `officer`. Nothing is linked, moved or taken from another member
+by this step, and an officer's proof is never lowered. When Blizzard lists nothing (404 or an empty list), nothing
+changes: the roster, an officer and the game link confirm characters exactly as before. Linking Battle.net from
+`/me/accounts` says how many characters it confirmed, or that Blizzard lists none yet.
+
+Log line, one per sign-in: `bnet-forever-profile status=<code> characters=<n> matched=<m> confirmed=<c>`
+(`characters=none` when the profile did not answer). The first real sign-in's line settles whether Blizzard lists
+Forever characters at all.
 
 ## Turning it on
 

@@ -39,7 +39,7 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 - Acceptance: `tests/curseforge-pointer.test.mjs` passes; the site build passes.
 
 ### 2. Role grades: avoidable damage (G7), then tuning (G8)
-- G7 waits on G1 (an in-game dungeon on 10.0.x showing real meter numbers and whether type 8, avoidable damage, fills). If it fills, propose adding it to each role's grade; ask Kevin before changing weights.
+- G7 built on 16 December 2026 (branch `claude/avoidable-damage-grades`, ships with 10.0.3 and a bot redeploy): the addon reads avoidable damage (meter type 8) with each run as an optional `a`, the companion sends `avoidable`, carried records send `ma`, the bot stores `DungeonRunPlayer.meterAvoidable` (migration 20270504090000_meter_avoidable) and every role's grade gives it a fifth (weight 0.25 beside the old parts, lower is better). It counts only in runs where someone took some and once 20 of the group carry it, so a game that leaves type 8 empty changes no grade. Still owed: a real dungeon on 10.0.3 showing `a` on the run (GuildedDB.dungeon.runs[...].players[...].meter.a); Kevin confirms the 20% weight.
 - G8: from about 27 December 2026 (two weeks of grades), review the weights and the 20-player minimum against real data. Plan: `docs/plans/ROLE_GRADES_2026-12-13.md`.
 
 ### 3. Auto-confirm characters from Battle.net

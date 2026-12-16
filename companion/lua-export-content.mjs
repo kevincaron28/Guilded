@@ -5,7 +5,7 @@ import luaparse from "luaparse";
 import { editionMetadata, gameEditionOf, GAME_EDITIONS } from "./game-edition.mjs";
 import { normalizeExportIdentities, characterReference, characterId } from "./character-identity.mjs";
 
-// (9.6.11) A player's meter totals from the saved run ({ d, h, t, i, x }), as { damage, healing, taken, interrupts, dispels }:
+// (9.6.11) A player's meter totals from the saved run ({ d, h, t, i, x, a }), as { damage, healing, taken, interrupts, dispels, avoidable? }:
 // whole, non-negative and bounded, or undefined when the run has no readable meter.
 const METER_FIELDS = [["d", "damage", 2_000_000_000], ["h", "healing", 2_000_000_000], ["t", "taken", 2_000_000_000], ["i", "interrupts", 10_000], ["x", "dispels", 10_000]];
 export function meterOf(meter, meterSec) {
@@ -15,7 +15,11 @@ export function meterOf(meter, meterSec) {
     const value = Number(meter[key]);
     out[field] = Number.isFinite(value) && value > 0 ? Math.min(Math.trunc(value), max) : 0;
   }
-  return Object.values(out).some((value) => value > 0) ? out : undefined;
+  if (!Object.values(out).some((value) => value > 0)) return undefined;
+  // (10.0.3) Avoidable damage taken (`a`), only when the addon could read it: absent means not known, 0 means none taken.
+  const avoidable = Number(meter.a);
+  if (meter.a !== undefined && meter.a !== null && Number.isFinite(avoidable)) out.avoidable = avoidable > 0 ? Math.min(Math.trunc(avoidable), 2_000_000_000) : 0;
+  return out;
 }
 
 const iso = (epoch) => new Date(Number(epoch) * 1000).toISOString();

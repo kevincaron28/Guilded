@@ -48,6 +48,8 @@ const carriedRunSchema = z.object({
   // (10.0) The game's damage meter, both optional: `ms` the fighting seconds it covers, `mt` "damage:healing:taken:interrupts:dispels" per player
   // in the order of p1..p5 (empty where unknown). For role grades (role-grades.ts); a record without them is unchanged.
   ms: z.number().int().positive().max(86_400).optional(), mt: text(400).optional(),
+  // (10.0.3) Avoidable damage taken per player, "amount,amount,..." in p1..p5 order (empty where unknown); read only beside `mt`.
+  ma: text(120).optional(),
   // (13 Dec 2026) Each player's in-game guild as the recorder's client saw it, in the order of p1..p5 (empty where unknown). Display text only
   // (the run card's Guild column), never trusted for membership.
   gu: text(500).optional()
@@ -58,6 +60,15 @@ export function unpackCarriedGuilds(packed: string | undefined): (string | undef
   return (packed ?? "").split(",").slice(0, 5).map((piece) => {
     const guild = piece.replace(/[\p{Cc};]/gu, "").trim();
     return guild && guild.length <= 80 ? guild : undefined;
+  });
+}
+
+/** The avoidable damage of a carried record (`ma`), one entry per player in p1..p5 order (undefined where none or malformed). */
+export function unpackCarriedAvoidable(packed: string | undefined): (number | undefined)[] {
+  return (packed ?? "").split(",").slice(0, 5).map((piece) => {
+    if (!/^\d{1,10}$/.test(piece)) return undefined;
+    const value = Number(piece);
+    return value <= 2_000_000_000 ? value : undefined;
   });
 }
 
@@ -127,7 +138,11 @@ export function unpackCarriedRun(data: unknown): UnpackedRun | null {
   if (!players.length) return null;
   // (10.0) The meter numbers, when the addon sent them: each player's, and the run's fighting seconds.
   const meters = record.ms ? unpackCarriedMeter(record.mt) : [];
-  players.forEach((player, index) => { if (meters[index]) player["meter"] = meters[index]; });
+  const avoidable = record.ms ? unpackCarriedAvoidable(record.ma) : [];
+  players.forEach((player, index) => {
+    const meter = meters[index];
+    if (meter) player["meter"] = avoidable[index] !== undefined ? { ...meter, avoidable: avoidable[index] } : meter;
+  });
   const guilds = unpackCarriedGuilds(record.gu);
   players.forEach((player, index) => { if (guilds[index]) player["guild"] = guilds[index]; });
   // The presence proof, when the addon sent one: the recorder's observation of the run and of each player. A malformed piece is left out, never refused.

@@ -82,6 +82,37 @@ describe("the game's damage meter in a dungeon run", () => {
     expect(meter(s, "Tester", "d")).toBe(1700);
   });
 
+  it("(10.0.3) records avoidable damage when the game lists it, and a hidden avoidable list never stops the rest", () => {
+    const s = start();
+    // Fresh run with type 8 listed from the zero point.
+    s.run(`METER.rows[8] = { { sourceGUID = "Player-1-00000001", totalAmount = 100 } }
+      GuildedDB.dungeon.current.meterState = nil; GuildedDB.dungeon.current.state = "STARTING"; fire_event("PLAYER_REGEN_ENABLED")
+      GuildedDB.dungeon.current.state = "ACTIVE"
+      add(0, "Player-1-00000001", 1000); add(8, "Player-1-00000001", 250); add(8, "Player-1-00000002", 40); METER.dur = 130; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "a")).toBe(250);
+    expect(meter(s, "Friend", "a")).toBe(40);
+    // A hidden avoidable value: the other numbers still move, the avoidable damage keeps its last value.
+    s.run(`METER.rows[8][1].totalAmount = SECRET; add(0, "Player-1-00000001", 500); METER.dur = 140; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(1500);
+    expect(meter(s, "Tester", "a")).toBe(250);
+  });
+
+  it("(10.0.3) leaves avoidable damage unknown when the game has no avoidable list, and 0 when the list is empty", () => {
+    const s = start();
+    // An empty list (the mock's default): read as none taken; the bot leaves a run where nobody took any out of the grade.
+    s.run(`fire_event("PLAYER_REGEN_DISABLED"); add(0, "Player-1-00000001", 1000); METER.dur = 130; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(1000);
+    expect(meter(s, "Tester", "a")).toBe(0);
+    // No list at all (a client without type 8), from the zero point on: unknown.
+    s.run(`local get = C_DamageMeter.GetCombatSessionFromType
+      C_DamageMeter.GetCombatSessionFromType = function(kind, statType) if statType == 8 then return nil end return get(kind, statType) end
+      GuildedDB.dungeon.current.meterState = nil; GuildedDB.dungeon.current.players.Tester.meter = nil
+      GuildedDB.dungeon.current.state = "STARTING"; fire_event("PLAYER_REGEN_ENABLED"); GuildedDB.dungeon.current.state = "ACTIVE"
+      add(0, "Player-1-00000001", 300); METER.dur = 150; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(300);
+    expect(meter(s, "Tester", "a")).toBe(-1);
+  });
+
   it("records nothing without the API, and the companion exports the numbers with the run", () => {
     const s = start();
     s.run(`C_DamageMeter = nil; fire_event("PLAYER_REGEN_DISABLED"); fire_event("PLAYER_REGEN_ENABLED")`);
@@ -93,5 +124,9 @@ describe("the game's damage meter in a dungeon run", () => {
     expect(runs[0]!.players.find(p => p.character === "Bob")!.meter).toBeUndefined();
     expect(meterOf({ d: 0, h: 0, t: 0, i: 0, x: 0 }, 60)).toBeUndefined();
     expect(meterOf({ d: 5 }, undefined)).toBeUndefined();
+    // (10.0.3) Avoidable damage only when the addon read it: 0 is "none taken", a missing key is "not known".
+    expect(meterOf({ d: 5, a: 0 }, 60)).toEqual({ damage: 5, healing: 0, taken: 0, interrupts: 0, dispels: 0, avoidable: 0 });
+    expect(meterOf({ d: 5, a: 321.7 }, 60)!.avoidable).toBe(321);
+    expect(meterOf({ d: 5 }, 60)!.avoidable).toBeUndefined();
   });
 });

@@ -12,13 +12,18 @@ import { isHiddenPlayer, loadHiddenIdentity, NOBODY_HIDDEN, type HiddenIdentity 
 //   Healer  50% group survival (fewer party deaths) + 30% healing per second + 20% dispels per minute
 //   Tank    40% clear time + 30% group survival + 20% share of the party's damage taken + 10% interrupts per minute
 //   minus 5 for each of the player's own deaths; 0-100.
+// (10.0.3, roadmap G7) Every role: avoidable damage is a fifth of the grade (weight 0.25 beside the parts above, which keep their shares
+// of the other four fifths, so DPS becomes 64% damage, 16% interrupts, 20% avoidable). It is the avoidable damage the player took per
+// second of fighting (the game's meter type 8), lower is better. It counts only in a run where the meter listed it and someone in the party took some: a run where nobody did (an addon or a
+// client that cannot read it, or a game that leaves the list empty) leaves the part out, and the other parts are re-weighted as for
+// any part without data.
 // Each part is a percentile (0 = lowest of the group, 100 = highest). The group is the same role, dungeon (Scarlet wings apart)
 // and 5-level band, plus class for DPS; when fewer than 20 runs compare, class and then the level band are dropped; below 20
 // in the whole dungeon there is no grade yet. Grades are recomputed every 15 minutes for the current season (they move a little as
 // more runs arrive, like a parse), and the copies of one run in several guilds get the same grade.
 
 export const ROLE_GRADE_RULES = {
-  version: 1,
+  version: 2,
   minCohort: 20,
   minMeterSec: 60,
   minPresence: 0.5,
@@ -26,21 +31,28 @@ export const ROLE_GRADE_RULES = {
   /** A role board ranks the average of a player's best grade in each dungeon, from this many dungeons. */
   boardMinDungeons: 3,
   weights: {
-    DPS: { dps: 0.8, interrupts: 0.2 },
-    HEALER: { survival: 0.5, hps: 0.3, dispels: 0.2 },
-    TANK: { time: 0.4, survival: 0.3, takenShare: 0.2, interrupts: 0.1 }
+    // Weights are shares of their sum (a part without data drops out and the rest are re-weighted), so a run without avoidable damage
+    // is graded exactly as before 10.0.3.
+    DPS: { dps: 0.8, interrupts: 0.2, avoidable: 0.25 },
+    HEALER: { survival: 0.5, hps: 0.3, dispels: 0.2, avoidable: 0.25 },
+    TANK: { time: 0.4, survival: 0.3, takenShare: 0.2, interrupts: 0.1, avoidable: 0.25 }
   }
 } as const;
 
 export type GradeRole = "TANK" | "HEALER" | "DPS";
 export const GRADE_ROLES: readonly GradeRole[] = ["TANK", "HEALER", "DPS"];
-type Metric = "dps" | "hps" | "interrupts" | "dispels" | "survival" | "time" | "takenShare";
-/** Lower is better for these (deaths of the party, seconds of the clear); higher is better for the rest. */
-const LOWER_BETTER: ReadonlySet<Metric> = new Set(["survival", "time"]);
+type Metric = "dps" | "hps" | "interrupts" | "dispels" | "survival" | "time" | "takenShare" | "avoidable";
+/** Lower is better for these (deaths of the party, seconds of the clear, avoidable damage per second); higher is better for the rest. */
+const LOWER_BETTER: ReadonlySet<Metric> = new Set(["survival", "time", "avoidable"]);
+/** Parts only some runs carry (newer addons): one counts only when at least minCohort players of the group have it, so a handful of
+ * early runs cannot turn into 0 or 100 on that part. */
+const SPARSE: ReadonlySet<Metric> = new Set(["avoidable"]);
 
 export interface GradePlayer {
   character: string; class: string | null; role: string | null; deaths: number | null; presentSec: number; level?: number | null;
   meterDamage: number | null; meterHealing: number | null; meterTaken: number | null; meterInterrupts: number | null; meterDispels: number | null;
+  /** (10.0.3) Avoidable damage taken; null or absent when not known. */
+  meterAvoidable?: number | null;
 }
 export interface GradeRun { runRef: string; dungeonKey: string; durationSec: number | null; meterSec: number | null; players: GradePlayer[] }
 export interface Grade { grade: number; of: number }
@@ -69,17 +81,20 @@ export function gradeMetrics(run: GradeRun, player: GradePlayer): Partial<Record
   const knownDeaths = run.players.filter((p) => typeof p.deaths === "number");
   const survival = knownDeaths.length ? knownDeaths.reduce((sum, p) => sum + (p.deaths ?? 0), 0) : undefined;
   const interrupts = (player.meterInterrupts ?? 0) / minutes;
+  // Avoidable damage per second, only where the run's meter shows some (see the formula note above).
+  const partyAvoidable = run.players.some((p) => typeof p.meterAvoidable === "number" && p.meterAvoidable > 0);
+  const avoid = partyAvoidable && typeof player.meterAvoidable === "number" ? { avoidable: Math.max(0, player.meterAvoidable) / sec } : {};
   if (role === "DPS") {
     if (player.meterDamage == null || player.meterDamage <= 0) return null;
-    return { dps: player.meterDamage / sec, interrupts };
+    return { dps: player.meterDamage / sec, interrupts, ...avoid };
   }
   if (role === "HEALER") {
     if (player.meterHealing == null || player.meterHealing <= 0) return null;
-    return { hps: player.meterHealing / sec, dispels: (player.meterDispels ?? 0) / minutes, ...(survival !== undefined ? { survival } : {}) };
+    return { hps: player.meterHealing / sec, dispels: (player.meterDispels ?? 0) / minutes, ...(survival !== undefined ? { survival } : {}), ...avoid };
   }
   const partyTaken = run.players.reduce((sum, p) => sum + (p.meterTaken ?? 0), 0);
   if (player.meterTaken == null || player.meterTaken <= 0 || partyTaken <= 0 || !run.durationSec) return null;
-  return { time: run.durationSec, takenShare: player.meterTaken / partyTaken, interrupts, ...(survival !== undefined ? { survival } : {}) };
+  return { time: run.durationSec, takenShare: player.meterTaken / partyTaken, interrupts, ...(survival !== undefined ? { survival } : {}), ...avoid };
 }
 
 /** Mid-rank percentile of `value` among `sorted` (ascending, `value` included): 0 for the lowest, 100 for the highest. */
@@ -133,6 +148,7 @@ export function gradeRuns(runs: readonly GradeRun[], rules = ROLE_GRADE_RULES): 
     for (const [metric, share] of Object.entries(weights) as [Metric, number][]) {
       const value = entry.metrics[metric];
       if (value === undefined) continue;
+      if (SPARSE.has(metric) && sortedOf(cohort, metric).length < rules.minCohort) continue;
       total += percentileOf(value, sortedOf(cohort, metric), LOWER_BETTER.has(metric)) * share;
       weight += share;
     }
@@ -180,7 +196,7 @@ export async function regradeRoleGrades(db: GradeDb, now = new Date(), only: { i
     orderBy: { endedAt: "desc" }, take: GRADE_RUN_LIMIT,
     select: { runRef: true, instanceId: true, competitionData: true, durationSec: true, meterSec: true, reporters: true,
       players: { select: { id: true, character: true, class: true, role: true, deaths: true, presentSec: true, roleGrade: true, roleGradeOf: true,
-        meterDamage: true, meterHealing: true, meterTaken: true, meterInterrupts: true, meterDispels: true } } }
+        meterDamage: true, meterHealing: true, meterTaken: true, meterInterrupts: true, meterDispels: true, meterAvoidable: true } } }
   });
   // One copy of a run that several guilds hold: the one most players reported. Every copy's rows get its grades.
   const best = new Map<string, (typeof rows)[number]>();

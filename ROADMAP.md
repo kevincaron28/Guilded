@@ -30,7 +30,7 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
 
-**After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S16).
+**After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S17).
 
 **New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
 
@@ -66,6 +66,7 @@ Added 16 December 2026 (Kevin: "everything that needs me that I don't do, add to
 - [ ] **S14. Google Search Console.** Add Domain properties for guildedwow.com, kcaron.top (covers Cardstead), lamoucherie.ca and piedmarinfishing.com (a DNS TXT record at each domain's host). Submit the sitemaps guildedwow.com/sitemap.xml, guildedwow.com/leaderboards/sitemap.xml, guildedwow.com/recruitment/guilds/sitemap.xml, kcaron.top/sitemap.xml, cardstead.kcaron.top/sitemap.xml, www.lamoucherie.ca/sitemap.xml and piedmarinfishing.com/sitemap.xml, then request indexing for guildedwow.com/streamers/ and /fr/streamers/. Needs Kevin: his Google sign-in and access to each domain's DNS.
 - [ ] **S15. AdMob "Rewarded" ad unit for GoldCandle.** Create it in the GoldCandle app in AdMob and give its unit ID, so the opt-in 24-hour no-ads video can go into the next GoldCandle release. Needs Kevin: his AdMob sign-in.
 - [ ] **S16. Play listing text once Remove ads is live.** Paste the updated GoldCandle description that mentions Remove ads (EN and FR, after S2), and Guild Sync's text with Trash Pull and Guilded 0.12.0. Show Kevin each change before saving, and check nothing is already in review. Needs Kevin: his Play Console and his go.
+- [ ] **S17. Mark the two test servers.** In the bot's owner console, mark "guilded-fresh-test" and "guilded-fresh-test-2" as test servers, which takes them out of the public guild sitemap, leaderboards and directory. Needs Kevin: his owner sign-in to the console.
 
 ## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
 

@@ -9,10 +9,14 @@ Addon:
 - No more "No player named" lines after a guildmate logs off or switches characters: the game's offline line now stops the addon's whispers to that name, and a first name shared by several characters is never whispered (#1710).
 - The window's close button works in combat: opened from the minimap during a fight, the window can be closed with its X again (#1712).
 - The end-of-run card shows the target for Sunken Temple and the 14 other Season 2 endgame routes instead of "No public target for this route" (#1713).
+- Raid boss kills are kept when the game hides the fight's result, the encounter or the group: the kill is checked against the raid lock out of combat, and a kill it can't confirm is said in chat (#1714).
+- Each dungeon run records every player's avoidable damage when the game lists it (#1720).
 
-Companion: Electron 45.7.0 (#1694).
+Companion: Electron 45.7.0 (#1694); passes on avoidable damage when the addon read it (#1720).
 
-Bot: raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide, the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706). Migrations 20270430090000 to 20270503090000, already live.
+Bot, with this deploy: the raid kill card becomes an end-of-boss screen with the raiders' class portraits (#1716); role grades count less avoidable damage taken as a fifth of the grade, once 20 players of a group carry it (#1720, migration 20270504090000_meter_avoidable); Battle.net sign-in confirms the linked characters Blizzard lists (#1719); members-only gank log and enemy list page at /me/gank-log (#1715).
+
+Bot, already live: raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide, the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706). Migrations 20270430090000 to 20270503090000.
 
 Store: 10.0.3.0 once the earlier submission passes certification (the companion changed).
 

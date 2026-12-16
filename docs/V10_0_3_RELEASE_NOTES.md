@@ -1,6 +1,6 @@
 # Guilded 10.0.3 release notes
 
-Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs). No new addon file: /reload is enough.
+Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). No new addon file: /reload is enough.
 
 Checks: docs/V10_0_3_RELEASE_ACCEPTANCE.md.
 
@@ -9,8 +9,16 @@ Addon (Guilded, Guilded Dungeons, Guilded Duels):
 - The addon no longer whispers a guildmate who just logged off or switched characters: the game's "has gone offline" line stops every queued and new whisper to that name, the game's leftover "No player named" lines stay hidden for 5 minutes, and a whisper the player types still shows its line. A first name shared by several characters is never whispered (#1710).
 - The Guilded window's X closes it in combat. The button used the game's panel call, which does nothing for an addon window during a fight; it now hides the window itself, as Escape and the minimap button do. The player picker's X too (#1712).
 - The end-of-run card knows the targets of Sunken Temple and the 14 other Season 2 endgame routes (Zul'Farrak, Maraudon, the level 60 dungeons and others): its built-in route list held only the 18 routes of October 2026, so those runs said "No public target for this route" (#1713).
+- Raid boss kills are kept when WoW Forever hides the fight's success, the encounter id or the group's names while the fight lasts. A hidden id falls back to the fight that started; a hidden success is checked out of combat against the raid lock (BOSS_KILL confirms it at once); the group is read at the pull, out of combat and on roster changes. A kill that can't be confirmed is said in chat ("Guilded could not tell whether X died") (#1714).
+- Each dungeon run records every player's avoidable damage from the game's meter when it lists it; a missing or hidden list leaves the other numbers alone (#1720).
 
-Companion: Electron 45.7.0 (#1694).
+Companion: Electron 45.7.0 (#1694); passes on avoidable damage only when the addon read it (#1720).
+
+Bot (with this deploy):
+- The raid kill card is an end-of-boss screen: the raid's painting, "Boss defeated" and the boss's name, the fight time and the week's progress, and every raider as their class portrait with their name in class colour (#1716).
+- Role grades give "less avoidable damage per second" a fifth of every role's grade (DPS: 64% damage, 16% interrupts, 20% avoidable). It counts only in runs where someone took some and once 20 players of a group carry it; other runs are graded as before (#1720).
+- A Battle.net sign-in confirms the member's linked characters that Blizzard lists for WoW Forever (#1719).
+- Members see their guild's gank log and enemy list on the website at /me/gank-log (#1715).
 
 Bot (already live): raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide and the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706).
 

@@ -8,7 +8,7 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 | Installer | server (+ .prev-10.0.2) and the R2 mirror. |
 | CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.0.3. |
 | Microsoft Store | 10.0.3.0 once the earlier submission has passed certification (the companion changed). |
-| Bot | back up, deploy main head (no new migration); each server gets one "Guilded 10.0.3 is live" post. |
+| Bot | back up, deploy main head (migration 20270504090000_meter_avoidable applies at start); each server gets one "Guilded 10.0.3 is live" post. |
 
 ## Checks owed (in game)
 
@@ -18,4 +18,6 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 - Open the window from the minimap during a fight and close it with its X: it closes.
 - Finish a Sunken Temple (or another Season 2 endgame) run: the run card shows a target, not "No public target for this route".
 - The enemy list opens in game, and a PvP death shows the killer's name.
+- Kill a raid boss: no "Guilded could not tell whether X died" line, and after the deploy the kill card appears in raid chat (#1714, #1716).
+- `/guilded probe meter` after a dungeon pull: avoidable damage (stats.a) shows a total, not secret or empty (#1720).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

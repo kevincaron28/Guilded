@@ -4,6 +4,8 @@
 
 Bot: raid night shopping list. The raid night check and `/readiness` now list who is missing a flask or food, the flask and food that fit their role, today's lowest auction house price from GoldCandle and the guild crafters who can make it.
 
+Bot: `/guilded profile` and `/guilded runs` work in any server, the bot's DMs and group DMs once a member adds Guilded to their own Discord account; private by default, `share` posts public data only and respects "Hide my profile". Needs User Install ticked in the Developer Portal.
+
 ## 10.0.2 — 14 December 2026
 
 Release posts and a companion Electron update. Release notes: docs/V10_0_2_RELEASE_NOTES.md. Checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

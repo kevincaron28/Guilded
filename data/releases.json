@@ -13,14 +13,14 @@
         "Raid chat cheers for boss kills and raid achievements",
         "No more \"No player named\" spam after a guildmate logs off",
         "Each raid's voice channel is named after its raid",
-        "Companion on Electron 45.7.0"
+        "Role grades now count avoidable damage taken: a fifth of each grade, only in runs where the game gives the numbers"
       ],
       "fr": [
         "Journal des ganks et liste d'ennemis en JcJ sauvage, avec le nom du tueur à chaque mort",
         "Félicitations dans le chat de raid pour les boss tués et les hauts faits de raid",
         "Fini les « Aucun joueur nommé » après la déconnexion d'un membre de la guilde",
         "Le salon vocal de chaque raid porte le nom du raid",
-        "Compagnon sur Electron 45.7.0"
+        "Les notes de rôle comptent maintenant les dégâts évitables subis : un cinquième de chaque note, seulement quand le jeu fournit les chiffres"
       ]
     },
     {

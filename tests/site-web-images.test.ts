@@ -69,7 +69,7 @@ describe("painted pictures land in the built site", () => {
     expect(og("guide/install")).toBe("og-guide.jpg");
     expect(og("download")).toBe("og-download.jpg");
     expect(og("editions/forever")).toBe("og-download.jpg");
-    expect(og("start")).toBe("og-start.jpg");
+    expect(og("guide/officers")).toBe("og-guide.jpg");
     expect(og("reference")).toBe("og-start.jpg");
   });
   it("names the share image's type from its extension", () => {

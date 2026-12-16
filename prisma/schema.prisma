@@ -162,6 +162,7 @@ model Guild {
   raidLockouts RaidLockout[]
   duelResults DuelResult[]
   memberMilestones MemberMilestone[]
+  hardcoreCharacters HardcoreCharacter[]
   recurringRecaps RecurringRecap[]
   cooperativeGoal CooperativeGoal?
   weeklyQuestionPlan WeeklyQuestionPlan?
@@ -525,6 +526,7 @@ model Member {
   duelWins DuelResult[] @relation("DuelWinner")
   duelLosses DuelResult[] @relation("DuelLoser")
   milestones MemberMilestone[]
+  hardcoreCharacters HardcoreCharacter[]
   recurringRecap RecurringRecap?
   supplyPledges RaidSupplyPledge[]
   targetedAlertAttempts TargetedAlertAttempt[]
@@ -1153,6 +1155,11 @@ model GuildSettings {
   // core's own chat channel, else a channel named like a raid chat.
   raidCheersEnabled        Boolean @default(true)
   raidCheerChannelId       String?
+  // 10.1 Hardcore death cards (hardcore.ts): a card when a member's Hardcore character dies. On by default (rule 5), officers turn it
+  // off or choose the channel with /bg hardcore; unset channel = a text channel named like hardcore or graveyard, else the achievement
+  // channel, else the notification channel.
+  hardcoreCardsEnabled     Boolean @default(true)
+  hardcoreChannelId        String?
   promotionChannelId       String?
   promotionLastPostAt      DateTime?
   // 9.0 guild bank ledger: weekly summary in the officer log channel (on by default; /officer stats bank).
@@ -3823,6 +3830,33 @@ model MemberMilestone {
 
   @@unique([guildId, memberId, gameEdition, ref])
   @@index([guildId, memberId, kind])
+}
+
+// 10.1 Hardcore death cards (hardcore.ts): a member's own Hardcore character, as their addon recorded it on a WoW Forever Hardcore
+// realm. Alive while diedAt is null; a death is never undone. announcedAt claims the Discord death card so it is posted once.
+model HardcoreCharacter {
+  id          String    @id @default(cuid())
+  guildId     String
+  memberId    String
+  name        String
+  realm       String    @default("")
+  className   String?
+  level       Int?
+  playedSec   Int?
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+  diedAt      DateTime?
+  diedLevel   Int?
+  zone        String?
+  killer      String?
+  lateDeath   Boolean   @default(false)
+  announcedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+  guild       Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  member      Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, memberId, name, realm])
+  @@index([guildId, diedAt])
 }
 
 // 8.5 track C: what the nickname sync changed, so a member's opt-out (or the officer turning it off) can restore

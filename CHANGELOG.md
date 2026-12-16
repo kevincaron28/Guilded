@@ -28,6 +28,8 @@ Companion and bot: raid plans as members' Discord status. The companion shows yo
 
 Companion and GoldCandle: the companion downloads the GoldCandle app's latest auction house prices about every 30 minutes when GoldCandle is installed and writes them into a small GoldCandleData addon, so GoldCandle shows a price on the Post tab before your first scan; your own fresh scans still win, and nothing posts by itself (`/gc market` shows the house, count and age; `"goldCandlePrices": false` turns it off) (#1738).
 
+Addon, companion and bot: Hardcore death cards. On a WoW Forever Hardcore realm the addon records your own Hardcore characters, their time played (after `/played`) and their death (level, zone, killer); the companion uploads them (nothing when turned off, `/guilded hardcore on|off`); the bot posts a death card, `/leaderboard board:graveyard` and `board:survivors` (longest alive), officers `/bg hardcore` (on by default, channel). Migration 20270506120000_hardcore_deaths.
+
 ## 10.0.2 — 14 December 2026
 
 Release posts and a companion Electron update. Release notes: docs/V10_0_2_RELEASE_NOTES.md. Checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

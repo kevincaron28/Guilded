@@ -169,6 +169,7 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.tcgCard.deleteMany({ where: { discordUserId } });
     await tx.tcgLog.deleteMany({ where: { discordUserId } });
     await tx.memberMilestone.deleteMany({ where: own });
+    await tx.hardcoreCharacter.deleteMany({ where: own });
     await tx.recurringRecap.deleteMany({ where: own });
     await tx.groupAlert.deleteMany({ where: own });
     await tx.webAvailability.deleteMany({ where: own });

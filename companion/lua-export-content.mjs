@@ -306,6 +306,7 @@ export function parseAddonExportDatabase(database, realm) {
   const carriedRecords = exportCarriedRecords(database);
   const probes = exportProbes(database);
   const milestones = exportMilestones(database);
+  const hardcore = exportHardcore(database);
   const guildData = exportGuildData(database);
   const guildBank = exportGuildBank(database);
   const craftOrders = exportCraftOrders(database);
@@ -428,6 +429,7 @@ export function parseAddonExportDatabase(database, realm) {
     ...(carriedRecords.length ? { carriedRecords } : {}),
     ...(probes ? { probes } : {}),
     ...(milestones.length ? { milestones } : {}),
+    ...(hardcore.length ? { hardcore } : {}),
     ...guildData,
     ...guildBank,
     ...craftOrders,
@@ -876,6 +878,34 @@ function achievementText(row) {
   if (category) out.category = category;
   if (Number.isSafeInteger(row.points) && row.points >= 0 && row.points <= 1000) out.points = row.points;
   return out;
+}
+
+// 10.1 Hardcore death cards (Modules/Hardcore.lua, db.hardcore): the player's own Hardcore characters, their time played and their death
+// (level, zone, killer). Nothing at all when the member turned it off (/guilded hardcore off). The bot decides what Discord sees.
+const HARDCORE_MAX = 40;
+const hardcoreText = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
+const hardcoreStamp = (value) => Number.isSafeInteger(value) && value > 1_000_000_000 && value < 4_102_444_800 ? value : undefined;
+export function exportHardcore(database) {
+  const state = database?.hardcore;
+  if (!state || typeof state !== "object" || state.off === true || !state.chars || typeof state.chars !== "object") return [];
+  const out = [];
+  for (const entry of Object.values(state.chars)) {
+    const name = hardcoreText(entry?.name, 40), first = hardcoreStamp(entry?.first);
+    if (!name || !first) continue;
+    const level = Number.isSafeInteger(entry.level) && entry.level >= 1 && entry.level <= 80 ? entry.level : undefined;
+    const played = Number.isSafeInteger(entry.played) && entry.played >= 0 && entry.played < 1_000_000_000 ? entry.played : undefined;
+    const died = hardcoreStamp(entry.died);
+    const dlevel = Number.isSafeInteger(entry.dlevel) && entry.dlevel >= 1 && entry.dlevel <= 80 ? entry.dlevel : undefined;
+    const className = typeof entry.class === "string" && /^[A-Z]{3,20}$/.test(entry.class) ? entry.class : undefined;
+    out.push({
+      character: name, realm: hardcoreText(entry.realm, 60) ?? "", firstSeen: first,
+      ...(hardcoreStamp(entry.last) ? { lastSeen: entry.last } : {}),
+      ...(className ? { className } : {}), ...(level ? { level } : {}), ...(played !== undefined ? { played } : {}),
+      ...(died ? { died, ...(dlevel ? { diedLevel: dlevel } : {}), ...(hardcoreText(entry.zone, 60) ? { zone: hardcoreText(entry.zone, 60) } : {}),
+        ...(hardcoreText(entry.killer, 60) ? { killer: hardcoreText(entry.killer, 60) } : {}), ...(entry.late === true ? { late: true } : {}) } : {})
+    });
+  }
+  return out.sort((a, b) => (b.lastSeen ?? b.firstSeen) - (a.lastSeen ?? a.firstSeen)).slice(0, HARDCORE_MAX);
 }
 
 // Personal milestones (Modules/Milestones.lua): level steps, first dungeon clears, honorable kills, duel wins. Own characters

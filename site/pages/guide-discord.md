@@ -29,8 +29,9 @@ guild lives on Discord.
 3. **Move Guilded’s role above the roles it gives** (Server settings → Roles), so it can hand out rank and
    raid roles.
 
-**Guilded Lite** (signups, polls, cards and leaderboards) works right away. **Addon sync, EP/GP and seasons**
-unlock once your server is approved: ask on the [Guilded Discord](https://discord.gg/YjzFwtP64V).
+**Guilded Lite** works right away: `/setup start`, `/help`, basic `/raid` signups and `/dungeon group`.
+**Addon sync, EP/GP, polls, leaderboards and seasons** unlock once your server is approved. The
+[officer guide](/guide/officers/) lists both, and you can ask on the [Guilded Discord](https://discord.gg/YjzFwtP64V).
 
 ## Connect the game
 

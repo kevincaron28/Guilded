@@ -1,6 +1,6 @@
 # Guilded 10.0.3 release notes
 
-Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). No new addon file: /reload is enough.
+Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). New addon file Modules\EnemyList.lua: restart the game after updating (a /reload does not load it).
 
 Checks: docs/V10_0_3_RELEASE_ACCEPTANCE.md.
 

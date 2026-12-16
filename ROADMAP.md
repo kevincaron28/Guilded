@@ -20,7 +20,7 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - Google Play: rebuilds of the Guilded app 1.2.0 and Trash Pull 0.12.0 are owed (check Play Console first: one may already be in review).
 
 **Needs a real client (none of 10.0.x is seen in game yet)**
-- G1: real damage meter numbers on the run card after a dungeon, and `/guilded probe meter` showing whether avoidable damage (type 8) fills.
+- G1: real damage meter numbers on the run card after a dungeon, and `/guilded probe meter` showing whether avoidable damage (type 8) fills. (16 Dec: the meter's seconds were read from the wrong field names and stayed 0 until the Forever API review fix, see [docs/FOREVER_API_REVIEW_2026-12-16.md](docs/FOREVER_API_REVIEW_2026-12-16.md); G1 needs a build with it.)
 - Calendar: a player's in-game sign-up reaching Discord and back; hours in the server's time zone.
 - "No player named" hidden after another addon's whisper (#1673).
 - Companion: on a PC with both the Store copy and the direct install, the direct install takes over (#1680).

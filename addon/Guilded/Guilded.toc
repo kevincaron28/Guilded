@@ -24,6 +24,7 @@ Compat.lua
 Locale.lua
 Standings.lua
 Carry.lua
+Modules\StreamerMode.lua
 Modules\LootRoll.lua
 Modules\Sync.lua
 Modules\OfficerBridge.lua

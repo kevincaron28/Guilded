@@ -34,6 +34,9 @@ local REASONS = {
 
 local function color(t, a) return t[1], t[2], t[3], a or 1 end
 
+local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
+ns.shortChar = shortChar
+
 local function qualityName(id, fallback)
   local name, _, quality = ns.itemInfo(id)
   name = name or fallback or ("item " .. tostring(id))
@@ -130,10 +133,19 @@ local function buildList(parent)
       if not d or ns.inCombat() or not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       local item = d.link or d.id
-      ns.hoverHint = (item and d.hint) and { id = d.id or ns.itemID(d.link), text = d.hint } or nil
+      -- Text cut off in a column is shown whole in the tooltip.
+      local full = {}
+      for _, key in ipairs({ "name", "c" }) do
+        local fs = self[key]
+        if d[key] and d[key] ~= "" and fs.IsTruncated and fs:IsTruncated() == true and not (key == "name" and item) then full[#full + 1] = d[key] end
+      end
+      local hint = d.hint
+      if #full > 0 then hint = table.concat(full, "\n") .. (hint and ("\n" .. hint) or "") end
+      if not item and not hint then GameTooltip:Hide(); return end
+      ns.hoverHint = (item and hint) and { id = d.id or ns.itemID(d.link), text = hint } or nil
       if d.link then GameTooltip:SetHyperlink(d.link)
       elseif d.id then GameTooltip:SetItemByID(d.id) end
-      if d.hint and not item then GameTooltip:AddLine(d.hint, 0.8, 0.8, 0.8, true) end
+      if hint and not item then GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true) end
       GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() ns.hoverHint = nil; if GameTooltip then GameTooltip:Hide() end end)
@@ -182,9 +194,19 @@ function ns.drawList()
       local left = d.indent or 28
       local aWidth = (d.a and d.a ~= "" and r.a.GetStringWidth) and r.a:GetStringWidth() or 0
       if type(aWidth) ~= "number" then aWidth = 0 end
-      r.name:SetWidth(math.max(60, math.min(260, (WIDTH - 20 - 214 - aWidth) - left - 8)))
       r.b:SetText(d.b or "")
       r.c:SetText(d.c or "")
+      if (d.a or "") == "" and (d.b or "") == "" then
+        -- Label and value rows (Daily, summaries): the value takes what it needs, the label the rest.
+        local cw = (d.c or "") ~= "" and r.c.GetStringWidth and r.c:GetStringWidth() or 0
+        if type(cw) ~= "number" then cw = 0 end
+        cw = cw > 0 and math.min(320, math.max(118, cw + 6)) or 0
+        r.c:SetWidth(math.max(118, cw))
+        r.name:SetWidth(math.max(60, WIDTH - 20 - left - cw - 16))
+      else
+        r.c:SetWidth(118)
+        r.name:SetWidth(math.max(60, math.min(260, (WIDTH - 20 - 214 - aWidth) - left - 8)))
+      end
       local alpha = d.dim and 0.45 or 1
       r.name:SetAlpha(alpha); r.a:SetAlpha(alpha); r.b:SetAlpha(alpha); r.c:SetAlpha(alpha); r.icon:SetAlpha(alpha)
       if d.mark then r.bg:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.18) else r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0) end
@@ -268,8 +290,13 @@ local function rowFor(r)
     d.b = ns.money(r.price)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
+    elseif r.kind == "shop" and not r.deal then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
-    d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
+    if r.kind == "shop" and not r.deal then
+      d.hint = string.format(L("Total %s"), ns.money(r.actualTotal or r.confirmTotal or r.total))
+    else
+      d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
+    end
     if r.maxPrice then d.hint = d.hint .. "\n" .. string.format(L("Limit per unit %s"), ns.money(r.maxPrice)) end
   end
   if reason ~= "" and not d.hint then d.hint = reason end
@@ -311,6 +338,19 @@ local function drawScan(kindOverride)
       vendor = L("Vendor scan: finds anything listed below what a merchant pays for it."),
       shop = L("Shopping scan: buys what your craft queue lacks, or gear worth disenchanting, under its limit."),
     })[kind]
+    if kind == "buy" then
+      -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
+      local deals = ns.greatDeals()
+      if #deals > 0 then
+        data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Great deals from the last whole-house scan: %d. Click here to search them all."), #deals) .. "|r",
+          onClick = function() ns.startShop(ns.dealShopList(deals)); ns.selectView("shop") end }
+        for _, deal in ipairs(deals) do
+          data[#data + 1] = { id = deal.id, name = qualityName(deal.id), a = "x" .. (deal.qty or 0), b = ns.money(deal.min), c = "|cff40c040+" .. ns.money(deal.gain) .. "|r",
+            hint = string.format(L("Listed at %s%% of its market %s, %s. Click to search it now."), math.floor(100 * deal.min / deal.market + 0.5), ns.money(deal.market), ns.ago(deal.seen)),
+            onClick = function() ns.startShop(ns.dealShopList({ deal })); ns.selectView("shop") end }
+        end
+      end
+    end
   else
     for _, r in ipairs(scan.rows) do data[#data + 1] = rowFor(r) end
     list.emptyText = scan.finished and L("Nothing to do.") or L("Searching...")
@@ -339,7 +379,7 @@ local function drawScan(kindOverride)
   footer.progress:SetValue(progress)
   footer.progress:SetShown(ns.ahOpen and (full ~= nil or (scan ~= nil and scan.kind == kind and not scan.finished)))
   local running = scan and scan.kind == kind and not scan.finished
-  footer.scan:SetLabel(running and L("Stop") or (scan and scan.kind == kind and L("Scan again") or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
+  footer.scan:SetLabel(running and L("Stop") or (scan and scan.kind == kind and L("Scan again") or (kind == "cancel" and L("Scan my auctions")) or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
   footer.scan:SetShown(ns.ahOpen)
   local row = scan and scan.kind == kind and ns.currentRow() or nil
   footer.action:SetShown(row ~= nil)
@@ -462,8 +502,6 @@ end
 local function pct(v) return math.floor(100 * v + 0.5) .. "%" end
 local function signed(copper) return (copper >= 0 and "|cff40c040" or "|cffe05050-") .. ns.money(math.abs(copper)) .. "|r" end
 ns.signedMoney = signed
-local function shortChar(key) return (key or ""):match("^(.-) %- ") or key or "" end
-ns.shortChar = shortChar
 
 local function resaleHint(r)
   local lines = {}
@@ -629,6 +667,28 @@ local function drawLedger()
         onClick = function() ledgerChar = key; ledgerView = "resale"; scrollOffset = 0; ns.redraw() end }
     end
     list.emptyText = L("Nothing recorded in this period yet.")
+  elseif ledgerView == "alts" then
+    setHeaders(L("Level"), L("Gold"), L("Professions"), L("Character"))
+    local total = 0
+    for _, t in ipairs(ns.altsReport()) do
+      total = total + (t.money or 0)
+      local colors = type(RAID_CLASS_COLORS) == "table" and t.class and RAID_CLASS_COLORS[t.class]
+      local hex = type(colors) == "table" and type(colors.colorStr) == "string" and colors.colorStr or "ffe0e0e0"
+      local hint = {}
+      if t.zone then hint[#hint + 1] = t.zone end
+      if t.rested and t.rested > 0 then hint[#hint + 1] = string.format(L("Rested: %d%% of a level"), t.rested) end
+      hint[#hint + 1] = string.format(L("Last played %s"), ns.ago(t.seen))
+      hint[#hint + 1] = ns.profText(t.profs)
+      if t.mail > 0 then hint[#hint + 1] = string.format(L("%d mails waiting (%d run out within 3 days)"), t.mail, t.expiring) end
+      if t.auctions > 0 then hint[#hint + 1] = string.format(L("%d auctions up"), t.auctions) end
+      data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or ""),
+        a = t.level and tostring(t.level) or "?", b = t.money and ns.money(t.money) or "?", c = ns.profText(t.profs, true),
+        hint = table.concat(hint, "\n"),
+        sort = { name = t.name, a = t.level or 0, b = t.money or 0, c = (t.profs[1] and t.profs[1].rank) or 0 } }
+    end
+    applySort()
+    footer.status:SetText(string.format(L("All characters: %s"), ns.money(total)))
+    list.emptyText = L("Log in on each character once so GoldCandle knows it.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
     setHeaders(L("Qty"), L("Total"), ledgerView == "sales" and L("Buyer") or L("Seller"))
     local rows = ns.db().ledger[ledgerView]
@@ -1051,6 +1111,14 @@ local function drawLevel()
     return
   end
   local segments, totals = ns.levelRoute(craftProf)
+  if #segments > 1 then
+    local prof = craftProf
+    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Queue the whole route: %d steps"), #segments) .. "|r",
+      onClick = function()
+        local n, learn = ns.queueRoute(prof)
+        ns.tell(learn > 0 and string.format(L("%d steps queued. Learn the recipes marked learn or buy recipe first."), n) or string.format(L("%d steps queued."), n))
+      end }
+  end
   for _, seg in ipairs(segments) do
     local key = seg.key
     local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r"
@@ -1067,7 +1135,7 @@ local function drawLevel()
       onClick = function() ns.queueCraft(key, seg.crafts) end }
   end
   if totals and totals.points > 0 then
-    footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.materials), ns.money(totals.recipes)))
+    footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials (%s after selling what you make) and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.spend), ns.money(totals.materials), ns.money(totals.recipes)))
   else
     footer.status:SetText(L("Visit your trainer and recipe merchants once, and scan the whole house, so the route can use the recipes you can buy."))
   end
@@ -1213,6 +1281,7 @@ local function drawGroups()
     local rule = ns.db().groups[groupOpen].rule
     footer.status:SetText(ns.describeRule(rule))
     footer.rule:Show()
+    footer.mine:Hide()
     data[1] = { noIcon = true, indent = 8, name = "|cffd4b038< " .. L("All groups") .. "|r", onClick = function() groupOpen = nil; scrollOffset = 0; ns.refresh() end }
     for _, id in ipairs(groupItems(groupOpen)) do
       data[#data + 1] = { id = id, name = qualityName(id), b = ns.money(ns.market(id)), c = "", onRightClick = function(d) ns.removeFromGroup(d.id); ns.refresh() end }
@@ -1220,6 +1289,7 @@ local function drawGroups()
     list.emptyText = ""
   else
     footer.rule:Hide()
+    footer.mine:Show()
     setHeaders(L("Items"), "", L("Rule"), L("Group"))
     local counts = {}
     for _, p in pairs(ns.db().items) do counts[p] = (counts[p] or 0) + 1 end
@@ -1320,8 +1390,9 @@ end
 function ns.redraw()
   if not window then return end
   for key, t in pairs(tabs) do
-    t.line:SetShown(key == view)
-    t.text:SetTextColor(key == view and GOLD[1] or 0.75, key == view and GOLD[2] or 0.75, key == view and GOLD[3] or 0.75)
+    local on = key == view or (view == "shop" and key == "craft")
+    t.line:SetShown(on)
+    t.text:SetTextColor(on and GOLD[1] or 0.75, on and GOLD[2] or 0.75, on and GOLD[3] or 0.75)
   end
   local scanTab = isScanView(view)
   for _, f in ipairs(footer.scanOnly) do f:SetShown((scanTab or view == "today") and ns.ahOpen) end
@@ -1517,13 +1588,14 @@ local function build()
   footer.ledgerTabs, footer.periods = {}, {}
   footer.ledgerOnly = {}
   local x = 12
-  for _, def in ipairs({ { "resale", "Resale" }, { "chars", "Characters" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" } }) do
+  for _, def in ipairs({ { "resale", "Resale" }, { "chars", "Characters" }, { "sales", "Sales" }, { "buys", "Buys" }, { "gold", "Gold" }, { "alts", "Alts" } }) do
     local b = flatButton(window, L(def[2]), def[1] == "chars" and 72 or 58, 22, function() ledgerView = def[1]; itemOpen = nil; scrollOffset = 0; ns.redraw() end)
     b:SetPoint("BOTTOMLEFT", x, 44)
     x = x + (def[1] == "chars" and 76 or 62)
     footer.ledgerTabs[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
+  local tabsEnd = x
   x = 12
   for _, def in ipairs({ { 1, "Today" }, { 7, "7 days" }, { 30, "30 days" }, { 0, "All" } }) do
     local b = flatButton(window, L(def[2]), 64, 22, function() ledgerPeriod = def[1] > 0 and def[1] or nil; scrollOffset = 0; ns.redraw() end)
@@ -1532,8 +1604,9 @@ local function build()
     footer.periods[def[1]] = b
     footer.ledgerOnly[#footer.ledgerOnly + 1] = b
   end
-  footer.charButton = flatButton(window, L("All characters"), WIDTH - 14 - x, 22, function() ns.cycleLedgerChar() end)
-  footer.charButton:SetPoint("BOTTOMLEFT", x + 2, 44)
+  -- The character button sits after the ledger tabs on their row (it used to overlap Gold).
+  footer.charButton = flatButton(window, L("All characters"), WIDTH - 12 - tabsEnd, 22, function() ns.cycleLedgerChar() end)
+  footer.charButton:SetPoint("BOTTOMLEFT", tabsEnd, 44)
   footer.charButton:SetScript("OnEnter", function(self)
     self:SetBackdropBorderColor(color(GOLD, 0.9))
     if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L("Click: next character. Right-click: all characters."), 1, 1, 1, true); GameTooltip:Show() end
@@ -1599,7 +1672,7 @@ local function build()
     ns.refresh()
   end)
   mine:SetPoint("BOTTOMLEFT", 12, 44)
-  footer.groupsOnly[4] = mine
+  footer.mine = mine
   local newName = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
   newName:SetSize(120, 20)
   newName:SetPoint("LEFT", import, "RIGHT", 14, 0)
@@ -1616,7 +1689,7 @@ local function build()
     if groupOpen then ns.openRule(groupOpen) end
   end)
   footer.rule:SetPoint("BOTTOMLEFT", 12, 42)
-  footer.groupsOnly[4] = footer.rule
+  footer.groupsOnly[4], footer.groupsOnly[5] = footer.rule, mine
 
   -- Settings controls.
   footer.settingsOnly = {}

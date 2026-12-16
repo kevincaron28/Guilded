@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -832,6 +832,115 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(NS.goldGoal())`)).toBe("nil");
   });
 
+  it("alts: level, rested, zone and professions recorded as you play, listed on the Ledger's Alts page", () => {
+    setup();
+    run(`UnitLevel = function() return 52 end; GetXPExhaustion = function() return 5000 end; UnitXPMax = function() return 20000 end
+      GetRealZoneText = function() return "Orgrimmar" end
+      GetProfessions = function() return 3, 7, nil, nil, 9 end
+      GetProfessionInfo = function(i) if i == 3 then return "Blacksmithing", "tex", 89, 150 elseif i == 7 then return "Mining", "tex", 120, 150 else return "Cooking", "tex", 40, 75 end end
+      NS.char().money = 250000
+      GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde", money = 900000, level = 10,
+        inbox = { at = NS.now(), mails = { { exp = NS.now() + 3600 }, { exp = NS.now() + 30 * 86400 } } } }
+      fire_event("PLAYER_ENTERING_WORLD")`);
+    expect(run(`local c = NS.char(); return c.level .. "," .. c.rested .. "," .. c.zone .. "," .. c.prof.Blacksmithing.rank .. "/" .. c.prof.Blacksmithing.max`)).toBe("52,25,Orgrimmar,89/150");
+    const rows = run(`local out = {}; for _, t in ipairs(NS.altsReport()) do out[#out + 1] = t.name .. ":" .. tostring(t.level) .. ":" .. t.mail .. ":" .. t.expiring .. ":" .. NS.profText(t.profs, true) end; return table.concat(out, " | ")`);
+    expect(rows).toMatch(/^Amy Banker:10:2:1:no profession \| .*:52:0:0:Mini\. 120, Blac\. 89, Cook\. 40$/);
+    // The level route reads the rank without the profession window.
+    expect(run(`return NS.char().prof.Blacksmithing.rank`)).toBe("89");
+    run(`NS.toggleWindow(); NS.setLedgerView("alts"); NS.selectView("ledger"); NS.redraw()`);
+    expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
+  it("sells junk at a merchant, 12 stacks a click, and only by itself when that switch is on", () => {
+    setup();
+    run(`ITEMS[3300] = { "Rabbit's Foot", 0, 20, 25 }
+      SLOTS = {}
+      for i = 1, 14 do SLOTS[i] = { itemID = 3300, quality = 0, stackCount = 1 } end
+      SLOTS[15] = { itemID = 4306, quality = 1, stackCount = 20 }
+      C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end
+      C_Container.GetContainerItemInfo = function(bag, slot) return SLOTS[slot] end
+      USED = {}; C_Container.UseContainerItem = function(bag, slot) USED[#USED + 1] = slot end
+      MerchantFrame = CreateFrame("Frame")`);
+    expect(run(`local v, n = NS.junkValue(); return v .. "," .. n`)).toBe("350,14");
+    run(`fire_event("MERCHANT_SHOW"); NS.runTimers()`);
+    expect(run(`return #USED`)).toBe("0");
+    run(`NS.sellJunk()`);
+    expect(run(`return #USED`)).toBe("12");
+    expect(s.chat().join("\n")).toMatch(/Sold 12 junk items/);
+    run(`USED = {}; GoldCandleDB.settings.autoJunk = true; fire_event("MERCHANT_SHOW"); NS.runTimers()`);
+    expect(run(`return #USED`)).toBe("12");
+    // Away from a merchant nothing is used (a grey item would not be sold then).
+    run(`USED = {}; MerchantFrame.IsShown = function() return false end; NS.sellJunk()`);
+    expect(run(`return #USED`)).toBe("0");
+  });
+
+  it("great deals: items far under their market in the last whole-house scan, searched with one click", () => {
+    setup();
+    run(`ITEMS[7910] = { "Star Ruby", 2, 20, 1000 }; ITEMS[2589] = { "Linen Cloth", 1, 20, 13 }
+      BASE = 1800000000
+      for d = 0, 3 do
+        local t = BASE + d * 86400
+        GetServerTime = function() return t end
+        NS.recordScan(7910, {{ price = 100000, qty = 5 }}, t); NS.recordScan(2589, {{ price = 100, qty = 50 }}, t)
+      end
+      -- Today one Star Ruby sits at 40g: half its market.
+      NS.recordSearch(7910, {{ price = 40000, qty = 1 }, { price = 100000, qty = 4 }}, BASE + 3 * 86400)`);
+    expect(run(`local d = NS.greatDeals(); return #d .. "," .. d[1].id .. "," .. d[1].gain`)).toBe("1,7910,55000");
+    expect(run(`local l = NS.dealShopList(NS.greatDeals()); return l[7910].max .. "," .. tostring(l[7910].deal)`)).toBe("40800,true");
+    run(`NS.ahOpen = true; NS.toggleWindow(); NS.selectView("buy"); NS.redraw()`);
+    expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
+  it("values never-scanned items with TSM's market value, but never posts or buys on it", () => {
+    setup();
+    run(`TSM_API = { GetCustomPriceValue = function(source, item) if item == "i:2850" and source == "dbmarket" then return 4500 end
+      if item == "i:2851" and source == "dbregionmarketavg" then return 900 end end }`);
+    expect(run(`local c = NS.priceConfidence(2850); return c.market .. "," .. c.source .. "," .. tostring(c.stale)`)).toBe("4500,TSM,true");
+    expect(run(`return NS.market(2851)`)).toBe("900");
+    // GoldCandle's own scan wins once there is one.
+    run(`NS.recordScan(2850, {{price=3000,qty=5}})`);
+    expect(run(`return NS.priceConfidence(2850).source`)).toBe("GoldCandle");
+  });
+
+  it("price chart: held key (Alt) shows 7 days and a typical day under the tooltip, and watches the item", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      BASE = 1800000000
+      for d = 0, 9 do
+        for h = 0, 7 do
+          local t = BASE + d * 86400 + h * 3600
+          GetServerTime = function() return t end
+          NS.recordScan(2589, {{ price = (h == 3 and 80 or 100) + d * 2, qty = 50 }}, t)
+        end
+      end
+      SHIFT = false; IsAltKeyDown = function() return SHIFT end
+      TT = { lines = {} }; function TT:AddLine(t) self.lines[#self.lines + 1] = t end
+      function TT:AddDoubleLine(a, b) self.lines[#self.lines + 1] = a .. "=" .. b end
+      function TT:IsShown() return true end; function TT:GetWidth() return 300 end`);
+    const d = run(`local d = NS.chartData(2589); local n = 0; for _, p in ipairs(d.days) do if p.value then n = n + 1 end end
+      return #d.days .. "," .. n .. "," .. d.lo .. "," .. d.hi .. "," .. tostring(d.hours ~= nil) .. "," .. tostring(d.cheapest == NS.cheapestHour(2589))`);
+    expect(d).toBe("7,7,86,98,true,true");
+    expect(run(`return NS.shortMoney(123456) .. " " .. NS.shortMoney(50000) .. " " .. NS.shortMoney(450) .. " " .. NS.shortMoney(7)`)).toBe("12g34s 5g 4s 7c");
+    // Without the key: no chart, a hint line instead.
+    expect(run(`return tostring(NS.updateChart(TT, 2589))`)).toBe("false");
+    // With Shift held the chart is drawn; letting go hides it at once.
+    run(`SHIFT = true; NS.noteTooltipItem(TT, 2589); fire_event("MODIFIER_STATE_CHANGED")`);
+    expect(run(`return tostring(NS.chartShownFor())`)).toBe("2589");
+    run(`SHIFT = false; fire_event("MODIFIER_STATE_CHANGED")`);
+    expect(run(`return tostring(NS.chartShownFor())`)).toBe("nil");
+    // An item outside groups and stock gets a history once looked at with the key.
+    run(`ITEMS[99999] = { "Test Rock", 1, 20, 1 }; SHIFT = true; NS.updateChart(TT, 99999); NS.recordScan(99999, {{price=300,qty=5}})`);
+    expect(run(`return tostring(NS.watched(99999)) .. "," .. tostring(NS.priceEntry(99999).hist ~= nil)`)).toBe("true,true");
+    // The key can change or the chart can be turned off.
+    run(`SlashCmdList.GOLDCANDLE("chart ctrl")`);
+    expect(run(`return NS.chartKey()`)).toBe("ctrl");
+    expect(run(`return tostring(NS.chartKeyDown())`)).toBe("false");
+    run(`SlashCmdList.GOLDCANDLE("chart off")`);
+    expect(run(`return tostring(NS.chartKey())`)).toBe("nil");
+    expect(s.chat().join("\n")).toMatch(/Price chart key: chart off/);
+    expect(run(`return #NS.debugLog`)).toBe("0");
+  });
+
   it("draws the Auctions and Mail tabs, the item price graph, a taller window and the minimap tooltip", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
@@ -920,6 +1029,85 @@ describe("GoldCandle", () => {
       expect(run(`for _, e in ipairs(GoldCandleDB.craft.queue) do if e.key == 4305 then return tostring(e.n) end end return "gone"`)).toBe("1");
       run(`NS.unqueue(4321); NS.clearQueue()`);
       expect(run(`return #GoldCandleDB.craft.queue`)).toBe("0");
+    });
+
+    it("reads the current profession window (C_TradeSkillUI) and crafts from it", () => {
+      setup();
+      run(String.raw`
+        ITEMS[4305] = { "Bolt of Silk Cloth", 1, 20, 100 }
+        ITEMS[4321] = { "Spider Silk Slippers", 2, 1, 500 }
+        CRAFTED = {}
+        C_TradeSkillUI = {
+          GetAllRecipeIDs = function() return { 3839, 3847, 7418, 9999 } end,
+          GetBaseProfessionInfo = function() return { professionName = "Tailoring", skillLevel = 89, maxSkillLevel = 150 } end,
+          GetRecipeInfo = function(id)
+            if id == 3839 then return { learned = true, name = "Bolt of Silk Cloth", numAvailable = 4 } end
+            if id == 3847 then return { learned = true, name = "Spider Silk Slippers", numAvailable = 0 } end
+            if id == 7418 then return { learned = true, name = "Enchant Bracer", isEnchantingRecipe = true } end
+            if id == 9999 then return { learned = false, name = "Not yet" } end
+          end,
+          GetRecipeSchematic = function(id)
+            if id == 3839 then return { outputItemID = 4305, quantityMin = 1, reagentSlotSchematics = {
+              { reagentType = 1, quantityRequired = 4, reagents = { { itemID = 4306 } } },
+              { reagentType = 0, quantityRequired = 1, reagents = { { itemID = 77777 } } } } } end
+            if id == 3847 then return { outputItemID = 4321, quantityMin = 1, reagentSlotSchematics = {
+              { reagentType = 1, quantityRequired = 2, reagents = { { itemID = 4305 } } } } } end
+            return { reagentSlotSchematics = {} }
+          end,
+          CraftRecipe = function(id, n) CRAFTED[#CRAFTED + 1] = id .. "x" .. n end,
+        }
+        fire_event("TRADE_SKILL_SHOW"); NS.runTimers()`);
+      expect(run(`local p = GoldCandleDB.chars[NS.charKey()].prof.Tailoring
+        return p.rank .. "/" .. p.max .. "," .. tostring(p.known[4305]) .. "," .. tostring(p.known[4321]) .. "," .. tostring(p.known[-7418]) .. "," .. tostring(p.known[9999])`))
+        .toBe("89/150,true,true,true,nil");
+      // Only basic reagents count: the optional slot is left out.
+      expect(run(`local m = GoldCandleDB.craft.mats[4305]; return table.concat(m, ",")`)).toBe("1,4306,4");
+      expect(run(`return table.concat(GoldCandleDB.craft.mats[4321], ",")`)).toBe("1,4305,2");
+      expect(run(`return NS.myProfessions()[1]`)).toBe("Tailoring");
+      run(`NS.queueCraft(4305, 6); NS.craftQueued(4305, 6)`);
+      expect(run(`return CRAFTED[1]`)).toBe("3839x4");
+      expect(run(`return tostring(NS.craftQueued(4321, 1))`)).toBe("false");
+      // A recipe vendor through C_MerchantFrame (the old global is gone).
+      run(String.raw`ITEMS[30002] = { "Pattern: Small Silk Pack", 2, 1, 75 }
+        GetMerchantItemInfo = nil
+        C_MerchantFrame = { GetItemInfo = function() return { name = "Pattern: Small Silk Pack", price = 300, stackCount = 1, numAvailable = -1 } end }
+        function GetMerchantNumItems() return 1 end
+        function GetMerchantItemLink() return "|Hitem:30002::::|h[Pattern: Small Silk Pack]|h" end
+        fire_event("MERCHANT_SHOW")`);
+      expect(run(`local s = GoldCandleDB.craft.sources[4245]; return s and (s.vendor.price .. "," .. tostring(s.vendor.limited)) or "none"`)).toBe("300,nil");
+    });
+
+    it("level route takes trainer and merchant recipes the profession window lists as not known yet", () => {
+      setup();
+      run(String.raw`
+        ITEMS[2865] = { "Rough Bronze Leggings", 2, 1, 600 }; ITEMS[2871] = { "Heavy Sharpening Stone", 1, 20, 10 }
+        ITEMS[2841] = { "Bronze Bar", 1, 20, 100 }; ITEMS[2838] = { "Heavy Stone", 1, 20, 5 }
+        NS.recordScan(2841, {{price=250,qty=100}}); NS.recordScan(2838, {{price=20,qty=100}})
+        C_TradeSkillUI = {
+          GetAllRecipeIDs = function() return { 2668, 2674, 9998 } end,
+          GetBaseProfessionInfo = function() return { professionName = "Blacksmithing", skillLevel = 100, maxSkillLevel = 150 } end,
+          GetRecipeInfo = function(id)
+            if id == 2668 then return { learned = true, name = "Rough Bronze Leggings" } end
+            if id == 2674 then return { learned = false, name = "Heavy Sharpening Stone" } end
+            if id == 9998 then return { learned = false, name = "Something" } end
+          end,
+          GetRecipeSchematic = function(id)
+            if id == 2668 then return { outputItemID = 2865, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 6, reagents = { { itemID = 2841 } } } } } end
+            if id == 2674 then return { outputItemID = 2871, quantityMin = 1, reagentSlotSchematics = { { reagentType = 1, quantityRequired = 1, reagents = { { itemID = 2838 } } } } } end
+            return { reagentSlotSchematics = {} }
+          end,
+          GetRecipeSourceText = function(id)
+            if id == 2674 then return "|cFFFFD200Trainer|r|n|cFFFFD200Cost: |r50|TInterface/MoneyFrame/UI-SilverIcon:0:0:2:0|t" end
+            return "|cFFFFD200Drop: |rSomewhere"
+          end,
+        }
+        fire_event("TRADE_SKILL_SHOW"); NS.runTimers()`);
+      expect(run(`local s = GoldCandleDB.craft.sources[2871].trainer; return s.price .. "," .. tostring(s.window)`)).toBe("5000,true");
+      // From 100 the stones (yellow 100) are far cheaper per point than leggings: learn them at the trainer.
+      expect(run(`local segs = NS.levelRoute("Blacksmithing"); return segs[1].key .. ":" .. (segs[1].buy and segs[1].buy.how or "known")`)).toBe("2871:trainer");
+      expect(run(`return NS.sourceText(NS.recipeSource(2871)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")`)).toMatch(/^Trainer: 50s/);
+      run(`NS.queueRoute("Blacksmithing")`);
+      expect(run(`return tostring(#GoldCandleDB.craft.queue >= 1)`)).toBe("true");
     });
 
     it("queues what sells and finds the cheapest skill points", () => {

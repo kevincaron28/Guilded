@@ -163,6 +163,33 @@ Every EPGP ledger entry gets a permanent id. Each export carries the whole
 ledger, and the bot uses those ids to skip entries it already imported, so
 importing every week never double-counts.
 
+## Streamer mode
+
+`/guilded streamer` (or the box in Settings > General > Streaming) keeps private
+details off the screen while you stream or record. It is saved for your whole
+account and changes only what Guilded shows: nothing it saves, syncs or uploads.
+
+While it is on, Guilded hides:
+
+- **gold**: the guild bank's gold and any gold amount in Guilded's chat lines
+- **discord**: your Discord name ("Linked to Discord as ...") and Discord IDs
+- **enemies**: the guild's enemy list (the names in `/guilded enemies` and every
+  note); the "on the guild's enemy list" mark on a player you see stays
+- **ids**: character IDs (GUIDs) and other long account numbers
+- **diag**: problem reports (`/guilded diag` and the live `[Diagnostic]` lines)
+- **standing** (off unless you turn it on): your PR and rank in item tooltips
+
+A copy box that holds one of these shows no text; Ctrl+A then Ctrl+C still
+copies it. A small "streamer mode" line shows at the top of the screen while it
+is on.
+
+```text
+/guilded streamer                  on or off
+/guilded streamer status           what it hides
+/guilded streamer hide gold off    keep gold visible (gold, discord, enemies, ids, diag, standing)
+/guilded streamer badge off        no line at the top of the screen
+```
+
 ## Detection and communication
 
 Login and guild roster updates are captured. Loot chat is stored as a **hint**;

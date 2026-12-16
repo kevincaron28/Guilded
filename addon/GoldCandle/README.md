@@ -141,7 +141,9 @@ an undercut one at the auction house to go to Cancel.
 ## Prices, gold and the window
 
 - The item page draws two weeks of the lowest price seen each day, the week's trend (also in tooltips)
-  and the hour of the day it is usually cheapest. Only grouped or held items keep a history.
+  and the hour of the day it is usually cheapest. Only grouped, held or charted items keep a history.
+- Hold Alt over any item for its price chart under the tooltip: the lowest price of each of the last
+  7 days and a typical day by hour, the cheapest hour in green. `/gc chart alt|shift|ctrl|off` changes the key.
 - `/gc goal 10000g` sets a gold goal for all your characters: a bar under the title and a line on Daily.
 - A sound when an auction sells (Mail tab: coins, bell or off; `/gc sound`).
 - A minimap button (click: open, right-click: mail, drag: move; `/gc minimap` hides it) whose tooltip
@@ -197,7 +199,7 @@ Open each profession window once on each character: GoldCandle then knows its re
 
 ## Commands
 
-`/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
+`/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `chart`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
 `lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
 
 0.4.0 joins 0.3.1 (published on CurseForge on 9 December) with the ledger, stock and daily run work.

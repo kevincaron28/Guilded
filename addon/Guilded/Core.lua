@@ -52,6 +52,11 @@ local function message(text)
   -- The optional Guilded chat tab (Modules/ChatTab.lua), otherwise the main chat window.
   local tab = ns.chatFrame and select(2, pcall(ns.chatFrame)) or nil
   local frame = (type(tab) == "table" and tab.AddMessage) and tab or DEFAULT_CHAT_FRAME
+  -- Streamer mode (Modules/StreamerMode.lua) masks gold amounts, Discord IDs and character IDs in every line.
+  if ns.streamer and ns.streamer.scrub then
+    local ok, masked = pcall(ns.streamer.scrub, tostring(text))
+    if ok and type(masked) == "string" then text = masked end
+  end
   frame:AddMessage("|cffd4af37[Guilded]|r " .. tostring(text))
   -- Lets the tools panel show the latest result without reading chat.
   if ns.onMessage then pcall(ns.onMessage, tostring(text)) end
@@ -313,6 +318,11 @@ local function logDiagnostic(kind, detail, foreign)
   end
   -- Slow-handler timings are recorded quietly; only real problems print.
   if not foreign and kind ~= "SLOW" and kind ~= "SEND" and kind ~= "RECIPES" then
+    -- Streamer mode: the detail can name whispers and characters, so only the kind shows on stream.
+    if ns.streamer and ns.streamer.hides and ns.streamer.hides("diag") then
+      message("|cffff5555[Diagnostic]|r " .. kind .. ": " .. L("details hidden while streamer mode is on (/guilded diag after /guilded streamer off)"))
+      return
+    end
     message("|cffff5555[Diagnostic]|r " .. kind .. ": " .. detail .. " (see /guilded diag)")
   end
 end
@@ -1080,6 +1090,14 @@ local function showCharacterExport(text, title, anchor, onNext)
   exportFrame.scroll:SetSize(470, viewport)
   exportFrame:SetSize(520, viewport + 90)
   exportFrame.box:SetText(text)
+  -- Streamer mode: a box holding a hidden value (gold, IDs) shows no text; Ctrl+A, Ctrl+C still copy it.
+  if ns.streamer and ns.streamer.styleCopyBox then
+    if not exportFrame.streamerHint and exportFrame.CreateFontString then
+      exportFrame.streamerHint = exportFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+      exportFrame.streamerHint:SetPoint("TOPLEFT", exportFrame.scroll, "BOTTOMLEFT", 0, -4)
+    end
+    pcall(ns.streamer.styleCopyBox, exportFrame.box, text, exportFrame.streamerHint)
+  end
   exportFrame.scroll:SetVerticalScroll(0)
   -- Beside a window that asked (the invite list): just below it, so the rows stay visible. Otherwise back in the centre.
   -- (11 Dec 2026) A tall window (Ready to promote) leaves no room below it: the box was clamped back over the list. It now
@@ -1658,6 +1676,13 @@ end
 -- Guilded's own problems come first; other addons' errors (often most of the list) are counted,
 -- and listed only with /guilded diag all, so a Guilded problem is not lost among them.
 local function showDiagnostics(args)
+  -- Streamer mode: who you are (names, realm, GUIDs) and each problem's detail stay off the screen; only the count.
+  if ns.streamer and ns.streamer.hides and ns.streamer.hides("diag") then
+    local own = 0
+    for _, entry in ipairs(db.diagnostics or {}) do if not entry.foreign then own = own + 1 end end
+    message(string.format(L("%d Guilded problem(s) recorded. Streamer mode hides the details: /guilded streamer off, then /guilded diag."), own))
+    return
+  end
   showIdentity()
   -- WoW Forever, 8.5: legacy first-name keys (EP/GP accounts first) an officer still has to assign.
   -- (9.1.7) Debug detail: officers, or /guilded diag names|all; ordinary members are not shown it.

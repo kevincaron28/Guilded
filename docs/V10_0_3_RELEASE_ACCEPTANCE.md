@@ -21,5 +21,8 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 - Kill a raid boss: no "Guilded could not tell whether X died" line, and after the deploy the kill card appears in raid chat (#1714, #1716).
 - `/guilded probe meter` after a dungeon pull: avoidable damage (stats.a) shows a total, not secret or empty (#1720).
 - After a dungeon run, its run card shows the DPS/HPS line (#1728).
-- GoldCandle 0.5.1 at the auction house: right after login, prices are filed under your faction, not Neutral; a stackable reagent in your bags is treated as a commodity (#1728).
+- GoldCandle at the auction house: right after login, prices are filed under your faction, not Neutral; a stackable reagent in your bags is treated as a commodity (#1728).
+- `/guilded streamer on`: a "streamer mode" line shows at the top of the screen, and guild bank gold, your Discord name and the enemy list names are hidden in Guilded's windows; `/guilded streamer off` brings them back (#1731).
+- GoldCandle 0.5.2: open a profession window; GoldCandle's Craft tab lists your rank and known recipes, and its pane beside the window crafts (#1690). The full 0.5.2 test list is in ROADMAP.md S12(d).
+- After the deploy, with a raid planned within a week and someone missing a flask or food after a `/guilded consumes` scan: `/readiness` shows a "Raid night shopping list" box with the item, its price on the AH and a crafter (#1732).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

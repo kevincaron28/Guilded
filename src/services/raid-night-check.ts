@@ -7,6 +7,8 @@ import { assessRaidReadiness, type RaidReadinessStatus } from "./readiness.js";
 import { dpsKind, signupSpec } from "./dps-kind.js";
 import { classColor, type CardRow, type ScoreCard } from "./score-card.js";
 import { enqueueDiscordJob, runDiscordJobs } from "./discord-jobs.js";
+import { goldCandleData, type GoldCandleData } from "./goldcandle-prices.js";
+import { buildShoppingList, shoppingListEmbed } from "./raid-shopping-list.js";
 
 // 9.1 raid night check (docs/plans/READINESS_UPGRADE.md): before a planned raid, who signed up, how ready their gear and
 // consumables are, which roles are short against the raid's limits and who has not been seen in game. One card per raid,
@@ -23,6 +25,8 @@ export interface CheckRow {
   issues: string[]; late: boolean;
   /** Whole days since the character was last seen in game; null when never seen. */
   lastSeenDays: number | null;
+  /** Melee or ranged for a DPS raider (10.1 shopping list picks flask and food by it); null when unknown or not DPS. */
+  dpsKind?: "MELEE" | "RANGED" | null;
 }
 export interface RaidNightCheck {
   raidId: string; title: string; scheduledAt: Date;
@@ -72,12 +76,10 @@ export async function raidNightCheck(db: CheckDb, guildId: string, raidId: strin
     const scan = plain ? scans.find(row => row.character.toLowerCase() === plain) ?? null : null;
     const { status, issues } = checkIssues(snapshot, scan, now);
     const seen = character?.lastSeenAt ?? snapshot?.character.lastSeenAt ?? null;
-    if (signup.role === "DPS") {
-      const kind = dpsKind(character?.className ?? snapshot?.character.className, signupSpec(signup, character));
-      if (kind) kinds[kind]++;
-    }
+    const kind = signup.role === "DPS" ? dpsKind(character?.className ?? snapshot?.character.className, signupSpec(signup, character)) : null;
+    if (kind) kinds[kind]++;
     rows.push({ name, className: character?.className ?? snapshot?.character.className ?? "", role: signup.role, status, issues, late: signup.late,
-      lastSeenDays: seen ? Math.max(0, Math.floor((now.getTime() - seen.getTime()) / 86_400_000)) : null });
+      lastSeenDays: seen ? Math.max(0, Math.floor((now.getTime() - seen.getTime()) / 86_400_000)) : null, dpsKind: kind });
   }
   const count = (role: CheckRow["role"]) => rows.filter(row => row.role === role).length;
   const slots: RaidNightCheck["slots"] = [
@@ -183,14 +185,15 @@ export function raidNightEmbed(check: RaidNightCheck, lang: Lang): EmbedBuilder 
     .setFooter({ text: fr ? "Une fois par raid, ~4 h avant · officiers : /lead readiness-raid posts:false" : "Once per raid, about 4 h before · officers: /lead readiness-raid posts:false" });
 }
 
-type QueueDb = CheckDb & Pick<PrismaClient, "guildSettings" | "discordJob">;
+type QueueDb = CheckDb & Pick<PrismaClient, "guildSettings" | "discordJob"> & Partial<Pick<PrismaClient, "recipeKnown">>;
 
 /**
  * Hourly: every planned (non-test) raid starting within the next four hours, in a server with readiness posts on and a
  * readiness channel, gets its check queued once (the job key is the raid; an existing job is never reset). Returns how many.
  */
-export async function queueRaidNightChecks(db: QueueDb, now = new Date(), scope: Record<string, unknown> = {}): Promise<number> {
-  const guilds = await db.guildSettings.findMany({ where: { ...scope, readinessPostsEnabled: true, readinessChannelId: { not: null } }, select: { guildId: true, language: true, timezone: true }, take: 500 });
+export async function queueRaidNightChecks(db: QueueDb, now = new Date(), scope: Record<string, unknown> = {}, data: GoldCandleData = goldCandleData): Promise<number> {
+  const guilds = await db.guildSettings.findMany({ where: { ...scope, readinessPostsEnabled: true, readinessChannelId: { not: null } },
+    select: { guildId: true, language: true, timezone: true, goldCandleRegion: true, goldCandleHouse: true }, take: 500 });
   let queued = 0;
   for (const settings of guilds) {
     const raids = await db.raid.findMany({ where: { guildId: settings.guildId, status: "PLANNED", isTest: false, scheduledAt: { gt: now, lte: new Date(now.getTime() + CHECK_LEAD_MS) } }, select: { id: true }, take: 10 });
@@ -200,8 +203,11 @@ export async function queueRaidNightChecks(db: QueueDb, now = new Date(), scope:
       const check = await raidNightCheck(db, settings.guildId, id, now);
       if (!check) continue;
       const lang: Lang = settings.language === "fr" ? "fr" : "en";
+      // 10.1: who is missing a flask or food, with GoldCandle's price and a guild crafter, under the check (raid-shopping-list.ts).
+      const shopping = db.recipeKnown ? await buildShoppingList({ recipeKnown: db.recipeKnown }, data, settings.guildId, check, lang,
+        { region: settings.goldCandleRegion, house: settings.goldCandleHouse }, now).catch(() => null) : null;
       await enqueueDiscordJob(db, settings.guildId, key, "MESSAGE", { route: "raidCheck", raidId: id,
-        message: JSON.parse(JSON.stringify({ embeds: [raidNightEmbed(check, lang).toJSON()] })), card: JSON.parse(JSON.stringify(raidNightCard(check, lang, settings.timezone))) });
+        message: JSON.parse(JSON.stringify({ embeds: [raidNightEmbed(check, lang).toJSON(), ...(shopping ? [shoppingListEmbed(shopping, lang).toJSON()] : [])] })), card: JSON.parse(JSON.stringify(raidNightCard(check, lang, settings.timezone))) });
       queued++;
     }
   }

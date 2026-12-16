@@ -1,6 +1,6 @@
 # Guilded 10.0.3 release notes
 
-Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). New addon file Modules\EnemyList.lua: restart the game after updating (a /reload does not load it).
+Prepared 15 December 2026. Protocol 2, WoW Forever only. Migrations 20270430090000_raid_same_person to 20270503090000_pvp_death_killer (already applied with their PRs) and 20270504090000_meter_avoidable (applies at the bot deploy). New addon files Modules\EnemyList.lua and Modules\StreamerMode.lua: restart the game after updating (a /reload does not load it).
 
 Checks: docs/V10_0_3_RELEASE_ACCEPTANCE.md.
 
@@ -13,12 +13,14 @@ Addon (Guilded, Guilded Dungeons, Guilded Duels):
 - Each dungeon run records every player's avoidable damage from the game's meter when it lists it; a missing or hidden list leaves the other numbers alone (#1720).
 - The meter's fight length is read under WoW Forever's field names (durationSeconds and maxAmount first, then the older names, then C_DamageMeter.GetSessionDurationSeconds). It stayed 0 before, so run cards showed no DPS/HPS line and carried runs sent no meter numbers (#1728).
 - Chat filters use ChatFrameUtil.AddMessageEventFilter first; Guilded Games holds its chat lines while chat is locked down (#1728). Checked against the wowaddons.gg Forever API reference: docs/FOREVER_API_REVIEW_2026-12-16.md.
+- Streamer mode: `/guilded streamer` (on, off, status) or the box in Settings > General > Streaming hides gold amounts, the Discord name and IDs, the guild's enemy list names and notes, character IDs and problem reports in Guilded's windows, tooltips and chat lines, and shows a small "streamer mode" line at the top of the screen. Each part has its own switch (`/guilded streamer hide <part> on|off`); the PR line in item tooltips is opt-in. Saved per account (#1731).
 
 Companion: Electron 45.7.0 (#1694); passes on avoidable damage only when the addon read it (#1720).
 
-GoldCandle 0.5.1 beta (its own CurseForge project, uploaded beside 10.0.3): commodities are told apart by asking the auction house about the item in your bags, and prices stay in your faction's house when the game does not know your faction yet at login (#1728); the cheapest level-up route and buying recipes from trainers, merchants or the auction house (#1687).
+GoldCandle 0.5.2 beta (its own CurseForge project, uploaded beside 10.0.3): the Craft tab reads WoW Forever's profession window (C_TradeSkillUI) for rank, known recipes and reagents and crafts again, merchants are read through the current merchant calls, the level route plans recipes a trainer or merchant teaches, a 7-day price chart on Alt, Ledger > Alts, Great deals on the Buy tab and a Sell junk button (#1690; full list in addon/GoldCandle/CHANGELOG.md). From 0.5.1: commodities are told apart by asking the auction house about the item in your bags, and prices stay in your faction's house when the game does not know your faction yet at login (#1728); the cheapest level-up route and buying recipes from trainers, merchants or the auction house (#1687).
 
 Bot (with this deploy):
+- Raid night shopping list: the raid night check (about 4 hours before each planned raid) and `/readiness` list every signed-up raider without a flask or food buff, the flask and food that fit their role, today's lowest buyout on the server's GoldCandle auction house and up to three guild crafters from the addon's recipe scan. Read only: nothing is bought or sent (#1732).
 - The raid kill card is an end-of-boss screen: the raid's painting, "Boss defeated" and the boss's name, the fight time and the week's progress, and every raider as their class portrait with their name in class colour (#1716). Hyjal Summit cards use the known boss names and count "x/13 this week"; its painting is a marked placeholder for now (#1724).
 - Role grades give "less avoidable damage per second" a fifth of every role's grade (DPS: 64% damage, 16% interrupts, 20% avoidable). It counts only in runs where someone took some and once 20 players of a group carry it; other runs are graded as before (#1720).
 - A Battle.net sign-in confirms the member's linked characters that Blizzard lists for WoW Forever (#1719).

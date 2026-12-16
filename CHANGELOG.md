@@ -12,14 +12,15 @@ Addon:
 - Raid boss kills are kept when the game hides the fight's result, the encounter or the group: the kill is checked against the raid lock out of combat, and a kill it can't confirm is said in chat (#1714). Hyjal Summit's boss names are known, so a hidden kill there is still named (#1724).
 - Each dungeon run records every player's avoidable damage when the game lists it (#1720).
 - The damage meter's fight length is read again, so run cards show their DPS/HPS line and carried runs send meter numbers; chat filters use the game's current call first; Guilded Games holds chat lines while chat is locked down (#1728).
+- Streamer mode: `/guilded streamer` (or Settings > General > Streaming) hides gold amounts, the Discord name and IDs, the guild's enemy list, character IDs and problem reports in Guilded's windows, tooltips and chat lines, with a small line at the top of the screen; each part has its own switch, saved per account (#1731).
 
 Companion: Electron 45.7.0 (#1694); passes on avoidable damage when the addon read it (#1720).
 
-Bot, with this deploy: the raid kill card becomes an end-of-boss screen with the raiders' class portraits, Hyjal Summit included with its "x/13 this week" count (#1716, #1724); role grades count less avoidable damage taken as a fifth of the grade, once 20 players of a group carry it (#1720, migration 20270504090000_meter_avoidable); Battle.net sign-in confirms the linked characters Blizzard lists (#1719); members-only gank log and enemy list page at /me/gank-log (#1715).
+Bot, with this deploy: raid night shopping list, where the raid night check and `/readiness` list who is missing a flask or food, the flask and food that fit their role, today's lowest GoldCandle auction house price and the guild crafters who can make it (#1732); the raid kill card becomes an end-of-boss screen with the raiders' class portraits, Hyjal Summit included with its "x/13 this week" count (#1716, #1724); role grades count less avoidable damage taken as a fifth of the grade, once 20 players of a group carry it (#1720, migration 20270504090000_meter_avoidable); Battle.net sign-in confirms the linked characters Blizzard lists (#1719); members-only gank log and enemy list page at /me/gank-log (#1715).
 
 Bot, already live: raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide, the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706). Migrations 20270430090000 to 20270503090000.
 
-GoldCandle 0.5.1 beta ships beside it on CurseForge: commodities are checked against the item in your bags, and prices stay in your faction's house when the game doesn't know your faction yet at login (#1728); cheapest level-up route and recipe buying (#1687).
+GoldCandle 0.5.2 beta ships beside it on CurseForge: the Craft tab reads WoW Forever's profession window, the level route plans recipes to buy, a 7-day price chart on Alt, Ledger > Alts, Great deals and Sell junk (#1690); commodities are checked against the item in your bags, and prices stay in your faction's house when the game doesn't know your faction yet at login (#1728); cheapest level-up route and recipe buying (#1687).
 
 Store: 10.0.3.0 once the earlier submission passes certification (the companion changed).
 

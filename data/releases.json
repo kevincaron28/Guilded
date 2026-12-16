@@ -10,16 +10,16 @@
       "date": "2026-12-15",
       "en": [
         "Gank log and enemy list for world PvP, with the killer's name on PvP deaths",
-        "Raid chat cheers for boss kills and raid achievements",
+        "Raid night shopping list: who is missing a flask or food, its auction house price and a guild crafter",
         "No more \"No player named\" spam after a guildmate logs off",
-        "Each raid's voice channel is named after its raid",
+        "Streamer mode: /guilded streamer hides your gold, Discord name and enemy list on screen",
         "Role grades now count avoidable damage taken: a fifth of each grade, only in runs where the game gives the numbers"
       ],
       "fr": [
         "Journal des ganks et liste d'ennemis en JcJ sauvage, avec le nom du tueur à chaque mort",
-        "Félicitations dans le chat de raid pour les boss tués et les hauts faits de raid",
+        "Liste d'achats du soir de raid : qui n'a pas de flacon ou de nourriture, son prix à l'hôtel des ventes et un artisan de la guilde",
         "Fini les « Aucun joueur nommé » après la déconnexion d'un membre de la guilde",
-        "Le salon vocal de chaque raid porte le nom du raid",
+        "Mode streamer : /guilded streamer cache votre or, votre nom Discord et la liste d'ennemis à l'écran",
         "Les notes de rôle comptent maintenant les dégâts évitables subis : un cinquième de chaque note, seulement quand le jeu fournit les chiffres"
       ]
     },

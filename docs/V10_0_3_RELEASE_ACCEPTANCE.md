@@ -25,4 +25,5 @@ Status: prepared 15 December 2026; the owner said yes to preparing 10.0.3 with t
 - `/guilded streamer on`: a "streamer mode" line shows at the top of the screen, and guild bank gold, your Discord name and the enemy list names are hidden in Guilded's windows; `/guilded streamer off` brings them back (#1731).
 - GoldCandle 0.5.2: open a profession window; GoldCandle's Craft tab lists your rank and known recipes, and its pane beside the window crafts (#1690). The full 0.5.2 test list is in ROADMAP.md S12(d).
 - After the deploy, with a raid planned within a week and someone missing a flask or food after a `/guilded consumes` scan: `/readiness` shows a "Raid night shopping list" box with the item, its price on the AH and a crafter (#1732).
+- After the deploy, with User Install ticked in the Developer Portal: add Guilded to your own Discord account, then `/guilded profile` in a DM shows your profile only to you (#1736).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

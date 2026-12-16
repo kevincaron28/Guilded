@@ -4,7 +4,7 @@ local addonName, ns = ...
 GoldCandle = ns
 local L = ns.L
 
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.1"
+ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName or "GoldCandle", "Version")) or "0.5.2"
 ns.CUT = 0.95 -- a faction house keeps 5% of a sale
 
 local function secret(v) return issecretvalue and issecretvalue(v) end
@@ -252,6 +252,19 @@ function ns.itemID(value)
   local id = value:match("item:(%d+)") or value:match("^i:(%d+)") or value:match("^(%d+)$")
   return id and tonumber(id) or nil
 end
+-- One merchant row: name, price (copper), units per purchase, units left (-1 = unlimited). The
+-- game moved this to C_MerchantFrame.GetItemInfo (a table); the old global is the fallback.
+function ns.merchantItem(index)
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local ok, info = pcall(C_MerchantFrame.GetItemInfo, index)
+    if ok and type(info) == "table" then return info.name, info.price, info.stackCount, info.numAvailable end
+  end
+  if GetMerchantItemInfo then
+    local name, _, price, quantity, available = GetMerchantItemInfo(index)
+    return name, price, quantity, available
+  end
+end
+
 function ns.itemKey(value)
   local id = ns.itemID(value)
   return id and ("i:" .. id) or nil
@@ -435,6 +448,7 @@ local function help()
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
+  ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
 end
 
 function ns.parseRuleValue(field, value)
@@ -578,6 +592,9 @@ SlashCmdList.GOLDCANDLE = function(input)
   elseif cmd == "minimap" then
     ns.toggleSwitch("minimap", true)
     ns.tell(ns.switchOn("minimap", true) and L("Minimap button on.") or L("Minimap button off."))
+  elseif cmd == "chart" then
+    if args[2] and not ns.setChartKey(args[2]) then ns.tell(L("Use /gc chart shift, ctrl, alt or off.")); return end
+    ns.tell(string.format(L("Price chart key: %s."), ns.chartKeyLabel()))
   elseif cmd == "sound" then
     ns.tell(L("Sale sound") .. ": " .. L(ns.cycleSaleSound()))
   elseif cmd == "debug" then

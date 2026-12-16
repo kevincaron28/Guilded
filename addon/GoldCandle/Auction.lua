@@ -584,7 +584,7 @@ function ns.startShop(list)
     local value = t.value or t.max
     local limit = math.min(t.qty or scan.buyQuantity, scan.buyQuantity)
     for _, row in ipairs(ns.planBuy(id, rows, t.max, function(price) return value - price end, limit, scan.budget)) do
-      row.kind = "shop"
+      row.kind, row.deal = "shop", t.deal
       scan.rows[#scan.rows + 1] = row
     end
   end)

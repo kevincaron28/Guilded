@@ -28,6 +28,8 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; role grades G7 (after G1) and G8 (from about 27 December); Battle.net auto-confirm (waits for real sign-ins). Dependabot, website leftovers and release signing were closed on 15 December (#1693; AI_HANDOFF "Done 15 December 2026").
 
+**PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 10 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps, its 8 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
+
 **New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
 
 **Needs Kevin**

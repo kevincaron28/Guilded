@@ -36,7 +36,7 @@ describe("boss kill card", () => {
     expect(card.eyebrow).toBe("Guilded · Raids · Boss down");
     expect(card.title).toBe("Chillhowl");
     expect(card.subtitle).toContain("Barrow Deeps · 10 players");
-    expect(card.backdrop).toEqual({ kind: "raid", key: "default", fallbackKey: "default" });
+    expect(card.backdrop).toEqual({ kind: "raid", key: "barrow-deeps", fallbackKey: "default" });
     expect(card.checks).toEqual(["Hulke Hogan", "Xaldina Xaldin"]);
     expect(card.stats.map((stat) => stat.value)).toEqual(["4:07", "2/10", "8/8"]);
     expect(card.badges?.map((badge) => badge.text)).toEqual(["Guild first kill!", "Barrow Deeps cleared this week", "Pull Before Ready"]);

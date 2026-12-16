@@ -30,6 +30,8 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
 
+**New request (16 December)**: streamer mode in the addon, see that section below (built on its own branch; ships in a release after 10.0.3 on Kevin's go).
+
 **After Dec 17 limit reset (16 December)**: the GoldCandle CurseForge and Google Play beta descriptions, see "After Dec 17 limit reset (PC session)" below (S1, S2).
 
 **New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
@@ -49,6 +51,20 @@ Do these from a Claude Code session on Kevin's PC once his limit resets (Thursda
 
 - [ ] **S1. GoldCandle on CurseForge (project 1856816): new beta description.** Copy [docs/curseforge/GOLDCANDLE_DESCRIPTION.md](docs/curseforge/GOLDCANDLE_DESCRIPTION.md) (everything below its header comment) into the project's description on authors.curseforge.com, in Kevin's signed-in Chrome. It is a public page: show Kevin the final text and save only on his go. Check the page afterwards.
 - [ ] **S2. GoldCandle on Google Play: "In beta" section in the store listing.** Paste the English and French descriptions from Trading-Wow [docs/PLAY_STORE.md](https://github.com/kevincaron28/Trading-Wow/blob/main/docs/PLAY_STORE.md) (each with its new "■ In beta" / "■ En bêta" section, under Play's 4,000 characters) into Play Console > GoldCandle > Main store listing. Show Kevin the change before saving or sending it for review, and check first that no other listing change or release is already in review.
+
+## Streamer mode — requested 16 December 2026 (Kevin: "new item from roadmap, a streamer mode in game addon that hides confidential stats in the addon")
+
+Goal: a member who streams or records can turn on one switch and Guilded keeps private details off the screen. It changes only what the addon shows; nothing saved, synced or uploaded changes.
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| SM1 | One switch, saved per account (`settings.streamerMode`): `/guilded streamer` (on, off, status) and a box in Settings > General > Streaming | Addon | Done (`Modules/StreamerMode.lua`) |
+| SM2 | What it hides by default: gold amounts (guild bank gold, gold in chat lines), your Discord name and Discord IDs, the guild's enemy list names and notes (members only, E6), character GUIDs and long account numbers, problem reports (`/guilded diag`, live `[Diagnostic]` lines). Opt-in: your PR and rank in item tooltips. Each part has its own switch (`/guilded streamer hide <part> on\|off`) | Addon | Done: every Guilded chat line is masked in Core.lua's `message`; CompanionLink, GuildBank, EnemyList and Tooltip mask at the source, so windows and tooltips follow |
+| SM3 | Copy boxes: a box holding a hidden value draws its text invisible with a hint; Ctrl+A, Ctrl+C still copy it | Addon | Done (Core.lua `showCopyText`) |
+| SM4 | A small "streamer mode" line at the top of the screen while on (`/guilded streamer badge on\|off`) | Addon | Done |
+| SM5 | Tests (`tests/lua/streamer-mode.test.ts`) and EN/FR/DE/ES text | Addon | Done |
+| SM6 | Ship in an addon release after 10.0.3, on Kevin's go; check in game that the line at the top and the masked lines look right | Release | Waiting |
+| SM7 | Possible later: GoldCandle (auction prices and your gold) and the companion app follow the same switch | GoldCandle, companion | Not started (ask Kevin) |
 
 ## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
 

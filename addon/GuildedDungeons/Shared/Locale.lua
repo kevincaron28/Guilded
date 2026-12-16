@@ -404,6 +404,7 @@ local FR = {
   ["not available (use Complete)"] = "inconnu (utilise Terminer)",
   ["/gdg cards reset - put the result and duel cards back where they start"] = "/gdg cards reset - remettre les cartes de r\195\169sultat et de duel \195\160 leur place de d\195\169part",
   ["/guilded cards reset - put the result and duel cards back where they start"] = "/guilded cards reset - remettre les cartes de r\195\169sultat et de duel \195\160 leur place de d\195\169part",
+  -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
 }
 
 -- German and Spanish: all catalogued French-reference strings translated; unknown runtime text stays unchanged.
@@ -1185,6 +1186,7 @@ local DE = {
   ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Finde den Gegenstand: tippe seinen Namen, klicke ihn mit Umschalt an oder \195\182ffne links einen Beruf.",
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "W\195\164hle es, gib die Menge an und dr\195\188cke Anfragen. Klicke auf einen Hersteller, um ihn zu fragen.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Ein Hersteller \195\188bernimmt und fertigt es. Du bekommst eine Discord-Nachricht, wenn es fertig ist.",
+  -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -1963,6 +1965,7 @@ local ES = {
   ["Find the item: type its name, shift-click it, or open a profession on the left."] = "Busca el objeto: escribe su nombre, haz May\195\186s-clic en \195\169l o abre una profesi\195\179n a la izquierda.",
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "El\195\173gelo, indica cu\195\161ntos y pulsa Pedir. Haz clic en un artesano para ped\195\173rselo a \195\169l.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artesano lo acepta y lo fabrica. Recibes un mensaje de Discord cuando est\195\161 listo.",
+  -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
 }
 -- END ES
 

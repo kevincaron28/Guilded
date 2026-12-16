@@ -1,9 +1,10 @@
 <p class="eyebrow">FREE · FOR STREAMERS</p>
 <h1>Streamer kit</h1>
 <p class="lead">Show your guild's runs on stream, post in Discord when you go live, and give viewers one place to get the addon. Everything here is free.</p>
+<p><strong>Guilded is in beta.</strong> It works today, and more features are planned and still being tested before it is complete. Tell your viewers it is a beta, and send anything that breaks to the support Discord.</p>
 
 <h2>The short pitch</h2>
-<p>Guilded is a free WoW Forever guild addon with a Discord bot, a website and an Android app. It tracks EP/GP and loot, finds who can craft an item, ranks dungeon runs and reminds the raid before raid night. It's made by a Quebec player and isn't affiliated with Blizzard Entertainment.</p>
+<p>Guilded is a free WoW Forever guild addon with a Discord bot, a website and an Android app. It tracks EP/GP and loot, finds who can craft an item, ranks dungeon runs and reminds the raid before raid night. It's made by a Quebec player and isn't affiliated with Blizzard Entertainment. It's in beta: more features are planned before it's complete.</p>
 
 <h2>1. Put the leaderboard on stream</h2>
 <p>The public leaderboards are plain web pages with no ads, so OBS or Streamlabs can show them as they update.</p>
@@ -43,7 +44,7 @@
 
 <h2>5. Text for your panels</h2>
 <p>Copy this into a Twitch panel or a YouTube description:</p>
-<blockquote><p>Our guild uses Guilded, a free addon, Discord bot and phone app for WoW Forever guilds: loot and EP/GP, crafters, raid sign-ups and dungeon leaderboards. Get it at guildedwow.com</p></blockquote>
+<blockquote><p>Our guild uses Guilded, a free addon, Discord bot and phone app for WoW Forever guilds: loot and EP/GP, crafters, raid sign-ups and dungeon leaderboards. Now in beta. Get it at guildedwow.com</p></blockquote>
 
 <h2>Links</h2>
 <ul>

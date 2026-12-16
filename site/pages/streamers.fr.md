@@ -1,9 +1,10 @@
 <p class="eyebrow">GRATUIT · POUR LES STREAMERS</p>
 <h1>Trousse pour streamers</h1>
 <p class="lead">Montrez les donjons de votre guilde en direct, annoncez vos streams sur Discord et donnez à vos spectateurs un seul endroit pour obtenir l’addon. Tout ici est gratuit.</p>
+<p><strong>Guilded est en version bêta.</strong> Il fonctionne déjà, et d’autres fonctions sont prévues et encore en test avant qu’il soit complet. Dites à vos spectateurs que c’est une bêta et signalez tout problème sur le Discord de soutien.</p>
 
 <h2>En deux mots</h2>
-<p>Guilded est un addon de guilde gratuit pour WoW Forever, avec un bot Discord, un site et une application Android. Il gère l’EP/GP et le butin, trouve qui peut fabriquer un objet, classe les donjons et rappelle le raid avant le soir de raid. Il est fait par un joueur du Québec et n’est pas affilié à Blizzard Entertainment.</p>
+<p>Guilded est un addon de guilde gratuit pour WoW Forever, avec un bot Discord, un site et une application Android. Il gère l’EP/GP et le butin, trouve qui peut fabriquer un objet, classe les donjons et rappelle le raid avant le soir de raid. Il est fait par un joueur du Québec et n’est pas affilié à Blizzard Entertainment. Il est en version bêta : d’autres fonctions sont prévues avant qu’il soit complet.</p>
 
 <h2>1. Le classement en direct</h2>
 <p>Les classements publics sont de simples pages web sans publicité : OBS ou Streamlabs peut les afficher pendant qu’ils se mettent à jour.</p>
@@ -43,7 +44,7 @@
 
 <h2>5. Texte pour vos panneaux</h2>
 <p>Copiez ceci dans un panneau Twitch ou une description YouTube :</p>
-<blockquote><p>Notre guilde utilise Guilded, un addon, un bot Discord et une appli gratuits pour les guildes de WoW Forever : butin et EP/GP, artisans, inscriptions aux raids et classements de donjons. À obtenir sur guildedwow.com</p></blockquote>
+<blockquote><p>Notre guilde utilise Guilded, un addon, un bot Discord et une appli gratuits pour les guildes de WoW Forever : butin et EP/GP, artisans, inscriptions aux raids et classements de donjons. En version bêta. À obtenir sur guildedwow.com</p></blockquote>
 
 <h2>Liens</h2>
 <ul>

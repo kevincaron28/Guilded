@@ -30,7 +30,12 @@ function start() {
       GetCombatSessionFromType = function(_, statType)
         local list = {}
         for _, row in ipairs(METER.rows[statType] or {}) do list[#list + 1] = row end
-        return { duration = METER.dur, maxValue = 1, combatSources = list }
+        -- The field names of the Forever API reference (C_DamageMeter): durationSeconds and maxAmount.
+        if METER.legacy then return { duration = METER.dur, maxValue = 1, combatSources = list } end
+        if METER.noSeconds then return { maxAmount = 1, combatSources = list } end
+        return { durationSeconds = METER.dur, maxAmount = 1, combatSources = list }
+      end,
+      GetSessionDurationSeconds = function() return METER.dur
       end
     }
     function add(statType, guid, amount)
@@ -111,6 +116,18 @@ describe("the game's damage meter in a dungeon run", () => {
       add(0, "Player-1-00000001", 300); METER.dur = 150; fire_event("PLAYER_REGEN_ENABLED")`);
     expect(meter(s, "Tester", "d")).toBe(300);
     expect(meter(s, "Tester", "a")).toBe(-1);
+  });
+
+  it("(10.0.3) reads the meter seconds under either field name, or from GetSessionDurationSeconds, and nothing when they are hidden", () => {
+    const s = start();
+    s.run(`METER.legacy = true; fire_event("PLAYER_REGEN_DISABLED"); add(0, "Player-1-00000001", 1000); METER.dur = 130; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(1000);
+    expect(Number(s.run("return GuildedDB.dungeon.current.meterSec"))).toBe(30);
+    s.run(`METER.legacy = false; METER.noSeconds = true; add(0, "Player-1-00000001", 500); METER.dur = 160; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(1500);
+    expect(Number(s.run("return GuildedDB.dungeon.current.meterSec"))).toBe(60);
+    s.run(`METER.noSeconds = false; METER.dur = SECRET; add(0, "Player-1-00000001", 500); fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(meter(s, "Tester", "d")).toBe(1500);
   });
 
   it("records nothing without the API, and the companion exports the numbers with the run", () => {

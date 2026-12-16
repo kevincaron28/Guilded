@@ -1,5 +1,7 @@
 # GoldCandle 0.5.1 beta
 
+- Commodities are now told apart by asking the auction house about the item in your bags (it was always falling back to the stack size, which got items not yet loaded wrong).
+- Prices stay in your faction's auction house when the game does not know your faction yet at login.
 - Level up is now the cheapest route from your rank to the top, and it can buy recipes where that pays: from a trainer, a merchant (remembered with who, where, price and limited stock when one of your characters opens it) or the auction house (recipe items from your scans, matched to their recipe by name). The skill a recipe needs comes from the trainer or the recipe item's tooltip.
 
 # GoldCandle 0.5.0 beta

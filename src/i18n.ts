@@ -644,6 +644,11 @@ const STRINGS = {
     en: "💻 **Windows companion (optional):** [direct download](<{url}>) · [Microsoft Store](<{store}>). It links your WoW characters by itself.",
     fr: "💻 **Compagnon Windows (facultatif) :** [téléchargement direct](<{url}>) · [Microsoft Store](<{store}>). Il lie tout seul tes personnages WoW."
   },
+  // Owner, 16 December 2026: the welcome points World of Warcraft players to the addon download.
+  "addon.download": {
+    en: "🧩 **Guilded addon (for WoW):** if you play World of Warcraft, download it on [CurseForge](<{url}>). It brings the guild's tools into the game.",
+    fr: "🧩 **Addon Guilded (pour WoW) :** si tu joues à World of Warcraft, télécharge-le sur [CurseForge](<{url}>). Il apporte les outils de la guilde en jeu."
+  },
   "companion.directButton": { en: "Direct download (Windows)", fr: "Téléchargement direct (Windows)" },
   "linkrem.button.channel": { en: "Open the invite channel", fr: "Ouvrir le salon d'invitation" },
   "linkrem.auto.on": { en: "Character link reminder **on**: a member with the World of Warcraft role and no linked character gets one private message three days after joining. Never more.", fr: "Rappel de liaison **activé** : un membre avec le rôle World of Warcraft et aucun personnage lié reçoit un seul message privé trois jours après son arrivée. Jamais plus." },

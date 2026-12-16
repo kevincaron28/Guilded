@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { COMPANION_DOWNLOAD_URL, COMPANION_STORE_URL, companionDownloadLine } from "../src/services/companion-download.js";
+import { ADDON_DOWNLOAD_URL, COMPANION_DOWNLOAD_URL, COMPANION_STORE_URL, addonDownloadLine, companionDownloadLine } from "../src/services/companion-download.js";
 import { guideLinkRow } from "../src/services/install-post.js";
-import { welcomeSteps } from "../src/services/housekeeping.js";
+import { buildWelcomeMessage, welcomeSteps } from "../src/services/housekeeping.js";
 import { guideText } from "../src/services/recruiting-kit.js";
 import { linkReminderMessage } from "../src/services/link-reminder.js";
 import { installationAnswer } from "../src/services/answers.js";
@@ -56,4 +56,28 @@ describe("companion direct download link", () => {
       expect(answer.length).toBeLessThan(1500);
     }
   });
+
+  // Owner, 16 December 2026: the welcome also tells WoW players to download the Guilded addon.
+  it("the welcome tells WoW players where to download the addon, before the companion line", () => {
+    for (const lang of ["en", "fr"] as const) {
+      const lines = welcomeSteps({ welcomeRoleIds: ["r1"], rulesChannelId: "c1", inviteChannelId: "c2", wowRoleId: "w1" }, lang).split("\n");
+      expect(lines.at(-2)).toBe(addonDownloadLine(lang));
+      expect(lines.at(-2)).toContain(`(<${ADDON_DOWNLOAD_URL}>)`);
+      expect(lines.at(-1)).toBe(companionDownloadLine(lang));
+    }
+    expect(addonDownloadLine("fr")).toContain("World of Warcraft");
+  });
+
+  it("keeps the whole welcome message under Discord's 2000-character limit", () => {
+    for (const lang of ["en", "fr"] as const) {
+      const message = buildWelcomeMessage(
+        { welcomeMessageTemplate: null, welcomeRoleIds: ["r1"], rulesChannelId: "123456789012345678", inviteChannelId: "123456789012345679", language: lang, wowRoleId: "w1" },
+        { id: "g1", name: "⚜Quebec Gold⚜", memberCount: 500 },
+        { id: "123456789012345670", username: "Qc M4trius" }
+      );
+      expect(message.content).toContain(ADDON_DOWNLOAD_URL);
+      expect(message.content.length).toBeLessThan(2000);
+    }
+  });
 });
+

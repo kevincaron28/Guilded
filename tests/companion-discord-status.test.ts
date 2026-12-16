@@ -38,7 +38,7 @@ describe("companion Discord status", () => {
   it("shows the raid, then clears it when the member turns it off", async () => {
     const config: Record<string, unknown> = { companionCredential: "x".repeat(40), guildDiscordId: "123456789" };
     const ipc = { setActivity: vi.fn(async () => true), clear: vi.fn(async () => undefined) };
-    const request = vi.fn(async (_url: URL, _options: unknown) => ({ response: { ok: true, status: 200 }, body: answer() }));
+    const request = vi.fn<(url: URL, options: unknown) => Promise<{ response: { ok: boolean; status: number }; body: unknown }>>(async () => ({ response: { ok: true, status: 200 }, body: answer() }));
     const onChange = vi.fn();
     const status = createDiscordStatus({ getConfig: () => config, request, headers: () => ({}), ipc, onChange, now: () => new Date("2026-12-16T22:00:00Z") });
     await status.refresh();

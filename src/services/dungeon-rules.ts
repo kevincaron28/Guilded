@@ -16,7 +16,10 @@ export const MAX_DURATION_SEC = 4 * 60 * 60;
 // rejected on its own instead of failing the whole import.
 const meterAmount = z.number().int().nonnegative().max(2_000_000_000);
 const meterCount = z.number().int().nonnegative().max(10_000);
-export const dungeonMeterSchema = z.object({ damage: meterAmount, healing: meterAmount, taken: meterAmount, interrupts: meterCount, dispels: meterCount });
+// (10.0.3) `avoidable`: the avoidable damage the player took (meter type 8), optional; absent means not known (older addons, or a client
+// that did not list it), 0 means none taken. Role grades read it (role-grades.ts).
+export const dungeonMeterSchema = z.object({ damage: meterAmount, healing: meterAmount, taken: meterAmount, interrupts: meterCount, dispels: meterCount,
+  avoidable: meterAmount.optional().catch(undefined) });
 export type DungeonMeter = z.infer<typeof dungeonMeterSchema>;
 
 export const dungeonRunSchema = z.object({

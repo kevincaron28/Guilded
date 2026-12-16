@@ -185,8 +185,9 @@ end
 -- guardians are credited to their owner when the party's pet units show who owns them.
 -- Stat types: Enum.DamageMeterType's numbers in the 12.x client (damage 0, healing 2, interrupts 5, dispels 6, damage taken 7).
 local METER_TYPE = { d = 0, h = 2, i = 5, x = 6, t = 7 }
--- (10.0) Probe only: avoidable damage taken (8) and deaths (9) exist in Forever's enum (13 Dec 2026 probe); whether the game fills them is
--- what `/guilded probe meter` checks (their summed total), before any grade reads them.
+-- (10.0) Avoidable damage taken (8) and deaths (9) exist in Forever's enum (13 Dec 2026 probe); `/guilded probe meter` shows whether the
+-- game fills them (their summed total). (10.0.3) Avoidable damage is also read with each run (`a`, role grades G7), as an extra: a missing
+-- or hidden avoidable list never stops the other numbers from being read.
 local PROBE_ONLY = { a = { 8, "AvoidableDamageTaken" }, k = { 9, "Deaths" } }
 local function meterType(key)
   if METER_TYPE[key] then return METER_TYPE[key] end
@@ -196,6 +197,8 @@ local function meterType(key)
   return type(enum) == "number" and enum or probe[1]
 end
 compat.meterStatKeys = { "d", "h", "t", "i", "x" }
+-- (10.0.3) Read when the game lists them, skipped (reading.has[key] false) when not: avoidable damage taken.
+compat.meterExtraKeys = { "a" }
 compat.meterProbeKeys = { "d", "h", "t", "i", "x", "a", "k" }
 
 function compat.meterAvailable()
@@ -228,37 +231,57 @@ local function petOwners()
   return owners
 end
 
--- One reading: { sec = meter seconds, sources = { [guid or name] = { guid =, name =, d =, h =, t =, i =, x = } } }, or nil when
--- the meter is missing, the player is in combat, or any value is hidden. Names are normalized like the run's player keys.
+-- One reading: { sec = meter seconds, sources = { [guid or name] = { guid =, name =, d =, h =, t =, i =, x =, a = } }, has = { a = true } },
+-- or nil when the meter is missing, the player is in combat, or any value of the five main stats is hidden. An extra stat
+-- (compat.meterExtraKeys) whose list is missing or holds a hidden value is left out (has[key] stays false) and the rest is kept.
+-- Names are normalized like the run's player keys.
 function compat.readMeter()
   if not compat.meterAvailable() or compat.inCombat() then return nil end
   local owners = petOwners()
-  local sources, sec = {}, nil
-  for _, key in ipairs(compat.meterStatKeys) do
+  local sources, sec, has = {}, nil, {}
+  -- The list of one stat as { [id] = { guid, name, amount } }, or nil when the list is missing, or false when a value is hidden.
+  local function collect(key)
     local session = meterSession(meterType(key))
-    if session and type(session.combatSources) == "table" then
-      if secret(session.duration) or secret(session.maxValue) then return nil end
-      if key == "d" then sec = tonumber(session.duration) end
-      for _, source in ipairs(session.combatSources) do
-        local amount, guid, name = source.totalAmount, source.sourceGUID, source.name
-        if secret(amount) then return nil end
-        if secret(guid) then guid = nil end
-        if secret(name) then name = nil end
-        amount = tonumber(amount) or 0
-        if type(guid) == "string" and owners[guid] then guid, name = owners[guid], nil end
-        local id = (type(guid) == "string" and guid ~= "" and guid) or (type(name) == "string" and name ~= "" and ns.normalizeName(name)) or nil
-        if id and amount > 0 then
-          local row = sources[id]
-          if not row then
-            row = { guid = type(guid) == "string" and guid or nil, name = type(name) == "string" and ns.normalizeName(name) or nil }
-            sources[id] = row
-          end
-          row[key] = (row[key] or 0) + amount
-        end
+    if not (session and type(session.combatSources) == "table") then return nil end
+    if secret(session.duration) or secret(session.maxValue) then return false end
+    if key == "d" then sec = tonumber(session.duration) end
+    local list = {}
+    for _, source in ipairs(session.combatSources) do
+      local amount, guid, name = source.totalAmount, source.sourceGUID, source.name
+      if secret(amount) then return false end
+      if secret(guid) then guid = nil end
+      if secret(name) then name = nil end
+      amount = tonumber(amount) or 0
+      if type(guid) == "string" and owners[guid] then guid, name = owners[guid], nil end
+      local id = (type(guid) == "string" and guid ~= "" and guid) or (type(name) == "string" and name ~= "" and ns.normalizeName(name)) or nil
+      if id and amount > 0 then
+        local entry = list[id]
+        if entry then entry.amount = entry.amount + amount
+        else list[id] = { guid = type(guid) == "string" and guid or nil, name = type(name) == "string" and ns.normalizeName(name) or nil, amount = amount } end
       end
     end
+    return list
   end
-  return { sec = sec or 0, sources = sources }
+  local function keep(key, list)
+    for id, entry in pairs(list) do
+      local row = sources[id]
+      if not row then
+        row = { guid = entry.guid, name = entry.name }
+        sources[id] = row
+      end
+      row[key] = (row[key] or 0) + entry.amount
+    end
+  end
+  for _, key in ipairs(compat.meterStatKeys) do
+    local list = collect(key)
+    if list == false then return nil end
+    if list then keep(key, list) end
+  end
+  for _, key in ipairs(compat.meterExtraKeys) do
+    local list = collect(key)
+    if list then keep(key, list); has[key] = true end
+  end
+  return { sec = sec or 0, sources = sources, has = has }
 end
 
 -- What /guilded probe meter reports: shapes and counts only, never names or amounts.

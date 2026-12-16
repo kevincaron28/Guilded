@@ -651,6 +651,11 @@ describe.each<Kind>(["guilded", "standalone"])("own dungeon runs carried (%s)", 
     const order = player.run(`local r; for _, x in ipairs(NS.carry.collectOwn(true)) do if x.kind == "run" then r = x end end; return r.data.p1 .. "|" .. r.data.mt`);
     const [p1, mt] = order.split("|");
     expect(mt).toBe(p1!.startsWith("Aye") ? ",250000:0:40000:2:1" : "250000:0:40000:2:1,");
+    expect(data).not.toContain("ma=");
+    // (10.0.3) Avoidable damage rides in its own field, same order, only for players whose meter has it.
+    player.run(`${runs}["QG-20261114-153000-Aye"].players.Zed.meter.a = 3100`);
+    const ma = player.run(`local r; for _, x in ipairs(NS.carry.collectOwn(true)) do if x.kind == "run" then r = x end end; return r.data.p1 .. "|" .. tostring(r.data.ma)`);
+    expect(ma.split("|")[1]).toBe(ma.startsWith("Aye") ? ",3100" : "3100,");
     player.run(`${runs}["QG-20261114-153000-Aye"].meterSec = nil`);
     expect(encoded()).not.toContain("ms=");
   });

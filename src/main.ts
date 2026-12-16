@@ -171,6 +171,7 @@ import { PreviewGate } from "./services/item-preview-data.js";
 import { itemData } from "./item-data.js";
 import { withDeadline } from "./services/blizzard-items.js";
 import { botOwnerId, executeOwnerSeason, OWNER_SEASON_COMMAND, ownerSeasonCommand } from "./commands/owner-season.js";
+import { ANYWHERE_COMMAND, anywhereCommand, executeAnywhere } from "./commands/anywhere.js";
 import { executeOwnerConsole, OWNER_CONSOLE_COMMAND, ownerConsoleCommand } from "./commands/owner-console.js";
 import { OWNER_COMMAND_NAMES, withOwnerCommands } from "./services/owner-commands.js";
 import { createOwnerConsole } from "./services/owner-console.js";
@@ -1026,7 +1027,7 @@ client.on(Events.InteractionCreate, async interaction => {
     const globalButton = "customId" in interaction && [PILOT_REQUEST_PREFIX, COMMUNITY_PREFIX, WELCOME_ROLE_PREFIX, SELF_ROLE_PREFIX, SELF_MENU_PREFIX, ONBOARD_PREFIX, GAME_REMINDER_PREFIX, INVITE_REQUEST_PREFIX, LINKED_PREFIX, PUG_PREFIX, CONSOLE_PREFIX, ITEM_PREVIEW_PREFIX, DNI_PREFIX, STREAM_PREFIX].some(prefix => interaction.customId.startsWith(prefix));
 
     // Per Discord server, not per in-game guild: the owner's commands and what serverWideCommand lists.
-    const globalCommand = ("commandName" in interaction && (OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName))
+    const globalCommand = ("commandName" in interaction && ((OWNER_COMMAND_NAMES as readonly string[]).includes(interaction.commandName) || interaction.commandName === ANYWHERE_COMMAND))
       || ((interaction.isChatInputCommand() || interaction.isAutocomplete()) && serverWideCommand(commands, interaction)) || skipsGuildScope(interaction);
     const scope = interaction.guildId && hostedPilot.allows(interaction.guildId) && !globalCommand && !globalButton
       ? ("customId" in interaction ? await entityGuildScope(prisma, interaction.guildId, interaction.customId) : null)
@@ -1049,6 +1050,12 @@ client.on(Events.InteractionCreate, async interaction => {
 });
 
 async function handleGuildInteraction(interaction: Interaction): Promise<void> {
+  // 10.1 /guilded profile and runs (commands/anywhere.ts): installed to a person's own account, used in DMs and servers without the bot,
+  // so it runs before the hosting tier gate; it reads only the person's own data.
+  if (interaction.isChatInputCommand() && interaction.commandName === ANYWHERE_COMMAND) {
+    await executeAnywhere(interaction).catch((error: unknown) => replyWithCommandError(interaction, error));
+    return;
+  }
   // The owner's private console: every id is owner-checked inside, in the home server only.
   if ("customId" in interaction && interaction.customId.startsWith(CONSOLE_PREFIX)) {
     await ownerConsole.handle(interaction).catch((error: unknown) => reportInteractionError("Owner console", interaction, error));
@@ -1592,6 +1599,20 @@ async function registerCommandsEverywhere(): Promise<void> {
     });
   }
   commandRegistration.finish();
+  await registerUserInstallCommands();
+}
+
+// 10.1: the one global command (/guilded profile and runs), for people who add Guilded to their own Discord account. A global PUT replaces
+// only the application's global commands (server commands above are untouched). A failure (for example User Install still off in the
+// Developer Portal) is logged and reported but never counted on /health, so it cannot hold a deploy.
+async function registerUserInstallCommands(): Promise<void> {
+  try {
+    const rest = new REST({ version: "10" }).setToken(config.DISCORD_TOKEN);
+    await rest.put(Routes.applicationCommands(config.DISCORD_CLIENT_ID), { body: [anywhereCommand.toJSON()] });
+  } catch (error) {
+    console.warn("User-install command registration failed", error);
+    void errorReportService.report(client, error, { source: "User-install command registration", operation: "commands.register-global" });
+  }
 }
 
 const pilotRequests = createPilotRequests(client, { enabled: hostedPilot.enabled, allows: hostedPilot.allows, replace: replacePilotApprovals,

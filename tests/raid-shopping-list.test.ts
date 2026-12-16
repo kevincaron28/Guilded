@@ -70,7 +70,7 @@ describe("raid night shopping list: prices and crafters", () => {
 
   it("uses the server's house from its settings, French names, and survives GoldCandle being down", async () => {
     const db = { recipeKnown: recipes([]), guildSettings: { findUnique: vi.fn(async () => ({ goldCandleRegion: "eu", goldCandleHouse: 111 })) } };
-    const source = data(null, new Map([[13510, ["Flask of the Titans", "Flacon des Titans"]]]));
+    const source = data(null, new Map<number, [string, string]>([[13510, ["Flask of the Titans", "Flacon des Titans"]]]));
     const list = (await buildShoppingList(db as never, source, "g1", check(rows), "fr", null, now))!;
     expect(source.latest).toHaveBeenCalledWith("eu", 111, now.getTime());
     expect(list.pricesAt).toBeNull();

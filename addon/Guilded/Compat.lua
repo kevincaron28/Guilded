@@ -211,10 +211,31 @@ function compat.meterAvailable()
   return true
 end
 
+local function overallSession()
+  return Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Overall or 0
+end
+
 local function meterSession(statType)
-  local overall = Enum and Enum.DamageMeterSessionType and Enum.DamageMeterSessionType.Overall or 0
-  local ok, session = pcall(C_DamageMeter.GetCombatSessionFromType, overall, statType)
+  local ok, session = pcall(C_DamageMeter.GetCombatSessionFromType, overallSession(), statType)
   if ok and type(session) == "table" then return session end
+end
+
+-- (10.0.3) The session's seconds and largest value. The Forever API reference (wowaddons.gg/forever-api, C_DamageMeter, read
+-- 16 December 2026) names these fields durationSeconds and maxAmount; this file used to read duration and maxValue, which the
+-- game never fills, so every run's meter seconds stayed 0 (no DPS/HPS line, no meter in carried records). Both spellings are
+-- read, then C_DamageMeter.GetSessionDurationSeconds(Overall) when the session carries no seconds.
+local function sessionSeconds(session)
+  local value = session.durationSeconds
+  if value == nil then value = session.duration end
+  if value == nil and type(C_DamageMeter.GetSessionDurationSeconds) == "function" then
+    local ok, seconds = pcall(C_DamageMeter.GetSessionDurationSeconds, overallSession())
+    if ok then value = seconds end
+  end
+  return value
+end
+local function sessionMax(session)
+  if session.maxAmount ~= nil then return session.maxAmount end
+  return session.maxValue
 end
 
 -- Pet GUID -> owner GUID, from the units the client shows right now (player, party).
@@ -243,8 +264,9 @@ function compat.readMeter()
   local function collect(key)
     local session = meterSession(meterType(key))
     if not (session and type(session.combatSources) == "table") then return nil end
-    if secret(session.duration) or secret(session.maxValue) then return false end
-    if key == "d" then sec = tonumber(session.duration) end
+    local seconds = sessionSeconds(session)
+    if secret(seconds) or secret(sessionMax(session)) then return false end
+    if key == "d" then sec = tonumber(seconds) end
     local list = {}
     for _, source in ipairs(session.combatSources) do
       local amount, guid, name = source.totalAmount, source.sourceGUID, source.name
@@ -298,7 +320,7 @@ function compat.probeMeter()
     local session = meterSession(meterType(key))
     local entry = { type = meterType(key), session = session ~= nil }
     if session then
-      entry.secret = secret(session.duration) or secret(session.maxValue) or false
+      entry.secret = secret(sessionSeconds(session)) or secret(sessionMax(session)) or false
       entry.sources = type(session.combatSources) == "table" and #session.combatSources or 0
       local first = type(session.combatSources) == "table" and session.combatSources[1] or nil
       if first then

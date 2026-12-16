@@ -1535,7 +1535,7 @@ function comm.hideThrottleLine(window, text, lineId)
   return true
 end
 do
-  local add = ChatFrame_AddMessageEventFilter or (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter)
+  local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
   local g = globalBudget()
   -- Once for both addons: two filters would each count the other's window as a repeat.
   if type(add) == "function" and not g.lineFilter then

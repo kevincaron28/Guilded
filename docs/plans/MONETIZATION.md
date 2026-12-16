@@ -1,6 +1,23 @@
 # Monetization plan (ROADMAP item 6)
 
-Status: **plan only, 7 November 2026 (second pass: Lite and paid editions added below).** Nothing here is built. The owner picks; this document recommends.
+Status: **updated 16 December 2026.** The section below is what is live today. Everything after it is the 7 November plan, kept as history: where it disagrees with "Live today", "Live today" wins.
+
+## Live today (16 December 2026)
+
+| Income | Where | State |
+| --- | --- | --- |
+| **Ads (AdSense, publisher `pub-6948243189424271`)** | guildedwow.com (`GUILDED_ADS=on` in `wrangler.jsonc`), kcaron.top, lamoucherie.ca, piedmarinfishing.com | Live. One discreet banner, no close button, none on sign-in, account, privacy, download or payment pages ([SUPPORTER_REMOVES_ADS.md](SUPPORTER_REMOVES_ADS.md)). Approval reviews depend on the sites being indexed (sitemaps resubmitted in Search Console). |
+| **Ads (AdMob)** | Android apps: Guilded phone app, Cardstead, GoldCandle (Goblin Ledger) | One banner per screen, none on first launch. |
+| **Remove ads** | Google Play one-time product `remove_ads`, **CA$3.99**, in all three Android apps | Active (6 December). Owed: on-phone purchase checks and a payout bank method in Play Console. |
+| **Ko-fi tips** | [ko-fi.com/wowguilded](https://ko-fi.com/wowguilded) | **Tips only since 7 December 2026**: a tip gives no perk and removes no ads (`src/services/kofi-webhook.ts` posts a thank-you only). Supporter marks given before that keep working until their end date. |
+| **Affiliate links** | Cardstead (Amazon tag, eBay Partner Network) | Configured. |
+| Plus / Pro paid tiers | Guilded Plus, Goblin Ledger Pro | **Paused.** Blizzard's API terms forbid paid "premium" versions and using API data for monetization ([AUDIT_2026-12-03_BUSINESS.md](AUDIT_2026-12-03_BUSINESS.md) item 1); nothing paid is built until that is answered. |
+
+Consent on the websites: Accept loads personalised ads; **Decline loads non-personalised ads** (`LOAD_AFTER_DECLINE = true` in `worker/consent-script.mjs`, [ADS_CONSENT.md](ADS_CONSENT.md)). Kevin chose this again on 16 December 2026; bringing every site in line with it is a separate change.
+
+What changed from the 7 November plan: option F (ads) went from "avoid" to live, the "Ads and tracking on the website" line under "What to avoid" no longer applies, and Ko-fi is tips only (option B's supporter perks were replaced by the Play `remove_ads` product). The addon rules are unchanged: no ads, paywall or donate prompt inside the addon.
+
+Next, from the 3 December business audit: a Google-certified consent message for the EEA and UK, the Play trader contact details that become public on 1 March 2027, and a monthly costs and earnings list.
 
 Jump to: [Lite and paid editions](#lite-and-paid-editions-second-pass-7-november) | [Recommendation](#recommendation)
 
@@ -44,7 +61,7 @@ Apple and Google require their own in-app purchase for digital goods inside the 
 | C | **Cosmetic perks** for supporters: bot card themes (extra frames/backgrounds in `score-card.ts`), a supporter badge on the website/phone profile, custom share-card flair | fine | fine if cosmetics are bot/web/app only, never in the addon | needs role/SKU check; if sold in Discord must use SKUs | 3-5 days for a theme set + entitlement check | small uplift on B (cosmetics convert 1-3% of an active audience) |
 | D | **Guild premium (bot features)**: per-guild paid tier for higher limits (history depth, extra boards, bigger card packs, priority support) via Discord guild subscription SKU | needs the commercial-licence statement above | OK only if every addon feature stays free; premium = bot/site only | native SKU, verified app, team payout | 2-4 weeks (entitlements, gating, billing, support, terms of service, refunds) | maybe 3-10 guilds x C$5-10/month = C$15-100; support load likely outweighs it |
 | E | **Discord user subscription** ("Guilded Plus") | as D | as D | same | 2-3 weeks | like B but with Discord taking its cut; only worth it if members already live in Discord and will not click a Ko-fi link |
-| F | **Sponsor/ads** on the website | fine | n/a | n/a | low | negligible traffic; hurts the clean look. Avoid |
+| F | **Sponsor/ads** on the website | fine | n/a | n/a | low | negligible traffic; hurts the clean look. Avoid (**superseded: ads are live since December, see "Live today"**) |
 | G | **Paid addon features / early access** | fine | **violates policy** | n/a | n/a | **Do not** |
 | H | **Selling in the phone app** (packs, cosmetics) | fine | n/a | n/a | high | store fees plus loot-box disclosure; **do not** |
 
@@ -169,7 +186,7 @@ Total effort for stages 1-3 is about 3 weeks for one developer. The honest read:
 - Any paywall, supporter check, nag text or donate prompt **in the addon** (Blizzard policy; CurseForge can pull the project).
 - Real-money purchases in the phone app (store fees, loot-box disclosure, and it would undermine the free ethos).
 - Selling EP/GP, rank, loot priority or anything that changes raid fairness. Never pay-to-win in guild systems.
-- Ads and tracking on the website.
+- ~~Ads and tracking on the website.~~ Superseded: consent-gated ads are live (see "Live today").
 - Promising uptime or support levels to payers without a written terms page.
 - Auto-posting thanks to Discord without opt-in (the repo already forbids unrequested automatic messages).
 

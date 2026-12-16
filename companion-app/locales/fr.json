@@ -1294,8 +1294,7 @@
   "Guilded addon data of {0} restored from a backup ({1} file(s)). The data from before the restore was backed up too.": "Données Guilded enregistrées de {0} restaurées à partir d’une copie ({1} fichier(s)). Les données d’avant la restauration ont aussi été copiées.",
   "Restored. Your data from just before was backed up too: restore that copy to undo.": "Restauré. Vos données d’avant ont aussi été copiées : restaurez cette copie pour annuler.",
   "This backup is damaged and was not restored.": "Cette copie est endommagée et n’a pas été restaurée.",
-  "The backup could not be restored: {0}": "La copie n’a pas pu être restaurée : {0}"
-,
+  "The backup could not be restored: {0}": "La copie n’a pas pu être restaurée : {0}",
   "Waits for the WoW folder": "En attente du dossier de WoW",
   "Waiting for WoW": "En attente de WoW",
   "Log in to WoW and type /reload once. The companion finds your data by itself.": "Connectez-vous à WoW et tapez /reload une fois. Le compagnon trouve vos données tout seul.",
@@ -1319,5 +1318,20 @@
   "The website install of Guilded Companion did not stay open; this Microsoft Store copy runs instead.": "L’installation de Guilded Companion téléchargée depuis le site n’est pas restée ouverte ; cette copie du Microsoft Store tourne à sa place.",
   "This PC also has the website install of Guilded Companion, which updates itself: it was started instead of this Microsoft Store copy.": "Ce PC a aussi l’installation de Guilded Companion téléchargée depuis le site, qui se met à jour toute seule : elle a été lancée à la place de cette copie du Microsoft Store.",
   "The old Microsoft Store copy of Guilded Companion (Guild Sync Companion) was removed, so only this one opens. Its settings were kept.": "L’ancienne copie Microsoft Store de Guilded Companion (Guild Sync Companion) a été retirée : seule celle-ci s’ouvre maintenant. Ses réglages ont été gardés.",
-  "The Microsoft Store copy of Guilded Companion (Guild Sync Companion) is still installed and could not be removed. Remove it in Windows Settings > Apps so only this one opens.": "La copie Microsoft Store de Guilded Companion (Guild Sync Companion) est encore installée et n’a pas pu être retirée. Retirez-la dans Paramètres Windows > Applications pour que seule celle-ci s’ouvre."
+  "The Microsoft Store copy of Guilded Companion (Guild Sync Companion) is still installed and could not be removed. Remove it in Windows Settings > Apps so only this one opens.": "La copie Microsoft Store de Guilded Companion (Guild Sync Companion) est encore installée et n’a pas pu être retirée. Retirez-la dans Paramètres Windows > Applications pour que seule celle-ci s’ouvre.",
+  "Discord status: your raid {0} is on your Discord profile.": "Statut Discord : votre raid {0} est sur votre profil Discord.",
+  "Discord status: cleared.": "Statut Discord : effacé.",
+  "Not ready yet.": "Pas encore prêt.",
+  "Sign in with Discord in the companion first.": "Connectez-vous d’abord avec Discord dans le compagnon.",
+  "Off. Your Discord status shows nothing from Guilded.": "Désactivé. Votre statut Discord n’affiche rien de Guilded.",
+  "Sign in with Discord to show your raids.": "Connectez-vous avec Discord pour afficher vos raids.",
+  "Your officers turned this off for the server.": "Vos officiers ont désactivé cette option pour le serveur.",
+  "Showing {0} on your Discord status.": "{0} est affiché sur votre statut Discord.",
+  "Open Discord on this PC to show {0}.": "Ouvrez Discord sur ce PC pour afficher {0}.",
+  "No raid in the next day. Your Discord status shows nothing from Guilded.": "Aucun raid dans les prochaines 24 heures. Votre statut Discord n’affiche rien de Guilded.",
+  "Could not change the server setting: {0}": "Impossible de modifier le réglage du serveur : {0}",
+  "Discord status": "Statut Discord",
+  "When you signed up for a raid in the next day, your Discord profile shows it, like \"Raiding Hyjal tonight with Pull Before Ready\". Discord must be open on this PC.": "Quand vous êtes inscrit à un raid dans les prochaines 24 heures, votre profil Discord l’affiche, par exemple « Raid Hyjal ce soir avec Pull Before Ready ». Discord doit être ouvert sur ce PC.",
+  "Show my raids on my Discord status": "Afficher mes raids dans mon statut Discord",
+  "Allow it for everyone in this server (officers)": "L’autoriser pour tout le monde sur ce serveur (officiers)"
 }

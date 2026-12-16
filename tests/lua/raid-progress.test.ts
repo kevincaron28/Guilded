@@ -49,7 +49,11 @@ describe("raid progress", () => {
     expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss`)).toBe("Barrow Deeps|Sonya Darkhallow");
     s!.run(`EPOCH = EPOCH + 700; INSTANCE.name = "Profondeurs"; fire_event("ENCOUNTER_END", 3491, "Hurlefroid", 3, 10, 1)`);
     expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss`)).toBe("Profondeurs|Hurlefroid");
-    expect(s!.run(`return tostring(NS.raidProgress.KNOWN[2981])`)).toBe("nil");
+    // Hyjal Summit (16 Dec 2026): a known id gets its name; a boss whose id is not known yet keeps the game's own name.
+    s!.run(`EPOCH = EPOCH + 700; INSTANCE = { id = 2981, name = "", type = "raid", difficultyId = 148 }; fire_event("BOSS_KILL", 3349)`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss`)).toBe("Hyjal Summit|The Wild King");
+    s!.run(`EPOCH = EPOCH + 700; fire_event("ENCOUNTER_END", 3337, "Bandalar", 148, 20, 1)`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.instance .. "|" .. r.boss`)).toBe("Hyjal Summit|Bandalar");
   });
   it("ignores wipes, dungeons, secret values and the duplicate BOSS_KILL of the same kill", () => {
     setup();

@@ -21,6 +21,8 @@ export function raidArtKey(report: Pick<RaidReport, "title" | "killedNames">): s
   // PLACEHOLDER ART (16 Dec 2026): raid/barrow-deeps.jpg does not exist yet, so Barrow Deeps cards fall back to raid/default.jpg.
   // Generate the painting after Kevin's Dec 17 limit reset (list: docs/CARD_ARTWORK.md "Placeholder art").
   if (/barrow deeps|\b(?:chillhowl|tangleclaw|dreadspinner|well of sorrow|amethrax|songwood|ravus|darlissa|darkhallow)\b/.test(text)) return "barrow-deeps";
+  // PLACEHOLDER ART (16 Dec 2026): raid/hyjal-summit.jpg does not exist yet either, so Hyjal Summit cards fall back to raid/default.jpg.
+  if (/hyjal|\b(?:bandalar|ancient of decay|time-lost battalion|dusksong|gloomlurker|gharalis|kathris|chillwind|minderel|stillwind|council of thorns|nythus|wild king)\b/.test(text)) return "hyjal-summit";
   if (/blackwing|aile noire|\b(?:razorgore|vaelastrasz|lashlayer|firemaw|gueule-de-feu|ebonroc|flamegor|chromaggus|nefarian|tranchetripe)\b/.test(text)) return "blackwing-lair";
   return "default";
 }
@@ -95,7 +97,7 @@ export interface RaidKillCardInput {
 
 /**
  * PLACEHOLDER ART (16 Dec 2026): no boss-<name>.jpg painting exists yet. Until one is added, the kill card shows the raid's painting
- * (raid/default.jpg for Barrow Deeps) behind the raiders. Generate one per boss after Kevin's Dec 17 limit reset, with his own image
+ * (raid/default.jpg for Barrow Deeps and Hyjal Summit) behind the raiders. Generate one per boss after Kevin's Dec 17 limit reset, with his own image
  * account, and have him approve each (list of files: docs/CARD_ARTWORK.md "Placeholder art").
  */
 /** "Chillhowl" → "boss-chillhowl": the painting slot of a fallen boss (site/card-art/raid/boss-<name>.jpg), from the English name. */

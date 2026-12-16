@@ -37,7 +37,7 @@ export async function renderNextCard(card: ScoreCard, options: { branded?: boole
 
 /**
  * 16 Dec 2026: the boss kill screen. The fallen boss's own painting when one is approved, else the raid's, else a plain glow.
- * PLACEHOLDER ART: no boss painting (raid/boss-<name>.jpg) and no Barrow Deeps painting exist yet, so every kill card falls back
+ * PLACEHOLDER ART: no boss painting (raid/boss-<name>.jpg) and no Barrow Deeps or Hyjal Summit painting exist yet, so every kill card falls back
  * to raid/default.jpg or raid/onyxias-lair.jpg. Proper art is owed after the Dec 17 limit reset (docs/CARD_ARTWORK.md "Placeholder art").
  */
 async function raidKillScreen(card: ScoreCard, visual: NonNullable<ScoreCard["raidKill"]>): Promise<Buffer> {

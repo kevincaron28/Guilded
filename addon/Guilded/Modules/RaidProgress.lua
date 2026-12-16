@@ -31,10 +31,15 @@ local MAX_AGE = 180 * 86400
 local MAX_NAMES = 40
 -- Raid and boss ids known by name (the Forever client's achievement data, docs/plans/RAID_BOSSES_RESEARCH_2026-12-04.md), the same
 -- list as the bot's RAID_CATALOG (src/services/raid-progress.ts). Every kill inside a raid instance is still recorded; these names only
--- fill in a boss or raid name the event did not give. Hyjal Summit (2981) is left out until all 13 encounter ids are known.
+-- fill in a boss or raid name the event did not give (and let a hidden kill be confirmed by name from the raid lock). Hyjal Summit (2981)
+-- lists the 10 of its 13 encounter ids known on 16 Dec 2026; its other 3 bosses (Bandalar, Ancient of Decay, Tracker Stillwind) keep the
+-- game's own name. A name here never refuses a kill: the bot decides that (it keeps Hyjal in RAID_NAME_HINTS until every id is known).
 rp.KNOWN = {
   [3052] = { name = "Barrow Deeps", bosses = { [3491] = "Chillhowl", [3486] = "Elder Tangleclaw", [3489] = "Khalith the Dreadspinner",
     [3483] = "Well of Sorrow", [3484] = "Amethrax", [3487] = "Del'lynar Songwood", [3485] = "Ravus and Darlissa", [3490] = "Sonya Darkhallow" } },
+  [2981] = { name = "Hyjal Summit", bosses = { [3339] = "Time-Lost Battalion", [3340] = "Sylvestris Dusksong", [3342] = "Elder Minderel",
+    [3345] = "Gharalis the Abyssal", [3347] = "Council of Thorns", [3348] = "Nythus the Dreambound", [3349] = "The Wild King",
+    [3338] = "Old Gloomlurker", [3341] = "Anara Chillwind", [3346] = "Kathris the Haunted" } },
   [249] = { name = "Onyxia's Lair", bosses = { [1084] = "Onyxia" } },
 }
 

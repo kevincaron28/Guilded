@@ -7,7 +7,7 @@ import { enqueueDiscordJob } from "./discord-jobs.js";
 import { bossArtKey, raidKillCard, achievementUnlockedCard } from "./end-cards.js";
 import { ACHIEVEMENT_CATALOGUE_VERSION, RETIRED_ACHIEVEMENT_IDS, SECRET_TAG, TIER_LABEL, achievementById, type AchievementDef } from "./achievements-catalogue.js";
 import { loadGeneratedAchievements } from "./game-achievements.js";
-import { RAID_CATALOG, difficultyName, raidNameKey } from "./raid-progress.js";
+import { RAID_CATALOG, RAID_NAME_HINTS, difficultyName, raidNameKey } from "./raid-progress.js";
 import { plainChannelName, type ChannelLike, type Postable } from "./wow-chat.js";
 
 // Raid chat congratulation cards (owner request, 15 December 2026: "in the raid chat we should have a card to congratulate boss kills
@@ -99,8 +99,12 @@ export async function queueRaidKillCheer(db: KillDb, guildId: string, killId: st
   if (!kill || now.getTime() - kill.killedAt.getTime() > KILL_CHEER_MAX_AGE_MS) return false;
   const lang = settings?.language === "fr" ? "fr" : "en";
   const catalog = RAID_CATALOG[kill.instanceId];
-  const boss = catalog?.bosses[kill.encounterId]?.[lang] ?? kill.bossName;
-  const raid = catalog?.name[lang] ?? kill.instanceName;
+  // A raid whose ids are only partly known (Hyjal Summit) still gets its known names on the card, and its "x/13 this week" count.
+  const hint = catalog ? undefined : RAID_NAME_HINTS[kill.instanceId];
+  const hintBoss = hint?.bosses[kill.encounterId];
+  const englishBoss = catalog?.bosses[kill.encounterId]?.en ?? hintBoss ?? kill.bossName;
+  const boss = catalog?.bosses[kill.encounterId]?.[lang] ?? hintBoss ?? kill.bossName;
+  const raid = catalog?.name[lang] ?? hint?.name ?? kill.instanceName;
   const same = { guildId, instanceId: kill.instanceId, difficultyId: kill.difficultyId, valid: true };
   const earlier = await db.raidKill.count({ where: { ...same, encounterId: kill.encounterId, killedAt: { lt: kill.killedAt }, id: { not: kill.id } } });
   let progress: { done: number; total: number } | null = null;
@@ -108,6 +112,10 @@ export async function queueRaidKillCheer(db: KillDb, guildId: string, killId: st
     const week = await db.raidKill.findMany({ where: { ...same, killedAt: { gte: new Date(kill.killedAt.getTime() - WEEK_MS), lte: kill.killedAt } }, select: { encounterId: true }, take: 200 });
     const bosses = new Set(Object.keys(catalog.bosses).map(Number));
     progress = { done: new Set([...week.map((row) => row.encounterId), kill.encounterId].filter((id) => bosses.has(id))).size, total: bosses.size };
+  } else if (hint) {
+    // Every encounter of a raid instance is a boss, so the distinct encounters killed this week count even where an id is still unknown.
+    const week = await db.raidKill.findMany({ where: { ...same, killedAt: { gte: new Date(kill.killedAt.getTime() - WEEK_MS), lte: kill.killedAt } }, select: { encounterId: true }, take: 200 });
+    progress = { done: Math.min(hint.bossCount, new Set([...week.map((row) => row.encounterId), kill.encounterId]).size), total: hint.bossCount };
   }
   // Names as the roster or the linked character spells them; a name only the kill knows is title-cased.
   const roster = await db.guildRosterEntry.findMany({ where: { guildId, nameKey: { in: kill.members } }, select: { nameKey: true, name: true, className: true }, take: 60 });
@@ -117,7 +125,7 @@ export async function queueRaidKillCheer(db: KillDb, guildId: string, killId: st
   const core = await matchRaidCore(db, guildId, kill.members);
   const card = raidKillCard({ boss, raid, difficulty: difficultyName(kill.difficultyId, kill.instanceId, lang),
     killedAt: kill.killedAt, durationSec: kill.durationSec, raiders, groupSize: kill.groupSize, firstKill: earlier === 0, progress, coreName: core?.name,
-    raiderClasses: kill.members.map((name) => classes.get(name) ?? null), bossArt: bossArtKey(catalog?.bosses[kill.encounterId]?.en ?? kill.bossName) }, lang, await loadCardTimeZone(db, guildId));
+    raiderClasses: kill.members.map((name) => classes.get(name) ?? null), bossArt: bossArtKey(englishBoss) }, lang, await loadCardTimeZone(db, guildId));
   const content = cheerLine(lang, "bossKill", kill.id, { boss, raid });
   await enqueueDiscordJob(db, guildId, `raid-kill:${kill.id}`, "MESSAGE", {
     route: "raidChat", coreId: core?.id ?? null, channelId: "",

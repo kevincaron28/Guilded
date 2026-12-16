@@ -54,8 +54,9 @@ export const RAID_CATALOG: Record<number, { name: { en: string; fr: string }; bo
  * Names known for raids that cannot be listed in RAID_CATALOG yet (some encounter ids are still unknown). They never let a kill
  * through by themselves: /guilded-raidkills shows them beside an unknown boss, and approve uses them when no name is typed.
  */
-export const RAID_NAME_HINTS: Record<number, { name: string; bosses: Record<number, string> }> = {
-  2981: { name: "Hyjal Summit", bosses: {
+export const RAID_NAME_HINTS: Record<number, { name: string; bossCount: number; bosses: Record<number, string> }> = {
+  // 13 bosses (the client's achievement 64019). The 3 without a known id (Bandalar, Ancient of Decay, Tracker Stillwind) keep the game's own name.
+  2981: { name: "Hyjal Summit", bossCount: 13, bosses: {
     3339: "Time-Lost Battalion", 3340: "Sylvestris Dusksong", 3342: "Elder Minderel", 3345: "Gharalis the Abyssal",
     3347: "Council of Thorns", 3348: "Nythus the Dreambound", 3349: "The Wild King",
     // 10 Dec 2026 audit: third-party progress links (wowforeverprogress.com) and Warcraft Logs' Forever site; confirm on a first kill

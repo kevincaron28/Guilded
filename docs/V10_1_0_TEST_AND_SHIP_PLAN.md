@@ -102,5 +102,7 @@ test server (B). The session makes B itself (Kevin, 16 December: "the pc session
    rollout) and GoldCandle Android `v1.7.0` (Trading-Wow tag ref only; its workflow makes the GitHub release).
 8. Play Console uploads, in Kevin's Chrome or by Kevin: GoldCandle 1.7.0 bundle (Trading-Wow run 49791163239),
    Guilded app 1.2.0 (39) and Trash Pull 0.12.0 (21) (Guilded runs 49789403772 and 49789406722). Rebuild those two
-   first if the phone code changed since 16 December (`mobile-store-build.yml`, `game-store-build.yml`).
+   first, because the phone app's Expo packages moved to their newest patch versions on 16 December evening
+   (expo 58.1.4, expo-notifications 58.1.12, expo-updates 58.0.24, react-native-worklets 0.13.3, to keep the
+   `expo install --check` step green) after those builds were made (`mobile-store-build.yml`, `game-store-build.yml`).
 9. Microsoft Store 10.1.0.0 once the earlier submission passes certification (by hand, docs/MICROSOFT_STORE_MSIX.md).

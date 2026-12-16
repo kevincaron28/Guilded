@@ -30,6 +30,8 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
 
+**After Dec 17 limit reset (16 December)**: the GoldCandle CurseForge and Google Play beta descriptions, see "After Dec 17 limit reset (PC session)" below (S1, S2).
+
 **New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
 
 **Needs Kevin**
@@ -40,6 +42,13 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - One real Battle.net and one email-link sign-in; Kick API keys for stream posts; OK to delete the `.bak-dbrotate` copies on the server; the old bot VM 168.138.70.194 (A1 live since 4 December); Play bank account Verified check.
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
+
+## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
+
+Do these from a Claude Code session on Kevin's PC once his limit resets (Thursday 17 December, 5 AM Toronto). Both are store pages that change only when the new text is pasted there; the text is already merged.
+
+- [ ] **S1. GoldCandle on CurseForge (project 1856816): new beta description.** Copy [docs/curseforge/GOLDCANDLE_DESCRIPTION.md](docs/curseforge/GOLDCANDLE_DESCRIPTION.md) (everything below its header comment) into the project's description on authors.curseforge.com, in Kevin's signed-in Chrome. It is a public page: show Kevin the final text and save only on his go. Check the page afterwards.
+- [ ] **S2. GoldCandle on Google Play: "In beta" section in the store listing.** Paste the English and French descriptions from Trading-Wow [docs/PLAY_STORE.md](https://github.com/kevincaron28/Trading-Wow/blob/main/docs/PLAY_STORE.md) (each with its new "■ In beta" / "■ En bêta" section, under Play's 4,000 characters) into Play Console > GoldCandle > Main store listing. Show Kevin the change before saving or sending it for review, and check first that no other listing change or release is already in review.
 
 ## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
 

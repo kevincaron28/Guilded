@@ -14,6 +14,7 @@ function fixture() {
     poeLevelReached: del("poeLevelReached"), poeMapVisit: del("poeMapVisit"), guildMapSighting: del("guildMapSighting"), guildHelpCall: del("guildHelpCall"), reserveRequest: del("reserveRequest"), worldPvpWeek: del("worldPvpWeek"), worldPvpEvent: del("worldPvpEvent"), characterPairing: del("characterPairing"),
     characterVerifyCode: del("characterVerifyCode"), characterVerifyClaim: del("characterVerifyClaim"), companionCredential: del("companionCredential"),
     mobileDelivery: del("mobileDelivery"), mobileDevice: del("mobileDevice"),
+    raidAllianceSignup: del("raidAllianceSignup"), raidAllianceAttendance: del("raidAllianceAttendance"), raidAllianceLoot: { updateMany: vi.fn(async () => ({ count: 0 })) },
     character: del("character", 3)
   };
   const top = {
@@ -43,7 +44,7 @@ describe("Delete my data", () => {
     const f = fixture();
     const summary = await deleteMyData(f.db, "123456789012345678");
     expect(summary).toEqual({ members: 2, characters: 3, account: true });
-    expect(f.calls).toEqual(expect.arrayContaining(["webAccount", "battlegroundReport", "memberAchievement", "dailyDungeonRun", "tcgAccount", "doNotInvite", "guildEnemy", "tcgCard", "tcgLog", "companionCredential", "character", "communityBadgeSharing", "publicProfileHidden", "guildMapSighting", "guildHelpCall", "reserveRequest"]));
+    expect(f.calls).toEqual(expect.arrayContaining(["webAccount", "battlegroundReport", "memberAchievement", "dailyDungeonRun", "tcgAccount", "doNotInvite", "guildEnemy", "tcgCard", "tcgLog", "companionCredential", "character", "communityBadgeSharing", "publicProfileHidden", "guildMapSighting", "guildHelpCall", "reserveRequest", "raidAllianceSignup", "raidAllianceAttendance"]));
     expect(f.tx.publicProfileHidden.deleteMany).toHaveBeenCalledWith({ where: { discordUserId: "123456789012345678" } });
     expect(f.tx.webEmailToken.deleteMany).toHaveBeenCalledWith({ where: { OR: [{ accountId: { in: ["a1"] } }, { email: { in: ["kev@example.com"] } }] } });
     expect(f.tx.bankDonationHidden.deleteMany).toHaveBeenCalledWith({ where: { discordUserId: "123456789012345678" } });

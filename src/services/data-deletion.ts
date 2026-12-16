@@ -180,6 +180,10 @@ async function deleteWithinTransaction(database: PrismaClient, discordUserId: st
     await tx.characterPairing.deleteMany({ where: own });
     await tx.characterVerifyCode.deleteMany({ where: own });
     await tx.characterVerifyClaim.deleteMany({ where: own });
+    // Alliance raids (10.1): sign-ups and attendance in other guilds' raids go; the shared loot ledger keeps the item, not the name.
+    await tx.raidAllianceSignup.deleteMany({ where: own });
+    await tx.raidAllianceAttendance.deleteMany({ where: own });
+    await tx.raidAllianceLoot.updateMany({ where: own, data: { memberId: null, playerName: DELETED_MEMBER_NAME } });
     // The phone's push registration and its queued notices go with the sign-in (the database also cascades them).
     await tx.mobileDelivery.deleteMany({ where: { device: { credential: own } } });
     await tx.mobileDevice.deleteMany({ where: { credential: own } });

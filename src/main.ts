@@ -61,6 +61,8 @@ import { commands } from "./commands/index.js";
 import { legacyView, resolveCommand } from "./commands/router.js";
 import { executeProfile } from "./commands/profile.js";
 import { isExpiredInteraction, replyWithCommandError } from "./commands/context.js";
+import { ALLIANCE_ATTENDANCE_PREFIX, handleAllianceAttendanceSelect, handleAllianceSignupButton } from "./commands/raid-alliance.js";
+import { ALLIANCE_SIGNUP_PREFIX } from "./services/raid-alliance-posts.js";
 import { handleRaidClassSelect, handleRaidPrefSelect, handleRaidSignupButton, handleRaidSpecSelect, handleRaidTempRoleButton, RAID_CLASS_PREFIX, RAID_PREF_PREFIX, RAID_SIGNUP_PREFIX, RAID_SPEC_PREFIX } from "./commands/raid.js";
 import { runRaidDmReminders } from "./services/raid-signup-extras.js";
 import { handleOfficerButton, handleOfficerModal, handleOfficerSelect } from "./commands/officer-tools.js";
@@ -1398,6 +1400,15 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
       if (interaction.replied || interaction.deferred) await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
       else await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => undefined);
     }
+    return;
+  }
+  // Alliance raids (10.1): a partner guild's buttons on its copy of a shared raid, and the host's attendance menus.
+  if (interaction.isButton() && interaction.customId.startsWith(ALLIANCE_SIGNUP_PREFIX)) {
+    await handleAllianceSignupButton(interaction);
+    return;
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId.startsWith(ALLIANCE_ATTENDANCE_PREFIX)) {
+    await handleAllianceAttendanceSelect(interaction);
     return;
   }
   if (interaction.isButton() && interaction.customId.startsWith(RAID_SIGNUP_PREFIX)) {

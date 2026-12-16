@@ -43,6 +43,8 @@ import { OPEN_RAID_LOOT, lootLabel, lootText, raidCommunityPoints, runsOpenRaid 
 import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
 import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
+import { allianceSignupRows } from "../services/raid-alliance.js";
+import { syncAllianceMirrors } from "../services/raid-alliance-posts.js";
 
 const raidService = createRaidService(prisma);
 
@@ -311,7 +313,9 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
         const character = shown ? { ...shown, spec: signupSpec(signup, shown) } : null;
         return { memberId: signup.memberId, characterId: signup.characterId, character, displayName: label(signup), role: signup.role, status: signup.status, late: signup.late, roleGuessed: signup.roleGuessed,
           kind: signup.role === "DPS" ? signupDpsKind({ spec: signup.spec, character, member: signup.member }) : null };
-      }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId), everyone)))],
+      }), ...gameSignupRows(withoutNamedDoubles(raid.calendarUnlinked, everyone, sameNamesFor(await samePeopleOf(prisma, guildId), everyone))),
+      // Alliance raids (10.1): the other guilds' sign-ups, tagged with their guild.
+      ...await allianceSignupRows(prisma, raidId)],
       core: core ? { name: core.name, members: core.members.map((m) => {
         const character = m.character?.memberId === m.memberId ? m.character : null;
         return { memberId: m.memberId, characterId: m.characterId, character, backupCharacterIds: m.backups.map(backup => backup.characterId), displayName: coreSpotLabel(m), role: m.role, bench: m.bench,
@@ -334,6 +338,8 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
     failedSignupSyncs.get(guildId)?.delete(raidId);
     // The temporary raid role follows the same sign-ups; a failure never blocks the post.
     await syncRaidTempRole(discordGuild, prisma, raidId).catch((error: unknown) => console.warn("Temporary raid role failed", error));
+    // A shared raid's copies in the alliance's other guilds follow the same post; a failure never blocks it.
+    if (raid.allianceId || await prisma.raidAlliancePost.count({ where: { raidId } })) await syncAllianceMirrors(discordGuild.client, raidId).catch((error: unknown) => console.warn("Alliance raid posts failed", error));
   } catch (error) {
     if (!failedSignupSyncs.has(guildId)) failedSignupSyncs.set(guildId, new Set());
     failedSignupSyncs.get(guildId)!.add(raidId);

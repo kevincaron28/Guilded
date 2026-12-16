@@ -60,6 +60,49 @@ describe("raid progress", () => {
     s!.run(`fire_event("ENCOUNTER_END", 3, "Boss", 14, 12, 1); fire_event("BOSS_KILL", 3, "Boss")`);
     expect(s!.run(`return #NS.raidProgress.list()`)).toBe("1");
   });
+  it("keeps a kill whose encounter id or success the game hid, once the raid lock shows the boss killed (16 Dec 2026)", () => {
+    setup();
+    s!.run(`LOCK = { { "Chillhowl", false } }
+      function GetInstanceLockTimeRemaining() return 3600, false, #LOCK, 0 end
+      function GetInstanceLockTimeRemainingEncounter(i) return LOCK[i][1], nil, LOCK[i][2] end
+      COMBAT = true; function InCombatLockdown() return COMBAT end
+      INSTANCE = { id = 3052, name = "Barrow Deeps", type = "raid", difficultyId = 3 }
+      fire_event("ENCOUNTER_START", 3491, "Chillhowl", 3, 12); EPOCH = EPOCH + 240
+      fire_event("ENCOUNTER_END", "SECRET", "SECRET", 3, 12, "SECRET")`);
+    // In combat nothing is decided yet; out of combat the lock says killed and the kill is kept with its pull time.
+    expect(s!.run(`return #NS.raidProgress.list()`)).toBe("0");
+    s!.run(`COMBAT = false; LOCK[1][2] = true; EPOCH = EPOCH + 30; fire_event("PLAYER_REGEN_ENABLED")`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.encounterId .. "|" .. r.boss .. "|" .. r.durationSec .. "|" .. r.guildCount .. "|" .. r.groupSize`))
+      .toBe("3491|Chillhowl|240|10|12");
+    expect(s!.run(`return MSGS[#MSGS]`)).toContain("Guilded recorded Chillhowl");
+  });
+  it("drops a hidden result the lock shows as a wipe, and says so when it cannot tell", () => {
+    setup();
+    s!.run(`LOCK = { { "Chillhowl", false } }
+      function GetInstanceLockTimeRemaining() return 3600, false, #LOCK, 0 end
+      function GetInstanceLockTimeRemainingEncounter(i) return LOCK[i][1], nil, LOCK[i][2] end
+      INSTANCE = { id = 3052, name = "Barrow Deeps", type = "raid", difficultyId = 3 }
+      fire_event("ENCOUNTER_START", 3491, "Chillhowl", 3, 10); fire_event("ENCOUNTER_END", 3491, "Chillhowl", 3, 10, "SECRET")`);
+    expect(s!.run(`return #NS.raidProgress.list() .. "|" .. tostring(next(NS.raidProgress.pending))`)).toBe("0|nil");
+    s!.run(`LOCK = {}; fire_event("ENCOUNTER_START", 3486, "Elder Tangleclaw", 3, 10); fire_event("ENCOUNTER_END", 3486, "SECRET", 3, 10, "SECRET")`);
+    expect(s!.run(`return tostring(NS.raidProgress.pending[3486] ~= nil)`)).toBe("true");
+    s!.run(`EPOCH = EPOCH + 700; fire_event("UPDATE_INSTANCE_INFO")`);
+    expect(s!.run(`return #NS.raidProgress.list() .. "|" .. MSGS[#MSGS]`)).toBe("0|Guilded could not tell whether Elder Tangleclaw died: the game hid the fight's result. Type /guilded raidprogress to see what was saved.");
+  });
+  it("lets BOSS_KILL confirm a hidden result at once, even with a hidden id", () => {
+    setup();
+    s!.run(`fire_event("ENCOUNTER_START", 1234, "Boss One", 14, 12); EPOCH = EPOCH + 100
+      fire_event("ENCOUNTER_END", 1234, "Boss One", 14, 12, "SECRET"); fire_event("BOSS_KILL", "SECRET", "SECRET")`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return #NS.raidProgress.list() .. "|" .. r.encounterId .. "|" .. r.boss .. "|" .. r.durationSec`)).toBe("1|1234|Boss One|100");
+  });
+  it("uses the group read at the pull when the game hides names or guild membership at the kill", () => {
+    setup();
+    s!.run(`fire_event("ENCOUNTER_START", 1234, "Boss One", 14, 12); EPOCH = EPOCH + 200
+      SAVED = MEMBERS; MEMBERS = { { name = "Guildy1", inGuild = true } }
+      fire_event("ENCOUNTER_END", 1234, "Boss One", 14, 12, 1)`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return r.guildCount .. "|" .. #r.guildNames .. "|" .. r.groupSize`)).toBe("10|10|12");
+    expect(s!.run(`return MSGS[#MSGS]`)).toContain("(10 of 12 in the guild)");
+  });
   it("marks only the first kill of a boss and keeps rows in the saved variables", () => {
     setup();
     s!.run(`fire_event("ENCOUNTER_END", 3, "Boss", 14, 12, 1); EPOCH = EPOCH + 700; fire_event("ENCOUNTER_END", 3, "Boss", 14, 12, 1)`);

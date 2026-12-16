@@ -84,9 +84,10 @@ export async function renderRaidKillCard(visual: RaidKillVisual, art: Buffer): P
   const slots = raiderSlots(visual.raiders.length);
   const faces: { input: Buffer; left: number; top: number }[] = [];
   if (slots.rows) {
-    const badge = slots.rows === 1 ? 84 : 62, rowH = slots.rows === 1 ? 128 : 104;
+    const badge = slots.rows === 1 ? 84 : 58, rowH = slots.rows === 1 ? 128 : 98;
     const top = CARD_H - 58 - rowH * slots.rows;
-    await c.text(visual.whoLabel.toUpperCase(), 56, top - 40, { size: 26, face: "bold", color: tint, spacing: 1400, maxW: 1088, shadow: true });
+    // Under the pills, never on them: a long boss name pushes the pills down, so the label keeps 12 px below them.
+    await c.text(visual.whoLabel.toUpperCase(), 56, Math.max(top - 40, py + 44 + 12), { size: 26, face: "bold", color: tint, spacing: 1400, maxW: 1088, shadow: true });
     const cell = 1088 / slots.perRow;
     const shown = visual.raiders.slice(0, slots.shown);
     for (const [i, raider] of shown.entries()) {

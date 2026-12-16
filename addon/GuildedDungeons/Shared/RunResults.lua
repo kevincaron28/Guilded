@@ -128,7 +128,7 @@ function results.syncText(run)
 end
 
 -- Public provisional plan of 18 October 2026, NOT guild-season points or an acceptance receipt.
--- Tests compare every route and rounding boundary with publicRules()/scoreRun() on the server.
+-- Tests compare every route and rounding boundary with publicRules()/scoreRun() on the server, and the endgame rows with SEASON2_ENDGAME_ROUTES.
 -- Fields: target seconds, minimum level, maximum level. Observed difficulty is 0.
 local targets = {
   ["389"]={1200,15,18}, ["3065"]={1500,15,20}, ["43"]={2400,15,24},
@@ -136,7 +136,13 @@ local targets = {
   ["34"]={1200,24,29}, ["48"]={2400,24,29}, ["2998"]={2100,26,29},
   ["189:graveyard"]={900,26,29}, ["2959"]={2700,30,36}, ["90"]={2700,30,38},
   ["47"]={2100,30,38}, ["189:library"]={1500,30,36}, ["189:armory"]={1500,32,42},
-  ["189:cathedral"]={1500,35,44}, ["129"]={2400,35,44}, ["70"]={3000,38,44}
+  ["189:cathedral"]={1500,35,44}, ["129"]={2400,35,44}, ["70"]={3000,38,44},
+  -- Season 2 endgame routes (src/services/dungeon-endgame-routes.ts SEASON2_ENDGAME_ROUTES: design target, competition band).
+  -- Without them a run there said "No public target for this route" whenever no season board was loaded (16 Dec 2026).
+  ["2970"]={2100,34,42}, ["3039"]={4200,40,44}, ["209"]={2400,45,54}, ["349"]={3000,46,55},
+  ["2994"]={3600,48,56}, ["109"]={2700,50,59}, ["230"]={4200,60,60}, ["229:lower"]={4200,60,60},
+  ["229:upper"]={4500,60,60}, ["429:east"]={1500,60,60}, ["429:west"]={2100,60,60}, ["429:north"]={1800,60,60},
+  ["289"]={3600,60,60}, ["329:main"]={3000,60,60}, ["329:service"]={2700,60,60}
 }
 local wings = {
   graveyard={"bloodmage thalnos","mage de sang thalnos"}, library={"arcanist doan","arcaniste doan"},

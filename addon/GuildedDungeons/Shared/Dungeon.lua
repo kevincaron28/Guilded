@@ -195,6 +195,8 @@ end
 -- down), what was counted so far is kept and the new totals are added on top. A run whose zero point was never taken
 -- (a /reload mid-run on an older addon) records nothing rather than numbers from before the run.
 -- Saved as player.meter = { d = damage, h = healing, t = damage taken, i = interrupts, x = dispels } and run.meterSec.
+-- (10.0.3) Plus a = avoidable damage taken, only when the game listed it at the zero point and at this reading (a reading that
+-- cannot see it keeps the last value); a player without `a` means "not known", a = 0 means "none taken".
 local function meterKey(run, source)
   if source.guid then
     for name, player in pairs(run.players) do if player.guid == source.guid then return name end end
@@ -212,12 +214,14 @@ local function readMeter(run)
     if run.state ~= "DETECTED" and run.state ~= "STARTING" then return end
     -- Before the first pull: this reading is the zero point.
     local base = {}
+    local hasA = reading.has and reading.has.a or false
     for id, source in pairs(reading.sources) do
       local row = {}
       for _, key in ipairs(compat.meterStatKeys) do row[key] = source[key] or 0 end
+      if hasA then row.a = source.a or 0 end
       base[id] = row
     end
-    run.meterState = { base = base, carry = {}, carrySec = 0, lastSec = reading.sec, baseSec = reading.sec }
+    run.meterState = { base = base, carry = {}, carrySec = 0, lastSec = reading.sec, baseSec = reading.sec, hasA = hasA }
     return
   end
   if reading.sec + 2 < (state.lastSec or 0) then
@@ -226,6 +230,7 @@ local function readMeter(run)
       if player.meter then
         local kept = {}
         for _, key in ipairs(compat.meterStatKeys) do kept[key] = player.meter[key] or 0 end
+        kept.a = player.meter.a
         state.carry[name] = kept
       end
     end
@@ -233,6 +238,7 @@ local function readMeter(run)
     state.base, state.baseSec = {}, 0
   end
   state.lastSec = reading.sec
+  local readA = state.hasA and reading.has and reading.has.a or false
   for id, source in pairs(reading.sources) do
     local name = meterKey(run, source)
     if name then
@@ -240,6 +246,12 @@ local function readMeter(run)
       local meter = {}
       for _, key in ipairs(compat.meterStatKeys) do
         meter[key] = math.max(0, math.floor((carry[key] or 0) + (source[key] or 0) - (base[key] or 0) + 0.5))
+      end
+      if readA then
+        meter.a = math.max(0, math.floor((carry.a or 0) + (source.a or 0) - (base.a or 0) + 0.5))
+      else
+        local last = run.players[name].meter
+        meter.a = type(last) == "table" and last.a or nil
       end
       run.players[name].meter = meter
     end

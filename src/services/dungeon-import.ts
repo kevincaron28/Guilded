@@ -260,13 +260,15 @@ export function medianMeter(reports: { players: { character: string; meter?: Dun
   const seen = reports.flatMap(report => report.players.filter(p => plain(p.character) === plain(character) && p.meter).map(p => p.meter!));
   if (!seen.length) return undefined;
   const median = (values: number[]) => { const sorted = [...values].sort((a, b) => a - b); const mid = sorted.length >> 1; return sorted.length % 2 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2); };
+  const avoidable = seen.flatMap(m => typeof m.avoidable === "number" ? [m.avoidable] : []);
   return { damage: median(seen.map(m => m.damage)), healing: median(seen.map(m => m.healing)), taken: median(seen.map(m => m.taken)),
-    interrupts: median(seen.map(m => m.interrupts)), dispels: median(seen.map(m => m.dispels)) };
+    interrupts: median(seen.map(m => m.interrupts)), dispels: median(seen.map(m => m.dispels)), ...(avoidable.length ? { avoidable: median(avoidable) } : {}) };
 }
 
-export function meterColumns(player: { meter?: DungeonMeter | undefined }): { meterDamage?: number; meterHealing?: number; meterTaken?: number; meterInterrupts?: number; meterDispels?: number } {
+export function meterColumns(player: { meter?: DungeonMeter | undefined }): { meterDamage?: number; meterHealing?: number; meterTaken?: number; meterInterrupts?: number; meterDispels?: number; meterAvoidable?: number } {
   const meter = player.meter;
-  return meter ? { meterDamage: meter.damage, meterHealing: meter.healing, meterTaken: meter.taken, meterInterrupts: meter.interrupts, meterDispels: meter.dispels } : {};
+  return meter ? { meterDamage: meter.damage, meterHealing: meter.healing, meterTaken: meter.taken, meterInterrupts: meter.interrupts, meterDispels: meter.dispels,
+    ...(typeof meter.avoidable === "number" ? { meterAvoidable: meter.avoidable } : {}) } : {};
 }
 
 export function dedupeRunPlayers<P extends DungeonRunInput["players"][number]>(players: P[]): P[] {
@@ -380,6 +382,8 @@ export async function enrichStoredRun(tx: Pick<Tx, "dungeonRun">,
     if (player.deaths !== null && player.deaths !== undefined && (row.deaths === null || player.deaths > row.deaths)) update.deaths = player.deaths;
     if (!row.inGuild && player.inGuild) update.inGuild = true;
     if ((row as { meterDamage?: number | null }).meterDamage == null && player.meter) Object.assign(update, meterColumns(player));
+    // (10.0.3) A later report from a newer addon can add the avoidable damage an earlier report could not see.
+    else if ((row as { meterAvoidable?: number | null }).meterAvoidable == null && typeof player.meter?.avoidable === "number") update.meterAvoidable = player.meter.avoidable;
     if (Object.keys(update).length) { await tx.dungeonRun.update({ where: { id: stored.id }, data: { players: { update: { where: { id: row.id }, data: update } } } }); changed = true; }
   }
   return changed;

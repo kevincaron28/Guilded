@@ -2063,6 +2063,8 @@ model DungeonRunPlayer {
   meterTaken      Int?
   meterInterrupts Int?
   meterDispels    Int?
+  /// (10.0.3) Avoidable damage the player took (meter type 8, reporters' median); null when not known, 0 when none was taken.
+  meterAvoidable  Int?
   /// (10.0) Role grade 0-100: this player's place among players of the same role in the same dungeon and season (role-grades.ts); null until enough runs compare.
   roleGrade       Int?
   /// How many players' runs the grade was compared with.

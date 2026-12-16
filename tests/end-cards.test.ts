@@ -69,6 +69,9 @@ describe("card art keys (batch 2)", () => {
     expect(raidArtKey({ title: "Onyxia", killedNames: ["Onyxia"] })).toBe("onyxias-lair");
     expect(raidArtKey({ title: "Barrow Deeps", killedNames: [] })).toBe("barrow-deeps");
     expect(raidArtKey({ title: "Raid", killedNames: ["Chillhowl"] })).toBe("barrow-deeps");
+    expect(raidArtKey({ title: "Hyjal Summit", killedNames: [] })).toBe("hyjal-summit");
+    expect(raidArtKey({ title: "Sommet d'Hyjal", killedNames: [] })).toBe("hyjal-summit");
+    expect(raidArtKey({ title: "Raid", killedNames: ["The Wild King"] })).toBe("hyjal-summit");
   });
   it("names a battleground picture by map id, so English and French clients share it", () => {
     const row = { reportId: "r", mode: "10v10", mapId: 489, bracket: "60", endedAt: new Date(0), outcome: "win", presence: "complete", status: "PROVISIONAL" };

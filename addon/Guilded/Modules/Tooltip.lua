@@ -69,7 +69,9 @@ function module.lines(itemName, link)
   end
   local me = ns.playerName and ns.playerName()
   local mine = me and ns.getStanding and ns.getStanding(me)
-  if mine and #lines > 0 then
+  -- Streamer mode (Modules/StreamerMode.lua) can keep your own standing off the tooltip ("standing", off by default).
+  local hideStanding = ns.streamer and ns.streamer.hides and ns.streamer.hides("standing")
+  if mine and #lines > 0 and not hideStanding then
     local rank, count = rankOf(mine)
     table.insert(lines, string.format(L("Your PR is %.2f"), mine.pr or 0) .. (rank and string.format(L(" (#%d of %d)"), rank, count) or ""))
   end

@@ -1,3 +1,4 @@
+import { allianceSeats } from "./raid-alliance.js";
 import type {
   Prisma,
   PrismaClient,
@@ -155,7 +156,8 @@ export function createRaidService(database: PrismaClient) {
         const key = (row: { memberId: string; characterId: string | null }) => byCharacter ? `${row.memberId}:${row.characterId}` : row.memberId;
         waiting.sort((a, b) => Number(coreIds.has(key(b))) - Number(coreIds.has(key(a))) || a.signedUpAt.getTime() - b.signedUpAt.getTime());
       }
-      const taken = cap === null ? 0 : await tx.raidSignup.count({ where: { raidId, role, status: "SIGNED_UP" } });
+      // Seats taken by the alliance's other guilds count too (services/raid-alliance.ts).
+      const taken = cap === null ? 0 : await tx.raidSignup.count({ where: { raidId, role, status: "SIGNED_UP" } }) + await allianceSeats(tx, raidId, role);
       let open = cap === null ? waiting.length : Math.max(0, cap - taken);
       // DPS with melee/ranged seats: a waiting player moves up only into their own kind's free seats.
       const kindOpen: Record<DpsKind, number | null> | null = role === "DPS" && (raid.meleeLimit != null || raid.rangedLimit != null) ? await dpsKindRoom(raid, tx) : null;
@@ -387,7 +389,7 @@ export function createRaidService(database: PrismaClient) {
         let bumped: Prisma.RaidSignupGetPayload<{ include: { member: true } }> | null = null;
         const roleFull = status === "SIGNED_UP" && cap !== null && await tx.raidSignup.count({
           where: { raidId, role, status: "SIGNED_UP", memberId: { not: memberId } }
-        }) >= cap;
+        }) + await allianceSeats(tx, raidId, role) >= cap;
         if (roleFull || kindFull) {
           status = "WAITLISTED";
           // Core priority: a core member takes the slot of the most recent

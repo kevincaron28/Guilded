@@ -10,6 +10,7 @@ import { professionCommand, executeProfession } from "./profession.js";
 import { configCommand, executeConfig } from "./settings.js";
 import { raidCommand, executeRaid } from "./raid.js";
 import { executeRaidTemplate, raidTemplateCommand } from "./raid-template.js";
+import { executeRaidAlliance, raidAllianceCommand } from "./raid-alliance.js";
 import { executeOfficerPanel, officerPanelCommand } from "./officer-panel.js";
 import { worldBuffCommand, executeWorldBuff } from "./world-buffs.js";
 import { dniCommand, executeDni } from "./do-not-invite.js";
@@ -158,7 +159,9 @@ const raid = new MergedCommand("raid", "Raids: signups, progress, reports and Wa
   { command: wclCommand, handler: executeWcl, as: "wcl", except: ["report"] },
   { command: worldBuffCommand, handler: executeWorldBuff, flat: { add: "worldbuff", list: "worldbuffs", remove: "worldbuff-remove" } },
   // Raid templates (6 December 2026): here because /lead is at the size limit and the top level is full; the handler checks Raid Leader.
-  { command: raidTemplateCommand, handler: executeRaidTemplate, as: "template" }
+  { command: raidTemplateCommand, handler: executeRaidTemplate, as: "template" },
+  // Alliance raids (10.1): same reason; officer and Raid Leader checks are in the handler.
+  { command: raidAllianceCommand, handler: executeRaidAlliance, as: "alliance" }
 ], { command: raidCommand, handler: executeRaid, except: RAID_LEAD });
 
 const epgp = new MergedCommand("epgp", "Your EPGP: balance, history and the leaderboard.", [],

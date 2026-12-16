@@ -171,6 +171,8 @@ const apiMethods = new Map([
   ["/api/v1/me/world-buff", ["POST"]],
   ["/api/v1/me/announcements", ["GET", "POST"]],
   ["/api/v1/me/announcements/delete", ["POST"]],
+  // Guilded 10.1: the member's next raid for their Discord status; officers' server switch.
+  ["/api/v1/me/raid-status", ["GET", "POST"]],
   // Phone app: am I a supporter (supporters see no ad banner in the app either).
   ["/api/v1/me/supporter", ["GET"]],
   // Phone app: the Daily Dungeon Run (today's seed, my run and the guild's boards; a run's picks).

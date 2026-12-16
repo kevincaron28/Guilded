@@ -194,7 +194,7 @@ if (live) {
       part('detail').textContent = item.detail;
       part('count').textContent = items.length > 1 ? `${index + 1} ${copy.of} ${items.length}` : '';
       const ahead = items[(index + 1) % items.length];
-      if (ahead && ahead !== item) new Image().src = ahead.card;
+      if (ahead && ahead !== item) document.createElement('img').src = ahead.card;
     };
     const stop = () => { clearInterval(timer); timer = 0; };
     const play = () => {

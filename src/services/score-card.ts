@@ -23,6 +23,15 @@ export interface DuelSide { name: string; color: string; /** "Winner" / "Defeate
   /** Figures for the slim stats bar (9.5): "Dealt 1.2k", already formatted; only the ones that are known. */ stats?: { label: string; value: string }[] | undefined;
   /** Added at delivery from the Armory (a base64 PNG), never stored. */ portrait?: string | undefined }
 export interface DuelVisual { label: string; outcome: string; /** "Lv 40 vs 34", absent when neither level is known. */ levels?: string | undefined; /** The rating note and season, drawn in the strip. */ strip?: string | undefined; date?: string | undefined; /** "0:47", the duel time (centre of the stats bar). */ time?: string | undefined; /** Pills under the bar: "Upset!", "Head to head 3-1", "Rank #4". */ pills?: { text: string; kind?: "upset" | undefined }[] | undefined; winner: DuelSide; loser: DuelSide }
+/** One raider on the boss kill screen: the name as shown and the class when the roster knows it (portrait and colour). */
+export interface RaidKillRaider { name: string; className?: string | undefined }
+/**
+ * The boss kill screen (card-raid-kill.ts). Every string is already in the guild's language. `bossArt` names an optional painting of the
+ * fallen boss (site/card-art/raid/<bossArt>.jpg); without that file the raid's own painting is used.
+ */
+export interface RaidKillVisual { label: string; boss: string; place: string; date?: string | undefined; bossArt?: string | undefined;
+  /** Short facts under the name: the fight time, "Guild first kill!", "8/8 this week". `gold` marks the one to celebrate. */ pills: { text: string; gold?: boolean | undefined }[];
+  /** "Who downed it · 10 raiders". */ whoLabel: string; raiders: RaidKillRaider[]; strip?: string | undefined }
 export interface CardBadge { text: string; tone?: "ok" | "warn" | "muted" }
 /** One achievement on an unlock card: `icon` is badge artwork (64x64 grid), `color` the tier colour. */
 export interface CardUnlock { name: string; group: string; detail: string; tier: string; color: string; icon: string }
@@ -77,6 +86,8 @@ export interface ScoreCard { eyebrow?: string; title: string; subtitle: string; 
   backdrop?: CardBackdrop;
   /** 21 Nov 2026: the duel face-off layout (card-duel.ts). Duel cards queued before it lack this and keep the list layout. */
   duel?: DuelVisual;
+  /** 16 Dec 2026: the raid boss kill "end of boss" screen (card-raid-kill.ts). Kill cards queued before it lack this and keep the banner layout. */
+  raidKill?: RaidKillVisual;
   /** Ticked rows (the bosses a raid killed): the banner layout draws them in one or two columns; the older layout ignores them. */
   checks?: string[] }
 

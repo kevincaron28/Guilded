@@ -4,7 +4,7 @@ import { textlessEmbed } from "./card-only.js";
 import { loadCardTimeZone } from "./card-format.js";
 import { cheerLine } from "./cheer-lines.js";
 import { enqueueDiscordJob } from "./discord-jobs.js";
-import { raidKillCard, achievementUnlockedCard } from "./end-cards.js";
+import { bossArtKey, raidKillCard, achievementUnlockedCard } from "./end-cards.js";
 import { ACHIEVEMENT_CATALOGUE_VERSION, RETIRED_ACHIEVEMENT_IDS, SECRET_TAG, TIER_LABEL, achievementById, type AchievementDef } from "./achievements-catalogue.js";
 import { loadGeneratedAchievements } from "./game-achievements.js";
 import { RAID_CATALOG, difficultyName, raidNameKey } from "./raid-progress.js";
@@ -110,12 +110,14 @@ export async function queueRaidKillCheer(db: KillDb, guildId: string, killId: st
     progress = { done: new Set([...week.map((row) => row.encounterId), kill.encounterId].filter((id) => bosses.has(id))).size, total: bosses.size };
   }
   // Names as the roster or the linked character spells them; a name only the kill knows is title-cased.
-  const roster = await db.guildRosterEntry.findMany({ where: { guildId, nameKey: { in: kill.members } }, select: { nameKey: true, name: true }, take: 60 });
+  const roster = await db.guildRosterEntry.findMany({ where: { guildId, nameKey: { in: kill.members } }, select: { nameKey: true, name: true, className: true }, take: 60 });
   const spelled = new Map(roster.map((row) => [row.nameKey, row.name]));
+  const classes = new Map(roster.map((row) => [row.nameKey, row.className]));
   const raiders = kill.members.map((name) => spelled.get(name) ?? titleCase(name));
   const core = await matchRaidCore(db, guildId, kill.members);
   const card = raidKillCard({ boss, raid, difficulty: difficultyName(kill.difficultyId, kill.instanceId, lang),
-    killedAt: kill.killedAt, durationSec: kill.durationSec, raiders, groupSize: kill.groupSize, firstKill: earlier === 0, progress, coreName: core?.name }, lang, await loadCardTimeZone(db, guildId));
+    killedAt: kill.killedAt, durationSec: kill.durationSec, raiders, groupSize: kill.groupSize, firstKill: earlier === 0, progress, coreName: core?.name,
+    raiderClasses: kill.members.map((name) => classes.get(name) ?? null), bossArt: bossArtKey(catalog?.bosses[kill.encounterId]?.en ?? kill.bossName) }, lang, await loadCardTimeZone(db, guildId));
   const content = cheerLine(lang, "bossKill", kill.id, { boss, raid });
   await enqueueDiscordJob(db, guildId, `raid-kill:${kill.id}`, "MESSAGE", {
     route: "raidChat", coreId: core?.id ?? null, channelId: "",

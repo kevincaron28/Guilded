@@ -141,17 +141,55 @@ end
 local function ageOf(stamp)
   if type(stamp) == "number" then return math.max(0, ns.now() - stamp) end
 end
+-- Prices the Guilded companion downloads from the GoldCandle app for this PC's auction houses (AddOns\GoldCandleData,
+-- written about every 30 minutes, read at login or /reload): { [itemID] = { lowest, market, listed, 7 day average } } per
+-- faction. They fill in items this house has no fresh scan of, so a posting price is ready before the first scan.
+-- Order (as Blackthornes Tradeskills does it): your own fresh scans, then the GoldCandle app, then your own older scans,
+-- then Auctionator. /gc market off leaves the app's prices out.
+function ns.companionHouse()
+  if ns.db().settings.companionPrices == false then return nil end
+  local data = GoldCandleMarketData
+  if type(data) ~= "table" or type(data.houses) ~= "table" then return nil end
+  local house = data.houses[ns.faction()]
+  if type(house) ~= "table" or type(house.items) ~= "table" or type(house.t) ~= "number" then return nil end
+  return house, data
+end
+function ns.companionQuote(id)
+  local house = ns.companionHouse()
+  local row = house and house.items[ns.itemID(id) or 0]
+  if type(row) ~= "table" then return nil end
+  return row, house.t
+end
+local function positive(v) return type(v) == "number" and v > 0 and v or nil end
+local function companionConfidence(id)
+  local row, t = ns.companionQuote(id)
+  if not row then return nil end
+  local age = ageOf(t)
+  if not age or age > HISTORY_MAX_AGE then return nil end
+  local listed = positive(row[3]) or 0
+  -- Sold out: the lowest price is the last one seen, never an offer.
+  local min = listed > 0 and positive(row[1]) or nil
+  local market = positive(row[2]) or min
+  if not market then return nil end
+  return {source=ns.L("GoldCandle app"), age=age, historyAge=age, qty=listed, market=market, min=min,
+    historical=positive(row[4]), stale=false, current=age <= CURRENT_MAX_AGE, companion=true}
+end
 function ns.priceConfidence(id)
   local e = ns.priceEntry(id)
   local age = e and ageOf(e.seen)
   local historyAge = e and ageOf(e.lastSample or (type(e.day) == "number" and e.day * DAY))
   local min = e and type(e.min) == "number" and e.min > 0 and e.min or nil
   local market = e and type(e.m) == "number" and e.m > 0 and e.m or min
+  local own
   if market then
-    return {source="GoldCandle", age=age, historyAge=historyAge, qty=e.qty, samples=e.samples,
+    own = {source="GoldCandle", age=age, historyAge=historyAge, qty=e.qty, samples=e.samples,
       market=market, min=min, stale=not (historyAge and historyAge <= HISTORY_MAX_AGE),
       current=age and age <= CURRENT_MAX_AGE}
+    if not own.stale then return own end
   end
+  local app = companionConfidence(id)
+  if app then return app end
+  if own then return own end
   local external = ns.auctionatorPrice(id)
   if external then return {source="Auctionator", market=external, stale=true} end
   external = ns.tsmPrice(id)
@@ -159,9 +197,11 @@ function ns.priceConfidence(id)
 end
 function ns.market(id) return ns.priceConfidence(id).market end
 function ns.historical(id)
+  local confidence = ns.priceConfidence(id)
+  if confidence.companion then return confidence.historical or confidence.market end
   local e = ns.priceEntry(id)
   if e and type(e.h) == "number" and e.h > 0 then return e.h end
-  return ns.market(id)
+  return confidence.market
 end
 function ns.minBuyout(id) local e = ns.priceEntry(id); return e and e.min end
 function ns.safeMarket(id)
@@ -288,4 +328,23 @@ function ns.tooRare(id, rule)
   if rate and rule.buyRate and rate < rule.buyRate then return true end
   if perDay and rule.buyPerDay and perDay < rule.buyPerDay then return true end
   return false
+end
+
+-- For other addons (the way Blackthornes Tradeskills offers BlackthornesTS_API): GoldCandle's market price of an item
+-- (ID, link or "item:" string) in copper, how old it is in seconds, and where it came from ("GoldCandle", "GoldCandle app"
+-- or "Auctionator"). nil when GoldCandle knows no price. Read only.
+GoldCandle_API = type(GoldCandle_API) == "table" and GoldCandle_API or {}
+function GoldCandle_API.GetPrice(item)
+  if not ns.itemID(item) then return nil end
+  return ns.priceConfidence(item).market
+end
+function GoldCandle_API.GetPriceAge(item)
+  if not ns.itemID(item) then return nil end
+  local confidence = ns.priceConfidence(item)
+  return confidence.market and confidence.age or nil
+end
+function GoldCandle_API.GetPriceSource(item)
+  if not ns.itemID(item) then return nil end
+  local confidence = ns.priceConfidence(item)
+  return confidence.market and confidence.source or nil
 end

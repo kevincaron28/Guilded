@@ -449,6 +449,59 @@ local function help()
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
   ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
+  ns.tell(L("/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp|normal|rp|rppvp [us|eu|kr|tw] picks your house, /gc market off|on."))
+end
+
+-- /gc market: the GoldCandle app prices the Guilded companion writes (AddOns\GoldCandleData, Prices.lua). The house the
+-- companion downloads is saved here (settings.marketHouse) and read by the companion from this saved file after a /reload
+-- or logout, because WoW Forever no longer tells addons the ruleset.
+local MARKET_RULESETS = { pvp = "PvP", normal = "Normal", pve = "Normal", rp = "RP", rppvp = "RP-PvP" }
+local MARKET_REGIONS = { us = "US", eu = "EU", kr = "KR", tw = "TW" }
+function ns.marketCommand(args)
+  local db = ns.db()
+  local word = (args[2] or ""):lower()
+  if word == "off" or word == "on" then
+    db.settings.companionPrices = word == "on"
+    ns.tell(word == "on" and L("GoldCandle app prices are used again for items this house has no fresh scan of.") or L("GoldCandle app prices are off: only your own scans, Auctionator and TSM are used."))
+    if ns.refresh then ns.refresh() end
+    return
+  end
+  local ruleset, region
+  for i = 2, #args do
+    local w = args[i]:lower():gsub("[^a-z]", "")
+    if MARKET_RULESETS[w] then ruleset = w == "pve" and "normal" or w end
+    if MARKET_REGIONS[w] then region = w end
+  end
+  if ruleset or region then
+    local data = GoldCandleMarketData
+    local current = ns.parseMarketHouse(db.settings.marketHouse)
+    region = region or current.region or (type(data) == "table" and MARKET_REGIONS[data.region] and data.region) or "us"
+    ruleset = ruleset or current.ruleset or "pvp"
+    if (region == "kr" or region == "tw") and (ruleset == "rp" or ruleset == "rppvp") then ruleset = "pvp" end
+    db.settings.marketHouse = region .. " " .. ruleset
+    ns.tell(string.format(L("Saved: %s %s. The Guilded companion switches after your next /reload or logout; /reload again a few minutes later to load the prices."), MARKET_REGIONS[region], MARKET_RULESETS[ruleset]))
+    return
+  end
+  local house, data = ns.companionHouse()
+  if db.settings.companionPrices == false then
+    ns.tell(L("GoldCandle app prices are off. /gc market on turns them back on."))
+  elseif not house then
+    ns.tell(L("No GoldCandle app prices for this character's auction house yet. Keep the Guilded companion app open on this PC: it fills them in about every 30 minutes, then /reload."))
+  else
+    local count = 0
+    for _ in pairs(house.items) do count = count + 1 end
+    ns.tell(string.format(L("GoldCandle app prices: %s %s, %s, %d items, from %s."), MARKET_REGIONS[data.region] or tostring(data.region),
+      MARKET_RULESETS[data.ruleset] or tostring(data.ruleset), L(ns.faction()), count, ns.ago(house.t)))
+    if data.guessed then ns.tell(L("The companion guessed your house. If it is wrong: /gc market pvp|normal|rp|rppvp [us|eu|kr|tw].")) end
+  end
+end
+function ns.parseMarketHouse(text)
+  local out = {}
+  for w in tostring(text or ""):lower():gmatch("%a+") do
+    if MARKET_RULESETS[w] then out.ruleset = w == "pve" and "normal" or w end
+    if MARKET_REGIONS[w] then out.region = w end
+  end
+  return out
 end
 
 function ns.parseRuleValue(field, value)
@@ -550,6 +603,8 @@ SlashCmdList.GOLDCANDLE = function(input)
     local realm = #args > 1 and table.concat(args, " ", 2)
     if realm and not ns.assignRealm(realm) then ns.tell(L("Realm could not be assigned.")) end
     ns.tell(L("Auction house realm: ") .. ns.realmName())
+  elseif cmd == "market" then
+    ns.marketCommand(args)
   elseif cmd == "tooltip" then
     local db = ns.db()
     db.settings.tooltip = db.settings.tooltip == false

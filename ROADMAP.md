@@ -30,6 +30,8 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
 
+**New request (16 December)**: GoldCandle prices filled in by the companion app, see that section below (GP1 to GP8; Kevin's test is GP6).
+
 **New request (16 December)**: streamer mode in the addon, see that section below (merged, #1731; ships in 10.0.3 on Kevin's choice of 16 December).
 
 **After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S17).
@@ -69,6 +71,21 @@ Added 16 December 2026 (Kevin: "everything that needs me that I don't do, add to
 - [ ] **S15. AdMob "Rewarded" ad unit for GoldCandle.** Create it in the GoldCandle app in AdMob and give its unit ID, so the opt-in 24-hour no-ads video can go into the next GoldCandle release. Needs Kevin: his AdMob sign-in.
 - [ ] **S16. Play listing text once Remove ads is live.** Paste the updated GoldCandle description that mentions Remove ads (EN and FR, after S2), and Guild Sync's text with Trash Pull and Guilded 0.12.0. Show Kevin each change before saving, and check nothing is already in review. Needs Kevin: his Play Console and his go.
 - [ ] **S17. Mark the two test servers.** In the bot's owner console, mark "guilded-fresh-test" and "guilded-fresh-test-2" as test servers, which takes them out of the public guild sitemap, leaderboards and directory. Needs Kevin: his owner sign-in to the console.
+
+## GoldCandle prices filled in by the companion — requested 16 December 2026 (Kevin: "should we create a companion for gold candle to automatically fill out AH prices? if yes please do it and add to roadmap remaining items", then "base yourself on Blackthorn's addon to see what we can and should integrate")
+
+Goal: GoldCandle has a posting price for every item before Kevin's first scan, from the GoldCandle app's hourly auction house data, kept per faction. Built into the Guilded companion app (no second app): it already watches the game folder and writes data addons. Nothing posts automatically; Kevin still presses Post.
+
+| # | Item | Where | State |
+| --- | --- | --- | --- |
+| GP1 | Companion downloads the GoldCandle app's latest prices (`data.kcaron.top`, lowest, market, listed, 7-day average) about every 30 minutes when GoldCandle is installed, for the factions seen on this PC, and writes `Interface\AddOns\GoldCandleData\Prices.lua` (`companion/goldcandle-prices.mjs`) | Companion | Done (PR in review) |
+| GP2 | House choice: `/gc market pvp\|normal\|rp\|rppvp [us\|eu\|kr\|tw]` in game (saved, read by the companion after /reload), else the ruleset in this PC's realm names, else US PvP marked as a guess | Addon, companion | Done |
+| GP3 | GoldCandle uses them for items with no fresh own scan, in Blackthornes Tradeskills' order: own fresh scan, app, own older scan, Auctionator, TSM; ignored after 14 days; `/gc market` shows house, count and age, `/gc market off\|on` | Addon | Done |
+| GP4 | `GoldCandle_API.GetPrice / GetPriceAge / GetPriceSource` for other addons (Blackthornes exposes the same kind of API) | Addon | Done |
+| GP5 | Live check from a PC: the companion's log says "GoldCandle prices filled in (US PvP, N items)" and `AddOns\GoldCandleData\Prices.lua` exists (this sandbox cannot reach `data.kcaron.top`, so the real files were never downloaded here) | PC session | Waiting |
+| GP6 | **Kevin's test:** with the companion open and GoldCandle installed, wait for the line above in the companion's activity log, then `/reload` in game and type `/gc market`: it names your house, Horde or Alliance, the item count and the age. Open the auction house Post tab before any scan: items show a price. If the house is wrong: `/gc market normal` (or `rp`, `rppvp`), `/reload`, wait a few minutes, `/reload` again | Kevin, in game | Waiting |
+| GP7 | Ship in the next companion and GoldCandle release (10.1, on Kevin's go) (the companion build must include `goldcandle-prices.mjs`, already in `companion-app/package.json`) | Release | Waiting |
+| GP8 | Possible later, from Blackthornes Tradeskills: share prices between guildmates through Guilded for items nobody scanned lately; ignore a lone listing far under the rest when undercutting; a "sells fast / slow" mark from the app's listed and sold counts | Addon, companion | Not started (ask Kevin) |
 
 ## Streamer mode — requested 16 December 2026 (Kevin: "new item from roadmap, a streamer mode in game addon that hides confidential stats in the addon")
 

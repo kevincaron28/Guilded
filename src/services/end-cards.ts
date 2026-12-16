@@ -86,7 +86,12 @@ export interface RaidKillCardInput {
   /** Bosses of this raid the guild killed this week at this difficulty, out of the raid's known bosses; null when the raid's boss list is unknown. */
   progress: { done: number; total: number } | null;
   /** The raid core whose players were there, when one matched. */ coreName?: string | null | undefined;
+  /** Each raider's class (same order as `raiders`) when the roster knows it: the kill screen draws their class portrait. */ raiderClasses?: (string | null | undefined)[] | undefined;
+  /** The fallen boss's painting slot (bossArtKey of the English name); without that file the raid's painting is used. */ bossArt?: string | null | undefined;
 }
+
+/** "Chillhowl" → "boss-chillhowl": the painting slot of a fallen boss (site/card-art/raid/boss-<name>.jpg), from the English name. */
+export const bossArtKey = (englishName: string) => `boss-${englishName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`.slice(0, 40);
 
 /** "4:07" for a fight length in seconds; "—" when the addon sent none. */
 const fightLength = (seconds: number | null) => seconds && seconds > 0 ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}` : "—";
@@ -100,11 +105,29 @@ export function raidKillCard(input: RaidKillCardInput, lang: Lang = "en", timeZo
   const t = pick(lang);
   const cleared = !!input.progress && input.progress.total > 0 && input.progress.done >= input.progress.total;
   const raiders = input.raiders.map(cardName).filter(Boolean);
+  const classed = input.raiders.flatMap((name, i) => { const shown = cardName(name); return shown ? [{ name: shown, className: input.raiderClasses?.[i] ?? undefined }] : []; });
+  const date = cardDate(input.killedAt, lang, timeZone);
+  const fight = fightLength(input.durationSec);
+  const raidKill = {
+    label: t("Boss defeated", "Boss vaincu"), boss: input.boss, place: [input.raid, input.difficulty].filter(Boolean).join(" · "), date,
+    ...(input.bossArt ? { bossArt: input.bossArt } : {}),
+    pills: [
+      ...(input.firstKill ? [{ text: t("Guild first kill!", "Première victoire de la guilde !"), gold: true }] : []),
+      ...(fight !== "—" ? [{ text: t(`Fight ${fight}`, `Combat ${fight}`) }] : []),
+      ...(input.progress && input.progress.total > 0 ? [{ text: cleared ? t(`${input.raid} cleared this week`, `${input.raid} complété cette semaine`) : t(`${Math.min(input.progress.done, input.progress.total)}/${input.progress.total} this week`, `${Math.min(input.progress.done, input.progress.total)}/${input.progress.total} cette semaine`), gold: cleared }] : []),
+      ...(input.coreName ? [{ text: input.coreName }] : [])
+    ],
+    whoLabel: input.groupSize > raiders.length
+      ? t(`Who downed it · ${raiders.length} of ${input.groupSize} from the guild`, `Qui l'a vaincu · ${raiders.length} sur ${input.groupSize} de la guilde`)
+      : t(`Who downed it · ${raiders.length} raiders`, `Qui l'a vaincu · ${raiders.length} raiders`),
+    raiders: classed
+  };
   return {
+    raidKill,
     eyebrow: t("Guilded · Raids · Boss down", "Guilded · Raids · Boss vaincu"), title: input.boss,
-    subtitle: [input.raid, input.difficulty, cardDate(input.killedAt, lang, timeZone)].filter(Boolean).join(" · "),
+    subtitle: [input.raid, input.difficulty, date].filter(Boolean).join(" · "),
     stats: [
-      { label: t("Fight length", "Durée du combat"), value: fightLength(input.durationSec) },
+      { label: t("Fight length", "Durée du combat"), value: fight },
       { label: t("Guild raiders", "Raiders de la guilde"), value: input.groupSize > 0 ? `${raiders.length}/${input.groupSize}` : String(raiders.length) },
       input.progress && input.progress.total > 0
         ? { label: t("Raid progress this week", "Progression de la semaine"), value: `${Math.min(input.progress.done, input.progress.total)}/${input.progress.total}`, accent: cleared ? "green" : "gold", note: cleared ? t("Full clear", "Raid complété") : undefined }

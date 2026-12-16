@@ -21,6 +21,7 @@ const isDate = (part: string) => /^\d{4}-\d{2}-\d{2}/.test(part) || /^\d{1,2} \S
 export async function renderNextCard(card: ScoreCard, options: { branded?: boolean } = {}): Promise<Buffer | null> {
   const fit = !options.branded; // Discord posts are cut to their content; the website's share images keep 1200 x 630
   if (card.dungeon) return dungeonCard(card);
+  if (card.raidKill) return raidKillScreen(card, card.raidKill);
   const recapped = await renderRecapKind(card, fit);
   if (recapped) return recapped;
   if (card.promotion) return (await import("./card-promotion.js")).renderPromotionCard(card);
@@ -32,6 +33,13 @@ export async function renderNextCard(card: ScoreCard, options: { branded?: boole
   if (kind === "board" && card.backdrop?.key === "duel" && (card.duel || (card.rows?.length === 2 && card.stats.length >= 1 && card.stats.length <= 3))) return duelCard(card);
   if (kind === "battleground" && card.stats.length === 3) return battlegroundCard(card);
   return (await dataCard(card)) ?? renderGenericCard(card, fit);
+}
+
+/** 16 Dec 2026: the boss kill screen. The fallen boss's own painting when one is approved, else the raid's, else a plain glow. */
+async function raidKillScreen(card: ScoreCard, visual: NonNullable<ScoreCard["raidKill"]>): Promise<Buffer> {
+  const art = (visual.bossArt ? await cardArtPlain({ kind: "raid", key: visual.bossArt }) : null)
+    ?? await cardArtPlain(card.backdrop) ?? await cardArtPlain({ kind: "raid", key: "default" }) ?? await plainArt();
+  return (await (await import("./card-raid-kill.js")).renderRaidKillCard({ ...visual, strip: card.footer }, art)).png; // the footer, which Discord posts carry without the site name
 }
 
 async function duelCard(card: ScoreCard): Promise<Buffer | null> {

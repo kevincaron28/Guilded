@@ -2,9 +2,9 @@
 
 > **New session? Read "Start here — 14 December 2026" below first**, then work from [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) "Ready for Claude". Owner rules and recipes: [docs/GUILDED_PROJECT_HANDOFF.md](docs/GUILDED_PROJECT_HANDOFF.md). **Cardstead** is its own project since 12 December 2026 (pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md)); Cardstead lines in the historical sections below are history only.
 
-## Current stage — 14 December 2026
+## Current stage — 15 December 2026
 
-Guilded **10.0.2** (published 14 December 2026: release posts in the announcements channel #1684, companion Electron 45.6.1, with GoldCandle 0.5.0 beside it). Before it, Guilded **10.0.1** (published 14 December 2026, #1681: a leftover Microsoft Store copy of the companion no longer opens an old version, run cards survive a bot restart, in-game calendar hours in the server's time zone, guild names of outsiders on run cards). Before it, Guilded **10.0.0** (published 13 December 2026: role grades and role boards from the game's damage meter, in-game calendar sign-ups that follow Discord, guilds on the public boards by default). Every earlier version is in [CHANGELOG.md](CHANGELOG.md).
+Guilded **10.0.3** (prepared 15 December 2026: world PvP gank log and enemy list #1701 #1708, raid cheers #1703, no "No player named" after a guildmate logs off #1710, the window's X in combat #1712, Season 2 route targets on the run card #1713, streamer mode #1731, raid night shopping list #1732, companion Electron 45.7.0, with GoldCandle 0.5.2 beside it #1690). Before it, Guilded **10.0.2** (published 14 December 2026: release posts in the announcements channel #1684, companion Electron 45.6.1, with GoldCandle 0.5.0 beside it). Before it, Guilded **10.0.1** (published 14 December 2026, #1681: a leftover Microsoft Store copy of the companion no longer opens an old version, run cards survive a bot restart, in-game calendar hours in the server's time zone, guild names of outsiders on run cards). Before it, Guilded **10.0.0** (published 13 December 2026: role grades and role boards from the game's damage meter, in-game calendar sign-ups that follow Discord, guilds on the public boards by default). Every earlier version is in [CHANGELOG.md](CHANGELOG.md).
 WoW Forever (level cap 60) launched 4 November 2026; its first raids opened 9 December, and Season 2 started 9 December 23:00 UTC.
 Guilded supports WoW Forever only (the other editions were removed 7 November) and PoE2 is hidden ([WoW Forever only](docs/FOREVER_ONLY_FOCUS.md)).
 Older roadmap text, including every finished request list: [roadmap history](docs/archive/ROADMAP-history.md) and the historical sections below. Cardstead, GoldCandle's Android app (Trading-Wow) and marketing each keep their own handoff (links in "Start here").
@@ -30,7 +30,7 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
 
-**New request (16 December)**: streamer mode in the addon, see that section below (built on its own branch; ships in a release after 10.0.3 on Kevin's go).
+**New request (16 December)**: streamer mode in the addon, see that section below (merged, #1731; ships in 10.0.3 on Kevin's choice of 16 December).
 
 **After Dec 17 limit reset (16 December)**: everything that needs Kevin and was not done on 16 December, see "After Dec 17 limit reset (PC session)" below (S1 to S17).
 

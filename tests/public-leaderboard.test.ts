@@ -522,11 +522,13 @@ describe("leaderboard and personal pages", () => {
     expect(raid.title).toBe("Quebec Gold killed Lucifron");
     expect(raid.card).toMatch(/\/leaderboards\/recent\/raid\/[a-f0-9]{16}\.png/);
     for (const item of data.items) { expect(item.card.startsWith("/")).toBe(true); expect(item.url.startsWith("/")).toBe(true); }
-    const picture = await request("GET", new URL(raid.card, SITE).pathname);
+    // The site's address /forever/leaderboards/... reaches the bot as /leaderboards/...?edition=forever (worker/index.mjs).
+    expect(raid.card.startsWith("/forever/leaderboards/recent/raid/")).toBe(true);
+    const picture = await request("GET", `${new URL(raid.card, SITE).pathname.replace(/^\/forever/, "")}?edition=forever`);
     expect(picture.status).toBe(200);
     expect(picture.headers["content-type"]).toBe("image/png");
     expect((await request("GET", "/leaderboards/recent/raid/0123456789abcdef.png")).status).toBe(404);
-    expect((await request("GET", "/leaderboards/recent/duel/not-a-ref.png")).status).not.toBe(200);
+    expect((await request("GET", "/leaderboards/recent/duel/not-a-ref.png"))?.status).not.toBe(200);
     const french = JSON.parse((await request("GET", "/leaderboards/recent.json?lang=fr")).body) as { items: { title: string }[] };
     expect(french.items.map((item) => item.title)).toContain("Quebec Gold a vaincu Lucifron");
   });

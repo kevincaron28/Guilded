@@ -8,7 +8,7 @@ Status: prepared 16 December 2026. Owner, 16 December 2026: tonight's release be
 | Installer | server (+ .prev-10.0.2) and the R2 mirror. |
 | CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.1.0. |
 | Microsoft Store | 10.1.0.0 once the earlier submission has passed certification (the companion changed). |
-| Bot | back up, deploy main head (migrations 20270504090000_meter_avoidable, 20270505094500_raid_status and the 10.1 ones apply at start); each server gets one "Guilded 10.1.0 is live" post. |
+| Bot | back up, deploy main head (migrations 20270504090000_meter_avoidable, 20270505094500_raid_status and 20270506120000_hardcore_deaths (plus the alliance raids one when #1737 merges) apply at start); each server gets one "Guilded 10.1.0 is live" post. |
 
 ## Checks owed (in game)
 
@@ -28,4 +28,5 @@ Status: prepared 16 December 2026. Owner, 16 December 2026: tonight's release be
 - After the deploy, with User Install ticked in the Developer Portal: add Guilded to your own Discord account, then `/guilded profile` in a DM shows your profile only to you (#1736).
 - Discord status: with Discord open and "Share your activity" on, answer "I'm in" to a raid in the next 24 hours; within 5 minutes your Discord profile shows it; untick Advanced > Discord status and it clears (#1734).
 - GoldCandle prices: the companion log says "GoldCandle prices filled in (…, N items)", `AddOns\GoldCandleData\Prices.lua` exists, `/gc market` names the house, faction, count and age, and the Post tab shows prices before any scan (#1738, roadmap GP5, GP6).
+- Hardcore: `/guilded hardcore` says on; on a Hardcore realm character, `/played`, then after the companion's upload `/leaderboard board:survivors` lists the character; a death (or a throwaway level 1 Hardcore character) posts a death card within a minute of the next upload; a test member gets none (#1739, migration 20270506120000_hardcore_deaths).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.

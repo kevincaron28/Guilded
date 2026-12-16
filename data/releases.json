@@ -12,14 +12,14 @@
         "Your next raid shows on your Discord profile, from the Guilded companion",
         "GoldCandle has auction prices before your first scan, filled in by the companion",
         "Gank log and enemy list for world PvP, with the killer's name on PvP deaths",
-        "Role grades now count avoidable damage taken: a fifth of each grade, only in runs where the game gives the numbers",
+        "Hardcore realms: a death card in Discord, a graveyard and a longest-alive board",
         "No more \"No player named\" spam after a guildmate logs off"
       ],
       "fr": [
         "Ton prochain raid s'affiche sur ton profil Discord, grâce au compagnon Guilded",
         "GoldCandle a des prix de l'hôtel des ventes avant ton premier scan, fournis par le compagnon",
         "Journal des ganks et liste d'ennemis en JcJ sauvage, avec le nom du tueur à chaque mort",
-        "Les notes de rôle comptent maintenant les dégâts évitables subis : un cinquième de chaque note, seulement quand le jeu fournit les chiffres",
+        "Royaumes Hardcore : carte de décès dans Discord, cimetière et classement des plus longues survies",
         "Fini les « Aucun joueur nommé » après la déconnexion d'un membre de la guilde"
       ]
     },

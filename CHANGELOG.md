@@ -22,13 +22,13 @@ Bot, already live: raid chat congratulation cards for boss kills and raid achiev
 
 GoldCandle 0.5.2 beta ships beside it on CurseForge: the Craft tab reads WoW Forever's profession window, the level route plans recipes to buy, a 7-day price chart on Alt, Ledger > Alts, Great deals and Sell junk (#1690); commodities are checked against the item in your bags, and prices stay in your faction's house when the game doesn't know your faction yet at login (#1728); cheapest level-up route and recipe buying (#1687).
 
-Store: 10.1.0.0 once the earlier submission passes certification (the companion changed).
-
 Companion and bot: raid plans as members' Discord status. The companion shows your next raid ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; turn it off in the companion under Advanced > Discord status, where officers can also turn it off for the whole server. Bot migration 20270505094500_raid_status. Test: with Discord open on the same PC and "Share your activity" on in Discord's Activity Privacy settings, answer "I'm in" to a raid that starts in the next 24 hours, wait up to 5 minutes (or open Advanced > Discord status), check your Discord profile shows the raid, untick the box and check it clears (#1734).
 
 Companion and GoldCandle: the companion downloads the GoldCandle app's latest auction house prices about every 30 minutes when GoldCandle is installed and writes them into a small GoldCandleData addon, so GoldCandle shows a price on the Post tab before your first scan; your own fresh scans still win, and nothing posts by itself (`/gc market` shows the house, count and age; `"goldCandlePrices": false` turns it off) (#1738).
 
-Addon, companion and bot: Hardcore death cards. On a WoW Forever Hardcore realm the addon records your own Hardcore characters, their time played (after `/played`) and their death (level, zone, killer); the companion uploads them (nothing when turned off, `/guilded hardcore on|off`); the bot posts a death card, `/leaderboard board:graveyard` and `board:survivors` (longest alive), officers `/bg hardcore` (on by default, channel). Migration 20270506120000_hardcore_deaths.
+Addon, companion and bot: Hardcore death cards. On a WoW Forever Hardcore realm the addon records your own Hardcore characters, their time played (after `/played`) and their death (level, zone, killer); the companion uploads them (nothing when turned off, `/guilded hardcore on|off`); the bot posts a death card, `/leaderboard board:graveyard` and `board:survivors` (longest alive), officers `/bg hardcore` (on by default, channel). Migration 20270506120000_hardcore_deaths. Hardcore.lua is a new addon file: restart the game after installing (#1739).
+
+Store: 10.1.0.0 once the earlier submission passes certification (the companion changed).
 
 ## 10.0.2 — 14 December 2026
 

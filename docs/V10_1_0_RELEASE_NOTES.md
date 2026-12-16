@@ -17,6 +17,8 @@ Addon (Guilded, Guilded Dungeons, Guilded Duels):
 
 Companion: Electron 45.7.0 (#1694); passes on avoidable damage only when the addon read it (#1720).
 
+Addon, companion and bot (10.1): Hardcore death cards. On a WoW Forever Hardcore realm the addon records your own Hardcore characters, their time played (after `/played`) and their death (level, zone, killer from the death recap); the companion uploads them; the bot posts a death card, `/leaderboard board:graveyard` lists the fallen and `board:survivors` the longest alive. On by default: officers `/bg hardcore` (off, or the channel), members `/guilded hardcore off` in game. Test members and "Hide my profile" members get no card and stay off both boards. Migration 20270506120000_hardcore_deaths. Modules\Hardcore.lua is a new addon file, so restart the game after installing; /reload is not enough (#1739).
+
 Companion (10.1):
 - Raid plans as members' Discord status: the companion shows your next raid you answered "I'm in" to ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; off under Advanced > Discord status, where officers also see the server-wide switch. Test raids and test servers never show. Bot migration 20270505094500_raid_status (#1734).
 - GoldCandle prices filled in: about every 30 minutes, when GoldCandle is installed, the companion downloads the GoldCandle app's latest prices for this PC's house and writes `AddOns\GoldCandleData\Prices.lua`, so the Post tab has prices before your first scan. Own fresh scans win; prices older than 14 days are ignored; `/gc market` shows the house, count and age, `/gc market off|on`; `"goldCandlePrices": false` in the companion settings turns it off (#1738).

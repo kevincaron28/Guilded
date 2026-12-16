@@ -53,7 +53,13 @@ Leave WoW as found. Discord checks by page text in Kevin's signed-in Chrome on D
 Alliance raids (#1737, migration 20270505150000_raid_alliances; steps from [RAID_ALLIANCES.md](RAID_ALLIANCES.md)),
 after the deploy, by page text in Kevin's Chrome. A test server only allies with another test server, and the
 main server's posts are seen by members, so run it on two test servers: Kevmister28's server (A) and a second
-test server with the bot and a raid sign-up channel set (B; if none exists, skip to "needs Kevin" below):
+test server (B). The session makes B itself (Kevin, 16 December: "the pc session makes it"):
+0. In Kevin's Chrome on Discord web: Add a Server > Create My Own > For me and my friends, name it
+   "Guilded test B". Add Guilded with the same invite link Kevmister28's server used (the website's Add to
+   Discord button), only to "Guilded test B", keeping the permissions it asks for. In B run `/setup` and set a raid
+   sign-up channel. From A (or any server with the owner console), mark B as a test server:
+   `/guilded-console test on:true server:<B's server id>` (docs/OWNER_CONSOLE.md). If "K Caron Projects", already
+   marked test, still has the bot and a sign-up channel, use it as B instead of making a new one.
 1. A, as officer: `/raid alliance create name:Test alliance`, then `/raid alliance invite`; note the code.
 2. B, as officer: `/raid alliance join code:<code>`; `/raid alliance info` in either server lists both guilds.
 3. A: post a test raid with 1 tank, then `/raid alliance share raid:<it>`; a copy appears in B's sign-up channel.
@@ -69,11 +75,12 @@ test server with the bot and a raid sign-up channel set (B; if none exists, skip
   can be tested; it changes the live app's install options.
 - **Other players or a later night (checked after the release, not blocking):** a raid boss kill for the "Guilded
   recorded" line and the kill card, Hyjal x/13 (#1714, #1716, #1724); a group dungeon for the DPS/HPS line on the
-  run card, the Season 2 route target on the end-of-run card and a real `a=` total (#1713, #1720, #1728); a PvP death for the killer's name (#1708); for alliance raids, a second Discord
-  account signing up as Tank on B's copy to check the waitlist and the move-up when A's tank cancels (steps 4
-  and 5 of RAID_ALLIANCES.md), and a real alliance raid with a second guild (#1737); if there is no second test
-  server, Kevin's yes to make one, or to run the alliance steps on the main server where members see the posts; a real Hardcore death card (#1739, a throwaway level 1 Hardcore character works if Kevin
+  run card, the Season 2 route target on the end-of-run card and a real `a=` total (#1713, #1720, #1728); a PvP death for the killer's name (#1708); a real alliance raid with a second guild (#1737); a real Hardcore death card (#1739, a throwaway level 1 Hardcore character works if Kevin
   wants one).
+- **Kevin, at a time that suits him (not blocking):** the alliance waitlist and move-up (steps 4 and 5 of
+  RAID_ALLIANCES.md) need a second Discord account signing up as Tank on B's copy. The session never creates an
+  account: Kevin signs up with a second account he already has, or a guildmate does it in "Guilded test B" on a later
+  night.
 - **Kevin at the keyboard only if asked:** a Battle.net password or authenticator prompt; a `gh auth login` or
   `npx wrangler login` browser sign-in if either has lapsed.
 

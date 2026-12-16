@@ -28,6 +28,10 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 
 **Fixes and code (queue in AI_HANDOFF "Ready for Claude")**: CurseForge pointer once approved; role grades G7 (after G1) and G8 (from about 27 December); Battle.net auto-confirm (waits for real sign-ins). Dependabot, website leftovers and release signing were closed on 15 December (#1693; AI_HANDOFF "Done 15 December 2026").
 
+**PLACEHOLDER ART (16 December)**: the new raid boss kill card (#1716) uses stand-in backdrops. Generate the 24 paintings listed in [docs/CARD_ARTWORK.md](docs/CARD_ARTWORK.md) "Placeholder art" (Barrow Deeps and its 8 bosses fallen, Hyjal Summit and its 13 bosses fallen, Onyxia fallen) after Kevin's Claude Code limit resets (Dec 17, 5 AM Toronto), with his own Nano Banana or ChatGPT account from a session on his PC; Kevin approves each before it is added.
+
+**After Dec 17 limit reset (16 December)**: the GoldCandle CurseForge and Google Play beta descriptions, see "After Dec 17 limit reset (PC session)" below (S1, S2).
+
 **New request (15 December)**: enemy list and gank log, see that section below (E1 to E7); not in the AI_HANDOFF queue yet.
 
 **Needs Kevin**
@@ -38,6 +42,13 @@ Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save
 - One real Battle.net and one email-link sign-in; Kick API keys for stream posts; OK to delete the `.bak-dbrotate` copies on the server; the old bot VM 168.138.70.194 (A1 live since 4 December); Play bank account Verified check.
 
 **Elsewhere**: marketing moved to Kevin's "Marketing Team" project on 12 December (handoff `marketing/HANDOFF.md` in the project files; the plan below is kept as the record). Cardstead: pokeflip-studio [docs/HANDOFF.md](https://github.com/kevincaron28/pokeflip-studio/blob/main/docs/HANDOFF.md).
+
+## After Dec 17 limit reset (PC session) — added 16 December 2026 (Kevin: "add this to do on roadmao so ehen limit resets you can do them")
+
+Do these from a Claude Code session on Kevin's PC once his limit resets (Thursday 17 December, 5 AM Toronto). Both are store pages that change only when the new text is pasted there; the text is already merged.
+
+- [ ] **S1. GoldCandle on CurseForge (project 1856816): new beta description.** Copy [docs/curseforge/GOLDCANDLE_DESCRIPTION.md](docs/curseforge/GOLDCANDLE_DESCRIPTION.md) (everything below its header comment) into the project's description on authors.curseforge.com, in Kevin's signed-in Chrome. It is a public page: show Kevin the final text and save only on his go. Check the page afterwards.
+- [ ] **S2. GoldCandle on Google Play: "In beta" section in the store listing.** Paste the English and French descriptions from Trading-Wow [docs/PLAY_STORE.md](https://github.com/kevincaron28/Trading-Wow/blob/main/docs/PLAY_STORE.md) (each with its new "■ In beta" / "■ En bêta" section, under Play's 4,000 characters) into Play Console > GoldCandle > Main store listing. Show Kevin the change before saving or sending it for review, and check first that no other listing change or release is already in review.
 
 ## Enemy list and gank log — requested 15 December 2026 (Kevin: "add to roadmap have an enemy list and see who ganked guod,attes")
 
@@ -90,9 +101,9 @@ Plan: [Marketing plan: Guilded, GoldCandle and guildedwow.com](https://claude.ai
 | 4 | Search Console: verify guildedwow.com, submit sitemaps, finish the change of address | Website | Kevin signs in, Claude guides | Needs Kevin |
 | 5 | Weekly raid-night post (30-second clip or Discord raid card plus the board) on Reddit and the Blizzard Forever forum | All | Claude cuts, Kevin posts | First drafts |
 | 6 | GoldCandle recaps where gold makers read. Reddit is out (Kevin's account gets auto-banned). Best places, ranked: WoW Economy & TSM Discord #forever (73K members; data talk only, tools go only in #tools-addons, which already has GoldCandle since 9 Dec), weekly recap on X @Kcaronprojects and the Kcaron Projects Facebook Page (first posts 12 Dec), raid-reset data pitches to gold writers (Twisted Voxel, Ten Ton Hammer, LFCarry, Massively OP), Blizzard Forever forum replies once the account can post links. List: `marketing/06-goldcandle-recap-channels.md` | GoldCandle | Claude drafts and posts, Kevin presses Send in Discord | X and Facebook posted 12 Dec; #forever message typed |
-| 7 | How-to video of the phone app, cut into three 30-second shorts (roadmap 12 Dec item 4) | Phone app | Claude | Not started |
-| 8 | Streamer kit page (board on stream, bot in their Discord) | Addon, bot | Claude builds, Kevin reaches out | Not started |
-| 9 | French push: Québec Gold, JudgeHype, Mamytwink, Kami Labs FR, French WoW Discords | All | Claude drafts, Kevin posts | Not started |
+| 7 | How-to video of the phone app, cut into three 30-second shorts (roadmap 12 Dec item 4) | Phone app | Claude | Made 16 Dec: three 30-second shorts in English and French with caption files, in the project files `marketing-2026-12-16/videos/`; not posted |
+| 8 | Streamer kit page (board on stream, bot in their Discord) | Addon, bot | Claude builds, Kevin reaches out | Page `/streamers/` (overlays, scenes, logos, bot setup) in a PR, 16 Dec; not deployed |
+| 9 | French push: Québec Gold, JudgeHype, Mamytwink, Kami Labs FR, French WoW Discords | All | Claude drafts, Kevin posts | Drafts 16 Dec in the project files `marketing-2026-12-16/french-push/`; nothing posted |
 | 10 | "Get your guild on this board" button on character, guild and raid pages; `?ref=` source tags on outbound links (counted in site visits, `docs/SITE_VISIT_COUNTS.md`); every server on the boards by default under its in-game guild name (13 Dec) | Website | Claude (PR) | PR open |
 | 11 | Play listings: new screenshots after the app polish, a feature graphic per app, keyword pass on title and short description | Phone apps | Claude drafts, Kevin uploads | After app polish |
 | 12 | Monthly numbers check (installs, active devices, downloads, site visits) | All | Claude | First check mid-January |

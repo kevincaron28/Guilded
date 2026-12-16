@@ -11,6 +11,17 @@
     "draft": false
   },
   {
+    "source": "streamers.md",
+    "sourceFr": "streamers.fr.md",
+    "path": "streamers/",
+    "title": "Guilded streamer kit: overlays, logos and go-live posts",
+    "titleFr": "Trousse pour streamers Guilded : superpositions, logos et annonces de stream",
+    "description": "Free kit for WoW Forever streamers: the leaderboards in OBS, overlays, logos, the Discord bot's go-live posts and a short pitch.",
+    "descriptionFr": "Trousse gratuite pour les streamers de WoW Forever : les classements dans OBS, des superpositions, des logos, les annonces de stream du bot Discord et une courte présentation.",
+    "lang": "en",
+    "draft": false
+  },
+  {
     "source": "supporter.md",
     "sourceFr": "supporter.fr.md",
     "path": "supporter/",

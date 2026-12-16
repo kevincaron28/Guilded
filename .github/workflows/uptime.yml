@@ -5,6 +5,10 @@ name: Guilded uptime
 # repository secret UPTIME_DISCORD_WEBHOOK is set a short alert is posted there (a webhook in a channel the owner
 # watches, outside the bot itself, since a down bot cannot report its own outage). Read-only, public addresses only.
 # A run started by hand checks once unless "minutes" is given.
+# 16 Dec 2026: GitHub left the bot unwatched for 14 hours on 15 Dec (one watch 07:47-13:13 UTC, the next at 03:15 the
+# next day). So a watch that ends with everything up starts the next one itself (job "next", a workflow_dispatch, which
+# GITHUB_TOKEN may start), and the schedule only restarts the chain when it breaks. A failed watch does not chain: the
+# schedule starts the next one, as before, so an outage alerts every few hours, not every few minutes.
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
@@ -13,6 +17,10 @@ on:
       minutes:
         description: Keep watching for this many minutes
         default: '0'
+      chain:
+        description: Start the next watch when this one ends with everything up
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -48,3 +56,15 @@ jobs:
           if [[ -z "$WEBHOOK" ]]; then echo "No UPTIME_DISCORD_WEBHOOK secret: GitHub's failure email is the alert."; exit 0; fi
           text="⚠️ Uptime check failed: ${FAILED:-the check itself}. <https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}>"
           curl -fsS --max-time 20 -o /dev/null -H "content-type: application/json" -d "$(jq -n --arg c "$text" '{content: $c, allowed_mentions: {parse: []}}')" "$WEBHOOK" || echo "::warning::Discord alert not sent."
+  next:
+    needs: health
+    if: ${{ needs.health.result == 'success' && (github.event_name == 'schedule' || inputs.chain) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run uptime.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f minutes=330 -f chain=true

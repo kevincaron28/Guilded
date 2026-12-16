@@ -36,7 +36,7 @@ describe("boss kill card", () => {
     expect(card.eyebrow).toBe("Guilded · Raids · Boss down");
     expect(card.title).toBe("Chillhowl");
     expect(card.subtitle).toContain("Barrow Deeps · 10 players");
-    expect(card.backdrop).toEqual({ kind: "raid", key: "default", fallbackKey: "default" });
+    expect(card.backdrop).toEqual({ kind: "raid", key: "barrow-deeps", fallbackKey: "default" });
     expect(card.checks).toEqual(["Hulke Hogan", "Xaldina Xaldin"]);
     expect(card.stats.map((stat) => stat.value)).toEqual(["4:07", "2/10", "8/8"]);
     expect(card.badges?.map((badge) => badge.text)).toEqual(["Guild first kill!", "Barrow Deeps cleared this week", "Pull Before Ready"]);
@@ -50,10 +50,10 @@ describe("boss kill card", () => {
   });
 });
 
-function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number; noCore?: boolean } = {}) {
+function killDb(options: { enabled?: boolean; language?: string; killedAt?: Date; earlier?: number; noCore?: boolean; kill?: Record<string, unknown> } = {}) {
   const jobs: { key: string; payload: Record<string, unknown> }[] = [];
   const kill = { id: "k1", guildId: "g1", instanceId: 3052, instanceName: "Barrow Deeps", encounterId: 3491, bossName: "Chillhowl", difficultyId: 175, difficultyName: "10 Player",
-    killedAt: options.killedAt ?? new Date(NOW.getTime() - 3_600_000), durationSec: 300, groupSize: 10, guildCount: 3, members: ["hulke hogan", "xaldina xaldin", "zibish brainles"], valid: true };
+    killedAt: options.killedAt ?? new Date(NOW.getTime() - 3_600_000), durationSec: 300, groupSize: 10, guildCount: 3, members: ["hulke hogan", "xaldina xaldin", "zibish brainles"], valid: true, ...options.kill };
   const db = {
     guildSettings: { findUnique: async (args: { select: Record<string, boolean> }) => ({ raidCheersEnabled: options.enabled ?? true, language: options.language ?? "en", ...(args.select["timezone"] ? { timezone: "America/Toronto" } : {}) }) },
     raidKill: {
@@ -185,6 +185,21 @@ describe("boss kill screen (16 Dec 2026)", () => {
     expect(visual.pills).toEqual([{ text: "Barrow Deeps complété cette semaine", gold: true }]);
     expect(visual.whoLabel).toBe("Qui l'a vaincu · 3 raiders");
     expect(visual.raiders.every((raider) => raider.className === undefined)).toBe(true);
+  });
+  it("names a Hyjal Summit boss from the known ids, counts x/13 this week, and keeps the game's name for an id not known yet", async () => {
+    const wild = killDb({ kill: { instanceId: 2981, instanceName: "", encounterId: 3349, bossName: "", difficultyId: 148, groupSize: 20 } });
+    expect(await queueRaidKillCheer(wild.db, "g1", "k1", NOW)).toBe(true);
+    const visual = (wild.jobs[0]!.payload["card"] as { raidKill: { boss: string; place: string; bossArt: string; pills: { text: string }[] } }).raidKill;
+    expect(visual.boss).toBe("The Wild King");
+    expect(visual.place).toBe("Hyjal Summit · 20 players");
+    expect(visual.bossArt).toBe("boss-the-wild-king");
+    expect(visual.pills.map((pill) => pill.text)).toContain("3/13 this week");
+    const other = killDb({ language: "fr", kill: { instanceId: 2981, instanceName: "Sommet d'Hyjal", encounterId: 3337, bossName: "Bandalar", difficultyId: 148, groupSize: 20 } });
+    expect(await queueRaidKillCheer(other.db, "g1", "k1", NOW)).toBe(true);
+    const fr = (other.jobs[0]!.payload["card"] as { raidKill: { boss: string; place: string; bossArt: string } }).raidKill;
+    expect(fr.boss).toBe("Bandalar");
+    expect(fr.place).toBe("Hyjal Summit · 20 joueurs");
+    expect(fr.bossArt).toBe("boss-bandalar");
   });
   it("names the fallen boss's painting slot from the English name", async () => {
     const { bossArtKey } = await import("../src/services/end-cards.js");

@@ -1,9 +1,21 @@
-# GoldCandle - development preview
+# GoldCandle - beta
 
 An auction house helper for WoW Forever, made to replace TradeSkillMaster and Auctionator for flipping:
 a one-key daily run, a full ledger with the real profit of every item and character, the age of
 everything your characters hold (dead stock flagged), and lessons from your own flips that the buy
 scan follows. It needs no other addon.
+
+## Beta
+
+GoldCandle is in beta. It works, but it still needs more testing in the real WoW Forever client, and more
+features are planned before it is complete:
+
+- price charts in game, under tooltips and on the item page (in testing for the next version);
+- the price history and region values of the GoldCandle app brought into the game, by a small desktop helper;
+- your own price formulas for rules, from market value, buyout, vendor and crafting cost with min, max and
+  percentages.
+
+Report anything that looks wrong (a price, a post, a ledger line) in the [project Discord](https://discord.gg/YjzFwtP64V).
 
 ## Coming from Guilded Market
 

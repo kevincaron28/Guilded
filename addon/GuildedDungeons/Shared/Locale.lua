@@ -1187,6 +1187,7 @@ local DE = {
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "W\195\164hle es, gib die Menge an und dr\195\188cke Anfragen. Klicke auf einen Hersteller, um ihn zu fragen.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Ein Hersteller \195\188bernimmt und fertigt es. Du bekommst eine Discord-Nachricht, wenn es fertig ist.",
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
+  ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Auf einem Hardcore-Realm gehen die Tode deiner Charaktere und ihre Lebenszeit in den Discord der Gilde: eine Todeskarte, der Friedhof und die Rangliste der \195\156berlebenden.",
 }
 -- END DE
 -- BEGIN ES (written by npm run locale -- import; edit the CSV, not these lines)
@@ -1966,6 +1967,7 @@ local ES = {
   ["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "El\195\173gelo, indica cu\195\161ntos y pulsa Pedir. Haz clic en un artesano para ped\195\173rselo a \195\169l.",
   ["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artesano lo acepta y lo fabrica. Recibes un mensaje de Discord cuando est\195\161 listo.",
   -- 16 Dec 2026: streamer mode (Modules/StreamerMode.lua).
+  ["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "En un reino Hardcore, las muertes de tus personajes y su tiempo con vida van al Discord de la hermandad: una tarjeta de muerte, el cementerio y la clasificaci\195\179n de supervivientes.",
 }
 -- END ES
 
@@ -2512,3 +2514,4 @@ FR["How to get the free Guild Sync Companion, which sends your runs to the Guild
 FR["Find the item: type its name, shift-click it, or open a profession on the left."] = "Trouve l'objet : tape son nom, fais Maj-clic dessus, ou ouvre un m\195\169tier \195\160 gauche."
 FR["Pick it, set how many, and press Request. Click a crafter to ask that one."] = "Choisis-le, indique combien, puis appuie sur Demander. Clique sur un artisan pour le lui demander."
 FR["A crafter claims it and makes it. You get a Discord message when it is done."] = "Un artisan le prend et le fabrique. Tu re\195\167ois un message Discord quand c'est fait."
+FR["On a Hardcore realm, your characters' deaths and time alive go to the guild's Discord: a death card, the graveyard and the longest-alive board."] = "Sur un royaume Hardcore, les morts de tes personnages et leur temps en vie vont dans le Discord de la guilde : une carte de mort, le cimeti\195\168re et le classement des survivants."

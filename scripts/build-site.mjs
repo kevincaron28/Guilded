@@ -109,6 +109,7 @@ cpSync("site/images/addon", `${out}/images/addon`, { recursive: true });
 cpSync("site/images/discord", `${out}/images/discord`, { recursive: true });
 cpSync("site/images/phone", `${out}/images/phone`, { recursive: true });
 cpSync("site/images/play", `${out}/images/play`, { recursive: true });
+cpSync("site/images/streamer-kit", `${out}/images/streamer-kit`, { recursive: true });
 cpSync("site/images/hero", `${out}/images/hero`, { recursive: true });
 // Painted website pictures (banner, tiles, section headers, medals): site/images/web.
 cpSync("site/images/web", `${out}/images/web`, { recursive: true });

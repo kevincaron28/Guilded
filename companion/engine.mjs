@@ -17,6 +17,7 @@ import { acknowledgements, pruneAcknowledged, runResendDue, isFullRun } from "./
 import { createPoeEngine, validatePoeConfig } from "./poe-engine.mjs";
 import { personalSavedFiles, resolveAcceptedPath, uploadPersonalRuns } from "./personal-runs.mjs";
 import { uploadMarketLedger } from "./market-ledger.mjs";
+import { pricesDue, syncGoldCandlePrices } from "./goldcandle-prices.mjs";
 import { GAME_EDITIONS } from "./game-edition.mjs";
 import { splitExport, describeCounts, partOutcome, acceptedParts, refusedSummary } from "./upload-split.mjs";
 import { normalizeSavedPath } from "./saved-folder.mjs";
@@ -514,6 +515,30 @@ export function createEngine(initialConfig, hooks = {}) {
       })
       .catch((error) => log("warn", `GoldCandle ledger not sent: ${describeError(error)}`))
       .finally(() => { marketSending = false; });
+  }
+
+  // GoldCandle prices (goldcandle-prices.mjs): every 30 minutes, and soon after GoldCandle's saved file changes, the latest
+  // prices of this PC's auction houses go into AddOns/GoldCandleData, so GoldCandle's posting prices are filled in at login.
+  // Only when GoldCandle is installed; never holds up or fails the guild upload.
+  const pricesMemory = {};
+  let pricesSyncing = false;
+  async function syncPrices() {
+    if (pricesSyncing || !state.running || config.wowEnabled === false) return;
+    const current = { ...config };
+    if (!await pricesDue(current, pricesMemory).catch(() => false)) return;
+    pricesSyncing = true;
+    pricesMemory.lastRunAt = Date.now();
+    try {
+      const result = await syncGoldCandlePrices(current, controller.signal, pricesMemory);
+      const where = `${String(result.region ?? "").toUpperCase()} ${result.ruleset ?? ""}`.trim();
+      if (result.status === "written" && (result.firstForChoice || pricesMemory.failed)) log("ok", `GoldCandle prices filled in (${where}, ${result.items} items). Use /reload in WoW to load them.`);
+      if (result.status === "failed" && !pricesMemory.failed) log("warn", `GoldCandle prices not downloaded (${where}): ${result.error}. Trying again in 30 minutes.`);
+      if (result.status === "written" || result.status === "unchanged") pricesMemory.failed = false;
+      else if (result.status === "failed") pricesMemory.failed = true;
+    } catch (error) {
+      if (!controller.signal.aborted && !pricesMemory.failed) log("warn", `GoldCandle prices not written: ${describeError(error)}`);
+      pricesMemory.failed = true;
+    } finally { pricesSyncing = false; }
   }
 
   // Personal mode: finished dungeon runs to the public leaderboards (personal-runs.mjs).
@@ -1159,9 +1184,11 @@ export function createEngine(initialConfig, hooks = {}) {
     // (9.1.3) An unsigned PC says so in the addon's data: an old signed-in companion's "Linked to Discord as ..." ends.
     if (isDeviceMode(config)) await fileLock(() => writeDeviceReceipts({ ...config }, null, controller.signal)).catch(() => undefined);
     scheduleUpload(0);
+    track(syncPrices());
     // Safety net for the folder watch: a save it missed is noticed within 30 seconds.
     fileCheckTimer = setInterval(() => track((async () => {
       retryWatch();
+      track(syncPrices());
       // (9.3.3) The alive marker is rewritten at least hourly, even when the guild's data did not change (a quiet guild answers 304 for days).
       if (state.running && heartbeat.due()) await fileLock(() => state.running ? heartbeat.run(markerFiles()) : []).catch(() => undefined);
       if (!state.running || uploading) return;

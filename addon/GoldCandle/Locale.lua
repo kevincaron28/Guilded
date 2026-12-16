@@ -602,6 +602,17 @@ local FR = {
   ["No recipe you know or can buy still gives skill. Visit a trainer or recipe merchant, or scan the whole house for recipes."] = "Aucune recette connue ou achetable ne donne encore de points. Passe chez un ma\195\174tre ou un marchand de recettes, ou analyse tout l'h\195\180tel.",
   ["learn"] = "\195\160 apprendre",
   ["buy recipe"] = "recette \195\160 acheter",
+  ["GoldCandle app"] = "appli GoldCandle",
+  ["Alliance"] = "Alliance",
+  ["Horde"] = "Horde",
+  ["/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp|normal|rp|rppvp [us|eu|kr|tw] picks your house, /gc market off|on."] = "/gc market montre les prix de l\226\128\153appli GoldCandle que le compagnon Guilded remplit ; /gc market pvp|normal|rp|rppvp [us|eu|kr|tw] choisit ton h\195\180tel des ventes, /gc market off|on.",
+  ["GoldCandle app prices are used again for items this house has no fresh scan of."] = "Les prix de l\226\128\153appli GoldCandle servent de nouveau pour les objets sans analyse r\195\169cente dans cet h\195\180tel des ventes.",
+  ["GoldCandle app prices are off: only your own scans, Auctionator and TSM are used."] = "Prix de l\226\128\153appli GoldCandle d\195\169sactiv\195\169s : seules tes analyses, Auctionator et TSM servent.",
+  ["Saved: %s %s. The Guilded companion switches after your next /reload or logout; /reload again a few minutes later to load the prices."] = "Enregistr\195\169 : %s %s. Le compagnon Guilded change apr\195\168s ton prochain /reload ou ta d\195\169connexion ; refais /reload quelques minutes plus tard pour charger les prix.",
+  ["GoldCandle app prices are off. /gc market on turns them back on."] = "Prix de l\226\128\153appli GoldCandle d\195\169sactiv\195\169s. /gc market on les r\195\169active.",
+  ["No GoldCandle app prices for this character's auction house yet. Keep the Guilded companion app open on this PC: it fills them in about every 30 minutes, then /reload."] = "Pas encore de prix de l\226\128\153appli GoldCandle pour l\226\128\153h\195\180tel des ventes de ce personnage. Garde l\226\128\153appli compagnon Guilded ouverte sur ce PC : elle les remplit environ toutes les 30 minutes, puis fais /reload.",
+  ["GoldCandle app prices: %s %s, %s, %d items, from %s."] = "Prix de l\226\128\153appli GoldCandle : %s %s, %s, %d objets, de %s.",
+  ["The companion guessed your house. If it is wrong: /gc market pvp|normal|rp|rppvp [us|eu|kr|tw]."] = "Le compagnon a devin\195\169 ton h\195\180tel des ventes. S\226\128\153il se trompe : /gc market pvp|normal|rp|rppvp [us|eu|kr|tw].",
 }
 local function language()
   local db = GoldCandleDB

@@ -1274,5 +1274,69 @@ describe("GoldCandle and the Forever API reference", () => {
     run(`FACTION = "Alliance"`);
     expect(run(`return NS.faction()`)).toBe("Alliance");
   });
-});
+  describe("prices filled in by the Guilded companion (GoldCandleData)", () => {
+    // AddOns\GoldCandleData\Prices.lua as the companion writes it: { lowest, market, listed, 7 day average } per item and faction.
+    const data = (age = 600, extra = "") => `NOW = NS.now(); GoldCandleMarketData = { v = 1, written = NOW, region = "us", ruleset = "pvp", guessed = true, houses = {
+      Horde = { house = 113, t = NOW - ${age}, items = { [4306] = { 1100, 1000, 40, 950 }, [2592] = { 400, 380, 0, 360 } } },
+      Alliance = { house = 110, t = NOW - ${age}, items = { [4306] = { 9000, 9000, 5, 9000 } } } } } ${extra}`;
 
+    it("gives a posting price before the first scan, from this faction's house only", () => {
+      setup();
+      expect(run(`return tostring(NS.rulePrices(4306, GoldCandleDB.rules.Flip).market)`)).toBe("nil");
+      run(data());
+      const p = () => run(`local p = NS.rulePrices(4306, GoldCandleDB.rules.Flip); return p.market .. "," .. p.normal .. "," .. p.floor`);
+      expect(p()).toBe("1000,1150,808");
+      expect(run(`local c = NS.priceConfidence(4306); return c.source .. "," .. c.min .. "," .. tostring(c.current) .. "," .. tostring(c.stale)`)).toBe("GoldCandle app,1100,true,false");
+      expect(run(`return NS.historical(4306)`)).toBe("950");
+      // Sold out: the last lowest price is never an offer.
+      expect(run(`return tostring(NS.priceConfidence(2592).min) .. "," .. NS.market(2592)`)).toBe("nil,380");
+      run(`FACTION = "Alliance"`);
+      expect(run(`return NS.market(4306)`)).toBe("9000");
+      run(`FACTION = "Horde"`);
+      expect(run(`local post = NS.postPrice(NS.rulePrices(4306, GoldCandleDB.rules.Flip), nil, GoldCandleDB.rules.Flip); return post`)).toBe("1150");
+    });
+
+    it("lets your own fresh scan win, and fills in again once that scan is old", () => {
+      setup();
+      run(data());
+      run(`NS.recordScan(4306, {{price=2000,qty=100}})`);
+      expect(run(`local c = NS.priceConfidence(4306); return c.source .. "," .. c.market`)).toBe("GoldCandle,2000");
+      run(`for _, e in pairs(NS.house().prices) do e.lastSample = NOW - 20 * 86400; e.seen = NOW - 20 * 86400; e.day = nil end`);
+      expect(run(`local c = NS.priceConfidence(4306); return c.source .. "," .. c.market`)).toBe("GoldCandle app,1000");
+    });
+
+    it("ignores app prices older than two weeks and turns them off with /gc market off", () => {
+      setup();
+      run(data(15 * 86400));
+      expect(run(`return tostring(NS.market(4306))`)).toBe("nil");
+      run(data());
+      run(`SlashCmdList.GOLDCANDLE("market off")`);
+      expect(run(`return tostring(NS.market(4306))`)).toBe("nil");
+      run(`SlashCmdList.GOLDCANDLE("market on")`);
+      expect(run(`return NS.market(4306)`)).toBe("1000");
+    });
+
+    it("saves the house for the companion and says what it loaded", () => {
+      setup();
+      run(`SlashCmdList.GOLDCANDLE("market")`);
+      expect(s.chat().join("\n")).toContain("No GoldCandle app prices for this character's auction house yet");
+      run(data());
+      run(`SlashCmdList.GOLDCANDLE("market")`);
+      expect(s.chat().join("\n")).toMatch(/GoldCandle app prices: US PvP, Horde, 2 items/);
+      expect(s.chat().join("\n")).toContain("The companion guessed your house");
+      run(`SlashCmdList.GOLDCANDLE("market normal eu")`);
+      expect(run(`return GoldCandleDB.settings.marketHouse`)).toBe("eu normal");
+      run(`SlashCmdList.GOLDCANDLE("market rppvp")`);
+      expect(run(`return GoldCandleDB.settings.marketHouse`)).toBe("eu rppvp");
+      run(`SlashCmdList.GOLDCANDLE("market kr rp")`);
+      expect(run(`return GoldCandleDB.settings.marketHouse`)).toBe("kr pvp");
+    });
+
+    it("offers its prices to other addons", () => {
+      setup();
+      run(data());
+      expect(run(`return GoldCandle_API.GetPrice("|cffffffff|Hitem:4306::::::::60:::::|h[Silk Cloth]|h|r") .. "," .. GoldCandle_API.GetPriceSource(4306) .. "," .. GoldCandle_API.GetPriceAge(4306)`)).toBe("1000,GoldCandle app,600");
+      expect(run(`return tostring(GoldCandle_API.GetPrice(15012)) .. "," .. tostring(GoldCandle_API.GetPriceAge("nope"))`)).toBe("nil,nil");
+    });
+  });
+});

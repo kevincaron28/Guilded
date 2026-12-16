@@ -466,6 +466,7 @@ local function showPicker()
     picker.title = at(newLabel(picker, L("Pick a player")), picker, 18, -16)
     local close = ns.skinned("closeButton", CreateFrame("Button", nil, picker, "UIPanelCloseButton"))
     close:SetPoint("TOPRIGHT", picker, "TOPRIGHT", -4, -4)
+    close:SetScript("OnClick", function() picker:Hide() end) -- not the template's HideUIPanel: see the window's close button
   end
   for _, b in ipairs(pickerButtons) do b:Hide() end
   local names = pickerNames()
@@ -2718,6 +2719,10 @@ local function buildPanel()
   end
   local close = ns.skinned("closeButton", CreateFrame("Button", nil, panel, "UIPanelCloseButton"))
   close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", skinned and -12 or -4, skinned and -12 or -4)
+  -- 10.0.3 (owner, 16 December 2026: opened from the minimap in combat, the window "cannot close"): the template's own click
+  -- goes through the game's HideUIPanel, which does nothing for an addon window during combat. Hide it directly, as Escape and
+  -- the minimap button do; the window holds no secure frame, so Hide is allowed in combat.
+  close:SetScript("OnClick", function() panel:Hide() end)
   ui.closeButton = close
   -- Window size where it can be found (it also lives in Settings).
   ui.sizeButtons = {

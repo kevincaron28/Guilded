@@ -155,6 +155,107 @@ if (live) {
     .catch(() => { /* the rest of the page does not depend on it */ });
 }
 
+// "Recent activity" (beta, 16 December 2026): a carousel of the newest public dungeon runs, duels
+// and raid boss kills (recent.json from the bot). Only what the leaderboards already show: guilds
+// that keep runs private, hidden profiles and test servers never reach the feed. The section stays
+// hidden until the feed answers with at least one card, e.g. it stays hidden in the static preview.
+{
+  const box = document.querySelector('[data-recent-feed]');
+  if (box) {
+    const part = name => box.querySelector(`[data-recent="${name}"]`);
+    const image = part('image'), link = part('link');
+    const kinds = {
+      en: { dungeon: 'Dungeon run', duel: 'Duel', raid: 'Raid boss kill', of: 'of', paused: 'Paused', play: 'Play', pause: 'Pause' },
+      fr: { dungeon: 'Donjon', duel: 'Duel', raid: 'Boss de raid', of: 'sur', paused: 'En pause', play: 'Lecture', pause: 'Pause' }
+    };
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    let items = [], index = 0, timer = 0, refresh = 0, held = calm, hovering = false, generation = 0;
+    const lang = () => (document.documentElement.lang === 'fr' ? 'fr' : 'en');
+    const sameSite = url => typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
+    const ago = at => {
+      const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000));
+      if (!Number.isFinite(minutes)) return '';
+      const fr = lang() === 'fr';
+      if (minutes < 60) return fr ? `il y a ${minutes} min` : `${minutes} min ago`;
+      const hours = Math.round(minutes / 60);
+      if (hours < 48) return fr ? `il y a ${hours} h` : `${hours} h ago`;
+      const days = Math.round(hours / 24);
+      return fr ? `il y a ${days} j` : `${days} days ago`;
+    };
+    const show = (next) => {
+      if (!items.length) return;
+      index = (next + items.length) % items.length;
+      const item = items[index], copy = kinds[lang()];
+      image.src = item.card;
+      image.alt = `${item.title}. ${item.detail}`;
+      link.href = item.url;
+      part('kind').textContent = [copy[item.kind] ?? item.kind, ago(item.at)].filter(Boolean).join(' · ');
+      part('title').textContent = item.title;
+      part('detail').textContent = item.detail;
+      part('count').textContent = items.length > 1 ? `${index + 1} ${copy.of} ${items.length}` : '';
+      const ahead = items[(index + 1) % items.length];
+      if (ahead && ahead !== item) new Image().src = ahead.card;
+    };
+    const stop = () => { clearInterval(timer); timer = 0; };
+    const play = () => {
+      stop();
+      if (held || hovering || document.hidden || items.length < 2) return;
+      timer = setInterval(() => show(index + 1), 6000);
+    };
+    const pauseButton = part('pause');
+    const paint = () => {
+      const copy = kinds[lang()];
+      pauseButton.setAttribute('aria-pressed', String(held));
+      pauseButton.textContent = held ? '▶' : '❚❚';
+      const label = held ? copy.play : copy.pause;
+      pauseButton.dataset.labelEn = held ? kinds.en.play : kinds.en.pause;
+      pauseButton.dataset.labelFr = held ? kinds.fr.play : kinds.fr.pause;
+      pauseButton.setAttribute('aria-label', label);
+    };
+    const load = () => {
+      const mine = ++generation;
+      fetch(`${box.dataset.recentFeed}?lang=${lang()}`, { headers: { accept: 'application/json' } })
+        .then(response => (response.ok ? response.json() : null))
+        .then(data => {
+          if (mine !== generation) return;
+          const fresh = Array.isArray(data?.items)
+            ? data.items.filter(item => item && sameSite(item.card) && sameSite(item.url) && typeof item.title === 'string')
+            : [];
+          clearTimeout(refresh);
+          refresh = setTimeout(load, Math.max(60, Number(data?.refreshSeconds) || 120) * 1000);
+          if (!fresh.length) { box.hidden = true; stop(); return; }
+          const current = items[index]?.card;
+          items = fresh;
+          const keep = items.findIndex(item => item.card === current);
+          box.hidden = false;
+          show(keep >= 0 ? keep : 0);
+          paint();
+          play();
+        })
+        .catch(() => { /* the rest of the page does not depend on it */ });
+    };
+    // A card picture that fails (the renderer can be busy) is skipped, not shown broken.
+    image.addEventListener('error', () => {
+      if (items.length < 2) { box.hidden = true; return; }
+      items.splice(index, 1);
+      show(index);
+    });
+    part('prev').addEventListener('click', () => { show(index - 1); play(); });
+    part('next').addEventListener('click', () => { show(index + 1); play(); });
+    pauseButton.addEventListener('click', () => { held = !held; paint(); play(); });
+    const stage = part('stage');
+    stage.addEventListener('mouseenter', () => { hovering = true; stop(); });
+    stage.addEventListener('mouseleave', () => { hovering = false; play(); });
+    stage.addEventListener('focusin', () => { hovering = true; stop(); });
+    stage.addEventListener('focusout', () => { hovering = false; play(); });
+    document.addEventListener('visibilitychange', play);
+    // language.js runs after this deferred script and sets the page language, so the first load waits for it.
+    document.addEventListener('kc-language', () => { if (items.length || generation) load(); });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load, { once: true });
+    else load();
+  }
+}
+
 // Status page: probe the public health and leaderboard routes from the visitor's browser.
 {
   // A bilingual page holds one board per language; each is filled in its own language.

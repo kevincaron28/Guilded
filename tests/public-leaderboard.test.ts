@@ -126,7 +126,7 @@ describe("guild leaderboard table", () => {
 });
 
 describe("leaderboard and personal pages", () => {
-  function setup(extra: LeaderRun[] = [], withPrivate = false, calendar?: OfficialWindow[], at = NOW) {
+  function setup(extra: LeaderRun[] = [], withPrivate = false, calendar?: OfficialWindow[], at = NOW, more: Partial<LeaderboardStore> = {}) {
     const runs = [leaderRun("a", 1500), leaderRun("b", 1300, [player("Kev", "Warrior", "TANK"), player("<b>Bad</b>", "Mage", "DPS")], { confirmations: 2 })];
     const beta = leaderRun("old", 1000, [player("Kev", "Warrior", "TANK")], { endedAt: new Date("2026-10-30T00:00:00Z") });
     const all = [...runs, beta, ...extra];
@@ -139,7 +139,8 @@ describe("leaderboard and personal pages", () => {
       async guildRoster(guildId) { return guildId === "g1" ? ["kev", "amy"] : []; },
       async guildStats(ids) { return ids.map((guildId) => ({ guildId, faction: "ALLIANCE", realm: "Doomhowl", members: 12, linked: 9, levelled: 8, at60: 3, levelSum: 400, duels: 7 })); },
       async characterGrades(character) { return character.toLowerCase() === "kev" ? [{ role: "TANK", grade: 87.5, best: 96, dungeons: 3, runs: 4 }] : []; },
-      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", 91]] : []); }
+      async runGrades(run) { return new Map(run.runId === "b" ? [["kev", 91]] : []); },
+      ...more
     };
     const personal = memoryPersonalStore();
     const pages = createLeaderboardPages({ store, personal: personal.store, now: () => at, ...(calendar ? { calendar: async () => calendar } : {}) });
@@ -502,6 +503,32 @@ describe("leaderboard and personal pages", () => {
     expect(summary.body).not.toMatch(/Kev|Amy|Bad/);
     const board = await request("GET", "/leaderboards/dungeons/?lang=fr");
     expect(board.body).toContain("<summary>Comment les scores sont calculés</summary>");
+  });
+
+  // The homepage "Recent activity" carousel (beta): newest public runs and raid kills, each with its own card picture.
+  it("serves the recent activity feed and a card picture only for what is in the feed", async () => {
+    const kill = { guildId: "g1", guildName: "Quebec Gold", instanceId: 409, instanceName: "Molten Core", encounterId: 663, bossName: "Lucifron", killedAt: new Date(NOW.getTime() - 3_600_000), durationSec: 95, reporters: 3 };
+    const old = { ...kill, encounterId: 664, bossName: "Magmadar", killedAt: new Date(NOW.getTime() - 90 * 86_400_000) };
+    const { request } = setup([], false, undefined, NOW, { async recentRaidKills() { return [kill, old]; } });
+    const feed = await request("GET", "/leaderboards/recent.json?lang=en");
+    expect(feed.status).toBe(200);
+    expect(feed.headers["content-type"]).toContain("application/json");
+    const data = JSON.parse(feed.body) as { beta: boolean; refreshSeconds: number; items: { kind: string; ref: string; title: string; url: string; card: string }[] };
+    expect(data.beta).toBe(true);
+    expect(data.refreshSeconds).toBeGreaterThan(0);
+    expect(data.items.map((item) => item.kind)).toEqual(expect.arrayContaining(["dungeon", "raid"]));
+    expect(data.items.some((item) => item.title.includes("Magmadar"))).toBe(false);
+    const raid = data.items.find((item) => item.kind === "raid")!;
+    expect(raid.title).toBe("Quebec Gold killed Lucifron");
+    expect(raid.card).toMatch(/\/leaderboards\/recent\/raid\/[a-f0-9]{16}\.png/);
+    for (const item of data.items) { expect(item.card.startsWith("/")).toBe(true); expect(item.url.startsWith("/")).toBe(true); }
+    const picture = await request("GET", new URL(raid.card, SITE).pathname);
+    expect(picture.status).toBe(200);
+    expect(picture.headers["content-type"]).toBe("image/png");
+    expect((await request("GET", "/leaderboards/recent/raid/0123456789abcdef.png")).status).toBe(404);
+    expect((await request("GET", "/leaderboards/recent/duel/not-a-ref.png")).status).not.toBe(200);
+    const french = JSON.parse((await request("GET", "/leaderboards/recent.json?lang=fr")).body) as { items: { title: string }[] };
+    expect(french.items.map((item) => item.title)).toContain("Quebec Gold a vaincu Lucifron");
   });
 
   // The phone app's boards: public display names and scores only, same ratings as the site.

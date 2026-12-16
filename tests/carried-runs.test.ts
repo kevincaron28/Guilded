@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agrees, type PublicRunStore, type RunSummary, type StoredRun } from "../src/services/public-runs.js";
 import { applyCarriedRecords, CARRY_RECEIPT_PREFIX } from "../src/services/carried-records.js";
-import { parseRunId, unpackCarriedGuilds, unpackCarriedMeter, unpackCarriedRun } from "../src/services/carried-runs.js";
+import { parseRunId, unpackCarriedAvoidable, unpackCarriedGuilds, unpackCarriedMeter, unpackCarriedRun } from "../src/services/carried-runs.js";
 
 // 9.3.3 (owner decision 14 November 2026): one carried statement of a run is ranked like any single unsigned reporter's run, but only for the
 // player whose id the run carries; a placed run is never changed by a later statement; floods are bounded by server-side limits.
@@ -153,6 +153,17 @@ describe("unpacking a carried run and its id", () => {
     expect((unpackCarriedRun(data())!.run as any).meterSec).toBeUndefined();
     expect(unpackCarriedMeter("0:0:0:1:1,1:2:3:4:-1,5:0:0:0:0")).toEqual([undefined, undefined, { damage: 5, healing: 0, taken: 0, interrupts: 0, dispels: 0 }]);
     expect(unpackCarriedMeter(undefined)).toEqual([undefined]);
+  });
+
+  it("(10.0.3) adds the avoidable damage a newer addon sends beside the meter, and only there", () => {
+    const run = unpackCarriedRun(data({ ms: 1200, mt: "100000:0:300000:3:0,250000:12:40000:0:0", ma: "4500," }))!.run as any;
+    expect(run.players[0].meter).toEqual({ damage: 100000, healing: 0, taken: 300000, interrupts: 3, dispels: 0, avoidable: 4500 });
+    expect(run.players[1].meter.avoidable).toBeUndefined();
+    const zero = unpackCarriedRun(data({ ms: 1200, mt: "100000:0:300000:3:0", ma: "0" }))!.run as any;
+    expect(zero.players[0].meter.avoidable).toBe(0);
+    // Without the meter there is nothing to attach it to.
+    expect((unpackCarriedRun(data({ ma: "4500" }))!.run as any).players[0].meter).toBeUndefined();
+    expect(unpackCarriedAvoidable("12,-3,x,,99999999999,7")).toEqual([12, undefined, undefined, undefined, undefined]);
   });
 
   it("(13 Dec 2026) reads each player's guild text a newer addon sends, and leaves an older record without one", () => {

@@ -143,6 +143,22 @@ describe("linked sign-ins", () => {
     const page = await t.call("GET", "/me/accounts", jar);
     expect(page.body).toContain("Aria");
     expect(page.body).toContain("Kev#1234");
+    // Auto-confirm is asked with exactly what Blizzard listed (battlenet-confirm.ts does the matching).
+    expect(t.linked.confirmCalls).toEqual([{ accountId: account!.id, names: ["Aria"] }]);
+  });
+
+  it("keeps the manual confirm when Blizzard lists no Forever characters, and says so after linking", async () => {
+    const t = setup({ profile: { status: 404 } });
+    const jar: Jar = new Map();
+    await t.discordSignIn(jar);
+    const linked = await t.bnetSignIn(jar);
+    expect(String(linked.headers["location"])).toContain("done=battlenet");
+    expect(String(linked.headers["location"])).not.toContain("listed=");
+    expect(t.linked.confirmCalls).toEqual([]);
+    const listedNone = await t.call("GET", "/me/accounts?done=battlenet&confirmed=0&listed=0", jar);
+    expect(listedNone.body).toContain("confirm them in game as before");
+    const confirmed = await t.call("GET", "/me/accounts?done=battlenet&confirmed=2&listed=3", jar);
+    expect(confirmed.body).toContain("It confirmed 2 of your linked characters.");
   });
 
   it("signs in with a one-time email link, pressed (not just opened), once", async () => {

@@ -339,6 +339,20 @@ local function runRecord(run, player)
         data.ms, data.mt = sec, table.concat(parts, ",")
         if #carry.encode(data) > MAX_RECORD_BYTES then data.ms, data.mt = nil, nil end
       end
+      -- (10.0.3) Avoidable damage taken, its own field `ma` in the same p1..pN order (empty where unknown), so a bot that reads only
+      -- `mt` is unchanged. Sent only with `mt` and only when it fits.
+      if data.mt then
+        local avoid, anyA = {}, false
+        for index, name in ipairs(names) do
+          local m = run.players[name].meter
+          local a = type(m) == "table" and tonumber(m.a) or nil
+          if a then avoid[index] = string.format("%d", math.max(0, math.floor(a))); anyA = true else avoid[index] = "" end
+        end
+        if anyA then
+          data.ma = table.concat(avoid, ",")
+          if #carry.encode(data) > MAX_RECORD_BYTES then data.ma = nil end
+        end
+      end
     end
   end
   -- (13 Dec 2026) Each player's in-game guild as this client saw it (GetGuildInfo), in the order of p1..pN, empty where unknown, so the Discord

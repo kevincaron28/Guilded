@@ -164,3 +164,59 @@ describe("raid achievements", () => {
     }
   });
 });
+
+describe("boss kill screen (16 Dec 2026)", () => {
+  const input = { boss: "Chillhowl", raid: "Barrow Deeps", difficulty: "10 players", killedAt: NOW, durationSec: 247, raiders: ["Hulke Hogan", "Xaldina Xaldin", "Zibish Brainles"], groupSize: 12, firstKill: true, progress: { done: 3, total: 8 }, coreName: "Pull Before Ready",
+    raiderClasses: ["Warrior", "Mage", null], bossArt: "boss-chillhowl" };
+  it("carries the boss, the raiders with their classes and the facts to celebrate", () => {
+    const visual = raidKillCard(input).raidKill!;
+    expect(visual.label).toBe("Boss defeated");
+    expect(visual.boss).toBe("Chillhowl");
+    expect(visual.place).toBe("Barrow Deeps · 10 players");
+    expect(visual.bossArt).toBe("boss-chillhowl");
+    expect(visual.pills).toEqual([{ text: "Guild first kill!", gold: true }, { text: "Fight 4:07" }, { text: "3/8 this week", gold: false }, { text: "Pull Before Ready" }]);
+    expect(visual.whoLabel).toBe("Who downed it · 3 of 12 from the guild");
+    expect(visual.raiders).toEqual([{ name: "Hulke Hogan", className: "Warrior" }, { name: "Xaldina Xaldin", className: "Mage" }, { name: "Zibish Brainles", className: undefined }]);
+  });
+  it("speaks French and leaves out what is unknown", () => {
+    const visual = raidKillCard({ ...input, durationSec: null, firstKill: false, progress: { done: 8, total: 8 }, coreName: null, groupSize: 3, raiderClasses: undefined, bossArt: null }, "fr").raidKill!;
+    expect(visual.label).toBe("Boss vaincu");
+    expect(visual.bossArt).toBeUndefined();
+    expect(visual.pills).toEqual([{ text: "Barrow Deeps complété cette semaine", gold: true }]);
+    expect(visual.whoLabel).toBe("Qui l'a vaincu · 3 raiders");
+    expect(visual.raiders.every((raider) => raider.className === undefined)).toBe(true);
+  });
+  it("names the fallen boss's painting slot from the English name", async () => {
+    const { bossArtKey } = await import("../src/services/end-cards.js");
+    expect(bossArtKey("Chillhowl")).toBe("boss-chillhowl");
+    expect(bossArtKey("Elder Tangleclaw")).toBe("boss-elder-tangleclaw");
+  });
+  it("fits up to 20 raiders, then shows how many more", async () => {
+    const { raiderSlots, shortRaiderName } = await import("../src/services/card-raid-kill.js");
+    expect(raiderSlots(0)).toMatchObject({ rows: 0 });
+    expect(raiderSlots(10)).toMatchObject({ shown: 10, more: 0, rows: 1 });
+    expect(raiderSlots(20)).toMatchObject({ shown: 20, more: 0, rows: 2 });
+    expect(raiderSlots(40)).toMatchObject({ shown: 19, more: 21, rows: 2 });
+    expect(shortRaiderName("Hulke Hogan")).toBe("Hulke");
+  });
+  it("draws a 1200 x 630 card with every string readable, for 3 and for 40 raiders, on a bright painting", async () => {
+    const sharp = (await import("sharp")).default;
+    const { renderRaidKillCard } = await import("../src/services/card-raid-kill.js");
+    const { assertCardRules } = await import("../src/services/card-kit.js");
+    const art = await sharp({ create: { width: 1200, height: 630, channels: 3, background: "#d98a3a" } }).jpeg().toBuffer();
+    const many = Array.from({ length: 40 }, (_, i) => `Raider${i} Name`);
+    for (const card of [raidKillCard(input), raidKillCard({ ...input, raiders: many, raiderClasses: many.map((_, i) => ["Priest", "Rogue", "Druid", "Death Knight"][i % 4]!), groupSize: 40 }, "fr")]) {
+      const { png, report } = await renderRaidKillCard({ ...card.raidKill!, strip: card.footer }, art);
+      expect(await sharp(png).metadata()).toMatchObject({ width: 1200, height: 630 });
+      expect(() => assertCardRules(report)).not.toThrow();
+    }
+  }, 60_000);
+  it("is the layout the card renderer picks, and an older queued kill card without it still draws", async () => {
+    const { scoreCardPng } = await import("../src/services/score-card.js");
+    const card = raidKillCard(input);
+    expect((await scoreCardPng(card))?.subarray(1, 4).toString()).toBe("PNG");
+    const { raidKill: gone, ...old } = card;
+    void gone;
+    expect((await scoreCardPng(old))?.subarray(1, 4).toString()).toBe("PNG");
+  }, 60_000);
+});

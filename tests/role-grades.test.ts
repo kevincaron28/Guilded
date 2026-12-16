@@ -184,3 +184,28 @@ describe("(10.0) grades on the website's character and run pages", () => {
     expect((await publicRunGrades({ guildSettings: { findMany: async () => [] } } as never, { instanceId: 1, endedAt: new Date() })).size).toBe(0);
   });
 });
+
+describe("(10.0.3) avoidable damage in the grade", () => {
+  const withAvoidable = (r: GradeRun, amounts: (number | null)[]): GradeRun => ({ ...r, players: r.players.map((p, i) => ({ ...p, meterAvoidable: amounts[i] ?? null })) });
+  it("is a part only where the run's meter shows some, lower is better", () => {
+    const r = withAvoidable(run("a", 1), [12_000, 6_000, 2_400, 0, null]);
+    expect(gradeMetrics(r, r.players[0]!)!.avoidable).toBeCloseTo(10);
+    expect(gradeMetrics(r, r.players[3]!)!.avoidable).toBe(0);
+    expect(gradeMetrics(r, r.players[4]!)!.avoidable).toBeUndefined();
+    // Nobody took any: the game did not fill it (or nobody could read it), so the part is left out.
+    const empty = withAvoidable(run("b", 1), [0, 0, 0, 0, 0]);
+    expect(gradeMetrics(empty, empty.players[0]!)!.avoidable).toBeUndefined();
+    expect(gradeMetrics(run("c", 1), run("c", 1).players[2]!)!.avoidable).toBeUndefined();
+  });
+  it("ranks the player who stood in less higher, once 20 of the group carry it", () => {
+    // Identical runs except the avoidable damage of the healer.
+    const runs = Array.from({ length: 20 }, (_, i) => withAvoidable(run(`r${i}`, 5), [1000, i * 1000, 500, 500, 500]));
+    const grades = gradeRuns(runs);
+    expect(grades.get(gradeKey("r0", "Hr0"))!.grade).toBeGreaterThan(grades.get(gradeKey("r19", "Hr19"))!.grade);
+  });
+  it("counts for nothing while fewer than 20 of the group carry it", () => {
+    const runs = Array.from({ length: 20 }, (_, i) => i < 19 ? run(`r${i}`, 5) : withAvoidable(run(`r${i}`, 5), [1000, 9000, 500, 500, 500]));
+    const grades = gradeRuns(runs);
+    expect(grades.get(gradeKey("r19", "Hr19"))!.grade).toBe(grades.get(gradeKey("r0", "Hr0"))!.grade);
+  });
+});

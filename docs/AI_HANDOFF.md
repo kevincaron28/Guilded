@@ -43,7 +43,7 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 - G8: from about 27 December 2026 (two weeks of grades), review the weights and the 20-player minimum against real data. Plan: `docs/plans/ROLE_GRADES_2026-12-13.md`.
 
 ### 3. Auto-confirm characters from Battle.net
-- Waits for real Battle.net sign-ins: the `bnet-forever-profile` log lines (`src/services/linked-signins.ts`) must show whether Blizzard lists Forever characters. Only then build it.
+- Built 16 December 2026 (`src/services/battlenet-confirm.ts`, docs/LINKED_SIGN_INS.md): listed characters already linked to the person get the `battlenet` proof; nothing changes when Blizzard lists none. Left: one real Battle.net sign-in by Kevin after the bot redeploy, then read its `bnet-forever-profile` log line (characters, matched, confirmed).
 
 ## In progress
 

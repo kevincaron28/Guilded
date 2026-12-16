@@ -140,7 +140,7 @@ export function roleConnectionBody(pick: Candidate, values: MetadataValues): Rol
 }
 
 type Db = Pick<PrismaClient, "character" | "characterVerifyClaim" | "guildRosterEntry" | "dungeonPointTransaction" | "dungeonSeason">;
-const EVIDENCE = ["named", "companion", "heard", "game", "officer"];
+const EVIDENCE = ["named", "companion", "heard", "game", "battlenet", "officer"];
 
 /** The member's confirmed characters (links an officer, the game or their own synced companion vouched for; never merely reported ones). */
 export async function loadProfile(db: Db, discordUserId: string, now: Date): Promise<{ connection: RoleConnection; character: string } | null> {

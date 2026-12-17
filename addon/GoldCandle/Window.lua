@@ -22,7 +22,7 @@ local scrollOffset = 0
 
 local REASONS = {
   match = "Matches the lowest price", alone = "Nobody else sells it: usual price", abovemax = "Others ask too much: highest price",
-  belowfloor = "Lowest is under your floor", cap = "Post limit reached", noprice = "No price yet: scan the whole house",
+  belowfloor = "Lowest is under your floor", thinwall = "A few cheap units go first: matches the next price", cap = "Post limit reached", noprice = "No price yet: scan the whole house",
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",

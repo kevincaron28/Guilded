@@ -471,6 +471,17 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
   });
 
+  it("post scan looks past a few cheap commodity units under the floor, never past a wall", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"; NS.recordScan(2592, {{price=1000,qty=100}}); BAGS[1][1] = {2592, 5}`);
+    // 5 units at 700 under the floor (850), up to half the post cap (10): they sell first, so match 900.
+    run(`LISTINGS[2592] = { {700, 5, 21}, {900, 40, 22} }; fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,900,thinwall");
+    // 15 units under the floor is a wall: keep the stock.
+    run(`LISTINGS[2592] = { {700, 15, 21}, {900, 40, 22} }; NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,belowfloor");
+  });
+
   it("a clicked row goes next, the key binding acts like the button, and a finished run is summed up", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; GoldCandleDB.items["i:4306"] = "Cloth"`);

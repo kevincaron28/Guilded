@@ -716,6 +716,7 @@ local FR = {
   ["Sniper on: round %d, %d of %d items, %d found."] = "Sniper actif : tour %d, %d sur %d objets, %d trouv\195\169s.",
   ["Sniper off: click to watch new listings under your buy prices."] = "Sniper arr\195\170t\195\169 : cliquez pour surveiller les nouvelles ventes sous vos prix d'achat.",
   ["The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."] = "Le sniper demande \195\160 l'h\195\180tel des ventes le prix le plus bas de chaque objet que vous achetez, 100 \195\160 la fois, en boucle, et sonne quand l'un d'eux passe sous votre prix d'achat. Chaque achat demande toujours votre clic.",
+  ["A few cheap units go first: matches the next price"] = "Quelques unit\195\169s bon march\195\169 partent d'abord : align\195\169 sur le prix suivant",
 }
 local function language()
   local db = GoldCandleDB

@@ -344,6 +344,24 @@ local function lowestOther(rows, variant)
 end
 ns.lowestOther = lowestOther
 
+-- Commodities sell cheapest first, so a few units under your floor do not block a sale above them: they go first,
+-- then yours. When others list at most half your post limit under the floor, GoldCandle looks past them and matches
+-- the lowest price at or above the floor instead of skipping the item ("thinwall"). A bigger wall still skips.
+function ns.commodityLowest(rows, p, rule)
+  local low = lowestOther(rows)
+  if not (low and p and p.floor and low < p.floor) then return low end
+  local under, above = 0, nil
+  for _, r in ipairs(rows or {}) do
+    if not r.mine then
+      if r.price < p.floor then under = under + (r.qty or 1)
+      elseif not above or r.price < above then above = r.price end
+    end
+  end
+  local allowed = math.floor(((rule and rule.cap) or 0) / 2)
+  if above and under > 0 and under <= allowed then return above, true end
+  return low
+end
+
 local function ownedCounts()
   local units, listings = {}, {}
   for _, a in ipairs(ns.ownedAuctions or {}) do
@@ -396,7 +414,9 @@ function ns.planPost(id, rows, bag, commodity)
     return out
   end
   if commodity then
-    local price, reason = ns.postPrice(p, lowestOther(rows), rule)
+    local lowest, thin = ns.commodityLowest(rows, p, rule)
+    local price, reason = ns.postPrice(p, lowest, rule)
+    if thin and reason == "match" then reason = "thinwall" end
     local room = (rule and rule.cap or 0) - (units[id] or 0)
     local qty = math.min(bag.qty, room)
     if price and qty > 0 then
@@ -450,6 +470,7 @@ function ns.planCancel(a, rows)
   if not rows then row.reason = "nosearch"; return row end
   if not p or not rule then row.reason = "noprice"; return row end
   local low = lowestOther(rows, variant)
+  if not variant then low = ns.commodityLowest(rows, p, rule) end
   local newer = false
   for _, r in ipairs(rows) do
     if not r.mine and r.price == a.price and (r.auctionID or 0) > (a.auctionID or 0) and (not variant or r.variant == variant) then newer = true end

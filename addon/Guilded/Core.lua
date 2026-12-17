@@ -1747,7 +1747,7 @@ local function officerCommand(args)
   if not isGuildMaster() then message(L("Only the guild master can change officer settings.")); return end
   if action == "add" or action == "remove" then
     local name = normalizeName(args[3])
-    if not name then message(L("Usage: /guilded officer add|remove <name>")); return end
+    if not name then message(L("Usage: /guilded officer add||remove <name>")); return end
     db.settings.officers[name] = action == "add" or nil
     message(string.format(action == "add" and L("%s added as an addon officer.") or L("%s removed as an addon officer."), name))
   elseif action == "rank" then
@@ -1757,7 +1757,7 @@ local function officerCommand(args)
     db.settings.officerRanks[rank] = on == "on" or nil
     message(string.format(on == "on" and L("Guild rank index %s is now an officer rank.") or L("Guild rank index %s is no longer an officer rank."), tostring(rank)))
   else
-    message(L("Usage: /guilded officer list | add <name> | remove <name> | rank <index> on|off | auto status|professions|epgp|promote|greet|all on|off"))
+    message(L("Usage: /guilded officer list | add <name> | remove <name> | rank <index> on||off | auto status||professions||epgp||promote||greet||all on||off"))
   end
 end
 
@@ -1773,14 +1773,14 @@ local function showFullHelp()
   message(L("/guilded slots level <n> - from which level empty gear slots count as not ready (default 60)"))
   message(L("/guilded share - one paste with your character, gear check, consumables and attunements (Discord: /character link)"))
   message(L("/guilded character - copy a line to link this character in Discord (/character link)"))
-  message(L("/guilded sheet standings|loot|attendance|raids|dungeons - copy a table to paste into Excel or Google Sheets"))
+  message(L("/guilded sheet standings||loot||attendance||raids||dungeons - copy a table to paste into Excel or Google Sheets"))
   if officer then
     message(L("|cffffd100Officer|r"))
-    message(L("Officer: /guilded start [title] | end | attendance <name>|group|seen [PRESENT|ABSENT|LATE] | boss <name> | summary (what the raid recorded, to copy)"))
+    message(L("Officer: /guilded start [title] | end | attendance <name>||group||seen [PRESENT||ABSENT||LATE] | boss <name> | summary (what the raid recorded, to copy)"))
     message(L("Officer: /guilded note <text> | template save <name> [title] | template list | attendance roster | raid discard | undo (takes back your last award)"))
     message(L("/guilded raids [n] - recent raids, one line each, to copy | raids report [n] - each player's attendance, loot and EP"))
     message(L("Officer: /guilded award <name>|group <amount> [reason] | gp <name> <amount> [reason] | deduct <name> <amount> [reason] | gpdeduct <name> <amount> [reason]"))
-    message(L("Officer: /guilded loot <name> <item> [cost] | export | attune <player> <key> [clear] | officer list|add|remove|rank"))
+    message(L("Officer: /guilded loot <name> <item> [cost] | export | attune <player> <key> [clear] | officer list||add||remove||rank"))
     message(L("Officer: /guilded void [player] - take back the newest EP/GP entry you made (for that player); Discord reverses it"))
   end
   message(L("|cffffd100More|r"))

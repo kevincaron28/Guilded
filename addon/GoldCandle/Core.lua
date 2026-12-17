@@ -448,10 +448,10 @@ local function help()
   ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc formula sets TSM-style price formulas on a rule, /gc customprice names your own prices."))
-  ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
+  ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
   ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
-  ns.tell(L("/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp|normal|rp|rppvp [us|eu|kr|tw] picks your house, /gc market off|on."))
+  ns.tell(L("/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp||normal||rp||rppvp [us||eu||kr||tw] picks your house, /gc market off||on."))
 end
 
 -- /gc market: the GoldCandle app prices the Guilded companion writes (AddOns\GoldCandleData, Prices.lua). The house the
@@ -494,7 +494,7 @@ function ns.marketCommand(args)
     for _ in pairs(house.items) do count = count + 1 end
     ns.tell(string.format(L("GoldCandle app prices: %s %s, %s, %d items, from %s."), MARKET_REGIONS[data.region] or tostring(data.region),
       MARKET_RULESETS[data.ruleset] or tostring(data.ruleset), L(ns.faction()), count, ns.ago(house.t)))
-    if data.guessed then ns.tell(L("The companion guessed your house. If it is wrong: /gc market pvp|normal|rp|rppvp [us|eu|kr|tw].")) end
+    if data.guessed then ns.tell(L("The companion guessed your house. If it is wrong: /gc market pvp||normal||rp||rppvp [us||eu||kr||tw].")) end
   end
 end
 function ns.parseMarketHouse(text)

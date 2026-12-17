@@ -367,7 +367,7 @@ ns.commandHandlers["score"] = function(args)
   for line in string.gmatch(scores.detailText(name, level), "[^\n]+") do ns.message(line) end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded score [player|top [bracket]] - dungeon scores from the runs Guilded recorded")
+table.insert(ns.commandHelp, "/guilded score [player||top [bracket]] - dungeon scores from the runs Guilded recorded")
 
 -- Every finished run the Dungeon module sees.
 ns.onDungeonRunFinished = function(run)

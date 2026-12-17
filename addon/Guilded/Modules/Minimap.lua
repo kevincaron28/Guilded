@@ -1089,7 +1089,7 @@ local function buildStandingsPage(page)
   local sheet = at(newButton(page, "Copy for Excel", 140, function() run("sheet standings") end), page, 0, -420)
   sheet:ClearAllPoints()
   sheet:SetPoint("TOPLEFT", ui.standingsList, "BOTTOMLEFT", 0, -16)
-  tip(sheet, "Shows the standings as a table to copy (Ctrl+C) and paste into Excel or Google Sheets. /guilded sheet loot|attendance|raids|dungeons for the others.")
+  tip(sheet, "Shows the standings as a table to copy (Ctrl+C) and paste into Excel or Google Sheets. /guilded sheet loot||attendance||raids||dungeons for the others.")
   -- Standalone guilds (no Discord bot): the officer's own ledger becomes everyone's standings.
   local publish = officerOnly(at(newButton(page, "Share my ledger as standings", 230), page, 0, -420))
   ui.standingsPublish = publish
@@ -3333,7 +3333,7 @@ ns.commandHandlers["minimap"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded minimap show|hide|reset - the minimap button")
+table.insert(ns.commandHelp, "/guilded minimap show||hide||reset - the minimap button")
 
 -- The Addon Compartment (the addon list under the minimap on newer clients; Guilded.toc names
 -- these functions): same actions as the minimap button, so hiding that button loses nothing.

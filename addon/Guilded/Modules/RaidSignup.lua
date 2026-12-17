@@ -514,7 +514,7 @@ ns.commandHandlers["signups"] = function(args)
   for i, entry in ipairs(events) do say(lineFor(entry, i):gsub("\n", " - ") .. " (" .. M.mineText(entry) .. ")") end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded signups [yes|maybe|no N [tank|healer|dps]] - upcoming raids with role counts, and your answer")
+table.insert(ns.commandHelp, "/guilded signups [yes||maybe||no N [tank||healer||dps]] - upcoming raids with role counts, and your answer")
 table.insert(ns.commandHelp, "/guilded signups lead N - lead open raid N: you send the invites and fill missing seats")
 
 local frame = CreateFrame("Frame")

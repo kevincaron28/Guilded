@@ -299,7 +299,7 @@ local FR = {
   ["status of data sync, relay, versions and more"] = "\195\169tat de la synchro, du relais, des versions et plus",
   -- Guilded Dungeons lines (9.0.1)
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded est install\195\169 et enregistre tes donjons : utilise /guilded dungeon. Guilded Dungeons reste silencieux.",
-  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
+  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en||fr||auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | lang en||fr||auto",
   -- In-game guild board (9.1)
   ["officers' news and open polls, vote from the game"] = "nouvelles des officiers et sondages ouverts, vote depuis le jeu",
   ["Guild news"] = "Nouvelles de la guilde",
@@ -312,7 +312,7 @@ local FR = {
   ["/guilded carry ask on | off"] = "/guilded carry ask on | off",
   ["/guilded carry guild on | off"] = "/guilded carry guild on | off",
   ["/guilded carry [status | on | off | ask on | ask off | guild on | guild off] - records carried for and by players near you"] = "/guilded carry [status | on | off | ask on | ask off | guild on | guild off] - les dossiers transport\195\169s pour et par les joueurs proches",
-  ["/guilded ready [ask|post|settings|require <check> on|off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)"] = "/guilded ready [ask|post|settings|require <check> on|off] - qui dans ton groupe est pr\195\170t (officiers et chefs de groupe ; se lance \195\160 chaque v\195\169rification ; ask = chaque addon rev\195\169rifie, post = le dire au groupe)",
+  ["/guilded ready [ask||post||settings||require <check> on||off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)"] = "/guilded ready [ask||post||settings||require <check> on||off] - qui dans ton groupe est pr\195\170t (officiers et chefs de groupe ; se lance \195\160 chaque v\195\169rification ; ask = chaque addon rev\195\169rifie, post = le dire au groupe)",
   ["/guilded duels [me | YYYY-MM] - guild duel ladder by rating (wins, losses, streak)"] = "/guilded duels [me | AAAA-MM] - classement des duels de guilde (victoires, d\195\169faites, s\195\169rie)",
   ["/guilded duels card on | off | test - the card shown after each of your duels"] = "/guilded duels card on | off | test - la carte affich\195\169e apr\195\168s chacun de tes duels",
   ["/guilded duels line on | off - the one-line result in chat after each of your duels"] = "/guilded duels line on | off - le r\195\169sultat en une ligne dans la discussion apr\195\168s chaque duel",
@@ -722,7 +722,7 @@ local DE = {
   ["status of data sync, relay, versions and more"] = "Stand von Sync, Weiterleitung, Versionen und mehr",
   -- Guilded Dungeons lines (9.0.1)
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded ist installiert und zeichnet deine Dungeon-Durchl\195\164ufe auf: nutze /guilded dungeon. Guilded Dungeons bleibt still.",
-  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Befehle: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
+  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en||fr||auto"] = "Befehle: /gdungeons status | results | start | complete | abandon | check | score | lang en||fr||auto",
   -- In-game guild board (9.1)
   ["officers' news and open polls, vote from the game"] = "Neuigkeiten der Offiziere und offene Umfragen, im Spiel abstimmen",
   ["Guild news"] = "Gildenneuigkeiten",
@@ -739,7 +739,7 @@ local DE = {
   ["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Hol ihn dir im Microsoft Store (suche \"Guild Sync Companion\") oder kopiere den Download-Link.",
   ["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Installer ausf\195\188hren. Er findet WoW und den Discord-Server deiner Gilde von selbst.",
   ["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) Offen lassen (startet mit Windows). Die Anmeldung mit Discord ist optional.",
-  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Befehle: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto",
+  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en||fr||auto"] = "Befehle: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en||fr||auto",
   ["Alchemy"] = "Alchimie",
   ["Blacksmithing"] = "Schmiedekunst",
   ["Enchanting"] = "Verzauberkunst",
@@ -910,7 +910,7 @@ local DE = {
   ["/guilded carry ask on | off"] = "/guilded carry ask on | off",
   ["/guilded carry guild on | off"] = "/guilded carry guild on | off",
   ["/guilded carry [status | on | off | ask on | ask off | guild on | guild off] - records carried for and by players near you"] = "/guilded carry [status | on | off | ask on | ask off | guild on | guild off] - f\195\188r und von Spielern in deiner N\195\164he mitgetragene Eintr\195\164ge",
-  ["/guilded ready [ask|post|settings|require <check> on|off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)"] = "/guilded ready [ask|post|settings|require <Pr\195\188fung> on|off] - wer in deiner Gruppe bereit ist (Offiziere und Gruppenleiter; l\195\164uft bei jedem Bereitschaftscheck; ask = jedes Addon pr\195\188ft neu, post = der Gruppe sagen)",
+  ["/guilded ready [ask||post||settings||require <check> on||off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)"] = "/guilded ready [ask||post||settings||require <Pr\195\188fung> on||off] - wer in deiner Gruppe bereit ist (Offiziere und Gruppenleiter; l\195\164uft bei jedem Bereitschaftscheck; ask = jedes Addon pr\195\188ft neu, post = der Gruppe sagen)",
   ["/guilded duels [me | YYYY-MM] - guild duel ladder by rating (wins, losses, streak)"] = "/guilded duels [me | JJJJ-MM] - Gilden-Duellrangliste (Siege, Niederlagen, Serie)",
   ["/guilded duels card on | off | test - the card shown after each of your duels"] = "/guilded duels card on | off | test - die Karte nach jedem deiner Duelle",
   ["/guilded duels line on | off - the one-line result in chat after each of your duels"] = "/guilded duels line on | off - das Ergebnis als eine Chatzeile nach jedem Duell",
@@ -921,7 +921,7 @@ local DE = {
   ["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Dein Companion l\195\164uft auf diesem PC: Er sendet deine Duelle nach jedem /reload oder Ausloggen an die Duell-Ranglisten.",
   ["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Kein Companion auf diesem PC: Ein Gildenduell z\195\164hlt, wenn der Companion deines Gegners es sendet, und deine anderen Duelle gehen an den Companion eines Spielers in der N\195\164he. /gduels companion zeigt, wie du einen bekommst.",
   ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelle, die auf einen Companion warten: %d (%d an einen Spieler in der N\195\164he \195\188bergeben, warten auf den Bot).",
-  ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Befehle: /gduels (Fenster) | me | top | JJJJ-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
+  ["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Befehle: /gduels (Fenster) | me | top | JJJJ-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Dies ist ein Test- oder Veteranenkonto: WoW l\195\164sst es keine Addon-Nachrichten senden, daher kann Guilded von diesem Konto nicht mit deiner Gilde synchronisieren.",
   -- (5 Dec 2026) The companion guide of the standalone addons.
   ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Ein Guilded-Begleiter hat von diesem PC schon synchronisiert. Wenn er angehalten hat, starte ihn neu (oder installiere ihn neu):",
@@ -1336,7 +1336,7 @@ local ES = {
   ["status of data sync, relay, versions and more"] = "estado de la sincronizaci\195\179n, el relevo, las versiones y m\195\161s",
   -- Guilded Dungeons lines (9.0.1)
   ["Guilded is installed, so it records your dungeon runs: use /guilded dungeon. Guilded Dungeons stays quiet."] = "Guilded est\195\161 instalado y registra tus mazmorras: usa /guilded dungeon. Guilded Dungeons permanece en silencio.",
-  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | lang en|fr|auto",
+  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | lang en||fr||auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | lang en||fr||auto",
   -- In-game guild board (9.1)
   ["officers' news and open polls, vote from the game"] = "noticias de los oficiales y encuestas abiertas, vota desde el juego",
   ["Guild news"] = "Noticias de la hermandad",
@@ -1353,7 +1353,7 @@ local ES = {
   ["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Cons\195\173guelo en la Microsoft Store (busca \"Guild Sync Companion\") o copia el enlace de descarga.",
   ["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Ejecuta el instalador. Encuentra WoW y el servidor de Discord de tu hermandad por s\195\173 solo.",
   ["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) D\195\169jalo abierto (arranca con Windows). Iniciar sesi\195\179n con Discord es opcional.",
-  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto",
+  ["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en||fr||auto"] = "Comandos: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en||fr||auto",
   ["Alchemy"] = "Alquimia",
   ["Blacksmithing"] = "Herrer\195\173a",
   ["Enchanting"] = "Encantamiento",
@@ -1524,7 +1524,7 @@ local ES = {
   ["/guilded carry ask on | off"] = "/guilded carry ask on | off",
   ["/guilded carry guild on | off"] = "/guilded carry guild on | off",
   ["/guilded carry [status | on | off | ask on | ask off | guild on | guild off] - records carried for and by players near you"] = "/guilded carry [status | on | off | ask on | ask off | guild on | guild off] - registros llevados para y por jugadores cercanos",
-  ["/guilded ready [ask|post|settings|require <check> on|off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)"] = "/guilded ready [ask|post|settings|require <control> on|off] - qui\195\169n de tu grupo est\195\161 listo (oficiales y l\195\173deres; se ejecuta en cada comprobaci\195\179n; ask = cada addon vuelve a comprobar, post = avisar al grupo)",
+  ["/guilded ready [ask||post||settings||require <check> on||off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group)"] = "/guilded ready [ask||post||settings||require <control> on||off] - qui\195\169n de tu grupo est\195\161 listo (oficiales y l\195\173deres; se ejecuta en cada comprobaci\195\179n; ask = cada addon vuelve a comprobar, post = avisar al grupo)",
   ["/guilded duels [me | YYYY-MM] - guild duel ladder by rating (wins, losses, streak)"] = "/guilded duels [me | AAAA-MM] - clasificaci\195\179n de duelos de hermandad (victorias, derrotas, racha)",
   ["/guilded duels card on | off | test - the card shown after each of your duels"] = "/guilded duels card on | off | test - la tarjeta que aparece tras cada duelo",
   ["/guilded duels line on | off - the one-line result in chat after each of your duels"] = "/guilded duels line on | off - el resultado en una l\195\173nea de chat tras cada duelo",
@@ -1535,7 +1535,7 @@ local ES = {
   ["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Tu companion funciona en este PC: env\195\173a tus duelos a las clasificaciones tras cada /reload o desconexi\195\179n.",
   ["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "No hay companion en este PC: un duelo de hermandad cuenta cuando el companion de tu rival lo env\195\173a, y tus otros duelos pasan al companion de un jugador cercano. /gduels companion explica c\195\179mo conseguir uno.",
   ["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duelos esperando un companion: %d (%d entregados a un jugador cercano, esperando al bot).",
-  ["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Comandos: /gduels (ventana) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto",
+  ["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Comandos: /gduels (ventana) | me | top | AAAA-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto",
   ["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "Esta es una cuenta de prueba o veterana: WoW no le permite enviar mensajes de addon, as\195\173 que Guilded no puede sincronizar con tu hermandad desde ella.",
   -- (5 Dec 2026) The companion guide of the standalone addons.
   ["A Guilded companion has synced from this PC before. If it stopped, start it again (or install it again):"] = "Un acompa\195\177ante de Guilded ya sincroniz\195\179 desde este PC. Si se detuvo, in\195\173cialo de nuevo (o vuelve a instalarlo):",
@@ -1594,7 +1594,7 @@ ns.commandHandlers["lang"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, "/guilded lang en|fr|de|es|auto - language / langue / Sprache / idioma")
+table.insert(ns.commandHelp, "/guilded lang en||fr||de||es||auto - language / langue / Sprache / idioma")
 
 -- Dungeon competition. French accents are written as escape sequences (the validator rejects non-ASCII).
 FR["the achievement probe finished its job."] = "la sonde des succ\195\168s a termin\195\169 son travail."
@@ -1821,7 +1821,7 @@ FR["Sync with Discord in 3 steps (Windows only):"] = "Synchroniser avec Discord 
 FR["1) Get it from the Microsoft Store (search \"Guild Sync Companion\"), or copy the download link."] = "1) Prends-le dans le Microsoft Store (cherche \"Guild Sync Companion\") ou copie le lien de t\195\169l\195\169chargement."
 FR["2) Run the installer. It finds WoW and your guild's Discord server by itself."] = "2) Lance l'installateur. Il trouve WoW et le serveur Discord de ta guilde tout seul."
 FR["3) Keep it open (it starts with Windows). Signing in with Discord is optional."] = "3) Laisse-le ouvert (il d\195\169marre avec Windows). La connexion avec Discord est facultative."
-FR["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | companion | lang en|fr|auto"
+FR["Commands: /gdungeons status | results | start | complete | abandon | check | score | companion | lang en||fr||auto"] = "Commandes : /gdungeons status | results | start | complete | abandon | check | score | companion | lang en||fr||auto"
 
 -- (9.0.10) Profession names: the stored and sent name is the English one; the player sees their own language's.
 FR["Alchemy"] = "Alchimie"
@@ -1998,7 +1998,7 @@ FR["Saved duels: %d with guildmates, %d with other players."] = "Duels enregistr
 FR["Your companion runs on this PC: it sends your duels to the duel ladders after each /reload or logout."] = "Ton companion fonctionne sur ce PC : il envoie tes duels aux classements apr\195\168s chaque /reload ou d\195\169connexion."
 FR["No companion on this PC: a guild duel counts when your opponent's companion sends it, and your other duels go to a nearby player's companion. /gduels companion shows how to get one."] = "Aucun companion sur ce PC : un duel de guilde compte quand le companion de ton adversaire l'envoie, et tes autres duels passent par le companion d'un joueur proche. /gduels companion explique comment en obtenir un."
 FR["Duels waiting for a companion: %d (%d handed to a nearby player, waiting for the bot)."] = "Duels en attente d'un companion : %d (%d remis \195\160 un joueur proche, en attente du bot)."
-FR["Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"] = "Commandes : /gduels (fen\195\170tre) | me | top | AAAA-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"
+FR["Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"] = "Commandes : /gduels (fen\195\170tre) | me | top | AAAA-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"
 -- (2 Dec 2026) New members in the Alt rank, in the Ready to promote window.
 -- (9.5.11) Calls for help that were not sent, the trial account notice, a backup too large to restore.
 FR["This is a trial or veteran account: WoW does not let it send addon messages, so Guilded cannot sync with your guildmates from it."] = "C'est un compte d'essai ou v\195\169t\195\169ran : WoW ne le laisse pas envoyer de messages d'addon, donc Guilded ne peut pas synchroniser avec ta guilde depuis ce compte."

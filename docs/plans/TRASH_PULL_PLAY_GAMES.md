@@ -52,5 +52,9 @@ extra scopes for Play Games v2 and is published (In production; no logo, so no v
 6. Recall on the bot: give the bot's service account (`GOOGLE_SERVICE_ACCOUNT_FILE`, the raid sheet one) access to the
    Trash Pull app in Play Console (Users and permissions), set `TRASH_PULL_RECALL_SECRET` (32+ random characters, never
    changed afterwards) in the bot's `.env.local`, deploy. Without it the hub ignores Recall and nothing else changes.
+   (17 December 2026) With the raid sheet account, from another Google Cloud project, Google answered every lookup
+   "Passed Recall session id is invalid" (410). Use a service account made in the game's own Cloud project (`trash-pull`),
+   given Trash Pull access in Play Console, and point `TRASH_PULL_RECALL_ACCOUNT_FILE` at its key (it wins over
+   `GOOGLE_SERVICE_ACCOUNT_FILE` for Recall only).
 7. Data safety: Play Games sign-in is Google's own; the game sends no new data of its own (the Recall token holds only the
    sealed account id and key).

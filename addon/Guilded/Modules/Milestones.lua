@@ -674,7 +674,7 @@ local function handle(args)
       if a == kind and (b == "on" or b == "off") then ms.setEnabled(b == "on", kind); status(); return end
     end
     status()
-    ns.message(L("/guilded announce on | off | level|dungeon|hk|duel|prof|ach|secret|gold|auction on|off | guild on|off (officers)"))
+    ns.message(L("/guilded announce on | off | level||dungeon||hk||duel||prof||ach||secret||gold||auction on||off | guild on||off (officers)"))
   end
 end
 ns.commandHandlers = ns.commandHandlers or {}

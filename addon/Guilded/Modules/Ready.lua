@@ -1110,4 +1110,4 @@ ns.commandHandlers["ready"] = function(args)
   end
 end
 ns.commandHelp = ns.commandHelp or {}
-table.insert(ns.commandHelp, { officer = true, text = "/guilded ready [ask|post|buffs|reportbuffs|whisper|settings|require <check> on|off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group, buffs = who lacks which raid buff, reportbuffs = tell the group, whisper = ask each caster to buff)" })
+table.insert(ns.commandHelp, { officer = true, text = "/guilded ready [ask||post||buffs||reportbuffs||whisper||settings||require <check> on||off] - who in your group is ready (officers and group leaders; it runs by itself on every ready check; ask = every addon re-checks, post = tell the group, buffs = who lacks which raid buff, reportbuffs = tell the group, whisper = ask each caster to buff)" })

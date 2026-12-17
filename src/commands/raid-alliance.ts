@@ -7,7 +7,7 @@ import { withGuildScope } from "../services/guild-scope.js";
 import { createRaidService } from "../services/raid.js";
 import { ALLIANCE_PREFIX, AllianceError, allianceLedger, allianceOfGuild, allianceRoster, createAlliance, createInvite, joinAlliance, leaveAlliance,
   MAX_ALLIANCE_GUILDS, partnerSignup, recordAllianceLoot, recordPartnerAttendance, removeAllianceLoot, shareRaid, type PartnerAnswer } from "../services/raid-alliance.js";
-import { ALLIANCE_SIGNUP_PREFIX, deleteMirror, syncAllianceMirrors } from "../services/raid-alliance-posts.js";
+import { ALLIANCE_SIGNUP_PREFIX, deleteMirror, syncAllianceMirrors, tellAlliancePromoted } from "../services/raid-alliance-posts.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { syncSignupEmbed } from "./raid.js";
 
@@ -246,5 +246,7 @@ export async function handleAllianceSignupButton(interaction: ButtonInteraction)
     : result.status === "WAITLISTED"
       ? lang === "fr" ? `Les places de ${role[result.role!]} sont prises : tu es sur la liste d'attente et tu montes dès qu'une place se libère.` : `The ${role[result.role!]} spots are taken, so you're on the waitlist and move up when one opens.`
       : lang === "fr" ? `Tu es inscrit comme ${role[result.role!]}.` : `You're signed up as ${role[result.role!]}.`);
+  // A cancel or a role change can free a seat: whoever moved off the waitlist is told, as on a host raid.
+  await tellAlliancePromoted(interaction.client, prisma, raidId, result.promoted).catch((error: unknown) => console.warn("Alliance promotion messages failed", error));
   await refreshHostPost(interaction.client, raidId).catch((error: unknown) => console.warn("Alliance raid post not refreshed", error));
 }

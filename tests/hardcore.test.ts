@@ -80,6 +80,18 @@ describe("Hardcore death cards", () => {
     expect(jobs).toHaveLength(1);
   });
 
+  it("numbers the fallen like the graveyard board: hidden and test members are not counted (17 Dec 2026 review)", async () => {
+    const members = [{ id: "m1", guildId: "g1", status: "ACTIVE", isTest: false, raceHidden: false, displayName: "Kev" },
+      { id: "m2", guildId: "g1", status: "ACTIVE", isTest: false, raceHidden: true, displayName: "Hidden" },
+      { id: "m3", guildId: "g1", status: "ACTIVE", isTest: false, raceHidden: false, displayName: "Ann" }];
+    const { db, jobs } = fakeDb({ members });
+    await applyHardcoreUpload(db, "g1", "m2", parseHardcoreUpload([{ character: "Shade", firstSeen: sec(NOW) - 86_400, died: sec(NOW) - 300 }]), NOW);
+    await applyHardcoreUpload(db, "g1", "m3", parseHardcoreUpload([{ character: "Annie", firstSeen: sec(NOW) - 86_400, died: sec(NOW) - 200 }]), NOW);
+    await applyHardcoreUpload(db, "g1", "m1", upload({ died: sec(NOW) - 30 }), NOW);
+    // Ann's card is the guild's first fallen (the hidden member's death is not counted); Kev's is the second.
+    expect(jobs.map((job) => job.create.payload.card.rows.at(-1).sub)).toEqual(["Fallen #1 of the guild", "Fallen #2 of the guild"]);
+  });
+
   it("gives no card when officers turned it off, to a test member or a hidden profile, or for an old death", async () => {
     const died = { died: sec(NOW) - 30 };
     for (const setup of [{ settings: { hardcoreCardsEnabled: false, language: "en" } }, { members: [{ id: "m1", guildId: "g1", status: "ACTIVE", isTest: true, raceHidden: false, displayName: "T" }] },

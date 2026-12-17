@@ -14,6 +14,7 @@ Locale.lua
 Core.lua
 Data\Recipes.lua
 Prices.lua
+Formula.lua
 Trends.lua
 Inventory.lua
 Ledger.lua

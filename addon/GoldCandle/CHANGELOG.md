@@ -2,6 +2,9 @@
 
 - Prices from the GoldCandle app: the Guilded companion app on your PC fills in the GoldCandle app's latest prices for your auction house about every 30 minutes (lowest, market, listed, 7-day average), so the Post tab has a price before your first scan. Your own fresh scans still win; the app's prices come before your older scans, Auctionator and TSM, and are never used once two weeks old. You still press Post.
 - `/gc market` says which house and how many prices were loaded and how old they are; `/gc market pvp|normal|rp|rppvp [us|eu|kr|tw]` picks your house (WoW Forever no longer tells addons the ruleset), `/gc market off|on` turns them off or on.
+- Price formulas like TSM: each rule's floor, usual, highest and buy prices can be a formula instead of the percentages (Settings > Price formulas, or `/gc formula <rule> floor max(115% cost / 0.95, 85% safemarket, vendorfloor)`), checked and previewed as you type. TSM's syntax works as is: money (5g, 1g20s), percentages, + - * /, min, max, avg, first, round, check, ifgt/iflt, and the prices market, historical, safemarket, lowest, vendorsell, vendorbuy, vendorfloor, cost, disenchant, craftcost and the GoldCandle app's app, appmin and appavg, plus any TSM price source while TSM is loaded. Whatever a formula says, nothing is posted under the vendor floor, and a formula that knows nothing about an item leaves it to the percentages.
+- Custom prices: name your own (Settings > Custom prices, or `/gc customprice myfloor 90% market`) and use the name in any formula.
+- Import from TSM now brings each operation's exact price strings over as formulas and your TSM custom price sources as custom prices, so imported rules price exactly like TSM did (GoldCandle keeps its own safemarket, vendorfloor and costbasis).
 - Other addons can read GoldCandle's prices: `GoldCandle_API.GetPrice(item)`, `GetPriceAge(item)` and `GetPriceSource(item)`.
 
 # GoldCandle 0.5.2 beta

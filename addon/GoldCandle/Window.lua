@@ -1314,6 +1314,7 @@ end
 -- preview for one item, and the switches.
 local settingsRule, previewID = "Flip", nil
 function ns.setPreviewItem(id) previewID = ns.itemID(id) end
+function ns.previewItem() return previewID end
 
 local function drawSettings()
   data = {}
@@ -1337,6 +1338,27 @@ local function drawSettings()
       onClick = function() ns.stepRule(settingsRule, field, 1, IsShiftKeyDown and IsShiftKeyDown()) end,
       onRightClick = function() ns.stepRule(settingsRule, field, -1, IsShiftKeyDown and IsShiftKeyDown()) end }
   end
+  -- Price formulas: each price of the rule can be a TSM-style formula instead of the percentages.
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Price formulas") .. "|r  |cff9d9d9d" .. L("(optional, like TSM)") .. "|r" }
+  for _, kind in ipairs(ns.FORMULA_KINDS) do
+    local text = ns.ruleFormula(rule, kind)
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(ns.FORMULA_KIND_LABEL[kind]),
+      c = text and ("|cffffffff" .. text .. "|r") or ("|cff9d9d9d" .. L("percentages above") .. "|r"),
+      hint = (text or ns.formulaOfPercents(rule, kind)) .. "\n|cff9d9d9d" .. L("Click to write a formula. Right-click goes back to the percentages.") .. "|r",
+      onClick = function() ns.openFormula(settingsRule, kind) end,
+      onRightClick = function() ns.setRuleFormula(settingsRule, kind, nil); ns.refresh() end }
+  end
+  local customNames = {}
+  for n in pairs(ns.customPrices()) do customNames[#customNames + 1] = n end
+  table.sort(customNames)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Custom prices") .. "|r  |cff9d9d9d" .. L("(names you can use in any formula)") .. "|r" }
+  for _, n in ipairs(customNames) do
+    data[#data + 1] = { noIcon = true, indent = 16, name = n, c = "|cffffffff" .. ns.customPrices()[n] .. "|r",
+      hint = L("Click to change. Right-click deletes."),
+      onClick = function() ns.openFormula(nil, nil, n) end,
+      onRightClick = function() ns.setCustomPrice(n, nil); ns.refresh() end }
+  end
+  data[#data + 1] = { noIcon = true, indent = 16, name = "|cff9fd0ff+ " .. L("New custom price") .. "|r", onClick = function() ns.openFormula(nil, nil, nil) end }
   -- Preview: what this rule gives one item right now.
   local pid = previewID
   if pid then
@@ -1985,6 +2007,69 @@ function ns.openRule(path)
   end)
   assign:SetPoint("RIGHT", apply, "LEFT", -8, 0)
   loadField()
+end
+
+-- A rule's price formula (Formula.lua): typed TSM-style, checked and previewed as you type.
+-- kind: floor, normal, max or buy. With customName set, edits a custom price instead.
+function ns.openFormula(ruleName, kind, customName)
+  if ns.inCombat() then return end
+  local db = ns.db()
+  local rule = ruleName and db.rules[ruleName]
+  if ruleName and not rule then return end
+  closeDialogs()
+  local title = rule and (ruleName .. " \194\183 " .. L(ns.FORMULA_KIND_LABEL[kind])) or L("Custom price")
+  local frame, body = dialog(title, 230)
+  local name
+  if not rule then
+    name = input(frame, 140, 16, -100)
+    name:SetText(customName or "")
+  end
+  local edit = input(frame, rule and (WIDTH - 66) or (WIDTH - 220), rule and 16 or 170, -100)
+  edit:SetMaxLetters(400)
+  local current = rule and ns.ruleFormula(rule, kind) or (customName and ns.customPrices()[customName]) or nil
+  edit:SetText(current or (rule and ns.formulaOfPercents(rule, kind)) or "max(85% safemarket, vendorfloor)")
+  local function show()
+    local text = edit:GetText() or ""
+    local ok, err = ns.checkFormula(text)
+    local lines = { rule and L("Like TSM: max(115% cost / 0.95, 85% safemarket, vendorfloor). Never posted under the vendor floor.")
+      or L("A name of letters (myfloor) and its formula; use the name in any rule.") }
+    if not ok then
+      lines[#lines + 1] = "|cffe05050" .. err .. "|r"
+    else
+      local id = previewID
+      if id then
+        local value = ns.evalFormula(text, id, rule and ns.rulePrices(id, rule) or nil)
+        lines[#lines + 1] = "|cff40c040" .. ns.itemName(id) .. ": " .. (value and ns.money(value, true) or L("not known yet")) .. "|r"
+      else
+        lines[#lines + 1] = "|cff40c040" .. L("The formula reads well.") .. "|r |cff9d9d9d" .. L("Drop an item on Settings to preview it.") .. "|r"
+      end
+    end
+    lines[#lines + 1] = "\n\n\n|cff9d9d9d" .. L("Prices: market, historical, safemarket, lowest, vendorsell, vendorfloor, cost, disenchant, craftcost, app, appavg, floor, usual. Functions: min, max, avg, first, round, check, ifgt.") .. "|r"
+    body:SetText(table.concat(lines, "\n"))
+  end
+  edit:SetScript("OnTextChanged", show)
+  show()
+  local apply = modalButton(frame, L("Apply"), 110, 25, function()
+    if ns.inCombat() then return end
+    local ok, err
+    if rule then ok, err = ns.setRuleFormula(ruleName, kind, edit:GetText())
+    else
+      local typed = (name:GetText() or ""):lower()
+      if customName and typed ~= customName then ns.setCustomPrice(customName, nil) end
+      ok, err = ns.setCustomPrice(typed, edit:GetText())
+    end
+    if not ok then body:SetText("|cffe05050" .. tostring(err) .. "|r"); return end
+    frame:Hide()
+    ns.refresh()
+  end)
+  apply:SetPoint("BOTTOMRIGHT", -14, 14)
+  local clear = modalButton(frame, rule and L("Use the percentages") or L("Delete"), 150, 25, function()
+    if ns.inCombat() then return end
+    if rule then ns.setRuleFormula(ruleName, kind, nil) elseif customName then ns.setCustomPrice(customName, nil) end
+    frame:Hide()
+    ns.refresh()
+  end)
+  clear:SetPoint("RIGHT", apply, "LEFT", -8, 0)
 end
 
 function ns.openImportPreview(plan)

@@ -12,8 +12,6 @@ features are planned before it is complete:
 
 - price charts in game, under tooltips and on the item page (in testing for the next version);
 - the price history and region values of the GoldCandle app brought into the game, by a small desktop helper;
-- your own price formulas for rules, from market value, buyout, vendor and crafting cost with min, max and
-  percentages.
 
 Report anything that looks wrong (a price, a post, a ledger line) in the [project Discord](https://discord.gg/YjzFwtP64V).
 
@@ -60,6 +58,27 @@ floor is what a merchant pays / 0.95 + 8%. Rules saved by an older GoldCandle wi
 - Open each character's bank once, so the Stock tab knows what sits there.
 - At the auction house, press **Scan whole house** once (allowed every 15 minutes) so every item has a
   market value.
+
+## Rules, groups and price formulas (like TSM)
+
+A **group** holds items; each group uses a **rule** (TSM calls it an operation): duration, how many to keep up,
+and four prices (floor, usual, highest, buy under). Every rule starts as percentages you raise or lower by click
+(Settings). For full control, any of the four prices can be a **formula** instead, in TSM's own syntax:
+
+    /gc formula Flip floor max(115% cost / 0.95, 85% safemarket, vendorfloor)
+    /gc formula Gear buy min(60% safemarket, 90% disenchant)
+    /gc formula Flip usual clear        (back to the percentages)
+
+Or click a line under **Price formulas** in Settings: the window checks the formula and shows what it gives the
+item you dropped there. **Custom prices** are your own names for a formula (`/gc customprice myfloor 90% market`),
+usable in any rule. Prices: `market`, `historical`, `safemarket`, `lowest`, `vendorsell`, `vendorbuy`,
+`vendorfloor`, `cost`, `disenchant`, `craftcost`, `app`, `appmin`, `appavg`, and in usual and highest formulas
+`floor` and `usual`; with TSM loaded, any TSM source (`dbregionsaleavg`...). Functions: `min`, `max`, `avg`, `first`,
+`round`, `roundup`, `rounddown`, `check`, `ifgt`, `ifgte`, `iflt`, `iflte`, `ifeq`. Safety stays on whatever you
+type: nothing is posted under the vendor floor, and an item a formula cannot price uses the percentages.
+
+Import from TSM brings your operations' price strings over as formulas and your custom price sources as custom
+prices, so an imported setup prices exactly as TSM did.
 
 ## The daily run (Daily tab)
 

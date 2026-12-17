@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -207,6 +207,75 @@ describe("GoldCandle", () => {
     expect(run(`local price = NS.postPrice(p, 5000, {above="normal"}); return price`)).toBe("1150");
     // With nothing known but the vendor price, the floor is still the vendor floor.
     expect(run(`return NS.rulePrices(2592, GoldCandleDB.rules.Flip).floor`)).toBe(String(Math.round(33 / 0.95 + 33 * 0.08)));
+  });
+
+  it("price formulas: TSM syntax, custom prices, rule formulas that never go under the vendor floor", () => {
+    setup();
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    // Numbers, money, percentages, functions, unknown values skipped by max and first.
+    expect(run(`return NS.evalFormula("1g20s5c", 4306)`)).toBe("12005");
+    expect(run(`return NS.evalFormula("115% market", 4306)`)).toBe("1150");
+    expect(run(`return NS.evalFormula("max(115% cost / 0.95, 85% safemarket, vendorfloor)", 4306)`)).toBe("850");
+    expect(run(`return NS.evalFormula("vendorsell/0.95+8%vendorsell", 4306)`)).toBe("170");
+    expect(run(`return NS.evalFormula("first(cost, 2 * market)", 4306)`)).toBe("2000");
+    expect(run(`return NS.evalFormula("avg(market, 50s)", 4306)`)).toBe("3000");
+    expect(run(`return NS.evalFormula("ifgt(market, 5s, 1g, 2g)", 4306)`)).toBe("10000");
+    expect(run(`return NS.evalFormula("round(market * 1.234, 1s)", 4306)`)).toBe("1200");
+    expect(run(`return tostring(NS.evalFormula("cost * 2", 4306))`)).toBe("nil");
+    // Mistakes are named, never run.
+    expect(run(`local ok, err = NS.checkFormula("max(market,"); return tostring(ok)`)).toBe("false");
+    expect(run(`local ok, err = NS.checkFormula("markt * 2"); return err`)).toContain("markt");
+    expect(run(`local ok = NS.checkFormula("os.exit()"); return tostring(ok)`)).toBe("false");
+    // Custom prices: named, used in formulas, no loops, no taking a built-in name.
+    expect(run(`return tostring(NS.setCustomPrice("myfloor", "90% market"))`)).toBe("true");
+    expect(run(`return NS.evalFormula("max(myfloor, 1s)", 4306)`)).toBe("900");
+    expect(run(`local ok, err = NS.setCustomPrice("loopy", "loopy * 2"); return tostring(ok)`)).toBe("false");
+    expect(run(`local ok = NS.setCustomPrice("market", "1g"); return tostring(ok)`)).toBe("false");
+    // A rule formula replaces its percentages; the vendor floor still wins under it.
+    expect(run(`return tostring(NS.setRuleFormula("Flip", "floor", "50% market"))`)).toBe("true");
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("500");
+    expect(run(`NS.setRuleFormula("Flip", "floor", "1c"); return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("170");
+    expect(run(`NS.setRuleFormula("Flip", "normal", "floor * 3"); return NS.rulePrices(4306, GoldCandleDB.rules.Flip).normal`)).toBe("510");
+    // A formula that knows nothing for an item falls back to the percentages.
+    expect(run(`NS.setRuleFormula("Flip", "buy", "cost"); return NS.rulePrices(4306, GoldCandleDB.rules.Flip).buy`)).toBe("750");
+    // Slash command with a spaced rule name, and back to the percentages.
+    run(`NS.copyRule("Flip", "My Mats")`);
+    run(`SlashCmdList.GOLDCANDLE("formula My Mats highest max(4 * market, 1g)")`);
+    expect(run(`return GoldCandleDB.rules["My Mats"].formulas.max`)).toBe("max(4 * market, 1g)");
+    expect(run(`return NS.describeRule("My Mats")`)).toContain("max(4 * market, 1g)");
+    run(`SlashCmdList.GOLDCANDLE("formula Flip floor clear")`);
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("850");
+    // A broken formula saved by hand is set aside at load.
+    run(`GoldCandleDB.rules.Flip.formulas = { floor = "max(" }`);
+    expect(run(`NS.cleanRuleFormulas(GoldCandleDB); return tostring(GoldCandleDB.rules.Flip.formulas and GoldCandleDB.rules.Flip.formulas.floor)`)).toBe("nil");
+    expect(run(`return GoldCandleDB.recovery["formula.Flip.floor"]`)).toBe("max(");
+  });
+
+  it("brings TSM's price strings over as formulas and its custom prices as custom prices", () => {
+    setup();
+    run(String.raw`TradeSkillMasterDB = {
+      ["p@Flipping@userData@items"] = { ["i:4306"] = "Mats" },
+      ["p@Flipping@userData@groups"] = { ["Mats"] = { Auctioning = { "Best Flip" }, Shopping = { "Best Shopping" } } },
+      ["p@Flipping@userData@operations"] = {
+        Auctioning = { ["Best Flip"] = { duration = 2, postCap = "20", aboveMax = "maxPrice", cancelRepostThreshold = "1g",
+          minPrice = "max(115% costbasis / 0.95, 85% safemarket, vendorfloor)",
+          normalPrice = "max(120% mymarket, 125% vendorfloor)",
+          maxPrice = "300% first(DBMarket, DBRegionMarketAvg)" } },
+        Shopping = { ["Best Shopping"] = { maxPrice = "max(first(95% VendorSell, 0c), 75% safemarket)" } },
+      },
+      ["g@ @userData@customPriceSources"] = { mymarket = "first(dbmarket, dbregionmarketavg)", safemarket = "dbmarket", minprice = "max(min(dbminbuyout,dbmarket),vendorsell)" },
+    }`);
+    run(`NS.commitTSM(NS.previewTSM())`);
+    run(`f = GoldCandleDB.rules["TSM: Best Flip / Best Shopping"]`);
+    expect(run(`return f.formulas.normal`)).toBe("max(120% mymarket, 125% vendorfloor)");
+    expect(run(`return f.formulas.buy`)).toBe("max(first(95% VendorSell, 0c), 75% safemarket)");
+    expect(run(`return GoldCandleDB.settings.customPrices.mymarket`)).toBe("first(dbmarket, dbregionmarketavg)");
+    expect(run(`return GoldCandleDB.settings.customPrices.minprice`)).toBe("max(min(dbminbuyout,dbmarket),vendorsell)");
+    // GoldCandle's own safemarket stays.
+    expect(run(`return tostring(GoldCandleDB.settings.customPrices.safemarket)`)).toBe("nil");
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    run(`p = NS.rulePrices(4306, f)`);
+    expect(run(`return p.normal .. "," .. p.max .. "," .. p.buy`)).toBe("1200,3000,750");
   });
 
   it("imports TSM groups, rules, history, gold and alts, once", () => {

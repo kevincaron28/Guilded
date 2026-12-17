@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import worker from "../worker/index.mjs";
 import { GUIDE_REDIRECTS } from "../site/static-redirects.mjs";
-import { languageUrl, staticRedirect } from "../worker/localized-assets.mjs";
+import { frenchDocsHref, languageUrl, staticRedirect } from "../worker/localized-assets.mjs";
 
 const env = { GUILDED_CANONICAL_HOST: "guildedwow.com", ASSETS: { fetch: vi.fn(async () => new Response("asset")) } };
 const get = (url: string) => worker.fetch(new Request(url, { redirect: "manual" }), env);
@@ -37,6 +37,16 @@ describe("search-engine fixes in the Worker", () => {
 });
 
 describe("French addresses of clean pages without a slash", () => {
+  it("resolves a French guide's relative links from the English page, not from /fr/docs/PRIVACY/ (17 Dec 2026 404s)", () => {
+    expect(frenchDocsHref("../guide/start/?lang=fr", "/docs/PRIVACY/")).toBe("/guide/start/?lang=fr");
+    expect(frenchDocsHref("../about/", "/docs/PRIVACY/")).toBe("/about/");
+    expect(frenchDocsHref("HOSTED_PILOT.html#fr", "/docs/SUPPORT_GUILDED/")).toBe("/docs/HOSTED_PILOT.html#fr");
+    expect(frenchDocsHref("../style.css", "/docs/PRIVACY/")).toBe("/style.css");
+    expect(frenchDocsHref("#fr", "/docs/PRIVACY/")).toBe("#fr");
+    expect(frenchDocsHref("https://ko-fi.com/wowguilded", "/docs/PRIVACY/")).toBe("https://ko-fi.com/wowguilded");
+    expect(frenchDocsHref("../../download/", "/guide/start/")).toBe("../../download/");
+  });
+
   it("names /fr/docs/PRIVACY/ as the French address of /docs/PRIVACY, matching the sitemap and hreflang", () => {
     expect(languageUrl("https://guildedwow.com/docs/PRIVACY", "fr")).toBe("https://guildedwow.com/fr/docs/PRIVACY/");
     expect(languageUrl("https://guildedwow.com/fr/docs/PRIVACY/", "fr")).toBe("https://guildedwow.com/fr/docs/PRIVACY/");

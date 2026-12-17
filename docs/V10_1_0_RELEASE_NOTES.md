@@ -35,6 +35,7 @@ Bot (with this deploy):
 - Members see their guild's gank log and enemy list on the website at /me/gank-log (#1715).
 - The welcome message adds one line, in English and French, pointing World of Warcraft players to the Guilded addon on CurseForge (#1740).
 - Trash Pull's Play Games Recall signs in with a service account from the game's own Google Cloud project when `TRASH_PULL_RECALL_ACCOUNT_FILE` is set (else the raid sheet account in `GOOGLE_SERVICE_ACCOUNT_FILE`). Google answered every lookup 410 "invalid Recall session" from the other project. Recall stays off until the bot has that key and `TRASH_PULL_RECALL_SECRET` (#1746).
+- A shared `/guilded runs` or `/guilded profile` card leaves out the runs of a character hidden from the boards, as the public pages do; the private view is unchanged (#1749).
 
 Bot (already live): raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide and the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706).
 

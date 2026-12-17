@@ -294,15 +294,19 @@ export function levelBoardJson(board: LevelBoard, filters: LevelFilters = { clas
 /** /leaderboards/levels/ and /leaderboards/levels.json (also inside the Forever section: the website strips the prefix). */
 export function createLevelBoardWeb(db: Db, allows: (discordId: string) => boolean, ttlMs = 60_000): { route: WebRoute } {
   let memo: { at: number; edition: string; value: Promise<LevelBoard> } | null = null;
+  // The last board that finished building. A cold build reads every source and can take close to 20 seconds, past the website
+  // Worker's limit, so an expired board is served while the next one builds (Google saw 184 of these pages time out, 17 Dec 2026).
+  let ready: { at: number; edition: string; board: LevelBoard } | null = null;
   registerLeaderboardCache(() => { memo = null; });
-  const board = (now: Date) => {
+  const board = (now: Date): Promise<LevelBoard> => {
     const edition = currentEdition();
     if (!memo || memo.edition !== edition || now.getTime() - memo.at > ttlMs) {
+      const at = now.getTime();
       const value = loadLevelBoard(db, allows, now);
-      memo = { at: now.getTime(), edition, value };
-      value.catch(() => { if (memo?.value === value) memo = null; });
+      memo = { at, edition, value };
+      value.then((built) => { if (!ready || ready.at <= at || ready.edition !== edition) ready = { at, edition, board: built }; }, () => { if (memo?.value === value) memo = null; });
     }
-    return memo.value;
+    return ready?.edition === edition ? Promise.resolve(ready.board) : memo.value;
   };
   const route: WebRoute = async (ctx: WebContext, kit: WebKit) => {
     const path = ctx.request.path;

@@ -70,6 +70,17 @@ export function staticRedirect(url) {
   return null;
 }
 
+// The guides built from docs/*.md are files one folder deep (/docs/PRIVACY.html, links written as ../guide/start/), but their
+// French copy is served one folder deeper, at /fr/docs/PRIVACY/. Resolved from there, ../guide/start/ became
+// /fr/docs/guide/start/, a 404 (Google listed them, 17 December 2026). On such a page a relative address is resolved from the
+// English page instead and written as an absolute one. Bare #fragments stay as they are.
+export function frenchDocsHref(href, strippedPath) {
+  const page = /^\/docs\/[^/]+\/$/.test(strippedPath || "") ? strippedPath.slice(0, -1) : null;
+  if (!page || !href || /^(?:[a-z][a-z\d+.-]*:|\/|#)/i.test(href)) return href;
+  const url = new URL(href, `https://guilded.invalid${page}`);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 export function languageUrl(raw, language) {
   const target = new URL(decodeHTML(raw));
   if (language === "fr" && isFolderPage(target.pathname)) {
@@ -131,7 +142,10 @@ export async function localizedAsset(request, env) {
     .on('meta[data-content-en][data-content-fr]', { element(el) { el.setAttribute('content', decodeHTML(el.getAttribute(`data-content-${language}`))); } })
     .on('meta[property="og:url"]', { element(el) { el.setAttribute('content', languageUrl(el.getAttribute('content'), language)); } })
     .on('[data-set-language]', { element(el) { el.setAttribute('aria-pressed', String(el.getAttribute('data-set-language') === language)); } })
-    .on('a[href]', { element(el) { el.setAttribute('href', localizedHref(decodeHTML(el.getAttribute('href')), language)); } })
+    .on('a[href]', { element(el) { el.setAttribute('href', localizedHref(frenchDocsHref(decodeHTML(el.getAttribute('href')), stripped), language)); } })
+    .on('link[href], script[src], img[src]', { element(el) {
+      for (const name of ['href', 'src']) if (el.hasAttribute(name)) el.setAttribute(name, frenchDocsHref(el.getAttribute(name), stripped));
+    } })
     .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', languageUrl(el.getAttribute('href'), language)); } })
     .on('link[rel="alternate"]', { element(el) {
       if (el.getAttribute('hreflang') === 'fr') el.setAttribute('href', languageUrl(el.getAttribute('href'), 'fr'));

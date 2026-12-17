@@ -68,9 +68,19 @@ function ns.listShop(name)
   local out = {}
   for id, entry in pairs(lists()[key]) do
     local limit = ns.listLimit(id, entry)
-    if limit then out[id] = { max = limit, qty = entry.qty or 200, value = ns.market(id) or limit } end
+    if limit then out[id] = { max = limit, qty = entry.qty or 200, value = ns.market(id) or limit, list = key } end
   end
   return out, key
+end
+
+-- The item's name for chat: its name when the game has it loaded, else the link or name typed, else its number.
+local function listItemName(id, typed)
+  local name = ns.itemInfo(id)
+  if name then return name end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  if type(typed) == "string" and typed:match("%S") then return (typed:gsub("^%s+", ""):gsub("%s+$", "")) end
+  local _, link = GetItemInfo and GetItemInfo(id)
+  return link or ns.itemName(id)
 end
 
 -- "<item> <max> [qty]": the item is a link or the longest run of words that names an item; the max may be a formula
@@ -111,14 +121,27 @@ function ns.listCommand(args, input)
   if action == "add" then
     local item, max, qty = ns.splitListAdd(input:match("[Aa][Dd][Dd]%s+(.+)$") or "")
     local ok, key, id = ns.addToList(name, item, max, qty)
-    if not ok then ns.tell(key) else ns.tell(string.format(L("%s added to %s."), ns.itemName(id), key)) end
+    if not ok then ns.tell(key) else ns.tell(string.format(L("%s added to %s."), listItemName(id, item), key)) end
   elseif action == "remove" then
     local item = input:match("[Rr][Ee][Mm][Oo][Vv][Ee]%s+(.+)$")
     ns.tell(ns.removeFromList(name, item) and L("Removed.") or L("No list with that name."))
   else
     local list, key = ns.listShop(name)
     if not list then ns.tell(L("No list with that name.")); return end
-    if not ns.ahOpen then ns.tell(L("Open the auction house first.")); return end
+    if not ns.ahOpen then
+      -- Away from the house: what the list holds, and how to run it.
+      local key2 = findList(name)
+      local ids = {}
+      for id in pairs(lists()[key2]) do ids[#ids + 1] = id end
+      table.sort(ids)
+      ns.tell(string.format(L("Shopping list %s (%d items, run it at the auction house):"), key2, #ids))
+      for _, id in ipairs(ids) do
+        local entry = lists()[key2][id]
+        local max = type(entry.max) == "number" and ns.money(entry.max) or tostring(entry.max)
+        ns.tell(string.format(L("  %s: up to %s each, %d wanted"), listItemName(id), max, entry.qty or 200))
+      end
+      return
+    end
     ns.startShop(list)
     if ns.selectView then ns.selectView("shop") end
     ns.tell(string.format(L("Shopping list %s: searching."), key))
@@ -142,10 +165,10 @@ function ns.sniperTargets()
       out[id] = { max = p.buy, value = p.market or p.normal or p.buy }
     end
   end
-  for _, list in pairs(lists()) do
+  for name, list in pairs(lists()) do
     for id, entry in pairs(type(list) == "table" and list or {}) do
       local limit = ns.listLimit(id, entry)
-      if limit and (not out[id] or limit > out[id].max) then out[id] = { max = limit, qty = entry.qty, value = ns.market(id) or limit } end
+      if limit and (not out[id] or limit > out[id].max) then out[id] = { max = limit, qty = entry.qty, value = ns.market(id) or limit, list = name } end
     end
   end
   return out
@@ -215,7 +238,7 @@ function ns.sniperTick()
     if ns.sniper ~= sn or type(results) ~= "table" then return end
     for _, r in ipairs(results) do
       local t = sn.targets[r.id]
-      if t and r.price <= t.max then sn.hits[r.id] = { max = t.max, qty = t.qty, value = t.value, deal = true } end
+      if t and r.price <= t.max then sn.hits[r.id] = { max = t.max, qty = t.qty, value = t.value, deal = not t.list, list = t.list } end
     end
     if next(sn.hits) then flushHits(sn) end
   end)

@@ -717,6 +717,12 @@ local FR = {
   ["Sniper off: click to watch new listings under your buy prices."] = "Sniper arr\195\170t\195\169 : cliquez pour surveiller les nouvelles ventes sous vos prix d'achat.",
   ["The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."] = "Le sniper demande \195\160 l'h\195\180tel des ventes le prix le plus bas de chaque objet que vous achetez, 100 \195\160 la fois, en boucle, et sonne quand l'un d'eux passe sous votre prix d'achat. Chaque achat demande toujours votre clic.",
   ["A few cheap units go first: matches the next price"] = "Quelques unit\195\169s bon march\195\169 partent d'abord : align\195\169 sur le prix suivant",
+  ["Shopping list %s (%d items, run it at the auction house):"] = "Liste d'achat %s (%d objets, lancez-la \195\160 l'h\195\180tel des ventes) :",
+  ["  %s: up to %s each, %d wanted"] = "  %s : jusqu'\195\160 %s l'unit\195\169, %d voulus",
+  ["list %s"] = "liste %s",
+  ["Shopping list %s \194\183 total %s"] = "Liste d'achat %s \194\183 total %s",
+  ["Shopping list cost %s"] = "Co\195\187t de la liste d'achat %s",
+  ["Stopped"] = "Arr\195\170t\195\169",
 }
 local function language()
   local db = GoldCandleDB

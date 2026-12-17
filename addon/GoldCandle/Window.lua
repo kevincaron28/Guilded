@@ -256,17 +256,21 @@ end
 
 -- Scan views ---------------------------------------------------------------------------
 
+local STOP_GUARD = 1.5 -- seconds the scan button ignores clicks after Stop
+local stoppedAt, guardTimer
 local KIND_LABEL = { post = "Post", cancel = "Cancel", buy = "Buy", vendor = "Vendor", shop = "Shopping" }
 
 local function scanSummary(scan)
-  local todo, doneN, skip, failed, value = 0, 0, 0, 0, 0
+  local todo, doneN, skip, failed, value, cost = 0, 0, 0, 0, 0, 0
   for _, r in ipairs(scan.rows) do
-    if r.state == "todo" or r.state == "confirm" or r.state == "busy" then todo = todo + 1; value = value + (r.profit or (r.price or 0) * (r.qty or 1))
+    -- Shopping list rows are bought for a use of yours, not resold: they count as cost, not gain.
+    if (r.state == "todo" or r.state == "confirm" or r.state == "busy") and r.list then todo = todo + 1; cost = cost + (r.total or (r.price or 0) * (r.qty or 1))
+    elseif r.state == "todo" or r.state == "confirm" or r.state == "busy" then todo = todo + 1; value = value + (r.profit or (r.price or 0) * (r.qty or 1))
     elseif r.state == "done" then doneN = doneN + 1
     elseif r.state == "failed" then failed = failed + 1
     else skip = skip + 1 end
   end
-  return todo, doneN, skip, failed, value
+  return todo, doneN, skip, failed, value, cost
 end
 
 local function rowFor(r)
@@ -292,9 +296,12 @@ local function rowFor(r)
     d.b = ns.money(r.price)
     if r.state == "done" then d.c = "|cff40c040" .. L("Bought") .. "|r"
     elseif r.state == "failed" or r.state == "skip" then d.c = "|cffe05050" .. reason .. "|r"
+    elseif r.list then d.c = "|cffb0b0b0" .. string.format(L("list %s"), r.list) .. "|r"
     elseif r.kind == "shop" and not r.deal then d.c = "|cffb0b0b0" .. L("for your craft queue") .. "|r"
     else d.c = "|cff40c040+" .. ns.money(r.profit or 0) .. "|r" end
-    if r.kind == "shop" and not r.deal then
+    if r.list then
+      d.hint = string.format(L("Shopping list %s \194\183 total %s"), r.list, ns.money(r.actualTotal or r.confirmTotal or r.total))
+    elseif r.kind == "shop" and not r.deal then
       d.hint = string.format(L("Total %s"), ns.money(r.actualTotal or r.confirmTotal or r.total))
     else
       d.hint = string.format(L("Total %s \194\183 estimated gain %s"), ns.money(r.actualTotal or r.confirmTotal or r.total), ns.money(r.profit))
@@ -361,12 +368,13 @@ local function drawScan(kindOverride)
   else
     for _, r in ipairs(scan.rows) do data[#data + 1] = rowFor(r) end
     list.emptyText = scan.finished and L("Nothing to do.") or L("Searching...")
-    local todo, doneN, skip, failed, value = scanSummary(scan)
+    local todo, doneN, skip, failed, value, cost = scanSummary(scan)
     if scan.finished then
       status = string.format(L("%d to do, %d done, %d kept, %d failed."), todo, doneN, skip, failed)
-      if (kind == "buy" or kind == "vendor" or kind == "shop") and todo > 0 then
+      if (kind == "buy" or kind == "vendor" or kind == "shop") and todo > 0 and (value ~= 0 or cost == 0) then
         status = status .. " " .. string.format(L("Estimated gain %s"), ns.money(value))
       end
+      if cost > 0 then status = status .. " " .. string.format(L("Shopping list cost %s"), ns.money(cost)) end
       if scan.stopped then status = L("Scan stopped") .. " \194\183 " .. status end
       if (scan.failedSearches or 0) > 0 then
         status = status .. " \194\183 " .. string.format(L("%d searches incomplete"), scan.failedSearches)
@@ -386,7 +394,13 @@ local function drawScan(kindOverride)
   footer.progress:SetValue(progress)
   footer.progress:SetShown(ns.ahOpen and (full ~= nil or (scan ~= nil and scan.kind == kind and not scan.finished)))
   local running = scan and scan.kind == kind and not scan.finished
-  footer.scan:SetLabel(running and L("Stop") or (scan and scan.kind == kind and L("Scan again") or (kind == "cancel" and L("Scan my auctions")) or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
+  local guard = not running and stoppedAt and GetTime and GetTime() - stoppedAt < STOP_GUARD
+  if guard and not guardTimer and C_Timer and C_Timer.After then
+    guardTimer = true
+    C_Timer.After(STOP_GUARD, function() guardTimer = nil; if ns.refresh then ns.refresh() end end)
+  end
+  footer.scan:SetEnabled(not guard)
+  footer.scan:SetLabel(running and L("Stop") or guard and L("Stopped") or (scan and scan.kind == kind and L("Scan again") or (kind == "cancel" and L("Scan my auctions")) or string.format(L("%s scan"), L(KIND_LABEL[kind]))))
   footer.scan:SetShown(ns.ahOpen)
   local row = scan and scan.kind == kind and ns.currentRow() or nil
   footer.action:SetShown(row ~= nil)
@@ -1496,7 +1510,10 @@ ns.selectView = selectView
 local function startScan()
   if view == "today" then ns.routineNextStep(); ns.refresh(); return end
   local scan = ns.scan
-  if scan and scan.kind == view and not scan.finished then ns.stopScan(); return end
+  if scan and scan.kind == view and not scan.finished then ns.stopScan(); stoppedAt = GetTime and GetTime() or 0; ns.refresh(); return end
+  -- Stop and Scan again are the same button: a second click right after Stop (or a double click) must not restart.
+  if stoppedAt and GetTime and GetTime() - stoppedAt < STOP_GUARD then return end
+  stoppedAt = nil
   if view == "post" then ns.startPost()
   elseif view == "cancel" then ns.startCancel()
   elseif view == "buy" then ns.startBuy()
@@ -1504,6 +1521,7 @@ local function startScan()
   elseif view == "shop" then ns.startShop() end
   ns.refresh()
 end
+ns.clickScanButton = function() startScan() end
 
 local function build()
   window = CreateFrame("Frame", "GoldCandleWindow", UIParent, "BackdropTemplate")

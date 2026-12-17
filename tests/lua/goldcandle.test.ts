@@ -968,11 +968,37 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/Sniper on: watching/);
     expect(run(`return NS.sniper.found .. "," .. tostring(NS.sniper.targets[4306] ~= nil)`)).toBe("1,true");
     run(`serve()`);
-    expect(run(`local r = rows()[1]; return NS.scan.kind .. "," .. r.id .. "," .. r.qty .. "," .. tostring(r.deal)`)).toBe("shop,2589,10,true");
+    expect(run(`local r = rows()[1]; return NS.scan.kind .. "," .. r.id .. "," .. r.qty .. "," .. tostring(r.list)`)).toBe("shop,2589,10,mats");
     expect(run(`return CHIMES`)).toBe("1");
     expect(run(`return NS.sniperStatus()`)).toMatch(/round 1, 3 of 3 items, 1 found/);
     run(`fire_event("AUCTION_HOUSE_CLOSED")`);
     expect(run(`return tostring(NS.sniper)`)).toBe("nil");
+  });
+
+  it("shopping lists: names in chat, the list away from the house, own wording on rows, Stop does not restart", () => {
+    setup();
+    // An item the game has not loaded yet: chat shows the link typed, not "item 55555".
+    run(`SlashCmdList.GOLDCANDLE("list mats add |cffffffff|Hitem:55555::::::::60:::::|h[Odd Herb]|h|r 2s 5")`);
+    expect(s.chat().join("\n")).toContain("[Odd Herb]");
+    expect(s.chat().join("\n")).not.toContain("item 55555");
+    run(`SlashCmdList.GOLDCANDLE("list mats add Linen Cloth 5s 20")`);
+    // Away from the auction house, /gc list mats shows what the list holds.
+    run(`SlashCmdList.GOLDCANDLE("list mats")`);
+    const chat = s.chat().join("\n");
+    expect(chat).toMatch(/Shopping list mats \(2 items, run it at the auction house\)/);
+    expect(chat).toMatch(/Linen Cloth: up to .* each, 20 wanted/);
+    // At the house its rows say which list they are for and count as cost, not gain.
+    run(`LISTINGS[2589] = { {400, 10, 1} }; LISTINGS[55555] = {}; ITEMS[55555] = { "Odd Herb", 1, 200, 1 }
+      fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("list mats"); serve()
+      NS.toggleWindow(); NS.selectView("shop"); NS.redraw()`);
+    expect(run(`return rows()[1].list`)).toBe("mats");
+    // Stop, then a quick second click on the same button does not start the scan again.
+    run(`NOW_T = 100; GetTime = function() return NOW_T end; NS.startShop(NS.listShop("mats")); STARTS = 0
+      local orig = NS.startShop; NS.startShop = function(...) STARTS = STARTS + 1; return orig(...) end`);
+    run(`NS.clickScanButton(); NS.clickScanButton()`);
+    expect(run(`return STARTS .. "," .. tostring(NS.scan.stopped)`)).toBe("0,true");
+    run(`NOW_T = 102; NS.clickScanButton()`);
+    expect(run(`return STARTS`)).toBe("1");
   });
 
   it("other WoW accounts' characters join the list, count in stock and are refreshed", () => {

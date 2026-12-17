@@ -448,6 +448,7 @@ local function help()
   ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc formula sets TSM-style price formulas on a rule, /gc customprice names your own prices."))
+  ns.tell(L("/gc list: your shopping lists; /gc list <name> add <item> <max price> [quantity], /gc list <name> runs it; /gc snipe watches new listings under your buy prices."))
   ns.tell(L("/candle post, /candle cancel, /candle buy, /candle run and /candle next do the next click (for macros: /candle is GoldCandle's own name, never a chat channel); /gc restock at the bank takes what your groups post."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
@@ -627,6 +628,10 @@ SlashCmdList.GOLDCANDLE = function(input)
     ns.actionCommand(cmd)
   elseif cmd == "restock" then
     ns.restockCommand()
+  elseif cmd == "list" or cmd == "lists" then
+    ns.listCommand(args, tostring(input or ""))
+  elseif cmd == "snipe" or cmd == "sniper" then
+    ns.toggleSniper()
   elseif cmd == "role" then
     -- /gc role <name> banker|assets|flipper|none
     local roleWord = (args[#args] or ""):lower()

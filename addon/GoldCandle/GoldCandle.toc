@@ -31,6 +31,7 @@ Learning.lua
 Disenchant.lua
 Routine.lua
 Helpers.lua
+Sniper.lua
 Starter.lua
 Settings.lua
 Tooltip.lua

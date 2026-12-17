@@ -341,6 +341,11 @@ local function drawScan(kindOverride)
       shop = L("Shopping scan: buys what your craft queue lacks, or gear worth disenchanting, under its limit."),
     })[kind]
     if kind == "buy" then
+      -- Sniper: watches new listings of grouped and shopping-list items while the house is open (Sniper.lua).
+      data[#data + 1] = { noIcon = true, indent = 4,
+        name = "|cffd4b038" .. (ns.sniperStatus and ns.sniperStatus() or L("Sniper off: click to watch new listings under your buy prices.")) .. "|r",
+        hint = L("The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."),
+        onClick = function() ns.toggleSniper() end }
       -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
       local deals = ns.greatDeals()
       if #deals > 0 then

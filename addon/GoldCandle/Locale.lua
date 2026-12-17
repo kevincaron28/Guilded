@@ -699,6 +699,23 @@ local FR = {
   ["Another WoW account (%s), from the Guilded companion."] = "Un autre compte WoW (%s), via le compagnon Guilded.",
   ["not seen yet"] = "pas encore vu",
   ["other account"] = "autre compte",
+  ["/gc list: your shopping lists; /gc list <name> add <item> <max price> [quantity], /gc list <name> runs it; /gc snipe watches new listings under your buy prices."] = "/gc list : vos listes d'achat ; /gc list <nom> add <objet> <prix max> [quantit\195\169], /gc list <nom> la lance ; /gc snipe surveille les nouvelles ventes sous vos prix d'achat.",
+  ["Unknown item: use its link (shift-click) or its exact name."] = "Objet inconnu : utilisez son lien (Maj-clic) ou son nom exact.",
+  ["Give the most you pay: an amount (2g50s) or a formula (80% market)."] = "Indiquez le prix maximum : un montant (2g50s) ou une formule (80% market).",
+  ["Shopping lists: "] = "Listes d'achat : ",
+  ["No shopping list yet. /gc list <name> add <item> <max price> [quantity]"] = "Aucune liste d'achat. /gc list <nom> add <objet> <prix max> [quantit\195\169]",
+  ["%s added to %s."] = "%s ajout\195\169 \195\160 %s.",
+  ["Removed."] = "Retir\195\169.",
+  ["No list with that name."] = "Aucune liste de ce nom.",
+  ["Shopping list %s: searching."] = "Liste d'achat %s : recherche en cours.",
+  ["This game client has no batch search: the sniper cannot run."] = "Ce client n'a pas de recherche group\195\169e : le sniper ne peut pas tourner.",
+  ["Nothing to watch: group items or make a shopping list first."] = "Rien \195\160 surveiller : groupez des objets ou cr\195\169ez d'abord une liste d'achat.",
+  ["Sniper on: watching %d items, %d per question. Each buy still needs your click."] = "Sniper actif : %d objets surveill\195\169s, %d par requ\195\170te. Chaque achat demande toujours votre clic.",
+  ["Sniper off."] = "Sniper arr\195\170t\195\169.",
+  ["Sniper: %d items listed under your buy price. Click to buy."] = "Sniper : %d objets en vente sous votre prix d'achat. Cliquez pour acheter.",
+  ["Sniper on: round %d, %d of %d items, %d found."] = "Sniper actif : tour %d, %d sur %d objets, %d trouv\195\169s.",
+  ["Sniper off: click to watch new listings under your buy prices."] = "Sniper arr\195\170t\195\169 : cliquez pour surveiller les nouvelles ventes sous vos prix d'achat.",
+  ["The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."] = "Le sniper demande \195\160 l'h\195\180tel des ventes le prix le plus bas de chaque objet que vous achetez, 100 \195\160 la fois, en boucle, et sonne quand l'un d'eux passe sous votre prix d'achat. Chaque achat demande toujours votre clic.",
 }
 local function language()
   local db = GoldCandleDB

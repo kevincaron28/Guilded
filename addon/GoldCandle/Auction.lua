@@ -152,7 +152,11 @@ end
 
 local function send(p)
   p.sentAt = clock()
-  if p.commodity then
+  if p.sniper then
+    -- One query for up to 100 items: the lowest price of each (Sniper.lua).
+    p.browsing = true
+    requestSearch(AH.SearchForItemKeys, p.keys, sorts())
+  elseif p.commodity then
     requestSearch(AH.SendSearchQuery, AH.MakeItemKey(p.id), sorts(), true)
   elseif p.keys then
     requestSearch(AH.SendSearchQuery, p.keys[p.keyIndex], sorts(), true)
@@ -166,6 +170,10 @@ end
 
 function ns.search(id, callback)
   queue[#queue + 1] = { id = id, callback = callback }
+end
+-- The sniper's batch query: callback(results) with { id, price, qty } per item the house lists.
+function ns.searchKeys(keys, callback)
+  queue[#queue + 1] = { sniper = true, keys = keys, callback = callback }
 end
 function ns.clearSearches() queue = {}; pending = nil end
 function ns.searching() return pending ~= nil or #queue > 0 end
@@ -200,7 +208,7 @@ local function pump()
   end
   if #queue == 0 or not throttleReady() then return end
   pending = table.remove(queue, 1)
-  pending.commodity = ns.isCommodity(pending.id)
+  pending.commodity = not pending.sniper and ns.isCommodity(pending.id)
   local ok, err = pcall(send, pending)
   if not ok then ns.debug("search send", err); finishSearch(nil) end
 end
@@ -246,6 +254,19 @@ local function browseResults()
   local p = pending
   if not (p and p.browsing and not p.advance) then return end
   if not completePage(AH.HasFullBrowseResults, AH.RequestMoreBrowseResults) then return end
+  if p.sniper then
+    local out = {}
+    for _, result in ipairs(AH.GetBrowseResults() or {}) do
+      local id = type(result) == "table" and type(result.itemKey) == "table" and result.itemKey.itemID
+      local price = type(result) == "table" and result.minPrice
+      if not ns.secret(id) and not ns.secret(price) and integer(id, 1, MAX_PRICE) and integer(price, 1, MAX_PRICE) then
+        local qty = result.totalQuantity
+        out[#out + 1] = { id = id, price = price, qty = (not ns.secret(qty) and integer(qty, 0, MAX_PRICE)) and qty or nil }
+      end
+    end
+    finishSearch(out)
+    return
+  end
   local keys, seen = {}, {}
   for _, result in ipairs(AH.GetBrowseResults() or {}) do
     local key = result.itemKey
@@ -1180,6 +1201,7 @@ function ns.onTick(elapsed)
   acc = 0
   pump()
   ns.checkBusy()
+  if ns.sniperTick then ns.sniperTick() end
 end
 
 ns.on("AUCTION_HOUSE_SHOW", function()

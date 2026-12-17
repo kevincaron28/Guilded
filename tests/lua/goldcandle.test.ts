@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Helpers.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -71,8 +71,16 @@ C_AuctionHouse = {
   MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
   SendSearchQuery = function(key) QUERIES[#QUERIES + 1] = { kind = "search", key = key } end,
   SendBrowseQuery = function(q) QUERIES[#QUERIES + 1] = { kind = "browse", q = q } end,
+  SearchForItemKeys = function(keys) QUERIES[#QUERIES + 1] = { kind = "keys", keys = keys } end,
   GetBrowseResults = function()
     local out = {}
+    if LAST_KEYS then
+      for _, key in ipairs(LAST_KEYS) do
+        local l = LISTINGS[key.itemID] and LISTINGS[key.itemID][1]
+        if l then out[#out + 1] = { itemKey = key, minPrice = l[1], totalQuantity = l[2] } end
+      end
+      return out
+    end
     local name = LAST_BROWSE
     for id, i in pairs(ITEMS) do if i[1] == name and GEAR[id] then out[#out + 1] = { itemKey = { itemID = id, itemLevel = 25, itemSuffix = 0 } } end end
     return out
@@ -122,7 +130,11 @@ function serve()
       q = table.remove(QUERIES, 1)
       if not q then return end
     end
-    if q.kind == "browse" then
+    if q.kind == "keys" then
+      LAST_KEYS = q.keys
+      fire_event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+      LAST_KEYS = nil
+    elseif q.kind == "browse" then
       LAST_BROWSE = q.q.searchString
       fire_event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     elseif ITEMS[q.key.itemID][3] > 1 then
@@ -923,6 +935,33 @@ describe("GoldCandle", () => {
     expect(s.chat().join("\n")).toMatch(/Open the auction house first/);
     // The daily run card builds without errors.
     run(`NS.showRunCard({ cancel = 1, post = 3, postValue = 50000, buy = 2, spent = 10000, profit = 4000, dur = 95 })`);
+  });
+
+  it("shopping lists with a max price, and the sniper sends new cheap listings to a shopping scan", () => {
+    setup();
+    run(`SlashCmdList.GOLDCANDLE("list mats add Linen Cloth 5s 20")`);
+    expect(s.chat().join("\n")).toMatch(/Linen Cloth added to mats/);
+    expect(run(`local e = GoldCandleDB.settings.shoppingLists.mats[2589]; return e.max .. "," .. e.qty`)).toBe("500,20");
+    run(`SlashCmdList.GOLDCANDLE("list mats add Wool Cloth 80% market")`);
+    expect(run(`return GoldCandleDB.settings.shoppingLists.mats[2592].max`)).toBe("80% market");
+    run(`SlashCmdList.GOLDCANDLE("list mats add Nothing Real 5s")`);
+    expect(s.chat().join("\n")).toMatch(/Unknown item/);
+    // The list runs as a shopping scan: buys only under 5s.
+    run(`LISTINGS[2589] = { {400, 10, 1}, {600, 10, 2} }; fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("list mats"); serve()`);
+    expect(run(`local r = rows()[1]; return NS.scan.kind .. "," .. r.qty .. "," .. r.price`)).toBe("shop,10,400");
+    run(`NS.stopScan(); NS.scan = nil`);
+    // Sniper: one batch question for every watched item; only the one under its limit opens a scan, with a chime.
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:4306"] = "Cloth"; NS.recordScan(4306, {{price=1000,qty=100}})
+      LISTINGS[4306] = { {900, 5, 3} }; PlaySoundFile = function() CHIMES = (CHIMES or 0) + 1 end
+      SlashCmdList.GOLDCANDLE("snipe"); NS.sniperTick(); serve()`);
+    expect(s.chat().join("\n")).toMatch(/Sniper on: watching/);
+    expect(run(`return NS.sniper.found .. "," .. tostring(NS.sniper.targets[4306] ~= nil)`)).toBe("1,true");
+    run(`serve()`);
+    expect(run(`local r = rows()[1]; return NS.scan.kind .. "," .. r.id .. "," .. r.qty .. "," .. tostring(r.deal)`)).toBe("shop,2589,10,true");
+    expect(run(`return CHIMES`)).toBe("1");
+    expect(run(`return NS.sniperStatus()`)).toMatch(/round 1, 3 of 3 items, 1 found/);
+    run(`fire_event("AUCTION_HOUSE_CLOSED")`);
+    expect(run(`return tostring(NS.sniper)`)).toBe("nil");
   });
 
   it("other WoW accounts' characters join the list, count in stock and are refreshed", () => {

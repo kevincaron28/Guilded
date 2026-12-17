@@ -279,12 +279,14 @@ local function rowFor(r)
     d.b = r.price and ns.money(r.price) or (r.lowest and ns.money(r.lowest) or "")
     d.c = r.state == "done" and ("|cff40c040" .. L("Posted") .. "|r") or r.state == "failed" and ("|cffe05050" .. reason .. "|r") or reason
     if r.reason == "belowfloor" then d.hint = string.format(L("Lowest %s, your floor %s. Kept in your bags."), ns.money(r.lowest), ns.money(r.floor)) end
+    d.hint = (d.hint and d.hint .. "\n" or "") .. ns.postingHistoryText(r.id)
   elseif r.kind == "cancel" then
     d.a = r.qty and ("x" .. r.qty) or ""
     d.b = ns.money(r.price)
     d.c = r.state == "done" and ("|cff40c040" .. L("Cancelled") .. "|r") or r.state == "failed" and ("|cffe05050" .. reason .. "|r") or reason
     if r.newPrice then d.hint = string.format(L("Repost at %s (floor %s)."), ns.money(r.newPrice), ns.money(r.floor)) end
     if r.reason == "belowfloor" then d.hint = string.format(L("Lowest %s is under your floor %s: kept."), ns.money(r.lowest), ns.money(r.floor)) end
+    d.hint = (d.hint and d.hint .. "\n" or "") .. ns.postingHistoryText(r.id)
   else
     d.a = "x" .. (r.qty or 1)
     d.b = ns.money(r.price)
@@ -687,6 +689,9 @@ local function drawLedger()
         sort = { name = t.name, a = t.level or 0, b = t.money or 0, c = (t.profs[1] and t.profs[1].rank) or 0 } }
     end
     applySort()
+    if #data <= 1 then
+      data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. L("Only characters with GoldCandle on show here: at character select, AddOns, tick GoldCandle for all characters, then log in on each once. The Guilded companion adds your other WoW account's characters by itself.") .. "|r" }
+    end
     footer.status:SetText(string.format(L("All characters: %s"), ns.money(total)))
     list.emptyText = L("Log in on each character once so GoldCandle knows it.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
@@ -2299,7 +2304,7 @@ ns.on("MAIL_SEND_SUCCESS", function() ns.after(0.5, ns.refreshAltPanel) end)
 -- sound (GoldCandle's chime by default).
 local summaryCard
 function ns.showMailSummary(sum)
-  if ns.inCombat() or not ns.switchOn("mailCard", true) then return end
+  if ns.inCombat() or (not sum.force and not ns.switchOn("mailCard", true)) then return end
   if not summaryCard then
     summaryCard = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     summaryCard:SetSize(260, 150)
@@ -2326,9 +2331,10 @@ function ns.showMailSummary(sum)
   summaryCard:ClearAllPoints()
   if MailFrame and MailFrame:IsShown() then summaryCard:SetPoint("TOPLEFT", MailFrame, "BOTTOMLEFT", 0, -6)
   else summaryCard:SetPoint("TOP", UIParent, "TOP", 0, -140) end
-  summaryCard.title:SetText(L("Mail collected"))
-  summaryCard.gold:SetText("+" .. ns.money(sum.money or 0))
+  summaryCard.title:SetText(sum.title or L("Mail collected"))
+  summaryCard.gold:SetText(sum.big or ("+" .. ns.money(sum.money or 0)))
   local lines = {}
+  for _, line in ipairs(sum.lines or {}) do lines[#lines + 1] = line end
   if (sum.sales or 0) > 0 then
     lines[#lines + 1] = string.format(L("%d sales"), sum.sales) .. (sum.profit and ("  \194\183  " .. L("profit") .. " " .. ns.signedMoney(sum.profit)) or "")
   end
@@ -2342,6 +2348,39 @@ function ns.showMailSummary(sum)
   summaryCard.shownAt = shownAt
   ns.after(20, function() if summaryCard.shownAt == shownAt then summaryCard:Hide() end end)
 end
+
+-- The card after the daily run: what it did and the profit it expects, with the sale sound.
+function ns.showRunCard(run)
+  if ns.inCombat() or not ns.switchOn("runCard", true) then return end
+  local lines = {
+    string.format(L("Cancelled %d \194\183 posted %d worth %s"), run.cancel or 0, run.post or 0, ns.money(run.postValue or 0, true)),
+    string.format(L("Bought %d for %s"), run.buy or 0, ns.money(run.spent or 0, true)),
+    "|cff9d9d9d" .. string.format(L("Done in %s. Next: Open all at a mailbox tomorrow."), ns.duration(run.dur or 0)) .. "|r",
+  }
+  ns.showMailSummary({ title = L("Daily run done"), big = L("Expected profit") .. " " .. ns.signedMoney(run.profit or 0), lines = lines, force = true })
+  if ns.playSaleSound then ns.playSaleSound() end
+end
+
+-- At the bank: Take to post moves what your groups post from the bank into your bags (up to each rule's cap).
+local restockButton
+ns.on("BANKFRAME_OPENED", function()
+  if ns.inCombat() or not BankFrame then return end
+  if not restockButton then
+    restockButton = flatButton(BankFrame, L("Take to post"), 120, 22, function() ns.restockCommand() end)
+    setBackdrop(restockButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
+    restockButton:SetPoint("TOPRIGHT", BankFrame, "BOTTOMRIGHT", 0, -4)
+    restockButton:SetScript("OnEnter", function(self)
+      if not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine("GoldCandle")
+      local plan, items = ns.restockPlan()
+      GameTooltip:AddLine(string.format(L("Takes %d stacks of %d items your groups post, up to each rule's cap less what your bags and auctions hold."), #plan, items), 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    restockButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  end
+  restockButton:Show()
+end)
 
 -- Key binding (Options > Keybindings > AddOns > GoldCandle): one key press does the next
 -- post, buy or cancel, like the big button. A key press counts as a click for the auction house.

@@ -30,6 +30,7 @@ Crafting.lua
 Learning.lua
 Disenchant.lua
 Routine.lua
+Helpers.lua
 Starter.lua
 Settings.lua
 Tooltip.lua

@@ -448,6 +448,7 @@ local function help()
   ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
   ns.tell(L("/gc formula sets TSM-style price formulas on a rule, /gc customprice names your own prices."))
+  ns.tell(L("/candle post, /candle cancel, /candle buy, /candle run and /candle next do the next click (for macros: /candle is GoldCandle's own name, never a chat channel); /gc restock at the bank takes what your groups post."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
   ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
@@ -563,6 +564,10 @@ SLASH_GOLDCANDLE2 = "/gc"
 -- The names it had as Guilded Market keep working.
 SLASH_GOLDCANDLE3 = "/gmarket"
 SLASH_GOLDCANDLE4 = "/gmk"
+-- /gc is also a chat shortcut in some clients: with GoldCandle off, "/gc post" would be said in a channel. These two
+-- never fall back to chat, so macros use them.
+SLASH_GOLDCANDLE5 = "/candle"
+SLASH_GOLDCANDLE6 = "/goldc"
 SlashCmdList.GOLDCANDLE = function(input)
   local args = {}
   for word in tostring(input or ""):gmatch("%S+") do args[#args + 1] = word end
@@ -618,6 +623,10 @@ SlashCmdList.GOLDCANDLE = function(input)
     local db = ns.db()
     db.settings.tooltip = db.settings.tooltip == false
     ns.tell(db.settings.tooltip and L("Tooltip lines on.") or L("Tooltip lines off."))
+  elseif cmd == "post" or cmd == "cancel" or cmd == "buy" or cmd == "run" or cmd == "next" then
+    ns.actionCommand(cmd)
+  elseif cmd == "restock" then
+    ns.restockCommand()
   elseif cmd == "role" then
     -- /gc role <name> banker|assets|flipper|none
     local roleWord = (args[#args] or ""):lower()

@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Helpers.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -894,6 +894,35 @@ describe("GoldCandle", () => {
     run(`PLAYED = {}; function PlaySoundFile(path) PLAYED[#PLAYED + 1] = path end
       NS.showMailSummary({ money = 123456, sales = 3, profit = 4000, items = 5, expired = 1, left = 2, reason = "Your bags are full." })`);
     expect(run(`return tostring(#PLAYED)`)).toBe("0");
+  });
+
+  it("daily helpers: posting history, bank restock to the rule's cap, gold waiting in mail, macro commands", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; GoldCandleDB.rules.Flip.cap = 30
+      local t = NS.now() - 86400
+      NS.recordPost(2589, 20, 100, 2, 10, t); NS.recordPost(2589, 20, 100, 2, 10, t)
+      NS.recordSale(2589, 15, 120, "Bob", "Auction", t + 10)
+      NS.recordExpired(2589, 5, t + 20)`);
+    expect(run(`local h = NS.postingHistory(2589, 30); return h.posted .. "," .. h.soldQty .. "," .. h.avg .. "," .. h.expired .. "," .. h.rate`)).toBe("2,15,120,5,0.75");
+    expect(run(`return NS.postingHistoryText(2589)`)).toBe("30 days: posted 2, sold 15, at 1s 20c on average, (75%), 5 expired");
+    expect(run(`return NS.postingHistoryText(4306)`)).toBe("30 days: never posted yet.");
+    // Bank: 2 stacks of linen and one of silk (a starter item); 12 linen in the bags: up to 30 - 12 = 18 linen, so one stack each.
+    run(`BAGS[-1] = { [1] = { 2589, 20, false }, [2] = { 2589, 20, false }, [3] = { 4306, 20, false } }; BAGS[0][1] = { 2589, 12, false }
+      MOVED = {}; C_Container.UseContainerItem = function(bag, slot) MOVED[#MOVED + 1] = bag .. ":" .. slot end`);
+    expect(run(`local plan, items = NS.restockPlan(); return #plan .. "," .. items .. "," .. plan[1].bag .. ":" .. plan[1].slot`)).toBe("2,2,-1:1");
+    run(`SlashCmdList.GOLDCANDLE("restock")`);
+    expect(s.chat().join("\n")).toMatch(/Open your bank first/);
+    run(`fire_event("BANKFRAME_OPENED"); SlashCmdList.GOLDCANDLE("restock")`);
+    expect(run(`return table.concat(MOVED, " ")`)).toBe("-1:1 -1:3");
+    // Gold and items waiting in every mailbox.
+    run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde", inbox = { at = NS.now(), mails = { { m = 250000, items = { { 2589, 20 } } } } } }`);
+    expect(run(`return NS.mailWaitingLine()`)).toMatch(/Waiting in mail: .*25.* and 20 items on /);
+    // /candle never falls back to chat; /candle post opens the post scan.
+    expect(run(`return SLASH_GOLDCANDLE5 .. " " .. SLASH_GOLDCANDLE6`)).toBe("/candle /goldc");
+    run(`SlashCmdList.GOLDCANDLE("post")`);
+    expect(s.chat().join("\n")).toMatch(/Open the auction house first/);
+    // The daily run card builds without errors.
+    run(`NS.showRunCard({ cancel = 1, post = 3, postValue = 50000, buy = 2, spent = 10000, profit = 4000, dur = 95 })`);
   });
 
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {

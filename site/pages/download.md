@@ -6,7 +6,7 @@
 <p>Required. Guild tools, EP/GP, loot and dungeon runs for WoW Forever. Version <strong>{{GUILDED_VERSION}}</strong>.</p>
 <div class="actions"><a class="button" href="https://www.curseforge.com/wow/addons/guilded">Get it on CurseForge <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/kevincaron28/Guilded/releases/download/v{{GUILDED_VERSION}}/Guilded-v{{GUILDED_VERSION}}-forever.zip">Direct .zip <span aria-hidden="true">↓</span></a></div>
 <p><a href="/guide/install/">Install guide →</a></p>
-<p>Dungeon runs only? <a href="https://www.curseforge.com/wow/addons/guilded-dungeons">Guilded Dungeons on CurseForge</a> or the <a href="https://github.com/kevincaron28/Guilded/releases/download/v{{GUILDED_VERSION}}/GuildedDungeons-v{{GUILDED_VERSION}}-forever.zip">lighter zip</a>. Install one or the other: Guilded already records your dungeons.</p>
+<p>Dungeon runs only? <a href="https://www.curseforge.com/wow/addons/guilded-dungeons">Guilded Dungeons on CurseForge</a> or the <a href="https://github.com/kevincaron28/Guilded/releases/download/v{{GUILDED_VERSION}}/GuildedDungeons-v{{GUILDED_VERSION}}-forever.zip">lighter zip</a>. Install one or both.</p>
 <p class="small">Release notes and checksums: <a href="https://github.com/kevincaron28/Guilded/releases/tag/v{{GUILDED_VERSION}}">v{{GUILDED_VERSION}} ↗</a></p>
 
 <h2 id="companion" class="step">2. Companion (optional, Windows)</h2><img class="step-art" src="/images/web/step-companion.webp" alt="" width="160" height="160" loading="lazy">

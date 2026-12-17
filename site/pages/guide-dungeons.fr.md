@@ -43,7 +43,7 @@ précédentes restent consultables dans les [archives](/leaderboards/?lang=fr).
 compare aux joueurs du même rôle dans le même donjon et la même tranche de niveaux cette saison (100 est le meilleur) : les DPS
 sur les dégâts par seconde et les interruptions, les soigneurs sur le peu de morts du groupe, les soins par seconde et les
 dissipations, les tanks sur le temps du parcours, les morts du groupe, leur part des dégâts subis et les interruptions, et tous
-les rôles sur le peu de dégâts évitables subis (dès Guilded 10.0.3, quand assez d'essais les portent). Chacune de vos morts coûte 5. Un essai est noté dès que 20 joueurs de son rôle et de son donjon se comparent. La note ne change jamais
+les rôles sur le peu de dégâts évitables subis (dès Guilded 10.1.0, quand assez d'essais les portent). Chacune de vos morts coûte 5. Un essai est noté dès que 20 joueurs de son rôle et de son donjon se comparent. La note ne change jamais
 le score, qui reste basé sur le temps pour tout le groupe. Voir les [classements par rôle](/leaderboards/roles/?lang=fr),
 `/leaderboard tableau: Notes par rôle` dans Discord, ou la page Notes par rôle de l’addon.
 

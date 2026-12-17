@@ -626,7 +626,7 @@ SlashCmdList.GOLDCANDLE = function(input)
     if name and (role or roleWord == "none") and ns.setMailRole(name, role) then
       ns.tell(name .. ": " .. (role and L(ns.MAIL_ROLE_LABEL[role]) or L("no role")))
     else
-      ns.tell(L("/gc role <name> banker|assets|flipper|none: who gets what at the mailbox."))
+      ns.tell(L("/gc role <name> banker||assets||flipper||none: who gets what at the mailbox."))
     end
   elseif cmd == "formula" or cmd == "formulas" then
     ns.formulaCommand(args, tostring(input or ""))

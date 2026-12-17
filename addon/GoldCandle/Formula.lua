@@ -470,7 +470,7 @@ end
 function ns.formulaCommand(args, rest)
   local sub = (args[2] or ""):lower()
   if sub == "" or sub == "help" then
-    ns.tell(L("/gc formula <rule> <floor|usual|highest|buy> <formula> sets a price formula; 'clear' goes back to the percentages."))
+    ns.tell(L("/gc formula <rule> <floor||usual||highest||buy> <formula> sets a price formula; 'clear' goes back to the percentages."))
     ns.tell(L("/gc formula test <formula> shows what it gives the preview item. /gc customprice <name> <formula> names your own price."))
     ns.tell(L("Prices: market, historical, safemarket, lowest, vendorsell, vendorfloor, cost, disenchant, craftcost, app, appavg; functions: min, max, avg, first, round, check, ifgt."))
     return
@@ -506,7 +506,7 @@ function ns.formulaCommand(args, rest)
       return
     end
   end
-  ns.tell(L("/gc formula <rule> <floor|usual|highest|buy> <formula> sets a price formula; 'clear' goes back to the percentages."))
+  ns.tell(L("/gc formula <rule> <floor||usual||highest||buy> <formula> sets a price formula; 'clear' goes back to the percentages."))
 end
 
 function ns.customPriceCommand(args, rest)

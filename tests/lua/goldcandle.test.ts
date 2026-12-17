@@ -501,6 +501,16 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(NS.outcomeLocked())`)).toBe("false");
   });
 
+  it("the bank's Take to post button shows beside a bag addon's bank window, or on its own", () => {
+    setup();
+    run(`BankFrame = nil; fire_event("BANKFRAME_OPENED")`);
+    expect(run(`return tostring(NS.restockButton() ~= nil) .. "," .. tostring(NS.restockAnchor)`)).toBe("true,false");
+    // A bag addon's bank window (Baganator here) is used once it is on screen.
+    run(`Baganator_SingleViewBankViewFrame = { IsVisible = function() return true end }; NS.placeRestockButton()`);
+    expect(run(`return tostring(NS.restockAnchor == Baganator_SingleViewBankViewFrame)`)).toBe("true");
+    expect(run(`local _, name = NS.bankHost(); return name`)).toBe("Baganator_SingleViewBankViewFrame");
+  });
+
   it("post scan looks past a few cheap commodity units under the floor, never past a wall", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"; NS.recordScan(2592, {{price=1000,qty=100}}); BAGS[1][1] = {2592, 5}`);

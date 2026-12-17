@@ -1,8 +1,11 @@
 import { generateKeyPairSync } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { automaticDiagnostic } from "../src/services/diagnostic-privacy.js";
 import { CoopRelay, type RelayConn } from "../src/services/coop-relay.js";
-import { createRecall, RECALL_PAUSE_MS, recallCodec, recallErrorName, RecallHttpError, recallRefusalLine, type RecallService } from "../src/services/play-games-recall.js";
+import { createRecall, RECALL_PAUSE_MS, recallFromEnv, recallCodec, recallErrorName, RecallHttpError, recallRefusalLine, type RecallService } from "../src/services/play-games-recall.js";
 import { TrashPullHub } from "../src/services/trash-pull-hub.js";
 import { MemoryStore } from "../src/services/trash-pull-store.js";
 
@@ -178,5 +181,16 @@ describe("Play Games Recall REST calls", () => {
     expect(recallRefusalLine(410, "application/json", JSON.stringify({ error: { code: 410, message: "Session expired.", errors: [{ reason: "gone" }] } })))
       .toContain('json status=- reason=gone message="Session expired."');
     expect(recallRefusalLine(410, "", "")).toBe('Play Games Recall refused: HTTP 410, no content type, 0 bytes, text=""');
+  });
+
+  it("prefers the game project's own account file over the raid sheet one (17 Dec 2026, session id invalid)", () => {
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const dir = mkdtempSync(join(tmpdir(), "recall-"));
+    const good = join(dir, "trash-pull.json");
+    writeFileSync(good, JSON.stringify({ client_email: "recall@trash-pull.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }).toString() }));
+    const missing = join(dir, "missing.json");
+    expect(recallFromEnv({ TRASH_PULL_RECALL_ACCOUNT_FILE: good, GOOGLE_SERVICE_ACCOUNT_FILE: missing, TRASH_PULL_RECALL_SECRET: SECRET })).not.toBeNull();
+    expect(recallFromEnv({ GOOGLE_SERVICE_ACCOUNT_FILE: good, TRASH_PULL_RECALL_SECRET: SECRET })).not.toBeNull();
+    expect(recallFromEnv({ TRASH_PULL_RECALL_ACCOUNT_FILE: good })).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
 # AI handoff: ideas → research → ready for Claude
 
+> **Newest handoff (17 December 2026):** [HANDOFF_2026-12-17.md](HANDOFF_2026-12-17.md). Read it before this queue: it says where things stand and what to do first today.
+>
 > **New session?** Read ROADMAP.md "Start here" (newest date) for the current state, then take items from "Ready for Claude" below, top first. Owner rules and recipes: [GUILDED_PROJECT_HANDOFF.md](GUILDED_PROJECT_HANDOFF.md) sections 3 and 4.
 
 One shared document between Kevin (owner), Grok Bot (research, analysis, design, website/worker, marketing, security, testing) and Claude Code (main coder for the addon, companion apps, mobile app and bot).

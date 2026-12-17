@@ -10,6 +10,23 @@ Status: prepared 16 December 2026. Owner, 16 December 2026: tonight's release be
 | Microsoft Store | 10.1.0.0 once the earlier submission has passed certification (the companion changed). |
 | Bot | back up, deploy main head (migrations 20270504090000_meter_avoidable, 20270505094500_raid_status 20270505150000_raid_alliances and 20270506120000_hardcore_deaths apply at start); each server gets one "Guilded 10.1.0 is live" post. |
 
+## Results, 17 December 2026 (PC session on DESKTOP-QLI338Q)
+
+Section 1, automatic:
+- npm ci (root and companion-app), prisma generate, tsc --noEmit, npm run lint, validate-addon.mjs: pass.
+- npm test: run locally twice. The first run had no test env in the fresh worktree (84 files failed on the missing DISCORD_TOKEN); the second, with CI's env, was too slow on this PC and was stopped. The full suite is gated by the PR's "checks" job (Postgres, same env), which passed on every push.
+- build-zips.mjs --apply, companion dist (Guilded Companion Setup 10.1.0.exe), companion:selftest ("selfTest":"ok"), goldcandle:zip: pass.
+- Companion 10.1.0 installed on this PC: "GoldCandle prices filled in (US pvp, 7676 items)" and AddOns\GoldCandleData\Prices.lua written (GP5): pass.
+
+Section 2, in game (addons installed by copy; old folders and SavedVariables in backups/addon-before-10.1):
+- Lebowski Banker (Orgrimmar): /guilded version 10.1.0, no Lua error window; /guilded hardcore answers ("This character is not on a Hardcore realm"); /guilded enemies answers (the guild list is empty and it says so); /guilded streamer shows "Guilded streamer mode: private info hidden" at the top, and turns off again; /guilded diag shows offline whispers hidden ("is not online: hid the game's line") (#1710): pass.
+- GoldCandle on Banker: /gc market "US PvP, Horde, 7676 items, from 2 h ago" (GP6); Post scan at the auction house priced 35 items; prices filed under "PvP - Horde", no Neutral (#1728): pass. Details in docs/GOLDCANDLE_INGAME_REVIEW_2026-12-17.md (PR #1755).
+- Lebowski Holyroller (Felwood): /guilded probe meter "API true, available true, in combat false ... a=0/0" (solo, no fight): pass.
+- Not run in game: combat close (#1712) and a fight before the meter probe. No enemy was within reach of Holyroller's spot and the banker is level 1 in a city. Covered by the Lua suite; owed on a later night.
+- Review fix #1752 (RaidProgress.lua) reinstalled; /reload clean.
+- Polish found in game: help lines with "|" printed garbled (WoW escape codes); fixed in #1755.
+- WoW lost its graphics device once (gx.log "Device context was lost", 07:19 Toronto) and dropped to the login screen; restarted with Battle.net Play. Not caused by the addons.
+
 ## Checks owed (in game)
 
 - A guildmate logs off or switches characters: no "No player named" lines appear.

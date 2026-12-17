@@ -78,9 +78,9 @@ test server (B). The session makes B itself (Kevin, 16 December: "the pc session
   run card, the Season 2 route target on the end-of-run card and a real `a=` total (#1713, #1720, #1728); a PvP death for the killer's name (#1708); a real alliance raid with a second guild (#1737); a real Hardcore death card (#1739, a throwaway level 1 Hardcore character works if Kevin
   wants one).
 - **Kevin, at a time that suits him (not blocking):** the alliance waitlist and move-up (steps 4 and 5 of
-  RAID_ALLIANCES.md) need a second Discord account signing up as Tank on B's copy. The session never creates an
-  account: Kevin signs up with a second account he already has, or a guildmate does it in "Guilded test B" on a later
-  night.
+  RAID_ALLIANCES.md) need a second Discord account signing up as Tank on B's copy. Waiting on that account:
+  Kevin creates it himself (16 December: "we will create one"); the session never creates or signs in to an
+  account. Once it exists and has joined "Guilded test B", the session asks Kevin to sign up as Tank with it.
 - **Kevin at the keyboard only if asked:** a Battle.net password or authenticator prompt; a `gh auth login` or
   `npx wrangler login` browser sign-in if either has lapsed.
 

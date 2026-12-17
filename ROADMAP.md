@@ -11,6 +11,8 @@ Older roadmap text, including every finished request list: [roadmap history](doc
 
 ## Start here — 14 December 2026
 
+**Newest handoff (17 December 2026):** read [docs/HANDOFF_2026-12-17.md](docs/HANDOFF_2026-12-17.md) first. It has the state of main, the 10.1.0 release candidate (#1742), everything merged since the last PC session and today's order of work.
+
 Checked against main (979de16b) on 14 December 2026, 10:30 UTC. This is the save point: a new session reads this section, then works from [docs/AI_HANDOFF.md](docs/AI_HANDOFF.md) "Ready for Claude". Owner rules and recipes: [docs/GUILDED_PROJECT_HANDOFF.md](docs/GUILDED_PROJECT_HANDOFF.md) sections 3 and 4 (its sections 2 and 5 are the 6 December state).
 
 **Releases**

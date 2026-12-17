@@ -27,6 +27,7 @@ const STRINGS = {
   "signup.footer.open": { en: "Click a button below to sign up.", fr: "Clique un bouton ci-dessous pour t'inscrire." },
   "signup.footer.closed": { en: "Raid ID: {id}", fr: "ID du raid : {id}" },
   "signup.localTime": { en: "Local time", fr: "Heure locale" },
+  "signup.eventLink": { en: "Discord event", fr: "Événement Discord" },
   "signup.lock": { en: "Signups lock {hours} h before the start ({when}).", fr: "Les inscriptions ferment {hours} h avant le début ({when})." },
   "signup.attendees": { en: "Attendees", fr: "Participants" },
   "signup.itemLevel": { en: "Avg item level", fr: "Niveau d'objet moyen" },

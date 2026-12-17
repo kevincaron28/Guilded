@@ -1,4 +1,4 @@
-# GoldCandle (next release, no version yet)
+# GoldCandle 0.6.0 beta (17 December 2026)
 
 - Prices from the GoldCandle app: the Guilded companion app on your PC fills in the GoldCandle app's latest prices for your auction house about every 30 minutes (lowest, market, listed, 7-day average), so the Post tab has a price before your first scan. Your own fresh scans still win; the app's prices come before your older scans, Auctionator and TSM, and are never used once two weeks old. You still press Post.
 - `/gc market` says which house and how many prices were loaded and how old they are; `/gc market pvp|normal|rp|rppvp [us|eu|kr|tw]` picks your house (WoW Forever no longer tells addons the ruleset), `/gc market off|on` turns them off or on.

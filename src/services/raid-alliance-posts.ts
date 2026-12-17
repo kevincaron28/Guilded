@@ -30,6 +30,19 @@ async function hostRows(raidId: string, hostName: string): Promise<SignupRow[]> 
     displayName: `${row.characterName && row.characterName !== row.member.displayName ? `${cleanCharacterName(row.characterName)} · ${row.member.displayName}` : row.member.displayName} [${hostName}]` }));
 }
 
+/**
+ * (17 Dec 2026 live test) Moves partner players off a shared raid's waitlist into the seats the host's own changes freed, and tells
+ * them. raid.ts runs it before it reads the sign-ups for the host's post: run only from syncAllianceMirrors (after that post), the
+ * host's post still showed the partner's tank under Waitlist and Tanks 0/1 while the partner's copy showed them signed up.
+ */
+export async function promoteAllianceWaitlist(client: Pick<Client, "users">, raidId: string): Promise<string[]> {
+  const raid = await prisma.raid.findUnique({ where: { id: raidId }, select: { status: true, allianceId: true } });
+  if (!raid?.allianceId || raid.status !== "PLANNED") return [];
+  const promoted = await promotePartnersLocked(prisma, raidId);
+  await tellAlliancePromoted(client, prisma, raidId, promoted);
+  return promoted;
+}
+
 export async function syncAllianceMirrors(client: Client, raidId: string): Promise<void> {
   const raid = await prisma.raid.findUnique({ where: { id: raidId }, include: { guild: { select: { name: true } } } });
   if (!raid) return;
@@ -41,7 +54,8 @@ export async function syncAllianceMirrors(client: Client, raidId: string): Promi
     await prisma.raidAlliancePost.delete({ where: { raidId_guildId: { raidId, guildId: stale.guildId } } }).catch(() => undefined);
   }
   if (!partners.length) return;
-  // Seats the host's own changes freed go to partner players who were waiting.
+  // Seats the host's own changes freed go to partner players who were waiting (raid.ts already did this before the host's post;
+  // this catches the paths without one, such as refreshHostPost with no Discord guild, and then finds nobody to move).
   if (raid.status === "PLANNED") await tellAlliancePromoted(client, prisma, raidId, await promotePartnersLocked(prisma, raidId));
   const signups = [...await hostRows(raidId, raid.guild.name), ...await allianceSignupRows(prisma, raidId)];
   for (const partner of partners) {

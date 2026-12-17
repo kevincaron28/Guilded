@@ -44,7 +44,7 @@ import { executeOpenRaid, handleLeadButton } from "./raid-open.js";
 import { gameSignupRows, unlinkedLeadOf, withoutNamedDoubles } from "../services/calendar-sync.js";
 import { sameNamesFor, samePeopleOf } from "../services/raid-same-person.js";
 import { allianceSignupRows } from "../services/raid-alliance.js";
-import { syncAllianceMirrors } from "../services/raid-alliance-posts.js";
+import { promoteAllianceWaitlist, syncAllianceMirrors } from "../services/raid-alliance-posts.js";
 
 const raidService = createRaidService(prisma);
 
@@ -279,6 +279,9 @@ export async function syncSignupEmbed(discordGuild: DiscordGuild, guildId: strin
   await serializeRaidPosts(`${guildId}:${raidId}`, async () => {
   try {
     const raid = await raidService.getStatus(raidId, guildId);
+    // (17 Dec 2026 live test) A shared raid's partner waitlisters move up before the sign-ups below are read, so the host's own
+    // post shows them signed up too (it was drawn before syncAllianceMirrors promoted them). A failure never blocks the post.
+    if (raid.allianceId && raid.status === "PLANNED") await promoteAllianceWaitlist(discordGuild.client, raidId).catch((error: unknown) => console.warn("Alliance waitlist not moved up", error));
     const lang = asLang((await guildService.getSettings(guildId))?.language);
     const everyone = await raidService.signups(raidId, guildId);
     // "Can't come" answers, for the post's Declined list (the signups above leave them out).

@@ -55,6 +55,12 @@ describe("what a shared card may show", () => {
     expect(runsCard(person, data, options(true)).rows).toHaveLength(1);
   });
 
+  it("shares no run of a board-hidden character", () => {
+    const withHidden: AnywhereData = { ...data, runs: [run(), run({ runRef: "QG-3", character: "Alt", boardHidden: true })] };
+    expect(runsCard(person, withHidden, options(true)).rows?.map((row) => row.sub)).toEqual(["Kev · 2026-12-10"]);
+    expect(runsCard(person, withHidden, options(false)).rows).toHaveLength(2);
+  });
+
   it("shares nothing while Hide my profile is on", () => {
     expect(visibleOf({ ...data, hidden: true }, true)).toEqual({ characters: [], runs: [] });
     expect(visibleOf({ ...data, hidden: true }, false).runs).toHaveLength(2);
@@ -93,5 +99,18 @@ describe("loadAnywhere", () => {
     expect(data.characters).toHaveLength(1);
     expect(data.characters[0]?.name).toBe("Kev Caron");
     expect(data.runs.map((row) => [row.runRef, row.publicOk])).toEqual([["A", true], ["B", false], ["C", true]]);
+  });
+
+  it("marks runs of a character an officer took off the public pages, looked up by the run's name", async () => {
+    let asked: string[] = [];
+    const data = await loadAnywhere({ ...db, publicBoardHide: { findMany: async ({ where }: { where: { nameKey: { in: string[] } } }) => {
+      asked = where.nameKey.in;
+      return [{ nameKey: "kev", realmKey: "" }];
+    } } } as never, "u1");
+    expect(asked).toContain("kev");
+    expect(asked).toContain("kev caron");
+    expect(data.characters[0]?.boardHidden).toBe(true);
+    expect(data.runs.every((row) => row.boardHidden)).toBe(true);
+    expect(visibleOf(data, true).runs).toEqual([]);
   });
 });

@@ -48,3 +48,15 @@ Section 2, in game (addons installed by copy; old folders and SavedVariables in 
 - Hardcore: `/guilded hardcore` says on; on a Hardcore realm character, `/played`, then after the companion's upload `/leaderboard board:survivors` lists the character; a death (or a throwaway level 1 Hardcore character) posts a death card within a minute of the next upload; a test member gets none (#1739, migration 20270506120000_hardcore_deaths).
 - Alliance raids: on two test servers, create, invite, join, share a raid, sign up, attendance, loot and ledger, leave, as in docs/RAID_ALLIANCES.md; `/raid alliance info` lists both guilds and the shared copy appears in the partner's sign-up channel (#1737, migration 20270505150000_raid_alliances).
 - Older owed checks: docs/V10_0_2_RELEASE_ACCEPTANCE.md.
+
+## Ship, 17 December 2026
+
+- PR 1757 (Race to 60 board timeout, French guide links) and release PR 1742 merged; main `be981516`.
+- Bot deployed with `redeploy-oracle.bat --yes`: DB dump `/home/ubuntu/guilded-recovery/2026-12-17T13-48-59-954Z` (14 MB), the four migrations applied at start, previous app kept at `/opt/guilded.previous.lr0rAyIo`, about 23 s downtime. `/health`: ok, botVersion 10.1.0.
+- GitHub release v10.1.0 (latest) with the zips, SHA256SUMS and the installer.
+- Installer 10.1.0 on the bot server downloads and on R2 (`dl.kcaron.top`), both names.
+- CurseForge: Guilded 10383077, GuildedDungeons 10383078, GuildedDuels 10383079 (in CurseForge review); GoldCandle 0.5.2 uploaded as Beta to project 1856816 (processing).
+- Site feed: `site/releases.json` points to 10.1.0 and is signed (this PR); `guilded.curseforge` follows once CurseForge publishes the files.
+- Discord after the deploy: `/lead readiness-raid` answers privately with the raid check (Barrow Deep, nobody signed up yet, so no shopping list box: correct, it lists only signed-up raiders missing a flask or food); `/leaderboard board:survivors` answers with its empty state in K Caron Projects.
+- `/guilded profile` in the Guilded DM: Discord answered "Unknown Integration" and the bot never received it. Kevin's own account has not added Guilded as a user app yet (Add to My Apps); owed, needs his click.
+- Alliance raid steps: not run. Only one server with the bot is left (Kevmister28's server and the Guilded fresh test servers were removed 15 December); needs a second test server with the bot, Kevin's call.

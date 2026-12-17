@@ -110,7 +110,7 @@ end
 -- ----- the slash command ------------------------------------------------------------------------------------------------------
 
 local DUEL_ARGS = { me = true, top = true, card = true, line = true }
-local HELP = "Commands: /gduels (window) | me | top | YYYY-MM | card on|off|test | line on|off | status | carry | companion | lang en|fr|auto"
+local HELP = "Commands: /gduels (window) | me | top | YYYY-MM | card on||off||test | line on||off | status | carry | companion | lang en||fr||auto"
 
 function ns.slash(text)
   local args = words(text)

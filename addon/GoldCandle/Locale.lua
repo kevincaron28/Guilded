@@ -383,7 +383,7 @@ local FR = {
   ["And sold per day"] = "Et vendus par jour",
   ["With TradeSkillMaster loaded: skip items the region sells fewer of per day."] = "Avec TradeSkillMaster charg\195\169 : ignore les objets dont la r\195\169gion vend moins par jour.",
   ["Minimum repost gain \194\183 market"] = "Gain minimum pour remettre \194\183 march\195\169",
-  ["/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name|keep|off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."] = "/gc mail montre chaque bo\195\174te aux lettres, /gc auctions chaque ench\195\168re, /gc banker <nom> et /gc mailto <groupe> <nom|keep|off> choisissent o\195\185 envoyer les objets, /gc goal <or> fixe un objectif d'or, /gc minimap et /gc sound.",
+  ["/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."] = "/gc mail montre chaque bo\195\174te aux lettres, /gc auctions chaque ench\195\168re, /gc banker <nom> et /gc mailto <groupe> <nom||keep||off> choisissent o\195\185 envoyer les objets, /gc goal <or> fixe un objectif d'or, /gc minimap et /gc sound.",
   ["Grouped items are mailed to %s (Fill mail at a mailbox)."] = "Les objets group\195\169s partent \195\160 %s (Remplir le courrier \195\160 une bo\195\174te aux lettres).",
   ["No banker: /gc banker <name>."] = "Aucun banquier : /gc banker <nom>.",
   ["Group %s: %s."] = "Groupe %s : %s.",
@@ -605,14 +605,14 @@ local FR = {
   ["GoldCandle app"] = "appli GoldCandle",
   ["Alliance"] = "Alliance",
   ["Horde"] = "Horde",
-  ["/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp|normal|rp|rppvp [us|eu|kr|tw] picks your house, /gc market off|on."] = "/gc market montre les prix de l\226\128\153appli GoldCandle que le compagnon Guilded remplit ; /gc market pvp|normal|rp|rppvp [us|eu|kr|tw] choisit ton h\195\180tel des ventes, /gc market off|on.",
+  ["/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp||normal||rp||rppvp [us||eu||kr||tw] picks your house, /gc market off||on."] = "/gc market montre les prix de l\226\128\153appli GoldCandle que le compagnon Guilded remplit ; /gc market pvp||normal||rp||rppvp [us||eu||kr||tw] choisit ton h\195\180tel des ventes, /gc market off||on.",
   ["GoldCandle app prices are used again for items this house has no fresh scan of."] = "Les prix de l\226\128\153appli GoldCandle servent de nouveau pour les objets sans analyse r\195\169cente dans cet h\195\180tel des ventes.",
   ["GoldCandle app prices are off: only your own scans, Auctionator and TSM are used."] = "Prix de l\226\128\153appli GoldCandle d\195\169sactiv\195\169s : seules tes analyses, Auctionator et TSM servent.",
   ["Saved: %s %s. The Guilded companion switches after your next /reload or logout; /reload again a few minutes later to load the prices."] = "Enregistr\195\169 : %s %s. Le compagnon Guilded change apr\195\168s ton prochain /reload ou ta d\195\169connexion ; refais /reload quelques minutes plus tard pour charger les prix.",
   ["GoldCandle app prices are off. /gc market on turns them back on."] = "Prix de l\226\128\153appli GoldCandle d\195\169sactiv\195\169s. /gc market on les r\195\169active.",
   ["No GoldCandle app prices for this character's auction house yet. Keep the Guilded companion app open on this PC: it fills them in about every 30 minutes, then /reload."] = "Pas encore de prix de l\226\128\153appli GoldCandle pour l\226\128\153h\195\180tel des ventes de ce personnage. Garde l\226\128\153appli compagnon Guilded ouverte sur ce PC : elle les remplit environ toutes les 30 minutes, puis fais /reload.",
   ["GoldCandle app prices: %s %s, %s, %d items, from %s."] = "Prix de l\226\128\153appli GoldCandle : %s %s, %s, %d objets, de %s.",
-  ["The companion guessed your house. If it is wrong: /gc market pvp|normal|rp|rppvp [us|eu|kr|tw]."] = "Le compagnon a devin\195\169 ton h\195\180tel des ventes. S\226\128\153il se trompe : /gc market pvp|normal|rp|rppvp [us|eu|kr|tw].",
+  ["The companion guessed your house. If it is wrong: /gc market pvp||normal||rp||rppvp [us||eu||kr||tw]."] = "Le compagnon a devin\195\169 ton h\195\180tel des ventes. S\226\128\153il se trompe : /gc market pvp||normal||rp||rppvp [us||eu||kr||tw].",
 }
 local function language()
   local db = GoldCandleDB

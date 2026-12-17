@@ -56,6 +56,7 @@ const FR: Record<string, string> = {
   "This guild is not in a raid alliance yet.": "Cette guilde n'est pas encore dans une alliance de raid.",
   "This guild is not in a raid alliance.": "Cette guilde n'est pas dans une alliance de raid.",
   "Only the guild that started the alliance can invite.": "Seule la guilde qui a créé l'alliance peut inviter.",
+  "Only the guild that started the alliance can share raids.": "Seule la guilde qui a créé l'alliance peut partager des raids.",
   "That invite code is wrong or has expired. Ask the host guild's officers for a new one.": "Ce code d'invitation est faux ou expiré. Demande-en un nouveau aux officiers de la guilde hôte.",
   "A test server and a real guild cannot share raids.": "Un serveur de test et une vraie guilde ne peuvent pas partager de raids.",
   "Raid not found in this guild.": "Raid introuvable dans cette guilde.",

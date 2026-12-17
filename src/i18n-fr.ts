@@ -49,6 +49,7 @@ export const FR_TEXT: Record<string, string> = {
   "Just show me the checklist": "Afficher seulement la liste de vérification",
   "Close": "Fermer",
   "Last action": "Dernière action",
+  "Run `/setup start status:true` to see the checklist.": "Lance `/setup start status:true` pour voir la liste de vérification.",
   "*not set*": "*non défini*",
   "*none*": "*aucun*",
   "on": "activé",

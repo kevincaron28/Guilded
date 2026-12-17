@@ -1,6 +1,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Client } from "discord.js";
 import { prisma } from "../database.js";
 import { asLang, t, type Lang } from "../i18n.js";
+import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
+import { queueRaidSpotPush } from "./mobile-notices.js";
 import { allianceSignupRows, ALLIANCE_PREFIX, partnerGuildsOf, promotePartnersLocked } from "./raid-alliance.js";
 import { cleanCharacterName } from "./character-display.js";
 import { buildSignupEmbed, type SignupRow } from "./signup-embed.js";
@@ -40,7 +42,7 @@ export async function syncAllianceMirrors(client: Client, raidId: string): Promi
   }
   if (!partners.length) return;
   // Seats the host's own changes freed go to partner players who were waiting.
-  if (raid.status === "PLANNED") await promotePartnersLocked(prisma, raidId);
+  if (raid.status === "PLANNED") await tellAlliancePromoted(client, prisma, raidId, await promotePartnersLocked(prisma, raidId));
   const signups = [...await hostRows(raidId, raid.guild.name), ...await allianceSignupRows(prisma, raidId)];
   for (const partner of partners) {
     const settings = await prisma.guildSettings.findUnique({ where: { guildId: partner.id }, select: { language: true, raidSignupChannelId: true } });
@@ -71,4 +73,34 @@ export async function deleteMirror(client: Client, post: { guildId: string; chan
   const discordGuild = guild ? client.guilds.cache.get(guild.discordId) : undefined;
   const channel = discordGuild ? await discordGuild.channels.fetch(post.channelId).catch(() => null) : null;
   if (channel?.isTextBased()) await channel.messages.delete(post.messageId).catch(() => undefined);
+}
+
+type PromotedDb = Pick<PrismaClient, "raid" | "member" | "raidSignup" | "raidAllianceSignup">;
+
+/**
+ * (17 Dec 2026 review) Players an alliance raid moved off its waitlist (promotePartners: partner players, and host players on a
+ * raid whose order it decides) get the same private message as a host raid's waitlist (dm.promoted), in their own server's
+ * language, and the phone push. Best effort: closed DMs are skipped, the posts show the change anyway.
+ */
+export async function tellAlliancePromoted(client: Pick<Client, "users">, db: PromotedDb, raidId: string, memberIds: readonly string[]): Promise<number> {
+  if (!memberIds.length) return 0;
+  const raid = await db.raid.findUnique({ where: { id: raidId }, select: { guildId: true, title: true, scheduledAt: true, isTest: true } });
+  if (!raid) return 0;
+  const members = await db.member.findMany({ where: { id: { in: [...memberIds] } },
+    select: { id: true, discordUserId: true, guildId: true, guild: { select: { settings: { select: { language: true } } } } } });
+  let sent = 0;
+  for (const member of members) {
+    const seat = member.guildId === raid.guildId
+      ? await db.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId: member.id } }, select: { role: true } })
+      : await db.raidAllianceSignup.findUnique({ where: { raidId_memberId: { raidId, memberId: member.id } }, select: { role: true } });
+    const role: RaidRole = seat?.role ?? "DPS";
+    const lang = asLang(member.guild.settings?.language);
+    const ok = await client.users.send(member.discordUserId, t(lang, "dm.promoted", {
+      role: t(lang, `role.${role}` as const), raid: raid.title, when: `<t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>`
+    })).then(() => true, () => false);
+    if (ok) sent++;
+    if (!raid.isTest) await queueRaidSpotPush(prisma, { guildId: member.guildId, discordUserId: member.discordUserId, raidId, role, title: raid.title, scheduledAt: raid.scheduledAt })
+      .catch(() => undefined);
+  }
+  return sent;
 }

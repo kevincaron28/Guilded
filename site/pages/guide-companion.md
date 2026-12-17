@@ -27,6 +27,17 @@ syncs by itself. It is free, for Windows 10 and 11.
 | **Synced as** | Your Discord name once you sign in. **Sign in with Discord** is optional: it confirms your characters and unlocks Discord messages. |
 | **Advanced** | **Repair**, **Reinstall the addon**, **WoW accounts**, **All problems**, **Activity** and **Copy support report**. |
 
+## What it does by itself
+
+Nothing to press. It:
+
+- **Sends**, after each `/reload` or logout, your characters, dungeon runs, duels, world PvP, milestones, raid attendance and the guild
+  calendar's events to your guild's Discord and the website.
+- **Brings back** your guild's standings into the game (once you sign in with Discord).
+- **Keeps the addons up to date**, Guilded and Guilded Dungeons, when WoW is closed.
+- **GoldCandle users:** downloads the latest auction house prices about every 30 minutes, so GoldCandle
+  shows a price before your first scan.
+
 ## Updates
 
 The companion updates itself: a new version installs when you quit or restart it, or at once with
@@ -41,4 +52,4 @@ it too, **No** leaves it alone (for someone who shares your PC). Change the answ
 ## Next
 
 - [Link your character](/guide/link-character/)
-- [Troubleshooting](/guide/troubleshooting/) · [Full install guide](/docs/MEMBER_INSTALL.html)
+- [Troubleshooting](/guide/troubleshooting/) · [Install the addon by hand](/guide/install/)

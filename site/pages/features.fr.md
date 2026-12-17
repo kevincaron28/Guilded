@@ -2,7 +2,7 @@
 <p class="eyebrow">LES OUTILS GUILDED · WOW FOREVER</p>
 <h1 id="features-title-fr">Votre guilde.<br>Au plus près du <em>jeu.</em></h1>
 <p>Commencez avec l’addon. Ajoutez le compagnon et Discord si votre guilde le souhaite.</p>
-<div class="actions"><a class="button" href="https://www.curseforge.com/wow/addons/guilded">Obtenir l’addon gratuit <span aria-hidden="true">↗</span></a><a class="button secondary" href="../docs/MEMBER_INSTALL.html#fr">Guide d’installation <span aria-hidden="true">→</span></a></div>
+<div class="actions"><a class="button" href="https://www.curseforge.com/wow/addons/guilded">Obtenir l’addon gratuit <span aria-hidden="true">↗</span></a><a class="button secondary" href="/guide/start/?lang=fr">Guide d’installation <span aria-hidden="true">→</span></a></div>
 </section>
 
 <div class="feature-overview"><div><span class="number">01 / EN JEU</span><h2>Jouez ensemble.</h2><p>Artisanat, classements et historique des donjons dans les fenêtres de WoW.</p></div><div><span class="number">02 / COMPAGNON</span><h2>Passez en ligne.</h2><p>Envoyez les données enregistrées à Discord ou aux classements publics. Application Windows gratuite.</p></div><div><span class="number">03 / DISCORD</span><h2>Gardez le contact.</h2><p>Inscriptions, activités et sondages. Guilded Lite fonctionne dès l’ajout du bot.</p></div></div>
@@ -11,7 +11,7 @@
 
 Recettes, carte de guilde, présence, butin et classements EP/GP sont partagés avec votre guilde en jeu. Les classements et l’artisanat sont des pages de la fenêtre Guilded.
 
-[Obtenir Guilded sur CurseForge](https://www.curseforge.com/wow/addons/guilded) · [Guide d’installation](../docs/MEMBER_INSTALL.html#fr)
+[Obtenir Guilded sur CurseForge](https://www.curseforge.com/wow/addons/guilded) · [Guide d’installation](/guide/start/?lang=fr)
 
 <a id="in-game"></a>
 

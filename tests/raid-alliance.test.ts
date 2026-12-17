@@ -103,6 +103,13 @@ describe("alliance raids", () => {
     expect(db.raid.rows[0]!.allianceId).toBe(db.raidAlliance.rows[0]!.id);
   });
 
+  it("lets only the host guild share its raids (17 Dec 2026 review)", async () => {
+    await allied();
+    db.raid.rows.push({ id: "r2", guildId: "two", title: "Onyxia", status: "PLANNED", allianceId: null, tankLimit: 1, healerLimit: 2, dpsLimit: 2, meleeLimit: null, rangedLimit: null, coreId: null, signupsCloseAt: null });
+    await expect(shareRaid(asDb(), "r2", "two", true)).rejects.toThrow(/Only the guild that started the alliance can share/);
+    expect(db.raid.rows[1]!.allianceId).toBeNull();
+  });
+
   it("counts every guild against the same role caps and waitlists the rest", async () => {
     await allied();
     await shareRaid(asDb(), "r1", "host", true);

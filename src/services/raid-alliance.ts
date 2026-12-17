@@ -91,6 +91,9 @@ export async function shareRaid(db: Db, raidId: string, guildId: string, share: 
   if (share && raid.status !== "PLANNED") fail("Only a planned raid can be shared.");
   const alliance = await allianceOfGuild(db, guildId);
   if (share && !alliance) fail("This guild is not in a raid alliance yet.");
+  // Only the host shares (docs/RAID_ALLIANCES.md). A partner's own shared raid would stay posted in the other guilds after
+  // that partner left the alliance, since leaving only removes the partner's sign-ups and copies of the host's raids.
+  if (share && alliance!.hostGuildId !== guildId) fail("Only the guild that started the alliance can share raids.");
   if (share && alliance!.guilds.length < 2) fail("No other guild has joined the alliance yet. Send them an invite code first.");
   if (!share) {
     const posts = await db.raidAlliancePost.findMany({ where: { raidId } });

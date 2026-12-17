@@ -9,6 +9,10 @@ are committed.** To finish a shot: save the PNG as `site/assets/guides/<name>.pn
 capture in English first; the French pages say "Capture à venir" and use the same names. If you
 capture the French UI too, add `-fr` files and point the French page at them.
 
+17 December 2026: the old `install-curseforge-page.png` (removed editions, 9.0.3) and `install-store-listing.png`
+(old Store name) were deleted; no page has used them since #1741. Capture them fresh from these rows only if a
+page needs them again.
+
 Rules: PNG, 1280 px wide at most (crop to the relevant window), no personal data (blur Discord IDs, email
 and real names; use a test or guild-mate-safe character), highlight the thing to press with a gold
 rectangle or arrow. Game shots at the normal UI scale, no other addons' clutter.

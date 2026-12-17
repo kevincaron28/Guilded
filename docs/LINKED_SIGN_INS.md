@@ -51,8 +51,9 @@ member's token. Every Battle.net sign-in or link reads it and, when Blizzard ans
 `BattleNetCharacter` (edition `forever`) and shows it on `/me/accounts`.
 
 **Auto-confirm (16 December 2026, `src/services/battlenet-confirm.ts`).** A listed character that the same person
-already has linked in a server (any of their members, matched by full name; a bare first name only when exactly one of
-their characters has it) is raised to the `battlenet` proof: it shows as confirmed, and in the proof order
+already has linked in a server (any of their members, matched by full name, a first name plus realm read as
+"First Last"; since the 17 December review a bare first name confirms only a pre-8.5 row stored under that first name, never a
+full-name character, because on Forever only the full name is unique) is raised to the `battlenet` proof: it shows as confirmed, and in the proof order
 (`character-move.ts`) it ranks above `game` and below `officer`. Nothing is linked, moved or taken from another member
 by this step, and an officer's proof is never lowered. When Blizzard lists nothing (404 or an empty list), nothing
 changes: the roster, an officer and the game link confirm characters exactly as before. Linking Battle.net from

@@ -88,8 +88,14 @@ prices, so an imported setup prices exactly as TSM did.
    again: GoldCandle runs **Cancel**, then **Post**, then **Buy**. Each step scans by itself; a step with
    nothing left to click moves on. Click a row to do it next, **Skip** passes it, **Next step** and
    **Stop the run** are there when you want them.
-3. The run ends with a summary in chat (time, cancelled, posted and its value, bought, spent, expected
-   profit), kept in the last 60 runs.
+3. The run ends with a summary card and a line in chat (time, cancelled, posted and its value, bought,
+   spent, expected profit), kept in the last 60 runs.
+
+At the bank, **Take to post** (or `/gc restock`) moves into your bags what your groups post, up to each
+rule's post limit minus what is already in your bags or up. At login a line says how much gold and how
+many items wait in your characters' mail. For macros, `/candle post`, `/candle cancel`, `/candle buy`,
+`/candle run` and `/candle next` do the next click (`/candle` and `/goldc` are GoldCandle's own names:
+if GoldCandle is off they do nothing, where `/gc` would talk in guild chat).
 
 The Daily page also shows the last run, the last 24 hours, when the mail was collected, what is ready
 to post, your auctions up, how old the whole house scan is and your dead stock.
@@ -100,7 +106,8 @@ The big gold button does one thing per click, as the game requires: post, cancel
 
 - **Post**: your grouped items in your bags. Price: the cheapest listing of someone else, matched, never
   undercut (the house sells the newest listing first at equal prices). Under your floor it stays in your
-  bags. Nobody selling: the usual price. Everyone too high: the highest price. Never below what a
+  bags, unless only a few commodity units are under it (up to half your post limit): those sell first, so
+  GoldCandle matches the next price at or above your floor. Nobody selling: the usual price. Everyone too high: the highest price. Never below what a
   merchant pays, after the house's cut, plus 8%.
 - **Cancel**: your auctions that someone listed cheaper, or newer at your price, when reposting stays at
   or above your floor; and auctions that can be reposted at least the repost threshold higher (max(5s, 5% of safe market)).
@@ -109,7 +116,15 @@ The big gold button does one thing per click, as the game requires: post, cancel
   buys anyway; `/gc lessons` turns this off). Commodities take two clicks: buy, then confirm the final
   price. If the price went above the buy price in between, the row is skipped.
 - **Vendor**: anything listed below what a merchant pays for it (uses the whole house scan).
+- **Sniper** (top row of the Buy tab, or `/gc snipe`): while the house is open, asks for the lowest price
+  of every item your groups and shopping lists buy, 100 items per question, round and round. When one is
+  listed under its buy price it chimes and opens a shopping scan of it; you still click to buy.
+- **Shopping lists**: `/gc list mats add Linen Cloth 5s 200` (item, the most per unit as an amount or a
+  formula such as `80% market`, how many); `/gc list mats` searches the list; `/gc list` shows them all;
+  `/gc list mats remove Linen Cloth`. The sniper watches them too.
 
+Post and Cancel rows show the item's last 30 days when you hover them: posted, sold, average price,
+sell-through and expired.
 ## Ledger
 
 - **Resale**: per item, bought, sold and the real profit: what the sales brought in after the house's
@@ -147,6 +162,12 @@ and advice. A line at login says when you have dead stock (once a day).
   A line at login warns when mail with items or gold runs out within 3 days (it goes back to its sender,
   or is lost for auction house mail).
 - **Sent**: every mail you send. Items mailed to one of your own characters count in its stock at once.
+- **Alt list** beside the mailbox: every other character with its role and professions. Click one: the
+  Send page gets its name and what is ready for it. Right-click gives a role: the **AH flipper** gets your
+  grouped trade goods, the **asset manager** gear and recipes, the **banker** the rest; a profession alt
+  gets the reagents of queued crafts only it knows. `/gc role <name> flipper|assets|banker|none`.
+- **Summary card** after Open all: gold, sales and their profit, items, expired items and mails left, with
+  GoldCandle's own chime.
 - **Banker**: click a row to pick where grouped items go (one banker for everything, or a character per
   group, or "keep here"). At a mailbox, **Fill mail** on the Send page attaches them and fills the name;
   you check and press Send. `/gc banker <name>`, `/gc mailto <group> <name|keep|off>`.
@@ -219,7 +240,8 @@ Open each profession window once on each character: GoldCandle then knows its re
 ## Commands
 
 `/gc` (or `/goldcandle`) opens the window. `craft`, `queue`, `mail`, `auctions`, `banker`, `mailto`, `goal`, `chart`, `minimap`, `sound`, `stock`, `ledger`, `settings`, `price`, `autogroup`,
-`lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`.
+`lessons`, `import [profile]`, `legacy`, `realm`, `rule`, `rules`, `group <name>`, `tooltip`, `debug`, `formula`, `customprice`,
+`role`, `list`, `snipe`, `restock`, `post`, `cancel`, `buy`, `run`, `next`. `/candle` and `/goldc` are the same command.
 
 0.4.0 joins 0.3.1 (published on CurseForge on 9 December) with the ledger, stock and daily run work.
 It needs real-client checks on WoW Forever: the daily run, posts and their deposits from the

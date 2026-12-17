@@ -925,6 +925,22 @@ describe("GoldCandle", () => {
     run(`NS.showRunCard({ cancel = 1, post = 3, postValue = 50000, buy = 2, spent = 10000, profit = 4000, dur = 95 })`);
   });
 
+  it("other WoW accounts' characters join the list, count in stock and are refreshed", () => {
+    setup();
+    run(`GoldCandleOtherAccounts = { chars = { ["Holy Roller - TestRealm"] = { account = "SECOND", money = 123456, level = 60, faction = "Horde", bags = { [2589] = 20 } } },
+      names = { { name = "Smokes", realm = "R", account = "KEV", mine = true }, { name = "Tester", realm = "R", account = "KEV", mine = true } } }
+      n = NS.mergeOtherAccounts()`);
+    expect(run(`return n`)).toBe("2");
+    expect(run(`return GoldCandleDB.chars["Holy Roller - TestRealm"].other`)).toBe("SECOND");
+    expect(run(`return (NS.holdings(2589))`)).toBe("20");
+    expect(run(`local out = {} for _, r in ipairs(NS.altsReport()) do out[#out + 1] = r.name .. ":" .. tostring(r.other) end table.sort(out) return table.concat(out, " ")`)).toContain("Holy Roller:SECOND");
+    expect(run(`return tostring(GoldCandleDB.chars["Smokes - " .. NS.realmName()].placeholder)`)).toBe("true");
+    // Gone from the companion's file: gone here; this account's own characters stay.
+    run(`GoldCandleOtherAccounts = { chars = {}, names = {} }; NS.mergeOtherAccounts()`);
+    expect(run(`return tostring(GoldCandleDB.chars["Holy Roller - TestRealm"]) .. "," .. tostring(GoldCandleDB.chars["Smokes - " .. NS.realmName()])`)).toBe("nil,nil");
+    expect(run(`return tostring(GoldCandleDB.chars[NS.charKey()] ~= nil)`)).toBe("true");
+  });
+
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {
     setup();
     run(`OWNED = {

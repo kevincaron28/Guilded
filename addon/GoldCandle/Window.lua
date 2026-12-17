@@ -679,11 +679,14 @@ local function drawLedger()
       local hint = {}
       if t.zone then hint[#hint + 1] = t.zone end
       if t.rested and t.rested > 0 then hint[#hint + 1] = string.format(L("Rested: %d%% of a level"), t.rested) end
+      if t.placeholder then hint[#hint + 1] = L("GoldCandle has not run on this character yet: turn it on for all characters at character select (AddOns).")
+      elseif type(t.other) == "string" then hint[#hint + 1] = string.format(L("Another WoW account (%s), from the Guilded companion."), t.other) end
       hint[#hint + 1] = string.format(L("Last played %s"), ns.ago(t.seen))
       hint[#hint + 1] = ns.profText(t.profs)
       if t.mail > 0 then hint[#hint + 1] = string.format(L("%d mails waiting (%d run out within 3 days)"), t.mail, t.expiring) end
       if t.auctions > 0 then hint[#hint + 1] = string.format(L("%d auctions up"), t.auctions) end
-      data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or ""),
+      data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or "")
+          .. (t.other and ("  |cff9d9d9d" .. (t.placeholder and L("not seen yet") or L("other account")) .. "|r") or ""),
         a = t.level and tostring(t.level) or "?", b = t.money and ns.money(t.money) or "?", c = ns.profText(t.profs, true),
         hint = table.concat(hint, "\n"),
         sort = { name = t.name, a = t.level or 0, b = t.money or 0, c = (t.profs[1] and t.profs[1].rank) or 0 } }

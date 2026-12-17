@@ -695,6 +695,10 @@ local FR = {
   ["Line at login with gold waiting in mail"] = "Ligne \195\160 la connexion avec l'or en attente dans le courrier",
   ["Summary card after the daily run"] = "R\195\169sum\195\169 apr\195\168s la tourn\195\169e du jour",
   ["Only characters with GoldCandle on show here: at character select, AddOns, tick GoldCandle for all characters, then log in on each once. The Guilded companion adds your other WoW account's characters by itself."] = "Seuls les persos avec GoldCandle activ\195\169 apparaissent ici : \195\160 la s\195\169lection du personnage, AddOns, coche GoldCandle pour tous les personnages, puis connecte-toi une fois sur chacun. Le compagnon Guilded ajoute tout seul les persos de ton autre compte WoW.",
+  ["GoldCandle has not run on this character yet: turn it on for all characters at character select (AddOns)."] = "GoldCandle n'a pas encore tourn\195\169 sur ce perso : active-le pour tous les personnages \195\160 la s\195\169lection du personnage (AddOns).",
+  ["Another WoW account (%s), from the Guilded companion."] = "Un autre compte WoW (%s), via le compagnon Guilded.",
+  ["not seen yet"] = "pas encore vu",
+  ["other account"] = "autre compte",
 }
 local function language()
   local db = GoldCandleDB

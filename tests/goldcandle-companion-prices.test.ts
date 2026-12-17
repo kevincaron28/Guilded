@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { chooseHouses, clearPriceDownloads, latestPath, parseHouseFile, parseMarketChoice, pricesDue, pricesLua, readChoiceFromDb, realmHouse, syncGoldCandlePrices, SYNC_EVERY_MS } from "../companion/goldcandle-prices.mjs";
+import { chooseHouses, clearPriceDownloads, houseLabel, latestPath, parseHouseFile, parseMarketChoice, pricesDue, pricesLua, readChoiceFromDb, realmHouse, syncGoldCandlePrices, SYNC_EVERY_MS } from "../companion/goldcandle-prices.mjs";
 import { REALMS } from "../src/services/goldcandle-prices.js";
 import { newLuaSession } from "./lua/harness.js";
+import { characterSummary } from "../companion/goldcandle-accounts.mjs";
 
 // The companion fills in GoldCandle's prices (16 December 2026): the GoldCandle collector's public house files go into
 // AddOns/GoldCandleData, which GoldCandle reads at login.
@@ -156,6 +157,35 @@ describe("syncGoldCandlePrices", () => {
     clearPriceDownloads();
     expect(await syncGoldCandlePrices(config(), undefined, memory, { fetcher, now: 1800009000_000 })).toMatchObject({ status: "failed", error: "HTTP 404" });
     expect(readFileSync(join(dataFolder(), "Prices.lua"), "utf8")).toBe(before);
+  });
+
+  it("brings the other WoW accounts' characters and the characters GoldCandle never saw", async () => {
+    const other = join(root, "_anniversary_", "WTF", "Account", "SECOND", "SavedVariables");
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, "GoldCandle.lua"), `GoldCandleDB = { ["chars"] = {
+      ["Holy Roller - PvP"] = { ["money"] = 123456, ["level"] = 60, ["faction"] = "Horde", ["prof"] = { ["Tailoring"] = { ["rank"] = 300, ["known"] = { [1] = true } } }, ["bags"] = { [2589] = 20 }, ["bank"] = {} },
+      ["Lebowski Banker - PvP"] = { ["other"] = "KEV", ["money"] = 5 },
+    } }\n`);
+    mkdirSync(join(root, "_anniversary_", "WTF", "Account", "KEV", "CAMWOW US2 Realm 4 PvP", "Smokes"), { recursive: true });
+    mkdirSync(join(root, "_anniversary_", "WTF", "Account", "SECOND", "CAMWOW US2 Realm 4 PvP", "Holy"), { recursive: true });
+    const result = await syncGoldCandlePrices(config(), undefined, {}, { fetcher, now: 1800000500_000 });
+    expect(result).toMatchObject({ status: "written", otherChars: 1 });
+    const lua = readFileSync(join(dataFolder(), "Accounts.lua"), "utf8");
+    expect(lua).toContain(`GoldCandleOtherAccounts.chars["Holy Roller - PvP"]`);
+    expect(lua).toContain(`["money"]=123456`);
+    expect(lua).not.toContain("Lebowski Banker");
+    expect(lua).not.toContain("known");
+    expect(readFileSync(join(dataFolder(), "GoldCandleData.toc"), "utf8")).toContain("Accounts.lua");
+    // It loads in Lua, names included.
+    const s = newLuaSession();
+    try {
+      s.run(lua);
+      expect(s.run(`return GoldCandleOtherAccounts.chars["Holy Roller - PvP"].account .. "," .. GoldCandleOtherAccounts.chars["Holy Roller - PvP"].bags[2589] .. "," .. GoldCandleOtherAccounts.chars["Holy Roller - PvP"].prof.Tailoring.rank`)).toBe("SECOND,20,300");
+      expect(s.run(`local o = {} for _, n in ipairs(GoldCandleOtherAccounts.names) do o[#o + 1] = n.name .. ":" .. tostring(n.mine) end table.sort(o) return table.concat(o, " ")`)).toBe("Holy:false Smokes:true");
+    } finally { s.close(); }
+    expect(characterSummary({ other: "X" })).toBeNull();
+    expect(houseLabel("us", "pvp")).toBe("US PvP");
+    expect(houseLabel("eu", "rppvp")).toBe("EU RP-PvP");
   });
 
   it("is due every 30 minutes, and at once after GoldCandle's saved file changed", async () => {

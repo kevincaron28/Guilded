@@ -3,6 +3,7 @@ import { join, sep } from "node:path";
 import { readDatabase } from "./lua-export-content.mjs";
 import { readSavedText } from "./saved-file.mjs";
 import { marketFilesFor } from "./market-ledger.mjs";
+import { ACCOUNTS_FILE, accountsLua, readAccounts } from "./goldcandle-accounts.mjs";
 
 // GoldCandle prices filled in by the companion (16 December 2026, owner: "create a companion for GoldCandle to automatically
 // fill out AH prices"). The GoldCandle collector publishes every WoW Forever auction house's latest prices hourly as public
@@ -36,6 +37,9 @@ export const HOUSES = {
   rp: { Alliance: 119, Horde: 120 },
   rppvp: { Alliance: 123, Horde: 124 },
 };
+const RULESET_LABEL = { pvp: "PvP", normal: "Normal", rp: "RP", rppvp: "RP-PvP" };
+/** "US PvP", "EU RP-PvP": how the companion's log names a house. */
+export const houseLabel = (region, ruleset) => `${String(region ?? "").toUpperCase()} ${RULESET_LABEL[ruleset] ?? ruleset ?? ""}`.trim();
 export const rulesetsOf = (region) => (region === "kr" || region === "tw" ? ["pvp", "normal"] : RULESETS);
 export const latestPath = (region, house) => `${region === "us" ? "" : `${region}/`}latest/${house}.json`;
 
@@ -198,6 +202,7 @@ export function pricesToc(interfaceLine) {
     "## X-Generated-By: Guilded companion",
     "",
     PRICES_FILE,
+    ACCOUNTS_FILE,
     "",
   ].join("\n");
 }
@@ -243,6 +248,21 @@ export async function syncGoldCandlePrices(config, signal, memory = {}, { fetche
   const interfaceLine = /^##\s*Interface:\s*([0-9 ,]+)\s*$/m.exec(toc)?.[1]?.trim();
   if (!interfaceLine) return { status: "skipped", reason: "not-installed" };
 
+  // Other WoW accounts' characters (goldcandle-accounts.mjs), written whatever the price download does.
+  const folder = join(folders.addons, PRICES_ADDON);
+  let others = { chars: {}, names: [] };
+  try {
+    others = await readAccounts(folders.wtf, folders.account ? folders.account.split(/[\\/]/).pop() : null, memory.accounts ??= {});
+    signal?.throwIfAborted();
+    await mkdir(folder, { recursive: true });
+    const accountsChanged = await writeIfChanged(join(folder, ACCOUNTS_FILE), accountsLua(others, now / 1000 - ((now / 1000) % 3600)), signal);
+    // The toc lists both files: a first run without prices yet gets an empty Prices.lua.
+    await writeIfChanged(join(folder, `${PRICES_ADDON}.toc`), pricesToc(interfaceLine), signal);
+    try { await stat(join(folder, PRICES_FILE)); } catch { await writeIfChanged(join(folder, PRICES_FILE), "-- GoldCandle prices: the Guilded companion fills this in.\n", signal); }
+    memory.accountsChanged = accountsChanged;
+  } catch { signal?.throwIfAborted(); }
+  const otherChars = Object.keys(others.chars).length;
+
   // What GoldCandle saved: read again only when its file changed.
   const source = marketFilesFor(config.watchFile)[0];
   let stamp = "-";
@@ -268,13 +288,12 @@ export async function syncGoldCandlePrices(config, signal, memory = {}, { fetche
       lastError = error;
     }
   }
-  if (!houses.length) return { status: "failed", error: lastError ? String(lastError.message ?? lastError) : "no prices published", region: choice.region, ruleset: choice.ruleset };
+  if (!houses.length) return { status: "failed", error: lastError ? String(lastError.message ?? lastError) : "no prices published", region: choice.region, ruleset: choice.ruleset, otherChars };
 
   const key = `${choice.region}:${choice.ruleset}:${choice.guessed}:${houses.map((h) => `${h.faction}=${h.house}@${h.t}`).join(",")}`;
-  const folder = join(folders.addons, PRICES_ADDON);
   const path = join(folder, PRICES_FILE);
   if (memory.writtenKey === key) {
-    try { await stat(path); return { status: "unchanged", region: choice.region, ruleset: choice.ruleset }; } catch { /* deleted: write again */ }
+    try { await stat(path); return { status: "unchanged", region: choice.region, ruleset: choice.ruleset, otherChars }; } catch { /* deleted: write again */ }
   }
   signal?.throwIfAborted();
   await mkdir(folder, { recursive: true });
@@ -286,7 +305,7 @@ export async function syncGoldCandlePrices(config, signal, memory = {}, { fetche
   return {
     status: "written", path, region: choice.region, ruleset: choice.ruleset, guessed: choice.guessed, firstForChoice,
     houses: houses.map((h) => h.faction), items: houses.reduce((sum, h) => sum + h.items.length, 0),
-    partial: houses.length < choice.houses.length,
+    partial: houses.length < choice.houses.length, otherChars,
   };
 }
 

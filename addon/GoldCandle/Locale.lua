@@ -723,6 +723,8 @@ local FR = {
   ["Shopping list %s \194\183 total %s"] = "Liste d'achat %s \194\183 total %s",
   ["Shopping list cost %s"] = "Co\195\187t de la liste d'achat %s",
   ["Stopped"] = "Arr\195\170t\195\169",
+  ["The auction house did not answer. Press again to try the next row; scan again to retry this one."] = "L'h\195\180tel des ventes n'a pas r\195\169pondu. Appuyez de nouveau pour passer \195\160 la ligne suivante ; relancez l'analyse pour r\195\169essayer celle-ci.",
+  ["The auction house did not answer. Close and reopen it to go on."] = "L'h\195\180tel des ventes n'a pas r\195\169pondu. Fermez-le et rouvrez-le pour continuer.",
 }
 local function language()
   local db = GoldCandleDB

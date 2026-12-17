@@ -471,6 +471,36 @@ describe("GoldCandle", () => {
     expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
   });
 
+  it("a post the house never answers fails that row only; an unanswered purchase locks buying until reopened", () => {
+    setup();
+    run(`NOW_T = 100; GetTime = function() return NOW_T end
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; GoldCandleDB.items["i:4306"] = "Cloth"
+      NS.recordScan(2589, {{price=100,qty=100}}); NS.recordScan(4306, {{price=1000,qty=100}})
+      BAGS[0][1] = {2589, 20}; BAGS[0][2] = {4306, 10}
+      LISTINGS[2589] = { {95, 30, 11} }; LISTINGS[4306] = {}
+      fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("post"); NS.runTimers(); serve()`);
+    run(`SlashCmdList.GOLDCANDLE("post")`); // sends the first post; the house never answers
+    expect(run(`return NS.currentRow().state`)).toBe("busy");
+    run(`NOW_T = 120; NS.checkBusy()`);
+    expect(run(`return tostring(NS.outcomeLocked())`)).toBe("false");
+    expect(s.chat().join("\n")).toMatch(/did not answer\. Press again/);
+    // The next /candle post goes on with the other row.
+    const before = run(`return #CALLS`);
+    run(`SlashCmdList.GOLDCANDLE("post")`);
+    expect(Number(run(`return #CALLS`))).toBe(Number(before) + 1);
+    run(`fire_event("AUCTION_HOUSE_AUCTION_CREATED", 2)`);
+    expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
+    // A purchase the house never answers keeps the lock, and says how to clear it.
+    run(`GoldCandleDB.items["i:2592"] = "Cloth"; NS.recordScan(2592, {{price=1000,qty=100}}); LISTINGS[2592] = { {600, 10, 21} }
+      NOW_T = 150; NS.startBuy(); NOW_T = 155; serve(); NOW_T = 160; serve(); NS.nextAction(); fire_event("COMMODITY_PRICE_UPDATED", 600, 6000); NS.nextAction()`);
+    run(`NOW_T = 200; NS.checkBusy()`);
+    expect(run(`return tostring(NS.outcomeLocked())`)).toBe("true");
+    run(`SlashCmdList.GOLDCANDLE("buy")`);
+    expect(s.chat().join("\n")).toMatch(/Close and reopen it to go on/);
+    run(`fire_event("AUCTION_HOUSE_CLOSED"); fire_event("AUCTION_HOUSE_SHOW")`);
+    expect(run(`return tostring(NS.outcomeLocked())`)).toBe("false");
+  });
+
   it("post scan looks past a few cheap commodity units under the floor, never past a wall", () => {
     setup();
     run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"; NS.recordScan(2592, {{price=1000,qty=100}}); BAGS[1][1] = {2592, 5}`);

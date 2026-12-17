@@ -1514,6 +1514,7 @@ local function startScan()
   -- Stop and Scan again are the same button: a second click right after Stop (or a double click) must not restart.
   if stoppedAt and GetTime and GetTime() - stoppedAt < STOP_GUARD then return end
   stoppedAt = nil
+  if ns.outcomeLocked and ns.outcomeLocked() then ns.tell(L("The auction house did not answer. Close and reopen it to go on.")); return end
   if view == "post" then ns.startPost()
   elseif view == "cancel" then ns.startCancel()
   elseif view == "buy" then ns.startBuy()

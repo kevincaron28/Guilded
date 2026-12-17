@@ -175,6 +175,7 @@ end)
 -- /gc next: the next click of whatever is on screen. A macro key press counts as a click for the auction house.
 function ns.actionCommand(cmd)
   if not ns.ahOpen then ns.tell(L("Open the auction house first.")); return end
+  if ns.outcomeLocked and ns.outcomeLocked() then ns.tell(L("The auction house did not answer. Close and reopen it to go on.")); return end
   if cmd == "run" then ns.routineKey()
   elseif cmd == "next" then if ns.currentRow() then ns.nextAction() else ns.routineKey() end
   else

@@ -27,6 +27,11 @@ const KIND_ICON: Record<DpsKind, string> = { MELEE: "🗡️", RANGED: "🏹" };
 const rowIcon = (row: { role: RaidRole; kind?: DpsKind | null }) => row.role === "DPS" && row.kind ? KIND_ICON[row.kind] : ROLE_ICON[row.role];
 const LIST_FLOOR = 200;
 
+// Emoji pictographs, flags (regional indicators) and custom emoji markup such as <:name:id>.
+export function hasEmoji(value: string): boolean {
+  return /\p{Extended_Pictographic}|\p{Regional_Indicator}|<a?:\w+:\d+>/u.test(value);
+}
+
 export function clip(value: string, limit: number): string {
   return value.length <= limit ? value : `${value.slice(0, Math.max(0, limit - 1))}…`;
 }
@@ -95,10 +100,15 @@ export function signupLayout(input: SignupLayoutInput, buttons: ActionRowBuilder
   const seats = ROLES.every(role => caps[role] !== null) ? ROLES.reduce((sum, role) => sum + caps[role]!, 0) : null;
 
   // Header: guild, linked title, the officer's description and the signup deadline.
-  const title = `⚜️ ${clip(raid.title, 200)}`;
+  // Discord shows a masked link whose text holds an emoji as raw markdown, so the ⚜️ stays outside
+  // the brackets, and a title with its own emoji keeps a plain heading with the event link under it.
+  const title = clip(raid.title, 200);
+  const linkText = title.replace(/[[\]]/g, "");
+  const linkable = input.eventUrl && !hasEmoji(linkText);
   const header = [
     input.guild ? `**${escapeMarkdown(clip(input.guild.name, 100))}**` : "",
-    `### ${input.eventUrl ? `[${title.replace(/[[\]]/g, "")}](${input.eventUrl})` : title}`,
+    `### ⚜️ ${linkable ? `[${linkText}](${input.eventUrl})` : title}`,
+    input.eventUrl && !linkable ? `-# 📅 [${t(lang, "signup.eventLink")}](${input.eventUrl})` : "",
     raid.description ? clip(raid.description, 500) : "",
     raid.status === "PLANNED" && raid.signupsCloseAt
       ? `-# 🔒 ${t(lang, "signup.lock", { hours: Math.max(0, Math.round((raid.scheduledAt.getTime() - raid.signupsCloseAt.getTime()) / 3_600_000)), when: `<t:${unix(raid.signupsCloseAt)}:R>` })}`

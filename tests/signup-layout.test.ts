@@ -80,7 +80,7 @@ describe("raid signup post (Components V2)", () => {
     expect(nodes.length).toBeLessThanOrEqual(40);
     expect(text).not.toMatch(/\+\d+ more/);
     // Header: guild name and icon, title linked to the Discord event, description and lock time.
-    expect(texts[0]).toMatch(/^\*\*Soup Squad\*\*\n### \[⚜️ Raid Night\]\(https:\/\/discord\.com\/events\/\d+\/\d+\)\nPlease sign up below!/);
+    expect(texts[0]).toMatch(/^\*\*Soup Squad\*\*\n### ⚜️ \[Raid Night\]\(https:\/\/discord\.com\/events\/\d+\/\d+\)\nPlease sign up below!/);
     expect(nodes.find(node => node.type === 11)?.media?.url).toContain("cdn.discordapp.com/icons");
     expect(text).toContain(`Signups lock 24 h before the start (<t:${start.getTime() / 1000 - 86400}:R>).`);
     expect(text).toContain(`**Local time**\n<t:${start.getTime() / 1000}:F> · <t:${start.getTime() / 1000}:R>`);
@@ -183,5 +183,41 @@ describe("raid signup post (Components V2)", () => {
     expect(text).toContain("Raid ID: r");
     expect(text).not.toContain("Signups lock");
     expect(root.components!.some(node => node.type === 1)).toBe(false);
+  });
+
+  // Discord shows a masked link whose text holds an emoji as raw markdown.
+  describe("title link to the Discord event", () => {
+    const url = "https://discord.com/events/111111111111111111/222222222222222222";
+    const header = (title: string, eventUrl: string | null, lang: "en" | "fr" = "en") => {
+      const input = raid({ tanks: 2, healers: 4, dps: 14 });
+      return render({ ...input, lang, guild: undefined, eventUrl, raid: { ...input.raid, title } }).texts[0]!;
+    };
+
+    it("keeps the fleur-de-lis outside the link for a plain title", () => {
+      expect(header("Molten [Core]", url)).toMatch(/^### ⚜️ \[Molten Core\]\(https:\/\/discord\.com\/events\/\d+\/\d+\)\nPlease sign up below!/);
+    });
+
+    it.each([
+      ["a pictograph", "Onyxia 🐉 night"],
+      ["a flag", "Raid 🇨🇦 Quebec"],
+      ["a custom emoji", "Naxx <:skull:123456789012345678> prog"],
+      ["an animated custom emoji", "Naxx <a:fire:123456789012345678>"]
+    ])("puts the event link on its own line when the title holds %s", (_, title) => {
+      const text = header(title, url);
+      expect(text.startsWith(`### ⚜️ ${title}\n-# 📅 [Discord event](${url})\nPlease sign up below!`)).toBe(true);
+      expect(text).not.toMatch(/\[[^\]]*(\p{Extended_Pictographic}|\p{Regional_Indicator}|<a?:)[^\]]*\]\(/u);
+    });
+
+    it("localizes the separate event link", () => {
+      expect(header("Onyxia 🐉", url, "fr")).toContain(`\n-# 📅 [Événement Discord](${url})\n`);
+    });
+
+    it("leaves the heading unlinked without an event", () => {
+      for (const title of ["Raid Night", "Onyxia 🐉"]) {
+        const text = header(title, null);
+        expect(text.startsWith(`### ⚜️ ${title}\nPlease sign up below!`)).toBe(true);
+        expect(text).not.toContain("discord.com/events");
+      }
+    });
   });
 });

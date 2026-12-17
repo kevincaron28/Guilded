@@ -74,3 +74,10 @@ Loaded with no Lua error. Nothing was bought, posted, mailed or cancelled.
 | 8. Post scan | Runs and waits for a click per item ("Post 1 · 64s 58c per unit"), 30-day history line on the selected row, "Lowest is under your floor" kept. The thin-wall case was not seen in these 35 items. Stop then Scan again sits on the same button: one extra click restarted the scan. |
 | 2, 3, 4, 10 Mailbox, Open all, Bank, login mail line | Not run: the character would have to walk to the mailbox and bank; owed. |
 | 9. Companion alts of a second account | Not run: one WoW account on this PC. |
+
+Recheck after PR 1761 (main 01f1dc5e, same session): all four rough edges are fixed in game. `/gc list mats add Linen Cloth 5s 20`
+answers "Linen Cloth added to mats."; `/gc list mats` away from the house prints the list ("1 items, run it at the auction house:
+Linen Cloth: up to 5s each, 20 wanted"); at the house the row reads "list mats" and the footer "Shopping list cost 4s 40c";
+a double click on Stop leaves "Scan stopped" with Scan again, no restart. Mailbox, Open all, bank and the login mail line are
+still owed: walking the character there from the auction house failed (interact-to-move did not move it), so a player has to
+take Lebowski Banker to the Orgrimmar bank and mailbox.

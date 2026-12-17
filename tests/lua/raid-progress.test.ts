@@ -87,11 +87,26 @@ describe("raid progress", () => {
       function GetInstanceLockTimeRemainingEncounter(i) return LOCK[i][1], nil, LOCK[i][2] end
       INSTANCE = { id = 3052, name = "Barrow Deeps", type = "raid", difficultyId = 3 }
       fire_event("ENCOUNTER_START", 3491, "Chillhowl", 3, 10); fire_event("ENCOUNTER_END", 3491, "Chillhowl", 3, 10, "SECRET")`);
+    // The lock read right at the end may be stale: the wipe is decided once the game answers the lock request.
+    expect(s!.run(`return tostring(NS.raidProgress.pending[3491] ~= nil)`)).toBe("true");
+    s!.run(`fire_event("UPDATE_INSTANCE_INFO")`);
     expect(s!.run(`return #NS.raidProgress.list() .. "|" .. tostring(next(NS.raidProgress.pending))`)).toBe("0|nil");
     s!.run(`LOCK = {}; fire_event("ENCOUNTER_START", 3486, "Elder Tangleclaw", 3, 10); fire_event("ENCOUNTER_END", 3486, "SECRET", 3, 10, "SECRET")`);
     expect(s!.run(`return tostring(NS.raidProgress.pending[3486] ~= nil)`)).toBe("true");
     s!.run(`EPOCH = EPOCH + 700; fire_event("UPDATE_INSTANCE_INFO")`);
     expect(s!.run(`return #NS.raidProgress.list() .. "|" .. MSGS[#MSGS]`)).toBe("0|Guilded could not tell whether Elder Tangleclaw died: the game hid the fight's result. Type /guilded raidprogress to see what was saved.");
+  });
+  it("keeps a first kill when the lock read at ENCOUNTER_END is still last week's (17 Dec 2026 review)", () => {
+    setup();
+    s!.run(`LOCK = { { "Chillhowl", false } }
+      function GetInstanceLockTimeRemaining() return 3600, false, #LOCK, 0 end
+      function GetInstanceLockTimeRemainingEncounter(i) return LOCK[i][1], nil, LOCK[i][2] end
+      INSTANCE = { id = 3052, name = "Barrow Deeps", type = "raid", difficultyId = 3 }
+      fire_event("ENCOUNTER_START", 3491, "Chillhowl", 3, 12); EPOCH = EPOCH + 240
+      fire_event("ENCOUNTER_END", "SECRET", "SECRET", 3, 12, "SECRET")`);
+    expect(s!.run(`return #NS.raidProgress.list() .. "|" .. tostring(NS.raidProgress.pending[3491] ~= nil)`)).toBe("0|true");
+    s!.run(`LOCK[1][2] = true; fire_event("UPDATE_INSTANCE_INFO")`);
+    expect(s!.run(`local r = NS.raidProgress.list()[1]; return #NS.raidProgress.list() .. "|" .. r.encounterId .. "|" .. r.durationSec`)).toBe("1|3491|240");
   });
   it("lets BOSS_KILL confirm a hidden result at once, even with a hidden id", () => {
     setup();

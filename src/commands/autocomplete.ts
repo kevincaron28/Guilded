@@ -31,6 +31,7 @@ import { worldBuffDropChoices } from "./world-buffs.js";
 import { dniChoices } from "./do-not-invite.js";
 import { raidPresetChoices } from "../services/raid-presets.js";
 import { listTemplates } from "../services/raid-templates.js";
+import { allianceLootChoices, alliancePlayerChoices } from "../services/raid-alliance.js";
 import { reserveItemSuggestions } from "../services/reserve-requests.js";
 import { bankDonorOptionChoices, bankItemChoices } from "./bank.js";
 import { goldCandleChoices } from "./goldcandle.js";
@@ -84,6 +85,11 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
         else if (focused.name === "core") choices = await coreChoices(prisma, guild.id, query);
         else if (focused.name === "raid") choices = await raidChoices(prisma, { guildId: guild.id, query, statuses: ["PLANNED", "ACTIVE", "COMPLETED", "CANCELLED"], timeZone, language });
       }
+    } else if (command === "raidalliance") {
+      // Alliance raids (10.1): the guild's own raids, who signed up from every guild, and the ledger's entries.
+      if (focused.name === "raid") choices = await raidChoices(prisma, { guildId: guild.id, query, statuses: subcommand === "share" ? ["PLANNED"] : ["PLANNED", "ACTIVE", "COMPLETED"], timeZone, language });
+      else if (focused.name === "player") choices = await alliancePlayerChoices(prisma, guild.id, interaction.options.getString("raid"), query);
+      else if (focused.name === "entry") choices = await allianceLootChoices(prisma, guild.id, query);
     } else if (command === "poll" && focused.name === "poll") {
       // Officers pick from the open polls instead of typing an id.
       const polls = interaction.member && hasPermission(interaction.member as GuildMember, "officer")

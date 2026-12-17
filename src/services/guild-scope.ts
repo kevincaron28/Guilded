@@ -61,6 +61,9 @@ export async function entityGuildScope(database: PrismaClient, discordId: string
     if (move) return loadGuildScope(database, third === "t" ? move.toGuildId : move.fromGuildId, discordId);
   }
   if (prefix === "raidsignup" && first) row = await database.raid.findUnique({ where: { id: first }, select: { guildId: true } });
+  // An alliance raid's copy belongs to the partner guild it was posted for (rally:s:<raid>:<guild>:<answer>).
+  if (prefix === "rally" && first === "s" && third) return loadGuildScope(database, third, discordId);
+  if (prefix === "rally" && first === "a" && second) row = await database.raid.findUnique({ where: { id: second }, select: { guildId: true } });
   if (prefix === "epaward" && second) row = await database.raid.findUnique({ where: { id: second }, select: { guildId: true } });
   if (prefix === "dgrp" && first) row = await database.dungeonGroup.findUnique({ where: { id: first }, select: { guildId: true } });
   if (prefix === "team" && first) {

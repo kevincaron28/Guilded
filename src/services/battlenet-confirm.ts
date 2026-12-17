@@ -17,8 +17,10 @@ import { evidenceOf, evidenceRank } from "./character-move.js";
 //     manual ways to confirm a character (the roster, an officer, the game link) work exactly as before.
 //
 // Name matching: Forever characters have no realm in Guilded (characterKey ignores it), so the full name decides.
-// If Blizzard gives only a first name, it matches when exactly one of the person's characters has that first name
-// (or that pre-8.5 legacy name); two or more is ambiguous and nothing is confirmed for it.
+// (17 Dec 2026 review) A first name alone never confirms a full-name character: on Forever only "First Last" is unique, so a
+// listed "Walter" says nothing about which Walter. When Blizzard sends a first name with a realm, "name realm" is tried as the
+// full name (the game writes Forever names in its name-realm form, the surname in the realm slot). Otherwise a first name only
+// matches a row stored under that first name alone (pre-8.5), and only when exactly one does.
 
 export interface ListedCharacter { name: string; realm: string }
 export interface OwnedCharacter {
@@ -47,8 +49,11 @@ export function matchBattleNetCharacters(listed: readonly ListedCharacter[], own
     const exact = byKey.get(characterKey(character.name, "", "forever")) ?? [];
     if (exact.length) { for (const row of exact) matched.add(row.id); continue; }
     if (fold(character.name).includes(" ")) continue;
+    // "Walter" on realm "Sobchak": the game's name-realm form of "Walter Sobchak".
+    const joined = character.realm.trim() ? byKey.get(characterKey(`${character.name.trim()} ${character.realm.trim()}`, "", "forever")) ?? [] : [];
+    if (joined.length) { for (const row of joined) matched.add(row.id); continue; }
     const single = fold(character.name);
-    const candidates = owned.filter((row) => firstName(row.name) === single || (row.legacyName && fold(row.legacyName) === single));
+    const candidates = owned.filter((row) => !fold(row.name).includes(" ") && firstName(row.name) === single);
     // The same name can be linked in several servers (one row per server): those all count as one character.
     const distinct = new Set(candidates.map((row) => characterKey(row.name, "", "forever")));
     if (distinct.size === 1) for (const row of candidates) matched.add(row.id);

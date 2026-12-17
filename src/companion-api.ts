@@ -50,6 +50,7 @@ import { reserveFor } from "./services/mobile-reserve.js";
 import { createRaidService } from "./services/raid.js";
 import { applyWorldPvpUpload, parseWorldPvpUploads } from "./services/world-pvp.js";
 import { applyPvpEvents, parsePvpEvents } from "./services/world-pvp-events.js";
+import { applyHardcoreUpload, parseHardcoreUpload } from "./services/hardcore.js";
 import { applyDeviceMemberLanes } from "./services/device-member.js";
 import { applyRaidKills, applyRaidLockouts, applyRaidPulls, createRaidProgressWeb, parseRaidKills, parseRaidLockouts, parseRaidPulls, setRaidBossAlert } from "./services/raid-progress.js";
 import { createLevelBoardWeb } from "./services/public-levels.js";
@@ -1957,6 +1958,12 @@ export function startCompanionApi(client?: Client): ReturnType<typeof createServ
         // Kills and deaths with their place: stored per event (no enemy name), shown by zone on the public PvP map of guilds that publish.
         if (uploadSnapshot.pvpEvents.length) {
           laneBoard.push({ name: "pvp-events", payload: true, onError: (error) => console.warn("PvP events upload failed", error), run: () => applyPvpEvents(prisma, guild.id, pairedMemberId, parsePvpEvents(uploadSnapshot.pvpEvents)) });
+        }
+        // 10.1 Hardcore: the uploader's own Hardcore characters and deaths; a new death gets its card (hardcore.ts).
+        if (uploadSnapshot.hardcore.length) {
+          laneBoard.push({ name: "hardcore", payload: true, onError: (error) => console.warn("Hardcore upload failed", error), run: async () => {
+            await applyHardcoreUpload(prisma, guild.id, pairedMemberId, parseHardcoreUpload(uploadSnapshot.hardcore));
+          } });
         }
       }
       const lanes = [{ name: "guild", steps: laneGuildData }, { name: "bank", steps: laneBank }, { name: "craft", steps: laneCraft }, { name: "board", steps: laneBoard }].filter((lane) => lane.steps.length);

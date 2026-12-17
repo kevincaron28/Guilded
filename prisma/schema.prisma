@@ -162,6 +162,7 @@ model Guild {
   raidLockouts RaidLockout[]
   duelResults DuelResult[]
   memberMilestones MemberMilestone[]
+  hardcoreCharacters HardcoreCharacter[]
   recurringRecaps RecurringRecap[]
   cooperativeGoal CooperativeGoal?
   weeklyQuestionPlan WeeklyQuestionPlan?
@@ -245,6 +246,11 @@ model Guild {
   ladderSnapshots   LadderSnapshot[]
   @@unique([discordId, scopeKey])
   dailyDungeonRuns  DailyDungeonRun[]
+  // 10.1 alliance raids (services/raid-alliance.ts).
+  raidAllianceHosted RaidAlliance[] @relation("RaidAllianceHost")
+  raidAlliances      RaidAllianceGuild[]
+  raidAlliancePosts  RaidAlliancePost[]
+  raidAllianceSignups RaidAllianceSignup[]
 }
 
 // The guild's public web page at /g/<slug>/ (docs/GUILD_PAGES_DESIGN.md). Nothing is public until
@@ -525,6 +531,7 @@ model Member {
   duelWins DuelResult[] @relation("DuelWinner")
   duelLosses DuelResult[] @relation("DuelLoser")
   milestones MemberMilestone[]
+  hardcoreCharacters HardcoreCharacter[]
   recurringRecap RecurringRecap?
   supplyPledges RaidSupplyPledge[]
   targetedAlertAttempts TargetedAlertAttempt[]
@@ -546,6 +553,8 @@ model Member {
   epgpTransactions    EpgpTransaction[]
   readinessSnapshots  InspectedCharacterSnapshot[]
   raidSignups         RaidSignup[]
+  allianceSignups     RaidAllianceSignup[]
+  allianceAttendance  RaidAllianceAttendance[]
   coreMemberships     RaidCoreMember[]
   dungeonGroupSignups DungeonGroupSignup[]
   groupAlert          GroupAlert?
@@ -645,6 +654,7 @@ model Character {
   coreSpots          RaidCoreMember[]
   coreBackups        RaidCoreBackup[]
   raidSignups        RaidSignup[]
+  allianceSignups    RaidAllianceSignup[]
   coreApplications   Application[]
 
   wowId              BigInt?
@@ -1153,6 +1163,11 @@ model GuildSettings {
   // core's own chat channel, else a channel named like a raid chat.
   raidCheersEnabled        Boolean @default(true)
   raidCheerChannelId       String?
+  // 10.1 Hardcore death cards (hardcore.ts): a card when a member's Hardcore character dies. On by default (rule 5), officers turn it
+  // off or choose the channel with /bg hardcore; unset channel = a text channel named like hardcore or graveyard, else the achievement
+  // channel, else the notification channel.
+  hardcoreCardsEnabled     Boolean @default(true)
+  hardcoreChannelId        String?
   promotionChannelId       String?
   promotionLastPostAt      DateTime?
   // 9.0 guild bank ledger: weekly summary in the officer log channel (on by default; /officer stats bank).
@@ -1406,6 +1421,12 @@ model Raid {
   // Original core/date/time identity; retained when cancelled or moved so it never respawns.
   weeklyOccurrence String?         @unique
   bosses          RaidBoss[]
+  // 10.1 alliance raids (services/raid-alliance.ts): this raid is shared with the other guilds of this alliance.
+  allianceId      String?
+  alliance        RaidAlliance?    @relation(fields: [allianceId], references: [id], onDelete: SetNull)
+  alliancePosts   RaidAlliancePost[]
+  allianceSignups RaidAllianceSignup[]
+  allianceAttendance RaidAllianceAttendance[]
   // Open raids (December 2026, services/open-raid.ts): a guild raid with no core that any member can post with /raid open.
   // A member volunteers as its leader with the post's Lead button; the leader runs it (start, attendance, invites, end).
   open            Boolean          @default(false)
@@ -3825,6 +3846,33 @@ model MemberMilestone {
   @@index([guildId, memberId, kind])
 }
 
+// 10.1 Hardcore death cards (hardcore.ts): a member's own Hardcore character, as their addon recorded it on a WoW Forever Hardcore
+// realm. Alive while diedAt is null; a death is never undone. announcedAt claims the Discord death card so it is posted once.
+model HardcoreCharacter {
+  id          String    @id @default(cuid())
+  guildId     String
+  memberId    String
+  name        String
+  realm       String    @default("")
+  className   String?
+  level       Int?
+  playedSec   Int?
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+  diedAt      DateTime?
+  diedLevel   Int?
+  zone        String?
+  killer      String?
+  lateDeath   Boolean   @default(false)
+  announcedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+  guild       Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  member      Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, memberId, name, realm])
+  @@index([guildId, diedAt])
+}
+
 // 8.5 track C: what the nickname sync changed, so a member's opt-out (or the officer turning it off) can restore
 // the nickname they had. originalNickname null means they had none (the Discord name shows).
 model MemberNickname {
@@ -5202,4 +5250,104 @@ model PendingRunPost {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// 10.1 alliance raids (ROADMAP "10.1", services/raid-alliance.ts). Two or three guilds (each its own Discord server) that raid
+// together for the 20 and 40-man raids none of them fills alone: one sign-up list, one attendance record and one loot ledger.
+// The guild that made the alliance runs it (invite code, removing a guild); any guild in it can share one of its own raids.
+// Each guild keeps its own DKP, EPGP, cores and settings: nothing here changes them.
+model RaidAlliance {
+  id              String   @id @default(cuid())
+  name            String
+  hostGuildId     String
+  // The invite code's SHA-256 (the code itself is shown once to the officer who asks for it); null: no code open.
+  inviteHash      String?  @unique
+  inviteExpiresAt DateTime?
+  createdBy       String
+  createdAt       DateTime @default(now())
+  hostGuild       Guild    @relation("RaidAllianceHost", fields: [hostGuildId], references: [id], onDelete: Cascade)
+  guilds          RaidAllianceGuild[]
+  raids           Raid[]
+  loot            RaidAllianceLoot[]
+
+  @@index([hostGuildId])
+}
+
+// A guild in an alliance (the host too). A guild is in one alliance at a time.
+model RaidAllianceGuild {
+  allianceId String
+  guildId    String   @unique
+  joinedBy   String
+  joinedAt   DateTime @default(now())
+  alliance   RaidAlliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+  guild      Guild        @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([allianceId, guildId])
+}
+
+// The copy of an alliance raid's sign-up post in another guild's raid sign-up channel, with that guild's own buttons.
+model RaidAlliancePost {
+  raidId    String
+  guildId   String
+  channelId String
+  messageId String
+  raid      Raid  @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  guild     Guild @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([raidId, guildId])
+}
+
+// A sign-up from another guild of the alliance (the raid's own guild signs up with RaidSignup as always). The character is
+// the member's own (their main in their own guild) or none; the name is kept as it was shown when they signed up.
+model RaidAllianceSignup {
+  id            String           @id @default(cuid())
+  raidId        String
+  guildId       String
+  memberId      String
+  characterId   String?
+  characterName String?
+  className     String?
+  role          RaidRole         @default(DPS)
+  status        RaidSignupStatus @default(SIGNED_UP)
+  signedUpAt    DateTime         @default(now())
+  raid          Raid             @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  guild         Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  member        Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  character     Character?       @relation(fields: [characterId], references: [id], onDelete: SetNull)
+
+  @@unique([raidId, memberId])
+  @@index([raidId, status])
+}
+
+// Attendance of the other guilds' players on an alliance raid (the raid's own guild keeps RaidAttendance, as always).
+model RaidAllianceAttendance {
+  raidId     String
+  memberId   String
+  status     RaidAttendanceStatus
+  recordedBy String
+  recordedAt DateTime @default(now())
+  raid       Raid     @relation(fields: [raidId], references: [id], onDelete: Cascade)
+  member     Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([raidId, memberId])
+}
+
+// The alliance's shared loot ledger: who got what on which alliance raid, whatever their guild. A record, not points.
+model RaidAllianceLoot {
+  id         String   @id @default(cuid())
+  allianceId String
+  raidId     String?
+  raidTitle  String
+  // The winner's guild and member (null once the member asked to delete their data: the name then reads as deleted).
+  guildId    String
+  memberId   String?
+  playerName String
+  itemName   String
+  bossName   String?
+  recordedBy String
+  recordedAt DateTime @default(now())
+  alliance   RaidAlliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+
+  @@index([allianceId, recordedAt])
+  @@index([memberId])
 }

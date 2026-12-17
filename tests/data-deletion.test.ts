@@ -10,10 +10,11 @@ function fixture() {
     member: { findMany: vi.fn(async () => [{ id: "m1" }, { id: "m2" }]), update: vi.fn(async () => ({})) },
     webAccount: { ...del("webAccount", 1), findMany: vi.fn(async () => [{ id: "a1" }]) }, webEmailLogin: { findMany: vi.fn(async () => [{ email: "kev@example.com" }]) }, webEmailToken: del("webEmailToken"), communityBadgeSharing: del("communityBadgeSharing"), publicProfileHidden: del("publicProfileHidden"), bankDonationHidden: del("bankDonationHidden"), supporter: del("supporter"), goldCandleAlert: del("goldCandleAlert"), marketLedger: del("marketLedger"), streamAccount: del("streamAccount"), supporterCode: { updateMany: vi.fn(async () => ({ count: 0 })) },
     battlegroundReport: del("battlegroundReport"), battlegroundConsent: del("battlegroundConsent"), memberAchievement: del("memberAchievement"), dailyDungeonRun: del("dailyDungeonRun"), tcgAccount: del("tcgAccount"), doNotInvite: del("doNotInvite"), guildEnemy: del("guildEnemy"), tcgCard: del("tcgCard"), tcgLog: del("tcgLog"),
-    memberMilestone: del("memberMilestone"), recurringRecap: del("recurringRecap"), groupAlert: del("groupAlert"), webAvailability: del("webAvailability"),
+    memberMilestone: del("memberMilestone"), hardcoreCharacter: del("hardcoreCharacter"), recurringRecap: del("recurringRecap"), groupAlert: del("groupAlert"), webAvailability: del("webAvailability"),
     poeLevelReached: del("poeLevelReached"), poeMapVisit: del("poeMapVisit"), guildMapSighting: del("guildMapSighting"), guildHelpCall: del("guildHelpCall"), reserveRequest: del("reserveRequest"), worldPvpWeek: del("worldPvpWeek"), worldPvpEvent: del("worldPvpEvent"), characterPairing: del("characterPairing"),
     characterVerifyCode: del("characterVerifyCode"), characterVerifyClaim: del("characterVerifyClaim"), companionCredential: del("companionCredential"),
     mobileDelivery: del("mobileDelivery"), mobileDevice: del("mobileDevice"),
+    raidAllianceSignup: del("raidAllianceSignup"), raidAllianceAttendance: del("raidAllianceAttendance"), raidAllianceLoot: { updateMany: vi.fn(async () => ({ count: 0 })) },
     character: del("character", 3)
   };
   const top = {
@@ -43,7 +44,7 @@ describe("Delete my data", () => {
     const f = fixture();
     const summary = await deleteMyData(f.db, "123456789012345678");
     expect(summary).toEqual({ members: 2, characters: 3, account: true });
-    expect(f.calls).toEqual(expect.arrayContaining(["webAccount", "battlegroundReport", "memberAchievement", "dailyDungeonRun", "tcgAccount", "doNotInvite", "guildEnemy", "tcgCard", "tcgLog", "companionCredential", "character", "communityBadgeSharing", "publicProfileHidden", "guildMapSighting", "guildHelpCall", "reserveRequest"]));
+    expect(f.calls).toEqual(expect.arrayContaining(["webAccount", "battlegroundReport", "memberAchievement", "dailyDungeonRun", "tcgAccount", "doNotInvite", "guildEnemy", "tcgCard", "tcgLog", "companionCredential", "character", "communityBadgeSharing", "publicProfileHidden", "guildMapSighting", "guildHelpCall", "reserveRequest", "raidAllianceSignup", "raidAllianceAttendance"]));
     expect(f.tx.publicProfileHidden.deleteMany).toHaveBeenCalledWith({ where: { discordUserId: "123456789012345678" } });
     expect(f.tx.webEmailToken.deleteMany).toHaveBeenCalledWith({ where: { OR: [{ accountId: { in: ["a1"] } }, { email: { in: ["kev@example.com"] } }] } });
     expect(f.tx.bankDonationHidden.deleteMany).toHaveBeenCalledWith({ where: { discordUserId: "123456789012345678" } });

@@ -340,7 +340,9 @@ function rp.resolvePending(final)
     if done == true then
       rp.pending[encounterId] = nil
       rp.record(encounterId, p.name, p.difficultyId, p.groupSize, { at = p.at, started = p.started, instance = p.instance })
-    elseif done == false then
+    elseif done == false and p.fresh then
+      -- Only a lock read after the game answered for this fight counts as a wipe: right at ENCOUNTER_END the lock can still be
+      -- last week's (no boss killed yet), and BOSS_KILL may be hidden too, so a stale "not killed" would lose a real first kill.
       rp.pending[encounterId] = nil
       pulls[encounterId] = nil
     elseif final or now - p.at > PENDING_MAX then
@@ -394,6 +396,8 @@ local function onEvent(event, ...)
     rp.record(encounterId, name, difficultyId, groupSize)
   elseif event == "UPDATE_INSTANCE_INFO" then
     rp.readLockouts()
+    -- The game's answer to the lock request made at ENCOUNTER_END: from now on the lock is fresh for every waiting fight.
+    for _, p in pairs(rp.pending) do p.fresh = true end
     rp.resolvePending()
   elseif event == "PLAYER_ENTERING_WORLD" then
     rp.requestLockouts()

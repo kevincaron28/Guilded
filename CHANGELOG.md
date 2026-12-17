@@ -24,7 +24,11 @@ GoldCandle 0.5.2 beta ships beside it on CurseForge: the Craft tab reads WoW For
 
 Store: 10.0.3.0 once the earlier submission passes certification (the companion changed).
 
+Bot: alliance raids. Two or three small guilds share one 20 or 40-man raid with one sign-up, one attendance record and one loot ledger (`/raid alliance`, docs/RAID_ALLIANCES.md). Officers opt in with a one-time invite code; partner guilds sign up on a copy of the post in their own sign-up channel, against the same role caps. Bot migration 20270505150000_raid_alliances. Test: the steps in docs/RAID_ALLIANCES.md.
+
 Companion and bot: raid plans as members' Discord status. The companion shows your next raid ("Raiding Hyjal Summit tonight, with Pull Before Ready") on your Discord profile, with a button to the guild page. On by default; turn it off in the companion under Advanced > Discord status, where officers can also turn it off for the whole server. Bot migration 20270505094500_raid_status. Test: with Discord open on the same PC and "Share your activity" on in Discord's Activity Privacy settings, answer "I'm in" to a raid that starts in the next 24 hours, wait up to 5 minutes (or open Advanced > Discord status), check your Discord profile shows the raid, untick the box and check it clears.
+
+Addon, companion and bot: Hardcore death cards. On a WoW Forever Hardcore realm the addon records your own Hardcore characters, their time played (after `/played`) and their death (level, zone, killer); the companion uploads them (nothing when turned off, `/guilded hardcore on|off`); the bot posts a death card, `/leaderboard board:graveyard` and `board:survivors` (longest alive), officers `/bg hardcore` (on by default, channel). Migration 20270506120000_hardcore_deaths.
 
 ## 10.0.2 — 14 December 2026
 

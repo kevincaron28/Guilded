@@ -6,6 +6,7 @@ import { executeEpgp } from "./epgp.js";
 import { executeBattleground } from "./battleground.js";
 import { executeRaidBoard } from "./raid-board.js";
 import { executeRoleBoard } from "./role-board.js";
+import { executeGraveyardBoard, executeSurvivorsBoard } from "./hardcore-cards.js";
 
 // /leaderboard (commands restructure, November 2026): one obvious place for every board. A thin
 // dispatcher: each board is the existing command's own handler, which sees its old name.
@@ -20,15 +21,18 @@ export const LEADERBOARD_BOARDS = {
   // (10.0) This guild's role grade boards (role-grades.ts).
   tanks: { legacy: "leaderboard", sub: "tanks", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "TANK") },
   healers: { legacy: "leaderboard", sub: "healers", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "HEALER") },
-  dps: { legacy: "leaderboard", sub: "dps", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "DPS") }
+  dps: { legacy: "leaderboard", sub: "dps", handler: (interaction: ChatInputCommandInteraction) => executeRoleBoard(interaction, "DPS") },
+  // (10.1) Hardcore (hardcore.ts): the guild's fallen characters, and the living ones longest alive.
+  graveyard: { legacy: "leaderboard", sub: "graveyard", handler: executeGraveyardBoard },
+  survivors: { legacy: "leaderboard", sub: "survivors", handler: executeSurvivorsBoard }
 } as const;
 export type LeaderboardBoard = keyof typeof LEADERBOARD_BOARDS;
 
 export const leaderboardCommand = new SlashCommandBuilder()
   .setName("leaderboard")
-  .setDescription("Leaderboards: dungeon rating (default), records, PvP, community, EPGP, raids or role grades.")
+  .setDescription("Boards: dungeon rating (default), records, PvP, community, EPGP, raids, role grades, Hardcore.")
   .setNameLocalizations({ fr: "classement" })
-  .setDescriptionLocalizations({ fr: "Classements : donjons (par défaut), records, PvP, communauté, EPGP, raids ou notes par rôle." })
+  .setDescriptionLocalizations({ fr: "Classements : donjons (défaut), records, PvP, communauté, EPGP, raids, notes par rôle, Hardcore." })
   .addStringOption((option) => option.setName("board").setDescription("Which board (default: dungeon rating)")
     .setNameLocalizations({ fr: "tableau" }).setDescriptionLocalizations({ fr: "Quel classement (par défaut : donjons)" })
     .addChoices(
@@ -40,7 +44,9 @@ export const leaderboardCommand = new SlashCommandBuilder()
       { name: "Raid progress", name_localizations: { fr: "Progression en raid" }, value: "raids" },
       { name: "Role grades: tanks", name_localizations: { fr: "Notes par rôle : tanks" }, value: "tanks" },
       { name: "Role grades: healers", name_localizations: { fr: "Notes par rôle : soigneurs" }, value: "healers" },
-      { name: "Role grades: DPS", name_localizations: { fr: "Notes par rôle : DPS" }, value: "dps" }
+      { name: "Role grades: DPS", name_localizations: { fr: "Notes par rôle : DPS" }, value: "dps" },
+      { name: "Hardcore: graveyard", name_localizations: { fr: "Hardcore : cimetière" }, value: "graveyard" },
+      { name: "Hardcore: longest alive", name_localizations: { fr: "Hardcore : les plus longtemps en vie" }, value: "survivors" }
     ));
 
 /** Which board a /leaderboard call means (dungeon when none or an unknown one is given). */

@@ -7,7 +7,8 @@ import { parseServiceAccount, signedAssertion, type Fetch, type ServiceAccount }
 // Games player to the Trash Pull guest account, and a new phone signed in to the same Play Games player gets the account
 // back with no recovery code. The token kept at Google is the account id and key, encrypted with TRASH_PULL_RECALL_SECRET
 // (AES-256-GCM, so Google never holds anything readable, as the Recall terms ask); the persona is an HMAC of the id.
-// Signed in as the bot's Google service account (GOOGLE_SERVICE_ACCOUNT_FILE, the raid sheet one), which needs access to the
+// Signed in as a Google service account of the game's own Cloud project (TRASH_PULL_RECALL_ACCOUNT_FILE, else the raid sheet one in
+// GOOGLE_SERVICE_ACCOUNT_FILE), which needs access to the
 // Trash Pull app in Play Console. Off (null) until both are set.
 
 const SCOPE = "https://www.googleapis.com/auth/androidpublisher";
@@ -154,9 +155,12 @@ export function createRecall(account: ServiceAccount, secret: string, fetcher: F
   };
 }
 
-/** From the environment: GOOGLE_SERVICE_ACCOUNT_FILE and TRASH_PULL_RECALL_SECRET (32+ characters). Null when either is missing. */
+/** From the environment: TRASH_PULL_RECALL_ACCOUNT_FILE (else GOOGLE_SERVICE_ACCOUNT_FILE) and TRASH_PULL_RECALL_SECRET (32+ characters).
+ *  Null when either is missing. (17 Dec 2026) Google answered every lookup "Passed Recall session id is invalid" (410) while the bot
+ *  signed in as the raid sheet account, which lives in another Google Cloud project than the one Trash Pull's Play Games is linked to;
+ *  TRASH_PULL_RECALL_ACCOUNT_FILE names a service account of the game's own project (trash-pull). */
 export function recallFromEnv(env: NodeJS.ProcessEnv = process.env): RecallService | null {
-  const file = env["GOOGLE_SERVICE_ACCOUNT_FILE"]?.trim();
+  const file = (env["TRASH_PULL_RECALL_ACCOUNT_FILE"]?.trim() || env["GOOGLE_SERVICE_ACCOUNT_FILE"]?.trim());
   const secret = env["TRASH_PULL_RECALL_SECRET"]?.trim();
   if (!file || !secret) return null;
   if (secret.length < 32) { console.error("TRASH_PULL_RECALL_SECRET is shorter than 32 characters: Play Games Recall stays off."); return null; }

@@ -18,12 +18,22 @@ describe("Battle.net auto-confirm: matching", () => {
     expect(matchBattleNetCharacters([{ name: "Walter Sobchak", realm: "" }], owned).sort()).toEqual(["a", "b"]);
   });
 
-  it("matches a first name only when exactly one of the person's characters has it", () => {
+  it("never confirms a full-name character from a first name alone (17 Dec 2026 review)", () => {
+    // Another player's "Walter Sobchak" linked by name must not become confirmed because Blizzard lists the person's own "Walter".
     const owned = [row("a", "Walter Sobchak"), row("b", "Maude Lebowski"), row("c", "Maude Gutierrez")];
-    expect(matchBattleNetCharacters([{ name: "Walter", realm: "" }], owned)).toEqual(["a"]);
-    expect(matchBattleNetCharacters([{ name: "Maude", realm: "" }], owned)).toEqual([]);
-    // The pre-8.5 first name counts too.
-    expect(matchBattleNetCharacters([{ name: "Dude", realm: "" }], [row("d", "Jeffrey Lebowski", { legacyName: "Dude" })])).toEqual(["d"]);
+    expect(matchBattleNetCharacters([{ name: "Walter", realm: "" }], owned)).toEqual([]);
+    expect(matchBattleNetCharacters([{ name: "Walter", realm: "Smith" }], owned)).toEqual([]);
+    expect(matchBattleNetCharacters([{ name: "Dude", realm: "" }], [row("d", "Jeffrey Lebowski", { legacyName: "Dude" })])).toEqual([]);
+  });
+
+  it("reads a first name and realm as the game's name-realm form of a full name", () => {
+    const owned = [row("a", "Walter Sobchak"), row("b", "Maude Lebowski")];
+    expect(matchBattleNetCharacters([{ name: "Walter", realm: "Sobchak" }], owned)).toEqual(["a"]);
+  });
+
+  it("matches a first name to a row stored under that first name alone (pre-8.5), only when exactly one is", () => {
+    expect(matchBattleNetCharacters([{ name: "Walter", realm: "" }], [row("a", "Walter")])).toEqual(["a"]);
+    expect(matchBattleNetCharacters([{ name: "Walter", realm: "" }], [row("a", "Walter", { memberId: "m1" }), row("b", "Walter", { memberId: "m2", guildId: "g2" })]).sort()).toEqual(["a", "b"]);
   });
 
   it("never matches a different full name or an empty one", () => {

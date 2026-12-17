@@ -32,6 +32,8 @@ export interface AnywhereRun {
   character: string; deaths: number | null;
   /** The run's server shares its runs publicly, and this run falls in the shared window. */
   publicOk: boolean;
+  /** The run's character is one an officer or the owner took off the public pages (its runs read as hidden there too). */
+  boardHidden?: boolean;
 }
 
 export interface AnywhereData {
@@ -76,9 +78,25 @@ export async function loadAnywhere(db: Db, discordUserId: string): Promise<Anywh
     orderBy: [{ isMain: "desc" }, { level: "desc" }, { name: "asc" }],
     take: 50
   });
-  const names = [...new Set(characterRows.map((row) => row.name.trim().toLowerCase()))];
-  const boardHides = names.length ? await db.publicBoardHide.findMany({ where: { nameKey: { in: names } }, select: { nameKey: true, realmKey: true }, take: 200 }) : [];
-  const isBoardHidden = (name: string, realm: string) => boardHides.some((hide) => hide.nameKey === name.trim().toLowerCase() && (hide.realmKey === "" || hide.realmKey === realmKeyOf(realm)));
+  // Run rows keep only the character's name, so their names are looked up too.
+  const runRows = await db.dungeonRun.findMany({
+    where: { valid: true, players: { some: { memberId: { in: memberIds } } } },
+    orderBy: [{ endedAt: "desc" }, { createdAt: "desc" }],
+    select: {
+      runRef: true, guildId: true, dungeonName: true, instanceId: true, difficultyId: true, state: true, durationSec: true, startedAt: true, endedAt: true,
+      players: { where: { memberId: { in: memberIds } }, select: { character: true, deaths: true }, take: 1 }
+    },
+    take: ANYWHERE_RUNS_READ
+  });
+  const nameKeyOf = (name: string) => name.trim().toLowerCase();
+  const names = [...new Set([
+    ...characterRows.flatMap((row) => [row.name, row.displayName ?? ""]),
+    ...runRows.map((row) => row.players[0]?.character ?? "")
+  ].map(nameKeyOf).filter(Boolean))];
+  const boardHides = names.length ? await db.publicBoardHide.findMany({ where: { nameKey: { in: names } }, select: { nameKey: true, realmKey: true }, take: 500 }) : [];
+  const isBoardHidden = (name: string, realm: string) => boardHides.some((hide) => hide.nameKey === nameKeyOf(name) && (hide.realmKey === "" || hide.realmKey === realmKeyOf(realm)));
+  // A run row has no realm: any hide of that name counts (privacy errs on the hiding side, as on the public pages).
+  const isRunNameHidden = (name: string) => Boolean(name) && boardHides.some((hide) => hide.nameKey === nameKeyOf(name));
 
   // The same character linked in two servers is one character.
   const seen = new Set<string>();
@@ -89,19 +107,11 @@ export async function loadAnywhere(db: Db, discordUserId: string): Promise<Anywh
     seen.add(key);
     characters.push({
       name: (row.displayName || row.name).trim(), realm: row.realm, level: row.level ?? null, className: row.className, race: row.race?.trim() || null,
-      isMain: row.isMain, serverName: byMember.get(row.memberId)?.guild?.name ?? "", boardHidden: isBoardHidden(row.name, row.realm)
+      isMain: row.isMain, serverName: byMember.get(row.memberId)?.guild?.name ?? "",
+      boardHidden: isBoardHidden(row.name, row.realm) || (Boolean(row.displayName) && isBoardHidden(row.displayName!, row.realm))
     });
   }
 
-  const runRows = await db.dungeonRun.findMany({
-    where: { valid: true, players: { some: { memberId: { in: memberIds } } } },
-    orderBy: [{ endedAt: "desc" }, { createdAt: "desc" }],
-    select: {
-      runRef: true, guildId: true, dungeonName: true, instanceId: true, difficultyId: true, state: true, durationSec: true, startedAt: true, endedAt: true,
-      players: { where: { memberId: { in: memberIds } }, select: { character: true, deaths: true }, take: 1 }
-    },
-    take: ANYWHERE_RUNS_READ
-  });
   const runs: AnywhereRun[] = [];
   const runIndex = new Map<string, number>();
   for (const row of runRows) {
@@ -118,7 +128,8 @@ export async function loadAnywhere(db: Db, discordUserId: string): Promise<Anywh
     }
     runIndex.set(row.runRef, runs.length);
     runs.push({ runRef: row.runRef, dungeonName: row.dungeonName, instanceId: row.instanceId, difficultyId: row.difficultyId, state: row.state,
-      durationSec: row.durationSec, endedAt: row.endedAt, character: player?.character ?? "", deaths: player?.deaths ?? null, publicOk });
+      durationSec: row.durationSec, endedAt: row.endedAt, character: player?.character ?? "", deaths: player?.deaths ?? null, publicOk,
+      boardHidden: isRunNameHidden(player?.character ?? "") });
   }
   return { hidden, characters, runs };
 }
@@ -129,7 +140,7 @@ export const hasAnything = (data: AnywhereData) => data.characters.length > 0 ||
 export function visibleOf(data: AnywhereData, share: boolean): { characters: AnywhereCharacter[]; runs: AnywhereRun[] } {
   if (!share) return { characters: data.characters, runs: data.runs };
   if (data.hidden) return { characters: [], runs: [] };
-  return { characters: data.characters.filter((character) => !character.boardHidden), runs: data.runs.filter((run) => run.publicOk) };
+  return { characters: data.characters.filter((character) => !character.boardHidden), runs: data.runs.filter((run) => run.publicOk && !run.boardHidden) };
 }
 
 function classLabel(className: string, lang: AnywhereLang): string {

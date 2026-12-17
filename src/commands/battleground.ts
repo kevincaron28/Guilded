@@ -2,6 +2,7 @@ import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, Channe
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { requireGuildContext } from "./context.js";
+import { executeHardcoreCards } from "./hardcore-cards.js";
 import { createBattleground } from "../services/battleground-organization.js";
 import { manageSession, respondToSession, sessionInclude } from "../services/activity-core.js";
 import { requireTeamChannel, teamLanguage, teamSessionEmbed } from "../services/activity-core-discord.js";
@@ -93,6 +94,10 @@ export const battlegroundCommand = new SlashCommandBuilder().setName("bg").setDe
       { name: "Remove (officers)", value: "remove", name_localizations: { fr: "Retirer (officiers)" } }))
     .addStringOption(o => o.setName("player").setDescription("Enemy character name").setDescriptionLocalizations({ fr: "Nom du personnage ennemi" }).setRequired(true).setMaxLength(ENEMY_NAME_MAX).setAutocomplete(true))
     .addStringOption(o => o.setName("note").setDescription("Short note (optional)").setDescriptionLocalizations({ fr: "Courte note (facultatif)" }).setMaxLength(ENEMY_NOTE_MAX)))
+  .addSubcommand(s => s.setName("hardcore").setDescription("Officers: Hardcore death cards (on by default) and their channel").setDescriptionLocalizations({ fr: "Officiers : cartes de mort Hardcore (activées par défaut) et leur salon" })
+    .addBooleanOption(o => o.setName("enabled").setDescription("Turn the death cards on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les cartes" }))
+    .addChannelOption(o => o.setName("channel").setDescription("Where the cards go").setDescriptionLocalizations({ fr: "Où vont les cartes" }).addChannelTypes(ChannelType.GuildText))
+    .addBooleanOption(o => o.setName("reset_channel").setDescription("Back to the automatic channel").setDescriptionLocalizations({ fr: "Revenir au salon automatique" })))
   .addSubcommand(s => s.setName("pvp-module").setDescription("Officers: include the PvP channels (groups, results, ladder) in /setup").setDescriptionLocalizations({ fr: "Officiers : inclure les salons PvP (groupes, résultats, classement) dans /setup" })
     .addBooleanOption(o => o.setName("enabled").setDescription("Turn the PvP channels on or off").setDescriptionLocalizations({ fr: "Activer ou désactiver les salons PvP" }).setRequired(true)))
   .addSubcommand(s => s.setName("group-finder").setDescription("Officers: one group finder channel for dungeons and PvP (on by default)").setDescriptionLocalizations({ fr: "Officiers : une seule recherche de groupe pour donjons et PvP (activé par défaut)" })
@@ -147,7 +152,8 @@ export async function executeBattleground(i: BgInteraction, input?: BgInput) {
   const t = (en: string, french: string) => fr ? french : en;
   const sub = command?.options.getSubcommand() ?? input?.action ?? "";
   if (["create", "manage"].includes(sub) && !hasPermission(actor, "raidLeader")) throw new Error(t("Raid Leader required.", "Responsable de raid requis."));
-  if ((sub === "setup" || sub === "duel-board" || sub === "duel-cards" || sub === "season-cards" || sub === "pvp-module" || sub === "group-finder" || sub === "bg-ladder" || sub === "world-pvp") && !hasPermission(actor, "officer")) throw new Error("Officer required / Officier requis.");
+  if ((sub === "setup" || sub === "duel-board" || sub === "duel-cards" || sub === "season-cards" || sub === "pvp-module" || sub === "group-finder" || sub === "bg-ladder" || sub === "world-pvp" || sub === "hardcore") && !hasPermission(actor, "officer")) throw new Error("Officer required / Officier requis.");
+  if (sub === "hardcore" && command) { await executeHardcoreCards(command, ctx.guildId); return; }
   if (sub === "bg-ladder") {
     const enabled = command?.options.getBoolean("enabled", true) ?? false;
     await prisma.guildSettings.update({ where: { guildId: ctx.guildId }, data: { bgLadderEnabled: enabled } });

@@ -318,6 +318,17 @@ local function finish(reason)
   if summary then
     ns.tell(string.format(L("Mail collected: %s from %d sales, %d items, %d expired."),
       ns.money(summary.money),summary.sales,summary.items,summary.expired) .. (reason and (" " .. reason) or ""))
+    -- The summary card (Window.lua) with the real profit of the sales just collected, and a sound.
+    if summary.sales>0 and summary.since and ns.flipTotals then
+      local ok,totals=pcall(ns.flipTotals,summary.since,ns.charKey())
+      if ok and type(totals)=="table" then summary.profit,summary.cost=totals.profit,totals.cost end
+    end
+    summary.left=GetInboxNumItems and GetInboxNumItems() or 0
+    summary.reason=reason
+    if summary.money>0 or summary.items>0 then
+      if ns.showMailSummary then ns.showMailSummary(summary) end
+      if ns.playSaleSound then ns.playSaleSound() end
+    end
   end
   if ns.refreshMail then ns.refreshMail() end
 end
@@ -408,7 +419,7 @@ function ns.openAll()
   if opening or pending then return end
   mailbox=scanMailbox()
   opening={}
-  ns.mailSummary={money=0,sales=0,expired=0,items=0}
+  ns.mailSummary={money=0,sales=0,expired=0,items=0,since=ns.now()}
   ns.openStep()
   if ns.refreshMail then ns.refreshMail() end
 end

@@ -656,6 +656,23 @@ local FR = {
   ["Prices: market, historical, safemarket, lowest, vendorsell, vendorfloor, cost, disenchant, craftcost, app, appavg, floor, usual. Functions: min, max, avg, first, round, check, ifgt."] = "Prix : market, historical, safemarket, lowest, vendorsell, vendorfloor, cost, disenchant, craftcost, app, appavg, floor, usual. Fonctions : min, max, avg, first, round, check, ifgt.",
   ["Use the percentages"] = "Utiliser les pourcentages",
   ["Delete"] = "Supprimer",
+  ["Asset manager"] = "Gestionnaire d'actifs",
+  ["AH flipper"] = "Revendeur HV",
+  ["candle"] = "bougie",
+  ["Alt list beside the mailbox"] = "Liste des persos \195\160 c\195\180t\195\169 de la bo\195\174te aux lettres",
+  ["Summary card after Open all"] = "R\195\169sum\195\169 apr\195\168s Tout ouvrir",
+  ["no role"] = "aucun r\195\180le",
+  ["/gc role <name> banker|assets|flipper|none: who gets what at the mailbox."] = "/gc role <nom> banker|assets|flipper|none : qui re\195\167oit quoi \195\160 la bo\195\174te aux lettres.",
+  ["%d ready"] = "%d pr\195\170ts",
+  ["Log in once on each character so GoldCandle knows it."] = "Connecte-toi une fois sur chaque perso pour que GoldCandle le connaisse.",
+  ["%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."] = "%s est dans le champ Destinataire. Rien dans tes sacs ne lui revient encore : ajoute des objets ou donne-lui un r\195\180le (clic droit).",
+  ["Click: fill a mail for them. Right-click: role (AH flipper, asset manager, banker)."] = "Clic : remplir un courrier pour ce perso. Clic droit : r\195\180le (revendeur HV, gestionnaire d'actifs, banquier).",
+  ["Mail collected"] = "Courrier relev\195\169",
+  ["%d sales"] = "%d ventes",
+  ["profit"] = "profit",
+  ["%d items into your bags"] = "%d objets dans tes sacs",
+  ["%d expired back: post them again"] = "%d expir\195\169s revenus : remets-les en vente",
+  ["%d mails left"] = "%d courriers restants",
 }
 local function language()
   local db = GoldCandleDB

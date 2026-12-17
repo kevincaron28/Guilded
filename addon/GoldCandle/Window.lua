@@ -2213,6 +2213,136 @@ ns.on("MAIL_SHOW", function()
   ns.refreshMail()
 end)
 
+-- The mailbox's alt list: every other character with its role and professions, beside the mail window. A click goes
+-- to the Send Mail page with that character's name and what is ready for it (grouped goods by role, reagents of crafts
+-- queued for it); right-click changes its role. You still press Send.
+local altPanel
+local ALT_ROWS = 12
+function ns.refreshAltPanel()
+  if not altPanel or not altPanel:IsShown() then return end
+  local list = ns.mailAltList()
+  altPanel.empty:SetShown(#list == 0)
+  for i = 1, ALT_ROWS do
+    local b, row = altPanel.rows[i], list[i]
+    if row then
+      local role = row.role and ("|cffd4b038" .. L(ns.MAIL_ROLE_LABEL[row.role]) .. "|r") or ("|cff9d9d9d" .. ns.profText(row.profs, true) .. "|r")
+      b:SetLabel(row.name .. "  " .. role .. (row.ready > 0 and ("  |cff40c040" .. string.format(L("%d ready"), row.ready) .. "|r") or ""))
+      b.row = row
+      b:Show()
+    else
+      b.row = nil
+      b:Hide()
+    end
+  end
+end
+local function buildAltPanel()
+  if altPanel or not MailFrame then return end
+  altPanel = CreateFrame("Frame", nil, MailFrame, "BackdropTemplate")
+  altPanel:SetSize(230, 46 + ALT_ROWS * 24)
+  altPanel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, 0)
+  setBackdrop(altPanel)
+  local title = altPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOPLEFT", 10, -10)
+  title:SetText("|cffd4b038GoldCandle|r  " .. L("Send to"))
+  altPanel.empty = altPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  altPanel.empty:SetPoint("TOPLEFT", 10, -34)
+  altPanel.empty:SetWidth(210)
+  altPanel.empty:SetJustifyH("LEFT")
+  altPanel.empty:SetText(L("Log in once on each character so GoldCandle knows it."))
+  altPanel.rows = {}
+  for i = 1, ALT_ROWS do
+    local b = flatButton(altPanel, "", 210, 22, nil)
+    b:SetPoint("TOPLEFT", 10, -32 - (i - 1) * 24)
+    b.text:SetJustifyH("LEFT")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+      local row = self.row
+      if not row or ns.inCombat() then return end
+      if button == "RightButton" then
+        ns.cycleMailRole(row.name)
+      else
+        if MailFrameTab2 and MailFrameTab2.Click and not (SendMailFrame and SendMailFrame:IsShown()) then MailFrameTab2:Click() end
+        local added = ns.fillMailFor(row.name)
+        if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, row.name))
+        else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), row.name)) end
+      end
+      ns.refreshAltPanel()
+    end)
+    b:SetScript("OnEnter", function(self)
+      self:SetBackdropBorderColor(color(GOLD, 0.9))
+      local row = self.row
+      if not row or not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(row.name)
+      if row.role then GameTooltip:AddLine(L(ns.MAIL_ROLE_LABEL[row.role]), GOLD[1], GOLD[2], GOLD[3]) end
+      GameTooltip:AddLine(ns.profText(row.profs), 1, 1, 1, true)
+      local counts = {}
+      for _, s in ipairs(ns.mailItemsFor(row.name)) do counts[s.id] = (counts[s.id] or 0) + (s.count or 1) end
+      for id, n in pairs(counts) do GameTooltip:AddDoubleLine(ns.itemName(id), "x" .. n, 1, 1, 1, 1, 1, 1) end
+      GameTooltip:AddLine(L("Click: fill a mail for them. Right-click: role (AH flipper, asset manager, banker)."), 0.6, 0.6, 0.6, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.35, 0.33, 0.28, 1); if GameTooltip then GameTooltip:Hide() end end)
+    altPanel.rows[i] = b
+  end
+  altPanel:SetScript("OnShow", function() ns.refreshAltPanel() end)
+end
+ns.on("MAIL_SHOW", function()
+  if ns.inCombat() or not ns.switchOn("mailAlts", true) then return end
+  buildAltPanel()
+  if altPanel then altPanel:Show(); ns.refreshAltPanel() end
+end)
+ns.on("BAG_UPDATE_DELAYED", function() ns.refreshAltPanel() end)
+ns.on("MAIL_SEND_SUCCESS", function() ns.after(0.5, ns.refreshAltPanel) end)
+
+-- The card after Open all: gold collected, sales and their real profit, items, expired, what is left; with the sale
+-- sound (GoldCandle's chime by default).
+local summaryCard
+function ns.showMailSummary(sum)
+  if ns.inCombat() or not ns.switchOn("mailCard", true) then return end
+  if not summaryCard then
+    summaryCard = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    summaryCard:SetSize(260, 150)
+    summaryCard:SetFrameStrata("DIALOG")
+    setBackdrop(summaryCard, nil, GOLD)
+    summaryCard.icon = summaryCard:CreateTexture(nil, "ARTWORK")
+    summaryCard.icon:SetSize(36, 36)
+    summaryCard.icon:SetPoint("TOPLEFT", 12, -12)
+    summaryCard.icon:SetTexture("Interface\\AddOns\\GoldCandle\\Media\\Logo")
+    summaryCard.title = summaryCard:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    summaryCard.title:SetPoint("TOPLEFT", 56, -14)
+    summaryCard.gold = summaryCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    summaryCard.gold:SetPoint("TOPLEFT", 56, -34)
+    summaryCard.body = summaryCard:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    summaryCard.body:SetPoint("TOPLEFT", 14, -60)
+    summaryCard.body:SetWidth(232)
+    summaryCard.body:SetJustifyH("LEFT")
+    local close = CreateFrame("Button", nil, summaryCard, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, 0)
+    close:SetScript("OnClick", function() summaryCard:Hide() end)
+    summaryCard:EnableMouse(true)
+    summaryCard:SetScript("OnMouseUp", function() summaryCard:Hide() end)
+  end
+  summaryCard:ClearAllPoints()
+  if MailFrame and MailFrame:IsShown() then summaryCard:SetPoint("TOPLEFT", MailFrame, "BOTTOMLEFT", 0, -6)
+  else summaryCard:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+  summaryCard.title:SetText(L("Mail collected"))
+  summaryCard.gold:SetText("+" .. ns.money(sum.money or 0))
+  local lines = {}
+  if (sum.sales or 0) > 0 then
+    lines[#lines + 1] = string.format(L("%d sales"), sum.sales) .. (sum.profit and ("  \194\183  " .. L("profit") .. " " .. ns.signedMoney(sum.profit)) or "")
+  end
+  if (sum.items or 0) > 0 then lines[#lines + 1] = string.format(L("%d items into your bags"), sum.items) end
+  if (sum.expired or 0) > 0 then lines[#lines + 1] = "|cffe0a040" .. string.format(L("%d expired back: post them again"), sum.expired) .. "|r" end
+  if (sum.left or 0) > 0 then lines[#lines + 1] = "|cff9d9d9d" .. string.format(L("%d mails left"), sum.left) .. (sum.reason and (" \194\183 " .. sum.reason) or "") .. "|r" end
+  summaryCard.body:SetText(table.concat(lines, "\n"))
+  summaryCard:SetHeight(72 + 16 * math.max(1, #lines))
+  summaryCard:Show()
+  local shownAt = GetTime and GetTime() or 0
+  summaryCard.shownAt = shownAt
+  ns.after(20, function() if summaryCard.shownAt == shownAt then summaryCard:Hide() end end)
+end
+
 -- Key binding (Options > Keybindings > AddOns > GoldCandle): one key press does the next
 -- post, buy or cancel, like the big button. A key press counts as a click for the auction house.
 BINDING_HEADER_GOLDCANDLE = "GoldCandle"

@@ -854,6 +854,48 @@ describe("GoldCandle", () => {
     expect(run(`return NS.mailDestination(15012)`)).toBe("Amy");
   });
 
+  it("mailbox alt list: roles send gear to the asset manager, goods to the AH flipper, reagents to the crafter", () => {
+    setup();
+    run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.chars["Bo Assets - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.chars["Cy Flip - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.chars["Di Tailor - TestRealm"] = { realm = "TestRealm", faction = "Horde", prof = { Tailoring = { rank = 200, known = { [9999] = true } } } }
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"
+      ITEMS[99998] = { "Test Thread", 1, 20, 1 }
+      BAGS[0][1] = { 2589, 20, false }; BAGS[0][2] = { 15012, 1, false }; BAGS[0][3] = { 99998, 10, false }
+      USED = {}
+      C_Container.UseContainerItem = function(bag, slot) USED[#USED + 1] = bag .. ":" .. slot end
+      function GetSendMailItem() return nil end
+      SendMailNameEditBox = { SetText = function(_, t) SENT_TO = t end }`);
+    // The banker set before roles keeps getting everything grouped.
+    run(`NS.setMailTo(nil, "Amy")`);
+    expect(run(`return NS.mailRoleOf("Amy") .. "," .. NS.mailDestination(2589) .. "," .. NS.mailDestination(15012)`)).toBe("banker,Amy,Amy");
+    expect(run(`return NS.mailRoleHolder("banker")`)).toBe("Amy Banker");
+    run(`SlashCmdList.GOLDCANDLE("role Bo assets"); SlashCmdList.GOLDCANDLE("role Cy flipper")`);
+    expect(run(`return NS.mailDestination(2589) .. "," .. NS.mailDestination(15012)`)).toBe("Cy Flip,Bo Assets");
+    // One holder per role; right-click cycles.
+    run(`NS.setMailRole("Di", "flipper")`);
+    expect(run(`return tostring(NS.mailRoleOf("Cy")) .. "," .. NS.mailRoleOf("Di")`)).toBe("nil,flipper");
+    expect(run(`return NS.cycleMailRole("Di")`)).toBe("assets");
+    expect(run(`return tostring(NS.mailRoleOf("Bo"))`)).toBe("nil");
+    run(`NS.setMailRole("Di", nil); NS.setMailRole("Bo", "assets"); NS.setMailRole("Cy", "flipper")`);
+    // Reagents of a craft only Di knows go to Di.
+    run(`NS.RECIPES = NS.RECIPES or {}; NS.RECIPES[9999] = { mats = { { 99998, 4 } }, made = 1 }
+      local recipe = NS.recipe; NS.recipe = function(k) if k == 9999 then return NS.RECIPES[9999] end return recipe(k) end
+      NS.craftStore().queue = { { key = 9999, n = 2 } }`);
+    expect(run(`return #NS.mailItemsFor("Di") .. "," .. NS.mailItemsFor("Di")[1].id`)).toBe("1,99998");
+    run(`list = NS.mailAltList()`);
+    expect(run(`local out = {}; for _, r in ipairs(list) do out[#out + 1] = r.name .. ":" .. tostring(r.role) .. ":" .. r.ready end; return table.concat(out, " ")`))
+      .toBe("Amy Banker:banker:0 Cy Flip:flipper:1 Bo Assets:assets:1 Di Tailor:nil:1");
+    expect(run(`local n = NS.fillMailFor("Bo"); return n .. "," .. SENT_TO .. "," .. USED[1]`)).toBe("1,Bo,0:2");
+    expect(run(`return #NS.mailItemsFor("Bo Assets")`)).toBe("1");
+    // The summary card after Open all builds without errors and plays the chime.
+    run(`PLAYED = {}; function PlaySoundFile(path) PLAYED[#PLAYED + 1] = path end
+      NS.showMailSummary({ money = 123456, sales = 3, profit = 4000, items = 5, expired = 1, left = 2, reason = "Your bags are full." })`);
+    expect(run(`return tostring(#PLAYED)`)).toBe("0");
+  });
+
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {
     setup();
     run(`OWNED = {
@@ -869,13 +911,17 @@ describe("GoldCandle", () => {
     expect(run(`local t = NS.listingTotals(); return t.count .. "," .. t.value .. "," .. t.under .. "," .. t.sold`)).toBe("2,3900,1,1");
     run(`ERR_AUCTION_SOLD_S = "A buyer has been found for your auction of %s."; SOUNDKIT = { LOOT_WINDOW_COIN_SOUND = 120 }
       PLAYED = {}; function PlaySound(id) PLAYED[#PLAYED + 1] = id end
+      function PlaySoundFile(path) PLAYED[#PLAYED + 1] = path end
       fire_event("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Silk Cloth.")
       fire_event("CHAT_MSG_SYSTEM", "Something else.")`);
-    expect(run(`return #PLAYED .. "," .. PLAYED[1]`)).toBe("1,120");
+    // GoldCandle's own chime by default; coins, bell and off after it.
+    expect(run(`return #PLAYED .. "," .. PLAYED[1]`)).toBe("1,Interface\\AddOns\\GoldCandle\\Media\\Chime.ogg");
+    run(`NS.cycleSaleSound()`);
+    expect(run(`return PLAYED[#PLAYED]`)).toBe("120");
     run(`NS.cycleSaleSound(); NS.cycleSaleSound()`);
     expect(run(`return NS.saleSound()`)).toBe("off");
     run(`fire_event("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Silk Cloth.")`);
-    expect(run(`return tostring(#PLAYED)`)).toBe("2");
+    expect(run(`return tostring(#PLAYED)`)).toBe("3");
   });
 
   it("trends: two weeks of lowest prices for grouped items, the cheapest hour and a gold goal", () => {

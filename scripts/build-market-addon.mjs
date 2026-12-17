@@ -20,6 +20,7 @@ for (const file of ["GoldCandle.toc", ...luaFiles, "Bindings.xml", "README.md", 
   files[`GoldCandle/${file}`] = new TextEncoder().encode(source);
 }
 files["GoldCandle/Media/Logo.tga"] = new Uint8Array(readFileSync(`${root}/Media/Logo.tga`));
+files["GoldCandle/Media/Chime.ogg"] = new Uint8Array(readFileSync(`${root}/Media/Chime.ogg`));
 const shimToc = readFileSync(`${shim}/GuildedMarket.toc`, "utf8");
 if (!/^## SavedVariables: GuildedMarketDB\s*$/m.test(shimToc) || shimToc.match(/^## Version:\s*(\S+)/m)?.[1] !== version) throw new Error("The GuildedMarket folder must load GuildedMarketDB and carry GoldCandle's version.");
 if (!/^## OptionalDeps:.*\bGuildedMarket\b/m.test(toc)) throw new Error("GoldCandle must load after GuildedMarket to take its data over.");

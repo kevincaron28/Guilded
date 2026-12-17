@@ -185,7 +185,75 @@ end)
 
 -- Banker: where each group's items go ----------------------------------------------------------
 
--- The destination of an item: its top group's character, else the banker for anything grouped.
+-- Roles of your characters at the mailbox (17 December 2026, owner: "an alt list at the mail, like Blackthornes, to
+-- quickly send mail to alts with professions, the banker, the asset manager or the AH flipper"). A character is the
+-- banker (stores what your groups hold), the asset manager (keeps gear and recipes) or the AH flipper (posts your
+-- trade goods). Each character holds one role at most; the banker is the same one the Mail tab's Banker page sets.
+ns.MAIL_ROLES = { "flipper", "assets", "banker" }
+ns.MAIL_ROLE_LABEL = { banker = "Banker", assets = "Asset manager", flipper = "AH flipper" }
+-- Roles are kept by character key ("Amy Banker - Realm"), or by the name as typed for a character not seen yet.
+local function roleId(name)
+  local key = ns.charByName(name)
+  if key then return key end
+  name = plainName(name)
+  return name ~= "" and ("name:" .. name) or nil
+end
+local function idName(id) return id:match("^name:(.*)$") or id:match("^(.-) %- ") or id end
+local function roles()
+  local m = store()
+  if type(m.roles) ~= "table" then m.roles = {} end
+  -- The banker chosen before roles existed counts as the banker.
+  if m.banker then
+    local taken = false
+    for _, r in pairs(m.roles) do if r == "banker" then taken = true end end
+    local id = roleId(m.banker)
+    if not taken and id then m.roles[id] = "banker" end
+  end
+  return m.roles
+end
+function ns.mailRoleOf(name)
+  local id = roleId(name)
+  return id and roles()[id] or nil
+end
+-- The character name (as the mailbox takes it) that holds a role, or nil.
+function ns.mailRoleHolder(role)
+  local best
+  for id, r in pairs(roles()) do
+    if r == role and (not best or id < best) then best = id end
+  end
+  return best and idName(best) or nil
+end
+function ns.setMailRole(name, role)
+  local id = roleId(name)
+  if not id then return false end
+  local list, m = roles(), store()
+  if role ~= nil and not ns.MAIL_ROLE_LABEL[role] then return false end
+  -- One holder per role.
+  if role then for other, r in pairs(list) do if r == role then list[other] = nil end end end
+  if list[id] == "banker" and role ~= "banker" then m.banker = nil end
+  list[id] = role
+  if role == "banker" then m.banker = idName(id) end
+  if ns.refresh then ns.refresh() end
+  return true
+end
+-- Right-click on the mailbox list: no role > AH flipper > asset manager > banker > no role.
+function ns.cycleMailRole(name)
+  local current = ns.mailRoleOf(name)
+  local nextRole = ns.MAIL_ROLES[1]
+  for i, r in ipairs(ns.MAIL_ROLES) do if r == current then nextRole = ns.MAIL_ROLES[i + 1] end end
+  ns.setMailRole(name, nextRole)
+  return nextRole
+end
+
+local function gearGroup(group)
+  local g = ns.db().groups[group]
+  local rule = type(g) == "table" and tostring(g.rule or "") or ""
+  local text = (group .. " " .. rule):lower()
+  return text:find("gear", 1, true) or text:find("recipe", 1, true)
+end
+
+-- The destination of an item: its top group's character; else, by role, gear and recipes to the asset manager and
+-- other grouped goods to the AH flipper; else the banker.
 function ns.mailDestination(id)
   local m = store()
   local group = ns.groupOf(id)
@@ -193,7 +261,44 @@ function ns.mailDestination(id)
   local top = group:match("^([^`]+)") or group
   local to = m.to[top]
   if to == false then return nil end
-  return to or m.banker
+  if to then return to end
+  if gearGroup(group) then
+    local assets = ns.mailRoleHolder("assets")
+    if assets then return assets end
+  end
+  return ns.mailRoleHolder("flipper") or m.banker
+end
+
+-- Reagents in these bags that crafts queued for another character need: { name = { slots } }. A craft goes to the
+-- first character that knows it, this one first; reagents for crafts only another character knows are mailed there.
+function ns.reagentPlan()
+  local plan = {}
+  local queue = ns.craftStore and ns.craftStore().queue or {}
+  local wanted = {}
+  for _, e in ipairs(queue) do
+    local crafters = ns.craftersOf and ns.craftersOf(e.key) or {}
+    local who = crafters[1]
+    if who and who ~= ns.charKey() then
+      local r = ns.recipe and ns.recipe(e.key)
+      for _, mat in ipairs(r and r.mats or {}) do
+        wanted[mat[1]] = wanted[mat[1]] or {}
+        wanted[mat[1]][who] = (wanted[mat[1]][who] or 0) + mat[2] * e.n
+      end
+    end
+  end
+  for id, item in pairs(ns.bagItems()) do
+    for who, units in pairs(wanted[id] or {}) do
+      local name = who:match("^(.-) %- ") or who
+      plan[name] = plan[name] or {}
+      local left = units
+      for _, s in ipairs(item.slots) do
+        if left <= 0 then break end
+        plan[name][#plan[name] + 1] = { bag = s.bag, slot = s.slot, id = id, count = s.count }
+        left = left - s.count
+      end
+    end
+  end
+  return plan
 end
 
 function ns.setMailTo(group, name)
@@ -216,6 +321,63 @@ function ns.mailPlan()
   end
   table.sort(order)
   return plan, order
+end
+
+-- What goes to one character: its grouped goods and the reagents of its queued crafts, each slot once.
+function ns.mailItemsFor(name)
+  local plan = ns.mailPlan()
+  local out, used = {}, {}
+  local function add(list)
+    for _, s in ipairs(list or {}) do
+      local k = s.bag .. ":" .. s.slot
+      if not used[k] then used[k] = true; out[#out + 1] = s end
+    end
+  end
+  local wanted = ns.charByName(name)
+  local function same(to) return to:lower() == plainName(name):lower() or (wanted and ns.charByName(to) == wanted) end
+  for to, list in pairs(plan) do if same(to) then add(list) end end
+  for to, list in pairs(ns.reagentPlan()) do if same(to) then add(list) end end
+  return out
+end
+
+-- The mailbox's alt list: every other character of this house, its role, professions and what is ready for it.
+function ns.mailAltList()
+  local out = {}
+  local alts = {}
+  for _, row in ipairs(ns.altsReport and ns.altsReport() or {}) do alts[row.key] = row end
+  for _, c in ipairs(ns.myCharacters()) do
+    if c.key ~= ns.charKey() then
+      local row = alts[c.key] or {}
+      out[#out + 1] = { key = c.key, name = c.name, role = ns.mailRoleOf(c.name), profs = row.profs or {}, ready = #ns.mailItemsFor(c.name) }
+    end
+  end
+  local order = { banker = 1, flipper = 2, assets = 3 }
+  table.sort(out, function(a, b)
+    local ra, rb = order[a.role or ""] or 9, order[b.role or ""] or 9
+    if ra ~= rb then return ra < rb end
+    if (a.ready > 0) ~= (b.ready > 0) then return a.ready > 0 end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- Fills the Send Mail page for one character (up to the attachment limit). Returns how many stacks went in.
+function ns.fillMailFor(to)
+  if ns.inCombat() or not to then return 0 end
+  if SendMailNameEditBox and SendMailNameEditBox.SetText then SendMailNameEditBox:SetText(to) end
+  if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then SendMailSubjectEditBox:SetText("GoldCandle") end
+  local free = 0
+  for slot = 1, (ATTACHMENTS_MAX_SEND or 12) do
+    if not (GetSendMailItem and GetSendMailItem(slot)) then free = free + 1 end
+  end
+  local use = C_Container and C_Container.UseContainerItem or UseContainerItem
+  local added = 0
+  for _, s in ipairs(ns.mailItemsFor(to)) do
+    if added >= free or not use then break end
+    use(s.bag, s.slot)
+    added = added + 1
+  end
+  return added
 end
 
 -- Fills the Send Mail page for the first character with something to receive (up to the

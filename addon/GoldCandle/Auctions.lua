@@ -50,12 +50,14 @@ end
 
 -- Sale sounds ---------------------------------------------------------------------------------
 
-ns.SALE_SOUNDS = { "coins", "bell", "off" }
+-- "candle" is GoldCandle's own chime (Media\Chime.ogg, made for GoldCandle: three rising coin pings and a soft glow).
+ns.SALE_SOUNDS = { "candle", "coins", "bell", "off" }
+local SOUND_FILE = { candle = "Interface\\AddOns\\GoldCandle\\Media\\Chime.ogg" }
 local SOUND_IDS = {
   coins = function() return SOUNDKIT and SOUNDKIT.LOOT_WINDOW_COIN_SOUND or 120 end,
   bell = function() return SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_OPEN or 5274 end,
 }
-function ns.saleSound() return ns.db().settings.saleSound or "coins" end
+function ns.saleSound() return ns.db().settings.saleSound or "candle" end
 function ns.cycleSaleSound()
   local s, current = ns.db().settings, ns.saleSound()
   local nextOne = ns.SALE_SOUNDS[1]
@@ -66,6 +68,8 @@ function ns.cycleSaleSound()
   return nextOne
 end
 function ns.playSaleSound()
+  local file = SOUND_FILE[ns.saleSound()]
+  if file and PlaySoundFile then pcall(PlaySoundFile, file, "Master"); return end
   local pick = SOUND_IDS[ns.saleSound()]
   if pick and PlaySound then pcall(PlaySound, pick(), "Master") end
 end

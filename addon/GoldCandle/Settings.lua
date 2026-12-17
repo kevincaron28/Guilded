@@ -234,6 +234,8 @@ ns.SWITCHES = {
   { "minimap", "Minimap button", true },
   { "craftPane", "Craft queue beside the profession window", true },
   { "autoJunk", "Sell junk by itself at merchants", false },
+  { "mailAlts", "Alt list beside the mailbox", true },
+  { "mailCard", "Summary card after Open all", true },
 }
 function ns.switchOn(key, default)
   local v = ns.db().settings[key]

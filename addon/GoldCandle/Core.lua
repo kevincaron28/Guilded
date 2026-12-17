@@ -618,6 +618,16 @@ SlashCmdList.GOLDCANDLE = function(input)
     local db = ns.db()
     db.settings.tooltip = db.settings.tooltip == false
     ns.tell(db.settings.tooltip and L("Tooltip lines on.") or L("Tooltip lines off."))
+  elseif cmd == "role" then
+    -- /gc role <name> banker|assets|flipper|none
+    local roleWord = (args[#args] or ""):lower()
+    local role = ({ banker = "banker", bank = "banker", assets = "assets", asset = "assets", flipper = "flipper", flip = "flipper", ah = "flipper" })[roleWord]
+    local name = #args >= 3 and table.concat(args, " ", 2, #args - 1) or nil
+    if name and (role or roleWord == "none") and ns.setMailRole(name, role) then
+      ns.tell(name .. ": " .. (role and L(ns.MAIL_ROLE_LABEL[role]) or L("no role")))
+    else
+      ns.tell(L("/gc role <name> banker|assets|flipper|none: who gets what at the mailbox."))
+    end
   elseif cmd == "formula" or cmd == "formulas" then
     ns.formulaCommand(args, tostring(input or ""))
   elseif cmd == "customprice" or cmd == "customprices" or cmd == "cp" then

@@ -236,3 +236,81 @@ describe("setup wizard progress and permissions", () => {
     expect((await renderStep(0, guild as never, "g1", "")).embeds[0]!.data.description).not.toContain("I'm missing");
   });
 });
+
+// 17 December 2026: after "⚡ Set it all up for me" on two new servers the private reply stayed on
+// "⏳ Working on it" for good. The final screen (French checklist cut at 4000 + next steps + a 1000-character
+// quick setup note) went over Discord's 6000-character embed limit, and every failure of the last edit was swallowed.
+describe("setup wizard final screen", () => {
+  it("keeps the checklist with a long quick setup note within Discord's 6000-character embed limit", async () => {
+    const { embedTextLength, EMBED_TOTAL_LIMIT } = await import("../src/commands/setup.js");
+    const extraRoles = ["Guild Master", "Raid Leader", "DKP Officer"].map((name, index) => ({ id: `rr${index}`, name, comparePositionTo: () => -1 }));
+    roles.push(...extraRoles);
+    const saved = { raidSignupChannelId: settings.raidSignupChannelId, logChannelId: settings.logChannelId };
+    Object.assign(settings, { raidSignupChannelId: "c2", logChannelId: "c3" });
+    try {
+      for (const language of ["fr", "en"]) {
+        settings.language = language;
+        const screen = await renderStep(8, guild as never, "g1", `Rôles créés.\n${"<#1583140438846734376> ".repeat(60)}`);
+        const embed = screen.embeds[0]!;
+        expect(embedTextLength(embed)).toBeLessThanOrEqual(EMBED_TOTAL_LIMIT);
+        // The note and the next steps are whole; the checklist is what gives way.
+        expect(embed.data.fields?.find((field) => field.name === (language === "fr" ? "Dernière action" : "Last action"))?.value).toMatch(/^Rôles créés\./);
+        expect(embed.data.fields?.length).toBe(2);
+      }
+    } finally {
+      settings.language = "en";
+      Object.assign(settings, saved);
+      roles.splice(roles.length - extraRoles.length, extraRoles.length);
+    }
+  });
+
+  it("shows the result through the click when the /setup reply can no longer be edited, and says why in the log", async () => {
+    const listeners = new Map<string, (...args: never[]) => void>();
+    const collector = { on: (event: string, handler: (...args: never[]) => void) => listeners.set(event, handler) };
+    vi.mocked(requireGuildContext).mockResolvedValue({ guildId: "g1", memberId: "m1" } as never);
+    const expired = Object.assign(new Error("Invalid Webhook Token"), { code: 50027 });
+    // The first screen is drawn; every later edit of the /setup reply is refused (its 15 minutes ran out).
+    const editReply = vi.fn(async () => undefined).mockResolvedValueOnce(undefined).mockRejectedValue(expired);
+    const clickEdit = vi.fn<(payload: { embeds: { data: { title?: string } }[] }) => Promise<void>>(async () => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await executeSetup({ guild, guildId: "discord", user: { id: "owner" }, member: { permissions: { has: () => true } },
+        options: { getBoolean: () => false }, deferReply: vi.fn(), editReply,
+        fetchReply: async () => ({ id: "m-final", createMessageComponentCollector: () => collector }) } as never);
+      listeners.get("collect")!({ customId: "setup:jump-summary", user: { id: "owner" }, deferUpdate: vi.fn(async () => undefined), editReply: clickEdit,
+        isChannelSelectMenu: () => false, isRoleSelectMenu: () => false, isStringSelectMenu: () => false } as never);
+      await vi.waitFor(() => expect(clickEdit).toHaveBeenCalledTimes(1));
+      expect(clickEdit.mock.calls[0]![0].embeds[0]!.data.title).toContain("All done");
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Invalid Webhook Token (code 50027)"));
+    } finally {
+      warn.mockRestore();
+      vi.mocked(requireGuildContext).mockReset();
+    }
+  });
+
+  it("falls back to a short text reply when Discord refuses every full screen", async () => {
+    const listeners = new Map<string, (...args: never[]) => void>();
+    const collector = { on: (event: string, handler: (...args: never[]) => void) => listeners.set(event, handler) };
+    vi.mocked(requireGuildContext).mockResolvedValue({ guildId: "g1", memberId: "m1" } as never);
+    const tooBig = Object.assign(new Error("Invalid Form Body\nembeds[0][BASE_TYPE_MAX_LENGTH]: Embed size exceeds maximum size of 6000"), { code: 50035 });
+    const editReply = vi.fn(async (payload: { content?: string; embeds?: unknown[] }) => {
+      if (payload.embeds?.length && editReply.mock.calls.length > 1) throw tooBig;
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await executeSetup({ guild, guildId: "discord", user: { id: "owner" }, member: { permissions: { has: () => true } },
+        options: { getBoolean: () => false }, deferReply: vi.fn(), editReply,
+        fetchReply: async () => ({ id: "m-short", createMessageComponentCollector: () => collector }) } as never);
+      listeners.get("collect")!({ customId: "setup:jump-summary", user: { id: "owner" }, deferUpdate: vi.fn(async () => undefined), editReply: vi.fn(async () => { throw tooBig; }),
+        isChannelSelectMenu: () => false, isRoleSelectMenu: () => false, isStringSelectMenu: () => false } as never);
+      await vi.waitFor(() => expect(editReply.mock.calls.some(([payload]) => typeof payload.content === "string")).toBe(true));
+      const short = editReply.mock.calls.map(([payload]) => payload).find((payload) => typeof payload.content === "string")!;
+      expect(short.content).toContain("/setup start status:true");
+      expect(short.content!.length).toBeLessThanOrEqual(2000);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Embed size exceeds maximum size of 6000"));
+    } finally {
+      warn.mockRestore();
+      vi.mocked(requireGuildContext).mockReset();
+    }
+  });
+});

@@ -652,7 +652,33 @@ export async function renderStep(step: number, guild: DiscordGuild, guildId: str
   // Every wizard step shows how far the required part is (the checklist sets its own, exact, line).
   if (step >= 0 && step <= LAST_STEP) embed.setFooter({ text: quickProgress(guild, settings, lang) });
   if (note) embed.addFields({ name: T("Last action"), value: note.slice(0, 1000) });
+  fitEmbed(embed);
   return { embeds: [embed], components };
+}
+
+/** Discord refuses a whole message when an embed's title, description, fields and footer add up to more than 6000 characters. */
+export const EMBED_TOTAL_LIMIT = 6000;
+
+export function embedTextLength(embed: EmbedBuilder): number {
+  const data = embed.data;
+  return (data.title?.length ?? 0) + (data.description?.length ?? 0) + (data.footer?.text.length ?? 0) + (data.author?.name.length ?? 0)
+    + (data.fields ?? []).reduce((sum, field) => sum + field.name.length + field.value.length, 0);
+}
+
+/** Cuts text to `max` characters with an ellipsis, never through an emoji's surrogate pair. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(0, max - 1)).replace(/[\uD800-\uDBFF]$/, "")}…`;
+}
+
+/**
+ * The checklist (up to 4000 characters), the next steps and a quick setup's long "Last action" note used to reach
+ * 6000 in French on a brand-new server, and Discord then refused the screen (17 December 2026). The checklist gives way.
+ */
+function fitEmbed(embed: EmbedBuilder): void {
+  const over = embedTextLength(embed) - EMBED_TOTAL_LIMIT;
+  const description = embed.data.description;
+  if (over > 0 && description) embed.setDescription(clip(description, description.length - over));
 }
 
 // ---------------------------------------------------------------------
@@ -1336,7 +1362,9 @@ async function orderSetupChannels(guild: DiscordGuild): Promise<void> {
       const sorted = [...children].sort((a, b) => rank(a.name) - rank(b.name));
       if (sorted.every((channel, i) => channel.id === children[i]?.id) || children.length < 2) continue;
       const base = Math.min(...children.map((channel) => channel.position));
-      await guild.channels.setPositions(sorted.map((channel, i) => ({ channel: channel.id, position: base + i, parent: category.id })));
+      // No `parent`: they are already in the category, and Discord refuses a batch where more than one entry sets a
+      // parent (error 40009, "could not order channels" after every quick setup on 17 December 2026).
+      await guild.channels.setPositions(sorted.map((channel, i) => ({ channel: channel.id, position: base + i })));
     }
   }
 }
@@ -1697,10 +1725,36 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
           } else note = T("Set an announcements channel first (step 2).");
         }
       }
-      await interaction.editReply(await renderStep(step, guild, guildId, note));
+      await showResult(i, action, await renderStep(step, guild, guildId, note), note);
     } catch (error) {
-      note = setupErrorNote(error, await currentLang().catch(() => "en" as Lang));
-      await interaction.editReply(await renderStep(step, guild, guildId, note)).catch(() => undefined);
+      console.warn(`Setup click ${action} failed: ${errorText(error)}`);
+      const lang = await currentLang().catch(() => "en" as Lang);
+      note = setupErrorNote(error, lang);
+      const screen = await renderStep(step, guild, guildId, note).catch((renderError: unknown) => {
+        console.warn(`Setup: could not draw the screen after ${action}: ${errorText(renderError)}`);
+        return null;
+      });
+      await showResult(i, action, screen, note, lang);
+    }
+  }
+
+  // The last screen of a click. It used to be one `interaction.editReply` whose failure was swallowed, so a refused
+  // screen left "Working on it" up for good (quick setup on two new servers, 17 December 2026). Now: the /setup
+  // reply's own token, then the click's (fresh: the reply's lasts 15 minutes from the command, and a quick setup on a
+  // new server can outlast it), then a short text version, each failure logged with Discord's reason.
+  async function showResult(i: MessageComponentInteraction, action: string, screen: Awaited<ReturnType<typeof renderStep>> | null, note: string, lang?: Lang): Promise<void> {
+    const attempts: [string, () => Promise<unknown>][] = [];
+    if (screen) attempts.push(["screen", () => interaction.editReply(screen)], ["screen via the click", () => i.editReply(screen)]);
+    const short = { content: shortResult(note, lang ?? await currentLang().catch(() => "en" as Lang)), embeds: [], components: [] };
+    attempts.push(["short reply", () => interaction.editReply(short)], ["short reply via the click", () => i.editReply(short)],
+      ["follow-up", () => i.followUp({ content: short.content, flags: MessageFlags.Ephemeral })]);
+    for (const [what, attempt] of attempts) {
+      try {
+        await attempt();
+        return;
+      } catch (error) {
+        console.warn(`Setup: the ${what} after ${action} was refused: ${errorText(error)}`);
+      }
     }
   }
 
@@ -1720,6 +1774,18 @@ ${await ensureCommunitySetup(guild, prisma, guildId, lang, i.user.id)
     if (reason === "closed") return;
     await interaction.editReply({ content: tx(await currentLang().catch(() => "en" as Lang), "Setup timed out after 15 minutes — your choices are saved. Run `/setup start` to continue."), embeds: [], components: [] }).catch(() => undefined);
   }));
+}
+
+const errorText = (error: unknown): string => {
+  const code = (error as { code?: unknown } | null)?.code;
+  const message = error instanceof Error ? error.message : String(error);
+  return code !== undefined ? `${message} (code ${String(code)})` : message;
+};
+
+/** The fallback when Discord refuses the full screen: the note, cut to fit a 2000-character message, and the way back. */
+export function shortResult(note: string, lang: Lang): string {
+  const back = tx(lang, "Run `/setup start status:true` to see the checklist.");
+  return `${clip(note.trim() || tx(lang, "Done."), 2000 - back.length - 2)}\n\n${back}`;
 }
 
 // The bot was added (or approved): the owner's welcome DM with the three steps, the same text in the system

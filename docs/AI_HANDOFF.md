@@ -34,20 +34,20 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 
 **Settled by Kevin (do not list again):** 2FA (done or not needed), R2 key rotation (done as far as needed), AHledger permission (solved), Oracle idle-reclaim question (answered by Pay As You Go, 4 Dec), in-game Guild Control ranks and Discord roles stay as they are (10 Dec).
 
-### 1. CurseForge pointer to the newest approved files
-- The site's CurseForge links still point at 9.6.3 (`site/releases.json`). Once CurseForge approves 10.0.2 (files 10305589/10305591/10305592), 10.0.1 (10300267/10300269/10300271) or 10.0.0 (10283837/10283838/10283839), point the site at the newest approved files, like #1504/#1663, and close the stale #1601 (9.6.5) as superseded.
-- Acceptance: `tests/curseforge-pointer.test.mjs` passes; the site build passes.
-
-### 2. Role grades: avoidable damage (G7), then tuning (G8)
+### 1. Role grades: avoidable damage (G7), then tuning (G8)
 - G7 built on 16 December 2026 (branch `claude/avoidable-damage-grades`, ships with 10.0.3 and a bot redeploy): the addon reads avoidable damage (meter type 8) with each run as an optional `a`, the companion sends `avoidable`, carried records send `ma`, the bot stores `DungeonRunPlayer.meterAvoidable` (migration 20270504090000_meter_avoidable) and every role's grade gives it a fifth (weight 0.25 beside the old parts, lower is better). It counts only in runs where someone took some and once 20 of the group carry it, so a game that leaves type 8 empty changes no grade. Still owed: a real dungeon on 10.0.3 showing `a` on the run (GuildedDB.dungeon.runs[...].players[...].meter.a); Kevin confirms the 20% weight.
 - G8: from about 27 December 2026 (two weeks of grades), review the weights and the 20-player minimum against real data. Plan: `docs/plans/ROLE_GRADES_2026-12-13.md`.
 
-### 3. Auto-confirm characters from Battle.net
+### 2. Auto-confirm characters from Battle.net
 - Built 16 December 2026 (`src/services/battlenet-confirm.ts`, docs/LINKED_SIGN_INS.md): listed characters already linked to the person get the `battlenet` proof; nothing changes when Blizzard lists none. Left: one real Battle.net sign-in by Kevin after the bot redeploy, then read its `bnet-forever-profile` log line (characters, matched, confirmed).
 
 ## In progress
 
 - _Nothing. 10.0.1 was published 14 December 2026 (GitHub, website #1683, CurseForge in review)._
+
+## Done 17 December 2026
+- CurseForge pointer: already done on 15 December (#1696: `site/releases.json` points at the public 10.0.2 files 10305589/10305591; stale #1601 closed). Next pointer update comes with 10.1.0's CurseForge files once approved.
+- Review of the 10.1 builds (#1731-#1739) on main: types, addon validator and the full test suite pass (only the `mobile/` files that need Expo packages fail in the cloud). One privacy fix: a shared `/guilded runs` or `/guilded profile` card no longer shows runs of a board-hidden character (#1749).
 
 ## Done 15 December 2026
 - Dependabot: #1561 closed (electron 45.6.1 already on main, shipped in 10.0.2); #1562 closed (no merge base with main, and Reanimated 4.8.1 / Worklets 0.14.1 are outside Expo SDK 58's pins); `dependabot.yml` leaves those two to Expo upgrades (#1693).

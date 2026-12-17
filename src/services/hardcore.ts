@@ -148,7 +148,8 @@ export async function queueHardcoreDeathCard(db: ApplyDb, guildId: string, chara
   const claim = await db.hardcoreCharacter.updateMany({ where: { id: row.id, announcedAt: null }, data: { announcedAt: now } });
   if (claim.count !== 1) return false;
   const lang: Lang = settings?.language === "fr" ? "fr" : "en";
-  const fallenBefore = await db.hardcoreCharacter.count({ where: { guildId, diedAt: { lt: row.diedAt }, id: { not: row.id } } });
+  // Counted like the graveyard board: test members and members who hid their profile are not in it (17 Dec 2026 review).
+  const fallenBefore = await db.hardcoreCharacter.count({ where: { guildId, diedAt: { lt: row.diedAt }, id: { not: row.id }, member: visible } });
   const input: DeathCardInput = { member: member.displayName, character: row.name, className: row.className, level: row.diedLevel ?? row.level, zone: row.zone, killer: row.killer,
     diedAt: row.diedAt, playedSec: row.playedSec, firstSeenAt: row.firstSeenAt, late: row.lateDeath, fallenBefore };
   const card = hardcoreDeathCard(input, lang, await loadCardTimeZone(db, guildId));

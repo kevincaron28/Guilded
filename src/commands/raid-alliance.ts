@@ -7,7 +7,7 @@ import { withGuildScope } from "../services/guild-scope.js";
 import { createRaidService } from "../services/raid.js";
 import { ALLIANCE_PREFIX, AllianceError, allianceLedger, allianceOfGuild, allianceRoster, createAlliance, createInvite, joinAlliance, leaveAlliance,
   MAX_ALLIANCE_GUILDS, partnerSignup, recordAllianceLoot, recordPartnerAttendance, removeAllianceLoot, shareRaid, type PartnerAnswer } from "../services/raid-alliance.js";
-import { ALLIANCE_SIGNUP_PREFIX, deleteMirror, syncAllianceMirrors } from "../services/raid-alliance-posts.js";
+import { ALLIANCE_SIGNUP_PREFIX, deleteMirror, syncAllianceMirrors, tellAlliancePromoted } from "../services/raid-alliance-posts.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { syncSignupEmbed } from "./raid.js";
 
@@ -56,6 +56,7 @@ const FR: Record<string, string> = {
   "This guild is not in a raid alliance yet.": "Cette guilde n'est pas encore dans une alliance de raid.",
   "This guild is not in a raid alliance.": "Cette guilde n'est pas dans une alliance de raid.",
   "Only the guild that started the alliance can invite.": "Seule la guilde qui a créé l'alliance peut inviter.",
+  "Only the guild that started the alliance can share raids.": "Seule la guilde qui a créé l'alliance peut partager des raids.",
   "That invite code is wrong or has expired. Ask the host guild's officers for a new one.": "Ce code d'invitation est faux ou expiré. Demande-en un nouveau aux officiers de la guilde hôte.",
   "A test server and a real guild cannot share raids.": "Un serveur de test et une vraie guilde ne peuvent pas partager de raids.",
   "Raid not found in this guild.": "Raid introuvable dans cette guilde.",
@@ -246,5 +247,7 @@ export async function handleAllianceSignupButton(interaction: ButtonInteraction)
     : result.status === "WAITLISTED"
       ? lang === "fr" ? `Les places de ${role[result.role!]} sont prises : tu es sur la liste d'attente et tu montes dès qu'une place se libère.` : `The ${role[result.role!]} spots are taken, so you're on the waitlist and move up when one opens.`
       : lang === "fr" ? `Tu es inscrit comme ${role[result.role!]}.` : `You're signed up as ${role[result.role!]}.`);
+  // A cancel or a role change can free a seat: whoever moved off the waitlist is told, as on a host raid.
+  await tellAlliancePromoted(interaction.client, prisma, raidId, result.promoted).catch((error: unknown) => console.warn("Alliance promotion messages failed", error));
   await refreshHostPost(interaction.client, raidId).catch((error: unknown) => console.warn("Alliance raid post not refreshed", error));
 }

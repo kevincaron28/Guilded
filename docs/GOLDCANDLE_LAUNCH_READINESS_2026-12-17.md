@@ -58,3 +58,19 @@ Automated Lua tests cover each feature with a mocked client; none of this was se
 8. Post scan with a thin wall under the floor posts at the next price.
 9. Companion on a PC with two WoW accounts: Ledger > Alts lists the second account's characters.
 10. Login line for gold waiting in mail.
+
+## In-game results, 17 December 2026 (PC, Lebowski Banker, Orgrimmar, GoldCandle from main c61f59db)
+
+Installed by copying `addon/GoldCandle` from main over the 0.5.2 install (0.5.2 kept in
+`backups/goldcandle-0.5.2-installed-1717`), client restarted because the TOC gained Formula.lua, Helpers.lua and Sniper.lua.
+Loaded with no Lua error. Nothing was bought, posted, mailed or cancelled.
+
+| Check | Result |
+| --- | --- |
+| 1. Price formulas | Pass. Settings shows "Price formulas (optional, like TSM)"; clicking Floor opens the editor with "The formula reads well."; adding `+ bogus(` shows "Unknown function 'bogus'." at once and removing it returns to "reads well". Preview (drop an item) not tried. |
+| 5. `/candle post` | Not run: my permission check blocked typing it because it can post. Owed (Kevin). |
+| 6. Sniper | Pass. `/gc snipe` at the auction house: "watching 224 items, 100 per question", then "2 items listed under your buy price. Click to buy."; the Buy row waits for a click (97 Essence of Earth, 99g, under its limit); Skip works; `/gc snipe off` says "Sniper off." The chime could not be heard from here. |
+| 7. Shopping list | Pass with rough edges: `/gc list mats add Linen Cloth 5s 20` answers "item 2589 added to mats" (an item id, not its name); `/gc list mats` away from the house says "Open the auction house first." instead of showing the list; at the house it finds 20 Linen Cloth at 22c under the 5s limit and waits for "Buy 20 for 4s 40c", but the row says "for your craft queue" and "Estimated gain -40c", wording from the craft queue. |
+| 8. Post scan | Runs and waits for a click per item ("Post 1 · 64s 58c per unit"), 30-day history line on the selected row, "Lowest is under your floor" kept. The thin-wall case was not seen in these 35 items. Stop then Scan again sits on the same button: one extra click restarted the scan. |
+| 2, 3, 4, 10 Mailbox, Open all, Bank, login mail line | Not run: the character would have to walk to the mailbox and bank; owed. |
+| 9. Companion alts of a second account | Not run: one WoW account on this PC. |

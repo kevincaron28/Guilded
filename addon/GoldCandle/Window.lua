@@ -1514,6 +1514,7 @@ local function startScan()
   -- Stop and Scan again are the same button: a second click right after Stop (or a double click) must not restart.
   if stoppedAt and GetTime and GetTime() - stoppedAt < STOP_GUARD then return end
   stoppedAt = nil
+  if ns.outcomeLocked and ns.outcomeLocked() then ns.tell(L("The auction house did not answer. Close and reopen it to go on.")); return end
   if view == "post" then ns.startPost()
   elseif view == "cancel" then ns.startCancel()
   elseif view == "buy" then ns.startBuy()
@@ -2388,13 +2389,38 @@ function ns.showRunCard(run)
 end
 
 -- At the bank: Take to post moves what your groups post from the bank into your bags (up to each rule's cap).
+-- Bag addons often hide Blizzard's BankFrame and show their own, so the button belongs to UIParent and sits under
+-- whichever bank window is on screen: a known bag addon's, Blizzard's, or, when none is found, the top of the screen.
+local BANK_HOSTS = {
+  "Baganator_SingleViewBankViewFrame", "Baganator_CategoryViewBankViewFrame", "Baganator_BankViewFrame",
+  "BagnonBankFrame1", "BagnonFramebank", "ARKINV_Frame3", "AdiBagsContainer2", "ElvUI_BankContainerFrame",
+  "BankFrame",
+}
+ns.BANK_HOSTS = BANK_HOSTS
+function ns.bankHost()
+  for _, name in ipairs(BANK_HOSTS) do
+    local frame = _G[name]
+    if type(frame) == "table" and frame.IsVisible and frame:IsVisible() then return frame, name end
+  end
+end
 local restockButton
+local function placeRestockButton()
+  if not restockButton or not ns.bankIsOpen() then return end
+  local host = ns.bankHost()
+  restockButton:ClearAllPoints()
+  if host then restockButton:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", 0, -4)
+  else restockButton:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+  ns.restockAnchor = host or false
+  restockButton:Show()
+end
+ns.placeRestockButton = placeRestockButton
+ns.restockButton = function() return restockButton end
 ns.on("BANKFRAME_OPENED", function()
-  if ns.inCombat() or not BankFrame then return end
+  if ns.inCombat() or not UIParent then return end
   if not restockButton then
-    restockButton = flatButton(BankFrame, L("Take to post"), 120, 22, function() ns.restockCommand() end)
+    restockButton = flatButton(UIParent, L("Take to post"), 120, 22, function() ns.restockCommand() end)
     setBackdrop(restockButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
-    restockButton:SetPoint("TOPRIGHT", BankFrame, "BOTTOMRIGHT", 0, -4)
+    restockButton:SetFrameStrata("HIGH")
     restockButton:SetScript("OnEnter", function(self)
       if not GameTooltip then return end
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -2405,8 +2431,11 @@ ns.on("BANKFRAME_OPENED", function()
     end)
     restockButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   end
-  restockButton:Show()
+  placeRestockButton()
+  -- Bag addons open their bank window a moment after the event: look again once it is up.
+  if C_Timer and C_Timer.After then C_Timer.After(0.3, placeRestockButton) end
 end)
+ns.on("BANKFRAME_CLOSED", function() if restockButton then restockButton:Hide() end end)
 
 -- Key binding (Options > Keybindings > AddOns > GoldCandle): one key press does the next
 -- post, buy or cancel, like the big button. A key press counts as a click for the auction house.

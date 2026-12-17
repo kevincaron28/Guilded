@@ -17,6 +17,8 @@ local DEFAULT_BUY_QUANTITY = 200
 local MAX_PRICE = 9007199254740991
 local request, ownedRequest, full
 local outcomeUnknown = false
+-- True after a purchase the house never answered, until it is reopened.
+function ns.outcomeLocked() return outcomeUnknown end
 local postedDeposits = {}
 local insideAuctionCall
 
@@ -1113,10 +1115,17 @@ function ns.checkBusy()
   if not t then return end
   local limit = t.stage == "confirm" and QUOTE_FRESH or ACTION_TIMEOUT
   if clock() - t.at <= limit then return end
-  if t.stage == "submit" then
+  if t.stage == "submit" and (t.kind == "post" or t.kind == "cancel") then
+    -- A post or cancel the house never answered (another addon scanning, lag): nothing was paid, and the next scan
+    -- reads the bags and your auctions again, so the row just fails and the scan goes on.
+    complete(t, "failed", "noanswer")
+    ns.tell(L("The auction house did not answer. Press again to try the next row; scan again to retry this one."))
+  elseif t.stage == "submit" then
+    -- A purchase may have gone through: nothing more is bought until the house is reopened and shows what happened.
     outcomeUnknown = true
     complete(t, "failed", "unknownoutcome")
     ns.stopScan()
+    ns.tell(L("The auction house did not answer. Close and reopen it to go on."))
   elseif t.kind == "commodity" then
     abortCommodity(t, "priceunavailable")
   else

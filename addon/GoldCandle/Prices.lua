@@ -256,9 +256,21 @@ function ns.rulePrices(id, rule)
   p.floor = best(costNet and costNet * rule.floorCost, safe and safe * rule.floorMarket, vfloor)
   p.normal = best(costNet and costNet * rule.normalCost, market and market * rule.normalMarket, vfloor * rule.normalVendor)
   p.max = best(costNet and costNet * rule.maxCost, market and market * rule.maxMarket, vfloor * rule.maxVendor)
+  p.buy = best(vendor * rule.buyVendor, safe and safe * rule.buyMarket)
+  -- A rule's own formulas (Formula.lua) replace its percentages, one price at a time. A formula that gives
+  -- nothing for this item (an unknown price) leaves that price to the percentages. Whatever a formula
+  -- says, an item is never posted under the vendor floor (merchant price after the cut).
+  if ns.ruleFormula and rule.formulas then
+    p.formulas = {}
+    for _, kind in ipairs(ns.FORMULA_KINDS) do
+      local text = ns.ruleFormula(rule, kind)
+      local value = text and ns.evalFormula(text, id, p)
+      if value then p[kind] = value; p.formulas[kind] = true end
+      if kind == "floor" and p.floor < vfloor then p.floor = vfloor end
+    end
+  end
   if p.normal < p.floor then p.normal = p.floor end
   if p.max < p.normal then p.max = p.normal end
-  p.buy = best(vendor * rule.buyVendor, safe and safe * rule.buyMarket)
   p.cost, p.market, p.vendor, p.vendorKnown, p.confidence = cost, market, vendor, vendorKnown, confidence
   if ns.applyOverride then ns.applyOverride(id, p) end
   return p

@@ -67,7 +67,8 @@ function ns.altsReport()
       end
       local auctions = type(c.listings) == "table" and type(c.listings.list) == "table" and #c.listings.list or 0
       out[#out + 1] = { key = ch.key, name = ch.name, class = c.class, level = c.level, rested = c.rested, zone = c.zone,
-        seen = c.seen, money = c.money, profs = profs, mail = mail, expiring = expiring, auctions = auctions }
+        seen = c.seen, money = c.money, profs = profs, mail = mail, expiring = expiring, auctions = auctions,
+        other = c.other, placeholder = c.placeholder }
     end
   end
   table.sort(out, function(a, b)
@@ -86,3 +87,44 @@ function ns.profText(profs, short)
   end
   return #parts > 0 and table.concat(parts, ", ") or L("no profession")
 end
+
+-- Other WoW accounts (the Guilded companion writes AddOns\GoldCandleData\Accounts.lua): their characters join this
+-- account's list at login, marked other = "<account>", so their stock counts, they show in Ledger > Alts and at the
+-- mailbox. Characters the game has a folder for but GoldCandle never saw are listed by name (placeholder = true).
+-- Entries from an earlier merge that the companion no longer lists are removed; this account's own never are.
+function ns.mergeOtherAccounts(data)
+  data = data or GoldCandleOtherAccounts
+  if type(data) ~= "table" or type(data.chars) ~= "table" then return 0 end
+  local chars = ns.db().chars
+  for key, c in pairs(chars) do
+    if type(c) == "table" and (c.placeholder or (c.other and not data.chars[key])) then chars[key] = nil end
+  end
+  local added = 0
+  for key, c in pairs(data.chars) do
+    local mine = chars[key]
+    if type(key) == "string" and type(c) == "table" and type(c.account) == "string" and (type(mine) ~= "table" or mine.other) then
+      local copy = ns.copy(c)
+      copy.other, copy.account, copy.placeholder = c.account, nil, nil
+      chars[key] = copy
+      added = added + 1
+    end
+  end
+  -- Names only: a character the game knows on this PC that no GoldCandle saw.
+  local function known(name)
+    local lower = name:lower()
+    local keys = { [ns.charKey()] = true }
+    for key in pairs(chars) do keys[key] = true end
+    for key in pairs(keys) do
+      local first = (key:match("^(.-) %- ") or key):lower()
+      if first == lower or first:match("^(%S+)") == lower then return true end
+    end
+  end
+  for _, n in ipairs(type(data.names) == "table" and data.names or {}) do
+    if type(n) == "table" and type(n.name) == "string" and n.name ~= "" and not known(n.name) then
+      chars[n.name .. " - " .. ns.realmName()] = { other = n.mine and true or n.account, placeholder = true }
+      added = added + 1
+    end
+  end
+  return added
+end
+ns.on("PLAYER_LOGIN", function() pcall(ns.mergeOtherAccounts) end)

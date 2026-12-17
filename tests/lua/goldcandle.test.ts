@@ -6,7 +6,7 @@ import { addonSource, newLuaSession, type LuaSession } from "./harness.js";
 let s: LuaSession;
 afterEach(() => s?.close());
 
-const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
+const FILES = ["Locale.lua", "Core.lua", "Data/Recipes.lua", "Prices.lua", "Formula.lua", "Trends.lua", "Inventory.lua", "Ledger.lua", "Books.lua", "Stock.lua", "Import.lua", "Auction.lua", "Auctions.lua", "Mail.lua", "Alts.lua", "Vendor.lua", "Crafting.lua", "Learning.lua", "Disenchant.lua", "Routine.lua", "Helpers.lua", "Sniper.lua", "Starter.lua", "Settings.lua", "Tooltip.lua", "Chart.lua", "Minimap.lua", "Window.lua"];
 
 const MOCKS = String.raw`
 TEST_ADDON_NAME = "GoldCandle"
@@ -71,8 +71,16 @@ C_AuctionHouse = {
   MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
   SendSearchQuery = function(key) QUERIES[#QUERIES + 1] = { kind = "search", key = key } end,
   SendBrowseQuery = function(q) QUERIES[#QUERIES + 1] = { kind = "browse", q = q } end,
+  SearchForItemKeys = function(keys) QUERIES[#QUERIES + 1] = { kind = "keys", keys = keys } end,
   GetBrowseResults = function()
     local out = {}
+    if LAST_KEYS then
+      for _, key in ipairs(LAST_KEYS) do
+        local l = LISTINGS[key.itemID] and LISTINGS[key.itemID][1]
+        if l then out[#out + 1] = { itemKey = key, minPrice = l[1], totalQuantity = l[2] } end
+      end
+      return out
+    end
     local name = LAST_BROWSE
     for id, i in pairs(ITEMS) do if i[1] == name and GEAR[id] then out[#out + 1] = { itemKey = { itemID = id, itemLevel = 25, itemSuffix = 0 } } end end
     return out
@@ -122,7 +130,11 @@ function serve()
       q = table.remove(QUERIES, 1)
       if not q then return end
     end
-    if q.kind == "browse" then
+    if q.kind == "keys" then
+      LAST_KEYS = q.keys
+      fire_event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+      LAST_KEYS = nil
+    elseif q.kind == "browse" then
       LAST_BROWSE = q.q.searchString
       fire_event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     elseif ITEMS[q.key.itemID][3] > 1 then
@@ -207,6 +219,75 @@ describe("GoldCandle", () => {
     expect(run(`local price = NS.postPrice(p, 5000, {above="normal"}); return price`)).toBe("1150");
     // With nothing known but the vendor price, the floor is still the vendor floor.
     expect(run(`return NS.rulePrices(2592, GoldCandleDB.rules.Flip).floor`)).toBe(String(Math.round(33 / 0.95 + 33 * 0.08)));
+  });
+
+  it("price formulas: TSM syntax, custom prices, rule formulas that never go under the vendor floor", () => {
+    setup();
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    // Numbers, money, percentages, functions, unknown values skipped by max and first.
+    expect(run(`return NS.evalFormula("1g20s5c", 4306)`)).toBe("12005");
+    expect(run(`return NS.evalFormula("115% market", 4306)`)).toBe("1150");
+    expect(run(`return NS.evalFormula("max(115% cost / 0.95, 85% safemarket, vendorfloor)", 4306)`)).toBe("850");
+    expect(run(`return NS.evalFormula("vendorsell/0.95+8%vendorsell", 4306)`)).toBe("170");
+    expect(run(`return NS.evalFormula("first(cost, 2 * market)", 4306)`)).toBe("2000");
+    expect(run(`return NS.evalFormula("avg(market, 50s)", 4306)`)).toBe("3000");
+    expect(run(`return NS.evalFormula("ifgt(market, 5s, 1g, 2g)", 4306)`)).toBe("10000");
+    expect(run(`return NS.evalFormula("round(market * 1.234, 1s)", 4306)`)).toBe("1200");
+    expect(run(`return tostring(NS.evalFormula("cost * 2", 4306))`)).toBe("nil");
+    // Mistakes are named, never run.
+    expect(run(`local ok, err = NS.checkFormula("max(market,"); return tostring(ok)`)).toBe("false");
+    expect(run(`local ok, err = NS.checkFormula("markt * 2"); return err`)).toContain("markt");
+    expect(run(`local ok = NS.checkFormula("os.exit()"); return tostring(ok)`)).toBe("false");
+    // Custom prices: named, used in formulas, no loops, no taking a built-in name.
+    expect(run(`return tostring(NS.setCustomPrice("myfloor", "90% market"))`)).toBe("true");
+    expect(run(`return NS.evalFormula("max(myfloor, 1s)", 4306)`)).toBe("900");
+    expect(run(`local ok, err = NS.setCustomPrice("loopy", "loopy * 2"); return tostring(ok)`)).toBe("false");
+    expect(run(`local ok = NS.setCustomPrice("market", "1g"); return tostring(ok)`)).toBe("false");
+    // A rule formula replaces its percentages; the vendor floor still wins under it.
+    expect(run(`return tostring(NS.setRuleFormula("Flip", "floor", "50% market"))`)).toBe("true");
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("500");
+    expect(run(`NS.setRuleFormula("Flip", "floor", "1c"); return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("170");
+    expect(run(`NS.setRuleFormula("Flip", "normal", "floor * 3"); return NS.rulePrices(4306, GoldCandleDB.rules.Flip).normal`)).toBe("510");
+    // A formula that knows nothing for an item falls back to the percentages.
+    expect(run(`NS.setRuleFormula("Flip", "buy", "cost"); return NS.rulePrices(4306, GoldCandleDB.rules.Flip).buy`)).toBe("750");
+    // Slash command with a spaced rule name, and back to the percentages.
+    run(`NS.copyRule("Flip", "My Mats")`);
+    run(`SlashCmdList.GOLDCANDLE("formula My Mats highest max(4 * market, 1g)")`);
+    expect(run(`return GoldCandleDB.rules["My Mats"].formulas.max`)).toBe("max(4 * market, 1g)");
+    expect(run(`return NS.describeRule("My Mats")`)).toContain("max(4 * market, 1g)");
+    run(`SlashCmdList.GOLDCANDLE("formula Flip floor clear")`);
+    expect(run(`return NS.rulePrices(4306, GoldCandleDB.rules.Flip).floor`)).toBe("850");
+    // A broken formula saved by hand is set aside at load.
+    run(`GoldCandleDB.rules.Flip.formulas = { floor = "max(" }`);
+    expect(run(`NS.cleanRuleFormulas(GoldCandleDB); return tostring(GoldCandleDB.rules.Flip.formulas and GoldCandleDB.rules.Flip.formulas.floor)`)).toBe("nil");
+    expect(run(`return GoldCandleDB.recovery["formula.Flip.floor"]`)).toBe("max(");
+  });
+
+  it("brings TSM's price strings over as formulas and its custom prices as custom prices", () => {
+    setup();
+    run(String.raw`TradeSkillMasterDB = {
+      ["p@Flipping@userData@items"] = { ["i:4306"] = "Mats" },
+      ["p@Flipping@userData@groups"] = { ["Mats"] = { Auctioning = { "Best Flip" }, Shopping = { "Best Shopping" } } },
+      ["p@Flipping@userData@operations"] = {
+        Auctioning = { ["Best Flip"] = { duration = 2, postCap = "20", aboveMax = "maxPrice", cancelRepostThreshold = "1g",
+          minPrice = "max(115% costbasis / 0.95, 85% safemarket, vendorfloor)",
+          normalPrice = "max(120% mymarket, 125% vendorfloor)",
+          maxPrice = "300% first(DBMarket, DBRegionMarketAvg)" } },
+        Shopping = { ["Best Shopping"] = { maxPrice = "max(first(95% VendorSell, 0c), 75% safemarket)" } },
+      },
+      ["g@ @userData@customPriceSources"] = { mymarket = "first(dbmarket, dbregionmarketavg)", safemarket = "dbmarket", minprice = "max(min(dbminbuyout,dbmarket),vendorsell)" },
+    }`);
+    run(`NS.commitTSM(NS.previewTSM())`);
+    run(`f = GoldCandleDB.rules["TSM: Best Flip / Best Shopping"]`);
+    expect(run(`return f.formulas.normal`)).toBe("max(120% mymarket, 125% vendorfloor)");
+    expect(run(`return f.formulas.buy`)).toBe("max(first(95% VendorSell, 0c), 75% safemarket)");
+    expect(run(`return GoldCandleDB.settings.customPrices.mymarket`)).toBe("first(dbmarket, dbregionmarketavg)");
+    expect(run(`return GoldCandleDB.settings.customPrices.minprice`)).toBe("max(min(dbminbuyout,dbmarket),vendorsell)");
+    // GoldCandle's own safemarket stays.
+    expect(run(`return tostring(GoldCandleDB.settings.customPrices.safemarket)`)).toBe("nil");
+    run(`NS.recordScan(4306, {{price=1000,qty=100}})`);
+    run(`p = NS.rulePrices(4306, f)`);
+    expect(run(`return p.normal .. "," .. p.max .. "," .. p.buy`)).toBe("1200,3000,750");
   });
 
   it("imports TSM groups, rules, history, gold and alts, once", () => {
@@ -388,6 +469,17 @@ describe("GoldCandle", () => {
     run(`NS.nextAction(); fire_event("AUCTION_HOUSE_AUCTION_CREATED", 2)`);
     expect(run(`return #CALLS`)).toBe("2");
     expect(run(`return tostring(NS.currentRow())`)).toBe("nil");
+  });
+
+  it("post scan looks past a few cheap commodity units under the floor, never past a wall", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2592"] = "Cloth"; NS.recordScan(2592, {{price=1000,qty=100}}); BAGS[1][1] = {2592, 5}`);
+    // 5 units at 700 under the floor (850), up to half the post cap (10): they sell first, so match 900.
+    run(`LISTINGS[2592] = { {700, 5, 21}, {900, 40, 22} }; fire_event("AUCTION_HOUSE_SHOW"); NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.price .. "," .. r.reason`)).toBe("todo,900,thinwall");
+    // 15 units under the floor is a wall: keep the stock.
+    run(`LISTINGS[2592] = { {700, 15, 21}, {900, 40, 22} }; NS.startPost(); NS.runTimers(); serve()`);
+    expect(run(`local r = rows()[1]; return r.state .. "," .. r.reason`)).toBe("skip,belowfloor");
   });
 
   it("a clicked row goes next, the key binding acts like the button, and a finished run is summed up", () => {
@@ -785,6 +877,120 @@ describe("GoldCandle", () => {
     expect(run(`return NS.mailDestination(15012)`)).toBe("Amy");
   });
 
+  it("mailbox alt list: roles send gear to the asset manager, goods to the AH flipper, reagents to the crafter", () => {
+    setup();
+    run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.chars["Bo Assets - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.chars["Cy Flip - TestRealm"] = { realm = "TestRealm", faction = "Horde" }
+      GoldCandleDB.chars["Di Tailor - TestRealm"] = { realm = "TestRealm", faction = "Horde", prof = { Tailoring = { rank = 200, known = { [9999] = true } } } }
+      GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"
+      GoldCandleDB.groups.Gear = { rule = "Gear" }; GoldCandleDB.items["i:15012"] = "Gear"
+      ITEMS[99998] = { "Test Thread", 1, 20, 1 }
+      BAGS[0][1] = { 2589, 20, false }; BAGS[0][2] = { 15012, 1, false }; BAGS[0][3] = { 99998, 10, false }
+      USED = {}
+      C_Container.UseContainerItem = function(bag, slot) USED[#USED + 1] = bag .. ":" .. slot end
+      function GetSendMailItem() return nil end
+      SendMailNameEditBox = { SetText = function(_, t) SENT_TO = t end }`);
+    // The banker set before roles keeps getting everything grouped.
+    run(`NS.setMailTo(nil, "Amy")`);
+    expect(run(`return NS.mailRoleOf("Amy") .. "," .. NS.mailDestination(2589) .. "," .. NS.mailDestination(15012)`)).toBe("banker,Amy,Amy");
+    expect(run(`return NS.mailRoleHolder("banker")`)).toBe("Amy Banker");
+    run(`SlashCmdList.GOLDCANDLE("role Bo assets"); SlashCmdList.GOLDCANDLE("role Cy flipper")`);
+    expect(run(`return NS.mailDestination(2589) .. "," .. NS.mailDestination(15012)`)).toBe("Cy Flip,Bo Assets");
+    // One holder per role; right-click cycles.
+    run(`NS.setMailRole("Di", "flipper")`);
+    expect(run(`return tostring(NS.mailRoleOf("Cy")) .. "," .. NS.mailRoleOf("Di")`)).toBe("nil,flipper");
+    expect(run(`return NS.cycleMailRole("Di")`)).toBe("assets");
+    expect(run(`return tostring(NS.mailRoleOf("Bo"))`)).toBe("nil");
+    run(`NS.setMailRole("Di", nil); NS.setMailRole("Bo", "assets"); NS.setMailRole("Cy", "flipper")`);
+    // Reagents of a craft only Di knows go to Di.
+    run(`NS.RECIPES = NS.RECIPES or {}; NS.RECIPES[9999] = { mats = { { 99998, 4 } }, made = 1 }
+      local recipe = NS.recipe; NS.recipe = function(k) if k == 9999 then return NS.RECIPES[9999] end return recipe(k) end
+      NS.craftStore().queue = { { key = 9999, n = 2 } }`);
+    expect(run(`return #NS.mailItemsFor("Di") .. "," .. NS.mailItemsFor("Di")[1].id`)).toBe("1,99998");
+    run(`list = NS.mailAltList()`);
+    expect(run(`local out = {}; for _, r in ipairs(list) do out[#out + 1] = r.name .. ":" .. tostring(r.role) .. ":" .. r.ready end; return table.concat(out, " ")`))
+      .toBe("Amy Banker:banker:0 Cy Flip:flipper:1 Bo Assets:assets:1 Di Tailor:nil:1");
+    expect(run(`local n = NS.fillMailFor("Bo"); return n .. "," .. SENT_TO .. "," .. USED[1]`)).toBe("1,Bo,0:2");
+    expect(run(`return #NS.mailItemsFor("Bo Assets")`)).toBe("1");
+    // The summary card after Open all builds without errors and plays the chime.
+    run(`PLAYED = {}; function PlaySoundFile(path) PLAYED[#PLAYED + 1] = path end
+      NS.showMailSummary({ money = 123456, sales = 3, profit = 4000, items = 5, expired = 1, left = 2, reason = "Your bags are full." })`);
+    expect(run(`return tostring(#PLAYED)`)).toBe("0");
+  });
+
+  it("daily helpers: posting history, bank restock to the rule's cap, gold waiting in mail, macro commands", () => {
+    setup();
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:2589"] = "Cloth"; GoldCandleDB.rules.Flip.cap = 30
+      local t = NS.now() - 86400
+      NS.recordPost(2589, 20, 100, 2, 10, t); NS.recordPost(2589, 20, 100, 2, 10, t)
+      NS.recordSale(2589, 15, 120, "Bob", "Auction", t + 10)
+      NS.recordExpired(2589, 5, t + 20)`);
+    expect(run(`local h = NS.postingHistory(2589, 30); return h.posted .. "," .. h.soldQty .. "," .. h.avg .. "," .. h.expired .. "," .. h.rate`)).toBe("2,15,120,5,0.75");
+    expect(run(`return NS.postingHistoryText(2589)`)).toBe("30 days: posted 2, sold 15, at 1s 20c on average, (75%), 5 expired");
+    expect(run(`return NS.postingHistoryText(4306)`)).toBe("30 days: never posted yet.");
+    // Bank: 2 stacks of linen and one of silk (a starter item); 12 linen in the bags: up to 30 - 12 = 18 linen, so one stack each.
+    run(`BAGS[-1] = { [1] = { 2589, 20, false }, [2] = { 2589, 20, false }, [3] = { 4306, 20, false } }; BAGS[0][1] = { 2589, 12, false }
+      MOVED = {}; C_Container.UseContainerItem = function(bag, slot) MOVED[#MOVED + 1] = bag .. ":" .. slot end`);
+    expect(run(`local plan, items = NS.restockPlan(); return #plan .. "," .. items .. "," .. plan[1].bag .. ":" .. plan[1].slot`)).toBe("2,2,-1:1");
+    run(`SlashCmdList.GOLDCANDLE("restock")`);
+    expect(s.chat().join("\n")).toMatch(/Open your bank first/);
+    run(`fire_event("BANKFRAME_OPENED"); SlashCmdList.GOLDCANDLE("restock")`);
+    expect(run(`return table.concat(MOVED, " ")`)).toBe("-1:1 -1:3");
+    // Gold and items waiting in every mailbox.
+    run(`GoldCandleDB.chars["Amy Banker - TestRealm"] = { realm = "TestRealm", faction = "Horde", inbox = { at = NS.now(), mails = { { m = 250000, items = { { 2589, 20 } } } } } }`);
+    expect(run(`return NS.mailWaitingLine()`)).toMatch(/Waiting in mail: .*25.* and 20 items on /);
+    // /candle never falls back to chat; /candle post opens the post scan.
+    expect(run(`return SLASH_GOLDCANDLE5 .. " " .. SLASH_GOLDCANDLE6`)).toBe("/candle /goldc");
+    run(`SlashCmdList.GOLDCANDLE("post")`);
+    expect(s.chat().join("\n")).toMatch(/Open the auction house first/);
+    // The daily run card builds without errors.
+    run(`NS.showRunCard({ cancel = 1, post = 3, postValue = 50000, buy = 2, spent = 10000, profit = 4000, dur = 95 })`);
+  });
+
+  it("shopping lists with a max price, and the sniper sends new cheap listings to a shopping scan", () => {
+    setup();
+    run(`SlashCmdList.GOLDCANDLE("list mats add Linen Cloth 5s 20")`);
+    expect(s.chat().join("\n")).toMatch(/Linen Cloth added to mats/);
+    expect(run(`local e = GoldCandleDB.settings.shoppingLists.mats[2589]; return e.max .. "," .. e.qty`)).toBe("500,20");
+    run(`SlashCmdList.GOLDCANDLE("list mats add Wool Cloth 80% market")`);
+    expect(run(`return GoldCandleDB.settings.shoppingLists.mats[2592].max`)).toBe("80% market");
+    run(`SlashCmdList.GOLDCANDLE("list mats add Nothing Real 5s")`);
+    expect(s.chat().join("\n")).toMatch(/Unknown item/);
+    // The list runs as a shopping scan: buys only under 5s.
+    run(`LISTINGS[2589] = { {400, 10, 1}, {600, 10, 2} }; fire_event("AUCTION_HOUSE_SHOW"); SlashCmdList.GOLDCANDLE("list mats"); serve()`);
+    expect(run(`local r = rows()[1]; return NS.scan.kind .. "," .. r.qty .. "," .. r.price`)).toBe("shop,10,400");
+    run(`NS.stopScan(); NS.scan = nil`);
+    // Sniper: one batch question for every watched item; only the one under its limit opens a scan, with a chime.
+    run(`GoldCandleDB.groups.Cloth = { rule = "Flip" }; GoldCandleDB.items["i:4306"] = "Cloth"; NS.recordScan(4306, {{price=1000,qty=100}})
+      LISTINGS[4306] = { {900, 5, 3} }; PlaySoundFile = function() CHIMES = (CHIMES or 0) + 1 end
+      SlashCmdList.GOLDCANDLE("snipe"); NS.sniperTick(); serve()`);
+    expect(s.chat().join("\n")).toMatch(/Sniper on: watching/);
+    expect(run(`return NS.sniper.found .. "," .. tostring(NS.sniper.targets[4306] ~= nil)`)).toBe("1,true");
+    run(`serve()`);
+    expect(run(`local r = rows()[1]; return NS.scan.kind .. "," .. r.id .. "," .. r.qty .. "," .. tostring(r.deal)`)).toBe("shop,2589,10,true");
+    expect(run(`return CHIMES`)).toBe("1");
+    expect(run(`return NS.sniperStatus()`)).toMatch(/round 1, 3 of 3 items, 1 found/);
+    run(`fire_event("AUCTION_HOUSE_CLOSED")`);
+    expect(run(`return tostring(NS.sniper)`)).toBe("nil");
+  });
+
+  it("other WoW accounts' characters join the list, count in stock and are refreshed", () => {
+    setup();
+    run(`GoldCandleOtherAccounts = { chars = { ["Holy Roller - TestRealm"] = { account = "SECOND", money = 123456, level = 60, faction = "Horde", bags = { [2589] = 20 } } },
+      names = { { name = "Smokes", realm = "R", account = "KEV", mine = true }, { name = "Tester", realm = "R", account = "KEV", mine = true } } }
+      n = NS.mergeOtherAccounts()`);
+    expect(run(`return n`)).toBe("2");
+    expect(run(`return GoldCandleDB.chars["Holy Roller - TestRealm"].other`)).toBe("SECOND");
+    expect(run(`return (NS.holdings(2589))`)).toBe("20");
+    expect(run(`local out = {} for _, r in ipairs(NS.altsReport()) do out[#out + 1] = r.name .. ":" .. tostring(r.other) end table.sort(out) return table.concat(out, " ")`)).toContain("Holy Roller:SECOND");
+    expect(run(`return tostring(GoldCandleDB.chars["Smokes - " .. NS.realmName()].placeholder)`)).toBe("true");
+    // Gone from the companion's file: gone here; this account's own characters stay.
+    run(`GoldCandleOtherAccounts = { chars = {}, names = {} }; NS.mergeOtherAccounts()`);
+    expect(run(`return tostring(GoldCandleDB.chars["Holy Roller - TestRealm"]) .. "," .. tostring(GoldCandleDB.chars["Smokes - " .. NS.realmName()])`)).toBe("nil,nil");
+    expect(run(`return tostring(GoldCandleDB.chars[NS.charKey()] ~= nil)`)).toBe("true");
+  });
+
   it("auctions: every character's listings, undercut since, and a sound when one sells", () => {
     setup();
     run(`OWNED = {
@@ -800,13 +1006,17 @@ describe("GoldCandle", () => {
     expect(run(`local t = NS.listingTotals(); return t.count .. "," .. t.value .. "," .. t.under .. "," .. t.sold`)).toBe("2,3900,1,1");
     run(`ERR_AUCTION_SOLD_S = "A buyer has been found for your auction of %s."; SOUNDKIT = { LOOT_WINDOW_COIN_SOUND = 120 }
       PLAYED = {}; function PlaySound(id) PLAYED[#PLAYED + 1] = id end
+      function PlaySoundFile(path) PLAYED[#PLAYED + 1] = path end
       fire_event("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Silk Cloth.")
       fire_event("CHAT_MSG_SYSTEM", "Something else.")`);
-    expect(run(`return #PLAYED .. "," .. PLAYED[1]`)).toBe("1,120");
+    // GoldCandle's own chime by default; coins, bell and off after it.
+    expect(run(`return #PLAYED .. "," .. PLAYED[1]`)).toBe("1,Interface\\AddOns\\GoldCandle\\Media\\Chime.ogg");
+    run(`NS.cycleSaleSound()`);
+    expect(run(`return PLAYED[#PLAYED]`)).toBe("120");
     run(`NS.cycleSaleSound(); NS.cycleSaleSound()`);
     expect(run(`return NS.saleSound()`)).toBe("off");
     run(`fire_event("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Silk Cloth.")`);
-    expect(run(`return tostring(#PLAYED)`)).toBe("2");
+    expect(run(`return tostring(#PLAYED)`)).toBe("3");
   });
 
   it("trends: two weeks of lowest prices for grouped items, the cheapest hour and a gold goal", () => {

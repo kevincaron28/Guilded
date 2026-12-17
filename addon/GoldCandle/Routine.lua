@@ -48,6 +48,7 @@ local function finish()
   db.runs = type(db.runs) == "table" and db.runs or {}
   table.insert(db.runs, { t = r.started, dur = r.ended - r.started, c = ns.charKey(), cancel = c.done, post = p.done, postValue = p.value, buy = b.done, spent = b.value, profit = b.profit })
   while #db.runs > MAX_RUNS do table.remove(db.runs, 1) end
+  if ns.showRunCard then pcall(ns.showRunCard, db.runs[#db.runs]) end
   ns.tell(string.format(L("Daily run done in %s: cancelled %d, posted %d worth %s, bought %d for %s (expected profit %s)."),
     ns.duration(r.ended - r.started), c.done, p.done, ns.money(p.value, true), b.done, ns.money(b.value, true), ns.money(b.profit, true)))
   if ns.refresh then ns.refresh("routine") end

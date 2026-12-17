@@ -103,6 +103,7 @@ function ns.db()
     end
   end
   if next(invalidRules) then quarantine("rules.rows", invalidRules) end
+  if ns.cleanRuleFormulas then ns.cleanRuleFormulas(db) end
   for name, rule in pairs(ns.DEFAULT_RULES) do
     if not db.rules[name] then db.rules[name] = copy(rule) end
   end
@@ -446,6 +447,9 @@ local function help()
   ns.tell(L("/gc rule <Flip|Gear> <field> <value> changes a rule, /gc rules lists them, /gc group <name> makes a group, /gc tooltip turns the tooltip lines on or off."))
   ns.tell(L("/gc stock shows what sits on your characters, /gc ledger your sales and profit, /gc lessons turns the buy scan's lessons on or off."))
   ns.tell(L("/gc settings changes rules and switches, /gc price <item> floor|max|buy <amount> sets one item's own price, /gc autogroup groups everything you flipped."))
+  ns.tell(L("/gc formula sets TSM-style price formulas on a rule, /gc customprice names your own prices."))
+  ns.tell(L("/gc list: your shopping lists; /gc list <name> add <item> <max price> [quantity], /gc list <name> runs it; /gc snipe watches new listings under your buy prices."))
+  ns.tell(L("/candle post, /candle cancel, /candle buy, /candle run and /candle next do the next click (for macros: /candle is GoldCandle's own name, never a chat channel); /gc restock at the bank takes what your groups post."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
   ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
   ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
@@ -544,6 +548,13 @@ function ns.describeRule(name)
   local rule = ns.db().rules[name]
   if not rule then return name end
   local pct = function(v) return math.floor(v * 100 + 0.5) .. "%" end
+  if type(rule.formulas) == "table" and next(rule.formulas) then
+    local parts = {}
+    for _, kind in ipairs(ns.FORMULA_KINDS or {}) do
+      if rule.formulas[kind] then parts[#parts + 1] = L(ns.FORMULA_KIND_LABEL[kind]) .. " = " .. rule.formulas[kind] end
+    end
+    return string.format(L("%s: %d h, up to %d. Formulas: %s."), name, ns.DURATION_HOURS[rule.duration] or 24, rule.cap, table.concat(parts, "; "))
+  end
   return string.format(L("%s: %d h, up to %d. Floor: %s of market or cost +%s. Usual: %s of market. Highest: %s of market. Buy under %s of market."),
     name, ns.DURATION_HOURS[rule.duration] or 24, rule.cap, pct(rule.floorMarket), pct(rule.floorCost - 1),
     pct(rule.normalMarket), pct(rule.maxMarket), pct(rule.buyMarket))
@@ -554,6 +565,10 @@ SLASH_GOLDCANDLE2 = "/gc"
 -- The names it had as Guilded Market keep working.
 SLASH_GOLDCANDLE3 = "/gmarket"
 SLASH_GOLDCANDLE4 = "/gmk"
+-- /gc is also a chat shortcut in some clients: with GoldCandle off, "/gc post" would be said in a channel. These two
+-- never fall back to chat, so macros use them.
+SLASH_GOLDCANDLE5 = "/candle"
+SLASH_GOLDCANDLE6 = "/goldc"
 SlashCmdList.GOLDCANDLE = function(input)
   local args = {}
   for word in tostring(input or ""):gmatch("%S+") do args[#args + 1] = word end
@@ -609,6 +624,28 @@ SlashCmdList.GOLDCANDLE = function(input)
     local db = ns.db()
     db.settings.tooltip = db.settings.tooltip == false
     ns.tell(db.settings.tooltip and L("Tooltip lines on.") or L("Tooltip lines off."))
+  elseif cmd == "post" or cmd == "cancel" or cmd == "buy" or cmd == "run" or cmd == "next" then
+    ns.actionCommand(cmd)
+  elseif cmd == "restock" then
+    ns.restockCommand()
+  elseif cmd == "list" or cmd == "lists" then
+    ns.listCommand(args, tostring(input or ""))
+  elseif cmd == "snipe" or cmd == "sniper" then
+    ns.toggleSniper()
+  elseif cmd == "role" then
+    -- /gc role <name> banker|assets|flipper|none
+    local roleWord = (args[#args] or ""):lower()
+    local role = ({ banker = "banker", bank = "banker", assets = "assets", asset = "assets", flipper = "flipper", flip = "flipper", ah = "flipper" })[roleWord]
+    local name = #args >= 3 and table.concat(args, " ", 2, #args - 1) or nil
+    if name and (role or roleWord == "none") and ns.setMailRole(name, role) then
+      ns.tell(name .. ": " .. (role and L(ns.MAIL_ROLE_LABEL[role]) or L("no role")))
+    else
+      ns.tell(L("/gc role <name> banker||assets||flipper||none: who gets what at the mailbox."))
+    end
+  elseif cmd == "formula" or cmd == "formulas" then
+    ns.formulaCommand(args, tostring(input or ""))
+  elseif cmd == "customprice" or cmd == "customprices" or cmd == "cp" then
+    ns.customPriceCommand(args, tostring(input or ""))
   elseif cmd == "rules" then
     local names = {}
     for name in pairs(ns.db().rules) do names[#names + 1] = name end

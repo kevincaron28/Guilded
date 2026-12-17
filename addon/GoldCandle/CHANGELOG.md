@@ -2,6 +2,20 @@
 
 - Prices from the GoldCandle app: the Guilded companion app on your PC fills in the GoldCandle app's latest prices for your auction house about every 30 minutes (lowest, market, listed, 7-day average), so the Post tab has a price before your first scan. Your own fresh scans still win; the app's prices come before your older scans, Auctionator and TSM, and are never used once two weeks old. You still press Post.
 - `/gc market` says which house and how many prices were loaded and how old they are; `/gc market pvp|normal|rp|rppvp [us|eu|kr|tw]` picks your house (WoW Forever no longer tells addons the ruleset), `/gc market off|on` turns them off or on.
+- Price formulas like TSM: each rule's floor, usual, highest and buy prices can be a formula instead of the percentages (Settings > Price formulas, or `/gc formula <rule> floor max(115% cost / 0.95, 85% safemarket, vendorfloor)`), checked and previewed as you type. TSM's syntax works as is: money (5g, 1g20s), percentages, + - * /, min, max, avg, first, round, check, ifgt/iflt, and the prices market, historical, safemarket, lowest, vendorsell, vendorbuy, vendorfloor, cost, disenchant, craftcost and the GoldCandle app's app, appmin and appavg, plus any TSM price source while TSM is loaded. Whatever a formula says, nothing is posted under the vendor floor, and a formula that knows nothing about an item leaves it to the percentages.
+- Custom prices: name your own (Settings > Custom prices, or `/gc customprice myfloor 90% market`) and use the name in any formula.
+- Import from TSM now brings each operation's exact price strings over as formulas and your TSM custom price sources as custom prices, so imported rules price exactly like TSM did (GoldCandle keeps its own safemarket, vendorfloor and costbasis).
+- Alt list beside the mailbox: every other character with its role and professions. Click one and the Send Mail page gets its name and everything ready for it; right-click gives it a role. Roles: the **AH flipper** gets your grouped trade goods, the **asset manager** gear and recipes, the **banker** the rest (a group's own choice in Mail > Banker still wins), and a profession alt the reagents of crafts queued that only it knows. `/gc role <name> flipper|assets|banker|none` does the same. You still press Send.
+- A summary card after Open all: gold collected, sales and their real profit, items into your bags, expired items back to post again and mails left, with GoldCandle's own chime (made for GoldCandle). The chime is now the default sale sound (coins, bell or off still in Mail).
+- Sniper (Buy tab, `/gc snipe`): watches new listings of everything you buy, 100 items per question, and opens a shopping scan with a chime when one is under its buy price. You still click to buy.
+- Shopping lists with a most-per-unit price, an amount or a formula: `/gc list <name> add <item> <max> [quantity]`, `/gc list <name>` to search.
+- Post scan: a few commodity units under your floor (up to half your post limit) no longer keep your stock in the bags; GoldCandle matches the next price at or above the floor. The cancel scan agrees.
+- Post and Cancel rows show the item's last 30 days on hover (posted, sold, average, sell-through, expired).
+- Bank: **Take to post** (or `/gc restock`) moves what your groups post into your bags, up to each rule's post limit.
+- At login, one line with the gold and items waiting in your characters' mail.
+- `/candle` and `/goldc` are GoldCandle's own names (when GoldCandle is off, `/gc` is guild chat). `/candle post`, `cancel`, `buy`, `run` and `next` do the next click, for macros.
+- The daily run ends with a summary card.
+- Ledger > Alts: characters of your other WoW accounts come from the Guilded companion app (it reads their GoldCandle data on your PC); characters GoldCandle never saw are listed as not seen yet.
 - Other addons can read GoldCandle's prices: `GoldCandle_API.GetPrice(item)`, `GetPriceAge(item)` and `GetPriceSource(item)`.
 
 # GoldCandle 0.5.2 beta

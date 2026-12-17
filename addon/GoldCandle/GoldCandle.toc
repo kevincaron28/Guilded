@@ -14,6 +14,7 @@ Locale.lua
 Core.lua
 Data\Recipes.lua
 Prices.lua
+Formula.lua
 Trends.lua
 Inventory.lua
 Ledger.lua
@@ -29,6 +30,8 @@ Crafting.lua
 Learning.lua
 Disenchant.lua
 Routine.lua
+Helpers.lua
+Sniper.lua
 Starter.lua
 Settings.lua
 Tooltip.lua

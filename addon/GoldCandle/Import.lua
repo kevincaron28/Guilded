@@ -75,6 +75,17 @@ function ns.ruleFromTSM(op, shop, base)
   rule.maxCost = percentOf(op.maxPrice, "costbasis", "smartavgbuy") or rule.maxCost
   rule.maxMarket = percentOf(op.maxPrice, "dbmarket", "minprice") or rule.maxMarket
   rule.maxVendor = percentOf(op.maxPrice, "vendorfloor", "vendorsell") or rule.maxVendor
+  -- The exact price strings come over as formulas (Formula.lua), so the rule prices like TSM did; the percentages
+  -- above stay as the fallback for an item a formula cannot price.
+  local formulas = {}
+  local function exact(kind, text)
+    if type(text) == "string" and text:match("%S") and ns.parseFormula and ns.parseFormula(text) then formulas[kind] = text end
+  end
+  exact("floor", op.minPrice)
+  exact("normal", op.normalPrice)
+  exact("max", op.maxPrice)
+  if type(shop) == "table" then exact("buy", shop.maxPrice) end
+  if next(formulas) then rule.formulas = formulas end
   if type(shop) == "table" then
     rule.buyMarket = percentOf(shop.maxPrice, "safemarket", "minprice", "dbmarket") or rule.buyMarket
     rule.buyVendor = percentOf(shop.maxPrice, "vendorsell") or rule.buyVendor
@@ -212,6 +223,18 @@ local function stage(profileName, tsm, replace)
     local key=ns.itemKey(itemString)
     if key and type(path)=="string" and path~="" then addItem(key,path)
     else result.skipped=result.skipped+1 end
+  end
+  -- TSM custom price sources come over as custom prices. GoldCandle's own safemarket, vendorfloor and costbasis
+  -- already work the same way (and follow its tuning), so those names stay GoldCandle's.
+  if type(db.settings.customPrices) ~= "table" then db.settings.customPrices = {} end
+  for name, text in pairs(object(tsm["g@ @userData@customPriceSources"])) do
+    if type(name) == "string" and type(text) == "string" and name:match("^[%a_][%w_]*$") and #name <= 32 and #text <= 400 then
+      local lower = name:lower()
+      if not (ns.isBuiltinPrice and ns.isBuiltinPrice(lower)) and (replace or not db.settings.customPrices[lower]) and ns.parseFormula and ns.parseFormula(text) then
+        db.settings.customPrices[lower] = text
+        result.customPrices = (result.customPrices or 0) + 1
+      end
+    end
   end
   -- Items only another TSM profile groups: into the same group here, or the group with the same
   -- number under the same parent ("Forever Flipping`1 - ..."), or their own group.
@@ -379,6 +402,7 @@ function ns.commitTSM(plan,replace)
   local result=staged.result
   ns.tell(string.format(L("Imported from TSM profile %s: %d groups, %d items, %d rules, %d sales, %d buys, %d expired, %d cancelled."),
     result.profile,result.groups,result.items,result.rules,result.sales,result.buys,result.expired,result.cancelled))
+  if (result.customPrices or 0) > 0 then ns.tell(string.format(L("%d TSM custom prices came over (Settings > Custom prices)."), result.customPrices)) end
   if ns.refresh then ns.refresh() end
   return result
 end

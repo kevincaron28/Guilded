@@ -17,7 +17,7 @@ import { acknowledgements, pruneAcknowledged, runResendDue, isFullRun } from "./
 import { createPoeEngine, validatePoeConfig } from "./poe-engine.mjs";
 import { personalSavedFiles, resolveAcceptedPath, uploadPersonalRuns } from "./personal-runs.mjs";
 import { uploadMarketLedger } from "./market-ledger.mjs";
-import { pricesDue, syncGoldCandlePrices } from "./goldcandle-prices.mjs";
+import { houseLabel, pricesDue, syncGoldCandlePrices } from "./goldcandle-prices.mjs";
 import { GAME_EDITIONS } from "./game-edition.mjs";
 import { splitExport, describeCounts, partOutcome, acceptedParts, refusedSummary } from "./upload-split.mjs";
 import { normalizeSavedPath } from "./saved-folder.mjs";
@@ -530,7 +530,9 @@ export function createEngine(initialConfig, hooks = {}) {
     pricesMemory.lastRunAt = Date.now();
     try {
       const result = await syncGoldCandlePrices(current, controller.signal, pricesMemory);
-      const where = `${String(result.region ?? "").toUpperCase()} ${result.ruleset ?? ""}`.trim();
+      const where = houseLabel(result.region, result.ruleset);
+      if (pricesMemory.accountsChanged && result.otherChars && pricesMemory.otherChars !== result.otherChars) log("ok", `GoldCandle: ${result.otherChars} characters of your other WoW accounts added. Use /reload in WoW to see them.`);
+      if (result.otherChars !== undefined) pricesMemory.otherChars = result.otherChars;
       if (result.status === "written" && (result.firstForChoice || pricesMemory.failed)) log("ok", `GoldCandle prices filled in (${where}, ${result.items} items). Use /reload in WoW to load them.`);
       if (result.status === "failed" && !pricesMemory.failed) log("warn", `GoldCandle prices not downloaded (${where}): ${result.error}. Trying again in 30 minutes.`);
       if (result.status === "written" || result.status === "unchanged") pricesMemory.failed = false;

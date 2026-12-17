@@ -22,7 +22,7 @@ local scrollOffset = 0
 
 local REASONS = {
   match = "Matches the lowest price", alone = "Nobody else sells it: usual price", abovemax = "Others ask too much: highest price",
-  belowfloor = "Lowest is under your floor", cap = "Post limit reached", noprice = "No price yet: scan the whole house",
+  belowfloor = "Lowest is under your floor", thinwall = "A few cheap units go first: matches the next price", cap = "Post limit reached", noprice = "No price yet: scan the whole house",
   nosearch = "Search failed", undercut = "Someone is cheaper", newer = "Newer listing at your price", raise = "Can be reposted higher",
   ok = "Still the cheapest", gone = "No longer in your bags", belowvendor = "Below vendor price", refused = "The game refused it",
   noanswer = "No answer from the house", pricemoved = "Price went up: skipped", skipped = "Skipped",
@@ -279,12 +279,14 @@ local function rowFor(r)
     d.b = r.price and ns.money(r.price) or (r.lowest and ns.money(r.lowest) or "")
     d.c = r.state == "done" and ("|cff40c040" .. L("Posted") .. "|r") or r.state == "failed" and ("|cffe05050" .. reason .. "|r") or reason
     if r.reason == "belowfloor" then d.hint = string.format(L("Lowest %s, your floor %s. Kept in your bags."), ns.money(r.lowest), ns.money(r.floor)) end
+    d.hint = (d.hint and d.hint .. "\n" or "") .. ns.postingHistoryText(r.id)
   elseif r.kind == "cancel" then
     d.a = r.qty and ("x" .. r.qty) or ""
     d.b = ns.money(r.price)
     d.c = r.state == "done" and ("|cff40c040" .. L("Cancelled") .. "|r") or r.state == "failed" and ("|cffe05050" .. reason .. "|r") or reason
     if r.newPrice then d.hint = string.format(L("Repost at %s (floor %s)."), ns.money(r.newPrice), ns.money(r.floor)) end
     if r.reason == "belowfloor" then d.hint = string.format(L("Lowest %s is under your floor %s: kept."), ns.money(r.lowest), ns.money(r.floor)) end
+    d.hint = (d.hint and d.hint .. "\n" or "") .. ns.postingHistoryText(r.id)
   else
     d.a = "x" .. (r.qty or 1)
     d.b = ns.money(r.price)
@@ -339,6 +341,11 @@ local function drawScan(kindOverride)
       shop = L("Shopping scan: buys what your craft queue lacks, or gear worth disenchanting, under its limit."),
     })[kind]
     if kind == "buy" then
+      -- Sniper: watches new listings of grouped and shopping-list items while the house is open (Sniper.lua).
+      data[#data + 1] = { noIcon = true, indent = 4,
+        name = "|cffd4b038" .. (ns.sniperStatus and ns.sniperStatus() or L("Sniper off: click to watch new listings under your buy prices.")) .. "|r",
+        hint = L("The sniper asks the house for the lowest price of every item you buy, 100 at a time, round and round, and chimes when one is under your buy price. Each buy still needs your click."),
+        onClick = function() ns.toggleSniper() end }
       -- Great deals from the last whole-house scan, any item: click one, or the first row for all.
       local deals = ns.greatDeals()
       if #deals > 0 then
@@ -677,16 +684,22 @@ local function drawLedger()
       local hint = {}
       if t.zone then hint[#hint + 1] = t.zone end
       if t.rested and t.rested > 0 then hint[#hint + 1] = string.format(L("Rested: %d%% of a level"), t.rested) end
+      if t.placeholder then hint[#hint + 1] = L("GoldCandle has not run on this character yet: turn it on for all characters at character select (AddOns).")
+      elseif type(t.other) == "string" then hint[#hint + 1] = string.format(L("Another WoW account (%s), from the Guilded companion."), t.other) end
       hint[#hint + 1] = string.format(L("Last played %s"), ns.ago(t.seen))
       hint[#hint + 1] = ns.profText(t.profs)
       if t.mail > 0 then hint[#hint + 1] = string.format(L("%d mails waiting (%d run out within 3 days)"), t.mail, t.expiring) end
       if t.auctions > 0 then hint[#hint + 1] = string.format(L("%d auctions up"), t.auctions) end
-      data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or ""),
+      data[#data + 1] = { noIcon = true, indent = 8, name = "|c" .. hex .. t.name .. "|r" .. (t.expiring > 0 and "  |cffe05050" .. L("mail") .. "|r" or "")
+          .. (t.other and ("  |cff9d9d9d" .. (t.placeholder and L("not seen yet") or L("other account")) .. "|r") or ""),
         a = t.level and tostring(t.level) or "?", b = t.money and ns.money(t.money) or "?", c = ns.profText(t.profs, true),
         hint = table.concat(hint, "\n"),
         sort = { name = t.name, a = t.level or 0, b = t.money or 0, c = (t.profs[1] and t.profs[1].rank) or 0 } }
     end
     applySort()
+    if #data <= 1 then
+      data[#data + 1] = { noIcon = true, indent = 8, name = "|cff9d9d9d" .. L("Only characters with GoldCandle on show here: at character select, AddOns, tick GoldCandle for all characters, then log in on each once. The Guilded companion adds your other WoW account's characters by itself.") .. "|r" }
+    end
     footer.status:SetText(string.format(L("All characters: %s"), ns.money(total)))
     list.emptyText = L("Log in on each character once so GoldCandle knows it.")
   elseif ledgerView == "sales" or ledgerView == "buys" then
@@ -1314,6 +1327,7 @@ end
 -- preview for one item, and the switches.
 local settingsRule, previewID = "Flip", nil
 function ns.setPreviewItem(id) previewID = ns.itemID(id) end
+function ns.previewItem() return previewID end
 
 local function drawSettings()
   data = {}
@@ -1337,6 +1351,27 @@ local function drawSettings()
       onClick = function() ns.stepRule(settingsRule, field, 1, IsShiftKeyDown and IsShiftKeyDown()) end,
       onRightClick = function() ns.stepRule(settingsRule, field, -1, IsShiftKeyDown and IsShiftKeyDown()) end }
   end
+  -- Price formulas: each price of the rule can be a TSM-style formula instead of the percentages.
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Price formulas") .. "|r  |cff9d9d9d" .. L("(optional, like TSM)") .. "|r" }
+  for _, kind in ipairs(ns.FORMULA_KINDS) do
+    local text = ns.ruleFormula(rule, kind)
+    data[#data + 1] = { noIcon = true, indent = 16, name = L(ns.FORMULA_KIND_LABEL[kind]),
+      c = text and ("|cffffffff" .. text .. "|r") or ("|cff9d9d9d" .. L("percentages above") .. "|r"),
+      hint = (text or ns.formulaOfPercents(rule, kind)) .. "\n|cff9d9d9d" .. L("Click to write a formula. Right-click goes back to the percentages.") .. "|r",
+      onClick = function() ns.openFormula(settingsRule, kind) end,
+      onRightClick = function() ns.setRuleFormula(settingsRule, kind, nil); ns.refresh() end }
+  end
+  local customNames = {}
+  for n in pairs(ns.customPrices()) do customNames[#customNames + 1] = n end
+  table.sort(customNames)
+  data[#data + 1] = { noIcon = true, indent = 8, name = "|cffd4b038" .. L("Custom prices") .. "|r  |cff9d9d9d" .. L("(names you can use in any formula)") .. "|r" }
+  for _, n in ipairs(customNames) do
+    data[#data + 1] = { noIcon = true, indent = 16, name = n, c = "|cffffffff" .. ns.customPrices()[n] .. "|r",
+      hint = L("Click to change. Right-click deletes."),
+      onClick = function() ns.openFormula(nil, nil, n) end,
+      onRightClick = function() ns.setCustomPrice(n, nil); ns.refresh() end }
+  end
+  data[#data + 1] = { noIcon = true, indent = 16, name = "|cff9fd0ff+ " .. L("New custom price") .. "|r", onClick = function() ns.openFormula(nil, nil, nil) end }
   -- Preview: what this rule gives one item right now.
   local pid = previewID
   if pid then
@@ -1987,6 +2022,69 @@ function ns.openRule(path)
   loadField()
 end
 
+-- A rule's price formula (Formula.lua): typed TSM-style, checked and previewed as you type.
+-- kind: floor, normal, max or buy. With customName set, edits a custom price instead.
+function ns.openFormula(ruleName, kind, customName)
+  if ns.inCombat() then return end
+  local db = ns.db()
+  local rule = ruleName and db.rules[ruleName]
+  if ruleName and not rule then return end
+  closeDialogs()
+  local title = rule and (ruleName .. " \194\183 " .. L(ns.FORMULA_KIND_LABEL[kind])) or L("Custom price")
+  local frame, body = dialog(title, 230)
+  local name
+  if not rule then
+    name = input(frame, 140, 16, -100)
+    name:SetText(customName or "")
+  end
+  local edit = input(frame, rule and (WIDTH - 66) or (WIDTH - 220), rule and 16 or 170, -100)
+  edit:SetMaxLetters(400)
+  local current = rule and ns.ruleFormula(rule, kind) or (customName and ns.customPrices()[customName]) or nil
+  edit:SetText(current or (rule and ns.formulaOfPercents(rule, kind)) or "max(85% safemarket, vendorfloor)")
+  local function show()
+    local text = edit:GetText() or ""
+    local ok, err = ns.checkFormula(text)
+    local lines = { rule and L("Like TSM: max(115% cost / 0.95, 85% safemarket, vendorfloor). Never posted under the vendor floor.")
+      or L("A name of letters (myfloor) and its formula; use the name in any rule.") }
+    if not ok then
+      lines[#lines + 1] = "|cffe05050" .. err .. "|r"
+    else
+      local id = previewID
+      if id then
+        local value = ns.evalFormula(text, id, rule and ns.rulePrices(id, rule) or nil)
+        lines[#lines + 1] = "|cff40c040" .. ns.itemName(id) .. ": " .. (value and ns.money(value, true) or L("not known yet")) .. "|r"
+      else
+        lines[#lines + 1] = "|cff40c040" .. L("The formula reads well.") .. "|r |cff9d9d9d" .. L("Drop an item on Settings to preview it.") .. "|r"
+      end
+    end
+    lines[#lines + 1] = "\n\n\n|cff9d9d9d" .. L("Prices: market, historical, safemarket, lowest, vendorsell, vendorfloor, cost, disenchant, craftcost, app, appavg, floor, usual. Functions: min, max, avg, first, round, check, ifgt.") .. "|r"
+    body:SetText(table.concat(lines, "\n"))
+  end
+  edit:SetScript("OnTextChanged", show)
+  show()
+  local apply = modalButton(frame, L("Apply"), 110, 25, function()
+    if ns.inCombat() then return end
+    local ok, err
+    if rule then ok, err = ns.setRuleFormula(ruleName, kind, edit:GetText())
+    else
+      local typed = (name:GetText() or ""):lower()
+      if customName and typed ~= customName then ns.setCustomPrice(customName, nil) end
+      ok, err = ns.setCustomPrice(typed, edit:GetText())
+    end
+    if not ok then body:SetText("|cffe05050" .. tostring(err) .. "|r"); return end
+    frame:Hide()
+    ns.refresh()
+  end)
+  apply:SetPoint("BOTTOMRIGHT", -14, 14)
+  local clear = modalButton(frame, rule and L("Use the percentages") or L("Delete"), 150, 25, function()
+    if ns.inCombat() then return end
+    if rule then ns.setRuleFormula(ruleName, kind, nil) elseif customName then ns.setCustomPrice(customName, nil) end
+    frame:Hide()
+    ns.refresh()
+  end)
+  clear:SetPoint("RIGHT", apply, "LEFT", -8, 0)
+end
+
 function ns.openImportPreview(plan)
   if ns.inCombat() or type(plan) ~= "table" or type(plan.result) ~= "table" then return end
   if not window then build() end
@@ -2126,6 +2224,170 @@ ns.on("MAIL_SHOW", function()
   fill:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   ns.fillButton = fill
   ns.refreshMail()
+end)
+
+-- The mailbox's alt list: every other character with its role and professions, beside the mail window. A click goes
+-- to the Send Mail page with that character's name and what is ready for it (grouped goods by role, reagents of crafts
+-- queued for it); right-click changes its role. You still press Send.
+local altPanel
+local ALT_ROWS = 12
+function ns.refreshAltPanel()
+  if not altPanel or not altPanel:IsShown() then return end
+  local list = ns.mailAltList()
+  altPanel.empty:SetShown(#list == 0)
+  for i = 1, ALT_ROWS do
+    local b, row = altPanel.rows[i], list[i]
+    if row then
+      local role = row.role and ("|cffd4b038" .. L(ns.MAIL_ROLE_LABEL[row.role]) .. "|r") or ("|cff9d9d9d" .. ns.profText(row.profs, true) .. "|r")
+      b:SetLabel(row.name .. "  " .. role .. (row.ready > 0 and ("  |cff40c040" .. string.format(L("%d ready"), row.ready) .. "|r") or ""))
+      b.row = row
+      b:Show()
+    else
+      b.row = nil
+      b:Hide()
+    end
+  end
+end
+local function buildAltPanel()
+  if altPanel or not MailFrame then return end
+  altPanel = CreateFrame("Frame", nil, MailFrame, "BackdropTemplate")
+  altPanel:SetSize(230, 46 + ALT_ROWS * 24)
+  altPanel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 4, 0)
+  setBackdrop(altPanel)
+  local title = altPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOPLEFT", 10, -10)
+  title:SetText("|cffd4b038GoldCandle|r  " .. L("Send to"))
+  altPanel.empty = altPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  altPanel.empty:SetPoint("TOPLEFT", 10, -34)
+  altPanel.empty:SetWidth(210)
+  altPanel.empty:SetJustifyH("LEFT")
+  altPanel.empty:SetText(L("Log in once on each character so GoldCandle knows it."))
+  altPanel.rows = {}
+  for i = 1, ALT_ROWS do
+    local b = flatButton(altPanel, "", 210, 22, nil)
+    b:SetPoint("TOPLEFT", 10, -32 - (i - 1) * 24)
+    b.text:SetJustifyH("LEFT")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+      local row = self.row
+      if not row or ns.inCombat() then return end
+      if button == "RightButton" then
+        ns.cycleMailRole(row.name)
+      else
+        if MailFrameTab2 and MailFrameTab2.Click and not (SendMailFrame and SendMailFrame:IsShown()) then MailFrameTab2:Click() end
+        local added = ns.fillMailFor(row.name)
+        if added > 0 then ns.tell(string.format(L("%d stacks ready for %s: check them and press Send."), added, row.name))
+        else ns.tell(string.format(L("%s is in the To box. Nothing in your bags goes to them yet: add items or give them a role (right-click)."), row.name)) end
+      end
+      ns.refreshAltPanel()
+    end)
+    b:SetScript("OnEnter", function(self)
+      self:SetBackdropBorderColor(color(GOLD, 0.9))
+      local row = self.row
+      if not row or not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(row.name)
+      if row.role then GameTooltip:AddLine(L(ns.MAIL_ROLE_LABEL[row.role]), GOLD[1], GOLD[2], GOLD[3]) end
+      GameTooltip:AddLine(ns.profText(row.profs), 1, 1, 1, true)
+      local counts = {}
+      for _, s in ipairs(ns.mailItemsFor(row.name)) do counts[s.id] = (counts[s.id] or 0) + (s.count or 1) end
+      for id, n in pairs(counts) do GameTooltip:AddDoubleLine(ns.itemName(id), "x" .. n, 1, 1, 1, 1, 1, 1) end
+      GameTooltip:AddLine(L("Click: fill a mail for them. Right-click: role (AH flipper, asset manager, banker)."), 0.6, 0.6, 0.6, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(0.35, 0.33, 0.28, 1); if GameTooltip then GameTooltip:Hide() end end)
+    altPanel.rows[i] = b
+  end
+  altPanel:SetScript("OnShow", function() ns.refreshAltPanel() end)
+end
+ns.on("MAIL_SHOW", function()
+  if ns.inCombat() or not ns.switchOn("mailAlts", true) then return end
+  buildAltPanel()
+  if altPanel then altPanel:Show(); ns.refreshAltPanel() end
+end)
+ns.on("BAG_UPDATE_DELAYED", function() ns.refreshAltPanel() end)
+ns.on("MAIL_SEND_SUCCESS", function() ns.after(0.5, ns.refreshAltPanel) end)
+
+-- The card after Open all: gold collected, sales and their real profit, items, expired, what is left; with the sale
+-- sound (GoldCandle's chime by default).
+local summaryCard
+function ns.showMailSummary(sum)
+  if ns.inCombat() or (not sum.force and not ns.switchOn("mailCard", true)) then return end
+  if not summaryCard then
+    summaryCard = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    summaryCard:SetSize(260, 150)
+    summaryCard:SetFrameStrata("DIALOG")
+    setBackdrop(summaryCard, nil, GOLD)
+    summaryCard.icon = summaryCard:CreateTexture(nil, "ARTWORK")
+    summaryCard.icon:SetSize(36, 36)
+    summaryCard.icon:SetPoint("TOPLEFT", 12, -12)
+    summaryCard.icon:SetTexture("Interface\\AddOns\\GoldCandle\\Media\\Logo")
+    summaryCard.title = summaryCard:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    summaryCard.title:SetPoint("TOPLEFT", 56, -14)
+    summaryCard.gold = summaryCard:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    summaryCard.gold:SetPoint("TOPLEFT", 56, -34)
+    summaryCard.body = summaryCard:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    summaryCard.body:SetPoint("TOPLEFT", 14, -60)
+    summaryCard.body:SetWidth(232)
+    summaryCard.body:SetJustifyH("LEFT")
+    local close = CreateFrame("Button", nil, summaryCard, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, 0)
+    close:SetScript("OnClick", function() summaryCard:Hide() end)
+    summaryCard:EnableMouse(true)
+    summaryCard:SetScript("OnMouseUp", function() summaryCard:Hide() end)
+  end
+  summaryCard:ClearAllPoints()
+  if MailFrame and MailFrame:IsShown() then summaryCard:SetPoint("TOPLEFT", MailFrame, "BOTTOMLEFT", 0, -6)
+  else summaryCard:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+  summaryCard.title:SetText(sum.title or L("Mail collected"))
+  summaryCard.gold:SetText(sum.big or ("+" .. ns.money(sum.money or 0)))
+  local lines = {}
+  for _, line in ipairs(sum.lines or {}) do lines[#lines + 1] = line end
+  if (sum.sales or 0) > 0 then
+    lines[#lines + 1] = string.format(L("%d sales"), sum.sales) .. (sum.profit and ("  \194\183  " .. L("profit") .. " " .. ns.signedMoney(sum.profit)) or "")
+  end
+  if (sum.items or 0) > 0 then lines[#lines + 1] = string.format(L("%d items into your bags"), sum.items) end
+  if (sum.expired or 0) > 0 then lines[#lines + 1] = "|cffe0a040" .. string.format(L("%d expired back: post them again"), sum.expired) .. "|r" end
+  if (sum.left or 0) > 0 then lines[#lines + 1] = "|cff9d9d9d" .. string.format(L("%d mails left"), sum.left) .. (sum.reason and (" \194\183 " .. sum.reason) or "") .. "|r" end
+  summaryCard.body:SetText(table.concat(lines, "\n"))
+  summaryCard:SetHeight(72 + 16 * math.max(1, #lines))
+  summaryCard:Show()
+  local shownAt = GetTime and GetTime() or 0
+  summaryCard.shownAt = shownAt
+  ns.after(20, function() if summaryCard.shownAt == shownAt then summaryCard:Hide() end end)
+end
+
+-- The card after the daily run: what it did and the profit it expects, with the sale sound.
+function ns.showRunCard(run)
+  if ns.inCombat() or not ns.switchOn("runCard", true) then return end
+  local lines = {
+    string.format(L("Cancelled %d \194\183 posted %d worth %s"), run.cancel or 0, run.post or 0, ns.money(run.postValue or 0, true)),
+    string.format(L("Bought %d for %s"), run.buy or 0, ns.money(run.spent or 0, true)),
+    "|cff9d9d9d" .. string.format(L("Done in %s. Next: Open all at a mailbox tomorrow."), ns.duration(run.dur or 0)) .. "|r",
+  }
+  ns.showMailSummary({ title = L("Daily run done"), big = L("Expected profit") .. " " .. ns.signedMoney(run.profit or 0), lines = lines, force = true })
+  if ns.playSaleSound then ns.playSaleSound() end
+end
+
+-- At the bank: Take to post moves what your groups post from the bank into your bags (up to each rule's cap).
+local restockButton
+ns.on("BANKFRAME_OPENED", function()
+  if ns.inCombat() or not BankFrame then return end
+  if not restockButton then
+    restockButton = flatButton(BankFrame, L("Take to post"), 120, 22, function() ns.restockCommand() end)
+    setBackdrop(restockButton, { 0.30, 0.23, 0.05, 1 }, GOLD)
+    restockButton:SetPoint("TOPRIGHT", BankFrame, "BOTTOMRIGHT", 0, -4)
+    restockButton:SetScript("OnEnter", function(self)
+      if not GameTooltip then return end
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:AddLine("GoldCandle")
+      local plan, items = ns.restockPlan()
+      GameTooltip:AddLine(string.format(L("Takes %d stacks of %d items your groups post, up to each rule's cap less what your bags and auctions hold."), #plan, items), 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    restockButton:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  end
+  restockButton:Show()
 end)
 
 -- Key binding (Options > Keybindings > AddOns > GoldCandle): one key press does the next

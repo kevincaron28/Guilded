@@ -202,6 +202,11 @@ const pageSources = new Map();
 // ?dungeon=, whose canonical is the board itself, so it is not listed apart.
 const BOT_SECTION_PAGES = ["leaderboards/", "leaderboards/dungeons/", "leaderboards/characters/", "leaderboards/guilds/", "leaderboards/scoring/", "leaderboards/raids/", "leaderboards/duels/", "leaderboards/pvp/", "leaderboards/levels/", "recruitment/", "recruitment/guilds/", "players/"];
 const publicUrls = ["/", ...guides.filter(name => !UNLISTED_GUIDES.has(name)).map(name => `/docs/${name}`), ...EDITION_SECTIONS.flatMap(({ slug }) => BOT_SECTION_PAGES.flatMap(page => [`/${slug}/${page}`, `/fr/${slug}/${page}`]))].filter(path => !isRedirected(path));
+// Markdown headings on site pages get an id, so "Jump to" links such as /reference/#wow-addon land (HTML headings keep theirs).
+const headingIds = (html) => html.replace(/<h([2-4])>(.*?)<\/h\1>/g, (_, level, content) => {
+  const slug = content.replace(/<[^>]*>/g, "").toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-");
+  return slug ? `<h${level} id="${slug}">${content}</h${level}>` : `<h${level}>${content}</h${level}>`;
+});
 for (const page of pages) {
   const prefix = "../".repeat(page.path.split("/").filter(Boolean).length);
   const french = page.lang === "fr";
@@ -210,8 +215,8 @@ for (const page of pages) {
   const descriptionAttributes = bilingual ? ` data-content-en="${escape(page.description)}" data-content-fr="${escape(page.descriptionFr)}"` : '';
   const titleAttributes = bilingual ? ` data-content-en="${escape(page.title)}" data-content-fr="${escape(page.titleFr)}"` : '';
   const fill = (markdown, fr) => renderVersions(stripPoe(markdown)).replaceAll("{{START_EDITIONS}}", startEditions(fr)).replaceAll("{{PLAY_BADGE}}", playBadge(fr));
-  const enBody = page.body ?? marked.parse(fill(readFileSync(`site/pages/${page.source}`, "utf8"), french));
-  const body = page.sourceFr ? `<div data-language-copy="en" lang="en">${enBody}</div><div data-language-copy="fr" lang="fr" hidden>${marked.parse(fill(readFileSync(`site/pages/${page.sourceFr}`, "utf8"), true))}</div>` : enBody;
+  const enBody = page.body ?? headingIds(marked.parse(fill(readFileSync(`site/pages/${page.source}`, "utf8"), french)));
+  const body = page.sourceFr ? `<div data-language-copy="en" lang="en">${enBody}</div><div data-language-copy="fr" lang="fr" hidden>${headingIds(marked.parse(fill(readFileSync(`site/pages/${page.sourceFr}`, "utf8"), true)))}</div>` : enBody;
   const communityLabel = (en, fr) => page.community ? `<span data-en="${en}" data-fr="${fr}">${en}</span>` : fr;
   const communityNav = french || page.community ? `<nav class="community-subnav" aria-label="${page.community ? 'Quebec Gold' : 'Dans Quebec Gold'}">${[['quebec-gold/', communityLabel('The community', 'La communauté')], ['g/quebec-gold/', 'World of Warcraft']].map(([path, label]) => `<a href="${prefix}${path}"${page.path === path ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>` : '';
   mkdirSync(`${out}/${page.path}`, { recursive: true });

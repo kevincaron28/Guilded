@@ -2,7 +2,7 @@
 <p class="eyebrow">THE GUILDED TOOLKIT · WOW FOREVER</p>
 <h1 id="features-title">Your guild tools.<br>Closer to the <em>game.</em></h1>
 <p>Start with the addon. Add the companion and Discord only if your guild wants them.</p>
-<div class="actions"><a class="button" href="https://www.curseforge.com/wow/addons/guilded">Get the free addon <span aria-hidden="true">↗</span></a><a class="button secondary" href="../docs/MEMBER_INSTALL.html">Install guide <span aria-hidden="true">→</span></a></div>
+<div class="actions"><a class="button" href="https://www.curseforge.com/wow/addons/guilded">Get the free addon <span aria-hidden="true">↗</span></a><a class="button secondary" href="/guide/start/">Install guide <span aria-hidden="true">→</span></a></div>
 </section>
 
 <div class="feature-overview"><div><span class="number">01 / IN GAME</span><h2>Start where you play.</h2><p>Guild knowledge, standings and dungeon history in familiar WoW windows.</p></div><div><span class="number">02 / COMPANION</span><h2>Take it online.</h2><p>Send saved data to Discord or the public leaderboards. Free Windows app.</p></div><div><span class="number">03 / DISCORD</span><h2>Keep the guild close.</h2><p>Signups, activities and polls. Guilded Lite works as soon as you add the bot.</p></div></div>
@@ -11,7 +11,7 @@
 
 Recipes, the guild map, attendance, loot and EP/GP standings, shared with your guild in game. Standings and crafting are pages of the Guilded window.
 
-[Get Guilded on CurseForge](https://www.curseforge.com/wow/addons/guilded) · [Install guide](../docs/MEMBER_INSTALL.html)
+[Get Guilded on CurseForge](https://www.curseforge.com/wow/addons/guilded) · [Install guide](/guide/start/)
 
 <a id="in-game"></a>
 

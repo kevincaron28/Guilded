@@ -2,7 +2,7 @@
 <p class="eyebrow">GUIDE · LIEN</p>
 <h1 id="link-title">Lier votre <em>personnage.</em></h1>
 <p>Lier indique à Guilded quels personnages WoW sont les vôtres, pour que le Discord de votre guilde et le site les affichent. Avec le compagnon, c’est une connexion et un <code>/reload</code> : rien à taper ni à copier.</p>
-<p class="small">Pas encore installé ? Commencez par <a href="/guides/install/?lang=fr">Installer Guilded</a>. Vous devez aussi être dans le serveur Discord de votre guilde.</p>
+<p class="small">Pas encore installé ? Commencez par <a href="/guide/install/?lang=fr">Installer Guilded</a>. Vous devez aussi être dans le serveur Discord de votre guilde.</p>
 </section>
 <div class="start-paths">
 <section class="start-path" aria-labelledby="companion-link-title">
@@ -33,6 +33,6 @@
 </ul>
 <h3>Ça n’a pas marché ?</h3>
 <div class="start-help"><details><summary>Le navigateur ne s’est pas ouvert, ou j’ai perdu la page</summary><p>La fenêtre peut être derrière le compagnon ou dans la barre des tâches. Si elle est fermée, appuyez sur <strong>Annuler</strong> dans le compagnon, puis de nouveau sur <strong>Se connecter avec Discord</strong>.</p></details><details><summary>Aucun personnage n’apparaît après /reload</summary><p>Vérifiez que Guilded est coché dans la liste des addons du jeu, tapez <code>/reload</code>, puis appuyez sur <strong>Synchroniser maintenant</strong> et attendez une minute. Toujours vide : envoyez au bot le nom complet de votre personnage en message privé.</p></details><details><summary>Le compagnon dit que je ne suis pas dans un serveur qui utilise Guilded</summary><p>Rejoignez le Discord de votre guilde (demandez l’invitation à un officier), puis reconnectez-vous à partir du compagnon.</p></details><details><summary>Je veux annuler</summary><p>Dans le compagnon, <strong>Appareils connectés</strong> retire ce PC sur le site, et <strong>Avancé → Réinitialiser ce compagnon</strong> le vide. Dans Discord, <code>/character unlink</code> retire un personnage.</p></details></div>
-<p><strong>Toujours coincé ?</strong> <a href="/docs/MEMBER_INSTALL.html">Guide d’installation complet</a> · <a href="/docs/AI_SETUP_HELP.html">Aide à la configuration</a> · <a href="https://discord.gg/YjzFwtP64V">Demander sur Discord ↗</a></p>
+<p><strong>Toujours coincé ?</strong> <a href="/guide/troubleshooting/?lang=fr">Dépannage</a> · <a href="/docs/AI_SETUP_HELP.html">Aide à la configuration</a> · <a href="https://discord.gg/YjzFwtP64V">Demander sur Discord ↗</a></p>
 </section>
 </div>

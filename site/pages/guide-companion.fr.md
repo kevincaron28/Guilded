@@ -29,6 +29,17 @@ il se synchronise tout seul. Il est gratuit, pour Windows 10 et 11.
 | **Synchronisé en tant que** | Votre nom Discord après la connexion. **Se connecter avec Discord** est facultatif : il confirme vos personnages et ouvre les messages Discord. |
 | **Avancé** | **Réparer**, **Réinstaller l’addon**, **Comptes WoW**, **Tous les problèmes**, **Activité** et **Copier le rapport d’assistance**. |
 
+## Ce qu’il fait tout seul
+
+Rien à appuyer. Il :
+
+- **envoie**, après chaque `/reload` ou déconnexion, vos personnages, vos donjons, vos duels, le JcJ sauvage, vos exploits, les présences
+  de raid et les événements du calendrier de guilde au Discord de votre guilde et au site.
+- **ramène** le classement de votre guilde dans le jeu (une fois connecté avec Discord).
+- **garde les addons à jour**, Guilded et Guilded Dungeons, quand WoW est fermé.
+- **avec GoldCandle**, télécharge les derniers prix de l’hôtel des ventes environ toutes les
+  30 minutes, pour que GoldCandle affiche un prix avant votre premier scan.
+
 ## Mises à jour
 
 Le compagnon se met à jour tout seul : une nouvelle version s’installe quand vous le quittez ou le
@@ -44,4 +55,4 @@ pouvez changer la réponse dans **Avancé → Comptes WoW**.
 ## Ensuite
 
 - [Lier votre personnage](/guide/link-character/?lang=fr)
-- [Dépannage](/guide/troubleshooting/?lang=fr) · [Guide d’installation complet](/docs/MEMBER_INSTALL.html#fr)
+- [Dépannage](/guide/troubleshooting/?lang=fr) · [Installer l’addon à la main](/guide/install/?lang=fr)

@@ -33,6 +33,6 @@
 </ul>
 <h3>It did not work?</h3>
 <div class="start-help"><details><summary>The browser did not open, or I lost the page</summary><p>The window may be behind the companion or in the taskbar. If it is gone, press <strong>Cancel</strong> in the companion, then <strong>Sign in with Discord</strong> again.</p></details><details><summary>No character shows after /reload</summary><p>Check that Guilded is ticked in the game’s addon list, type <code>/reload</code>, then press <strong>Sync now</strong> and wait a minute. Still empty: send the bot your character’s full name in a direct message.</p></details><details><summary>It says I am not in a server that uses Guilded</summary><p>Join your guild’s Discord (ask an officer for the invite), then sign in again from the companion.</p></details><details><summary>I want to undo it</summary><p>In the companion, <strong>Connected devices</strong> removes this PC on the website, and <strong>Advanced → Reset this companion</strong> clears it. In Discord, <code>/character unlink</code> removes a character.</p></details></div>
-<p><strong>Still stuck?</strong> <a href="/docs/MEMBER_INSTALL.html">Full install guide</a> · <a href="/docs/AI_SETUP_HELP.html">Setup help</a> · <a href="https://discord.gg/YjzFwtP64V">Ask on Discord ↗</a></p>
+<p><strong>Still stuck?</strong> <a href="/guide/troubleshooting/">Troubleshooting</a> · <a href="/docs/AI_SETUP_HELP.html">Setup help</a> · <a href="https://discord.gg/YjzFwtP64V">Ask on Discord ↗</a></p>
 </section>
 </div>

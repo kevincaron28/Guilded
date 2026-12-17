@@ -33,6 +33,7 @@ Bot (with this deploy):
 - Role grades give "less avoidable damage per second" a fifth of every role's grade (DPS: 64% damage, 16% interrupts, 20% avoidable). It counts only in runs where someone took some and once 20 players of a group carry it; other runs are graded as before (#1720).
 - A Battle.net sign-in confirms the member's linked characters that Blizzard lists for WoW Forever (#1719).
 - Members see their guild's gank log and enemy list on the website at /me/gank-log (#1715).
+- Trash Pull's Play Games Recall signs in with a service account from the game's own Google Cloud project when `TRASH_PULL_RECALL_ACCOUNT_FILE` is set (else the raid sheet account in `GOOGLE_SERVICE_ACCOUNT_FILE`). Google answered every lookup 410 "invalid Recall session" from the other project. Recall stays off until the bot has that key and `TRASH_PULL_RECALL_SECRET` (#1746).
 
 Bot (already live): raid chat congratulation cards for boss kills and raid achievements (#1703); each raid's voice channel named after its raid (#1709); welcome DMs with numbered steps that follow the server's DM choice, one pinned guide and the companion's direct download link (#1702, #1704, #1707); opt-in character link reminder (#1706).
 

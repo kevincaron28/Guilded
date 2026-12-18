@@ -28,7 +28,12 @@ const PERMANENT_DISCORD_CODES = new Set(["10003", "10004", "10013", "20062", "50
 export const PERMANENT_FAILURE_ATTEMPTS = 24;
 // Any other failure (no Discord code: "Channel unavailable", "Card renderer busy", a board that cannot be built) stops after about two days.
 export const ANY_FAILURE_ATTEMPTS = 48;
-export function givesUp(code: string, attempts: number): boolean { return (PERMANENT_DISCORD_CODES.has(code) && attempts >= PERMANENT_FAILURE_ATTEMPTS) || attempts >= ANY_FAILURE_ATTEMPTS; }
+// Stopped at the first answer (18 Dec 2026): the channel (10003) or the server (10004) is gone, or the post has no channel
+// left to go to ("no-channel"). Retrying for a day only kept them waiting in limbo; the server's owner is told instead.
+export const IMMEDIATE_FAILURE_CODES = new Set(["10003", "10004", "no-channel"]);
+export function givesUp(code: string, attempts: number): boolean { return IMMEDIATE_FAILURE_CODES.has(code) || (PERMANENT_DISCORD_CODES.has(code) && attempts >= PERMANENT_FAILURE_ATTEMPTS) || attempts >= ANY_FAILURE_ATTEMPTS; }
+/** An error that stops its post at once: no channel is configured for it any more. */
+const noChannel = (message: string) => Object.assign(new Error(message), { code: "no-channel" });
 const available = (now: Date): Prisma.DiscordJobWhereInput => ({ status: "PENDING", nextAttemptAt: { lte: now }, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] });
 
 // Atomic lease + revision check protects a refresh enqueued during a slow Discord call.
@@ -198,14 +203,14 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
     if (route === "dungeon") {
       const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { dungeonChannelId: true, notifyChannelId: true } });
       const current = settings?.dungeonChannelId ?? settings?.notifyChannelId;
-      if (!current) throw new Error("Configure dungeon announcements first");
+      if (!current) throw noChannel("Configure dungeon announcements first");
       channelId = current;
     } else if (route === "wowWeekly") {
       const settings = await prisma.guildSettings.findUnique({ where: { guildId: job.guildId }, select: { weeklyReportChannelId: true, notifyChannelId: true, weeklyReportEnabled: true, weeklyRecordsEnabled: true } });
       if (!wowWeeklyStillWanted(job.key, settings)) return; // the weekly report was switched off since it was queued
       if (job.key.startsWith("weekly-records:") && settings && !settings.weeklyRecordsEnabled) return; // the records post was switched off since it was queued
       const current = settings?.weeklyReportChannelId ?? settings?.notifyChannelId;
-      if (!current) throw new Error("Configure WoW weekly reports first");
+      if (!current) throw noChannel("Configure WoW weekly reports first");
       channelId = current;
     } else if (route === "seasonCard") {
       // 9.3: only season-card jobs follow the season cards switch and the dungeon leaderboard channel, checked now.
@@ -262,7 +267,7 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
       if (!["notify", "raidLog", "loot", "officer", "application", "attendance"].includes(String(route))) throw new Error("Unknown notification route");
       const { resolveNotifyAddress } = await import("./notify.js");
       const address = await resolveNotifyAddress(guild, route as "notify" | "raidLog" | "loot" | "officer" | "application" | "attendance", typeof payload["coreId"] === "string" ? payload["coreId"] : null);
-      if (!address) throw new Error("Configure the notification channel first");
+      if (!address) throw noChannel("Configure the notification channel first");
       if (address.guildId !== job.guildId) return; // A reset retired this guild identity.
       channelId = address.channelId;
     }
@@ -273,7 +278,20 @@ export async function dispatchDiscordJob(guild: Guild, job: DiscordJob): Promise
       const postable = guildPostable(guild);
       if (!await postable(channelId)) channelId = await wowChatChannel(prisma, job.guildId, guildChannelLikes(guild), postable) ?? channelId;
     }
-    const channel = await guild.channels.fetch(channelId);
+    const target = channelId;
+    const channel = await guild.channels.fetch(target).catch(async (error: unknown) => {
+      const { discordCode, handleDeletedChannel, tellAdminOnce } = await import("./channel-limbo.js");
+      const code = discordCode(error);
+      if (code === "10003") {
+        // Deleted: clear it from the settings and tell the owner once. A post that follows a setting tries again soon and
+        // finds that setting's fallback (or stops at once when there is none); any other post stops now.
+        await handleDeletedChannel(prisma, guild, job.guildId, target);
+        if (route !== undefined) throw Object.assign(new Error("Channel deleted, finding its replacement"), { code: "channel-cleared" });
+      } else if (code === "50001" || code === "50013") {
+        await tellAdminOnce(prisma, guild, job.guildId, `channel-access:${target}`, { kind: "no-access", channelId: target });
+      }
+      throw error;
+    });
     if (!channel?.isTextBased()) throw new Error("Channel unavailable");
     // Discord only retains nonce deduplication briefly, so the post also carries the job id, checked after a crash so a
     // delayed retry never posts twice. Until 9.0.5 it sat in the footer ("Guilded delivery <id>", seen by members); it

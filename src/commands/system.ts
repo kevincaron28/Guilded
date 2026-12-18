@@ -1,4 +1,5 @@
 import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder, type ChatInputCommandInteraction, type GuildMember, MessageFlags } from "discord.js";
+import { BOT_PERMISSION_NAMES } from "../services/bot-permissions.js";
 import { prisma } from "../database.js";
 import { hasPermission } from "../permissions.js";
 import { ALL_CHANNELS } from "./setup.js";
@@ -15,7 +16,8 @@ export const systemCommand = new SlashCommandBuilder().setName("system").setDesc
 export const stoppedDeliveriesLine = (count: number): string =>
   `${count} post(s) stopped: Discord refused them for a day (channel deleted, no access or DMs closed). Fix it, then retry. / ${count} publication(s) arrêtée(s) : Discord les refuse depuis un jour (salon supprimé, accès refusé ou MP fermés). Corrige, puis relance.`;
 
-export const REQUIRED_BOT_PERMISSIONS = ["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles", "ReadMessageHistory", "ManageChannels", "ManageRoles", "ManageMessages", "PinMessages", "AddReactions", "CreatePublicThreads", "SendMessagesInThreads", "ManageThreads", "Connect", "Speak", "MoveMembers", "KickMembers", "BanMembers", "ModerateMembers", "CreateEvents"] as const;
+// The full list lives in bot-permissions.ts, shared with the invite links and the welcome message.
+export const REQUIRED_BOT_PERMISSIONS = BOT_PERMISSION_NAMES;
 
 export async function executeSystem(interaction: ChatInputCommandInteraction): Promise<void> {
   if (!interaction.guild) { await interaction.reply({ content: "Use this in your Discord server.", flags: MessageFlags.Ephemeral }); return; }

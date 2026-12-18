@@ -7,7 +7,7 @@ de votre guilde dans une seule boîte à outils gratuite. Commencez en jeu avec 
 ajoutez le [bot Discord](/guide/discord-bot/?lang=fr) quand votre guilde veut les inscriptions, les
 classements et les sondages dans son serveur.
 
-<p class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Ajouter Guilded à votre Discord ↗</a><a class="text-link" href="/download/?lang=fr">Addon seulement ? Téléchargez-le →</a></p>
+<p class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2270826941508694">Ajouter Guilded à votre Discord ↗</a><a class="text-link" href="/download/?lang=fr">Addon seulement ? Téléchargez-le →</a></p>
 
 ## Deux façons de l’utiliser
 

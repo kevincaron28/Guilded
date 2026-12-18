@@ -289,4 +289,29 @@ describe("event delivery repair and privacy", () => {
     await removeGuildScheduledEvents(s.guild as never, s.database as never, "guild");
     expect([...s.events.keys()]).toEqual(["human", "other"]);
   });
+  it("settles an old event the bot can no longer see instead of retrying it (Discord 50001)", async () => {
+    const s = fixture();
+    const fetch = s.guild.scheduledEvents.fetch.getMockImplementation()!;
+    s.guild.scheduledEvents.fetch.mockImplementation(async (options: { guildScheduledEvent?: string }) => {
+      if (options.guildScheduledEvent === "hidden") throw Object.assign(new Error("Missing Access"), { code: 50001 });
+      return fetch(options);
+    });
+    s.setLink({ id: "link", guildId: "guild", sourceType: "raid", sourceId: "raid", discordId: "hidden", signature: "old", settled: false });
+    await expect(s.sync("raid", "raid", new Date("2026-10-03T01:00:00Z"))).resolves.toBeUndefined();
+    expect(s.guild.scheduledEvents.create).not.toHaveBeenCalled();
+    expect(s.guild.scheduledEvents.edit).not.toHaveBeenCalled();
+    expect(s.link()).toEqual(expect.objectContaining({ discordId: "hidden", settled: true }));
+    expect(s.tx.discordJob.upsert).not.toHaveBeenCalled();
+    // A raid still ahead gets a new event the bot can reach.
+    const future = fixture();
+    const futureFetch = future.guild.scheduledEvents.fetch.getMockImplementation()!;
+    future.guild.scheduledEvents.fetch.mockImplementation(async (options: { guildScheduledEvent?: string }) => {
+      if (options.guildScheduledEvent === "hidden") throw Object.assign(new Error("Missing Access"), { code: 50001 });
+      return futureFetch(options);
+    });
+    future.setLink({ id: "link", guildId: "guild", sourceType: "raid", sourceId: "raid", discordId: "hidden", signature: "old", settled: false });
+    await future.sync();
+    expect(future.guild.scheduledEvents.create).toHaveBeenCalledOnce();
+    expect(future.link()?.["discordId"]).toBe("event-1");
+  });
 });

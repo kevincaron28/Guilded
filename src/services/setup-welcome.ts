@@ -2,6 +2,7 @@ import { EmbedBuilder, escapeMarkdown, PermissionFlagsBits, type Client, type Gu
 import { BRAND } from "../brand.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { Lang } from "../i18n.js";
+import { missingBotPermissions } from "./bot-permissions.js";
 
 // The first thing a new server sees (owner, 4 December 2026): when the bot joins a server that has not run
 // /setup, its owner gets one friendly private message with the three steps, and the same text is posted in the
@@ -48,6 +49,12 @@ export function missingSetupPermissions(guild: Pick<Guild, "members">, lang: Lan
   return PERMISSIONS.filter((permission) => !me.permissions.has(permission.flag)).map((permission) => permission[lang]);
 }
 
+/** The bot's other missing permissions (bot-permissions.ts), without the ones the /setup warning already names. */
+export function otherMissing(guild: Pick<Guild, "members">, lang: Lang): string[] {
+  const setupNames = new Set<string>(PERMISSIONS.map((permission) => permission[lang]));
+  return missingBotPermissions(guild, lang).filter((name) => !setupNames.has(name));
+}
+
 export interface WelcomeText {
   serverName: string;
   lang: Lang;
@@ -55,6 +62,8 @@ export interface WelcomeText {
   /** Guilded Lite (the server waits for the owner's approval): what works until then. */
   lite?: boolean;
   missingPermissions?: readonly string[];
+  /** Other permissions the bot uses (events, voice, moderation...) that its role lacks: features that will not work until turned on. */
+  otherMissingPermissions?: readonly string[];
   /** The private message to the owner (true) or the system channel post (false): only the footer differs. */
   toOwner: boolean;
 }
@@ -89,6 +98,12 @@ export function setupWelcomeEmbed(input: WelcomeText): EmbedBuilder {
       ? `⚠️ Il me manque ${list}, alors \`/setup\` ne pourra pas créer les rôles et salons. Paramètres du serveur > Rôles > ${BRAND.name} : active-les (ou réinvite-moi avec les permissions proposées).`
       : `⚠️ I'm missing ${list}, so \`/setup\` can't create roles and channels. Server Settings > Roles > ${BRAND.name}: turn them on (or invite me again with the suggested permissions).`);
   }
+  if (input.otherMissingPermissions?.length) {
+    const list = input.otherMissingPermissions.map((permission) => `**${permission}**`).join(", ");
+    lines.push("", fr
+      ? `⚠️ Certaines fonctions ont aussi besoin de ${list} (événements, vocal, modération). Paramètres du serveur > Rôles > ${BRAND.name} : active-les pour qu'elles marchent.`
+      : `⚠️ Some features also need ${list} (events, voice, moderation). Server Settings > Roles > ${BRAND.name}: turn them on so those features work.`);
+  }
   if (input.lite) lines.push("", fr
     ? `**${BRAND.name} Lite** : en attendant l'approbation, \`/setup start\` crée les rôles et salons, et \`/help\` montre ce qui fonctionne déjà.`
     : `**${BRAND.name} Lite**: until approval, \`/setup start\` creates the roles and channels, and \`/help\` shows what already works.`);
@@ -104,7 +119,7 @@ export function setupWelcomeEmbed(input: WelcomeText): EmbedBuilder {
 }
 
 /** One private message to the server's owner. Never throws: closed DMs or a missing owner return false. */
-async function dmOwner(guild: Guild, embed: EmbedBuilder): Promise<boolean> {
+export async function dmOwner(guild: Guild, embed: EmbedBuilder): Promise<boolean> {
   try {
     if (!guild.ownerId) return false;
     const owner = await guild.client.users.fetch(guild.ownerId);
@@ -116,7 +131,7 @@ async function dmOwner(guild: Guild, embed: EmbedBuilder): Promise<boolean> {
   }
 }
 
-async function postInSystemChannel(guild: Guild, embed: EmbedBuilder): Promise<boolean> {
+export async function postInSystemChannel(guild: Guild, embed: EmbedBuilder): Promise<boolean> {
   const channel = guild.systemChannel;
   if (!channel) return false;
   return channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).then(() => true, () => false);
@@ -148,7 +163,7 @@ export async function welcomeNewServer(db: Db, guild: Guild, options: { dmOwner:
     throw error;
   }
   const lang = serverLang(guild);
-  const text = { serverName: guild.name, lang, kind: "welcome" as const, lite: options.lite === true, missingPermissions: missingSetupPermissions(guild, lang) };
+  const text = { serverName: guild.name, lang, kind: "welcome" as const, lite: options.lite === true, missingPermissions: missingSetupPermissions(guild, lang), otherMissingPermissions: otherMissing(guild, lang) };
   await postInSystemChannel(guild, setupWelcomeEmbed({ ...text, toOwner: false }));
   if (options.dmOwner && await dmOwner(guild, setupWelcomeEmbed({ ...text, toOwner: true }))) {
     await db.setupWelcome.update({ where: { discordGuildId: guild.id }, data: { dmDelivered: true } }).catch(() => undefined);
@@ -175,7 +190,7 @@ export async function runSetupReminders(db: Db, client: Pick<Client, "guilds">, 
     // Gone, waiting for approval (no /setup there), or already set up: the claim stands, nothing is sent.
     if (!guild || level === "blocked" || await setupDone(db, discordGuildId)) continue;
     const lang = serverLang(guild);
-    const text = { serverName: guild.name, lang, kind: "reminder" as const, lite: level === "lite", missingPermissions: missingSetupPermissions(guild, lang) };
+    const text = { serverName: guild.name, lang, kind: "reminder" as const, lite: level === "lite", missingPermissions: missingSetupPermissions(guild, lang), otherMissingPermissions: otherMissing(guild, lang) };
     if (await dmOwner(guild, setupWelcomeEmbed({ ...text, toOwner: true })) || await postInSystemChannel(guild, setupWelcomeEmbed({ ...text, toOwner: false }))) sent += 1;
   }
   return sent;

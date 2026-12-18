@@ -116,6 +116,16 @@ describe("the welcome when the bot joins a new server", () => {
     expect(missingSetupPermissions(fakeGuild().guild as never, "en")).toEqual([]);
   });
 
+  it("names the other permissions the bot uses that its role lacks, such as Create Events", async () => {
+    const { db } = fakeDb();
+    const { guild, dm } = fakeGuild({ permissions: [PermissionFlagsBits.ManageRoles, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks] });
+    await welcomeNewServer(db, guild as never, { dmOwner: true });
+    const text = description(dm).description!;
+    expect(text).not.toContain("I'm missing");
+    expect(text).toContain("Some features also need **View Channels**");
+    expect(text).toContain("**Create Events**, **Manage Events**");
+  });
+
   it("tells a Guilded Lite server what works until approval", () => {
     const embed = setupWelcomeEmbed({ serverName: "DPS", lang: "en", kind: "welcome", lite: true, toOwner: true });
     expect(embed.data.description).toContain("**Guilded Lite**: until approval");

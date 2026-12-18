@@ -57,8 +57,16 @@ describe("durable Discord delivery", () => {
     expect(givesUp("20062", PERMANENT_FAILURE_ATTEMPTS)).toBe(true);
     expect(givesUp("50035", PERMANENT_FAILURE_ATTEMPTS)).toBe(true);
     expect(givesUp("500", 47)).toBe(false);
-    expect(givesUp("10003", PERMANENT_FAILURE_ATTEMPTS - 1)).toBe(false);
-    expect(givesUp("10003", PERMANENT_FAILURE_ATTEMPTS)).toBe(true);
+    // A deleted channel (10003), a server the bot left (10004) or a post with no channel left stops at the first answer.
+    expect(givesUp("10003", 1)).toBe(true);
+    expect(givesUp("10004", 1)).toBe(true);
+    expect(givesUp("no-channel", 1)).toBe(true);
+    expect(givesUp("channel-cleared", 1)).toBe(false);
+  });
+  it("drops a post for a deleted channel at its first try instead of retrying for a day", async () => {
+    const s = store();
+    await deliverDiscordJob(s.db, "job", async () => { throw Object.assign(new Error("Unknown Channel"), { code: 10003 }); });
+    expect(s.row()).toEqual(expect.objectContaining({ status: "FAILED", lastError: "10003" }));
   });
   it("caps retry backoff and starts at 30 seconds", () => {
     expect(retryDelay(1)).toBe(30000);

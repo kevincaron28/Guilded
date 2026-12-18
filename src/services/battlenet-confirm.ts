@@ -49,8 +49,14 @@ export function matchBattleNetCharacters(listed: readonly ListedCharacter[], own
     const exact = byKey.get(characterKey(character.name, "", "forever")) ?? [];
     if (exact.length) { for (const row of exact) matched.add(row.id); continue; }
     if (fold(character.name).includes(" ")) continue;
-    // "Walter" on realm "Sobchak": the game's name-realm form of "Walter Sobchak".
-    const joined = character.realm.trim() ? byKey.get(characterKey(`${character.name.trim()} ${character.realm.trim()}`, "", "forever")) ?? [] : [];
+    // "Walter" on realm "Sobchak": the game's name-realm form of "Walter Sobchak". (18 Dec 2026) Blizzard's first real
+    // Forever list (Kevin's account) sent one name on eleven realms, so the other order ("Sobchak" on realm "Walter") is
+    // tried too. Only this person's own linked rows can match, so a wrong order can never confirm anyone else's character.
+    const realm = character.realm.trim();
+    const joined = realm ? [
+      ...(byKey.get(characterKey(`${character.name.trim()} ${realm}`, "", "forever")) ?? []),
+      ...(byKey.get(characterKey(`${realm} ${character.name.trim()}`, "", "forever")) ?? [])
+    ] : [];
     if (joined.length) { for (const row of joined) matched.add(row.id); continue; }
     const single = fold(character.name);
     const candidates = owned.filter((row) => !fold(row.name).includes(" ") && firstName(row.name) === single);
@@ -76,20 +82,39 @@ export interface BattleNetConfirmResult {
 }
 
 type ConfirmDatabase = Pick<PrismaClient, "webAccount" | "member" | "character" | "characterVerifyClaim">;
+type OwnedDatabase = Pick<PrismaClient, "webAccount" | "member" | "character">;
+
+/** The person's own linked WoW Forever characters, across every server they are a member of. */
+export async function ownedForeverCharacters(database: OwnedDatabase, accountId: string): Promise<OwnedCharacter[]> {
+  const account = await database.webAccount.findUnique({ where: { id: accountId }, select: { discordUserId: true } });
+  if (!account) return [];
+  const members = await database.member.findMany({ where: { discordUserId: account.discordUserId }, select: { id: true } });
+  if (!members.length) return [];
+  return database.character.findMany({
+    where: { memberId: { in: members.map((member) => member.id) }, gameEdition: "forever" },
+    select: { id: true, memberId: true, name: true, realm: true, legacyName: true, linkEvidence: true, confirmedAt: true },
+    take: 2_000
+  });
+}
+
+export type ListedStatus = "confirmed" | "linked" | "not-linked";
+
+/** Pure: for each listed character, whether it is linked in a server, and confirmed there (shown on /me/accounts). */
+export function listedStatuses(listed: readonly ListedCharacter[], owned: readonly OwnedCharacter[]): ListedStatus[] {
+  return listed.map((character) => {
+    const ids = new Set(matchBattleNetCharacters([character], owned));
+    const rows = owned.filter((row) => ids.has(row.id));
+    if (!rows.length) return "not-linked";
+    return rows.some((row) => evidenceRank(evidenceOf(row)) >= evidenceRank("battlenet")) ? "confirmed" : "linked";
+  });
+}
 
 /** Confirms the person's own linked characters that Blizzard listed. Never throws for a person with no members. */
 export async function confirmBattleNetCharacters(database: ConfirmDatabase, accountId: string, listed: readonly ListedCharacter[], now: Date): Promise<BattleNetConfirmResult> {
   const result: BattleNetConfirmResult = { listed: listed.length, matched: 0, confirmed: 0 };
   if (!listed.length) return result;
-  const account = await database.webAccount.findUnique({ where: { id: accountId }, select: { discordUserId: true } });
-  if (!account) return result;
-  const members = await database.member.findMany({ where: { discordUserId: account.discordUserId }, select: { id: true, guildId: true } });
-  if (!members.length) return result;
-  const owned = await database.character.findMany({
-    where: { memberId: { in: members.map((member) => member.id) }, gameEdition: "forever" },
-    select: { id: true, memberId: true, guildId: true, name: true, realm: true, legacyName: true, linkEvidence: true, confirmedAt: true },
-    take: 2_000
-  });
+  const owned = await ownedForeverCharacters(database, accountId);
+  if (!owned.length) return result;
   const ids = new Set(matchBattleNetCharacters(listed, owned));
   const matched = owned.filter((row) => ids.has(row.id));
   result.matched = matched.length;

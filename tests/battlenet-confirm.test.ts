@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmBattleNetCharacters, matchBattleNetCharacters, needsBattleNetProof } from "../src/services/battlenet-confirm.js";
+import { confirmBattleNetCharacters, listedStatuses, matchBattleNetCharacters, needsBattleNetProof } from "../src/services/battlenet-confirm.js";
 import { characterTrust } from "../src/services/character-trust.js";
 import { evidenceRank } from "../src/services/character-move.js";
 
@@ -29,6 +29,18 @@ describe("Battle.net auto-confirm: matching", () => {
   it("reads a first name and realm as the game's name-realm form of a full name", () => {
     const owned = [row("a", "Walter Sobchak"), row("b", "Maude Lebowski")];
     expect(matchBattleNetCharacters([{ name: "Walter", realm: "Sobchak" }], owned)).toEqual(["a"]);
+  });
+
+  it("also reads the realm as the first name (18 Dec 2026: Blizzard listed one name on eleven realms)", () => {
+    const owned = [row("a", "Maude Lebowski"), row("b", "Jeffrey Lebowski")];
+    expect(matchBattleNetCharacters([{ name: "Lebowski", realm: "Maude" }], owned)).toEqual(["a"]);
+    expect(matchBattleNetCharacters([{ name: "Lebowski", realm: "Bunny" }], owned)).toEqual([]);
+  });
+
+  it("says for each listed character whether it is linked, and confirmed", () => {
+    const owned = [row("a", "Maude Lebowski", { linkEvidence: "battlenet" }), row("b", "Jeffrey Lebowski", { linkEvidence: "named" })];
+    expect(listedStatuses([{ name: "Lebowski", realm: "Maude" }, { name: "Jeffrey Lebowski", realm: "" }, { name: "Highpriest", realm: "Doomhowl" }], owned))
+      .toEqual(["confirmed", "linked", "not-linked"]);
   });
 
   it("matches a first name to a row stored under that first name alone (pre-8.5), only when exactly one is", () => {

@@ -1,6 +1,6 @@
 # Achievements and badges
 
-89 rows (catalogue version 7: 9 WoW Forever and 80 guild rows; every one has its own badge glyph), computed only from data Guilded already recorded. The MVP-of-the-week ladder (1, 3, 5, 10, 25 weeks) reads the community honors record (`CommunityHonorAward`, kind WEEK). Nothing is self-reported, nothing
+124 rows (catalogue version 10: WoW Forever, guild and, since 18 December 2026, 8 Path of Exile 2 rows read from Discord gaming nights and challenges; every one has its own badge glyph), computed only from data Guilded already recorded. The MVP-of-the-week ladder (1, 3, 5, 10, 25 weeks) reads the community honors record (`CommunityHonorAward`, kind WEEK). Nothing is self-reported, nothing
 awards points, and nothing is posted to Discord automatically.
 
 ## Where things live
@@ -106,6 +106,15 @@ given and received, and voice seconds. It stores numbers only, never message tex
 - **No flood on announcing guilds.** `ACHIEVEMENT_CATALOGUE_VERSION` is bumped when rows are added that history
   already satisfies. A guild that announces is baselined once, silently, by the next hourly pass
   (`GuildSettings.achievementBaselineVersion`); nothing is announced for it until then.
+
+## Path of Exile 2 through Discord activity (18 December 2026)
+
+Owner choice: PoE 2 progress is not tracked; PoE 2 players earn achievements by taking part in the community. Metrics
+`gameNights` (gaming nights where an organizer confirmed the member present) and `gameChallenges` (challenges an organizer
+approved), counted per game: the activity's `game` tag (`/gaming create game:`, `/challenge create game:`), else the game of the
+season it belongs to. Rows `poe2-nights-1/5/15/30` and `poe2-challenges-1/5/15/30` (`activityLadder` in the catalogue). They are in
+the catalogue only while the PoE 2 community is on (`ACTIVE_GAMES`), independent of PoE 2 tracking. The same tags put those
+activities' points under the shared weekly game ceiling (docs/plans/COMMUNITY_FAIR_GAMES_2026-12-18.md).
 
 ## PoE2 levels (no achievements for it any more)
 

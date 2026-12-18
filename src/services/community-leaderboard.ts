@@ -8,7 +8,7 @@ import { asLang, type Lang } from "../i18n.js";
 import { COMMUNITY_CHANNEL_SPECS, communityChannelNames } from "../setup-names.js";
 import { standings, type Standing } from "./community-rules.js";
 import { communitySeasonLabel } from "./community-display.js";
-import { boardWindow, breakdownOf, loadInGamePoints, mergeStandings, type MergedStanding } from "./community-ingame.js";
+import { boardWindow, breakdownOf, loadInGamePoints, mergeStandings, scoring, splitColumns, splitText, type MergedStanding } from "./community-ingame.js";
 import { moveColumn, moveFields, trackRanks, type Movements } from "./ladder-snapshots.js";
 import { altTextOf, ladderMeta, scoreCardPng, type ScoreCard } from "./score-card.js";
 import { boardName } from "./board-name.js";
@@ -23,7 +23,7 @@ const isBoardFooter = (text: string | undefined) => !!text && (text.startsWith(C
 export const COMMUNITY_CARD_PREFIX = "community-board-";
 const CARD_TOP = 30, TEXT_TOP = 10;
 /** A standing as the board holds it: the ledger's, plus the split between Discord, dungeons and PvP once in-game points are merged in. */
-export type BoardRow = Standing & Partial<Pick<MergedStanding, "discord" | "dungeons" | "pvp">>;
+export type BoardRow = Standing & Partial<Pick<MergedStanding, "discord" | "dungeons" | "pvp" | "games">>;
 
 /** A pinned guide's text without the PoE 2 mention while PoE 2 tracking is off (unchanged otherwise, or when not found). */
 export function withoutHiddenGames(text: string, poeTracking = POE_TRACKING_ENABLED): string {
@@ -58,7 +58,7 @@ export function communityLeaderboardCard(input: {
       value: top.map(row => {
         const rank = 1 + ranked.filter(other => other.points > row.points).length;
         const name = input.names?.get(row.userId) || say(lang, `Member …${row.userId.slice(-4)}`, `Membre …${row.userId.slice(-4)}`);
-        const split = row.discord === undefined ? "" : ` · 💬 ${points(row.discord)} · 🏰 ${points(row.dungeons ?? 0)} · ⚔️ ${points(row.pvp ?? 0)}`;
+        const split = row.discord === undefined ? "" : splitText(row, points);
         return `${["🥇", "🥈", "🥉"][rank - 1] ?? `**${rank}.**`} **${escapeMarkdown(boardName(name, split ? 24 : 32))}** — **${points(row.points)} pts**${split}`;
       }).join("\n") || say(lang, "The podium is open. Be the first to earn points!", "Le podium est libre. Qui va ouvrir le bal ?"), inline: false });
   const together = points(ranked.reduce((total, row) => total + row.points, 0));
@@ -100,21 +100,23 @@ export function communityBoardCard(input: { lang: Lang; season: { name: string; 
   const ranked = input.board.filter(row => row.points > 0);
   const label = season ? communitySeasonLabel({ name: season.name, ...(season.number === undefined ? {} : { number: season.number }) }, lang) : fr ? "4 dernières semaines" : "Last 4 weeks";
   const figure = (value: number) => value.toLocaleString(fr ? "fr-CA" : "en-CA");
+  const split = splitColumns(ranked.slice(0, CARD_TOP), lang);
   return {
     eyebrow: fr ? "Communauté" : "Community", title: fr ? "Classement de la communauté" : "Community leaderboard",
     subtitle: fr ? `${label} · ${ranked.length} membres` : `${label} · ${ranked.length} members`,
     backdrop: { kind: "board", key: "community", fallbackKey: "season-podium" }, stats: [],
-    footer: fr ? "Discord, donjons, duels, champs de bataille et PvP en monde ouvert : tout compte au même classement." : "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.",
+    footer: split.perGame ? (fr ? "Discord, WoW et Path of Exile 2 comptent au même classement, avec le même plafond de jeu par semaine." : "Discord, WoW and Path of Exile 2 count on the same board, with the same weekly game ceiling.")
+      : fr ? "Discord, donjons, duels, champs de bataille et PvP en monde ouvert : tout compte au même classement." : "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.",
     ladder: {
       meta: ladderMeta(lang, input.updatedAt ?? new Date(), null, input.timeZone),
       empty: fr ? "Aucun point pour le moment." : "No points yet.",
       ...(ranked.length > CARD_TOP ? { more: fr ? `+${ranked.length - CARD_TOP} autres` : `+${ranked.length - CARD_TOP} more` } : {}),
-      columns: [{ label: "Discord", width: 64 }, { label: fr ? "Donjons" : "Dungeons", width: 70 }, { label: fr ? "PvP" : "PvP", width: 56 },
+      columns: [{ label: split.labels[0], width: 64 }, { label: split.labels[1], width: 70 }, { label: split.labels[2], width: 56 },
         { label: "Total", width: 70, primary: true }, ...(input.moves ? [moveColumn(lang)] : [])],
       boards: [{ rows: ranked.slice(0, CARD_TOP).map(row => {
-        const split = breakdownOf(row), rank = 1 + ranked.filter(other => other.points > row.points).length;
+        const rank = 1 + ranked.filter(other => other.points > row.points).length;
         const name = (input.names.get(row.userId) || (fr ? `Membre …${row.userId.slice(-4)}` : `Member …${row.userId.slice(-4)}`)).replace(/[\r\n]/g, " ");
-        return { rank, name, color: "#f3ead2", values: [figure(split.discord), figure(split.dungeons), figure(split.pvp), figure(row.points), ""], ...moveFields(input.moves, row.userId, lang) };
+        return { rank, name, color: "#f3ead2", values: [...split.values(row).map(figure), figure(row.points), ""], ...moveFields(input.moves, row.userId, lang) };
       }) }]
     }
   };
@@ -184,7 +186,7 @@ export async function updateCommunityLeaderboard(rest: REST, database: PrismaCli
   if (!season || season.status !== "ENDED") {
     try {
       const { since, until } = boardWindow(season);
-      board = mergeStandings(base, await loadInGamePoints(database, record.id, since, until));
+      board = mergeStandings(base, await loadInGamePoints(database, record.id, since, until, scoring(), season ? { seasonId: season.id } : {}));
     } catch (error) { console.error("Community board: in-game points unavailable", error); }
   }
   // Embed mentions depend on each reader's client cache. Render actual names so

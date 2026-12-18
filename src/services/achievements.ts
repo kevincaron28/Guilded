@@ -2,6 +2,23 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { ACHIEVEMENTS, RETIRED_ACHIEVEMENT_IDS, wowLevelCap, type AchievementDef, type AchievementMetric } from "./achievements-catalogue.js";
 import { earnedGameAchievements } from "./game-achievements.js";
 import { anniversariesAttended, serverCreatedAt } from "./server-anniversary.js";
+import { activityGameOf } from "./community-ingame.js";
+
+/**
+ * Pure: gaming nights attended (entry PRESENT) and challenges approved (entry APPROVED), grouped by the activity's game: its tag, else
+ * the game of its season (a WoW or PoE 2 season); untagged Discord-season activities belong to no game and are left out.
+ */
+export function activityFactsByGame(entries: readonly { status: string; createdAt: Date; activity: { kind: string; rules: unknown; startsAt: Date | null; season: { game: string } } }[]) {
+  const nights: Record<string, Date[]> = {}, challenges: Record<string, Date[]> = {};
+  for (const entry of entries) {
+    const game = activityGameOf(entry.activity.rules) ?? (entry.activity.season.game !== "DISCORD" ? entry.activity.season.game : null);
+    if (!game) continue;
+    if (entry.activity.kind === "EVENT" && entry.status === "PRESENT") (nights[game] ??= []).push(entry.activity.startsAt ?? entry.createdAt);
+    else if (entry.activity.kind === "CHALLENGE" && entry.status === "APPROVED") (challenges[game] ??= []).push(entry.createdAt);
+  }
+  for (const list of [...Object.values(nights), ...Object.values(challenges)]) list.sort((a, b) => a.getTime() - b.getTime());
+  return { gameNights: nights, gameChallenges: challenges };
+}
 
 // Evaluates the catalogue against recorded data and stores what a member newly earned. Viewing is the only
 // trigger: nothing here posts a Discord message, sends a DM or awards points. (A guild-opt-in announcement
@@ -23,6 +40,9 @@ export interface AchievementFacts {
   activeDays: Date[];
   poeLevels: { level: number; reachedAt: Date }[];
   poeMaps: Date[];
+  /** Gaming nights attended and challenges approved, per community game code (dates ascending). */
+  gameNights: Record<string, Date[]>;
+  gameChallenges: Record<string, Date[]>;
   /** When each MVP-of-the-week award was recorded. */
   mvpWeeks: Date[];
   /** Server anniversaries that fell while the member was on the server (the dates of those anniversaries). */
@@ -54,7 +74,7 @@ export interface AchievementFacts {
 
 export interface AchievementResult { def: AchievementDef; value: number; earned: boolean; earnedAt: Date | null }
 
-export const emptyFacts = (): AchievementFacts => ({ highestWowLevel: 0, charactersAtCap: 0, editions: {}, dungeonRuns: [], dungeonVariety: [], highestProfessionSkill: 0, raidsAttended: [], raidClears: [], secrets: {}, activeDays: [], poeLevels: [], poeMaps: [], mvpWeeks: [], serverAnniversaries: [], messagesSent: 0, reactionsGiven: 0, reactionsReceived: 0, voiceHours: 0, communityPoints: 0, epEarned: 0, honorableKills: 0, goldTier: 0, auctionSoldTier: 0, auctionProfitTier: 0, duelWins: 0, duelStreak: 0, beatTopDuelist: 0, professionFirsts: 0, rareRecipes: 0, craftsDone: [] });
+export const emptyFacts = (): AchievementFacts => ({ highestWowLevel: 0, charactersAtCap: 0, editions: {}, dungeonRuns: [], dungeonVariety: [], highestProfessionSkill: 0, raidsAttended: [], raidClears: [], secrets: {}, activeDays: [], poeLevels: [], poeMaps: [], gameNights: {}, gameChallenges: {}, mvpWeeks: [], serverAnniversaries: [], messagesSent: 0, reactionsGiven: 0, reactionsReceived: 0, voiceHours: 0, communityPoints: 0, epEarned: 0, honorableKills: 0, goldTier: 0, auctionSoldTier: 0, auctionProfitTier: 0, duelWins: 0, duelStreak: 0, beatTopDuelist: 0, professionFirsts: 0, rareRecipes: 0, craftsDone: [] });
 
 function measure(def: AchievementDef, facts: AchievementFacts): { value: number; at: Date | null } {
   const { metric, threshold } = def;
@@ -78,6 +98,8 @@ function measure(def: AchievementDef, facts: AchievementFacts): { value: number;
     case "raidClears": return counted(facts.raidClears);
     case "activeDays": return counted(facts.activeDays);
     case "poeMaps": return counted(facts.poeMaps);
+    case "gameNights": return counted(facts.gameNights[def.activityGame ?? ""] ?? []);
+    case "gameChallenges": return counted(facts.gameChallenges[def.activityGame ?? ""] ?? []);
     case "mvpWeeks": return counted(facts.mvpWeeks);
     case "serverAnniversaries": return counted(facts.serverAnniversaries);
     // Totals keep no per-event history here, so the date is when the total was first seen at the threshold (null = now).
@@ -115,7 +137,7 @@ export function evaluateAchievements(facts: AchievementFacts, now: Date): Achiev
   });
 }
 
-type Db = Partial<Pick<PrismaClient, "gameAchievement">> & Pick<PrismaClient, "character" | "professionSkill" | "dungeonRunPlayer" | "raidAttendance" | "communityParticipationDay" | "poeLevelReached" | "poeMapVisit" | "communityPoint" | "communityHonorAward" | "epgpTransaction" | "memberActivityTotal" | "member" | "memberAchievement" | "memberMilestone" | "duelResult" | "craftRequest" | "recipeKnown">;
+type Db = Partial<Pick<PrismaClient, "gameAchievement" | "communityEntry">> & Pick<PrismaClient, "character" | "professionSkill" | "dungeonRunPlayer" | "raidAttendance" | "communityParticipationDay" | "poeLevelReached" | "poeMapVisit" | "communityPoint" | "communityHonorAward" | "epgpTransaction" | "memberActivityTotal" | "member" | "memberAchievement" | "memberMilestone" | "duelResult" | "craftRequest" | "recipeKnown">;
 
 const dedupe = <T>(rows: T[], key: (row: T) => string) => { const seen = new Set<string>(); return rows.filter(row => { const k = key(row); if (seen.has(k)) return false; seen.add(k); return true; }); };
 
@@ -190,6 +212,10 @@ export async function gatherAchievementFacts(db: Db, guildId: string, memberId: 
     db.memberMilestone.findMany({ where: { guildId, memberId, kind: "secret" }, select: { ref: true, reachedAt: true }, orderBy: { reachedAt: "asc" }, take: 200 })
   ]);
   const rareRecipes = await countRareRecipes(db, guildId, characters.map(row => row.name));
+  // Gaming nights and challenges of every season of this guild (the PoE 2 "Discord activity only" achievements read them).
+  const activityEntries = typeof db.communityEntry?.findMany === "function" ? await db.communityEntry.findMany({
+    where: { userId: member.discordUserId, status: { in: ["PRESENT", "APPROVED"] }, activity: { kind: { in: ["EVENT", "CHALLENGE"] }, season: { guildId } } },
+    select: { status: true, createdAt: true, activity: { select: { kind: true, rules: true, startsAt: true, season: { select: { game: true } } } } }, take: 2000 }) : [];
   // Season participation is a lower bound (capped, only in tracked channels); the counter is the full total from
   // when counting started. Taking the larger keeps earlier tracked activity counted.
   const seasonSum = (field: "messages" | "reactions" | "voiceMs") => days.reduce((sum, row) => sum + (row[field] ?? 0), 0);
@@ -230,6 +256,7 @@ export async function gatherAchievementFacts(db: Db, guildId: string, memberId: 
     poeLevels: levels,
     // A map entered through several portals is one map; visits from older companions have no instance and count one each.
     poeMaps: dedupe(visits, row => row.instanceRef ?? row.runRef).map(row => row.startedAt).sort(byDate),
+    ...activityFactsByGame(activityEntries),
     mvpWeeks: mvps.map(row => row.createdAt),
     serverAnniversaries: founded && member.createdAt ? anniversariesAttended(founded, member.createdAt, new Date()) : [],
     messagesSent: Math.max(counter?.messages ?? 0, seasonSum("messages")),

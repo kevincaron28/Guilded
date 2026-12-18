@@ -68,7 +68,10 @@ const SINGLE_GLYPH: Record<string, GlyphName> = {
   "dungeon-variety-1": "map", "dungeon-variety-5": "compass", "dungeon-variety-10": "gem", "duel-streak-5": "ascend", "duel-beat-top": "orb", "secret-01": "orb",
   "raids-1": "banner", "raids-5": "shield", "raids-10": "horn", "raids-25": "tower", "raids-50": "trophy",
   "raid-clears-1": "sword", "raid-clears-5": "skull", "raid-clears-10": "flame",
-  "active-days-7": "speech", "active-days-30": "calendar", "active-days-100": "heart"
+  "active-days-7": "speech", "active-days-30": "calendar", "active-days-100": "heart",
+  // Path of Exile 2 gaming nights and challenges (Discord activity only).
+  "poe2-nights-1": "banner", "poe2-nights-5": "horn", "poe2-nights-15": "torch", "poe2-nights-30": "crown",
+  "poe2-challenges-1": "gem", "poe2-challenges-5": "orb", "poe2-challenges-15": "ascend", "poe2-challenges-30": "sun"
 };
 /** One glyph per achievement id. The test suite requires every catalogue id to appear here. */
 const EDITION_LEVEL_GLYPH: Record<WowEdition, GlyphName> = { forever: "flame" };

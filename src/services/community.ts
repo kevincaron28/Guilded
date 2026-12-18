@@ -34,9 +34,9 @@ export function createCommunityService(database: PrismaClient) {
     row.game === "DISCORD" && inGame ? mergeStandings(base, inGame) : base;
   // The in-game read happens BEFORE the season-end transaction opens: a failed query inside a Postgres transaction aborts it, and a
   // catch could not save the season update. On failure the archive keeps the Discord points alone.
-  const preload = async (guildId: string, row: { createdAt: Date; game: string }, endedAt: Date) => {
+  const preload = async (guildId: string, row: { id: string; createdAt: Date; game: string }, endedAt: Date) => {
     if (row.game !== "DISCORD") return undefined;
-    try { const { since, until } = boardWindow({ createdAt: row.createdAt, endedAt, status: "ENDED" }, endedAt); return await loadInGamePoints(database, guildId, since, until, scoringForSeason({ createdAt: row.createdAt, status: "ENDED" })); }
+    try { const { since, until } = boardWindow({ createdAt: row.createdAt, endedAt, status: "ENDED" }, endedAt); return await loadInGamePoints(database, guildId, since, until, scoringForSeason({ createdAt: row.createdAt, status: "ENDED" }), { seasonId: row.id }); }
     catch (error) { console.error("Community archive: in-game points unavailable", error); return undefined; }
   };
   const activity = async (tx: Tx, guildId: string, id: string, kind?: string) => {
@@ -119,7 +119,7 @@ export function createCommunityService(database: PrismaClient) {
     },
     async endSeason(guildId: string, seasonId: string) {
       const endedAt = new Date();
-      const peek = await database.communitySeason.findFirst({ where: { id: seasonId, guildId }, select: { createdAt: true, game: true, status: true } });
+      const peek = await database.communitySeason.findFirst({ where: { id: seasonId, guildId }, select: { id: true, createdAt: true, game: true, status: true } });
       const inGame = peek && peek.status !== "ENDED" ? await preload(guildId, peek, endedAt) : undefined;
       return locked(guildId, async tx => {
         const row = await season(tx, guildId, seasonId, false);

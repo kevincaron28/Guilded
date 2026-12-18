@@ -47,8 +47,19 @@ export const lotteryRules = z.object({
   if (rules.mode !== "FREE" && rules.cost < 1) invalid("Prix requis / Ticket price required.");
   if (["WOW_GOLD", "POE_CURRENCY"].includes(rules.mode) && (!rules.currency || !rules.realm)) invalid("Précise monnaie et royaume/ligue / Currency and realm/league required.");
 });
-export const eventRules = z.object({ capacity: z.number().int().min(1).max(200), points: z.number().int().min(0).max(1000).default(COMMUNITY_REWARDS.attendance), voiceChannelId: z.string().min(1).optional() });
-export const challengeRules = z.object({ instructions: z.string().trim().min(1).max(1500), points: z.number().int().min(1).max(1000).default(COMMUNITY_REWARDS.challenge) });
+/** The games an activity can be tagged with (every offered community game but Discord), filtered by what the organizer typed. */
+export function activityGameChoices(query: string, lang: "en" | "fr") {
+  const wanted = query.trim().toLowerCase();
+  return offeredCommunityGames().filter(value => value !== "DISCORD").map(value => ({ name: COMMUNITY_GAME_LABELS[value][lang], value }))
+    .filter(choice => !wanted || choice.name.toLowerCase().includes(wanted) || choice.value.toLowerCase().includes(wanted));
+}
+// Owner ask, 18 December 2026 ("Discord activity only" for PoE 2): an organizer can tag a gaming night or a challenge with the game it is
+// for. Its points then count as that game's points on the community board, under the same weekly game ceiling as WoW's dungeons, PvP
+// and raids (community-ingame.ts). Without a tag it stays a community activity, as before.
+export const ACTIVITY_GAMES = COMMUNITY_GAMES.filter(game => game !== "DISCORD") as Exclude<CommunityGame, "DISCORD">[];
+const activityGame = z.enum(ACTIVITY_GAMES as [Exclude<CommunityGame, "DISCORD">, ...Exclude<CommunityGame, "DISCORD">[]]).optional();
+export const eventRules = z.object({ capacity: z.number().int().min(1).max(200), points: z.number().int().min(0).max(1000).default(COMMUNITY_REWARDS.attendance), voiceChannelId: z.string().min(1).optional(), game: activityGame });
+export const challengeRules = z.object({ instructions: z.string().trim().min(1).max(1500), points: z.number().int().min(1).max(1000).default(COMMUNITY_REWARDS.challenge), game: activityGame });
 export const quizRules = z.object({ choices: z.array(z.string().trim().min(1).max(80)).length(4), correct: z.number().int().min(0).max(3), points: z.number().int().min(1).max(1000) });
 export type LotteryRules = z.infer<typeof lotteryRules>;
 export type Standing = { userId: string; points: number; balance: number };

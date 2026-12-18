@@ -6,12 +6,12 @@
 // Adding one: add a row, keep the id stable forever (it is stored), and add the threshold to the metric's
 // facts if it is a new metric. French text is part of the row, so no separate i18n entry is needed.
 
-import { POE_TRACKING_ENABLED } from "../../companion/active-games.mjs";
+import { POE_ENABLED, POE_TRACKING_ENABLED } from "../../companion/active-games.mjs";
 export type AchievementGame = "wow" | "poe2" | "guild";
 export type AchievementTier = "bronze" | "silver" | "gold" | "platinum" | "epic" | "legendary";
 
 /** Bumped whenever rows are added that older data can already satisfy; guilds that announce re-baseline quietly once. */
-export const ACHIEVEMENT_CATALOGUE_VERSION = 9;
+export const ACHIEVEMENT_CATALOGUE_VERSION = 10;
 
 /**
  * What is measured:
@@ -50,10 +50,13 @@ export const ACHIEVEMENT_CATALOGUE_VERSION = 9;
  * - duelWins: duels the member won against another member of the guild (counted duels only, see services/duels.ts).
  * - mvpWeeks: weeks the member was named MVP of the week (the community honors record).
  * - secretMilestone: a secret the member's addon recorded (milestone kind "secret", ref `secret:<def.secretRef>`), e.g. killed by the Son of Arugal.
+ * - gameNights / gameChallenges: community gaming nights the member attended (an organizer confirmed them present) and challenges an
+ *   organizer approved, for the game in def.activityGame (the activity's game tag, or the game of the season it belongs to). These
+ *   are how games without tracking (Path of Exile 2 since 18 December 2026, "Discord activity only") earn achievements.
  * - serverAnniversaries: server anniversaries (the Discord server's birthday, from its creation date) that came
  *   while the member was on the server. The member's start is when Guilded first recorded them.
  */
-export type AchievementMetric = "gameAchievement" | "wowLevel" | "wowMaxLevel" | "dungeonRuns" | "dungeonVariety" | "professionSkill" | "raidsAttended" | "raidClears" | "activeDays" | "poeLevel" | "poeMaps" | "wowEditionLevel" | "wowEditionCap" | "wowEditionProfession" | "messagesSent" | "voiceHours" | "reactionsGiven" | "reactionsReceived" | "communityPoints" | "epEarned" | "mvpWeeks" | "serverAnniversaries" | "honorableKills" | "duelWins" | "duelStreak" | "beatTopDuelist" | "professionsMastered" | "professionFirsts" | "rareRecipes" | "craftsDone" | "secretMilestone" | "goldTier" | "auctionSoldTier" | "auctionProfitTier";
+export type AchievementMetric = "gameAchievement" | "wowLevel" | "wowMaxLevel" | "dungeonRuns" | "dungeonVariety" | "professionSkill" | "raidsAttended" | "raidClears" | "activeDays" | "poeLevel" | "poeMaps" | "wowEditionLevel" | "wowEditionCap" | "wowEditionProfession" | "messagesSent" | "voiceHours" | "reactionsGiven" | "reactionsReceived" | "communityPoints" | "epEarned" | "mvpWeeks" | "serverAnniversaries" | "honorableKills" | "duelWins" | "duelStreak" | "beatTopDuelist" | "professionsMastered" | "professionFirsts" | "rareRecipes" | "craftsDone" | "secretMilestone" | "goldTier" | "auctionSoldTier" | "auctionProfitTier" | "gameNights" | "gameChallenges";
 
 export interface AchievementText { name: string; description: string }
 export interface AchievementDef {
@@ -74,6 +77,8 @@ export interface AchievementDef {
   secretRef?: string;
   /** Optional short neutral hint shown while the secret is still hidden. */
   hint?: { en: string; fr: string };
+  /** For gameNights / gameChallenges rows: the community game code of the activities counted (POE2, ...). */
+  activityGame?: string;
   /** Generated game achievements: the game's category name (raid-cheers.ts finds the raid ones by it). */
   category?: string;
   en: AchievementText;
@@ -121,6 +126,24 @@ function ladder(prefix: string, metric: AchievementMetric, steps: Step[], text: 
   }));
 }
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+// ----- Path of Exile 2 through Discord activity (owner ask, 18 December 2026) ------------------------------------------------
+// No PoE 2 tracking: PoE 2 players earn achievements by showing up to PoE 2 gaming nights and finishing PoE 2 challenges that an
+// organizer runs and reviews. Adding another game: one more activityLadder(...) call with its community game code and a glyph pair.
+function activityLadder(game: AchievementGame, code: string, label: { en: string; fr: string }, nights: Step[], challenges: Step[]): AchievementDef[] {
+  const rows = (prefix: string, metric: AchievementMetric, steps: Step[], text: (n: number, fr: boolean) => string) => steps.map(([threshold, tier, en, fr], i): AchievementDef => ({
+    id: `${prefix}-${threshold}`, game, tier, metric, threshold, rank: i + 1, activityGame: code,
+    en: { name: en, description: text(threshold, false) }, fr: { name: fr, description: text(threshold, true) } }));
+  return [
+    ...rows(`${game}-nights`, "gameNights", nights, (n, fr) => fr ? `Être présent à ${n} ${plural(n, "soirée", "soirées")} ${label.fr} de la communauté.` : `Attend ${n} ${label.en} community gaming ${plural(n, "night", "nights")}.`),
+    ...rows(`${game}-challenges`, "gameChallenges", challenges, (n, fr) => fr ? `Réussir ${n} ${plural(n, "défi", "défis")} ${label.fr} validé${n === 1 ? "" : "s"} par un organisateur.` : `Complete ${n} ${label.en} ${plural(n, "challenge", "challenges")} approved by an organizer.`)
+  ];
+}
+const POE2_ACTIVITY_ACHIEVEMENTS: AchievementDef[] = activityLadder("poe2", "POE2", { en: "Path of Exile 2", fr: "Path of Exile 2" }, [
+  [1, "bronze", "Party Up", "On forme le groupe"], [5, "silver", "Regular Exile", "Exilé fidèle"], [15, "gold", "Wraeclast Crew", "La gang de Wraeclast"], [30, "epic", "Pillar of the Party", "Pilier du groupe"]
+], [
+  [1, "bronze", "Challenge Accepted", "Défi relevé"], [5, "silver", "Proven Exile", "Exilé éprouvé"], [15, "gold", "Relentless", "Implacable"], [30, "epic", "Living Legend", "Légende vivante"]
+]);
 
 const ACTIVITY_LADDERS: AchievementDef[] = [
   ...ladder("messages", "messagesSent", [
@@ -272,7 +295,11 @@ const BASE_ACHIEVEMENTS: AchievementDef[] = [
 
   // Professions: mastery, guild firsts, rare recipes and crafting for guildmates.
   ...PROFESSION_ACHIEVEMENTS,
-  ...CRAFT_LADDER
+  ...CRAFT_LADDER,
+
+  // Path of Exile 2 gaming nights and challenges, while the PoE2 community is on (ACTIVE_GAMES). Switching it off takes them out of
+  // the catalogue like a retired row: earned rows stay stored, nothing evaluates, announces or shows them.
+  ...(POE_ENABLED ? POE2_ACTIVITY_ACHIEVEMENTS : [])
 ];
 
 /**
@@ -357,8 +384,12 @@ export const GAME_LABEL: Record<AchievementGame, { en: string; fr: string }> = {
 /** Where a row is listed: its WoW edition if it has one, else its game. */
 export const groupLabel = (def: AchievementDef, lang: "en" | "fr") => def.edition ? EDITION_LABEL[def.edition][lang] : GAME_LABEL[def.game][lang];
 
+/** Metrics read from Discord community activities, not from a game's tracking. */
+export const ACTIVITY_METRICS: ReadonlySet<AchievementMetric> = new Set(["gameNights", "gameChallenges"]);
 /**
- * Forever-only focus (companion/active-games.mjs): a PoE2 row is shown only while PoE2 tracking is on. The data
- * is never deleted; turning ACTIVE_TRACKING back on makes rows that are still in the catalogue show again.
+ * Forever-only focus (companion/active-games.mjs): a PoE2 row that reads PoE2 tracking (levels, maps) is shown only while that
+ * tracking is on. PoE2 rows that read Discord activities (gaming nights, challenges) follow the PoE2 community switch instead.
+ * The data is never deleted.
  */
-export const achievementGameVisible = (def: Pick<AchievementDef, "game">, tracking = POE_TRACKING_ENABLED) => def.game !== "poe2" || tracking;
+export const achievementGameVisible = (def: Pick<AchievementDef, "game"> & Partial<Pick<AchievementDef, "metric">>, tracking = POE_TRACKING_ENABLED, community = POE_ENABLED) =>
+  def.game !== "poe2" || (def.metric && ACTIVITY_METRICS.has(def.metric) ? community : tracking);

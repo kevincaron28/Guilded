@@ -4,13 +4,12 @@ import type { PrismaClient } from '../generated/prisma/client.js';
 import type { Lang } from '../i18n.js';
 import { discordNames } from './community-honors.js';
 import type { Standing } from './community-rules.js';
-import { breakdownOf } from './community-ingame.js';
+import { splitText } from './community-ingame.js';
 
-/** " · 💬 12 · 🏰 30 · ⚔️ 4" for a row that carries the in-game split, else nothing. */
-export const splitSuffix = (row: Standing & { discord?: number; dungeons?: number; pvp?: number }) => {
+/** " · 💬 12 · 🏰 30 · ⚔️ 4" (and " · 🗺️ 9" for PoE 2) for a row that carries the in-game split, else nothing. */
+export const splitSuffix = (row: Standing & { discord?: number; dungeons?: number; pvp?: number; poe2?: number }) => {
   if (row.discord === undefined) return '';
-  const split = breakdownOf(row);
-  return ` · 💬 ${split.discord} · 🏰 ${split.dungeons} · ⚔️ ${split.pvp}`;
+  return splitText(row);
 };
 
 // A mobile reader may never have loaded the ranked members. Resolve names on

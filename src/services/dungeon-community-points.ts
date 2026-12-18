@@ -5,7 +5,7 @@ import { weekStart } from "./dungeon-rules.js";
 import { dungeonShare, loadInGamePoints, mergeStandings, scoring, scoringForSeason, seasonInGamePoints } from "./community-ingame.js";
 import { standings } from "./community-rules.js";
 
-type Db = Pick<PrismaClient, "communitySeason" | "communityPoint" | "dungeonPointTransaction" | "duelResult" | "battlegroundReport" | "worldPvpWeek" | "member" | "guild">;
+type Db = Pick<PrismaClient, "communitySeason" | "communityPoint" | "dungeonPointTransaction" | "duelResult" | "battlegroundReport" | "worldPvpWeek" | "member" | "guild"> & Partial<Pick<PrismaClient, "communityActivity">>;
 
 /**
  * `/dungeon player`: the member's community points (the merged board's total) with the dungeon share, this week and this season.

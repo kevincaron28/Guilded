@@ -24,14 +24,12 @@ from the map id, so English and French clients agree. Other maps have no picture
 **Memory:** only finished JPEGs are cached, limited to 4 MB of bytes; pictures are prepared one at a time; absent files are
 remembered for 10 minutes so no disk reads happen per render.
 
-## Placeholder art (16 December 2026): generate after the Dec 17 limit reset
+## Kill-card paintings (added 18 December 2026)
 
-**PLACEHOLDER ART is in use on the raid boss kill card** (`card-raid-kill.ts`, PR #1716). The card works today, but its backdrop is a
-stand-in: none of the files below exist yet, so the card falls back to `raid/default.jpg` (the orc fortress) for Barrow Deeps and
-Hyjal Summit, and to `raid/onyxias-lair.jpg` for Onyxia. 24 paintings are owed: 2 raids and 22 fallen bosses (Hyjal Summit added on
-Kevin's request, 16 Dec 2026). Owner decision, 16 Dec 2026: use placeholders now; generate proper art with Kevin's own
-Nano Banana or ChatGPT account from a Claude Code session on his PC after his limit resets (Dec 17, 5 AM Toronto). No Blizzard art or
-logos. Kevin approves each painting before its file is added.
+The raid boss kill card (`card-raid-kill.ts`, PR #1716) shipped on 16 Dec 2026 with stand-in backdrops (`raid/default.jpg`, the orc
+fortress). On 18 Dec 2026 the 24 paintings below were made in Kevin's own ChatGPT account (on his request: "replace with chatgpt
+generated"), all in one conversation so they share one painted look, and added here. Original art, no Blizzard art or logos.
+To redo one, keep the same file name and the rules below; the bot picks the new file up after a deploy.
 
 Each painting: 1200x630 (2400x1260 fine), JPEG under about 400 KB, the same painted look as the other raid paintings, subject on the
 right, the left 45 % calm and dark, no text or logos. The kill card puts the boss's name at the top left and the raiders' portraits

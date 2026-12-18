@@ -13,7 +13,7 @@ import { classColor, type RaidKillRaider, type RaidKillVisual } from "./score-ca
  * approved 9 Nov 2026): original art, one per class, no game artwork. A raider whose class is unknown gets a ring in the neutral colour
  * and their initial. Up to 20 raiders are shown; past that the last place says how many more.
  *
- * PLACEHOLDER ART (16 Dec 2026): the backdrop is a stand-in until the fallen-boss paintings exist (docs/CARD_ARTWORK.md "Placeholder art").
+ * The backdrop is the fallen boss's own painting (added 18 Dec 2026, docs/CARD_ARTWORK.md "Kill-card paintings").
  */
 const { accent, tint } = ACCENTS.raid;
 const GOLD = "#ffd75a";

@@ -6,7 +6,7 @@ Guilded keeps EP/GP, loot rules, raid cores, signups and your guild's public pag
 toolkit. Start in game with the addon alone, and add the [Discord bot](/guide/discord-bot/) when your
 guild wants signups, standings and polls in its server.
 
-<p class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Add Guilded to your Discord ↗</a><a class="text-link" href="/download/">Addon only? Download it →</a></p>
+<p class="actions"><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2270826941508694">Add Guilded to your Discord ↗</a><a class="text-link" href="/download/">Addon only? Download it →</a></p>
 
 ## Two ways to use it
 

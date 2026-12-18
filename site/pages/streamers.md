@@ -34,7 +34,7 @@
 <p>Use them as they are: please don't recolour or crop the emblem.</p>
 
 <h2>4. The bot in your Discord</h2>
-<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Add Guilded to Discord ↗</a></p>
+<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2270826941508694">Add Guilded to Discord ↗</a></p>
 <ul>
 <li><strong>Go-live posts:</strong> run <code>/setup start</code>, then <strong>Streams (optional)</strong>. The bot makes a streams channel and posts when you, or any member who adds their channel, goes live on Twitch, Kick or YouTube.</li>
 <li><strong>Add your channel:</strong> the <strong>Add my stream</strong> button in that channel, or <code>/community stream add</code>.</li>

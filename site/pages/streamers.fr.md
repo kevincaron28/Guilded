@@ -34,7 +34,7 @@
 <p>Utilisez-les tels quels : merci de ne pas recolorer ni rogner l’emblème.</p>
 
 <h2>4. Le bot dans votre Discord</h2>
-<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2269727427783760">Ajouter Guilded à Discord ↗</a></p>
+<p><a class="button" href="https://discord.com/oauth2/authorize?client_id=1552633893587394590&amp;scope=bot+applications.commands&amp;integration_type=0&amp;permissions=2270826941508694">Ajouter Guilded à Discord ↗</a></p>
 <ul>
 <li><strong>Annonces de stream :</strong> lancez <code>/setup start</code>, puis <strong>Streams (facultatif)</strong>. Le bot crée un salon de streams et publie quand vous, ou un membre qui a ajouté sa chaîne, passez en direct sur Twitch, Kick ou YouTube.</li>
 <li><strong>Ajouter votre chaîne :</strong> le bouton <strong>Ajouter mon stream</strong> dans ce salon, ou <code>/community stream add</code>.</li>

@@ -26,6 +26,10 @@ const marker = (guildId: string, type: EventSourceType, id: string) => `Guilded 
 const signature = (source: EventSource | null) => createHash("sha256").update(JSON.stringify(source)).digest("hex");
 const fail = (code: string): never => { throw Object.assign(new Error(code), { code }); };
 const missingEvent = (error: unknown) => !!error && typeof error === "object" && "code" in error && error.code === 10070;
+// Discord answers 50001 (Missing Access) for an event the bot made earlier once it can no longer see the event's channel
+// (a voice channel hidden from it since). Retrying never helps: Québec Gold's two December raid events kept the job
+// retrying for a day (18 Dec 2026). The event is treated as out of reach instead of failing the whole sync.
+const unreachableEvent = (error: unknown) => !!error && typeof error === "object" && "code" in error && Number(error.code) === 50001;
 
 async function readSource(database: Db, guildId: string, type: EventSourceType, id: string, now: Date): Promise<EventSource | null> {
   const settings = await database.guildSettings.findUnique({ where: { guildId }, select: { language: true, raidSignupChannelId: true } });
@@ -137,10 +141,19 @@ export async function syncScheduledEvent(guild: Guild, database: PrismaClient, g
     const link = await tx.discordEventLink.findUnique({ where });
     const stamp = marker(guildId, type, id);
     const owned = (event: GuildScheduledEvent) => event.creatorId === guild.client.user?.id && event.description?.split("\n").at(-1) === stamp;
+    let unreachable = false;
     let event = link?.discordId ? await guild.scheduledEvents.fetch({ guildScheduledEvent: link.discordId, force: true }).catch((error: unknown) => {
       if (missingEvent(error)) return null;
+      if (unreachableEvent(error)) { unreachable = true; return null; }
       throw error;
     }) : null;
+    // An event out of reach whose raid or activity has already started or ended has nothing left to update: record the
+    // current state and stop, keeping the old link so the post is not edited for nothing. A future one is replaced below.
+    if (unreachable && (!source || source.state === "cancelled" || source.state === "completed" || source.startsAt <= now)) {
+      await tx.discordEventLink.upsert({ where, create: { guildId, sourceType: type, sourceId: id, discordId: link?.discordId ?? null, signature: signature(source), settled: true },
+        update: { signature: signature(source), settled: true } });
+      return;
+    }
     if (event && !owned(event)) return fail("event-ownership-mismatch");
     const finished = (event: GuildScheduledEvent) => event.status === GuildScheduledEventStatus.Completed || event.status === GuildScheduledEventStatus.Canceled;
     if (!event || (finished(event) && source && source.startsAt > now && (source.state === "scheduled" || source.state === "active"))) {

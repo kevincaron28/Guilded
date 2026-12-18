@@ -40,6 +40,7 @@ import { COMMUNITY_HUB_PREFIX } from "./services/community-panels.js";
 import { pendingSignupRaidIds, syncSignupEmbed } from "./commands/raid.js";
 import { runDiscordJobs } from "./services/discord-jobs.js";
 import { queueGuildScheduledEvents } from "./services/scheduled-events.js";
+import { dropGuildJobs, handleDeletedChannel } from "./services/channel-limbo.js";
 import { commandRegistration } from "./services/command-registration.js";
 import { interactionLabel, interactionReportOrigin, withReportContext, type InteractionReportInput, type ReportScope } from "./services/report-context.js";
 import { queueCharacterDisplayRefresh } from "./services/character-display-refresh.js";
@@ -895,9 +896,23 @@ client.on(Events.GuildCreate, (guild) => {
   greetNewGuild(guild).catch((error: unknown) => { console.error("Greeting new guild failed", error); void errorReportService.report(client, error, { source: "Greeting new guild", guildId: guild.id, guildName: guild.name }); });
 });
 
-// Removed from a waiting server (an outage is GuildUnavailable instead): free its Lite slot.
+// Removed from a server (an outage is GuildUnavailable instead): free a waiting server's Lite slot, and drop the posts
+// still queued there instead of retrying them for a day (18 Dec 2026).
 client.on(Events.GuildDelete, (guild) => {
   if (!hostedPilot.allows(guild.id)) void pilotRequests.forget(guild.id).catch(reportJobError("Pilot request cleanup", { guildId: guild.id }));
+  void (async () => {
+    // One row per in-game guild sharing this server.
+    for (const record of await prisma.guild.findMany({ where: { discordId: guild.id }, select: { id: true } })) await dropGuildJobs(prisma, record.id);
+  })().catch(reportJobError("Dropping a left server's posts", { guildId: guild.id }));
+});
+
+// A channel the bot posts in was deleted: clear it from the settings, drop the posts waiting for it, tell the owner once.
+client.on(Events.ChannelDelete, (channel) => {
+  if (channel.isDMBased() || !hostedPilot.allows(channel.guild.id)) return;
+  const guild = channel.guild;
+  void (async () => {
+    for (const record of await prisma.guild.findMany({ where: { discordId: guild.id }, select: { id: true } })) await handleDeletedChannel(prisma, guild, record.id, channel.id);
+  })().catch(reportJobError("Deleted channel cleanup", { guildId: guild.id, guildName: guild.name }));
 });
 
 client.on(Events.GuildMemberAdd, async (member) => {

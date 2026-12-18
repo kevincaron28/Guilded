@@ -1,5 +1,5 @@
 import { parse } from "dotenv";
-import { PermissionFlagsBits, PermissionsBitField } from "discord.js";
+import { BOT_INVITE_PERMISSIONS } from "./bot-permissions.js";
 import { createPilotPolicy } from "./pilot-policy.js";
 
 export function pilotFilePolicy(source: string) {
@@ -42,16 +42,8 @@ export function pilotRequestInvite(source: string): string {
 function invitation(source: string, guildId?: string): string {
   const appId = parse(source)["DISCORD_CLIENT_ID"] ?? "";
   if (!/^\d{17,20}$/.test(appId)) throw new Error("DISCORD_CLIENT_ID must be a Discord application ID.");
-  const permissions = new PermissionsBitField([
-    PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks,
-    PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.SendMessagesInThreads,
-    PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.ManageThreads, PermissionFlagsBits.ManageChannels,
-    PermissionFlagsBits.ManageRoles, PermissionFlagsBits.ManageMessages, PermissionFlagsBits.PinMessages,
-    PermissionFlagsBits.AddReactions, PermissionFlagsBits.CreateEvents, PermissionFlagsBits.ManageEvents, PermissionFlagsBits.ManageNicknames,
-    PermissionFlagsBits.Connect, PermissionFlagsBits.MoveMembers
-  ]);
   const url = new URL("https://discord.com/oauth2/authorize");
   url.search = new URLSearchParams({ client_id: appId, scope: "bot applications.commands", integration_type: "0",
-    permissions: permissions.bitfield.toString(), ...(guildId ? { guild_id: guildId, disable_guild_select: "true" } : {}) }).toString();
+    permissions: BOT_INVITE_PERMISSIONS.toString(), ...(guildId ? { guild_id: guildId, disable_guild_select: "true" } : {}) }).toString();
   return url.toString();
 }

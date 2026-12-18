@@ -59,6 +59,11 @@ by this step, and an officer's proof is never lowered. When Blizzard lists nothi
 changes: the roster, an officer and the game link confirm characters exactly as before. Linking Battle.net from
 `/me/accounts` says how many characters it confirmed, or that Blizzard lists none yet.
 
+**First real sign-in (18 December 2026).** Blizzard does list Forever characters: Kevin's account came back with 12 (one
+name on eleven realms) and 1 was confirmed. Since then the realm is also tried as the first name ("Lebowski" on realm
+"Maude" matches "Maude Lebowski"), and `/me/accounts` lists each character with its realm and whether it is confirmed,
+linked but not confirmed, or not linked in a server yet.
+
 Log line, one per sign-in: `bnet-forever-profile status=<code> characters=<n> matched=<m> confirmed=<c>`
 (`characters=none` when the profile did not answer). The first real sign-in's line settles whether Blizzard lists
 Forever characters at all.

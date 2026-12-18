@@ -145,6 +145,12 @@ describe("linked sign-ins", () => {
     expect(page.body).toContain("Kev#1234");
     // Auto-confirm is asked with exactly what Blizzard listed (battlenet-confirm.ts does the matching).
     expect(t.linked.confirmCalls).toEqual([{ accountId: account!.id, names: ["Aria"] }]);
+    // Each character shows its realm and whether it is linked (and confirmed) in a server.
+    expect(page.body).toContain("Aria <span class=\"muted\">(Forever)</span></li>");
+    t.linked.owned.set(account!.id, []);
+    expect((await t.call("GET", "/me/accounts", jar)).body).toContain("(Forever)</span> · <span class=\"muted\">not linked in a server yet</span>");
+    t.linked.owned.set(account!.id, [{ id: "c1", memberId: "m1", name: "Aria", realm: "", linkEvidence: "battlenet", confirmedAt: NOW }]);
+    expect((await t.call("GET", "/me/accounts", jar)).body).toContain("<span class=\"muted\">confirmed</span>");
   });
 
   it("keeps the manual confirm when Blizzard lists no Forever characters, and says so after linking", async () => {

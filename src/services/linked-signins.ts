@@ -5,7 +5,7 @@ import {
 } from "./web-auth.js";
 import { escapeHtml, link, type Lang } from "./web-layout.js";
 import type { WebContext, WebKit, WebResponse, WebRoute } from "./web-app.js";
-import { confirmBattleNetCharacters, type BattleNetConfirmResult } from "./battlenet-confirm.js";
+import { confirmBattleNetCharacters, listedStatuses, ownedForeverCharacters, type ListedStatus, type OwnedCharacter, type BattleNetConfirmResult } from "./battlenet-confirm.js";
 
 // One Guilded account, several ways in (docs/LINKED_SIGN_INS.md).
 //
@@ -59,7 +59,8 @@ export function linkedSignInConfig(auth: WebAuthConfig | null, env: {
 
 export interface BattleNetCharacterInput { realmId: number; characterId: number; name: string; realm: string; level: number | null }
 export interface SignInMethods {
-  battleNet: { battleTag: string; characters: { name: string; realm: string }[] } | null;
+  /** status: whether the listed character is linked in one of the person's servers, and confirmed there (missing: unknown). */
+  battleNet: { battleTag: string; characters: { name: string; realm: string; status?: ListedStatus }[] } | null;
   emails: { id: string; email: string }[];
 }
 export interface EmailToken { email: string; purpose: "signin" | "link"; accountId: string | null }
@@ -437,10 +438,18 @@ export function createLinkedSignIns(deps: LinkedSignInDeps): LinkedSignIns {
       : done === "email" ? t("Email added. You can sign in with a link sent to it now.", "Courriel ajouté. Tu peux maintenant te connecter avec un lien envoyé à cette adresse.")
       : done === "removed" ? t("Removed.", "Retiré.") : null;
     const remove = (kind: string, id = "") => `<form class="inline" method="post" action="/me/accounts/remove">${hidden}<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="id" value="${escapeHtml(id)}"><button class="link" type="submit">${t("Remove", "Retirer")}</button></form>`;
+    // One line per listed character: name, realm, and whether it is linked (and confirmed) in a server.
+    const statusText = (status: ListedStatus | undefined) => status === "confirmed" ? t("confirmed", "confirmé")
+      : status === "linked" ? t("linked, not confirmed yet", "relié, pas encore confirmé")
+      : status === "not-linked" ? t("not linked in a server yet", "pas encore relié dans un serveur") : "";
+    const bnetList = (characters: { name: string; realm: string; status?: ListedStatus }[]) => `<ul>${characters.slice(0, 50).map(c => {
+      const status = statusText(c.status);
+      return `<li>${escapeHtml(c.name)}${c.realm ? ` <span class="muted">(${escapeHtml(c.realm)})</span>` : ""}${status ? ` · <span class="muted">${status}</span>` : ""}</li>`;
+    }).join("")}</ul>`;
     const row = (title: string, detail: string, action: string) => `<section class="card"><h3>${title}</h3><p>${detail}</p>${action}</section>`;
     const discord = row("Discord", `${escapeHtml(account.displayName ?? account.username)} · <span class="muted">${t("Always linked: your guild, raids and points live on Discord.", "Toujours relié : ta guilde, tes raids et tes points vivent sur Discord.")}</span>`, "");
     const bnet = methods.battleNet
-      ? row("Battle.net", `${escapeHtml(methods.battleNet.battleTag)}${methods.battleNet.characters.length ? ` · ${t("Blizzard lists", "Blizzard liste")} ${methods.battleNet.characters.length} ${t("WoW Forever characters", "personnages WoW Forever")}: ${escapeHtml(methods.battleNet.characters.slice(0, 12).map(c => c.name).join(", "))}` : ""}`, remove("battlenet"))
+      ? row("Battle.net", `${escapeHtml(methods.battleNet.battleTag)}${methods.battleNet.characters.length ? ` · ${t("Blizzard lists", "Blizzard liste")} ${methods.battleNet.characters.length} ${t("WoW Forever characters", "personnages WoW Forever")}:</p>${bnetList(methods.battleNet.characters)}<p>` : ""}`, remove("battlenet"))
       : config.battleNet ? row("Battle.net", t("Sign in with your Battle.net account.", "Connecte-toi avec ton compte Battle.net."), `<p><a class="button" href="${link("/auth/battlenet", lang)}">${t("Link Battle.net", "Relier Battle.net")}</a></p>`) : "";
     const emails = methods.emails.map(item => row(t("Email", "Courriel"), escapeHtml(item.email), remove("email", item.id))).join("");
     const addEmail = config.email && methods.emails.length < EMAIL_MAX_PER_ACCOUNT
@@ -523,10 +532,14 @@ export function prismaLinkedSignInStore(database: PrismaClient): LinkedSignInSto
     async unlinkEmail(accountId, id) { await database.webEmailLogin.deleteMany({ where: { id, accountId } }); },
     async methods(accountId) {
       const [identity, emails] = await Promise.all([
-        database.battleNetIdentity.findUnique({ where: { accountId }, select: { battleTag: true, characters: { where: { gameEdition: "forever" }, select: { name: true, realm: true }, orderBy: { name: "asc" }, take: 200 } } }),
+        database.battleNetIdentity.findUnique({ where: { accountId }, select: { battleTag: true, characters: { where: { gameEdition: "forever" }, select: { name: true, realm: true }, orderBy: [{ name: "asc" }, { realm: "asc" }], take: 200 } } }),
         database.webEmailLogin.findMany({ where: { accountId }, select: { id: true, email: true }, orderBy: { createdAt: "asc" } })
       ]);
-      return { battleNet: identity ? { battleTag: identity.battleTag, characters: identity.characters } : null, emails };
+      if (!identity) return { battleNet: null, emails };
+      // Each listed character says whether it is linked in a server (and confirmed), so the page shows why a count is low.
+      const owned = identity.characters.length ? await ownedForeverCharacters(database, accountId).catch(() => null) : null;
+      const statuses = owned ? listedStatuses(identity.characters, owned) : [];
+      return { battleNet: { battleTag: identity.battleTag, characters: identity.characters.map((c, i) => ({ ...c, ...(statuses[i] ? { status: statuses[i] } : {}) })) }, emails };
     },
     async emailsSentSince(email, since) { return database.webEmailToken.count({ where: { email, createdAt: { gte: since } } }); },
     async createEmailToken(input) {
@@ -551,6 +564,8 @@ export function memoryLinkedSignInStore() {
   const emails: { id: string; accountId: string; email: string }[] = [];
   const tokens = new Map<string, EmailToken & { expiresAt: Date; consumed: boolean; createdAt: Date }>();
   const confirmCalls: { accountId: string; names: string[] }[] = [];
+  /** Tests: the person's own linked Forever characters, for the per-character status on /me/accounts. */
+  const owned = new Map<string, OwnedCharacter[]>();
   let next = 1;
   const store: LinkedSignInStore = {
     async createSession(accountId, tokenHash) { sessions.push({ accountId, tokenHash }); },
@@ -576,7 +591,10 @@ export function memoryLinkedSignInStore() {
     async unlinkEmail(accountId, id) { const index = emails.findIndex(row => row.id === id && row.accountId === accountId); if (index >= 0) emails.splice(index, 1); },
     async methods(accountId) {
       const row = bnet.get(accountId);
-      return { battleNet: row ? { battleTag: row.battleTag, characters: row.characters.map(c => ({ name: c.name, realm: c.realm })) } : null, emails: emails.filter(e => e.accountId === accountId).map(({ id, email }) => ({ id, email })) };
+      const listed = row ? row.characters.map(c => ({ name: c.name, realm: c.realm })) : [];
+      const mine = owned.get(accountId);
+      const statuses = mine ? listedStatuses(listed, mine) : [];
+      return { battleNet: row ? { battleTag: row.battleTag, characters: listed.map((c, i) => ({ ...c, ...(statuses[i] ? { status: statuses[i] } : {}) })) } : null, emails: emails.filter(e => e.accountId === accountId).map(({ id, email }) => ({ id, email })) };
     },
     async emailsSentSince(email, since) { return [...tokens.values()].filter(row => row.email === email && row.createdAt >= since).length; },
     async createEmailToken(input) { tokens.set(input.tokenHash, { email: input.email, purpose: input.purpose, accountId: input.accountId, expiresAt: input.expiresAt, consumed: false, createdAt: input.now }); },
@@ -587,5 +605,5 @@ export function memoryLinkedSignInStore() {
       return { email: row.email, purpose: row.purpose, accountId: row.accountId };
     }
   };
-  return { store, sessions, bnet, emails, tokens, confirmCalls };
+  return { store, sessions, bnet, emails, tokens, confirmCalls, owned };
 }

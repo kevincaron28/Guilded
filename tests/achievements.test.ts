@@ -22,12 +22,13 @@ describe("achievement catalogue", () => {
       for (const lang of [row.en, row.fr]) { expect(lang.name.length).toBeGreaterThan(2); expect(lang.description.length).toBeGreaterThan(10); }
       expect(achievementById(row.id)).toBe(row);
     }
-    expect([...new Set(ACHIEVEMENTS.map(row => row.game))].sort()).toEqual(["guild", "wow"]);
+    expect([...new Set(ACHIEVEMENTS.map(row => row.game))].sort()).toEqual(["guild", "poe2", "wow"]);
   });
-  it("is version 8: only WoW Forever and guild rows, and every retired id stays out of it for good", () => {
-    expect(ACHIEVEMENT_CATALOGUE_VERSION).toBe(9);
+  it("is version 10: WoW Forever, guild and PoE 2 activity rows, and every retired id stays out of it for good", () => {
+    expect(ACHIEVEMENT_CATALOGUE_VERSION).toBe(10);
     expect(CATALOGUE_EDITIONS).toEqual(["forever"]);
-    for (const row of ACHIEVEMENTS) expect(row.game === "guild" || row.secret === true || row.id.startsWith("wow-forever-"), row.id).toBe(true);
+    // PoE 2 rows read Discord activities only (gaming nights, challenges), never the retired PoE 2 tracking.
+    for (const row of ACHIEVEMENTS) expect(row.game === "guild" || row.secret === true || row.id.startsWith("wow-forever-") || (row.game === "poe2" && ["gameNights", "gameChallenges"].includes(row.metric)), row.id).toBe(true);
     expect(new Set(RETIRED_ACHIEVEMENT_IDS).size).toBe(RETIRED_ACHIEVEMENT_IDS.length);
     for (const id of RETIRED_ACHIEVEMENT_IDS) expect(achievementById(id), id).toBeUndefined();
     // The ids the removed rows had in catalogue 6: Era, TBC, Mists and Retail (a ladder per edition), PoE2, and the edition-less rows.
@@ -277,5 +278,20 @@ describe("MVP of the week achievements", () => {
     const earned = results.filter(r => r.def.metric === "mvpWeeks" && r.earned);
     expect(earned.map(r => r.def.id)).toEqual(["mvp-weeks-1", "mvp-weeks-3"]);
     expect(earned[1]!.earnedAt).toEqual(at(15));
+  });
+});
+
+describe("PoE 2 achievements from Discord activity (18 December 2026)", () => {
+  it("counts PoE 2 gaming nights attended and challenges approved, by tag or by the season's game", async () => {
+    const { activityFactsByGame, evaluateAchievements, emptyFacts } = await import("../src/services/achievements.js");
+    const night = (game: string | null, seasonGame = "DISCORD", status = "PRESENT") => ({ status, createdAt: new Date("2026-12-10T00:00:00Z"),
+      activity: { kind: "EVENT", rules: game ? { game } : {}, startsAt: new Date("2026-12-09T23:00:00Z"), season: { game: seasonGame } } });
+    const challenge = (game: string, status = "APPROVED") => ({ status, createdAt: new Date("2026-12-11T00:00:00Z"), activity: { kind: "CHALLENGE", rules: { game }, startsAt: null, season: { game: "DISCORD" } } });
+    const facts = activityFactsByGame([night("POE2"), night(null, "POE2"), night(null), night("POE2", "DISCORD", "JOINED"), ...Array.from({ length: 5 }, () => night("POE2")), challenge("POE2"), challenge("POE2", "REJECTED"), challenge("WOW")]);
+    expect(facts.gameNights["POE2"]).toHaveLength(7);
+    expect(facts.gameChallenges).toEqual({ POE2: [new Date("2026-12-11T00:00:00Z")], WOW: [new Date("2026-12-11T00:00:00Z")] });
+    const earned = evaluateAchievements({ ...emptyFacts(), ...facts }, new Date("2026-12-18T00:00:00Z")).filter(row => row.earned).map(row => row.def.id);
+    expect(earned).toEqual(expect.arrayContaining(["poe2-nights-1", "poe2-nights-5", "poe2-challenges-1"]));
+    expect(earned).not.toContain("poe2-nights-15");
   });
 });

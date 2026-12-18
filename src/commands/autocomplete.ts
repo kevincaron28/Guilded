@@ -1,3 +1,4 @@
+import { activityGameChoices } from "../services/community-rules.js";
 import { guildWhere } from "../services/guild-scope.js";
 import { WITH_DETACHED } from "../services/character-move.js";
 import type { AutocompleteInteraction, GuildMember } from "discord.js";
@@ -62,6 +63,8 @@ export async function handleAutocomplete(interaction: AutocompleteInteraction): 
       choices = await goldCandleChoices(interaction.user.id, focused.name, query, language === "fr" ? "fr" : "en");
     } else if (["community", "lottery", "gaming", "challenge", "participation"].includes(command) && (focused.name === "season" || focused.name === "id" && command !== "participation")) {
       choices = await communityChoices(prisma, interaction.guild, guild.id, interaction.user.id, command, subcommand, focused.name, query, language === "fr" ? "fr" : "en");
+    } else if ((command === "gaming" || command === "challenge") && focused.name === "game") {
+      choices = activityGameChoices(query, language === "fr" ? "fr" : "en");
     } else if (command === "poe" && focused.name === "league") {
       choices = await createPoeMappingService(prisma).leagueChoices(guild.id, query);
     } else if (command === "dungeon" && focused.name === "season") {

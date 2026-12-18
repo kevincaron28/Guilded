@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ChannelType } from "discord.js";
-import { boardWindow, breakdownOf, cappedPoints, clearInGameCache, defaultScoring, dungeonWeekPoints, guildRunFactor, inGamePoints, legacyScoring, loadInGamePoints, mergeStandings, scoring, scoringForSeason, seasonInGamePoints, worldPvpPoints } from "../src/services/community-ingame.js";
+import { activityGameOf, boardWindow, breakdownOf, ledgerGame, splitColumns, splitText, cappedPoints, clearInGameCache, defaultScoring, dungeonWeekPoints, guildRunFactor, inGamePoints, legacyScoring, loadInGamePoints, mergeStandings, scoring, scoringForSeason, seasonInGamePoints, worldPvpPoints } from "../src/services/community-ingame.js";
 import { communityBoardCard, communityLeaderboardCard, COMMUNITY_BOARD_MARKER, updateCommunityLeaderboard } from "../src/services/community-leaderboard.js";
 import { splitSuffix } from "../src/services/community-ranking-display.js";
 import { retiredActivityNotice } from "../src/services/activity-retire.js";
@@ -116,7 +116,7 @@ describe("in-game points of the community board", () => {
   });
 
   it("reads an older stored row (no split) as all Discord", () => {
-    expect(breakdownOf({ userId: "a", points: 70, balance: 0 })).toEqual({ discord: 70, dungeons: 0, pvp: 0 });
+    expect(breakdownOf({ userId: "a", points: 70, balance: 0 })).toEqual({ discord: 70, dungeons: 0, pvp: 0, games: {}, wow: 0, otherGames: 0 });
     expect(splitSuffix({ userId: "a", points: 70, balance: 0 })).toBe("");
     expect(splitSuffix({ userId: "a", points: 70, balance: 0, discord: 40, dungeons: 20, pvp: 10 })).toBe(" · 💬 40 · 🏰 20 · ⚔️ 10");
   });
@@ -181,9 +181,16 @@ describe("scoring versions: closed seasons keep their old numbers", () => {
     const old = inGamePoints(input, scoringForSeason(october)).get("m")!;
     expect(old.dungeons).toBe(500);
     expect(old.pvp).toBe(Math.round(100 / 3) + Math.round(300 / 3) + Math.round(125 / 3));
-    const now = inGamePoints(input, scoringForSeason(november)).get("m")!;
+    // Each source's own November values (the shared game budget switched off to see them)...
+    const unbounded = { ...scoringForSeason(november), games: { weekCap: Infinity } };
+    const now = inGamePoints(input, unbounded).get("m")!;
     expect(now.dungeons).toBe(Math.round((500 + 300) / 4));
     expect(now.pvp).toBe(Math.round(80 / 3) + Math.round(150 / 3) + Math.round(75 / 3));
+    // ...and with it (18 December 2026): every game together is held at 125 a reset week.
+    const held = inGamePoints(input, scoringForSeason(november)).get("m")!;
+    expect(held.total).toBeLessThan(now.total);
+    // The 7 October week holds 125 dungeons + 80/3 duels + 150/3 battlegrounds, scaled to 125; the 14 October week (75) is under it.
+    expect(held.dungeons).toBe(Math.round(125 * 125 / (125 + 80 / 3 + 150 / 3) + 75));
   });
   it("a negative admin adjustment in one week never reduces another week (current set)", () => {
     const at1 = new Date("2026-11-09T12:00:00Z"), at2 = new Date("2026-11-16T12:00:00Z");
@@ -311,7 +318,7 @@ describe("season end", () => {
   it("archives the merged standings, reading the in-game points before the transaction opens", async () => {
     const { order, season } = await run(false);
     expect(order.indexOf("read")).toBeLessThan(order.indexOf("transaction"));
-    expect(season["finalStandings"]).toEqual([{ userId: "u", points: 125, balance: 50, discord: 50, dungeons: 75, pvp: 0 }]);
+    expect(season["finalStandings"]).toEqual([{ userId: "u", points: 125, balance: 50, discord: 50, dungeons: 75, pvp: 0, games: {} }]);
   });
   it("keeps the Discord points alone when the in-game read fails, and still ends the season", async () => {
     const { season } = await run(true);
@@ -344,4 +351,67 @@ describe("closed seasons are untouched by the scoring", () => {
     expect(options.body.embeds[0]!.fields[0]!.value).toBe("**133 pts**");
     expect(database.dungeonPointTransaction.findMany).not.toHaveBeenCalled();
   }, 60_000);
+});
+
+describe("fair play across games (18 December 2026)", () => {
+  const at = new Date("2026-12-09T18:00:00Z"); // inside the reset week that starts Tuesday 8 December 15:00 UTC
+  const later = new Date("2026-12-16T18:00:00Z"); // the next reset week
+  const heavyDungeons = (id: string, when: Date) => Array.from({ length: 12 }, (_, i) => ({ memberId: id, amount: 75, at: new Date(when.getTime() + i * 3_600_000) }));
+  it("holds a WoW player's whole game week (dungeons, PvP, raids) at the shared 125 ceiling", () => {
+    const points = inGamePoints({ dungeons: heavyDungeons("wow", at), battlegrounds: Array.from({ length: 30 }, () => ev("wow", true, at)), duels: [], worldWeeks: [],
+      ledger: [{ memberId: "wow", game: "WOW", amount: 45, at }] }).get("wow")!;
+    expect(points.total).toBeLessThanOrEqual(126); // rounding of three shares can add one
+    expect(points.total).toBeGreaterThanOrEqual(124);
+    expect(points.ledgerGames).toBe(45);
+  });
+  it("lets a PoE 2 player reach the same ceiling through PoE 2 gaming nights and challenges", () => {
+    const poe = inGamePoints({ dungeons: [], duels: [], battlegrounds: [], worldWeeks: [], ledger: [
+      { memberId: "exile", game: "POE2", amount: 50, at }, { memberId: "exile", game: "POE2", amount: 50, at }, { memberId: "exile", game: "POE2", amount: 60, at }] }).get("exile")!;
+    expect(poe.games).toEqual({ POE2: 125 });
+    expect(poe.total).toBe(125);
+  });
+  it("a new week brings a new ceiling, and a week under the ceiling is untouched", () => {
+    const points = inGamePoints({ dungeons: [], duels: [], battlegrounds: [], worldWeeks: [], ledger: [
+      { memberId: "m", game: "POE2", amount: 200, at }, { memberId: "m", game: "DIABLO4", amount: 30, at: later }] }).get("m")!;
+    expect(points.games).toEqual({ POE2: 125, DIABLO4: 30 });
+  });
+  it("moves game-tagged ledger points out of the Discord share; untagged points stay Discord", () => {
+    const inGame = inGamePoints({ dungeons: [], duels: [], battlegrounds: [], worldWeeks: [], ledger: [{ memberId: "u", game: "POE2", amount: 200, at }] });
+    const [row] = mergeStandings([{ userId: "u", points: 260, balance: 260 }], inGame);
+    expect(row).toMatchObject({ discord: 60, games: { POE2: 125 }, points: 185, balance: 260 });
+    expect(breakdownOf(row!)).toMatchObject({ discord: 60, wow: 0, otherGames: 125 });
+  });
+  it("classifies ledger rows: raids are WoW, tagged nights and challenges follow their tag, the rest is no game", () => {
+    const tags = new Map([["a1", "POE2"], ["a2", "DIABLO4"]]);
+    expect(ledgerGame("raid:r1:u", tags)).toBe("WOW");
+    expect(ledgerGame("raidlead:r1:u", tags)).toBe("WOW");
+    expect(ledgerGame("attendance:a1:u", tags)).toBe("POE2");
+    expect(ledgerGame("claim:a2:u:APPROVE", tags)).toBe("DIABLO4");
+    expect(ledgerGame("claim:a3:u:APPROVE", tags)).toBeNull();
+    expect(ledgerGame("dice:2026-12-09:u", tags)).toBeNull();
+    expect(activityGameOf({ game: "POE2" })).toBe("POE2");
+    expect(activityGameOf({ game: "DISCORD" })).toBeNull();
+    expect(activityGameOf({})).toBeNull();
+  });
+  it("switches the cards to per-game columns once another game has points", () => {
+    const wowOnly = splitColumns([{ userId: "a", points: 10, balance: 0, discord: 5, dungeons: 5, pvp: 0, games: {} }], "fr");
+    expect(wowOnly.labels).toEqual(["Discord", "Donjons", "PvP"]);
+    const mixed = splitColumns([{ userId: "a", points: 30, balance: 0, discord: 5, dungeons: 5, pvp: 5, games: { WOW: 5, POE2: 10 } }], "en");
+    expect(mixed.labels).toEqual(["Discord", "WoW", "Other games"]);
+    expect(mixed.values({ userId: "a", points: 30, balance: 0, discord: 5, dungeons: 5, pvp: 5, games: { WOW: 5, POE2: 10 } })).toEqual([5, 15, 10]);
+    expect(splitText({ userId: "a", points: 30, balance: 0, discord: 5, dungeons: 5, pvp: 5, games: { WOW: 5, POE2: 10 } })).toBe(" · 💬 5 · 🏰 10 · ⚔️ 5 · 🎮 PoE 2 10");
+  });
+  it("loads the season's game-tagged ledger rows and scores them per Discord user", async () => {
+    const db = {
+      guild: { findUnique: vi.fn(async () => ({ gameEdition: "forever" })) }, dungeonPointTransaction: { findMany: vi.fn(async () => []) },
+      duelResult: { findMany: vi.fn(async () => []) }, battlegroundReport: { findMany: vi.fn(async () => []) }, worldPvpWeek: { findMany: vi.fn(async () => []) },
+      member: { findMany: vi.fn(async () => []) },
+      communityPoint: { findMany: vi.fn(async () => [{ userId: "exile", amount: 50, reference: "attendance:night:exile", createdAt: at }, { userId: "raider", amount: 15, reference: "raid:r:raider", createdAt: at }]) },
+      communityActivity: { findMany: vi.fn(async () => [{ id: "night", rules: { capacity: 10, points: 50, game: "POE2" } }]) }
+    };
+    const loaded = await loadInGamePoints(db as never, "g", new Date("2026-12-01T00:00:00Z"), new Date("2026-12-31T00:00:00Z"), scoring(), { seasonId: "s" });
+    expect(loaded.get("exile")).toMatchObject({ games: { POE2: 50 }, total: 50, ledgerGames: 50 });
+    expect(loaded.get("raider")).toMatchObject({ games: { WOW: 15 }, total: 15 });
+    expect((db.communityPoint.findMany.mock.calls as unknown as unknown[][])[0]![0]).toMatchObject({ where: { seasonId: "s" } });
+  });
 });

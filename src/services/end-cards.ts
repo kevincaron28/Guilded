@@ -226,7 +226,7 @@ export function achievementsCard(name: string, items: AchievementCardItem[], lan
     ],
     rowsLabel: earned.length ? t("Latest achievements", "Derniers succès") : t("Closest to unlocking", "Les plus proches"), rows: shown,
     badges: [
-      ...(POE_TRACKING_ENABLED ? [{ text: `PoE2 ${count("poe2")}`, tone: "muted" as const }] : []),
+      ...(POE_TRACKING_ENABLED || rows.some(row => row.def.game === "poe2") ? [{ text: `PoE2 ${count("poe2")}`, tone: "muted" as const }] : []),
       ...(next ? [{ text: t(`Next: ${label(next.def)} ${Math.min(next.value, next.def.threshold)}/${next.def.threshold}`, `Prochain : ${label(next.def)} ${Math.min(next.value, next.def.threshold)}/${next.def.threshold}`), tone: "ok" as const }] : [])
     ],
     footer: t(`Earned from synced characters, runs, raid attendance${POE_TRACKING_ENABLED ? " and your own PoE2 log" : ""} · No points · guildedwow.com`, `Obtenus à partir des personnages synchronisés, donjons, présences aux raids${POE_TRACKING_ENABLED ? " et de ton journal PoE2" : ""} · Aucun point · guildedwow.com`)

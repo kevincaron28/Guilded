@@ -95,13 +95,14 @@ describe("achievements on the website", () => {
     expect((await web.ownerRoute(ctx("/me/achievements.png"), kit))?.status).toBe(401);
     expect(await web.meSection(ctx("/me/"))).toBe("");
   });
-  it("catalogue is large enough to list by game", () => { expect(ACHIEVEMENTS.length).toBe(116); expect(ACTIVE_ACHIEVEMENTS.length).toBe(116); });
-  it("lists WoW Forever and guild achievements only, never a retired or other-edition row", async () => {
+  it("catalogue is large enough to list by game", () => { expect(ACHIEVEMENTS.length).toBe(124); expect(ACTIVE_ACHIEVEMENTS.length).toBe(124); });
+  it("lists WoW Forever, guild and PoE 2 activity achievements, never a retired or other-edition row", async () => {
     const html = await createAchievementsWeb(fakeDb({ publicProfile: true }) as never, allows).publicSection(ctx("/players/x"), "a".repeat(24));
     const heads = [...html.matchAll(/<h3>([^<]*?) <small>/g)].map(match => match[1]);
-    expect(heads).toEqual(["World of Warcraft · WoW Forever", "Guild"]);
+    expect(heads).toEqual(["World of Warcraft · WoW Forever", "Guild", "Path of Exile 2 · gaming nights and challenges"]);
     expect(html).toContain("Forever: Level 60 (Max)");
-    expect(html).not.toMatch(/Veteran of Azeroth|Retail|TBC|Exile|Cartographer/);
+    expect(html).not.toMatch(/Veteran of Azeroth|Retail|TBC|Seasoned Exile|Exile Ascendant|Cartographer/);
+    expect(html).toContain("Party Up");
     expect(html).toContain("First Descent");
   });
   it("makes every tile expandable with no script: a checkbox, its label and a details panel with the full information", async () => {

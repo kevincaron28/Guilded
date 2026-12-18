@@ -15,13 +15,17 @@ import { participationBadge, participationRules } from "../services/participatio
 import { eligibleParticipationMember } from "../services/participation-discord.js";
 import { parseRaidTime } from "../services/raid-time.js";
 import { communityRankingLines } from "../services/community-ranking-display.js";
-import { breakdownOf } from "../services/community-ingame.js";
+import { breakdownOf, GAME_SHORT } from "../services/community-ingame.js";
+
+/** " · 🎮 PoE 2 **9**" per game other than WoW (raids and WoW activities are in the dungeons figure), nothing without any. */
+const gameParts = (games: Record<string, number>) => Object.entries(games).filter(([game, value]) => game !== "WOW" && value > 0)
+  .sort(([a], [b]) => a.localeCompare(b)).map(([game, value]) => ` · 🎮 ${GAME_SHORT[game] ?? game} **${value}**`).join("");
 
 /** "Where your points come from" line of My points (nothing when the season has no in-game split, e.g. an older closed one). */
 const mineSplit = (row: Parameters<typeof breakdownOf>[0], T: (en: string, fr: string) => string) => {
   if (row.discord === undefined) return "";
   const split = breakdownOf(row);
-  return `${T("Sources", "Sources")} : 💬 Discord **${split.discord}** · 🏰 ${T("Dungeons", "Donjons")} **${split.dungeons}** · ⚔️ ${T("PvP", "PvP")} **${split.pvp}**\n`;
+  return `${T("Sources", "Sources")} : 💬 Discord **${split.discord}** · 🏰 ${T("Dungeons & raids", "Donjons et raids")} **${split.dungeons + (split.games["WOW"] ?? 0)}** · ⚔️ ${T("PvP", "PvP")} **${split.pvp}**${gameParts(split.games)}\n`;
 };
 import { decideNominationFromCard, postNominationCards } from "../services/nomination-cards.js";
 

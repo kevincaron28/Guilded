@@ -10,7 +10,7 @@ import { hasPermission } from "../permissions.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { POE_ENABLED } from "../../companion/active-games.mjs";
 import { createCommunityService } from "../services/community.js";
-import { challengeRules, COMMUNITY_GAME_LABELS, COMMUNITY_REWARD_MAX, offeredCommunityGames, COMMUNITY_REWARDS, communityGameLabel, eventRules, lotteryRules, quizRules } from "../services/community-rules.js";
+import { activityGameChoices, challengeRules, COMMUNITY_GAME_LABELS, COMMUNITY_REWARD_MAX, offeredCommunityGames, COMMUNITY_REWARDS, communityGameLabel, eventRules, lotteryRules, quizRules } from "../services/community-rules.js";
 import { parseRaidTime } from "../services/raid-time.js";
 import { eventVenue } from "../services/scheduled-events.js";
 import { accessibleCommunityActivities, assertCommunityChannelAudience, communityAccess as access, resolveCommunitySeason, canAccessCommunity } from "../services/community-access.js";
@@ -30,6 +30,8 @@ const seasonOption = (sub: SlashCommandSubcommandBuilder, required = true) => su
 const titleOption = (sub: SlashCommandSubcommandBuilder) => sub.addStringOption(o => o.setName("title").setDescription("Title").setDescriptionLocalizations({ fr: "Titre" }).setRequired(true).setMaxLength(200));
 const dateOption = (sub: SlashCommandSubcommandBuilder, name: string) => sub.addStringOption(o => o.setName(name).setDescription("Guild time, e.g. vendredi 20h").setDescriptionLocalizations({ fr: "Heure du serveur" }).setRequired(true));
 const playerOption = (sub: SlashCommandSubcommandBuilder) => sub.addUserOption(o => o.setName("player").setDescription("Member").setDescriptionLocalizations({ fr: "Membre" }).setRequired(true));
+/** Which game a gaming night or challenge is for (autocomplete, see activityGameChoices): its points then count toward that game's share. */
+const gameOption = (sub: SlashCommandSubcommandBuilder) => sub.addStringOption(o => o.setName("game").setDescription("Game").setDescriptionLocalizations({ fr: "Jeu" }).setAutocomplete(true));
 const pointsOption = (sub: SlashCommandSubcommandBuilder, zero = false, required = true, max = 1000) => sub.addIntegerOption(o => o.setName("points").setDescription("Points awarded").setDescriptionLocalizations({ fr: "Points gagnés" }).setRequired(required).setMinValue(zero ? 0 : 1).setMaxValue(max));
 const viewCommands = (builder: SlashCommandSubcommandsOnlyBuilder) => builder
   .addSubcommand(sub => ref(sub.setName("show").setDescription("View activity").setDescriptionLocalizations({ fr: "Voir l'activité" })))
@@ -53,9 +55,9 @@ export const lotteryCommand = viewCommands(new SlashCommandBuilder().setName("lo
     .addIntegerOption(o => o.setName("page").setDescription("Page").setMinValue(1))));
 
 export const gamingCommand = viewCommands(new SlashCommandBuilder().setName("gaming").setDescription("Gaming nights, signups and attendance").setDescriptionLocalizations({ fr: "Soirées gaming" })
-  .addSubcommand(sub => pointsOption(dateOption(dateOption(titleOption(seasonOption(sub.setName("create").setDescription("Create gaming night").setDescriptionLocalizations({ fr: "Créer une soirée" }))), "starts"), "ends")
+  .addSubcommand(sub => gameOption(pointsOption(dateOption(dateOption(titleOption(seasonOption(sub.setName("create").setDescription("Create gaming night").setDescriptionLocalizations({ fr: "Créer une soirée" }))), "starts"), "ends")
     .addIntegerOption(o => o.setName("capacity").setDescription("Player limit").setDescriptionLocalizations({ fr: "Nombre de places" }).setRequired(true).setMinValue(1).setMaxValue(200)), true, false, COMMUNITY_REWARD_MAX.EVENT)
-    .addChannelOption(o => o.setName("voice").setDescription("Existing voice channel for the Discord event").setDescriptionLocalizations({ fr: "Vocal existant pour l'événement Discord" }).addChannelTypes(ChannelType.GuildVoice)))
+    .addChannelOption(o => o.setName("voice").setDescription("Existing voice channel for the Discord event").setDescriptionLocalizations({ fr: "Vocal existant pour l'événement Discord" }).addChannelTypes(ChannelType.GuildVoice))))
   .addSubcommand(sub => ref(sub.setName("edit").setDescription("Edit an upcoming gaming night").setDescriptionLocalizations({ fr: "Modifier une soirée à venir" }))
     .addStringOption(o => o.setName("title").setDescription("New title").setDescriptionLocalizations({ fr: "Nouveau titre" }).setMaxLength(200))
     .addStringOption(o => o.setName("starts").setDescription("New start in guild time").setDescriptionLocalizations({ fr: "Nouveau début, heure du serveur" }))
@@ -66,8 +68,8 @@ export const gamingCommand = viewCommands(new SlashCommandBuilder().setName("gam
   .addSubcommand(sub => playerOption(ref(sub.setName("attendance").setDescription("Confirm actual attendance").setDescriptionLocalizations({ fr: "Confirmer la présence" })))));
 
 export const challengeCommand = viewCommands(new SlashCommandBuilder().setName("challenge").setDescription("Game challenges and reviewed results").setDescriptionLocalizations({ fr: "Défis et résultats" })
-  .addSubcommand(sub => pointsOption(dateOption(titleOption(seasonOption(sub.setName("create").setDescription("Create challenge").setDescriptionLocalizations({ fr: "Créer un défi" }))), "ends")
-    .addStringOption(o => o.setName("instructions").setDescription("Objective and proof required").setDescriptionLocalizations({ fr: "Objectif et preuve" }).setRequired(true).setMaxLength(1500)), false, false, COMMUNITY_REWARD_MAX.CHALLENGE))
+  .addSubcommand(sub => gameOption(pointsOption(dateOption(titleOption(seasonOption(sub.setName("create").setDescription("Create challenge").setDescriptionLocalizations({ fr: "Créer un défi" }))), "ends")
+    .addStringOption(o => o.setName("instructions").setDescription("Objective and proof required").setDescriptionLocalizations({ fr: "Objectif et preuve" }).setRequired(true).setMaxLength(1500)), false, false, COMMUNITY_REWARD_MAX.CHALLENGE)))
   .addSubcommand(sub => ref(sub.setName("submit").setDescription("Submit evidence").setDescriptionLocalizations({ fr: "Soumettre une preuve" }))
     .addStringOption(o => o.setName("proof").setDescription("HTTPS screenshot/video link").setDescriptionLocalizations({ fr: "Lien de preuve" }).setRequired(true).setMaxLength(800)))
   .addSubcommand(sub => playerOption(ref(sub.setName("review").setDescription("Review or reverse award").setDescriptionLocalizations({ fr: "Valider ou corriger" })))
@@ -212,6 +214,11 @@ export async function executeCommunity(interaction: ChatInputCommandInteraction)
     await validateCommunityDestination(guild, current!, interaction.channelId, actor);
     const startsAt = kind === "EVENT" ? parseRaidTime(interaction.options.getString("starts", true), timezone) : undefined;
     const endsAt = parseRaidTime(interaction.options.getString("ends", true), timezone);
+    // The game a gaming night or challenge counts for: the organizer's pick, else the season's own game (a WoW or PoE 2 season), else none.
+    const typedGame = kind === "EVENT" || kind === "CHALLENGE" ? interaction.options.getString("game") : null;
+    if (typedGame && !activityGameChoices("", lang).some(choice => choice.value === typedGame)) throw new Error("Jeu inconnu : choisis-en un dans la liste / Unknown game: pick one from the list.");
+    const gameChoice = kind === "EVENT" || kind === "CHALLENGE" ? typedGame ?? (current!.game !== "DISCORD" ? current!.game : null) : null;
+    const taggedGame = gameChoice ? { game: gameChoice } : {};
     let rules: unknown;
     if (kind === "LOTTERY") {
       const mode = interaction.options.getString("mode", true);
@@ -225,9 +232,9 @@ export async function executeCommunity(interaction: ChatInputCommandInteraction)
         if (!channel?.permissionsFor(member)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect])) throw new Error("Vocal inaccessible / Voice channel inaccessible.");
         await validateEventVenue(guild, current!.announcementChannelId ?? current!.channelId, voice.id);
       }
-      rules = { capacity: interaction.options.getInteger("capacity", true), points: interaction.options.getInteger("points") ?? COMMUNITY_REWARDS.attendance, ...(voice ? { voiceChannelId: voice.id } : {}) };
+      rules = { capacity: interaction.options.getInteger("capacity", true), points: interaction.options.getInteger("points") ?? COMMUNITY_REWARDS.attendance, ...(voice ? { voiceChannelId: voice.id } : {}), ...taggedGame };
     }
-    else if (kind === "CHALLENGE") rules = { instructions: interaction.options.getString("instructions", true), points: interaction.options.getInteger("points") ?? COMMUNITY_REWARDS.challenge };
+    else if (kind === "CHALLENGE") rules = { instructions: interaction.options.getString("instructions", true), points: interaction.options.getInteger("points") ?? COMMUNITY_REWARDS.challenge, ...taggedGame };
     else rules = { choices: ["a", "b", "c", "d"].map(key => interaction.options.getString(key, true)), correct: interaction.options.getInteger("correct", true) - 1, points: interaction.options.getInteger("points", true) };
     const created = await service.create(context.guildId, current!.id, { kind, title: interaction.options.getString("title", true), rules, ...(startsAt ? { startsAt } : {}), endsAt, actorId: actor });
     content = `${say(lang, "Activity saved; its message will appear shortly.", "Activité enregistrée; son message apparaîtra sous peu.")} **${created.title}**`;

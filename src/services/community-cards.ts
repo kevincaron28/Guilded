@@ -1,3 +1,4 @@
+import { splitColumns } from "./community-ingame.js";
 import type { Lang } from "../i18n.js";
 import { TIER_COLOR, TIER_LABEL, type AchievementTier } from "./achievements-catalogue.js";
 import { availableEmblems, badgeToken, hasFrame } from "./badge-art.js";
@@ -105,7 +106,7 @@ export function communitySeasonStartCard(lang: Lang, season: string, endedSeason
   };
 }
 
-export interface FinalRow { userId: string; points: number; discord?: number | undefined; dungeons?: number | undefined; pvp?: number | undefined }
+export interface FinalRow { userId: string; points: number; discord?: number | undefined; dungeons?: number | undefined; pvp?: number | undefined; poe2?: number | undefined }
 const FINAL_TOP = 10;
 /**
  * The final top of a community season, in the podium layout of the community leaderboard (card-podium.ts reads the backdrop key `community`
@@ -114,19 +115,20 @@ const FINAL_TOP = 10;
 export function communityFinalCard(lang: Lang, season: string, board: readonly FinalRow[], names: ReadonlyMap<string, string>, endedAt: Date, timeZone?: string): ScoreCard {
   const ranked = board.filter(row => row.points > 0).slice().sort((a, b) => b.points - a.points || a.userId.localeCompare(b.userId));
   const figure = (value: number) => value.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA");
+  const split = splitColumns(ranked.slice(0, FINAL_TOP), lang);
   const nameOf = (id: string) => (names.get(id) || say(lang, `Member …${id.slice(-4)}`, `Membre …${id.slice(-4)}`)).replace(/[\r\n]/g, " ");
   return {
     eyebrow: say(lang, "Community · Hall of fame", "Communauté · Palmarès"), title: say(lang, `Top 3 of ${season}`, `Top 3 · ${season}`),
     subtitle: say(lang, `Final standings · ${ranked.length} members`, `Classement final · ${ranked.length} membres`),
     backdrop: { kind: "board", key: "community", fallbackKey: "season-podium" }, stats: [],
-    footer: say(lang, "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.", "Discord, donjons, duels, champs de bataille et PvP en monde ouvert : tout compte au même classement."),
+    footer: split.perGame ? say(lang, "Discord, WoW and Path of Exile 2 count on the same board, with the same weekly game ceiling.", "Discord, WoW et Path of Exile 2 comptent au même classement, avec le même plafond de jeu par semaine.")
+      : say(lang, "Discord, dungeons, duels, battlegrounds and open-world PvP all count on the same board.", "Discord, donjons, duels, champs de bataille et PvP en monde ouvert : tout compte au même classement."),
     ladder: {
       meta: ladderMeta(lang, endedAt, null, timeZone), empty: say(lang, "No points this season.", "Aucun point cette saison."),
       ...(ranked.length > FINAL_TOP ? { more: say(lang, `+${ranked.length - FINAL_TOP} more`, `+${ranked.length - FINAL_TOP} autres`) } : {}),
-      columns: [{ label: "Discord", width: 64 }, { label: say(lang, "Dungeons", "Donjons"), width: 70 }, { label: say(lang, "PvP", "PvP"), width: 56 }, { label: "Total", width: 70, primary: true }],
+      columns: [{ label: split.labels[0], width: 64 }, { label: split.labels[1], width: 70 }, { label: split.labels[2], width: 56 }, { label: "Total", width: 70, primary: true }],
       boards: [{ rows: ranked.slice(0, FINAL_TOP).map(row => {
-        const discord = row.discord ?? row.points - (row.dungeons ?? 0) - (row.pvp ?? 0);
-        return { rank: 1 + ranked.filter(other => other.points > row.points).length, name: nameOf(row.userId), color: "#f3ead2", values: [figure(discord), figure(row.dungeons ?? 0), figure(row.pvp ?? 0), figure(row.points)] };
+        return { rank: 1 + ranked.filter(other => other.points > row.points).length, name: nameOf(row.userId), color: "#f3ead2", values: [...split.values(row).map(figure), figure(row.points)] };
       }) }]
     }
   };

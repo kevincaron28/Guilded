@@ -33,8 +33,9 @@ describe("Forever-only focus switches", () => {
     expect(defaultFaqEntries("en").some(entry => /Path of Exile 2 companion/.test(entry.answer))).toBe(false);
   });
 
-  it("no PoE2 achievement exists while tracking is off, so none can unlock, announce or show", () => {
-    expect(ACHIEVEMENTS.some(def => def.game === "poe2")).toBe(false);
+  it("no PoE2 tracking achievement exists while tracking is off, so none can unlock, announce or show", () => {
+    // Since 18 December 2026 PoE2 has activity achievements (gaming nights, challenges) that follow the PoE2 community switch instead.
+    expect(ACHIEVEMENTS.some(def => def.game === "poe2" && !["gameNights", "gameChallenges"].includes(def.metric))).toBe(false);
     expect(achievementById("poe2-level-75")).toBeUndefined();
     expect(ACHIEVEMENTS.some(def => def.game === "wow")).toBe(true);
   });

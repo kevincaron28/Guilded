@@ -1,3 +1,13 @@
+# GoldCandle (next, not released yet)
+
+Craft tab polish from the 18 December in-game check:
+
+- A click on a recipe in Profit or Level up only picks it now; **Queue 1**, **Queue 5** and **Queue this step** below the list queue it, and say what they queued. Before, one stray click added a craft to the queue (and its materials to the shopping list). **Queue the whole route** moved to a button too.
+- Level up opens on the profession whose window is open (Enchanting when Enchanting is open, not the first profession by name); the button still switches.
+- GoldCandle's window moves beside the profession window and its queue pane when it would cover them, and goes back to its spot when the profession window closes. Drag it and it stays where you put it.
+- Shopping rows say which queued crafts need each material, and Shopping has **Clear queue** too. Clear queue takes two clicks, so one click never empties it.
+- The old Enchanting window (when the game uses it) gets the queue pane too, and closing it is noticed.
+
 # GoldCandle 0.6.0 beta (17 December 2026)
 
 - Prices from the GoldCandle app: the Guilded companion app on your PC fills in the GoldCandle app's latest prices for your auction house about every 30 minutes (lowest, market, listed, 7-day average), so the Post tab has a price before your first scan. Your own fresh scans still win; the app's prices come before your older scans, Auctionator and TSM, and are never used once two weeks old. You still press Post.

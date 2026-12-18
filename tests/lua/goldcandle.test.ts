@@ -1475,6 +1475,111 @@ describe("GoldCandle", () => {
       expect(run(`return #NS.debugLog`)).toBe("0");
     });
 
+    it("a click on a recipe only picks it; the Queue buttons queue it (18 December in-game check)", () => {
+      setup();
+      run(PROFESSION);
+      run(`NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(2321, {{price=60,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}})
+        NS.toggleWindow(); NS.setCraftView("profit"); NS.selectView("craft")`);
+      const queue = `local out = {}; for _, e in ipairs(GoldCandleDB.craft.queue) do out[#out + 1] = e.key .. "x" .. e.n end; return table.concat(out, " ")`;
+      // Clicking every row of Profit and of Level up queues nothing.
+      run(`for _, v in ipairs({ "profit", "level" }) do
+          NS.setCraftView(v); NS.selectView("craft")
+          for _, d in ipairs(NS.listRows()) do if d.onClick then d.onClick(d) end end
+        end`);
+      expect(run(queue)).toBe("");
+      // The clicked row is the picked one; Queue 1 and Queue 5 queue it (and the bolts it needs).
+      run(`NS.setCraftView("profit"); NS.selectView("craft")
+        for _, d in ipairs(NS.listRows()) do if d.id == 4321 then d.onClick(d) end end`);
+      expect(run(`for _, d in ipairs(NS.listRows()) do if d.id == 4321 then return tostring(d.selected) end end`)).toBe("true");
+      expect(run(`return tostring(NS.queuePicked(1))`)).toBe("1");
+      expect(run(queue)).toBe("4321x1 4305x3");
+      run(`NS.queuePicked(5)`);
+      expect(run(`for _, e in ipairs(GoldCandleDB.craft.queue) do if e.key == 4321 then return tostring(e.n) end end`)).toBe("6");
+      expect(s.chat().some((l) => l.includes("Queued 5 Spider Silk Slippers."))).toBe(true);
+      // A pick in another view does not carry over: Queue asks for a recipe first.
+      run(`NS.setCraftView("level"); NS.selectView("craft")`);
+      expect(run(`return tostring(NS.queuePicked())`)).toBe("nil");
+      expect(s.chat().some((l) => l.includes("Click a recipe first"))).toBe(true);
+      // A Level up step queues its crafts.
+      run(`NS.pickCraft(4305, 4, 140); NS.queuePicked()`);
+      expect(run(`for _, e in ipairs(GoldCandleDB.craft.queue) do if e.key == 4305 then return tostring(e.n) end end`)).toBe("22");
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("Level up opens on the profession whose window is open", () => {
+      setup();
+      run(`local me = GoldCandleDB.chars[NS.charKey()] or {}
+        GoldCandleDB.chars[NS.charKey()] = me
+        me.prof = { Cooking = { rank = 50, known = {} } }`);
+      run(PROFESSION);
+      run(`NS.toggleWindow(); NS.setCraftView("level"); NS.selectView("craft")`);
+      // Cooking comes first by name; the open window is Tailoring.
+      expect(run(`return NS.craftProfession()`)).toBe("Tailoring");
+      // The button still switches, and a redraw keeps the player's choice.
+      run(`NS.cycleCraftProf(); NS.redraw()`);
+      expect(run(`return NS.craftProfession()`)).toBe("Cooking");
+      // Closing the window and opening Enchanting follows Enchanting.
+      run(`fire_event("TRADE_SKILL_CLOSE")`);
+      expect(run(`return tostring(NS.professionIndex)`)).toBe("nil");
+      run(`TS.line = { "Enchanting", 90, 150 }; fire_event("TRADE_SKILL_SHOW"); NS.runTimers(); NS.redraw()`);
+      expect(run(`return NS.craftProfession()`)).toBe("Enchanting");
+      // The old Enchanting window's close event leaves the trade skill window alone.
+      run(`fire_event("CRAFT_CLOSE")`);
+      expect(run(`return NS.professionIndex and NS.professionIndex.prof or "nil"`)).toBe("Enchanting");
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("moves GoldCandle off the profession window and its pane, and back when it closes", () => {
+      setup();
+      // Pure placement: right of the profession window when it fits, else left of it, nil without overlap.
+      expect(run(`local x, y = NS.spotBeside({ l = 300, r = 900, t = 800, b = 260 }, { l = 0, r = 616, t = 900, b = 400 }, 1920); return x .. "," .. y`)).toBe("620,900");
+      expect(run(`local x = NS.spotBeside({ l = 1000, r = 1600, t = 800, b = 260 }, { l = 1100, r = 1700, t = 900, b = 400 }, 1920); return tostring(x)`)).toBe("496");
+      expect(run(`return tostring(NS.spotBeside({ l = 700, r = 1300, t = 800, b = 260 }, { l = 0, r = 616, t = 900, b = 400 }, 1920))`)).toBe("nil");
+      // In the window: the profession window (0..384) and the queue pane (386..616) open over GoldCandle.
+      run(`UIParent.GetEffectiveScale = function() return 1 end
+        local function rect(f, l, r, t, b)
+          f.IsShown = function() return true end
+          f.GetLeft = function() return l end; f.GetRight = function() return r end
+          f.GetTop = function() return t end; f.GetBottom = function() return b end
+          f.GetEffectiveScale = function() return 1 end; f.GetScale = function() return 1 end
+        end
+        NS.toggleWindow()
+        local w = NS.mainWindow()
+        rect(w, 300, 900, 800, 260)
+        w.ClearAllPoints = function() POINTS = nil end
+        w.SetPoint = function(_, ...) POINTS = { ... } end
+        TradeSkillFrame = CreateFrame("Frame"); rect(TradeSkillFrame, 0, 384, 900, 400)`);
+      run(PROFESSION);
+      run(`rect = nil; local p = NS.craftPane(); p.IsShown = function() return true end
+        p.GetLeft = function() return 386 end; p.GetRight = function() return 616 end
+        p.GetTop = function() return 888 end; p.GetBottom = function() return 620 end
+        p.GetEffectiveScale = function() return 1 end
+        fire_event("TRADE_SKILL_SHOW"); NS.runTimers()`);
+      expect(run(`return POINTS[1] .. "," .. POINTS[3] .. "," .. math.floor(POINTS[4]) .. "," .. math.floor(POINTS[5])`)).toBe("TOPLEFT,BOTTOMLEFT,620,900");
+      // An update while the window stays open does not move it again (the player may have dragged it back).
+      run(`POINTS = nil; fire_event("TRADE_SKILL_UPDATE"); NS.runTimers()`);
+      expect(run(`return tostring(POINTS)`)).toBe("nil");
+      // Closing the profession window puts GoldCandle back where it is remembered.
+      run(`fire_event("TRADE_SKILL_CLOSE")`);
+      expect(run(`return POINTS[1]`)).toBe("CENTER");
+      expect(run(`return #NS.debugLog`)).toBe("0");
+    });
+
+    it("the shopping list says which queued crafts need each material", () => {
+      setup();
+      run(PROFESSION);
+      run(`NS.recordScan(4306, {{price=100,qty=100}}); NS.recordScan(4305, {{price=600,qty=50}}); NS.recordScan(3182, {{price=300,qty=20}})
+        NS.recordScan(2321, {{price=60,qty=20}}); NS.recordScan(4321, {{price=4000,qty=1}}); NS.queueCraft(4321, 2)`);
+      expect(run(`for _, r in ipairs(NS.shoppingList()) do if r.id == 2321 then local u = r.usedBy[1]; return #r.usedBy .. ":" .. u.key .. "x" .. u.n end end`)).toBe("1:4321x2");
+      run(`NS.toggleWindow(); NS.setCraftView("shopping"); NS.selectView("craft")`);
+      expect(run(`for _, d in ipairs(NS.listRows()) do if d.id == 2321 then return d.hint end end`)).toMatch(/For your queued crafts: 2 Spider Silk Slippers\./);
+      // Right-click in Queue takes a craft (and its materials) off.
+      run(`NS.setCraftView("queue"); NS.selectView("craft")
+        for _, d in ipairs(NS.listRows()) do if d.id == 4321 then d.onRightClick(d) end end`);
+      expect(run(`for _, r in ipairs(NS.shoppingList()) do if r.id == 2321 then return "still" end end return "gone"`)).toBe("gone");
+    });
+
     it("ships the recipe data the CSV files give", () => {
       expect(execFileSync("node", ["scripts/build-goldcandle-recipes.mjs", "--check"], { encoding: "utf8" })).toMatch(/is current \(\d+ recipes\)/);
     });

@@ -17,6 +17,10 @@ local groupOpen = nil
 local stockFilter, stockChar = "all", nil
 local mailView, auctionChar, mailCharFilter = "inbox", nil, nil
 local craftView, craftProf = "profit", nil
+-- The recipe picked in Profit or Level up ({ view, key, n }): a click picks it, the Queue buttons
+-- below queue it, so a stray click never adds a craft. followedProf: the profession window Level up
+-- last followed.
+local craftPick, followedProf = nil, nil
 local function isScanView(v) return v == "post" or v == "cancel" or v == "buy" or v == "vendor" or v == "shop" end
 local scrollOffset = 0
 
@@ -209,7 +213,8 @@ function ns.drawList()
       end
       local alpha = d.dim and 0.45 or 1
       r.name:SetAlpha(alpha); r.a:SetAlpha(alpha); r.b:SetAlpha(alpha); r.c:SetAlpha(alpha); r.icon:SetAlpha(alpha)
-      if d.mark then r.bg:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.18) else r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0) end
+      if d.selected then r.bg:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.38)
+      elseif d.mark then r.bg:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.18) else r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0) end
     else
       r:Hide()
     end
@@ -1073,11 +1078,12 @@ local function drawProfits()
       local who = {}
       for _, k in ipairs(ns.craftersOf(key)) do who[#who + 1] = shortChar(k) end
       if #who > 0 then hint[#hint + 1] = L("Crafted by: ") .. table.concat(who, ", ") end
-      hint[#hint + 1] = "|cff9d9d9d" .. L("Click: queue 1. Shift-click: queue 5.") .. "|r"
+      hint[#hint + 1] = "|cff9d9d9d" .. L("Click to pick it, then Queue 1 or Queue 5 below.") .. "|r"
       data[#data + 1] = { id = key, name = qualityName(key) .. (r.speed and string.format("  |cff9d9d9d%.1f/" .. L("day") .. "|r", r.speed) or ""),
         a = r.cost and ns.money(r.cost) or ("|cff9d9d9d" .. L("no price") .. "|r"), b = ns.money(r.value), c = r.profit and signed(r.profit) or "-",
         hint = table.concat(hint, "\n"), mark = r.profit and r.profit > 0 and r.speed and r.speed >= 1,
-        onClick = function() ns.queueCraft(key, (IsShiftKeyDown and IsShiftKeyDown()) and 5 or 1) end,
+        selected = craftPick ~= nil and craftPick.view == "profit" and craftPick.key == key,
+        onClick = function() craftPick = { view = "profit", key = key }; ns.redraw() end,
         sort = { name = ns.itemName(key) or "", a = r.cost or 0, b = r.value or 0, c = r.profit or -math.huge } }
     end
   end
@@ -1105,7 +1111,7 @@ local function drawQueue()
       onClick = function() ns.unqueue(e.key, 1) end, onRightClick = function() ns.unqueue(e.key) end }
   end
   footer.status:SetText(string.format(L("Queue costs %s and is worth %s: %s."), ns.money(total), ns.money(worth), signed(worth - total)))
-  list.emptyText = L("Nothing queued. Click a craft in Profit, or Queue all profitable.")
+  list.emptyText = L("Nothing queued. Pick a craft in Profit and press Queue 1, or Queue all profitable.")
 end
 
 local function drawShopping()
@@ -1115,6 +1121,11 @@ local function drawShopping()
     if matches(row.id) then
       local hint = {}
       for key, units in pairs(row.where) do hint[#hint + 1] = string.format(L("%d on %s: mail them to the crafter."), units, shortChar(key)) end
+      if row.usedBy and #row.usedBy > 0 then
+        local names = {}
+        for _, u in ipairs(row.usedBy) do names[#names + 1] = u.n .. " " .. ns.recipeName(u.key) end
+        hint[#hint + 1] = string.format(L("For your queued crafts: %s. Take one off in Queue (right-click) to drop it from this list."), table.concat(names, ", "))
+      end
       if row.cost then hint[#hint + 1] = string.format(L("%s each (%s)."), ns.money(row.cost), L(HOW_TEXT[row.how] or "buy")) end
       if row.buy > 0 and row.cost then spend = spend + row.buy * row.cost end
       data[#data + 1] = { id = row.id, name = qualityName(row.id), a = tostring(row.need), b = tostring(row.have),
@@ -1127,8 +1138,22 @@ local function drawShopping()
 end
 
 local SOURCE_TAG = { trainer = "|cff40c0ff", vendor = "|cffffd100", auction = "|cffd4b038" }
+-- Level up shows the profession whose window is open (once each time one opens; the button below
+-- still switches), and otherwise the one last shown.
+local function followOpenProfession()
+  local open = ns.professionIndex and ns.professionIndex.prof
+  if open == followedProf then return end
+  followedProf = open
+  local profs = type(ns.char().prof) == "table" and ns.char().prof or nil
+  if open and profs and type(profs[open]) == "table" and craftProf ~= open then
+    craftProf = open
+    if craftPick and craftPick.view == "level" then craftPick = nil end
+  end
+end
+
 local function drawLevel()
   local profs = ns.myProfessions()
+  followOpenProfession()
   if not craftProf or not ns.char().prof or not ns.char().prof[craftProf] then craftProf = profs[1] end
   footer.craftProf:SetLabel(craftProf and (craftProf .. " " .. (ns.char().prof[craftProf].rank or "?")) or L("No profession"))
   setHeaders(L("Skill"), L("Crafts"), L("Cost"), L("Cheapest route"))
@@ -1138,14 +1163,7 @@ local function drawLevel()
     return
   end
   local segments, totals = ns.levelRoute(craftProf)
-  if #segments > 1 then
-    local prof = craftProf
-    data[#data + 1] = { noIcon = true, indent = 4, name = "|cffd4b038" .. string.format(L("Queue the whole route: %d steps"), #segments) .. "|r",
-      onClick = function()
-        local n, learn = ns.queueRoute(prof)
-        ns.tell(learn > 0 and string.format(L("%d steps queued. Learn the recipes marked learn or buy recipe first."), n) or string.format(L("%d steps queued."), n))
-      end }
-  end
+  if footer.craftRoute then footer.craftRoute:SetLabel(string.format(L("Queue the whole route: %d steps"), #segments)) end
   for _, seg in ipairs(segments) do
     local key = seg.key
     local name = (COLOR_HEX[seg.color] or "") .. ns.recipeName(key) .. "|r"
@@ -1155,11 +1173,13 @@ local function drawLevel()
       hint[#hint + 1] = ns.sourceText(seg.buy)
     end
     hint[#hint + 1] = table.concat(ns.craftBreakdown(key), "\n")
-    hint[#hint + 1] = "|cff9d9d9d" .. L("Cost: materials less what a merchant pays for the result, plus the recipe. Click to queue these crafts.") .. "|r"
+    hint[#hint + 1] = "|cff9d9d9d" .. L("Cost: materials less what a merchant pays for the result, plus the recipe. Click to pick it, then Queue this step below.") .. "|r"
+    local from = seg.from
     data[#data + 1] = { id = key > 0 and key or nil, icon = key < 0 and "Interface\\Icons\\Trade_Engraving" or nil, name = name,
       a = seg.from .. "-" .. seg.to, b = "~" .. seg.crafts, c = ns.money(seg.cost + (seg.buy and seg.buy.price or 0)),
       hint = table.concat(hint, "\n"), mark = seg.buy ~= nil,
-      onClick = function() ns.queueCraft(key, seg.crafts) end }
+      selected = craftPick ~= nil and craftPick.view == "level" and craftPick.key == key and craftPick.from == from,
+      onClick = function() craftPick = { view = "level", key = key, n = seg.crafts, from = from }; ns.redraw() end }
   end
   if totals and totals.points > 0 then
     footer.status:SetText(string.format(L("%s %d to %d: about %d crafts, %s in materials (%s after selling what you make) and %s in recipes."), craftProf, totals.from, totals.to, totals.crafts, ns.money(totals.spend), ns.money(totals.materials), ns.money(totals.recipes)))
@@ -1174,6 +1194,7 @@ function ns.cycleCraftProf()
   local nextProf = profs[1]
   for i, p in ipairs(profs) do if p == craftProf then nextProf = profs[i % #profs + 1] end end
   craftProf = nextProf
+  if craftPick and craftPick.view == "level" then craftPick = nil end
   scrollOffset = 0
   ns.redraw()
 end
@@ -1210,7 +1231,7 @@ local function drawCraft()
   data = {}
   if craftView == "queue" then drawQueue() elseif craftView == "shopping" then drawShopping()
   elseif craftView == "level" then drawLevel() elseif craftView == "disenchant" then drawDisenchant() else drawProfits() end
-  for key, f in pairs(footer.craftOnlyFor) do f:SetShown(view == "craft" and key == craftView) end
+  for key, frames in pairs(footer.craftOnlyFor) do for _, f in ipairs(frames) do f:SetShown(view == "craft" and key == craftView) end end
   if footer.craftBuy then footer.craftBuy:SetShown(view == "craft" and (craftView == "shopping" or craftView == "disenchant")) end
   ns.placeDisenchantButton(view == "craft" and craftView == "disenchant")
 end
@@ -1241,6 +1262,38 @@ function ns.placeDisenchantButton(shown)
 end
 ns.on("PLAYER_REGEN_DISABLED", function() if deButton then deButton:Hide() end end)
 function ns.setCraftView(v) craftView = v or "profit"; scrollOffset = 0 end
+
+-- Queues the recipe picked in Profit (n crafts) or the Level up step picked (its crafts).
+function ns.queuePicked(n)
+  local pick = craftPick
+  if not pick or pick.view ~= craftView then ns.tell(L("Click a recipe first, then press Queue.")); return nil end
+  local count = pick.view == "level" and pick.n or n or 1
+  ns.queueCraft(pick.key, count)
+  ns.tell(string.format(L("Queued %d %s."), count, ns.recipeName(pick.key)))
+  return count
+end
+function ns.craftProfession() return craftProf end
+function ns.pickCraft(key, n, from) craftPick = key and { view = craftView, key = key, n = n, from = from } or nil end
+
+-- Two clicks to empty the queue: the first asks, the second (within a few seconds) clears it.
+local function clearQueueButton(x)
+  local b
+  b = flatButton(window, L("Clear queue"), 130, 22, function()
+    if #ns.craftStore().queue == 0 then ns.tell(L("The craft queue is already empty.")); return end
+    if b.armed then
+      b.armed = nil
+      b:SetLabel(L("Clear queue"))
+      ns.clearQueue()
+      ns.tell(L("Craft queue cleared."))
+      return
+    end
+    b.armed = true
+    b:SetLabel(L("Click again to clear"))
+    ns.after(4, function() if b.armed then b.armed = nil; b:SetLabel(L("Clear queue")) end end)
+  end)
+  b:SetPoint("BOTTOMLEFT", x, 12)
+  return b
+end
 
 -- Groups --------------------------------------------------------------------------------
 
@@ -1452,7 +1505,7 @@ function ns.redraw()
   for _, f in ipairs(footer.auctionsOnly) do f:SetShown(view == "auctions") end
   for _, f in ipairs(footer.craftOnly) do f:SetShown(view == "craft") end
   if view ~= "craft" then
-    for _, f in pairs(footer.craftOnlyFor) do f:SetShown(false) end
+    for _, frames in pairs(footer.craftOnlyFor) do for _, f in ipairs(frames) do f:SetShown(false) end end
     if footer.craftBuy then footer.craftBuy:SetShown(false) end
     ns.placeDisenchantButton(false)
   end
@@ -1544,6 +1597,7 @@ local function build()
     -- Remembered at the auction house (where TSM or another addon may cover the default spot) and away from it.
     local point, _, rel, x, y = self:GetPoint(1)
     if type(x) == "number" then ns.db().settings[ns.ahOpen and "posAH" or "pos"] = { point, rel, x, y } end
+    self.besideProfession = nil
     ns.placeDisenchantButton(view == "craft" and craftView == "disenchant")
   end)
   setBackdrop(window)
@@ -1812,13 +1866,24 @@ local function build()
     craftView = "queue"; scrollOffset = 0; ns.redraw()
   end)
   queueAll:SetPoint("BOTTOMLEFT", 12, 12)
-  footer.craftOnlyFor.profit = queueAll
-  local clear = flatButton(window, L("Clear queue"), 120, 22, function() ns.clearQueue() end)
-  clear:SetPoint("BOTTOMLEFT", 12, 12)
-  footer.craftOnlyFor.queue = clear
+  local queueOne = flatButton(window, L("Queue 1"), 80, 22, function() ns.queuePicked(1) end)
+  queueOne:SetPoint("BOTTOMLEFT", 180, 12)
+  local queueFive = flatButton(window, L("Queue 5"), 80, 22, function() ns.queuePicked(5) end)
+  queueFive:SetPoint("BOTTOMLEFT", 266, 12)
+  footer.craftOnlyFor.profit = { queueAll, queueOne, queueFive }
+  footer.craftOnlyFor.queue = { clearQueueButton(12) }
   footer.craftProf = flatButton(window, "", 160, 22, function() ns.cycleCraftProf() end)
   footer.craftProf:SetPoint("BOTTOMLEFT", 12, 12)
-  footer.craftOnlyFor.level = footer.craftProf
+  local queueStep = flatButton(window, L("Queue this step"), 110, 22, function() ns.queuePicked() end)
+  queueStep:SetPoint("BOTTOMLEFT", 180, 12)
+  footer.craftRoute = flatButton(window, L("Queue the whole route"), 180, 22, function()
+    local n, learn = ns.queueRoute(craftProf)
+    if not n or n == 0 then ns.tell(L("No route to queue for this profession yet.")); return end
+    ns.tell(learn > 0 and string.format(L("%d steps queued. Learn the recipes marked learn or buy recipe first."), n) or string.format(L("%d steps queued."), n))
+  end)
+  footer.craftRoute:SetPoint("BOTTOMLEFT", 296, 12)
+  footer.craftOnlyFor.level = { footer.craftProf, queueStep, footer.craftRoute }
+  footer.craftOnlyFor.shopping = { clearQueueButton(170) }
   footer.craftBuy = flatButton(window, L("Buy at the house"), 150, 22, function()
     if not ns.ahOpen then ns.tell(L("Open the auction house to buy.")); return end
     ns.startShop(craftView == "disenchant" and ns.disenchantScanList() or ns.shoppingScanList())
@@ -2133,6 +2198,7 @@ function ns.toggleWindow()
   if window:IsShown() then window:Hide() else
     if not window.docked then view = isScanView(view) and not ns.ahOpen and "ledger" or view end
     window:Show()
+    ns.keepOffProfession()
   end
 end
 
@@ -2141,9 +2207,69 @@ function ns.openView(key)
   if not window then build() end
   view = key
   scrollOffset = 0
-  if not window:IsShown() then window:Show() end
+  if not window:IsShown() then window:Show(); ns.keepOffProfession() end
   ns.redraw()
 end
+
+-- Beside the profession window ----------------------------------------------------------------
+
+-- A shown frame's edges in UIParent units, or nil.
+local function screenRect(f)
+  if type(f) ~= "table" or not f.IsShown or f:IsShown() ~= true then return nil end
+  local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+  local scale, parentScale = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+  for _, v in ipairs({ l, r, t, b, scale, parentScale }) do if type(v) ~= "number" then return nil end end
+  if parentScale <= 0 then return nil end
+  local k = scale / parentScale
+  return { l = l * k, r = r * k, t = t * k, b = b * k }
+end
+
+-- Where the window's top left goes (UIParent units) so it stops covering `avoid`: right of it when
+-- it fits, else left of it, else against the screen edge with more room. nil when nothing overlaps.
+function ns.spotBeside(win, avoid, screenWidth)
+  if not (win and avoid and type(screenWidth) == "number") then return nil end
+  if win.l >= avoid.r or win.r <= avoid.l or win.b >= avoid.t or win.t <= avoid.b then return nil end
+  local width, gap = win.r - win.l, 4
+  if avoid.r + gap + width <= screenWidth then return avoid.r + gap, avoid.t end
+  if avoid.l - gap - width >= 0 then return avoid.l - gap - width, avoid.t end
+  if avoid.l > screenWidth - avoid.r then return 0, avoid.t end
+  return math.max(0, screenWidth - width), avoid.t
+end
+
+-- When a profession window opens (or GoldCandle opens beside one), moves GoldCandle off it and off
+-- its queue pane, without changing the spot it is remembered at; leaveProfession puts it back.
+function ns.keepOffProfession()
+  if not window or not window:IsShown() or window.docked == true or ns.inCombat() then return false end
+  local avoid
+  local pane = ns.craftPane and ns.craftPane()
+  for _, f in ipairs({ ProfessionsFrame or false, TradeSkillFrame or false, CraftFrame or false, pane or false }) do
+    local r = f and screenRect(f)
+    if r then
+      avoid = avoid and { l = math.min(avoid.l, r.l), r = math.max(avoid.r, r.r), t = math.max(avoid.t, r.t), b = math.min(avoid.b, r.b) } or r
+    end
+  end
+  if not avoid then return false end
+  local x, y = ns.spotBeside(screenRect(window), avoid, UIParent:GetWidth())
+  local scale = window:GetScale()
+  if not x or type(scale) ~= "number" or scale <= 0 then return false end
+  window:ClearAllPoints()
+  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+  window.besideProfession = true
+  return true
+end
+
+function ns.leaveProfession()
+  if not window or window.besideProfession ~= true then return end
+  window.besideProfession = nil
+  if window.docked == true or ns.inCombat() then return end
+  window:ClearAllPoints()
+  local saved = ns.db().settings.pos
+  if type(saved) == "table" and saved[1] then window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4]) else window:SetPoint("CENTER") end
+end
+
+-- For tests and other addons: the window frame and the rows the list shows now.
+function ns.mainWindow() return window end
+function ns.listRows() return data end
 
 function ns.showDocked()
   if ns.inCombat() then return end

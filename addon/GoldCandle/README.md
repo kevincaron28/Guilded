@@ -197,19 +197,21 @@ Open each profession window once on each character: GoldCandle then knows its re
 
 - **Profit**: every recipe your characters know that makes an item: what it costs (each reagent bought,
   from a merchant or crafted, whichever is cheaper), what it is worth (the house after its cut, a
-  merchant or disenchanting, whichever pays best), the profit and how many sell a day. Click queues one,
-  Shift-click five. **Queue all profitable** queues three days of your sales (at least one) less what you hold.
+  merchant or disenchanting, whichever pays best), the profit and how many sell a day. Click a recipe to
+  pick it, then **Queue 1** or **Queue 5** (a click alone never queues). **Queue all profitable** queues three days of your sales (at least one) less what you hold.
 - **Queue**: crafts across characters, with the crafts their reagents need when crafting them is cheaper.
-  Beside the profession window, a pane has a Craft button for each queued recipe there.
+  Click a craft for one less, right-click to take it off; **Clear queue** (click twice) empties it.
+  Beside the profession window, a pane has a Craft button for each queued recipe there, and GoldCandle's
+  window moves beside them when it would cover them (back to its spot when the profession window closes).
 - **Shopping**: what the queue still needs after the bags, bank and mail of all your characters (and
-  which character to mail it from). **Buy at the house** runs a shopping scan under 110% of market.
-- **Level up**: the cheapest route from your rank to your profession's maximum. At each point it picks
+  which character to mail it from, and which queued crafts need it). **Buy at the house** runs a shopping scan under 110% of market.
+- **Level up**: opens on the profession whose window is open (the button switches). The cheapest route from your rank to your profession's maximum. At each point it picks
   the recipe with the lowest expected cost for that point (materials less what a merchant pays for the
   result, by the skill-up chance), and it can buy a recipe where that pays: from a trainer, a merchant or
   the auction house, its price counted once. Trainers and recipe merchants are remembered when one of your
   characters opens them (who, where, price, limited stock); recipe items on the house come from your
   scans and are matched to their recipe by name; the skill a recipe needs comes from the trainer or the
-  recipe item's tooltip (else it is estimated 15 points under yellow). Click a step to queue its crafts.
+  recipe item's tooltip (else it is estimated 15 points under yellow). Click a step to pick it, then **Queue this step**, or **Queue the whole route**.
 - **Disenchant**: gear in your bags worth more disenchanted than sold, a **Disenchant next** button that
   breaks the next one, and gear on the house listed under its disenchant value (results follow the
   classic disenchant table, valued at today's market).

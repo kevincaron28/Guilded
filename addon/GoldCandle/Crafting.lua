@@ -234,7 +234,7 @@ function ns.readProfession(kind)
   return char.prof[prof]
 end
 
-local reading = false
+local reading, justOpened = false, false
 local function scanLater(kind)
   if reading then return end
   reading = true
@@ -243,14 +243,30 @@ local function scanLater(kind)
     reading = false
     if not ok then ns.debug("profession", err) end
     if ns.refreshCraftPane then ns.refreshCraftPane() end
+    -- Only when a profession window opens: a window the player dragged back stays where they put it.
+    if justOpened then
+      justOpened = false
+      if ns.keepOffProfession then ns.keepOffProfession() end
+    end
     if ns.refresh then ns.refresh() end
   end)
 end
 for _, event in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED" }) do
-  ns.on(event, function() scanLater("trade") end)
+  ns.on(event, function() if event == "TRADE_SKILL_SHOW" then justOpened = true end scanLater("trade") end)
 end
-for _, event in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE" }) do ns.on(event, function() scanLater("craft") end) end
-ns.on("TRADE_SKILL_CLOSE", function() ns.professionIndex = nil; if ns.refreshCraftPane then ns.refreshCraftPane() end end)
+for _, event in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE" }) do
+  ns.on(event, function() if event == "CRAFT_SHOW" then justOpened = true end scanLater("craft") end)
+end
+-- Each window forgets only itself (the old Enchanting window has its own close event).
+local function closed(craftWindow)
+  local idx = ns.professionIndex
+  if idx and (idx.kind == "craft") ~= craftWindow then return end
+  ns.professionIndex = nil
+  if ns.refreshCraftPane then ns.refreshCraftPane() end
+  if ns.leaveProfession then ns.leaveProfession() end
+end
+ns.on("TRADE_SKILL_CLOSE", function() closed(false) end)
+ns.on("CRAFT_CLOSE", function() closed(true) end)
 
 -- What merchants ask (unlimited stock only), so vials, thread and flux are priced right.
 ns.on("MERCHANT_SHOW", function()
@@ -410,14 +426,19 @@ function ns.queueProfitable(minProfit)
 end
 
 -- What the queue needs, less what queued crafts make and what your characters hold: { id, need,
--- have, buy, cost, where = { charKey = units on another character } }, most expensive first.
+-- have, buy, cost, where = { charKey = units on another character }, usedBy = { { key, n } queued
+-- crafts that need it } }, most expensive first.
 function ns.shoppingList()
-  local need, made = {}, {}
+  local need, made, usedBy = {}, {}, {}
   for _, e in ipairs(store().queue) do
     local r = ns.recipe(e.key)
     if r then
       made[e.key] = (made[e.key] or 0) + e.n * (r.made or 1)
-      for _, m in ipairs(r.mats) do need[m[1]] = (need[m[1]] or 0) + m[2] * e.n end
+      for _, m in ipairs(r.mats) do
+        need[m[1]] = (need[m[1]] or 0) + m[2] * e.n
+        usedBy[m[1]] = usedBy[m[1]] or {}
+        usedBy[m[1]][#usedBy[m[1]] + 1] = { key = e.key, n = e.n }
+      end
     end
   end
   local out = {}
@@ -436,7 +457,7 @@ function ns.shoppingList()
       end
       local cost, how = ns.unitCost(id)
       local buy = math.max(0, stillNeed - total)
-      out[#out + 1] = { id = id, need = stillNeed, have = total, buy = buy, cost = cost, how = how, where = where }
+      out[#out + 1] = { id = id, need = stillNeed, have = total, buy = buy, cost = cost, how = how, where = where, usedBy = usedBy[id] }
     end
   end
   table.sort(out, function(a, b) return (a.buy * (a.cost or 0)) > (b.buy * (b.cost or 0)) end)
@@ -571,10 +592,20 @@ ns.on("BAG_UPDATE_DELAYED", function()
   end
 end)
 
+-- The profession window on screen: the current one, the old trade skill one, or the old Enchanting one.
+function ns.professionFrame()
+  -- A missing frame is false, not nil, so the list keeps going past it (Classic has no ProfessionsFrame).
+  for _, f in ipairs({ ProfessionsFrame or false, TradeSkillFrame or false, CraftFrame or false }) do
+    if type(f) == "table" and f.IsShown and f:IsShown() == true then return f end
+  end
+  return TradeSkillFrame
+end
+function ns.craftPane() return pane end
+
 local ROWS = 8
 function ns.refreshCraftPane()
   local idx = ns.professionIndex
-  local parent = (ProfessionsFrame and ProfessionsFrame.IsShown and ProfessionsFrame:IsShown() == true and ProfessionsFrame) or TradeSkillFrame
+  local parent = ns.professionFrame()
   if not idx or not parent or ns.inCombat() or not ns.switchOn("craftPane", true) then if pane then pane:Hide() end return end
   if not pane then
     pane = CreateFrame("Frame", "GoldCandleCraftPane", parent, "BackdropTemplate")

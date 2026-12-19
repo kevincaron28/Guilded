@@ -51,6 +51,12 @@ Wraps `scripts/curseforge-upload.mjs`. Without `--apply` it runs that script's o
 the game version (`--game-version`, default 1.60.1) and the zips, and uploads nothing. With `--apply` it uploads
 Guilded, Guilded Dungeons and Guilded Duels and prints the links for `site/releases.json` once CurseForge approves them.
 
+GoldCandle has its own project (1856816) and version (its `.toc`), so it is not part of `curseforge.mjs`. After
+`npm run goldcandle:zip`, `node scripts/curseforge-upload.mjs --goldcandle --dry-run` checks the token, the game version,
+`dist/preview/GoldCandle-v<version>-preview.zip` and `docs/curseforge/GOLDCANDLE_<version>_CHANGELOG.md`; without
+`--dry-run` it uploads that zip as a Beta with that changelog. It is public once CurseForge approves it, so it runs only on
+Kevin's go.
+
 ## Not scripted yet
 
 The version bump itself, the GitHub release, the website PR and the Microsoft Store submission are still done by hand.

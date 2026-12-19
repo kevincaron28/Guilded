@@ -1,4 +1,4 @@
-# GoldCandle (next, not released yet)
+# GoldCandle 0.6.1 beta (19 December 2026)
 
 Craft tab polish from the 18 December in-game check:
 

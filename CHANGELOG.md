@@ -1,5 +1,19 @@
 # Changelog
 
+## 10.1.1 — prepared 20 December 2026
+
+Fixes from the 17 December alliance raid test, the companion side of GoldCandle's other accounts and the bot fixes merged since 10.1.0. No addon change for Guilded, Guilded Dungeons or Guilded Duels (their version follows the shared number) and no new migration. Release notes: docs/V10_1_1_RELEASE_NOTES.md. Checks: docs/V10_1_1_RELEASE_ACCEPTANCE.md.
+
+Companion: GoldCandle sees the characters of your other WoW accounts on this PC. The companion reads each other account's GoldCandle data and writes their gold, level, professions and stock into `AddOns\GoldCandleData\Accounts.lua`, so they show in Ledger > Alts and at the mailbox (with GoldCandle 0.6.0 or later). Nothing leaves the PC (#1756).
+
+Bot (live since the 17 December 17:24 UTC deploy): alliance raids, the host's post shows partner players moved off the waitlist (#1762); a raid post with a Discord event keeps its emoji out of the title link, so the title no longer shows as a raw `[title](url)` (#1764); the quick setup reply no longer stays on "Working on it" (#1765); new member journey fixes (#1763).
+
+Bot (with this deploy, if not live already): the public leaderboards stop timing out with hundreds of guilds listed, and the bot's memory limit goes to 1.5 GB (#1775); one weekly game ceiling for community points across games, PoE 2 by Discord activity (#1773); posts for a deleted channel stop at once, the owner is told once, and one permission list for every invite link (#1771); Battle.net sign-ins show each listed character's realm and status (#1769); the 24 raid boss kill-card paintings (#1770).
+
+GoldCandle 0.6.1 beta ships beside it on CurseForge: Craft tab rows pick before queueing, Level up follows the open profession window, GoldCandle moves beside the profession window, Shopping names the crafts each material is for (#1772, #1774).
+
+Store: 10.1.1.0 once the earlier submission passes certification (the companion changed).
+
 ## 10.1.0 — 17 December 2026
 
 10.0.3 never shipped on its own: its fixes ship here with the 10.1 features (Hardcore death cards, alliance raids, raid plans as Discord status, GoldCandle prices from the companion, `/guilded` anywhere, the raid night shopping list, streamer mode). Release notes: docs/V10_1_0_RELEASE_NOTES.md. Checks: docs/V10_1_0_RELEASE_ACCEPTANCE.md. Test and ship plan: docs/V10_1_0_TEST_AND_SHIP_PLAN.md.

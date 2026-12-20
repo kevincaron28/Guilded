@@ -52,7 +52,7 @@ export const characterCommand = new SlashCommandBuilder()
     .addStringOption((o) => o.setName("message").setDescription("For the officers").setMaxLength(500)))
   .addSubcommand((subcommand) => subcommand
     .setName("unclaimed")
-    .setDescription("Unlinked characters and conflicts."))
+    .setDescription("Unlinked and conflicts."))
   .addSubcommand((subcommand) => subcommand
     .setName("link")
     .setDescription("Link a reported character to a member.")

@@ -194,7 +194,7 @@ const lead = new MergedCommand("lead", "Raid Leaders: raids, EPGP, loot, logs an
 ]).setDescriptionLocalizations({ fr: "Chefs de raid : raids, EPGP, butin, journaux et préparation." });
 
 const officer = new MergedCommand("officer", "Officers: characters, roster, bank, dungeon, reports and exports.", [
-  { group: "dungeon", description: "Dungeon corrections, rewards and switches", picks: [
+  { group: "dungeon", description: "Corrections, rewards, switches", picks: [
     ...picks(dungeonAdminCommand, executeDungeonAdmin, same(["invalidate", "award", "audit", "config", "flagged", "sync", "bracket-preview", "recalibrate"])),
     ...picks(dungeonOfficerCommand, executeDungeonOfficer, same(["goal", "announce"]))
   ] },

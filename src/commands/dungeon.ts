@@ -128,9 +128,9 @@ export const dungeonOfficerCommand = new SlashCommandBuilder()
     .addBooleanOption(o => o.setName("pause").setDescription("Pause or resume")))
   .addSubcommand(sub => sub.setName("announce").setDescription("Run post options")
     .addBooleanOption(o => o.setName("announce").setDescription("Record callouts (default on)"))
-    .addBooleanOption(o => o.setName("other-guilds").setDescription("Runs done with other guilds (default on)"))
+    .addBooleanOption(o => o.setName("other-guilds").setDescription("Runs with other guilds (default on)"))
     .addBooleanOption(o => o.setName("unranked").setDescription("Post unranked runs"))
-    .addBooleanOption(o => o.setName("cleanup").setDescription("Remove ordinary run posts after 14 days (default off)")));
+    .addBooleanOption(o => o.setName("cleanup").setDescription("Remove ordinary runs after 14 days (default off)")));
 
 export async function executeDungeonOfficer(interaction: ChatInputCommandInteraction): Promise<void> {
   await executeDungeon(legacyView(interaction, "dungeon", interaction.options.getSubcommand() === "goal" ? "together" : "records"));

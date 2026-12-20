@@ -128,8 +128,9 @@ export const dungeonOfficerCommand = new SlashCommandBuilder()
     .addBooleanOption(o => o.setName("pause").setDescription("Pause or resume")))
   .addSubcommand(sub => sub.setName("announce").setDescription("Run post options")
     .addBooleanOption(o => o.setName("announce").setDescription("Record callouts (default on)"))
-    .addBooleanOption(o => o.setName("other-guilds").setDescription("Runs done with other guilds (default on)"))
-    .addBooleanOption(o => o.setName("unranked").setDescription("Post unranked runs")));
+    .addBooleanOption(o => o.setName("other-guilds").setDescription("Runs with other guilds (default on)"))
+    .addBooleanOption(o => o.setName("unranked").setDescription("Post unranked runs"))
+    .addBooleanOption(o => o.setName("cleanup").setDescription("Remove ordinary runs after 14 days (default off)")));
 
 export async function executeDungeonOfficer(interaction: ChatInputCommandInteraction): Promise<void> {
   await executeDungeon(legacyView(interaction, "dungeon", interaction.options.getSubcommand() === "goal" ? "together" : "records"));
@@ -229,10 +230,11 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
     const announce = interaction.options.getBoolean("announce");
     const otherGuilds = interaction.options.getBoolean("other-guilds");
     const unranked = interaction.options.getBoolean("unranked");
-    if (announce !== null || otherGuilds !== null || unranked !== null) {
+    const cleanup = interaction.options.getBoolean("cleanup");
+    if (announce !== null || otherGuilds !== null || unranked !== null || cleanup !== null) {
       if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer")) throw new Error(lang === "fr" ? "Réservé aux officiers." : "Officers only.");
-      await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { ...(announce !== null ? { dungeonHighlightsEnabled: announce } : {}), ...(otherGuilds !== null ? { crossGuildRuns: otherGuilds } : {}), ...(unranked !== null ? { dungeonUnrankedPosts: unranked } : {}) } });
-      await createAuditService(prisma).record({ guildId: context.guildId, actorId: interaction.user.id, action: "DUNGEON_ADMIN", metadata: { action: "records", ...(announce !== null ? { announce } : {}), ...(otherGuilds !== null ? { otherGuilds } : {}), ...(unranked !== null ? { unranked } : {}) } }).catch(() => undefined);
+      const saved = await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { ...(announce !== null ? { dungeonHighlightsEnabled: announce } : {}), ...(otherGuilds !== null ? { crossGuildRuns: otherGuilds } : {}), ...(unranked !== null ? { dungeonUnrankedPosts: unranked } : {}), ...(cleanup !== null ? { dungeonPostCleanupEnabled: cleanup } : {}) } });
+      await createAuditService(prisma).record({ guildId: context.guildId, actorId: interaction.user.id, action: "DUNGEON_ADMIN", metadata: { action: "records", ...(announce !== null ? { announce } : {}), ...(otherGuilds !== null ? { otherGuilds } : {}), ...(unranked !== null ? { unranked } : {}), ...(cleanup !== null ? { cleanup } : {}) } }).catch(() => undefined);
       const lines: string[] = [];
       if (announce !== null) lines.push(announce
         ? lang === "fr" ? "🏆 Les records et défis sont annoncés sur les parcours." : "🏆 Records and challenges are called out on run posts."
@@ -243,6 +245,11 @@ export async function executeDungeon(interaction: ChatInputCommandInteraction): 
       if (unranked !== null) lines.push(unranked
         ? lang === "fr" ? "Les parcours non classés sont aussi publiés." : "Unranked runs are posted too."
         : lang === "fr" ? "🔕 Les parcours non classés sans record ne sont plus publiés. Ils restent enregistrés (site web, bilans et reçu en jeu)." : "🔕 Unranked runs that set no record are not posted. They are still recorded (website, recaps and the in-game receipt).");
+      if (cleanup !== null) lines.push(!cleanup
+        ? lang === "fr" ? "Les anciennes publications de donjon restent dans le salon." : "Older dungeon run posts stay in the channel."
+        : !saved.dungeonChannelId
+          ? lang === "fr" ? "🧹 C'est activé, mais il faut d'abord un salon réservé aux donjons : je ne nettoie jamais le salon d'annonces." : "🧹 This is on, but it needs a channel set for dungeon runs first: I never clean the announcements channel."
+          : lang === "fr" ? `🧹 Dans <#${saved.dungeonChannelId}>, je supprime mes publications de donjon ordinaires après 14 jours. Les records, les messages épinglés et ceux des membres restent, et chaque run reste enregistrée.` : `🧹 In <#${saved.dungeonChannelId}>, I remove my ordinary dungeon run posts after 14 days. Records, pinned messages and anything a member wrote stay, and every run stays recorded.`);
       await interaction.reply({ content: lines.join("\n"), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
       return;
     }

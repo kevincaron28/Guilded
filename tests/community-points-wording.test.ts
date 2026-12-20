@@ -16,7 +16,7 @@ describe("community points wording", () => {
   });
 
   it("describes the officer award as dungeon points counted in community points", () => {
-    expect(sub(dungeonAdminCommand, "award").description).toBe("Adjust dungeon points (count in community points)");
+    expect(sub(dungeonAdminCommand, "award").description).toBe("Adjust dungeon (and community) points");
   });
 
   it("converts raw dungeon points to their community share with the weekly bound", () => {

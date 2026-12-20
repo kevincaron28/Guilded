@@ -182,6 +182,7 @@ import { CONSOLE_PREFIX } from "./services/owner-console-model.js";
 import { updateCommunityLeaderboard } from "./services/community-leaderboard.js";
 import { cleanupPastRaidPosts } from "./services/raid-post-cleanup.js";
 import { cleanupRaidAlerts } from "./services/raid-alert-cleanup.js";
+import { cleanupDungeonPosts } from "./services/dungeon-post-cleanup.js";
 import { sweepRaidTempRoles } from "./services/raid-temp-role.js";
 import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
@@ -824,6 +825,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const cleanupRaids = async () => {
     await cleanupPastRaidPosts(readyClient, prisma).catch(reportJobError("Past raid signup posts"));
     await cleanupRaidAlerts(readyClient, prisma).catch(reportJobError("Past raid alerts"));
+    // Ordinary dungeon run posts older than two weeks, where officers switched it on.
+    await cleanupDungeonPosts(readyClient, prisma).catch(reportJobError("Old dungeon posts"));
   };
   void cleanupRaids();
   setInterval(() => void cleanupRaids(), 6 * 60 * 60 * 1000);

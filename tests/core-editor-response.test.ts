@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EmbedBuilder, MessageFlags } from "discord.js";
 
-const mocks = vi.hoisted(() => ({ lookup: vi.fn(), rename: vi.fn(), sync: vi.fn(), discord: vi.fn(), prices: vi.fn(), characters:vi.fn(), character:vi.fn(), member:vi.fn(), setCharacter:vi.fn(), backupPage:vi.fn(),pick:vi.fn(),addMember:vi.fn(),settings:vi.fn(),ensureMember:vi.fn() }));
-vi.mock("../src/database.js", () => ({ prisma: { raidCore: { findUniqueOrThrow: mocks.lookup },character:{findMany:mocks.characters,findFirst:mocks.character},member:{findFirst:mocks.member} } }));
+const mocks = vi.hoisted(() => ({ audit: vi.fn(), membersOnly: vi.fn(), lookup: vi.fn(), rename: vi.fn(), sync: vi.fn(), discord: vi.fn(), prices: vi.fn(), characters:vi.fn(), character:vi.fn(), member:vi.fn(), setCharacter:vi.fn(), backupPage:vi.fn(),pick:vi.fn(),addMember:vi.fn(),settings:vi.fn(),ensureMember:vi.fn() }));
+vi.mock("../src/database.js", () => ({ prisma: { raidCore: { findUniqueOrThrow: mocks.lookup },auditLog:{create:mocks.audit},character:{findMany:mocks.characters,findFirst:mocks.character},member:{findFirst:mocks.member} } }));
 vi.mock("../src/commands/context.js", () => ({
   requireGuildContext: async () => ({ guildId: "g" }), guildService: { getSettings: mocks.settings,ensureMember:mocks.ensureMember }
 }));
@@ -13,7 +13,7 @@ vi.mock("../src/services/raid-core.js", async importOriginal => ({
 }));
 vi.mock("../src/services/core-channels.js", async importOriginal => ({
   ...await importOriginal<typeof import("../src/services/core-channels.js")>(),
-  coreChannelLanguage: async () => "en", renameCoreDiscord: mocks.discord
+  coreChannelLanguage: async () => "en", renameCoreDiscord: mocks.discord, setCoreMembersOnly: mocks.membersOnly
 }));
 vi.mock("../src/services/item-values.js", async importOriginal => ({
   ...await importOriginal<typeof import("../src/services/item-values.js")>(),
@@ -166,5 +166,15 @@ describe("core interaction response timing", () => {
     expect(submitted.reply).not.toHaveBeenCalled();
     expect(click.reply).not.toHaveBeenCalled();
     expect(mocks.sync).not.toHaveBeenCalled();
+  });
+  it.each([[false, true], [true, false]])("the Members only button turns %s into %s, records who did it and names channels it could not change", async (before, after) => {
+    mocks.lookup.mockResolvedValue({ id: "c", name: "Old Core", description: "", membersOnly: before });
+    mocks.membersOnly.mockResolvedValue({ failed: ["55"], shared: [] });
+    const { command, collect } = await editor();
+    const click = { guild: { id: "discord" }, member: { permissions: { has: () => true } }, id: "click", customId: "coreedit:membersonly", user: { id: "leader" }, isButton: () => true, deferUpdate: vi.fn(), reply: vi.fn(), followUp: vi.fn() };
+    await collect(click as never);
+    expect(mocks.membersOnly).toHaveBeenCalledWith(command.guild, expect.anything(), "c", after);
+    expect(mocks.audit).toHaveBeenCalledWith({ data: expect.objectContaining({ guildId: "g", actorId: "leader", metadata: { area: "core-members-only", coreId: "c", membersOnly: after } }) });
+    expect(JSON.stringify(command.editReply.mock.calls.at(-1))).toContain("<#55>");
   });
 });

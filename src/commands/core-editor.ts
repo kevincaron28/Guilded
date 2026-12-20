@@ -8,7 +8,7 @@ import type { RaidRole } from "../generated/prisma/client.js";
 import { prisma } from "../database.js";
 import { coreRosterEmbed, createRaidCoreService, removeCoreRosterMessage, syncCoreRoster } from "../services/raid-core.js";
 import { createItemValueService, parseItemValues, priceDraft } from "../services/item-values.js";
-import { coreChannelLanguage, createCoreChannels, renameCoreDiscord } from "../services/core-channels.js";
+import { coreChannelLanguage, createCoreChannels, renameCoreDiscord, setCoreMembersOnly } from "../services/core-channels.js";
 import { pricesModal } from "./core-wizard.js";
 import { guildService } from "./context.js";
 import { editCoreSchedule, editCoreComposition } from "./core-planning.js";
@@ -24,6 +24,7 @@ export const CORE_LOOT_LABEL = LOOT_MODE_LABEL_FR;
 //     new players are added, players already in the core get that role or bench spot
 //   • pick players to remove
 //   • rename the core
+//   • Members only: hide the core's signups and roster channel from the rest of the guild, or show it again
 //   • Characters: pick a player, then the character they bring to this core and their backups
 // Every change is saved at once and the roster message in the roster channel is refreshed.
 
@@ -69,7 +70,9 @@ async function screen(guildId: string, coreId: string, mode: EditMode, note: str
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder().setCustomId("coreedit:composition").setLabel("Taille et roles / Size & roles").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:schedule").setLabel("📅 Horaire hebdomadaire").setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId("coreedit:lootmode").setLabel("🎲 Méthode de butin").setStyle(ButtonStyle.Primary))
+        new ButtonBuilder().setCustomId("coreedit:lootmode").setLabel("🎲 Méthode de butin").setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId("coreedit:membersonly").setLabel(`🔒 Membres seulement / Members only: ${core.membersOnly ? "ON" : "OFF"}`)
+          .setStyle(core.membersOnly ? ButtonStyle.Success : ButtonStyle.Secondary))
     ]
   };
 }
@@ -179,6 +182,23 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
         } catch (error) {
           await refresh(error instanceof Error ? error.message : "Could not create the channels.");
         }
+        return;
+      }
+      if (i.customId === "coreedit:membersonly" && i.isButton()) {
+        await i.deferUpdate();
+        if (!interaction.guild) return;
+        const before = await prisma.raidCore.findUniqueOrThrow({ where: { id: core.id } });
+        const membersOnly = !before.membersOnly;
+        const { failed, shared } = await setCoreMembersOnly(interaction.guild, prisma, core.id, membersOnly);
+        await prisma.auditLog.create({ data: { guildId, actorId: i.user.id, action: "CONFIG_UPDATED", metadata: { area: "core-members-only", coreId: core.id, membersOnly } } });
+        const list = (ids: string[]) => ids.map((id) => `<#${id}>`).join(", ");
+        await refresh([
+          membersOnly
+            ? "🔒 Members only: the signups and roster channel shows only to the core, its officers and leadership. Its raids still post in the guild's signup channel when one is set."
+            : "Members only is off: the guild can read the signups and roster channel again.",
+          failed.length ? `⚠️ I could not change ${list(failed)}: give my role "Manage Channels" and "Manage Roles", then press the button twice.` : "",
+          shared.length ? `⚠️ ${list(shared)} stays visible: the guild or another core uses it too.` : ""
+        ].filter(Boolean).join("\n"));
         return;
       }
       if (i.customId === "coreedit:prices" && i.isButton()) {

@@ -72,7 +72,7 @@ describe("storing and reading the rank", () => {
       unclaimedCharacter: { findUnique: vi.fn(async () => null), upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => { upserts.push(create); return create; }) }
     };
     const entry = (name: string) => ({ name, realm: "Realm", class: "PRIEST", race: "Scourge", level: 6, spec: "", professions: [], guildRankName: "Officer", guildRankIndex: 1 });
-    await applyDiscoveredCharacters(client as never, "g", [entry("Ray"), entry("Amy")], [{ id: "c1", name: "Ray", realm: "Realm" }]);
+    await applyDiscoveredCharacters(client as never, "g", [entry("Ray"), entry("Amy")], [{ id: "c1", name: "Ray", realm: "Realm", level: null, lastSeenAt: null }]);
     expect(client.character.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ guildRankName: "Officer", guildRankIndex: 1 }) }));
     expect(upserts).toHaveLength(1);
     expect(upserts[0]).toMatchObject({ guildRankName: "Officer" });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../src/database.js", () => ({ prisma: {} }));
 vi.mock("../src/services/guild.js", () => ({ createGuildService: () => ({}) }));
-import { LEVEL_CAP, RACE_BOARD_MARKER, bestName, dedupeHallEntries, mergeFirstNames, mergeStored, refreshHallNames, clampTop, hallEmbed, hallMode, loadRaceBoardData, nearLevel, nextEntry, orderRace, raceBoardEmbed, raceCard, syncHallOfFame, weekStart, type RaceBoardData, type RaceRow } from "../src/services/race-board.js";
+import { LEVEL_CAP, LOWER_HOLD_MS, RACE_BOARD_MARKER, dayGain, bestName, dedupeHallEntries, mergeFirstNames, mergeStored, refreshHallNames, clampTop, hallEmbed, hallMode, loadRaceBoardData, nearLevel, nextEntry, orderRace, raceBoardEmbed, raceCard, syncHallOfFame, weekStart, type RaceBoardData, type RaceRow } from "../src/services/race-board.js";
 import { bgLadderEmbed, bgLadders, BG_LADDER_MARKER } from "../src/services/bg-ladder.js";
 import { ensurePvpModule, pvpChannelNames } from "../src/services/battleground-setup.js";
 
@@ -29,9 +29,25 @@ describe("race to 60 state", () => {
     expect(nextEntry(prev, 33, wed)).toMatchObject({ level: 33, weekStartLevel: 30 });
     expect(nextEntry({ ...prev, weekStartedAt: weekStart(wed) }, 33, wed)).toMatchObject({ weekStartLevel: 20 });
   });
-  it("restarts the history when a name comes back at a lower level", () => {
+  it("a level that drops and comes back, even on another day, is not a gain and keeps its date", () => {
+    const day = (n: number) => new Date(Date.UTC(2026, 10, n, 5)), at = (n: number, h: number) => new Date(Date.UTC(2026, 10, n, h));
+    const sixty = new Date("2026-11-02T12:00:00Z");
+    const before = { level: 60, reachedMaxAt: sixty, weekStartLevel: 60, weekStartedAt: weekStart(at(11, 12)), dayStartLevel: 60, dayStartedAt: day(11), lastDayGain: 0, lastDayStartedAt: day(10) };
+    const low = nextEntry(before, 38, at(11, 19), day(11));
+    expect(low).toMatchObject({ level: 60, reachedMaxAt: sixty, weekStartLevel: 60, dayStartLevel: 60, lowerSince: at(11, 19) });
+    const nextDay = nextEntry(low, 38, at(12, 6), day(12));
+    expect(nextDay).toMatchObject({ level: 60, dayStartLevel: 60, lastDayGain: 0, lowerSince: at(11, 19) });
+    const back = nextEntry(nextDay, 60, at(12, 8), day(12));
+    expect(back).toMatchObject({ level: 60, reachedMaxAt: sixty, weekStartLevel: 60, lowerSince: null });
+    expect([dayGain(back, day(11)), dayGain(back, day(12))]).toEqual([0, 0]);
+  });
+  it("counts only the real levels when a lower report comes back higher than before", () => {
+    const day = new Date("2026-11-11T05:00:00Z"), prev = { level: 48, reachedMaxAt: null, weekStartLevel: 45, weekStartedAt: weekStart(wed), dayStartLevel: 47, dayStartedAt: day };
+    expect(dayGain(nextEntry(nextEntry(prev, 30, wed, day), 49, wed, day), day)).toBe(2);
+  });
+  it("restarts the history when a name stays at a lower level", () => {
     const prev = { level: 60, reachedMaxAt: wed, weekStartLevel: 58, weekStartedAt: weekStart(wed) };
-    expect(nextEntry(prev, 4, wed)).toMatchObject({ level: 4, reachedMaxAt: null, weekStartLevel: 4 });
+    expect(nextEntry({ ...prev, lowerSince: new Date(wed.getTime() - LOWER_HOLD_MS) }, 4, wed)).toMatchObject({ level: 4, reachedMaxAt: null, weekStartLevel: 4, lowerSince: null });
   });
   it("orders finishers by arrival, then racers by level", () => {
     const rows = [row("Low", 10), row("Late", 60, { reachedMaxAt: new Date("2026-11-08T00:00:00Z") }), row("Early", 60, { reachedMaxAt: new Date("2026-11-06T00:00:00Z") }), row("High", 59)];

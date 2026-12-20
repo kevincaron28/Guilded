@@ -43,7 +43,7 @@ describe("discovering characters from the guild digests", () => {
 
   it("refreshes a linked character and remembers everyone else as unclaimed", async () => {
     const { client, upserts } = tx();
-    const result = await applyDiscoveredCharacters(client as never, "g", [entry("Ray"), entry("Amy", { class: "MAGE" }), entry("Known")], [{ id: "c1", name: "Ray", realm: "Classic Beta PvP" }]);
+    const result = await applyDiscoveredCharacters(client as never, "g", [entry("Ray"), entry("Amy", { class: "MAGE" }), entry("Known")], [{ id: "c1", name: "Ray", realm: "Classic Beta PvP", level: null, lastSeenAt: null }]);
     expect(result).toEqual({ refreshed: 1, discovered: 1 });
     expect(client.character.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1" }, data: expect.objectContaining({ className: "Priest", race: "Undead", level: 6 }) }));
     expect(client.professionSkill.upsert).toHaveBeenCalledTimes(1);

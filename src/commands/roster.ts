@@ -17,7 +17,7 @@ import { guildService, requireGuildContext } from "./context.js";
 export const rosterCommand = new SlashCommandBuilder()
   .setName("roster")
   .setDescription("Who is missing and nicknames.")
-  .addSubcommand((sub) => sub.setName("gaps").setDescription("Discord-only members, unlinked members, unclaimed characters."))
+  .addSubcommand((sub) => sub.setName("gaps").setDescription("Discord-only or unlinked members, unclaimed characters."))
   .addSubcommand((sub) => sub.setName("ignore").setDescription("Leave a role out of the gap lists.")
     .addRoleOption((o) => o.setName("role").setDescription("The role"))
     .addBooleanOption((o) => o.setName("ignore").setDescription("Ignore it (default) or count it again")))
@@ -27,7 +27,7 @@ export const rosterCommand = new SlashCommandBuilder()
     .addBooleanOption((o) => o.setName("apply").setDescription("Run now (default: preview)")))
   .addSubcommand((sub) => sub.setName("map").setDescription("Phone guildmate map.")
     .addBooleanOption((o) => o.setName("on").setDescription("On or off")))
-  .addSubcommand((sub) => sub.setName("gamelink").setDescription("Link characters from WoW's Discord chat link.")
+  .addSubcommand((sub) => sub.setName("gamelink").setDescription("Link characters from WoW's Discord link.")
     .addBooleanOption((o) => o.setName("on").setDescription("On or off")));
 
 export const ROSTER_BUTTON_PREFIX = "rostergap:";

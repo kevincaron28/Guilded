@@ -40,7 +40,7 @@ export const statsPostsCommand = new SlashCommandBuilder()
   .addBooleanOption(o => o.setName("recap-posts").setDescription("Daily recap (default on)").setDescriptionLocalizations({ fr: "Publier le bilan quotidien (actif par défaut)" }))
   .addBooleanOption(o => o.setName("records-posts").setDescription("Weekly records (default off)").setDescriptionLocalizations({ fr: "Publier les records de la semaine (désactivé par défaut)" }))
   .addBooleanOption(o => o.setName("release-posts").setDescription("New releases (default on)").setDescriptionLocalizations({ fr: "Annoncer les nouvelles versions (actif par défaut)" }))
-  .addBooleanOption(o => o.setName("release-cleanup").setDescription("Keep only the latest release post (default on)").setDescriptionLocalizations({ fr: "Garder seulement la dernière annonce de version (actif par défaut)" }));
+  .addBooleanOption(o => o.setName("release-cleanup").setDescription("Keep only the latest (default on)").setDescriptionLocalizations({ fr: "Garder seulement la dernière annonce de version (actif par défaut)" }));
 
 // "12 (▲3)": a number and how it moved against the week before (none when there is no week before).
 export function withDelta(value: number, previous?: number): string {

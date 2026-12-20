@@ -688,6 +688,7 @@ export const FR_DESCRIPTIONS: Record<string, string> = {
   "Record callouts (default on)": "Enregistrer les annonces (activé par défaut)",
   "Runs done with other guilds (default on)": "Runs faites avec d'autres guildes (activé par défaut)",
   "Post unranked runs": "Publier les runs non classés",
+  "Remove ordinary run posts after 14 days (default off)": "Supprimer les runs ordinaires après 14 jours (désactivé par défaut)",
   "Character links and conflicts.": "Liens de personnages et conflits.",
   "Unlinked characters and conflicts.": "Personnages non liés et conflits.",
   "Link a reported character to a member.": "Lier un personnage rapporté à un membre.",

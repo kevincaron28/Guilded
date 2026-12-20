@@ -99,6 +99,7 @@ import { postAllWeeklyGuildBanks } from "./services/guild-bank.js";
 import { sweepBankDonations } from "./services/bank-donations.js";
 import { postAllWeeklyMemberTrends } from "./services/member-trend.js";
 import { runInviteChannelSweeps, scheduleInviteCleanups } from "./services/invite-cleanup.js";
+import { DISMISS_PREFIX, handleInGuildButton, handleInviteDismissButton, LEFT_PREFIX, STOP_PREFIX, sweepInGuild } from "./services/invite-in-guild.js";
 import { DROP_PREFIX, handleInviteConfirmButton, handleRequesterLeft, KEEP_PREFIX, sweepDepartedRequesters, sweepInviteExpiry } from "./services/invite-expiry.js";
 import { backCheckAllInvites, CONFIRM_NAME_PREFIX, FIX_NAME_PREFIX, handleInviteDoneButton, handleInviteNameButton, handleInviteMessage, handleInviteReaction, handleWowRoleGiven } from "./services/invite-channel.js";
 import { ROSTER_BUTTON_PREFIX, handleRosterButton } from "./commands/roster.js";
@@ -181,6 +182,7 @@ import { CONSOLE_PREFIX } from "./services/owner-console-model.js";
 import { updateCommunityLeaderboard } from "./services/community-leaderboard.js";
 import { cleanupPastRaidPosts } from "./services/raid-post-cleanup.js";
 import { cleanupRaidAlerts } from "./services/raid-alert-cleanup.js";
+import { cleanupDungeonPosts } from "./services/dungeon-post-cleanup.js";
 import { sweepRaidTempRoles } from "./services/raid-temp-role.js";
 import { runWclDiscovery } from "./services/wcl-check.js";
 import { config } from "./config.js";
@@ -553,6 +555,8 @@ client.once(Events.ClientReady, (readyClient) => {
   // 9.3.5: old invite requests are asked once (a DM) and closed when unanswered (invite-expiry.ts); first pass shortly after start-up.
   const inviteExpiry = () => {
     void sweepDepartedRequesters(readyClient, prisma).catch(reportJobError("Guild invite departed requesters"));
+    // A character the game says is in another guild: the member is told to leave it first (invite-in-guild.ts).
+    void sweepInGuild(readyClient, prisma).catch(reportJobError("Guild invite already in a guild"));
     void sweepInviteExpiry(readyClient, prisma).catch(reportJobError("Guild invite expiry"));
   };
   setTimeout(inviteExpiry, 5 * 60_000).unref?.();
@@ -821,6 +825,8 @@ client.once(Events.ClientReady, (readyClient) => {
   const cleanupRaids = async () => {
     await cleanupPastRaidPosts(readyClient, prisma).catch(reportJobError("Past raid signup posts"));
     await cleanupRaidAlerts(readyClient, prisma).catch(reportJobError("Past raid alerts"));
+    // Ordinary dungeon run posts older than two weeks, where officers switched it on.
+    await cleanupDungeonPosts(readyClient, prisma).catch(reportJobError("Old dungeon posts"));
   };
   void cleanupRaids();
   setInterval(() => void cleanupRaids(), 6 * 60 * 60 * 1000);
@@ -1224,6 +1230,8 @@ async function handleGuildInteraction(interaction: Interaction): Promise<void> {
   }
   if ((interaction.isButton() || interaction.isModalSubmit()) && interaction.customId.startsWith(INVITE_REQUEST_PREFIX)) {
     const handler = interaction.isButton() && (interaction.customId.startsWith(KEEP_PREFIX) || interaction.customId.startsWith(DROP_PREFIX)) ? handleInviteConfirmButton(interaction, prisma)
+      : interaction.isButton() && (interaction.customId.startsWith(LEFT_PREFIX) || interaction.customId.startsWith(STOP_PREFIX)) ? handleInGuildButton(interaction, prisma)
+      : interaction.isButton() && interaction.customId.startsWith(DISMISS_PREFIX) ? handleInviteDismissButton(interaction, prisma)
       : interaction.isButton() && (interaction.customId.startsWith(CONFIRM_NAME_PREFIX) || interaction.customId.startsWith(FIX_NAME_PREFIX)) ? handleInviteNameButton(interaction, prisma)
       : interaction.isButton() && interaction.customId.startsWith(`${INVITE_REQUEST_PREFIX}done:`) ? handleInviteDoneButton(interaction, prisma) : handleInviteRequestInteraction(interaction, prisma);
     await handler.catch(async (error: unknown) => {

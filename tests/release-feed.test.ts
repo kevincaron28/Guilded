@@ -9,7 +9,7 @@ vi.mock("../src/config.js", () => ({ config: mocks.config }));
 vi.mock("../src/database.js", () => ({ prisma: mocks.db }));
 vi.mock("../src/services/companion-links.js", () => ({ HOSTED_APPLICATION_ID: "hosted" }));
 
-import { announceFeedReleases, announceGuildedVersion, bundledFeed, freshEntries, guildedMessage, loadFeed, parseFeed, releaseMessage, type ReleaseFeed } from "../src/services/release-feed.js";
+import { announceFeedReleases, announceGuildedVersion, bundledFeed, freshEntries, guildedMessage, loadFeed, parseFeed, releaseMessage, releasePostOf, removeOldReleasePosts, type ReleaseFeed } from "../src/services/release-feed.js";
 
 const QG = "1323321076478119967";
 const now = new Date("2026-12-14T12:00:00Z");
@@ -124,5 +124,45 @@ describe("feed posts", () => {
     expect(mocks.db.guildSettings.updateMany).toHaveBeenCalledTimes(2);
     expect(await announceFeedReleases(client, feed, { now, clientId: "self-hosted" })).toBe(0);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("release post cleanup (20 Dec 2026)", () => {
+  const post = (content: string, over: Record<string, unknown> = {}) => ({ content, author: { id: "bot" }, pinned: false, embeds: [], attachments: { size: 0 }, components: [], delete: vi.fn(async () => undefined), ...over });
+
+  it("recognises every post the bot writes, in both languages, and nothing else", () => {
+    for (const lang of ["en", "fr"] as const) {
+      expect(releasePostOf(guildedMessage("10.0.2", lang, feed))).toEqual({ product: "guilded", version: "10.0.2" });
+      for (const entry of feed.releases.slice(1)) expect(releasePostOf(releaseMessage(entry, lang))).toEqual({ product: entry.product, version: entry.version });
+    }
+    for (const text of ["", "Guilded 9.2.0 est sortii", "🔔 Guilded **10.0.2** arrive bientôt", "🔔 **Raid 25.1** is out.", "📱 **Applications Android**"]) expect(releasePostOf(text)).toBeNull();
+  });
+
+  it("removes only the bot's own unpinned posts for that product", async () => {
+    const old = post(guildedMessage("10.0.2", "fr", feed)), failing = post(guildedMessage("10.0.1", "en", feed), { delete: vi.fn(async () => { throw new Error("gone"); }) });
+    const kept = [post(guildedMessage("10.0.2", "fr", feed), { author: { id: "person" } }), post(guildedMessage("10.0.2", "fr", feed), { pinned: true }),
+      post(guildedMessage("10.0.2", "fr", feed), { components: [{}] }), post(releaseMessage(feed.releases[1]!, "fr")), post("📊 Sondage")];
+    const fetchMessages = vi.fn(async () => new Map([failing, old, ...kept].map((message, index) => [String(index), message])));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect(await removeOldReleasePosts({ messages: { fetch: fetchMessages } } as never, "new", "guilded", "bot")).toBe(1);
+      expect(fetchMessages).toHaveBeenCalledWith({ limit: 100, before: "new" });
+      for (const message of kept) expect(message.delete).not.toHaveBeenCalled();
+      expect(await removeOldReleasePosts({ messages: { fetch: vi.fn(async () => { throw new Error("no access"); }) } } as never, "new", "guilded", "bot")).toBe(0);
+    } finally { warn.mockRestore(); }
+  });
+
+  it("runs after a new post only where the switch is on, and never when the post failed", async () => {
+    const run = async (over: Record<string, unknown>, sendFails = false) => {
+      const old = post(guildedMessage("10.0.1", "fr", feed));
+      const send = vi.fn(async () => { if (sendFails) throw Object.assign(new Error("no"), { code: 50013 }); return { id: "new" }; });
+      const channel = { isTextBased: () => true, send, messages: { fetch: vi.fn(async () => new Map([["old", old]])) } };
+      mocks.db.guildSettings.findMany.mockResolvedValue([settings(over)]);
+      await announceGuildedVersion({ user: { id: "bot" }, guilds: { fetch: async () => ({ channels: { fetch: async () => channel } }) } } as never, feed, "10.0.2");
+      return old.delete.mock.calls.length;
+    };
+    expect(await run({ releaseCleanupEnabled: false })).toBe(0);
+    expect(await run({ releaseCleanupEnabled: true })).toBe(1);
+    expect(await run({ releaseCleanupEnabled: true }, true)).toBe(0);
   });
 });

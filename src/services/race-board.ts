@@ -46,7 +46,9 @@ export const normalizeClass = (value: string | null | undefined) => FOREVER_CLAS
 export interface RaceChar { aliasKeys?: string[]; key: string; name: string; className: string; race: string | null; level: number; memberId: string | null; discordId: string | null; professions: string[]; lastSeenAt: Date | null }
 export interface RaceEntryState { level: number; reachedMaxAt: Date | null; weekStartLevel: number; weekStartedAt: Date;
   /** 9.1 daily recap: the level at the start of the server's day, and the last finished day's gain (kept across the rollover). */
-  dayStartLevel?: number | null; dayStartedAt?: Date | null; lastDayGain?: number; lastDayStartedAt?: Date | null }
+  dayStartLevel?: number | null; dayStartedAt?: Date | null; lastDayGain?: number; lastDayStartedAt?: Date | null;
+  /** Since when the reported level has been below `level`; null or absent when it is not. */
+  lowerSince?: Date | null }
 export interface RaceRow { aliasKeys?: string[]; key: string; name: string; className: string; race: string | null; level: number; reachedMaxAt: Date | null; firstSeenAt: Date; weekGain: number;
   memberId: string | null; discordId: string | null; professions: string[]; lastSeenAt: Date | null }
 export interface RaceBoardData { rows: RaceRow[]; total: number; finished: number; edition: string;
@@ -60,23 +62,29 @@ export function weekStart(now: Date): Date {
   return start;
 }
 
+export const LOWER_HOLD_MS = 3 * 86_400_000;
 /**
- * Pure: the stored state after seeing a character at `level`. A level that went down means the name was
- * re-rolled, so its history restarts. First seen at the cap counts as reaching it now (the real date is unknowable).
+ * Pure: the stored state after seeing a character at `level`. A lower level is first taken for an old report: the entry keeps its
+ * level, baselines and date, so the level coming back is never a gain. Still lower after LOWER_HOLD_MS, the name was re-rolled and
+ * its history restarts. First seen at the cap counts as reaching it now (the real date is unknowable).
  */
 export function nextEntry(previous: RaceEntryState | null, level: number, now: Date, dayFrom?: Date): RaceEntryState {
   const monday = weekStart(now);
-  if (!previous || level < previous.level) return { level, reachedMaxAt: level >= LEVEL_CAP ? now : null, weekStartLevel: level, weekStartedAt: monday,
+  if (previous && level < previous.level && now.getTime() - (previous.lowerSince ?? now).getTime() < LOWER_HOLD_MS)
+    return { ...nextEntry({ ...previous, lowerSince: null }, previous.level, now, dayFrom), lowerSince: previous.lowerSince ?? now };
+  const cleared = previous?.lowerSince ? { lowerSince: null } : {};
+  if (!previous || level < previous.level) return { ...cleared, level, reachedMaxAt: level >= LEVEL_CAP ? now : null, weekStartLevel: level, weekStartedAt: monday,
     ...(dayFrom ? { dayStartLevel: level, dayStartedAt: dayFrom, lastDayGain: 0, lastDayStartedAt: null } : {}) };
   const rolled = previous.weekStartedAt < monday;
   // A new day: the finished day's gain is kept (measured with the last level seen that day), and today starts from it.
   // Without the server's day (a read-only caller), the day fields are kept as they are.
   const known = Boolean(previous.dayStartedAt && typeof previous.dayStartLevel === "number");
-  if (!dayFrom) return { level, reachedMaxAt: previous.reachedMaxAt ?? (level >= LEVEL_CAP ? now : null),
+  if (!dayFrom) return { ...cleared, level, reachedMaxAt: previous.reachedMaxAt ?? (level >= LEVEL_CAP ? now : null),
     weekStartLevel: rolled ? previous.level : previous.weekStartLevel, weekStartedAt: rolled ? monday : previous.weekStartedAt,
     dayStartLevel: previous.dayStartLevel ?? null, dayStartedAt: previous.dayStartedAt ?? null, lastDayGain: previous.lastDayGain ?? 0, lastDayStartedAt: previous.lastDayStartedAt ?? null };
   const newDay = !known || previous.dayStartedAt! < dayFrom;
   return {
+    ...cleared,
     level,
     reachedMaxAt: previous.reachedMaxAt ?? (level >= LEVEL_CAP ? now : null),
     weekStartLevel: rolled ? previous.level : previous.weekStartLevel,
@@ -377,7 +385,8 @@ export async function loadRaceBoardData(db: Pick<PrismaClient, "character" | "un
     const next = nextEntry(before, char.level, now, dayFrom);
     const changed = !before || legacy.length > 0 || before.level !== next.level || before.name !== char.name || before.className !== char.className
       || before.weekStartLevel !== next.weekStartLevel || before.weekStartedAt.getTime() !== next.weekStartedAt.getTime() || before.reachedMaxAt?.getTime() !== next.reachedMaxAt?.getTime()
-      || before.dayStartLevel !== next.dayStartLevel || before.dayStartedAt?.getTime() !== next.dayStartedAt?.getTime();
+      || before.dayStartLevel !== next.dayStartLevel || before.dayStartedAt?.getTime() !== next.dayStartedAt?.getTime()
+      || (next.lowerSince !== undefined && before.lowerSince?.getTime() !== next.lowerSince?.getTime());
     if (changed) await db.levelRaceEntry.upsert({ where: { guildId_nameKey: { guildId, nameKey: char.key } },
       create: { guildId, nameKey: char.key, name: char.name, className: char.className, ...next, firstSeenAt: before?.firstSeenAt ?? now }, update: { name: char.name, className: char.className, ...next, ...(before ? { firstSeenAt: before.firstSeenAt } : {}) } });
     if (legacy.length) await db.levelRaceEntry.deleteMany({ where: { guildId, nameKey: { in: char.aliasKeys ?? [] } } });

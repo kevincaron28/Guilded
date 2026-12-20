@@ -4,6 +4,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t, type Lang } from "../i18n.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { markGuildChanged } from "./standings-feed.js";
+import { inGuildRow } from "./invite-in-guild.js";
 import { CLOSE_TEXT, GAME_STATE_TEXT, type CloseReason } from "./invite-expiry-text.js";
 
 // Invite request expiry (9.3.5). Owner report: five people asked for an invite and were re-invited every day for days
@@ -19,7 +20,7 @@ import { CLOSE_TEXT, GAME_STATE_TEXT, type CloseReason } from "./invite-expiry-t
 // that reached the limit closes straight away instead).
 
 /** The only place the numbers live. */
-export const EXPIRY = { maxInvites: 3, maxAgeDays: 4, graceDays: 3, dmPerSweep: 10 } as const;
+export const EXPIRY = { maxInvites: 3, maxAgeDays: 4, graceDays: 3, dmPerSweep: 10, inGuildDays: 2 } as const;
 const DAY_MS = 86_400_000;
 
 export const KEEP_PREFIX = "invite:keep:";
@@ -146,8 +147,9 @@ export async function sweepInviteExpiry(client: SweepClient, database: Database,
     touched += lapsed.count; total.closed += lapsed.count;
     // Not yet asked and past a limit.
     const waiting = await database.inviteRequest.findMany({ where: { guildId: server.guildId, status: "PENDING", confirmAskedAt: null }, orderBy: { createdAt: "desc" }, take: 500,
-      select: { id: true, discordUserId: true, displayName: true, guildId: true, createdAt: true, invitesSent: true, expiryBaseAt: true, expiryBaseSent: true, confirmAskedAt: true } });
-    const due = waiting.filter((row) => limitReached(row, now));
+      select: { id: true, discordUserId: true, displayName: true, guildId: true, createdAt: true, invitesSent: true, expiryBaseAt: true, expiryBaseSent: true, confirmAskedAt: true, gameState: true, inGuildAskedAt: true } });
+    // Already in another guild: that has its own question and its own deadline (invite-in-guild.ts).
+    const due = waiting.filter((row) => row.gameState !== "inguild" && !row.inGuildAskedAt && limitReached(row, now));
     const lang = asLang(server.language);
     const discordGuild = due.length ? await client.guilds.fetch(server.guild.discordId).catch(() => null) : null;
     const seen = new Set<string>();
@@ -182,12 +184,17 @@ export async function sweepInviteExpiry(client: SweepClient, database: Database,
 export async function handleInviteConfirmButton(interaction: ButtonInteraction, database: Pick<PrismaClient, "inviteRequest" | "guildSettings">): Promise<void> {
   const keep = interaction.customId.startsWith(KEEP_PREFIX);
   const requestId = interaction.customId.slice((keep ? KEEP_PREFIX : DROP_PREFIX).length);
-  const row = await database.inviteRequest.findUnique({ where: { id: requestId }, select: { id: true, guildId: true, discordUserId: true, status: true, invitesSent: true } });
+  const row = await database.inviteRequest.findUnique({ where: { id: requestId }, select: { id: true, guildId: true, discordUserId: true, displayName: true, status: true, invitesSent: true, inGuildAskedAt: true } });
   const settings = row ? await database.guildSettings.findUnique({ where: { guildId: row.guildId }, select: { language: true } }) : null;
   const lang = asLang(settings?.language);
   if (!row) { await interaction.update({ content: t(lang, "invite.alreadyClosed"), components: [] }).catch(() => undefined); return; }
   if (row.discordUserId !== interaction.user.id) { await interaction.reply({ content: t(lang, "invite.notYours"), flags: MessageFlags.Ephemeral }); return; }
   if (row.status !== "PENDING") { await interaction.update({ content: t(lang, "invite.alreadyClosed"), components: [] }).catch(() => undefined); return; }
+  if (keep && row.inGuildAskedAt) {
+    // They were told since then that the character is in another guild: "Yes" alone does not help, leaving does.
+    await interaction.update({ content: t(lang, "invite.inGuildChannel", { name: row.displayName, days: String(EXPIRY.inGuildDays) }), components: [inGuildRow(lang, row.id)] }).catch(() => undefined);
+    return;
+  }
   const now = new Date();
   if (keep) {
     // Yes: both counters restart (all of the member's open requests in this server).

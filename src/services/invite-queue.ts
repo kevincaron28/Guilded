@@ -157,9 +157,10 @@ export async function markInvitedByMessage(database: Database, guildId: string, 
 }
 
 /** What the addon's "To invite" panel receives: names only, never Discord IDs. `id` lets the addon report back (invites sent, the game's answer). */
-export function inviteListForAddon(rows: readonly { id?: string; displayName: string; createdAt: Date; invitesSent?: number; gameState?: string | null; confirmAskedAt?: Date | null }[]): { name: string; at: string; id?: string; sent?: number; state?: string }[] {
+export function inviteListForAddon(rows: readonly { id?: string; displayName: string; createdAt: Date; requeuedAt?: Date | null; invitesSent?: number; gameState?: string | null; confirmAskedAt?: Date | null }[]): { name: string; at: string; id?: string; sent?: number; state?: string }[] {
   return rows.slice(0, 30).map((row) => ({
-    name: row.displayName, at: row.createdAt.toISOString(),
+    // After "I left my guild" the request is new again: the addon drops the game's old answer when the date is newer.
+    name: row.displayName, at: (row.requeuedAt ?? row.createdAt).toISOString(),
     ...(row.id ? { id: row.id } : {}), ...(row.invitesSent ? { sent: row.invitesSent } : {}),
     // "confirm": the requester was asked whether they still want the invite. Otherwise the game's last answer.
     ...(row.confirmAskedAt ? { state: "confirm" } : row.gameState ? { state: row.gameState } : {})

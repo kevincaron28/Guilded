@@ -19,7 +19,7 @@ export const GAME_REMINDER_PREFIX = "gamerem:";
 export const gameRemindersCommand = new SlashCommandBuilder()
   .setName("games")
   .setDescription("Members who have not picked a game: see them, send a reminder.")
-  .addSubcommand((sub) => sub.setName("list").setDescription("Members with no game role yet (paged).")
+  .addSubcommand((sub) => sub.setName("list").setDescription("Members with no game role yet.")
     .addIntegerOption((o) => o.setName("page").setDescription("Page number").setMinValue(1)))
   .addSubcommand((sub) => sub.setName("remind").setDescription("Send one member a private reminder to pick a game.")
     .addUserOption((o) => o.setName("member").setDescription("The member").setRequired(true)))

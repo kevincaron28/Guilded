@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { nicknameFor, planNicknames, restoreNickname, stripMainSuffix, validNicknameFormat, type NicknamePerson } from "../src/services/nickname-sync.js";
+import { nameShown, nicknameFor, planNicknames, restoreNickname, stripMainSuffix, validNicknameFormat, type NicknamePerson } from "../src/services/nickname-sync.js";
 
 const person = (over: Partial<NicknamePerson> = {}): NicknamePerson => ({ discordUserId: "u1", accountName: "Kevin", nickname: null, mainName: "Halidor Galemorne", skip: false, record: null, ...over });
 
@@ -28,6 +28,19 @@ describe("nickname format", () => {
     expect(nicknameFor("Kevin", "Halidor")).toBe("Kevin (Halidor)");
     expect(nicknameFor("Kevin", "Supercalifragilisticexpialidocious")).toBeNull();
     expect(nicknameFor("Kevin", "")).toBeNull();
+  });
+  it("keeps a name that already shows the character exactly as the member wrote it", () => {
+    for (const name of ["Oom Manalow", "oom-manalow", "OOM MANALÔW", "⚔ Oom Manalow ⚔", "oommanalow", "Oom Manalow FR"]) expect(nicknameFor(name, "Oom Manalow")).toBe(name);
+    // Part of the name: only when they chose it as their server nickname.
+    expect(nicknameFor("Xaldin", "Xaldin Xaldin", undefined, true)).toBe("Xaldin");
+    expect(nicknameFor("Whazee", "Whazee Theone")).toBe("Whazee (Whazee Theone)");
+    expect(planNicknames([person({ nickname: "Halidor" })])).toEqual([]);
+    expect(planNicknames([person({ accountName: "Halidor" })])[0]).toMatchObject({ nickname: "Halidor (Halidor Galemorne)" });
+    expect(nicknameFor("Pl4gue140", "Sonne Décriss")).toBe("Pl4gue140 (Sonne Décriss)");
+    expect(nicknameFor("Zaelgor", "Zael Ghor")).toBe("Zaelgor (Zael Ghor)");
+    expect(nameShown("Alfred", "Al")).toBe(false);
+    expect(nameShown("Al", "Al Capone", true)).toBe(false);
+    expect(nameShown("⚔⚔", "Oom Manalow")).toBe(false);
   });
   it("accepts only formats with a character placeholder", () => {
     expect(validNicknameFormat("{name} ({full})")).toBe(true);
@@ -69,6 +82,16 @@ describe("nickname plan", () => {
     expect(planNicknames([person({ nickname: "Chief", record: applied })])).toEqual([{ discordUserId: "u1", nickname: "Chief (Halidor Galemorne)", originalNickname: "Chief" }]);
     // They cleared it: back to the global display name.
     expect(planNicknames([person({ nickname: null, record: applied })])).toEqual([{ discordUserId: "u1", nickname: "Kevin (Halidor Galemorne)", originalNickname: null }]);
+  });
+  it("cleans a doubled name once, then leaves it alone", () => {
+    const doubled = { originalNickname: "halidor", appliedNickname: "halidor (Halidor Galemorne)", optedOut: false };
+    expect(planNicknames([person({ nickname: doubled.appliedNickname, record: doubled })])).toEqual([{ discordUserId: "u1", nickname: "halidor", originalNickname: "halidor" }]);
+    expect(planNicknames([person({ nickname: "halidor", record: { ...doubled, appliedNickname: "halidor" } })])).toEqual([]);
+    // Only an account name: the server nickname is removed, not frozen at today's account name.
+    const account = { originalNickname: null, appliedNickname: "HalidorGalemorne(Halidor G.)", optedOut: false };
+    expect(planNicknames([person({ accountName: "HalidorGalemorne", nickname: account.appliedNickname, record: account })])).toEqual([{ discordUserId: "u1", nickname: null, originalNickname: null }]);
+    expect(planNicknames([person({ accountName: "HalidorGalemorne", record: { ...account, appliedNickname: null } })])).toEqual([]);
+    expect(planNicknames([person({ accountName: "HalidorGalemorne" })])).toEqual([]);
   });
   it("never doubles the suffix, even when the member edited our nickname or the stored original already has it", () => {
     const applied = { originalNickname: "Kev", appliedNickname: "Kev (Halidor Galemorne)", optedOut: false };

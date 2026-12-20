@@ -31,7 +31,7 @@ describe("full names through companion and bot", () => {
     const update = vi.fn(async () => ({}));
     const tx = { character: { update, findUnique: vi.fn(async () => null) }, professionSkill: { upsert: vi.fn() } };
     const entry = addonCharacterSchema.parse({ name: "Halidor", realm: "Forever", class: "WARRIOR", displayName: "Halidor Galemorne" });
-    await applyDiscoveredCharacters(tx as never, "guild", [entry], [{ id: "existing", name: "Halidor", realm: "Forever" }]);
+    await applyDiscoveredCharacters(tx as never, "guild", [entry], [{ id: "existing", name: "Halidor", realm: "Forever", level: null, lastSeenAt: null }]);
     expect(update).toHaveBeenCalledWith({ where: { id: "existing" }, data: expect.objectContaining({ displayName: "Halidor Galemorne" }) });
     const data = (update.mock.calls[0] as unknown as [{ data: Record<string, unknown> }])[0].data;
     expect(data).not.toHaveProperty("name");

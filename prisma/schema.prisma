@@ -1122,6 +1122,8 @@ model GuildSettings {
   dungeonHighlightsEnabled Boolean @default(true)
   // Runs no guildmate is ranked for and that set nothing (farming, boosting) are not posted. Officers can have them posted again.
   dungeonUnrankedPosts     Boolean @default(false)
+  // Ordinary run posts older than two weeks are removed from the dungeon runs channel; record posts stay (/officer dungeon announce cleanup:true).
+  dungeonPostCleanupEnabled Boolean @default(false)
   // 9.3.2 (docs/plans/CROSS_GUILD_RUN_SHARING_2026-11-14.md): runs made with another guild's members also count for this guild's members. Officers can switch it off.
   crossGuildRuns           Boolean @default(true)
   dailyRecapEnabled        Boolean @default(true)
@@ -1243,6 +1245,8 @@ model GuildSettings {
   // already posted here, and the officers' off switch (/officer reports posts release-posts:false). On by default.
   announcedReleases        String[]  @default([])
   releasePostsEnabled      Boolean   @default(true)
+  // A new release post removes the bot's older post for the same product (off with /officer reports posts release-cleanup:false). On by default.
+  releaseCleanupEnabled    Boolean   @default(true)
   // "EPGP" (bids decide) or "COUNCIL" (officers decide with /loot award; bids are off).
   lootMode                 String    @default("EPGP")
   // true: an addon upload from the companion is applied right away, with no /import-apply.
@@ -2355,6 +2359,9 @@ model RaidCore {
   lootRulesNote   String?
   // Set by an officer's Archive button; an archived core takes no applications and spawns no weekly raids.
   archivedAt      DateTime?
+  // "Members only" in /core edit: the category, signups and roster channels show only to the core's role,
+  // its officers and leadership, and the bot never reopens them to the guild. Off = readable by the guild.
+  membersOnly     Boolean          @default(false)
   createdAt       DateTime         @default(now())
   guild           Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
   members         RaidCoreMember[]
@@ -3905,6 +3912,8 @@ model LevelRaceEntry {
   dayStartedAt     DateTime?
   lastDayGain      Int       @default(0)
   lastDayStartedAt DateTime?
+  // Since when reports show a lower level than `level` (an old report until it lasts: race-board.ts nextEntry).
+  lowerSince       DateTime?
   firstSeenAt    DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   guild          Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
@@ -4046,7 +4055,11 @@ model InviteRequest {
   expiryBaseSent Int      @default(0)
   confirmAskedAt DateTime?
   closedAt      DateTime?
-  // left_discord, member_cancelled, no_answer, expired, officer_removed. Status is CLOSED.
+  // Already in another guild (services/invite-in-guild.ts): when the member was told to leave it, and when they answered
+  // "I left my guild" (the request then counts as new for the addon's list).
+  inGuildAskedAt DateTime?
+  requeuedAt     DateTime?
+  // left_discord, member_cancelled, no_answer, expired, officer_removed, in_guild, officer_dismissed. Status is CLOSED.
   closeReason   String?
   guild         Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
 

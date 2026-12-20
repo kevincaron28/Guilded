@@ -3,7 +3,7 @@ import type { PrismaClient } from "../generated/prisma/client.js";
 import { characterName } from "./character-display.js";
 import { forEachGuildScope, guildWhere } from "./guild-scope.js";
 
-// 8.5 track C2: nickname sync. Each member's server nickname becomes "Name (Main First Last)", where Name is the member's
+// 8.5 track C2: nickname sync. Each member's server nickname becomes "Name (Main First Last)" (or just the name, when it already shows the main), where Name is the member's
 // OWN server nickname when they set one (9.0, owner decision), else their global display name, else their username
 // (the officer can pick another format), capped at 32
 // characters. Turning the sync off restores everyone's previous nickname.
@@ -24,14 +24,31 @@ export function validNicknameFormat(format: string): boolean {
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /**
- * The nickname for one member. Over 32 characters it tries, in order: no space before "(", the last name shortened
+ * Whether a member's own name already shows the character: the character's name, or that name plus something of theirs ("Oom
+ * Manalow FR"). Whole words of it ("Xaldin" for "Xaldin Xaldin") count only when `chosen`: the member set that server nickname
+ * themselves; an account name keeps "(Character)", so the full name stays visible. Capitals, accents, spaces, symbols are ignored.
+ * Such a name is kept exactly as they wrote it, without "(Character)" (owner decision, 20 Dec 2026).
+ */
+export function nameShown(ownName: string, character: string, chosen = false): boolean {
+  const words = (value: string) => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const own = words(ownName), wanted = words(character);
+  if (!own.length || !wanted.length) return false;
+  if (own.join("") === wanted.join("")) return true;
+  // Whole words only, so a short name inside a longer word ("Al" in "Alfred") is not a match.
+  const a = ` ${own.join(" ")} `, b = ` ${wanted.join(" ")} `;
+  return a.includes(b) || (chosen && own.join("").length >= 3 && b.includes(a));
+}
+
+/**
+ * The nickname for one member. A name that already shows the character is returned as it is (nameShown). Over 32 characters it tries, in order: no space before "(", the last name shortened
  * ("Lebowski H."), the first name only, then the Discord name shortened with "…" keeping "(First)". The Discord name
  * is never dropped; null when nothing fits.
  */
-export function nicknameFor(baseName: string, mainName: string, format = DEFAULT_NICKNAME_FORMAT): string | null {
+export function nicknameFor(baseName: string, mainName: string, format = DEFAULT_NICKNAME_FORMAT, chosen = false): string | null {
   const main = mainName.trim().replace(/\s+/g, " ");
   const base = baseName.replace(/[\p{Cc}]/gu, " ").replace(/\s+/g, " ").trim();
   if (!base || !main) return null;
+  if (format.includes("{name}") && base.length <= NICKNAME_MAX && nameShown(base, main, chosen)) return base;
   const fill = (name: string, fmt: string, full: string) => fmt.replace(/\{name\}/g, name).replace(/\{main\}/g, firstName(main)).replace(/\{full\}/g, full).replace(/\s+/g, " ").trim();
   const words = main.split(" ");
   const short = words.length > 1 ? `${words[0]} ${words[words.length - 1]!.charAt(0)}.` : main;
@@ -85,7 +102,9 @@ export interface NicknamePerson {
   skip: boolean;
   record: { originalNickname: string | null; appliedNickname: string | null; optedOut: boolean } | null;
 }
-export interface NicknameChange { discordUserId: string; nickname: string; originalNickname: string | null }
+export interface NicknameChange { discordUserId: string;
+  /** null: no server nickname, because their account name already reads right. */
+  nickname: string | null; originalNickname: string | null }
 
 export function planNicknames(people: readonly NicknamePerson[], format = DEFAULT_NICKNAME_FORMAT): NicknameChange[] {
   const changes: NicknameChange[] = [];
@@ -101,11 +120,11 @@ export function planNicknames(people: readonly NicknamePerson[], format = DEFAUL
     const own = raw ? stripMainSuffix(raw, person.mainName, earlier) : "";
     const original = own || null;
     // Base name: their own server nickname, else the global display name, else the username (never the applied nickname).
-    const target = nicknameFor(own || person.accountName, person.mainName, format);
-    if (!target) continue;
+    const full = nicknameFor(own || person.accountName, person.mainName, format, Boolean(own));
+    if (!full) continue;
+    const target = !own && full === person.accountName ? null : full;
     // Already right: nothing to rename, but a changed base is still written down (record only).
-    if (target === person.nickname && person.record && person.record.originalNickname === original && person.record.appliedNickname === target) continue;
-    if (target === person.nickname && !person.record) continue;
+    if (target === person.nickname && (!person.record || (person.record.originalNickname === original && person.record.appliedNickname === target))) continue;
     changes.push({ discordUserId: person.discordUserId, nickname: target, originalNickname: original });
   }
   return changes;

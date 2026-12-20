@@ -126,7 +126,7 @@ export async function handleInviteMessage(message: Message, database: Database):
   await warnDoNotInvite(message.guild, { discordUserId: message.author.id, names: [parsed.displayName] }, `<@${message.author.id}> (${parsed.displayName})`, "invite", database as never);
   // Someone already in the guild is done at once: no tag, no wait for the hourly back-check.
   await settleIfAlreadyIn(message.client, database, { id: settings.guildId, discordId: message.guildId }, parsed.nameKey);
-  if (message.channel && "send" in message.channel) await notifyInviters(database as never, { guildId: settings.guildId, discordGuild: message.guild, channel: message.channel as never, requestMessageId: message.id, requesterId: message.author.id, displayName: parsed.displayName });
+  if (message.channel && "send" in message.channel) await notifyInviters(database as never, { guildId: settings.guildId, discordGuild: message.guild, channel: message.channel as never, requestMessageId: message.id, requesterId: message.author.id, displayName: parsed.displayName, memberPost: true });
   // The member row lets the character link to them when it joins (invite-prelink.ts). Best effort.
   try { await database.member.upsert({ where: { guildId_discordUserId: { guildId: settings.guildId, discordUserId: message.author.id } }, create: { guildId: settings.guildId, discordUserId: message.author.id, displayName: message.member?.displayName ?? message.author.username }, update: {} }); } catch { /* optional */ }
   await linkIfAlreadyIn(message.client, database, { id: settings.guildId, discordId: message.guildId }, settings.language);
@@ -174,14 +174,14 @@ export async function markPostsDone(client: Pick<Client, "channels" | "user">, r
       done++;
       const own = post.author?.id === client.user?.id;
       // The bot's own post carries the officer button; it is not needed once the name is done.
-      if (own && post.components?.length) await post.edit({ content: `${post.content ?? ""} ${DONE}`.trim(), components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
+      if (own && post.components?.length) await post.edit({ content: `${(post.content ?? "").replace(/\s*⏳.*$/su, "")} ${DONE}`.trim(), components: [], allowedMentions: { parse: [] } }).catch(() => undefined);
       const eyes = post.reactions.cache.get(SEEN);
       if (eyes && client.user) await eyes.users.remove(client.user.id).catch(() => undefined);
       // Tags stop: the message that asked people to invite becomes a plain done note.
       let noted = false;
       if (row.notifyMessageId) {
         const note = await channel.messages.fetch(row.notifyMessageId).catch(() => null);
-        if (note && note.author?.id === client.user?.id) { await note.edit({ content: inviteDoneNote(lang, row), allowedMentions: { parse: [] } }).catch(() => undefined); noted = true; }
+        if (note && note.author?.id === client.user?.id) { await note.edit({ content: inviteDoneNote(lang, row), ...(note.components?.length ? { components: [] } : {}), allowedMentions: { parse: [] } }).catch(() => undefined); noted = true; }
       }
       if (!own && !noted) {
         const thanks = await post.reply({ content: inviteDoneNote(lang, row), allowedMentions: { parse: [], repliedUser: false } }).catch(() => null);

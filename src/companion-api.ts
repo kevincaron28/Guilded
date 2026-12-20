@@ -330,10 +330,12 @@ export function createSiteApp(client?: Client) {
   const directory = createGuildDirectory(prismaGuildDirectoryStore(prisma, (id) => hostedPilot.allows(id)));
   const leaderboards = createLeaderboardPages({ store: prismaLeaderboardStore(prisma, (id) => hostedPilot.allows(id), { hideProfiles: true }), personal: personalStore, calendar: () => loadOfficialWindows(prisma), refreshSeasons: () => refreshSeasonCalendar(prisma, 60_000), figures: (id) => characterFigures().figureForId(id), figureFromUrl: (url) => characterFigures().figureForUrl(url), sheets: { forName: (name) => characterSheets().forName(name), icon: (key) => characterSheets().icon(key) } });
   // Warm the leaderboards landing page once, about 20 s after start (so the first visitor does not pay the cold load), then keep it fresh
-  // in the background only while somebody asked for a leaderboard page in the last 10 minutes.
-  const warmLeaderboards = () => { if (client && !client.isReady()) return; void leaderboards.warm().catch((error) => console.warn("Leaderboard warm-up failed", error instanceof Error ? error.message : error)); };
+  // in the background: every minute while somebody asked for a leaderboard page in the last 10 minutes, else every 10 minutes (a cold load
+  // takes longer than the website waits, so the first visitor after a quiet night got an error).
+  let warmedAt = 0;
+  const warmLeaderboards = () => { if (client && !client.isReady()) return; warmedAt = Date.now(); void leaderboards.warm().catch((error) => console.warn("Leaderboard warm-up failed", error instanceof Error ? error.message : error)); };
   setTimeout(warmLeaderboards, 20_000).unref();
-  setInterval(() => { if (leaderboards.recentlyUsed()) warmLeaderboards(); }, 60_000).unref();
+  setInterval(() => { if (leaderboards.recentlyUsed() || Date.now() - warmedAt >= 10 * 60_000) warmLeaderboards(); }, 60_000).unref();
   const signInPage = companionSignInRoute({
     signIn: companionSignIn,
     servers: (discordUserId) => signInServers(client, discordUserId),

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { registerLeaderboardCache } from "./leaderboard-cache-hooks.js";
 import { acceptedRunIdsForPlayers, canLookUpPlayersByIndex } from "./public-run-player-lookup.js";
 import { HIDDEN_MARK, NOBODY_HIDDEN, hiddenKey, hiddenLookup, isHiddenKey, isHiddenPlayer, showHiddenMarks, type HiddenIdentity } from "./profile-privacy.js";
@@ -834,6 +835,13 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   // Entries named by URL text (characters, pictures) live in their own small LRU so they cannot push the core entries out.
   const names = new Map<string, { at: number; value: unknown }>();
   const NAME_ENTRIES = 300;
+  // Each listed guild's runs (season and week) and roster: three entries a guild, and every in-game guild seen in a public run is listed.
+  // They live apart too: 632 guilds pushed the core entries out of the shared 500, so every visit reloaded everything (502s, 19 December 2026).
+  const guildEntriesCache = new Map<string, { at: number; value: unknown }>();
+  const GUILD_ENTRIES = 20_000;
+  const guildCacheMs = cacheMs * 5;
+  // Set while the warm-up runs: only it waits for a reload, a visitor is always given the entry at hand.
+  const warming = new AsyncLocalStorage<true>();
   const coldLoads = new Map<string, Promise<unknown>>();
   const reloadFirst = new Set<string>();
   let lastRequestAt = 0;
@@ -841,10 +849,12 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   async function cached<T>(id: string, load: () => Promise<T>): Promise<T> {
     id = `${currentEdition()}:${id}`;
     const byName = /^[^:]*:[cp]:/.test(id);
-    const store = byName ? names : cache;
+    const byGuild = /^[^:]*:(?:g|roster):/.test(id);
+    const store = byName ? names : byGuild ? guildEntriesCache : cache;
+    const freshMs = byGuild ? guildCacheMs : cacheMs;
     const hit = store.get(id);
     const age = hit ? now().getTime() - hit.at : Infinity;
-    if (hit && age < cacheMs) {
+    if (hit && age < freshMs) {
       if (byName) { store.delete(id); store.set(id, hit); }
       return hit.value as T;
     }
@@ -855,7 +865,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
         const value = await load();
         store.delete(id);
         store.set(id, { at: now().getTime(), value });
-        if (byName ? store.size > NAME_ENTRIES : store.size > 500) store.delete(store.keys().next().value!);
+        if (store.size > (byName ? NAME_ENTRIES : byGuild ? GUILD_ENTRIES : 500)) store.delete(store.keys().next().value!);
         return value;
       })();
       coldLoads.set(id, loading);
@@ -864,7 +874,8 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
     };
     // An expired entry is served at once while one reload runs in the background (a fallback: hidden data is cleared by clear()).
     // A failed reload keeps the old entry and tries again in 10 s.
-    const wait = reloadFirst.delete(id);
+    // A guild's expired entries are waited for: the whole-board lists that read them all (five at a time) are themselves served stale.
+    const wait = byGuild || (warming.getStore() === true && reloadFirst.delete(id));
     if (hit && !wait && age < cacheMs * 20) {
       if (!running) start().catch(() => { hit.at = now().getTime() - cacheMs + 10_000; });
       return hit.value as T;
@@ -875,7 +886,7 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   // Empties the cache at once: called when a guild turns its public pages on or off, changes its address, or a member hides or shows a profile.
   // Rendered pictures of the homepage carousel (recent activity): a few dozen at most, served only while their item is still in the feed.
   const recentPictures = new Map<string, { at: number; bytes: Buffer }>();
-  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); coldLoads.clear(); inflight?.clear(); recentPictures.clear(); };
+  const clear = () => { reloadFirst.clear(); cache.clear(); names.clear(); guildEntriesCache.clear(); coldLoads.clear(); recentPictures.clear(); };
   registerLeaderboardCache(clear);
   // This request's seasons: the calendar, read at most once a minute.
   const calendarNow = () => cached("calendar", () => deps.calendar?.() ?? Promise.resolve(DEFAULT_OFFICIAL));
@@ -1051,10 +1062,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   const views = (ctx: WebContext, active: "characters" | "guilds" | "rankings", filters: LeaderFilters) => HUB_CSS
     + hubTabs(ctx.t, ctx.lang, active === "guilds" ? "guilds" : "players", { season: filters.season });
   const guildRuns = (id: string, period: PublicPeriod) => cached(`g:${id}:${period.id}:${period.from?.getTime() ?? ""}`, () => deps.store.guildRuns(id, { from: period.from, to: period.to }));
-  async function guildEntries(period: PublicPeriod) {
+  const guildEntries = (period: PublicPeriod) => cached(`entries:${period.id}:${period.from?.getTime() ?? ""}`, async () => {
     const guilds = await cached("guilds", () => deps.store.guilds());
     return mapLimit(guilds, 5, async (guild) => ({ guild, runs: await guildRuns(guild.id, period), roster: await cached(`roster:${guild.id}`, () => deps.store.guildRoster(guild.id)) }));
-  }
+  });
   async function guildRanks(period: PublicPeriod): Promise<GuildRank[]> {
     return rankGuilds(await guildEntries(period), periodRules(period));
   }
@@ -1065,32 +1076,27 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
   interface GuildIndex { slugs: Map<string, string>; byKey: Map<string, PublicGuild | null> }
   const emptyIndex = (): GuildIndex => ({ slugs: new Map(), byKey: new Map() });
   const indexes = new WeakMap<WebContext, GuildIndex>();
-  const inflight = new Map<string, Promise<GuildIndex>>();
   async function ensureIndex(ctx: WebContext, period?: PublicPeriod): Promise<GuildIndex> {
     const edition = currentEdition();
     const chosen = period ?? (await pageFilters(ctx)).period;
     const key = `guild-index:${edition}:${chosen.id}:${chosen.from?.getTime() ?? ""}`;
-    let promise = inflight.get(key);
-    if (!promise) {
-      promise = cached(key, async (): Promise<GuildIndex> => {
-        const guilds = await cached("guilds", () => deps.store.guilds());
-        const entries = await mapLimit(guilds, 5, async (guild) => ({ guild, runs: await guildRuns(guild.id, chosen), roster: await cached(`roster:${guild.id}`, () => deps.store.guildRoster(guild.id)) }));
-        const byKey = new Map<string, PublicGuild | null>();
-        for (const { guild, runs, roster } of entries) {
-          const members = new Set(roster.map((name) => name.toLowerCase()));
-          for (const run of runs) for (const player of run.players) {
-            if (!onRoster(members, player, edition)) continue;
-            for (const name of [player.character, ...(player.aliases ?? [])]) {
-              const k = characterKey(name, player.realm, edition);
-              byKey.set(k, byKey.has(k) && byKey.get(k)?.id !== guild.id ? null : guild);
-            }
+    // cached() shares a running load, and gives a visitor the entry at hand while the warm-up reloads it.
+    const promise = cached(key, async (): Promise<GuildIndex> => {
+      const guilds = await cached("guilds", () => deps.store.guilds());
+      const entries = await guildEntries(chosen);
+      const byKey = new Map<string, PublicGuild | null>();
+      for (const { guild, runs, roster } of entries) {
+        const members = new Set(roster.map((name) => name.toLowerCase()));
+        for (const run of runs) for (const player of run.players) {
+          if (!onRoster(members, player, edition)) continue;
+          for (const name of [player.character, ...(player.aliases ?? [])]) {
+            const k = characterKey(name, player.realm, edition);
+            byKey.set(k, byKey.has(k) && byKey.get(k)?.id !== guild.id ? null : guild);
           }
         }
-        return { slugs: guildSlugs(guilds), byKey };
-      });
-      inflight.set(key, promise);
-      promise.then(() => inflight.delete(key), () => inflight.delete(key));
-    }
+      }
+      return { slugs: guildSlugs(guilds), byKey };
+    });
     let index: GuildIndex;
     try { index = await promise; } catch { index = emptyIndex(); }
     indexes.set(ctx, index);
@@ -1340,7 +1346,10 @@ export function createLeaderboardPages(deps: LeaderboardDeps): { route: WebRoute
 
   // Loads everything the landing page needs, so the first visitor after a restart does not pay for it. Run at start and about every 50 s:
   // already-loaded entries are marked stale first, so they keep being served while the reload runs.
-  async function warm(): Promise<void> {
+  // One warm-up at a time: a slow one is never overtaken by the next.
+  let warmRun: Promise<void> | null = null;
+  const warm = (): Promise<void> => warmRun ??= warming.run(true, warmAll).finally(() => { warmRun = null; });
+  async function warmAll(): Promise<void> {
     for (const [id, entry] of cache) { entry.at = Math.min(entry.at, now().getTime() - cacheMs - 1); reloadFirst.add(id); }
     const periods = await seasonsNow();
     const period = periods[0]!;

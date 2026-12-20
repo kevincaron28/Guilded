@@ -397,6 +397,35 @@ describe("leaderboard and personal pages", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(loads).toBeGreaterThan(afterWarm);
     });
+    it("keeps hundreds of guilds ready: visits load nothing again, and a visitor during a warm-up does not wait for it", async () => {
+      let clock = NOW.getTime(), guildLoads = 0, blocked: Promise<void> | null = null;
+      const many = Array.from({ length: 700 }, (_, i) => ({ id: `g${i}`, name: `Guild ${i}`, publicSlug: `guild-${i}` }));
+      const store: LeaderboardStore = {
+        async runs() { await blocked; return [leaderRun("a", 1500)]; }, async characterRuns() { return []; }, async guilds() { await blocked; return many; },
+        async guildRuns() { guildLoads += 1; await blocked; return [leaderRun("a", 1500)]; }, async guildRoster() { guildLoads += 1; await blocked; return ["kev"]; }
+      };
+      const pages = createLeaderboardPages({ store, personal: null, now: () => new Date(clock) });
+      const app = createWebApp({ store: memoryWebStore().store, auth: null, allows: () => true, postApplication: async () => null, routes: [pages.route], now: () => new Date(clock) });
+      const get = (path: string) => app.respond({ method: "GET", path, query: new URL(path, SITE).searchParams, headers: {} }) as Promise<WebResponse>;
+      await pages.warm();
+      expect(guildLoads).toBe(700 * 3);
+      expect((await get("/leaderboards/")).body).toContain("Guild 1");
+      clock += 61_000;
+      await pages.warm();
+      expect((await get("/leaderboards/guilds/")).status).toBe(200);
+      expect(guildLoads).toBe(700 * 3);
+      // Guild entries expired and the database stuck: both pages still answer from memory.
+      clock += 6 * 60_000;
+      let release = () => {};
+      blocked = new Promise<void>((resolve) => { release = resolve; });
+      const running = pages.warm();
+      expect(pages.warm()).toBe(running);
+      expect((await get("/leaderboards/")).status).toBe(200);
+      expect((await get("/leaderboards/guilds/")).status).toBe(200);
+      release();
+      await running;
+      expect(guildLoads).toBe(700 * 6);
+    });
     it("keeps the old entry when a reload fails, and clear() makes a hidden guild disappear at once", async () => {
       let clock = NOW.getTime(), listed = true, failing = false;
       const store: LeaderboardStore = {

@@ -94,6 +94,8 @@ Website: a Guilded Dungeons run-complete screenshot (Alcaz Prison) on the featur
 
 ## Unreleased
 
+Bot: "Recruit for a core" button on `/officer panel`: an officer picks a raid core, fills a short form, checks a private preview, picks the channel and posts the recruiting message with the core's apply button. Nobody is pinged. Panels already posted need posting again to show it.
+
 Phone app 1.2.0: raids look like the Discord sign-up post (start, signed-up and sign-up tiles, loot and leader, a team bar, Tanks/Healers/DPS columns with class crests and the 🎮 ❔ ⏰ 👑 marks, Maybe, Waiting list, Can't come), with in-game answers of unlinked characters listed; Crafting in the Guild bar and every other part on a labelled Tools grid instead of More; a guild hall banner, tab icons and one-tap crafting searches.
 
 Bot: the phone's raid list includes in-game answers of unlinked characters with class, role guess and the leader; an unlinked event maker is the raid's leader on the phone instead of "Leader wanted".

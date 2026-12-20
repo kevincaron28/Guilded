@@ -9,7 +9,7 @@ Status: prepared 20 December 2026 (owner, 20 December 2026: "yes do that" to fix
 | CurseForge | Guilded, Guilded Dungeons, Guilded Duels 10.1.1; GoldCandle 0.6.1 Beta (project 1856816). |
 | Microsoft Store | 10.1.1.0 once the earlier submission has passed certification (the companion changed). |
 | Google Play | Guilded app 1.2.0 (40) and Trash Pull 0.12.0 (22), only if Play Console has no 1.2.0 / 0.12.0 in review or live already. |
-| Bot | back up, deploy main head (no migration); each server gets one "Guilded 10.1.1 is live" post. |
+| Bot | back up, deploy main head (four migrations, columns with defaults only: two applied already); each server gets one "Guilded 10.1.1 is live" post. |
 
 ## Already checked
 
@@ -28,7 +28,7 @@ Status: prepared 20 December 2026 (owner, 20 December 2026: "yes do that" to fix
 
 ## Checks owed after the deploy
 
-- `/health` ok, botVersion 10.1.1; one "Guilded 10.1.1 is live" post per server.
+- `/health` ok, botVersion 10.1.1; one "Guilded 10.1.1 is live" post per server, and the older Guilded release posts gone from that channel (pins kept) (#1781).
 - guildedwow.com/leaderboards/ opens in under 17 s twice in a row (#1775).
 - Companion 10.1.1 on a PC with two WoW accounts that both ran GoldCandle: the log says "GoldCandle: N characters of your other WoW accounts added", `AddOns\GoldCandleData\Accounts.lua` exists, and after /reload Ledger > Alts lists the other account's characters (#1756).
 - GoldCandle 0.6.1 in game, with the retests owed from 0.6.0: posting after an unanswered post, Take to post with a bag addon, the mailbox alt list, the sale chime, the login mail line.

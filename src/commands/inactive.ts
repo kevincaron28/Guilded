@@ -7,7 +7,7 @@ import { requireGuildContext } from "./context.js";
 export const inactiveCommand = new SlashCommandBuilder()
   .setName("inactive")
   .setDescription("Officers: members not seen in game for a while (a report only, nobody is changed).")
-  .addIntegerOption((o) => o.setName("days").setDescription("How many days without a sighting (default 30)").setMinValue(7).setMaxValue(365));
+  .addIntegerOption((o) => o.setName("days").setDescription("Days without a sighting (default 30)").setMinValue(7).setMaxValue(365));
 
 export async function executeInactive(interaction: ChatInputCommandInteraction): Promise<void> {
   const context = await requireGuildContext(interaction);

@@ -39,7 +39,8 @@ export const statsPostsCommand = new SlashCommandBuilder()
   .setDescription("Recap, records and release posts.")
   .addBooleanOption(o => o.setName("recap-posts").setDescription("Daily recap (default on)").setDescriptionLocalizations({ fr: "Publier le bilan quotidien (actif par défaut)" }))
   .addBooleanOption(o => o.setName("records-posts").setDescription("Weekly records (default off)").setDescriptionLocalizations({ fr: "Publier les records de la semaine (désactivé par défaut)" }))
-  .addBooleanOption(o => o.setName("release-posts").setDescription("New releases (default on)").setDescriptionLocalizations({ fr: "Annoncer les nouvelles versions (actif par défaut)" }));
+  .addBooleanOption(o => o.setName("release-posts").setDescription("New releases (default on)").setDescriptionLocalizations({ fr: "Annoncer les nouvelles versions (actif par défaut)" }))
+  .addBooleanOption(o => o.setName("release-cleanup").setDescription("Keep only the latest (default on)").setDescriptionLocalizations({ fr: "Garder seulement la dernière annonce de version (actif par défaut)" }));
 
 // "12 (▲3)": a number and how it moved against the week before (none when there is no week before).
 export function withDelta(value: number, previous?: number): string {
@@ -102,6 +103,17 @@ export async function executeStats(interaction: ChatInputCommandInteraction): Pr
     await interaction.reply({ content: releasePosts
       ? lang === "fr" ? "🔔 Les nouvelles versions de Guilded (addon, compagnon, appli) sont annoncées dans le salon des annonces." : "🔔 New Guilded releases (addon, companion, app) are posted in the announcements channel."
       : lang === "fr" ? "Les nouvelles versions ne sont plus annoncées." : "New releases are no longer posted.",
+      flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    return;
+  }
+  const releaseCleanup = interaction.options.getBoolean("release-cleanup");
+  if (releaseCleanup !== null) {
+    const lang = asLang((await guildService.getSettings(context.guildId))?.language);
+    if (!interaction.member || !hasPermission(interaction.member as Parameters<typeof hasPermission>[0], "officer")) throw new Error(lang === "fr" ? "Réservé aux officiers." : "Officers only.");
+    await prisma.guildSettings.update({ where: { guildId: context.guildId }, data: { releaseCleanupEnabled: releaseCleanup } });
+    await interaction.reply({ content: releaseCleanup
+      ? lang === "fr" ? "🧹 À chaque nouvelle version, je supprime mon ancienne annonce du même produit. Les messages épinglés et ceux des membres restent." : "🧹 With each new release, I remove my older post for the same product. Pinned messages and members' messages stay."
+      : lang === "fr" ? "Les anciennes annonces de version restent dans le salon." : "Older release posts stay in the channel.",
       flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return;
   }

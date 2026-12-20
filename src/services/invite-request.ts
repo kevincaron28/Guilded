@@ -22,6 +22,7 @@ const BUTTON = "ask";
 const MODAL = "name";
 const INPUT = "name";
 export const DONE_BUTTON = "done";
+export const DISMISS_PREFIX = "invite:dismiss:";
 
 type Database = Pick<PrismaClient, "guildSettings" | "inviteRequest" | "inviteDm" | "member"> & Partial<Pick<PrismaClient, "wowGuild">>;
 
@@ -46,10 +47,18 @@ export function requestInviteRow(lang: Lang, discordGuildId: string): ActionRowB
     new ButtonBuilder().setCustomId(customId(BUTTON, discordGuildId)).setLabel(t(lang, "invite.button")).setStyle(ButtonStyle.Primary));
 }
 
-/** Officer button on a post the bot made itself (player-typed posts keep the officer's ✅ reaction). */
+/** The text of a request the bot posts itself. */
+export const requestPostText = (row: { discordUserId: string; displayName: string }): string => `<@${row.discordUserId}> → **${row.displayName}**`;
+
+/** Officers: close a request without inviting (invite-in-guild.ts). */
+export const dismissButton = (lang: Lang, discordGuildId: string): ButtonBuilder =>
+  new ButtonBuilder().setCustomId(`${DISMISS_PREFIX}${discordGuildId}`).setLabel(t(lang, "invite.dismissButton")).setStyle(ButtonStyle.Secondary);
+
+/** Officer buttons on a post the bot made itself (player-typed posts keep the officer's ✅ reaction; Dismiss is on the bot's tag). */
 export function inviteDoneRow(lang: Lang, discordGuildId: string): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setCustomId(customId(DONE_BUTTON, discordGuildId)).setLabel(t(lang, "invite.doneButton")).setStyle(ButtonStyle.Success));
+    new ButtonBuilder().setCustomId(customId(DONE_BUTTON, discordGuildId)).setLabel(t(lang, "invite.doneButton")).setStyle(ButtonStyle.Success),
+    dismissButton(lang, discordGuildId));
 }
 
 export function requestInviteModal(lang: Lang, discordGuildId: string): ModalBuilder {
@@ -75,11 +84,11 @@ export async function submitInviteRequest(client: Pick<Client, "guilds" | "chann
   // Only World of Warcraft players ask for an invite or link a character (owner, 15 December 2026).
   const serverRoles = guild?.roles?.cache;
   if (serverRoles && !playsWow(serverRoles.values(), member.roles?.cache, settings.inviteWowRoleId)) return { status: "notWow", lang };
-  const already = await database.inviteRequest.findFirst({ where: { guildId: settings.guildId, discordUserId: input.discordUserId, nameKey: input.parsed.nameKey }, select: { id: true } });
+  const already = await database.inviteRequest.findFirst({ where: { guildId: settings.guildId, discordUserId: input.discordUserId, nameKey: input.parsed.nameKey, status: { not: "CLOSED" } }, select: { id: true } }); // a closed request may be made again
   if (already) return { status: "duplicate", lang };
   const channel = await client.channels.fetch(settings.inviteChannelId).catch(() => null);
   if (!channel?.isTextBased() || !("send" in channel)) return { status: "unavailable", lang };
-  const posted = await channel.send({ content: `<@${input.discordUserId}> → **${input.parsed.displayName}**`, components: [inviteDoneRow(lang, input.discordGuildId)], allowedMentions: { parse: [] } }).catch(() => null);
+  const posted = await channel.send({ content: requestPostText({ discordUserId: input.discordUserId, displayName: input.parsed.displayName }), components: [inviteDoneRow(lang, input.discordGuildId)], allowedMentions: { parse: [] } }).catch(() => null);
   if (!posted) return { status: "unavailable", lang };
   await recordInviteRequest(database, { guildId: settings.guildId, parsed: input.parsed, discordUserId: input.discordUserId, channelId: channel.id, messageId: posted.id, ...(input.answers ? { answers: input.answers } : {}) });
   await posted.react(SEEN).catch(() => undefined);

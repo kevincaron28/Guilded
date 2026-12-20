@@ -72,6 +72,13 @@ describe("one request per member per character", () => {
     const other = parseInviteName("Amy Archer")!;
     expect((await submitInviteRequest(deps.client as never, deps.database as never, { discordGuildId: "guild", discordUserId: "u1", parsed: other })).status).toBe("posted");
   });
+  it("lets a member ask again once their request was closed", async () => {
+    const deps = setup();
+    const find = vi.fn(async (query: unknown) => { void query; return null; });
+    deps.database.inviteRequest.findFirst = find as never;
+    expect((await submitInviteRequest(deps.client as never, deps.database as never, { discordGuildId: "guild", discordUserId: "u1", parsed })).status).toBe("posted");
+    expect(find.mock.calls[0]![0]).toMatchObject({ where: { nameKey: "lebowski holyroller", status: { not: "CLOSED" } } });
+  });
   it("is unavailable without a channel, for a non-member", async () => {
     const noChannel = setup({ settings: null });
     expect((await submitInviteRequest(noChannel.client as never, noChannel.database as never, { discordGuildId: "guild", discordUserId: "u1", parsed })).status).toBe("unavailable");

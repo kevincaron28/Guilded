@@ -581,6 +581,22 @@ const STRINGS = {
   },
   "invite.questionExpired": { en: "That question timed out. Type your full character name again.", fr: "Cette question a expiré. Écris de nouveau le nom complet de ton personnage." },
   "invite.doneButton": { en: "✅ Invited / joined", fr: "✅ Invité / a joint la guilde" },
+  // Already in another guild (owner, 20 Dec 2026; services/invite-in-guild.ts).
+  "invite.inGuildDm": {
+    en: "We tried to invite **{name}** to **{server}**, but the game says the character is already in a guild. Leave that guild in game, then press **I left my guild** and we will invite you. With no answer in {days} days, the request is closed (you can ask again any time).",
+    fr: "On a essayé d'inviter **{name}** dans **{server}**, mais le jeu dit que le personnage est déjà dans une guilde. Quitte cette guilde en jeu, puis appuie sur **J'ai quitté ma guilde** et on t'invitera. Sans réponse dans {days} jours, la demande sera fermée (tu peux en refaire une quand tu veux)."
+  },
+  "invite.inGuildChannel": {
+    en: "**{name}** is already in a guild. Leave it in game, then press **I left my guild** and we will invite you. With no answer in {days} days, the request is closed.",
+    fr: "**{name}** est déjà dans une guilde. Quitte-la en jeu, puis appuie sur **J'ai quitté ma guilde** et on t'invitera. Sans réponse dans {days} jours, la demande sera fermée."
+  },
+  "invite.inGuildNote": { en: "**{name}** is in another guild. We asked them to leave it first.", fr: "**{name}** est dans une autre guilde. On lui a demandé de la quitter d'abord." },
+  "invite.inGuildMark": { en: "in another guild", fr: "dans une autre guilde" },
+  "invite.leftButton": { en: "I left my guild", fr: "J'ai quitté ma guilde" },
+  "invite.requeued": { en: "✅ Thanks! **{name}** is back on the list. An officer will invite you in game.", fr: "✅ Merci ! **{name}** est de retour sur la liste. Un officier t'invitera en jeu." },
+  "invite.dismissButton": { en: "Dismiss", fr: "Rejeter" },
+  "invite.dismissed": { en: "The request for **{name}** is closed. Its messages go away shortly.", fr: "La demande pour **{name}** est fermée. Ses messages seront bientôt retirés." },
+  "invite.dismissOfficers": { en: "Only officers can dismiss a request.", fr: "Seuls les officiers peuvent rejeter une demande." },
   "invite.doneOfficers": { en: "Only officers can mark an invite as done.", fr: "Seuls les officiers peuvent marquer une invitation comme faite." },
   "invite.unavailable": { en: "Guild invites are not open on this server right now. Ask an officer.", fr: "Les invitations de guilde ne sont pas ouvertes sur ce serveur pour le moment. Demande à un officier." },
   "verify.taken": {

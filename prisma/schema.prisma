@@ -3905,6 +3905,8 @@ model LevelRaceEntry {
   dayStartedAt     DateTime?
   lastDayGain      Int       @default(0)
   lastDayStartedAt DateTime?
+  // Since when reports show a lower level than `level` (an old report until it lasts: race-board.ts nextEntry).
+  lowerSince       DateTime?
   firstSeenAt    DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   guild          Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)

@@ -19,8 +19,10 @@ type Tx = Prisma.TransactionClient;
 type Linked = {
   id: string; name: string; realm: string; gameEdition?: string;
   // What the caller already read (the guild's characters): lets an unchanged character skip its write.
-  className?: string | null; race?: string | null; level?: number | null; spec?: string | null; displayName?: string | null;
-  guildRankName?: string | null; guildRankIndex?: number | null; guildRankAt?: Date | null; lastSeenAt?: Date | null; professionsUpdatedAt?: Date | null;
+  className?: string | null; race?: string | null; spec?: string | null; displayName?: string | null;
+  guildRankName?: string | null; guildRankIndex?: number | null; guildRankAt?: Date | null; professionsUpdatedAt?: Date | null;
+  // Required: without them a days-old relayed copy overwrote the real level (19 Dec 2026: a 60 fell to 38, its return counted as +22).
+  level: number | null; lastSeenAt: Date | null;
 };
 
 // Last seen only moves forward when the move means something (an hour): every character in every officer upload used to be

@@ -78,7 +78,7 @@ describe("a relayed digest never replaces a rank stored from a newer reading", (
   const entry = (observedAt: Date) => ({ name: "Amy Smith", realm: "Forever", class: "MAGE", race: "Human", level: 30, spec: "", professions: [], guildRankName: "Member", guildRankIndex: 3, observedAt });
   it("keeps the newer stored rank, and takes a digest that is newer", async () => {
     const client = { character: { update: vi.fn(async () => ({})), findUnique: vi.fn(async () => null) }, professionSkill: { upsert: vi.fn(async () => ({})) }, unclaimedCharacter: { findUnique: vi.fn(async () => null), upsert: vi.fn(async () => ({})) } };
-    const linked = { id: "c1", name: "Amy Smith", realm: "Forever", guildRankName: "Officer", guildRankIndex: 2, guildRankAt: new Date("2026-11-20T18:00:00Z") };
+    const linked = { id: "c1", name: "Amy Smith", realm: "Forever", level: null, lastSeenAt: null, guildRankName: "Officer", guildRankIndex: 2, guildRankAt: new Date("2026-11-20T18:00:00Z") };
     await applyDiscoveredCharacters(client as never, "g", [entry(new Date("2026-11-20T10:00:00Z"))], [linked]);
     for (const call of client.character.update.mock.calls) expect((call as unknown as [{ data: Row }])[0].data).not.toHaveProperty("guildRankName");
     await applyDiscoveredCharacters(client as never, "g", [entry(new Date("2026-11-20T19:00:00Z"))], [linked]);

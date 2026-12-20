@@ -4048,7 +4048,11 @@ model InviteRequest {
   expiryBaseSent Int      @default(0)
   confirmAskedAt DateTime?
   closedAt      DateTime?
-  // left_discord, member_cancelled, no_answer, expired, officer_removed. Status is CLOSED.
+  // Already in another guild (services/invite-in-guild.ts): when the member was told to leave it, and when they answered
+  // "I left my guild" (the request then counts as new for the addon's list).
+  inGuildAskedAt DateTime?
+  requeuedAt     DateTime?
+  // left_discord, member_cancelled, no_answer, expired, officer_removed, in_guild, officer_dismissed. Status is CLOSED.
   closeReason   String?
   guild         Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
 

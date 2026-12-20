@@ -1,7 +1,8 @@
-import type { Guild } from "discord.js";
+import { ActionRowBuilder, type ButtonBuilder, type Guild } from "discord.js";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { asLang, t } from "../i18n.js";
 import { isPermissionRoleName } from "../permissions.js";
+import { dismissButton } from "./invite-request.js";
 import { characterFaction, factionsByName, guildFaction, type Faction } from "./guild-faction.js";
 
 // 9.1: someone posts their character name in the invite channel -> tag the people who can invite them
@@ -59,8 +60,10 @@ async function remember(database: Database, input: { guildId: string; requestMes
  * Never throws: a failure only means no tag.
  */
 export async function notifyInviters(database: Database, input: {
-  guildId: string; discordGuild: Pick<Guild, "roles"> | null; channel: { send: (options: unknown) => Promise<unknown> };
-  requestMessageId: string; requesterId: string; displayName: string; now?: Date
+  guildId: string; discordGuild: (Pick<Guild, "roles"> & { id?: string }) | null; channel: { send: (options: unknown) => Promise<unknown> };
+  requestMessageId: string; requesterId: string; displayName: string; now?: Date;
+  /** The request is the member's own message, so the bot's reply carries the officers' Dismiss button. */
+  memberPost?: boolean
 }): Promise<"people" | "role" | "wrong-faction" | "none"> {
   try {
     const settings = await database.guildSettings.findUnique({ where: { guildId: input.guildId }, select: { inviteNotifyEnabled: true, language: true } });
@@ -70,22 +73,24 @@ export async function notifyInviters(database: Database, input: {
     if (!claimed.count) return "none";
     const lang = asLang(settings.language);
     const reply = { messageReference: input.requestMessageId, failIfNotExists: false };
+    const buttons = input.memberPost && input.discordGuild?.id ? { components: [new ActionRowBuilder<ButtonBuilder>().addComponents(dismissButton(lang, input.discordGuild.id))] } : {};
     // The requested character's faction against the guild's: a mismatch cannot be invited, so tag nobody.
     const wanted = await characterFaction(database, input.displayName);
     const ours = wanted ? await guildFaction(database, input.guildId) : null;
     if (wanted && ours && wanted !== ours) {
-      await input.channel.send({ content: t(lang, "invite.notify.wrongFaction", { name: input.displayName, faction: factionWord(lang, ours) }), reply, allowedMentions: { parse: [], users: [input.requesterId] } });
+      const sentFaction = await input.channel.send({ content: t(lang, "invite.notify.wrongFaction", { name: input.displayName, faction: factionWord(lang, ours) }), reply, ...buttons, allowedMentions: { parse: [], users: [input.requesterId] } });
+      await remember(database, input, sentFaction);
       return "wrong-faction";
     }
     const people = await onlineInviters(database, input.guildId, input.requesterId, input.now, wanted);
     if (people.length) {
-      const sent = await input.channel.send({ content: t(lang, "invite.notify.people", { mentions: people.map((id) => `<@${id}>`).join(" "), name: input.displayName }), reply, allowedMentions: { parse: [], users: people } });
+      const sent = await input.channel.send({ content: t(lang, "invite.notify.people", { mentions: people.map((id) => `<@${id}>`).join(" "), name: input.displayName }), reply, ...buttons, allowedMentions: { parse: [], users: people } });
       await remember(database, input, sent);
       return "people";
     }
     const role = input.discordGuild ? [...(await input.discordGuild.roles.fetch().catch(() => null) ?? new Map<string, { id: string; name: string }>()).values()].find((r) => isPermissionRoleName("officer", r.name)) : undefined;
     if (!role) return "none";
-    const sentRole = await input.channel.send({ content: t(lang, "invite.notify.role", { role: `<@&${role.id}>`, name: input.displayName }), reply, allowedMentions: { parse: [], roles: [role.id] } });
+    const sentRole = await input.channel.send({ content: t(lang, "invite.notify.role", { role: `<@&${role.id}>`, name: input.displayName }), reply, ...buttons, allowedMentions: { parse: [], roles: [role.id] } });
     await remember(database, input, sentRole);
     return "role";
   } catch (error) {

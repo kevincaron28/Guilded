@@ -100,3 +100,21 @@ When someone asks for an invite (button or typed name), `src/services/invite-not
 Owner decision: everyone in the guild can invite in game. The "online" tag now picks up to three **guild members** (any rank) whose linked character the roster shows online in the last 10 minutes, most recently online first; the officer-role fallback and the `/mod invites settings notify` off switch are unchanged.
 
 The bot already marks a request done when the character shows up in a roster upload or the stored roster (companion or addon sync, plus an hourly back-check). Now, when that happens, it also edits the tag message ("online?") into a plain "joined the guild, welcome" note (an edit never pings, so the tags stop), edits the bot's own request post, and thanks a member under their own typed post. The check-mark button stays as the manual fallback. `InviteRequest.notifyMessageId` (migration `20270120000200_invite_notify_message`) remembers the tag message.
+
+## Already in another guild, and Dismiss (20 December 2026)
+
+When an officer's addon reports that the game answered "already in a guild", `src/services/invite-in-guild.ts` (every 30 minutes):
+
+1. checks the stored roster first: a character already in this guild is marked done, never asked to leave;
+2. sends the requester one DM with **I left my guild** and **No, cancel**. DMs closed or `ask:false`: the same note goes in the channel and pings only them;
+3. removes the officers' tag and marks the request "⏳ in another guild" (under a member's own post, a short note, since the bot cannot edit it);
+4. **I left my guild** clears the game's answer, gives the request a new date for the addon (`requeuedAt`) and tags the inviters again;
+5. closes the request after `EXPIRY.inGuildDays` (2) days with no answer; the normal clean-up removes its messages. The "Yes, keep me on the list" question no longer applies to these requests.
+
+`/mod invites settings exp:false` (no automatic closing) turns this off too.
+
+**Dismiss** (`invite:dismiss:<server>`, officers only) closes a request without inviting. It is on the bot's own request posts, and on
+the bot's tag under a member's own post. With tags off (`notify:false`) a member's own post has no bot message to carry it: remove the
+request in the addon instead. A closed request no longer blocks asking again for the same character with the button.
+
+Migration `20270509120000_invite_in_guild`.

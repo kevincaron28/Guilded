@@ -16,7 +16,7 @@ import { CURRENT_VERSION, NOTICE } from "./version-announce.js";
 // - Every other product (phone apps, GoldCandle) is a line in data/releases.json, added when the release is really
 //   out. The hosted bot reads that file from main every 30 minutes, so a store release posts without a bot deploy.
 // Officers turn both off with /officer reports posts release-posts:false. Test servers are marked, never told.
-// Cleanup (owner, 20 December 2026; /officer reports posts release-cleanup:true, off by default): once a new post is up, the bot's
+// Cleanup (owner, 20 December 2026; on by default, off with /officer reports posts release-cleanup:false): once a new post is up, the bot's
 // own older posts for the same product are removed from that channel. Pins, people's messages and every other bot post stay.
 // Each server's posted entries are claimed before the post, so a failed post never repeats.
 

@@ -161,7 +161,7 @@ describe("release post cleanup (20 Dec 2026)", () => {
       await announceGuildedVersion({ user: { id: "bot" }, guilds: { fetch: async () => ({ channels: { fetch: async () => channel } }) } } as never, feed, "10.0.2");
       return old.delete.mock.calls.length;
     };
-    expect(await run({})).toBe(0);
+    expect(await run({ releaseCleanupEnabled: false })).toBe(0);
     expect(await run({ releaseCleanupEnabled: true })).toBe(1);
     expect(await run({ releaseCleanupEnabled: true }, true)).toBe(0);
   });

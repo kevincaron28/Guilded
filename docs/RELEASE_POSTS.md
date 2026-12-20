@@ -14,7 +14,7 @@ when a new version of the apps, the companion or the addons is out. Code: `src/s
 
 Trash Pull is never posted (owner, 14 December 2026). An entry with `"audience": "home"` posts only in `homeGuilds` (Québec Gold). Test servers are marked as told but never posted to.
 Officers turn the posts off with `/officer reports posts release-posts:false`.
-`/officer reports posts release-cleanup:true` (off by default) keeps only the latest post per product: once a new post is up, the
+Only the latest post per product stays (on by default; off with `/officer reports posts release-cleanup:false`): once a new post is up, the
 bot removes its own older posts for that product from the same channel (last 100 messages). It never removes pinned messages,
 anything a person wrote, or any other bot post. The notes stay on the releases page.
 The post goes to the server's announcements channel, or its guide channel when it has none.

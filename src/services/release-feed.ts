@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Client, Guild } from "discord.js";
+import type { Client, Guild, GuildTextBasedChannel } from "discord.js";
 import { z } from "zod";
 import { config } from "../config.js";
 import { prisma } from "../database.js";
@@ -16,6 +16,8 @@ import { CURRENT_VERSION, NOTICE } from "./version-announce.js";
 // - Every other product (phone apps, GoldCandle) is a line in data/releases.json, added when the release is really
 //   out. The hosted bot reads that file from main every 30 minutes, so a store release posts without a bot deploy.
 // Officers turn both off with /officer reports posts release-posts:false. Test servers are marked, never told.
+// Cleanup (owner, 20 December 2026; /officer reports posts release-cleanup:true, off by default): once a new post is up, the bot's
+// own older posts for the same product are removed from that channel. Pins, people's messages and every other bot post stay.
 // Each server's posted entries are claimed before the post, so a failed post never repeats.
 
 export const FEED_URL = "https://raw.githubusercontent.com/kevincaron28/Guilded/main/data/releases.json";
@@ -94,7 +96,7 @@ export function guildedMessage(version: string, lang: Lang, feed: ReleaseFeed): 
   return `${NOTICE[lang](version)}${bullets(lang === "fr" ? entry?.fr ?? entry?.en : entry?.en ?? entry?.fr)}`;
 }
 
-type Settings = { id: string; language: string | null; notifyChannelId: string | null; guideChannelId: string | null; releasePostsEnabled: boolean; guild: { discordId: string; isTestServer: boolean } };
+type Settings = { id: string; language: string | null; notifyChannelId: string | null; guideChannelId: string | null; releasePostsEnabled: boolean; releaseCleanupEnabled?: boolean; guild: { discordId: string; isTestServer: boolean } };
 
 /** Why a server got no post (15 Dec 2026): the log keeps these counts, since its privacy filter hides which server failed. */
 export type PostOutcome = "posted" | "test-server" | "posts-off" | "no-channel" | "channel-gone" | "not-text" | "no-access" | "bot-not-in-server" | "error";
@@ -102,6 +104,30 @@ export type PostOutcome = "posted" | "test-server" | "posts-off" | "no-channel" 
 // Discord's error codes for the cases an owner can fix: the server or the channel is gone, or the bot may not see or post in it.
 const UNKNOWN_GUILD = 10004, UNKNOWN_CHANNEL = 10003, MISSING_ACCESS = 50001, MISSING_PERMISSIONS = 50013;
 const discordCode = (error: unknown) => Number((error as { code?: unknown } | null)?.code);
+
+/** The product and version a release post announces, or null for any other text. Strict: the exact opening line of releaseMessage or NOTICE. */
+export function releasePostOf(content: string): { product: string; version: string } | null {
+  const first = content.split("\n")[0]!;
+  const guilded = /^🔔 Guilded \*\*(\d+(?:\.\d+){1,3})\*\* (?:is live\.|est en ligne\.)/.exec(first);
+  if (guilded) return { product: "guilded", version: guilded[1]! };
+  const other = /^🔔 \*\*(.+) (\d+(?:\.\d+){1,3})\*\* (?:is out\.|est disponible\.)$/.exec(first);
+  const product = other && Object.keys(PRODUCTS).find((key) => key !== "guilded" && PRODUCTS[key]!.name === other[1]);
+  return product ? { product, version: other[2]! } : null;
+}
+
+/** Removes the bot's own older, unpinned posts for `product` among the channel's last 100 messages before the new post. Never throws. */
+export async function removeOldReleasePosts(channel: Pick<GuildTextBasedChannel, "messages">, newPostId: string, product: string, botId: string): Promise<number> {
+  let removed = 0;
+  try {
+    const earlier = await channel.messages.fetch({ limit: 100, before: newPostId });
+    for (const message of earlier.values()) {
+      if (message.author.id !== botId || message.pinned || message.embeds.length || message.attachments.size || message.components.length) continue;
+      if (releasePostOf(message.content)?.product !== product) continue;
+      await message.delete().then(() => { removed += 1; }, (error: unknown) => console.warn("An old release post could not be removed", error));
+    }
+  } catch (error) { console.warn("Old release posts could not be read", error); }
+  return removed;
+}
 
 /** Posts to the server's notify channel, or to its guide channel when the notify channel is missing, deleted or not a text channel. */
 export async function postRelease(client: Client, settings: Settings, content: string): Promise<PostOutcome> {
@@ -119,7 +145,9 @@ export async function postRelease(client: Client, settings: Settings, content: s
       const channel = await discordGuild.channels.fetch(id);
       if (!channel) { outcome = "channel-gone"; continue; }
       if (!channel.isTextBased()) { outcome = "not-text"; continue; }
-      await channel.send({ content, allowedMentions: { parse: [] } });
+      const post = await channel.send({ content, allowedMentions: { parse: [] } });
+      const product = settings.releaseCleanupEnabled ? releasePostOf(content)?.product : undefined;
+      if (product && client.user) await removeOldReleasePosts(channel, post.id, product, client.user.id);
       return "posted";
     } catch (error) {
       const code = discordCode(error);

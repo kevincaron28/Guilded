@@ -11,12 +11,19 @@ import { RAID_PRESETS } from "../services/raid-presets.js";
 import { formatRaidTime, parseRaidTime } from "../services/raid-time.js";
 import { createCoreApplicationChannel } from "../services/core-channels.js";
 import { syncCoreRoster } from "../services/raid-core.js";
+import { cleanCharacterName } from "../services/character-display.js";
+import { MemberAnswerError } from "../services/member-answer.js";
+import { createCoreOneOffRaid } from "../services/core-weekly-raids.js";
+import { minimumsText, parseMinimums } from "../services/core-minimums.js";
+import { runCoreEditor } from "./core-editor.js";
+import { editCoreComposition, editCoreSchedule } from "./core-planning.js";
 import { officerId, officerModalId, parseOfficerId, parseOfficerModalId, type OfficerAction } from "../services/officer-buttons.js";
 import { guildService } from "./context.js";
 import { notSignedText, notSignedYet } from "../services/raid-signup-extras.js";
 import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
 import { parseUnlinkedAnswer } from "../services/calendar-sync.js";
 import { samePersonKey } from "../services/raid-same-person.js";
+import { runCorePlayerEditor } from "./core-players.js";
 
 // Officer buttons on the raid signup post and on a core's roster post (see services/officer-buttons.ts).
 // Every click and every modal submission re-checks the clicker's current Officer role and that the
@@ -60,6 +67,10 @@ const reply = (interaction: OfficerInteraction, content: string) =>
 // The clicker's current roles, read from this interaction (never from the post's author or an
 // earlier check). Officers, Guild Masters and Administrators only; Raid Leaders are not enough.
 export function officerAccess(interaction: OfficerInteraction): boolean {
+  return roleAccess(interaction, "officer");
+}
+
+function roleAccess(interaction: OfficerInteraction, level: "officer" | "raidLeader"): boolean {
   const member = interaction.member;
   if (!member || !interaction.guild) return false;
   if (Array.isArray(member.roles)) {
@@ -67,25 +78,43 @@ export function officerAccess(interaction: OfficerInteraction): boolean {
     return Boolean(interaction.memberPermissions && hasPermission({
       permissions: interaction.memberPermissions,
       roles: { cache: interaction.guild.roles.cache.filter(role => ids.has(role.id)) }
-    } as unknown as GuildMember, "officer"));
+    } as unknown as GuildMember, level));
   }
-  return hasPermission(member as GuildMember, "officer");
+  return hasPermission(member as GuildMember, level);
 }
 
 const DENIED = { en: "Only Officers and Guild Masters can use these tools.", fr: "Seuls les officiers et le maître de guilde peuvent utiliser ces outils." };
 
-// A raid's buttons also answer the officers of the raid's own core (2 December 2026). Checked only for
-// a member who holds some role beyond @everyone, so a plain member's click still costs no database read.
-async function raidCoreOfficerAccess(interaction: OfficerInteraction, deps: OfficerDeps, kind: string, raidId: string): Promise<boolean> {
+// A raid's buttons also answer the officers of the raid's own core (2 December 2026); a core's buttons answer Raid Leaders
+// and that core's officers, as /core edit does (21 December 2026). Checked only for a member who holds some role beyond
+// @everyone, so a plain member's click still costs no database read. An open raid's signup controls (sig*) also answer the
+// raid's leader and the member who posted it, as its leader panel does.
+const SIGNUP_ACTIONS = new Set(["sig", "sig-p", "sig-out", "sig-bench", "sig-up"]);
+async function raidCoreOfficerAccess(interaction: OfficerInteraction, deps: OfficerDeps, kind: string, entityId: string, action = ""): Promise<boolean> {
   const member = interaction.member;
-  if (kind !== "raid" || !member || !interaction.guild) return false;
+  if (!member || !interaction.guild) return false;
   const everyone = interaction.guild.id;
   const holdsRoles = Array.isArray(member.roles) ? member.roles.some(id => id !== everyone)
     : (member as GuildMember).roles.cache.some(role => role.id !== everyone);
-  if (!holdsRoles) return false;
+  if (kind === "core") {
+    if (!holdsRoles) return false;
+    if (roleAccess(interaction, "raidLeader")) return true;
+    const guildId = await deps.guildIdFor(interaction);
+    return isCoreOfficer(member as never, await deps.db.raidCore.findFirst({ where: { id: entityId, guildId }, select: { officerRoleId: true } }));
+  }
+  if (kind !== "raid") return false;
+  if (holdsRoles) {
+    const guildId = await deps.guildIdFor(interaction);
+    const raid = await deps.db.raid.findFirst({ where: { id: entityId, guildId }, select: { core: { select: { officerRoleId: true } } } });
+    if (isCoreOfficer(member as never, raid?.core ?? null)) return true;
+  }
+  if (!SIGNUP_ACTIONS.has(action)) return false;
   const guildId = await deps.guildIdFor(interaction);
-  const raid = await deps.db.raid.findFirst({ where: { id: raidId, guildId }, select: { core: { select: { officerRoleId: true } } } });
-  return isCoreOfficer(member as never, raid?.core ?? null);
+  const raid = await deps.db.raid.findFirst({ where: { id: entityId, guildId }, select: { open: true, createdBy: true, leaderMemberId: true } });
+  if (!raid?.open) return false;
+  if (raid.createdBy === interaction.user.id) return true;
+  const self = raid.leaderMemberId ? await deps.db.member.findFirst({ where: { guildId, discordUserId: interaction.user.id }, select: { id: true } }) : null;
+  return Boolean(self && self.id === raid.leaderMemberId);
 }
 
 const button = (customId: string, label: string, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(customId).setLabel(label.slice(0, 80)).setStyle(style);
@@ -112,21 +141,34 @@ function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signups
     button(officerId("raid", raid.id, "cancel"), pick(lang, "Cancel raid", "Annuler le raid"), ButtonStyle.Danger),
     button(officerId("raid", raid.id, "missing"), pick(lang, "Not signed yet", "Pas encore inscrits")),
     button(officerId("raid", raid.id, "same"), pick(lang, "Same person", "Même personne"))
-  )];
+  ), row(button(officerId("raid", raid.id, "sig"), pick(lang, "👥 Signups: remove, bench, move up", "👥 Inscrits : retirer, banc, faire monter")))];
 }
 
-function coreMenu(core: { id: string; archivedAt: Date | null; applicationChannelId: string | null }, lang: "en" | "fr") {
-  const buttons = [button(officerId("core", core.id, "edit"), pick(lang, "Edit details", "Modifier"), ButtonStyle.Primary)];
-  if (!core.applicationChannelId) buttons.push(button(officerId("core", core.id, "appchan"), pick(lang, "Create application channel", "Créer le salon de candidatures")));
-  buttons.push(core.archivedAt
+// Everything an officer needs to run a core from its card (owner, 21 Dec 2026): the roster (add, move, bench, remove,
+// characters), each player's role, place and spec, the weekly raid dates, size and roles, a one-off raid outside those
+// dates, then application minimums, the details, the application channel and archiving. Discord allows 5 buttons a row.
+type CoreMenuRow = { id: string; archivedAt: Date | null; applicationChannelId: string | null };
+function coreMenu(core: CoreMenuRow, lang: "en" | "fr") {
+  const manage = [
+    button(officerId("core", core.id, "roster"), pick(lang, "👥 Roster", "👥 Roster"), ButtonStyle.Primary),
+    button(officerId("core", core.id, "players"), pick(lang, "🎭 Players: role & spec", "🎭 Joueurs : rôle et spé"), ButtonStyle.Primary),
+    button(officerId("core", core.id, "dates"), pick(lang, "📅 Raid dates", "📅 Dates de raid")),
+    button(officerId("core", core.id, "oneoff"), pick(lang, "➕ One-off raid", "➕ Raid ponctuel")),
+    button(officerId("core", core.id, "size"), pick(lang, "📏 Size & roles", "📏 Taille et rôles"))
+  ];
+  const details = [button(officerId("core", core.id, "edit"), pick(lang, "Edit details", "Modifier"))];
+  if (!core.archivedAt) details.unshift(button(officerId("core", core.id, "minimums"), pick(lang, "🎯 Apply minimums", "🎯 Minimums candidatures")));
+  if (!core.applicationChannelId) details.push(button(officerId("core", core.id, "appchan"), pick(lang, "Create application channel", "Créer le salon de candidatures")));
+  details.push(core.archivedAt
     ? button(officerId("core", core.id, "unarchive"), pick(lang, "Unarchive", "Désarchiver"), ButtonStyle.Success)
     : button(officerId("core", core.id, "archive"), pick(lang, "Archive core", "Archiver"), ButtonStyle.Danger));
-  return [row(...buttons)];
+  return core.archivedAt ? [row(...details)] : [row(...manage), row(...details)];
 }
 
-const coreLine = (core: { name: string; archivedAt: Date | null; applicationChannelId: string | null }, lang: "en" | "fr") =>
+const coreLine = (core: CoreMenuRow & { name: string; applyMinLevel?: number | null; applyMinItemLevel?: number | null; applyNeedEnchants?: boolean }, lang: "en" | "fr") =>
   `**${core.name}**${core.archivedAt ? ` · 🗄️ ${pick(lang, "archived", "archivé")}` : ""} · ${core.applicationChannelId
-    ? `${pick(lang, "applications", "candidatures")}: <#${core.applicationChannelId}>` : pick(lang, "applications: common channel", "candidatures : salon commun")}`;
+    ? `${pick(lang, "applications", "candidatures")}: <#${core.applicationChannelId}>` : pick(lang, "applications: common channel", "candidatures : salon commun")}`
+  + ` · ${pick(lang, "minimums", "minimums")}: ${minimumsText({ applyMinLevel: core.applyMinLevel ?? null, applyMinItemLevel: core.applyMinItemLevel ?? null, applyNeedEnchants: core.applyNeedEnchants ?? false }, lang)}`;
 
 const SIZES = new Map<number, (typeof RAID_PRESETS)[number]>(RAID_PRESETS.map(preset => [preset.raidSize, preset]));
 
@@ -134,7 +176,7 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
   const id = parseOfficerId(interaction.customId);
   if (!id) return;
   // Permission first, before any database access: a member's click costs nothing and reveals nothing.
-  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
+  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId, id.action)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
   const guildId = await deps.guildIdFor(interaction);
   const lang = await deps.languageFor(guildId);
   const missing = pick(lang, "That raid or core is not on this server any more.", "Ce raid ou ce core n'est plus sur ce serveur.");
@@ -217,6 +259,30 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
       case "same":
         await interaction.reply({ ...await samePersonStart(deps, guildId, raid, lang), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
         return;
+      case "sig":
+        await interaction.reply({ ...await signupsStart(deps, raid, lang), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+        return;
+      case "sig-out":
+      case "sig-bench":
+      case "sig-up": {
+        const memberId = interaction.customId.split(":")[4] ?? "";
+        const member = await deps.db.member.findFirst({ where: { id: memberId, guildId }, select: { id: true, displayName: true } });
+        if (!member) { await reply(interaction, pick(lang, "That player is gone; open Signups again.", "Ce joueur n'est plus là ; rouvre Inscrits.")); return; }
+        await interaction.deferUpdate();
+        const raids = createRaidService(deps.db);
+        try {
+          if (id.action === "sig-out") await raids.cancelSignup(raid.id, guildId, member.id);
+          else await raids.officerSetSignupStatus(raid.id, guildId, member.id, id.action === "sig-up" ? "SIGNED_UP" : "WAITLISTED");
+        } catch (error) {
+          await interaction.editReply({ content: `⚠️ ${error instanceof Error ? error.message : String(error)}`, components: [] });
+          return;
+        }
+        await audit(deps, guildId, actorId, "RAID_OFFICER", raid.id, { change: id.action, memberId: member.id, title: raid.title });
+        await refreshed();
+        const done = { "sig-out": pick(lang, "removed from the raid", "retiré du raid"), "sig-bench": pick(lang, "on the bench (waitlist)", "sur le banc (liste d'attente)"), "sig-up": pick(lang, "moved into the raid", "monté dans le raid") }[id.action];
+        await interaction.editReply({ content: `✅ **${member.displayName}** · ${done}`, components: [] });
+        return;
+      }
       default:
         await reply(interaction, missing);
         return;
@@ -228,6 +294,36 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
   switch (id.action) {
     case "menu":
       await interaction.reply({ content: coreLine(core, lang), components: coreMenu(core, lang), flags: MessageFlags.Ephemeral });
+      return;
+    case "players":
+      // The officer or raid leader decides who plays what in a core (owner, 21 Dec 2026).
+      await runCorePlayerEditor(interaction, guildId, core.id, lang, () => deps.refreshCore(interaction, guildId, core.id));
+      return;
+    case "roster":
+      // The full /core edit screen (add or move as Tank / Healer / DPS on the roster or the bench, remove, characters and backups).
+      await runCoreEditor(interaction, guildId, core.id);
+      return;
+    case "dates":
+    case "size": {
+      const note = await (id.action === "dates" ? editCoreSchedule : editCoreComposition)(interaction, guildId, core.id);
+      if (note) {
+        await audit(deps, guildId, actorId, "CORE_OFFICER", core.id, { change: id.action, name: core.name, note: note.slice(0, 300) });
+        await deps.refreshCore(interaction, guildId, core.id);
+      }
+      return;
+    }
+    case "oneoff":
+      if (core.archivedAt) { await reply(interaction, pick(lang, "This core is archived: unarchive it first.", "Ce core est archivé : désarchive-le d'abord.")); return; }
+      await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id, "oneoff")).setTitle(pick(lang, "One-off raid", "Raid ponctuel")).addComponents(
+        field("time", pick(lang, "Date and time (e.g. saturday 8pm)", "Date et heure (ex. samedi 20h)"), "", true),
+        field("title", pick(lang, "Title", "Titre"), `Raid — ${core.name}`, false),
+        field("notes", pick(lang, "Notes (optional)", "Notes (facultatif)"), "", false, TextInputStyle.Paragraph, 1000)));
+      return;
+    case "minimums":
+      await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id, "minimums")).setTitle(pick(lang, "Application minimums", "Minimums de candidature")).addComponents(
+        field("level", pick(lang, "Minimum level (blank = none)", "Niveau minimum (vide = aucun)"), core.applyMinLevel != null ? String(core.applyMinLevel) : "", false, TextInputStyle.Short, 3),
+        field("itemLevel", pick(lang, "Minimum item level (blank = none)", "Niveau d'objet minimum (vide = aucun)"), core.applyMinItemLevel != null ? String(core.applyMinItemLevel) : "", false, TextInputStyle.Short, 4),
+        field("enchants", pick(lang, "Enchants required? (yes / no)", "Enchantements requis ? (oui / non)"), core.applyNeedEnchants ? pick(lang, "yes", "oui") : pick(lang, "no", "non"), false, TextInputStyle.Short, 3)));
       return;
     case "edit":
       await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id)).setTitle(pick(lang, "Edit core details", "Modifier le core")).addComponents(
@@ -300,11 +396,31 @@ export async function samePersonStart(deps: OfficerDeps, guildId: string, raid: 
   return { content: `${intro}${none}`, components };
 }
 
+const statusLabel = (status: string, lang: "en" | "fr") => ({
+  SIGNED_UP: pick(lang, "in the raid", "dans le raid"), WAITLISTED: pick(lang, "bench (waitlist)", "banc (liste d'attente)"),
+  MAYBE: pick(lang, "tentative", "peut-être")
+} as Record<string, string>)[status] ?? status;
+
+/** Officer > Signups: every signed-up, tentative and waiting player of the raid (25 at most, in the raid first). */
+export async function signupsStart(deps: OfficerDeps, raid: { id: string; title: string }, lang: "en" | "fr") {
+  const rows = await deps.db.raidSignup.findMany({ where: { raidId: raid.id, status: { in: ["SIGNED_UP", "MAYBE", "WAITLISTED"] } }, orderBy: { signedUpAt: "asc" },
+    select: { memberId: true, role: true, status: true, characterName: true, member: { select: { displayName: true } } } });
+  const order = { SIGNED_UP: 0, MAYBE: 1, WAITLISTED: 2 } as Record<string, number>;
+  rows.sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3));
+  if (!rows.length) return { content: pick(lang, `**${raid.title}** · nobody is signed up yet.`, `**${raid.title}** · personne n'est encore inscrit.`), components: [] };
+  const intro = pick(lang, `**${raid.title}** · pick a player to move into the raid, bench (waitlist) or remove. Removing frees the spot for the next on the waitlist.`,
+    `**${raid.title}** · choisis un joueur à faire monter dans le raid, mettre sur le banc (liste d'attente) ou retirer. Le retirer libère la place pour le suivant en attente.`);
+  const more = rows.length > 25 ? `\n-# ${pick(lang, `The first 25 of ${rows.length} are listed.`, `Les 25 premiers sur ${rows.length} sont listés.`)}` : "";
+  return { content: intro + more, components: [select(officerId("raid", raid.id, "sig-p"), pick(lang, "Player", "Joueur"), rows.slice(0, 25).map(entry => ({
+    label: entry.member.displayName.slice(0, 100), value: entry.memberId,
+    description: `${entry.role} · ${statusLabel(entry.status, lang)}${entry.characterName ? ` · ${cleanCharacterName(entry.characterName)}` : ""}`.slice(0, 100) })))] };
+}
+
 /** The officer's picks in the "Same person" menus (string selects carry the offt: prefix too). */
 export async function handleOfficerSelect(interaction: StringSelectMenuInteraction, deps: OfficerDeps = defaultOfficerDeps): Promise<void> {
   const id = parseOfficerId(interaction.customId);
   if (!id || id.kind !== "raid") return;
-  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
+  if (!officerAccess(interaction) && !await raidCoreOfficerAccess(interaction, deps, id.kind, id.entityId, id.action)) { await interaction.reply({ content: DENIED.en, flags: MessageFlags.Ephemeral }); return; }
   const guildId = await deps.guildIdFor(interaction);
   const lang = await deps.languageFor(guildId);
   const raid = await deps.db.raid.findFirst({ where: { id: id.entityId, guildId }, select: { id: true, title: true, calendarUnlinked: true } });
@@ -338,6 +454,21 @@ export async function handleOfficerSelect(interaction: StringSelectMenuInteracti
       await audit(deps, guildId, interaction.user.id, "RAID_OFFICER", raid.id, { change: "same-person", gameName, memberId: member.id });
       await done(pick(lang, `✅ **${gameName} 🎮** = **${member.displayName}**: shown once on this raid and later ones. Undo with Same person.`,
         `✅ **${gameName} 🎮** = **${member.displayName}** : montré une seule fois sur ce raid et les suivants. Pour annuler : Même personne.`));
+      return;
+    }
+    case "sig-p": {
+      // Step 2 of Signups: what to do with the picked player.
+      const signup = await deps.db.raidSignup.findFirst({ where: { raidId: raid.id, memberId: value, status: { not: "CANCELLED" } }, select: { memberId: true, role: true, status: true, characterName: true, member: { select: { displayName: true } } } });
+      if (!signup) { await interaction.update({ content: pick(lang, "That player is no longer signed up.", "Ce joueur n'est plus inscrit."), components: [] }); return; }
+      const sigButton = (action: "sig-out" | "sig-bench" | "sig-up", label: string, style: ButtonStyle, disabled = false) =>
+        button(`${officerId("raid", raid.id, action)}:${signup.memberId}`, label, style).setDisabled(disabled);
+      await interaction.update({
+        content: `**${signup.member.displayName}**${signup.characterName ? ` · ${cleanCharacterName(signup.characterName)}` : ""} · ${signup.role} · ${statusLabel(signup.status, lang)}`,
+        components: [row(
+          sigButton("sig-up", pick(lang, "Move into the raid", "Faire monter dans le raid"), ButtonStyle.Success, signup.status === "SIGNED_UP"),
+          sigButton("sig-bench", pick(lang, "Bench (waitlist)", "Banc (liste d'attente)"), ButtonStyle.Secondary, signup.status === "WAITLISTED"),
+          sigButton("sig-out", pick(lang, "Remove from the raid", "Retirer du raid"), ButtonStyle.Danger))]
+      });
       return;
     }
     case "same-x": {
@@ -414,6 +545,36 @@ export async function handleOfficerModal(interaction: ModalSubmitInteraction, de
     }
     const core = await deps.db.raidCore.findFirst({ where: { id: id.entityId, guildId } });
     if (!core) { await interaction.editReply({ content: missing }); return; }
+    if (id.form === "oneoff") {
+      const timezone = (await guildService.getSettings(guildId))?.timezone ?? "America/Toronto";
+      let scheduledAt: Date;
+      try { scheduledAt = parseRaidTime(interaction.fields.getTextInputValue("time").trim(), timezone); }
+      catch { throw new MemberAnswerError(pick(lang, "I could not read that date and time. Try e.g. \"saturday 8pm\" or \"2027-01-09 20:00\".", "Je n'ai pas compris cette date et heure. Essaie p. ex. « samedi 20h » ou « 2027-01-09 20:00 ».")); }
+      if (scheduledAt.getTime() <= Date.now()) throw new MemberAnswerError(pick(lang, "That time has passed: pick a future date.", "Cette heure est passée : choisis une date à venir."));
+      let raid;
+      try {
+        raid = await createCoreOneOffRaid(deps.db, guildId, core.id, { scheduledAt, title: interaction.fields.getTextInputValue("title"), description: interaction.fields.getTextInputValue("notes"), createdBy: actorId });
+      } catch (error) {
+        if (error instanceof Error && error.message === "ARCHIVED") throw new MemberAnswerError(pick(lang, "This core is archived: unarchive it first.", "Ce core est archivé : désarchive-le d'abord."));
+        throw error;
+      }
+      await audit(deps, guildId, actorId, "CORE_OFFICER", core.id, { change: "one-off-raid", raidId: raid.id, title: raid.title, scheduledAt: raid.scheduledAt.toISOString() });
+      // Posted now in the core's signup channel, as the weekly dates editor does.
+      const { runDiscordJobs } = await import("../services/discord-jobs.js");
+      await runDiscordJobs(interaction.client).catch(() => undefined);
+      await interaction.editReply({ content: `✅ ${pick(lang, "Raid created", "Raid créé")}: **${raid.title}** · <t:${Math.floor(raid.scheduledAt.getTime() / 1000)}:F>\n-# ${pick(lang, "Posted in the core's signup channel; core members get priority, as on its weekly raids.", "Publié dans le salon d'inscriptions du core ; les membres du core ont la priorité, comme pour ses raids hebdomadaires.")}` });
+      return;
+    }
+    if (id.form === "minimums") {
+      const data = parseMinimums({ level: interaction.fields.getTextInputValue("level"), itemLevel: interaction.fields.getTextInputValue("itemLevel"), enchants: interaction.fields.getTextInputValue("enchants") }, lang);
+      await deps.db.raidCore.update({ where: { id: core.id }, data });
+      await audit(deps, guildId, actorId, "CORE_OFFICER", core.id, { change: "minimums", before: { applyMinLevel: core.applyMinLevel, applyMinItemLevel: core.applyMinItemLevel, applyNeedEnchants: core.applyNeedEnchants }, after: { ...data } });
+      await deps.refreshCore(interaction, guildId, core.id);
+      await interaction.editReply({ content: `🎯 **${core.name}** · ${pick(lang, "minimums", "minimums")}: ${minimumsText(data, lang)}\n-# ${pick(lang,
+        "Applications below a known minimum are refused with the reason. When the bot cannot check (no gear check from the addon in the last 24 hours), the application goes through and the card shows ❔.",
+        "Les candidatures sous un minimum connu sont refusées avec la raison. Si le bot ne peut pas vérifier (pas de vérification d'équipement de l'addon depuis 24 heures), la candidature passe et la carte affiche ❔.")}` });
+      return;
+    }
     const name = interaction.fields.getTextInputValue("name").trim();
     if (name.length < 2 || name.length > 50) throw new Error(pick(lang, "A core name is 2 to 50 characters.", "Le nom d'un core fait 2 à 50 caractères."));
     if (name !== core.name && await deps.db.raidCore.findFirst({ where: { guildId, id: { not: core.id }, name: { equals: name, mode: "insensitive" } } })) {

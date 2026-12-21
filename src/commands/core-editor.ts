@@ -1,7 +1,7 @@
 import { bindGuildScope } from "../services/guild-scope.js";
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder,
-  type ChatInputCommandInteraction, type Message, type MessageComponentInteraction,
+  type ButtonInteraction, type ChatInputCommandInteraction, type Message, type MessageComponentInteraction,
   MessageFlags,
 } from "discord.js";
 import type { RaidRole } from "../generated/prisma/client.js";
@@ -16,6 +16,7 @@ import { asLootMode, effectiveRules, LOOT_MODE_LABEL_FR, LOOT_MODES } from "../s
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { checkCoreAccess } from "./core-access.js";
 import { characterName } from "../services/character-display.js";
+import { runCorePlayerEditor } from "./core-players.js";
 
 export const CORE_LOOT_LABEL = LOOT_MODE_LABEL_FR;
 
@@ -26,6 +27,7 @@ export const CORE_LOOT_LABEL = LOOT_MODE_LABEL_FR;
 //   • rename the core
 //   • Members only: hide the core's signups and roster channel from the rest of the guild, or show it again
 //   • Characters: pick a player, then the character they bring to this core and their backups
+//   • Players: role & spec: pick a player, then their role, main roster or bench, and the spec they play here (core-players.ts)
 // Every change is saved at once and the roster message in the roster channel is refreshed.
 
 const coreService = createRaidCoreService(prisma);
@@ -68,6 +70,7 @@ async function screen(guildId: string, coreId: string, mode: EditMode, note: str
         new ButtonBuilder().setCustomId("coreedit:channels").setLabel("Create channels & role").setStyle(ButtonStyle.Secondary),
         new ButtonBuilder().setCustomId("coreedit:done").setLabel("Done ✔").setStyle(ButtonStyle.Success)),
       new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder().setCustomId("coreedit:players").setLabel("🎯 Joueurs : rôle et spé / Players: role & spec").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:composition").setLabel("Taille et roles / Size & roles").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:schedule").setLabel("📅 Horaire hebdomadaire").setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId("coreedit:lootmode").setLabel("🎲 Méthode de butin").setStyle(ButtonStyle.Primary),
@@ -77,7 +80,8 @@ async function screen(guildId: string, coreId: string, mode: EditMode, note: str
   };
 }
 
-export async function runCoreEditor(interaction: ChatInputCommandInteraction, guildId: string, coreValue: string): Promise<void> {
+// Also opened from the core card (Officer > Roster), with the button click in place of the command.
+export async function runCoreEditor(interaction: ChatInputCommandInteraction | ButtonInteraction, guildId: string, coreValue: string): Promise<void> {
   if (!await checkCoreAccess(interaction, async () => (await coreService.byIdOrName(guildId, coreValue)).id)) return;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const core = await coreService.byIdOrName(guildId, coreValue);
@@ -160,6 +164,11 @@ export async function runCoreEditor(interaction: ChatInputCommandInteraction, gu
           if (result.count > 0) removed.push(person?.displayName ?? member.displayName);
         }
         await refresh(removed.length ? `Removed ${removed.join(", ")}.` : "None of them were in this core.");
+        return;
+      }
+      if (i.customId === "coreedit:players" && i.isButton()) {
+        const lang = (await guildService.getSettings(guildId))?.language === "fr" ? "fr" : "en";
+        await runCorePlayerEditor(i, guildId, core.id, lang, () => syncCoreRoster(interaction.guild, prisma, guildId, core.id).then(() => undefined));
         return;
       }
       if (i.customId === "coreedit:characters" && i.isButton()) {

@@ -9,6 +9,8 @@ export type OfficerKind = "raid" | "core";
 export type OfficerAction =
   | "menu" | "edit" | "cancel" | "cancel-ok" | "cancel-ping" | "cancel-stop" | "reopen" | "lock" | "unlock"
   | "archive" | "archive-ok" | "unarchive" | "appchan" | "missing"
+  // (21 Dec 2026) A core's players: role, main roster or bench, and spec (commands/core-players.ts).
+  | "players"
   // (14 Dec 2026) "Same person": pick an in-game answer (same-g), then the member it is (same-m:<name>); same-x removes a mark.
   | "same" | "same-g" | "same-m" | "same-x";
 

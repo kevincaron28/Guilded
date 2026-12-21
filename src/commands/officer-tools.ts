@@ -17,6 +17,7 @@ import { notSignedText, notSignedYet } from "../services/raid-signup-extras.js";
 import { nextWeeklyText, syncSignupEmbed } from "./raid.js";
 import { parseUnlinkedAnswer } from "../services/calendar-sync.js";
 import { samePersonKey } from "../services/raid-same-person.js";
+import { runCorePlayerEditor } from "./core-players.js";
 
 // Officer buttons on the raid signup post and on a core's roster post (see services/officer-buttons.ts).
 // Every click and every modal submission re-checks the clicker's current Officer role and that the
@@ -116,7 +117,8 @@ function raidMenu(raid: { id: string; status: string; scheduledAt: Date; signups
 }
 
 function coreMenu(core: { id: string; archivedAt: Date | null; applicationChannelId: string | null }, lang: "en" | "fr") {
-  const buttons = [button(officerId("core", core.id, "edit"), pick(lang, "Edit details", "Modifier"), ButtonStyle.Primary)];
+  const buttons = [button(officerId("core", core.id, "players"), pick(lang, "Players: role & spec", "Joueurs : rôle et spé"), ButtonStyle.Primary),
+    button(officerId("core", core.id, "edit"), pick(lang, "Edit details", "Modifier"), ButtonStyle.Primary)];
   if (!core.applicationChannelId) buttons.push(button(officerId("core", core.id, "appchan"), pick(lang, "Create application channel", "Créer le salon de candidatures")));
   buttons.push(core.archivedAt
     ? button(officerId("core", core.id, "unarchive"), pick(lang, "Unarchive", "Désarchiver"), ButtonStyle.Success)
@@ -228,6 +230,10 @@ export async function handleOfficerButton(interaction: ButtonInteraction, deps: 
   switch (id.action) {
     case "menu":
       await interaction.reply({ content: coreLine(core, lang), components: coreMenu(core, lang), flags: MessageFlags.Ephemeral });
+      return;
+    case "players":
+      // The officer or raid leader decides who plays what in a core (owner, 21 Dec 2026).
+      await runCorePlayerEditor(interaction, guildId, core.id, lang, () => deps.refreshCore(interaction, guildId, core.id));
       return;
     case "edit":
       await interaction.showModal(new ModalBuilder().setCustomId(officerModalId("core", core.id)).setTitle(pick(lang, "Edit core details", "Modifier le core")).addComponents(

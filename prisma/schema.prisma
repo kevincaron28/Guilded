@@ -2389,6 +2389,10 @@ model RaidCoreMember {
   // The character they bring to this core (one member can be in several cores, with the same
   // character or a different one in each). Empty = not said: the roster shows only their name.
   characterId String?
+  // (21 Dec 2026) The spec an officer or raid leader set for this player in this core: it wins over
+  // the spec the addon reports, on the roster and as the default spec of this core's raid sign-ups.
+  // Empty = their character's own spec.
+  spec     String?
   addedAt  DateTime @default(now())
   core     RaidCore @relation(fields: [coreId], references: [id], onDelete: Cascade)
   member   Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)

@@ -13,6 +13,7 @@ import { assertRealm, requiredRealm } from "./realm-check.js";
 import { SIGNUP_CHARACTER_SELECT } from "./character-display.js";
 import { raidPreset } from "./raid-presets.js";
 import { dpsKind, signupSpec, specsForRole, type DpsKind } from "./dps-kind.js";
+import { fittingCoreSpec } from "./core-spec.js";
 import { FOREVER_CLASSES } from "../wow-data.js";
 import { applyAbsencesToRaid } from "./mobile-absences.js";
 
@@ -126,6 +127,13 @@ export function createRaidService(database: PrismaClient) {
     // realm (or a realm saved under another spelling: "WoW Forever", "forever") locked a calendar raid for the whole guild,
     // whose sign-ups all failed (owner, 13 Dec 2026: "could not update your signup").
     return null;
+  }
+
+  // The spec an officer set for this member in the raid's core, while it fits this sign-up's role and character.
+  async function coreSpotSpec(tx: RaidDb, coreId: string, memberId: string, role: RaidRole, characterId: string | null): Promise<string | null> {
+    const spot = await tx.raidCoreMember?.findFirst?.({ where: { coreId, memberId }, select: { role: true, spec: true, characterId: true, character: { select: { className: true } } } });
+    if (!spot?.spec || spot.role !== role || (characterId && spot.characterId && characterId !== spot.characterId)) return null;
+    return fittingCoreSpec(spot.character?.className, spot.spec, role);
   }
 
   async function coreMemberIds(coreId: string, tx: RaidDb = database, byCharacter = false): Promise<Set<string>> {
@@ -374,7 +382,10 @@ export function createRaidService(database: PrismaClient) {
         const previous = await tx.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } } });
         let status: RaidSignupStatus = availability === "MAYBE" ? "MAYBE" : "SIGNED_UP";
         // A spec picked for this raid stays only while the role and character stay the same.
-        const spec = previous?.spec && previous.role === role && (!character || previous.characterId === character.id) ? previous.spec : null;
+        let spec = previous?.spec && previous.role === role && (!character || previous.characterId === character.id) ? previous.spec : null;
+        // A first sign-up to a core's raid takes the spec an officer set for them in that core, when it is the
+        // same role and character (owner, 21 Dec 2026: the officer decides). They can still pick another one.
+        if (!spec && raid.coreId && (!previous || previous.status === "CANCELLED")) spec = await coreSpotSpec(tx, raid.coreId, memberId, role, character?.id ?? null);
         const cap = raid[roleCapField[role]];
         // Melee/ranged seats: only checked when the raid sets one and this player's kind is known.
         let kind: DpsKind | null = null;
@@ -414,7 +425,7 @@ export function createRaidService(database: PrismaClient) {
         }
         const saved = await tx.raidSignup.upsert({
           where: { raidId_memberId: { raidId, memberId } },
-          create: { raidId, memberId, role, status, roleGuessed: options.roleGuessed ?? false, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm } : {}) },
+          create: { raidId, memberId, role, status, spec, roleGuessed: options.roleGuessed ?? false, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm } : {}) },
           update: { status, role, spec, roleGuessed: options.roleGuessed ?? false, signedUpAt: new Date(), cancelledAt: null, ...(character ? { characterId: character.id, characterName: character.name, characterRealm: character.realm }
             // A character that is no longer theirs does not stay on a class-only signup.
             : noCharacter ? { characterId: null, characterName: null, characterRealm: null } : {}) }

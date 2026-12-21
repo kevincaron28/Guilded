@@ -332,6 +332,18 @@ type CoreSpot = {
   backups?: { role: RaidRole; character: { name: string } & DisplayCharacter }[];
 };
 
+// The DPS list split into melee and ranged (owner, 21 Dec 2026: "properly separate melee and ranged"), from each spot's
+// character spec, the officer's spec first when one is set (dps-kind.ts); a spot without a character or a spec the bot cannot place (a Druid or Shaman with no spec
+// yet) goes under "spec not known". Sub-headings are bold lines inside the role's list; an empty group is left out.
+export function dpsGroupedLines(spots: CoreSpot[], label: (entry: CoreSpot) => string, lang: Lang): string[] {
+  const groups: Record<"MELEE" | "RANGED" | "UNKNOWN", string[]> = { MELEE: [], RANGED: [], UNKNOWN: [] };
+  for (const entry of spots) groups[(entry.character ? dpsKind(entry.character.className, spotCharacter(entry)!.spec) : null) ?? "UNKNOWN"].push(label(entry));
+  const heading = { MELEE: `⚔️ ${tx(lang, "Melee")}`, RANGED: `🏹 ${tx(lang, "Ranged")}`, UNKNOWN: `❔ ${tx(lang, "Spec not known")}` };
+  if (!groups.MELEE.length && !groups.RANGED.length) return groups.UNKNOWN.sort((a, b) => a.localeCompare(b));
+  return (["MELEE", "RANGED", "UNKNOWN"] as const).flatMap((kind) => groups[kind].length
+    ? [`**${heading[kind]} (${groups[kind].length})**`, ...groups[kind].sort((a, b) => a.localeCompare(b))] : []);
+}
+
 // "Kevin · Thrall" when the spot names the character brought to this core, else just the name.
 export function coreSpotLabel(entry: CoreSpot): string {
   return entry.character ? `${entry.member.displayName} · ${displayCharacterName(entry.character)}` : entry.member.displayName;
@@ -361,12 +373,12 @@ export function coreRosterEmbed(core: CoreForEmbed, guildLootMode?: string | nul
   }
   for (const role of ROLE_ORDER) {
     const spots = core.members.filter((entry) => entry.role === role && !entry.bench && !entry.trial);
-    const names = spots.map(label).sort((a, b) => a.localeCompare(b));
+    const names = role === "DPS" ? dpsGroupedLines(spots, label, lang) : spots.map(label).sort((a, b) => a.localeCompare(b));
     const target = { TANK: core.tankLimit, HEALER: core.healerLimit, DPS: core.dpsLimit }[role];
     // DPS: how many play melee and ranged, from each character's spec.
     const kinds = role === "DPS" ? spots.map((entry) => entry.character ? dpsKind(entry.character.className, spotCharacter(entry)!.spec) : null) : [];
     const split = kinds.some(Boolean) ? ` · ${tx(lang, "{melee} melee · {ranged} ranged", { melee: kinds.filter((kind) => kind === "MELEE").length, ranged: kinds.filter((kind) => kind === "RANGED").length })}` : "";
-    embed.addFields({ name: `${ROLE_LABEL[role]} (${names.length}${target == null ? "" : `/${target}`})${split}`, value: clipRosterLines(names), inline: true });
+    embed.addFields({ name: `${ROLE_LABEL[role]} (${spots.length}${target == null ? "" : `/${target}`})${split}`, value: clipRosterLines(names), inline: role !== "DPS" });
   }
   // Trial members (an application moved to Trial) are listed apart until they are approved.
   const trial = core.members.filter((entry) => entry.trial && !entry.bench)
@@ -437,7 +449,7 @@ export function coreRosterLayout(core: CoreForEmbed & { id: string }, options: {
     const kinds = role === "DPS" ? players.map((entry) => entry.character ? dpsKind(entry.character.className, spotCharacter(entry)!.spec) : null) : [];
     const split = kinds.some(Boolean) ? `⚔️ ${tx(lang, "{melee} melee · {ranged} ranged", { melee: kinds.filter((kind) => kind === "MELEE").length, ranged: kinds.filter((kind) => kind === "RANGED").length })}` : "";
     return { heading: badge(ROLE_ICON[role], ROLE_LABELS[lang][role].replace(/^\S+\s/, ""), `${players.length}${target == null ? "" : `/${target}`}`),
-      note: split, items: sorted(players.map(label)), separator: "\n" };
+      note: split, items: role === "DPS" ? dpsGroupedLines(players, label, lang) : sorted(players.map(label)), separator: "\n" };
   });
   const listBlocks: { heading: string; note: string; items: string[]; separator: string }[] = [];
   const list = (icon: string, name: string, items: string[]) => {

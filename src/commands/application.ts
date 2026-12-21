@@ -19,6 +19,7 @@ import { CLASSES, FOREVER_CLASSES } from "../wow-data.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { ownedSignupCharacter } from "../services/signup-character.js";
 import { fillSpecsFromApplications } from "../services/application-spec.js";
+import { checkCoreMinimums, hasMinimums, minimumsRefusal } from "../services/core-minimums.js";
 
 export { APPLY_PREFIX };
 export const applicationService = createApplicationService(prisma);
@@ -71,6 +72,7 @@ async function officerCoreIds(member: Member | null, guildId: string): Promise<S
 type ApplicationCard = {
   id: string; character: string; className: string; spec: string; experience: string; availability: string;
   notes?: string | null; role?: RaidRole | null; core: { name: string } | null; coreId?: string | null; guildId?: string;
+  requirementCheck?: string | null;
 };
 
 const DECISION_COLOR: Record<ApplicationStatus, number> = {
@@ -100,6 +102,8 @@ export function applicationEmbed(app: ApplicationCard, applicantId: string, deci
       { name: c.availability, value: app.availability.slice(0, 500) }
     );
   if (app.notes) embed.addFields({ name: c.notes, value: app.notes.slice(0, 500) });
+  // The core's minimums as checked when it was sent (✅ met, ❔ could not be checked); below one is refused before it gets here.
+  if (app.requirementCheck) embed.addFields({ name: lang === "fr" ? "Minimums du core" : "Core minimums", value: app.requirementCheck.slice(0, 500) });
   if (decision) embed.addFields({ name: c.decision, value: `${DECISION_LABEL[lang][decision.status]} ${c.by} <@${decision.by}>` });
   else embed.setFooter({ text: `${c.id} ${app.id}` });
   return embed;
@@ -316,6 +320,15 @@ export async function handleApplyButton(interaction: ButtonInteraction): Promise
     const member = await guildService.ensureMember(guild.id, interaction.user.id, interaction.user.username);
     const core = await coreService.byIdOrName(guild.id, coreId ?? "");
     const character = await ownedSignupCharacter(prisma, guild.id, member.id, characterId);
+    // Below the core's minimums: said now, before the form (the form's submit checks again).
+    if (hasMinimums(core)) {
+      const lang = asLang((await guildService.getSettings(guild.id))?.language);
+      const check = await checkCoreMinimums(prisma, core, member.id, { id: character.id }, lang);
+      if (check.failures.length) {
+        await interaction.update({ content: minimumsRefusal(core.name, check.failures, lang), components: [] });
+        return;
+      }
+    }
     await interaction.showModal(applicationModal(core, asRole(role), character));
     return;
   }

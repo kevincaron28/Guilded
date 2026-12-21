@@ -18,6 +18,7 @@ import { asLang, type Lang } from "../i18n.js";
 import { CLASSES, FOREVER_CLASSES } from "../wow-data.js";
 import { pickSignupCharacter } from "./signup-character-picker.js";
 import { ownedSignupCharacter } from "../services/signup-character.js";
+import { fillSpecsFromApplications } from "../services/application-spec.js";
 
 export { APPLY_PREFIX };
 export const applicationService = createApplicationService(prisma);
@@ -120,6 +121,11 @@ export async function applyDecision(
 ): Promise<void> {
   try {
     if (status === ApplicationStatus.APPROVED && guild) await syncApprovedMemberRoles(guild, guildId, application.member.discordUserId);
+    // The spec written on the application, for their characters the addon has not reported one for yet.
+    if (status === ApplicationStatus.APPROVED || status === ApplicationStatus.TRIAL) {
+      const specless = await Promise.resolve(prisma.character?.findMany?.({ where: { memberId: application.memberId, OR: [{ spec: null }, { spec: "" }] }, select: { id: true, memberId: true, name: true, displayName: true, className: true, spec: true } }) ?? []).catch(() => []);
+      await fillSpecsFromApplications(prisma, guildId, specless);
+    }
     if (!application.coreId || status === ApplicationStatus.PENDING) return;
     const changed = await coreService.settleApplicant(application.coreId, application.memberId, status, application.role ?? null, application.characterId ?? application.character, trialTerms);
     if (changed) await syncCoreRoster(guild, prisma, guildId, application.coreId);

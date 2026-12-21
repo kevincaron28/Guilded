@@ -44,3 +44,13 @@ Status: prepared 20 December 2026 (owner, 20 December 2026: "yes do that" to fix
 6. Website PR: `site/releases.json` (10.1.1, installer size and sha256, `addonZips` from `SHA256SUMS`), signed with `node scripts/release/sign-feed.mjs --apply`; CurseForge pointer once approved.
 7. Play Console: upload the two bundles above (runs 50482836454 and 50482838035) after checking nothing is in review.
 8. Microsoft Store 10.1.1.0 once the earlier submission passes certification.
+
+## Ship
+
+Results of the ship steps, 21 Dec 2026.
+
+- GitHub release v10.1.1, CurseForge Guilded file 10487878 and the website feed (#1785) were published by the release session.
+- Bot redeployed at 414184de (10.1.1 plus #1784, rosters use the spec written on the application) at 11:54 UTC with `redeploy-oracle.bat --yes`: about 11 s down, slash commands accepted in every server, `127.0.0.1:8787/health` ok with botVersion 10.1.1, one bot process. Database dump: `/home/ubuntu/guilded-recovery/2026-12-21T11-54-05-504Z`.
+- GoldCandle 0.6.1 is on CurseForge project 1856816 (file 10487891, 21 Dec 00:40 UTC; an earlier 0.6.1 upload, 10452847, from 19 Dec is also listed). No new upload.
+- Google Play: still to do. Guild Sync (top.kcaron.guilded) latest bundle is versionCode 38 and Trash Pull (top.kcaron.trashpull) is 20; nothing is in review. The versionCode 40 bundle is 181 MB, too big for the PC session's browser upload, and there is no Play service account for `eas submit`, so the upload needs Kevin or the cloud session.
+- Microsoft Store: submission 32 (14 Dec) passed certification and is live; no submission is pending, so 10.1.1.0 can be submitted next.

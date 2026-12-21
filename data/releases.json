@@ -6,6 +6,25 @@
   "releases": [
     {
       "product": "guilded",
+      "version": "10.1.1",
+      "date": "2026-12-20",
+      "en": [
+        "Alliance raids: the host's post shows partner players moved off the waitlist",
+        "Raid posts with a Discord event show a clean title, not a raw link",
+        "GoldCandle sees the characters of your other WoW accounts on this PC, through the companion",
+        "The public leaderboards load again with hundreds of guilds listed",
+        "Raid cores can hide their roster channel from the rest of the guild (Members only)"
+      ],
+      "fr": [
+        "Raids d'alliance : la publication de la guilde hôte montre les joueurs partenaires sortis de la liste d'attente",
+        "Les publications de raid avec un événement Discord affichent un titre propre, plus un lien brut",
+        "GoldCandle voit les personnages de tes autres comptes WoW sur ce PC, grâce au compagnon",
+        "Les classements publics se chargent de nouveau avec des centaines de guildes",
+        "Les cores de raid peuvent cacher leur salon de roster au reste de la guilde (Membres seulement)"
+      ]
+    },
+    {
+      "product": "guilded",
       "version": "10.1.0",
       "date": "2026-12-17",
       "en": [

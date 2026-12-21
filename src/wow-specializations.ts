@@ -67,3 +67,20 @@ export function canonicalSpecialization(className: WowClass | undefined, value?:
   const key = normalize(value);
   return WOW_SPECIALIZATIONS.find(spec => spec.className === className && [spec.name, spec.french, ...spec.aliases].some(name => normalize(name) === key));
 }
+
+// A specialization named somewhere in free text, such as an application's "Protection (tank)" or
+// "prot pala": the whole text first, then each word and each pair of words (for "Beast Mastery").
+// Only a text that names exactly one of the class's specializations counts.
+export function specializationInText(className: WowClass | undefined, text?: string | null): WowSpecialization | undefined {
+  const whole = canonicalSpecialization(className, text);
+  if (whole || !className || !text?.trim()) return whole;
+  const words = text.split(/[^\p{L}]+/u).filter(Boolean);
+  const found = new Set<WowSpecialization>();
+  for (let i = 0; i < words.length; i++) {
+    for (const phrase of [words[i], words[i + 1] ? `${words[i]} ${words[i + 1]}` : ""]) {
+      const spec = canonicalSpecialization(className, phrase);
+      if (spec) found.add(spec);
+    }
+  }
+  return found.size === 1 ? [...found][0] : undefined;
+}

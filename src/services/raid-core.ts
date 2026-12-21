@@ -2,6 +2,7 @@ import { ContainerBuilder, EmbedBuilder, MessageFlags, SectionBuilder, Separator
 import type { PrismaClient, RaidRole } from "../generated/prisma/client.js";
 import { createGuildService } from "./guild.js";
 import { applyToCoreButtonRow } from "./application.js";
+import { fillSpecsFromApplications } from "./application-spec.js";
 import { officerEntryRow } from "./officer-buttons.js";
 import { asLootMode, LOOT_MODE_LABEL, LOOT_MODE_LABEL_FR } from "./core-rules.js";
 import { asLang, t, tx, type Lang } from "../i18n.js";
@@ -470,6 +471,11 @@ async function refreshCoreRoster(discordGuild: DiscordGuild | null, database: Db
       backups: { include: { character: { select: CHARACTER_DISPLAY_SELECT } }, orderBy: { addedAt: "asc" } }
     } } } });
     if (!core) return false;
+    // A character the addon has not reported a spec for shows the one written on its player's application.
+    const spots = core.members.flatMap((entry) => [entry, ...(entry.backups ?? [])])
+      .filter((spot) => spot.characterId && spot.character && !spot.character.spec?.trim());
+    const filled = await fillSpecsFromApplications(database, guildId, spots.map((spot) => ({ ...spot.character!, id: spot.characterId!, memberId: spot.character!.memberId })));
+    for (const spot of spots) if (filled.has(spot.characterId!)) spot.character!.spec = filled.get(spot.characterId!)!;
     // The core's own roster channel when it has one, else the guild's shared roster channel.
     const channelId = core.rosterChannelId ?? settings?.coreChannelId;
     if (!settings || !channelId) return false;

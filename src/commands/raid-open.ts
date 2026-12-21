@@ -14,6 +14,7 @@ import {
   raidCommunityPoints, runsOpenRaid, stepDown, volunteerToLead
 } from "../services/open-raid.js";
 import { guildService } from "./context.js";
+import { officerId } from "../services/officer-buttons.js";
 import { syncSignupEmbed } from "./raid.js";
 
 // Open raids on Discord (services/open-raid.ts has the rules): /raid open posts one, the post's 👑 Lead button volunteers and
@@ -90,7 +91,9 @@ export function leaderPanel(raidId: string, status: string, lang: Lang): ActionR
       b("END", "openRaid.panel.end", ButtonStyle.Danger, !active)),
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       b("STEPDOWN", "openRaid.panel.stepDown", ButtonStyle.Secondary, !planned && !active),
-      b("CANCEL", "openRaid.panel.cancel", ButtonStyle.Danger, !planned))
+      b("CANCEL", "openRaid.panel.cancel", ButtonStyle.Danger, !planned),
+      // The officer tools' signup controls (remove, bench, move up), which also answer the raid's leader and poster.
+      new ButtonBuilder().setCustomId(officerId("raid", raidId, "sig")).setLabel(lang === "fr" ? "👥 Inscrits" : "👥 Signups").setStyle(ButtonStyle.Secondary).setDisabled(!planned))
   ];
 }
 

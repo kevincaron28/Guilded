@@ -819,6 +819,8 @@ model Application {
   // /application approve|reject|trial can update the same card a button
   // click would have (show the decision, remove the buttons).
   cardMessageId String?
+  // The core's minimums checked when it was sent (core-minimums.ts), shown on the officers' card.
+  requirementCheck String?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   guild        Guild             @relation(fields: [guildId], references: [id], onDelete: Cascade)
@@ -2362,6 +2364,11 @@ model RaidCore {
   // "Members only" in /core edit: the category, signups and roster channels show only to the core's role,
   // its officers and leadership, and the bot never reopens them to the guild. Off = readable by the guild.
   membersOnly     Boolean          @default(false)
+  // Application minimums (owner, 21 Dec 2026), set from the core card's Officer menu. An application whose character is known
+  // to be below one is refused with the reason; unknown data (no level, no gear check) lets it through, marked on the card.
+  applyMinLevel     Int?
+  applyMinItemLevel Int?
+  applyNeedEnchants Boolean      @default(false)
   createdAt       DateTime         @default(now())
   guild           Guild            @relation(fields: [guildId], references: [id], onDelete: Cascade)
   members         RaidCoreMember[]

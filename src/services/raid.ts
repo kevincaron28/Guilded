@@ -536,6 +536,19 @@ export function createRaidService(database: PrismaClient) {
       });
     },
 
+    // Officer > Signups (21 Dec 2026): bench a player (to the back of the waitlist, so the waitlist's own order is kept for
+    // the others) or move a waiting / tentative player into the raid, past the role limit if the officer says so.
+    async officerSetSignupStatus(raidId: string, guildId: string, memberId: string, status: "WAITLISTED" | "SIGNED_UP") {
+      return locked(raidId, async tx => {
+        const raid = await getRaid(raidId, guildId, tx);
+        if (raid.status !== "PLANNED") throw new Error("This raid is no longer accepting signup changes.");
+        const signup = await tx.raidSignup.findUnique({ where: { raidId_memberId: { raidId, memberId } } });
+        if (!signup || signup.status === "CANCELLED") throw new Error("That player is not signed up for this raid.");
+        if (signup.status === status) return signup;
+        return tx.raidSignup.update({ where: { id: signup.id }, data: { status, ...(status === "WAITLISTED" ? { signedUpAt: new Date() } : {}) } });
+      });
+    },
+
     // The Late button: flips the member's own "I'll be late" on a planned raid. Null when
     // they have no active signup (they pick a role first). Allowed after the signup deadline.
     async toggleLate(raidId: string, guildId: string, memberId: string) {

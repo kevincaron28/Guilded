@@ -1,7 +1,7 @@
 import { bindGuildScope } from "../services/guild-scope.js";
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder,
-  type ChatInputCommandInteraction, type Message, type MessageComponentInteraction,
+  type ButtonInteraction, type ChatInputCommandInteraction, type Message, type MessageComponentInteraction,
   MessageFlags,
 } from "discord.js";
 import type { RaidRole } from "../generated/prisma/client.js";
@@ -77,7 +77,8 @@ async function screen(guildId: string, coreId: string, mode: EditMode, note: str
   };
 }
 
-export async function runCoreEditor(interaction: ChatInputCommandInteraction, guildId: string, coreValue: string): Promise<void> {
+// Also opened from the core card (Officer > Roster), with the button click in place of the command.
+export async function runCoreEditor(interaction: ChatInputCommandInteraction | ButtonInteraction, guildId: string, coreValue: string): Promise<void> {
   if (!await checkCoreAccess(interaction, async () => (await coreService.byIdOrName(guildId, coreValue)).id)) return;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const core = await coreService.byIdOrName(guildId, coreValue);

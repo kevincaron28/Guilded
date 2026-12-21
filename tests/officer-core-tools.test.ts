@@ -38,7 +38,8 @@ function setup(rows: { raid?: unknown; core?: unknown } = {}) {
 describe("officer button ids", () => {
   it("round-trips", () => {
     expect(parseOfficerId(officerId("raid", "r1", "cancel-ok"))).toEqual({ kind: "raid", entityId: "r1", action: "cancel-ok" });
-    expect(parseOfficerModalId(officerModalId("core", "c1"))).toEqual({ kind: "core", entityId: "c1" });
+    expect(parseOfficerModalId(officerModalId("core", "c1"))).toEqual({ kind: "core", entityId: "c1", form: "edit" });
+    expect(parseOfficerModalId(officerModalId("core", "c1", "minimums"))).toEqual({ kind: "core", entityId: "c1", form: "minimums" });
     expect(parseOfficerId("raidsignup:r1:DPS")).toBeNull();
   });
 });

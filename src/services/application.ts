@@ -1,6 +1,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
 import { ApplicationStatus, type PrismaClient, type RaidRole } from "../generated/prisma/client.js";
 import { ownedSignupCharacter } from "./signup-character.js";
+import { checkCoreMinimums, hasMinimums, minimumsRefusal } from "./core-minimums.js";
+import { MemberAnswerError } from "./member-answer.js";
 
 // Shared with commands/application.ts (the click-to-apply flow) and
 // raid-core.ts (the "Apply" button on a core's live roster message).
@@ -44,10 +46,19 @@ export function createApplicationService(database: PrismaClient) {
       for (const [label, value] of Object.entries({ character: input.character, className: input.className, spec: input.spec, experience: input.experience, availability: input.availability })) {
         if (typeof value !== "string" || value.trim().length < 2) throw new Error(`${label} is required`);
       }
-      const settings = await database.guildSettings?.findUnique({ where: { guildId: input.guildId }, select: { characterSignups: true } });
+      const settings = await database.guildSettings?.findUnique({ where: { guildId: input.guildId }, select: { characterSignups: true, language: true } });
       const character = settings?.characterSignups && input.coreId ? await ownedSignupCharacter(database, input.guildId, input.memberId, input.characterId ?? input.character) : null;
       if (input.coreId && await database.raidCore?.findFirst({ where: { id: input.coreId, guildId: input.guildId, archivedAt: { not: null } }, select: { id: true } })) throw new Error("Ce core est archivé et ne prend plus de candidatures. / This core is archived and takes no applications.");
       if (input.coreId && settings?.characterSignups && !await database.raidCore.findFirst({ where: { id: input.coreId, guildId: input.guildId }, select: { id: true } })) throw new Error("Ce core n'est pas dans ce serveur.");
+      // The core's minimums (core-minimums.ts): a character known to be below one is refused; what could not be checked goes on the card.
+      const minimums = input.coreId ? await database.raidCore?.findFirst({ where: { id: input.coreId, guildId: input.guildId }, select: { name: true, applyMinLevel: true, applyMinItemLevel: true, applyNeedEnchants: true } }) : null;
+      let requirementCheck: string | null = null;
+      if (minimums && hasMinimums(minimums)) {
+        const lang = settings?.language === "fr" ? "fr" : "en";
+        const check = await checkCoreMinimums(database, minimums, input.memberId, { id: character?.id ?? input.characterId ?? null, typed: input.character }, lang);
+        if (check.failures.length) throw new MemberAnswerError(minimumsRefusal(minimums.name, check.failures, lang));
+        requirementCheck = check.lines.join("\n") || null;
+      }
       return database.application.create({
         data: {
           guildId: input.guildId,
@@ -60,7 +71,8 @@ export function createApplicationService(database: PrismaClient) {
           availability: input.availability.trim(),
           ...(input.notes ? { notes: input.notes.trim() } : {}),
           ...(input.coreId ? { coreId: input.coreId } : {}),
-          ...(input.role ? { role: input.role } : {})
+          ...(input.role ? { role: input.role } : {}),
+          ...(requirementCheck ? { requirementCheck } : {})
         },
         include: { core: true }
       });

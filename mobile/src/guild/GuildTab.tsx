@@ -172,8 +172,8 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
       <SegmentedTabs options={(["raidPrep", "away", "raidRecord"] as const).map((value) => ({ value, label: t(lang, value) }))} value={section} onChange={(next) => pick(next)} />
     </> : null}
     {section === "raidPrep" ? <RaidPrepScreen lang={lang} session={preview ? null : session} /> : null}
-    {section === "away" ? <AbsencesScreen lang={lang} session={preview ? null : session} /> : null}
-    {section === "raidRecord" ? <RaidRecordScreen lang={lang} session={preview ? null : session} /> : null}
+    {section === "away" ? <AbsencesScreen lang={lang} session={preview ? null : session} {...(standings ? { raids: standings.raids } : {})} /> : null}
+    {section === "raidRecord" ? <RaidRecordScreen lang={lang} session={preview ? null : session} {...(manage ? { cores: manage.cores } : {})} /> : null}
     {section === "crafting" ? <CraftScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "map" ? <MapScreen lang={lang} session={preview ? null : session} reloadKey={focus?.n ?? 0} /> : null}
     {section === "raids" ? (snapshot?.errors.standings && !standings ? <RetryCard lang={lang} message={snapshot.errors.standings} onRetry={() => void guild.refresh()} />

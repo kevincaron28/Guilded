@@ -181,7 +181,7 @@ export function GuildTab({ guild, defaultOrigin, focus }: { guild: GuildState; d
         <Characters lang={lang} hub={hub} />
       </>}
     </> : null}
-    {section === "members" ? <MembersScreen lang={lang} session={preview ? null : session} origin={session?.apiOrigin ?? defaultOrigin} /> : null}
+    {section === "members" ? <MembersScreen lang={lang} session={preview ? null : session} origin={session?.apiOrigin ?? defaultOrigin} officer={preview || Boolean(hub?.officer)} /> : null}
     {section === "bank" ? <BankScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "activity" ? <FeedScreen lang={lang} session={preview ? null : session} /> : null}
     {section === "groups" ? <GroupsScreen lang={lang} session={preview ? null : session} /> : null}

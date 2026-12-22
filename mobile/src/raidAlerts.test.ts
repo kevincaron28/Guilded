@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GuildedClient } from "./api";
 import { parseOfficerRoster, seats } from "./officerRaid";
-import { REMINDER_LEADS_MS, planReminders } from "./reminders";
+import { REMINDER_LEADS_MS, isSignedUp, planReminders } from "./reminders";
 import { notificationRoute, routeTarget } from "./routes";
 
 // Raid alerts (December 2026): a push opens its exact raid, the new switches, the officer view, and the on-device "not answered" text.
@@ -21,9 +21,9 @@ describe("push switches", () => {
   it("reads the two new kinds, on unless the server says off (an older bot sends none)", async () => {
     const old = new GuildedClient("https://guildedwow.com", "x".repeat(40));
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true }), { status: 200 })));
-    expect(await old.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, needsHelpChannel: false });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true, newRaids: false, raidNudges: false }), { status: 200 })));
-    expect(await old.deviceState("123456")).toMatchObject({ newRaids: false, raidNudges: false });
+    expect(await old.deviceState("123456")).toEqual({ enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, needsHelpChannel: false });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, enabled: true, newRaids: false, raidNudges: false, raidReminders: false, raidChanges: false }), { status: 200 })));
+    expect(await old.deviceState("123456")).toMatchObject({ newRaids: false, raidNudges: false, raidReminders: false, raidChanges: false });
     vi.unstubAllGlobals();
   });
 });
@@ -66,5 +66,23 @@ describe("on-device fallback", () => {
     expect(planned.find((r) => r.leadMs === REMINDER_LEADS_MS[0])?.body).toBe("Starts in 24 hours. You haven't answered yet.");
     expect(planned.find((r) => r.leadMs === REMINDER_LEADS_MS[1])?.body).toBe("Starts in 2 hours.");
     expect(planReminders(raids, now, "fr")[0]?.body).toBe("Commence dans 24 heures.");
+  });
+});
+
+// Raid notification settings (1.3.1): on-device reminders follow the bot's rule, only for raids I signed up for.
+describe("on-device reminders for raids I signed up for", () => {
+  const now = Date.parse("2026-12-22T12:00:00.000Z");
+  const raids = ["mine", "open", "other"].map((id) => ({ id, title: id, at: "2026-12-24T20:00:00.000Z", core: null }));
+  it("gives a signed-up raid its three reminders, an unanswered one only its day-before reminder, and the rest none", () => {
+    const planned = planReminders(raids, now, "en", new Set(), new Set(["open"]), new Set(["mine"]));
+    expect(planned.map((reminder) => [reminder.id, reminder.leadMs])).toEqual([["mine", REMINDER_LEADS_MS[0]], ["mine", REMINDER_LEADS_MS[1]], ["mine", REMINDER_LEADS_MS[2]], ["open", REMINDER_LEADS_MS[0]]]);
+    expect(planned.at(-1)?.body).toBe("Starts in 24 hours. You haven't answered yet.");
+  });
+  it("keeps every raid's reminders until the answers are read, and none for signed-up raids with the switch off", () => {
+    expect(new Set(planReminders(raids, now).map((reminder) => reminder.id))).toEqual(new Set(["mine", "open", "other"]));
+    expect(planReminders(raids, now, "en", new Set(), new Set(), new Set())).toEqual([]);
+  });
+  it("counts in, waiting list and maybe as signed up", () => {
+    expect(["SIGNED_UP", "WAITLISTED", "MAYBE", "CANCELLED", null].map(isSignedUp)).toEqual([true, true, true, false, false]);
   });
 });

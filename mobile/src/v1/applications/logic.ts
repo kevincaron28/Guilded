@@ -8,6 +8,8 @@ export interface ApplyForm {
 export interface ApplicationRow {
   id: string; character: string; className: string; spec: string; role: Role | null; core: { id: string; name: string } | null;
   experience: string; availability: string; notes: string | null; status: string; createdAt: string; reviewedAt: string | null; mine: boolean;
+  /** Page review 15: the officer's note with the decision (newer servers). */
+  reviewNote: string | null;
 }
 export interface ApplicationsAnswer { officer: boolean; mine: ApplicationRow[]; pending: ApplicationRow[]; recent: ApplicationRow[] }
 
@@ -35,7 +37,7 @@ function parseRow(raw: unknown): ApplicationRow[] {
     id: str(row.id)!, character: str(row.character)!, className: str(row.className) ?? "", spec: str(row.spec) ?? "", role: asRole(row.role),
     core: core && str(core.id) && str(core.name) ? { id: str(core.id)!, name: str(core.name)! } : null,
     experience: str(row.experience) ?? "", availability: str(row.availability) ?? "", notes: str(row.notes), status: str(row.status) ?? "PENDING",
-    createdAt: str(row.createdAt) ?? "", reviewedAt: str(row.reviewedAt), mine: row.mine === true
+    createdAt: str(row.createdAt) ?? "", reviewedAt: str(row.reviewedAt), mine: row.mine === true, reviewNote: str(row.reviewNote)
   }];
 }
 

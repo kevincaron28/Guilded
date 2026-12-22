@@ -202,3 +202,33 @@ export async function queueNewPolls(database: Pick<PrismaClient, "poll" | "mobil
   }
   return queued;
 }
+
+/**
+ * Phone page review 15 (22 Dec 2026, Kevin: "All 6"): a push to officers' phones when a new application arrives (Discord or the phone).
+ * Only phones whose owner turned the push on; the send checks again, live in Discord, that the owner may review it.
+ */
+export async function queueNewApplications(database: Pick<PrismaClient, "application" | "mobileDevice" | "mobileDelivery">, now = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - CRAFT_PUSH_WINDOW_MS);
+  const rows = await database.application.findMany({
+    where: { createdAt: { gte: since }, status: "PENDING" },
+    select: { id: true, guildId: true, memberId: true, character: true, className: true, role: true }, take: 50
+  });
+  let queued = 0;
+  for (const row of rows) {
+    const devices = await database.mobileDevice.findMany({
+      where: { enabled: true, newApplications: true, expoPushToken: { not: null }, credential: { revokedAt: null, member: { guildId: row.guildId, status: "ACTIVE", isTest: false, id: { not: row.memberId } } } },
+      select: { id: true, generation: true }, take: 100
+    });
+    const notice: NoticeAlert = { kind: "application", applicationId: row.id, character: row.character.slice(0, 60), className: row.className?.slice(0, 30) || null, role: row.role ?? null };
+    for (const device of devices) {
+      const key = noticeKey(device.generation, { kind: "application", id: row.id });
+      await database.mobileDelivery.upsert({
+        where: { deviceId_eventKey: { deviceId: device.id, eventKey: key } },
+        create: { deviceId: device.id, eventKey: key, generation: device.generation, expiresAt: new Date(now.getTime() + 24 * 3_600_000), payload: notice as unknown as Prisma.InputJsonValue },
+        update: {}
+      });
+      queued++;
+    }
+  }
+  return queued;
+}

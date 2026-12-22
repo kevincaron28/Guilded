@@ -14,14 +14,19 @@ const TOO_MANY = "Too many requests. Wait a minute and try again.";
 
 /** What this Discord user may review in this server: all applications (officer) or those of the cores whose officer role they hold. Null: nothing. */
 async function reviewScope(context: MobileRouteContext, guildId: string, guildDiscordId: string): Promise<ReviewScope | null> {
-  if (!context.client) return null;
+  return reviewScopeFor(context.client, context.prisma, guildId, guildDiscordId, context.discordUserId);
+}
+
+/** The same check, for any Discord user (page review 15: the new application push re-checks it at send time). */
+export async function reviewScopeFor(client: Client | null, prisma: MobileRouteContext["prisma"], guildId: string, guildDiscordId: string, discordUserId: string): Promise<ReviewScope | null> {
+  if (!client) return null;
   try {
-    const discordGuild = await (context.client as Client).guilds.fetch(guildDiscordId);
-    const member = await discordGuild.members.fetch({ user: context.discordUserId, force: true }).catch(() => null);
+    const discordGuild = await client.guilds.fetch(guildDiscordId);
+    const member = await discordGuild.members.fetch({ user: discordUserId, force: true }).catch(() => null);
     if (!member) return null;
-    return await withGuildScope(context.prisma, guildId, async () => {
+    return await withGuildScope(prisma, guildId, async () => {
       if (hasPermission(member, "officer")) return { all: true } as const;
-      const cores = await context.prisma.raidCore.findMany({ where: { guildId, officerRoleId: { not: null } }, select: { id: true, officerRoleId: true } });
+      const cores = await prisma.raidCore.findMany({ where: { guildId, officerRoleId: { not: null } }, select: { id: true, officerRoleId: true } });
       const coreIds = cores.filter((core) => hasCorePermission(member, core, "applications")).map((core) => core.id);
       return coreIds.length ? { all: false, coreIds } : null;
     });
@@ -109,9 +114,21 @@ const decide: MobileRoute = {
           await applyDecision(discordGuild, outcome.guildId, application, outcome.decision, outcome.decision === ApplicationStatus.TRIAL ? { days: DEFAULT_TRIAL_DAYS, sponsorId: context.discordUserId } : null);
           await syncApplicationCard(discordGuild, application, outcome.decision, context.discordUserId);
         });
+        // Page review 15: the officer's note reaches the applicant by DM, only when the officer wrote one. Closed DMs are skipped quietly.
+        if (outcome.note) await dmDecisionNote(client, discordGuild?.name ?? null, application, outcome.decision, outcome.note);
       } catch (error) { console.warn("Phone app: application follow-up failed:", error instanceof Error ? error.message : String(error)); }
     })();
   }
 };
+
+/** The applicant's DM with the officer's note. Accepted or refused, in the server's words; the note is the officer's own text. */
+async function dmDecisionNote(client: Client, guildName: string | null, application: { character?: string | null; member: { discordUserId: string } }, decision: ApplicationStatus, note: string): Promise<void> {
+  const user = await client.users.fetch(application.member.discordUserId).catch(() => null);
+  if (!user) return;
+  const what = decision === ApplicationStatus.APPROVED ? "was accepted" : decision === ApplicationStatus.REJECTED ? "was not accepted" : "was updated";
+  const where = guildName ? ` to ${guildName}` : "";
+  await user.send({ content: `Your application${where}${application.character ? ` for ${application.character}` : ""} ${what}.\nA note from the officer: ${note}`.slice(0, 1900), allowedMentions: { parse: [] } })
+    .catch(() => undefined);
+}
 
 export const routes: MobileRoute[] = [getForm, getApplications, apply, decide];

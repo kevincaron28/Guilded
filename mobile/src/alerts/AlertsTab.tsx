@@ -24,7 +24,9 @@ const PUSH_KINDS: { key: keyof PushKinds; label: CopyKey }[] = [
   // Bank (review 11): an officer handled my bank request.
   { key: "bankUpdates", label: "pushBank" },
   // Polls (review 13): a new guild poll was posted.
-  { key: "newPolls", label: "pushPoll" }
+  { key: "newPolls", label: "pushPoll" },
+  // Applications (review 15): officers only; the server checks the officer role before it sends.
+  { key: "newApplications", label: "pushApplication" }
 ];
 
 export function AlertsTab({ guild, onSignIn, header = null }: { guild: GuildState; onSignIn: () => void; header?: ReactNode }) {

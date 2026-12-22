@@ -824,6 +824,8 @@ model Application {
   cardMessageId String?
   // The core's minimums checked when it was sent (core-minimums.ts), shown on the officers' card.
   requirementCheck String?
+  // Phone page review 15 (22 Dec 2026): the reviewing officer's short note with the decision, DMed to the applicant and shown in My applications.
+  reviewNote   String?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   guild        Guild             @relation(fields: [guildId], references: [id], onDelete: Cascade)
@@ -3767,6 +3769,9 @@ model MobileDevice {
   bankUpdates Boolean @default(true)
   // Phone page review 13 (22 Dec 2026): a push when a new guild poll is posted.
   newPolls Boolean @default(true)
+  // Phone page review 15 (22 Dec 2026): officers' push when a new application arrives. Off until an officer turns it on;
+  // the send checks the officer role live, so a member who turns it on gets nothing.
+  newApplications Boolean @default(false)
   snapshot Json @default("{}")
   createdAt DateTime @default(now())
   generation Int @default(0)

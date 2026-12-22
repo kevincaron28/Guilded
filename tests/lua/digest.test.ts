@@ -45,6 +45,27 @@ describe("Digest.lua", () => {
     expect(s.chat().join("\n")).not.toContain("Since your last login");
   });
 
+  // Fresh-install test (22 December 2026): the first roster scan comes after the clock starts, so a clean install
+  // used to report the whole guild ("497 new guild member(s) seen") in its very first session.
+  it("prints no digest in the first session, even when the roster fills in after login", () => {
+    const s = withDigest();
+    s.run(`
+      DB.digest = nil; DB.roster = {}; NS.infoMessage = NS.message
+      C_Timer = { After = function(_, fn) PENDING = PENDING or {}; PENDING[#PENDING + 1] = fn end }
+      fire_event("PLAYER_LOGIN")
+      for i = 1, 3 do DB.roster["New" .. i] = { firstSeen = "2026-09-26T09:00:05Z" } end
+      for _, fn in ipairs(PENDING or {}) do fn() end
+    `);
+    expect(s.chat().join("\n")).not.toContain("new guild member");
+    // The next login still reports members who really joined after this session.
+    s.run(`
+      NS.now = function() return "2026-09-26T11:00:00Z" end
+      fire_event("PLAYER_LOGOUT"); DB.roster.Later = { firstSeen = "2026-09-27T10:00:00Z" }
+      PENDING = {}; fire_event("PLAYER_LOGIN"); for _, fn in ipairs(PENDING) do fn() end
+    `);
+    expect(s.chat().join("\n")).toContain("1 new guild member(s) seen");
+  });
+
   it("records the logout time so the next login covers the gap", () => {
     const s = withDigest();
     s.run(`DB.digest = { lastSeen = "2026-09-24T00:00:00Z", enabled = true }; fire_event("PLAYER_LOGOUT")`);

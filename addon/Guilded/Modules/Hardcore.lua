@@ -31,9 +31,10 @@ local function text(value, max)
   return string.sub(value, 1, max or 60)
 end
 
--- A Forever character on a Hardcore realm. Missing or secret Hardcore information is unknown, never assumed Hardcore.
+-- A Forever or Classic Era character on a Hardcore realm. Missing or secret Hardcore information is unknown, never assumed Hardcore.
+local HARDCORE_EDITIONS = { forever = true, ["classic-era"] = true }
 function hc.isHardcore()
-  if not (ns.util and ns.util.gameEdition and ns.util.gameEdition() == "forever") then return false end
+  if not (ns.util and ns.util.gameEdition and HARDCORE_EDITIONS[ns.util.gameEdition()]) then return false end
   return safe(C_GameRules and C_GameRules.IsHardcoreActive) == true
 end
 

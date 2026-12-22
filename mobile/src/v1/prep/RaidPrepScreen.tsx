@@ -29,6 +29,10 @@ const words = {
   where: { en: "Where (optional)", fr: "Où (facultatif)" },
   send: { en: "Announce", fr: "Annoncer" },
   cancel: { en: "Cancel", fr: "Annuler" },
+  ready: { en: "Ready", fr: "Prêt" },
+  missingList: { en: "Missing: {list}", fr: "Manquant : {list}" },
+  in15: { en: "In 15 min", fr: "Dans 15 min" }, in30: { en: "In 30 min", fr: "Dans 30 min" }, in60: { en: "In 1 h", fr: "Dans 1 h" },
+  otherTime: { en: "Other time", fr: "Autre heure" },
   badTime: { en: "Type a time like 20:15.", fr: "Écris une heure comme 20:15." },
   announced: { en: "Drop announced.", fr: "Drop annoncé." },
   saved: { en: "Saved.", fr: "Enregistré." },
@@ -71,6 +75,10 @@ export function RaidPrepScreen({ lang, session }: { lang: Lang; session: Session
   const prep = data && isPrep(data) ? data : null;
   const now = useNow(!!prep?.drops.length);
   const [announcing, setAnnouncing] = useState<string | null>(null);
+  // Page review 3 (22 Dec 2026, Kevin picked all six): a drop in 15, 30 or 60 minutes is one tap; "Other time" opens the typed time.
+  const [inMinutes, setInMinutes] = useState<number | null>(30);
+  // One character's full attunement list opened under its summary line (missing first).
+  const [openChar, setOpenChar] = useState<string | null>(null);
   const [time, setTime] = useState("");
   const [where, setWhere] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,9 +98,9 @@ export function RaidPrepScreen({ lang, session }: { lang: Lang; session: Session
   };
   const setDone = (character: string, attunement: string, done: boolean) => void call("/api/v1/me/attunement", { character, attunement, done }, w("saved", lang));
   const announce = async (buff: string) => {
-    const at = timeToIso(time, Date.now());
+    const at = inMinutes !== null ? new Date(Date.now() + inMinutes * 60_000).toISOString() : timeToIso(time, Date.now());
     if (!at) { setProblem(w("badTime", lang)); return; }
-    if (await call("/api/v1/me/world-buff", { buff, at, ...(where.trim() ? { location: where.trim() } : {}) }, w("announced", lang))) { setAnnouncing(null); setTime(""); setWhere(""); }
+    if (await call("/api/v1/me/world-buff", { buff, at, ...(where.trim() ? { location: where.trim() } : {}) }, w("announced", lang))) { setAnnouncing(null); setTime(""); setWhere(""); setInMinutes(30); }
   };
 
   if (!data && feed.failed) return <RetryCard lang={lang} message={w("failed", lang)} onRetry={feed.retry} />;
@@ -105,18 +113,30 @@ export function RaidPrepScreen({ lang, session }: { lang: Lang; session: Session
     {problem ? <Text style={common.error} accessibilityRole="alert">{problem}</Text> : null}
 
     <Text style={common.label}>{w("mine", lang)}</Text>
-    {prep.characters.length === 0 ? <Text style={common.muted}>{w("noChars", lang)}</Text> : prep.characters.map((character) => <Card key={character.name}>
-      <Text style={common.heroTitle}>{character.name}{character.className ? ` · ${character.className}` : ""}</Text>
-      {prep.attunements.map((attunement) => {
-        const isDone = character.done.includes(attunement);
-        return <View key={attunement} style={common.row}>
-          <Text style={[common.body, { flex: 1 }]}>{isDone ? "✓ " : "✗ "}{attunement}</Text>
-          <Pressable onPress={() => setDone(character.name, attunement, !isDone)} accessibilityRole="button" accessibilityLabel={`${attunement}, ${character.name}: ${isDone ? w("markUndone", lang) : w("markDone", lang)}`} style={common.textButton}>
-            <Text style={[common.textButtonLabel, { color: isDone ? colors.muted : colors.gold }]}>{isDone ? w("done", lang) : w("markDone", lang)}</Text>
-          </Pressable>
-        </View>;
-      })}
-    </Card>)}
+    {/* Missing first (page review 3): one line per character says Ready or what is missing; a tap opens its full list to mark done. */}
+    {prep.characters.length === 0 ? <Text style={common.muted}>{w("noChars", lang)}</Text> : <Card>{prep.characters.map((character, index) => {
+      const missing = character.missing.length ? character.missing : prep.attunements.filter((attunement) => !character.done.includes(attunement));
+      const isOpen = openChar === character.name;
+      return <View key={character.name} style={index > 0 ? { borderTopWidth: 1, borderColor: colors.line } : null}>
+        <Pressable onPress={() => setOpenChar(isOpen ? null : character.name)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
+          style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingVertical: 6 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={common.heroTitle}>{character.name}{character.className ? ` · ${character.className}` : ""}</Text>
+            <Text style={[common.body, { color: missing.length ? colors.gold : colors.green, fontWeight: "700" }]}>{missing.length ? w("missingList", lang).replace("{list}", missing.join(", ")) : `✓ ${w("ready", lang)}`}</Text>
+          </View>
+          <Text style={common.textButtonLabel}>{isOpen ? "▴" : "▾"}</Text>
+        </Pressable>
+        {isOpen ? prep.attunements.map((attunement) => {
+          const isDone = character.done.includes(attunement);
+          return <View key={attunement} style={common.row}>
+            <Text style={[common.body, { flex: 1 }]}>{isDone ? "✓ " : "✗ "}{attunement}</Text>
+            <Pressable onPress={() => setDone(character.name, attunement, !isDone)} accessibilityRole="button" accessibilityLabel={`${attunement}, ${character.name}: ${isDone ? w("markUndone", lang) : w("markDone", lang)}`} style={common.textButton}>
+              <Text style={[common.textButtonLabel, { color: isDone ? colors.muted : colors.gold }]}>{isDone ? w("done", lang) : w("markDone", lang)}</Text>
+            </Pressable>
+          </View>;
+        }) : null}
+      </View>;
+    })}</Card>}
 
     <Text style={common.label}>{w("buffs", lang)}</Text>
     {prep.drops.length === 0 ? <Text style={common.muted}>{w("noDrops", lang)}</Text> : prep.drops.map((drop) => <View key={drop.id} style={common.row}>
@@ -132,7 +152,13 @@ export function RaidPrepScreen({ lang, session }: { lang: Lang; session: Session
         <Text style={common.textButtonLabel}>{w("announce", lang)}</Text>
       </Pressable>
       {announcing === buff.id ? <View style={[common.hero, { gap: 8 }]}>
-        <TextInput value={time} onChangeText={setTime} placeholder={w("time", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={5} accessibilityLabel={w("time", lang)} autoCorrect={false} />
+        <View style={common.chips}>
+          {([15, 30, 60, null] as const).map((minutes) => <Pressable key={String(minutes)} onPress={() => { setInMinutes(minutes); setProblem(null); }} accessibilityRole="radio"
+            accessibilityState={{ selected: inMinutes === minutes }} style={[common.chip, inMinutes === minutes && { borderColor: colors.gold, backgroundColor: "#2a2416" }]}>
+            <Text style={[common.chipText, inMinutes === minutes && { color: colors.gold }]}>{w(minutes === 15 ? "in15" : minutes === 30 ? "in30" : minutes === 60 ? "in60" : "otherTime", lang)}</Text>
+          </Pressable>)}
+        </View>
+        {inMinutes === null ? <TextInput value={time} onChangeText={setTime} placeholder={w("time", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={5} accessibilityLabel={w("time", lang)} autoCorrect={false} /> : null}
         <TextInput value={where} onChangeText={setWhere} placeholder={w("where", lang)} placeholderTextColor={colors.muted} style={common.input} maxLength={60} accessibilityLabel={w("where", lang)} />
         <View style={common.langRow}>
           <Pressable onPress={() => void announce(buff.id)} accessibilityRole="button" style={[common.primary, { flex: 1 }]}><Text style={common.primaryText}>{w("send", lang)}</Text></Pressable>

@@ -101,6 +101,12 @@ migration `20270403090000_mobile_raid_alerts`):
   allow-listed in `worker/index.mjs`.
 - **Switches** (Alerts, under push, on by default): "A new raid is posted" (`newRaids`) and "One reminder a day before a raid I haven't answered"
   (`raidNudges`), optional fields of `POST /api/v1/mobile/device` and its `GET` answer (additive).
+- **Raid notification settings** (22 December 2026, owner: "too many notifications. Only alert if i signed up for that raid and when
+  one is posted"): the bot sends raid reminders (24 hours, 2 hours, 1 hour) and raid changes and cancellations only to members signed
+  up for that raid (in, waiting list or maybe; Interested for a Discord event). Two switches, on by default: "Reminders before raids
+  I signed up for" (`raidReminders`) and "Time changes and cancellations of raids I signed up for" (`raidChanges`), optional fields of
+  the same route (additive; the rule itself is the bot's, so older apps get fewer pushes too once the bot is updated). A member with
+  no answer gets only the new-raid push and the one "not answered" push. Without push, the on-device reminders follow the same rule.
 
 **0.8.0, first over-the-air update** (3 December 2026 audit; JavaScript only, same version and runtime; published on `production`
 on 4 December 2026 with the raid alerts, see "0.8.0 update on Play" above):

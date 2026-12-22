@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseOfficerRoster } from "./officerRaid";
 import { parseSignupRows } from "./raidCounts";
-import { openSpots, postFromNext, postFromRoster, postFromRows, startsIn } from "./raidPost";
+import { openSpots, postFromNext, postFromRoster, postFromRows, roleRoom, startsIn } from "./raidPost";
 
 const AT = "2026-12-15T01:00:00.000Z";
 const roster = (extra: Record<string, unknown> = {}) => parseOfficerRoster({
@@ -54,5 +54,14 @@ describe("raid post like the Discord one (12 Dec 2026)", () => {
     expect(startsIn(AT, "fr", now - 95 * 60_000)).toBe("dans 1 h 35 min");
     expect(startsIn(AT, "en", now - 20_000)).toBe("in 1 min");
     expect(startsIn(AT, "en", now + 1)).toBe("started");
+  });
+});
+
+describe("seats left in a role (page review 2)", () => {
+  it("counts the free seats against the cap, and says nothing without one", () => {
+    const post = postFromRoster(roster());
+    expect(roleRoom(post, "TANK")).toBe(1);
+    expect(roleRoom(post, "HEALER")).toBe(3);
+    expect(roleRoom(postFromRows([{ name: "A", role: "H", status: "S" }]), "HEALER")).toBeNull();
   });
 });

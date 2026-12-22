@@ -1,6 +1,6 @@
 import { pilotGuildScope } from "../hosted-pilot.js";
 import {
-  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
+  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, LabelBuilder, ModalBuilder, PermissionFlagsBits, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle,
   type ButtonInteraction, type ChatInputCommandInteraction, type Client, type Guild as DiscordGuild, type GuildMember, type ModalSubmitInteraction,
   type GuildTextBasedChannel, type OverwriteResolvable, type StringSelectMenuInteraction,
   MessageFlags,
@@ -14,7 +14,9 @@ import { DUNGEON_GUIDE_CREATE_ID, DUNGEON_GUIDE_KIND_ID, LFG_ROLE_NAMES } from "
 import { PVP_OPEN_PER_LEADER } from "../services/pvp-group.js";
 import { pvpPostPayload } from "../services/pvp-group-post.js";
 import { activityFromId, activityLabel, FINDER_ACTIVITIES, finderChannelFor, finderIsMerged, isPvpKind, offeredActivities, type FinderActivity } from "../services/group-finder.js";
-import { alertRecipients, dungeonLevelsFromTitle, parseLevelRange, rolesFromTitle, type AlertGroup } from "../services/group-alerts.js";
+import { finderScores, type FinderScores } from "../services/finder-scores.js";
+import { FINDER_DUNGEONS, OTHER_DUNGEON, groupFormTitle } from "../services/group-form.js";
+import { alertRecipients, dungeonLevelsFromTitle, dungeonNameFromTitle, parseLevelRange, rolesFromTitle, type AlertGroup } from "../services/group-alerts.js";
 import { guildService, requireGuildContext } from "./context.js";
 import { BRAND } from "../brand.js";
 import { asLang, tx, type Lang } from "../i18n.js";
@@ -27,35 +29,60 @@ import { asLang, tx, type Lang } from "../i18n.js";
 const service = createDungeonGroupService(prisma);
 export const DUNGEON_GROUP_PREFIX = "dgrp:";
 
-// The form for a new group: what / when / who for every kind, and the group size for the kinds
-// that are not a 5-player dungeon. The kind travels in the form's id ("dguide:create:PVP").
+// The form for a new group. A dungeon (owner, 22 December 2026) gets separate boxes: the dungeon from a list, the time, the roles
+// wanted and the levels, plus a note; the post's title is built from them (services/group-form.ts). The other kinds keep one
+// what / when / who box and the group size. The kind travels in the form's id ("dguide:create:PVP").
 function dungeonGroupModal(lang: Lang, activityId: FinderActivity = "DUNGEON") {
   const activity = FINDER_ACTIVITIES[activityId];
   const kind = activity.kind;
   const info = GROUP_KINDS[kind];
+  const modal = new ModalBuilder()
+    .setCustomId(`${DUNGEON_GUIDE_CREATE_ID}:${activityId}`)
+    .setTitle((kind === "DUNGEON" ? `${info.emoji} ${tx(lang, info.label)}` : `${activity.emoji} ${activityLabel(activityId, lang)}`).slice(0, 45));
+  const levels = new TextInputBuilder().setCustomId("levels")
+    .setPlaceholder(tx(lang, "e.g. 55-60, or 60. Empty: guessed from the dungeon"))
+    .setStyle(TextInputStyle.Short).setMaxLength(9).setRequired(false);
+  if (kind === "DUNGEON") {
+    const fr = lang === "fr";
+    const dungeons = new StringSelectMenuBuilder().setCustomId("dungeon").setPlaceholder(tx(lang, "Pick the dungeon")).setRequired(true)
+      .addOptions(...FINDER_DUNGEONS.map(row => ({ label: row.en, value: row.key, description: `${row.short} · ${fr ? "niv." : "lvl"} ${row.min}-${row.max}` })),
+        { label: tx(lang, "Other (name it in the note)"), value: OTHER_DUNGEON, emoji: "✏️" });
+    const roles = new StringSelectMenuBuilder().setCustomId("roles").setPlaceholder(tx(lang, "Any role")).setRequired(false).setMinValues(0).setMaxValues(3)
+      .addOptions((["TANK", "HEALER", "DPS"] as const).map(role => ({ label: ROLE_LABELS[lang][role].split(" ")[1]!, value: role, emoji: ROLE_LABELS[lang][role].split(" ")[0]! })));
+    return modal.addLabelComponents(
+      new LabelBuilder().setLabel(tx(lang, "Dungeon")).setStringSelectMenuComponent(dungeons),
+      new LabelBuilder().setLabel(tx(lang, "Time")).setTextInputComponent(new TextInputBuilder().setCustomId("when")
+        .setPlaceholder(tx(lang, "e.g. now, 8:00 PM, tonight 9pm")).setStyle(TextInputStyle.Short).setMaxLength(20).setRequired(false)),
+      new LabelBuilder().setLabel(tx(lang, "Roles needed")).setDescription(tx(lang, "Empty: every role")).setStringSelectMenuComponent(roles),
+      new LabelBuilder().setLabel(tx(lang, "Levels (optional)")).setTextInputComponent(levels),
+      new LabelBuilder().setLabel(tx(lang, "Note (optional)")).setTextInputComponent(new TextInputBuilder().setCustomId("note")
+        .setPlaceholder(tx(lang, "e.g. quick run, quest, Arena wing")).setStyle(TextInputStyle.Short).setMaxLength(60).setRequired(false)));
+  }
   const input = new TextInputBuilder()
     .setCustomId("title")
-    .setLabel(kind === "DUNGEON" ? tx(lang, "Dungeon, time, and roles needed") : tx(lang, "What, when, and who you need"))
-    .setPlaceholder(kind === "DUNGEON" ? tx(lang, "e.g. Deadmines tonight, need tank and healer") : tx(lang, "e.g. Warsong Gulch at 9pm, level 60"))
+    .setLabel(tx(lang, "What, when, and who you need"))
+    .setPlaceholder(tx(lang, "e.g. Warsong Gulch at 9pm, level 60"))
     .setStyle(TextInputStyle.Short)
     .setMinLength(3)
     .setMaxLength(80)
     .setRequired(true);
-  const modal = new ModalBuilder()
-    .setCustomId(`${DUNGEON_GUIDE_CREATE_ID}:${activityId}`)
-    .setTitle((kind === "DUNGEON" ? `${info.emoji} ${tx(lang, info.label)}` : `${activity.emoji} ${activityLabel(activityId, lang)}`).slice(0, 45))
-    .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
+  modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
   if (!info.roles) {
     modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder()
       .setCustomId("size").setLabel(tx(lang, "Group size ({min} to {max})", { min: info.minSize, max: info.maxSize }))
       .setPlaceholder(String(activity.size)).setStyle(TextInputStyle.Short).setMaxLength(2).setRequired(false)));
   }
   // 5.0: the level range, for group alerts (empty: guessed from the dungeon in the title).
-  modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder()
-    .setCustomId("levels").setLabel(tx(lang, "Levels (optional)"))
-    .setPlaceholder(tx(lang, "e.g. 55-60, or 60. Empty: guessed from the dungeon"))
-    .setStyle(TextInputStyle.Short).setMaxLength(9).setRequired(false)));
+  modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(levels.setLabel(tx(lang, "Levels (optional)"))));
   return modal;
+}
+
+/** The new group's title: from the dungeon form's boxes, or the one box of the other kinds (and of a form opened before 22 Dec 2026). */
+export function submittedTitle(fields: ModalSubmitInteraction["fields"], lang: Lang): string | null {
+  if (!fields.fields.has("dungeon")) return fields.getTextInputValue("title").trim();
+  const text = (id: string) => fields.fields.has(id) ? fields.getTextInputValue(id) : "";
+  return groupFormTitle({ dungeon: fields.getStringSelectValues("dungeon")[0] ?? "", when: text("when"),
+    roles: fields.fields.has("roles") ? fields.getStringSelectValues("roles") : [], note: text("note") }, lang);
 }
 
 // The pinned button. With the merged finder (the default) it asks the activity first: dungeon, battleground, arena or
@@ -163,7 +190,8 @@ export async function handleDungeonGuideModal(interaction: ModalSubmitInteractio
       throw new Error(lang === "fr" ? `Tu as déjà ${open} groupes PvP ouverts : fermes-en un avant d'en créer un autre.` : `You already have ${open} open PvP groups: close one before starting another.`);
     }
   }
-  const title = interaction.fields.getTextInputValue("title").trim();
+  const title = submittedTitle(interaction.fields, lang);
+  if (!title) throw new Error(tx(lang, "Name the dungeon in the note when you pick Other."));
   const levels = groupLevels(kind, title, interaction.fields.fields.has("levels") ? interaction.fields.getTextInputValue("levels") : "");
   const group = await service.create({
     guildId: record.id,
@@ -204,8 +232,17 @@ async function groupEmbed(groupId: string): Promise<EmbedBuilder> {
   const signups = await service.members(groupId);
   const kind = asGroupKind(group.kind);
   const info = GROUP_KINDS[kind];
+  // Finder stage 1: each player's timing rating and role grade beside the name (Guilded's own uploads; nothing when not scored yet).
+  const scores: FinderScores | null = kind === "DUNGEON" ? await finderScores(prisma, group.guildId).catch(() => null) : null;
+  const dungeon = group.dungeonName ?? dungeonNameFromTitle(group.title);
+  const scoreNames = await signupCharacterNames(signups);
+  const scored = (s: (typeof signups)[number]) => {
+    const score = scores?.of(scoreNames.get(s.id) ?? s.member.displayName, s.role, dungeon);
+    const parts = [score?.rating !== null && score?.rating !== undefined ? `⏱${score.rating}` : null, score?.grade !== null && score?.grade !== undefined ? `★${score.grade}` : null].filter(Boolean);
+    return parts.length ? `${s.member.displayName} (${parts.join(" ")})` : s.member.displayName;
+  };
   const line = (role: RaidRole) => {
-    const names = signups.filter((s) => s.role === role && s.status === "SIGNED_UP").map((s) => s.member.displayName);
+    const names = signups.filter((s) => s.role === role && s.status === "SIGNED_UP").map(scored);
     return `${names.length}${info.roles ? `/${GROUP_CAPS[role]}` : ""}${names.length ? ` — ${names.join(", ")}` : ""}`;
   };
   const waiting = signups.filter((s) => s.status === "WAITLISTED").map((s) => `${s.member.displayName} (${ROLE_LABEL[s.role]})`);
@@ -226,9 +263,32 @@ async function groupEmbed(groupId: string): Promise<EmbedBuilder> {
     const min = group.minLevel ?? 1, max = group.maxLevel ?? 80;
     embed.addFields({ name: T("Levels"), value: min === max ? String(min) : max >= 80 ? `${min}+` : `${min}-${max}`, inline: true });
   }
+  const wants = [group.minRating ? T("Rating {rating}+", { rating: group.minRating }) : null, group.minGrade ? T("Role grade {grade}+", { grade: group.minGrade }) : null, group.voiceOptional ? T("Voice optional") : null].filter(Boolean);
+  if (wants.length) embed.addFields({ name: T("Leader asks"), value: wants.join(" · "), inline: true });
+  if (scores && signups.length) embed.addFields({ name: "\u200b", value: T("⏱ timing rating · ★ role grade (Guilded scores)") });
   if (waiting.length) embed.addFields({ name: T("Waitlist"), value: waiting.join(", ").slice(0, 1000) });
   if (group.voiceChannelId) embed.addFields({ name: T("Voice"), value: T("<#{id}> (private to the group; deleted when empty)", { id: group.voiceChannelId }) });
   return embed;
+}
+
+/** The character each signup joined with (phone signups), else the member's main: the name the scores are read under. */
+async function signupCharacterNames(signups: { id: string; memberId: string; characterId?: string | null }[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!signups.length) return out;
+  try {
+    const ids = signups.map(row => row.characterId).filter((id): id is string => !!id);
+    const [chosen, mains] = await Promise.all([
+      ids.length ? prisma.character.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, displayName: true } }) : [],
+      prisma.character.findMany({ where: { memberId: { in: signups.map(row => row.memberId) }, isMain: true }, select: { memberId: true, name: true, displayName: true } })
+    ]);
+    const byId = new Map(chosen.map(row => [row.id, row.displayName || row.name]));
+    const byMember = new Map(mains.map(row => [row.memberId, row.displayName || row.name]));
+    for (const row of signups) {
+      const name = (row.characterId ? byId.get(row.characterId) : undefined) ?? byMember.get(row.memberId);
+      if (name) out.set(row.id, name);
+    }
+  } catch { /* names only; the post still draws */ }
+  return out;
 }
 
 function buttons(groupId: string, status: string, lang: Lang) {

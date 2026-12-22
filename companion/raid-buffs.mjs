@@ -3,7 +3,9 @@
 // that a class has learned a spell or that a party aura covers a whole raid.
 // WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): Forever uses the Classic Era aura ids, provisionally.
 export const BUFF_SOURCES = {
-  era: "https://github.com/rgd87/LibClassicDurations/blob/master/classAbilities.lua"
+  era: "https://github.com/rgd87/LibClassicDurations/blob/master/classAbilities.lua",
+  tbc: "https://github.com/WeakAuras/WeakAuras2/blob/main/WeakAurasTemplates/TriggerTemplatesDataTBC.lua",
+  mists: "https://github.com/WeakAuras/WeakAuras2/blob/main/WeakAurasTemplates/TriggerTemplatesDataMists.lua"
 };
 // labels: [English, French, German, Spanish]. Extra fields (all optional):
 //   need: "mana"   only players with a mana bar need it (Arcane Intellect, Divine Spirit)
@@ -50,8 +52,33 @@ const classicWorld = [
   optional("dire-maul", ["Dire Maul tributes", "Tributs de Hache-Tripes", "Düsterbruch-Tribute", "Tributos de La Masacre"], [], [22817, 22818, 22820], "world"),
   optional("darkmoon", ["Darkmoon Faire fortune", "Destin de Sombrelune", "Dunkelmond-Schicksal", "Fortuna de la Luna Negra"], [], [23768, 23736, 23737, 23738, 23766, 23767, 23769], "world")
 ];
+// Mists Classic raid buff families (as before 7 November 2026): each covers the whole group.
+const mists = [
+  buff("sta", ["Stamina", "Endurance", "Ausdauer", "Aguante"], ["PRIEST", "WARRIOR"], [21562, 469], "group"),
+  buff("int", ["Arcane Brilliance", "Illumination des arcanes", "Arkane Brillanz", "Luminosidad Arcana"], ["MAGE"], [1459], "group"),
+  buff("stats", ["Primary stats", "Caractéristiques principales", "Primärwerte", "Estadísticas principales"], ["DRUID", "PALADIN", "MONK"], [1126, 20217, 117666], "group"),
+  buff("ap", ["Attack power", "Puissance d'attaque", "Angriffskraft", "Poder de ataque"], ["WARRIOR", "HUNTER", "DEATHKNIGHT"], [6673, 19506, 57330], "group"),
+  buff("might", ["Blessing of Might", "Bénédiction de puissance", "Segen der Macht", "Bendición de poderío"], ["PALADIN"], [19740], "group"),
+  buff("tiger", ["Legacy of the White Tiger", "Héritage du Tigre blanc", "Vermächtnis des Weißen Tigers", "Legado del Tigre Blanco"], ["MONK"], [116781], "group")
+];
+// Retail (Midnight) raid buffs (as before 7 November 2026): each covers the whole group.
+const retail = [
+  buff("ap", ["Attack power", "Puissance d'attaque", "Angriffskraft", "Poder de ataque"], ["WARRIOR"], [6673], "group"),
+  buff("sta", ["Stamina", "Endurance", "Ausdauer", "Aguante"], ["PRIEST"], [21562], "group"),
+  buff("int", ["Intellect", "Intelligence", "Intelligenz", "Intelecto"], ["MAGE"], [1459], "group"),
+  buff("vers", ["Versatility", "Polyvalence", "Vielseitigkeit", "Versatilidad"], ["DRUID"], [1126], "group"),
+  buff("mast", ["Mastery", "Maîtrise", "Meisterschaft", "Maestría"], ["SHAMAN"], [462854], "group"),
+  buff("move", ["Movement", "Déplacement", "Bewegung", "Movimiento"], ["EVOKER"], [381748, 381758, 381732, 381741, 381746, 381750, 381749, 381751, 381752, 381753, 381754, 381756, 381757], "group")
+];
 export const BUFF_CATALOGS = {
-  forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] }
+  forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
+  // Classic Era runs in game only (the bot refuses its uploads); its catalog is the one Forever copies.
+  "classic-era": { provisional: false, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
+  // Shared base/rank ids plus client-resolved spell names recognize later TBC ranks. Unresolved or hidden names
+  // remain unknown, never assumed equivalent (as before 7 November 2026).
+  "classic-tbc": { provisional: false, source: BUFF_SOURCES.tbc, buffs: [...classic, ...classicUtility] },
+  "classic-mists": { provisional: false, source: BUFF_SOURCES.mists, buffs: mists },
+  retail: { provisional: false, source: "addon/Guilded/Modules/ConsumableData.lua (before 7 November 2026)", buffs: retail }
 };
 export function raidBuffCatalog(edition) {
   return Object.hasOwn(BUFF_CATALOGS, edition) ? BUFF_CATALOGS[edition] : null;

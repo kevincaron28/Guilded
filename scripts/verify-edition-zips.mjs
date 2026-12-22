@@ -11,8 +11,8 @@ import { editionFromInterface } from "../companion/game-edition.mjs";
 //   node scripts/verify-edition-zips.mjs [folder-or-zip ...]     (default: dist/editions)
 // The edition comes from the name, Guilded[Dungeons]-vX.Y.Z-<edition>.zip, which is also what
 // CurseForge's game-version/flavor choice for each upload should match:
-// CurseForge flavor. Guilded publishes WoW Forever only.
-export const CURSEFORGE_FLAVORS = { forever: "Forever" };
+// CurseForge flavor of each WoW version Guilded publishes (docs/plans/OTHER_WOW_VERSIONS.md).
+export const CURSEFORGE_FLAVORS = { forever: "Forever", "classic-era": "Classic Era", "classic-tbc": "TBC Anniversary", "classic-mists": "Mists Classic", retail: "Retail" };
 
 export function verifyEditionZip(file) {
   const name = basename(file);
@@ -25,7 +25,8 @@ export function verifyEditionZip(file) {
   const toc = text(`${addon}/${addon}.toc`);
   if (toc === null) return [`${name}: ${addon}.toc is missing`];
   const interfaces = (/^## Interface:\s*(.+)$/m.exec(toc)?.[1] ?? "").split(",").map((part) => Number(part.trim()));
-  if (interfaces.length !== 1 || editionFromInterface(interfaces[0]) !== edition) problems.push(`${name}: ## Interface ${interfaces.join(", ")} is not a single ${edition} interface`);
+  // One edition per zip: every listed interface must be that edition's (Forever lists 16001, 16002).
+  if (interfaces.length === 0 || interfaces.some((api) => editionFromInterface(api) !== edition)) problems.push(`${name}: ## Interface ${interfaces.join(", ")} is not only ${edition} interfaces`);
   const stated = /^## X-Guilded-Edition:\s*(\S+)/m.exec(toc)?.[1];
   if (stated !== edition) problems.push(`${name}: X-Guilded-Edition is ${stated ?? "missing"}, expected ${edition}`);
   const stamp = text(`${addon}/EDITION.txt`);

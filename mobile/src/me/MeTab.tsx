@@ -121,7 +121,7 @@ function MyRaidsPage({ guild, page, onBack }: { guild: GuildState; page: "raidRe
   const session = guild.preview ? null : guild.session;
   return <Screen>
     <Pressable onPress={onBack} accessibilityRole="button" style={common.textButton}><Text style={common.textButtonLabel}>‹ {t(guild.lang, "back")}</Text></Pressable>
-    {page === "raidRecord" ? <RaidRecordScreen lang={guild.lang} session={session} /> : <AbsencesScreen lang={guild.lang} session={session} />}
+    {page === "raidRecord" ? <RaidRecordScreen lang={guild.lang} session={session} {...(guild.snapshot?.manage ? { cores: guild.snapshot.manage.cores } : {})} /> : <AbsencesScreen lang={guild.lang} session={session} {...(guild.snapshot?.standings ? { raids: guild.snapshot.standings.raids } : {})} />}
   </Screen>;
 }
 

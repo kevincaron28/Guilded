@@ -4,6 +4,8 @@ import { classSpecs, findClassSpec, fittingCoreSpec, specRaidRole } from "../src
 import { coreRosterEmbed, coreRosterLayout, createRaidCoreService } from "../src/services/raid-core.js";
 import { createRaidService } from "../src/services/raid.js";
 import { playerChange } from "../src/commands/core-players.js";
+import { specDisplayName } from "../src/wow-specializations.js";
+import { SPEC_ROLE_EMOJI, specRole } from "../src/services/dps-kind.js";
 
 // Officers and raid leaders decide who plays what in a core (owner, 21 December 2026): role, main
 // roster or bench, and the spec the player brings, which wins over the spec the addon reports.
@@ -28,7 +30,13 @@ const spot = (over: Partial<Spot> = {}): Spot => ({
 describe("core specs", () => {
   it("lists a class's Forever specs and the role each plays", () => {
     expect(classSpecs("Rogue").map((spec) => spec.name)).toEqual(["Assassination", "Combat", "Subtlety"]);
-    expect(classSpecs("Druid").map((spec) => spec.name)).not.toContain("Guardian");
+    // One Feral tree on Forever: a bear (tank) pick and a cat (damage) pick, so a Druid has 4 picks (owner, 22 December 2026).
+    expect(classSpecs("Druid").map((spec) => spec.name)).toEqual(["Guardian", "Restoration", "Balance", "Feral"]);
+    expect(classSpecs("Druid").map((spec) => specDisplayName(spec, "fr", true))).toEqual(["Farouche (ours)", "Restauration", "Équilibre", "Farouche (félin)"]);
+    expect(classSpecs("Druid").map((spec) => SPEC_ROLE_EMOJI[specRole(spec)])).toEqual(["🛡️", "💚", "🏹", "⚔️"]);
+    expect(fittingCoreSpec("Druid", "Guardian", "TANK")).toBe("Guardian");
+    expect(fittingCoreSpec("Druid", "Feral", "TANK")).toBeNull();
+    expect(specDisplayName(findClassSpec("Druid", "Feral")!, "en")).toBe("Feral");
     expect(specRaidRole(findClassSpec("Warrior", "prot")!)).toBe("TANK");
     expect(specRaidRole(findClassSpec("Priest", "Sacré")!)).toBe("HEALER");
     expect(findClassSpec("Mage", "Holy")).toBeNull();
@@ -65,6 +73,15 @@ describe("an officer sets a core player's role, place and spec", () => {
     await expect(service.setSpot("g", "c1", "m1", { spec: "Fire" })).rejects.toThrow(/not a Warrior spec/);
     await expect(service.setSpot("g", "c1", "m2", { spec: "Fire" })).rejects.toThrow(/character they bring/);
     await expect(service.setSpot("g", "c1", "m3", { role: "TANK" })).rejects.toThrow(/not in Tuesday MC/);
+  });
+  it("a Druid in a tank spot can be set to Feral (bear) and stays a tank", async () => {
+    const database = fakeCore([spot({ role: "TANK", character: { id: "ch1", name: "Hulke", className: "Druid", spec: null, realm: "Forever" } })]);
+    const service = createRaidCoreService(database as never);
+    const set = await service.setSpot("g", "c1", "m1", { spec: "Guardian" });
+    expect(database.spots[0]).toMatchObject({ role: "TANK", spec: "Guardian" });
+    expect(set.roleChanged).toBe(false);
+    await service.setSpot("g", "c1", "m1", { spec: "Feral" });
+    expect(database.spots[0]).toMatchObject({ role: "DPS", spec: "Feral" });
   });
   it("reads the editor's menus as changes for the picked player only", () => {
     expect(playerChange("corepl:role:m1", "HEALER", "m1")).toEqual({ role: "HEALER" });

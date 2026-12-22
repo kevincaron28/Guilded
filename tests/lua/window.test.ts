@@ -1100,6 +1100,39 @@ describe("window geometry that must not move (UI polish)", () => {
   });
 });
 
+// Fresh-install test (22 December 2026): with Dungeon board open, Role grades and Duels on the Guild row's second
+// line did nothing. The locked pane moved 30 px up into the gap above the page, and it takes clicks, so it covered that line.
+describe("the locked dungeons pane under a two-line section row", () => {
+  const LOCKED_PANE = String.raw`NS.dungeonScorePanel = { open = function(mode) openedMode = mode end }
+    NS.dungeonStats = { buildRolePage = function() end, compute = function() return false end }
+    NS.dungeonScorePanel.embed = function(page)
+      if NS.dungeonScorePanel.embedded then return NS.dungeonScorePanel.embedded end
+      PANE = { shown = false, refreshed = 0, parent = page, Show = function(self) self.shown = true end, Hide = function(self) self.shown = false end,
+        IsShown = function(self) return self.shown end, Refresh = function(self) self.refreshed = self.refreshed + 1 end,
+        SetParent = function(self, p) self.parent = p end, GetParent = function(self) return self.parent end,
+        ClearAllPoints = function(self) self.lift = nil end, SetPoint = function(self, a, rel, b, x, y) self.lift = y end,
+        lockTab = function(tab) PANE.tab = tab end, setTab = function(tab) PANE.tab = tab end }
+      NS.dungeonScorePanel.embedded = PANE
+      return PANE
+    end
+    function SHOW_PAGE() local t = NS.windowState().tabs[NS.windowState().currentTab]; if t.page.scripts.OnShow then t.page.scripts.OnShow(t.page) end end`;
+
+  it("keeps the pane below the section row's last line, and lifts it the full 30 px under a one-line row", () => {
+    const s = openWindow(5, LOCKED_PANE);
+    const g = (code: string) => Number(s.run(code));
+    s.run(`NS.windowState().groupButtons.Guild.scripts.OnClick(); NS.windowState().selectTabByName("Dungeon board"); SHOW_PAGE(); NS.windowState().placePageTop()`);
+    expect(s.run("return tostring(PANE.tab)")).toBe("board");
+    const lines = g(`return NS.windowState().sectionLines`);
+    const rowBottom = 12 + 4 + 22 + 24 * (lines - 1);
+    const paneTop = g(`return NS.windowState().pageTop`) - g(`return PANE.lift`);
+    expect(paneTop).toBeGreaterThanOrEqual(rowBottom);
+    // The Dungeons pages have a one-line row: the pane still takes the whole gap, as before.
+    s.run(`NS.windowState().groupButtons.Dungeons.scripts.OnClick(); NS.windowState().selectTabByName("Dungeon runs"); SHOW_PAGE(); NS.windowState().placePageTop()`);
+    expect(s.run("return tostring(PANE.tab)")).toBe("run");
+    if (g(`return NS.windowState().sectionLines`) === 1) expect(g(`return PANE.lift`)).toBe(30);
+  });
+});
+
 describe("the page title line under the section row", () => {
   it("shows where you are under a one-line row, and nothing where there is no room", () => {
     const s = openWindow(1);

@@ -45,7 +45,7 @@ Current state: ROADMAP.md "Start here — 14 December 2026". Take these top firs
 
 ## In progress
 
-- _Nothing. 10.0.1 was published 14 December 2026 (GitHub, website #1683, CurseForge in review)._
+- Live dungeon finder stage 1 (Kevin's go, 22 December 2026): phone and Discord go live. Design and scope: [plans/DUNGEON_FINDER_STAGE1.md](plans/DUNGEON_FINDER_STAGE1.md). Merge, bot deploy and phone 1.3.0 wait for Kevin's OK.
 
 ## Done 17 December 2026
 - CurseForge pointer: already done on 15 December (#1696: `site/releases.json` points at the public 10.0.2 files 10305589/10305591; stale #1601 closed). Next pointer update comes with 10.1.0's CurseForge files once approved.

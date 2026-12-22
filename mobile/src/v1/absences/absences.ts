@@ -72,3 +72,36 @@ export function dayLabel(day: string, lang: "en" | "fr"): string {
 
 /** True while the absence has not ended. */
 export const isUpcoming = (a: { endsOn: string }, today: string) => a.endsOn >= today;
+
+// Page review 3 (22 Dec 2026, Kevin picked all six): quick dates, a preview of the raids an absence covers, and the officers' list by raid.
+export type QuickRange = "tonight" | "weekend" | "week";
+
+/** Tonight (today only), This weekend (the coming Saturday and Sunday, or what is left of this one), Next 7 days. */
+export function quickRange(kind: QuickRange, today: string): { startsOn: string; endsOn: string } {
+  if (kind === "tonight") return { startsOn: today, endsOn: today };
+  if (kind === "week") return { startsOn: today, endsOn: addDays(today, 6) };
+  const weekday = asUtc(today).getUTCDay(); // 0 Sunday ... 6 Saturday
+  if (weekday === 0) return { startsOn: today, endsOn: today };
+  const saturday = addDays(today, 6 - weekday);
+  return { startsOn: saturday, endsOn: addDays(saturday, 1) };
+}
+
+export interface RaidDay { id: string; title: string; at: string }
+
+/** The raid's day on the phone's calendar, like the absence's days. */
+export const raidDay = (at: string): string => todayOf(new Date(at));
+
+/** Raids on the days of a range, soonest first. */
+export function raidsIn(raids: readonly RaidDay[], range: { startsOn: string; endsOn: string }): RaidDay[] {
+  return raids.filter((raid) => Number.isFinite(Date.parse(raid.at)) && raidDay(raid.at) >= range.startsOn && raidDay(raid.at) <= range.endsOn)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+/** Officers: each upcoming raid with the people away that day (raids nobody misses are left out), and the absences no raid falls in. */
+export function awayByRaid(raids: readonly RaidDay[], away: readonly AwayItem[]): { byRaid: { raid: RaidDay; names: string[] }[]; other: AwayItem[] } {
+  const sorted = [...raids].filter((raid) => Number.isFinite(Date.parse(raid.at))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const byRaid = sorted.map((raid) => ({ raid, names: away.filter((a) => a.startsOn <= raidDay(raid.at) && raidDay(raid.at) <= a.endsOn).map((a) => a.name) }))
+    .filter((row) => row.names.length > 0);
+  const other = away.filter((a) => !sorted.some((raid) => a.startsOn <= raidDay(raid.at) && raidDay(raid.at) <= a.endsOn));
+  return { byRaid, other };
+}

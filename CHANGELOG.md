@@ -1,6 +1,30 @@
 # Changelog
 
-## 10.1.1 — prepared 20 December 2026
+## 10.2.0 — prepared 22 December 2026
+
+The addons work again on the other WoW versions, in game only (owner, 22 December 2026: "In game only for now"), with a release file for each; Forever patch 1.60.2 counts as WoW Forever; and the bot changes merged since 10.1.2. Migrations 20270514100000_raid_signup_cleanup and 20270514110000_raid_push_settings (columns with defaults only). Release notes: docs/V10_2_0_RELEASE_NOTES.md. Checks: docs/V10_2_0_RELEASE_ACCEPTANCE.md.
+
+Addons (Guilded, Guilded Dungeons, Guilded Duels): they load on Classic Era and Hardcore 1.15.9 (#1804), TBC Anniversary 2.5.6 (#1808), Mists Classic 5.5.4 (#1810) and Retail 12.1.7 and 12.2.0 (#1811), with each version's gear checks, level cap, raid buffs and battleground capture. Discord sync stays WoW Forever only: the companion and the bot still take Forever data only. Each version has its own zip (`-classic-era`, `-classic-tbc`, `-classic-mists`, `-retail` beside `-forever`) and its own CurseForge file (#1814). WoW Forever 1.60.2 (interface 16002) counts as WoW Forever in the addon, companion and bot (#1803).
+
+Bot: Druid bear tank pick and role emojis in the spec menus (#1806); raid reminders, time changes and cancellations reach a phone only for raids its member signed up for, with two new switches (#1807); raid signup channel cleanup, off by default (`/automation raid-cleanup`, #1809); the Discord dungeon group form in separate boxes and raid bosses suggested in `/raid create` (#1819).
+
+Phone app (next Guilded app build, not this release): Raids page redesign (#1812), raid card answers (#1813), Raid prep, I'm away and My raid record (#1815), Crafting (#1818), Members (#1821).
+
+Companion: recognizes WoW Forever 1.60.2 (16002), so it keeps syncing after that patch (#1803). A new installer and Store build are needed.
+
+GoldCandle 0.6.2 beta (its own CurseForge project, #1801, #1802) is prepared separately.
+
+## 10.1.2 — 22 December 2026
+
+Two addon fixes from the 22 December fresh-install test on Kevin's PC, and the bot changes merged since 10.1.1. Guilded Dungeons and Guilded Duels are unchanged (their version follows the shared number); the companion is unchanged. Migrations 20270512120000_core_apply_minimums, 20270512130000_core_member_spec and 20270513100000_dungeon_finder_live (each adds columns or a table with defaults; check the live commit first, a PC session may have applied some). Release notes: docs/V10_1_2_RELEASE_NOTES.md. Checks: docs/V10_1_2_RELEASE_ACCEPTANCE.md.
+
+Addon (Guilded): in Guilded > Guild, with the Dungeon board sub-tab open, Role grades and Duels work again; the locked dungeons pane covered their line and took the clicks (#1798). A brand-new install no longer reports the whole guild as new members on its first login ("497 new guild member(s) seen"); the first session prints no digest (#1798).
+
+Bot: a core roster takes the spec written on the application when the addon has not reported one (#1784); the core card's Officer menu runs the whole core (roster, raid dates, size and roles, one-off raid, apply minimums), a Signups control for officers and raid leaders, DPS split into Melee and Ranged (#1789); generated cards post as plain full-width pictures (#1790); the roster follows each player's main, a Discord name that fits a character only asks "Is this your character?", and a named claim on someone else's character goes to the officer log (#1794); live dungeon finder stage 1 for the phone app and Discord (#1797); npm audit fixes (#1791).
+
+Store: no new companion build is needed for 10.1.2 (the companion is unchanged); 10.1.1.0 can still be submitted.
+
+## 10.1.1 — 21 December 2026 (prepared 20 December)
 
 Fixes from the 17 December alliance raid test, the companion side of GoldCandle's other accounts and the bot fixes merged since 10.1.0. No addon change for Guilded, Guilded Dungeons or Guilded Duels (their version follows the shared number) and migrations 20270508120000_core_members_only, 20270509120000_invite_in_guild, 20270510120000_release_cleanup and 20270511120000_dungeon_post_cleanup (each adds columns with defaults; #1779 and #1780 are already live, so their two are applied). Release notes: docs/V10_1_1_RELEASE_NOTES.md. Checks: docs/V10_1_1_RELEASE_ACCEPTANCE.md.
 
@@ -16,6 +40,8 @@ GoldCandle 0.6.1 beta ships beside it on CurseForge: Craft tab rows pick before 
 
 Store: 10.1.1.0 once the earlier submission passes certification (the companion changed).
 
+
+Bot and phone app 1.3.0 (22 December 2026): live dungeon finder stage 1 (#1797). The Groups screen updates by itself, shows only groups the chosen character can join (ruleset, faction, Hardcore, level, role), a timing rating and role grade beside each player (also on the Discord post), the leader's minimum score and "voice optional", and four group pushes with their own switches. Bot migration 20270513100000_dungeon_finder_live.
 ## 10.1.0 — 17 December 2026
 
 10.0.3 never shipped on its own: its fixes ship here with the 10.1 features (Hardcore death cards, alliance raids, raid plans as Discord status, GoldCandle prices from the companion, `/guilded` anywhere, the raid night shopping list, streamer mode). Release notes: docs/V10_1_0_RELEASE_NOTES.md. Checks: docs/V10_1_0_RELEASE_ACCEPTANCE.md. Test and ship plan: docs/V10_1_0_TEST_AND_SHIP_PLAN.md.

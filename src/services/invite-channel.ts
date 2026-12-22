@@ -63,6 +63,9 @@ export async function linkIfAlreadyIn(client: Client, database: unknown, guild: 
     const { prelinkInvitedCharacters, tellPrelinked } = await import("./invite-prelink.js");
     const results = await prelinkInvitedCharacters(database as never, guild.id, []);
     if (results.length) await tellPrelinked(client, guild.discordId, language, results);
+    const { tellLinkConflicts } = await import("./link-conflict-dm.js");
+    const { asLang } = await import("../i18n.js");
+    await tellLinkConflicts(client, database as never, guild, asLang(language)).catch(() => 0);
     return results.length;
   } catch { return 0; }
 }

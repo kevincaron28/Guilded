@@ -98,11 +98,14 @@ frame:SetScript("OnEvent", function(_, event)
     local digest = state()
     if not digest then return end
     if event == "PLAYER_LOGIN" then
-      if digest.enabled and C_Timer and C_Timer.After then
+      -- First run: start the clock without printing anything. Fresh-install test (22 December 2026): no digest
+      -- either in that first session. The clock started at login and the first roster scan comes a few seconds later, so
+      -- the whole guild read as "new guild member(s) seen" (497 on a clean install).
+      local firstRun = not digest.lastSeen
+      if firstRun then digest.lastSeen = ns.now() end
+      if digest.enabled and not firstRun and C_Timer and C_Timer.After then
         C_Timer.After(SHOW_DELAY_SECONDS, function() pcall(show, false) end)
       end
-      -- First run: start the clock without printing anything.
-      if not digest.lastSeen then digest.lastSeen = ns.now() end
     elseif event == "PLAYER_LOGOUT" then
       digest.lastSeen = ns.now()
     end

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Routes, type APIGuildScheduledEvent, type Client, type GuildMember } from "discord.js";
-import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { Prisma, type PrismaClient } from "../generated/prisma/client.js";
 import { hostedPilot } from "../hosted-pilot.js";
 import { hashCompanionSecret } from "./character-pairing.js";
 import { credentialBySecret } from "./companion-renew.js";
@@ -15,11 +15,19 @@ const enrollment = z.object({ enabled: z.boolean(), expoPushToken: z.string().re
   helpCalls: z.boolean().optional(), raidSpots: z.boolean().optional(),
   // Phone raid alerts (4 Dec 2026, optional, additive): a raid posted for my guild, and the day-before "not answered yet" push.
   newRaids: z.boolean().optional(), raidNudges: z.boolean().optional(),
+  // Raid notification settings (22 Dec 2026, optional, additive): reminders, and changes or cancellations, for raids I signed up for.
+  raidReminders: z.boolean().optional(), raidChanges: z.boolean().optional(),
   // Optional, additive: the app created its own Android channel for calls for help. Older apps leave it out.
-  helpChannel: z.boolean().optional() })
+  helpChannel: z.boolean().optional(),
+  // Finder stage 1 (22 Dec 2026, optional, additive): the four group finder pushes and the saved filter for "a group that fits me".
+  // groupFilter null clears the saved filter (no match pushes); left out, the stored one stays.
+  groupJoins: z.boolean().optional(), groupAccepted: z.boolean().optional(), groupFull: z.boolean().optional(), groupMatches: z.boolean().optional(),
+  groupFilter: z.object({ kinds: z.array(z.enum(["dungeon", "pvp"])).max(2).optional(), roles: z.array(z.enum(["TANK", "HEALER", "DPS"])).max(3).optional(),
+    dungeon: z.string().trim().max(40).optional() }).nullable().optional() })
   .refine(input => !input.enabled || !!input.expoPushToken, { message: "A push token is required to enable mobile alerts." });
 /** The phone's "Running late" button (mobile/src/notify.ts LATE_CATEGORY): on a raid reminder sent two hours or less before the start. */
 export const RUNNING_LATE_CATEGORY = "guilded-raid-soon";
+const GROUP_SWITCH = { joined: "groupJoins", accepted: "groupAccepted", full: "groupFull", match: "groupMatches" } as const;
 const RUNNING_LATE_WINDOW_S = 2 * 60 * 60;
 /** Phone 1.0: "Coming" and "Can't come" buttons (mobile/src/v1/quick/actions.ts ANSWER_CATEGORY) on new raids and early reminders. An app that does not know the id shows no buttons. */
 export const RAID_ANSWER_CATEGORY = "guilded-raid-answer";
@@ -28,7 +36,22 @@ export function raidPushCategory(kind: Alert["kind"], toStartSeconds: number): s
   if (kind === "reminder") return toStartSeconds <= RUNNING_LATE_WINDOW_S ? RUNNING_LATE_CATEGORY : RAID_ANSWER_CATEGORY;
   return kind === "new" ? RAID_ANSWER_CATEGORY : null;
 }
-type RaidState = { title: string; at: string; revision: string };
+// `mine` (22 Dec 2026): this member is signed up (a bot raid) or Interested (a Discord event). Kept in the snapshot, so the
+// cancellation of a raid that was deleted still reaches the members who had signed up for it.
+type RaidState = { title: string; at: string; revision: string; mine?: boolean };
+/** Answers that count as "signed up" for raid reminders and changes: in, waiting list or maybe. "Can't come" and no answer do not. */
+export const SIGNED_UP_STATUSES: readonly string[] = ["SIGNED_UP", "WAITLISTED", "MAYBE"];
+export const isSignedUp = (status: string | null | undefined): boolean => !!status && SIGNED_UP_STATUSES.includes(status);
+/**
+ * Whether a raid push reaches this phone (22 Dec 2026, owner: "Only alert if I signed up for that raid and when one is posted").
+ * Reminders, changes and cancellations go only to members signed up for that raid, each behind its own switch (on by default).
+ * New raids and the one "not answered" push keep their own rules (newRaids, raidNudges) and are decided by the caller.
+ */
+export function wantsRaidPush(kind: Alert["kind"], signedUp: boolean, device: { raidReminders?: boolean | null; raidChanges?: boolean | null }): boolean {
+  if (kind === "reminder") return signedUp && device.raidReminders !== false;
+  if (kind === "changed" || kind === "cancelled") return signedUp && device.raidChanges !== false;
+  return true;
+}
 type Snapshot = Record<string, RaidState>;
 // `lead` is set only on the early reminders (24 h and 2 h before); the one-hour reminder keeps its original shape and delivery key.
 // "new" (4 Dec 2026): a raid that appeared for this member since the last check and was created after it (the new-raid push).
@@ -40,7 +63,10 @@ export type NoticeAlert =
   // An officer's "Send a reminder" from the app (mobile-raid-officer.ts): to a member who has not answered this raid yet.
   | { kind: "nudge"; raidId: string; state: { title: string; at: string } }
   // An officer's announcement from the app (mobile-announcements.ts): one push per member phone, dropped when the announcement is deleted.
-  | { kind: "news"; announcementId: string; title: string; at: string };
+  | { kind: "news"; announcementId: string; title: string; at: string }
+  // Finder stage 1 (finder-events.ts): someone joined my group, I moved off a waitlist, my group is full, a new group fits my filter.
+  // `at` is when the group expires; dropped at send time when the group closed or the phone switched that push off.
+  | { kind: "group"; event: "joined" | "accepted" | "full" | "match"; groupId: string; title: string; role?: string; name?: string; at: string };
 const EARLY_REMINDERS_MS = [86_400_000, 7_200_000];
 /** The early reminder that becomes the "you have not answered" push for a member with no answer on a bot raid. */
 export const NUDGE_LEAD_MS = 86_400_000;
@@ -80,11 +106,15 @@ export class MobileCredentialUnknown extends Error {
   constructor() { super("This device connection is no longer valid. Sign in again."); }
 }
 /** Push state of the device that holds this secret: on or off, and the two optional kinds (on by default). */
-export async function mobileDeviceStatus(database: PrismaClient, secret: string, now = new Date()): Promise<{ enabled: boolean; helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean; helpChannel: boolean }> {
+export async function mobileDeviceStatus(database: PrismaClient, secret: string, now = new Date()): Promise<{ enabled: boolean; helpCalls: boolean; raidSpots: boolean; newRaids: boolean; raidNudges: boolean; raidReminders: boolean; raidChanges: boolean; helpChannel: boolean;
+  groupJoins: boolean; groupAccepted: boolean; groupFull: boolean; groupMatches: boolean; groupFilter: unknown }> {
   const credential = await database.companionCredential.findFirst({ where: { ...credentialBySecret(secret, now), revokedAt: null }, select: { id: true } });
   if (!credential) throw new MobileCredentialUnknown();
-  const device = await database.mobileDevice.findUnique({ where: { credentialId: credential.id }, select: { enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, helpChannel: true } });
-  return { enabled: device?.enabled ?? false, helpCalls: device?.helpCalls ?? true, raidSpots: device?.raidSpots ?? true, newRaids: device?.newRaids ?? true, raidNudges: device?.raidNudges ?? true, helpChannel: device?.helpChannel ?? false };
+  const device = await database.mobileDevice.findUnique({ where: { credentialId: credential.id }, select: { enabled: true, helpCalls: true, raidSpots: true, newRaids: true, raidNudges: true, raidReminders: true, raidChanges: true, helpChannel: true,
+    groupJoins: true, groupAccepted: true, groupFull: true, groupMatches: true, groupFilter: true } });
+  return { enabled: device?.enabled ?? false, helpCalls: device?.helpCalls ?? true, raidSpots: device?.raidSpots ?? true, newRaids: device?.newRaids ?? true, raidNudges: device?.raidNudges ?? true,
+    raidReminders: device?.raidReminders ?? true, raidChanges: device?.raidChanges ?? true, helpChannel: device?.helpChannel ?? false,
+    groupJoins: device?.groupJoins ?? true, groupAccepted: device?.groupAccepted ?? true, groupFull: device?.groupFull ?? true, groupMatches: device?.groupMatches ?? true, groupFilter: device?.groupFilter ?? null };
 }
 /** Whether push alerts are on for the device that holds this secret. */
 export async function mobileDeviceEnabled(database: PrismaClient, secret: string, now = new Date()): Promise<boolean> {
@@ -115,7 +145,11 @@ export async function configureMobileDevice(database: PrismaClient, secret: stri
     const data = { enabled: input.enabled, expoPushToken: input.enabled ? input.expoPushToken! : null, locale: input.locale,
       ...(input.helpCalls !== undefined ? { helpCalls: input.helpCalls } : {}), ...(input.raidSpots !== undefined ? { raidSpots: input.raidSpots } : {}),
       ...(input.newRaids !== undefined ? { newRaids: input.newRaids } : {}), ...(input.raidNudges !== undefined ? { raidNudges: input.raidNudges } : {}),
+      ...(input.raidReminders !== undefined ? { raidReminders: input.raidReminders } : {}), ...(input.raidChanges !== undefined ? { raidChanges: input.raidChanges } : {}),
       ...(input.helpChannel !== undefined ? { helpChannel: input.helpChannel } : {}),
+      ...(input.groupJoins !== undefined ? { groupJoins: input.groupJoins } : {}), ...(input.groupAccepted !== undefined ? { groupAccepted: input.groupAccepted } : {}),
+      ...(input.groupFull !== undefined ? { groupFull: input.groupFull } : {}), ...(input.groupMatches !== undefined ? { groupMatches: input.groupMatches } : {}),
+      ...(input.groupFilter !== undefined ? { groupFilter: input.groupFilter === null ? Prisma.DbNull : input.groupFilter } : {}),
       // A fresh enrollment starts its "new raid" clock now: raids made before push was turned on are not announced as new.
       ...(!input.enabled ? { snapshot: {} } : snapshot ? { snapshot, checkedAt: new Date() } : {}) };
     const device = await tx.mobileDevice.upsert({ where: { credentialId: credential.id }, create: { credentialId: credential.id, ...data }, update: data });
@@ -159,14 +193,17 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
   const started = Date.now();
   const devices = await database.mobileDevice.findMany({ where: { enabled: true, expoPushToken: { not: null }, credential: { revokedAt: null, member: { status: "ACTIVE" } } }, take: 100, orderBy: { checkedAt: "asc" }, include: { credential: { include: { member: { include: { guild: true } } } } } });
   const eventCache = new Map<string, Promise<APIGuildScheduledEvent[]>>();
-  const raidCache = new Map<string, Promise<Awaited<ReturnType<typeof database.raid.findMany>>>>();
+  const raidCache = new Map<string, Promise<(Awaited<ReturnType<typeof database.raid.findMany>>[number] & { signups?: { memberId: string }[] })[]>>();
+  // Who is Interested in a Discord event, read once per tick and only for events with a reminder or change due.
+  const interestedCache = new Map<string, Promise<Set<string> | null>>();
   for (const device of devices) {
     if (Date.now() - started > 20_000) break;
     try {
       const { member: owner } = device.credential;
       const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
       if (!member) continue;
-      if (!raidCache.has(owner.guildId)) raidCache.set(owner.guildId, database.raid.findMany({ where: { guildId: owner.guildId, status: "PLANNED", isTest: false, scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } }, orderBy: { scheduledAt: "asc" }, take: 50 }));
+      if (!raidCache.has(owner.guildId)) raidCache.set(owner.guildId, database.raid.findMany({ where: { guildId: owner.guildId, status: "PLANNED", isTest: false, scheduledAt: { gte: now, lte: new Date(now.getTime() + 21 * 86_400_000) } }, orderBy: { scheduledAt: "asc" }, take: 50,
+        include: { signups: { where: { status: { in: ["SIGNED_UP", "WAITLISTED", "MAYBE"] } }, select: { memberId: true } } } }));
       const raids = await raidCache.get(owner.guildId)!;
       const visible = [];
       for (const raid of raids) if (await canSeeRaid(member, raid.signupChannelId)) visible.push(raid);
@@ -174,7 +211,8 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       const events = [];
       for (const event of await eventCache.get(owner.guild.discordId)!) if (event.guild_id === owner.guild.discordId && await canSeeRaid(member, event.channel_id)) events.push(event);
       const merged = mergeCalendarEvents(visible.map(r => ({ id: r.id, title: r.title.slice(0, 30), at: r.scheduledAt.toISOString(), core: null, note: "" })), events, now);
-      const snapshot = Object.fromEntries(merged.map(r => [r.id, { title: r.title, at: r.at, revision: createHash("sha256").update(`${r.title}:${r.at}`).digest("hex") }]));
+      const mine = new Set(visible.filter(raid => raid.signups?.some(signup => signup.memberId === owner.id)).map(raid => raid.id));
+      const snapshot: Snapshot = Object.fromEntries(merged.map(r => [r.id, { title: r.title, at: r.at, revision: createHash("sha256").update(`${r.title}:${r.at}`).digest("hex"), ...(mine.has(r.id) ? { mine: true } : {}) }]));
       // When each raid was made: the bot's row, or a Discord event's snowflake. Only these can be announced as new.
       const created: Record<string, number> = {};
       for (const raid of visible) if (raid.createdAt instanceof Date) created[raid.id] = raid.createdAt.getTime();
@@ -182,9 +220,19 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       // Losing channel access is not a cancellation and must not expose its title.
       const previous = device.snapshot as Snapshot;
       const changes = mobileRaidChanges(previous, snapshot, now, created, device.checkedAt instanceof Date ? device.checkedAt : undefined);
+      // A Discord event has no Guilded sign-up: "Interested" in Discord counts. Looked up only for the alerts that need it.
+      for (const alert of changes) {
+        if (!alert.raidId.startsWith("discord:") || alert.kind === "new") continue;
+        const eventId = alert.raidId.slice(8);
+        if (!interestedCache.has(eventId)) interestedCache.set(eventId, interestedUsers(client, owner.guild.discordId, eventId));
+        const users = await interestedCache.get(eventId)!;
+        alert.state = { ...alert.state, mine: !!users?.has(owner.discordUserId) };
+      }
       await database.$transaction(async tx => {
         for (const alert of changes) {
-          const identity = alert.kind === "reminder" ? { raidId: alert.raidId, kind: alert.kind, at: alert.state.at, ...(alert.lead ? { lead: alert.lead } : {}) } : alert;
+          // `mine` is left out of the key: it says who gets the push, not which push it is.
+          const identity = alert.kind === "reminder" ? { raidId: alert.raidId, kind: alert.kind, at: alert.state.at, ...(alert.lead ? { lead: alert.lead } : {}) }
+            : { ...alert, state: { title: alert.state.title, at: alert.state.at, revision: alert.state.revision } };
           const key = createHash("sha256").update(JSON.stringify([device.generation, identity])).digest("hex");
           await tx.mobileDelivery.upsert({ where: { deviceId_eventKey: { deviceId: device.id, eventKey: key } }, create: { deviceId: device.id, eventKey: key, generation: device.generation, expiresAt: alert.kind === "reminder" ? new Date(alert.state.at) : new Date(Math.min(now.getTime() + 86_400_000, Date.parse(alert.state.at))), payload: alert as unknown as Prisma.InputJsonValue }, update: {} });
         }
@@ -204,7 +252,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
     try {
       const device = await database.mobileDevice.findUnique({ where: { id: delivery.deviceId }, include: { credential: { include: { member: { include: { guild: true } } } } } });
       const notice = delivery.payload as unknown as NoticeAlert | Alert;
-      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news") {
+      if (notice.kind === "help" || notice.kind === "spot" || notice.kind === "nudge" || notice.kind === "news" || notice.kind === "group") {
         if (!device) { await drop(database, delivery.id); continue; }
         const outcome = await deliverNotice(database, client, device, delivery, notice, now, send);
         if (outcome === "drop") await drop(database, delivery.id);
@@ -228,15 +276,21 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
       if (alert.kind === "reminder" && raid?.signups?.[0]?.status === "CANCELLED") { await drop(database, delivery.id); continue; }
       // A new raid: only with the member's switch on, and not when they already answered it (they made it, or answered in Discord first).
       if (alert.kind === "new" && (device.newRaids === false || raid?.signups?.[0] || raid?.createdBy === owner.discordUserId)) { await drop(database, delivery.id); continue; }
+      // Reminders, changes and cancellations only for a raid I signed up for (its answer now, or the snapshot's when the raid or Discord event is gone).
+      const signedUp = raid ? isSignedUp(raid.signups?.[0]?.status) : alert.state.mine === true;
+      const wanted = wantsRaidPush(alert.kind, signedUp, device);
       // The day-before reminder of a bot raid the member has not answered becomes the one "you have not answered" push of that raid
       // (never a second one: the claim row is unique per phone and raid, shared with an officer's reminder from the app).
       const wantsNudge = alert.kind === "reminder" && alert.lead === NUDGE_LEAD_MS && !!raid && !raid.signups?.[0] && device.raidNudges !== false;
+      if (!wanted && !wantsNudge) { await drop(database, delivery.id); continue; }
       const stillEnabled = await database.mobileDevice.count({ where: { id: device.id, generation: delivery.generation, enabled: true, expoPushToken: device.expoPushToken, credential: { revokedAt: null, member: { status: "ACTIVE" } } } });
       if (!stillEnabled) { await drop(database, delivery.id); continue; }
       const fr = device.locale === "fr";
       const toStart = Math.max(1, Math.floor((Date.parse(alert.state.at) - now.getTime()) / 1000));
       // Claimed just before the send and given back when the send fails, so a retry is still the nudge and nothing is sent twice.
       const nudge = wantsNudge && await claimNudge(database, device.id, alert.raidId, "auto");
+      // The nudge was already used (an officer's reminder): a member who is not signed up gets nothing more.
+      if (!nudge && !wanted) { await drop(database, delivery.id); continue; }
       const response = await (nudge ? releaseOnFailure(database, device.id, alert.raidId) : <T>(work: Promise<T>) => work)(send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, title: alert.state.title, body: raidAlertText(alert, fr, nudge), data: { type: "raid", guildDiscordId: owner.guild.discordId, raidId: alert.raidId, kind: nudge ? "nudge" : alert.kind }, sound: "default", channelId: "raids", ...(raidPushCategory(alert.kind, toStart) ? { categoryId: raidPushCategory(alert.kind, toStart) } : {}), ttl: alert.kind === "reminder" ? toStart : alert.kind === "new" ? Math.min(toStart, 86_400) : 86_400 }) }).then(async answer => {
         if (!answer.ok) throw new Error("push unavailable");
         const body = await answer.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };
@@ -254,6 +308,7 @@ export async function runMobileAlerts(database: PrismaClient, client: Client, no
 }
 type DeliveryRow = { id: string; generation: number };
 type DeviceRow = { id: string; enabled: boolean; expoPushToken: string | null; generation: number; locale: string; helpCalls: boolean; raidSpots: boolean; raidNudges?: boolean; helpChannel?: boolean;
+  groupJoins?: boolean; groupAccepted?: boolean; groupFull?: boolean; groupMatches?: boolean;
   credential: { revokedAt: Date | null; member: { id: string; guildId: string; discordUserId: string; status: string; guild: { discordId: string } } } };
 /** A call for help older than this is not pushed any more (companion uploads can arrive a few minutes late). */
 export const HELP_PUSH_FRESH_MS = 20 * 60_000;
@@ -264,11 +319,23 @@ export function noticeText(notice: NoticeAlert, fr: boolean): { title: string; b
     body: fr ? `${cleanCharacterName(notice.character)} demande de l'aide à ${notice.zone}.` : `${cleanCharacterName(notice.character)} needs help in ${notice.zone}.`
   };
   if (notice.kind === "nudge") return { title: notice.state.title, body: nudgeText(fr) };
+  if (notice.kind === "group") return { title: notice.title, body: groupPushText(notice, fr) };
   if (notice.kind === "news") return { title: notice.title, body: fr ? "Nouvelle annonce de la guilde. Touche pour la lire." : "New guild announcement. Tap to read it." };
   return {
     title: notice.state.title,
     body: fr ? "Une place s'est libérée : tu es dans le raid." : "A spot opened up: you are in the raid."
   };
+}
+/** Finder stage 1: the body of a group finder push. */
+export function groupPushText(notice: Extract<NoticeAlert, { kind: "group" }>, fr: boolean): string {
+  const role = notice.role === "TANK" ? "Tank" : notice.role === "HEALER" ? (fr ? "Soigneur" : "Healer") : notice.role === "DPS" ? "DPS" : null;
+  const name = notice.name ? cleanCharacterName(notice.name) : "?";
+  switch (notice.event) {
+    case "joined": return role ? (fr ? `${name} a rejoint ton groupe comme ${role}.` : `${name} joined your group as ${role}.`) : (fr ? `${name} a rejoint ton groupe.` : `${name} joined your group.`);
+    case "accepted": return fr ? "Une place s'est libérée : tu es dans le groupe." : "A spot opened up: you are in the group.";
+    case "full": return fr ? "Ton groupe est complet. Touche pour le voir." : "Your group is full. Tap to see it.";
+    default: return fr ? "Un nouveau groupe correspond à ton filtre. Touche pour le voir." : "A new group fits your filter. Tap to see it.";
+  }
 }
 const nudgeText = (fr: boolean) => fr ? "Tu n'as pas encore répondu pour ce raid. Touche pour répondre." : "You have not answered this raid yet. Tap to answer.";
 /** The push text of a raid alert in the phone's language. `nudge`: the day-before reminder sent as the "not answered yet" push. */
@@ -301,6 +368,22 @@ function releaseOnFailure(database: Pick<PrismaClient, "mobileRaidNudge">, devic
     catch (error) { await database.mobileRaidNudge.deleteMany({ where: { deviceId, raidId, source: "auto" } }).catch(() => undefined); throw error; }
   };
 }
+/** The members Interested in a Discord event (up to 500), or null when Discord cannot say (the event was deleted, an outage). */
+async function interestedUsers(client: Client, guildDiscordId: string, eventId: string): Promise<Set<string> | null> {
+  try {
+    const users = new Set<string>();
+    let after: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const query = new URLSearchParams({ limit: "100", ...(after ? { after } : {}) });
+      const rows = await client.rest.get(Routes.guildScheduledEventUsers(guildDiscordId, eventId), { query }) as { user?: { id?: string } }[];
+      for (const row of rows) if (row.user?.id) users.add(row.user.id);
+      if (rows.length < 100) break;
+      after = rows.at(-1)?.user?.id;
+      if (!after) break;
+    }
+    return users;
+  } catch { return null; }
+}
 /** When a Discord object was made, from its snowflake id (null for anything that is not one). */
 export function snowflakeTime(id: string): number | null {
   if (!/^\d{15,22}$/.test(id)) return null;
@@ -309,13 +392,19 @@ export function snowflakeTime(id: string): number | null {
 /** Sends one help or spot notice. "drop" when it no longer applies (switched off, call cleared or stale, raid gone); a failed send throws for a retry. */
 async function deliverNotice(database: PrismaClient, client: Client, device: DeviceRow, delivery: DeliveryRow, notice: NoticeAlert, now: Date, send: typeof fetch): Promise<"sent" | "drop"> {
   if (!device.enabled || !device.expoPushToken || device.generation !== delivery.generation || device.credential.revokedAt || device.credential.member.status !== "ACTIVE") return "drop";
-  if (notice.kind === "help" ? !device.helpCalls : notice.kind === "spot" ? !device.raidSpots : notice.kind === "nudge" ? device.raidNudges === false : false) return "drop";
+  if (notice.kind === "help" ? !device.helpCalls : notice.kind === "spot" ? !device.raidSpots : notice.kind === "nudge" ? device.raidNudges === false
+    : notice.kind === "group" ? device[GROUP_SWITCH[notice.event]] === false : false) return "drop";
   const owner = device.credential.member;
   const member = await liveMember(database, client, owner.guildId, owner.guild.discordId, owner.discordUserId);
   if (!member) return "drop";
   if (notice.kind === "help") {
     const call = await database.guildHelpCall.findFirst({ where: { id: notice.helpCallId, guildId: owner.guildId }, select: { clearedAt: true, calledAt: true } });
     if (!call || call.clearedAt || now.getTime() - call.calledAt.getTime() > HELP_PUSH_FRESH_MS) return "drop";
+  } else if (notice.kind === "group") {
+    const group = await database.dungeonGroup.findFirst({ where: { id: notice.groupId, guildId: owner.guildId }, select: { status: true, createdAt: true, signups: { where: { memberId: owner.id }, select: { status: true }, take: 1 } } });
+    if (!group || group.status === "CLOSED" || now.getTime() > Date.parse(notice.at)) return "drop";
+    if (notice.event === "accepted" && group.signups?.[0]?.status !== "SIGNED_UP") return "drop";
+    if (notice.event === "match" && (group.status !== "OPEN" || group.signups?.[0])) return "drop";
   } else if (notice.kind === "news") {
     const row = await database.guildAnnouncement.findFirst({ where: { id: notice.announcementId, guildId: owner.guildId, deletedAt: null }, select: { id: true } });
     if (!row) return "drop";
@@ -330,8 +419,9 @@ async function deliverNotice(database: PrismaClient, client: Client, device: Dev
   const data = notice.kind === "help"
     ? { type: "help", guildDiscordId: owner.guild.discordId }
     : notice.kind === "news" ? { type: "news", guildDiscordId: owner.guild.discordId, id: notice.announcementId }
+    : notice.kind === "group" ? { type: "group", guildDiscordId: owner.guild.discordId, groupId: notice.groupId, event: notice.event }
     : { type: "raid", guildDiscordId: owner.guild.discordId, raidId: notice.raidId, kind: notice.kind };
-  const ttl = notice.kind === "help" ? 900 : notice.kind === "news" ? 86_400 : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
+  const ttl = notice.kind === "help" ? 900 : notice.kind === "news" ? 86_400 : notice.kind === "group" ? Math.max(1, Math.min(3_600, Math.floor((Date.parse(notice.at) - now.getTime()) / 1000))) : Math.max(1, Math.floor((Date.parse(notice.state.at) - now.getTime()) / 1000));
   const response = await send("https://exp.host/--/api/v2/push/send", { method: "POST", headers: expoHeaders(), signal: AbortSignal.timeout(10_000), body: JSON.stringify({ to: device.expoPushToken, ...text, data, sound: "default", channelId: notice.kind === "help" && device.helpChannel ? "help" : notice.kind === "news" ? "news" : "raids", ttl }) });
   if (!response.ok) throw new Error("push unavailable");
   const result = await response.json() as { data?: { status?: string; id?: string; details?: { error?: string } } };

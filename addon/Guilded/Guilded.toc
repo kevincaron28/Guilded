@@ -1,9 +1,9 @@
-## Interface: 16001
+## Interface: 16001, 16002, 11509, 20506, 50504, 120107, 120200
 ## Title: Guilded
 ## Notes: Raid attendance, EPGP and four loot systems, soft reserves, recipes, guild calendar, gear checks, guild map, dungeon scores for WoW Forever
 ## Notes-frFR: Présences de raid, EPGP et quatre systèmes de butin, réserves, recettes, calendrier de guilde, vérification d'équipement, carte de guilde, scores de donjon pour WoW Forever
 ## Author: Kevin Caron
-## Version: 10.1.1
+## Version: 10.2.0
 ## IconTexture: Interface\AddOns\Guilded\Media\GuildedLogo
 ## Category: Raid
 ## AddonCompartmentFunc: Guilded_OnAddonCompartmentClick

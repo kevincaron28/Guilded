@@ -8,13 +8,13 @@ import { hasPermission } from "../permissions.js";
 
 export const wowCommand = new SlashCommandBuilder().setName("wow").setDescription("Choose an in-game guild; several WoW Forever guilds can share this Discord server.")
   .addSubcommand(s => s.setName("list").setDescription("List the in-game guilds and your current choice."))
-  .addSubcommand(s => s.setName("add").setDescription("Admin: add an in-game guild with separate settings, raids and points.")
+  .addSubcommand(s => s.setName("add").setDescription("Admin: add an in-game guild with its own settings.")
     .addStringOption(o => o.setName("name").setDescription("In-game guild name").setRequired(true).setMaxLength(80))
     .addStringOption(o => o.setName("realm").setDescription("Realm (Forever for WoW Forever)").setRequired(true).setMaxLength(80))
     .addRoleOption(o => o.setName("officers").setDescription("Officer role for this in-game guild"))
     .addRoleOption(o => o.setName("members").setDescription("Member role; omit to allow all server members"))
-    .addStringOption(o => o.setName("edition").setDescription("WoW version (default WoW Forever)")
-      .addChoices(...SYNCED_EDITIONS.map((value) => ({ name: EDITION_LABELS[value], value })))))
+    // Autocomplete, not fixed choices: five choices pushed /setup over Discord's 4000-character limit (tests/commands-shape.test.ts).
+    .addStringOption(o => o.setName("edition").setDescription("WoW version").setAutocomplete(true)))
   .addSubcommand(s => s.setName("use").setDescription("Select your in-game guild for commands and companion pairing.")
     .addStringOption(o => o.setName("guild").setDescription("Guild ID from /character guild, or default").setRequired(true)))
   .addSubcommand(s => s.setName("channel").setDescription("Officer: bind a channel to an in-game guild, overriding personal choices.")
@@ -40,13 +40,12 @@ export async function executeWow(interaction: ChatInputCommandInteraction): Prom
   if (sub === "add") {
     if (!member.permissions.has("Administrator")) throw new Error("A server administrator must add in-game guilds.");
     // Any WoW version Guilded syncs (docs/plans/OTHER_WOW_VERSIONS.md); WoW Forever when none is picked.
-    const picked = interaction.options.getString("edition") ?? "forever";
-    const gameEdition = SYNCED_EDITIONS.find((edition) => edition === picked) ?? "forever";
+    const gameEdition = editionChoice(interaction.options.getString("edition"));
     const space = await provisionWowGuild(prisma, root.id, { gameEdition, name: interaction.options.getString("name", true), realm: interaction.options.getString("realm", true) }, {
       ...(interaction.options.getRole("officers") ? { officer: interaction.options.getRole("officers")!.id } : {}),
       ...(interaction.options.getRole("members") ? { member: interaction.options.getRole("members")!.id } : {})
     });
-    await interaction.editReply(`Created **${space.name} · ${space.gameEdition}**. ID: \`${space.scopeGuildId}\`. Use /character guild or /setup guild channel, then /setup start in that guild's channel.`);
+    await interaction.editReply(`Created **${space.name} · ${EDITION_LABELS[gameEdition]}**. ID: \`${space.scopeGuildId}\`. Use /character guild or /setup guild channel, then /setup start in that guild's channel.`);
     return;
   }
   const selected = interaction.options.getString("guild", true);
@@ -73,4 +72,20 @@ export async function executeWow(interaction: ChatInputCommandInteraction): Prom
     await prisma.wowGuild.update({ where: { scopeGuildId: scope.guild.id }, data: { permissionRoles: { ...scope.permissionRoles, officer: interaction.options.getRole("officers", true).id }, memberRoleId: interaction.options.getRole("members")?.id ?? null } });
     await interaction.editReply("In-game guild roles updated.");
   }
+}
+
+/** The WoW version picked in /setup guild add: its id or its name, WoW Forever when none is given. */
+export function editionChoice(picked: string | null | undefined): (typeof SYNCED_EDITIONS)[number] {
+  const text = String(picked ?? "").trim().toLowerCase();
+  if (!text) return "forever";
+  const found = SYNCED_EDITIONS.find((edition) => edition === text || EDITION_LABELS[edition].toLowerCase() === text);
+  if (!found) throw new Error(`Unknown WoW version. Pick one from the list: ${SYNCED_EDITIONS.map((edition) => EDITION_LABELS[edition]).join(", ")}.`);
+  return found;
+}
+
+/** Autocomplete for /setup guild add's WoW version. */
+export function editionChoices(query: string): { name: string; value: string }[] {
+  const text = query.trim().toLowerCase();
+  return SYNCED_EDITIONS.filter((edition) => !text || EDITION_LABELS[edition].toLowerCase().includes(text) || edition.includes(text))
+    .map((edition) => ({ name: EDITION_LABELS[edition], value: edition }));
 }

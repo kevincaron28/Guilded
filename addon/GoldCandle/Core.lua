@@ -458,7 +458,7 @@ local function help()
   ns.tell(L("/gc list: your shopping lists; /gc list <name> add <item> <max price> [quantity], /gc list <name> runs it; /gc snipe watches new listings under your buy prices."))
   ns.tell(L("/candle post, /candle cancel, /candle buy, /candle run and /candle next do the next click (for macros: /candle is GoldCandle's own name, never a chat channel); /gc restock at the bank takes what your groups post."))
   ns.tell(L("/gc mail shows every mailbox, /gc auctions every auction, /gc banker <name> and /gc mailto <group> <name||keep||off> choose where items are mailed, /gc goal <gold> sets a gold goal, /gc minimap and /gc sound."))
-  ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue."))
+  ns.tell(L("/gc craft shows what your crafts earn (profit, queue, shopping, level, disenchant), /gc queue the craft queue, /gc favor Merchant's Favor: the cheapest crates and the fastest way up the merchant reputation."))
   ns.tell(L("Hold Alt over an item for its 7-day price chart and typical day; /gc chart alt|shift|ctrl|off changes the key."))
   ns.tell(L("/gc market shows the GoldCandle app prices the Guilded companion fills in; /gc market pvp||normal||rp||rppvp [us||eu||kr||tw] picks your house, /gc market off||on."))
 end
@@ -660,6 +660,9 @@ SlashCmdList.GOLDCANDLE = function(input)
     for _, name in ipairs(names) do ns.tell(ns.describeRule(name)) end
   elseif cmd == "craft" or cmd == "crafts" then
     if ns.setCraftView then ns.setCraftView(args[2] and args[2]:lower() or "profit") end
+    if ns.openView then ns.openView("craft") end
+  elseif cmd == "favor" or cmd == "favour" or cmd == "faveur" then
+    if ns.setCraftView then ns.setCraftView("favor") end
     if ns.openView then ns.openView("craft") end
   elseif cmd == "queue" then
     if ns.setCraftView then ns.setCraftView("queue") end

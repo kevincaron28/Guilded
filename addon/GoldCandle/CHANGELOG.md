@@ -1,3 +1,12 @@
+# GoldCandle next version (not released yet)
+
+Merchant's Favor (Craft tab > **Favor**, or `/gc favor`):
+
+- Your Merchant's Favor and your standing with Azeroth Commerce Authority or Durotar Supply and Logistics, read from the game.
+- The fastest way to the rank you pick with **Goal**: the three one-time camp quests (Shipping Label 2,000, You're Hired! 3,000, Special Deliveries 4,000), then Craftsman's Writs (one-time each since the 8 December hotfix: 175, 225 from level 20, 300 from level 35), then Forged Delivery Receipts (50 reputation for 15 Favor and an empty crate) for the rest, with the Favor and gold they cost. A second line shows receipts alone, for when writs do not drop.
+- All 30 Waylaid Crates ranked by gold per Favor at your house's prices: the crate plus its cheapest bundle, every bundle and what your characters already hold on hover. Crates in your bags show only the fill.
+- What each reward (Pack Kodo, Packmule Treat, Advertising License Application, tabard, certifications, receipts, quills) still needs in Favor, crates and gold.
+
 # GoldCandle 0.6.2 beta (22 December 2026)
 
 Mailbox fixes from the 22 December in-game check:

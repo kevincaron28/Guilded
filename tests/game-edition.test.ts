@@ -9,7 +9,7 @@ import { createAddonImportService } from "../src/services/addon-import.js";
 import { findCharacter } from "../src/services/character-match.js";
 
 describe("edition provenance and import isolation", () => {
-  it.each([[16001, "forever"], [11509, "classic-era"], [20506, "classic-tbc"], [50504, "classic-mists"], [120105, "retail"]])("recognizes interface %i without certifying client support", (api, edition) => {
+  it.each([[16001, "forever"], [16002, "forever"], [11509, "classic-era"], [20506, "classic-tbc"], [50504, "classic-mists"], [120105, "retail"]])("recognizes interface %i without certifying client support", (api, edition) => {
     expect(editionFromInterface(api)).toBe(edition);
     expect(gameEditionOf({ interface: api })).toBe(edition);
   });

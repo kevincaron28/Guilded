@@ -12,14 +12,17 @@ import { releaseMetadata } from "./release-metadata.mjs";
 import { releaseSource } from "./release-source.mjs";
 
 // Guilded supports WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md). Packaging baseline, not client
-// acceptance: the live client (.build.info product wowf, 1.60.1.70790) is 16001, as the beta was. Release
-// operators can supply an observed GetBuildInfo() interface with --interface=forever:<n>. Run
+// acceptance: the live client (.build.info product wowf, 1.60.1.70790) is 16001, as the beta was; patch 1.60.2
+// (on the PTR since 16 December 2026) is 16002, so the zips list both and load before and after that patch.
+// Release operators can supply observed GetBuildInfo() interfaces with --interface=forever:<n>[,<n>...]. Run
 // `npm run addon:verify-editions` before uploading a zip.
-export const EDITION_INTERFACES = { forever: 16001 };
+export const EDITION_INTERFACES = { forever: [16001, 16002] };
 const EMPTY = "-- No guild data is shipped. Your paired companion supplies this file.\nGuildedStandings = { updatedAt = nil, baseGp = 0, players = {} }\nGuildedLedgerAccepted = {}\nGuildedItems = nil\nGuildedLoot = nil\nGuildedNextRaid = nil\nGuildedRaids = nil\nGuildedDungeonAccepted = {}\nGuildedDungeonBoard = nil\n";
 
-export function packageEdition(addon, edition, api = EDITION_INTERFACES[edition]) {
-  if (!Object.hasOwn(EDITION_INTERFACES, edition) || editionFromInterface(api) !== edition) throw new Error("Interface does not belong to the selected edition.");
+export function packageEdition(addon, edition, interfaces = EDITION_INTERFACES[edition]) {
+  const apis = Array.isArray(interfaces) ? interfaces : [interfaces];
+  if (!Object.hasOwn(EDITION_INTERFACES, edition) || apis.length === 0 || apis.some((one) => editionFromInterface(one) !== edition)) throw new Error("Interface does not belong to the selected edition.");
+  const api = apis.join(", ");
   const source = join("addon", addon), files = {};
   function collect(dir, prefix = "") {
     for (const entry of readdirSync(dir, {withFileTypes:true})) {
@@ -51,9 +54,9 @@ export function buildEditionPackages(args=process.argv.slice(2)) {
   checkDuels();
   const apis={...EDITION_INTERFACES};
   for(const arg of args) {
-    const match=/^--interface=([a-z-]+):(\d+)$/.exec(arg);
+    const match=/^--interface=([a-z-]+):(\d+(?:,\d+)*)$/.exec(arg);
     if(!match || !Object.hasOwn(EDITION_INTERFACES, match[1])) throw new Error(`Unknown argument: ${arg}`);
-    apis[match[1]]=Number(match[2]);
+    apis[match[1]]=match[2].split(",").map(Number);
   }
   const dir="dist/editions"; mkdirSync(dir,{recursive:true});
   const sourceState=releaseSource();

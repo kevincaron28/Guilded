@@ -242,12 +242,19 @@ function util.dungeonRole(value)
   return nil
 end
 
+-- WoW Forever clients report 1600x (1.60.1 is 16001, 1.60.2 is 16002) and later 16xxx; no other WoW
+-- version uses that range. Treat the whole range as Forever so a Forever patch does not turn Guilded off.
+local function isForeverInterface(api)
+  return type(api) == "number" and api >= 16000 and api < 17000
+end
+util.isForeverInterface = isForeverInterface
+
 -- Forever's second UnitName result is a surname, not a realm. Since 8.5 Forever keys are the
 -- full "First Last" (see util.characterKey); never treat the surname as a realm.
 function util.isForever()
   if not GetBuildInfo then return false end
   local ok, _, _, _, interface = pcall(GetBuildInfo)
-  return ok and not isSecret(interface) and interface == 16001
+  return ok and not isSecret(interface) and isForeverInterface(interface)
 end
 
 function util.clientInterface()
@@ -259,7 +266,7 @@ end
 -- Guilded supports WoW Forever only. Any other client is "unknown": nothing edition-specific runs,
 -- and the bot refuses its uploads. Old saved data may still carry other edition names.
 function util.gameEdition()
-  return util.clientInterface() == 16001 and "forever" or "unknown"
+  return isForeverInterface(util.clientInterface()) and "forever" or "unknown"
 end
 
 -- Blizzard characters are identified by name AND realm; Forever characters by "First Last"

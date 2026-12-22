@@ -9,9 +9,9 @@ import { check as copiesMatch, tocFiles } from "../../scripts/build-dungeons-add
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const toc = readFileSync(join(root, "GuildedDungeons.toc"), "utf8");
-// WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md); its client is 16001.
+// WoW Forever only (docs/plans/FOREVER_ONLY_REMOVAL.md): 1.60.1 is 16001, 1.60.2 (PTR, Dec 2026) is 16002.
 const interfaceLine = (/^## Interface:\s*(.+)$/m.exec(toc)?.[1] ?? "").trim();
-if (interfaceLine !== "16001") throw new Error(`GuildedDungeons.toc must list only WoW Forever's interface 16001, not "${interfaceLine}"`);
+if (interfaceLine !== "16001, 16002") throw new Error(`GuildedDungeons.toc must list WoW Forever's interfaces 16001, 16002, not "${interfaceLine}"`);
 if (!toc.includes("## SavedVariables: GuildedDungeonsDB")) throw new Error("GuildedDungeons.toc is missing SavedVariables metadata");
 if (/## (?:RequiredDeps|Dependencies):/i.test(toc)) throw new Error("GuildedDungeons must work without Guilded (no required dependency)");
 if (!/## OptionalDeps: Guilded/.test(toc)) throw new Error("GuildedDungeons must load after Guilded (OptionalDeps) so it can stay quiet");

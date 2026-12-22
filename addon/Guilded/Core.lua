@@ -1300,12 +1300,16 @@ if ns.util.gameEdition() == "classic-tbc" then
 elseif ns.util.gameEdition() == "classic-mists" then
   DEFAULT_ENCHANT_MIN_LEVEL = 90
   ENCHANTABLE.Back, ENCHANTABLE.Shoulder = true, true
+-- Retail (Midnight): level cap 90, and its own enchantable slots (as before 7 November 2026).
+elseif ns.util.gameEdition() == "retail" then
+  DEFAULT_ENCHANT_MIN_LEVEL = 90
+  ENCHANTABLE = { Head = true, Shoulder = true, Chest = true, Legs = true, Feet = true, Finger0 = true, Finger1 = true, MainHand = true }
 end
 -- Below this level an empty head or shoulder slot is normal (levelling gear), so empty slots are
 -- only a note there, not "Not ready". /guilded slots level <n> changes it (1 = always count).
 local DEFAULT_SLOT_MIN_LEVEL = DEFAULT_ENCHANT_MIN_LEVEL
--- Classic Era, TBC Anniversary and Mists Classic also check the back and both rings, as before 7 November 2026.
-local RING_AND_BACK_EDITIONS = { ["classic-era"] = true, ["classic-tbc"] = true, ["classic-mists"] = true }
+-- Classic Era, TBC Anniversary, Mists Classic and Retail also check the back and both rings, as before 7 November 2026.
+local RING_AND_BACK_EDITIONS = { ["classic-era"] = true, ["classic-tbc"] = true, ["classic-mists"] = true, retail = true }
 if RING_AND_BACK_EDITIONS[ns.util.gameEdition()] then
   table.insert(READINESS_SLOTS, { 15, "Back" })
   table.insert(READINESS_SLOTS, { 11, "Finger0" })

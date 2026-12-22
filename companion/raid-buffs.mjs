@@ -61,6 +61,15 @@ const mists = [
   buff("might", ["Blessing of Might", "Bénédiction de puissance", "Segen der Macht", "Bendición de poderío"], ["PALADIN"], [19740], "group"),
   buff("tiger", ["Legacy of the White Tiger", "Héritage du Tigre blanc", "Vermächtnis des Weißen Tigers", "Legado del Tigre Blanco"], ["MONK"], [116781], "group")
 ];
+// Retail (Midnight) raid buffs (as before 7 November 2026): each covers the whole group.
+const retail = [
+  buff("ap", ["Attack power", "Puissance d'attaque", "Angriffskraft", "Poder de ataque"], ["WARRIOR"], [6673], "group"),
+  buff("sta", ["Stamina", "Endurance", "Ausdauer", "Aguante"], ["PRIEST"], [21562], "group"),
+  buff("int", ["Intellect", "Intelligence", "Intelligenz", "Intelecto"], ["MAGE"], [1459], "group"),
+  buff("vers", ["Versatility", "Polyvalence", "Vielseitigkeit", "Versatilidad"], ["DRUID"], [1126], "group"),
+  buff("mast", ["Mastery", "Maîtrise", "Meisterschaft", "Maestría"], ["SHAMAN"], [462854], "group"),
+  buff("move", ["Movement", "Déplacement", "Bewegung", "Movimiento"], ["EVOKER"], [381748, 381758, 381732, 381741, 381746, 381750, 381749, 381751, 381752, 381753, 381754, 381756, 381757], "group")
+];
 export const BUFF_CATALOGS = {
   forever: { provisional: true, source: BUFF_SOURCES.era, buffs: [...classic, ...classicUtility, ...classicWorld] },
   // Classic Era runs in game only (the bot refuses its uploads); its catalog is the one Forever copies.
@@ -68,7 +77,8 @@ export const BUFF_CATALOGS = {
   // Shared base/rank ids plus client-resolved spell names recognize later TBC ranks. Unresolved or hidden names
   // remain unknown, never assumed equivalent (as before 7 November 2026).
   "classic-tbc": { provisional: false, source: BUFF_SOURCES.tbc, buffs: [...classic, ...classicUtility] },
-  "classic-mists": { provisional: false, source: BUFF_SOURCES.mists, buffs: mists }
+  "classic-mists": { provisional: false, source: BUFF_SOURCES.mists, buffs: mists },
+  retail: { provisional: false, source: "addon/Guilded/Modules/ConsumableData.lua (before 7 November 2026)", buffs: retail }
 };
 export function raidBuffCatalog(edition) {
   return Object.hasOwn(BUFF_CATALOGS, edition) ? BUFF_CATALOGS[edition] : null;

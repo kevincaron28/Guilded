@@ -9,9 +9,10 @@ describe("team composition planning", () => {
     expect(result.buffs?.find(buff => buff.en === "Strength of Earth Totem")).toMatchObject({ optional: true, scope: "party", status: "potential", providers: ["A"] });
     expect(result.buffs?.find(buff => buff.en === "Spirit of Zandalar")).toMatchObject({ optional: true, scope: "world", status: "world", providers: [] });
   });
-  it("keeps the WoW Forever catalog provisional and has none for Retail", () => {
+  it("keeps the WoW Forever catalog provisional and has none for an unknown edition", () => {
     expect(teamComposition(team([]), "forever").provisional).toBe(true);
-    expect(teamComposition(team([]), "retail").buffs).toBeNull();
+    expect(teamComposition(team([]), "unknown" as never).buffs).toBeNull();
+    expect(teamComposition(team([]), "retail").buffs?.length).toBe(6);
     // Classic Era, TBC Anniversary and Mists Classic have their catalogs again (docs/plans/OTHER_WOW_VERSIONS.md).
     expect(teamComposition(team([]), "classic-mists").buffs?.length).toBe(6);
   });

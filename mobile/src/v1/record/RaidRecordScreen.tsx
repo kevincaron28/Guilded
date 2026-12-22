@@ -1,4 +1,5 @@
-import { ActivityIndicator, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { ApiError, GuildedClient } from "../../api";
 import { guildCacheKey } from "../../cache";
 import { formatWhen, type Lang } from "../../i18n";
@@ -6,7 +7,8 @@ import { clearSession, type Session } from "../../storage";
 import { Card, EmptyState, LastUpdated, RetryCard, StatTile, colors, useOnPull } from "../../ui";
 import { common } from "../../ui/common";
 import { useCachedResource } from "../../useCachedResource";
-import { parseRaidRecord, percentText, type RaidRecord, type RecordCell } from "./raidRecord";
+import { RECENT_SHOWN, myLootRanks, parseRaidRecord, percentText, type RaidRecord, type RecordCell } from "./raidRecord";
+import type { CoreBoard } from "../../api";
 
 // Me tab ("My raid record", linked from Guild > Raids): my attendance, recent raids, loot received and points in my guild.
 // Read-only, from GET /api/v1/me/raid-record. Props: lang, session (null = sample guild with made-up numbers).
@@ -20,10 +22,6 @@ const words = {
   season: { en: "This season", fr: "Cette saison" },
   streak: { en: "In a row", fr: "De suite" },
   habits: { en: "HABITS", fr: "HABITUDES" },
-  signedUp: { en: "Signed up for {n}", fr: "Inscrit à {n}" },
-  answeredLate: { en: "Said you would be late {n}", fr: "Annoncé en retard {n}" },
-  cantCome: { en: "Said you could not come {n}", fr: "Annoncé absent {n}" },
-  noShows: { en: "Signed up but absent {n}", fr: "Inscrit mais absent {n}" },
   raids: { en: "RECENT RAIDS", fr: "RAIDS RÉCENTS" },
   loot: { en: "LOOT RECEIVED", fr: "BUTIN REÇU" },
   noLoot: { en: "No loot received yet.", fr: "Aucun butin reçu pour l'instant." },
@@ -34,7 +32,10 @@ const words = {
   pr: { en: "priority", fr: "priorité" },
   PRESENT: { en: "present", fr: "présent" }, LATE: { en: "late", fr: "en retard" }, BENCHED: { en: "benched", fr: "au banc" },
   ABSENT: { en: "absent", fr: "absent" }, NOT_RECORDED: { en: "not recorded", fr: "non noté" },
-  noShow: { en: "no show", fr: "absent sans avis" }
+  noShow: { en: "no show", fr: "absent sans avis" },
+  tileSigned: { en: "Signed up", fr: "Inscrit" }, tileLate: { en: "Said late", fr: "En retard" }, tileOut: { en: "Said absent", fr: "Absent" }, tileNoShow: { en: "No shows", fr: "Sans avis" },
+  showAll: { en: "Show all ({n})", fr: "Tout voir ({n})" }, showLess: { en: "Show fewer", fr: "Voir moins" },
+  rank: { en: "Loot priority: #{rank} of {of} in {core}", fr: "Priorité de butin : n° {rank} sur {of} dans {core}" }
 } as const;
 type Word = keyof typeof words;
 const w = (key: Word, lang: Lang) => words[key][lang];
@@ -54,7 +55,9 @@ const SAMPLE: RaidRecord = {
   points: { method: "EPGP", pools: [{ name: null, ep: 420, gp: 150, pr: 2.8 }] }
 };
 
-export function RaidRecordScreen({ lang, session }: { lang: Lang; session: Session | null }) {
+/** cores: the guild's EP/GP boards when the screen knows them (page review 3): my place in each team's loot order. */
+export function RaidRecordScreen({ lang, session, cores }: { lang: Lang; session: Session | null; cores?: readonly CoreBoard[] }) {
+  const [allRaids, setAllRaids] = useState(false);
   const feed = useCachedResource<RaidRecord>(session ? guildCacheKey(session.guildDiscordId, "raid-record") : "sample.raid-record", async () => {
     if (!session) return SAMPLE;
     try {
@@ -71,7 +74,10 @@ export function RaidRecordScreen({ lang, session }: { lang: Lang; session: Sessi
   const { attendance, habits } = data;
   const empty = data.raids.length === 0 && data.loot.length === 0 && data.points.pools.length === 0;
   if (empty) return <EmptyState art="guild" boxed message={w("empty", lang)} />;
-  const habitLines: [Word, number][] = [["signedUp", habits.signedUp], ["answeredLate", habits.answeredLate], ["cantCome", habits.cantCome], ["noShows", habits.noShows]];
+  // Page review 3 (22 Dec 2026, Kevin picked all six): habits as four number tiles, recent raids capped with Show all, my loot rank.
+  const habitTiles: [Word, number][] = [["tileSigned", habits.signedUp], ["tileLate", habits.answeredLate], ["tileOut", habits.cantCome], ["tileNoShow", habits.noShows]];
+  const raidsShown = allRaids ? data.raids : data.raids.slice(0, RECENT_SHOWN);
+  const ranks = myLootRanks(cores ?? []);
   return <>
     <Text style={common.muted}>{w("intro", lang)}</Text>
     {session ? <LastUpdated lang={lang} savedAt={feed.savedAt} stale={feed.stale && feed.failed} /> : null}
@@ -84,15 +90,18 @@ export function RaidRecordScreen({ lang, session }: { lang: Lang; session: Sessi
       </View>
     </Card>
     <Text style={common.label}>{w("habits", lang)}</Text>
-    <Card>{habitLines.map(([key, n]) => <Text key={key} style={common.body}>{w(key, lang).replace("{n}", String(n))}</Text>)}</Card>
+    <Card><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20 }}>{habitTiles.map(([key, n]) => <StatTile key={key} value={n} label={w(key, lang)} />)}</View></Card>
     <Text style={common.label}>{w("raids", lang)}</Text>
-    {data.raids.map((raid) => <View key={raid.id} style={common.row}>
+    {raidsShown.map((raid) => <View key={raid.id} style={common.row}>
       <View style={{ flex: 1 }}>
         <Text style={common.body}>{raid.title}</Text>
         <Text style={common.muted}>{formatWhen(raid.at, lang)}</Text>
       </View>
       <Text style={[common.body, { color: cellColor(raid.status) }]}>{raid.noShow ? w("noShow", lang) : w(raid.status, lang)}</Text>
     </View>)}
+    {data.raids.length > RECENT_SHOWN ? <Pressable onPress={() => setAllRaids(!allRaids)} accessibilityRole="button" style={common.textButton}>
+      <Text style={common.textButtonLabel}>{allRaids ? w("showLess", lang) : w("showAll", lang).replace("{n}", String(data.raids.length))}</Text>
+    </Pressable> : null}
     <Text style={common.label}>{w("loot", lang)}</Text>
     {data.loot.length === 0 ? <Text style={common.muted}>{w("noLoot", lang)}</Text> : data.loot.map((item) => <View key={item.id} style={common.row}>
       <View style={{ flex: 1 }}>
@@ -101,6 +110,9 @@ export function RaidRecordScreen({ lang, session }: { lang: Lang; session: Sessi
       </View>
     </View>)}
     <Text style={common.label}>{w("points", lang)}</Text>
+    {ranks.map((row) => <Text key={row.core} style={[common.body, { color: colors.gold, fontWeight: "700", marginTop: 6 }]}>
+      {w("rank", lang).replace("{rank}", String(row.rank)).replace("{of}", String(row.of)).replace("{core}", row.core)}
+    </Text>)}
     {data.points.method === "COUNCIL" ? <Text style={common.muted}>{w("council", lang)}</Text> : null}
     {data.points.pools.length === 0 ? (data.points.method === "COUNCIL" ? null : <Text style={common.muted}>{w("noPoints", lang)}</Text>) : <Card>
       {data.points.pools.map((pool) => <View key={pool.name ?? "guild"} style={common.row}>

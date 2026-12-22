@@ -244,6 +244,19 @@ export async function handleLinkedButton(interaction: ButtonInteraction | String
     if (interaction.isButton()) await interaction.message.edit({ components: [] }).catch(() => undefined);
     return;
   }
+  if (id.startsWith("linked:askyes:") || id.startsWith("linked:askno:")) {
+    // "Is this your character?" (character-ask.ts). Loaded here: that file links through character-autolink.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const { answerAsk } = await import("./character-ask.js");
+    await interaction.editReply({ content: await answerAsk(database as unknown as PrismaClient, interaction.user.id, id), allowedMentions: { parse: [] } });
+    // Answered once: that character's pair of buttons leaves the DM.
+    if (interaction.isButton()) {
+      const rowId = id.slice(id.indexOf(":", "linked:".length) + 1);
+      const rows = interaction.message.components.filter((row) => !("components" in row && row.components.some((part) => "customId" in part && typeof part.customId === "string" && part.customId.endsWith(`:${rowId}`))));
+      await interaction.message.edit({ components: rows as never }).catch(() => undefined);
+    }
+    return;
+  }
   if (id === WRONG_SERVER) {
     // The DM has no server context here: answer in both languages.
     await interaction.reply({ content: `${t("en", "linked.wrongServerHelp")}\n\n${t("fr", "linked.wrongServerHelp")}`.slice(0, 1990), flags: MessageFlags.Ephemeral });

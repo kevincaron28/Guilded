@@ -548,7 +548,7 @@ describe("account linking across Discord, the addon, the companion and the site"
     await expect(claimCharacter(db, "g1", "m1", "Nobody")).rejects.toThrow(/No unclaimed character/);
   });
 
-  it("auto-links a Forever character whose name is a Discord nickname, and skips conflicts, alts of other editions and a failed member list", async () => {
+  it("only asks the owner of a Forever character whose name is a Discord nickname (never links by name), and skips conflicts, alts of other editions and a failed member list", async () => {
     const person = (id: string, displayName: string, username = displayName, bot = false) => ({ id, displayName, user: { bot, username, globalName: null as string | null } });
     const ray = person("d-ray", "[GOLD] Ray", "rayuser");
     const cache = new Map<string, ReturnType<typeof person>>([
@@ -564,17 +564,12 @@ describe("account linking across Discord, the addon, the companion and the site"
     );
     const list = vi.fn(async () => new Map());
     const guild = { memberCount: cache.size + 5, members: { cache, list } };
-    const linked = await autoLinkUnclaimed(guild as never, db, "g1");
+    const asked = await autoLinkUnclaimed(guild as never, db, "g1");
     expect(list).toHaveBeenCalled();
-    expect(linked).toEqual([{ character: "Ray", member: "[GOLD] Ray", memberId: "m1" }]);
-    expect(world.characters.map((row) => row["name"])).toEqual(["Ray"]);
-    expect(world.unclaimed.map((row) => row["id"]).sort()).toEqual(["u-bob", "u-retail"]);
-
-    world.unclaimed.push({ id: "u-stale", guildId: "g1", name: "Ray", realm: "Forever", nameKey: "ray", className: "Mage", gameEdition: "forever", professions: [] });
-    const full = { memberCount: cache.size, members: { cache, list: vi.fn() } };
-    expect(await autoLinkUnclaimed(full as never, db, "g1")).toEqual([]);
-    expect(world.unclaimed.some((row) => row["id"] === "u-stale")).toBe(false);
-    expect(world.characters.filter((row) => row["name"] === "Ray")).toHaveLength(1);
+    expect(asked).toEqual([{ character: "Ray", member: "[GOLD] Ray", memberId: "m1" }]);
+    // A name match is a question, not proof: nothing is linked until the player says yes.
+    expect(world.characters.some((row) => row["name"] === "Ray")).toBe(false);
+    expect(world.unclaimed.map((row) => row["id"]).sort()).toEqual(["u-bob", "u-ray", "u-retail"]);
 
     const failing = { memberCount: 50, members: { cache: new Map(), list: vi.fn(async () => { throw Object.assign(new Error("You are being rate limited."), { status: 429 }); }) } };
     world.unclaimed.push({ id: "u-amy", guildId: "g1", name: "Amy", realm: "Forever", nameKey: "amy", className: "Mage", gameEdition: "forever", professions: [] });
